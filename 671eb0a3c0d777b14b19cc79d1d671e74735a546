@@ -1,0 +1,4 @@
+review: sol (Codex) two rounds on feat/flatpak, as recorded in docs/active-task/ACTIVE_TASK.md 2026-11-08 and its 11-09 update; report files were not kept in the log, findings were fixed in the commits that followed
+review: astra (Codex) two rounds on feat/flatpak, same record; for cd6a0d00 and the PipeWire 1.6.11 DSD path, the 11-09 hardening rounds
+accepted: owner 2026-11-10 in chat, asked whether point 2 meant PipeWire inside Flatpak: "Dalo por verde."
+smoke: owner 2026-11-09, Flatpak bundle 9248a6542 (Chilpa-0.1.2-9248a6542-x86_64.flatpak, sha256 2c0f5f15a2a16027dfead338388ded0157b52ece56a6045ebf460e1b18a54ab0), tree of f60cbedc, native DSD through PipeWire 1.6.11, bit-perfect on the owner's DAC, plus TIDAL, Apple Music and tray: "todo funciona". Landlock, macOS and the shield's JACK path were not exercised.
