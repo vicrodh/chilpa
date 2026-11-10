@@ -1,0 +1,4 @@
+review: /root/deezer_checks SAFE final protected, offline and column-lifecycle candidate, including acquired stop reset and verified-file leases.
+review: /root/deezer_auth_contract SAFE final candidate, all blocking findings closed and warning regression guard verified.
+smoke: owner 2026-11-10 6d200568ba340acaab32045efd810b38d409ce6d27b06b0c9419c570e17c3122 reported "Todo salió bien" for the requested release smoke and approved integration into pre-launch.
+evidence: /mnt/build/tmp/blitzkriegfc/server-parity-20261109/DELIVERY.json
