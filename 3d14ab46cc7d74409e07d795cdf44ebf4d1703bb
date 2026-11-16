@@ -1,0 +1,6 @@
+review: /root/dsp_audio_review_one SAFE static; docs/borradores/dsp-workspace-2026-11-14/audio-reviews.json; protected 15-path SHA256 4e7f0c943908650b97cdf030c45d3bc8db6ea3e32eea5515766e55a0afbe2678 unchanged from reviewed C6
+review: /root/dsp_audio_review_two SAFE static; same report; protected subset unchanged from C6; original 25-path digest c3bba4d487283aa6eb6565ec7970b5964d9c12d786409184c4d67aa2038da28a, later API/Qt presentation covered separately
+review: /root/astra_genre_sources and /root verified protected source equivalence; Cargo.toml adds only serde_json dev-dependency; docs/borradores/dsp-workspace-2026-11-14/integration-20261115.json
+smoke: owner 2026-11-15 5cc501259d44e5a275110065f74eaf657de86bae24a7395f11172b009ced2c64 C6 Linux: "Probado desde mi dac funciona todo"; all 14 changed protected files are byte-identical to C6. Formats, backend, exclusive mode, bit-perfect and C13 listening not specified or claimed.
+
+Tested C13 source tree: 2bca06337a6876451c8fe2407829303edb0941d6. Integration preserved these bytes. See private supplement for complete source accounting and final API/QML/native evidence.
