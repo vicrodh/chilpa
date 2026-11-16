@@ -1,0 +1,4 @@
+review: independent-static-one APPROVED commit 145084048a2b6b87db67e8a82293f69c62950c78; patch sha256 ace9fdab652e3f232ec69f23c95c0e989a74f28f08ea0bb7e0dbec78b659016d; report /mnt/build/tmp/blitzkriegfc/opus-review-final/review-one.md
+review: independent-static-two APPROVED commit 145084048a2b6b87db67e8a82293f69c62950c78; patch sha256 ace9fdab652e3f232ec69f23c95c0e989a74f28f08ea0bb7e0dbec78b659016d; report /mnt/build/tmp/blitzkriegfc/opus-review-final/review-two.md
+smoke: owner approved on 2026-11-16 in reply to the DAC smoke request for /mnt/build/artifacts/chilpa/20261116-145084048/chilpa-qt, sha256 eea584c3570738b0f6f04952119e023ebdf3145069f5950fdf1248101a81c8c0: "El smoke esta en verde." The request listed Opus pause/seek/track changes plus PCM, DSD/DoP or conversion, passthrough and a stream. No individual track names or DAC model were supplied.
+push: held by the explicit request to advance issue 43 before pushing.
