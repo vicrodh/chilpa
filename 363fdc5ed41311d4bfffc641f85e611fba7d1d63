@@ -1,0 +1,6 @@
+review: Sol APPROVED integrated unreadable-skip final state through 2df8f696; /mnt/build/tmp/blitzkriegfc/reviews/sol-code2.md; final review range ec4794cd..2df8f696
+review: Astra APPROVED integrated unreadable-skip final state through 2df8f696; /mnt/build/tmp/blitzkriegfc/reviews/astra-code2.md; final review range ec4794cd..2df8f696
+smoke: owner confirmation 2026-11-16; all pending changes tested and approved on a real DAC with a binary later than 2df8f696. Exact binary commit, SHA256, test date, tracks and output modes were not supplied in this confirmation.
+
+Protected commit: 363fdc5ed41311d4bfffc641f85e611fba7d1d63. Reviews refer to the integrated result including the corrections that superseded earlier rejected revisions; they do not claim independent approval of each intermediate state.
+Explicit instruction in this chat: record the missing notes and push origin/pre-launch. The DAC smoke confirmation was supplied after the pending playback commits and final review reports were identified. These notes remain local under ADR-021.
