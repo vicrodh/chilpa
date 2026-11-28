@@ -39,7 +39,7 @@ pub(crate) struct Natives {
     /// The last generation given to a start.
     generations: std::sync::atomic::AtomicU64,
     /// The backend that starts the processes, chosen on first use.
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     launcher: std::sync::OnceLock<Arc<dyn chilpa_bwrap::NativeLauncher>>,
 }
 
@@ -334,6 +334,8 @@ impl Natives {
         let network = process_network(chilpa_core::network::current().offline, manifest);
         let launched = launch(self, manifest, folder, network)?;
         let client = launched.client.clone();
+        // Only the desktop companion, on Linux and macOS, adds to it.
+        #[cfg_attr(target_os = "windows", allow(unused_mut))]
         let mut params = greeting(&launched, network);
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         let mut desktop = None;
@@ -470,7 +472,7 @@ pub(crate) fn install(
 }
 
 /// A started plugin and its folders as it sees them.
-#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
 struct Launched {
     client: Arc<NativeClient>,
     data: PathBuf,
@@ -503,7 +505,7 @@ fn process_network(offline: bool, manifest: &Manifest) -> bool {
     !offline && !manifest.allowed_domains().is_empty()
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 fn launch(natives: &Arc<Natives>, manifest: &Manifest, folder: &Path, network: bool) -> Result<Launched, PluginError> {
     let id = manifest.id.clone();
     let paths = chilpa_bwrap::NativePaths {
@@ -533,7 +535,7 @@ fn launch(natives: &Arc<Natives>, manifest: &Manifest, folder: &Path, network: b
     Ok(Launched { client: launched.client, data, cache, export: launched.export })
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 impl Natives {
     fn launcher(&self) -> &Arc<dyn chilpa_bwrap::NativeLauncher> {
         self.launcher.get_or_init(chilpa_bwrap::launcher)
@@ -546,6 +548,8 @@ impl Natives {
             chilpa_bwrap::Unavailable::Portal => chilpa_i18n::t("Process plugins need the Flatpak portal, which is not available."),
             chilpa_bwrap::Unavailable::MissingProgram(program) => chilpa_i18n::t_args(
                 "Process plugins need {}, which is not installed.", &[&program.display().to_string()]),
+            chilpa_bwrap::Unavailable::Privileged if cfg!(windows) =>
+                chilpa_i18n::t("Process plugins do not run while Chilpa runs as administrator."),
             chilpa_bwrap::Unavailable::Privileged => chilpa_i18n::t("Process plugins do not run while Chilpa runs as root."),
         })
     }
@@ -560,7 +564,7 @@ impl Natives {
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 fn incompatible(reason: chilpa_bwrap::Incompatible) -> String {
     use chilpa_bwrap::Incompatible;
     match reason {
@@ -577,12 +581,12 @@ fn incompatible(reason: chilpa_bwrap::Incompatible) -> String {
 }
 
 /// Platforms without process isolation list a reason and never start a worker.
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 fn unsupported() -> String {
     chilpa_i18n::t("Process plugins cannot run on this system yet.")
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 impl Natives {
     pub(crate) fn availability(&self) -> Result<(), String> {
         Err(unsupported())
@@ -593,7 +597,7 @@ impl Natives {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 fn launch(_: &Arc<Natives>, _: &Manifest, _: &Path, _: bool) -> Result<Launched, PluginError> {
     Err(PluginError::RuntimeUnavailable(unsupported()))
 }

@@ -67,6 +67,21 @@ pub fn data_base() -> PathBuf {
         .unwrap_or_else(std::env::temp_dir)
 }
 
+/// Where programs that belong to this machine go: the plugins' packages.
+///
+/// On Windows `%LOCALAPPDATA%`: what is under `%APPDATA%` roams with the
+/// user's profile from machine to machine, and a program built for one
+/// does not belong there. Everywhere else it is [`data`].
+pub fn local_data() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    if from_env("XDG_DATA_HOME").is_none() {
+        if let Some(local) = platform_local() {
+            return local.join(NAME);
+        }
+    }
+    data()
+}
+
 /// Where what can be thrown away and rebuilt goes: covers, mostly.
 pub fn cache() -> PathBuf {
     from_env("XDG_CACHE_HOME")
@@ -435,10 +450,13 @@ fn platform_data() -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "windows")]
+fn platform_local() -> Option<PathBuf> {
+    from_env("LOCALAPPDATA").or_else(|| home().map(|h| h.join("AppData").join("Local")))
+}
+
+#[cfg(target_os = "windows")]
 fn platform_cache() -> Option<PathBuf> {
-    from_env("LOCALAPPDATA")
-        .or_else(|| home().map(|h| h.join("AppData").join("Local")))
-        .map(|p| p.join("cache"))
+    platform_local().map(|p| p.join("cache"))
 }
 
 #[cfg(target_os = "macos")]
@@ -525,6 +543,21 @@ mod tests {
         let _looking = LOOKING.lock();
         std::env::set_var("XDG_DATA_HOME", "/somewhere/else");
         assert_eq!(data(), PathBuf::from("/somewhere/else/chilpa"));
+        std::env::remove_var("XDG_DATA_HOME");
+    }
+
+    #[test]
+    fn programs_stay_on_this_machine_and_an_override_still_wins() {
+        let _looking = LOOKING.lock();
+        std::env::remove_var("XDG_DATA_HOME");
+        if cfg!(windows) {
+            assert_ne!(local_data(), data(), "a roaming profile carries no plugin programs");
+            assert!(local_data().ends_with("chilpa"));
+        } else {
+            assert_eq!(local_data(), data());
+        }
+        std::env::set_var("XDG_DATA_HOME", "/somewhere/else");
+        assert_eq!(local_data(), PathBuf::from("/somewhere/else/chilpa"), "a test's own profile keeps everything in it");
         std::env::remove_var("XDG_DATA_HOME");
     }
 

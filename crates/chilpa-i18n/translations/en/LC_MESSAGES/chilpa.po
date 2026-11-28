@@ -6197,6 +6197,9 @@ msgstr ""
 msgid "Process plugins cannot run on this system yet."
 msgstr ""
 
+msgid "Process plugins do not run while Chilpa runs as administrator."
+msgstr ""
+
 msgid "Process plugins do not run while Chilpa runs as root."
 msgstr ""
 

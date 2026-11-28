@@ -6202,6 +6202,9 @@ msgstr "Конфиденциальность и сеть"
 msgid "Process plugins cannot run on this system yet."
 msgstr "Процессные плагины пока не работают в этой системе."
 
+msgid "Process plugins do not run while Chilpa runs as administrator."
+msgstr ""
+
 msgid "Process plugins do not run while Chilpa runs as root."
 msgstr "Процессные плагины не работают при запуске Chilpa от имени root."
 

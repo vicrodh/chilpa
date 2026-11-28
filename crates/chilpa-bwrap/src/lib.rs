@@ -57,9 +57,9 @@ pub enum Incompatible {
     Version { library: String, needed: String, newest: Option<String> },
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod process;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub use process::{launcher, LaunchedNative, NativeLauncher, NativeProcess, Notice};
 
 #[cfg(target_os = "linux")]
@@ -92,6 +92,10 @@ mod conformance;
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::Seatbelt;
+#[cfg(target_os = "windows")]
+mod windows;
+#[cfg(target_os = "windows")]
+pub use windows::AppContainer;
 
 /// Explicitly approved desktop helpers; separate from sandboxed plugins.
 #[cfg(any(target_os = "linux", target_os = "macos"))]

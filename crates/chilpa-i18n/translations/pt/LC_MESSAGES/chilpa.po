@@ -6197,6 +6197,9 @@ msgstr "Privacidade e rede"
 msgid "Process plugins cannot run on this system yet."
 msgstr "Os plugins de processo ainda não funcionam neste sistema."
 
+msgid "Process plugins do not run while Chilpa runs as administrator."
+msgstr ""
+
 msgid "Process plugins do not run while Chilpa runs as root."
 msgstr "Os plugins de processo não funcionam enquanto o Chilpa é executado como root."
 

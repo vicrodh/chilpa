@@ -34,7 +34,11 @@ pub(crate) fn read(root: &Path, id: &str) -> Option<PathBuf> {
 
 /// Chilpa's own folders, canonical where they exist.
 pub(crate) fn private() -> Vec<PathBuf> {
-    [chilpa_dirs::config(), chilpa_dirs::data(), chilpa_dirs::cache()].into_iter()
+    // The plugins' programs live apart from the data on Windows, and are
+    // Chilpa's as much as the rest.
+    let mut folders = vec![chilpa_dirs::config(), chilpa_dirs::data(), chilpa_dirs::cache()];
+    if chilpa_dirs::local_data() != chilpa_dirs::data() { folders.push(chilpa_dirs::local_data()); }
+    folders.into_iter()
         .map(|folder| folder.canonicalize().unwrap_or(folder)).collect()
 }
 

@@ -870,7 +870,7 @@ impl Chilpa {
 
     /// Where the plugins live.
     pub fn plugins_dir() -> PathBuf {
-        chilpa_dirs::data().join("plugins")
+        chilpa_dirs::local_data().join("plugins")
     }
 
     /// Loads whatever plugins there are. It is called once at startup.
