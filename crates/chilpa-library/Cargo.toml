@@ -20,3 +20,9 @@ sha2 = "0.10"
 
 # Atomic, sibling backup publication before schema upgrades.
 tempfile = "3"
+
+# Windows has no system SQLite to link against: the library carries its own
+# copy there. Cargo unifies the feature, so every crate that opens a database
+# links the same bundled build. Linux and macOS keep the system library.
+[target.'cfg(windows)'.dependencies]
+rusqlite = { version = "0.40", features = ["bundled"] }
