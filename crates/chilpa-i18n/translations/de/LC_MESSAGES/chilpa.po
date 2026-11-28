@@ -334,6 +334,9 @@ msgstr "Server hinzufügen"
 msgid "Add a storage profile"
 msgstr ""
 
+msgid "Add a tag"
+msgstr "Tag hinzufügen"
+
 msgid "Add all to playlist…"
 msgstr "Alle zur Playlist hinzufügen…"
 
@@ -373,6 +376,9 @@ msgstr "Server hinzufügen"
 msgid "Add storage"
 msgstr ""
 
+msgid "Add tag"
+msgstr "Tag hinzufügen"
+
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "Füge die Ordner hinzu, in denen deine Musik liegt. Chilpa liest ihre Tags und Cover und baut daraus deine Bibliothek auf."
 
@@ -399,6 +405,9 @@ msgstr "Füge über das Titelmenü Titel zu dieser Warteschlange hinzu."
 
 msgid "Add values"
 msgstr "Werte hinzufügen"
+
+msgid "Add {}"
+msgstr "{} hinzufügen"
 
 msgid "Added"
 msgstr "Hinzugefügt"
@@ -707,6 +716,9 @@ msgstr ""
 
 msgid "Another device profile update is still running."
 msgstr ""
+
+msgid "Another tag already has that name."
+msgstr "Ein anderer Tag trägt bereits diesen Namen."
 
 msgid "Any of these"
 msgstr "Mindestens eine davon"
@@ -1511,6 +1523,9 @@ msgstr "Chilpa sendet das ursprüngliche Audio an den Empfänger."
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
 msgstr "Chilpa stellt das Gerät auf die Rate jedes Titels ein. Bei aktivem Exklusivmodus gehört das Gerät, solange ein Titel läuft, allein Chilpa, sodass am Mac nichts anderes es währenddessen nutzen kann. Schalte den Exklusivmodus aus, um es zu teilen; der Mac mischt dann alles andere, was wiedergegeben wird, dazu."
 
+msgid "Chilpa tags"
+msgstr "Chilpa-Tags"
+
 msgid "Chilpa will make smaller covers and backgrounds again when needed."
 msgstr "Chilpa erstellt kleinere Cover und Hintergründe bei Bedarf neu."
 
@@ -1892,6 +1907,9 @@ msgstr "Das Schließen beendet den Scan. Gespeicherter Fortschritt kann hier nac
 msgid "Closing the window keeps Chilpa playing in the tray instead of quitting."
 msgstr "Beim Schließen des Fensters spielt Chilpa im Tray weiter, statt sich zu beenden."
 
+msgid "Cloud"
+msgstr "Wolke"
+
 msgid "Codec"
 msgstr "Codec"
 
@@ -1909,6 +1927,9 @@ msgstr "Seitenleiste einklappen"
 
 msgid "Color"
 msgstr "Farbe"
+
+msgid "Color by group"
+msgstr "Nach Gruppe einfärben"
 
 msgid "Color group"
 msgstr ""
@@ -2210,11 +2231,17 @@ msgstr "Grafischen EQ erstellen"
 msgid "Create issue"
 msgstr "Problem melden"
 
+msgid "Create list"
+msgstr "Liste erstellen"
+
 msgid "Create playlist"
 msgstr "Playlist erstellen"
 
 msgid "Create playlists"
 msgstr "Playlists erstellen"
+
+msgid "Create “{}”"
+msgstr "„{}“ erstellen"
 
 msgid "Credits"
 msgstr "Credits"
@@ -2834,8 +2861,17 @@ msgstr "Metadaten bearbeiten"
 msgid "Edit metadata…"
 msgstr "Metadaten bearbeiten…"
 
+msgid "Edit occasion list"
+msgstr "Anlass-Liste bearbeiten"
+
 msgid "Edit playlist"
 msgstr "Playlist bearbeiten"
+
+msgid "Edit tags…"
+msgstr "Tags bearbeiten …"
+
+msgid "Edit the list"
+msgstr "Liste bearbeiten"
 
 msgid "Edits are kept in a .chilpa.json file next to the music, or in Chilpa's own copy for records on a server. Your audio files are not touched."
 msgstr "Änderungen werden in einer .chilpa.json-Datei neben der Musik gespeichert, bei Einträgen von einem Server in Chilpas eigener Kopie. Deine Audiodateien bleiben unverändert."
@@ -3014,6 +3050,12 @@ msgstr "Nur Daten exportieren…"
 msgid "Export playlist"
 msgstr "Playlist exportieren"
 
+msgid "Export tags"
+msgstr "Tags exportieren"
+
+msgid "Export tags…"
+msgstr "Tags exportieren …"
+
 msgid "Export…"
 msgstr "Exportieren…"
 
@@ -3137,6 +3179,9 @@ msgstr "Suchen"
 msgid "Find a preset or device"
 msgstr "Preset oder Gerät suchen"
 
+msgid "Find a tag"
+msgstr "Tag suchen"
+
 msgid "Find covers"
 msgstr "Cover suchen"
 
@@ -3148,6 +3193,12 @@ msgstr ""
 
 msgid "Find music or saved selections…"
 msgstr "Musik oder gespeicherte Auswahlen suchen…"
+
+msgid "Find or add a tag"
+msgstr "Tag suchen oder hinzufügen"
+
+msgid "Find or add a tag…"
+msgstr "Tag suchen oder hinzufügen …"
 
 msgid "Find playlists"
 msgstr "Playlists suchen"
@@ -3293,6 +3344,9 @@ msgstr "Fr"
 msgid "From"
 msgstr "Von"
 
+msgid "From Mood"
+msgstr "Von Mood"
+
 msgid "From catalog"
 msgstr "Aus dem Katalog"
 
@@ -3416,6 +3470,9 @@ msgstr "Gigue"
 msgid "GitHub is limiting requests from this network. Try again later."
 msgstr "GitHub begrenzt die Anfragen aus diesem Netzwerk. Versuche es später erneut."
 
+msgid "Give the list a name."
+msgstr "Gib der Liste einen Namen."
+
 msgid "Global offline folder"
 msgstr "Globaler Offline-Ordner"
 
@@ -3511,6 +3568,9 @@ msgstr "Halbe Seite nach unten"
 
 msgid "Half page up"
 msgstr "Halbe Seite nach oben"
+
+msgid "Happy"
+msgstr "Fröhlich"
 
 msgid "Hardware"
 msgstr "Hardware"
@@ -3775,6 +3835,12 @@ msgstr "Import abgeschlossen"
 msgid "Import playlist"
 msgstr "Playlist importieren"
 
+msgid "Import tags"
+msgstr "Tags importieren"
+
+msgid "Import tags…"
+msgstr "Tags importieren …"
+
 msgid "Import to library"
 msgstr ""
 
@@ -3877,6 +3943,9 @@ msgstr "Prüfung bestanden"
 msgid "Install"
 msgstr "Installieren"
 
+msgid "Install Mood"
+msgstr "Mood installieren"
+
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "Installiere und aktiviere einen Playlist-Importer unter Einstellungen → Plugins."
 
@@ -3903,6 +3972,9 @@ msgstr "Plugin aus ZIP installieren"
 
 msgid "Install the ALSA bridge so playback can reach PipeWire"
 msgstr "Installiere die ALSA-Brücke, damit die Wiedergabe PipeWire erreicht"
+
+msgid "Install the Mood plugin and its models, and Chilpa suggests moods for your tracks and tags that sound like the ones you use. It all runs on this computer."
+msgstr "Installiere das Mood-Plugin samt Modellen, und Chilpa schlägt dir Stimmungen für deine Titel sowie Tags vor, die wie die klingen, die du schon nutzt. Alles läuft auf diesem Computer."
 
 msgid "Install the PipeWire audio stack"
 msgstr "Installiere den PipeWire-Audio-Stack"
@@ -3936,6 +4008,9 @@ msgstr "Besetzung"
 
 msgid "Integrations"
 msgstr "Integrationen"
+
+msgid "Intense"
+msgstr "Intensiv"
 
 msgid "Inter ships with Chilpa and has every weight the design uses. Takes effect the next time Chilpa starts."
 msgstr "Inter wird mit Chilpa ausgeliefert und enthält jede Schriftstärke, die das Design nutzt. Wirkt beim nächsten Start von Chilpa."
@@ -4246,6 +4321,9 @@ msgstr "Letzter Durchlauf"
 
 msgid "Leave a label out: a minus means not"
 msgstr "Ein Label ausschließen: ein Minus heißt „nicht“"
+
+msgid "Leave a tag out"
+msgstr "Einen Tag ausschließen"
 
 msgid "Leave one empty for an open end. Both ends included."
 msgstr "Ein Feld leer lassen für ein offenes Ende. Beide Enden zählen mit."
@@ -4607,6 +4685,9 @@ msgstr "Medieninfo"
 msgid "Medieval"
 msgstr "Mittelalter"
 
+msgid "Melancholic"
+msgstr "Melancholisch"
+
 msgid "Member Of"
 msgstr "Mitglied von"
 
@@ -4639,6 +4720,9 @@ msgstr "Mikroansicht"
 
 msgid "Middle click opens a new tab"
 msgstr "Mittelklick öffnet einen neuen Tab"
+
+msgid "Mine"
+msgstr "Eigene"
 
 msgid "Mini player"
 msgstr "Mini-Player"
@@ -4709,8 +4793,14 @@ msgstr "Stimmungsanalyse gestoppt: {}"
 msgid "Mood done"
 msgstr "Stimmung abgeschlossen"
 
+msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
+msgstr "Mood ist installiert, aber ausgeschaltet. Schalte es ein, um Stimmungsvorschläge zu erhalten."
+
 msgid "Mood is off. Enable it in Mood models."
 msgstr "Stimmung ist aus. Aktiviere sie unter Stimmungsmodelle."
+
+msgid "Mood is on. Download its models and analyze your library to get suggestions."
+msgstr "Mood ist eingeschaltet. Lade die Modelle herunter und analysiere deine Mediathek, um Vorschläge zu erhalten."
 
 msgid "Mood models"
 msgstr "Stimmungsmodelle"
@@ -4945,6 +5035,12 @@ msgstr "Neuer Ordner"
 
 msgid "New in {}"
 msgstr "Neu in {}"
+
+msgid "New list"
+msgstr "Neue Liste"
+
+msgid "New occasion list"
+msgstr "Neue Anlass-Liste"
 
 msgid "New playlist"
 msgstr "Neue Playlist"
@@ -5216,6 +5312,9 @@ msgstr "Keine Quellen"
 msgid "No stories for this artist"
 msgstr "Keine Geschichten für diesen Künstler"
 
+msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
+msgstr "Noch keine Tags. Öffne das Menü eines Titels oder Albums und wähle „Tags“, oder übernimm einen der Vorschläge unten."
+
 msgid "No track playing"
 msgstr "Kein Titel wird wiedergegeben"
 
@@ -5372,6 +5471,9 @@ msgstr "Nichts in der Warteschlange."
 msgid "Nothing saved yet."
 msgstr "Noch nichts gespeichert."
 
+msgid "Nothing to suggest right now."
+msgstr "Im Moment gibt es nichts vorzuschlagen."
+
 msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
 msgstr "Hier musst du nichts eingeben. Du brauchst einen Browser, in dem du dich bei deinem Plex-Konto anmelden kannst."
 
@@ -5410,6 +5512,15 @@ msgstr "OR braucht auf beiden Seiten eine Bedingung"
 
 msgid "OTHER"
 msgstr "SONSTIGES"
+
+msgid "Occasion"
+msgstr "Anlass"
+
+msgid "Occasion lists"
+msgstr "Anlass-Listen"
+
+msgid "Occasions"
+msgstr "Anlässe"
 
 msgid "Oct"
 msgstr "Okt."
@@ -5762,6 +5873,9 @@ msgstr "Partita"
 msgid "Parts"
 msgstr ""
 
+msgid "Party"
+msgstr "Party"
+
 msgid "Passacaglia"
 msgstr "Passacaglia"
 
@@ -5872,6 +5986,9 @@ msgstr "Physischer Ausgang nicht gemeldet"
 
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "Wähle ein Theme oder behalte System, um deinem Desktop zu folgen, wähle deine Sprache und drücke :, um die Befehlszeile zu öffnen."
+
+msgid "Pick at least one tag for the list."
+msgstr "Wähle mindestens einen Tag für die Liste."
 
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "Wählt jeden nächsten Song nah am vorigen: ein gemeinsames Genre, ein nahes Jahr, ähnliches Tempo und ähnliche Lautheit, und nie zweimal hintereinander derselbe Künstler. Es beginnt, sobald die Bibliothek zum ersten Mal gelesen wurde. Wiedergabe eines Albums oder einer Playlist behält ihre Reihenfolge."
@@ -6584,6 +6701,9 @@ msgstr "Neu generieren"
 msgid "Reinstall"
 msgstr ""
 
+msgid "Relaxed"
+msgstr "Entspannt"
+
 msgid "Release"
 msgstr "Veröffentlichung"
 
@@ -6928,6 +7048,9 @@ msgstr "Diagnose prüfen"
 msgid "Review proposal"
 msgstr ""
 
+msgid "Review suggestions"
+msgstr "Vorschläge prüfen"
+
 msgid "Review the current proposal before applying it."
 msgstr ""
 
@@ -7027,8 +7150,14 @@ msgstr ""
 msgid "Save as an image"
 msgstr "Als Bild speichern"
 
+msgid "Save as occasion list"
+msgstr "Als Anlass-Liste speichern"
+
 msgid "Save as playlist"
 msgstr "Als Playlist speichern"
+
+msgid "Save as playlist…"
+msgstr "Als Playlist speichern …"
 
 msgid "Save as…"
 msgstr "Speichern unter…"
@@ -7062,6 +7191,9 @@ msgstr "Speichern in"
 
 msgid "Saved"
 msgstr "Gespeichert"
+
+msgid "Saved as “{}”"
+msgstr "Gespeichert als „{}“"
 
 msgid "Saved device selection"
 msgstr ""
@@ -7413,6 +7545,9 @@ msgstr "Einstellung ändern"
 msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
 msgstr "Legt die generelle helle oder dunkle Polarität fest. Betrifft abgeleitete Schattierungen, Ränder und Overlays."
 
+msgid "Set up Mood"
+msgstr "Mood einrichten"
+
 msgid "Set up beets in Settings to look up metadata."
 msgstr ""
 
@@ -7472,6 +7607,9 @@ msgstr "Zeigt jeden Playlist-Ordner in der gewählten Farbe an."
 
 msgid "Show imported albums and tracks"
 msgstr "Importierte Alben und Titel anzeigen"
+
+msgid "Show in Library"
+msgstr "In der Mediathek anzeigen"
 
 msgid "Show in folder"
 msgstr "Im Ordner anzeigen"
@@ -7721,6 +7859,12 @@ msgstr "Liederzyklus"
 msgid "Songs"
 msgstr "Titel"
 
+msgid "Sounds like the tracks you gave it"
+msgstr "Klingt wie die Titel, denen du ihn gegeben hast"
+
+msgid "Sounds like your {}"
+msgstr "Klingt wie deine „{}“"
+
 msgid "Soundtracks"
 msgstr "Soundtracks"
 
@@ -7895,6 +8039,9 @@ msgstr "Studio 24/48"
 msgid "Stumbling"
 msgstr "Instabil"
 
+msgid "Style"
+msgstr "Stil"
+
 msgid "Subgenres"
 msgstr ""
 
@@ -7912,6 +8059,12 @@ msgstr "Abonnements"
 
 msgid "Success"
 msgstr "Erfolg"
+
+msgid "Suggested by Mood"
+msgstr "Von Mood vorgeschlagen"
+
+msgid "Suggestions"
+msgstr "Vorschläge"
 
 msgid "Suite"
 msgstr "Suite"
@@ -7989,6 +8142,20 @@ msgstr "TEXT"
 msgid "Tabs"
 msgstr "Tabs"
 
+msgid "Tag"
+msgstr "Tag"
+
+msgid "Tag {} checked"
+msgid_plural "Tag {} checked"
+msgstr[0] "{} markierten Titel taggen"
+msgstr[1] "{} markierte Titel taggen"
+
+msgid "Tags"
+msgstr "Tags"
+
+msgid "Tags exported"
+msgstr "Tags exportiert"
+
 msgid "Tags, separated by commas"
 msgstr "Tags, durch Kommas getrennt"
 
@@ -8000,6 +8167,9 @@ msgstr "Herausnehmen"
 
 msgid "Take the card from the sound server"
 msgstr "Die Karte vom Soundserver übernehmen"
+
+msgid "Take {} off"
+msgstr "{} entfernen"
 
 msgid "Target"
 msgstr "Modul"
@@ -8042,6 +8212,9 @@ msgstr ""
 
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "Diese Datei ist kein JPEG-, PNG- oder WebP-Bild"
+
+msgid "That file is not a tags file."
+msgstr "Diese Datei ist keine Tag-Datei."
 
 msgid "That saved query no longer exists."
 msgstr "Diese gespeicherte Abfrage existiert nicht mehr."
@@ -8507,6 +8680,9 @@ msgstr "Der Bericht konnte nicht geschrieben werden."
 
 msgid "The result has not been saved. Review the error before leaving."
 msgstr "Das Ergebnis wurde nicht gespeichert. Prüfen Sie den Fehler vor dem Schließen."
+
+msgid "The same recording, tagged elsewhere"
+msgstr "Dieselbe Aufnahme, anderswo getaggt"
 
 msgid "The same rule as ListenBrainz: half of a track, or four minutes."
 msgstr "Dieselbe Regel wie bei ListenBrainz: die Hälfte eines Titels oder vier Minuten."
@@ -9200,6 +9376,9 @@ msgstr "Titel"
 msgid "Tracks ({})"
 msgstr "Titel ({})"
 
+msgid "Tracks with"
+msgstr "Titel mit"
+
 msgid "Tracks you play will appear here"
 msgstr "Titel, die du abspielst, erscheinen hier"
 
@@ -9250,6 +9429,9 @@ msgstr "Tunnel Flow"
 
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "Schalte Einträge ein oder aus und ändere ihre Reihenfolge. Mindestens einer bleibt eingeschaltet."
+
+msgid "Turn on Mood"
+msgstr "Mood einschalten"
 
 msgid "Turn the network on to change a server's playlist."
 msgstr "Schalte das Netzwerk ein, um eine Playlist eines Servers zu ändern."
@@ -9452,6 +9634,9 @@ msgstr "Aktualisiert {}"
 msgid "Updates"
 msgstr "Updates"
 
+msgid "Updates itself from your tags."
+msgstr "Aktualisiert sich automatisch anhand deiner Tags."
+
 msgid "Updates keep your library, settings and plugins. One previous version is kept beside the new one."
 msgstr "Updates behalten deine Bibliothek, Einstellungen und Plugins. Eine vorherige Version bleibt neben der neuen erhalten."
 
@@ -9565,6 +9750,12 @@ msgstr "Version: {}"
 
 msgid "View"
 msgstr "Ansehen"
+
+msgid "View all {}"
+msgstr "Alle anzeigen ({})"
+
+msgid "View all {} · {} not shown"
+msgstr "Alle anzeigen ({}) · {} nicht angezeigt"
 
 msgid "View cover"
 msgstr "Cover ansehen"
@@ -10021,6 +10212,9 @@ msgstr ""
 msgid "a year or a rating is a number"
 msgstr "ein Jahr oder eine Bewertung ist eine Zahl"
 
+msgid "about"
+msgstr "etwa"
+
 msgid "add a command you trigger"
 msgstr "einen Befehl hinzufügen, den du auslöst"
 
@@ -10032,6 +10226,9 @@ msgstr "Aggregat"
 
 msgid "all"
 msgstr "allen"
+
+msgid "all of"
+msgstr "alle von"
 
 msgid "almost nothing in the queue has an analysed tempo"
 msgstr "fast kein Titel in der Warteschlange hat ein analysiertes Tempo"
@@ -10053,6 +10250,15 @@ msgstr "ein anderes Programm nutzt „{}“; schließe es oder schalte Bit-perfe
 
 msgid "any"
 msgstr "mindestens einer"
+
+msgid "any length"
+msgstr "beliebige Länge"
+
+msgid "any of"
+msgstr "irgendeiner von"
+
+msgid "any per artist"
+msgstr "beliebig viele pro Künstler"
 
 msgid "at least"
 msgstr "mindestens"
@@ -10095,6 +10301,9 @@ msgstr "bits nimmt ganze Zahlen wie 16 oder 24 oder einen Bereich mit der untere
 
 msgid "bring catalogue: search for and fetch music"
 msgstr "einen Katalog bereitstellen: Musik suchen und abrufen"
+
+msgid "but not"
+msgstr "aber nicht"
 
 msgid "by {}"
 msgstr "von {}"
@@ -10197,6 +10406,9 @@ msgstr "ab"
 
 msgid "from a file"
 msgstr "aus einer Datei"
+
+msgid "from its record"
+msgstr "über sein Album"
 
 msgid "giving every track a number that is never used again"
 msgstr "jeder Titel erhält eine Nummer, die nie wieder vergeben wird"
@@ -10415,6 +10627,9 @@ msgstr "keine der Adressen dieses Servers antwortet von hier aus"
 
 msgid "not supported: {}"
 msgstr "nicht unterstützt: {}"
+
+msgid "nothing carries those tags yet"
+msgstr "noch hat nichts diese Tags"
 
 msgid "nothing matched"
 msgstr "nichts passte"
@@ -11363,6 +11578,9 @@ msgstr "{1}.–{2}. {3} {4}"
 msgid "{} (split)"
 msgstr "{} (geteilt)"
 
+msgid "{} ({})"
+msgstr "{} ({})"
+
 msgid "{} / {} artists"
 msgstr "{} / {} Künstler"
 
@@ -11533,11 +11751,19 @@ msgid_plural "{} genres"
 msgstr[0] "{} Genre"
 msgstr[1] "{} Genres"
 
+msgid "{} h {} min"
+msgstr "{} Std. {} Min."
+
 msgid "{} has no place for \"{}\""
 msgstr "{} hat keinen Platz für „{}“"
 
 msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
 msgstr "{} muss https sein (oder ein Loopback): Wer zur Erteilung der Berechtigung über http geschickt wird, lässt seine Sitzung ungeschützt unterwegs"
+
+msgid "{} hour"
+msgid_plural "{} hours"
+msgstr[0] "{} Stunde"
+msgstr[1] "{} Stunden"
 
 msgid "{} hr"
 msgid_plural "{} hrs"
@@ -11609,6 +11835,9 @@ msgid_plural "{} listens waiting to be sent"
 msgstr[0] "{} Wiedergabe wartet auf das Senden"
 msgstr[1] "{} Wiedergaben warten auf das Senden"
 
+msgid "{} match · the list holds {}, {}"
+msgstr "{} Treffer · die Liste enthält {}, {}"
+
 msgid "{} min"
 msgstr "{} Min."
 
@@ -11622,6 +11851,9 @@ msgstr[1] "{} Monaten"
 
 msgid "{} more"
 msgstr "{} weitere"
+
+msgid "{} more not shown"
+msgstr "{} weitere nicht angezeigt"
 
 msgid "{} more playlist..."
 msgid_plural "{} more playlists..."
@@ -11688,6 +11920,11 @@ msgid "{} part"
 msgid_plural "{} parts"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} per artist"
+msgid_plural "{} per artist"
+msgstr[0] "{} pro Künstler"
+msgstr[1] "{} pro Künstler"
 
 msgid "{} play"
 msgid_plural "{} plays"
@@ -11767,6 +12004,9 @@ msgstr[1] "{} Sterne"
 
 msgid "{} still loading · counts may grow"
 msgstr "{} lädt noch · Anzahl kann steigen"
+
+msgid "{} tags read, {} not found here"
+msgstr "{} Tags gelesen, {} hier nicht gefunden"
 
 msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "{} kopieren · {} aktualisieren · {} entfernen · {} bereits vorhanden"
@@ -11866,14 +12106,23 @@ msgstr "{} · {} Hz · {} · {} Kanäle"
 msgid "{} · {} Hz · {}/{} bits · {} channels"
 msgstr "{} · {} Hz · {}/{} Bit · {} Kanäle"
 
+msgid "{}, on another copy"
+msgstr "{}, auf einer anderen Kopie"
+
 msgid "{}-bit / {}"
 msgstr "{}-Bit / {}"
 
 msgid "{}s"
 msgstr "{}er"
 
+msgid "· at most"
+msgstr "· höchstens"
+
 msgid "Étude"
 msgstr "Etüde"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "„{}“ hat Änderungen, die nicht gespeichert wurden. Beim Öffnen dieses Albums gehen sie verloren."
+
+msgid "“{}” saved"
+msgstr "„{}“ gespeichert"

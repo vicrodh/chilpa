@@ -334,6 +334,9 @@ msgstr "サーバーを追加"
 msgid "Add a storage profile"
 msgstr ""
 
+msgid "Add a tag"
+msgstr "タグを追加"
+
 msgid "Add all to playlist…"
 msgstr "すべてをプレイリストに追加…"
 
@@ -373,6 +376,9 @@ msgstr "サーバーを追加"
 msgid "Add storage"
 msgstr ""
 
+msgid "Add tag"
+msgstr "タグを追加"
+
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "音楽を保存しているフォルダーを追加してください。Chilpaはタグとカバーを読み取り、そこからライブラリを作ります。"
 
@@ -399,6 +405,9 @@ msgstr "トラックメニューからこのキューにトラックを追加し
 
 msgid "Add values"
 msgstr "値を追加"
+
+msgid "Add {}"
+msgstr "{}を追加"
 
 msgid "Added"
 msgstr "追加日"
@@ -706,6 +715,9 @@ msgstr ""
 
 msgid "Another device profile update is still running."
 msgstr ""
+
+msgid "Another tag already has that name."
+msgstr "その名前のタグはすでにあります。"
 
 msgid "Any of these"
 msgstr "いずれかに一致"
@@ -1509,6 +1521,9 @@ msgstr "Chilpaは元の音声を受信機に送信します。"
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
 msgstr "Chilpaはデバイスを各トラックのレートに設定します。排他モードがオンの間は、トラックの再生中デバイスがChilpaだけのものになり、Mac上のほかのものは使えません。共有するには排他モードをオフにしてください。Macはほかの再生音もミックスします。"
 
+msgid "Chilpa tags"
+msgstr "Chilpa のタグ"
+
 msgid "Chilpa will make smaller covers and backgrounds again when needed."
 msgstr "必要になったとき、Chilpaは小さいカバーと背景をもう一度作成します。"
 
@@ -1890,6 +1905,9 @@ msgstr "アプリを閉じるとスキャンは停止します。再度開いた
 msgid "Closing the window keeps Chilpa playing in the tray instead of quitting."
 msgstr "ウィンドウを閉じても、終了せずにChilpaがトレイで再生を続けます。"
 
+msgid "Cloud"
+msgstr "タグクラウド"
+
 msgid "Codec"
 msgstr "コーデック"
 
@@ -1907,6 +1925,9 @@ msgstr "サイドバーを折りたたむ"
 
 msgid "Color"
 msgstr "カラー"
+
+msgid "Color by group"
+msgstr "グループで色分け"
 
 msgid "Color group"
 msgstr ""
@@ -2208,11 +2229,17 @@ msgstr "グラフィックEQを作成"
 msgid "Create issue"
 msgstr "問題を報告"
 
+msgid "Create list"
+msgstr "リストを作成"
+
 msgid "Create playlist"
 msgstr "プレイリストを作成"
 
 msgid "Create playlists"
 msgstr "プレイリストを作成"
+
+msgid "Create “{}”"
+msgstr "「{}」を作成"
 
 msgid "Credits"
 msgstr "クレジット"
@@ -2832,8 +2859,17 @@ msgstr "メタデータを編集"
 msgid "Edit metadata…"
 msgstr "メタデータを編集…"
 
+msgid "Edit occasion list"
+msgstr "シーン別リストを編集"
+
 msgid "Edit playlist"
 msgstr "プレイリストを編集"
+
+msgid "Edit tags…"
+msgstr "タグを編集…"
+
+msgid "Edit the list"
+msgstr "リストを編集"
 
 msgid "Edits are kept in a .chilpa.json file next to the music, or in Chilpa's own copy for records on a server. Your audio files are not touched."
 msgstr "編集内容は、音楽ファイルと同じ場所の .chilpa.json ファイルに保存されます。サーバーのアイテムはChilpa自身のコピーに保存されます。オーディオファイルには変更を加えません。"
@@ -3012,6 +3048,12 @@ msgstr "データのみエクスポート…"
 msgid "Export playlist"
 msgstr "プレイリストをエクスポート"
 
+msgid "Export tags"
+msgstr "タグを書き出す"
+
+msgid "Export tags…"
+msgstr "タグを書き出す…"
+
 msgid "Export…"
 msgstr "エクスポート…"
 
@@ -3135,6 +3177,9 @@ msgstr "検索"
 msgid "Find a preset or device"
 msgstr "プリセットまたはデバイスを検索"
 
+msgid "Find a tag"
+msgstr "タグを検索"
+
 msgid "Find covers"
 msgstr "カバーを探す"
 
@@ -3146,6 +3191,12 @@ msgstr ""
 
 msgid "Find music or saved selections…"
 msgstr "音楽や保存済みの選択を検索…"
+
+msgid "Find or add a tag"
+msgstr "タグを検索または追加"
+
+msgid "Find or add a tag…"
+msgstr "タグを検索または追加…"
 
 msgid "Find playlists"
 msgstr "プレイリストを探す"
@@ -3291,6 +3342,9 @@ msgstr "金"
 msgid "From"
 msgstr "開始"
 
+msgid "From Mood"
+msgstr "Mood から"
+
 msgid "From catalog"
 msgstr "カタログから"
 
@@ -3414,6 +3468,9 @@ msgstr "ジーグ"
 msgid "GitHub is limiting requests from this network. Try again later."
 msgstr "このネットワークからのリクエストはGitHubによって制限されています。後でもう一度お試しください。"
 
+msgid "Give the list a name."
+msgstr "リストに名前を付けてください。"
+
 msgid "Global offline folder"
 msgstr "共通のオフライン用フォルダー"
 
@@ -3509,6 +3566,9 @@ msgstr "半ページ下へ"
 
 msgid "Half page up"
 msgstr "半ページ上へ"
+
+msgid "Happy"
+msgstr "楽しい"
 
 msgid "Hardware"
 msgstr "ハードウェア"
@@ -3772,6 +3832,12 @@ msgstr "インポート完了"
 msgid "Import playlist"
 msgstr "プレイリストをインポート"
 
+msgid "Import tags"
+msgstr "タグを読み込む"
+
+msgid "Import tags…"
+msgstr "タグを読み込む…"
+
 msgid "Import to library"
 msgstr ""
 
@@ -3874,6 +3940,9 @@ msgstr "検査に合格しました"
 msgid "Install"
 msgstr "インストール"
 
+msgid "Install Mood"
+msgstr "Mood をインストール"
+
 msgid "Install and enable a playlist importer in Settings → Plugins."
 msgstr "設定 → プラグインで、プレイリストインポーターをインストールして有効にしてください。"
 
@@ -3900,6 +3969,9 @@ msgstr "ZIPからプラグインをインストール"
 
 msgid "Install the ALSA bridge so playback can reach PipeWire"
 msgstr "再生がPipeWireに届くようにALSAブリッジをインストール"
+
+msgid "Install the Mood plugin and its models, and Chilpa suggests moods for your tracks and tags that sound like the ones you use. It all runs on this computer."
+msgstr "Mood プラグインとそのモデルをインストールすると、Chilpa がトラックの雰囲気や、すでに使っているタグに近いタグを提案します。処理はすべてこのコンピューター上で行われます。"
 
 msgid "Install the PipeWire audio stack"
 msgstr "PipeWireオーディオスタックをインストール"
@@ -3933,6 +4005,9 @@ msgstr "編成"
 
 msgid "Integrations"
 msgstr "連携"
+
+msgid "Intense"
+msgstr "激しい"
 
 msgid "Inter ships with Chilpa and has every weight the design uses. Takes effect the next time Chilpa starts."
 msgstr "InterはChilpaに同梱されており、デザインで使うすべてのウェイトを備えています。次回Chilpaを起動したときに反映されます。"
@@ -4241,6 +4316,9 @@ msgstr "直近の実行"
 
 msgid "Leave a label out: a minus means not"
 msgstr "レーベルを除外：マイナスは「以外」"
+
+msgid "Leave a tag out"
+msgstr "タグを除外"
 
 msgid "Leave one empty for an open end. Both ends included."
 msgstr "片方を空にすると上限・下限なし。両端を含みます。"
@@ -4602,6 +4680,9 @@ msgstr "メディア情報"
 msgid "Medieval"
 msgstr "中世"
 
+msgid "Melancholic"
+msgstr "メランコリック"
+
 msgid "Member Of"
 msgstr "所属"
 
@@ -4634,6 +4715,9 @@ msgstr "マイクロ表示"
 
 msgid "Middle click opens a new tab"
 msgstr "中クリックで新しいタブを開く"
+
+msgid "Mine"
+msgstr "自分用"
 
 msgid "Mini player"
 msgstr "ミニプレーヤー"
@@ -4704,8 +4788,14 @@ msgstr "ムードの解析が停止しました: {}"
 msgid "Mood done"
 msgstr "ムード完了"
 
+msgid "Mood is installed but turned off. Turn it on to get mood suggestions."
+msgstr "Mood はインストール済みですが、オフになっています。オンにすると雰囲気の提案を受け取れます。"
+
 msgid "Mood is off. Enable it in Mood models."
 msgstr "ムードはオフです。ムードモデルで有効にしてください。"
+
+msgid "Mood is on. Download its models and analyze your library to get suggestions."
+msgstr "Mood はオンです。モデルをダウンロードしてライブラリを分析すると、提案を受け取れます。"
 
 msgid "Mood models"
 msgstr "ムードモデル"
@@ -4940,6 +5030,12 @@ msgstr "新規フォルダー"
 
 msgid "New in {}"
 msgstr "{} の新機能"
+
+msgid "New list"
+msgstr "新規リスト"
+
+msgid "New occasion list"
+msgstr "新規シーン別リスト"
 
 msgid "New playlist"
 msgstr "新規プレイリスト"
@@ -5211,6 +5307,9 @@ msgstr "ソースなし"
 msgid "No stories for this artist"
 msgstr "このアーティストのストーリーはありません"
 
+msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
+msgstr "タグはまだありません。トラックまたはアルバムのメニューを開いて「タグ」を選ぶか、下の提案から選んでください。"
+
 msgid "No track playing"
 msgstr "再生中のトラックがありません"
 
@@ -5367,6 +5466,9 @@ msgstr "キューは空です。"
 msgid "Nothing saved yet."
 msgstr "まだ何も保存されていません。"
 
+msgid "Nothing to suggest right now."
+msgstr "今のところ提案はありません。"
+
 msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
 msgstr "ここで入力するものはありません。Plex アカウントにサインインできるブラウザが必要です。"
 
@@ -5405,6 +5507,15 @@ msgstr "OR の両側に条件が必要です"
 
 msgid "OTHER"
 msgstr "その他"
+
+msgid "Occasion"
+msgstr "シーン"
+
+msgid "Occasion lists"
+msgstr "シーン別リスト"
+
+msgid "Occasions"
+msgstr "シーン"
 
 msgid "Oct"
 msgstr "10月"
@@ -5757,6 +5868,9 @@ msgstr "パルティータ"
 msgid "Parts"
 msgstr ""
 
+msgid "Party"
+msgstr "パーティー"
+
 msgid "Passacaglia"
 msgstr "パッサカリア"
 
@@ -5867,6 +5981,9 @@ msgstr "物理出力の情報なし"
 
 msgid "Pick a theme, or keep System to follow your desktop, choose your language, and press : to open the command line."
 msgstr "テーマを選ぶか、「システム」のままにしてデスクトップに合わせます。言語を選び、: を押すとコマンドラインが開きます。"
+
+msgid "Pick at least one tag for the list."
+msgstr "リストにはタグを1つ以上選んでください。"
 
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "次の曲を直前の曲に近いものから選びます。共通のジャンル、近い年、似たテンポとラウドネスで、同じアーティストが2回続くことはありません。ライブラリを初めて読み込んだ後から有効になります。アルバムやプレイリストを再生した場合は元の順序のままです。"
@@ -6579,6 +6696,9 @@ msgstr "再生成"
 msgid "Reinstall"
 msgstr ""
 
+msgid "Relaxed"
+msgstr "リラックス"
+
 msgid "Release"
 msgstr "リリース"
 
@@ -6922,6 +7042,9 @@ msgstr "診断情報を確認"
 msgid "Review proposal"
 msgstr ""
 
+msgid "Review suggestions"
+msgstr "提案を確認"
+
 msgid "Review the current proposal before applying it."
 msgstr ""
 
@@ -7021,8 +7144,14 @@ msgstr ""
 msgid "Save as an image"
 msgstr "画像として保存"
 
+msgid "Save as occasion list"
+msgstr "シーン別リストとして保存"
+
 msgid "Save as playlist"
 msgstr "プレイリストとして保存"
+
+msgid "Save as playlist…"
+msgstr "プレイリストとして保存…"
 
 msgid "Save as…"
 msgstr "名前を付けて保存…"
@@ -7056,6 +7185,9 @@ msgstr "保存先"
 
 msgid "Saved"
 msgstr "保存済み"
+
+msgid "Saved as “{}”"
+msgstr "「{}」として保存しました"
 
 msgid "Saved device selection"
 msgstr ""
@@ -7406,6 +7538,9 @@ msgstr "設定を変更"
 msgid "Set the overall light or dark polarity. Affects derived shades, borders and overlays."
 msgstr "全体の明暗の極性を設定します。派生する陰影、境界線、オーバーレイに影響します。"
 
+msgid "Set up Mood"
+msgstr "Mood を設定"
+
 msgid "Set up beets in Settings to look up metadata."
 msgstr ""
 
@@ -7465,6 +7600,9 @@ msgstr "各プレイリストフォルダーを、選んだ色で表示します
 
 msgid "Show imported albums and tracks"
 msgstr "インポートしたアルバムとトラックを表示"
+
+msgid "Show in Library"
+msgstr "ライブラリで表示"
 
 msgid "Show in folder"
 msgstr "フォルダーで表示"
@@ -7713,6 +7851,12 @@ msgstr "歌曲集"
 msgid "Songs"
 msgstr "トラック"
 
+msgid "Sounds like the tracks you gave it"
+msgstr "このタグを付けたトラックに似ています"
+
+msgid "Sounds like your {}"
+msgstr "あなたの「{}」に似ています"
+
 msgid "Soundtracks"
 msgstr "サウンドトラック"
 
@@ -7887,6 +8031,9 @@ msgstr "Studio 24/48"
 msgid "Stumbling"
 msgstr "不安定"
 
+msgid "Style"
+msgstr "スタイル"
+
 msgid "Subgenres"
 msgstr ""
 
@@ -7904,6 +8051,12 @@ msgstr "購読"
 
 msgid "Success"
 msgstr "成功"
+
+msgid "Suggested by Mood"
+msgstr "Mood からの提案"
+
+msgid "Suggestions"
+msgstr "提案"
 
 msgid "Suite"
 msgstr "組曲"
@@ -7979,6 +8132,19 @@ msgstr "テキスト"
 msgid "Tabs"
 msgstr "タブ"
 
+msgid "Tag"
+msgstr "タグ"
+
+msgid "Tag {} checked"
+msgid_plural "Tag {} checked"
+msgstr[0] ""
+
+msgid "Tags"
+msgstr "タグ"
+
+msgid "Tags exported"
+msgstr "タグを書き出しました"
+
 msgid "Tags, separated by commas"
 msgstr "タグ（コンマ区切り）"
 
@@ -7990,6 +8156,9 @@ msgstr "外す"
 
 msgid "Take the card from the sound server"
 msgstr "サウンドサーバーからカードを取得します"
+
+msgid "Take {} off"
+msgstr "{}を外す"
 
 msgid "Target"
 msgstr "ターゲット"
@@ -8032,6 +8201,9 @@ msgstr ""
 
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "そのファイルはJPEG、PNG、WebPのいずれの画像でもありません"
+
+msgid "That file is not a tags file."
+msgstr "このファイルはタグのファイルではありません。"
 
 msgid "That saved query no longer exists."
 msgstr "この保存済みクエリはもう存在しません。"
@@ -8497,6 +8669,9 @@ msgstr "レポートを書き込めませんでした。"
 
 msgid "The result has not been saved. Review the error before leaving."
 msgstr "結果は保存されていません。終了する前にエラーを確認してください。"
+
+msgid "The same recording, tagged elsewhere"
+msgstr "同じ録音で、別のコピーにタグあり"
 
 msgid "The same rule as ListenBrainz: half of a track, or four minutes."
 msgstr "ListenBrainzと同じルールで、トラックの半分、または4分です。"
@@ -9189,6 +9364,9 @@ msgstr "トラック"
 msgid "Tracks ({})"
 msgstr "トラック（{}）"
 
+msgid "Tracks with"
+msgstr "次のタグが付いたトラック"
+
 msgid "Tracks you play will appear here"
 msgstr "再生したトラックがここに表示されます"
 
@@ -9239,6 +9417,9 @@ msgstr "Tunnel Flow"
 
 msgid "Turn entries on or off and change their order. At least one stays on."
 msgstr "項目のオン・オフと並べ替えができます。少なくとも1つはオンのままになります。"
+
+msgid "Turn on Mood"
+msgstr "Mood をオンにする"
 
 msgid "Turn the network on to change a server's playlist."
 msgstr "サーバーのプレイリストを変更するには、ネットワークをオンにしてください。"
@@ -9441,6 +9622,9 @@ msgstr "{}に更新"
 msgid "Updates"
 msgstr "アップデート"
 
+msgid "Updates itself from your tags."
+msgstr "タグに合わせて自動で更新されます。"
+
 msgid "Updates keep your library, settings and plugins. One previous version is kept beside the new one."
 msgstr "アップデートしてもライブラリ、設定、プラグインは保持されます。以前のバージョンが1つ、新しいものの隣に残ります。"
 
@@ -9554,6 +9738,12 @@ msgstr "バージョン: {}"
 
 msgid "View"
 msgstr "表示"
+
+msgid "View all {}"
+msgstr "すべて表示（{}）"
+
+msgid "View all {} · {} not shown"
+msgstr "すべて表示（{}）・{}件は非表示"
 
 msgid "View cover"
 msgstr "カバーを表示"
@@ -10009,6 +10199,9 @@ msgstr ""
 msgid "a year or a rating is a number"
 msgstr "年と評価は数値です"
 
+msgid "about"
+msgstr "約"
+
 msgid "add a command you trigger"
 msgstr "あなたが実行するコマンドを追加する"
 
@@ -10020,6 +10213,9 @@ msgstr "アグリゲート"
 
 msgid "all"
 msgstr "すべて"
+
+msgid "all of"
+msgstr "すべてを含む"
 
 msgid "almost nothing in the queue has an analysed tempo"
 msgstr "キュー内にテンポを解析済みのトラックがほとんどありません"
@@ -10041,6 +10237,15 @@ msgstr "別のプログラムが「{}」を使用しています。閉じるか�
 
 msgid "any"
 msgstr "いずれか"
+
+msgid "any length"
+msgstr "長さ指定なし"
+
+msgid "any of"
+msgstr "いずれかを含む"
+
+msgid "any per artist"
+msgstr "アーティストごとの上限なし"
 
 msgid "at least"
 msgstr "以上"
@@ -10083,6 +10288,9 @@ msgstr "bits には 16 や 24 のような整数、または下限を先に書�
 
 msgid "bring catalogue: search for and fetch music"
 msgstr "カタログを提供する: 音楽を検索して取得する"
+
+msgid "but not"
+msgstr "ただし除外"
 
 msgid "by {}"
 msgstr "{}による"
@@ -10185,6 +10393,9 @@ msgstr "以降"
 
 msgid "from a file"
 msgstr "ファイルから"
+
+msgid "from its record"
+msgstr "アルバムから"
 
 msgid "giving every track a number that is never used again"
 msgstr "各トラックに二度と使われない番号を割り当てています"
@@ -10402,6 +10613,9 @@ msgstr "そのサーバーのアドレスはここからどれも応答しませ
 
 msgid "not supported: {}"
 msgstr "サポートされていません: {}"
+
+msgid "nothing carries those tags yet"
+msgstr "これらのタグが付いたものはまだありません"
 
 msgid "nothing matched"
 msgstr "一致するものはありません"
@@ -11349,6 +11563,9 @@ msgstr "{4}年{3}{1}日–{2}日"
 msgid "{} (split)"
 msgstr "{}（分割）"
 
+msgid "{} ({})"
+msgstr "{}（{}）"
+
 msgid "{} / {} artists"
 msgstr "{} / {}アーティスト"
 
@@ -11500,11 +11717,18 @@ msgid "{} genre"
 msgid_plural "{} genres"
 msgstr[0] "{}ジャンル"
 
+msgid "{} h {} min"
+msgstr "{}時間{}分"
+
 msgid "{} has no place for \"{}\""
 msgstr "{}に「{}」の置き場所がありません"
 
 msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
 msgstr "{}はhttps（またはループバック）である必要があります。httpで誰かを権限付与に誘導すると、そのセッションが無防備になります"
+
+msgid "{} hour"
+msgid_plural "{} hours"
+msgstr[0] ""
 
 msgid "{} hr"
 msgid_plural "{} hrs"
@@ -11568,6 +11792,9 @@ msgid "{} listen waiting to be sent"
 msgid_plural "{} listens waiting to be sent"
 msgstr[0] "{}件の再生記録が送信待ちです"
 
+msgid "{} match · the list holds {}, {}"
+msgstr "{}件が一致・リストには{}、{}"
+
 msgid "{} min"
 msgstr "{}分"
 
@@ -11580,6 +11807,9 @@ msgstr[0] "{}か月"
 
 msgid "{} more"
 msgstr "他 {} 件"
+
+msgid "{} more not shown"
+msgstr "ほか{}件は非表示"
 
 msgid "{} more playlist..."
 msgid_plural "{} more playlists..."
@@ -11642,6 +11872,10 @@ msgstr "{} / {}トラックを並び順で対応付けました。リリース�
 
 msgid "{} part"
 msgid_plural "{} parts"
+msgstr[0] ""
+
+msgid "{} per artist"
+msgid_plural "{} per artist"
 msgstr[0] ""
 
 msgid "{} play"
@@ -11711,6 +11945,9 @@ msgstr[0] "{}つ星"
 
 msgid "{} still loading · counts may grow"
 msgstr "{} 読み込み中・件数は増える場合があります"
+
+msgid "{} tags read, {} not found here"
+msgstr "{}件のタグを読み込み、{}件はここに見つかりませんでした"
 
 msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "コピー {} · 更新 {} · 削除 {} · 配置済み {}"
@@ -11800,14 +12037,23 @@ msgstr "{} · {} Hz · {} · {}チャンネル"
 msgid "{} · {} Hz · {}/{} bits · {} channels"
 msgstr "{} · {} Hz · {}/{}ビット · {}チャンネル"
 
+msgid "{}, on another copy"
+msgstr "{}、別のコピー上"
+
 msgid "{}-bit / {}"
 msgstr "{}ビット / {}"
 
 msgid "{}s"
 msgstr "{}年代"
 
+msgid "· at most"
+msgstr "・最大"
+
 msgid "Étude"
 msgstr "練習曲"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "「{}」には保存されていない変更があります。このアルバムを開くと失われます。"
+
+msgid "“{}” saved"
+msgstr "「{}」を保存しました"
