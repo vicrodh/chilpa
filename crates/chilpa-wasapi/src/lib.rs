@@ -98,10 +98,11 @@ impl OutputBackend for Wasapi {
                     BackendOutput {
                         detail: device.detail(),
                         label: device.name,
-                        // Every output here is reached in exclusive mode,
-                        // which is what "direct" means on Windows. Whether a
-                        // given format opens is a different question, and
-                        // `caps` answers it by asking the driver.
+                        // Every output here can be reached in exclusive
+                        // mode, which is what "direct" means on Windows; the
+                        // verdict of a track says whether it was (shared is
+                        // never exact). Whether a given format opens is a
+                        // different question, and `caps` asks the driver.
                         bit_perfect: true,
                         id: device.id,
                     },

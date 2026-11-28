@@ -51,6 +51,8 @@ const OPEN_LIMIT: Duration = Duration::from_secs(5);
 const IDLE_WAIT_MS: u32 = 200;
 /// How often a stopped device's thread looks for music to start with.
 const STOPPED_WAIT_MS: u32 = 10;
+/// The longest closing waits for the device's thread before letting it go.
+const RELEASE_LIMIT: Duration = Duration::from_secs(1);
 
 /// What the writer and the device's thread share.
 struct Shared {
@@ -61,10 +63,10 @@ struct Shared {
     /// Frames Windows holds and has not played, as last read.
     padding: AtomicU64,
     paused: AtomicBool,
-    /// Throw away what is held, the ring and Windows' buffer both.
+    /// Throw away what Windows' buffer holds. Set and read under the ring's
+    /// lock, so new music written after a seek is never handed over before
+    /// the old is thrown away and then thrown away with it.
     flush: AtomicBool,
-    /// Leave: stop the device, let it go and end the thread.
-    leave: AtomicBool,
     /// Why the stream cannot go on, once it cannot.
     failed: Mutex<Option<SinkError>>,
 }
@@ -87,6 +89,10 @@ pub struct WasapiSink {
     stream: StreamFormat,
     shared: Arc<Shared>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// Tells this sink's current thread to leave. Each thread gets its own,
+    /// so one let go of after a timeout never comes back to feed the ring
+    /// beside its replacement.
+    leave: Arc<AtomicBool>,
     /// Whether the device was let go in a long pause.
     suspended: bool,
 }
@@ -112,10 +118,10 @@ impl WasapiSink {
             padding: AtomicU64::new(0),
             paused: AtomicBool::new(false),
             flush: AtomicBool::new(false),
-            leave: AtomicBool::new(false),
             failed: Mutex::new(None),
         });
-        let mut sink = WasapiSink { id: id.to_string(), stream, shared, thread: None, suspended: false };
+        let leave = Arc::new(AtomicBool::new(true));
+        let mut sink = WasapiSink { id: id.to_string(), stream, shared, thread: None, leave, suspended: false };
         sink.take()?;
         Ok(sink)
     }
@@ -124,13 +130,14 @@ impl WasapiSink {
     fn take(&mut self) -> Result<(), SinkError> {
         let (said, told) = mpsc::channel();
         let (id, stream, shared) = (self.id.clone(), self.stream, self.shared.clone());
-        shared.leave.store(false, Ordering::SeqCst);
         if let Ok(mut failed) = shared.failed.lock() {
             *failed = None;
         }
+        self.leave = Arc::new(AtomicBool::new(false));
+        let leave = self.leave.clone();
         let thread = std::thread::Builder::new()
             .name("chilpa-wasapi".into())
-            .spawn(move || render(&id, stream, &shared, &said))
+            .spawn(move || render(&id, stream, &shared, &leave, &said))
             .map_err(|e| SinkError::Backend(e.to_string()))?;
         match told.recv_timeout(OPEN_LIMIT) {
             Ok(Ok(())) => {
@@ -144,17 +151,28 @@ impl WasapiSink {
             Err(_) => {
                 // A device that does not answer is let go of, not waited on:
                 // the thread ends on its own once it gets anywhere.
-                self.shared.leave.store(true, Ordering::SeqCst);
+                self.leave.store(true, Ordering::SeqCst);
                 Err(SinkError::Timeout(OPEN_LIMIT))
             }
         }
     }
 
     /// Ends the device's thread, which stops the device and lets it go.
+    ///
+    /// The thread looks at its orders at least every 200 ms, so it is
+    /// normally gone well inside the limit. A driver stuck inside a call is
+    /// not waited on past it: closing never waits for the device to answer
+    /// (the contract of `close`), and the thread is let go to end on its own.
     fn release(&mut self) {
-        self.shared.leave.store(true, Ordering::SeqCst);
+        self.leave.store(true, Ordering::SeqCst);
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            let limit = Instant::now() + RELEASE_LIMIT;
+            while !thread.is_finished() && Instant::now() < limit {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            if thread.is_finished() {
+                let _ = thread.join();
+            }
         }
     }
 
@@ -189,10 +207,14 @@ impl AudioSink for WasapiSink {
     }
 
     fn flush(&mut self) -> Result<(), SinkError> {
+        // All under the ring's lock: the thread reads the order under it
+        // too, so it either hands over old music before this or throws away
+        // Windows' buffer before it hands over anything new.
         if let Ok(mut ring) = self.shared.ring.lock() {
             ring.clear();
+            self.shared.flush.store(true, Ordering::SeqCst);
+            self.shared.padding.store(0, Ordering::SeqCst);
         }
-        self.shared.flush.store(true, Ordering::SeqCst);
         Ok(())
     }
 
@@ -255,7 +277,10 @@ impl Drop for WasapiSink {
 /// What a failed call means for whoever plays: a device that went away is
 /// not a format it refused, and neither is the end of a track.
 fn error_of(what: &str, code: HRESULT) -> SinkError {
-    if code == AUDCLNT_E_DEVICE_INVALIDATED || code == AUDCLNT_E_SERVICE_NOT_RUNNING {
+    // ERROR_NOT_FOUND as an HRESULT: the endpoint is not there any more,
+    // whether finding it or activating it said so.
+    const NOT_FOUND: HRESULT = HRESULT(0x8007_0490_u32 as i32);
+    if code == AUDCLNT_E_DEVICE_INVALIDATED || code == AUDCLNT_E_SERVICE_NOT_RUNNING || code == NOT_FOUND {
         SinkError::DeviceLost
     } else if code == AUDCLNT_E_DEVICE_IN_USE || code == AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED {
         SinkError::Busy(chilpa_i18n::t("another program has this output to itself"))
@@ -332,7 +357,7 @@ impl Drop for Priority {
 
 /// The device's thread: opens the stream, says whether it opened, then feeds
 /// Windows from the ring until it is told to leave.
-fn render(id: &str, stream: StreamFormat, shared: &Shared, said: &mpsc::Sender<Result<(), SinkError>>) {
+fn render(id: &str, stream: StreamFormat, shared: &Shared, leave: &AtomicBool, said: &mpsc::Sender<Result<(), SinkError>>) {
     let opened = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     if opened.is_err() {
         let _ = said.send(Err(error_of("CoInitializeEx", opened)));
@@ -351,7 +376,7 @@ fn render(id: &str, stream: StreamFormat, shared: &Shared, said: &mpsc::Sender<R
         }
     };
     let _ = said.send(Ok(()));
-    if let Err(error) = feed(&stream_open, stream, shared) {
+    if let Err(error) = feed(&stream_open, stream, shared, leave) {
         shared.fail(error);
     }
     let _ = unsafe { stream_open.client.Stop() };
@@ -370,14 +395,7 @@ fn open_stream(id: &str, stream: StreamFormat) -> Result<Open, SinkError> {
     let enumerator: IMMDeviceEnumerator =
         unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.map_err(|e| error_of("MMDeviceEnumerator", e.code()))?;
     let wide: Vec<u16> = id.encode_utf16().chain(std::iter::once(0)).collect();
-    let device = unsafe { enumerator.GetDevice(PCWSTR(wide.as_ptr())) }.map_err(|e| {
-        if e.code().0 as u32 == 0x8007_0490 {
-            // ERROR_NOT_FOUND: the endpoint is not there any more.
-            SinkError::DeviceLost
-        } else {
-            error_of("GetDevice", e.code())
-        }
-    })?;
+    let device = unsafe { enumerator.GetDevice(PCWSTR(wide.as_ptr())) }.map_err(|e| error_of("GetDevice", e.code()))?;
     let client: IAudioClient = unsafe { device.Activate(CLSCTX_ALL, None) }.map_err(|e| error_of("Activate", e.code()))?;
     let format = wave_format(stream);
     let flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
@@ -391,29 +409,32 @@ fn open_stream(id: &str, stream: StreamFormat) -> Result<Open, SinkError> {
 }
 
 /// Hands Windows what the ring holds, as Windows makes room for it.
-fn feed(open: &Open, stream: StreamFormat, shared: &Shared) -> Result<(), SinkError> {
+fn feed(open: &Open, stream: StreamFormat, shared: &Shared, leave: &AtomicBool) -> Result<(), SinkError> {
     let frame_bytes = stream.frame_bytes().max(1);
     let mut running = false;
-    while !shared.leave.load(Ordering::SeqCst) {
+    while !leave.load(Ordering::SeqCst) {
         let paused = shared.paused.load(Ordering::SeqCst);
-        if shared.flush.swap(false, Ordering::SeqCst) {
-            // Reset only works on a stopped client; it is started again once
-            // something new is in it.
-            unsafe { open.client.Stop() }.map_err(|e| error_of("Stop", e.code()))?;
-            unsafe { open.client.Reset() }.map_err(|e| error_of("Reset", e.code()))?;
-            running = false;
-            shared.padding.store(0, Ordering::SeqCst);
-        }
         if paused && running {
             unsafe { open.client.Stop() }.map_err(|e| error_of("Stop", e.code()))?;
             running = false;
         }
-        let padding = unsafe { open.client.GetCurrentPadding() }.map_err(|e| error_of("GetCurrentPadding", e.code()))?;
-        shared.padding.store(u64::from(padding), Ordering::SeqCst);
-        if !paused {
-            let room = open.buffer.saturating_sub(padding) as usize;
-            let handed = {
-                let Ok(mut ring) = shared.ring.lock() else { return Err(SinkError::Closed) };
+        // One pass under the ring's lock: the flush order, what Windows
+        // holds, what it is handed, and what that leaves it holding. A writer
+        // that flushes and writes waits for the pass, so new music is never
+        // handed over and then thrown away by the flush meant for the old,
+        // and `held` never reads the ring without what just left it.
+        let padding = {
+            let Ok(mut ring) = shared.ring.lock() else { return Err(SinkError::Closed) };
+            if shared.flush.swap(false, Ordering::SeqCst) {
+                // Reset only works on a stopped client; it is started again
+                // once something new is in it.
+                unsafe { open.client.Stop() }.map_err(|e| error_of("Stop", e.code()))?;
+                unsafe { open.client.Reset() }.map_err(|e| error_of("Reset", e.code()))?;
+                running = false;
+            }
+            let mut padding = unsafe { open.client.GetCurrentPadding() }.map_err(|e| error_of("GetCurrentPadding", e.code()))?;
+            if !paused {
+                let room = open.buffer.saturating_sub(padding) as usize;
                 let frames = room.min(ring.len() / frame_bytes);
                 if frames > 0 {
                     let data = unsafe { open.render.GetBuffer(frames as u32) }.map_err(|e| error_of("GetBuffer", e.code()))?;
@@ -426,18 +447,18 @@ fn feed(open: &Open, stream: StreamFormat, shared: &Shared) -> Result<(), SinkEr
                         *slot = byte;
                     }
                     unsafe { open.render.ReleaseBuffer(frames as u32, 0) }.map_err(|e| error_of("ReleaseBuffer", e.code()))?;
-                }
-                frames
-            };
-            if handed > 0 {
-                shared.padding.store(u64::from(padding) + handed as u64, Ordering::SeqCst);
-                if !running {
-                    // Started only once something is in it: started empty,
-                    // the first period is heard as a dropout.
-                    unsafe { open.client.Start() }.map_err(|e| error_of("Start", e.code()))?;
-                    running = true;
+                    padding += frames as u32;
                 }
             }
+            shared.padding.store(u64::from(padding), Ordering::SeqCst);
+            padding
+        };
+        // Started once something is in Windows' buffer: started empty, the
+        // first period is heard as a dropout. A resume with the buffer still
+        // full from the pause starts it too, or nothing would ever make room.
+        if !paused && !running && padding > 0 {
+            unsafe { open.client.Start() }.map_err(|e| error_of("Start", e.code()))?;
+            running = true;
         }
         // The event says Windows took a period. A stopped device sends none,
         // so the first music and a resume are looked for every 10 ms; a
@@ -510,6 +531,60 @@ mod tests {
         let took = started.elapsed();
         assert!(took >= Duration::from_millis(700), "one second of audio played in {took:?}");
         sink.close().expect("the output closes");
+    }
+
+    /// Writes silence until the sink has taken `frames` frames, or fails.
+    fn write_silence(sink: &mut WasapiSink, frames: usize) -> Result<(), SinkError> {
+        let format = sink.format();
+        let silence = vec![0u8; frames * format.frame_bytes()];
+        let (mut offset, started) = (0, Instant::now());
+        while offset < silence.len() {
+            let taken = sink.write(&silence[offset..])?;
+            offset += taken * format.frame_bytes();
+            if taken == 0 {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            if started.elapsed() > Duration::from_secs(5) {
+                return Err(SinkError::Timeout(started.elapsed()));
+            }
+        }
+        Ok(())
+    }
+
+    /// A pause longer than the thread's idle wait, a resume, a seek while
+    /// playing and one while paused, and the stream still takes music: a
+    /// resume with Windows' buffer full used to leave the device stopped and
+    /// the track failed five seconds later. Silence, on a real output.
+    #[test]
+    #[ignore = "plays through a real output"]
+    fn a_pause_a_resume_and_seeks_keep_the_stream_taking_music() {
+        let id = std::env::var("CHILPA_WASAPI_TEST_DEVICE")
+            .ok()
+            .or_else(|| crate::read::default_output().ok().flatten())
+            .expect("an output to play through");
+        let format = StreamFormat::new(SampleFormat::S16, 48_000, 2);
+        let mut sink = WasapiSink::open(&id, format, false).expect("the output opens in shared mode");
+        write_silence(&mut sink, 24_000).expect("half a second is taken");
+        sink.set_paused(true).unwrap();
+        std::thread::sleep(Duration::from_millis(600));
+        sink.set_paused(false).unwrap();
+        write_silence(&mut sink, 24_000).expect("music is taken after a resume");
+        sink.flush().unwrap();
+        write_silence(&mut sink, 12_000).expect("music is taken after a seek");
+        sink.set_paused(true).unwrap();
+        sink.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        sink.set_paused(false).unwrap();
+        write_silence(&mut sink, 12_000).expect("music is taken after a seek while paused");
+        sink.drain(&|| false).expect("the queue plays out");
+        assert_eq!(sink.held(), 0, "everything written was played");
+        sink.suspend().unwrap();
+        sink.wake().expect("the output is had back after a long pause");
+        write_silence(&mut sink, 12_000).expect("music is taken after waking");
+        sink.drain(&|| false).expect("the queue plays out");
+        let closing = Instant::now();
+        sink.close().unwrap();
+        assert!(closing.elapsed() < Duration::from_millis(1_100), "closing waited {:?}", closing.elapsed());
     }
 
     #[test]
