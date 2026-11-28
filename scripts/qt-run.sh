@@ -166,12 +166,15 @@ if [[ "${profile}" == release ]]; then
   install -m 0755 "${binary}" "${artifact}"
   # A Windows binary links Qt dynamically: windeployqt copies the Qt
   # libraries, plugins and QML modules it imports next to it, so the folder
-  # runs on its own. The QML is read from the crates to find the imports.
+  # runs on its own. The imports are read from each crate's qml folder and
+  # not from its tests, which would bring the test library along.
   if [[ "${is_windows}" == 1 ]]; then
     command -v windeployqt >/dev/null 2>&1 || die "windeployqt is not on PATH (Qt's bin directory)"
     say "deploying Qt next to the binary"
+    qml_dirs=()
+    for dir in "${repo_root}"/crates/*/qml; do qml_dirs+=(--qmldir "${dir}"); done
     windeployqt --release --no-translations --no-compiler-runtime \
-      --qmldir "${repo_root}/crates" "${artifact}" > "${artifact_dir}/windeployqt.log" 2>&1 ||
+      "${qml_dirs[@]}" "${artifact}" > "${artifact_dir}/windeployqt.log" 2>&1 ||
       die "windeployqt failed; see ${artifact_dir}/windeployqt.log"
   fi
   [[ -x "${sign_in}" ]] && install -m 0755 "${sign_in}" "${artifact_dir}/chilpa-web-sign-in"
