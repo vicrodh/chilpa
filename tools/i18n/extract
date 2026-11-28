@@ -54,7 +54,7 @@ def found():
     out = {}
     files = sorted(ROOT.glob("crates/**/*.rs")) + sorted(ROOT.glob("crates/**/*.qml"))
     for f in files:
-        if "/target/" in str(f):
+        if "/target/" in f.as_posix():
             continue
         src = f.read_text()
         for rx in TWO:
@@ -168,7 +168,8 @@ def write_po(path, header, wanted, old):
             for i in range(forms):
                 said = previous[i] if i < len(previous) else ""
                 out.append(f'msgstr[{i}] "{escape(said)}"')
-    path.write_text("\n".join(out) + "\n")
+    # LF on every platform: Windows would otherwise write CRLF.
+    path.write_text("\n".join(out) + "\n", newline="\n")
 
 
 # A QML property whose value the user reads. A bare literal here is a string
@@ -191,7 +192,7 @@ def bare_strings():
     for f in sorted(ROOT.glob("crates/**/*.qml")):
         # The Gallery is read by whoever builds the window, not by whoever
         # uses it: its labels are English and are not translated.
-        if "/qml/Gallery/" in str(f):
+        if "/qml/Gallery/" in f.as_posix():
             continue
         for m in SHOWN.finditer(f.read_text()):
             said = unescape(m.group(1))
