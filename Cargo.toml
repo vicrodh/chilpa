@@ -34,6 +34,8 @@ members = [
     "crates/chilpa-jack",
     "crates/chilpa-coreaudio",
     "crates/chilpa-appkit",
+    "crates/chilpa-asio",
+    "crates/chilpa-asio-host",
     "crates/chilpa-wasapi",
     "crates/chilpa-winshell",
     "crates/chilpa-core",
@@ -104,6 +106,8 @@ chilpa-pulse = { path = "crates/chilpa-pulse" }
 chilpa-jack = { path = "crates/chilpa-jack" }
 chilpa-coreaudio = { path = "crates/chilpa-coreaudio" }
 chilpa-appkit = { path = "crates/chilpa-appkit" }
+chilpa-asio = { path = "crates/chilpa-asio" }
+chilpa-asio-host = { path = "crates/chilpa-asio-host" }
 chilpa-wasapi = { path = "crates/chilpa-wasapi" }
 chilpa-winshell = { path = "crates/chilpa-winshell" }
 chilpa-core = { path = "crates/chilpa-core" }
