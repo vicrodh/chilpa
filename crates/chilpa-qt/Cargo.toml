@@ -29,6 +29,7 @@ chilpa-qt-wizard.workspace = true
 chilpa-qt-artwork.workspace = true
 chilpa-qt-about.workspace = true
 chilpa-qt-stats.workspace = true
+chilpa-qt-tags.workspace = true
 chilpa-qt-folders.workspace = true
 chilpa-qt-gallery.workspace = true
 chilpa-qt-lyrics.workspace = true

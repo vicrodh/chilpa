@@ -37,6 +37,13 @@ Menu {
         branchIndex = index
         branch.open()
     }
+    // The open branch shows `children` from now on: a toggle that keeps the
+    // pair open reads its new state.
+    function refreshBranch(children) {
+        if (branchIndex < 0 || !entries[branchIndex]) return
+        entries[branchIndex].children = children
+        branch.entries = children
+    }
     onEntryHovered: (index, top) => { if (entries[index].submenu) showBranch(index, top);else {branchIndex=-1;branch.close()} }
     onSubmenu: (index, top) => showBranch(index, top - y)
     onChosen: (index) => actionChosen(entries[index])
