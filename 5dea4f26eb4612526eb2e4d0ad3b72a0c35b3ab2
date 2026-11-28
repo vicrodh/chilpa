@@ -1,0 +1,3 @@
+review: astra (Codex gpt-6-astra) on the conflict resolution, /mnt/build/artifacts/chilpa/shield-reviews-20261127/merge-5dea4f26-astra.md, safe
+review: sol (Codex gpt-5.6-sol) on the conflict resolution, /mnt/build/artifacts/chilpa/shield-reviews-20261127/merge-5dea4f26-sol.md, not safe (a vacuous fallback test, a stale stream contract comment); closed by c7a4d831, safe there
+smoke: owner 2026-11-27 in chat, after this round's release binaries, the last one /mnt/build/artifacts/chilpa/20261127-af656ae96/chilpa-qt (sha256 6894d2b195ccb05d710b3f357ca8896599ea949631270fca7490d44c6cb0ecdb, tree of af656ae9), which holds the default output fallback and the merge resolution: "smoke green de todo". Which outputs and formats were played was not stated.
