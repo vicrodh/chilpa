@@ -310,6 +310,17 @@ pub fn cases(id: &str) -> windows::core::Result<Vec<chilpa_audio::format::Stream
     Ok(cases)
 }
 
+/// What shared mode takes: any of the rates and words Chilpa asks for,
+/// which Windows converts to its mixer. Assumed, not measured.
+pub fn shared_caps() -> DeviceCaps {
+    DeviceCaps {
+        sample_rates: RATES.to_vec(),
+        formats: WIDTHS.iter().map(|(format, _, _)| *format).collect(),
+        channels: vec![2],
+        probed: false,
+    }
+}
+
 pub fn caps(id: &str) -> windows::core::Result<DeviceCaps> {
     let cases = cases(id)?;
     let mut sample_rates = Vec::new(); let mut formats = Vec::new();

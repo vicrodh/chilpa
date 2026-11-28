@@ -1,0 +1,520 @@
+//! Playing through a Windows endpoint.
+//!
+//! One thread owns every COM object of a stream, as QBZ's render thread does
+//! (`qbz-audio/src/wasapi_direct.rs`): the interfaces are not `Send`, the
+//! sink has to be, and the thread that waits on the device's event is the
+//! one that should hold it. The writer and that thread meet in a ring of
+//! bytes with a limit, so a write takes what fits and says how much, and
+//! the player waits when the ring is full instead of anything blocking on
+//! the device.
+//!
+//! Shared mode only, for now. The stream is opened at the track's own format
+//! with `AUTOCONVERTPCM`: Windows converts it to the mixer's rate and
+//! format, which is the conversion shared mode means and the reason it is
+//! never called bit-perfect. Chilpa hands over integers as they are and no
+//! integer passes through a float on this side.
+//!
+//! What QBZ learned that applies here: every wait has a limit (an event
+//! timeout of 8 periods or 200 ms, never 2: that gave 10 % false timeouts),
+//! the device is started only once something is in it, `Stop` is not
+//! leaving, and a client that failed is never initialized again.
+
+use chilpa_audio::format::{SampleFormat, StreamFormat};
+use chilpa_audio::sink::{AudioSink, SinkError};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::{Duration, Instant};
+use windows::core::{HRESULT, PCWSTR};
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Media::Audio::{
+    IAudioClient, IAudioRenderClient, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_E_DEVICE_INVALIDATED,
+    AUDCLNT_E_DEVICE_IN_USE, AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED, AUDCLNT_E_SERVICE_NOT_RUNNING,
+    AUDCLNT_E_UNSUPPORTED_FORMAT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
+    AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
+    WAVEFORMATEXTENSIBLE_0,
+};
+use windows::Win32::Media::KernelStreaming::{KSDATAFORMAT_SUBTYPE_PCM, WAVE_FORMAT_EXTENSIBLE};
+use windows::Win32::Media::Multimedia::KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED};
+use windows::Win32::System::Threading::{
+    AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW, CreateEventW, WaitForSingleObject,
+};
+
+/// The buffer asked of Windows in shared mode: 100 ms, in its 100 ns units.
+/// The mixer runs on its own period whatever this says; this is how much
+/// may sit queued in front of it.
+const SHARED_BUFFER_HNS: i64 = 1_000_000;
+/// How long `open` waits for the thread to say whether the device opened.
+const OPEN_LIMIT: Duration = Duration::from_secs(5);
+/// The longest the thread sleeps without looking at its orders.
+const IDLE_WAIT_MS: u32 = 200;
+/// How often a stopped device's thread looks for music to start with.
+const STOPPED_WAIT_MS: u32 = 10;
+
+/// What the writer and the device's thread share.
+struct Shared {
+    /// Bytes written and not yet handed to Windows, whole frames only.
+    ring: Mutex<VecDeque<u8>>,
+    /// The most the ring holds, in bytes: a quarter of a second.
+    room: usize,
+    /// Frames Windows holds and has not played, as last read.
+    padding: AtomicU64,
+    paused: AtomicBool,
+    /// Throw away what is held, the ring and Windows' buffer both.
+    flush: AtomicBool,
+    /// Leave: stop the device, let it go and end the thread.
+    leave: AtomicBool,
+    /// Why the stream cannot go on, once it cannot.
+    failed: Mutex<Option<SinkError>>,
+}
+
+impl Shared {
+    fn fail(&self, error: SinkError) {
+        if let Ok(mut failed) = self.failed.lock() {
+            failed.get_or_insert(error);
+        }
+    }
+
+    fn failure(&self) -> Option<SinkError> {
+        self.failed.lock().ok().and_then(|f| f.clone())
+    }
+}
+
+/// A stream to a Windows endpoint.
+pub struct WasapiSink {
+    id: String,
+    stream: StreamFormat,
+    shared: Arc<Shared>,
+    thread: Option<std::thread::JoinHandle<()>>,
+    /// Whether the device was let go in a long pause.
+    suspended: bool,
+}
+
+impl WasapiSink {
+    /// Opens that endpoint for that format, in shared mode.
+    pub fn open(id: &str, stream: StreamFormat, exclusive: bool) -> Result<Self, SinkError> {
+        if exclusive {
+            // Declared debt, until exclusive mode is written against the
+            // device: never a shared stream under the name of an exclusive
+            // one.
+            return Err(SinkError::Unsupported(chilpa_i18n::t(
+                "exclusive mode is not ready on Windows yet; turn it off to play through Windows' mixer",
+            )));
+        }
+        if stream.sample_format.is_dsd() {
+            return Err(SinkError::Unsupported(chilpa_i18n::t("Windows' outputs take PCM, not native DSD")));
+        }
+        let frames = (stream.sample_rate_hz as usize / 4).max(4_096);
+        let shared = Arc::new(Shared {
+            ring: Mutex::new(VecDeque::with_capacity(frames * stream.frame_bytes())),
+            room: frames * stream.frame_bytes(),
+            padding: AtomicU64::new(0),
+            paused: AtomicBool::new(false),
+            flush: AtomicBool::new(false),
+            leave: AtomicBool::new(false),
+            failed: Mutex::new(None),
+        });
+        let mut sink = WasapiSink { id: id.to_string(), stream, shared, thread: None, suspended: false };
+        sink.take()?;
+        Ok(sink)
+    }
+
+    /// Starts the device's thread and waits for it to say the device opened.
+    fn take(&mut self) -> Result<(), SinkError> {
+        let (said, told) = mpsc::channel();
+        let (id, stream, shared) = (self.id.clone(), self.stream, self.shared.clone());
+        shared.leave.store(false, Ordering::SeqCst);
+        if let Ok(mut failed) = shared.failed.lock() {
+            *failed = None;
+        }
+        let thread = std::thread::Builder::new()
+            .name("chilpa-wasapi".into())
+            .spawn(move || render(&id, stream, &shared, &said))
+            .map_err(|e| SinkError::Backend(e.to_string()))?;
+        match told.recv_timeout(OPEN_LIMIT) {
+            Ok(Ok(())) => {
+                self.thread = Some(thread);
+                Ok(())
+            }
+            Ok(Err(error)) => {
+                let _ = thread.join();
+                Err(error)
+            }
+            Err(_) => {
+                // A device that does not answer is let go of, not waited on:
+                // the thread ends on its own once it gets anywhere.
+                self.shared.leave.store(true, Ordering::SeqCst);
+                Err(SinkError::Timeout(OPEN_LIMIT))
+            }
+        }
+    }
+
+    /// Ends the device's thread, which stops the device and lets it go.
+    fn release(&mut self) {
+        self.shared.leave.store(true, Ordering::SeqCst);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+
+    fn frame_bytes(&self) -> usize {
+        self.stream.frame_bytes().max(1)
+    }
+}
+
+impl AudioSink for WasapiSink {
+    fn format(&self) -> StreamFormat {
+        self.stream
+    }
+
+    fn write(&mut self, frames: &[u8]) -> Result<usize, SinkError> {
+        if let Some(error) = self.shared.failure() {
+            return Err(error);
+        }
+        if self.thread.is_none() {
+            return Err(SinkError::Closed);
+        }
+        let frame_bytes = self.frame_bytes();
+        let Ok(mut ring) = self.shared.ring.lock() else { return Err(SinkError::Closed) };
+        let free = self.shared.room.saturating_sub(ring.len()) / frame_bytes;
+        let take = free.min(frames.len() / frame_bytes);
+        ring.extend(&frames[..take * frame_bytes]);
+        Ok(take)
+    }
+
+    fn held(&self) -> u64 {
+        let queued = self.shared.ring.lock().map(|r| r.len()).unwrap_or(0) / self.frame_bytes();
+        queued as u64 + self.shared.padding.load(Ordering::SeqCst)
+    }
+
+    fn flush(&mut self) -> Result<(), SinkError> {
+        if let Ok(mut ring) = self.shared.ring.lock() {
+            ring.clear();
+        }
+        self.shared.flush.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+
+    /// Waits for Windows to play what is queued: the ring and its own buffer,
+    /// a third of a second at most, and a second more before giving up on a
+    /// device that stopped taking it.
+    fn drain(&mut self, give_up: &dyn Fn() -> bool) -> Result<(), SinkError> {
+        let limit = Instant::now() + Duration::from_millis(1_350);
+        while Instant::now() < limit && !give_up() {
+            if let Some(error) = self.shared.failure() {
+                return Err(error);
+            }
+            if self.held() == 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Ok(())
+    }
+
+    fn set_paused(&mut self, paused: bool) -> Result<(), SinkError> {
+        // The thread stops the device and keeps what it holds, so a pause is
+        // not heard as the last of the music played out first.
+        self.shared.paused.store(paused, Ordering::SeqCst);
+        Ok(())
+    }
+
+    fn suspend(&mut self) -> Result<(), SinkError> {
+        if let Ok(mut ring) = self.shared.ring.lock() {
+            ring.clear();
+        }
+        self.release();
+        self.shared.padding.store(0, Ordering::SeqCst);
+        self.suspended = true;
+        Ok(())
+    }
+
+    fn wake(&mut self) -> Result<(), SinkError> {
+        if !self.suspended {
+            return Ok(());
+        }
+        self.take()?;
+        self.suspended = false;
+        Ok(())
+    }
+
+    fn close(&mut self) -> Result<(), SinkError> {
+        self.release();
+        Ok(())
+    }
+}
+
+impl Drop for WasapiSink {
+    fn drop(&mut self) {
+        // Whatever path got here, the device goes back.
+        self.release();
+    }
+}
+
+/// What a failed call means for whoever plays: a device that went away is
+/// not a format it refused, and neither is the end of a track.
+fn error_of(what: &str, code: HRESULT) -> SinkError {
+    if code == AUDCLNT_E_DEVICE_INVALIDATED || code == AUDCLNT_E_SERVICE_NOT_RUNNING {
+        SinkError::DeviceLost
+    } else if code == AUDCLNT_E_DEVICE_IN_USE || code == AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED {
+        SinkError::Busy(chilpa_i18n::t("another program has this output to itself"))
+    } else if code == AUDCLNT_E_UNSUPPORTED_FORMAT {
+        SinkError::Unsupported(chilpa_i18n::t("Windows would not take this format on this output"))
+    } else {
+        SinkError::Backend(chilpa_i18n::t_args("Windows audio failed at {} ({})", &[what, &format!("0x{:08X}", code.0)]))
+    }
+}
+
+/// The format description of a stream, as Windows takes it.
+///
+/// Extensible, because anything above 16 bits or two channels has to be,
+/// with the word and the valid bits apart: `S24In32` and `S24Packed` carry
+/// the same 24 bits and are different formats to a driver.
+pub(crate) fn wave_format(stream: StreamFormat) -> WAVEFORMATEXTENSIBLE {
+    let (valid, container, float) = match stream.sample_format {
+        SampleFormat::S16 => (16, 16, false),
+        SampleFormat::S24Packed => (24, 24, false),
+        SampleFormat::S24In32 => (24, 32, false),
+        SampleFormat::S32 => (32, 32, false),
+        SampleFormat::F32 => (32, 32, true),
+        // Refused before this is reached.
+        SampleFormat::DsdU32Be | SampleFormat::DsdU32Le => (32, 32, false),
+    };
+    let channels = stream.channels.max(1);
+    let block_align = channels * container / 8;
+    WAVEFORMATEXTENSIBLE {
+        Format: WAVEFORMATEX {
+            wFormatTag: WAVE_FORMAT_EXTENSIBLE as u16,
+            nChannels: channels,
+            nSamplesPerSec: stream.sample_rate_hz,
+            nAvgBytesPerSec: stream.sample_rate_hz * u32::from(block_align),
+            nBlockAlign: block_align,
+            wBitsPerSample: container,
+            cbSize: (std::mem::size_of::<WAVEFORMATEXTENSIBLE>() - std::mem::size_of::<WAVEFORMATEX>()) as u16,
+        },
+        Samples: WAVEFORMATEXTENSIBLE_0 { wValidBitsPerSample: valid },
+        dwChannelMask: match channels {
+            1 => 0x4, // front centre
+            2 => 0x3, // front left and front right
+            _ => 0,   // Windows' own order for the count
+        },
+        SubFormat: if float { KSDATAFORMAT_SUBTYPE_IEEE_FLOAT } else { KSDATAFORMAT_SUBTYPE_PCM },
+    }
+}
+
+/// COM for this thread, undone when it ends.
+struct Apartment;
+
+impl Drop for Apartment {
+    fn drop(&mut self) {
+        unsafe { CoUninitialize() };
+    }
+}
+
+/// An event handle, closed when it goes.
+struct Event(HANDLE);
+
+impl Drop for Event {
+    fn drop(&mut self) {
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// The thread's "Pro Audio" scheduling, given back when it ends.
+struct Priority(HANDLE);
+
+impl Drop for Priority {
+    fn drop(&mut self) {
+        let _ = unsafe { AvRevertMmThreadCharacteristics(self.0) };
+    }
+}
+
+/// The device's thread: opens the stream, says whether it opened, then feeds
+/// Windows from the ring until it is told to leave.
+fn render(id: &str, stream: StreamFormat, shared: &Shared, said: &mpsc::Sender<Result<(), SinkError>>) {
+    let opened = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    if opened.is_err() {
+        let _ = said.send(Err(error_of("CoInitializeEx", opened)));
+        return;
+    }
+    let _com = Apartment;
+    // Best effort, as in QBZ: without it the thread still plays, at the
+    // scheduler's ordinary priority.
+    let mut task = 0u32;
+    let _priority = unsafe { AvSetMmThreadCharacteristicsW(windows::core::w!("Pro Audio"), &mut task) }.ok().map(Priority);
+    let stream_open = match open_stream(id, stream) {
+        Ok(open) => open,
+        Err(error) => {
+            let _ = said.send(Err(error));
+            return;
+        }
+    };
+    let _ = said.send(Ok(()));
+    if let Err(error) = feed(&stream_open, stream, shared) {
+        shared.fail(error);
+    }
+    let _ = unsafe { stream_open.client.Stop() };
+}
+
+/// A stream that opened.
+struct Open {
+    client: IAudioClient,
+    render: IAudioRenderClient,
+    event: Event,
+    /// Frames Windows' buffer holds.
+    buffer: u32,
+}
+
+fn open_stream(id: &str, stream: StreamFormat) -> Result<Open, SinkError> {
+    let enumerator: IMMDeviceEnumerator =
+        unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.map_err(|e| error_of("MMDeviceEnumerator", e.code()))?;
+    let wide: Vec<u16> = id.encode_utf16().chain(std::iter::once(0)).collect();
+    let device = unsafe { enumerator.GetDevice(PCWSTR(wide.as_ptr())) }.map_err(|e| {
+        if e.code().0 as u32 == 0x8007_0490 {
+            // ERROR_NOT_FOUND: the endpoint is not there any more.
+            SinkError::DeviceLost
+        } else {
+            error_of("GetDevice", e.code())
+        }
+    })?;
+    let client: IAudioClient = unsafe { device.Activate(CLSCTX_ALL, None) }.map_err(|e| error_of("Activate", e.code()))?;
+    let format = wave_format(stream);
+    let flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+    unsafe { client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, SHARED_BUFFER_HNS, 0, &format.Format, None) }
+        .map_err(|e| error_of("Initialize", e.code()))?;
+    let event = Event(unsafe { CreateEventW(None, false, false, PCWSTR::null()) }.map_err(|e| error_of("CreateEvent", e.code()))?);
+    unsafe { client.SetEventHandle(event.0) }.map_err(|e| error_of("SetEventHandle", e.code()))?;
+    let buffer = unsafe { client.GetBufferSize() }.map_err(|e| error_of("GetBufferSize", e.code()))?;
+    let render: IAudioRenderClient = unsafe { client.GetService() }.map_err(|e| error_of("GetService", e.code()))?;
+    Ok(Open { client, render, event, buffer })
+}
+
+/// Hands Windows what the ring holds, as Windows makes room for it.
+fn feed(open: &Open, stream: StreamFormat, shared: &Shared) -> Result<(), SinkError> {
+    let frame_bytes = stream.frame_bytes().max(1);
+    let mut running = false;
+    while !shared.leave.load(Ordering::SeqCst) {
+        let paused = shared.paused.load(Ordering::SeqCst);
+        if shared.flush.swap(false, Ordering::SeqCst) {
+            // Reset only works on a stopped client; it is started again once
+            // something new is in it.
+            unsafe { open.client.Stop() }.map_err(|e| error_of("Stop", e.code()))?;
+            unsafe { open.client.Reset() }.map_err(|e| error_of("Reset", e.code()))?;
+            running = false;
+            shared.padding.store(0, Ordering::SeqCst);
+        }
+        if paused && running {
+            unsafe { open.client.Stop() }.map_err(|e| error_of("Stop", e.code()))?;
+            running = false;
+        }
+        let padding = unsafe { open.client.GetCurrentPadding() }.map_err(|e| error_of("GetCurrentPadding", e.code()))?;
+        shared.padding.store(u64::from(padding), Ordering::SeqCst);
+        if !paused {
+            let room = open.buffer.saturating_sub(padding) as usize;
+            let handed = {
+                let Ok(mut ring) = shared.ring.lock() else { return Err(SinkError::Closed) };
+                let frames = room.min(ring.len() / frame_bytes);
+                if frames > 0 {
+                    let data = unsafe { open.render.GetBuffer(frames as u32) }.map_err(|e| error_of("GetBuffer", e.code()))?;
+                    let bytes = frames * frame_bytes;
+                    // SAFETY: Windows handed out room for `frames` whole
+                    // frames of the stream's format at `data`, which stays
+                    // valid until ReleaseBuffer below.
+                    let out = unsafe { std::slice::from_raw_parts_mut(data, bytes) };
+                    for (slot, byte) in out.iter_mut().zip(ring.drain(..bytes)) {
+                        *slot = byte;
+                    }
+                    unsafe { open.render.ReleaseBuffer(frames as u32, 0) }.map_err(|e| error_of("ReleaseBuffer", e.code()))?;
+                }
+                frames
+            };
+            if handed > 0 {
+                shared.padding.store(u64::from(padding) + handed as u64, Ordering::SeqCst);
+                if !running {
+                    // Started only once something is in it: started empty,
+                    // the first period is heard as a dropout.
+                    unsafe { open.client.Start() }.map_err(|e| error_of("Start", e.code()))?;
+                    running = true;
+                }
+            }
+        }
+        // The event says Windows took a period. A stopped device sends none,
+        // so the first music and a resume are looked for every 10 ms; a
+        // running one that stops sending is looked at every 200 ms.
+        let _ = unsafe { WaitForSingleObject(open.event.0, if running { IDLE_WAIT_MS } else { STOPPED_WAIT_MS }) };
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_format_says_its_word_and_its_valid_bits_apart() {
+        let in32 = wave_format(StreamFormat::new(SampleFormat::S24In32, 96_000, 2));
+        assert_eq!({ in32.Format.wBitsPerSample }, 32);
+        assert_eq!(unsafe { in32.Samples.wValidBitsPerSample }, 24);
+        assert_eq!({ in32.Format.nBlockAlign }, 8);
+        assert_eq!({ in32.Format.nAvgBytesPerSec }, 96_000 * 8);
+        let packed = wave_format(StreamFormat::new(SampleFormat::S24Packed, 44_100, 2));
+        assert_eq!({ packed.Format.wBitsPerSample }, 24);
+        assert_eq!({ packed.Format.nBlockAlign }, 6);
+    }
+
+    #[test]
+    fn a_float_stream_is_named_float_and_an_integer_one_pcm() {
+        assert_eq!({ wave_format(StreamFormat::new(SampleFormat::F32, 48_000, 2)).SubFormat }, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT);
+        assert_eq!({ wave_format(StreamFormat::new(SampleFormat::S16, 48_000, 2)).SubFormat }, KSDATAFORMAT_SUBTYPE_PCM);
+    }
+
+    #[test]
+    fn the_channel_mask_follows_the_count() {
+        assert_eq!({ wave_format(StreamFormat::new(SampleFormat::S16, 44_100, 1)).dwChannelMask }, 0x4);
+        assert_eq!({ wave_format(StreamFormat::new(SampleFormat::S16, 44_100, 2)).dwChannelMask }, 0x3);
+    }
+
+    #[test]
+    fn a_device_that_went_away_is_lost_and_one_taken_is_busy() {
+        assert_eq!(error_of("x", AUDCLNT_E_DEVICE_INVALIDATED), SinkError::DeviceLost);
+        assert!(matches!(error_of("x", AUDCLNT_E_DEVICE_IN_USE), SinkError::Busy(_)));
+        assert!(matches!(error_of("x", AUDCLNT_E_UNSUPPORTED_FORMAT), SinkError::Unsupported(_)));
+    }
+
+    /// Plays one second of silence through a real output and checks Windows
+    /// took it. Silence, never a tone: it runs against the DAC on the desk.
+    /// Run on purpose, with `CHILPA_WASAPI_TEST_DEVICE` naming the endpoint
+    /// id, or on the default output without it.
+    #[test]
+    #[ignore = "plays through a real output"]
+    fn a_second_of_silence_goes_through_a_real_output() {
+        let id = std::env::var("CHILPA_WASAPI_TEST_DEVICE")
+            .ok()
+            .or_else(|| crate::read::default_output().ok().flatten())
+            .expect("an output to play through");
+        let format = StreamFormat::new(SampleFormat::S16, 44_100, 2);
+        let mut sink = WasapiSink::open(&id, format, false).expect("the output opens in shared mode");
+        let silence = vec![0u8; 44_100 * format.frame_bytes()];
+        let (mut offset, started) = (0, Instant::now());
+        while offset < silence.len() {
+            let taken = sink.write(&silence[offset..]).expect("the write is taken");
+            offset += taken * format.frame_bytes();
+            if taken == 0 {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert!(started.elapsed() < Duration::from_secs(5), "Windows stopped taking samples");
+        }
+        sink.drain(&|| false).expect("the queue plays out");
+        assert_eq!(sink.held(), 0, "everything written was played");
+        let took = started.elapsed();
+        assert!(took >= Duration::from_millis(700), "one second of audio played in {took:?}");
+        sink.close().expect("the output closes");
+    }
+
+    #[test]
+    fn exclusive_mode_is_refused_until_it_exists() {
+        let asked = WasapiSink::open("nowhere", StreamFormat::new(SampleFormat::S16, 44_100, 2), true);
+        assert!(matches!(asked, Err(SinkError::Unsupported(_))));
+    }
+}

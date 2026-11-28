@@ -14,17 +14,16 @@
 //! That is the one question in this whole project that Windows answers more
 //! honestly than anybody else.
 //!
-//! **None of this has been run.** It compiles for `x86_64-pc-windows-gnu`,
-//! which is checked on every commit, and that is all that is known. The
-//! machine it is meant for has not been switched on yet, and nothing here
-//! pretends otherwise: `open` refuses rather than half-playing, because an
-//! output that opens and delivers nothing looks like it worked.
+//! Playing is `play.rs`: shared mode, through Windows' mixer, first. An
+//! exclusive stream is refused there until it is written against a DAC,
+//! rather than opened shared under its name.
 
 // Everything here exists only on Windows. The crate is a workspace member,
 // so `cargo check --workspace` builds it everywhere, and a platform crate
 // that only compiles on its platform is the shape ADR-010 asks for.
 #![cfg(target_os = "windows")]
 
+mod play;
 mod read;
 
 use chilpa_audio::backend::{BackendInfo, BackendKind, BackendOutput, Fidelity, Knob, OutputBackend};
@@ -66,14 +65,14 @@ impl OutputBackend for Wasapi {
                 present: true,
                 missing: String::new(),
                 provider: String::new(),
-                // Exact, and on this platform that word means exclusive
-                // mode. What it costs is in the caveat, because it is not
-                // free: the device belongs to Chilpa while a track plays.
-                fidelity: Fidelity::Exact,
+                // Exact only with the output alone. Shared, Windows' mixer
+                // takes the stream and converts it to the rate it runs at,
+                // so exclusive mode is a real switch here, as on a Mac.
+                fidelity: Fidelity::Depends,
                 caveat: chilpa_i18n::t(
-                    "Exact here means the device is Chilpa's alone while a track plays: nothing \
-                     else on the machine can use it, not even a notification. Turn bit-perfect \
-                     and exclusive mode off to share it and let Windows mix and resample.",
+                    "With exclusive mode on, the device is Chilpa's alone while a track plays and \
+                     nothing else on the machine can use it. With it off, Windows mixes Chilpa with \
+                     everything else and converts it to the rate its mixer runs at.",
                 ),
             },
             Ok(false) => BackendInfo::missing(
@@ -120,8 +119,12 @@ impl OutputBackend for Wasapi {
     /// Really measured, and this is the platform where that costs least:
     /// `IsFormatSupported` is a question, not an opening, so it can be asked
     /// while somebody else is playing.
+    ///
+    /// When nothing answers for exclusive mode -- another program holds the
+    /// device to itself -- what shared mode takes is said instead, as
+    /// assumed and not measured: Windows converts any of it to its mixer.
     fn caps(&self, id: &str) -> Result<DeviceCaps, SinkError> {
-        read::caps(id).map_err(|code| {
+        read::caps(id).map(|caps| if caps.formats.is_empty() { read::shared_caps() } else { caps }).map_err(|code| {
             SinkError::Backend(chilpa_i18n::t_args(
                 "Windows would not say what \"{}\" accepts ({})",
                 &[id, &code.to_string()],
@@ -135,18 +138,10 @@ impl OutputBackend for Wasapi {
 
     fn open(
         &self,
-        _id: &str,
-        _format: StreamFormat,
-        _exclusive: bool,
+        id: &str,
+        format: StreamFormat,
+        exclusive: bool,
     ) -> Result<Box<dyn AudioSink + Send>, SinkError> {
-        // Declared debt, in ADR-010's sense, and declared on purpose. The
-        // render path is the half that cannot be written blind with a
-        // straight face: it is a buffer the driver hands out on its own
-        // thread on a deadline, and the ways to get it subtly wrong all
-        // sound like music with something not quite right. It gets written
-        // against a machine that is switched on.
-        Err(SinkError::Backend(chilpa_i18n::t(
-            "Chilpa can see this machine's outputs but cannot play through them yet",
-        )))
+        play::WasapiSink::open(id, format, exclusive).map(|s| Box::new(s) as Box<dyn AudioSink + Send>)
     }
 }

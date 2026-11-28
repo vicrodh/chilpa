@@ -1442,9 +1442,6 @@ msgstr "Chilpa 也能讀取此資料夾內音樂的速度、調性與響度。�
 msgid "Chilpa can run some plugins made for other platforms. Add a plugin catalog you use. Compatibility is not guaranteed; Chilpa is not responsible for these plugins' behavior."
 msgstr "Chilpa 可執行部分為其他平台製作的外掛。請新增你使用的外掛目錄。相容性不保證；Chilpa 不對這些外掛的行為負責。"
 
-msgid "Chilpa can see this machine's outputs but cannot play through them yet"
-msgstr "Chilpa 可以看到此機器的輸出，但目前還無法透過它們播放"
-
 msgid "Chilpa cannot change this server's metadata"
 msgstr ""
 
@@ -2959,9 +2956,6 @@ msgstr "每週"
 
 msgid "Everyone who plays on a track"
 msgstr "參與曲目製作的所有人員"
-
-msgid "Exact here means the device is Chilpa's alone while a track plays: nothing else on the machine can use it, not even a notification. Turn bit-perfect and exclusive mode off to share it and let Windows mix and resample."
-msgstr "在此處「精確」表示播放曲目時裝置僅供 Chilpa 獨佔使用：電腦上的其他程式甚至通知都無法使用它。關閉位元完美與獨佔模式即可共享，讓 Windows 進行混音與重新取樣。"
 
 msgid "Exclude"
 msgstr "排除"
@@ -9759,6 +9753,9 @@ msgstr "紀錄歸屬的製作人員"
 msgid "Window system"
 msgstr "視窗系統"
 
+msgid "Windows audio failed at {} ({})"
+msgstr ""
+
 msgid "Windows audio would not answer ({})"
 msgstr "Windows 音訊沒有回應 ({})"
 
@@ -9767,6 +9764,15 @@ msgstr "Windows 回報沒有播放裝置"
 
 msgid "Windows would not say what \"{}\" accepts ({})"
 msgstr "Windows 未說明「{}」接受的格式 ({})"
+
+msgid "Windows would not take this format on this output"
+msgstr ""
+
+msgid "Windows' outputs take PCM, not native DSD"
+msgstr ""
+
+msgid "With exclusive mode on, the device is Chilpa's alone while a track plays and nothing else on the machine can use it. With it off, Windows mixes Chilpa with everything else and converts it to the rate its mixer runs at."
+msgstr ""
 
 msgid "With options"
 msgstr "有其他選項"
@@ -10044,6 +10050,9 @@ msgstr "還有 {} 首"
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "另一個程式正在獨佔「{}」；請關閉該程式，或關閉獨佔模式以進行共享"
 
+msgid "another program has this output to itself"
+msgstr ""
+
 msgid "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})"
 msgstr "另一個程式正在使用「{}」；請關閉該程式，或關閉位元完美與獨佔模式以進行共享 ({})"
 
@@ -10175,6 +10184,9 @@ msgstr "精確符合"
 
 msgid "exclusive"
 msgstr "獨佔"
+
+msgid "exclusive mode is not ready on Windows yet; turn it off to play through Windows' mixer"
+msgstr ""
 
 msgid "feat. {}"
 msgstr "feat. {}"

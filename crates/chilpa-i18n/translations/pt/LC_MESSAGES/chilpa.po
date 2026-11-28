@@ -1436,9 +1436,6 @@ msgstr "O Chilpa também pode ler o andamento, a tonalidade e o volume do que es
 msgid "Chilpa can run some plugins made for other platforms. Add a plugin catalog you use. Compatibility is not guaranteed; Chilpa is not responsible for these plugins' behavior."
 msgstr "O Chilpa pode executar alguns plugins feitos para outras plataformas. Adicione um catálogo de plugins que você usa. A compatibilidade não é garantida; o Chilpa não se responsabiliza pelo comportamento desses plugins."
 
-msgid "Chilpa can see this machine's outputs but cannot play through them yet"
-msgstr "O Chilpa enxerga as saídas desta máquina, mas ainda não pode reproduzir por elas"
-
 msgid "Chilpa cannot change this server's metadata"
 msgstr "O Chilpa não pode alterar os metadados deste servidor"
 
@@ -2953,9 +2950,6 @@ msgstr "Toda semana"
 
 msgid "Everyone who plays on a track"
 msgstr "Todos que tocam em uma faixa"
-
-msgid "Exact here means the device is Chilpa's alone while a track plays: nothing else on the machine can use it, not even a notification. Turn bit-perfect and exclusive mode off to share it and let Windows mix and resample."
-msgstr "Exato aqui significa que o dispositivo é só do Chilpa enquanto uma faixa toca: nada mais na máquina pode usá-lo, nem mesmo uma notificação. Desative o bit-perfect e o modo exclusivo para compartilhá-lo e deixar o Windows mixar e reamostrar."
 
 msgid "Exclude"
 msgstr "Excluir"
@@ -9763,6 +9757,9 @@ msgstr "A quem os discos são creditados"
 msgid "Window system"
 msgstr "Sistema de janelas"
 
+msgid "Windows audio failed at {} ({})"
+msgstr ""
+
 msgid "Windows audio would not answer ({})"
 msgstr "O áudio do Windows não respondeu ({})"
 
@@ -9771,6 +9768,15 @@ msgstr "O Windows não informa nenhum dispositivo de reprodução"
 
 msgid "Windows would not say what \"{}\" accepts ({})"
 msgstr "O Windows não informou o que “{}” aceita ({})"
+
+msgid "Windows would not take this format on this output"
+msgstr ""
+
+msgid "Windows' outputs take PCM, not native DSD"
+msgstr ""
+
+msgid "With exclusive mode on, the device is Chilpa's alone while a track plays and nothing else on the machine can use it. With it off, Windows mixes Chilpa with everything else and converts it to the rate its mixer runs at."
+msgstr ""
 
 msgid "With options"
 msgstr "Com opções"
@@ -10048,6 +10054,9 @@ msgstr "e mais {}"
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "outro programa está usando “{}” com exclusividade; feche-o ou desative o modo exclusivo para compartilhar"
 
+msgid "another program has this output to itself"
+msgstr ""
+
 msgid "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})"
 msgstr "outro programa está usando “{}”; feche-o ou desative o bit-perfect e o modo exclusivo para compartilhar ({})"
 
@@ -10179,6 +10188,9 @@ msgstr "exatamente"
 
 msgid "exclusive"
 msgstr "exclusivo"
+
+msgid "exclusive mode is not ready on Windows yet; turn it off to play through Windows' mixer"
+msgstr ""
 
 msgid "feat. {}"
 msgstr "part. {}"
