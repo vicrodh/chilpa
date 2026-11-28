@@ -40,6 +40,27 @@ pub const RESET_REQUEST: i32 = 3;
 pub const RESYNC_REQUEST: i32 = 5;
 pub const LATENCIES_CHANGED: i32 = 6;
 
+/// What an error code says, with the driver's own words when it has any:
+/// a driver that fails often says nothing at all.
+pub fn explain(code: i32, said: &str) -> String {
+    let meaning = match code {
+        -1000 => "no input or output is present",
+        -999 => "the hardware is not working",
+        -998 => "a parameter was refused",
+        -997 => "the driver is in the wrong mode",
+        -996 => "the hardware is not moving its sample position",
+        -995 => "no clock source is available",
+        -994 => "the driver ran out of memory",
+        _ => "an error the interface does not name",
+    };
+    let said = said.trim();
+    if said.is_empty() {
+        format!("{meaning} ({code})")
+    } else {
+        format!("{said} ({meaning}, {code})")
+    }
+}
+
 /// The object the driver hands back: a pointer to its table of methods.
 #[repr(C)]
 pub struct Iasio {
@@ -260,6 +281,13 @@ mod tests {
         let pointer = std::mem::size_of::<*mut c_void>();
         assert_eq!(std::mem::size_of::<BufferInfo>(), 8 + 2 * pointer);
         assert_eq!(std::mem::size_of::<Callbacks>(), 4 * pointer);
+    }
+
+    #[test]
+    fn an_error_says_its_code_when_the_driver_says_nothing() {
+        assert_eq!(explain(-994, ""), "the driver ran out of memory (-994)");
+        assert_eq!(explain(-1000, " device busy "), "device busy (no input or output is present, -1000)");
+        assert_eq!(explain(7, ""), "an error the interface does not name (7)");
     }
 
     #[test]

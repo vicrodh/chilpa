@@ -393,8 +393,9 @@ fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver
     let mut infos: Vec<BufferInfo> = (0..i32::from(channels))
         .map(|channel_num| BufferInfo { is_input: 0, channel_num, buffers: [std::ptr::null_mut(); 2] })
         .collect();
-    if driver.create_buffers(&mut infos, size, &CALLBACKS) != asio::ASE_OK {
-        return Err(format!("the driver would not make its buffers: {}", driver.error_message()));
+    let made = driver.create_buffers(&mut infos, size, &CALLBACKS);
+    if made != asio::ASE_OK {
+        return Err(format!("the driver would not make its buffers: {}", asio::explain(made, &driver.error_message())));
     }
     let buffers: Vec<[usize; 2]> = infos.iter().map(|i| [i.buffers[0] as usize, i.buffers[1] as usize]).collect();
     if buffers.iter().flatten().any(|&b| b == 0) {
@@ -438,10 +439,11 @@ fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver
     if let Ok(mut slot) = ENGINE.lock() {
         *slot = Some(engine.clone());
     }
-    if driver.start() != asio::ASE_OK {
+    let started = driver.start();
+    if started != asio::ASE_OK {
         ENGINE.lock().ok().map(|mut slot| slot.take());
         driver.dispose_buffers();
-        return Err(format!("the driver would not start the stream: {}", driver.error_message()));
+        return Err(format!("the driver would not start the stream: {}", asio::explain(started, &driver.error_message())));
     }
     back_to_pcm.keep();
     Ok((driver, engine))
