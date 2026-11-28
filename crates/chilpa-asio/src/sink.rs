@@ -29,6 +29,9 @@ pub(crate) const END_LIMIT: Duration = Duration::from_secs(2);
 /// Music held between this side and the host, in seconds.
 const LOCAL_SECONDS: f64 = 0.1;
 const HOST_SECONDS: f64 = 0.2;
+/// Beyond the driver's own halves, what the host may hold so that a half
+/// is always ready before the switch that asks for it.
+const HOST_MARGIN_SECONDS: f64 = 0.05;
 /// The music one message carries, in seconds.
 const PIECE_SECONDS: f64 = 0.01;
 
@@ -196,8 +199,8 @@ impl Connection {
             let shared = shared.clone();
             std::thread::spawn(move || read_reports(stdout, shared, opened_tx));
         }
-        match opened.recv_timeout(OPEN_LIMIT) {
-            Ok(Ok(())) => {}
+        let buffer = match opened.recv_timeout(OPEN_LIMIT) {
+            Ok(Ok(buffer)) => u64::from(buffer),
             Ok(Err(why)) => {
                 end(&mut child, END_LIMIT);
                 return Err(SinkError::Backend(why));
@@ -206,8 +209,8 @@ impl Connection {
                 end(&mut child, Duration::ZERO);
                 return Err(SinkError::Timeout(OPEN_LIMIT));
             }
-        }
-        let host_room = ((f64::from(format.sample_rate_hz) * HOST_SECONDS) as u64).max(1);
+        };
+        let host_room = host_room(f64::from(format.sample_rate_hz), buffer);
         let piece = ((f64::from(format.sample_rate_hz) * PIECE_SECONDS) as usize).max(1) * frame_bytes;
         let (control, orders) = mpsc::channel();
         {
@@ -233,13 +236,22 @@ impl Connection {
 }
 
 /// Reads the host's reports for as long as it runs.
-fn read_reports(mut stdout: std::process::ChildStdout, shared: Arc<Shared>, opened: mpsc::Sender<Result<(), String>>) {
+/// What the host may hold, in frames: a fifth of a second, or enough for
+/// the half playing, the next one and a queued one with a margin when the
+/// driver's halves are long.
+fn host_room(rate: f64, buffer: u64) -> u64 {
+    let floor = (rate * HOST_SECONDS) as u64;
+    let halves = 3 * buffer + (rate * HOST_MARGIN_SECONDS) as u64;
+    floor.max(halves).max(1)
+}
+
+fn read_reports(mut stdout: std::process::ChildStdout, shared: Arc<Shared>, opened: mpsc::Sender<Result<u32, String>>) {
     let mut open = false;
     loop {
         match Report::read_from(&mut stdout) {
-            Ok(Some(Report::Opened { .. })) => {
+            Ok(Some(Report::Opened { buffer })) => {
                 open = true;
-                let _ = opened.send(Ok(()));
+                let _ = opened.send(Ok(buffer));
             }
             Ok(Some(Report::Failed(why))) => {
                 if open {
@@ -286,24 +298,25 @@ fn write_orders(
     host_room: u64,
 ) {
     loop {
-        // Orders first: one given after music this thread already took
-        // still follows it on the pipe.
-        loop {
-            match orders.try_recv() {
-                Ok(Control::Order(order)) => {
-                    let close = order == Order::Close;
-                    if order.write_to(&mut stdin).is_err() || close {
-                        return;
-                    }
-                }
-                Ok(Control::Wake) => {}
-                Err(mpsc::TryRecvError::Empty) => break,
-                Err(mpsc::TryRecvError::Disconnected) => return,
-            }
-        }
         let sendable = shared.budget(frame_bytes).sendable(host_room) as usize * frame_bytes;
         let music: Vec<u8> = match shared.local.lock() {
             Ok(mut local) => {
+                // Orders first, under the queue's lock: a flush is sent with
+                // that lock held, so music written after it is never taken
+                // before the flush has gone down the pipe.
+                loop {
+                    match orders.try_recv() {
+                        Ok(Control::Order(order)) => {
+                            let close = order == Order::Close;
+                            if order.write_to(&mut stdin).is_err() || close {
+                                return;
+                            }
+                        }
+                        Ok(Control::Wake) => {}
+                        Err(mpsc::TryRecvError::Empty) => break,
+                        Err(mpsc::TryRecvError::Disconnected) => return,
+                    }
+                }
                 let take = local.len().min(piece).min(sendable);
                 let music: Vec<u8> = local.drain(..take).collect();
                 // Counted under the queue's lock, so `held` never sees it in
@@ -529,6 +542,15 @@ mod tests {
         assert_eq!(budget.held(), 0);
         let after = Budget { sent: 1200, ..budget };
         assert_eq!(after.in_pipe(), 200, "only what went after the flush");
+    }
+
+    #[test]
+    fn the_host_s_room_follows_long_driver_halves() {
+        assert_eq!(host_room(44_100.0, 512), 8_820, "short halves: a fifth of a second");
+        // 4096-frame halves (93 ms at 44.1 kHz): the playing half, the next
+        // and a queued one, with 50 ms more.
+        assert_eq!(host_room(44_100.0, 4_096), 3 * 4_096 + 2_205);
+        assert_eq!(host_room(88_200.0, 1_764), 17_640, "the Macaron in DSD64: 20 ms halves");
     }
 
     #[test]

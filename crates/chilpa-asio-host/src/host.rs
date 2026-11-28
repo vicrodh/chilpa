@@ -504,7 +504,10 @@ fn play(clsid: &str, rate: u32, channels: u16, word: Word) -> i32 {
             }
         }
         let queued = engine.shared.queues.lock().map(|q| q.queued_frames()).unwrap_or(0);
-        let in_flight = engine.shared.recent.iter().map(|r| r.load(Ordering::Acquire)).sum::<u64>() / word_bytes;
+        // The half given at the last switch is playing; the one before it
+        // has played.
+        let last = (switches.wrapping_sub(1) & 1) as usize;
+        let in_flight = if switches == 0 { 0 } else { engine.shared.recent[last].load(Ordering::Acquire) / word_bytes };
         let level = Report::Level {
             played: engine.shared.played.load(Ordering::Acquire) / word_bytes,
             held: queued + in_flight,

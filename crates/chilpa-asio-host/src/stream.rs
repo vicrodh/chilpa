@@ -37,7 +37,9 @@ pub struct Queues {
 impl Queues {
     pub fn new(channels: usize, word: Word, low_bit_first: bool) -> Queues {
         Queues {
-            channels: vec![VecDeque::new(); channels],
+            // Room for a second of music up front, so a push rarely grows
+            // a queue under the lock the driver's thread also takes.
+            channels: vec![VecDeque::with_capacity(word.bytes() * 192_000); channels],
             word,
             low_bit_first: low_bit_first && word.is_dsd(),
             silence: silence(word, low_bit_first),
@@ -151,16 +153,6 @@ pub fn half_bytes(word: Word, size: i32, unit: Unit) -> usize {
     }
 }
 
-/// The middle of the measured intervals: a scheduler hiccup does not
-/// decide the unit.
-pub fn median(mut intervals: Vec<f64>) -> Option<f64> {
-    if intervals.is_empty() {
-        return None;
-    }
-    intervals.sort_by(|a, b| a.total_cmp(b));
-    Some(intervals[intervals.len() / 2])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -237,9 +229,4 @@ mod tests {
         assert_eq!(half_bytes(Word::S32, 512, Unit::Samples), 2048, "PCM counts samples of its own width");
     }
 
-    #[test]
-    fn the_median_ignores_one_late_switch() {
-        assert_eq!(median(vec![1.0, 1.1, 0.9, 50.0, 1.0]), Some(1.0));
-        assert_eq!(median(Vec::new()), None);
-    }
 }

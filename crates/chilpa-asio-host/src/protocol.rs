@@ -2,9 +2,9 @@
 //!
 //! Each message is one tag byte, a little-endian `u32` length and that many
 //! bytes of payload. Audio travels in the same stream as the orders, so a
-//! flush or a pause can never overtake music written before it, and the
-//! pipe's own buffer is the back-pressure: the host stops reading when its
-//! ring is full and Chilpa's writer thread waits on the pipe.
+//! flush or a pause can never overtake music written before it. The host
+//! never stops reading: Chilpa sends music only while the host's reports
+//! of what it read and what it holds leave room for it.
 
 use std::io::{self, Read, Write};
 

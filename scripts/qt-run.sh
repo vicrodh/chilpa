@@ -151,7 +151,9 @@ if [[ "${is_windows}" == 1 ]]; then
     x86_linker="${CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER:-}"
     x86_linker="${x86_linker//'Hostx64\x64'/'Hostx64\x86'}"
     x86_linker="${x86_linker//'Hostx64/x64'/'Hostx64/x86'}"
-    if [[ -n "${x86_linker}" ]]; then export CARGO_TARGET_I686_PC_WINDOWS_MSVC_LINKER="${x86_linker}"; fi
+    # Without it the link.exe Git Bash carries takes the linker's place.
+    [[ -n "${x86_linker}" ]] || die "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER is not set: it names MSVC's link.exe, whose x86 sibling links the 32-bit ASIO host"
+    export CARGO_TARGET_I686_PC_WINDOWS_MSVC_LINKER="${x86_linker}"
     cargo build -p chilpa-asio-host --target i686-pc-windows-msvc "${profile_args[@]}"
     install -m 0755 "${target_dir}/i686-pc-windows-msvc/${profile}/chilpa-asio-host.exe" "${target_dir}/${profile}/chilpa-asio-host32.exe"
     asio_hosts+=(chilpa-asio-host32.exe)
