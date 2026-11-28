@@ -391,7 +391,7 @@ impl Chilpa {
             .unwrap_or_default()
             .into_iter()
             .find(|(id, _)| id == ANALYZER);
-        let running = self.natives.is_native(ANALYZER);
+        let running = self.natives.is_native(ANALYZER) || analyzer_running_in_tests();
         let analyzed = self.library().and_then(|lib| lib.mood_analyzed_count().ok()).unwrap_or(0);
         let state = match installed {
             None if !running => "absent",
@@ -450,6 +450,23 @@ impl Chilpa {
         }
         json!({"dismissed": tracks.len()}).to_string()
     }
+}
+
+/// Tests stand in for the analyzer's process: the ready path cannot start
+/// a plugin there.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static ANALYZER_RUNNING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn analyzer_running_in_tests() -> bool {
+    ANALYZER_RUNNING.with(std::cell::Cell::get)
+}
+
+#[cfg(not(test))]
+fn analyzer_running_in_tests() -> bool {
+    false
 }
 
 #[cfg(test)]

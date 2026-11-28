@@ -91,6 +91,28 @@ fn without_the_analyzer_nothing_of_it_is_offered() {
 }
 
 #[test]
+fn with_the_analyzer_its_words_are_offered_and_taken() {
+    super::ANALYZER_RUNNING.with(|running| running.set(true));
+    let mut api = api();
+    assert_eq!(parsed(api.tags_mood_state_json())["state"], json!("setup"), "running, nothing analyzed yet");
+    let vector = vec![0.5; chilpa_library::store::mood::VECTOR_LENGTH];
+    api.library().unwrap().save_mood_features(7, 1, [0.1, 0.1, 0.95, 0.1, 0.1, 0.1], &vector).unwrap();
+    api.library().unwrap().save_mood_features(8, 1, [0.1; 6], &vector).unwrap();
+    assert_eq!(parsed(api.tags_mood_state_json()), json!({"state": "ready", "analyzed": 2}));
+    let word = entry(&mut api, "tracks", "[7]", &chilpa_i18n::t("Relaxed"));
+    assert_eq!(word["act"], json!("tags:word:mood.relaxed"));
+    assert_eq!(entry(&mut api, "tracks", "[8]", &chilpa_i18n::t("Relaxed")), Value::Null, "not a relaxed track");
+    let editor = parsed(api.tags_editor_json("tracks", "[7]"));
+    assert_eq!((editor["mood"].clone(), editor["suggested"].clone()), (json!(true), json!([{"key": "mood.relaxed", "label": chilpa_i18n::t("Relaxed")}])));
+    let taken = parsed(api.tags_call_json("tags:word:mood.relaxed", "tracks", "[7]"));
+    assert!(taken["tag"].as_i64().is_some(), "{taken}");
+    let tags = api.library().unwrap().tags().unwrap();
+    assert_eq!((tags[0].group.as_str(), tags[0].word_key.as_deref()), ("mood", Some("mood.relaxed")));
+    assert_eq!(entry(&mut api, "tracks", "[7]", &chilpa_i18n::t("Relaxed"))["checked"], json!(true), "now it is one of its tags");
+    super::ANALYZER_RUNNING.with(|running| running.set(false));
+}
+
+#[test]
 fn the_cloud_weighs_words_by_use_and_then_by_what_they_share() {
     let mut api = api();
     let a = parsed(api.tags_apply_json("tracks", "[7, 8]", "Night", 0, true))["tag"].as_i64().unwrap();
