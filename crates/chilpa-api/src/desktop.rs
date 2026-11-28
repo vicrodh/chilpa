@@ -65,6 +65,9 @@ pub(crate) struct Desktop {
     /// What the menu-bar item and the Dock ask of a Mac.
     #[cfg(target_os = "macos")]
     mac: MacDesktop,
+    /// The notification-area icon of Windows and what it asks.
+    #[cfg(windows)]
+    win: WinDesktop,
     pub(crate) requests: VecDeque<WindowRequest>,
     /// Paths a launch asked to open, until the window takes them.
     pub(crate) opening: Vec<String>,
@@ -89,6 +92,16 @@ struct MacDesktop {
     now_playing: Option<chilpa_appkit::nowplaying::NowPlaying>,
     /// What it was last told, to tell it only what changed.
     told: (Option<chilpa_appkit::media::Track>, Option<chilpa_appkit::media::Status>),
+}
+
+#[cfg(windows)]
+#[derive(Default)]
+struct WinDesktop {
+    tray: Option<chilpa_winshell::tray::Handle>,
+    tell: Option<std::sync::mpsc::Sender<chilpa_winshell::tray::Event>>,
+    asked: Option<std::sync::mpsc::Receiver<chilpa_winshell::tray::Event>>,
+    /// What the tooltip was last told.
+    said: (String, String),
 }
 
 /// The cover as an address the desktop can open.
@@ -176,6 +189,14 @@ impl Chilpa {
                 self.start_tray();
             }
         }
+        #[cfg(windows)]
+        {
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.desktop.win = WinDesktop { tell: Some(tx), asked: Some(rx), ..WinDesktop::default() };
+            if self.tray_wanted() {
+                self.start_tray();
+            }
+        }
     }
 
     /// Whether the icon is on the panel now.
@@ -184,7 +205,9 @@ impl Chilpa {
         return self.desktop.tray.is_some();
         #[cfg(target_os = "macos")]
         return chilpa_appkit::tray::present();
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(windows)]
+        return self.desktop.win.tray.is_some();
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         false
     }
 
@@ -211,6 +234,21 @@ impl Chilpa {
                 let _ = tell.send(MacAsked::Tray(event));
             });
         }
+        #[cfg(windows)]
+        {
+            if self.desktop.win.tray.is_some() {
+                return;
+            }
+            let Some(tell) = self.desktop.win.tell.clone() else { return };
+            let said = crate::tray::said(self.now.playing.then_some(&self.now), self.now.playing && !self.now.paused);
+            let tell = std::sync::Mutex::new(tell);
+            self.desktop.win.tray = chilpa_winshell::tray::spawn(&self.tray_glyph(), win_tray_labels(), &said.0, &said.1, move |event| {
+                if let Ok(tell) = tell.lock() {
+                    let _ = tell.send(event);
+                }
+            });
+            self.desktop.win.said = said;
+        }
     }
 
     /// Takes the icon off the panel.
@@ -221,6 +259,10 @@ impl Chilpa {
         }
         #[cfg(target_os = "macos")]
         chilpa_appkit::tray::remove();
+        #[cfg(windows)]
+        {
+            self.desktop.win.tray = None;
+        }
     }
 
     /// Shows the glyph the preference asks for now.
@@ -231,6 +273,10 @@ impl Chilpa {
         }
         #[cfg(target_os = "macos")]
         chilpa_appkit::tray::set_glyph(&self.tray_glyph());
+        #[cfg(windows)]
+        if let Some(tray) = &self.desktop.win.tray {
+            tray.recolor(&self.tray_glyph());
+        }
     }
 
     /// The tray's menu in the language of the moment.
@@ -241,6 +287,10 @@ impl Chilpa {
         }
         #[cfg(target_os = "macos")]
         chilpa_appkit::tray::relabel(&mac_tray_labels());
+        #[cfg(windows)]
+        if let Some(tray) = &self.desktop.win.tray {
+            tray.relabel(win_tray_labels());
+        }
     }
 
     /// What the desktop asks of the window, one request at a time.
@@ -286,6 +336,32 @@ impl Chilpa {
 
     /// Does what the desktop asked and tells it what plays now.
     pub(crate) fn advance_desktop(&mut self) {
+        #[cfg(windows)]
+        {
+            use chilpa_winshell::tray::Event;
+            let Some(asked) = &self.desktop.win.asked else { return };
+            let events: Vec<_> = std::iter::from_fn(|| asked.try_recv().ok()).collect();
+            for event in events {
+                let sounding = self.now.playing && !self.now.paused;
+                match event {
+                    Event::PlayPause => self.set_paused(sounding),
+                    Event::Next => self.next_track(),
+                    Event::Previous => {
+                        let (device, bit_perfect) = self.chosen_output();
+                        self.back_pressed(&device, bit_perfect);
+                    }
+                    Event::ToggleWindow => self.desktop.requests.push_back(WindowRequest::Toggle),
+                    Event::QuitAsked => self.desktop.requests.push_back(WindowRequest::QuitAsked),
+                }
+            }
+            if let Some(tray) = &self.desktop.win.tray {
+                let said = crate::tray::said(self.now.playing.then_some(&self.now), self.now.playing && !self.now.paused);
+                if said != self.desktop.win.said {
+                    tray.say(&said.0, &said.1);
+                    self.desktop.win.said = said;
+                }
+            }
+        }
         #[cfg(target_os = "macos")]
         {
             let Some(asked) = &self.desktop.mac.asked else { return };
@@ -480,6 +556,18 @@ fn tray_labels() -> chilpa_mpris::tray::Labels {
 #[cfg(target_os = "macos")]
 fn mac_tray_labels() -> chilpa_appkit::tray::Labels {
     chilpa_appkit::tray::Labels {
+        play_pause: chilpa_i18n::t("Play/Pause"),
+        next: chilpa_i18n::t("Next Track"),
+        previous: chilpa_i18n::t("Previous Track"),
+        show_hide: chilpa_i18n::t("Show/Hide Window"),
+        quit: chilpa_i18n::t("Quit Chilpa"),
+    }
+}
+
+/// The notification-area menu, as it reads now.
+#[cfg(windows)]
+fn win_tray_labels() -> chilpa_winshell::tray::Labels {
+    chilpa_winshell::tray::Labels {
         play_pause: chilpa_i18n::t("Play/Pause"),
         next: chilpa_i18n::t("Next Track"),
         previous: chilpa_i18n::t("Previous Track"),

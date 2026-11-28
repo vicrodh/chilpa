@@ -1241,6 +1241,7 @@ dependencies = [
 name = "chilpa-winshell"
 version = "0.1.3"
 dependencies = [
+ "image",
  "windows-sys 0.61.2",
 ]
 

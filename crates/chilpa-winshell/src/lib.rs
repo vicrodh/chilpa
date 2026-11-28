@@ -7,6 +7,8 @@
 
 #[cfg(windows)]
 pub mod instance;
+#[cfg(windows)]
+pub mod tray;
 
 /// The identity Windows groups the taskbar button under, and the one a
 /// shortcut or a notification is matched against.
