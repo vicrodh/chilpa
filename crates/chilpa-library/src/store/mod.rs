@@ -72,6 +72,7 @@ pub mod progress_writer;
 pub mod listening;
 pub mod ratings;
 pub mod external_ratings;
+pub mod tags;
 pub mod rating_sync;
 pub mod favorite_sync;
 pub mod regroup;
