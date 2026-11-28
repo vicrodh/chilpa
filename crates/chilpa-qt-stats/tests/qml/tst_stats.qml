@@ -6,6 +6,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../../qml/Theme"
 import "../../qml/Screens"
+import "../../qml/Patterns"
 import "../../qml/Components"
 
 // The stats page and the history: the kind of period chosen and kept, the
@@ -20,10 +21,10 @@ TestCase {
     height: 900
 
     Component { id: statsPage; StatsScreen { width: 1200; height: 900 } }
-    Component { id: historyPage; HistoryScreen { width: 1200; height: 900 } }
-    Component { id: recapPage; RecapScreen { width: 1200; height: 900 } }
+    Component { id: historyPage; HistoryPage { width: 1200; height: 900 } }
+    Component { id: recapPage; RecapPage { width: 1200; height: 900 } }
     Component { id: narrowMosaic; MosaicGrid { width: 300; height: 160 } }
-    Component { id: narrowRecap; RecapScreen { width: 620; height: 900 } }
+    Component { id: narrowRecap; RecapPage { width: 620; height: 900 } }
 
     function init() {
         Stats.asked.length = 0

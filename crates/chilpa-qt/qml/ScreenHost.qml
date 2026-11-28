@@ -69,9 +69,7 @@ PageTransition {
         case "listenlist": return listenlist
         case "search": return searchResults
         case "stats": return stats
-        case "listeningHistory": return listeningHistory
-        case "listeningRecap": return listeningRecap
-        case "listeningRanking": return listeningRanking
+        case "listeningHistory": case "listeningRecap": case "listeningRanking": return listening
         case "source": return source
         case "sourceEntry": return medium ? mediaDetail : sourceEntry
         default: return pending
@@ -108,9 +106,7 @@ PageTransition {
     Component { id: metadata; MetadataScreen { albumId: host.routeIdOf(parent) } }
     Component { id: folderMetadata; FolderMetadataScreen { routeKey:host.routeKeyOf(parent) } }
     Component { id: stats; StatsScreen {} }
-    Component { id: listeningHistory; HistoryScreen {} }
-    Component { id: listeningRecap; RecapScreen {} }
-    Component { id: listeningRanking; RankingScreen { routeKey: host.routeKeyOf(parent) } }
+    Component { id: listening; ListeningPage { page: parent?.pageRoute || ""; routeKey: host.routeKeyOf(parent) } }
     Component { id: source; SourceScreen { routeKey: host.routeKeyOf(parent) } }
     Component { id: mediaSource; MediaSourceScreen { routeKey: host.routeKeyOf(parent) } }
     Component { id: mediaDetail; MediaDetailScreen { key: host.routeKeyOf(parent) } }

@@ -6,7 +6,6 @@ import app.chilpa.stats
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
-import "../Patterns"
 
 // The recap: a month or a year gone by as one card -- its first artist,
 // record and track, and nine numbers. It opens on the month before this

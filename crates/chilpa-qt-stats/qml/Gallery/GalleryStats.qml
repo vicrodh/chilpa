@@ -103,5 +103,9 @@ Item {
             RankRow { width: Charts.tileMin; rank: 128; rankWidth: Metrics.gap24 + Metrics.gap8; title: "Lion"; detail: "May'n"; plays: 3; most: 64; note: "12 min" } // derived: a place in the hundreds
             FactCard { width: Charts.factMin; height: Charts.factTall; glyph: Icons.calendar; value: "Sat 4 Oct"; label: "Busiest day" }
         }
+        // The listening screen's three pages, as it shows them.
+        HistoryPage { width: gallery.sampleWide; height: Charts.heroTall * 2 } // derived: two heroes tall
+        RecapPage { width: gallery.sampleWide; height: Charts.heroTall * 2 } // derived: two heroes tall
+        RankingPage { width: gallery.sampleWide; height: Charts.heroTall * 2; routeKey: "artists" } // derived: two heroes tall
     }
 }
