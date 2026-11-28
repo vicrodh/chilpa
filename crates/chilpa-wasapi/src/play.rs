@@ -408,6 +408,14 @@ fn open_stream(id: &str, stream: StreamFormat) -> Result<Open, SinkError> {
     Ok(Open { client, render, event, buffer })
 }
 
+/// Whether a stopped device starts now: when it is not paused and Windows'
+/// buffer holds something. Not "when something was just handed over": a
+/// resume that finds the buffer full from the pause hands nothing, and
+/// waiting for a hand-over left the device stopped for good.
+fn starts_now(paused: bool, running: bool, held_by_windows: u32) -> bool {
+    !paused && !running && held_by_windows > 0
+}
+
 /// Hands Windows what the ring holds, as Windows makes room for it.
 fn feed(open: &Open, stream: StreamFormat, shared: &Shared, leave: &AtomicBool) -> Result<(), SinkError> {
     let frame_bytes = stream.frame_bytes().max(1);
@@ -456,7 +464,7 @@ fn feed(open: &Open, stream: StreamFormat, shared: &Shared, leave: &AtomicBool) 
         // Started once something is in Windows' buffer: started empty, the
         // first period is heard as a dropout. A resume with the buffer still
         // full from the pause starts it too, or nothing would ever make room.
-        if !paused && !running && padding > 0 {
+        if starts_now(paused, running, padding) {
             unsafe { open.client.Start() }.map_err(|e| error_of("Start", e.code()))?;
             running = true;
         }
@@ -494,6 +502,18 @@ mod tests {
     fn the_channel_mask_follows_the_count() {
         assert_eq!({ wave_format(StreamFormat::new(SampleFormat::S16, 44_100, 1)).dwChannelMask }, 0x4);
         assert_eq!({ wave_format(StreamFormat::new(SampleFormat::S16, 44_100, 2)).dwChannelMask }, 0x3);
+    }
+
+    #[test]
+    fn a_resume_with_windows_buffer_full_starts_the_device() {
+        // The case the first version missed: resumed, nothing handed over
+        // because the buffer is still full from the pause. Its rule was
+        // "start when something was handed over", false here.
+        let full = 4_800;
+        assert!(starts_now(false, false, full), "a full buffer after a resume has to start");
+        assert!(!starts_now(true, false, full), "paused stays stopped");
+        assert!(!starts_now(false, true, full), "running is not started again");
+        assert!(!starts_now(false, false, 0), "nothing to play, nothing to start");
     }
 
     #[test]
@@ -552,9 +572,11 @@ mod tests {
     }
 
     /// A pause longer than the thread's idle wait, a resume, a seek while
-    /// playing and one while paused, and the stream still takes music: a
-    /// resume with Windows' buffer full used to leave the device stopped and
-    /// the track failed five seconds later. Silence, on a real output.
+    /// playing and one while paused, a suspend and a wake, and the stream
+    /// still takes music. It walks the paths the fixes touched on a real
+    /// output; the race it cannot force on demand (a resume with Windows'
+    /// buffer full) is `a_resume_with_windows_buffer_full_starts_the_device`.
+    /// Silence only.
     #[test]
     #[ignore = "plays through a real output"]
     fn a_pause_a_resume_and_seeks_keep_the_stream_taking_music() {
