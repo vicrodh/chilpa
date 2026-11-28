@@ -158,7 +158,7 @@ fn field_label(field: Field) -> String {
         Field::Artist => "Artist", Field::Album => "Album", Field::Title => "Title", Field::Rating => "Rating",
         Field::Added => "Added", Field::Text | Field::Words => "Words",
         Field::Plays => i18n::mark("Plays"), Field::Type => i18n::mark("Release type"), Field::Quality => i18n::mark("Quality"),
-        Field::Bits => i18n::mark("Bit depth"), Field::Rate => i18n::mark("Sample rate"),
+        Field::Bits => i18n::mark("Bit depth"), Field::Rate => i18n::mark("Sample rate"), Field::Tag => i18n::mark("Tag"),
     })
 }
 
@@ -300,7 +300,8 @@ pub(crate) fn library_names(lib: &chilpa_library::Library) -> Vec<(Field, Vec<St
     }
     let all = chilpa_library::Filter::default();
     vec![(Field::Artist, keys(lib.facet_artists(&all))), (Field::Composer, keys(lib.facet_composers(&all))),
-        (Field::Genre, keys(lib.facet_genres(&all))), (Field::Label, keys(lib.facet_labels(&all)))]
+        (Field::Genre, keys(lib.facet_genres(&all))), (Field::Label, keys(lib.facet_labels(&all))),
+        (Field::Tag, lib.tag_names_in_use().unwrap_or_default())]
 }
 
 impl crate::Chilpa {

@@ -12,7 +12,7 @@ impl Library {
 
     /// Names available to automatic resolution, without counting each facet.
     pub fn query_vocabulary(&self) -> rusqlite::Result<Vec<(Field,Vec<String>)>> {
-        let fields = [Field::Artist,Field::Composer,Field::Genre,Field::Label];
+        let fields = [Field::Artist,Field::Composer,Field::Genre,Field::Label,Field::Tag];
         let mut out: Vec<_> = fields.into_iter().map(|f| (f,Vec::new())).collect();
         let eligible = "t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1)";
         let loose_artists = super::albumless::ARTISTS;
@@ -24,7 +24,8 @@ impl Library {
             JOIN tracks t ON t.id=tc.track_id WHERE {eligible}
             UNION SELECT 2, g.name FROM genres g JOIN track_genres tg ON tg.genre_id=g.id
             JOIN tracks t ON t.id=tg.track_id WHERE {eligible}
-            UNION SELECT 3, min(t.label) FROM tracks t WHERE {eligible} AND coalesce(t.label,'')<>'' GROUP BY t.label COLLATE NOCASE");
+            UNION SELECT 3, min(t.label) FROM tracks t WHERE {eligible} AND coalesce(t.label,'')<>'' GROUP BY t.label COLLATE NOCASE
+            UNION SELECT 4, g.name FROM tags g JOIN ({tagged}) x ON x.tag_id=g.id JOIN tracks t ON t.id=x.track_id WHERE {eligible}", tagged = super::tags::TAGGED);
         let mut stmt = self.connection().prepare(&sql)?;
         for row in stmt.query_map([],|r| Ok((r.get::<_,i64>(0)? as usize,r.get::<_,String>(1)?)))? {
             let (field,name) = row?; out[field].1.push(name);
@@ -65,7 +66,10 @@ impl Library {
             Field::Artist => ("coalesce(r.artist,loose.artist)",artist_join.as_str()),
             Field::Composer => ("c.name","JOIN track_composers tc ON tc.track_id=t.id JOIN composers c ON c.id=tc.composer_id"),
             Field::Genre => ("g.name","JOIN track_genres tg ON tg.track_id=t.id JOIN genres g ON g.id=tg.genre_id"),
-            Field::Label => ("t.label",""), _ => return Ok((0,Vec::new())),
+            Field::Label => ("t.label",""),
+            Field::Tag => ("tg.name","JOIN (SELECT track_id, tag_id FROM track_tags UNION SELECT tr.id, atg.tag_id FROM album_tags atg
+                JOIN tracks tr ON tr.album_id=atg.album_id) tx ON tx.track_id=t.id JOIN tags tg ON tg.id=tx.tag_id"),
+            _ => return Ok((0,Vec::new())),
         };
         let eligible="t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1)";
         // The names that match what was typed come first and in order. An
@@ -83,6 +87,9 @@ impl Library {
                 format!("EXISTS (SELECT 1 FROM track_composers tc JOIN tracks t ON t.id=tc.track_id WHERE tc.composer_id=(SELECT id FROM composers WHERE name=cand.name) AND {eligible})")),
             Field::Genre => ("SELECT name FROM genres WHERE instr(chilpa_fold(name),?)>0".to_string(),
                 format!("EXISTS (SELECT 1 FROM track_genres tg JOIN tracks t ON t.id=tg.track_id WHERE tg.genre_id=(SELECT id FROM genres WHERE name=cand.name) AND {eligible})")),
+            Field::Tag => ("SELECT name FROM tags WHERE instr(chilpa_fold(name),?)>0".to_string(),
+                format!("EXISTS (SELECT 1 FROM ({tagged}) x JOIN tracks t ON t.id=x.track_id WHERE x.tag_id=(SELECT id FROM tags WHERE name=cand.name) AND {eligible})",
+                    tagged = super::tags::TAGGED)),
             _ => (format!("SELECT min(t.label) AS name FROM tracks t WHERE {eligible} AND coalesce(t.label,'')<>'' AND instr(chilpa_fold(t.label),?)>0 GROUP BY t.label COLLATE NOCASE"), "1".to_string()),
         };
         let mut args: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(super::query::fold(typed))];

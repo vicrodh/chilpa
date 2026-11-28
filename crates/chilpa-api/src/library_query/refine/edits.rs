@@ -111,7 +111,7 @@ fn value_terms(node: Node, terms: &mut Vec<Node>) {
 }
 
 fn set_value(nodes: &mut Vec<Node>, f: Field, v: String, state: ValueState) -> Option<()> {
-    if !matches!(f, Field::Year | Field::Genre | Field::Label | Field::Composer | Field::Artist | Field::Album | Field::Rating | Field::Plays | Field::Type | Field::Quality | Field::Bits | Field::Rate) { return None; }
+    if !matches!(f, Field::Year | Field::Genre | Field::Label | Field::Composer | Field::Artist | Field::Album | Field::Rating | Field::Plays | Field::Type | Field::Quality | Field::Bits | Field::Rate | Field::Tag) { return None; }
     let same = |s: &str| s.to_lowercase() == v.to_lowercase();
     let f = if f==Field::Genre && nodes.iter().any(|n| {
         let inner=if let Node::Not(inner)=n {inner.as_ref()} else {n};
@@ -155,7 +155,7 @@ fn operator(nodes: &mut Vec<Node>, at: usize, to: &str) -> Option<()> {
             let node = Node::Is(f, values);
             if to == "exclude" { Node::Not(Box::new(node)) } else { node }
         }
-        "none" if matches!(f, Field::Year | Field::Genre | Field::ExactGenre | Field::Label | Field::Composer) => Node::Is(f, Values::Missing),
+        "none" if matches!(f, Field::Year | Field::Genre | Field::ExactGenre | Field::Label | Field::Composer | Field::Tag) => Node::Is(f, Values::Missing),
         "between" | "from" | "upTo" if matches!(f, Field::Year | Field::Plays | Field::Bits | Field::Rate) => {
             let (low, high, step) = match f { Field::Bits => (16, 24, 8), Field::Rate => (44_100, 96_000, 44_100), _ => (0, 0, 0) };
             let (from, to_bound) = match values { Values::Range(a,b) => (a,b), _ => (None,None) };
@@ -222,7 +222,7 @@ fn apply(any: &mut bool, nodes: &mut Vec<Node>, edit: Edit) -> Option<()> {
             in_target(nodes,target.as_deref(),|_,ns| { replace(ns,Field::Added, |_| true,(n>0).then_some(Values::Within(seconds))); Some(()) },any)
         }
         Edit::None {field:f,on,target} => {
-            let f = field(&f).filter(|f| matches!(f,Field::Year | Field::Genre | Field::Label | Field::Composer))?;
+            let f = field(&f).filter(|f| matches!(f,Field::Year | Field::Genre | Field::Label | Field::Composer | Field::Tag))?;
             in_target(nodes,target.as_deref(),|_,ns| {
                 if on { ns.retain_mut(|n| leaf(n).is_none_or(|(other,_)| field_name(*other) != field_name(f))); }
                 replace(ns,f,|v| matches!(v,Values::Missing),on.then_some(Values::Missing)); Some(())
