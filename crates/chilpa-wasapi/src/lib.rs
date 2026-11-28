@@ -133,10 +133,13 @@ impl OutputBackend for Wasapi {
         })
     }
 
-    /// One-bit audio in PCM words goes only where exclusive mode takes 24
-    /// bits in 32 at the carrier's rate; the core asks this for an
-    /// exclusive route alone. A device nobody can ask carries nothing.
+    /// One-bit audio in PCM words goes only to a USB device whose exclusive
+    /// mode takes 24 bits in 32 at the carrier's rate; the core asks this
+    /// for an exclusive route alone. A device nobody can ask carries nothing.
     fn untouched_caps(&self, id: &str) -> Option<DeviceCaps> {
+        if !read::carries_dop(&read::bus(id)?) {
+            return None;
+        }
         read::dop_caps(&read::cases(id).ok()?)
     }
 
@@ -151,5 +154,34 @@ impl OutputBackend for Wasapi {
         exclusive: bool,
     ) -> Result<Box<dyn AudioSink + Send>, SinkError> {
         play::WasapiSink::open(id, format, exclusive).map(|s| Box::new(s) as Box<dyn AudioSink + Send>)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An output Windows cannot answer for carries no DoP: the core then
+    /// converts the track to PCM, where DoP sent blind would be loud noise.
+    /// Runs without a device: no endpoint has this id.
+    #[test]
+    fn an_output_windows_cannot_ask_carries_no_dop() {
+        assert!(Wasapi.untouched_caps("{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}").is_none());
+        assert!(Wasapi.untouched_caps("").is_none());
+    }
+
+    /// Reads the device tree only; nothing opens and nothing sounds.
+    #[test]
+    #[ignore = "reads this machine's outputs"]
+    fn every_output_names_the_bus_of_its_device() {
+        for output in read::outputs().expect("Windows lists its outputs") {
+            let bus = read::bus(&output.id);
+            assert!(
+                bus.as_deref().is_some_and(|bus| !bus.is_empty() && bus != "SWD"),
+                "{} hangs from {bus:?}",
+                output.name
+            );
+            println!("{} -> {}", output.name, bus.unwrap_or_default());
+        }
     }
 }

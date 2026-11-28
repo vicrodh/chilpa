@@ -331,6 +331,47 @@ pub fn caps(id: &str) -> windows::core::Result<DeviceCaps> {
     Ok(DeviceCaps { sample_rates, formats, channels: vec![2], probed: true })
 }
 
+/// The bus that endpoint hangs from, as Windows names it: `USB` for a USB
+/// DAC, `HDAUDIO` for the codec on the board and for HDMI and DisplayPort.
+///
+/// The endpoint itself is a software device (`SWD\MMDEVAPI\<id>`) and says
+/// `SWD` for every output; the device it belongs to is its parent, and the
+/// first part of the parent's id is the bus. Measured on this machine:
+/// `USB\VID_262A&PID_1A0B&MI_01\...` under the Macaron's endpoint,
+/// `HDAUDIO\FUNC_01&VEN_10EC...` under the board's, `HDAUDIO\FUNC_01&VEN_10DE...`
+/// under the monitor's.
+pub fn bus(id: &str) -> Option<String> {
+    use windows::Win32::Devices::DeviceAndDriverInstallation::{
+        CM_Get_Device_IDW, CM_Get_Parent, CM_Locate_DevNodeW, CM_LOCATE_DEVNODE_NORMAL, CR_SUCCESS,
+    };
+    let node = wide(&format!("SWD\\MMDEVAPI\\{id}"));
+    let mut endpoint = 0u32;
+    if unsafe { CM_Locate_DevNodeW(&mut endpoint, PCWSTR(node.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) } != CR_SUCCESS {
+        return None;
+    }
+    let mut parent = 0u32;
+    if unsafe { CM_Get_Parent(&mut parent, endpoint, 0) } != CR_SUCCESS {
+        return None;
+    }
+    let mut buffer = [0u16; 512];
+    if unsafe { CM_Get_Device_IDW(parent, &mut buffer, 0) } != CR_SUCCESS {
+        return None;
+    }
+    let length = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+    let parent_id = String::from_utf16_lossy(&buffer[..length]);
+    Some(parent_id.split('\\').next().unwrap_or_default().to_string())
+}
+
+/// Whether one-bit audio in PCM words may be sent to a device on that bus.
+///
+/// Only USB, where DACs that decode DoP live. The codec on the board and
+/// HDMI to a receiver take 24 bits at 176.4 kHz in exclusive mode just as
+/// well and play DoP as what it is to them, PCM: loud broadband noise. A
+/// Mac leaves its own speakers out the same way.
+pub fn carries_dop(bus: &str) -> bool {
+    bus.eq_ignore_ascii_case("USB")
+}
+
 /// What reaches the wire untouched in exclusive mode for one-bit audio
 /// carried in PCM words (DoP): the rates at which the driver said it takes
 /// 24 bits inside 32 exactly, and only that word.
@@ -439,6 +480,15 @@ mod tests {
         assert_eq!(caps.formats, vec![SampleFormat::S24In32]);
         assert!(caps.probed);
         assert!(dop_caps(&cases[1..3]).is_none(), "no 24-in-32 at any rate, no DoP");
+    }
+
+    #[test]
+    fn dop_goes_to_usb_alone() {
+        assert!(carries_dop("USB"));
+        assert!(carries_dop("usb"));
+        assert!(!carries_dop("HDAUDIO"), "the board's codec and HDMI play DoP as noise");
+        assert!(!carries_dop("SWD"));
+        assert!(!carries_dop(""), "a bus Windows would not name carries nothing");
     }
 
     #[test]
