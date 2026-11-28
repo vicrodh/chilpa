@@ -35,9 +35,9 @@ Window {
     minimumWidth: DisplayMode.customPlayer ? Math.max(Metrics.displayMinWidth, DisplayMode.provider.minimumWidth || 0) : WindowPlace.smallestWidth
     minimumHeight: DisplayMode.active ? Math.max(Metrics.displayMinHeight, DisplayMode.provider ? DisplayMode.provider.minimumHeight || 0 : 0) : WindowPlace.smallestHeight
     visibility: WindowPlace.maximized ? Window.Maximized : Window.Windowed
-    // A Mac's window keeps its frame, and with it the system's controls.
+    // A Mac's window keeps its frame and the system's controls; a Windows one the sizable frame Snap needs (QBZ).
     flags: systemControls.kept ? Qt.Window | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint
-        : Qt.Window | Qt.FramelessWindowHint
+        : Qt.platform.os === "windows" ? Qt.Window | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint | Qt.CustomizeWindowHint : Qt.Window | Qt.FramelessWindowHint
     color: Theme.color.surfaceWindow
     // On a Mac the title bar is under the tab bar, and a title there would
     // sit beside the system's controls. Hiding its text from AppKit alone

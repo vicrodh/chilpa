@@ -35,6 +35,7 @@ fn main() {
     println!("cargo:rerun-if-changed=assets");
     println!("cargo:rerun-if-changed=cxx/fonts.cpp");
     println!("cargo:rerun-if-changed=cxx/application_icon.cpp");
+    println!("cargo:rerun-if-changed=cxx/window_frame.cpp");
     println!("cargo:rerun-if-changed=cxx/application_exit.cpp");
     println!("cargo:rerun-if-changed=cxx/frame_fence.cpp");
     println!("cargo:rerun-if-changed=cxx/page_lifetime.cpp");
@@ -59,6 +60,7 @@ fn main() {
         .cc_builder(|cc| {
             cc.file("cxx/fonts.cpp");
             cc.file("cxx/application_icon.cpp");
+            cc.file("cxx/window_frame.cpp");
             cc.file("cxx/application_exit.cpp");
             cc.file("cxx/frame_fence.cpp");
             cc.file("cxx/page_lifetime.cpp");

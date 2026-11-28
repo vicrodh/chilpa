@@ -34,6 +34,7 @@ extern "C" void chilpa_pages_register_qml_types();
 extern "C" void chilpa_storage_events_register_qml_type();
 extern "C" void chilpa_waveform_bars_register_qml_type();
 extern "C" void chilpa_install_application_icon();
+extern "C" void chilpa_install_window_frame();
 
 extern "C" void chilpa_install_shell()
 {
@@ -68,4 +69,5 @@ extern "C" void chilpa_install_shell()
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_lyrics_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_metadata_plugin());
     chilpa_install_application_icon();
+    chilpa_install_window_frame();
 }
