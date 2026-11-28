@@ -224,14 +224,16 @@ impl Connection {
         self.control.send(Control::Order(order)).map_err(|_| SinkError::Closed)
     }
 
-    /// Tells the host to end, and makes sure it does.
+    /// Tells the host to end, and makes sure it does. The local queue is
+    /// emptied after, so a writer stuck on the pipe never keeps this
+    /// waiting on its lock.
     fn close(mut self) {
         self.shared.closing.store(true, Ordering::Release);
-        if let Ok(mut local) = self.shared.local.lock() {
-            local.clear();
-        }
         let _ = self.control.send(Control::Order(Order::Close));
         end(&mut self.child, END_LIMIT);
+        if let Ok(mut local) = self.shared.local.try_lock() {
+            local.clear();
+        }
     }
 }
 
@@ -304,25 +306,27 @@ fn write_orders(
 ) {
     loop {
         let sendable = shared.budget(frame_bytes).sendable(host_room) as usize * frame_bytes;
+        // Orders are collected under the queue's lock, where a flush is
+        // given, so music written after a flush is never taken before it;
+        // they are written to the pipe after it is let go, so a host that
+        // stopped reading never holds the lock and everything waiting on it.
+        let mut pending = Vec::new();
+        let mut disconnected = false;
         let music: Vec<u8> = match shared.local.lock() {
             Ok(mut local) => {
-                // Orders first, under the queue's lock: a flush is sent with
-                // that lock held, so music written after it is never taken
-                // before the flush has gone down the pipe.
                 loop {
                     match orders.try_recv() {
-                        Ok(Control::Order(order)) => {
-                            let close = order == Order::Close;
-                            if order.write_to(&mut stdin).is_err() || close {
-                                return;
-                            }
-                        }
+                        Ok(Control::Order(order)) => pending.push(order),
                         Ok(Control::Wake) => {}
                         Err(mpsc::TryRecvError::Empty) => break,
-                        Err(mpsc::TryRecvError::Disconnected) => return,
+                        Err(mpsc::TryRecvError::Disconnected) => {
+                            disconnected = true;
+                            break;
+                        }
                     }
                 }
-                let take = local.len().min(piece).min(sendable);
+                let close = pending.iter().any(|o| *o == Order::Close);
+                let take = if close || disconnected { 0 } else { local.len().min(piece).min(sendable) };
                 let music: Vec<u8> = local.drain(..take).collect();
                 // Counted under the queue's lock, so `held` never sees it in
                 // neither place.
@@ -331,6 +335,15 @@ fn write_orders(
             }
             Err(_) => return,
         };
+        for order in pending {
+            let close = order == Order::Close;
+            if order.write_to(&mut stdin).is_err() || close {
+                return;
+            }
+        }
+        if disconnected {
+            return;
+        }
         if music.is_empty() {
             match orders.recv_timeout(Duration::from_millis(5)) {
                 Ok(Control::Order(order)) => {

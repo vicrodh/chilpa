@@ -55,6 +55,8 @@ struct Shared {
     paused: AtomicBool,
     /// Play silence whatever is queued: the stream is closing.
     hushed: AtomicBool,
+    /// Stop the driver at once on closing, without switches of silence.
+    abrupt: AtomicBool,
     /// Bytes per channel given to the driver as music.
     played: AtomicU64,
     /// Bytes per channel of music given at the last two switches: what the
@@ -92,8 +94,9 @@ struct Engine {
     half: AtomicUsize,
     /// Set once the buffer's unit is known; until then only silence goes.
     settled: AtomicBool,
-    /// When timing started, and the switch count then.
-    timing: Mutex<Option<(Instant, u64)>>,
+    /// When timing started, the switch count then, the last timed switch,
+    /// and how many intervals in a row each read as bytes.
+    timing: Mutex<Option<(Instant, u64, Instant, u32)>>,
     unit: Mutex<Option<Unit>>,
     ready: bool,
 }
@@ -164,8 +167,8 @@ impl Engine {
         }
         let Ok(mut timing) = self.timing.lock() else { return };
         let now = Instant::now();
-        let Some((started, at)) = *timing else {
-            *timing = Some((now, switches));
+        let Some((started, at, last, bytes_in_a_row)) = *timing else {
+            *timing = Some((now, switches, now, 0));
             return;
         };
         let counted = switches - at;
@@ -173,16 +176,18 @@ impl Engine {
             return;
         }
         let measured = (now - started).as_secs_f64() / counted as f64;
-        // Eight times the expected interval is plain from the first two: a
-        // driver whose size counts bytes is stopped before its halves have
+        // Eight times the expected interval is plain from two intervals in
+        // a row that each read so, and one slow start-up switch is not two:
+        // a driver whose size counts bytes is stopped before its halves have
         // played much of what it left in them.
+        let this_one = stream::unit_from_interval((now - last).as_secs_f64(), self.rate, self.size);
+        let bytes_in_a_row = if this_one == Some(Unit::Bytes) { bytes_in_a_row + 1 } else { 0 };
+        *timing = Some((started, at, now, bytes_in_a_row));
+        if bytes_in_a_row >= 2 {
+            self.counts_bytes();
+            return;
+        }
         if counted < TIMED_SWITCHES {
-            if counted >= 2 && stream::unit_from_interval(measured, self.rate, self.size) == Some(Unit::Bytes) {
-                self.shared.lose(&format!(
-                    "the driver's buffer size ({}) counts bytes; this host plays only drivers whose size counts samples",
-                    self.size
-                ));
-            }
             return;
         }
         match stream::unit_from_interval(measured, self.rate, self.size) {
@@ -192,16 +197,25 @@ impl Engine {
                 }
                 self.settled.store(true, Ordering::Release);
             }
-            Some(Unit::Bytes) => self.shared.lose(&format!(
-                "the driver's buffer size ({}) counts bytes; this host plays only drivers whose size counts samples",
-                self.size
-            )),
+            Some(Unit::Bytes) => self.counts_bytes(),
             None => self.shared.lose(&format!(
                 "the driver's buffer switches came every {:.3} ms, which matches neither reading of its size ({})",
                 measured * 1000.0,
                 self.size
             )),
         }
+    }
+}
+
+impl Engine {
+    /// A driver whose size counts bytes has been playing seven eighths of
+    /// each half unwritten: it is stopped without the closing switches.
+    fn counts_bytes(&self) {
+        self.shared.abrupt.store(true, Ordering::Release);
+        self.shared.lose(&format!(
+            "the driver's buffer size ({}) counts bytes; this host plays only drivers whose size counts samples",
+            self.size
+        ));
     }
 }
 
@@ -399,6 +413,7 @@ fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver
         queues: Mutex::new(queues),
         paused: AtomicBool::new(false),
         hushed: AtomicBool::new(false),
+        abrupt: AtomicBool::new(false),
         played: AtomicU64::new(0),
         recent: [AtomicU64::new(0), AtomicU64::new(0)],
         switches: AtomicU64::new(0),
@@ -548,10 +563,17 @@ fn play(clsid: &str, rate: u32, channels: u16, word: Word) -> i32 {
             ),
             Err(_) => break,
         };
-        // The half given at the last switch is playing; the one before it
-        // has played.
+        // At a switch the driver plays the half given the switch before and
+        // then the half just given: all of the latter is ahead, and on
+        // average half of the former.
         let last = (switches.wrapping_sub(1) & 1) as usize;
-        let in_flight = if switches == 0 { 0 } else { engine.shared.recent[last].load(Ordering::Acquire) / word_bytes };
+        let in_flight = if switches == 0 {
+            0
+        } else {
+            let just_given = engine.shared.recent[last].load(Ordering::Acquire);
+            let playing = engine.shared.recent[last ^ 1].load(Ordering::Acquire);
+            (just_given + playing / 2) / word_bytes
+        };
         let level = Report::Level {
             played: engine.shared.played.load(Ordering::Acquire) / word_bytes,
             held: queued + in_flight,
@@ -584,7 +606,10 @@ fn close(driver: Arc<Driver>, engine: Arc<Engine>) -> i32 {
     engine.shared.hushed.store(true, Ordering::Release);
     let from = engine.shared.switches.load(Ordering::Acquire);
     let started = Instant::now();
-    while engine.shared.switches.load(Ordering::Acquire) < from + CLOSING_SWITCHES && started.elapsed() < CLOSING_LIMIT {
+    while !engine.shared.abrupt.load(Ordering::Acquire)
+        && engine.shared.switches.load(Ordering::Acquire) < from + CLOSING_SWITCHES
+        && started.elapsed() < CLOSING_LIMIT
+    {
         pump();
         std::thread::sleep(Duration::from_millis(2));
     }
