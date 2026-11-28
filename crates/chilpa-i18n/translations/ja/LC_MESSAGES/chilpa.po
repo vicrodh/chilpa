@@ -10177,9 +10177,6 @@ msgstr "ちょうど"
 msgid "exclusive"
 msgstr "排他"
 
-msgid "exclusive mode is not ready on Windows yet; turn it off to play through Windows' mixer"
-msgstr ""
-
 msgid "feat. {}"
 msgstr "feat. {}"
 

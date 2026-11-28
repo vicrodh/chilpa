@@ -14,9 +14,9 @@
 //! That is the one question in this whole project that Windows answers more
 //! honestly than anybody else.
 //!
-//! Playing is `play.rs`: shared mode, through Windows' mixer, first. An
-//! exclusive stream is refused there until it is written against a DAC,
-//! rather than opened shared under its name.
+//! Playing is `play.rs`: exclusive, with the device to itself, or shared,
+//! through Windows' mixer. An exclusive stream that will not open says why;
+//! it is never opened shared under its name.
 
 // Everything here exists only on Windows. The crate is a workspace member,
 // so `cargo check --workspace` builds it everywhere, and a platform crate

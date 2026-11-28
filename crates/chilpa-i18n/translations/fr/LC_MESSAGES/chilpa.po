@@ -10189,9 +10189,6 @@ msgstr "exactement"
 msgid "exclusive"
 msgstr "exclusif"
 
-msgid "exclusive mode is not ready on Windows yet; turn it off to play through Windows' mixer"
-msgstr ""
-
 msgid "feat. {}"
 msgstr "avec {}"
 

@@ -336,7 +336,7 @@ pub fn caps(id: &str) -> windows::core::Result<DeviceCaps> {
 /// Extensible and not the plain `WAVEFORMATEX`, because anything above 16
 /// bits or two channels has to be, and a driver handed the plain one for 24
 /// bits answers about something else.
-fn extensible(rate: u32, bits: u16, container: u16, channels: u16) -> WAVEFORMATEXTENSIBLE {
+pub(crate) fn extensible(rate: u32, bits: u16, container: u16, channels: u16) -> WAVEFORMATEXTENSIBLE {
     let block_align = channels * container / 8;
     WAVEFORMATEXTENSIBLE {
         Format: WAVEFORMATEX {

@@ -8,11 +8,21 @@
 //! the player waits when the ring is full instead of anything blocking on
 //! the device.
 //!
-//! Shared mode only, for now. The stream is opened at the track's own format
-//! with `AUTOCONVERTPCM`: Windows converts it to the mixer's rate and
-//! format, which is the conversion shared mode means and the reason it is
-//! never called bit-perfect. Chilpa hands over integers as they are and no
-//! integer passes through a float on this side.
+//! Shared mode opens the stream at the track's own format with
+//! `AUTOCONVERTPCM`: Windows converts it to the mixer's rate and format,
+//! which is the conversion shared mode means and the reason it is never
+//! called bit-perfect. Exclusive mode gives the device to this stream and
+//! passes the samples through: the format is the one the driver said yes to
+//! when it was asked (`read::caps`), described the same way, and there is no
+//! fallback to shared if it will not open. Chilpa hands over integers as they
+//! are and no integer passes through a float on this side.
+//!
+//! Exclusive is QBZ's render thread (`wasapi_direct.rs:571-929`) on this
+//! ring: the device's smallest period, rounded up to 128 bytes, and a fresh
+//! client if the driver still says it is not aligned; a whole period written
+//! on each event, padded with silence when the ring runs short; the buffer
+//! filled with music before `Start`; `Stop` and `Reset` on a seek, keeping
+//! the device.
 //!
 //! What QBZ learned that applies here: every wait has a limit (an event
 //! timeout of 8 periods or 200 ms, never 2: that gave 10 % false timeouts),
@@ -26,11 +36,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::{HRESULT, PCWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Media::Audio::{
     IAudioClient, IAudioRenderClient, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_E_DEVICE_INVALIDATED,
-    AUDCLNT_E_DEVICE_IN_USE, AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED, AUDCLNT_E_SERVICE_NOT_RUNNING,
-    AUDCLNT_E_UNSUPPORTED_FORMAT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
+    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED, AUDCLNT_E_DEVICE_IN_USE,
+    AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED, AUDCLNT_E_SERVICE_NOT_RUNNING, AUDCLNT_E_UNSUPPORTED_FORMAT,
+    AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
     AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
     WAVEFORMATEXTENSIBLE_0,
 };
@@ -69,6 +80,9 @@ struct Shared {
     flush: AtomicBool,
     /// Why the stream cannot go on, once it cannot.
     failed: Mutex<Option<SinkError>>,
+    /// A drain is waiting: an exclusive stream that never filled its first
+    /// period starts with what it has, padded.
+    draining: AtomicBool,
 }
 
 impl Shared {
@@ -87,6 +101,7 @@ impl Shared {
 pub struct WasapiSink {
     id: String,
     stream: StreamFormat,
+    exclusive: bool,
     shared: Arc<Shared>,
     thread: Option<std::thread::JoinHandle<()>>,
     /// Tells this sink's current thread to leave. Each thread gets its own,
@@ -98,16 +113,10 @@ pub struct WasapiSink {
 }
 
 impl WasapiSink {
-    /// Opens that endpoint for that format, in shared mode.
+    /// Opens that endpoint for that format, exclusive or through Windows'
+    /// mixer. An exclusive stream that will not open says why; it is never
+    /// opened shared in its place.
     pub fn open(id: &str, stream: StreamFormat, exclusive: bool) -> Result<Self, SinkError> {
-        if exclusive {
-            // Declared debt, until exclusive mode is written against the
-            // device: never a shared stream under the name of an exclusive
-            // one.
-            return Err(SinkError::Unsupported(chilpa_i18n::t(
-                "exclusive mode is not ready on Windows yet; turn it off to play through Windows' mixer",
-            )));
-        }
         if stream.sample_format.is_dsd() {
             return Err(SinkError::Unsupported(chilpa_i18n::t("Windows' outputs take PCM, not native DSD")));
         }
@@ -119,9 +128,10 @@ impl WasapiSink {
             paused: AtomicBool::new(false),
             flush: AtomicBool::new(false),
             failed: Mutex::new(None),
+            draining: AtomicBool::new(false),
         });
         let leave = Arc::new(AtomicBool::new(true));
-        let mut sink = WasapiSink { id: id.to_string(), stream, shared, thread: None, leave, suspended: false };
+        let mut sink = WasapiSink { id: id.to_string(), stream, exclusive, shared, thread: None, leave, suspended: false };
         sink.take()?;
         Ok(sink)
     }
@@ -129,7 +139,7 @@ impl WasapiSink {
     /// Starts the device's thread and waits for it to say the device opened.
     fn take(&mut self) -> Result<(), SinkError> {
         let (said, told) = mpsc::channel();
-        let (id, stream, shared) = (self.id.clone(), self.stream, self.shared.clone());
+        let (id, stream, exclusive, shared) = (self.id.clone(), self.stream, self.exclusive, self.shared.clone());
         if let Ok(mut failed) = shared.failed.lock() {
             *failed = None;
         }
@@ -137,7 +147,7 @@ impl WasapiSink {
         let leave = self.leave.clone();
         let thread = std::thread::Builder::new()
             .name("chilpa-wasapi".into())
-            .spawn(move || render(&id, stream, &shared, &leave, &said))
+            .spawn(move || render(&id, stream, exclusive, &shared, &leave, &said))
             .map_err(|e| SinkError::Backend(e.to_string()))?;
         match told.recv_timeout(OPEN_LIMIT) {
             Ok(Ok(())) => {
@@ -223,16 +233,20 @@ impl AudioSink for WasapiSink {
     /// device that stopped taking it.
     fn drain(&mut self, give_up: &dyn Fn() -> bool) -> Result<(), SinkError> {
         let limit = Instant::now() + Duration::from_millis(1_350);
+        self.shared.draining.store(true, Ordering::SeqCst);
+        let mut outcome = Ok(());
         while Instant::now() < limit && !give_up() {
             if let Some(error) = self.shared.failure() {
-                return Err(error);
+                outcome = Err(error);
+                break;
             }
             if self.held() == 0 {
                 break;
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        Ok(())
+        self.shared.draining.store(false, Ordering::SeqCst);
+        outcome
     }
 
     fn set_paused(&mut self, paused: bool) -> Result<(), SinkError> {
@@ -357,7 +371,7 @@ impl Drop for Priority {
 
 /// The device's thread: opens the stream, says whether it opened, then feeds
 /// Windows from the ring until it is told to leave.
-fn render(id: &str, stream: StreamFormat, shared: &Shared, leave: &AtomicBool, said: &mpsc::Sender<Result<(), SinkError>>) {
+fn render(id: &str, stream: StreamFormat, exclusive: bool, shared: &Shared, leave: &AtomicBool, said: &mpsc::Sender<Result<(), SinkError>>) {
     let opened = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     if opened.is_err() {
         let _ = said.send(Err(error_of("CoInitializeEx", opened)));
@@ -368,7 +382,7 @@ fn render(id: &str, stream: StreamFormat, shared: &Shared, leave: &AtomicBool, s
     // scheduler's ordinary priority.
     let mut task = 0u32;
     let _priority = unsafe { AvSetMmThreadCharacteristicsW(windows::core::w!("Pro Audio"), &mut task) }.ok().map(Priority);
-    let stream_open = match open_stream(id, stream) {
+    let stream_open = match open_stream(id, stream, exclusive) {
         Ok(open) => open,
         Err(error) => {
             let _ = said.send(Err(error));
@@ -376,7 +390,8 @@ fn render(id: &str, stream: StreamFormat, shared: &Shared, leave: &AtomicBool, s
         }
     };
     let _ = said.send(Ok(()));
-    if let Err(error) = feed(&stream_open, stream, shared, leave) {
+    let fed = if exclusive { feed_exclusive(&stream_open, stream, shared, leave) } else { feed(&stream_open, stream, shared, leave) };
+    if let Err(error) = fed {
         shared.fail(error);
     }
     let _ = unsafe { stream_open.client.Stop() };
@@ -387,25 +402,71 @@ struct Open {
     client: IAudioClient,
     render: IAudioRenderClient,
     event: Event,
-    /// Frames Windows' buffer holds.
+    /// Frames Windows' buffer holds; in exclusive mode, one period.
     buffer: u32,
+    /// The device's period in exclusive mode, in milliseconds.
+    period_ms: u32,
 }
 
-fn open_stream(id: &str, stream: StreamFormat) -> Result<Open, SinkError> {
+/// 100 ns units to frames, rounded to the nearest (QBZ `hns_to_frames`).
+fn hns_to_frames(hns: i64, rate: u32) -> u32 {
+    ((hns as f64 * f64::from(rate) / 10_000_000.0) + 0.5) as u32
+}
+
+/// Frames to 100 ns units, rounded to the nearest (QBZ `frames_to_hns`).
+fn frames_to_hns(frames: u32, rate: u32) -> i64 {
+    ((f64::from(frames) * 10_000_000.0 / f64::from(rate)) + 0.5) as i64
+}
+
+/// A period rounded up to a whole number of 128-byte blocks (QBZ
+/// `aligned_period_hns`). Asking aligned is what keeps
+/// `AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED` from firing at all; the retry stays
+/// for the Intel HDA parts that still need it.
+fn aligned_period_hns(requested_hns: i64, rate: u32, block_align: u16) -> i64 {
+    let frames = hns_to_frames(requested_hns, rate).max(1);
+    let bytes = u64::from(frames) * u64::from(block_align);
+    let aligned_frames = (bytes.div_ceil(128) * 128 / u64::from(block_align)) as u32;
+    frames_to_hns(aligned_frames, rate)
+}
+
+fn open_stream(id: &str, stream: StreamFormat, exclusive: bool) -> Result<Open, SinkError> {
     let enumerator: IMMDeviceEnumerator =
         unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.map_err(|e| error_of("MMDeviceEnumerator", e.code()))?;
     let wide: Vec<u16> = id.encode_utf16().chain(std::iter::once(0)).collect();
     let device = unsafe { enumerator.GetDevice(PCWSTR(wide.as_ptr())) }.map_err(|e| error_of("GetDevice", e.code()))?;
-    let client: IAudioClient = unsafe { device.Activate(CLSCTX_ALL, None) }.map_err(|e| error_of("Activate", e.code()))?;
+    let mut client: IAudioClient = unsafe { device.Activate(CLSCTX_ALL, None) }.map_err(|e| error_of("Activate", e.code()))?;
     let format = wave_format(stream);
-    let flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
-    unsafe { client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, SHARED_BUFFER_HNS, 0, &format.Format, None) }
-        .map_err(|e| error_of("Initialize", e.code()))?;
+    let mut period_ms = 0;
+    if exclusive {
+        let (mut default_hns, mut minimum_hns) = (0i64, 0i64);
+        unsafe { client.GetDevicePeriod(Some(&mut default_hns), Some(&mut minimum_hns)) }
+            .map_err(|e| error_of("GetDevicePeriod", e.code()))?;
+        let mut period = aligned_period_hns(minimum_hns.max(1), stream.sample_rate_hz, format.Format.nBlockAlign);
+        let flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
+        let first = unsafe { client.Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE, flags, period, period, &format.Format, None) };
+        if let Err(error) = first {
+            if error.code() != AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED {
+                return Err(error_of("Initialize", error.code()));
+            }
+            // The size the driver wants, and a new client to ask with: one
+            // that failed `Initialize` cannot be initialized again.
+            let frames = unsafe { client.GetBufferSize() }.map_err(|e| error_of("GetBufferSize", e.code()))?;
+            period = frames_to_hns(frames, stream.sample_rate_hz);
+            client = unsafe { device.Activate(CLSCTX_ALL, None) }.map_err(|e| error_of("Activate", e.code()))?;
+            unsafe { client.Initialize(AUDCLNT_SHAREMODE_EXCLUSIVE, flags, period, period, &format.Format, None) }
+                .map_err(|e| error_of("Initialize", e.code()))?;
+        }
+        period_ms = (period / 10_000).max(1) as u32;
+    } else {
+        let flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+        unsafe { client.Initialize(AUDCLNT_SHAREMODE_SHARED, flags, SHARED_BUFFER_HNS, 0, &format.Format, None) }
+            .map_err(|e| error_of("Initialize", e.code()))?;
+    }
     let event = Event(unsafe { CreateEventW(None, false, false, PCWSTR::null()) }.map_err(|e| error_of("CreateEvent", e.code()))?);
     unsafe { client.SetEventHandle(event.0) }.map_err(|e| error_of("SetEventHandle", e.code()))?;
     let buffer = unsafe { client.GetBufferSize() }.map_err(|e| error_of("GetBufferSize", e.code()))?;
     let render: IAudioRenderClient = unsafe { client.GetService() }.map_err(|e| error_of("GetService", e.code()))?;
-    Ok(Open { client, render, event, buffer })
+    Ok(Open { client, render, event, buffer, period_ms })
 }
 
 /// Whether a stopped device starts now: when it is not paused and Windows'
@@ -472,6 +533,102 @@ fn feed(open: &Open, stream: StreamFormat, shared: &Shared, leave: &AtomicBool) 
         // so the first music and a resume are looked for every 10 ms; a
         // running one that stops sending is looked at every 200 ms.
         let _ = unsafe { WaitForSingleObject(open.event.0, if running { IDLE_WAIT_MS } else { STOPPED_WAIT_MS }) };
+    }
+    Ok(())
+}
+
+/// Hands the device one whole period from the ring, padded with silence
+/// where the ring runs short, and says how many frames of it were music.
+/// Exclusive mode takes nothing less than the period on each event.
+fn write_period(open: &Open, ring: &mut VecDeque<u8>, frame_bytes: usize) -> Result<u32, SinkError> {
+    let period = open.buffer as usize;
+    let music = period.min(ring.len() / frame_bytes);
+    let data = unsafe { open.render.GetBuffer(open.buffer) }.map_err(|e| error_of("GetBuffer", e.code()))?;
+    if music == 0 {
+        // The cheap path Windows documents for a period of nothing.
+        unsafe { open.render.ReleaseBuffer(open.buffer, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) }
+            .map_err(|e| error_of("ReleaseBuffer", e.code()))?;
+        return Ok(0);
+    }
+    // SAFETY: Windows handed out room for a whole period of the stream's
+    // format at `data`, valid until ReleaseBuffer below.
+    let out = unsafe { std::slice::from_raw_parts_mut(data, period * frame_bytes) };
+    let bytes = music * frame_bytes;
+    for (slot, byte) in out[..bytes].iter_mut().zip(ring.drain(..bytes)) {
+        *slot = byte;
+    }
+    // Zero is silence in every integer format here and in float.
+    out[bytes..].fill(0);
+    unsafe { open.render.ReleaseBuffer(open.buffer, 0) }.map_err(|e| error_of("ReleaseBuffer", e.code()))?;
+    Ok(music as u32)
+}
+
+/// Whether a stopped exclusive stream fills its first period: with a whole
+/// period of music, or with what there is once a drain waits for it (the end
+/// of a track shorter than a period).
+fn primes_now(paused: bool, running: bool, primed: bool, ring_frames: usize, period: usize, draining: bool) -> bool {
+    !paused && !running && !primed && (ring_frames >= period || (draining && ring_frames > 0))
+}
+
+/// The exclusive stream: a whole period on each event, as the device asks.
+fn feed_exclusive(open: &Open, stream: StreamFormat, shared: &Shared, leave: &AtomicBool) -> Result<(), SinkError> {
+    let frame_bytes = stream.frame_bytes().max(1);
+    let period = open.buffer as usize;
+    // Generous on purpose, as QBZ measured: twice the period gave 10 % false
+    // timeouts; this one only notices a device that stopped.
+    let event_wait = open.period_ms.saturating_mul(8).max(IDLE_WAIT_MS);
+    let mut running = false;
+    // Whether the device's buffer holds music that a `Start` would play: true
+    // from the first fill until a seek resets it, across pauses.
+    let mut primed = false;
+    // Music frames of the last two periods handed over: the one playing and
+    // the one queued behind it.
+    let mut in_device = [0u32; 2];
+    while !leave.load(Ordering::SeqCst) {
+        let paused = shared.paused.load(Ordering::SeqCst);
+        if paused && running {
+            unsafe { open.client.Stop() }.map_err(|e| error_of("Stop", e.code()))?;
+            running = false;
+        }
+        {
+            let Ok(mut ring) = shared.ring.lock() else { return Err(SinkError::Closed) };
+            if shared.flush.swap(false, Ordering::SeqCst) {
+                unsafe { open.client.Stop() }.map_err(|e| error_of("Stop", e.code()))?;
+                unsafe { open.client.Reset() }.map_err(|e| error_of("Reset", e.code()))?;
+                (running, primed, in_device) = (false, false, [0, 0]);
+            }
+            let draining = shared.draining.load(Ordering::SeqCst);
+            if primes_now(paused, running, primed, ring.len() / frame_bytes, period, draining) {
+                // Filled before `Start`: started empty, the first periods are
+                // heard as dropouts (QBZ measured two on every start).
+                in_device = [write_period(open, &mut ring, frame_bytes)?, 0];
+                primed = true;
+            }
+            if !paused && !running && primed {
+                // A first start, or a resume: the period kept through the
+                // pause plays first.
+                unsafe { open.client.Start() }.map_err(|e| error_of("Start", e.code()))?;
+                running = true;
+            }
+            shared.padding.store(u64::from(in_device[0] + in_device[1]), Ordering::SeqCst);
+        }
+        if !running {
+            let _ = unsafe { WaitForSingleObject(open.event.0, STOPPED_WAIT_MS) };
+            continue;
+        }
+        // Only an event says the device wants a period; on a timeout the
+        // buffer is not ours to write.
+        if unsafe { WaitForSingleObject(open.event.0, event_wait) } != WAIT_OBJECT_0 {
+            continue;
+        }
+        let Ok(mut ring) = shared.ring.lock() else { return Err(SinkError::Closed) };
+        // A seek or a pause that came in while waiting goes first.
+        if shared.flush.load(Ordering::SeqCst) || shared.paused.load(Ordering::SeqCst) {
+            continue;
+        }
+        let music = write_period(open, &mut ring, frame_bytes)?;
+        in_device = [music, in_device[0]];
+        shared.padding.store(u64::from(in_device[0] + in_device[1]), Ordering::SeqCst);
     }
     Ok(())
 }
@@ -610,8 +767,69 @@ mod tests {
     }
 
     #[test]
-    fn exclusive_mode_is_refused_until_it_exists() {
-        let asked = WasapiSink::open("nowhere", StreamFormat::new(SampleFormat::S16, 44_100, 2), true);
-        assert!(matches!(asked, Err(SinkError::Unsupported(_))));
+    fn a_period_is_rounded_up_to_whole_128_byte_blocks() {
+        // 3 ms at 44.1 kHz, stereo S16: 132 frames, 528 bytes, up to 640.
+        assert_eq!(hns_to_frames(aligned_period_hns(30_000, 44_100, 4), 44_100), 160);
+        // Already aligned stays: 48 kHz S24In32 stereo, 3 ms is 144 frames, 1152 bytes.
+        assert_eq!(hns_to_frames(aligned_period_hns(30_000, 48_000, 8), 48_000), 144);
+        // Packed 24 bit, 6 bytes a frame.
+        let packed = hns_to_frames(aligned_period_hns(frames_to_hns(60, 48_000), 48_000, 6), 48_000);
+        assert_eq!(packed * 6 % 128, 0, "{packed} frames of 6 bytes");
+    }
+
+    #[test]
+    fn an_exclusive_stream_starts_on_a_whole_period_or_a_drain() {
+        assert!(primes_now(false, false, false, 480, 480, false), "a whole period starts it");
+        assert!(!primes_now(false, false, false, 100, 480, false), "less than a period waits for more");
+        assert!(primes_now(false, false, false, 100, 480, true), "the end of a short track starts on the drain");
+        assert!(!primes_now(false, false, false, 0, 480, true), "nothing to play, nothing to fill");
+        assert!(!primes_now(true, false, false, 480, 480, false), "paused fills nothing");
+        assert!(!primes_now(false, false, true, 480, 480, false), "a resume plays the kept period, it does not fill another");
+    }
+
+    #[test]
+    fn the_open_asks_for_the_format_the_probe_asked_about() {
+        // The probe's yes is only worth something if the open asks about the
+        // same description, byte for byte.
+        let raw = |f: &WAVEFORMATEXTENSIBLE| -> Vec<u8> {
+            // SAFETY: reads the struct's own bytes.
+            unsafe { std::slice::from_raw_parts((f as *const WAVEFORMATEXTENSIBLE).cast::<u8>(), std::mem::size_of::<WAVEFORMATEXTENSIBLE>()) }.to_vec()
+        };
+        for (format, bits, container) in [(SampleFormat::S16, 16, 16), (SampleFormat::S24Packed, 24, 24), (SampleFormat::S24In32, 24, 32), (SampleFormat::S32, 32, 32)] {
+            for rate in [44_100, 96_000, 384_000] {
+                let opened = wave_format(StreamFormat::new(format, rate, 2));
+                let probed = crate::read::extensible(rate, bits, container, 2);
+                assert_eq!(raw(&opened), raw(&probed), "{format:?} at {rate}");
+            }
+        }
+    }
+
+    /// One second of silence through a real output in exclusive mode, with a
+    /// pause, a seek and the drain. Silence only. Needs nothing else holding
+    /// that output to itself.
+    #[test]
+    #[ignore = "plays through a real output"]
+    fn a_second_of_silence_goes_through_a_real_output_in_exclusive_mode() {
+        let id = std::env::var("CHILPA_WASAPI_TEST_DEVICE")
+            .ok()
+            .or_else(|| crate::read::default_output().ok().flatten())
+            .expect("an output to play through");
+        let cases = crate::read::cases(&id).expect("the driver says what it takes");
+        let format = cases.into_iter().find(|f| f.channels == 2).expect("a stereo format the driver takes");
+        let started = Instant::now();
+        let mut sink = WasapiSink::open(&id, format, true).expect("the output opens exclusive");
+        let rate = format.sample_rate_hz as usize;
+        write_silence(&mut sink, rate / 2).expect("half a second is taken");
+        sink.set_paused(true).unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        sink.set_paused(false).unwrap();
+        sink.flush().unwrap();
+        write_silence(&mut sink, rate / 2).expect("music is taken after a seek");
+        sink.drain(&|| false).expect("the queue plays out");
+        assert_eq!(sink.held(), 0, "everything written was played");
+        assert!(started.elapsed() >= Duration::from_millis(700), "a second played in {:?}", started.elapsed());
+        let closing = Instant::now();
+        sink.close().unwrap();
+        assert!(closing.elapsed() < Duration::from_millis(1_100), "closing waited {:?}", closing.elapsed());
     }
 }
