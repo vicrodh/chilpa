@@ -21,7 +21,18 @@ say() { printf '[qt-run] %s\n' "$*"; }
 warn() { printf '[qt-run] warning: %s\n' "$*" >&2; }
 die() { printf '[qt-run] error: %s\n' "$*" >&2; exit 1; }
 
+# Windows runs this from Git Bash, which has no pgrep: the process table is
+# read through tasklist there, and the binary carries the .exe suffix.
+is_windows=0
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) is_windows=1 ;; esac
+exe_suffix=""
+[[ "${is_windows}" == 1 ]] && exe_suffix=".exe"
+
 other_builds() {
+  if [[ "${is_windows}" == 1 ]]; then
+    tasklist //NH 2>/dev/null | grep -i -E '^(rustc|cargo)\.exe' || true
+    return
+  fi
   { pgrep -x rustc; pgrep -x cargo; } 2>/dev/null || true
 }
 
@@ -100,7 +111,7 @@ target_dir="$(
   cargo metadata --format-version 1 --no-deps |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])'
 )"
-binary="${target_dir}/${profile}/chilpa-qt"
+binary="${target_dir}/${profile}/chilpa-qt${exe_suffix}"
 
 say "building chilpa-qt profile=${profile}"
 say "target=${target_dir}"
@@ -142,15 +153,27 @@ if [[ "${profile}" == release ]]; then
     artifact_root="${CHILPA_ARTIFACT_DIR}"
   elif [[ -d /mnt/build ]]; then
     artifact_root=/mnt/build/artifacts/chilpa
+  elif [[ "${is_windows}" == 1 && -d C:/dev ]]; then
+    artifact_root=C:/dev/artifacts/chilpa
   else
     artifact_root="${repo_root}/target/smoke-artifacts/chilpa"
   fi
 
   artifact_dir="${artifact_root}/$(date +%Y%m%d)-${short_commit}"
   [[ "${source_state}" == clean ]] || artifact_dir="${artifact_dir}-dirty"
-  artifact="${artifact_dir}/chilpa-qt"
+  artifact="${artifact_dir}/chilpa-qt${exe_suffix}"
   mkdir -p "${artifact_dir}"
   install -m 0755 "${binary}" "${artifact}"
+  # A Windows binary links Qt dynamically: windeployqt copies the Qt
+  # libraries, plugins and QML modules it imports next to it, so the folder
+  # runs on its own. The QML is read from the crates to find the imports.
+  if [[ "${is_windows}" == 1 ]]; then
+    command -v windeployqt >/dev/null 2>&1 || die "windeployqt is not on PATH (Qt's bin directory)"
+    say "deploying Qt next to the binary"
+    windeployqt --release --no-translations --no-compiler-runtime \
+      --qmldir "${repo_root}/crates" "${artifact}" > "${artifact_dir}/windeployqt.log" 2>&1 ||
+      die "windeployqt failed; see ${artifact_dir}/windeployqt.log"
+  fi
   [[ -x "${sign_in}" ]] && install -m 0755 "${sign_in}" "${artifact_dir}/chilpa-web-sign-in"
   if [[ -d "${repo_root}/target/compat-runtime" ]]; then
     "${repo_root}/scripts/package-compat.sh" "${repo_root}/target/compat-runtime" "${artifact_dir}"
