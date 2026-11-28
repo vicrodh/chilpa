@@ -85,6 +85,7 @@ mod service_signature;
 pub use privacy::network_allowed;
 mod play_indicator;
 mod title_ticker;
+mod tags;
 mod rating_switch;
 mod sidebar_entries;
 mod library_protection;
