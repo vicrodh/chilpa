@@ -36,10 +36,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::{HRESULT, PCWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, HANDLE, WAIT_FAILED, WAIT_OBJECT_0};
 use windows::Win32::Media::Audio::{
     IAudioClient, IAudioRenderClient, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_E_DEVICE_INVALIDATED,
-    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED, AUDCLNT_E_DEVICE_IN_USE,
+    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED, AUDCLNT_E_BUFFER_TOO_LARGE, AUDCLNT_E_DEVICE_IN_USE,
     AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED, AUDCLNT_E_SERVICE_NOT_RUNNING, AUDCLNT_E_UNSUPPORTED_FORMAT,
     AUDCLNT_SHAREMODE_EXCLUSIVE, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
     AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
@@ -49,7 +49,7 @@ use windows::Win32::Media::KernelStreaming::{KSDATAFORMAT_SUBTYPE_PCM, WAVE_FORM
 use windows::Win32::Media::Multimedia::KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED};
 use windows::Win32::System::Threading::{
-    AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW, CreateEventW, WaitForSingleObject,
+    AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW, CreateEventW, ResetEvent, WaitForSingleObject,
 };
 
 /// The buffer asked of Windows in shared mode: 100 ms, in its 100 ns units.
@@ -540,15 +540,22 @@ fn feed(open: &Open, stream: StreamFormat, shared: &Shared, leave: &AtomicBool) 
 /// Hands the device one whole period from the ring, padded with silence
 /// where the ring runs short, and says how many frames of it were music.
 /// Exclusive mode takes nothing less than the period on each event.
-fn write_period(open: &Open, ring: &mut VecDeque<u8>, frame_bytes: usize) -> Result<u32, SinkError> {
+/// `None` when the device has no free period after all: an event left
+/// over from before a `Stop` wakes the thread once more than the device
+/// asked, and Windows answers that `GetBuffer` with `BUFFER_TOO_LARGE`.
+fn write_period(open: &Open, ring: &mut VecDeque<u8>, frame_bytes: usize) -> Result<Option<u32>, SinkError> {
     let period = open.buffer as usize;
     let music = period.min(ring.len() / frame_bytes);
-    let data = unsafe { open.render.GetBuffer(open.buffer) }.map_err(|e| error_of("GetBuffer", e.code()))?;
+    let data = match unsafe { open.render.GetBuffer(open.buffer) } {
+        Ok(data) => data,
+        Err(e) if e.code() == AUDCLNT_E_BUFFER_TOO_LARGE => return Ok(None),
+        Err(e) => return Err(error_of("GetBuffer", e.code())),
+    };
     if music == 0 {
         // The cheap path Windows documents for a period of nothing.
         unsafe { open.render.ReleaseBuffer(open.buffer, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) }
             .map_err(|e| error_of("ReleaseBuffer", e.code()))?;
-        return Ok(0);
+        return Ok(Some(0));
     }
     // SAFETY: Windows handed out room for a whole period of the stream's
     // format at `data`, valid until ReleaseBuffer below.
@@ -560,7 +567,16 @@ fn write_period(open: &Open, ring: &mut VecDeque<u8>, frame_bytes: usize) -> Res
     // Zero is silence in every integer format here and in float.
     out[bytes..].fill(0);
     unsafe { open.render.ReleaseBuffer(open.buffer, 0) }.map_err(|e| error_of("ReleaseBuffer", e.code()))?;
-    Ok(music as u32)
+    Ok(Some(music as u32))
+}
+
+/// Whether the period an event freed is written now. Always, paused or not,
+/// as QBZ does: the pause is taken at the top of the loop after it. Skipped,
+/// the freed half kept music from two periods back, and a resume played it
+/// again. Only a seek skips it, because the `Reset` that follows throws the
+/// buffer away.
+fn writes_on_event(flush_pending: bool, _paused: bool) -> bool {
+    !flush_pending
 }
 
 /// Whether a stopped exclusive stream fills its first period: with a whole
@@ -595,14 +611,19 @@ fn feed_exclusive(open: &Open, stream: StreamFormat, shared: &Shared, leave: &At
             if shared.flush.swap(false, Ordering::SeqCst) {
                 unsafe { open.client.Stop() }.map_err(|e| error_of("Stop", e.code()))?;
                 unsafe { open.client.Reset() }.map_err(|e| error_of("Reset", e.code()))?;
+                // An event signalled before the `Stop` would wake the next
+                // start once more than the device asks.
+                let _ = unsafe { ResetEvent(open.event.0) };
                 (running, primed, in_device) = (false, false, [0, 0]);
             }
             let draining = shared.draining.load(Ordering::SeqCst);
             if primes_now(paused, running, primed, ring.len() / frame_bytes, period, draining) {
                 // Filled before `Start`: started empty, the first periods are
                 // heard as dropouts (QBZ measured two on every start).
-                in_device = [write_period(open, &mut ring, frame_bytes)?, 0];
-                primed = true;
+                if let Some(music) = write_period(open, &mut ring, frame_bytes)? {
+                    in_device = [music, 0];
+                    primed = true;
+                }
             }
             if !paused && !running && primed {
                 // A first start, or a resume: the period kept through the
@@ -613,22 +634,32 @@ fn feed_exclusive(open: &Open, stream: StreamFormat, shared: &Shared, leave: &At
             shared.padding.store(u64::from(in_device[0] + in_device[1]), Ordering::SeqCst);
         }
         if !running {
-            let _ = unsafe { WaitForSingleObject(open.event.0, STOPPED_WAIT_MS) };
+            if unsafe { WaitForSingleObject(open.event.0, STOPPED_WAIT_MS) } == WAIT_FAILED {
+                return Err(error_of("WaitForSingleObject", HRESULT::from_win32(unsafe { GetLastError() }.0)));
+            }
             continue;
         }
-        // Only an event says the device wants a period; on a timeout the
-        // buffer is not ours to write.
-        if unsafe { WaitForSingleObject(open.event.0, event_wait) } != WAIT_OBJECT_0 {
+        let waited = unsafe { WaitForSingleObject(open.event.0, event_wait) };
+        if waited == WAIT_FAILED {
+            return Err(error_of("WaitForSingleObject", HRESULT::from_win32(unsafe { GetLastError() }.0)));
+        }
+        if waited != WAIT_OBJECT_0 {
+            // No event in eight periods. A device that went away stops
+            // sending them and is only heard of by asking it something.
+            unsafe { open.client.GetCurrentPadding() }.map_err(|e| error_of("GetCurrentPadding", e.code()))?;
             continue;
+        }
+        if leave.load(Ordering::SeqCst) {
+            break;
         }
         let Ok(mut ring) = shared.ring.lock() else { return Err(SinkError::Closed) };
-        // A seek or a pause that came in while waiting goes first.
-        if shared.flush.load(Ordering::SeqCst) || shared.paused.load(Ordering::SeqCst) {
+        if !writes_on_event(shared.flush.load(Ordering::SeqCst), shared.paused.load(Ordering::SeqCst)) {
             continue;
         }
-        let music = write_period(open, &mut ring, frame_bytes)?;
-        in_device = [music, in_device[0]];
-        shared.padding.store(u64::from(in_device[0] + in_device[1]), Ordering::SeqCst);
+        if let Some(music) = write_period(open, &mut ring, frame_bytes)? {
+            in_device = [music, in_device[0]];
+            shared.padding.store(u64::from(in_device[0] + in_device[1]), Ordering::SeqCst);
+        }
     }
     Ok(())
 }
@@ -775,6 +806,17 @@ mod tests {
         // Packed 24 bit, 6 bytes a frame.
         let packed = hns_to_frames(aligned_period_hns(frames_to_hns(60, 48_000), 48_000, 6), 48_000);
         assert_eq!(packed * 6 % 128, 0, "{packed} frames of 6 bytes");
+    }
+
+    #[test]
+    fn a_pause_still_fills_the_period_the_device_just_freed() {
+        // The first version skipped it: on resume the device played that
+        // half again, music from two periods back. Its rule was
+        // `!flush && !paused`, false here.
+        assert!(writes_on_event(false, true), "paused during the wait, the freed period is still written");
+        assert!(writes_on_event(false, false), "running, it is written");
+        assert!(!writes_on_event(true, false), "a seek throws the buffer away; nothing is written into it");
+        assert!(!writes_on_event(true, true));
     }
 
     #[test]
