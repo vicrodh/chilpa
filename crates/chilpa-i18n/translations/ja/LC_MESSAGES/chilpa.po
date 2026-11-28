@@ -4149,6 +4149,9 @@ msgstr "プレイリストを読み込めませんでした: {}。"
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "曲、アルバム、プレイリストをライブラリから取り除いています。しばらくかかることがありますが、その間も Chilpa を使えます。"
 
+msgid "Its tags choose what it holds."
+msgstr "タグが中身を決めます。"
+
 msgid "Its {} leave too."
 msgstr "{}も取り除かれます。"
 

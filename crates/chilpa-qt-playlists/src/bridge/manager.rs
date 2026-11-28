@@ -35,6 +35,10 @@ pub mod qobject {
         /// `{}` for any other.
         #[qinvokable]
         fn server_playlist(self: &PlaylistManager, id: i64, rev: i32) -> QString;
+        /// Whether the library writes the list from its tags: it plays and
+        /// is renamed or deleted, but its tracks are not moved by hand.
+        #[qinvokable]
+        fn follows_tags(self: &PlaylistManager, id: i64, rev: i32) -> bool;
         /// Reads every server's playlists again.
         #[qinvokable]
         fn refresh_servers(self: &PlaylistManager);
@@ -86,6 +90,9 @@ impl qobject::PlaylistManager {
     }
     pub fn server_playlist(&self, id: i64, _rev: i32) -> QString {
         QString::from(&app::with(|api| api.server_playlist_json(id)))
+    }
+    pub fn follows_tags(&self, id: i64, _rev: i32) -> bool {
+        app::with(|api| api.is_tag_list(id))
     }
     pub fn export_list(self: Pin<&mut Self>, id: i64, plain: bool) {
         let suggested = app::with(|api| api.export_file_name(id, plain));

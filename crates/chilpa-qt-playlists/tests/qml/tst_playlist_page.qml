@@ -117,6 +117,21 @@ TestCase {
         tryCompare(play, "visible", false)
     }
 
+    // An occasion list is the library's own: it plays whole and wears
+    // Chilpa's name, but its tags choose its tracks, so none is moved or
+    // taken out by hand.
+    function test_an_occasion_list_plays_but_is_not_changed_by_hand() {
+        verify(screen.changeable, "an ordinary list of the library")
+        PlaylistManager.tagLists = [7]
+        Playlists.rev++
+        tryCompare(screen, "changeable", false)
+        verify(findChild(screen, "playlistPlay").visible, "it still plays whole")
+        compare(findChild(screen, "playlistHint").text, "Its tags choose what it holds.")
+        PlaylistManager.tagLists = []
+        Playlists.rev++
+        tryCompare(screen, "changeable", true)
+    }
+
     // One made here for a server that makes a playlist only with tracks in
     // it says, in plain words, that it waits for them, and changes here.
     function test_a_playlist_not_sent_yet_says_it_waits_for_its_first_tracks() {

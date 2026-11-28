@@ -4154,6 +4154,9 @@ msgstr ""
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr ""
 
+msgid "Its tags choose what it holds."
+msgstr ""
+
 msgid "Its {} leave too."
 msgstr ""
 

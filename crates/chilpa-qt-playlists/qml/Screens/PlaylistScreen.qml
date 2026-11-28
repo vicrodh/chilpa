@@ -31,7 +31,9 @@ Item {
     // is on its way there and nothing holds it (`held` says what).
     readonly property var server: JSON.parse(PlaylistManager.serverPlaylist(playlistId, page.rev) || "{}")
     readonly property bool ofServer: server.icon !== undefined
-    readonly property bool changeable: editable || (ofServer && server.writable === true && server.pending !== true && !server.held)
+    // An occasion list: the library writes it from its tags.
+    readonly property bool followsTags: PlaylistManager.followsTags(playlistId, page.rev)
+    readonly property bool changeable: (editable && !followsTags) || (ofServer && server.writable === true && server.pending !== true && !server.held)
     readonly property var covers: Playlists.covers(playlistId, Playlists.rev)
     // The order the playlist keeps for its tracks, chosen with its sort button.
     readonly property string order: sort.order
@@ -125,7 +127,7 @@ Item {
                         : page.server.held ? page.server.held
                         : page.selectionMode && tracks.selectedCount === 0 ? I18n.tr("Click tracks to select them; Shift selects a range.", I18n.rev)
                         : page.order !== "custom" || find.typed !== "" ? ""
-                        : page.changeable ? I18n.tr("Drag or use ↑↓ to keep a custom order.", I18n.rev) : I18n.tr("This source owns the order.", I18n.rev)
+                        : page.changeable ? I18n.tr("Drag or use ↑↓ to keep a custom order.", I18n.rev) : page.followsTags ? I18n.tr("Its tags choose what it holds.", I18n.rev) : I18n.tr("This source owns the order.", I18n.rev)
                     font.pointSize: Type.meta
                     color: Theme.color.textTertiary
                 }

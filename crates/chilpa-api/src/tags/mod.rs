@@ -324,6 +324,11 @@ impl Chilpa {
     }
 
     /// "Save as playlist": a hand-made copy of what a list holds now.
+    /// Whether a playlist is an occasion list, written from its tags.
+    pub fn is_tag_list(&mut self, playlist: i64) -> bool {
+        self.library().is_some_and(|lib| lib.tag_list(playlist).ok().flatten().is_some())
+    }
+
     pub fn tag_list_copy_json(&mut self, playlist: i64, name: &str) -> String {
         let Some(lib) = self.library() else { return error_json("no library") };
         match lib.copy_playlist(playlist, name) {

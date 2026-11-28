@@ -4154,6 +4154,9 @@ msgstr "Ses playlists n'ont pas pu être lues : {}."
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "Ses morceaux, albums et playlists quittent votre bibliothèque. Cela peut prendre un moment ; vous pouvez continuer à utiliser Chilpa pendant ce temps."
 
+msgid "Its tags choose what it holds."
+msgstr "Ses tags choisissent ce qu'elle contient."
+
 msgid "Its {} leave too."
 msgstr "Ses {} partent aussi."
 

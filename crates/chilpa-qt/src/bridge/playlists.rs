@@ -199,7 +199,7 @@ impl qobject::Playlists {
 
     pub fn source_name(&self, id: i64, _rev: i32) -> QString { QString::from(&app::with(|api| api.playlist(id).map(|playlist| playlist.provider)).unwrap_or_default()) }
 
-    pub fn editable(&self, id: i64, _rev: i32) -> bool { app::with(|api| api.playlist(id).is_some_and(|playlist| playlist.mixed && playlist.writable)) }
+    pub fn editable(&self, id: i64, _rev: i32) -> bool { app::with(|api| api.playlist(id).is_some_and(|playlist| playlist.mixed)) }
 
     pub fn artwork(&self, id: i64, _rev: i32) -> QString { QString::from(&app::with(|api| api.playlist(id).map(|playlist| playlist.artwork_path)).unwrap_or_default()) }
 

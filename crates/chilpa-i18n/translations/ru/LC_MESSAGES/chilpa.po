@@ -4159,6 +4159,9 @@ msgstr "Не удалось прочитать его плейлисты: {}."
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "Его песни, альбомы и плейлисты удаляются из вашей библиотеки. Это может занять некоторое время; пока можно пользоваться Chilpa."
 
+msgid "Its tags choose what it holds."
+msgstr "Её содержимое выбирают теги."
+
 msgid "Its {} leave too."
 msgstr "Также удаляются его {}."
 
