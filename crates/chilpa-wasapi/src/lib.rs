@@ -133,6 +133,13 @@ impl OutputBackend for Wasapi {
         })
     }
 
+    /// One-bit audio in PCM words goes only where exclusive mode takes 24
+    /// bits in 32 at the carrier's rate; the core asks this for an
+    /// exclusive route alone. A device nobody can ask carries nothing.
+    fn untouched_caps(&self, id: &str) -> Option<DeviceCaps> {
+        read::dop_caps(&read::cases(id).ok()?)
+    }
+
     fn volume(&self, id: &str) -> Option<Knob> {
         read::volume(id).ok().flatten()
     }

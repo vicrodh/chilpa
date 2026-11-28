@@ -331,6 +331,29 @@ pub fn caps(id: &str) -> windows::core::Result<DeviceCaps> {
     Ok(DeviceCaps { sample_rates, formats, channels: vec![2], probed: true })
 }
 
+/// What reaches the wire untouched in exclusive mode for one-bit audio
+/// carried in PCM words (DoP): the rates at which the driver said it takes
+/// 24 bits inside 32 exactly, and only that word.
+///
+/// Exclusive mode passes the samples through, so what the driver accepts
+/// there is what the DAC receives. The rates come from the exact pairs and
+/// not from `caps`, which lists rates and words apart: a DAC that takes
+/// 352.8 kHz only in 32 bits would read there as taking it in 24-in-32, and
+/// a carrier the driver then refuses or converts is no carrier. `None` when
+/// no rate takes that word.
+pub fn dop_caps(cases: &[chilpa_audio::format::StreamFormat]) -> Option<DeviceCaps> {
+    let mut sample_rates = Vec::new();
+    for case in cases {
+        if case.sample_format == SampleFormat::S24In32 && !sample_rates.contains(&case.sample_rate_hz) {
+            sample_rates.push(case.sample_rate_hz);
+        }
+    }
+    if sample_rates.is_empty() {
+        return None;
+    }
+    Some(DeviceCaps { sample_rates, formats: vec![SampleFormat::S24In32], channels: vec![2], probed: true })
+}
+
 /// A format description Windows will recognise for integer PCM.
 ///
 /// Extensible and not the plain `WAVEFORMATEX`, because anything above 16
@@ -402,6 +425,22 @@ mod tests {
     /// These only run on Windows, because the crate only exists there. They
     /// are here anyway: the arithmetic is what was wrong first, and a runner
     /// with Windows on it is the only thing that will catch it again.
+    #[test]
+    fn dop_is_offered_only_at_the_rates_that_take_24_bits_in_32() {
+        use chilpa_audio::format::StreamFormat;
+        let cases = [
+            StreamFormat::new(SampleFormat::S24In32, 176_400, 2),
+            StreamFormat::new(SampleFormat::S32, 352_800, 2),
+            StreamFormat::new(SampleFormat::S24Packed, 352_800, 2),
+            StreamFormat::new(SampleFormat::S24In32, 176_400, 2),
+        ];
+        let caps = dop_caps(&cases).expect("one rate takes 24 bits in 32");
+        assert_eq!(caps.sample_rates, vec![176_400], "352.8 kHz takes other words only, so it carries no DoP");
+        assert_eq!(caps.formats, vec![SampleFormat::S24In32]);
+        assert!(caps.probed);
+        assert!(dop_caps(&cases[1..3]).is_none(), "no 24-in-32 at any rate, no DoP");
+    }
+
     #[test]
     fn a_word_is_not_the_bits_that_carry_the_signal() {
         // The bug: the word used to be derived from the valid bits, so 24
