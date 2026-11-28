@@ -373,26 +373,35 @@ pub fn carries_dop(bus: &str) -> bool {
 }
 
 /// What reaches the wire untouched in exclusive mode for one-bit audio
-/// carried in PCM words (DoP): the rates at which the driver said it takes
-/// 24 bits inside 32 exactly, and only that word.
+/// carried in PCM words (DoP): one integer word that holds 24 bits, and the
+/// rates at which the driver said it takes exactly that word.
+///
+/// DoP is 24 bits, and any word that holds them carries it bit for bit: 24
+/// in 32, 32 with zeros below, or three bytes. A DAC that refuses 24 in 32
+/// and takes 32 -- the Macaron does -- carries DoP in 32, as ALSA does.
 ///
 /// Exclusive mode passes the samples through, so what the driver accepts
 /// there is what the DAC receives. The rates come from the exact pairs and
 /// not from `caps`, which lists rates and words apart: a DAC that takes
 /// 352.8 kHz only in 32 bits would read there as taking it in 24-in-32, and
-/// a carrier the driver then refuses or converts is no carrier. `None` when
-/// no rate takes that word.
+/// a carrier the driver then refuses or converts is no carrier. So one word
+/// is offered, the one with the most rates (24 in 32 first on a tie, then
+/// 32), with only its own rates. `None` when no such word takes any rate.
 pub fn dop_caps(cases: &[chilpa_audio::format::StreamFormat]) -> Option<DeviceCaps> {
-    let mut sample_rates = Vec::new();
-    for case in cases {
-        if case.sample_format == SampleFormat::S24In32 && !sample_rates.contains(&case.sample_rate_hz) {
-            sample_rates.push(case.sample_rate_hz);
+    let mut best: Option<(SampleFormat, Vec<u32>)> = None;
+    for word in [SampleFormat::S24In32, SampleFormat::S32, SampleFormat::S24Packed] {
+        let mut sample_rates = Vec::new();
+        for case in cases {
+            if case.sample_format == word && case.channels == 2 && !sample_rates.contains(&case.sample_rate_hz) {
+                sample_rates.push(case.sample_rate_hz);
+            }
+        }
+        if sample_rates.len() > best.as_ref().map_or(0, |(_, rates)| rates.len()) {
+            best = Some((word, sample_rates));
         }
     }
-    if sample_rates.is_empty() {
-        return None;
-    }
-    Some(DeviceCaps { sample_rates, formats: vec![SampleFormat::S24In32], channels: vec![2], probed: true })
+    let (word, sample_rates) = best?;
+    Some(DeviceCaps { sample_rates, formats: vec![word], channels: vec![2], probed: true })
 }
 
 /// A format description Windows will recognise for integer PCM.
@@ -467,7 +476,7 @@ mod tests {
     /// are here anyway: the arithmetic is what was wrong first, and a runner
     /// with Windows on it is the only thing that will catch it again.
     #[test]
-    fn dop_is_offered_only_at_the_rates_that_take_24_bits_in_32() {
+    fn dop_is_offered_only_at_the_rates_of_one_word_that_holds_24_bits() {
         use chilpa_audio::format::StreamFormat;
         let cases = [
             StreamFormat::new(SampleFormat::S24In32, 176_400, 2),
@@ -475,11 +484,40 @@ mod tests {
             StreamFormat::new(SampleFormat::S24Packed, 352_800, 2),
             StreamFormat::new(SampleFormat::S24In32, 176_400, 2),
         ];
-        let caps = dop_caps(&cases).expect("one rate takes 24 bits in 32");
-        assert_eq!(caps.sample_rates, vec![176_400], "352.8 kHz takes other words only, so it carries no DoP");
-        assert_eq!(caps.formats, vec![SampleFormat::S24In32]);
+        let caps = dop_caps(&cases).expect("one word holds 24 bits");
+        assert_eq!(caps.formats, vec![SampleFormat::S24In32], "on a tie, 24 in 32 is the word");
+        assert_eq!(caps.sample_rates, vec![176_400], "352.8 kHz is not offered in a word it was never asked in");
         assert!(caps.probed);
-        assert!(dop_caps(&cases[1..3]).is_none(), "no 24-in-32 at any rate, no DoP");
+        assert!(dop_caps(&[StreamFormat::new(SampleFormat::S16, 176_400, 2)]).is_none(), "16 bits carry no DoP");
+    }
+
+    #[test]
+    fn a_dac_that_refuses_24_in_32_carries_dop_in_32() {
+        // The Macaron in exclusive mode: 16, packed 24 and 32, never 24 in
+        // 32. Offering 24 in 32 alone turned every DoP track into PCM.
+        use chilpa_audio::format::StreamFormat;
+        let mut cases = Vec::new();
+        for rate in [176_400, 352_800] {
+            for word in [SampleFormat::S16, SampleFormat::S24Packed, SampleFormat::S32] {
+                cases.push(StreamFormat::new(word, rate, 2));
+            }
+        }
+        let caps = dop_caps(&cases).expect("32 bits carry DoP");
+        assert_eq!(caps.formats, vec![SampleFormat::S32]);
+        assert_eq!(caps.sample_rates, vec![176_400, 352_800]);
+    }
+
+    #[test]
+    fn the_word_with_more_rates_carries_more_of_dsd() {
+        use chilpa_audio::format::StreamFormat;
+        let cases = [
+            StreamFormat::new(SampleFormat::S24In32, 176_400, 2),
+            StreamFormat::new(SampleFormat::S32, 176_400, 2),
+            StreamFormat::new(SampleFormat::S32, 352_800, 2),
+        ];
+        let caps = dop_caps(&cases).unwrap();
+        assert_eq!(caps.formats, vec![SampleFormat::S32], "DSD128 reaches the DAC only in 32");
+        assert_eq!(caps.sample_rates, vec![176_400, 352_800]);
     }
 
     #[test]
