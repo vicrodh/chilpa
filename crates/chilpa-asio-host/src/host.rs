@@ -169,10 +169,22 @@ impl Engine {
             return;
         };
         let counted = switches - at;
-        if counted < TIMED_SWITCHES {
+        if counted == 0 {
             return;
         }
         let measured = (now - started).as_secs_f64() / counted as f64;
+        // Eight times the expected interval is plain from the first two: a
+        // driver whose size counts bytes is stopped before its halves have
+        // played much of what it left in them.
+        if counted < TIMED_SWITCHES {
+            if counted >= 2 && stream::unit_from_interval(measured, self.rate, self.size) == Some(Unit::Bytes) {
+                self.shared.lose(&format!(
+                    "the driver's buffer size ({}) counts bytes; this host plays only drivers whose size counts samples",
+                    self.size
+                ));
+            }
+            return;
+        }
         match stream::unit_from_interval(measured, self.rate, self.size) {
             Some(Unit::Samples) => {
                 if let Ok(mut known) = self.unit.lock() {
@@ -309,16 +321,37 @@ fn matches(word: Word, sample_type: i32) -> Option<bool> {
     }
 }
 
+/// Puts a driver switched to one-bit mode back in PCM unless the stream
+/// opened: one that keeps its mode in the device would otherwise be left in
+/// DSD for every other program.
+struct BackToPcm(Option<Arc<Driver>>);
+
+impl BackToPcm {
+    fn keep(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for BackToPcm {
+    fn drop(&mut self) {
+        if let Some(driver) = self.0.take() {
+            driver.set_io_format(asio::PCM_FORMAT);
+        }
+    }
+}
+
 fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver>, Arc<Engine>), String> {
     if channels == 0 || usize::from(channels) > MAX_CHANNELS {
         return Err(format!("a stream of {channels} channels"));
     }
     let driver = Arc::new(load(clsid)?);
+    let mut back_to_pcm = BackToPcm(None);
     let dsd = word.is_dsd();
     if dsd {
         if !driver.can_do_io_format(asio::DSD_FORMAT) || !driver.set_io_format(asio::DSD_FORMAT) {
             return Err("this driver plays no native DSD".into());
         }
+        back_to_pcm = BackToPcm(Some(driver.clone()));
     } else {
         driver.set_io_format(asio::PCM_FORMAT);
     }
@@ -395,6 +428,7 @@ fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver
         driver.dispose_buffers();
         return Err(format!("the driver would not start the stream: {}", driver.error_message()));
     }
+    back_to_pcm.keep();
     Ok((driver, engine))
 }
 
@@ -428,8 +462,8 @@ fn read_orders(shared: Arc<Shared>, events: mpsc::Sender<Event>) {
             Order::Flush => {
                 if let Ok(mut queues) = shared.queues.lock() {
                     queues.clear();
+                    shared.flushes.fetch_add(1, Ordering::AcqRel);
                 }
-                shared.flushes.fetch_add(1, Ordering::AcqRel);
             }
             Order::Drain => {
                 shared.drains.fetch_add(1, Ordering::AcqRel);
@@ -503,7 +537,17 @@ fn play(clsid: &str, rate: u32, channels: u16, word: Word) -> i32 {
                 reported_unit = true;
             }
         }
-        let queued = engine.shared.queues.lock().map(|q| q.queued_frames()).unwrap_or(0);
+        // One picture, under the queues' lock, which a flush and the music
+        // read off the pipe also take: what is held never pairs with the
+        // count of another moment.
+        let (queued, received, flushes) = match engine.shared.queues.lock() {
+            Ok(queues) => (
+                queues.queued_frames(),
+                engine.shared.received.load(Ordering::Acquire),
+                engine.shared.flushes.load(Ordering::Acquire),
+            ),
+            Err(_) => break,
+        };
         // The half given at the last switch is playing; the one before it
         // has played.
         let last = (switches.wrapping_sub(1) & 1) as usize;
@@ -511,8 +555,8 @@ fn play(clsid: &str, rate: u32, channels: u16, word: Word) -> i32 {
         let level = Report::Level {
             played: engine.shared.played.load(Ordering::Acquire) / word_bytes,
             held: queued + in_flight,
-            received: engine.shared.received.load(Ordering::Acquire),
-            flushes: engine.shared.flushes.load(Ordering::Acquire),
+            received,
+            flushes,
         };
         if !tell(&level) {
             break;

@@ -263,8 +263,13 @@ fn read_reports(mut stdout: std::process::ChildStdout, shared: Arc<Shared>, open
             Ok(Some(Report::Level { held, received, flushes, .. })) => {
                 shared.received.fetch_max(received, Ordering::AcqRel);
                 // What it held before the last flush is not held any more.
-                if flushes >= shared.flushes_sent.load(Ordering::Acquire) {
-                    shared.host_held.store(held, Ordering::Release);
+                // Under the local queue's lock, which `flush` holds while it
+                // counts the flush and empties this: a report read before
+                // the flush is never stored after it.
+                if let Ok(_local) = shared.local.lock() {
+                    if flushes >= shared.flushes_sent.load(Ordering::Acquire) {
+                        shared.host_held.store(held, Ordering::Release);
+                    }
                 }
             }
             Ok(Some(Report::Drained { drains })) => {
