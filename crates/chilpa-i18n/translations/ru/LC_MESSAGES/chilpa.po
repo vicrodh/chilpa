@@ -5317,6 +5317,9 @@ msgstr "Нет источников"
 msgid "No stories for this artist"
 msgstr "Нет историй об этом исполнителе"
 
+msgid "No tag"
+msgstr "Без тега"
+
 msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
 msgstr "Тегов пока нет. Откройте меню трека или альбома и выберите «Теги» либо возьмите одно из предложений ниже."
 

@@ -5312,6 +5312,9 @@ msgstr "Geen bronnen"
 msgid "No stories for this artist"
 msgstr "Geen verhalen voor deze artiest"
 
+msgid "No tag"
+msgstr "Geen tag"
+
 msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
 msgstr "Nog geen tags. Open het menu van een nummer of album en kies Tags, of neem een van de suggesties hieronder over."
 

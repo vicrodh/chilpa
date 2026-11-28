@@ -5315,6 +5315,9 @@ msgstr "無來源"
 msgid "No stories for this artist"
 msgstr "無此演出者的背景故事"
 
+msgid "No tag"
+msgstr "無標籤"
+
 msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
 msgstr "尚無標籤。請開啟曲目或專輯的選單並選擇「標籤」，或採用下方的建議。"
 

@@ -5307,6 +5307,9 @@ msgstr "ソースなし"
 msgid "No stories for this artist"
 msgstr "このアーティストのストーリーはありません"
 
+msgid "No tag"
+msgstr "タグなし"
+
 msgid "No tags yet. Open a track's or a record's menu and choose Tags, or take one of the suggestions below."
 msgstr "タグはまだありません。トラックまたはアルバムのメニューを開いて「タグ」を選ぶか、下の提案から選んでください。"
 
