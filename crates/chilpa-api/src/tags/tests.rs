@@ -122,6 +122,20 @@ fn an_occasion_list_saved_from_the_window_holds_its_tracks() {
 }
 
 #[test]
+fn an_occasion_list_is_not_changed_by_hand() {
+    let mut api = api();
+    let a = parsed(api.tags_apply_json("tracks", "[7, 8, 9]", "Night", 0, true))["tag"].as_i64().unwrap();
+    let playlist = parsed(api.tag_list_save_json(&json!({"name": "Road", "all_of": [a]}).to_string()))["playlist"].as_i64().unwrap();
+    assert!(api.playlist(playlist).is_some_and(|list| list.mixed), "it is still one of the library's own");
+    assert!(!api.move_in_playlist(playlist, 0, 1), "its order is the rule's");
+    assert!(!api.remove_from_playlist(playlist, 0));
+    assert_eq!(api.remove_tracks_from_playlist(playlist, &[7]), 0);
+    assert_eq!(parsed(api.tag_lists_json())[0]["count"], json!(3));
+    let copy = parsed(api.tag_list_copy_json(playlist, "Road today"))["playlist"].as_i64().unwrap();
+    assert!(api.move_in_playlist(copy, 0, 1), "a copy is an ordinary list");
+}
+
+#[test]
 fn renaming_onto_another_tag_says_why() {
     let mut api = api();
     let a = parsed(api.tags_apply_json("tracks", "[7]", "Night", 0, true))["tag"].as_i64().unwrap();
