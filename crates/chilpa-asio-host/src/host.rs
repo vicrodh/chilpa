@@ -4,23 +4,25 @@
 //! driver what it plays and leaves; an `Open` starts a stream that lives
 //! until `Close` or until Chilpa closes the pipe. The driver is loaded and
 //! called on this process's main thread, which pumps window messages the
-//! way a driver written for a desktop host expects. Music arrives on a
-//! reader thread and waits in per-channel queues; the driver's own thread
-//! takes it in `buffer_switch`.
+//! way a driver written for a desktop host expects. Orders and music arrive
+//! on a reader thread that never waits: Chilpa sends only as much music as
+//! the host's reports leave room for, so a pause, a flush or a close is
+//! read as soon as it arrives, whatever the driver is doing. The driver's
+//! own thread takes the music in `buffer_switch`.
 //!
 //! In one-bit mode the interface does not say what its buffer size counts.
 //! Until the first switches have been timed the buffers carry silence only,
-//! and the size is read as samples, eight to a byte -- the reading that
-//! never writes past what the driver allocated. If the timing says the size
-//! counts bytes, the whole buffer is filled from then on. If it says
-//! neither, the stream stops rather than guess.
+//! written for the size read as samples, eight to a byte -- the reading that
+//! never writes past what the driver allocated. A timing that says the size
+//! counts bytes stops the stream rather than switch: the halves would have
+//! played seven eighths of whatever the driver left in them meanwhile.
 
 use chilpa_asio_host::asio::{self, BufferInfo, Callbacks, Driver, Iasio};
 use chilpa_asio_host::protocol::{Caps, Order, Report, Word};
 use chilpa_asio_host::stream::{self, Queues, Unit};
 use std::ffi::c_void;
 use std::io::{self, Write};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows_sys::core::GUID;
@@ -32,24 +34,40 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GetDesktopWi
 const PCM_RATES: &[u32] = &[44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000, 705_600, 768_000];
 /// DSD64 to DSD512, in samples per second per channel.
 const DSD_RATES: &[u32] = &[2_822_400, 5_644_800, 11_289_600, 22_579_200];
-/// Music held ahead of the driver, in seconds.
-const QUEUE_SECONDS: f64 = 0.25;
-/// Buffer switches timed before one-bit music is let through.
-const TIMED_SWITCHES: usize = 9;
+/// The most outputs a stream uses.
+const MAX_CHANNELS: usize = 8;
+/// Buffer switches let pass before timing starts, then timed.
+const UNTIMED_SWITCHES: u64 = 2;
+const TIMED_SWITCHES: u64 = 8;
 /// How often the main thread reports and looks at its orders.
 const TICK: Duration = Duration::from_millis(20);
+/// A driver that has not asked for audio in this long has stopped.
+const SILENT_DRIVER: Duration = Duration::from_secs(1);
+/// The most bytes of music split into the queues under one lock.
+const PUSH_PIECE: usize = 4096;
+/// Switches of silence played before the driver is stopped.
+const CLOSING_SWITCHES: u64 = 2;
+const CLOSING_LIMIT: Duration = Duration::from_millis(500);
 
 /// What the reader thread and the driver's thread share.
 struct Shared {
     queues: Mutex<Queues>,
     paused: AtomicBool,
+    /// Play silence whatever is queued: the stream is closing.
+    hushed: AtomicBool,
     /// Bytes per channel given to the driver as music.
     played: AtomicU64,
+    /// Bytes per channel of music given at the last two switches: what the
+    /// driver may still be playing.
+    recent: [AtomicU64; 2],
     switches: AtomicU64,
+    /// Frames of music read off the pipe.
+    received: AtomicU64,
+    flushes: AtomicU32,
+    /// Drain orders read.
+    drains: AtomicU32,
     /// Why the stream cannot go on, once it cannot.
     lost: Mutex<Option<String>>,
-    /// Bytes per channel the queues hold at most.
-    capacity: usize,
 }
 
 impl Shared {
@@ -68,13 +86,14 @@ struct Engine {
     buffers: Vec<[usize; 2]>,
     size: i32,
     word: Word,
-    /// Samples per second per channel in one-bit mode, 0 for PCM.
-    dsd_rate: f64,
+    /// The rate set on the driver.
+    rate: f64,
     /// Bytes per channel written at each switch.
     half: AtomicUsize,
     /// Set once the buffer's unit is known; until then only silence goes.
     settled: AtomicBool,
-    timing: Mutex<(Option<Instant>, Vec<f64>)>,
+    /// When timing started, and the switch count then.
+    timing: Mutex<Option<(Instant, u64)>>,
     unit: Mutex<Option<Unit>>,
     ready: bool,
 }
@@ -82,6 +101,8 @@ struct Engine {
 static ENGINE: Mutex<Option<Arc<Engine>>> = Mutex::new(None);
 /// Set by a driver that asks to be reset; read by the main thread.
 static RESET: AtomicBool = AtomicBool::new(false);
+/// The rate set on the driver, as bits of an `f64`, for `sample_rate_did_change`.
+static RATE: AtomicU64 = AtomicU64::new(0);
 
 fn engine() -> Option<Arc<Engine>> {
     ENGINE.lock().ok().and_then(|e| e.clone())
@@ -90,24 +111,32 @@ fn engine() -> Option<Arc<Engine>> {
 impl Engine {
     fn switch(&self, index: i32) {
         let side = (index & 1) as usize;
+        let switches = self.shared.switches.load(Ordering::Acquire);
         if !self.settled.load(Ordering::Acquire) {
-            self.time_switch();
+            self.time_switch(switches);
         }
         let half = self.half.load(Ordering::Acquire);
-        let mut outputs: Vec<&mut [u8]> = self
-            .buffers
-            .iter()
-            // SAFETY: the driver allocated each half buffer for the size it
-            // was asked to create, and `half` never exceeds that size in its
-            // unit; the driver does not touch the half it handed over until
-            // the next switch.
-            .map(|b| unsafe { std::slice::from_raw_parts_mut(b[side] as *mut u8, half) })
-            .collect();
-        let quiet = !self.settled.load(Ordering::Acquire) || self.shared.paused.load(Ordering::Acquire);
+        let channels = self.buffers.len().min(MAX_CHANNELS);
+        // SAFETY: the driver allocated each half buffer for the size it was
+        // asked to create, `half` never exceeds that size in its unit, every
+        // pointer was checked non-null at open, and the driver does not touch
+        // the half it handed over until the next switch.
+        let mut outputs: [&mut [u8]; MAX_CHANNELS] = std::array::from_fn(|c| {
+            if c < channels {
+                unsafe { std::slice::from_raw_parts_mut(self.buffers[c][side] as *mut u8, half) }
+            } else {
+                &mut []
+            }
+        });
+        let outputs = &mut outputs[..channels];
+        let quiet = !self.settled.load(Ordering::Acquire)
+            || self.shared.paused.load(Ordering::Acquire)
+            || self.shared.hushed.load(Ordering::Acquire);
+        let mut given = 0u64;
         match self.shared.queues.lock() {
             Ok(mut queues) if !quiet => {
-                let given = queues.fill(&mut outputs);
-                self.shared.played.fetch_add(given as u64, Ordering::AcqRel);
+                given = queues.fill(outputs) as u64;
+                self.shared.played.fetch_add(given, Ordering::AcqRel);
             }
             Ok(queues) => {
                 let silence = queues.silence();
@@ -115,35 +144,46 @@ impl Engine {
             }
             Err(_) => outputs.iter_mut().for_each(|o| o.fill(stream::silence(self.word, false))),
         }
+        self.shared.recent[(switches & 1) as usize].store(given, Ordering::Release);
         if self.ready {
             self.driver.output_ready();
         }
         self.shared.switches.fetch_add(1, Ordering::AcqRel);
     }
 
-    /// Times the switches of a one-bit stream until its unit is known.
-    fn time_switch(&self) {
-        if self.dsd_rate <= 0.0 {
+    /// Times the switches of a one-bit stream until its unit is known: the
+    /// time from the first timed switch to the last over their number, so
+    /// a driver that calls in pairs averages out.
+    fn time_switch(&self, switches: u64) {
+        if self.word.is_dsd() == false {
             self.settled.store(true, Ordering::Release);
+            return;
+        }
+        if switches < UNTIMED_SWITCHES {
             return;
         }
         let Ok(mut timing) = self.timing.lock() else { return };
         let now = Instant::now();
-        if let Some(last) = timing.0.replace(now) {
-            timing.1.push((now - last).as_secs_f64());
-        }
-        if timing.1.len() < TIMED_SWITCHES {
+        let Some((started, at)) = *timing else {
+            *timing = Some((now, switches));
+            return;
+        };
+        let counted = switches - at;
+        if counted < TIMED_SWITCHES {
             return;
         }
-        let measured = stream::median(std::mem::take(&mut timing.1)).unwrap_or(0.0);
-        match stream::unit_from_interval(measured, self.dsd_rate, self.size) {
-            Some(unit) => {
-                self.half.store(stream::half_bytes(self.word, self.size, unit), Ordering::Release);
+        let measured = (now - started).as_secs_f64() / counted as f64;
+        match stream::unit_from_interval(measured, self.rate, self.size) {
+            Some(Unit::Samples) => {
                 if let Ok(mut known) = self.unit.lock() {
-                    *known = Some(unit);
+                    *known = Some(Unit::Samples);
                 }
                 self.settled.store(true, Ordering::Release);
             }
+            Some(Unit::Bytes) => self.shared.lose(&format!(
+                "the driver's buffer size ({}) counts bytes; this host plays only drivers whose size counts samples",
+                self.size
+            )),
             None => self.shared.lose(&format!(
                 "the driver's buffer switches came every {:.3} ms, which matches neither reading of its size ({})",
                 measured * 1000.0,
@@ -160,8 +200,12 @@ extern "C" fn buffer_switch(index: i32, _direct: i32) {
     }
 }
 
-extern "C" fn sample_rate_did_change(_rate: f64) {
-    RESET.store(true, Ordering::Release);
+extern "C" fn sample_rate_did_change(rate: f64) {
+    // Some drivers say so to confirm the rate they were set to.
+    let set = f64::from_bits(RATE.load(Ordering::Acquire));
+    if (rate - set).abs() > 0.5 {
+        RESET.store(true, Ordering::Release);
+    }
 }
 
 extern "C" fn asio_message(selector: i32, value: i32, _message: *mut c_void, _opt: *mut f64) -> i32 {
@@ -242,6 +286,10 @@ fn probe(clsid: &str) -> i32 {
         }
         caps.dsd_type = driver.output_type(0).unwrap_or(0);
         driver.set_io_format(asio::PCM_FORMAT);
+        // Back in PCM, at a PCM rate, as the device was found.
+        if let Some(&first) = caps.pcm_rates.first() {
+            driver.set_sample_rate(f64::from(first));
+        }
     }
     tell(&Report::Caps(caps));
     0
@@ -262,6 +310,9 @@ fn matches(word: Word, sample_type: i32) -> Option<bool> {
 }
 
 fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver>, Arc<Engine>), String> {
+    if channels == 0 || usize::from(channels) > MAX_CHANNELS {
+        return Err(format!("a stream of {channels} channels"));
+    }
     let driver = Arc::new(load(clsid)?);
     let dsd = word.is_dsd();
     if dsd {
@@ -275,6 +326,7 @@ fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver
     if !driver.can_sample_rate(driver_rate) || driver.set_sample_rate(driver_rate) != asio::ASE_OK {
         return Err(format!("the driver does not play {driver_rate} Hz"));
     }
+    RATE.store(driver_rate.to_bits(), Ordering::Release);
     let outputs = driver.channels().map_err(|e| format!("the driver would not count its outputs ({e})"))?.1;
     if outputs < i32::from(channels) {
         return Err(format!("the driver has {outputs} outputs and the stream {channels} channels"));
@@ -298,6 +350,10 @@ fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver
         return Err(format!("the driver would not make its buffers: {}", driver.error_message()));
     }
     let buffers: Vec<[usize; 2]> = infos.iter().map(|i| [i.buffers[0] as usize, i.buffers[1] as usize]).collect();
+    if buffers.iter().flatten().any(|&b| b == 0) {
+        driver.dispose_buffers();
+        return Err("the driver made a buffer that is not there".into());
+    }
     let half = stream::half_bytes(word, size, Unit::Samples);
     let queues = Queues::new(usize::from(channels), word, low_bit_first);
     for pair in &buffers {
@@ -306,14 +362,17 @@ fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver
             unsafe { std::slice::from_raw_parts_mut(buffer as *mut u8, half) }.fill(queues.silence());
         }
     }
-    let per_second = f64::from(rate) * word.bytes() as f64;
     let shared = Arc::new(Shared {
         queues: Mutex::new(queues),
         paused: AtomicBool::new(false),
+        hushed: AtomicBool::new(false),
         played: AtomicU64::new(0),
+        recent: [AtomicU64::new(0), AtomicU64::new(0)],
         switches: AtomicU64::new(0),
+        received: AtomicU64::new(0),
+        flushes: AtomicU32::new(0),
+        drains: AtomicU32::new(0),
         lost: Mutex::new(None),
-        capacity: ((per_second * QUEUE_SECONDS) as usize).max(half * 2),
     });
     let engine = Arc::new(Engine {
         driver: driver.clone(),
@@ -321,10 +380,10 @@ fn open(clsid: &str, rate: u32, channels: u16, word: Word) -> Result<(Arc<Driver
         buffers,
         size,
         word,
-        dsd_rate: if dsd { driver_rate } else { 0.0 },
+        rate: driver_rate,
         half: AtomicUsize::new(half),
         settled: AtomicBool::new(!dsd),
-        timing: Mutex::new((None, Vec::new())),
+        timing: Mutex::new(None),
         unit: Mutex::new(None),
         ready: driver.output_ready(),
     });
@@ -345,8 +404,9 @@ enum Event {
     Close,
 }
 
-/// Reads orders until the pipe closes. Music goes straight into the queues,
-/// waiting while they are full, so that the pipe holds Chilpa back.
+/// Reads orders until the pipe closes. It never waits on the driver: music
+/// goes into the queues in small pieces, so the driver's thread is never
+/// kept long from them, and the next order is read straight after.
 fn read_orders(shared: Arc<Shared>, events: mpsc::Sender<Event>) {
     let mut input = io::stdin().lock();
     loop {
@@ -356,25 +416,12 @@ fn read_orders(shared: Arc<Shared>, events: mpsc::Sender<Event>) {
         };
         match order {
             Order::Data(bytes) => {
-                let mut rest: &[u8] = &bytes;
-                loop {
-                    if shared.lost.lock().map(|l| l.is_some()).unwrap_or(true) {
-                        break;
-                    }
+                let Ok(frame) = shared.queues.lock().map(|q| q.frame_bytes().max(1)) else { return };
+                let piece = (PUSH_PIECE / frame).max(1) * frame;
+                for chunk in bytes.chunks(piece) {
                     let Ok(mut queues) = shared.queues.lock() else { return };
-                    let frame = queues.frame_bytes().max(1);
-                    if rest.len() < frame {
-                        break;
-                    }
-                    let room = shared.capacity.saturating_sub(queues.queued()) / queues.word_bytes().max(1);
-                    let frames = (rest.len() / frame).min(room);
-                    if frames == 0 {
-                        drop(queues);
-                        std::thread::sleep(Duration::from_millis(2));
-                        continue;
-                    }
-                    let taken = queues.push(&rest[..frames * frame]);
-                    rest = &rest[taken..];
+                    let taken = queues.push(chunk);
+                    shared.received.fetch_add((taken / frame) as u64, Ordering::AcqRel);
                 }
             }
             Order::Pause(on) => shared.paused.store(on, Ordering::Release),
@@ -382,8 +429,10 @@ fn read_orders(shared: Arc<Shared>, events: mpsc::Sender<Event>) {
                 if let Ok(mut queues) = shared.queues.lock() {
                     queues.clear();
                 }
+                shared.flushes.fetch_add(1, Ordering::AcqRel);
             }
             Order::Drain => {
+                shared.drains.fetch_add(1, Ordering::AcqRel);
                 let _ = events.send(Event::Drain);
             }
             Order::Close => break,
@@ -414,22 +463,35 @@ fn play(clsid: &str, rate: u32, channels: u16, word: Word) -> i32 {
     };
     let word_bytes = word.bytes() as u64;
     if !tell(&Report::Opened { buffer: (engine.half.load(Ordering::Acquire) as u64 / word_bytes) as u32 }) {
-        return close(driver, engine, word);
+        return close(driver, engine);
     }
     let (events_tx, events) = mpsc::channel();
     let shared = engine.shared.clone();
     std::thread::spawn(move || read_orders(shared, events_tx));
+    // Drains asked for and not yet answered, and the switch count at which
+    // the oldest one is done.
+    let mut drains: u32 = 0;
     let mut drain_at: Option<u64> = None;
     let mut reported_unit = false;
+    let mut last_switches = (0u64, Instant::now());
     loop {
         pump();
         match events.recv_timeout(TICK) {
             Ok(Event::Close) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            Ok(Event::Drain) => drain_at = Some(u64::MAX),
+            Ok(Event::Drain) => {
+                drains += 1;
+                drain_at = None;
+            }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
         if RESET.load(Ordering::Acquire) {
             engine.shared.lose("the driver asked to be reset");
+        }
+        let switches = engine.shared.switches.load(Ordering::Acquire);
+        if switches != last_switches.0 {
+            last_switches = (switches, Instant::now());
+        } else if last_switches.1.elapsed() > SILENT_DRIVER {
+            engine.shared.lose("the driver stopped asking for audio");
         }
         if let Some(why) = engine.shared.lost.lock().ok().and_then(|l| l.clone()) {
             tell(&Report::Lost(why));
@@ -442,34 +504,47 @@ fn play(clsid: &str, rate: u32, channels: u16, word: Word) -> i32 {
             }
         }
         let queued = engine.shared.queues.lock().map(|q| q.queued_frames()).unwrap_or(0);
-        let half_frames = engine.half.load(Ordering::Acquire) as u64 / word_bytes;
-        let played = engine.shared.played.load(Ordering::Acquire) / word_bytes;
-        if !tell(&Report::Level { played, held: queued + if queued > 0 { half_frames } else { 0 } }) {
+        let in_flight = engine.shared.recent.iter().map(|r| r.load(Ordering::Acquire)).sum::<u64>() / word_bytes;
+        let level = Report::Level {
+            played: engine.shared.played.load(Ordering::Acquire) / word_bytes,
+            held: queued + in_flight,
+            received: engine.shared.received.load(Ordering::Acquire),
+            flushes: engine.shared.flushes.load(Ordering::Acquire),
+        };
+        if !tell(&level) {
             break;
         }
-        if let Some(at) = drain_at {
-            let switches = engine.shared.switches.load(Ordering::Acquire);
+        if drains > 0 {
             if queued > 0 {
-                drain_at = Some(u64::MAX);
-            } else if at == u64::MAX {
+                drain_at = None;
+            } else if drain_at.is_none() {
                 // Empty now: two more switches play out the halves in flight.
                 drain_at = Some(switches + 2);
-            } else if switches >= at {
+            } else if drain_at.is_some_and(|at| switches >= at) {
                 drain_at = None;
-                if !tell(&Report::Drained) {
+                drains = 0;
+                if !tell(&Report::Drained { drains: engine.shared.drains.load(Ordering::Acquire) }) {
                     break;
                 }
             }
         }
     }
-    close(driver, engine, word)
+    close(driver, engine)
 }
 
-fn close(driver: Arc<Driver>, engine: Arc<Engine>, word: Word) -> i32 {
+/// Ends the stream on silence, then lets the driver go.
+fn close(driver: Arc<Driver>, engine: Arc<Engine>) -> i32 {
+    engine.shared.hushed.store(true, Ordering::Release);
+    let from = engine.shared.switches.load(Ordering::Acquire);
+    let started = Instant::now();
+    while engine.shared.switches.load(Ordering::Acquire) < from + CLOSING_SWITCHES && started.elapsed() < CLOSING_LIMIT {
+        pump();
+        std::thread::sleep(Duration::from_millis(2));
+    }
     driver.stop();
     ENGINE.lock().ok().map(|mut slot| slot.take());
     driver.dispose_buffers();
-    if word.is_dsd() {
+    if engine.word.is_dsd() {
         driver.set_io_format(asio::PCM_FORMAT);
     }
     drop(engine);

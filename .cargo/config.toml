@@ -7,3 +7,8 @@ git-fetch-with-cli = true
 # reaches every Qt bridge crate on Windows and nothing on Linux or macOS.
 [env]
 CXXFLAGS_x86_64_pc_windows_msvc = "/Zc:__cplusplus /permissive- /utf-8"
+
+# The ASIO host is the only program built for 32-bit Windows. It carries the
+# C runtime inside, so a machine without the x86 Visual C++ runtime runs it.
+[target.i686-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

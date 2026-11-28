@@ -53,33 +53,31 @@ fn probe(clsid: &str) -> Result<Caps, SinkError> {
     let driver = drivers::find(clsid).ok_or_else(|| SinkError::Backend(chilpa_i18n::t("this ASIO driver is not installed any more")))?;
     let host = host_for(driver.width).ok_or_else(no_host)?;
     let mut child = sink::spawn(&host)?;
-    let mut stdin = child.stdin.take().ok_or(SinkError::Closed)?;
-    let mut stdout = child.stdout.take().ok_or(SinkError::Closed)?;
-    Order::Probe { clsid: clsid.to_string() }.write_to(&mut stdin).map_err(|e| SinkError::Backend(e.to_string()))?;
+    let (Some(mut stdin), Some(mut stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        sink::end(&mut child, sink::END_LIMIT);
+        return Err(SinkError::Closed);
+    };
+    if let Err(e) = (Order::Probe { clsid: clsid.to_string() }).write_to(&mut stdin) {
+        sink::end(&mut child, sink::END_LIMIT);
+        return Err(SinkError::Backend(e.to_string()));
+    }
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let _ = tx.send(Report::read_from(&mut stdout));
     });
     let answer = rx.recv_timeout(PROBE_LIMIT);
     drop(stdin);
+    // A driver whose unload hangs does not hang the player: our own child
+    // is ended by its handle past the limit.
+    sink::end(&mut child, if answer.is_ok() { sink::END_LIMIT } else { Duration::ZERO });
     let caps = match answer {
         Ok(Ok(Some(Report::Caps(caps)))) => caps,
         Ok(Ok(Some(Report::Failed(why)))) => {
-            let _ = child.wait();
             return Err(SinkError::Backend(chilpa_i18n::t_args("the ASIO driver \"{}\" would not answer: {}", &[&driver.name, &why])));
         }
-        Err(_) => {
-            // Our own child, ended by its handle.
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(SinkError::Timeout(PROBE_LIMIT));
-        }
-        _ => {
-            let _ = child.wait();
-            return Err(SinkError::Backend(chilpa_i18n::t("the ASIO host stopped before it answered")));
-        }
+        Err(_) => return Err(SinkError::Timeout(PROBE_LIMIT)),
+        _ => return Err(SinkError::Backend(chilpa_i18n::t("the ASIO host stopped before it answered"))),
     };
-    let _ = child.wait();
     if let Ok(mut probed) = PROBED.lock() {
         probed.get_or_insert_with(HashMap::new).insert(clsid.to_string(), caps.clone());
     }

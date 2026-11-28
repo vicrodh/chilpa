@@ -151,8 +151,8 @@ if [[ "${is_windows}" == 1 ]]; then
     x86_linker="${CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER:-}"
     x86_linker="${x86_linker//'Hostx64\x64'/'Hostx64\x86'}"
     x86_linker="${x86_linker//'Hostx64/x64'/'Hostx64/x86'}"
-    CARGO_TARGET_I686_PC_WINDOWS_MSVC_LINKER="${x86_linker}" \
-      cargo build -p chilpa-asio-host --target i686-pc-windows-msvc "${profile_args[@]}"
+    if [[ -n "${x86_linker}" ]]; then export CARGO_TARGET_I686_PC_WINDOWS_MSVC_LINKER="${x86_linker}"; fi
+    cargo build -p chilpa-asio-host --target i686-pc-windows-msvc "${profile_args[@]}"
     install -m 0755 "${target_dir}/i686-pc-windows-msvc/${profile}/chilpa-asio-host.exe" "${target_dir}/${profile}/chilpa-asio-host32.exe"
     asio_hosts+=(chilpa-asio-host32.exe)
   else
@@ -201,7 +201,7 @@ if [[ "${profile}" == release ]]; then
       die "windeployqt failed; see ${artifact_dir}/windeployqt.log"
   fi
   [[ -x "${sign_in}" ]] && install -m 0755 "${sign_in}" "${artifact_dir}/chilpa-web-sign-in"
-  for host in "${asio_hosts[@]}"; do
+  for host in ${asio_hosts[@]+"${asio_hosts[@]}"}; do
     install -m 0755 "${target_dir}/${profile}/${host}" "${artifact_dir}/${host}"
   done
   if [[ -d "${repo_root}/target/compat-runtime" ]]; then
@@ -213,7 +213,7 @@ if [[ "${profile}" == release ]]; then
   if [[ -x "${artifact_dir}/chilpa-web-sign-in" ]]; then
     printf '%s  %s\n' "$(sha256_file "${artifact_dir}/chilpa-web-sign-in")" chilpa-web-sign-in >> "${artifact_dir}/SHA256SUMS"
   fi
-  for host in "${asio_hosts[@]}"; do
+  for host in ${asio_hosts[@]+"${asio_hosts[@]}"}; do
     printf '%s  %s\n' "$(sha256_file "${artifact_dir}/${host}")" "${host}" >> "${artifact_dir}/SHA256SUMS"
   done
   printf 'source_commit=%s\nsource_state=%s\nprofile=%s\nservice_key=%s\nbuilt_at=%s\n' \

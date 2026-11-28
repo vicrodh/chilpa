@@ -1,10 +1,12 @@
 //! A stream through an ASIO host process.
 //!
 //! `write` never waits on the host: frames go into a short local queue and
-//! a writer thread hands them to the host's standard input, where the pipe
-//! holds Chilpa back once the host's own queues are full. Orders that must
-//! not overtake music written before them -- a flush, a pause, a drain --
-//! travel through the same writer, after whatever it already took.
+//! a writer thread hands them to the host's standard input. The host never
+//! stops reading its pipe, so an order -- a pause, a flush, a drain, a
+//! close -- reaches it as soon as it is sent. What keeps the host from
+//! holding too much is this side: it sends only while the music it sent and
+//! the host has not played stays under a budget, counted from the host's
+//! own reports of what it read off the pipe and what it still holds.
 
 use chilpa_asio_host::protocol::{Order, Report, Word};
 use chilpa_audio::format::{SampleFormat, StreamFormat};
@@ -12,9 +14,9 @@ use chilpa_audio::sink::{AudioSink, SinkError};
 use std::collections::VecDeque;
 use std::io::Write;
 use std::os::windows::process::CommandExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -22,12 +24,13 @@ use std::time::{Duration, Instant};
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// How long a driver gets to load and start.
 const OPEN_LIMIT: Duration = Duration::from_secs(10);
-/// How long closing waits for the host before ending it.
-const CLOSE_LIMIT: Duration = Duration::from_secs(2);
-/// Music held on this side of the pipe, in seconds.
+/// How long a host gets to end once told to.
+pub(crate) const END_LIMIT: Duration = Duration::from_secs(2);
+/// Music held between this side and the host, in seconds.
 const LOCAL_SECONDS: f64 = 0.1;
-/// The most music one message carries.
-const PIECE: usize = 32 * 1024;
+const HOST_SECONDS: f64 = 0.2;
+/// The music one message carries, in seconds.
+const PIECE_SECONDS: f64 = 0.01;
 
 /// The word the host is told, for a format the core writes.
 pub fn word_of(format: SampleFormat) -> Option<Word> {
@@ -42,8 +45,7 @@ pub fn word_of(format: SampleFormat) -> Option<Word> {
     })
 }
 
-/// Starts a host and returns it with its pipes, its error output forwarded
-/// to Chilpa's log.
+/// Starts a host with its pipes, its error output forwarded to Chilpa's log.
 pub fn spawn(host: &Path) -> Result<Child, SinkError> {
     let mut child = Command::new(host)
         .stdin(Stdio::piped())
@@ -63,12 +65,67 @@ pub fn spawn(host: &Path) -> Result<Child, SinkError> {
     Ok(child)
 }
 
+/// Waits for our own child to end, and ends it by its handle past the limit.
+pub fn end(child: &mut Child, limit: Duration) {
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return,
+            Ok(None) if started.elapsed() < limit => std::thread::sleep(Duration::from_millis(10)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return;
+            }
+        }
+    }
+}
+
+/// The music sent and not heard, in frames, and the most there may be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Budget {
+    /// Frames in the local queue.
+    pub local: u64,
+    /// Frames handed to the pipe since the stream opened.
+    pub sent: u64,
+    /// Frames the host has read off the pipe, as it last said.
+    pub received: u64,
+    /// Frames handed to the pipe when the last flush was sent: everything
+    /// before that is thrown away by the host when it gets there.
+    pub sent_at_flush: u64,
+    /// Frames the host holds, as it last said after the last flush.
+    pub host: u64,
+}
+
+impl Budget {
+    /// Frames on their way through the pipe that will still be played.
+    pub fn in_pipe(&self) -> u64 {
+        self.sent.saturating_sub(self.received.max(self.sent_at_flush))
+    }
+
+    /// What has been written and not heard yet.
+    pub fn held(&self) -> u64 {
+        self.local + self.in_pipe() + self.host
+    }
+
+    /// Frames past the local queue that may be sent to the host now.
+    pub fn sendable(&self, host_room: u64) -> u64 {
+        host_room.saturating_sub(self.in_pipe() + self.host)
+    }
+}
+
 struct Shared {
     local: Mutex<VecDeque<u8>>,
+    /// The most bytes the local queue holds.
     room: usize,
-    /// Frames the host holds, as it last said.
+    sent: AtomicU64,
+    received: AtomicU64,
+    sent_at_flush: AtomicU64,
     host_held: AtomicU64,
-    drained: AtomicBool,
+    /// Flushes sent, and the count the host has reported carrying out.
+    flushes_sent: AtomicU32,
+    drains_sent: AtomicU32,
+    drained: AtomicU32,
     failed: Mutex<Option<SinkError>>,
     closing: AtomicBool,
 }
@@ -83,6 +140,16 @@ impl Shared {
     fn failure(&self) -> Option<SinkError> {
         self.failed.lock().ok().and_then(|f| f.clone())
     }
+
+    fn budget(&self, frame_bytes: usize) -> Budget {
+        Budget {
+            local: (self.local.lock().map(|l| l.len()).unwrap_or(0) / frame_bytes.max(1)) as u64,
+            sent: self.sent.load(Ordering::Acquire),
+            received: self.received.load(Ordering::Acquire),
+            sent_at_flush: self.sent_at_flush.load(Ordering::Acquire),
+            host: self.host_held.load(Ordering::Acquire),
+        }
+    }
 }
 
 enum Control {
@@ -90,32 +157,37 @@ enum Control {
     Wake,
 }
 
-pub struct AsioSink {
-    format: StreamFormat,
-    frame_bytes: usize,
-    child: Option<Child>,
+/// One running host and the threads that talk to it.
+struct Connection {
+    child: Child,
     shared: Arc<Shared>,
-    control: Option<mpsc::Sender<Control>>,
+    control: mpsc::Sender<Control>,
 }
 
-impl AsioSink {
-    pub fn open(host: &Path, clsid: &str, format: StreamFormat) -> Result<AsioSink, SinkError> {
-        let word = word_of(format.sample_format).ok_or_else(|| {
-            SinkError::Unsupported(chilpa_i18n::t("this ASIO output takes one-bit audio with the earliest sample first in memory"))
-        })?;
+impl Connection {
+    fn open(host: &Path, clsid: &str, format: StreamFormat, word: Word) -> Result<Connection, SinkError> {
         let mut child = spawn(host)?;
-        let mut stdin = child.stdin.take().ok_or(SinkError::Closed)?;
-        let stdout = child.stdout.take().ok_or(SinkError::Closed)?;
-        Order::Open { clsid: clsid.to_string(), rate: format.sample_rate_hz, channels: format.channels, word }
-            .write_to(&mut stdin)
-            .map_err(|e| SinkError::Backend(e.to_string()))?;
+        let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+            end(&mut child, END_LIMIT);
+            return Err(SinkError::Closed);
+        };
+        let opening = Order::Open { clsid: clsid.to_string(), rate: format.sample_rate_hz, channels: format.channels, word };
+        if let Err(e) = opening.write_to(&mut stdin) {
+            end(&mut child, END_LIMIT);
+            return Err(SinkError::Backend(e.to_string()));
+        }
         let frame_bytes = word.bytes() * usize::from(format.channels);
-        let per_second = format.sample_rate_hz as f64 * frame_bytes as f64;
+        let per_second = f64::from(format.sample_rate_hz) * frame_bytes as f64;
         let shared = Arc::new(Shared {
             local: Mutex::new(VecDeque::new()),
             room: ((per_second * LOCAL_SECONDS) as usize / frame_bytes).max(1) * frame_bytes,
+            sent: AtomicU64::new(0),
+            received: AtomicU64::new(0),
+            sent_at_flush: AtomicU64::new(0),
             host_held: AtomicU64::new(0),
-            drained: AtomicBool::new(false),
+            flushes_sent: AtomicU32::new(0),
+            drains_sent: AtomicU32::new(0),
+            drained: AtomicU32::new(0),
             failed: Mutex::new(None),
             closing: AtomicBool::new(false),
         });
@@ -124,29 +196,39 @@ impl AsioSink {
             let shared = shared.clone();
             std::thread::spawn(move || read_reports(stdout, shared, opened_tx));
         }
-        let answer = opened.recv_timeout(OPEN_LIMIT);
-        match answer {
+        match opened.recv_timeout(OPEN_LIMIT) {
             Ok(Ok(())) => {}
             Ok(Err(why)) => {
-                let _ = child.wait();
+                end(&mut child, END_LIMIT);
                 return Err(SinkError::Backend(why));
             }
             Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
+                end(&mut child, Duration::ZERO);
                 return Err(SinkError::Timeout(OPEN_LIMIT));
             }
         }
+        let host_room = ((f64::from(format.sample_rate_hz) * HOST_SECONDS) as u64).max(1);
+        let piece = ((f64::from(format.sample_rate_hz) * PIECE_SECONDS) as usize).max(1) * frame_bytes;
         let (control, orders) = mpsc::channel();
         {
             let shared = shared.clone();
-            std::thread::spawn(move || write_orders(stdin, orders, shared, frame_bytes));
+            std::thread::spawn(move || write_orders(stdin, orders, shared, frame_bytes, piece, host_room));
         }
-        Ok(AsioSink { format, frame_bytes, child: Some(child), shared, control: Some(control) })
+        Ok(Connection { child, shared, control })
     }
 
     fn send(&self, order: Order) -> Result<(), SinkError> {
-        self.control.as_ref().ok_or(SinkError::Closed)?.send(Control::Order(order)).map_err(|_| SinkError::Closed)
+        self.control.send(Control::Order(order)).map_err(|_| SinkError::Closed)
+    }
+
+    /// Tells the host to end, and makes sure it does.
+    fn close(mut self) {
+        self.shared.closing.store(true, Ordering::Release);
+        if let Ok(mut local) = self.shared.local.lock() {
+            local.clear();
+        }
+        let _ = self.control.send(Control::Order(Order::Close));
+        end(&mut self.child, END_LIMIT);
     }
 }
 
@@ -166,8 +248,16 @@ fn read_reports(mut stdout: std::process::ChildStdout, shared: Arc<Shared>, open
                     let _ = opened.send(Err(why));
                 }
             }
-            Ok(Some(Report::Level { held, .. })) => shared.host_held.store(held, Ordering::Release),
-            Ok(Some(Report::Drained)) => shared.drained.store(true, Ordering::Release),
+            Ok(Some(Report::Level { held, received, flushes, .. })) => {
+                shared.received.fetch_max(received, Ordering::AcqRel);
+                // What it held before the last flush is not held any more.
+                if flushes >= shared.flushes_sent.load(Ordering::Acquire) {
+                    shared.host_held.store(held, Ordering::Release);
+                }
+            }
+            Ok(Some(Report::Drained { drains })) => {
+                shared.drained.fetch_max(drains, Ordering::AcqRel);
+            }
             Ok(Some(Report::Lost(why))) => {
                 eprintln!("asio: the stream was lost: {why}");
                 shared.fail(SinkError::DeviceLost);
@@ -185,9 +275,16 @@ fn read_reports(mut stdout: std::process::ChildStdout, shared: Arc<Shared>, open
     }
 }
 
-/// Hands music and orders to the host in the order they were given.
-fn write_orders(mut stdin: ChildStdin, orders: mpsc::Receiver<Control>, shared: Arc<Shared>, frame_bytes: usize) {
-    let piece = (PIECE / frame_bytes).max(1) * frame_bytes;
+/// Hands music and orders to the host in the order they were given, music
+/// only while the host has room for it.
+fn write_orders(
+    mut stdin: ChildStdin,
+    orders: mpsc::Receiver<Control>,
+    shared: Arc<Shared>,
+    frame_bytes: usize,
+    piece: usize,
+    host_room: u64,
+) {
     loop {
         // Orders first: one given after music this thread already took
         // still follows it on the pipe.
@@ -204,10 +301,15 @@ fn write_orders(mut stdin: ChildStdin, orders: mpsc::Receiver<Control>, shared: 
                 Err(mpsc::TryRecvError::Disconnected) => return,
             }
         }
+        let sendable = shared.budget(frame_bytes).sendable(host_room) as usize * frame_bytes;
         let music: Vec<u8> = match shared.local.lock() {
             Ok(mut local) => {
-                let take = local.len().min(piece);
-                local.drain(..take).collect()
+                let take = local.len().min(piece).min(sendable);
+                let music: Vec<u8> = local.drain(..take).collect();
+                // Counted under the queue's lock, so `held` never sees it in
+                // neither place.
+                shared.sent.fetch_add((music.len() / frame_bytes) as u64, Ordering::AcqRel);
+                music
             }
             Err(_) => return,
         };
@@ -234,49 +336,102 @@ fn write_orders(mut stdin: ChildStdin, orders: mpsc::Receiver<Control>, shared: 
     }
 }
 
+pub struct AsioSink {
+    host: PathBuf,
+    clsid: String,
+    format: StreamFormat,
+    word: Word,
+    frame_bytes: usize,
+    connection: Option<Connection>,
+    /// Let go of the device in a long pause; taken again on `wake` or on
+    /// the next write.
+    suspended: bool,
+    paused: bool,
+}
+
+impl AsioSink {
+    pub fn open(host: &Path, clsid: &str, format: StreamFormat) -> Result<AsioSink, SinkError> {
+        let word = word_of(format.sample_format).ok_or_else(|| {
+            SinkError::Unsupported(chilpa_i18n::t("this ASIO output takes one-bit audio with the earliest sample first in memory"))
+        })?;
+        let connection = Connection::open(host, clsid, format, word)?;
+        Ok(AsioSink {
+            host: host.to_path_buf(),
+            clsid: clsid.to_string(),
+            format,
+            word,
+            frame_bytes: word.bytes() * usize::from(format.channels),
+            connection: Some(connection),
+            suspended: false,
+            paused: false,
+        })
+    }
+
+    fn connection(&self) -> Result<&Connection, SinkError> {
+        self.connection.as_ref().ok_or(SinkError::Closed)
+    }
+
+    fn reopen(&mut self) -> Result<(), SinkError> {
+        let connection = Connection::open(&self.host, &self.clsid, self.format, self.word)?;
+        if self.paused {
+            connection.send(Order::Pause(true))?;
+        }
+        self.connection = Some(connection);
+        self.suspended = false;
+        Ok(())
+    }
+}
+
 impl AudioSink for AsioSink {
     fn format(&self) -> StreamFormat {
         self.format
     }
 
     fn write(&mut self, frames: &[u8]) -> Result<usize, SinkError> {
-        if let Some(error) = self.shared.failure() {
+        if self.suspended {
+            self.reopen()?;
+        }
+        let connection = self.connection()?;
+        if let Some(error) = connection.shared.failure() {
             return Err(error);
         }
-        if self.control.is_none() {
-            return Err(SinkError::Closed);
-        }
-        let Ok(mut local) = self.shared.local.lock() else { return Err(SinkError::Closed) };
-        let free = self.shared.room.saturating_sub(local.len()) / self.frame_bytes;
+        let shared = &connection.shared;
+        let Ok(mut local) = shared.local.lock() else { return Err(SinkError::Closed) };
+        let free = shared.room.saturating_sub(local.len()) / self.frame_bytes;
         let take = free.min(frames.len() / self.frame_bytes);
         local.extend(&frames[..take * self.frame_bytes]);
         drop(local);
         if take > 0 {
-            if let Some(control) = &self.control {
-                let _ = control.send(Control::Wake);
-            }
+            let _ = connection.control.send(Control::Wake);
         }
         Ok(take)
     }
 
     fn held(&self) -> u64 {
-        let local = self.shared.local.lock().map(|l| l.len()).unwrap_or(0) / self.frame_bytes;
-        local as u64 + self.shared.host_held.load(Ordering::Acquire)
+        self.connection.as_ref().map_or(0, |c| c.shared.budget(self.frame_bytes).held())
     }
 
     fn flush(&mut self) -> Result<(), SinkError> {
-        // Cleared here and then told: whatever the writer already took goes
-        // down the pipe before the flush and is thrown away with it.
-        if let Ok(mut local) = self.shared.local.lock() {
+        let Some(connection) = self.connection.as_ref() else { return Ok(()) };
+        let shared = &connection.shared;
+        // Under the queue's lock: the writer counts what it takes under it
+        // too, so everything sent before this flush is behind it on the pipe.
+        if let Ok(mut local) = shared.local.lock() {
             local.clear();
-            self.send(Order::Flush)?;
+            shared.sent_at_flush.store(shared.sent.load(Ordering::Acquire), Ordering::Release);
+            shared.flushes_sent.fetch_add(1, Ordering::AcqRel);
+            shared.host_held.store(0, Ordering::Release);
+            connection.send(Order::Flush)?;
         }
-        self.shared.host_held.store(0, Ordering::Release);
         Ok(())
     }
 
     fn set_paused(&mut self, paused: bool) -> Result<(), SinkError> {
-        self.send(Order::Pause(paused))
+        self.paused = paused;
+        match &self.connection {
+            Some(connection) => connection.send(Order::Pause(paused)),
+            None => Ok(()),
+        }
     }
 
     fn drain(&mut self, give_up: &dyn Fn() -> bool) -> Result<(), SinkError> {
@@ -284,56 +439,56 @@ impl AudioSink for AsioSink {
     }
 
     fn drain_observed(&mut self, give_up: &dyn Fn() -> bool, held: &dyn Fn(u64)) -> Result<(), SinkError> {
-        self.shared.drained.store(false, Ordering::Release);
-        // Waits for the local queue to reach the pipe before asking, so the
-        // drain follows all the music.
+        let Some(connection) = self.connection.as_ref() else { return Ok(()) };
+        let shared = connection.shared.clone();
         let started = Instant::now();
         let limit = Duration::from_secs_f64(self.held() as f64 / f64::from(self.format.sample_rate_hz.max(1))) + Duration::from_secs(2);
-        while self.shared.local.lock().map(|l| !l.is_empty()).unwrap_or(false) {
+        // The local queue reaches the pipe first, so the drain follows all
+        // the music.
+        while shared.local.lock().map(|l| !l.is_empty()).unwrap_or(false) {
+            held(self.held());
             if give_up() || started.elapsed() > limit {
                 return Ok(());
             }
-            if let Some(error) = self.shared.failure() {
+            if let Some(error) = shared.failure() {
                 return Err(error);
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        self.send(Order::Drain)?;
+        let asked = shared.drains_sent.fetch_add(1, Ordering::AcqRel) + 1;
+        connection.send(Order::Drain)?;
         loop {
             held(self.held());
-            if self.shared.drained.load(Ordering::Acquire) || give_up() || started.elapsed() > limit {
+            if shared.drained.load(Ordering::Acquire) >= asked || give_up() || started.elapsed() > limit {
                 return Ok(());
             }
-            if let Some(error) = self.shared.failure() {
+            if let Some(error) = shared.failure() {
                 return Err(error);
             }
             std::thread::sleep(Duration::from_millis(10));
         }
     }
 
+    fn suspend(&mut self) -> Result<(), SinkError> {
+        if let Some(connection) = self.connection.take() {
+            connection.close();
+        }
+        self.suspended = true;
+        Ok(())
+    }
+
+    fn wake(&mut self) -> Result<(), SinkError> {
+        if self.suspended {
+            self.reopen()?;
+        }
+        Ok(())
+    }
+
     fn close(&mut self) -> Result<(), SinkError> {
-        self.shared.closing.store(true, Ordering::Release);
-        if let Ok(mut local) = self.shared.local.lock() {
-            local.clear();
+        if let Some(connection) = self.connection.take() {
+            connection.close();
         }
-        if let Some(control) = self.control.take() {
-            let _ = control.send(Control::Order(Order::Close));
-        }
-        if let Some(mut child) = self.child.take() {
-            let started = Instant::now();
-            loop {
-                match child.try_wait() {
-                    Ok(Some(_)) => break,
-                    Ok(None) if started.elapsed() < CLOSE_LIMIT => std::thread::sleep(Duration::from_millis(10)),
-                    _ => {
-                        // Our own child, ended by its handle.
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        break;
-                    }
-                }
-            }
-        }
+        self.suspended = false;
         Ok(())
     }
 }
@@ -356,5 +511,31 @@ mod tests {
         for format in [SampleFormat::S16, SampleFormat::S24In32, SampleFormat::S32, SampleFormat::F32] {
             assert_eq!(word_of(format).map(|w| w.bytes()), Some(format.bytes()), "{format:?}");
         }
+    }
+
+    #[test]
+    fn what_is_held_counts_the_queue_the_pipe_and_the_host() {
+        let budget = Budget { local: 100, sent: 1000, received: 900, sent_at_flush: 0, host: 400 };
+        assert_eq!(budget.in_pipe(), 100);
+        assert_eq!(budget.held(), 600);
+    }
+
+    #[test]
+    fn music_sent_before_a_flush_is_not_held_once_flushed() {
+        // 300 frames were in the pipe when the flush went: the host throws
+        // them away when it reaches the flush, so they are not held.
+        let budget = Budget { local: 0, sent: 1000, received: 700, sent_at_flush: 1000, host: 0 };
+        assert_eq!(budget.in_pipe(), 0);
+        assert_eq!(budget.held(), 0);
+        let after = Budget { sent: 1200, ..budget };
+        assert_eq!(after.in_pipe(), 200, "only what went after the flush");
+    }
+
+    #[test]
+    fn nothing_more_is_sent_than_the_host_has_room_for() {
+        let full = Budget { local: 50, sent: 1000, received: 800, sent_at_flush: 0, host: 300 };
+        assert_eq!(full.sendable(500), 0, "a paused host that plays nothing gets nothing more");
+        let room = Budget { host: 100, ..full };
+        assert_eq!(room.sendable(500), 200);
     }
 }

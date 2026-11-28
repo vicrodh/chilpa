@@ -104,10 +104,17 @@ pub enum Report {
     /// the stream.
     Opened { buffer: u32 },
     Failed(String),
-    /// Frames played since the stream opened, and frames written and not
-    /// played yet.
-    Level { played: u64, held: u64 },
-    Drained,
+    /// Frames played since the stream opened; frames the host holds and
+    /// has not played, its queues and the two halves the driver may still
+    /// be playing; frames of music read off the pipe since the stream
+    /// opened; and how many flushes the host has carried out. Chilpa sends
+    /// only as much as these leave room for, so the host never has to stop
+    /// reading the pipe and an order never waits behind music.
+    Level { played: u64, held: u64, received: u64, flushes: u32 },
+    /// Everything written has played. `drains` is how many drain orders the
+    /// host had read by then, so an answer to a drain given up on is told
+    /// apart from the answer to the next.
+    Drained { drains: u32 },
     /// The driver asked to be reset or the device went away.
     Lost(String),
 }
@@ -276,13 +283,15 @@ impl Report {
                 put_text(&mut p, text);
                 frame(out, FAILED, &p)
             }
-            Report::Level { played, held } => {
-                let mut p = Vec::with_capacity(16);
+            Report::Level { played, held, received, flushes } => {
+                let mut p = Vec::with_capacity(28);
                 p.extend_from_slice(&played.to_le_bytes());
                 p.extend_from_slice(&held.to_le_bytes());
+                p.extend_from_slice(&received.to_le_bytes());
+                p.extend_from_slice(&flushes.to_le_bytes());
                 frame(out, LEVEL, &p)
             }
-            Report::Drained => frame(out, DRAINED, &[]),
+            Report::Drained { drains } => frame(out, DRAINED, &drains.to_le_bytes()),
             Report::Lost(text) => {
                 let mut p = Vec::new();
                 put_text(&mut p, text);
@@ -306,8 +315,8 @@ impl Report {
             }),
             OPENED => Report::Opened { buffer: f.u32()? },
             FAILED => Report::Failed(f.text()?),
-            LEVEL => Report::Level { played: f.u64()?, held: f.u64()? },
-            DRAINED => Report::Drained,
+            LEVEL => Report::Level { played: f.u64()?, held: f.u64()?, received: f.u64()?, flushes: f.u32()? },
+            DRAINED => Report::Drained { drains: f.u32()? },
             LOST => Report::Lost(f.text()?),
             _ => return Err(io::Error::new(io::ErrorKind::InvalidData, "unknown report")),
         }))
@@ -360,8 +369,8 @@ mod tests {
         }));
         report_round_trip(Report::Opened { buffer: 512 });
         report_round_trip(Report::Failed("the driver would not start".into()));
-        report_round_trip(Report::Level { played: u64::MAX - 1, held: 4096 });
-        report_round_trip(Report::Drained);
+        report_round_trip(Report::Level { played: u64::MAX - 1, held: 4096, received: 1 << 40, flushes: 7 });
+        report_round_trip(Report::Drained { drains: 3 });
         report_round_trip(Report::Lost("reset requested".into()));
     }
 
