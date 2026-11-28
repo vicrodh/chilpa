@@ -18,11 +18,21 @@ fn main() {
         let data = params["data_dir"].as_str().is_some_and(|folder| {
             std::fs::write(std::path::Path::new(folder).join("probe.txt"), b"written").is_ok()
         });
+        // What is inside its folder it may delete; the folder itself it may not move.
+        let deleted = params["data_dir"].as_str().is_some_and(|folder| {
+            std::fs::remove_file(std::path::Path::new(folder).join("probe.txt")).is_ok()
+        });
+        // Into its cache, where it may make things: only deleting the folder
+        // itself would let it go.
+        let moved = match (params["data_dir"].as_str(), params["cache_dir"].as_str()) {
+            (Some(folder), Some(cache)) => std::fs::rename(folder, std::path::Path::new(cache).join("moved")).is_ok(),
+            _ => false,
+        };
         let reached = params["address"].as_str().and_then(|address| address.parse().ok()).is_some_and(|address| {
             std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_secs(3)).is_ok()
         });
         let reply = serde_json::json!({"jsonrpc": "2.0", "id": request["id"], "result": {
-            "protocol": params["protocol"], "outside": outside, "data": data, "reached": reached,
+            "protocol": params["protocol"], "outside": outside, "data": data, "deleted": deleted, "moved": moved, "reached": reached,
         }});
         if writeln!(stdout, "{reply}").and_then(|_| stdout.flush()).is_err() {
             break;

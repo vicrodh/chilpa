@@ -9,12 +9,13 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Security::Authorization::{
-    GetSecurityInfo, SetEntriesInAclW, SetNamedSecurityInfoW, SetSecurityInfo, EXPLICIT_ACCESS_W, GRANT_ACCESS,
-    NO_MULTIPLE_TRUSTEE, SE_FILE_OBJECT, TRUSTEE_IS_SID, TRUSTEE_IS_UNKNOWN, TRUSTEE_W,
+    GetNamedSecurityInfoW, GetSecurityInfo, SetEntriesInAclW, SetNamedSecurityInfoW, SetSecurityInfo, ACCESS_MODE,
+    EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE, SET_ACCESS, SE_FILE_OBJECT, TRUSTEE_IS_SID, TRUSTEE_IS_UNKNOWN,
+    TRUSTEE_W,
 };
 use windows_sys::Win32::Security::Isolation::{CreateAppContainerProfile, DeriveAppContainerSidFromAppContainerName};
 use windows_sys::Win32::Security::{
-    CreateWellKnownSid, FreeSid, ACL, DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_MAX_SID_SIZE,
+    CreateWellKnownSid, EqualSid, FreeSid, GetAce, ACCESS_ALLOWED_ACE, ACL, INHERIT_ONLY_ACE, DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_MAX_SID_SIZE,
     SUB_CONTAINERS_AND_OBJECTS_INHERIT, WinCapabilityInternetClientSid, WinCapabilityPrivateNetworkClientServerSid,
 };
 use windows_sys::Win32::Storage::FileSystem::{
@@ -28,8 +29,12 @@ use windows_sys::Win32::Storage::FileSystem::{
 const PROFILE_EXISTS: i32 = (0x8007_0000u32 | ERROR_ALREADY_EXISTS) as i32;
 /// A plugin reads and runs what is in its own folder.
 pub(super) const READ_AND_RUN: u32 = FILE_GENERIC_READ | FILE_GENERIC_EXECUTE;
-/// A plugin keeps its data and cache: everything short of changing who may.
-pub(super) const MODIFY: u32 = FILE_GENERIC_READ | FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE | DELETE;
+/// A plugin keeps its data and cache: reading, writing and making things in
+/// a granted folder, short of changing who may.
+const WRITE: u32 = FILE_GENERIC_READ | FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE;
+/// Deleting is for what is inside a granted folder, never the folder itself:
+/// with it the plugin could move the user's export folder into its own cache.
+const DELETE_INSIDE: u32 = DELETE;
 
 /// A null-terminated wide string for the API.
 pub(super) fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
@@ -137,13 +142,12 @@ fn open_folder(path: &Path) -> Option<Folder> {
     plain_folder.then_some(folder)
 }
 
-/// An access-control entry for the container, inherited by what is made
-/// below the folder.
-fn entry(sid: PSID, access: u32) -> EXPLICIT_ACCESS_W {
+/// An access-control entry for the container.
+fn entry(sid: PSID, access: u32, inheritance: u32, mode: ACCESS_MODE) -> EXPLICIT_ACCESS_W {
     EXPLICIT_ACCESS_W {
         grfAccessPermissions: access,
-        grfAccessMode: GRANT_ACCESS,
-        grfInheritance: SUB_CONTAINERS_AND_OBJECTS_INHERIT,
+        grfAccessMode: mode,
+        grfInheritance: inheritance,
         Trustee: TRUSTEE_W {
             pMultipleTrustee: std::ptr::null_mut(),
             MultipleTrusteeOperation: NO_MULTIPLE_TRUSTEE,
@@ -154,12 +158,50 @@ fn entry(sid: PSID, access: u32) -> EXPLICIT_ACCESS_W {
     }
 }
 
-/// Grants the container `access` to a folder the plugin writes: its data,
-/// its cache, an approved export folder. Only the folder itself is changed,
-/// through a handle on it: what the plugin makes inside inherits the grant,
-/// and a link the plugin left inside is never followed to grant more.
-/// Granting it again merges with the grant already there.
-pub(super) fn grant(path: &Path, sid: PSID, access: u32) -> bool {
+/// Whether `acl` already allows `sid` at least `access`, inherited by what
+/// is below, on the folder itself (`inherit_only` false) or only on what is
+/// inside it (true).
+fn allows(acl: *const ACL, sid: PSID, access: u32, inherit_only: bool) -> bool {
+    if acl.is_null() {
+        return false;
+    }
+    let count = u32::from(unsafe { (*acl).AceCount });
+    (0..count).any(|index| {
+        let mut ace: *mut core::ffi::c_void = std::ptr::null_mut();
+        if unsafe { GetAce(acl, index, &mut ace) } == 0 || ace.is_null() {
+            return false;
+        }
+        let allowed = ace as *const ACCESS_ALLOWED_ACE;
+        let header = unsafe { &(*allowed).Header };
+        let flags = u32::from(header.AceFlags);
+        u32::from(header.AceType) == windows_sys::Win32::System::SystemServices::ACCESS_ALLOWED_ACE_TYPE
+            && (flags & INHERIT_ONLY_ACE != 0) == inherit_only
+            && flags & SUB_CONTAINERS_AND_OBJECTS_INHERIT == SUB_CONTAINERS_AND_OBJECTS_INHERIT
+            && unsafe { (*allowed).Mask } & access == access
+            && unsafe { EqualSid(std::ptr::addr_of!((*allowed).SidStart) as PSID, sid) } != 0
+    })
+}
+
+/// Whether `acl` lets `sid` delete the folder itself.
+fn deletes_folder(acl: *const ACL, sid: PSID) -> bool {
+    allows(acl, sid, DELETE_INSIDE, false)
+}
+
+/// Frees what the security calls handed back.
+fn free(acl: *mut ACL, descriptor: PSECURITY_DESCRIPTOR) {
+    unsafe {
+        if !acl.is_null() { LocalFree(acl.cast()); }
+        if !descriptor.is_null() { LocalFree(descriptor.cast()); }
+    }
+}
+
+/// Grants the container a folder the plugin writes: its data, its cache, an
+/// approved export folder. Reading, writing and making things there, and
+/// deleting only what is inside. The folder is reached through a handle on
+/// it, never through a link; its access list is written only when the grant
+/// is not there yet, because writing it carries the inheritable entries down
+/// through everything below, which for a music folder is the whole library.
+pub(super) fn grant(path: &Path, sid: PSID) -> bool {
     let Some(folder) = open_folder(path) else { return false };
     let mut old: *mut ACL = std::ptr::null_mut();
     let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
@@ -170,24 +212,30 @@ pub(super) fn grant(path: &Path, sid: PSID, access: u32) -> bool {
     if read != ERROR_SUCCESS {
         return false;
     }
+    if allows(old, sid, WRITE, false) && allows(old, sid, DELETE_INSIDE, true) && !deletes_folder(old, sid) {
+        free(std::ptr::null_mut(), descriptor);
+        return true;
+    }
+    // SET replaces whatever the container held here before, an older grant
+    // that let it delete the folder itself included.
+    let wanted = [
+        entry(sid, WRITE, SUB_CONTAINERS_AND_OBJECTS_INHERIT, SET_ACCESS),
+        entry(sid, DELETE_INSIDE, SUB_CONTAINERS_AND_OBJECTS_INHERIT | INHERIT_ONLY_ACE, GRANT_ACCESS),
+    ];
     let mut new: *mut ACL = std::ptr::null_mut();
-    let wanted = entry(sid, access);
-    let merged = unsafe { SetEntriesInAclW(1, &wanted, old, &mut new) };
+    let merged = unsafe { SetEntriesInAclW(wanted.len() as u32, wanted.as_ptr(), old, &mut new) };
     let written = merged == ERROR_SUCCESS && unsafe {
         SetSecurityInfo(folder.0, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, std::ptr::null_mut(), std::ptr::null_mut(),
             new, std::ptr::null())
     } == ERROR_SUCCESS;
-    unsafe {
-        if !new.is_null() { LocalFree(new.cast()); }
-        if !descriptor.is_null() { LocalFree(descriptor.cast()); }
-    }
+    free(new, descriptor);
     written
 }
 
 /// Grants the container reading and running its own package, every file
 /// in it. The package is Chilpa's, written when it was installed, and the
 /// plugin cannot write there, so the grant is carried down to what is
-/// already inside.
+/// already inside; once there it is not written again.
 pub(super) fn grant_package(path: &Path, sid: PSID) -> bool {
     if open_folder(path).is_none() {
         return false;
@@ -196,22 +244,23 @@ pub(super) fn grant_package(path: &Path, sid: PSID) -> bool {
     let mut old: *mut ACL = std::ptr::null_mut();
     let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
     let read = unsafe {
-        windows_sys::Win32::Security::Authorization::GetNamedSecurityInfoW(name.as_ptr(), SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION, std::ptr::null_mut(), std::ptr::null_mut(), &mut old, std::ptr::null_mut(), &mut descriptor)
+        GetNamedSecurityInfoW(name.as_ptr(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, std::ptr::null_mut(),
+            std::ptr::null_mut(), &mut old, std::ptr::null_mut(), &mut descriptor)
     };
     if read != ERROR_SUCCESS {
         return false;
     }
+    if allows(old, sid, READ_AND_RUN, false) {
+        free(std::ptr::null_mut(), descriptor);
+        return true;
+    }
     let mut new: *mut ACL = std::ptr::null_mut();
-    let wanted = entry(sid, READ_AND_RUN);
+    let wanted = entry(sid, READ_AND_RUN, SUB_CONTAINERS_AND_OBJECTS_INHERIT, GRANT_ACCESS);
     let merged = unsafe { SetEntriesInAclW(1, &wanted, old, &mut new) };
     let written = merged == ERROR_SUCCESS && unsafe {
         SetNamedSecurityInfoW(name.as_ptr(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, std::ptr::null_mut(),
             std::ptr::null_mut(), new, std::ptr::null())
     } == ERROR_SUCCESS;
-    unsafe {
-        if !new.is_null() { LocalFree(new.cast()); }
-        if !descriptor.is_null() { LocalFree(descriptor.cast()); }
-    }
+    free(new, descriptor);
     written
 }

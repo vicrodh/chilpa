@@ -133,9 +133,9 @@ impl NativeLauncher for AppContainer {
 
         let sid = container::container(name).ok_or(BridgeError::Disconnected)?;
         let mut granted = container::grant_package(&folder, sid.as_ptr())
-            && container::grant(&data, sid.as_ptr(), container::MODIFY)
-            && container::grant(&cache, sid.as_ptr(), container::MODIFY);
-        if let Some(export) = &export { granted = granted && container::grant(export, sid.as_ptr(), container::MODIFY); }
+            && container::grant(&data, sid.as_ptr())
+            && container::grant(&cache, sid.as_ptr());
+        if let Some(export) = &export { granted = granted && container::grant(export, sid.as_ptr()); }
         if !granted { return Err(BridgeError::Denied); }
         let capabilities = if network { container::network_capabilities().ok_or(BridgeError::Disconnected)? } else { Vec::new() };
 
@@ -218,9 +218,9 @@ mod tests {
             export: None, private: Vec::new() };
         let launched = AppContainer.launch(&paths, "app.chilpa.test.confinement", 256 << 20, network, Box::new(|_, _| {}))
             .unwrap_or_else(|_| panic!("the probe starts in its container"));
-        let (data, _) = &launched.guest_directories;
+        let (data, cache) = &launched.guest_directories;
         let answer = launched.client.call("initialize", serde_json::json!({"protocol": 1, "outside": outside,
-            "data_dir": data, "address": "1.1.1.1:443"}), std::time::Duration::from_secs(20)).expect("the probe answers");
+            "data_dir": data, "cache_dir": cache, "address": "1.1.1.1:443"}), std::time::Duration::from_secs(20)).expect("the probe answers");
         launched.client.stop();
         launched.process.terminate();
         launched.process.wait();
@@ -234,6 +234,8 @@ mod tests {
         let offline = confined(false);
         assert_eq!(offline["outside"], false, "a file of the user's outside its folders is denied: {offline}");
         assert_eq!(offline["data"], true, "its own data folder is writable: {offline}");
+        assert_eq!(offline["deleted"], true, "what it made inside it can delete: {offline}");
+        assert_eq!(offline["moved"], false, "the folder itself it cannot move away: {offline}");
         assert_eq!(offline["reached"], false, "without the capability there is no network: {offline}");
         let online = confined(true);
         assert_eq!(online["outside"], false, "the network grants no files: {online}");

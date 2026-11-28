@@ -68,24 +68,22 @@ fn owned(handle: HANDLE) -> Option<OwnedHandle> {
         .then(|| unsafe { OwnedHandle::from_raw_handle(handle) })
 }
 
-/// A pipe with one end for the child, which it inherits, and one for the
-/// host, which it does not.
+/// A pipe with one end for the child and one for the host, neither
+/// inheritable: a process another thread of Chilpa starts meanwhile would
+/// otherwise take a copy, and the host would never see the plugin's end
+/// close. The child's end becomes inheritable only for its own creation.
 fn pipe(child_reads: bool) -> Option<(OwnedHandle, OwnedHandle)> {
     let attributes = SECURITY_ATTRIBUTES {
         nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
         lpSecurityDescriptor: std::ptr::null_mut(),
-        bInheritHandle: 1,
+        bInheritHandle: 0,
     };
     let (mut read, mut write): (HANDLE, HANDLE) = (std::ptr::null_mut(), std::ptr::null_mut());
     if unsafe { CreatePipe(&mut read, &mut write, &attributes, 0) } == 0 {
         return None;
     }
     let (read, write) = (owned(read)?, owned(write)?);
-    let (child, host) = if child_reads { (read, write) } else { (write, read) };
-    if unsafe { SetHandleInformation(host.as_raw_handle(), HANDLE_FLAG_INHERIT, 0) } == 0 {
-        return None;
-    }
-    Some((child, host))
+    Some(if child_reads { (read, write) } else { (write, read) })
 }
 
 /// The job: it ends with Chilpa, caps the plugin's committed memory and
@@ -206,6 +204,13 @@ pub(super) fn start(program: &Path, directory: &Path, variables: &[(&str, OsStri
     startup.StartupInfo.hStdError = inherited[2];
     startup.lpAttributeList = attributes.list();
 
+    // The handle list names exactly these three, and the system requires
+    // them inheritable; until now they were not.
+    for handle in inherited {
+        if unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) } == 0 {
+            return None;
+        }
+    }
     let application = wide(program);
     let mut line = command_line(program);
     let block = environment(variables);
