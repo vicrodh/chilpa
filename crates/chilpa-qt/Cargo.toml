@@ -40,3 +40,7 @@ serde_json = "1"
 
 [build-dependencies]
 cxx-qt-build = "0.7"
+
+# The icon, the version and the manifest, as resources of the .exe.
+[target.'cfg(windows)'.build-dependencies]
+winresource = { version = "0.1", default-features = false }

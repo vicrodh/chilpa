@@ -122,8 +122,18 @@ impl Chilpa {
     pub fn only_instance() -> bool {
         #[cfg(target_os = "linux")]
         return chilpa_mpris::instance::acquire(&launch::paths_from(std::env::args_os().skip(1)));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        return chilpa_winshell::instance::acquire(&launch::paths_from(std::env::args_os().skip(1)));
+        #[cfg(not(any(target_os = "linux", windows)))]
         true
+    }
+
+    /// What the process sets before the window's toolkit starts, where the
+    /// platform asks for something: on Windows the taskbar identity and the
+    /// font engine.
+    pub fn prepare_process() {
+        #[cfg(windows)]
+        chilpa_winshell::prepare_process();
     }
 
     #[cfg(all(test, target_os = "linux"))]
@@ -243,6 +253,17 @@ impl Chilpa {
                 self.desktop.requests.push_back(WindowRequest::Open);
             }
             if chilpa_mpris::instance::take_present() {
+                self.desktop.requests.push_back(WindowRequest::Raise);
+            }
+        }
+        #[cfg(windows)]
+        {
+            let opened = chilpa_winshell::instance::take_opened();
+            if !opened.is_empty() {
+                self.desktop.opening.extend(opened);
+                self.desktop.requests.push_back(WindowRequest::Open);
+            }
+            if chilpa_winshell::instance::take_present() {
                 self.desktop.requests.push_back(WindowRequest::Raise);
             }
         }

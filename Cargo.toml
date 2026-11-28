@@ -35,6 +35,7 @@ members = [
     "crates/chilpa-coreaudio",
     "crates/chilpa-appkit",
     "crates/chilpa-wasapi",
+    "crates/chilpa-winshell",
     "crates/chilpa-core",
     "crates/chilpa-api",
     "crates/chilpa-qt-kit",
@@ -104,6 +105,7 @@ chilpa-jack = { path = "crates/chilpa-jack" }
 chilpa-coreaudio = { path = "crates/chilpa-coreaudio" }
 chilpa-appkit = { path = "crates/chilpa-appkit" }
 chilpa-wasapi = { path = "crates/chilpa-wasapi" }
+chilpa-winshell = { path = "crates/chilpa-winshell" }
 chilpa-core = { path = "crates/chilpa-core" }
 chilpa-api = { path = "crates/chilpa-api" }
 chilpa-qt-kit = { path = "crates/chilpa-qt-kit" }

@@ -47,6 +47,17 @@ pub fn use_japanese_fallback(resource: &std::ffi::CStr) -> bool {
     unsafe { chilpa_use_japanese_fallback(resource.as_ptr()) }
 }
 
+/// What the platform asks of the process before the application object
+/// exists. On Windows, besides what the facade sets (the taskbar identity,
+/// the font engine, the language), the controls style: the QML is written
+/// against Basic, and Windows would load its native style otherwise, whose
+/// chrome a popup without a background of its own takes (QBZ, main.rs).
+pub fn prepare_platform() {
+    chilpa_api::Chilpa::prepare_process();
+    #[cfg(windows)]
+    cxx_qt_lib::QQuickStyle::set_style(&cxx_qt_lib::QString::from("Basic"));
+}
+
 /// Whether the system has a desktop entry by that name (`cxx/fonts.cpp`).
 #[cfg(target_os = "linux")]
 pub fn has_desktop_entry(name: &std::ffi::CStr) -> bool {
