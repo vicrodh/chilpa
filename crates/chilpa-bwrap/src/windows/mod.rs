@@ -235,7 +235,7 @@ mod tests {
         assert_eq!(offline["outside"], false, "a file of the user's outside its folders is denied: {offline}");
         assert_eq!(offline["data"], true, "its own data folder is writable: {offline}");
         assert_eq!(offline["deleted"], true, "what it made inside it can delete: {offline}");
-        assert_eq!(offline["moved"], false, "the folder itself it cannot move away: {offline}");
+        assert_eq!(offline["moved"], false, "a granted folder itself it cannot move away: {offline}");
         assert_eq!(offline["reached"], false, "without the capability there is no network: {offline}");
         let online = confined(true);
         assert_eq!(online["outside"], false, "the network grants no files: {online}");

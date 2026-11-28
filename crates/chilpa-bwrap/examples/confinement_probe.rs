@@ -22,10 +22,11 @@ fn main() {
         let deleted = params["data_dir"].as_str().is_some_and(|folder| {
             std::fs::remove_file(std::path::Path::new(folder).join("probe.txt")).is_ok()
         });
-        // Into its cache, where it may make things: only deleting the folder
-        // itself would let it go.
+        // Its cache into its data folder, where it may make things: only
+        // deleting the cache folder itself would let it go. Not the data
+        // folder, which is its current directory and so never movable.
         let moved = match (params["data_dir"].as_str(), params["cache_dir"].as_str()) {
-            (Some(folder), Some(cache)) => std::fs::rename(folder, std::path::Path::new(cache).join("moved")).is_ok(),
+            (Some(folder), Some(cache)) => std::fs::rename(cache, std::path::Path::new(folder).join("moved")).is_ok(),
             _ => false,
         };
         let reached = params["address"].as_str().and_then(|address| address.parse().ok()).is_some_and(|address| {
