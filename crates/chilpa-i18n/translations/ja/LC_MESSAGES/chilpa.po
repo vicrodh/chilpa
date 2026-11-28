@@ -253,6 +253,12 @@ msgstr "ALSAプラグイン"
 msgid "API key"
 msgstr "APIキー"
 
+msgid "ASIO driver"
+msgstr ""
+
+msgid "ASIO driver, 32-bit"
+msgstr ""
+
 msgid "About"
 msgstr "概要"
 
@@ -4986,6 +4992,9 @@ msgstr "次のタブ"
 msgid "No"
 msgstr "いいえ"
 
+msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
+msgstr ""
+
 msgid "No Home modules are available for this source."
 msgstr "このソースで使えるホームのモジュールはありません。"
 
@@ -8033,6 +8042,9 @@ msgstr "この保存済みクエリはもう存在しません。"
 msgid "The API key the server knows Chilpa by."
 msgstr "サーバーがChilpaを識別するためのAPIキー。"
 
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
+msgstr ""
+
 msgid "The Discogs account changed. Search again."
 msgstr "Discogsアカウントが変わりました。もう一度検索してください。"
 
@@ -8864,6 +8876,9 @@ msgstr "この出力は使用中です。チェックする前に再生を停止
 
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "この出力はDSDをPCMに変換して受け取ります。DoPには排他モードと、それをデコードするDACが必要です。"
+
+msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
+msgstr ""
 
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "この出力はDSDをPCMに変換して受け取ります。そのまま受け取るのはhwのカードだけです。カードに選んだ設定は保持されます。"
@@ -10653,6 +10668,24 @@ msgstr "そのソースはOAuthを使いません"
 msgid "that track is no longer in the library"
 msgstr "そのトラックはもうライブラリにありません"
 
+msgid "the ASIO driver \"{}\" would not answer: {}"
+msgstr ""
+
+msgid "the ASIO host program is missing beside Chilpa"
+msgstr ""
+
+msgid "the ASIO host stopped"
+msgstr ""
+
+msgid "the ASIO host stopped before it answered"
+msgstr ""
+
+msgid "the ASIO host stopped before the stream opened"
+msgstr ""
+
+msgid "the ASIO host would not start: {}"
+msgstr ""
+
 msgid "the CHNL chunk is missing"
 msgstr "CHNLチャンクがありません"
 
@@ -11222,6 +11255,12 @@ msgstr "{}の下には何もありません"
 
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "このコンピューターには秘密情報を保管する場所がありません"
+
+msgid "this ASIO driver is not installed any more"
+msgstr ""
+
+msgid "this ASIO output takes one-bit audio with the earliest sample first in memory"
+msgstr ""
 
 msgid "this Mac has no output called \"{}\" any more"
 msgstr "このMacに「{}」という出力はもうありません"

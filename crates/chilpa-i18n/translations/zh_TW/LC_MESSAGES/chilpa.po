@@ -261,6 +261,12 @@ msgstr "ALSA 外掛"
 msgid "API key"
 msgstr "API 金鑰"
 
+msgid "ASIO driver"
+msgstr ""
+
+msgid "ASIO driver, 32-bit"
+msgstr ""
+
 msgid "About"
 msgstr "關於"
 
@@ -4994,6 +5000,9 @@ msgstr "下一個分頁"
 msgid "No"
 msgstr "否"
 
+msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
+msgstr ""
+
 msgid "No Home modules are available for this source."
 msgstr "此來源無可用的首頁模組。"
 
@@ -8041,6 +8050,9 @@ msgstr "該儲存的查詢已不存在。"
 msgid "The API key the server knows Chilpa by."
 msgstr "伺服器用來識別 Chilpa 的 API 金鑰。"
 
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
+msgstr ""
+
 msgid "The Discogs account changed. Search again."
 msgstr "Discogs 帳號已變更。請重新搜尋。"
 
@@ -8872,6 +8884,9 @@ msgstr "此輸出忙碌中。檢查前請先停止播放。"
 
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "此輸出接受轉換為 PCM 的 DSD。DoP 需要獨佔模式以及能解碼的 DAC。"
+
+msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
+msgstr ""
 
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "此輸出接受轉換為 PCM 的 DSD。僅有 hw 上的音效卡能原樣接收；為該音效卡選擇的設定會被保留。"
@@ -10661,6 +10676,24 @@ msgstr "該來源未使用 OAuth"
 msgid "that track is no longer in the library"
 msgstr "該曲目已不在音樂庫中"
 
+msgid "the ASIO driver \"{}\" would not answer: {}"
+msgstr ""
+
+msgid "the ASIO host program is missing beside Chilpa"
+msgstr ""
+
+msgid "the ASIO host stopped"
+msgstr ""
+
+msgid "the ASIO host stopped before it answered"
+msgstr ""
+
+msgid "the ASIO host stopped before the stream opened"
+msgstr ""
+
+msgid "the ASIO host would not start: {}"
+msgstr ""
+
 msgid "the CHNL chunk is missing"
 msgstr "缺少 CHNL 區塊"
 
@@ -11230,6 +11263,12 @@ msgstr "{} 下沒有任何內容"
 
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "此電腦無可安全保存機密資訊的位置"
+
+msgid "this ASIO driver is not installed any more"
+msgstr ""
+
+msgid "this ASIO output takes one-bit audio with the earliest sample first in memory"
+msgstr ""
 
 msgid "this Mac has no output called \"{}\" any more"
 msgstr "此 Mac 已無名為「{}」的輸出裝置"

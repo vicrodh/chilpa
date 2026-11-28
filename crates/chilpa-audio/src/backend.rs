@@ -51,6 +51,9 @@ pub enum BackendKind {
     CoreAudio,
     /// A Windows endpoint, reached through its own session API.
     Wasapi,
+    /// A DAC maker's ASIO driver on Windows, the road to native one-bit
+    /// audio there.
+    Asio,
     /// A file on disk. It makes no sound, and it is the only output whose
     /// result can be compared byte for byte against the source.
     File,
@@ -69,6 +72,7 @@ impl BackendKind {
         BackendKind::Jack,
         BackendKind::CoreAudio,
         BackendKind::Wasapi,
+        BackendKind::Asio,
         BackendKind::File,
     ];
 
@@ -85,6 +89,7 @@ impl BackendKind {
             BackendKind::Jack => "jack",
             BackendKind::CoreAudio => "coreaudio",
             BackendKind::Wasapi => "wasapi",
+            BackendKind::Asio => "asio",
             BackendKind::File => "file",
         }
     }
@@ -113,6 +118,7 @@ impl BackendKind {
             BackendKind::Jack => "JACK".to_string(),
             BackendKind::CoreAudio => "CoreAudio".to_string(),
             BackendKind::Wasapi => "WASAPI".to_string(),
+            BackendKind::Asio => "ASIO".to_string(),
             BackendKind::File => chilpa_i18n::t("File"),
         }
     }

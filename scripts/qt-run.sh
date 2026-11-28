@@ -136,6 +136,29 @@ if [[ "$(uname -s)" =~ ^(Linux|Darwin)$ ]] && pkg-config --atleast-version=6.9 Q
 else
   warn "Qt6WebEngineWidgets 6.9 or later not found: plugin sign-in pages open in the browser"
 fi
+# The ASIO host (crates/chilpa-asio-host), on Windows only: a driver loads
+# into a process of its own width and most ship for 32 bits, so the host is
+# built for both and each is put beside Chilpa under its width's name.
+asio_hosts=()
+if [[ "${is_windows}" == 1 ]]; then
+  say "building chilpa-asio-host, 64-bit"
+  cargo build -p chilpa-asio-host "${profile_args[@]}"
+  install -m 0755 "${target_dir}/${profile}/chilpa-asio-host.exe" "${target_dir}/${profile}/chilpa-asio-host64.exe"
+  asio_hosts+=(chilpa-asio-host64.exe)
+  if rustup target list --installed 2>/dev/null | grep -qx i686-pc-windows-msvc; then
+    say "building chilpa-asio-host, 32-bit"
+    # The x64 linker's sibling links for x86.
+    x86_linker="${CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER:-}"
+    x86_linker="${x86_linker//'Hostx64\x64'/'Hostx64\x86'}"
+    x86_linker="${x86_linker//'Hostx64/x64'/'Hostx64/x86'}"
+    CARGO_TARGET_I686_PC_WINDOWS_MSVC_LINKER="${x86_linker}" \
+      cargo build -p chilpa-asio-host --target i686-pc-windows-msvc "${profile_args[@]}"
+    install -m 0755 "${target_dir}/i686-pc-windows-msvc/${profile}/chilpa-asio-host.exe" "${target_dir}/${profile}/chilpa-asio-host32.exe"
+    asio_hosts+=(chilpa-asio-host32.exe)
+  else
+    warn "the i686-pc-windows-msvc target is not installed: 32-bit ASIO drivers will not load (rustup target add i686-pc-windows-msvc)"
+  fi
+fi
 build_seconds="$(( $(date +%s) - build_started ))"
 say "build finished in ${build_seconds}s"
 say "binary=${binary}"
@@ -178,6 +201,9 @@ if [[ "${profile}" == release ]]; then
       die "windeployqt failed; see ${artifact_dir}/windeployqt.log"
   fi
   [[ -x "${sign_in}" ]] && install -m 0755 "${sign_in}" "${artifact_dir}/chilpa-web-sign-in"
+  for host in "${asio_hosts[@]}"; do
+    install -m 0755 "${target_dir}/${profile}/${host}" "${artifact_dir}/${host}"
+  done
   if [[ -d "${repo_root}/target/compat-runtime" ]]; then
     "${repo_root}/scripts/package-compat.sh" "${repo_root}/target/compat-runtime" "${artifact_dir}"
     "${repo_root}/scripts/package-compat.sh" "${repo_root}/target/compat-runtime" "$(dirname "${binary}")"
@@ -187,6 +213,9 @@ if [[ "${profile}" == release ]]; then
   if [[ -x "${artifact_dir}/chilpa-web-sign-in" ]]; then
     printf '%s  %s\n' "$(sha256_file "${artifact_dir}/chilpa-web-sign-in")" chilpa-web-sign-in >> "${artifact_dir}/SHA256SUMS"
   fi
+  for host in "${asio_hosts[@]}"; do
+    printf '%s  %s\n' "$(sha256_file "${artifact_dir}/${host}")" "${host}" >> "${artifact_dir}/SHA256SUMS"
+  done
   printf 'source_commit=%s\nsource_state=%s\nprofile=%s\nservice_key=%s\nbuilt_at=%s\n' \
     "${source_commit}" "${source_state}" "${profile}" "${service_key}" "$(date --iso-8601=seconds 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S%z')" \
     > "${artifact_dir}/MANIFEST.txt"

@@ -253,6 +253,12 @@ msgstr "Plugin ALSA"
 msgid "API key"
 msgstr "Clé d'API"
 
+msgid "ASIO driver"
+msgstr ""
+
+msgid "ASIO driver, 32-bit"
+msgstr ""
+
 msgid "About"
 msgstr "À propos"
 
@@ -4991,6 +4997,9 @@ msgstr "Onglet suivant"
 msgid "No"
 msgstr "Non"
 
+msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
+msgstr ""
+
 msgid "No Home modules are available for this source."
 msgstr "Aucun module d'accueil n'est disponible pour cette source."
 
@@ -8043,6 +8052,9 @@ msgstr "Cette requête enregistrée n’existe plus."
 msgid "The API key the server knows Chilpa by."
 msgstr "La clé d'API par laquelle le serveur reconnaît Chilpa."
 
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
+msgstr ""
+
 msgid "The Discogs account changed. Search again."
 msgstr "Le compte Discogs a changé. Relancez la recherche."
 
@@ -8875,6 +8887,9 @@ msgstr "Cette sortie est occupée. Arrêtez la lecture avant de la vérifier."
 
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "Cette sortie reçoit le DSD converti en PCM. Le DoP exige le mode exclusif et un DAC qui le décode."
+
+msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
+msgstr ""
 
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "Cette sortie reçoit le DSD converti en PCM. Seule une carte sur hw le reçoit tel quel ; le choix fait pour la carte est conservé."
@@ -10667,6 +10682,24 @@ msgstr "cette source n'utilise pas OAuth"
 msgid "that track is no longer in the library"
 msgstr "cette piste n'est plus dans la bibliothèque"
 
+msgid "the ASIO driver \"{}\" would not answer: {}"
+msgstr ""
+
+msgid "the ASIO host program is missing beside Chilpa"
+msgstr ""
+
+msgid "the ASIO host stopped"
+msgstr ""
+
+msgid "the ASIO host stopped before it answered"
+msgstr ""
+
+msgid "the ASIO host stopped before the stream opened"
+msgstr ""
+
+msgid "the ASIO host would not start: {}"
+msgstr ""
+
 msgid "the CHNL chunk is missing"
 msgstr "le bloc CHNL est manquant"
 
@@ -11236,6 +11269,12 @@ msgstr "il n'y a rien sous {}"
 
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "il n'y a nulle part où conserver un secret sur cette machine"
+
+msgid "this ASIO driver is not installed any more"
+msgstr ""
+
+msgid "this ASIO output takes one-bit audio with the earliest sample first in memory"
+msgstr ""
 
 msgid "this Mac has no output called \"{}\" any more"
 msgstr "ce Mac n'a plus de sortie appelée « {} »"

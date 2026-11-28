@@ -253,6 +253,12 @@ msgstr "Plugin de ALSA"
 msgid "API key"
 msgstr "API key"
 
+msgid "ASIO driver"
+msgstr "Driver ASIO"
+
+msgid "ASIO driver, 32-bit"
+msgstr "Driver ASIO, de 32 bits"
+
 msgid "About"
 msgstr "Acerca de"
 
@@ -4991,6 +4997,9 @@ msgstr "Siguiente pestaña"
 msgid "No"
 msgstr "No"
 
+msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
+msgstr "No hay ningún driver ASIO instalado. El fabricante del DAC publica el suyo; con él, el audio de un bit puede llegar al DAC de forma nativa."
+
 msgid "No Home modules are available for this source."
 msgstr "Esta fuente no tiene módulos disponibles para Inicio."
 
@@ -8043,6 +8052,9 @@ msgstr "Esa consulta guardada ya no existe."
 msgid "The API key the server knows Chilpa by."
 msgstr "La clave de API con la que el servidor reconoce a Chilpa."
 
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
+msgstr "El driver del fabricante del DAC, que le deja el aparato solo a Chilpa. Con el modo exclusivo activado y DSD en nativo, el audio de un bit llega al DAC tal cual."
+
 msgid "The Discogs account changed. Search again."
 msgstr "La cuenta de Discogs cambió. Busca de nuevo."
 
@@ -8875,6 +8887,9 @@ msgstr "Esta salida está ocupada. Detén la reproducción antes de comprobarla.
 
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "Esta salida toma el DSD convertido a PCM. DoP necesita el modo exclusivo y un DAC que lo decodifique."
+
+msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
+msgstr "Esta salida recibe el DSD convertido a PCM. El DSD nativo por el driver necesita el modo exclusivo."
 
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "Esta salida recibe el DSD convertido a PCM. Solo una tarjeta en hw lo recibe intacto; lo elegido para la tarjeta se conserva."
@@ -10667,6 +10682,24 @@ msgstr "ese source no usa OAuth"
 msgid "that track is no longer in the library"
 msgstr "esa pista ya no está en la biblioteca"
 
+msgid "the ASIO driver \"{}\" would not answer: {}"
+msgstr "el driver ASIO \"{}\" no respondió: {}"
+
+msgid "the ASIO host program is missing beside Chilpa"
+msgstr "falta el programa anfitrión de ASIO junto a Chilpa"
+
+msgid "the ASIO host stopped"
+msgstr "el anfitrión de ASIO se detuvo"
+
+msgid "the ASIO host stopped before it answered"
+msgstr "el anfitrión de ASIO se detuvo antes de responder"
+
+msgid "the ASIO host stopped before the stream opened"
+msgstr "el anfitrión de ASIO se detuvo antes de abrir el stream"
+
+msgid "the ASIO host would not start: {}"
+msgstr "el anfitrión de ASIO no arrancó: {}"
+
 msgid "the CHNL chunk is missing"
 msgstr "falta el chunk CHNL"
 
@@ -11236,6 +11269,12 @@ msgstr "no hay nada de {}"
 
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "no hay dónde guardar un secreto en este equipo"
+
+msgid "this ASIO driver is not installed any more"
+msgstr "este driver ASIO ya no está instalado"
+
+msgid "this ASIO output takes one-bit audio with the earliest sample first in memory"
+msgstr "esta salida ASIO recibe el audio de un bit con la primera muestra primero en memoria"
 
 msgid "this Mac has no output called \"{}\" any more"
 msgstr "esta Mac ya no tiene ninguna salida llamada \"{}\""
