@@ -24,7 +24,7 @@ pub struct AnalysisRunSummary {
 impl Library {
     pub fn begin_analysis_run(&self, analyzer: &str, version: i64, folder: Option<&str>, total: usize) -> rusqlite::Result<AnalysisRun<'_>> {
         let table = if analyzer == super::mood::ANALYZER { "mood_features" } else { "audio_features" };
-        let under = folder.map(|path| format!("{}/", path.trim_end_matches('/')));
+        let under = folder.map(super::browse::folder_prefix);
         let previous: i64 = self.db.query_row(&format!("SELECT count(*) FROM {table} f
             JOIN tracks t ON t.id = f.track_id JOIN sources s ON s.id = t.source_id
             WHERE f.analyzer = ?1 AND f.version >= ?2 AND s.kind = 'local'

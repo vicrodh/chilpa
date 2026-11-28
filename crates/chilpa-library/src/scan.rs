@@ -610,7 +610,7 @@ struct Moved {
 /// given the same one, so nothing shows it once per disc. Two files of the
 /// same size are taken for the same picture; nothing is opened.
 fn own_disc_covers(lib: &Library, root: &Path, cache: Option<&Path>) -> rusqlite::Result<()> {
-    let under = format!("{}/%", root.display().to_string().trim_end_matches('/'));
+    let under = format!("{}%", crate::store::browse::folder_prefix(&root.display().to_string()));
     // Only a record of several parts can hold another part's cover.
     let parts: Vec<(String, Option<String>, i64, String, Option<String>)> = {
         let mut stmt = lib.db.prepare(
@@ -887,14 +887,15 @@ fn save_track(
 /// all share one -- leaving out `except` -- with its title and album
 /// artist. A folder of loose tracks from several records names none.
 fn neighbours_album(lib: &Library, source: i64, external_id: &str, except: Option<i64>) -> rusqlite::Result<Option<(i64, String, Option<String>)>> {
-    let Some(dir) = Path::new(external_id).parent().map(|d| format!("{}/", d.display())) else { return Ok(None) };
-    let mut stmt = lib.db.prepare_cached(
+    let Some(dir) = Path::new(external_id).parent().map(|d| crate::store::browse::folder_prefix(&d.display().to_string())) else { return Ok(None) };
+    let mut stmt = lib.db.prepare_cached(&crate::store::browse::separated(
         "SELECT DISTINCT t.album_id, a.title, a.album_artist FROM tracks t JOIN albums a ON a.id = t.album_id
           WHERE t.source_id = ?1 AND t.external_id != ?2 AND t.album_id IS NOT ?4
             AND substr(t.external_id, 1, length(?3)) = ?3
             AND instr(substr(t.external_id, length(?3) + 1), '/') = 0
-          LIMIT 2",
-    )?;
+          LIMIT 2".to_string(),
+        &dir,
+    ))?;
     let found: Vec<(i64, String, Option<String>)> = stmt
         .query_map(params![source, external_id, dir, except], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;

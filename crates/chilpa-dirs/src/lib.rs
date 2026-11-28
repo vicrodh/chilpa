@@ -214,6 +214,23 @@ pub fn executable_helper(name: &str) -> Option<PathBuf> {
     helper.is_file().then_some(helper)
 }
 
+/// A path written the way this platform writes its own, so that the
+/// library, which stores paths as text and finds a folder's tracks by text
+/// range, sees one spelling of each folder.
+///
+/// Windows takes both separators, and its dialogs hand Chilpa `C:/Music`
+/// while walking that folder adds `\Album	rack.flac`: one track, two
+/// spellings, and a folder range that holds neither. There the path is
+/// rebuilt from its parts, which Windows writes with `\`. Everywhere else it
+/// comes back as it was given.
+pub fn native_path(path: &std::path::Path) -> PathBuf {
+    if cfg!(windows) {
+        path.components().collect()
+    } else {
+        path.to_path_buf()
+    }
+}
+
 /// I keep the native mount table and its event endpoint beside the other OS conventions.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn mount_info_file() -> &'static std::path::Path { std::path::Path::new("/proc/self/mountinfo") }
@@ -475,6 +492,18 @@ fn platform_cache() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_has_one_spelling_on_this_platform() {
+        let given = std::path::Path::new("C:/Music/Album");
+        if cfg!(windows) {
+            assert_eq!(native_path(given).to_string_lossy(), r"C:\Music\Album", "a dialog's slashes become Windows' own");
+        } else {
+            assert_eq!(native_path(given), given, "elsewhere a path comes back as it was given");
+            let unix = std::path::Path::new("/music/./a/");
+            assert_eq!(native_path(unix), unix, "not even tidied");
+        }
+    }
 
     /// The three of them share a process's environment, so they take turns.
     static LOOKING: std::sync::Mutex<()> = std::sync::Mutex::new(());

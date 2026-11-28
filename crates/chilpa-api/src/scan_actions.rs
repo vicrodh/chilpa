@@ -13,6 +13,10 @@ impl Chilpa {
     }
 
     pub fn start_scan(&mut self, folder: &Path) -> bool {
+        // One spelling per folder: the library finds a folder's tracks by
+        // the text of their paths.
+        let folder = chilpa_dirs::native_path(folder);
+        let folder = folder.as_path();
         self.ensure_scan_runtime();
         if self.scan.is_some() { self.scan_error(chilpa_i18n::t("a scan is already running")); return false; }
         if self.metadata.saving() { self.scan_error(chilpa_i18n::t("metadata is being saved; scan when it is done")); return false; }
