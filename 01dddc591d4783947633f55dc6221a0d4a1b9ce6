@@ -1,0 +1,4 @@
+review: sol (Codex gpt-5.6-sol) five rounds on pre-launch..65aa696f, /mnt/build/artifacts/chilpa/shield-reviews-20261127/default-output-sol.md to default-output-sol-5.md; findings closed in the branch, last round safe
+review: astra (Codex gpt-6-astra) five rounds on pre-launch..65aa696f, /mnt/build/artifacts/chilpa/shield-reviews-20261127/default-output-astra.md to default-output-astra-5.md; last round safe
+merged: 5dea4f26, conflicts in playback.rs, player.rs and player_tests.rs reviewed there and in c7a4d831
+smoke: owner 2026-11-27 in chat, after this round's release binaries, the last one /mnt/build/artifacts/chilpa/20261127-af656ae96/chilpa-qt (sha256 6894d2b195ccb05d710b3f357ca8896599ea949631270fca7490d44c6cb0ecdb, tree of af656ae9), which holds the default output fallback and the merge resolution: "smoke green de todo". Which outputs and formats were played was not stated.
