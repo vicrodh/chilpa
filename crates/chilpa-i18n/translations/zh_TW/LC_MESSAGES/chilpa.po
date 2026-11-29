@@ -189,11 +189,17 @@ msgstr "專為你自己的音樂打造的播放器"
 msgid "A playlist member could not be resolved."
 msgstr "無法解析播放清單中的成員。"
 
+msgid "A playlist of 20 covers of Juan Gabriel songs"
+msgstr "20 首 Juan Gabriel 歌曲翻唱的播放清單"
+
 msgid "A profile already manages this device folder."
 msgstr "已有設定檔管理此裝置資料夾。"
 
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr "接收端使用網路播放。此處不會顯示其實體 DAC。"
+
+msgid "A road trip through 70s Brazilian funk, no ballads"
+msgstr "適合公路旅行的 70 年代巴西放克，不要抒情歌"
 
 msgid "A saved query already has that name."
 msgstr "有同名的已儲存查詢。"
@@ -248,6 +254,15 @@ msgstr "A-B 循環"
 
 msgid "ACCENT"
 msgstr "聲調"
+
+msgid "AI Lists"
+msgstr "AI Lists"
+
+msgid "AI Lists asks a model you choose, with your own key, or one that runs on this computer. Choose the provider, paste the key and pick the model in the plugin's settings."
+msgstr "AI Lists 會向你選擇的模型提出請求，使用你自己的金鑰，或使用在這台電腦上執行的模型。請在外掛程式的設定中選擇提供者、貼上金鑰並挑選模型。"
+
+msgid "AI Lists only makes playlists and recommends songs or albums."
+msgstr "AI Lists 只能建立播放清單，以及推薦歌曲或專輯。"
 
 msgid "AI-generated"
 msgstr "AI 生成的"
@@ -457,6 +472,9 @@ msgstr ""
 msgid "After"
 msgstr ""
 
+msgid "After the replacement rounds. Nothing more is asked until you choose."
+msgstr "已完成替代建議的輪次。在你選擇之前，不會再向模型請求任何內容。"
+
 msgid "Album"
 msgstr "專輯"
 
@@ -510,6 +528,9 @@ msgstr "來自串流服務的專輯不會被同步。"
 
 msgid "Albums in your library"
 msgstr ""
+
+msgid "Albums like Blackwater Park, heavier and newer"
+msgstr "類似 Blackwater Park 的專輯，更重也更新"
 
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "從音樂庫移除的專輯。檔案未被更動，任何一張都能找回。"
@@ -727,6 +748,9 @@ msgstr "另一個裝置設定檔更新仍在進行中。"
 msgid "Another tag already has that name."
 msgstr "已有其他標籤使用這個名稱。"
 
+msgid "Any of my sources"
+msgstr "我的所有來源"
+
 msgid "Any of these"
 msgstr "符合其中任一"
 
@@ -838,8 +862,20 @@ msgstr "封面、產生的圖片、外掛資料與其他暫存檔案。"
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "請 Chilpa 歌詞 API 翻譯尚未有你語言版本的歌詞。曲目的歌詞行會傳送過去。預設開啟，可自行關閉。"
 
+msgid "Ask again for the similar ones"
+msgstr "重新請求相似曲目"
+
 msgid "Ask before quitting"
 msgstr "結束前詢問"
+
+msgid "Ask the model for more"
+msgstr "請模型提供更多"
+
+msgid "Asked for replacements, round {}"
+msgstr "已請求替代建議，第 {} 輪"
+
+msgid "Asked {} for {}"
+msgstr "已向 {} 請求 {} 項"
 
 msgid "Asking Plex for a code…"
 msgstr "向 Plex 詢問代號..."
@@ -1286,6 +1322,9 @@ msgstr ""
 msgid "Chaconne"
 msgstr "夏康舞曲"
 
+msgid "Change"
+msgstr "變更"
+
 msgid "Change cover"
 msgstr "變更封面"
 
@@ -1466,6 +1505,9 @@ msgstr ""
 msgid "Chilpa cannot read this link"
 msgstr "Chilpa 無法讀取此連結"
 
+msgid "Chilpa could not read the library."
+msgstr "Chilpa 無法讀取音樂庫。"
+
 msgid "Chilpa could not release the exclusive output. Stop playback and try the diagnosis again."
 msgstr "Chilpa 無法釋放獨佔輸出。請停止播放後再試一次診斷。"
 
@@ -1477,6 +1519,9 @@ msgstr "Chilpa 不能送 {} 到伺服器"
 
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr "Chilpa 安裝的是 beets {}；此版本的 Chilpa 使用 beets {}。請更新。"
+
+msgid "Chilpa is in offline mode."
+msgstr "Chilpa 處於離線模式。"
 
 msgid "Chilpa is packaged as Flatpak/Snap and can't inspect your host audio stack. If playback already works, you're set. Pick your distribution and init system below for the right setup commands."
 msgstr "Chilpa 以 Flatpak/Snap 包裝，無法檢查主機音訊堆疊。若播放已正常運作，就無需額外設定。請在下方選擇發行版與 init 系統以取得正確的設定指令。"
@@ -2060,6 +2105,9 @@ msgstr "連線"
 msgid "Connect Jellyfin, Navidrome or another OpenSubsonic server, Plex, or a DLNA / UPnP media server to add its music to your library."
 msgstr "連線 Jellyfin、Navidrome 或其他 OpenSubsonic 伺服器、Plex，或是 DLNA / UPnP 媒體伺服器，將其音樂加入你的音樂庫。"
 
+msgid "Connect a model"
+msgstr "連接模型"
+
 msgid "Connect a player or memory card. Save a profile for each storage."
 msgstr "連線播放器或記憶卡。為每個儲存空間儲存設定檔。"
 
@@ -2522,6 +2570,9 @@ msgstr "刪除…"
 msgid "Deleting…"
 msgstr ""
 
+msgid "Describe the playlist"
+msgstr "描述播放清單"
+
 msgid "Description"
 msgstr "說明"
 
@@ -2836,6 +2887,9 @@ msgstr ""
 
 msgid "Each file is copied, the copy is written and read back, and only then does it replace the original. It needs as much free space as the record takes. What is written cannot be undone."
 msgstr "每個檔案都會先複製、寫入並驗證讀回，確認無誤後才會替換原始檔案。所需剩餘空間需與紀錄容量相同。寫入後將無法復原。"
+
+msgid "Each request is billed to your account by the provider. AI Lists shows the tokens of every run. A local model costs nothing."
+msgstr "每次請求都由提供者向你的帳號計費。AI Lists 會顯示每次執行的 token。本機模型不需費用。"
 
 msgid "Each selected hard-link path is replaced independently. Other hard-link paths keep their previous contents."
 msgstr ""
@@ -3152,6 +3206,15 @@ msgstr "從 MusicBrainz 補全缺少的作曲者"
 msgid "Fill missing genres from MusicBrainz"
 msgstr "從 MusicBrainz 補全缺少的類型"
 
+msgid "Fill {} with similar · about {} tokens"
+msgstr "以相似曲目補足 {} 首 · 約 {} token"
+
+msgid "Fill {} with similar · on this computer"
+msgstr "以相似曲目補足 {} 首 · 在這台電腦上"
+
+msgid "Filled with tracks that sound alike, on this computer"
+msgstr "已在這台電腦上以聽感相近的曲目補足"
+
 msgid "Filter"
 msgstr "篩選"
 
@@ -3218,8 +3281,14 @@ msgstr "在你的音樂庫與已連線來源中尋找此音樂。"
 msgid "Find your DAC's PipeWire node name and paste it here:"
 msgstr "找到你 DAC 的 PipeWire 節點名稱並貼在下方："
 
+msgid "Finding albums"
+msgstr "正在尋找專輯"
+
 msgid "Finding matches…"
 msgstr "正在尋找符合項目…"
+
+msgid "Finding songs"
+msgstr "正在尋找歌曲"
 
 msgid "Finish"
 msgstr "完成"
@@ -3305,6 +3374,9 @@ msgstr "字型"
 msgid "For a long while"
 msgstr "長期以來"
 
+msgid "Forget"
+msgstr "移除"
+
 msgid "Forget a device"
 msgstr "忘記裝置"
 
@@ -3374,8 +3446,20 @@ msgstr "來自設定選單"
 msgid "From that year on"
 msgstr "自該年份起"
 
+msgid "From the model"
+msgstr "來自模型"
+
 msgid "From this week"
 msgstr "來自本週"
+
+msgid "From your plugins"
+msgstr "來自你的外掛"
+
+msgid "From “{}” · {}"
+msgstr "來自「{}」 · {}"
+
+msgid "From “{}” · {} · {} tokens in, {} out"
+msgstr "來自「{}」 · {} · 輸入 {} token，輸出 {}"
 
 msgid "Fugue"
 msgstr "賦格"
@@ -3650,6 +3734,9 @@ msgstr "隱藏已略過的聆聽"
 msgid "Hide the console line"
 msgstr "隱藏主控台指令列"
 
+msgid "Hide them"
+msgstr "隱藏"
+
 msgid "Hide token"
 msgstr "隱藏權杖"
 
@@ -3700,6 +3787,9 @@ msgstr "首頁"
 
 msgid "How long Litterbox keeps an uploaded cover. While the album still plays, it is uploaded again before then."
 msgstr ""
+
+msgid "How many"
+msgstr "數量"
 
 msgid "How many tracks should be added to the queue?"
 msgstr ""
@@ -3855,6 +3945,9 @@ msgstr "已匯入"
 msgid "Impromptu"
 msgstr "即興曲"
 
+msgid "In Settings › Plugins, open AI Lists. The key is saved in the plugin's own folder on this computer; removing the plugin removes it."
+msgstr "在「設定 › 外掛」中開啟 AI Lists。金鑰會儲存在這台電腦上該外掛程式自己的資料夾中，移除外掛程式時也會一併移除。"
+
 msgid "In a Jellyfin app where you are signed in, open Quick Connect and type this code. Chilpa notices by itself."
 msgstr "在你已登入的 Jellyfin 應用程式中開啟「快速連線」並輸入此代碼，Chilpa 會自動偵測。"
 
@@ -3866,6 +3959,12 @@ msgstr ""
 
 msgid "In progress"
 msgstr "進行中"
+
+msgid "In the list"
+msgstr "清單內"
+
+msgid "In your library"
+msgstr "在你的音樂庫"
 
 msgid "Include"
 msgstr "包含"
@@ -3974,6 +4073,9 @@ msgstr ""
 
 msgid "Install plugin from ZIP"
 msgstr "從 ZIP 安裝外掛"
+
+msgid "Install the AI Lists plugin in Settings › Plugins."
+msgstr "請在「設定 › 外掛」中安裝 AI Lists 外掛程式。"
 
 msgid "Install the ALSA bridge so playback can reach PipeWire"
 msgstr "安裝 ALSA 橋接器以使播放能傳送至 PipeWire"
@@ -4122,6 +4224,9 @@ msgstr "目前無回應；請待其恢復後再試"
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "該內容未被讀取，且儲存時會予以排除。請將其移除並選擇存放你歌曲的資料夾。"
 
+msgid "It may have been revoked or mistyped. Nothing was sent besides the check."
+msgstr "金鑰可能已被撤銷或輸入錯誤。除了驗證之外，沒有傳送任何內容。"
+
 msgid "It offers {} music library."
 msgid_plural "It offers {} music libraries."
 msgstr[0] "它提供 {} 個音樂庫。"
@@ -4129,6 +4234,9 @@ msgstr[0] "它提供 {} 個音樂庫。"
 msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "頂層顯示了 {} 個資料夾。接下來，請開啟存放你音樂的資料夾。"
+
+msgid "It understood: {}"
+msgstr "理解為：{}"
 
 msgid "Italian"
 msgstr "義大利文"
@@ -4226,11 +4334,20 @@ msgstr ""
 msgid "Keep words literal and match a genre without expanding it"
 msgstr "保持字面精確，不展開比對音樂類型"
 
+msgid "Keep {}"
+msgstr "保留 {} 首"
+
+msgid "Kept"
+msgstr "未儲存"
+
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "保留於 Chilpa 中，直到你加入第一首曲目後才會傳送至 {}"
 
 msgid "Kept in Chilpa; tracks from any source mix in it"
 msgstr "保留於 Chilpa 中；來自任何來源的曲目皆可混入其中"
+
+msgid "Kept on this computer"
+msgstr "保存在這台電腦上"
 
 msgid "Kept on this device, over what the server says, until you take it off."
 msgstr ""
@@ -4336,6 +4453,9 @@ msgstr "留空表示不限邊界。包含邊界年份。"
 
 msgid "Leave view"
 msgstr "離開檢視"
+
+msgid "Leaving this screen does not stop it."
+msgstr "離開此畫面不會中止執行。"
 
 msgid "Left"
 msgstr ""
@@ -4496,6 +4616,9 @@ msgstr "本機資料夾用於整理此側邊欄。原生資料夾會儲存在你
 msgid "Local library"
 msgstr "本機音樂庫"
 
+msgid "Local playlist"
+msgstr "本機播放清單"
+
 msgid "Local tracks"
 msgstr "本機曲目"
 
@@ -4538,6 +4661,12 @@ msgstr ""
 msgid "Look up with beets"
 msgstr ""
 
+msgid "Looked them up in your library"
+msgstr "已在你的音樂庫中尋找"
+
+msgid "Looked them up in your sources"
+msgstr "已在你的來源中尋找"
+
 msgid "Looking for files…"
 msgstr "正在尋找檔案…"
 
@@ -4573,6 +4702,9 @@ msgstr "低通（Low Pass）"
 
 msgid "Low shelf"
 msgstr "低音高架（Low Shelf）"
+
+msgid "Lower the count"
+msgstr "減少數量"
 
 msgid "Lowest frequency"
 msgstr ""
@@ -4619,8 +4751,17 @@ msgstr ""
 msgid "Make it yours"
 msgstr "打造你的專屬風格"
 
+msgid "Make me a playlist of the 100 metal hits of the 80s"
+msgstr "幫我做一份 80 年代 100 首金屬樂熱門曲的播放清單"
+
+msgid "Make the playlist"
+msgstr "建立播放清單"
+
 msgid "Makeup gain"
 msgstr ""
+
+msgid "Making the playlist"
+msgstr "正在建立播放清單"
 
 msgid "Manage"
 msgstr "管理"
@@ -4681,6 +4822,9 @@ msgstr "最大支援 32/384"
 
 msgid "May"
 msgstr "五月"
+
+msgid "Maybe"
+msgstr "或許"
 
 msgid "Mazurka"
 msgstr "馬厝卡"
@@ -4759,6 +4903,9 @@ msgstr ""
 
 msgid "Mixed output"
 msgstr "混合輸出"
+
+msgid "Mixed playlist"
+msgstr "混合播放清單"
 
 msgid "Mixing engineer"
 msgstr "混音工程師"
@@ -5059,6 +5206,9 @@ msgstr "新佇列"
 
 msgid "New releases from your plugins"
 msgstr ""
+
+msgid "New request"
+msgstr "新請求"
 
 msgid "New tab"
 msgstr "新分頁"
@@ -5366,6 +5516,9 @@ msgstr "無"
 msgid "Normalization"
 msgstr "響度標準化"
 
+msgid "Not a list"
+msgstr "非清單"
+
 msgid "Not answering"
 msgstr "未回應"
 
@@ -5402,6 +5555,9 @@ msgstr ""
 msgid "Not in the library: this is the folder as it is on disk."
 msgstr "不在音樂庫中：此為磁碟上的原始資料夾。"
 
+msgid "Not in your library"
+msgstr "不在你的音樂庫"
+
 msgid "Not in your library or in your sources"
 msgstr "不在你的音樂庫或來源中"
 
@@ -5432,6 +5588,9 @@ msgstr "未驗證"
 msgid "Notch"
 msgstr "陷波（Notch）"
 
+msgid "Nothing answers at the local model's address."
+msgstr "本機模型的位址沒有回應。"
+
 msgid "Nothing chosen yet. Choose at least one folder."
 msgstr "尚未選擇任何項目。請至少選擇一個資料夾。"
 
@@ -5459,6 +5618,9 @@ msgstr "這些日子沒有內容。"
 msgid "Nothing in this period."
 msgstr "此期間無內容。"
 
+msgid "Nothing is created until you say so."
+msgstr "在你確認之前不會建立任何內容。"
+
 msgid "Nothing is playing. Equipment details remain available."
 msgstr "未在播放。設備詳細資訊仍可檢視。"
 
@@ -5485,6 +5647,12 @@ msgstr "目前沒有可建議的項目。"
 
 msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
 msgstr "此處無需輸入任何內容。你需要使用一款支援登入 Plex 帳戶的瀏覽器。"
+
+msgid "Nothing was created."
+msgstr "沒有建立任何內容。"
+
+msgid "Nothing was created. Trying again asks the model once more."
+msgstr "沒有建立任何內容。重試會再向模型請求一次。"
 
 msgid "Nothing was lost: the library is as it was before this step, and a copy from before the update is at {}."
 msgstr "沒有遺失任何資料：音樂庫維持在這個步驟之前的狀態，更新前的副本位於 {}。"
@@ -5570,6 +5738,9 @@ msgstr "最舊優先"
 msgid "On"
 msgstr "開啟"
 
+msgid "On Windows the plugin's sandbox cannot reach a model on this computer: choose a provider with a key."
+msgstr "在 Windows 上，外掛程式的沙盒無法連到這台電腦上的模型：請選擇使用金鑰的提供者。"
+
 msgid "On air"
 msgstr "播送中"
 
@@ -5578,6 +5749,9 @@ msgstr "應用程式啟動時"
 
 msgid "On the sidebar's destinations."
 msgstr "於側邊欄的目的地。"
+
+msgid "On {}"
+msgstr "在 {} 上"
 
 msgid "Onboarding"
 msgstr "初始設定"
@@ -5618,6 +5792,9 @@ msgstr "只有來自此伺服器的曲目才會進入其播放清單。"
 msgid "Only tracks from this source go in its playlists"
 msgstr "只有來自此伺服器的曲目才會進入其播放清單。"
 
+msgid "Only what I don't have yet"
+msgstr "只要我還沒有的"
+
 msgid "Only with exclusive mode on."
 msgstr "僅在獨佔模式開啟時。"
 
@@ -5626,6 +5803,9 @@ msgstr "在此層級中僅有 {} 包含歌曲。"
 
 msgid "Open"
 msgstr "開啟"
+
+msgid "Open AI Lists settings"
+msgstr "開啟 AI Lists 設定"
 
 msgid "Open Discogs"
 msgstr "開啟 Discogs"
@@ -5737,6 +5917,9 @@ msgstr ""
 
 msgid "Open the page"
 msgstr "開啟頁面"
+
+msgid "Open the playlist"
+msgstr "開啟播放清單"
 
 msgid "Open the selection again"
 msgstr ""
@@ -5999,6 +6182,9 @@ msgstr "選擇主題，或保持「系統」以跟隨你的桌面，選擇語言
 msgid "Pick at least one tag for the list."
 msgstr "請至少為清單選擇一個標籤。"
 
+msgid "Picked from your library"
+msgstr "選自你的音樂庫"
+
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "每首下一首歌都挑選與上一首相近的：相同的類型、相近的年份、相似的速度與響度，且不會連續兩次是同一位演出者。資料庫第一次讀取完成後才會開始。播放專輯或播放清單時會保留原本的順序。"
 
@@ -6163,6 +6349,9 @@ msgstr "播放清單選項"
 
 msgid "Playlists"
 msgstr "播放清單"
+
+msgid "Playlists and picks from a model you choose. Your library stays on this computer."
+msgstr "由你選擇的模型提供播放清單與推薦。你的音樂庫會留在這台電腦上。"
 
 msgid "Playlists in this folder move to the root."
 msgstr ""
@@ -6503,6 +6692,9 @@ msgstr "廣播與 DSD 修正"
 msgid "Radio asks for each song's cover once, and the cover stays on screen. Native DSD through PipeWire now plays on a real DAC, with PipeWire 1.6 or later."
 msgstr "電台模式只會請求一次每首歌曲的封面，且封面會保持顯示在螢幕上。在 PipeWire 1.6 或更新版本中，原生 DSD 透過 PipeWire 已可在實體 DAC 上播放。"
 
+msgid "Raise the count"
+msgstr "增加數量"
+
 msgid "Random album"
 msgstr ""
 
@@ -6658,6 +6850,18 @@ msgstr "最近播放的播放清單"
 
 msgid "Recently played playlists in the library"
 msgstr "音樂庫中最近播放的播放清單"
+
+msgid "Recommend albums"
+msgstr "推薦專輯"
+
+msgid "Recommend songs"
+msgstr "推薦歌曲"
+
+msgid "Recommended albums"
+msgstr "推薦專輯"
+
+msgid "Recommended songs"
+msgstr "推薦歌曲"
 
 msgid "Recording"
 msgstr ""
@@ -6924,6 +7128,9 @@ msgstr ""
 msgid "Replace with"
 msgstr "取代為"
 
+msgid "Replacement"
+msgstr "替代建議"
+
 msgid "Replace…"
 msgstr "取代…"
 
@@ -7068,6 +7275,9 @@ msgstr "同步前請先檢視裝置變更。"
 msgid "Review the matches"
 msgstr "檢查符合項目"
 
+msgid "Review the playlist"
+msgstr "檢視播放清單"
+
 msgid "Review the requested permissions before installing."
 msgstr "安裝前請先檢視請求的權限。"
 
@@ -7097,6 +7307,9 @@ msgstr "迴旋曲"
 
 msgid "Route"
 msgstr "路徑"
+
+msgid "Run again"
+msgstr "再執行一次"
 
 msgid "Runtime"
 msgstr "執行階段（Runtime）"
@@ -7155,6 +7368,9 @@ msgstr "儲存"
 msgid "Save a copy of the current sound, or rename and replace a personal preset. Factory corrections remain available."
 msgstr ""
 
+msgid "Save as"
+msgstr "儲存為"
+
 msgid "Save as an image"
 msgstr "另存為圖片"
 
@@ -7200,6 +7416,9 @@ msgstr "儲存至"
 msgid "Saved"
 msgstr "已儲存"
 
+msgid "Saved as a playlist."
+msgstr "已儲存為播放清單。"
+
 msgid "Saved as “{}”"
 msgstr "已儲存為「{}」"
 
@@ -7211,6 +7430,9 @@ msgstr "已為顯示的檢查進行儲存。更換設備或設定後請重新整
 
 msgid "Saved in your account there; only its own tracks"
 msgstr "已儲存至你在該處的帳號；僅限其本身的曲目"
+
+msgid "Saved in {}."
+msgstr "已儲存於 {}。"
 
 msgid "Saved lyrics and translations will be fetched again when needed."
 msgstr "已儲存的歌詞與翻譯將會在需要時重新取得。"
@@ -7305,6 +7527,9 @@ msgstr "搜尋聆聽紀錄"
 msgid "Search logs"
 msgstr "搜尋日誌"
 
+msgid "Search my plugins"
+msgstr "搜尋我的外掛"
+
 msgid "Search playlists and folders"
 msgstr "搜尋播放清單與資料夾"
 
@@ -7352,6 +7577,9 @@ msgstr "搜尋標題、演出者或專輯"
 
 msgid "Search your library"
 msgstr ""
+
+msgid "Searched your plugins"
+msgstr "已搜尋你的外掛"
 
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "正在 MusicBrainz 中搜尋 {genre} 演出者…"
@@ -7666,6 +7894,9 @@ msgstr "將查詢顯示為主控台文字"
 msgid "Show the sidebar"
 msgstr "顯示側邊欄"
 
+msgid "Show them"
+msgstr "顯示"
+
 msgid "Show time listened"
 msgstr "顯示聆聽時間"
 
@@ -7850,6 +8081,9 @@ msgstr ""
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "部分來源只接受其中一部分字元，名稱可能會被截短。"
 
+msgid "Some tracks come from your sources"
+msgstr "部分曲目來自你的來源"
+
 msgid "Sonata"
 msgstr "奏鳴曲"
 
@@ -7864,6 +8098,12 @@ msgstr "聯篇歌曲"
 
 msgid "Songs"
 msgstr "歌曲"
+
+msgid "Songs that sound like early Portishead"
+msgstr "聽起來像早期 Portishead 的歌曲"
+
+msgid "Sounds alike"
+msgstr "聽感相近"
 
 msgid "Sounds like the tracks you gave it"
 msgstr "聽起來像已有此標籤的曲目"
@@ -7927,6 +8167,9 @@ msgstr ""
 
 msgid "Start"
 msgstr "開始"
+
+msgid "Start Ollama or LM Studio, or check the address in the plugin's settings."
+msgstr "請啟動 Ollama 或 LM Studio，或檢查外掛程式設定中的位址。"
 
 msgid "Start from current theme"
 msgstr "從目前主題開始"
@@ -8168,6 +8411,9 @@ msgstr "標籤：{}"
 msgid "Take it out"
 msgstr "移出"
 
+msgid "Take out"
+msgstr "移出"
+
 msgid "Take the card from the sound server"
 msgstr "從音訊伺服器接管音效卡"
 
@@ -8221,6 +8467,9 @@ msgstr "該檔案不是標籤檔案。"
 
 msgid "That saved query no longer exists."
 msgstr "該儲存的查詢已不存在。"
+
+msgid "The 50 best pop songs of all time"
+msgstr "史上最棒的 50 首流行歌曲"
 
 msgid "The API key the server knows Chilpa by."
 msgstr "伺服器用來識別 Chilpa 的 API 金鑰。"
@@ -8555,6 +8804,18 @@ msgstr ""
 msgid "The metadata worker is not available."
 msgstr ""
 
+msgid "The model picked from your library"
+msgstr "模型已從你的音樂庫中挑選"
+
+msgid "The model runs on this computer: your request does not leave it."
+msgstr "模型在這台電腦上執行：你的請求不會傳出。"
+
+msgid "The model suggested these and you don't have them. They stay out of the playlist; the list is only so you know what it had in mind."
+msgstr "這些是模型建議的，但你沒有。它們不會加入播放清單；列出來只是讓你知道模型的想法。"
+
+msgid "The model's answer was not a list AI Lists can read."
+msgstr "模型的回答不是 AI Lists 可以讀取的清單。"
+
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "網路已關閉；請至「設定 › 整合」開啟"
 
@@ -8641,6 +8902,19 @@ msgstr ""
 
 msgid "The private beets environment exceeded its size limit."
 msgstr ""
+
+msgid "The provider answered with an error ({})."
+msgstr "提供者回應了錯誤（{}）。"
+
+msgid "The provider asked to wait {} second."
+msgid_plural "The provider asked to wait {} seconds."
+msgstr[0] "提供者要求等待 {} 秒。"
+
+msgid "The provider asked to wait."
+msgstr "提供者要求稍候。"
+
+msgid "The provider could not be reached."
+msgstr "無法連線到提供者。"
 
 msgid "The provider for Chilpa's lookup engine. Embedded tags only disables online lookup for both engines."
 msgstr ""
@@ -9414,6 +9688,9 @@ msgstr "熱門節目"
 msgid "Trio"
 msgstr "三重奏"
 
+msgid "Try"
+msgstr "試試"
+
 msgid "Try again"
 msgstr "重試"
 
@@ -9883,14 +10160,23 @@ msgstr ""
 msgid "What it is"
 msgstr "這是什麼"
 
+msgid "What kind of albums?"
+msgstr "想要什麼樣的專輯？"
+
 msgid "What kind of server is it?"
 msgstr "這是哪種伺服器？"
+
+msgid "What leaves this computer"
+msgstr "哪些內容會離開這台電腦"
 
 msgid "What one press does. A second press right after goes to the previous track."
 msgstr ""
 
 msgid "What should happen to the original queues?"
 msgstr "原始佇列該如何處理？"
+
+msgid "What should the songs be like?"
+msgstr "歌曲應該是什麼樣子？"
 
 msgid "What the sidecar says of this record goes, and its tracks show what their files say again. Changes not saved are lost too. This cannot be undone."
 msgstr "附屬檔案中關於這張專輯的內容將被移除，曲目會重新顯示檔案本身的資訊。未儲存的變更也會遺失。此操作無法復原。"
@@ -9912,6 +10198,9 @@ msgstr "最新功能"
 
 msgid "What's new in v{}"
 msgstr "v{} 中的最新功能"
+
+msgid "Where from"
+msgstr "來源"
 
 msgid "Where is it, and who signs in?"
 msgstr "它在哪裡？誰來登入？"
@@ -9948,6 +10237,9 @@ msgstr "哪個伺服器？"
 
 msgid "Which sources count"
 msgstr "納入計數的來源"
+
+msgid "Who pays"
+msgstr "誰付費"
 
 msgid "Who the records are credited to"
 msgstr "紀錄歸屬的製作人員"
@@ -10072,6 +10364,12 @@ msgstr "你的 DAC 已就緒可進行位元完美播放。若你套用了設定�
 msgid "Your Plex account reaches more than one server."
 msgstr "你的 Plex 帳戶可以連接到多台伺服器。"
 
+msgid "Your account hit its rate limit or its credit. AI Lists does not retry on its own."
+msgstr "你的帳號已達速率上限或用完額度。AI Lists 不會自行重試。"
+
+msgid "Your account with the provider has no credit left."
+msgstr "你在提供者的帳號已沒有額度。"
+
 msgid "Your audio stack is ready for bit-perfect playback."
 msgstr "你的音訊堆疊已就緒可進行位元完美播放。"
 
@@ -10083,6 +10381,9 @@ msgstr ""
 
 msgid "Your library"
 msgstr "你的音樂庫"
+
+msgid "Your library is not enough for this list: {} of {}."
+msgstr "你的音樂庫不足以完成這份清單：{} / {}。"
 
 msgid "Your music"
 msgstr "你的音樂"
@@ -10098,6 +10399,15 @@ msgstr "你的佇列為空"
 
 msgid "Your queue is empty — add some tracks first, or press Play test."
 msgstr "你的佇列為空 — 請先新增一些曲目，或按「播放測試音」。"
+
+msgid "Your recent lists still open. A new one needs the network, a local model too: offline mode starts the plugin without any."
+msgstr "你近期的清單仍可開啟。建立新清單需要網路，使用本機模型也一樣：離線模式會在沒有網路的情況下啟動外掛程式。"
+
+msgid "Your request. To fill gaps in your library, the tracks that fit it: title, artist, album, year and genre, compressed. Never file paths, accounts, plays, ratings or tags."
+msgstr "你的請求。為了補足音樂庫的缺口，還會傳送符合請求的曲目：標題、演出者、專輯、年份與類型，並經過壓縮。絕不會傳送檔案路徑、帳號、播放次數、評分或標籤。"
+
+msgid "Your requests show up here."
+msgstr "你的請求會顯示在這裡。"
 
 msgid "Your selected sources are taking longer than usual. Try again in a moment."
 msgstr "你選取的來源回應時間比平時更久。請稍後再試。"
@@ -10225,8 +10535,14 @@ msgstr "新增時間接受如 30d、6w、3m 或 1y 的時間跨度"
 msgid "aggregate"
 msgstr "聚合"
 
+msgid "albums"
+msgstr "專輯"
+
 msgid "all"
 msgstr "全部"
+
+msgid "all from your library"
+msgstr "全部來自你的音樂庫"
 
 msgid "all of"
 msgstr "全部包含"
@@ -10452,6 +10768,9 @@ msgstr "在系統金鑰圈中"
 
 msgid "in title, artist or record"
 msgstr "於標題、演出者或紀錄中"
+
+msgid "in {}"
+msgstr "於 {}"
 
 msgid "integrated"
 msgstr "整合"
@@ -10754,6 +11073,12 @@ msgstr "與你共享"
 
 msgid "sign in to {} again"
 msgstr "重新登入 {}"
+
+msgid "some from your sources"
+msgstr "部分來自你的來源"
+
+msgid "songs"
+msgstr "歌曲"
 
 msgid "stereo"
 msgstr "立體聲"
@@ -11484,6 +11809,9 @@ msgstr "此外掛未宣告網路權限"
 msgid "this record has no sidecar"
 msgstr "這張專輯沒有附屬檔案"
 
+msgid "this run: {} tokens in, {} out"
+msgstr "本次執行：輸入 {} token，輸出 {}"
+
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "此伺服器無法移動在播放清單中出現超過一次的曲目"
 
@@ -11525,6 +11853,9 @@ msgstr "透過 {}"
 
 msgid "track {}: {}"
 msgstr "曲目 {}: {}"
+
+msgid "tracks"
+msgstr "曲目"
 
 msgid "tracks inside a disc image keep their changes in a sidecar"
 msgstr "光碟映像檔內的曲目會將變更保留於附屬檔案中"
@@ -11579,6 +11910,9 @@ msgstr "{} (分割)"
 
 msgid "{} ({})"
 msgstr "{}（{}）"
+
+msgid "{} / {}"
+msgstr "{} / {}"
 
 msgid "{} / {} artists"
 msgstr "{} / {} 位演出者"
@@ -11668,6 +12002,9 @@ msgstr[0] "{} 天"
 
 msgid "{} did not accept the account"
 msgstr "{} 未接受該帳號"
+
+msgid "{} did not accept the key."
+msgstr "{} 未接受這把金鑰。"
 
 msgid "{} did not answer"
 msgstr "{} 沒有回應"
@@ -11848,6 +12185,9 @@ msgstr "其 {} 首曲目將從你的 {} 個播放清單中移除。"
 msgid "{} of the list's tracks are gone"
 msgstr "列表中有 {} 首曲目已遺失"
 
+msgid "{} of the {} tracks it was sent"
+msgstr "{} 首，選自傳送給模型的 {} 首曲目"
+
 msgid "{} of {}"
 msgstr "{} / {}"
 
@@ -11877,6 +12217,9 @@ msgstr "{} / {} 個檔案 · {}"
 
 msgid "{} of {} formats come out untouched"
 msgstr "{} / {} 種格式為原始傳輸（未經變更）"
+
+msgid "{} of {} found"
+msgstr "已找到 {} / {}"
 
 msgid "{} of {} tracks match this release"
 msgstr "{} / {} 首曲目符合此發行項目"
@@ -11913,6 +12256,12 @@ msgstr[0] ""
 msgid "{} read, {} unchanged, {} missing"
 msgstr "已讀取 {}，未變更 {}，遺失 {}"
 
+msgid "{} receives your request and nothing from your library."
+msgstr "{} 只會收到你的請求，不會收到你音樂庫中的任何內容。"
+
+msgid "{} receives your request. If your library falls short, you choose how to go on."
+msgstr "{} 會收到你的請求。若你的音樂庫不足，由你決定如何繼續。"
+
 msgid "{} record"
 msgid_plural "{} records"
 msgstr[0] "{} 筆紀錄"
@@ -11927,6 +12276,9 @@ msgstr[0] ""
 
 msgid "{} required"
 msgstr "需要 {}"
+
+msgid "{} s"
+msgstr "{} 秒"
 
 msgid "{} saved · {} failed"
 msgstr ""
@@ -11960,6 +12312,10 @@ msgstr[0] "{} 顆星"
 msgid "{} still loading · counts may grow"
 msgstr "{} 仍載入中 · 計數可能會增加"
 
+msgid "{} suggestion was not found, so the model was asked for another."
+msgid_plural "{} suggestions were not found, so the model was asked for others."
+msgstr[0] "有 {} 項建議找不到，因此已請模型另外提供。"
+
 msgid "{} tags read, {} not found here"
 msgstr "已讀取 {} 個標籤，{} 個在此找不到"
 
@@ -11968,6 +12324,12 @@ msgstr "{} 待複製 · {} 待更新 · {} 待移除 · {} 已存在"
 
 msgid "{} to copy · {} to update · {} to remove · {} unchanged"
 msgstr "{} 複製 · {} 更新 · {} 移除 · {} 保持不變"
+
+msgid "{} to {}"
+msgstr "{} 至 {}"
+
+msgid "{} tokens in · {} out · {}"
+msgstr "輸入 {} token · 輸出 {} · {}"
 
 msgid "{} track"
 msgid_plural "{} tracks"
@@ -12065,6 +12427,9 @@ msgstr "・最多"
 
 msgid "Étude"
 msgstr "練習曲"
+
+msgid "“{}”"
+msgstr "「{}」"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更。"
