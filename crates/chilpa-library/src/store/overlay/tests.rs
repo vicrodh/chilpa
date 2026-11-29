@@ -228,6 +228,9 @@ fn a_cover_chosen_for_a_server_s_record_outlasts_the_server_s_own() {
     let covers = lib.overlay_covers_dir(source).unwrap();
     // The library reports the real path; a temp dir on macOS sits behind a symlink.
     let real = dir.path().canonicalize().unwrap();
+    // On Windows without the verbatim prefix canonicalize adds, as programs take a path.
+    #[cfg(windows)]
+    let real = std::path::PathBuf::from(real.to_string_lossy().trim_start_matches(r"\\?\").to_string());
     assert_eq!(covers, real.join("source-covers").join(source.to_string()), "beside the library, under the server");
 
     let stored = lib.store_overlay(&home, &Sidecar::new(0), Some((b"a jpeg", "jpg")), 5).unwrap();

@@ -1,10 +1,14 @@
 use super::*;
 
+/// Where an absolute folder starts on this system: a drive on Windows,
+/// where a path from the root alone is not absolute.
+const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
+
 fn fixture() -> Library {
     let lib = Library::in_memory().unwrap();
     lib.db
         .execute_batch(
-            "INSERT INTO sources(id, provider, instance) VALUES
+            &"INSERT INTO sources(id, provider, instance) VALUES
         (1, 'local', 'default'), (2, 'server', 'home'), (3, 'server', 'away');
         INSERT INTO albums(id, title, album_artist, version_key) VALUES
         (1, 'Set', 'Band', '1:first'), (2, 'Set', 'Band', '1:second');
@@ -13,7 +17,8 @@ fn fixture() -> Library {
         (1, 1, '/set/CD1/a.flac', 'One', 1, 0, 'Set', 'Band', 1, 2),
         (2, 1, '/set/CD2/b.flac', 'Two', 2, 0, 'Set', 'Band', 2, 2),
         (3, 2, 'same-id', 'Remote', NULL, 0, '', '', NULL, NULL),
-        (4, 3, 'same-id', 'Remote', NULL, 0, '', '', NULL, NULL);",
+        (4, 3, 'same-id', 'Remote', NULL, 0, '', '', NULL, NULL);"
+                .replace("'/set/", &format!("'{ROOT}/set/")),
         )
         .unwrap();
     lib
