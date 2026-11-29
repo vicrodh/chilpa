@@ -4,11 +4,14 @@
 //!
 //! The controls belong to a window: souvlaki's Windows arm panics without
 //! one (`souvlaki-0.8.3/src/platform/windows/mod.rs:57-59`), so nothing starts
-//! until Chilpa's window is there. The commands arrive on a system thread and
-//! go out through `on_command`; what plays is pushed from the window's.
+//! until Chilpa's window is there. The controls live on a thread of their
+//! own: souvlaki reads a cover file before it returns, and one on a share
+//! would hold the window that long. The commands arrive on a system thread
+//! and go out through `on_command`.
 
 use crate::media::{Command, Status, Track};
 use souvlaki::{MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig, SeekDirection};
+use std::sync::mpsc::{channel, sync_channel, Sender};
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
@@ -19,8 +22,16 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 /// A seek key with no distance moves this far, as QBZ's does.
 const SEEK_STEP_MICROS: i64 = 5_000_000;
 
+/// What the controls' thread is told.
+enum Said {
+    Track(Track),
+    Clear,
+    Playback(Status, Option<Duration>),
+}
+
+/// The controls, on their own thread; they end with this.
 pub struct NowPlaying {
-    controls: MediaControls,
+    tell: Sender<Said>,
 }
 
 fn signed(direction: SeekDirection, by: Duration) -> i64 {
@@ -81,51 +92,78 @@ pub fn start(window: HWND, on_command: impl Fn(Command) + Send + 'static) -> Opt
     if window.is_null() {
         return None;
     }
-    let config = PlatformConfig { dbus_name: "app.chilpa.Chilpa", display_name: "Chilpa", hwnd: Some(window) };
-    let mut controls = match MediaControls::new(config) {
-        Ok(controls) => controls,
-        Err(error) => {
-            eprintln!("now playing: the system would not take it: {error:?}");
-            return None;
+    // A window handle names a window and holds nothing: it crosses as a number.
+    let window = window as usize;
+    let (tell, told) = channel::<Said>();
+    let (started, answer) = sync_channel::<bool>(1);
+    std::thread::Builder::new().name("chilpa-media-controls".into()).spawn(move || {
+        let config = PlatformConfig { dbus_name: "app.chilpa.Chilpa", display_name: "Chilpa", hwnd: Some(window as HWND) };
+        let mut controls = match MediaControls::new(config) {
+            Ok(controls) => controls,
+            Err(error) => {
+                eprintln!("now playing: the system would not take it: {error:?}");
+                let _ = started.send(false);
+                return;
+            }
+        };
+        let attached = controls.attach(move |event| {
+            if let Some(command) = command_of(event) {
+                on_command(command);
+            }
+        });
+        if let Err(error) = attached {
+            eprintln!("now playing: the commands could not be attached: {error:?}");
+            let _ = started.send(false);
+            return;
         }
-    };
-    let attached = controls.attach(move |event| {
-        if let Some(command) = command_of(event) {
-            on_command(command);
+        let _ = started.send(true);
+        while let Ok(said) = told.recv() {
+            match said {
+                Said::Track(track) => {
+                    // A cover that cannot be opened stops souvlaki before the
+                    // overlay is updated: the track is shown without it then.
+                    if controls.set_metadata(shown(&track, track.art_url.as_deref())).is_err() && track.art_url.is_some() {
+                        let _ = controls.set_metadata(shown(&track, None));
+                    }
+                }
+                // souvlaki leaves a field it is not given as it was: emptied,
+                // the last track's words leave the overlay.
+                Said::Clear => {
+                    let _ = controls.set_metadata(MediaMetadata { title: Some(""), artist: Some(""), album: Some(""), ..MediaMetadata::default() });
+                }
+                Said::Playback(status, position) => {
+                    let progress = position.map(MediaPosition);
+                    let _ = controls.set_playback(match status {
+                        Status::Playing => MediaPlayback::Playing { progress },
+                        Status::Paused => MediaPlayback::Paused { progress },
+                        Status::Stopped => MediaPlayback::Stopped,
+                    });
+                }
+            }
         }
-    });
-    if let Err(error) = attached {
-        eprintln!("now playing: the commands could not be attached: {error:?}");
-        return None;
-    }
-    Some(NowPlaying { controls })
+    }).ok()?;
+    answer.recv_timeout(Duration::from_secs(5)).unwrap_or(false).then_some(NowPlaying { tell })
+}
+
+/// What the overlay shows of `track`, with `cover` or without one.
+fn shown<'a>(track: &'a Track, cover: Option<&'a str>) -> MediaMetadata<'a> {
+    MediaMetadata { title: Some(&track.title), artist: Some(&track.artist), album: Some(&track.album), cover_url: cover, duration: track.duration }
 }
 
 impl NowPlaying {
     /// What plays now.
     pub fn set_track(&mut self, track: &Track) {
-        let _ = self.controls.set_metadata(MediaMetadata {
-            title: Some(&track.title),
-            artist: Some(&track.artist),
-            album: Some(&track.album),
-            cover_url: track.art_url.as_deref(),
-            duration: track.duration,
-        });
+        let _ = self.tell.send(Said::Track(track.clone()));
     }
 
     /// Nothing plays.
     pub fn clear_track(&mut self) {
-        let _ = self.controls.set_metadata(MediaMetadata::default());
+        let _ = self.tell.send(Said::Clear);
     }
 
     /// The state and where in the track it is; the system carries on from there.
     pub fn set_playback(&mut self, status: Status, position: Option<Duration>) {
-        let progress = position.map(MediaPosition);
-        let _ = self.controls.set_playback(match status {
-            Status::Playing => MediaPlayback::Playing { progress },
-            Status::Paused => MediaPlayback::Paused { progress },
-            Status::Stopped => MediaPlayback::Stopped,
-        });
+        let _ = self.tell.send(Said::Playback(status, position));
     }
 }
 

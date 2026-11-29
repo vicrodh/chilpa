@@ -56,13 +56,22 @@ fn is_private(folder: &Path, private: &[PathBuf]) -> bool {
 
 /// On Windows a plugin reaches its export folder through a grant on the
 /// folder itself, which stays when the record goes: it is taken back here.
+/// On a thread of its own: writing the folder's list again walks the whole
+/// tree below it, a music library, and a caller may hold the plugin host.
 #[cfg(target_os = "windows")]
 fn take_back(root: &Path, id: &str, keeping: Option<&Path>) {
-    let Some(old) = recorded(root, id) else { return };
+    // What was recorded, even when the folder is gone or its share is off:
+    // that is a grant that stays, and the log says so.
+    if !valid_id(id) { return; }
+    let Some(old) = std::fs::read(file(root, id)).ok().and_then(|bytes| serde_json::from_slice::<String>(&bytes).ok()).map(PathBuf::from)
+        else { return };
     if keeping.is_some_and(|kept| chilpa_bwrap::comparable(kept) == chilpa_bwrap::comparable(&old)) { return; }
-    if !chilpa_bwrap::revoke_folder(id, &old) {
-        eprintln!("plugin-export: {id}'s grant on its previous destination could not be taken back");
-    }
+    let id = id.to_string();
+    let _ = std::thread::Builder::new().name("chilpa-export-revoke".into()).spawn(move || {
+        if !chilpa_bwrap::revoke_folder(&id, &old) {
+            eprintln!("plugin-export: {id}'s grant on its previous destination could not be taken back");
+        }
+    });
 }
 #[cfg(not(target_os = "windows"))]
 fn take_back(_: &Path, _: &str, _: Option<&Path>) {}

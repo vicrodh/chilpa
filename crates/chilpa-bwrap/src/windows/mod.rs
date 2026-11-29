@@ -102,9 +102,10 @@ fn granted_export(paths: &NativePaths) -> Result<Option<PathBuf>, BridgeError> {
 }
 
 /// Takes a plugin's grant back from a folder outside its own, such as an
-/// export folder the user replaced. False when the folder kept it.
+/// export folder the user replaced. False when the folder kept it, or could
+/// not be reached to take it back.
 pub fn revoke_folder(id: &str, folder: &Path) -> bool {
-    let Ok(folder) = directory(folder) else { return true };
+    let Ok(folder) = directory(folder) else { return false };
     container::derived(id).is_some_and(|sid| container::revoke(&folder, sid.as_ptr()))
 }
 

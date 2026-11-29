@@ -201,7 +201,11 @@ impl Chilpa {
         #[cfg(windows)]
         {
             let (tx, rx) = std::sync::mpsc::channel();
-            self.desktop.win = WinDesktop { tell: Some(tx), asked: Some(rx), ..WinDesktop::default() };
+            // The media controls and the keep-awake state outlive a restart
+            // of the desktop's side: dropping them would leave the machine
+            // held awake, or the controls registered twice.
+            let kept = std::mem::take(&mut self.desktop.win);
+            self.desktop.win = WinDesktop { tell: Some(tx), asked: Some(rx), tray: None, said: Default::default(), ..kept };
             if self.tray_wanted() {
                 self.start_tray();
             }
@@ -524,6 +528,9 @@ impl Chilpa {
         use chilpa_winshell::media::{seek_target, Command, Status, Track};
         use std::time::Instant;
         let win = &mut self.desktop.win;
+        // Not before the desktop's side starts: during a library upgrade a
+        // media key must do nothing, as on the Mac.
+        if win.tell.is_none() { return; }
         if win.now_playing.is_none() {
             // Looked for once a second, for two minutes after the first look.
             let now = Instant::now();

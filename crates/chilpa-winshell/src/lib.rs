@@ -3,7 +3,7 @@
 //!
 //! The sibling of `chilpa-appkit` (macOS) and `chilpa-mpris` (Linux). It
 //! knows Win32 and nothing of Qt or the player: the facade hands it on.
-//! Elsewhere the crate is empty.
+//! Elsewhere only the media controls' plain words (`media`) are built.
 
 #[cfg(windows)]
 pub mod instance;
