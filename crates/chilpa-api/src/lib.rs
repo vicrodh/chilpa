@@ -93,6 +93,7 @@ mod playlist_sources;
 mod plugin_broker;
 mod plugin_display;
 mod playlist_import;
+mod slop_lists;
 mod pictures;
 mod storage_cache;
 mod plugins;
@@ -730,6 +731,7 @@ pub struct Chilpa {
     /// Where the window stands in a source that is browsed.
     sources: sources::SourcesState,
     playlist_import: playlist_import::State,
+    slop_lists: slop_lists::State,
     /// The records, lists and tracks of sources, as the library's own.
     catalog: std::sync::Arc<source_catalog::Catalog>,
     /// What MusicBrainz and Last.fm know of the artists whose pages opened.
@@ -869,6 +871,7 @@ impl Chilpa {
             search: search::SearchState::default(),
             sources: sources::SourcesState::default(),
             playlist_import: playlist_import::State::default(),
+            slop_lists: slop_lists::State::default(),
             artist_network: artist_page::Network::new(catalog.clone()),
             artist_library: Default::default(),
             artist_scene: artist_scene::Scene::new(),

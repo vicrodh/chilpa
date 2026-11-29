@@ -14,8 +14,9 @@ const LEGACY_DEVICES: &str = "navigation.devices";
 
 /// Every destination, in the order a new profile shows them. The ids are
 /// the screens' names.
-pub(crate) const ENTRIES: [&str; 12] = [
-    "home", "library", "artists", "albums", "tracks", "genres", "tags",
+/// "slopLists" is drawn only while an AI Lists plugin runs.
+pub(crate) const ENTRIES: [&str; 13] = [
+    "home", "library", "artists", "albums", "tracks", "genres", "tags", "slopLists",
     "composers", "compositions", "folders", "openMedia", "deviceSync",
 ];
 
@@ -129,13 +130,19 @@ mod tests {
 
     #[test]
     fn encoding_round_trips() {
-        let raw = "albums,-home,library,artists,tracks,genres,tags,composers,compositions,folders,openMedia,-deviceSync";
+        let raw = "albums,-home,library,artists,tracks,genres,tags,slopLists,composers,compositions,folders,openMedia,-deviceSync";
         assert_eq!(encoded(&normalized(raw)), raw);
     }
 
     #[test]
     fn a_layout_saved_before_tags_existed_shows_them_at_the_end() {
         let got = normalized("albums,-home,library,artists,tracks,genres,composers,compositions,folders,openMedia,-deviceSync");
-        assert_eq!(got.last(), Some(&("tags", true)));
+        assert_eq!(&got[got.len() - 2..], [("tags", true), ("slopLists", true)]);
+    }
+
+    #[test]
+    fn a_layout_saved_before_ai_lists_existed_shows_them_at_the_end() {
+        let got = normalized("albums,-home,library,artists,tracks,genres,tags,composers,compositions,folders,openMedia,-deviceSync");
+        assert_eq!(got.last(), Some(&("slopLists", true)));
     }
 }
