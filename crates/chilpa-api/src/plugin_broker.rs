@@ -15,6 +15,10 @@ mod service;
 pub(crate) struct Broker {
     grants: Mutex<HashMap<String, Grant>>,
     running: AtomicUsize,
+    /// Calls relayed to a plugin's desktop companion, counted apart: a
+    /// plugin busy with its browser leaves the others their catalog calls.
+    #[cfg(target_os = "windows")]
+    relaying: AtomicUsize,
     pub changed: AtomicBool,
 }
 struct Grant {
@@ -117,14 +121,20 @@ pub(crate) fn dispatch(natives: &Arc<Natives>, owner: &str, input: Value) {
     if !id.is_string() {
         return;
     }
-    if natives.broker.running.fetch_add(1, Ordering::AcqRel) >= 16 {
-        natives.broker.running.fetch_sub(1, Ordering::AcqRel);
+    #[cfg(target_os = "windows")]
+    let running = if input["method"] == "desktop.request" { &natives.broker.relaying } else { &natives.broker.running };
+    #[cfg(not(target_os = "windows"))]
+    let running = &natives.broker.running;
+    if running.fetch_add(1, Ordering::AcqRel) >= 16 {
+        running.fetch_sub(1, Ordering::AcqRel);
         client.notify(
             "host.reply",
             json!({"id":id,"error":"The catalog broker is busy. Try again shortly."}),
         );
         return;
     }
+    #[cfg(target_os = "windows")]
+    let relayed = input["method"] == "desktop.request";
     let natives = natives.clone();
     std::thread::spawn(move || {
         let result = handle(
@@ -138,7 +148,11 @@ pub(crate) fn dispatch(natives: &Arc<Natives>, owner: &str, input: Value) {
             Err(error) => json!({"id":id,"error":error}),
         };
         client.notify("host.reply", reply);
-        natives.broker.running.fetch_sub(1, Ordering::AcqRel);
+        #[cfg(target_os = "windows")]
+        let running = if relayed { &natives.broker.relaying } else { &natives.broker.running };
+        #[cfg(not(target_os = "windows"))]
+        let running = &natives.broker.running;
+        running.fetch_sub(1, Ordering::AcqRel);
     });
 }
 fn require(natives: &Natives, owner: &str, capability: Capability) -> Result<(), String> {
