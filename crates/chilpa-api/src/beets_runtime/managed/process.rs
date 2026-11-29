@@ -19,6 +19,13 @@ pub(super) fn run(shared: &Arc<Shared>, program: &Path, arguments: &[OsString], 
     command.args(arguments).current_dir(cache).env_clear().stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     // Retain OS identity and transport variables, without inheriting Python,
     // pip or uv configuration. No shell or user build hooks are involved.
+    // A console program started from a window opens a console of its own
+    // on Windows unless told not to.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
     command.envs(chilpa_dirs::installer_environment(cache));
     command.env("UV_CACHE_DIR",cache.join("uv"))
         .env("UV_PYTHON_INSTALL_DIR",generation.join("python"))
