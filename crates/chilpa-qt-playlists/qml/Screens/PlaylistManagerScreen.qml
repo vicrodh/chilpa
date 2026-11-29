@@ -15,8 +15,14 @@ import "../Patterns"
 
 // Searchable grid/list manager for playlist folders and playlists from every
 // source. The virtual root owns every folder and every unfiled playlist.
+// The importer is drawn here too, on its own route: the window's host gives
+// the two one entry.
 Item {
     id: page
+    // The route this page was made for: "active\u001fscreen\u001fid\u001fkey".
+    property string route
+    readonly property bool importing: route.split("\u001f")[1] === "playlistImport"
+    Loader { anchors.fill: parent; active: page.importing; sourceComponent: PlaylistImportView {} }
 
     property bool grid: true
     property int folderId: 0
@@ -94,6 +100,7 @@ Item {
 
     Column {
         id: head
+        visible: !page.importing
         x: Metrics.contentX
         y: Metrics.contentTop
         width: parent.width - Metrics.contentHorizontalMargins
@@ -159,6 +166,7 @@ Item {
     }
 
     Loader {
+        active: !page.importing
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: head.bottom
