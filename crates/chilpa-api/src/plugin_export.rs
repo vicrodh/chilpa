@@ -44,8 +44,28 @@ pub(crate) fn private() -> Vec<PathBuf> {
 
 /// Whether `folder` is one of `private`, lies inside one or holds one.
 fn is_private(folder: &Path, private: &[PathBuf]) -> bool {
+    // On Windows the file system ignores case, and a canonical path may or
+    // may not carry its `\\?\` prefix.
+    #[cfg(target_os = "windows")]
+    let (folder, private): (PathBuf, Vec<PathBuf>) =
+        (chilpa_bwrap::comparable(folder), private.iter().map(|own| chilpa_bwrap::comparable(own)).collect());
+    #[cfg(target_os = "windows")]
+    let (folder, private) = (folder.as_path(), private.as_slice());
     private.iter().any(|own| own.starts_with(folder) || folder.starts_with(own))
 }
+
+/// On Windows a plugin reaches its export folder through a grant on the
+/// folder itself, which stays when the record goes: it is taken back here.
+#[cfg(target_os = "windows")]
+fn take_back(root: &Path, id: &str, keeping: Option<&Path>) {
+    let Some(old) = recorded(root, id) else { return };
+    if keeping.is_some_and(|kept| chilpa_bwrap::comparable(kept) == chilpa_bwrap::comparable(&old)) { return; }
+    if !chilpa_bwrap::revoke_folder(id, &old) {
+        eprintln!("plugin-export: {id}'s grant on its previous destination could not be taken back");
+    }
+}
+#[cfg(not(target_os = "windows"))]
+fn take_back(_: &Path, _: &str, _: Option<&Path>) {}
 
 /// The folder recorded for the plugin, canonical, before any check.
 fn recorded(root: &Path, id: &str) -> Option<PathBuf> {
@@ -98,6 +118,7 @@ fn set_with(root: &Path, id: &str, selected: &Path, private: &[PathBuf], unconfi
         return Err("Choose a music folder instead of a system or application folder.".into());
     }
     if unconfinable(&selected) { return Err(unconfinable_message()); }
+    take_back(root, id, Some(&selected));
     let parent = root.join(".exports");
     std::fs::create_dir_all(&parent).map_err(|_| "The destination could not be saved.")?;
     let value = serde_json::to_vec(&selected.to_string_lossy().to_string()).map_err(|_| "Invalid destination.")?;
@@ -105,7 +126,9 @@ fn set_with(root: &Path, id: &str, selected: &Path, private: &[PathBuf], unconfi
 }
 
 pub(crate) fn clear(root: &Path, id: &str) {
-    if valid_id(id) { let _ = std::fs::remove_file(file(root, id)); }
+    if !valid_id(id) { return; }
+    take_back(root, id, None);
+    let _ = std::fs::remove_file(file(root, id));
 }
 
 #[cfg(test)]

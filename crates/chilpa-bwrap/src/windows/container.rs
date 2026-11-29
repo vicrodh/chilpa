@@ -10,10 +10,10 @@ use std::path::Path;
 use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, ERROR_ALREADY_EXISTS, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Security::Authorization::{
     GetNamedSecurityInfoW, GetSecurityInfo, SetEntriesInAclW, SetNamedSecurityInfoW, SetSecurityInfo, ACCESS_MODE,
-    EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE, SET_ACCESS, SE_FILE_OBJECT, TRUSTEE_IS_SID, TRUSTEE_IS_UNKNOWN,
+    EXPLICIT_ACCESS_W, GRANT_ACCESS, NO_MULTIPLE_TRUSTEE, REVOKE_ACCESS, SET_ACCESS, SE_FILE_OBJECT, TRUSTEE_IS_SID, TRUSTEE_IS_UNKNOWN,
     TRUSTEE_W,
 };
-use windows_sys::Win32::Security::Isolation::{CreateAppContainerProfile, DeriveAppContainerSidFromAppContainerName};
+use windows_sys::Win32::Security::Isolation::{CreateAppContainerProfile, DeleteAppContainerProfile, DeriveAppContainerSidFromAppContainerName};
 use windows_sys::Win32::Security::{
     CreateWellKnownSid, EqualSid, FreeSid, GetAce, ACCESS_ALLOWED_ACE, ACL, INHERIT_ONLY_ACE, DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_MAX_SID_SIZE,
     SUB_CONTAINERS_AND_OBJECTS_INHERIT, WinCapabilityInternetClientSid, WinCapabilityPrivateNetworkClientServerSid,
@@ -89,6 +89,22 @@ pub(super) fn container(id: &str) -> Option<Sid> {
         return None;
     }
     (!sid.is_null()).then_some(Sid(sid))
+}
+
+/// The plugin's container SID, derived from its name without making the
+/// profile: the same SID whether the profile is there or not.
+pub(super) fn derived(id: &str) -> Option<Sid> {
+    let name = wide(name_for(id));
+    let mut sid: PSID = std::ptr::null_mut();
+    let found = unsafe { DeriveAppContainerSidFromAppContainerName(name.as_ptr(), &mut sid) };
+    (found == 0 && !sid.is_null()).then_some(Sid(sid))
+}
+
+/// Removes the plugin's container profile: its registry hive and its folder
+/// under the user's packages. Gone already is fine.
+pub(super) fn delete_profile(id: &str) {
+    let name = wide(name_for(id));
+    unsafe { DeleteAppContainerProfile(name.as_ptr()) };
 }
 
 /// A capability SID: one well-known kind, in a buffer of its own.
@@ -182,6 +198,23 @@ fn allows(acl: *const ACL, sid: PSID, access: u32, inherit_only: bool) -> bool {
     })
 }
 
+/// Whether `acl` holds any entry of `sid`'s, allowing anything.
+fn names(acl: *const ACL, sid: PSID) -> bool {
+    if acl.is_null() {
+        return false;
+    }
+    let count = u32::from(unsafe { (*acl).AceCount });
+    (0..count).any(|index| {
+        let mut ace: *mut core::ffi::c_void = std::ptr::null_mut();
+        if unsafe { GetAce(acl, index, &mut ace) } == 0 || ace.is_null() {
+            return false;
+        }
+        let allowed = ace as *const ACCESS_ALLOWED_ACE;
+        u32::from(unsafe { (*allowed).Header.AceType }) == windows_sys::Win32::System::SystemServices::ACCESS_ALLOWED_ACE_TYPE
+            && unsafe { EqualSid(std::ptr::addr_of!((*allowed).SidStart) as PSID, sid) } != 0
+    })
+}
+
 /// Whether `acl` lets `sid` delete the folder itself.
 fn deletes_folder(acl: *const ACL, sid: PSID) -> bool {
     allows(acl, sid, DELETE_INSIDE, false)
@@ -260,6 +293,35 @@ pub(super) fn grant_package(path: &Path, sid: PSID) -> bool {
     let written = merged == ERROR_SUCCESS && unsafe {
         SetNamedSecurityInfoW(name.as_ptr(), SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, std::ptr::null_mut(),
             std::ptr::null_mut(), new, std::ptr::null())
+    } == ERROR_SUCCESS;
+    free(new, descriptor);
+    written
+}
+
+/// Takes back what [`grant`] gave the container on a folder that is not its
+/// own: an export folder the user replaced, or one of a plugin removed.
+/// Writing the list again carries the change down through what is below.
+pub(super) fn revoke(path: &Path, sid: PSID) -> bool {
+    let Some(folder) = open_folder(path) else { return false };
+    let mut old: *mut ACL = std::ptr::null_mut();
+    let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
+    let read = unsafe {
+        GetSecurityInfo(folder.0, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, std::ptr::null_mut(), std::ptr::null_mut(),
+            &mut old, std::ptr::null_mut(), &mut descriptor)
+    };
+    if read != ERROR_SUCCESS {
+        return false;
+    }
+    if !names(old, sid) {
+        free(std::ptr::null_mut(), descriptor);
+        return true;
+    }
+    let wanted = entry(sid, 0, 0, REVOKE_ACCESS);
+    let mut new: *mut ACL = std::ptr::null_mut();
+    let merged = unsafe { SetEntriesInAclW(1, &wanted, old, &mut new) };
+    let written = merged == ERROR_SUCCESS && unsafe {
+        SetSecurityInfo(folder.0, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, std::ptr::null_mut(), std::ptr::null_mut(),
+            new, std::ptr::null())
     } == ERROR_SUCCESS;
     free(new, descriptor);
     written

@@ -101,6 +101,19 @@ fn granted_export(paths: &NativePaths) -> Result<Option<PathBuf>, BridgeError> {
     Ok(Some(export))
 }
 
+/// Takes a plugin's grant back from a folder outside its own, such as an
+/// export folder the user replaced. False when the folder kept it.
+pub fn revoke_folder(id: &str, folder: &Path) -> bool {
+    let Ok(folder) = directory(folder) else { return true };
+    container::derived(id).is_some_and(|sid| container::revoke(&folder, sid.as_ptr()))
+}
+
+/// What is left of a removed plugin with the system: its container profile.
+/// Its own folders go with the plugin, and their grants with them.
+pub fn forget(id: &str) {
+    container::delete_profile(id);
+}
+
 /// AppContainer and a job, from the system. It never starts a plugin
 /// outside them.
 pub struct AppContainer;
@@ -242,6 +255,40 @@ mod tests {
         assert_eq!(online["reached"], true, "with it, the internet answers: {online}");
         let name = container::wide(container::name_for("app.chilpa.test.confinement"));
         unsafe { windows_sys::Win32::Security::Isolation::DeleteAppContainerProfile(name.as_ptr()) };
+    }
+
+    #[test]
+    fn chilpas_own_folders_are_found_in_any_case_and_either_spelling() {
+        let paths = NativePaths { folder: PathBuf::new(), data: PathBuf::new(), cache: PathBuf::new(), export: None,
+            private: vec![PathBuf::from(r"\\?\C:\Users\Someone\AppData\Roaming\chilpa")] };
+        assert!(paths.is_private(Path::new(r"c:\users\someone\appdata\roaming\CHILPA\plugins")));
+        assert!(paths.is_private(Path::new(r"C:\Users\Someone")), "a folder that holds one of them");
+        assert!(!paths.is_private(Path::new(r"C:\Users\Someone\Music")));
+    }
+
+    #[test]
+    fn a_revoked_folder_no_longer_names_the_plugin() {
+        let id = "app.chilpa.test.revoke";
+        let folder = tempfile::tempdir().unwrap();
+        let sid = container::derived(id).expect("the SID is derived without a profile");
+        assert!(container::grant(folder.path(), sid.as_ptr()));
+        let inside = folder.path().join("made-before");
+        std::fs::create_dir(&inside).unwrap();
+        assert!(names(folder.path(), &sid) && names(&inside, &sid), "granted, down to what is inside");
+        assert!(revoke_folder(id, folder.path()));
+        assert!(!names(folder.path(), &sid) && !names(&inside, &sid), "taken back, down to what is inside");
+        assert!(revoke_folder(id, folder.path()), "a second time finds nothing to take");
+    }
+
+    /// Whether the folder's list holds an entry of the SID, read as icacls does.
+    fn names(path: &Path, sid: &container::Sid) -> bool {
+        let mut text: *mut u16 = std::ptr::null_mut();
+        unsafe { windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW(sid.as_ptr(), &mut text) };
+        let length = (0..).take_while(|&i| unsafe { *text.add(i) } != 0).count();
+        let sid_text = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(text, length) });
+        unsafe { windows_sys::Win32::Foundation::LocalFree(text.cast()) };
+        let listed = std::process::Command::new("icacls").arg(path).output().unwrap();
+        String::from_utf8_lossy(&listed.stdout).contains(&sid_text)
     }
 
     #[test]
