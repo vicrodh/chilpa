@@ -7,6 +7,11 @@
 
 #[cfg(windows)]
 pub mod instance;
+pub mod media;
+#[cfg(windows)]
+pub mod nowplaying;
+#[cfg(windows)]
+pub mod power;
 #[cfg(windows)]
 pub mod tray;
 

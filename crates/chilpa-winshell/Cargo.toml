@@ -9,6 +9,8 @@ rust-version.workspace = true
 
 # Built only for Windows; elsewhere the crate is empty.
 [target.'cfg(windows)'.dependencies]
+# The system's media controls, as on the Mac (chilpa-appkit) and in QBZ.
+souvlaki = "0.8"
 # The tray glyph is a PNG.
 image = { version = "0.25", default-features = false, features = ["png"] }
 windows-sys = { version = "0.61", features = [
@@ -19,6 +21,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_Storage_FileSystem",
     "Win32_System_IO",
     "Win32_System_Pipes",
+    "Win32_System_Power",
     "Win32_System_LibraryLoader",
     "Win32_System_Registry",
     "Win32_System_RemoteDesktop",

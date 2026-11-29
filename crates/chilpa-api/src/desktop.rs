@@ -14,7 +14,7 @@ use chilpa_mpris::{MediaEvent, PlaybackStatus, TrackMeta};
 use std::collections::VecDeque;
 
 mod launch;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 use std::time::Duration;
 
 /// What the desktop asks of the window.
@@ -102,6 +102,15 @@ struct WinDesktop {
     asked: Option<std::sync::mpsc::Receiver<chilpa_winshell::tray::Event>>,
     /// What the tooltip was last told.
     said: (String, String),
+    /// Whether the machine is held awake, as last asked.
+    awake: bool,
+    /// The system's media controls, once Chilpa's window is there.
+    now_playing: Option<chilpa_winshell::nowplaying::NowPlaying>,
+    media: Option<std::sync::mpsc::Receiver<chilpa_winshell::media::Command>>,
+    /// When the window was last looked for, and until when it is.
+    looked: Option<(std::time::Instant, std::time::Instant)>,
+    /// What the media controls were last told, to tell them only what changed.
+    told: (Option<chilpa_winshell::media::Track>, Option<chilpa_winshell::media::Status>),
 }
 
 /// The cover as an address the desktop can open.
@@ -339,6 +348,14 @@ impl Chilpa {
         #[cfg(windows)]
         {
             use chilpa_winshell::tray::Event;
+            // Apart from the tray: a tray that did not start must not let
+            // the machine sleep mid-track.
+            let sounding = self.now.playing && !self.now.paused;
+            if sounding != self.desktop.win.awake {
+                chilpa_winshell::power::set_playing(sounding);
+                self.desktop.win.awake = sounding;
+            }
+            self.win_media();
             let Some(asked) = &self.desktop.win.asked else { return };
             let events: Vec<_> = std::iter::from_fn(|| asked.try_recv().ok()).collect();
             for event in events {
@@ -497,6 +514,80 @@ impl Chilpa {
         if another || mac.told.1 != Some(status) || seeked.take().is_some() {
             now_playing.set_playback(status, (status != Status::Stopped).then_some(position));
             mac.told.1 = Some(status);
+        }
+    }
+
+    /// The system's media controls on Windows: started once the window is
+    /// shown, then what they ask is done and what plays is told to them.
+    #[cfg(windows)]
+    fn win_media(&mut self) {
+        use chilpa_winshell::media::{seek_target, Command, Status, Track};
+        use std::time::Instant;
+        let win = &mut self.desktop.win;
+        if win.now_playing.is_none() {
+            // Looked for once a second, for two minutes after the first look.
+            let now = Instant::now();
+            let (last, until) = *win.looked.get_or_insert((now - Duration::from_secs(1), now + Duration::from_secs(120)));
+            if now >= until || now.duration_since(last) < Duration::from_secs(1) { return; }
+            win.looked = Some((now, until));
+            let Some(window) = chilpa_winshell::nowplaying::main_window() else { return };
+            let (tx, rx) = std::sync::mpsc::channel();
+            win.now_playing = chilpa_winshell::nowplaying::start(window, move |command| {
+                let _ = tx.send(command);
+            });
+            // Taken or refused, it is not looked for again.
+            win.looked = Some((now, now));
+            win.media = win.now_playing.is_some().then_some(rx);
+        }
+        let commands: Vec<Command> = win.media.as_ref().map(|media| std::iter::from_fn(|| media.try_recv().ok()).collect()).unwrap_or_default();
+        for command in commands {
+            let sounding = self.now.playing && !self.now.paused;
+            match command {
+                Command::Play if !sounding => self.set_paused(false),
+                Command::Pause if sounding => self.set_paused(true),
+                Command::Play | Command::Pause => {}
+                Command::Toggle => self.set_paused(sounding),
+                Command::Next => self.next_track(),
+                Command::Previous => {
+                    let (device, bit_perfect) = self.chosen_output();
+                    self.back_pressed(&device, bit_perfect);
+                }
+                Command::Stop => self.stop(),
+                Command::SeekBy(_) | Command::SetPosition(_) => {
+                    if let Some(to) = seek_target(command, self.now.seconds, self.now.total_seconds) {
+                        self.seek(to);
+                    }
+                }
+            }
+        }
+        let status = match (self.now.playing, self.now.paused) {
+            (false, _) => Status::Stopped,
+            (true, true) => Status::Paused,
+            (true, false) => Status::Playing,
+        };
+        let track = self.now.playing.then(|| Track {
+            title: self.now.title.clone(),
+            artist: self.now.artist.clone(),
+            album: self.now.album.clone(),
+            duration: (self.now.total_seconds > 0.0).then(|| Duration::from_secs_f64(self.now.total_seconds)),
+            art_url: chilpa_winshell::nowplaying::cover(&self.now.artwork_path),
+        });
+        let position = Duration::from_secs_f64(self.now.seconds.max(0.0));
+        let Desktop { win, seeked, .. } = &mut self.desktop;
+        let Some(now_playing) = win.now_playing.as_mut() else { return };
+        let another = track != win.told.0;
+        if another {
+            match &track {
+                Some(track) => now_playing.set_track(track),
+                None => now_playing.clear_track(),
+            }
+            win.told.0 = track;
+        }
+        // The system carries on from the position it is given, so it is told
+        // on a change of state, of track or after a jump, as on the Mac.
+        if another || win.told.1 != Some(status) || seeked.take().is_some() {
+            now_playing.set_playback(status, (status != Status::Stopped).then_some(position));
+            win.told.1 = Some(status);
         }
     }
 
