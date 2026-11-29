@@ -65,6 +65,9 @@ pub mod find;
 pub mod fingerprints;
 pub mod importing;
 pub mod playlists;
+pub mod plugin_reads;
+#[cfg(test)]
+mod plugin_reads_tests;
 pub mod export;
 pub mod plays;
 pub mod progress;
