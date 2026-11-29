@@ -113,6 +113,7 @@ Flickable {
             visible: page.view === "working"
             width: Math.min(column.width, SlopTheme.column)
             job: page.job
+            sources: page.doc.sources || []
             onCancel: page.send("cancel", {})
         }
         ShortCard {

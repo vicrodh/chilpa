@@ -21,12 +21,13 @@ Rectangle {
     readonly property string kind: refusal ? "refusal" : (failure.kind || "provider")
     readonly property string title: kind === "refusal" ? I18n.tr("AI Lists only makes playlists and recommends songs or albums.", I18n.rev)
         : kind === "key" ? I18n.trArgs("{} did not accept the key.", [provider], I18n.rev)
-        : kind === "limit" ? (failure.retry_after_s > 0 ? I18n.trArgs("The provider asked to wait {} seconds.", [failure.retry_after_s], I18n.rev) : I18n.tr("The provider asked to wait.", I18n.rev))
+        : kind === "limit" ? (failure.retry_after_s > 0 ? I18n.trCount("The provider asked to wait {} second.", "The provider asked to wait {} seconds.", failure.retry_after_s, I18n.rev) : I18n.tr("The provider asked to wait.", I18n.rev))
         : kind === "credit" ? I18n.tr("Your account with the provider has no credit left.", I18n.rev)
         : kind === "offline" ? I18n.tr("Chilpa is in offline mode.", I18n.rev)
         : kind === "network" ? I18n.tr("The provider could not be reached.", I18n.rev)
         : kind === "local_unreachable" ? I18n.tr("Nothing answers at the local model's address.", I18n.rev)
         : kind === "answer" ? I18n.tr("The model's answer was not a list AI Lists can read.", I18n.rev)
+        : kind === "library" ? I18n.tr("Chilpa could not read the library.", I18n.rev)
         : I18n.trArgs("The provider answered with an error ({}).", [failure.status || ""], I18n.rev)
     readonly property string detail: kind === "refusal" ? ""
         : kind === "key" ? I18n.tr("It may have been revoked or mistyped. Nothing was sent besides the check.", I18n.rev)
@@ -56,7 +57,7 @@ Rectangle {
             visible: card.kind === "refusal"
             width: body.width
             elide: Text.ElideRight
-            text: "“" + ((card.job.run || {}).prompt || "") + "”"
+            text: I18n.trArgs("“{}”", [(card.job.run || {}).prompt || ""], I18n.rev)
             color: Theme.color.textSecondary
             font.pixelSize: Type.row
         }

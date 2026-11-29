@@ -13,6 +13,8 @@ Column {
     id: working
     // The plugin's status: {phase, run, steps, rows, totals}.
     property var job: ({})
+    // The sources a request may come from: [{id, name}].
+    property var sources: []
     signal cancel()
 
     readonly property var run: job.run || ({})
@@ -20,7 +22,8 @@ Column {
     readonly property string model: run.answered_by || run.model || ""
 
     function where(from) {
-        return !from || from.kind === "library" ? I18n.tr("My library", I18n.rev) : from.kind === "any" ? I18n.tr("Any of my sources", I18n.rev) : (from.label || from.source || "")
+        return !from || from.kind === "library" ? I18n.tr("My library", I18n.rev) : from.kind === "any" ? I18n.tr("Any of my sources", I18n.rev)
+            : (sources.find(source => source.id === from.source) || { name: from.source || "" }).name
     }
     function heading(step) {
         if (step.kind === "ask") return I18n.trArgs("Asked {} for {}", [working.model, step.asked], I18n.rev)
@@ -44,7 +47,7 @@ Column {
     }
     function cost(step) {
         const seconds = (Number(step.ms) || 0) / 1000 // derived: milliseconds to seconds
-        const time = I18n.trArgs("{} s", [seconds.toFixed(1)], I18n.rev)
+        const time = I18n.trArgs("{} s", [seconds.toLocaleString(Qt.locale(), "f", 1)], I18n.rev)
         return step.in > 0 || step.out > 0 ? I18n.trArgs("{} tokens in · {} out · {}", [Number(step.in).toLocaleString(Qt.locale(), "f", 0), Number(step.out).toLocaleString(Qt.locale(), "f", 0), time], I18n.rev) : time
     }
 
@@ -65,7 +68,7 @@ Column {
             Text {
                 width: parent.width
                 elide: Text.ElideRight
-                text: "“" + (run.prompt || "") + "”"
+                text: I18n.trArgs("“{}”", [run.prompt || ""], I18n.rev)
                 color: Theme.color.textSecondary
                 font.pixelSize: Type.row
             }

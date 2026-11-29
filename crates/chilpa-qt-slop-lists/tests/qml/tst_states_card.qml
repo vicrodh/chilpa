@@ -18,15 +18,17 @@ TestCase {
 
     function test_every_failure_has_its_own_words() {
         const seen = {}
-        for (const kind of ["key", "limit", "credit", "network", "offline", "answer", "local_unreachable", "provider"]) {
+        for (const kind of ["key", "limit", "credit", "network", "offline", "answer", "local_unreachable", "library", "provider"]) {
             card.job = { phase: "error", run: { prompt: "x" }, error: { kind: kind, retry_after_s: 40, status: 500 } }
             const title = findChild(card, "slopStateTitle").text
             verify(title !== "", kind)
             verify(seen[title] === undefined, kind + " repeats " + seen[title])
             seen[title] = kind
         }
+        card.job = { phase: "error", error: { kind: "limit", retry_after_s: 1 } }
+        verify(findChild(card, "slopStateTitle").text.indexOf("1 second.") > 0, "one second, not one seconds")
         card.job = { phase: "error", error: { kind: "limit", retry_after_s: 40 } }
-        verify(findChild(card, "slopStateTitle").text.indexOf("40") > 0)
+        verify(findChild(card, "slopStateTitle").text.indexOf("40 seconds") > 0)
         verify(findChild(card, "slopRetry").visible)
         card.job = { phase: "error", error: { kind: "key" } }
         verify(findChild(card, "slopStateTitle").text.indexOf("Anthropic") === 0)

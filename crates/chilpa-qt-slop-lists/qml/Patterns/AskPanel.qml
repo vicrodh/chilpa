@@ -110,7 +110,7 @@ Column {
     Row {
         spacing: Metrics.gap8
         Text { text: I18n.tr("How many", I18n.rev); width: SlopTheme.counter; color: Theme.color.textSecondary; font.pixelSize: Type.row; anchors.verticalCenter: parent.verticalCenter }
-        IconButton { objectName: "slopLess"; tip: I18n.tr("Fewer", I18n.rev); glyph: Icons.minus; enabled: ask.count > ask.range[0]; onClicked: ask.step(-1) }
+        IconButton { objectName: "slopLess"; tip: I18n.tr("Lower the count", I18n.rev); glyph: Icons.minus; enabled: ask.count > ask.range[0]; onClicked: ask.step(-1) }
         Text {
             objectName: "slopCount"
             text: String(ask.count)
@@ -122,7 +122,7 @@ Column {
             font.features: { "tnum": 1 }
             anchors.verticalCenter: parent.verticalCenter
         }
-        IconButton { objectName: "slopMore"; tip: I18n.tr("More", I18n.rev); glyph: Icons.plus; enabled: ask.count < ask.range[1]; onClicked: ask.step(1) }
+        IconButton { objectName: "slopMore"; tip: I18n.tr("Raise the count", I18n.rev); glyph: Icons.plus; enabled: ask.count < ask.range[1]; onClicked: ask.step(1) }
         Text {
             text: (ask.mode === "songs" ? I18n.tr("songs", I18n.rev) : ask.mode === "albums" ? I18n.tr("albums", I18n.rev) : I18n.tr("tracks", I18n.rev))
                 + " · " + I18n.trArgs("{} to {}", [ask.range[0], ask.range[1]], I18n.rev)
@@ -135,7 +135,7 @@ Column {
     Row {
         width: ask.width
         spacing: Metrics.gap8
-        Text { id: fromLabel; text: I18n.tr("From", I18n.rev); width: SlopTheme.counter; color: Theme.color.textSecondary; font.pixelSize: Type.row; anchors.verticalCenter: parent.verticalCenter }
+        Text { id: fromLabel; text: I18n.tr("Where from", I18n.rev); width: SlopTheme.counter; color: Theme.color.textSecondary; font.pixelSize: Type.row; anchors.verticalCenter: parent.verticalCenter }
         Flow {
             width: ask.width - fromLabel.width - Metrics.gap8 // derived: what the label leaves
             spacing: Metrics.gap6

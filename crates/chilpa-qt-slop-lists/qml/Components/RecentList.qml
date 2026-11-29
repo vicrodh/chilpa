@@ -68,7 +68,7 @@ Column {
                     width: body.width
                     elide: Text.ElideRight
                     maximumLineCount: 1
-                    text: "“" + card.modelData.prompt + "”"
+                    text: I18n.trArgs("“{}”", [card.modelData.prompt], I18n.rev)
                     color: Theme.color.textSecondary
                     font.pixelSize: Type.small
                 }
