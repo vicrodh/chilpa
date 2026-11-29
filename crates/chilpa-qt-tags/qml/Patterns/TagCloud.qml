@@ -29,10 +29,17 @@ Item {
         return out
     }
 
-    TextMetrics { id: regular; font.pixelSize: TagsTheme.measure; font.weight: Type.medium }
-    TextMetrics { id: heavy; font.pixelSize: TagsTheme.measure; font.weight: Type.bold }
+    TextMetrics { id: regular }
+    TextMetrics { id: heavy }
 
     function measure() {
+        // Set here, not bound: a cloud born with its words measures them
+        // before its bindings run, and a word measured at the default size
+        // is laid out a fifth as wide as it is drawn.
+        regular.font.pixelSize = TagsTheme.measure
+        regular.font.weight = Type.medium
+        heavy.font.pixelSize = TagsTheme.measure
+        heavy.font.weight = Type.bold
         const next = {}
         for (const tag of tags) {
             const known = units[tag.id]

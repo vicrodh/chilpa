@@ -28,9 +28,12 @@ QtObject {
         const words = all_.map(tag => Object.assign({}, tag, { value: chosen.length === 0 ? tag.uses : (chosen.indexOf(tag.id) >= 0 ? 6 : tag.id === 3 ? 0 : 2), picked: chosen.indexOf(tag.id) >= 0 }))
         return JSON.stringify({ tags: words, count: chosen.length ? 6 : 0, ms: 360000, length: "6 min" })
     }
+    // What the last layout was asked with, measured widths included.
+    property var lastPack: []
     function pack(words, width, height) {
         const list = JSON.parse(words)
         asked.push("pack:" + list.length)
+        lastPack = list
         let x = 0
         const placed = list.map(word => {
             const box = { id: word.id, x: x, y: 0, width: 80, height: 20, size: word.picked ? 40 : 16, weight: word.picked ? 700 : 500, shown: true, faded: word.value <= 0 && !word.picked }
