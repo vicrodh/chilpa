@@ -368,9 +368,22 @@ impl Natives {
                 } else { json!({"error":"network_disabled"}) };
             }
         }
-        let greeting = client.call("initialize", params, GREETING).map_err(|e| PluginError::Crashed(e.to_string()))?;
+        // On Windows the plugin calls its companion through Chilpa, and its
+        // first calls come while it answers the greeting.
+        #[cfg(target_os = "windows")]
+        if let Some(owned) = desktop.take() { self.companions.lock().unwrap_or_else(|e| e.into_inner()).insert(manifest.id.clone(), owned); }
+        let greeting = match client.call("initialize", params, GREETING) {
+            Ok(greeting) => greeting,
+            Err(error) => {
+                #[cfg(target_os = "windows")]
+                self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(&manifest.id);
+                return Err(PluginError::Crashed(error.to_string()));
+            }
+        };
         if greeting.get("protocol").and_then(Value::as_u64) != Some(PROTOCOL as u64) {
             client.stop();
+            #[cfg(target_os = "windows")]
+            self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(&manifest.id);
             return Err(PluginError::Crashed(format!("it speaks another protocol than {PROTOCOL}")));
         }
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]

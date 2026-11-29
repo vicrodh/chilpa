@@ -87,6 +87,29 @@ impl Broker {
 
 pub(crate) fn dispatch(natives: &Arc<Natives>, owner: &str, input: Value) {
     let owner = owner.to_string();
+    // A plugin calls its desktop companion while it answers the greeting,
+    // before its channel is live: the call is made, and answered once it is.
+    #[cfg(target_os = "windows")]
+    if input["method"] == "desktop.request" && natives.client(&owner).is_none() {
+        let natives = natives.clone();
+        std::thread::spawn(move || {
+            let id = input["id"].clone();
+            if !id.is_string() { return; }
+            let reply = match crate::desktop_relay::forward(&natives, &owner, &input["params"]) {
+                Ok(value) => json!({"id":id,"result":value}),
+                Err(error) => json!({"id":id,"error":error}),
+            };
+            let until = std::time::Instant::now() + Duration::from_secs(20);
+            while std::time::Instant::now() < until {
+                if let Some(client) = natives.client(&owner) {
+                    client.notify("host.reply", reply);
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        });
+        return;
+    }
     let Some(client) = natives.client(&owner) else {
         return;
     };

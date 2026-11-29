@@ -8,10 +8,6 @@ pub struct Companion {
     input: Option<ChildStdin>,
     port: u16,
     key: String,
-    /// On Windows the helper and what it starts run in a job that ends with
-    /// Chilpa, so a browser it opened never outlives a Chilpa that crashed.
-    #[cfg(target_os = "windows")]
-    job: Option<std::os::windows::io::OwnedHandle>,
 }
 
 impl Companion {
@@ -22,14 +18,8 @@ impl Companion {
 impl Drop for Companion {
     fn drop(&mut self) {
         self.input.take();
-        // The job outlives the wait: once the helper has had its time to
-        // close its browser, whatever is left in the job ends with it.
-        #[cfg(target_os = "windows")]
-        let job = self.job.take();
         if let Some(mut child) = self.child.take() {
             std::thread::spawn(move || {
-                #[cfg(target_os = "windows")]
-                let _job = job;
                 let until = Instant::now() + Duration::from_secs(12);
                 while Instant::now() < until {
                     if child.try_wait().ok().flatten().is_some() { return; }
@@ -75,20 +65,9 @@ pub fn start(folder: &Path, entry: &str, data: &Path, cache: &Path) -> Result<(C
     #[cfg(target_os = "windows")]
     std::os::windows::process::CommandExt::creation_flags(&mut command, windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
     let mut child = command.spawn().map_err(|_| failure())?;
-    #[cfg(target_os = "windows")]
-    let job = match windows_job::holding(&child) {
-        Some(job) => Some(job),
-        None => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(failure());
-        }
-    };
     let stdout = child.stdout.take().ok_or_else(failure)?;
     let input = child.stdin.take();
-    let mut owned = Companion { child: Some(child), input, port: 0, key: String::new(),
-        #[cfg(target_os = "windows")]
-        job };
+    let mut owned = Companion { child: Some(child), input, port: 0, key: String::new() };
     let (sender, receiver) = mpsc::sync_channel(1);
     std::thread::spawn(move || {
         let mut line = String::new();
@@ -108,29 +87,6 @@ pub fn start(folder: &Path, entry: &str, data: &Path, cache: &Path) -> Result<(C
     // Startup never ran user work: reap immediately rather than retaining a reader.
     if let Some(mut child) = owned.child.take() { let _ = child.kill(); let _ = child.wait(); }
     Err(failure())
-}
-
-/// A job with no limit but its end: the helper starts a browser, which runs
-/// many processes of its own.
-#[cfg(target_os = "windows")]
-mod windows_job {
-    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
-    use windows_sys::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
-        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE};
-
-    pub(super) fn holding(child: &std::process::Child) -> Option<OwnedHandle> {
-        let raw = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
-        if raw.is_null() { return None; }
-        let job = unsafe { OwnedHandle::from_raw_handle(raw) };
-        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        let set = unsafe {
-            SetInformationJobObject(job.as_raw_handle(), JobObjectExtendedLimitInformation,
-                (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
-                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32)
-        };
-        (set != 0 && unsafe { AssignProcessToJobObject(job.as_raw_handle(), child.as_raw_handle()) } != 0).then_some(job)
-    }
 }
 
 fn host_access() -> bool {
