@@ -12,6 +12,7 @@ import "qrc:/qt/qml/app/chilpa/folders/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/folders/qml/Patterns"
 import "qrc:/qt/qml/app/chilpa/stats/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/tags/qml/Screens"
+import "qrc:/qt/qml/app/chilpa/slop/lists/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/devices/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/offline/qml/Screens"
@@ -70,6 +71,7 @@ PageTransition {
         case "search": return searchResults
         case "stats": return stats
         case "tags": return tags
+        case "slopLists": return slopLists
         case "listeningHistory": case "listeningRecap": case "listeningRanking": return listening
         case "source": return source
         case "sourceEntry": return medium ? mediaDetail : sourceEntry
@@ -107,6 +109,7 @@ PageTransition {
     Component { id: folderMetadata; FolderMetadataScreen { routeKey:host.routeKeyOf(parent) } }
     Component { id: stats; StatsScreen {} }
     Component { id: tags; TagsScreen {} }
+    Component { id: slopLists; SlopListsScreen {} }
     Component { id: listening; ListeningPage { page: parent?.pageRoute || ""; routeKey: host.routeKeyOf(parent) } }
     Component { id: source; SourceScreen { routeKey: host.routeKeyOf(parent) } }
     Component { id: mediaSource; MediaSourceScreen { routeKey: host.routeKeyOf(parent) } }

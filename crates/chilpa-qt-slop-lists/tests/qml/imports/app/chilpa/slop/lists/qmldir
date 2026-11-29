@@ -1,0 +1,2 @@
+module app.chilpa.slop.lists
+singleton SlopLists 1.0 SlopLists.qml

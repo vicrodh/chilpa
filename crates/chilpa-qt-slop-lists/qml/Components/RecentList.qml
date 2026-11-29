@@ -1,0 +1,97 @@
+import QtQuick
+import app.chilpa.kit
+import app.chilpa
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "../Theme"
+
+// The last requests, kept by the plugin on this computer: each with what
+// it asked, and the way back to it. Run again puts the request in the
+// panel; Open shows the list it made, without asking the model again.
+Column {
+    id: recent
+    // [{id, title, mode, count, from, prompt, created_at, outcome, playlist}]
+    property var entries: []
+    signal again(var entry)
+    signal open(string id)
+    signal forget(string id)
+
+    function kind(mode) {
+        return mode === "songs" ? I18n.tr("Songs", I18n.rev) : mode === "albums" ? I18n.tr("Albums", I18n.rev) : I18n.tr("Playlist", I18n.rev)
+    }
+    function outcome(entry) {
+        return entry.outcome === "saved" ? I18n.tr("Saved", I18n.rev) : entry.outcome === "stopped" ? I18n.tr("Stopped", I18n.rev)
+            : entry.outcome === "refused" ? I18n.tr("Not a list", I18n.rev) : I18n.tr("Kept", I18n.rev)
+    }
+
+    spacing: Metrics.gap8
+
+    Row {
+        spacing: Metrics.gap8
+        Text { id: heading; text: I18n.tr("Recent", I18n.rev); color: Theme.color.textPrimary; font.pixelSize: Type.body; font.weight: Type.heading }
+        Text { text: I18n.tr("Kept on this computer", I18n.rev); color: Theme.color.textTertiary; font.pixelSize: Type.small; anchors.baseline: heading.baseline }
+    }
+    Text {
+        objectName: "slopRecentEmpty"
+        visible: recent.entries.length === 0
+        width: recent.width
+        wrapMode: Text.WordWrap
+        text: I18n.tr("Your requests show up here.", I18n.rev)
+        color: Theme.color.textTertiary
+        font.pixelSize: Type.row
+    }
+    Repeater {
+        model: recent.entries
+        delegate: Rectangle {
+            id: card
+            required property var modelData
+            required property int index
+            objectName: "slopRecent" + index
+            width: recent.width
+            height: body.implicitHeight + Metrics.gap12 * 2 // derived: padding above and below
+            radius: Metrics.radiusCard
+            color: Theme.color.surfacePanel
+            border.color: Theme.color.strokeHairline
+            Column {
+                id: body
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.gap12 }
+                spacing: Metrics.gap4
+                Text {
+                    width: body.width
+                    elide: Text.ElideRight
+                    text: card.modelData.title || card.modelData.prompt
+                    color: Theme.color.textPrimary
+                    font.pixelSize: Type.row
+                    font.weight: Type.semibold
+                }
+                Text {
+                    width: body.width
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                    text: "“" + card.modelData.prompt + "”"
+                    color: Theme.color.textSecondary
+                    font.pixelSize: Type.small
+                }
+                Text {
+                    width: body.width
+                    elide: Text.ElideRight
+                    text: [recent.kind(card.modelData.mode), String(card.modelData.count), recent.outcome(card.modelData)].join(" · ")
+                    color: Theme.color.textTertiary
+                    font.pixelSize: Type.micro
+                }
+                Row {
+                    spacing: Metrics.gap4
+                    PillButton { objectName: "slopAgain" + card.index; kind: "ghost"; glyph: Icons.refresh; text: I18n.tr("Run again", I18n.rev); onClicked: recent.again(card.modelData) }
+                    PillButton {
+                        objectName: "slopOpen" + card.index
+                        kind: "ghost"
+                        visible: card.modelData.outcome === "saved" || card.modelData.outcome === "kept"
+                        text: I18n.tr("Open", I18n.rev)
+                        onClicked: recent.open(card.modelData.id)
+                    }
+                    IconButton { tip: I18n.tr("Forget", I18n.rev); glyph: Icons.x; size: Metrics.button24; onClicked: recent.forget(card.modelData.id) }
+                }
+            }
+        }
+    }
+}

@@ -16,6 +16,7 @@ use chilpa_qt_artwork as _;
 use chilpa_qt_about as _;
 use chilpa_qt_stats as _;
 use chilpa_qt_tags as _;
+use chilpa_qt_slop_lists as _;
 use chilpa_qt_link as _;
 use chilpa_qt_query as _;
 use chilpa_qt_devices as _;

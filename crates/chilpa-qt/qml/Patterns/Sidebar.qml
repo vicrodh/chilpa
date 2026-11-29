@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
+import app.chilpa.slop.lists
 import "qrc:/qt/qml/app/chilpa/discovery/qml/Components"
 import "qrc:/qt/qml/app/chilpa/controls/qml/Primitives" as Driving
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Components" as Lists
@@ -28,7 +29,7 @@ Rectangle {
     readonly property var sourceView: JSON.parse(Sources.snapshot || "{}")
     readonly property var panels: sourceView.panels || []
     readonly property var downloadPlugins: (sourceView.download_plugins || []).filter(plugin => plugin.access === "sidebar")
-    LibraryDestinations { id: destinations }
+    LibraryDestinations { id: destinations; extra: ({ slopLists: Sources.revision >= 0 && SlopLists.available() }) }
     readonly property var localPages: destinations.entries
 
     Component.onCompleted: refreshSources()
