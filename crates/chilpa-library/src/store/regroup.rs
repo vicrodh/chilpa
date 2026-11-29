@@ -76,8 +76,7 @@ impl Library {
                 group.artists.iter().next().cloned().unwrap_or_default()
             };
             for other in &rest {
-                super::ratings::merge_album_rating(&tx, *other, keep)?;
-                super::artwork::carry_album_artwork(&tx, *other, keep)?;
+                super::album_marks::carry(&tx, *other, keep)?;
                 // What another part knew that the one kept did not.
                 tx.execute(
                     "UPDATE albums SET
@@ -165,8 +164,7 @@ impl Library {
                 for track in tracks {
                     tx.execute("UPDATE tracks SET album_id = ?1 WHERE id = ?2", params![target, track])?;
                 }
-                super::ratings::merge_album_rating(&tx, album, target)?;
-                super::artwork::carry_album_artwork(&tx, album, target)?;
+                super::album_marks::carry(&tx, album, target)?;
                 made += 1;
             }
             tx.execute("DELETE FROM albums WHERE id = ?1", params![album])?;
@@ -277,5 +275,23 @@ mod tests {
         track(&lib, 10, 1, "/m/Queen/Greatest Hits/01.flac", "Queen");
         track(&lib, 11, 2, "/m/ABBA/Greatest Hits/01.flac", "ABBA");
         assert_eq!(lib.regroup_split_albums().unwrap(), 0);
+    }
+
+    #[test]
+    fn a_folded_record_keeps_the_heart_and_tags_of_its_parts() {
+        let lib = Library::in_memory().unwrap();
+        album(&lib, 1, "OP&ED", "ORANGE RANGE");
+        album(&lib, 2, "OP&ED", "YUI");
+        track(&lib, 10, 1, "/m/Bleach/OP&ED/CD1/01.flac", "ORANGE RANGE");
+        track(&lib, 11, 2, "/m/Bleach/OP&ED/CD1/02.flac", "YUI");
+        let night = lib.create_tag("Night", "mine").unwrap();
+        // The marks are on the part that is folded away.
+        lib.db.execute("INSERT INTO album_favorites (album_id, added_at) VALUES (2, 6)", []).unwrap();
+        lib.tag_albums(night, &[2], true, "hand").unwrap();
+        assert_eq!(lib.regroup_split_albums().unwrap(), 1);
+        let kept: i64 = lib.db.query_row("SELECT album_id FROM tracks WHERE id = 11", [], |r| r.get(0)).unwrap();
+        assert!(lib.favorites().unwrap().albums.contains(&kept), "the heart stays on the record");
+        let tagged: i64 = lib.db.query_row("SELECT count(*) FROM album_tags WHERE album_id = ?1", [kept], |r| r.get(0)).unwrap();
+        assert_eq!(tagged, 1, "and its tag");
     }
 }

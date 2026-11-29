@@ -170,3 +170,19 @@ fn bit_depth_and_sample_rate_refuse_what_is_not_a_number() {
         assert!(parse(query).is_err(), "{query}");
     }
 }
+
+#[test]
+fn a_tag_holds_the_tracks_that_carry_it_and_the_tracks_of_records_that_do() {
+    let lib = library();
+    let night = lib.create_tag("Night", "mine").unwrap();
+    let drive = lib.create_tag("Drive", "mine").unwrap();
+    lib.tag_albums(night, &[3], true, "hand").unwrap();
+    lib.tag_tracks(night, &[1], true, "hand").unwrap();
+    lib.tag_tracks(drive, &[1, 6], true, "hand").unwrap();
+    assert_eq!(found(&lib, "tag:night"), [1, 4, 5], "its own and its record's, any case");
+    assert_eq!(found(&lib, "tag:Night tag:Drive"), [1]);
+    assert_eq!(found(&lib, "tag:Night,Drive"), [1, 4, 5, 6]);
+    assert_eq!(found(&lib, "-tag:Night"), [2, 3, 6]);
+    assert_eq!(found(&lib, "tag:none"), [2, 3]);
+    assert_eq!(found(&lib, "tag:Night OR genre:Modal"), [1, 2, 4, 5]);
+}

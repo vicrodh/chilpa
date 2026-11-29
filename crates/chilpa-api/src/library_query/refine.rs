@@ -20,7 +20,7 @@ pub(crate) fn field(name: &str) -> Option<Field> {
         "composer" => Field::Composer, "artist" => Field::Artist, "album" => Field::Album,
         "title" => Field::Title, "words" => Field::Text, "rating" => Field::Rating,
         "added" => Field::Added, "plays" => Field::Plays, "type" => Field::Type,
-        "quality" => Field::Quality, "bits" => Field::Bits, "rate" => Field::Rate, _ => return None,
+        "quality" => Field::Quality, "bits" => Field::Bits, "rate" => Field::Rate, "tag" => Field::Tag, _ => return None,
     })
 }
 
@@ -101,7 +101,7 @@ fn row(node: &Node, id: String, nested: bool) -> Option<Value> {
             out["kind"] = json!("added"); out["n"] = json!(n); out["unit"] = json!(unit);
         }
         (_, Values::Missing) if !negated => { out["kind"] = json!("none"); }
-        (Field::Genre | Field::ExactGenre | Field::Artist | Field::Composer | Field::Label | Field::Year | Field::Album | Field::Rating | Field::Plays | Field::Type | Field::Quality | Field::Bits | Field::Rate, Values::Any(values)) => {
+        (Field::Genre | Field::ExactGenre | Field::Artist | Field::Composer | Field::Label | Field::Year | Field::Album | Field::Rating | Field::Plays | Field::Type | Field::Quality | Field::Bits | Field::Rate | Field::Tag, Values::Any(values)) => {
             out["kind"] = json!("list"); out["negated"] = json!(negated);
             out["values"] = if matches!(*f, Field::Plays | Field::Bits | Field::Rate) { json!(values.iter().map(|s| s.parse::<i64>()).collect::<Result<Vec<_>,_>>().ok()?) } else { json!(values) };
         }

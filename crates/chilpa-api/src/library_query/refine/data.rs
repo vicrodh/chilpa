@@ -39,7 +39,7 @@ fn effective(node: Option<Node>, known: &[(Field,Vec<String>)], genres: &[String
 
 impl Reader {
     fn refine_known(&self, index: &SourceIndex) -> Vec<(Field,Vec<String>)> {
-        let mut known = self.lib.query_vocabulary().unwrap_or_else(|_| [Field::Artist,Field::Composer,Field::Genre,Field::Label].into_iter().map(|f| (f,vec![])).collect());
+        let mut known = self.lib.query_vocabulary().unwrap_or_else(|_| [Field::Artist,Field::Composer,Field::Genre,Field::Label,Field::Tag].into_iter().map(|f| (f,vec![])).collect());
         for item in &index.items {
             known[0].1.extend(item.artists.iter().cloned()); known[1].1.extend(item.composers.iter().cloned());
             known[2].1.extend(item.genres.iter().cloned());

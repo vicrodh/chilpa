@@ -6,6 +6,7 @@ import app.chilpa.devices
 import app.chilpa.sources
 import app.chilpa.kit
 import app.chilpa.offline
+import app.chilpa.tags
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
@@ -34,6 +35,9 @@ CascadingMenu {
             entry.filled = entry.act === "play"
             return entry
         })
+        // Tags, one submenu after "Add to playlist" (the facade's, as Offline's rows are).
+        const tagged = JSON.parse(Tags.menu("tracks", model.chosenTrackIdsJson(row)))
+        if (tagged.length > 0) { tagged[0].glyph = Icons.tag; const at = entries.findIndex(e => e.act === "pick") + 1; entries = entries.slice(0, at).concat(tagged, entries.slice(at)) }
         // Offline happens here, in place: the rows show how it goes.
         const offline = JSON.parse(Offline.menu("tracks", model.chosenTrackIdsJson(row)))
         if (offline.length > 0) entries = entries.concat(entries.length > 0 ? [{separator:true}] : [], offline)
@@ -46,6 +50,11 @@ CascadingMenu {
         const act = entry.act
         if (act.startsWith("offline:")) {
             Offline.call(act.split(":")[1], "tracks", model.chosenTrackIdsJson(row))
+            return
+        }
+        if (act.startsWith("tags:")) {
+            Tags.call(act, "tracks", model.chosenTrackIdsJson(row))
+            if (entry.keepOpen) refreshBranch(JSON.parse(Tags.menu("tracks", model.chosenTrackIdsJson(row)))[0]?.children || [])
             return
         }
         if (act === "remove") {

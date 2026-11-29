@@ -188,7 +188,7 @@ fn leaf(word: &str, quoted: bool, at: usize) -> Result<Node, ParseError> {
     if rest.is_empty() { return Err(ParseError { at, what: chilpa_i18n::mark("a field needs a value") }); }
     if !quoted && rest.eq_ignore_ascii_case("none") && !matches!(field, Field::Type | Field::Quality) {
         return match field {
-            Field::Year | Field::Genre | Field::ExactGenre | Field::Label | Field::Composer => Ok(Node::Is(field, Values::Missing)),
+            Field::Year | Field::Genre | Field::ExactGenre | Field::Label | Field::Composer | Field::Tag => Ok(Node::Is(field, Values::Missing)),
             _ => Err(ParseError { at, what: chilpa_i18n::mark("that field is never empty") }),
         };
     }

@@ -10,7 +10,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 QtObject {
     // The fields in the order the panel offers them; no rating while
     // ratings are off.
-    readonly property var order: ["genre", "year", "artist", "composer", "label", "rating", "added", "album", "title", "plays", "type", "quality", "bits", "rate"]
+    readonly property var order: ["genre", "tag", "year", "artist", "composer", "label", "rating", "added", "album", "title", "plays", "type", "quality", "bits", "rate"]
         .filter(name => name !== "rating" || Prefs.ratings)
 
     // The columns as the bridge keeps their header texts, and those whose
@@ -25,6 +25,7 @@ QtObject {
     function field(name) {
         switch (name) {
         case "genre": return I18n.tr("Genre", I18n.rev)
+        case "tag": return I18n.tr("Tag", I18n.rev)
         case "year": return I18n.tr("Year", I18n.rev)
         case "artist": return I18n.tr("Artist", I18n.rev)
         case "composer": return I18n.tr("Composer", I18n.rev)
@@ -44,6 +45,7 @@ QtObject {
     function glyph(name) {
         switch (name) {
         case "genre": return Icons.tag
+        case "tag": return Icons.tag
         case "year": return Icons.calendar
         case "artist": return Icons.user
         case "composer": return Icons.feather
@@ -87,6 +89,7 @@ QtObject {
     function noneLabel(name) {
         switch (name) {
         case "genre": return I18n.tr("No genre", I18n.rev)
+        case "tag": return I18n.tr("No tag", I18n.rev)
         case "year": return I18n.tr("No year", I18n.rev)
         case "composer": return I18n.tr("No composer", I18n.rev)
         default: return I18n.tr("No label", I18n.rev)
@@ -127,7 +130,7 @@ QtObject {
     }
     // The operators a row can switch between, and the one it has
     // (`opsFor` and `opKey` in the handoff's source).
-    readonly property var noneFields: ["genre", "year", "composer", "label"]
+    readonly property var noneFields: ["genre", "tag", "year", "composer", "label"]
     function operators(row) {
         const many = (row.values || []).length > 1
         if (row.kind === "list" || row.kind === "none") {

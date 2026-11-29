@@ -31,6 +31,13 @@ fn leaf(field: Field, values: &Values, item: &SourceItem, stars: &Stars, now: i6
         (Field::Genre | Field::ExactGenre, Values::Missing) => folded.genres.is_empty(),
         (Field::Composer, Values::Missing) => folded.composers.is_empty(),
         (Field::Label, Values::Missing) => folded.label.is_empty(),
+        (Field::Tag, Values::Missing) => !stars.track_tags.contains_key(&item.track) && !stars.album_tags.contains_key(&item.album),
+        (Field::Tag, Values::Any(want)) => {
+            let none = Vec::new();
+            let own = stars.track_tags.get(&item.track).unwrap_or(&none);
+            let record = stars.album_tags.get(&item.album).unwrap_or(&none);
+            named(own, want) || named(record, want)
+        }
         (Field::Year, Values::Missing) => item.year.is_none(),
         (Field::Genre | Field::ExactGenre, Values::Any(want)) => named(&folded.genres, want),
         (Field::Composer, Values::Any(want)) => named(&folded.composers, want),

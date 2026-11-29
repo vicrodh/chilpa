@@ -14,6 +14,7 @@ import "qrc:/qt/qml/app/chilpa/discovery/qml/Patterns" as DiscoveryUi
 import "qrc:/qt/qml/app/chilpa/artwork/qml/Components"
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Components" as Lists
 import "qrc:/qt/qml/app/chilpa/offline/qml/Components" as OfflineParts
+import "qrc:/qt/qml/app/chilpa/tags/qml/Components" as TagParts
 
 // A record (design/06 Album): its header, the bar with discs and where the
 // information comes from, and its tracks with a header per disc.
@@ -119,6 +120,7 @@ Item {
 
         // The header's rule, which also says how the record made available offline goes.
         OfflineParts.OfflineLine { objectName: "albumOfflineLine"; width: parent.width; kind: "album"; selected: JSON.stringify([detail.selectedId]) }
+        TagParts.TagLine { objectName: "albumTagLine"; width: parent.width; albumId: detail.selectedId }
 
         Item {
             width: parent.width

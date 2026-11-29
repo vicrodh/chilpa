@@ -20,7 +20,7 @@ Item {
     signal fieldChosen(string field)
     signal closed()
 
-    readonly property bool isList: ["genre", "artist", "composer", "label"].indexOf(field) >= 0
+    readonly property bool isList: ["genre", "tag", "artist", "composer", "label"].indexOf(field) >= 0
     function find(kind, negated) { return rows.find(r => r.field === field && r.kind === kind && (negated === undefined || !!r.negated === negated)) || null }
     readonly property var included: (find("list", false) || { values: [] }).values
     readonly property var excluded: (find("list", true) || { values: [] }).values

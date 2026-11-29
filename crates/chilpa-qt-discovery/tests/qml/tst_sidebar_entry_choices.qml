@@ -16,21 +16,21 @@ TestCase {
 
     function init() {
         sent = ""
-        choices.value = "home,library,artists,albums,tracks,genres,composers,compositions,folders,openMedia,deviceSync"
+        choices.value = "home,library,artists,albums,tracks,genres,tags,composers,compositions,folders,openMedia,deviceSync"
     }
 
     function test_moving_an_entry_sends_the_whole_layout() {
         mouseClick(findChild(choices, "sidebarEntryDown-home"))
-        compare(sent, "library,home,artists,albums,tracks,genres,composers,compositions,folders,openMedia,deviceSync")
+        compare(sent, "library,home,artists,albums,tracks,genres,tags,composers,compositions,folders,openMedia,deviceSync")
     }
 
     function test_turning_one_off_sends_it_with_a_dash() {
         findChild(choices, "sidebarEntryToggle-composers").toggled(false)
-        compare(sent, "home,library,artists,albums,tracks,genres,-composers,compositions,folders,openMedia,deviceSync")
+        compare(sent, "home,library,artists,albums,tracks,genres,tags,-composers,compositions,folders,openMedia,deviceSync")
     }
 
     function test_the_last_entry_shown_cannot_be_turned_off() {
-        choices.value = "-home,-library,-artists,-albums,tracks,-genres,-composers,-compositions,-folders,-openMedia,-deviceSync"
+        choices.value = "-home,-library,-artists,-albums,tracks,-genres,-tags,-composers,-compositions,-folders,-openMedia,-deviceSync"
         compare(findChild(choices, "sidebarEntryToggle-tracks").enabled, false)
         verify(findChild(choices, "sidebarEntryToggle-tracks").opacity < 1)
         compare(findChild(choices, "sidebarEntryToggle-home").enabled, true)
@@ -38,7 +38,7 @@ TestCase {
 
     // Must match ENTRIES in crates/chilpa-api/src/sidebar_entries.rs.
     function test_the_ids_match_the_facade_entries() {
-        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,genres,composers,compositions,folders,openMedia,deviceSync")
+        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,genres,tags,composers,compositions,folders,openMedia,deviceSync")
     }
 
     function test_the_ends_cannot_move_past_the_edge() {

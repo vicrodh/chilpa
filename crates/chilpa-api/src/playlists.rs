@@ -520,7 +520,7 @@ impl Chilpa {
         if let Some(sent) = self.change_server_playlist(playlist_id, crate::servers::writing::Change::Remove { rows: rows.clone() }) {
             return if sent { rows.len() } else { 0 };
         }
-        if !self.playlist(playlist_id).is_some_and(|playlist| playlist.mixed) {
+        if !self.playlist(playlist_id).is_some_and(|playlist| playlist.mixed && playlist.writable) {
             return 0;
         }
         let removed = self.library().and_then(|lib| lib.remove_tracks_from_playlist(playlist_id, track_ids).ok()).unwrap_or(0);
@@ -553,7 +553,7 @@ impl Chilpa {
                 return sent;
             }
         }
-        if !self.playlist(playlist_id).is_some_and(|playlist| playlist.mixed) {
+        if !self.playlist(playlist_id).is_some_and(|playlist| playlist.mixed && playlist.writable) {
             return false;
         }
         self.library().is_some_and(|lib| lib.move_in_playlist(playlist_id, from, to).unwrap_or(false))
@@ -580,7 +580,7 @@ impl Chilpa {
         if let Some(sent) = self.change_server_playlist(playlist_id, crate::servers::writing::Change::Remove { rows: vec![position] }) {
             return sent;
         }
-        if !self.playlist(playlist_id).is_some_and(|playlist| playlist.mixed) {
+        if !self.playlist(playlist_id).is_some_and(|playlist| playlist.mixed && playlist.writable) {
             return false;
         }
         let removed = self.library().is_some_and(|lib| lib.remove_from_playlist(playlist_id, position).unwrap_or(false));

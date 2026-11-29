@@ -5,6 +5,7 @@ import app.chilpa.stats
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Theme"
 import "../../qml/Screens"
+import "../../qml/Patterns"
 
 // A ranking: the kind and the span its route says, its pages numbered from
 // the whole ranking, the size kept, another kind or span from the first
@@ -16,7 +17,7 @@ TestCase {
     width: 1200
     height: 900
 
-    Component { id: rankingOf; RankingScreen { width: 1200; height: 900 } }
+    Component { id: rankingOf; RankingPage { width: 1200; height: 900 } }
 
     function init() {
         Stats.asked.length = 0

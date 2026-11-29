@@ -58,6 +58,8 @@ pub enum Field {
     Bits,
     /// The track's sample rate, in hertz.
     Rate,
+    /// The listener's tags, the track's own and its record's.
+    Tag,
 }
 
 impl Field {
@@ -71,6 +73,7 @@ impl Field {
         ("words", Field::Words), ("genre=", Field::ExactGenre),
         ("bits", Field::Bits), ("bitdepth", Field::Bits), ("bd", Field::Bits),
         ("rate", Field::Rate), ("samplerate", Field::Rate), ("sr", Field::Rate),
+        ("tag", Field::Tag),
     ];
 
     /// The name a query is printed with.
@@ -81,7 +84,7 @@ impl Field {
             Field::Added => "added", Field::Text => "",
             Field::Words => "words", Field::ExactGenre => "genre=",
             Field::Plays => "plays", Field::Type => "type", Field::Quality => "quality",
-            Field::Bits => "bits", Field::Rate => "rate",
+            Field::Bits => "bits", Field::Rate => "rate", Field::Tag => "tag",
         }
     }
 }
@@ -174,6 +177,17 @@ fn set(field: Field, values: &Values, now: i64, args: &mut Args) -> String {
         (Field::Genre | Field::ExactGenre, Values::Missing) => "SELECT id FROM tracks WHERE id NOT IN (SELECT track_id FROM track_genres)".into(),
         (Field::Composer, Values::Missing) => "SELECT id FROM tracks WHERE id NOT IN (SELECT track_id FROM track_composers)".into(),
         (Field::Label, Values::Missing) => "SELECT id FROM tracks WHERE coalesce(label, '') = ''".into(),
+        (Field::Tag, Values::Missing) => "SELECT id FROM tracks WHERE id NOT IN (SELECT track_id FROM track_tags)
+             AND coalesce(album_id, 0) NOT IN (SELECT album_id FROM album_tags)".into(),
+        (Field::Tag, Values::Any(names)) => {
+            // A record's tag counts for its tracks: the set is the tracks
+            // that carry the tag and the tracks of the records that do.
+            for _ in 0..2 { args.extend(names.iter().map(|n| Box::new(n.clone()) as Box<dyn ToSql>)); }
+            let m = marks(names.len());
+            format!("SELECT tt.track_id FROM track_tags tt JOIN tags g ON g.id = tt.tag_id WHERE g.name COLLATE NOCASE IN ({m})
+                     UNION SELECT tr.id FROM album_tags atg JOIN tags g ON g.id = atg.tag_id
+                     JOIN tracks tr ON tr.album_id = atg.album_id WHERE g.name COLLATE NOCASE IN ({m})")
+        }
         (Field::Year, Values::Missing) => format!("{tracks} CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IS NULL"),
         (Field::Genre | Field::ExactGenre, Values::Any(names)) => {
             args.extend(names.iter().map(|n| Box::new(n.clone()) as Box<dyn ToSql>));

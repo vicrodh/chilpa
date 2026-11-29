@@ -1,0 +1,2 @@
+module app.chilpa.tags
+singleton Tags 1.0 Tags.qml

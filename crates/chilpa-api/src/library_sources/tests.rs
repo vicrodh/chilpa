@@ -273,7 +273,7 @@ fn a_record_keeps_its_stars_whether_or_not_its_tracks_were_read() {
 #[test]
 fn a_filter_reads_an_item_as_it_reads_a_track() {
     let (_, index) = fixture();
-    let stars = Stars { albums: [(-10, 4)].into_iter().collect(), tracks: Default::default() };
+    let stars = Stars { albums: [(-10, 4)].into_iter().collect(), ..Default::default() };
     let item = &index.items[0];
     let mut f = Filter::default();
     assert!(passes(item, &f, &stars));

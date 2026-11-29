@@ -22,6 +22,8 @@ QtObject {
     function serversJson() { return JSON.stringify(servers) }
     property var serverPlaylists: ({})
     function serverPlaylist(id, rev) { return JSON.stringify(serverPlaylists[id] || {}) }
+    property var tagLists: []
+    function followsTags(id, rev) { return tagLists.indexOf(id) >= 0 }
     property int serverRefreshes: 0
     function refreshServers() { serverRefreshes++ }
     // What exporting answers, and each playlist it was asked to write where.

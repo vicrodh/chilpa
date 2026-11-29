@@ -207,14 +207,19 @@ pub(crate) fn integrated_now(natives: &crate::natives::Natives) -> Vec<(String, 
 pub(crate) struct Stars {
     pub albums: std::collections::HashMap<i64, u8>,
     pub tracks: std::collections::HashMap<i64, u8>,
+    /// The listener's tags, folded, by catalog id: a record's count for its
+    /// tracks when a filter reads them.
+    pub album_tags: std::collections::HashMap<i64, Vec<String>>,
+    pub track_tags: std::collections::HashMap<i64, Vec<String>>,
 }
 
 impl Stars {
     pub(crate) fn read(lib: &chilpa_library::Library, index: &SourceIndex) -> Self {
-        let kept = lib.external_ratings().unwrap_or_default();
-        if kept.is_empty() { return Self::default(); }
-        let kept: std::collections::HashMap<(&str, &str, &str), u8> = kept.iter().map(|((source, kind, id), n)| ((source.as_str(), kind.as_str(), id.as_str()), *n)).collect();
         let mut stars = Self::default();
+        stars.read_tags(lib, index);
+        let kept = lib.external_ratings().unwrap_or_default();
+        if kept.is_empty() { return stars; }
+        let kept: std::collections::HashMap<(&str, &str, &str), u8> = kept.iter().map(|((source, kind, id), n)| ((source.as_str(), kind.as_str(), id.as_str()), *n)).collect();
         for item in &index.items {
             if item.track != 0 {
                 if let Some(n) = kept.get(&(item.plugin.as_str(), "track", item.identity.as_str())) { stars.tracks.insert(item.track, *n); }
@@ -224,6 +229,20 @@ impl Stars {
             }
         }
         stars
+    }
+
+    fn read_tags(&mut self, lib: &chilpa_library::Library, index: &SourceIndex) {
+        let tagged = lib.source_item_tags().unwrap_or_default();
+        if tagged.is_empty() { return; }
+        let folded = |names: &Vec<String>| names.iter().map(|name| name.to_lowercase()).collect::<Vec<_>>();
+        for item in &index.items {
+            if item.track != 0 {
+                if let Some(names) = tagged.get(&(item.plugin.clone(), "track".to_string(), item.identity.clone())) { self.track_tags.insert(item.track, folded(names)); }
+            }
+            if item.album != 0 && !self.album_tags.contains_key(&item.album) {
+                if let Some(names) = tagged.get(&(item.plugin.clone(), "album".to_string(), item.album_identity.clone())) { self.album_tags.insert(item.album, folded(names)); }
+            }
+        }
     }
 }
 
