@@ -169,6 +169,8 @@ fn handle(
     input: &Value,
 ) -> Result<Value, String> {
     match method {
+        #[cfg(target_os = "windows")]
+        "desktop.request" => crate::desktop_relay::forward(natives, owner, input),
         "sources.list" => {
             require(natives, owner, Capability::PluginsRead)?;
             Ok(json!({"sources":sources(natives)}))

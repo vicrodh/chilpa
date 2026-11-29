@@ -28,7 +28,7 @@ const RESTART_WAITS: [u64; 4] = [1, 2, 5, 30];
 #[derive(Default)]
 pub(crate) struct Natives {
     lifecycle: Mutex<()>,
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     companions: Mutex<HashMap<String, chilpa_bwrap::desktop::Companion>>,
     pub(crate) broker: crate::plugin_broker::Broker,
     personal_changed: Mutex<std::collections::HashSet<String>>,
@@ -85,7 +85,7 @@ impl Natives {
         let _guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
         let clients: Vec<_> = self.live.write().unwrap_or_else(|e| e.into_inner()).drain().map(|(_, client)| client).collect();
         for client in clients { client.stop(); }
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.companions.lock().unwrap_or_else(|e| e.into_inner()).clear();
         let plugins: Vec<_> = {
             let mut known = self.known.lock().unwrap_or_else(|e| e.into_inner());
@@ -131,6 +131,14 @@ impl Natives {
     pub(crate) fn domains(&self, id: &str) -> Vec<String> {
         self.known.lock().unwrap_or_else(|e| e.into_inner()).get(id)
             .map(|k| k.manifest.allowed_domains().into_iter().map(str::to_string).collect()).unwrap_or_default()
+    }
+
+    /// The loopback port and key of a plugin's running desktop companion,
+    /// which on Windows Chilpa calls for it.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn companion_endpoint(&self, id: &str) -> Option<(u16, String)> {
+        self.companions.lock().unwrap_or_else(|e| e.into_inner()).get(id)
+            .map(|companion| { let (port, key) = companion.endpoint(); (port, key.to_owned()) })
     }
 
     pub(crate) fn is_native(&self, id: &str) -> bool {
@@ -310,7 +318,7 @@ impl Natives {
     pub(crate) fn stop(&self, id: &str) {
         let _guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
         self.broker.revoke(id);
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         self.known.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         if let Some(client) = self.live.write().unwrap_or_else(|e| e.into_inner()).remove(id) { client.stop(); }
@@ -325,7 +333,7 @@ impl Natives {
         self.start_locked(manifest, folder)
     }
     fn start_locked(self: &Arc<Self>, manifest: &Manifest, folder: &Path) -> Result<Arc<NativeClient>, PluginError> {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(&manifest.id);
         // Said before any folder is made or any process spawned: first for
         // every process plugin, then for this one's program.
@@ -334,12 +342,11 @@ impl Natives {
         let network = process_network(chilpa_core::network::current().offline, manifest);
         let launched = launch(self, manifest, folder, network)?;
         let client = launched.client.clone();
-        // Only the desktop companion, on Linux and macOS, adds to it.
-        #[cfg_attr(target_os = "windows", allow(unused_mut))]
+        // Only the desktop companion adds to it.
         let mut params = greeting(&launched, network);
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         let mut desktop = None;
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         {
             if let Some(chilpa_plugin::Capability::DesktopCompanion { entry }) = manifest.capabilities.iter()
                 .find(|capability| matches!(capability, chilpa_plugin::Capability::DesktopCompanion { .. })) {
@@ -350,6 +357,10 @@ impl Natives {
                         &chilpa_dirs::cache().join("plugin-desktop").join(&manifest.id)) {
                         Ok((owned, reply)) => {
                             desktop = Some(owned);
+                            // Windows keeps an AppContainer off the loopback:
+                            // the plugin reaches its helper through Chilpa.
+                            #[cfg(target_os = "windows")]
+                            let reply = { let mut reply = reply; reply["relay"] = json!(true); reply };
                             reply
                         }
                         Err(problem) => problem,
@@ -362,7 +373,7 @@ impl Natives {
             client.stop();
             return Err(PluginError::Crashed(format!("it speaks another protocol than {PROTOCOL}")));
         }
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         if let Some(owned) = desktop { self.companions.lock().unwrap_or_else(|e| e.into_inner()).insert(manifest.id.clone(), owned); }
         let id = manifest.id.clone();
         // The channel is live before its generation is published: until then

@@ -18,6 +18,8 @@ mod approvals;
 mod browse;
 mod credits;
 mod desktop;
+#[cfg(target_os = "windows")]
+mod desktop_relay;
 mod discord;
 mod discogs_account;
 pub use discogs_account::DiscogsStatus;
