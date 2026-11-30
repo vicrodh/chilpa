@@ -12,6 +12,7 @@ QtObject {
     readonly property string award: "\ue04f"
     readonly property string blocks: "\ue4fa"
     readonly property string bookOpen: "\ue05f"
+    readonly property string botMessageSquare: "\ue5ce"
     readonly property string bug: "\ue20c"
     readonly property string cable: "\ue4e3"
     readonly property string chartColumn: "\ue2a3"

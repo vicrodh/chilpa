@@ -19,7 +19,7 @@ QtObject {
         { screen: "tracks", glyph: Icons.music, text: I18n.tr("Tracks", I18n.rev) },
         { screen: "genres", glyph: SourceGlyphs.genresTree, family: SourceGlyphs.font, text: I18n.tr("Genres", I18n.rev) },
         { screen: "tags", glyph: Icons.tag, text: I18n.tr("Tags", I18n.rev) },
-        { screen: "slopLists", glyph: Icons.soup, text: I18n.tr("AI Lists", I18n.rev), when: "slopLists" },
+        { screen: "slopLists", glyph: Lucide.botMessageSquare, family: Lucide.font, text: I18n.tr("AI Lists", I18n.rev), when: "slopLists" },
         { screen: "composers", glyph: SourceGlyphs.composers, family: SourceGlyphs.font, text: I18n.tr("Composers", I18n.rev) },
         { screen: "compositions", glyph: SourceGlyphs.compositions, family: SourceGlyphs.font, text: I18n.tr("Compositions", I18n.rev) },
         { screen: "folders", glyph: Icons.folder, text: I18n.tr("Folders", I18n.rev) },

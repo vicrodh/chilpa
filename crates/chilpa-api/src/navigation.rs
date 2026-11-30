@@ -351,7 +351,7 @@ impl crate::Chilpa {
             Screen::FolderMetadata => (self.t("Folder metadata"), "listDetails"),
             Screen::Stats => (self.t("Listening stats"), "chartBar"),
             Screen::Tags => (self.t("Tags"), "tag"),
-            Screen::SlopLists => (self.t("AI Lists"), "soup"),
+            Screen::SlopLists => (self.t("AI Lists"), "lucide:botMessageSquare"),
             Screen::ListeningHistory => (self.t("Listening history"), "history"),
             Screen::ListeningRecap => (self.t("Recap"), "calendar"),
             Screen::ListeningRanking => (match r.key.split('/').next().unwrap_or_default() {

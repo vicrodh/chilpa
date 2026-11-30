@@ -135,7 +135,6 @@ QtObject {
     readonly property string server2: "\uf07c"
     readonly property string serverBolt: "\uf320"
     readonly property string settings: "\ueb20"
-    readonly property string soup: "\uef2e"
     readonly property string square: "\ueb2c"
     readonly property string stack2: "\ueef7"
     readonly property string star: "\ueb2e"

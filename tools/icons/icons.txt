@@ -69,7 +69,6 @@ server
 server-2
 server-bolt
 settings
-soup
 square
 stack-2
 star
