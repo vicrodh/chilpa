@@ -11,7 +11,9 @@ QtObject {
         sources: [{ id: "com.test.cloud", name: "Cloud" }], folders: [], state: { phase: "idle" } })
     property var asked: []
     property var played: []
-    property bool on: true
+    // A plain profile has no AI Lists plugin: the sidebars of other
+    // screens' tests keep their usual rows.
+    property bool on: false
     function show(doc) { document = doc }
     function refresh() {}
     function command(action, payload) { asked.push({ action: action, payload: JSON.parse(payload) }) }
