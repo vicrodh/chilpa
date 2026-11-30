@@ -367,7 +367,8 @@ pub fn bus(id: &str) -> Option<String> {
 /// Only USB, where DACs that decode DoP live. The codec on the board and
 /// HDMI to a receiver take 24 bits at 176.4 kHz in exclusive mode just as
 /// well and play DoP as what it is to them, PCM: loud broadband noise. A
-/// Mac leaves its own speakers out the same way.
+/// Mac leaves its own speakers out the same way. Optical (S/PDIF) outputs
+/// stay out for now, though a DAC behind one may decode DoP; to revisit.
 pub fn carries_dop(bus: &str) -> bool {
     bus.eq_ignore_ascii_case("USB")
 }
