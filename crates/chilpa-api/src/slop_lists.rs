@@ -37,6 +37,9 @@ pub(crate) struct State {
     settling: bool,
     /// Recent changed with the last command: read the options again.
     stale_options: bool,
+    /// Rows taken out or moved that the plugin has not answered yet: until
+    /// it has, a status read keeps the rows as the screen already has them.
+    edits: u32,
 }
 type Reply = mpsc::Receiver<(String, Result<Value, String>)>;
 impl State {
@@ -53,15 +56,22 @@ impl State {
         // says nothing of where the request stands.
         self.settling = match method.as_str() {
             "slop.status" => false,
-            // Recent and the screen's own choices leave the request as it was.
-            "slop.options" | "slop.forget" | "slop.examples" => self.settling,
+            // Recent, the model and the screen's own choices leave the
+            // request as it was.
+            "slop.options" | "slop.forget" | "slop.examples" | "slop.model" => self.settling,
             _ => true,
         };
-        self.stale_options |= matches!(method.as_str(), "slop.create" | "slop.open" | "slop.forget" | "slop.start" | "slop.examples" | "slop.refine");
+        if matches!(method.as_str(), "slop.remove" | "slop.move") {
+            self.edits = self.edits.saturating_sub(1);
+        }
+        self.stale_options |= matches!(method.as_str(), "slop.create" | "slop.open" | "slop.forget" | "slop.start" | "slop.examples" | "slop.refine" | "slop.model");
         match result {
-            Ok(value) => match method.as_str() {
+            Ok(mut value) => match method.as_str() {
                 "slop.options" => self.options = value,
                 "slop.status" => {
+                    if self.edits > 0 {
+                        value["rows"] = self.snapshot["rows"].clone();
+                    }
                     if value["rows"] != self.snapshot["rows"] {
                         self.rows_rev = self.rows_rev.wrapping_add(1);
                     }
@@ -74,6 +84,24 @@ impl State {
     }
     /// The screen waits on the listener's command: queued, in flight, or
     /// answered without the status after it read. Its own poll is no wait.
+    /// A row taken out or moved shows at once, so a second quick click
+    /// names the row the listener sees, not the one the plugin still has
+    /// there. A row the screen does not have is left for the plugin to refuse.
+    fn edit_rows(&mut self, action: &str, input: &Value) {
+        self.edits += 1;
+        let Some(rows) = self.snapshot["rows"].as_array_mut() else { return };
+        let len = rows.len();
+        let at = |key: &str| input[key].as_u64().map(|n| n as usize).filter(|n| *n < len);
+        match (action, at("row"), at("to")) {
+            ("remove", Some(row), _) => { rows.remove(row); }
+            ("move", Some(row), Some(to)) if row != to => {
+                let moved = rows.remove(row);
+                rows.insert(to, moved);
+            }
+            _ => return,
+        }
+        self.rows_rev = self.rows_rev.wrapping_add(1);
+    }
     fn busy(&self) -> bool {
         !self.queued.is_empty() || self.settling || (self.pending.is_some() && !self.polling)
     }
@@ -86,7 +114,7 @@ impl Chilpa {
         self.slop_lists.receive();
         if self.slop_lists.pending.is_none() {
             if let Some((action, text)) = self.slop_lists.queued.pop_front() {
-                self.slop_lists_command(&action, &text);
+                self.slop_lists_send(&action, &text);
             }
         }
         let plugins = self.slop_list_plugins();
@@ -133,6 +161,15 @@ impl Chilpa {
         if matches!(action, "cancel" | "reset") {
             self.natives.broker.revoke(&self.slop_lists.selected);
         }
+        if matches!(action, "remove" | "move") {
+            let input: Value = serde_json::from_str(payload).unwrap_or_default();
+            self.slop_lists.edit_rows(action, &input);
+        }
+        self.slop_lists_send(action, payload);
+    }
+
+    /// Sends a command, or queues it behind the one in flight.
+    fn slop_lists_send(&mut self, action: &str, payload: &str) {
         if self.slop_lists.pending.is_some() {
             self.slop_lists.queued.push_back((action.into(), payload.into()));
             return;
@@ -153,6 +190,7 @@ impl Chilpa {
             "forget" => "slop.forget",
             "examples" => "slop.examples",
             "refine" => "slop.refine",
+            "model" => "slop.model",
             "cancel" => "slop.cancel",
             "reset" => "slop.reset",
             "create" => {
@@ -354,15 +392,39 @@ mod tests {
         assert_eq!(state.snapshot["phase"], "asking");
     }
     #[test]
-    fn forgetting_or_hiding_the_examples_does_not_hold_the_screen() {
-        for method in ["slop.forget", "slop.examples"] {
+    fn forgetting_hiding_the_examples_or_changing_the_model_does_not_hold_the_screen() {
+        for method in ["slop.forget", "slop.examples", "slop.model"] {
             let mut state = State::default();
             state.sent(reply(method, json!({})), false);
             assert!(state.busy(), "{method} in flight");
             state.receive();
             assert!(!state.busy(), "{method} answered");
-            assert!(state.stale_options, "Recent or the examples read again");
+            assert!(state.stale_options, "Recent, the examples or the model read again");
         }
+    }
+    #[test]
+    fn a_row_taken_out_or_moved_shows_at_once_and_an_older_status_does_not_bring_it_back() {
+        let titles = |state: &State| -> Vec<String> {
+            state.snapshot["rows"].as_array().unwrap().iter().map(|r| r["title"].as_str().unwrap().to_string()).collect()
+        };
+        let rows = |names: &[&str]| json!({"phase": "review", "rows": names.iter().map(|n| json!({"title": n})).collect::<Vec<_>>()});
+        let mut state = State { snapshot: rows(&["A", "B", "C"]), ..Default::default() };
+        state.edit_rows("remove", &json!({"row": 0}));
+        state.edit_rows("move", &json!({"row": 1, "to": 0}));
+        assert_eq!(titles(&state), ["C", "B"], "the second click names the rows on screen");
+        assert_eq!(state.rows_rev, 2, "the track list reads them again each time");
+        state.sent(reply("slop.status", rows(&["A", "B", "C"])), true);
+        state.receive();
+        assert_eq!(titles(&state), ["C", "B"], "a status read sent before the plugin took them");
+        for method in ["slop.remove", "slop.move"] {
+            state.sent(reply(method, json!({})), false);
+            state.receive();
+        }
+        state.sent(reply("slop.status", rows(&["C", "B"])), true);
+        state.receive();
+        assert_eq!((titles(&state), state.rows_rev, state.edits), (vec!["C".to_string(), "B".to_string()], 2, 0));
+        state.edit_rows("remove", &json!({"row": 9}));
+        assert_eq!((titles(&state).len(), state.rows_rev), (2, 2), "a row the screen does not have is the plugin's to refuse");
     }
     #[test]
     fn the_screens_own_poll_never_holds_it_busy() {

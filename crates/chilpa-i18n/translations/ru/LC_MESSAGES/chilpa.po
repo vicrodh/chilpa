@@ -256,6 +256,9 @@ msgstr "AI Lists обращается к выбранной вами модел�
 msgid "AI Lists only makes playlists and recommends songs or albums."
 msgstr "AI Lists только создаёт плейлисты и рекомендует песни или альбомы."
 
+msgid "AI Model:"
+msgstr "Модель ИИ:"
+
 msgid "AI-generated"
 msgstr "Создано ИИ"
 
@@ -1320,9 +1323,6 @@ msgstr ""
 
 msgid "Chaconne"
 msgstr "Чакона"
-
-msgid "Change"
-msgstr "Изменить"
 
 msgid "Change cover"
 msgstr "Изменить обложку"

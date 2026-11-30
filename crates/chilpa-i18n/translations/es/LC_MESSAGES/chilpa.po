@@ -256,6 +256,9 @@ msgstr "AI Lists le pregunta a un modelo que tú eliges, con tu propia llave, o 
 msgid "AI Lists only makes playlists and recommends songs or albums."
 msgstr "AI Lists solo arma playlists y recomienda canciones o álbumes."
 
+msgid "AI Model:"
+msgstr "Modelo de IA:"
+
 msgid "AI-generated"
 msgstr "Generado por IA"
 
@@ -1318,9 +1321,6 @@ msgstr "Techo"
 
 msgid "Chaconne"
 msgstr "Chacona"
-
-msgid "Change"
-msgstr "Cambiar"
 
 msgid "Change cover"
 msgstr "Cambiar carátula"

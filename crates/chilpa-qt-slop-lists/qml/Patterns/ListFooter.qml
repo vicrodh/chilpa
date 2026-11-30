@@ -50,7 +50,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
             }
             PillButton { kind: "ghost"; text: I18n.tr("Open the playlist", I18n.rev); visible: Number((footer.saved || {}).playlist) > 0; onClicked: Navigation.go("playlist", Number(footer.saved.playlist)) }
-            PillButton { objectName: "slopNew"; kind: "ghost"; text: I18n.tr("New request", I18n.rev); onClicked: footer.command("reset", {}) }
+            PillButton { objectName: "slopNew"; glyph: Lucide.botPlus; iconFamily: Lucide.font; text: I18n.tr("New request", I18n.rev); onClicked: footer.command("reset", {}) }
         }
 
         Flow {

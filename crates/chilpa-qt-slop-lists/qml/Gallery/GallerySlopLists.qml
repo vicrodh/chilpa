@@ -27,7 +27,7 @@ TitledFlow {
         { kind: "round", n: 1, asked: 176, found: 14, in: 2904, out: 3120, ms: 5100, done: false }
     ]
 
-    SlopHead { width: SlopTheme.column + SlopTheme.side; doc: ({ options: { connected: true, model: "claude-opus-5-5" }, error: "" }); back: true }
+    SlopHead { width: SlopTheme.column + SlopTheme.side; doc: ({ options: { connected: true, model: "claude-opus-5-5", models: ["claude-opus-5-5", "claude-sonnet-5-5"] }, error: "" }); choosing: true; back: true }
     AskPanel { width: SlopTheme.column; options: gallery.options; sources: [{ id: "a", name: "Cloud" }] }
     RecentList { width: SlopTheme.side; sources: [{ id: "a", name: "Cloud" }]; entries: [{ id: "1", title: "80s Metal Hits", mode: "playlist", count: 100, from: { kind: "sources", sources: ["a"], library: true }, prompt: "The 100 metal hits of the 80s", outcome: "saved", created_at: 1796003924 }] }
     WorkingPanel { width: SlopTheme.column; job: ({ phase: "replacing", run: gallery.run, steps: gallery.steps, rows: gallery.rows }) }

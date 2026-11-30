@@ -264,6 +264,9 @@ msgstr "AI Lists 會向你選擇的模型提出請求，使用你自己的金鑰
 msgid "AI Lists only makes playlists and recommends songs or albums."
 msgstr "AI Lists 只能建立播放清單，以及推薦歌曲或專輯。"
 
+msgid "AI Model:"
+msgstr "AI 模型："
+
 msgid "AI-generated"
 msgstr "AI 生成的"
 
@@ -1324,9 +1327,6 @@ msgstr ""
 
 msgid "Chaconne"
 msgstr "夏康舞曲"
-
-msgid "Change"
-msgstr "變更"
 
 msgid "Change cover"
 msgstr "變更封面"

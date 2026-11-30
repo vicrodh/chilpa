@@ -13,6 +13,7 @@ QtObject {
     readonly property var starts: ({ playlist: 50, songs: 10, albums: 12 })
     readonly property int column: 760
     readonly property int side: 320
+    readonly property int modelSelect: 320
     readonly property int counter: 96
     readonly property int number: 36
     readonly property int origin: 150

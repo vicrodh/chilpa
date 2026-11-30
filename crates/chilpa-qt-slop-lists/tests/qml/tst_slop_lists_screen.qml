@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.slop.lists
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Screens"
 
 // The screen chooses its view from the plugin's document, and reads the
@@ -62,6 +63,40 @@ TestCase {
         compare(page.scrollView, findChild(page, "slopTrackList").rows, "page transitions keep the list's place")
         SlopLists.show(doc({ phase: "idle" }))
         verify(!findChild(page, "slopTrackList").visible)
+    }
+    function test_the_model_shows_always_and_changes_only_for_a_new_request() {
+        const models = { models: ["claude-opus-5-5", "claude-sonnet-5-5"] }
+        SlopLists.show(doc({ phase: "idle" }, models))
+        const pick = findChild(page, "slopModel")
+        verify(pick.visible && pick.enabled)
+        compare(pick.value, "claude-opus-5-5")
+        pick.picked("claude-sonnet-5-5")
+        compare(JSON.stringify(SlopLists.asked[0]), JSON.stringify({ action: "model", payload: { model: "claude-sonnet-5-5" } }))
+        pick.picked("claude-opus-5-5")
+        compare(SlopLists.asked.length, 1, "the model in use is no change")
+        SlopLists.show(doc({ phase: "asking", run: { mode: "playlist" } }, models))
+        verify(pick.visible && !pick.enabled, "not halfway through a request")
+        SlopLists.show(doc({ phase: "idle" }, { models: [] }))
+        verify(pick.visible && !pick.enabled, "one model in use and no list: nothing to choose")
+        compare(pick.value, "claude-opus-5-5")
+    }
+    function test_a_list_is_the_apps_track_list_with_rows_taken_out_from_their_end() {
+        SlopLists.show(doc({ phase: "review", run: { mode: "playlist" }, rows: [{ title: "A", source: "local", ref: "1" }] }))
+        const list = findChild(page, "slopTrackList")
+        verify(list.removable && list.reorderable)
+        SlopLists.show(doc({ phase: "review", run: { mode: "playlist" }, rows: [{ title: "A", source: "local", ref: "1" }] }, {}, true))
+        verify(list.removable && list.reorderable, "the columns stay put while the plugin answers")
+        SlopLists.show(doc({ phase: "idle" }))
+    }
+    function test_the_footer_stands_above_a_floating_player() {
+        SlopLists.show(doc({ phase: "review", run: { mode: "playlist" }, rows: [] }))
+        const kept = Metrics.playerSpace
+        Metrics.playerSpace = Metrics.playerHeightTall
+        tryVerify(() => page.mapFromItem(findChild(page, "slopFooter"), 0, findChild(page, "slopFooter").height).y <= page.height - Metrics.playerHeightTall - Metrics.playerBottom * 2)
+        Metrics.playerSpace = 0
+        tryVerify(() => Math.abs(page.mapFromItem(findChild(page, "slopFooter"), 0, findChild(page, "slopFooter").height).y - page.height) < 1, 2000, "a docked player has its own room")
+        Metrics.playerSpace = kept
+        SlopLists.show(doc({ phase: "idle" }))
     }
     function test_clearing_the_history_asks_first() {
         const entries = [{ id: "1", title: "T", mode: "playlist", count: 50, from: { kind: "any" }, prompt: "p", outcome: "kept", created_at: 1 }]

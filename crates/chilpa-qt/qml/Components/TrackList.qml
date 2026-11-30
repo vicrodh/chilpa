@@ -57,7 +57,8 @@ Item {
     // Playlist-only affordances. Multi-select is opt-in; custom order is the
     // only order that may be dragged or moved with arrows.
     property bool selectionMode: false
-    property bool reorderable: false
+    // Rows move with their arrows; a removable list takes one out from its end (the model's "remove").
+    property bool reorderable: false; property bool removable: false
     property bool groupActionsEnabled: true
 
     signal sortRequested(string order)
@@ -110,7 +111,7 @@ Item {
         showArt: list.showArt
         showPlays: list.showPlays
         showRating: list.showRating
-        reorder: list.reorderable && !list.selectionMode
+        reorder: list.reorderable && !list.selectionMode; removable: list.removable && !list.selectionMode
         rows: list.model ? list.model.count : 0
     }
 

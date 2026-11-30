@@ -57,7 +57,15 @@ Item {
             width: flick.width - Metrics.contentX * 2 // derived: padding on both sides
             spacing: Metrics.gap16
 
-            SlopHead { width: column.width; doc: page.doc; back: page.view === "picks"; backName: "slopPicksHome"; onReset: page.send("reset", {}) }
+            SlopHead {
+                width: column.width
+                doc: page.doc
+                choosing: page.view === "ask"
+                back: page.view === "picks"
+                backName: "slopPicksHome"
+                onReset: page.send("reset", {})
+                onModel: model => page.send("model", { model: model })
+            }
             Text {
                 width: column.width
                 wrapMode: Text.WordWrap
@@ -133,7 +141,9 @@ Item {
     }
 
     // The playlist under review, as every track list of the app: it plays
-    // from any row, and its menu takes a row out; rows move by dragging.
+    // from any row, and a row goes out from its end or its menu and moves by
+    // dragging. The facade shows each edit at once, so the columns stay put
+    // while the plugin answers.
     TrackListModel {
         id: tracks
         objectName: "slopTracks"
@@ -156,7 +166,8 @@ Item {
         header: tracks.count > 0
         model: tracks
         sortable: false
-        reorderable: !(page.doc.pending === true)
+        reorderable: true
+        removable: true
     }
     Column {
         id: reviewHead
@@ -171,8 +182,13 @@ Item {
 
     ListFooter {
         id: footer
+        objectName: "slopFooter"
         visible: page.view === "review" || page.view === "picks"
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        // Above a floating player, as tall as it stands, with its gap below
+        // and one between; a docked player has its own room already.
+        anchors.bottomMargin: Metrics.playerSpace > 0 ? Metrics.playerSpace + Metrics.playerBottom * 2 : 0 // derived: the bar, its gap below and the gap between
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: Motion.panel; easing.type: Easing.OutCubic } }
         job: page.job
         folder: page.doc.folder || ""
         busy: page.doc.pending === true

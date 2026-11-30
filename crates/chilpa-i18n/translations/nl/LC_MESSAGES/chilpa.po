@@ -256,6 +256,9 @@ msgstr "AI Lists raadpleegt een model dat je zelf kiest, met je eigen sleutel, o
 msgid "AI Lists only makes playlists and recommends songs or albums."
 msgstr "AI Lists maakt alleen afspeellijsten en beveelt nummers of albums aan."
 
+msgid "AI Model:"
+msgstr "AI-model:"
+
 msgid "AI-generated"
 msgstr "AI-gegenereerd"
 
@@ -1318,9 +1321,6 @@ msgstr ""
 
 msgid "Chaconne"
 msgstr "Chaconne"
-
-msgid "Change"
-msgstr "Wijzigen"
 
 msgid "Change cover"
 msgstr "Hoes wijzigen"

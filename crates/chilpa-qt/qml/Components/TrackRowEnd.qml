@@ -8,10 +8,11 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/offline/qml/Primitives"
 
 // What a track offers at its end, always in sight: the heart that makes it
-// a favorite and the button that opens its menu, with the track's offline
-// state around it. Each is its whole cell, as tall as the row, so the icon
-// does not have to be aimed at. It has no mouse handling of its own: the
-// list tells it which one the pointer is on and resolves the click.
+// a favorite, the button that takes it out of a list that allows it, and the
+// button that opens its menu, with the track's offline state around it. Each
+// is its whole cell, as tall as the row, so the icon does not have to be
+// aimed at. It has no mouse handling of its own: the list tells it which one
+// the pointer is on and resolves the click.
 Item {
     id: end
 
@@ -20,9 +21,11 @@ Item {
     property bool showFavorite: true
     property var columns: null
     property real favoriteWidth: showFavorite ? Metrics.rowAction : 0
+    property real removeWidth: 0
     property bool inViewport: true
     readonly property bool busy: inViewport && Ratings.pending("track", trackId, Ratings.rev)
-    // 1 the heart, 2 the menu button, 0 neither: the one under the pointer.
+    // 1 the heart, 2 the menu button, 3 taking the row out, 0 none: the one
+    // under the pointer.
     property int hovered: 0
 
     readonly property bool canMark: inViewport && Ratings.markable("track", trackId, Ratings.rev)
@@ -32,7 +35,7 @@ Item {
         if (!visible || y < 0 || y >= height)
             return 0
         if (x < 0 || x >= width) return 0
-        return x < favoriteWidth ? (showFavorite && canMark ? 1 : 0) : 2
+        return x < favoriteWidth ? (showFavorite && canMark ? 1 : 0) : x < favoriteWidth + removeWidth ? 3 : 2
     }
     function act() {
         if (hovered === 1 && !busy)
@@ -44,6 +47,7 @@ Item {
     }
     function said() {
         return hovered === 2 ? [I18n.tr("More", I18n.rev), Offline.tip(trackId, Offline.rev)].filter(text => text !== "").join("\n")
+            : hovered === 3 ? I18n.tr("Take out", I18n.rev)
             : favorite ? I18n.tr("Remove from favorites", I18n.rev) : I18n.tr("Add to favorites", I18n.rev)
     }
     function explain() { if (hovered === 0) TipState.hide(end); else TipState.show(said(), end) }
@@ -51,21 +55,22 @@ Item {
     readonly property string saying: hovered === 0 ? "" : said()
     onSayingChanged: if (TipState.target === end) explain()
 
-    width: favoriteWidth + Metrics.rowAction
+    width: favoriteWidth + removeWidth + Metrics.rowAction
     onHoveredChanged: explain()
     onVisibleChanged: if (visible && hovered !== 0) explain() // TipState let it go when it hid
     onFavoriteChanged: if (hovered === 1) explain()
 
     Repeater {
-        model: 2
+        model: end.removeWidth > 0 ? 3 : 2
 
         Item {
             id: cell
             required property int index
             readonly property bool heart: index === 0
+            readonly property bool remove: index === 2
             readonly property bool pointed: end.hovered === index + 1
 
-            x: heart ? 0 : end.favoriteWidth
+            x: heart ? 0 : remove ? end.favoriteWidth : end.favoriteWidth + end.removeWidth
             width: heart ? end.favoriteWidth : Metrics.rowAction
             height: end.height
             visible: !heart || end.showFavorite && end.canMark
@@ -81,7 +86,7 @@ Item {
             Icon {
                 visible: !cell.heart || !end.busy
                 anchors.centerIn: parent
-                glyph: !cell.heart ? Icons.dots : end.favorite ? Icons.heartFilled : Icons.heart
+                glyph: cell.remove ? Icons.x : !cell.heart ? Icons.dots : end.favorite ? Icons.heartFilled : Icons.heart
                 filled: cell.heart && end.favorite
                 size: Metrics.iconSm
                 color: cell.heart && end.favorite ? Theme.color.favorite
@@ -99,7 +104,7 @@ Item {
         id: offline
         objectName: "trackOfflineMark"
         readonly property string phase: end.inViewport ? Offline.state(end.trackId, Offline.rev) : ""
-        x: end.favoriteWidth + (Metrics.rowAction - width) / 2 // derived: centred on the menu's cell
+        x: end.favoriteWidth + end.removeWidth + (Metrics.rowAction - width) / 2 // derived: centred on the menu's cell
         anchors.verticalCenter: parent.verticalCenter
         active: end.inViewport ? phase !== "" : item !== null
         sourceComponent: OfflineMark { clock: Pulse; phase: offline.phase; fraction: end.inViewport ? Offline.fraction(end.trackId, Offline.rev) : -1; inViewport: end.inViewport && (!end.columns || end.columns.inView(end.x + offline.x, offline.width)) }

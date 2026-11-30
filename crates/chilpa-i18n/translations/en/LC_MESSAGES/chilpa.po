@@ -256,6 +256,9 @@ msgstr ""
 msgid "AI Lists only makes playlists and recommends songs or albums."
 msgstr ""
 
+msgid "AI Model:"
+msgstr ""
+
 msgid "AI-generated"
 msgstr "AI-generated"
 
@@ -1317,9 +1320,6 @@ msgid "Ceiling"
 msgstr ""
 
 msgid "Chaconne"
-msgstr ""
-
-msgid "Change"
 msgstr ""
 
 msgid "Change cover"

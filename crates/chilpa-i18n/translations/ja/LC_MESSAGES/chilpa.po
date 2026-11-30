@@ -256,6 +256,9 @@ msgstr "AI Lists は、あなたが選んだモデルに、ご自身のキーで
 msgid "AI Lists only makes playlists and recommends songs or albums."
 msgstr "AI Lists が作成できるのは、プレイリストと、曲やアルバムのおすすめだけです。"
 
+msgid "AI Model:"
+msgstr "AIモデル："
+
 msgid "AI-generated"
 msgstr "AI生成"
 
@@ -1316,9 +1319,6 @@ msgstr ""
 
 msgid "Chaconne"
 msgstr "シャコンヌ"
-
-msgid "Change"
-msgstr "変更"
 
 msgid "Change cover"
 msgstr "カバーを変更"
