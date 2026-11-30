@@ -45,7 +45,7 @@ def stage(deployed, staging, root, qt_version):
     shutil.copy2(root / "vendor/chilpa-plugin-api/LICENSE", licenses / "plugin-protocol-MIT.txt")
     for name in ("Inter-OFL.txt", "Qt-LGPL-3.0.txt", "Qt-GPL-3.0.txt"):
         shutil.copy2(root / "packaging/linux" / name, licenses / name)
-    (licenses / "Qt-source.txt").write_text(f"Qt runtime source and notices: https://code.qt.io/\nQt version: {qt_version}\n")
+    (licenses / "Qt-source.txt").write_text(f"Qt runtime source and notices: https://code.qt.io/\nQt version: {qt_version}\n", newline="\n")
 
 
 def build_msi(staging, root, version, output):
@@ -106,9 +106,10 @@ def main():
     manifest = dict(version=args.version, source_commit=commit, platform=f"windows-{arch}", qt_version=qt_version,
                     packaged_binary_sha256=binary, files=files, installer="msi-per-user", signing="none",
                     requires="Microsoft Visual C++ Redistributable x64 (checked by the installer)")
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    # LF on Windows too: sha256sum --check reads a CR as part of the name.
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", newline="\n")
     (args.output / f"SHA256SUMS-windows-{arch}").write_text(
-        "".join(f"{digest(path)}  {path.name}\n" for path in (msi, portable, manifest_path)))
+        "".join(f"{digest(path)}  {path.name}\n" for path in (msi, portable, manifest_path)), newline="\n")
     print(json.dumps(manifest, indent=2))
     print(f"I packaged {msi.name} and {portable.name}.")
 
