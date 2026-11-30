@@ -338,7 +338,12 @@ jobs:
       - name: Install Qt, NASM and WiX
         run: |
           python -m venv "$RUNNER_TEMP/qt-installer"
-          "$RUNNER_TEMP/qt-installer/Scripts/python" -m pip install aqtinstall==3.3.0
+          # From Qt 6.11 the Windows repository is split per compiler
+          # (qt6_6112/qt6_6112_msvc2022_64); aqtinstall 3.3.0 does not know it
+          # and the fix (miurahr/aqtinstall#959) is not released yet, so this
+          # is master pinned by commit. Back to a release once one has it.
+          "$RUNNER_TEMP/qt-installer/Scripts/python" -m pip install \
+            "aqtinstall @ git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
           "$RUNNER_TEMP/qt-installer/Scripts/python" -m aqt install-qt windows desktop "$QT_VERSION" win64_msvc2022_64 \
             -m qtshadertools --outputdir "$RUNNER_TEMP/Qt"
           qt="$(cygpath -w "$RUNNER_TEMP/Qt/$QT_VERSION/msvc2022_64")"
