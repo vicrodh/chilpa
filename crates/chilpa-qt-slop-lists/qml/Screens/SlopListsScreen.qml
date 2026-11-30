@@ -61,7 +61,8 @@ Item {
             SlopHead {
                 width: column.width
                 doc: page.doc
-                choosing: page.view === "ask"
+                // A request just sent is still "idle" until the plugin answers.
+                choosing: page.view === "ask" && page.doc.pending !== true
                 back: page.view === "picks"
                 backName: "slopPicksHome"
                 onReset: page.send("reset", {})
@@ -151,6 +152,16 @@ Item {
         kind: page.view === "review" ? "slopLists" : ""
         filterRev: page.doc.rows_rev || 0
         playingPath: Player.path
+    }
+    // A row taken out or moved acts through the list's model, not through
+    // this screen: when the rows change, the screen reads its document at
+    // once, and its timer follows the command from there.
+    function reread() { SlopLists.refresh() }
+    Connections {
+        target: tracks
+        function onRowsRemoved() { Qt.callLater(page.reread) }
+        function onRowsInserted() { Qt.callLater(page.reread) }
+        function onModelReset() { Qt.callLater(page.reread) }
     }
     TrackList {
         id: list

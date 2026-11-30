@@ -15,7 +15,8 @@ QtObject {
     // screens' tests keep their usual rows.
     property bool on: false
     function show(doc) { document = doc }
-    function refresh() {}
+    property int refreshed: 0
+    function refresh() { refreshed += 1 }
     function command(action, payload) { asked.push({ action: action, payload: JSON.parse(payload) }) }
     function available() { return on }
     function play(queueOnly) { played.push(queueOnly); return true }

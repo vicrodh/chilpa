@@ -81,6 +81,8 @@ TestCase {
         compare(JSON.stringify(SlopLists.asked[0]), JSON.stringify({ action: "model", payload: { model: "claude-sonnet-5-5" } }))
         pick.picked("claude-opus-5-5")
         compare(SlopLists.asked.length, 1, "the model in use is no change")
+        SlopLists.show(doc({ phase: "idle" }, models, true))
+        verify(pick.visible && !pick.enabled, "not while a request is being sent")
         SlopLists.show(doc({ phase: "asking", run: { mode: "playlist" } }, models))
         verify(pick.visible && !pick.enabled, "not halfway through a request")
         SlopLists.show(doc({ phase: "idle" }, { models: [] }))
@@ -93,6 +95,14 @@ TestCase {
         verify(list.removable && list.reorderable)
         SlopLists.show(doc({ phase: "review", run: { mode: "playlist" }, rows: [{ title: "A", source: "local", ref: "1" }] }, {}, true))
         verify(list.removable && list.reorderable, "the columns stay put while the plugin answers")
+        const tracks = findChild(page, "slopTracks")
+        tracks.clear()
+        tracks.append({ title: "A" })
+        tracks.append({ title: "B" })
+        wait(0)
+        const before = SlopLists.refreshed
+        tracks.remove(0)
+        tryVerify(() => SlopLists.refreshed > before, 1000, "a row taken out from the list is read by the screen at once")
         SlopLists.show(doc({ phase: "idle" }))
     }
     function test_the_footer_stands_above_a_floating_player() {
