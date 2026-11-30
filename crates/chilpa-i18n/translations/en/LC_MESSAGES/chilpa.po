@@ -3728,6 +3728,9 @@ msgstr ""
 msgid "Hide the console line"
 msgstr ""
 
+msgid "Hide the examples for good"
+msgstr "Hide the examples for good"
+
 msgid "Hide them"
 msgstr ""
 
@@ -4332,9 +4335,6 @@ msgid "Keep words literal and match a genre without expanding it"
 msgstr "Keep words literal and match a genre without expanding it"
 
 msgid "Keep {}"
-msgstr ""
-
-msgid "Kept"
 msgstr ""
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
@@ -5572,6 +5572,9 @@ msgstr ""
 
 msgid "Not reported"
 msgstr "Not reported"
+
+msgid "Not saved yet"
+msgstr "Not saved yet"
 
 msgid "Not specified"
 msgstr "Not specified"

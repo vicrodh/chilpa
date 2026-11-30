@@ -3728,6 +3728,9 @@ msgstr "Overgeslagen luisterbeurten verbergen"
 msgid "Hide the console line"
 msgstr "Consoleregel verbergen"
 
+msgid "Hide the examples for good"
+msgstr "Voorbeelden voorgoed verbergen"
+
 msgid "Hide them"
 msgstr "Verbergen"
 
@@ -4333,9 +4336,6 @@ msgstr "Woorden letterlijk lezen en een genre zonder uitbreiding zoeken"
 
 msgid "Keep {}"
 msgstr "{} behouden"
-
-msgid "Kept"
-msgstr "Niet opgeslagen"
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "Blijft in Chilpa tot je de eerste nummers toevoegt, en gaat dan naar {}"
@@ -5572,6 +5572,9 @@ msgstr "Niet gewaardeerd"
 
 msgid "Not reported"
 msgstr "Niet gemeld"
+
+msgid "Not saved yet"
+msgstr "Nog niet opgeslagen"
 
 msgid "Not specified"
 msgstr "Niet opgegeven"

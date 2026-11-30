@@ -22,8 +22,11 @@ Column {
     readonly property string model: run.answered_by || run.model || ""
 
     function where(from) {
-        return !from || from.kind === "library" ? I18n.tr("My library", I18n.rev) : from.kind === "any" ? I18n.tr("Any of my sources", I18n.rev)
-            : (sources.find(source => source.id === from.source) || { name: from.source || "" }).name
+        if (!from || from.kind === "library") return I18n.tr("My library", I18n.rev)
+        if (from.kind === "any") return I18n.tr("Any of my sources", I18n.rev)
+        const name = id => (sources.find(source => source.id === id) || { name: id }).name
+        const ids = from.kind === "sources" ? from.sources || [] : [from.source || ""]
+        return (from.library ? [I18n.tr("My library", I18n.rev)] : []).concat(ids.map(name)).join(", ")
     }
     function heading(step) {
         if (step.kind === "ask") return I18n.trArgs("Asked {} for {}", [working.model, step.asked], I18n.rev)

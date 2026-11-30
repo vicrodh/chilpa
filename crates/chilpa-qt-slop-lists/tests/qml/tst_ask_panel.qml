@@ -18,10 +18,12 @@ TestCase {
         id: ask
         width: 760
         options: ({ provider_name: "Anthropic", modes: { playlist: [10, 200], songs: [5, 30], albums: [3, 24] } })
-        sources: [{ id: "com.test.cloud", name: "Cloud" }]
+        sources: [{ id: "com.test.cloud", name: "Cloud" }, { id: "com.test.disc", name: "Disc" }]
         onStart: request => test.sent = request
+        onHideExamples: test.hidden += 1
     }
-    function init() { sent = null; ask.choose("playlist"); ask.from = "library"; ask.onlyNew = false; ask.prompt = "" }
+    property int hidden: 0
+    function init() { sent = null; hidden = 0; ask.choose("playlist"); ask.picked = ["library"]; ask.onlyNew = false; ask.prompt = "" }
     function press(name, times) { for (let i = 0; i < times; ++i) findChild(ask, name).clicked() }
 
     function test_each_mode_keeps_its_bounds() {
@@ -55,6 +57,7 @@ TestCase {
         ask.choose("songs")
         press("slopMore", 1)
         findChild(ask, "slopFrom_com.test.cloud").clicked()
+        findChild(ask, "slopFrom_library").clicked()
         findChild(ask, "slopOnlyNew").toggled(true)
         findChild(ask, "slopStart").clicked()
         compare(JSON.stringify(sent), JSON.stringify({ mode: "songs", count: 15, from: { kind: "source", source: "com.test.cloud" }, only_new: true,
@@ -71,7 +74,34 @@ TestCase {
         ask.fill({ mode: "albums", count: 999, from: { kind: "any" }, prompt: "Like Blackwater Park" })
         compare(ask.mode, "albums")
         compare(ask.count, 24, "a count past the bounds comes back inside them")
-        compare(ask.from, "any")
+        compare(JSON.stringify(ask.picked), JSON.stringify(["any"]))
         compare(ask.prompt, "Like Blackwater Park")
+        ask.fill({ mode: "playlist", count: 50, from: { kind: "sources", sources: ["com.test.cloud", "com.test.disc"], library: true }, only_new: true, prompt: "x" })
+        compare(JSON.stringify(ask.payload().from), JSON.stringify({ kind: "sources", sources: ["com.test.cloud", "com.test.disc"], library: true }))
+        compare(ask.payload().only_new, true)
+    }
+    function test_where_from_takes_several_and_any_stands_alone() {
+        ask.prompt = "x"
+        findChild(ask, "slopFrom_com.test.cloud").clicked()
+        findChild(ask, "slopFrom_com.test.disc").clicked()
+        verify(findChild(ask, "slopFrom_library").active && findChild(ask, "slopFrom_com.test.disc").active)
+        compare(JSON.stringify(ask.payload().from), JSON.stringify({ kind: "sources", sources: ["com.test.cloud", "com.test.disc"], library: true }))
+        findChild(ask, "slopFrom_library").clicked()
+        compare(JSON.stringify(ask.payload().from), JSON.stringify({ kind: "sources", sources: ["com.test.cloud", "com.test.disc"], library: false }))
+        findChild(ask, "slopFrom_any").clicked()
+        compare(JSON.stringify(ask.picked), JSON.stringify(["any"]), "Any of my sources is all of them")
+        findChild(ask, "slopFrom_com.test.disc").clicked()
+        compare(JSON.stringify(ask.payload().from), JSON.stringify({ kind: "source", source: "com.test.disc" }))
+        findChild(ask, "slopFrom_com.test.disc").clicked()
+        compare(JSON.stringify(ask.picked), JSON.stringify(["com.test.disc"]), "the last one picked stays")
+    }
+    function test_the_examples_hide_with_their_close_button() {
+        verify(findChild(ask, "slopExamples").visible)
+        findChild(ask, "slopHideExamples").clicked()
+        compare(hidden, 1)
+        ask.options = Object.assign({}, ask.options, { examples: false })
+        verify(!findChild(ask, "slopExamples").visible)
+        verify(findChild(ask, "slopChars").visible, "the counter stays")
+        ask.options = Object.assign({}, ask.options, { examples: true })
     }
 }

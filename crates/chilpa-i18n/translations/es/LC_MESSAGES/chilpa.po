@@ -3728,6 +3728,9 @@ msgstr "Ocultar escuchas saltadas"
 msgid "Hide the console line"
 msgstr "Ocultar la línea de consola"
 
+msgid "Hide the examples for good"
+msgstr "Ocultar los ejemplos para siempre"
+
 msgid "Hide them"
 msgstr "Ocultarlas"
 
@@ -4333,9 +4336,6 @@ msgstr "Leer las palabras literalmente y buscar el género sin ampliarlo"
 
 msgid "Keep {}"
 msgstr "Quedarme con {}"
-
-msgid "Kept"
-msgstr "Sin guardar"
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "Se guarda en Chilpa hasta que agregues sus primeras pistas; luego se envía a {}"
@@ -5572,6 +5572,9 @@ msgstr "Sin calificar"
 
 msgid "Not reported"
 msgstr "No informado"
+
+msgid "Not saved yet"
+msgstr "Todavía sin guardar"
 
 msgid "Not specified"
 msgstr "Sin especificar"

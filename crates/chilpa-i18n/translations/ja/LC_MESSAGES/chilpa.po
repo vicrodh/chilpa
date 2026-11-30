@@ -3726,6 +3726,9 @@ msgstr "スキップした再生を隠す"
 msgid "Hide the console line"
 msgstr "コンソール行を隠す"
 
+msgid "Hide the examples for good"
+msgstr "例を今後表示しない"
+
 msgid "Hide them"
 msgstr "非表示"
 
@@ -4328,9 +4331,6 @@ msgstr "語句をそのまま読み、ジャンルを拡張せずに検索する
 
 msgid "Keep {}"
 msgstr "{}件のままにする"
-
-msgid "Kept"
-msgstr "未保存"
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "最初の曲を追加するまで Chilpa に保存され、その後 {} に送られます"
@@ -5567,6 +5567,9 @@ msgstr "未評価"
 
 msgid "Not reported"
 msgstr "報告なし"
+
+msgid "Not saved yet"
+msgstr "未保存"
 
 msgid "Not specified"
 msgstr "未指定"

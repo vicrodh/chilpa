@@ -3728,6 +3728,9 @@ msgstr "Übersprungene Wiedergaben ausblenden"
 msgid "Hide the console line"
 msgstr "Konsolenzeile ausblenden"
 
+msgid "Hide the examples for good"
+msgstr "Beispiele dauerhaft ausblenden"
+
 msgid "Hide them"
 msgstr "Ausblenden"
 
@@ -4333,9 +4336,6 @@ msgstr "Wörter wörtlich lesen und ein Genre ohne Erweiterung suchen"
 
 msgid "Keep {}"
 msgstr "Behalten: {}"
-
-msgid "Kept"
-msgstr "Nicht gespeichert"
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "Bleibt in Chilpa, bis du die ersten Titel hinzufügst, und geht dann an {}"
@@ -5572,6 +5572,9 @@ msgstr "Nicht bewertet"
 
 msgid "Not reported"
 msgstr "Nicht gemeldet"
+
+msgid "Not saved yet"
+msgstr "Noch nicht gespeichert"
 
 msgid "Not specified"
 msgstr "Nicht angegeben"

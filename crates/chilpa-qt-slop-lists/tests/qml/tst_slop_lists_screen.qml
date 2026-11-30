@@ -41,6 +41,34 @@ TestCase {
         SlopLists.show(doc({ phase: "idle" }, {}, true))
         verify(!page.working, "a command in flight is read by the pending flag, not as work")
     }
+    function test_a_list_always_has_a_way_back() {
+        for (const mode of ["playlist", "songs"]) {
+            SlopLists.asked = []
+            SlopLists.show(doc({ phase: "review", run: { mode: mode }, rows: [] }))
+            const home = findChild(page, "slopHome")
+            verify(home.visible, mode)
+            home.clicked()
+            compare(SlopLists.asked[0].action, "reset")
+        }
+        SlopLists.show(doc({ phase: "idle" }))
+        verify(!findChild(page, "slopHome").visible, "the start needs no way back")
+    }
+    function test_run_again_runs_the_same_request() {
+        const entry = { id: "1", title: "T", mode: "playlist", count: 50, from: { kind: "sources", sources: ["a", "b"], library: false }, only_new: true, prompt: "metal", outcome: "kept", created_at: 1 }
+        SlopLists.show(doc({ phase: "idle" }, { recent: [entry] }))
+        findChild(page, "slopAgain0").clicked()
+        compare(SlopLists.asked[0].action, "start")
+        compare(JSON.stringify(SlopLists.asked[0].payload), JSON.stringify({ mode: "playlist", count: 50, from: entry.from, only_new: true, prompt: "metal" }))
+    }
+    function test_a_recent_card_says_where_from_and_whether_it_was_saved() {
+        const entries = [{ id: "1", title: "T", mode: "playlist", count: 50, from: { kind: "any" }, prompt: "p", outcome: "kept", created_at: 1 },
+            { id: "2", title: "U", mode: "playlist", count: 20, from: { kind: "library" }, prompt: "q", outcome: "saved", playlist: "7", created_at: 1 }]
+        SlopLists.show(doc({ phase: "idle" }, { recent: entries }))
+        verify(findChild(page, "slopRecentWhere0").text.indexOf("Any of my sources") >= 0)
+        verify(findChild(page, "slopRecentState0").text.indexOf("Not saved yet") === 0)
+        verify(findChild(page, "slopRecentWhere1").text.indexOf("My library") >= 0)
+        verify(findChild(page, "slopRecentState1").text.indexOf("Saved") === 0)
+    }
     function test_a_retry_starts_the_same_request_again() {
         SlopLists.show(doc({ phase: "error", run: { mode: "songs", count: 10, from: { kind: "any" }, only_new: true, prompt: "trip hop" }, error: { kind: "network" } }))
         findChild(page, "slopRetry").clicked()

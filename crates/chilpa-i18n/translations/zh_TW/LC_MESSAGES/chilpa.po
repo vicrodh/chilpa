@@ -3734,6 +3734,9 @@ msgstr "隱藏已略過的聆聽"
 msgid "Hide the console line"
 msgstr "隱藏主控台指令列"
 
+msgid "Hide the examples for good"
+msgstr "不再顯示範例"
+
 msgid "Hide them"
 msgstr "隱藏"
 
@@ -4336,9 +4339,6 @@ msgstr "保持字面精確，不展開比對音樂類型"
 
 msgid "Keep {}"
 msgstr "保留 {} 首"
-
-msgid "Kept"
-msgstr "未儲存"
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "保留於 Chilpa 中，直到你加入第一首曲目後才會傳送至 {}"
@@ -5575,6 +5575,9 @@ msgstr "未評分"
 
 msgid "Not reported"
 msgstr "未回報"
+
+msgid "Not saved yet"
+msgstr "尚未儲存"
 
 msgid "Not specified"
 msgstr "未指定"

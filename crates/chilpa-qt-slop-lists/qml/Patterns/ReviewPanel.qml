@@ -6,9 +6,10 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 import "../Components"
 
-// The playlist before it exists: its name, every track with where it came
-// from, and what the model had in mind that is not here. Nothing is
-// written until Create; a list with a source's tracks saves as mixed.
+// The playlist before it exists: every track with where it came from, and
+// what the model had in mind that is not here. Nothing is written until
+// Create, which asks for the name and the description first; a list with a
+// source's tracks saves as mixed.
 Column {
     id: review
     // The plugin's status: {run, rows, missing, totals}.
@@ -39,13 +40,14 @@ Column {
         width: review.width
         spacing: Metrics.gap6
         Text { text: I18n.tr("Review the playlist", I18n.rev); color: Theme.color.textPrimary; font.pixelSize: Type.section; font.weight: Type.heading }
-        TextField {
-            id: name
-            objectName: "slopName"
-            width: Math.min(review.width, SlopTheme.column)
+        Text {
+            objectName: "slopTitle"
+            width: review.width
+            elide: Text.ElideRight
             text: review.run.title || ""
-            placeholder: I18n.tr("Name", I18n.rev)
-            onEditingFinished: if (text.trim() !== "" && text.trim() !== review.run.title) review.command("rename", { title: text.trim() })
+            color: Theme.color.textPrimary
+            font.pixelSize: Type.body
+            font.weight: Type.semibold
         }
         Text {
             width: review.width
@@ -169,8 +171,14 @@ Column {
                 glyph: Icons.plus
                 enabled: !review.busy && review.rows.length > 0
                 text: I18n.tr("Create playlist", I18n.rev)
-                onClicked: review.command("create", { target: review.target, title: name.text.trim() || review.run.title || "" })
+                onClicked: saving.ask(review.run.title || "", review.run.prompt || "")
             }
         }
+    }
+
+    SaveDialog {
+        id: saving
+        folder: review.folder
+        onAccepted: (title, description) => review.command("create", { target: review.target, title: title, description: description })
     }
 }

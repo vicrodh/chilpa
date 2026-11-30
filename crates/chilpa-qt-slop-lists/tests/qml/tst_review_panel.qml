@@ -4,8 +4,9 @@ import app.chilpa
 import app.chilpa.kit
 import "../../qml/Patterns"
 
-// The review: a list with a source's tracks saves as mixed, Create sends the
-// destination and the name, and rows move and go out by command.
+// The review: a list with a source's tracks saves as mixed, Create asks the
+// name and the description and sends them with the destination, and rows
+// move and go out by command.
 TestCase {
     id: test
     name: "ReviewPanel"
@@ -21,15 +22,36 @@ TestCase {
     readonly property var library: [{ title: "A", artist: "X", origin: "model", source: "local" }, { title: "B", artist: "Y", origin: "similar", source: "local" }]
     function init() { sent = []; review.mixed = false; review.tab = 0 }
 
+    function save() {
+        findChild(review, "slopCreate").clicked()
+        const dialog = findChild(review, "slopSaveDialog")
+        tryVerify(() => dialog.opened)
+        return dialog
+    }
     function test_a_list_of_library_tracks_saves_local_and_one_with_a_source_saves_mixed() {
         review.job = job(library)
         compare(review.target, "local")
-        findChild(review, "slopCreate").clicked()
-        compare(JSON.stringify(sent[0]), JSON.stringify({ action: "create", payload: { target: "local", title: "80s Metal Hits" } }))
+        let dialog = save()
+        compare(sent.length, 0, "nothing is written before the name and description are asked")
+        compare(findChild(dialog, "slopSaveName").text, "80s Metal Hits")
+        compare(findChild(dialog, "slopSaveDescription").text, "metal", "the request, to keep or change")
+        findChild(dialog, "slopSaveName").text = "Mine"
+        findChild(dialog, "slopSaveDescription").text = "For the road"
+        findChild(dialog, "slopSaveConfirm").clicked()
+        compare(JSON.stringify(sent[0]), JSON.stringify({ action: "create", payload: { target: "local", title: "Mine", description: "For the road" } }))
+        tryVerify(() => !dialog.visible)
         review.job = job(library.concat([{ title: "C", artist: "Z", origin: "plugin", source: "com.test.cloud", ref: "t:1" }]))
         compare(review.target, "mixed", "a source's track cannot go into a local playlist")
-        findChild(review, "slopCreate").clicked()
+        dialog = save()
+        findChild(dialog, "slopSaveConfirm").clicked()
         compare(sent[1].payload.target, "mixed")
+    }
+    function test_a_playlist_needs_a_name() {
+        review.job = job(library)
+        const dialog = save()
+        findChild(dialog, "slopSaveName").text = "  "
+        verify(!findChild(dialog, "slopSaveConfirm").enabled)
+        dialog.close()
     }
     function test_rows_move_and_go_out_by_command() {
         review.job = job(library)
@@ -46,13 +68,6 @@ TestCase {
             { title: "B", artist: "Y", origin: "model", source: "local", quality: { codec: "flac", bits: 24, rate: 96000 } }])
         compare(findChild(review, "slopRow0").format(review.rows[0].quality), "DSD128")
         compare(findChild(review, "slopRow1").format(review.rows[1].quality), "FLAC 24/96")
-    }
-    function test_a_new_name_is_sent_once_it_is_typed() {
-        review.job = job(library)
-        const name = findChild(review, "slopName")
-        name.text = "Mine"
-        name.editingFinished()
-        compare(JSON.stringify(sent[0]), JSON.stringify({ action: "rename", payload: { title: "Mine" } }))
     }
     function test_asking_again_shows_only_when_something_was_filled() {
         review.job = job([library[0]])

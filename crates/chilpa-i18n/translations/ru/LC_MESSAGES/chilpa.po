@@ -3730,6 +3730,9 @@ msgstr "Скрыть пропущенные прослушивания"
 msgid "Hide the console line"
 msgstr "Скрыть строку консоли"
 
+msgid "Hide the examples for good"
+msgstr "Больше не показывать примеры"
+
 msgid "Hide them"
 msgstr "Скрыть их"
 
@@ -4338,9 +4341,6 @@ msgstr "Искать слова буквально и жанр без расши
 
 msgid "Keep {}"
 msgstr "Оставить найденные: {}"
-
-msgid "Kept"
-msgstr "Не сохранено"
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "Хранится в Chilpa, пока вы не добавите первые треки, затем отправляется на {}"
@@ -5577,6 +5577,9 @@ msgstr "Без оценки"
 
 msgid "Not reported"
 msgstr "Нет данных"
+
+msgid "Not saved yet"
+msgstr "Ещё не сохранён"
 
 msgid "Not specified"
 msgstr "Не указано"

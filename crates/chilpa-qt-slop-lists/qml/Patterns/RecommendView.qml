@@ -4,6 +4,7 @@ import app.chilpa
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
+import "../Components"
 
 // Songs or albums the model recommends, each with why it fits and where it
 // is: in the library or on a source. Songs save as a playlist; both play
@@ -13,6 +14,7 @@ Column {
     // The plugin's status: {run, rows, missing, totals, saved}.
     property var job: ({})
     property bool busy: false
+    property string folder: ""
     property bool showMissing: false
     signal command(string action, var payload)
     signal play(bool queueOnly)
@@ -51,7 +53,7 @@ Column {
             glyph: Icons.plus
             enabled: !picks.busy && picks.rows.length > 0
             text: I18n.tr("Save as playlist", I18n.rev)
-            onClicked: picks.command("create", { target: picks.fromSources ? "mixed" : "local", title: picks.run.title || "" })
+            onClicked: saving.ask(picks.run.title || "", picks.run.prompt || "")
         }
         PillButton { objectName: "slopQueueAll"; glyph: Icons.playlistAdd; text: I18n.tr("Add all to queue", I18n.rev); enabled: picks.rows.length > 0; onClicked: picks.play(true) }
         PillButton { objectName: "slopPlayAll"; glyph: Icons.playerPlay; text: I18n.tr("Play all", I18n.rev); enabled: picks.rows.length > 0; onClicked: picks.play(false) }
@@ -121,5 +123,11 @@ Column {
             color: Theme.color.textTertiary
             font.pixelSize: Type.small
         }
+    }
+
+    SaveDialog {
+        id: saving
+        folder: picks.folder
+        onAccepted: (title, description) => picks.command("create", { target: picks.fromSources ? "mixed" : "local", title: title, description: description })
     }
 }

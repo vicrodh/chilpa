@@ -6,12 +6,15 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
 // The last requests, kept by the plugin on this computer: each with what
-// it asked, and the way back to it. Run again puts the request in the
-// panel; Open shows the list it made, without asking the model again.
+// it asked, where from, whether its list was saved, and the way back to
+// it. Run again asks the model again; Open shows the list it made,
+// without asking.
 Column {
     id: recent
     // [{id, title, mode, count, from, prompt, created_at, outcome, playlist}]
     property var entries: []
+    // The sources a request may come from: [{id, name}].
+    property var sources: []
     signal again(var entry)
     signal open(string id)
     signal forget(string id)
@@ -21,7 +24,20 @@ Column {
     }
     function outcome(entry) {
         return entry.outcome === "saved" ? I18n.tr("Saved", I18n.rev) : entry.outcome === "stopped" ? I18n.tr("Stopped", I18n.rev)
-            : entry.outcome === "refused" ? I18n.tr("Not a list", I18n.rev) : I18n.tr("Kept", I18n.rev)
+            : entry.outcome === "refused" ? I18n.tr("Not a list", I18n.rev) : entry.mode === "playlist" ? I18n.tr("Not saved yet", I18n.rev) : ""
+    }
+    function where(from) {
+        if (!from || from.kind === "library") return I18n.tr("My library", I18n.rev)
+        if (from.kind === "any") return I18n.tr("Any of my sources", I18n.rev)
+        const name = id => (sources.find(source => source.id === id) || { name: id }).name
+        const ids = from.kind === "sources" ? from.sources || [] : [from.source || ""]
+        return (from.library ? [I18n.tr("My library", I18n.rev)] : []).concat(ids.map(name)).join(", ")
+    }
+    function when(seconds) {
+        if (!(Number(seconds) > 0)) return ""
+        const date = new Date(Number(seconds) * 1000) // derived: seconds to milliseconds
+        const today = new Date().toDateString() === date.toDateString()
+        return today ? date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat) : date.toLocaleDateString(Qt.locale(), Locale.ShortFormat)
     }
 
     spacing: Metrics.gap8
@@ -75,9 +91,18 @@ Column {
                 Text {
                     width: body.width
                     elide: Text.ElideRight
-                    text: [recent.kind(card.modelData.mode), String(card.modelData.count), recent.outcome(card.modelData)].join(" · ")
-                    color: Theme.color.textTertiary
-                    font.pixelSize: Type.micro
+                    objectName: "slopRecentWhere" + card.index
+                    text: [recent.kind(card.modelData.mode), String(card.modelData.count), recent.where(card.modelData.from)].join(" · ")
+                    color: Theme.color.textSecondary
+                    font.pixelSize: Type.small
+                }
+                Text {
+                    objectName: "slopRecentState" + card.index
+                    width: body.width
+                    elide: Text.ElideRight
+                    text: [recent.outcome(card.modelData), recent.when(card.modelData.created_at)].filter(part => part !== "").join(" · ")
+                    color: card.modelData.outcome === "saved" ? Theme.color.statusPositive : Theme.color.textTertiary
+                    font.pixelSize: Type.small
                 }
                 Row {
                     spacing: Metrics.gap4

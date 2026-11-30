@@ -77,6 +77,14 @@ Flickable {
             color: Theme.color.statusNegative
             font.pixelSize: Type.row
         }
+        PillButton {
+            objectName: "slopHome"
+            visible: page.view === "review" || page.view === "picks"
+            kind: "ghost"
+            glyph: Icons.chevronLeft
+            text: I18n.tr("New request", I18n.rev)
+            onClicked: page.send("reset", {})
+        }
         Text {
             visible: page.view === "absent"
             width: column.width
@@ -99,11 +107,13 @@ Flickable {
                 sources: page.doc.sources || []
                 busy: page.doc.pending === true
                 onStart: request => page.send("start", request)
+                onHideExamples: page.send("examples", { show: false })
             }
             RecentList {
                 width: column.width > SlopTheme.column + SlopTheme.side ? SlopTheme.side : Math.min(column.width, SlopTheme.column) // derived: beside the panel when both fit
                 entries: page.options.recent || []
-                onAgain: entry => ask.fill(entry)
+                sources: page.doc.sources || []
+                onAgain: entry => { ask.fill(entry); page.send("start", ask.payload()) }
                 onOpen: id => page.send("open", { id: id })
                 onForget: id => page.send("forget", { id: id })
             }
@@ -137,6 +147,7 @@ Flickable {
             visible: page.view === "picks"
             width: Math.min(column.width, SlopTheme.column)
             job: page.job
+            folder: page.doc.folder || ""
             busy: page.doc.pending === true
             onCommand: (action, payload) => page.send(action, payload)
             onPlay: queueOnly => SlopLists.play(queueOnly)

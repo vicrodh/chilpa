@@ -28,7 +28,7 @@ TitledFlow {
     ]
 
     AskPanel { width: SlopTheme.column; options: gallery.options; sources: [{ id: "a", name: "Cloud" }] }
-    RecentList { width: SlopTheme.side; entries: [{ id: "1", title: "80s Metal Hits", mode: "playlist", count: 100, prompt: "The 100 metal hits of the 80s", outcome: "saved" }] }
+    RecentList { width: SlopTheme.side; sources: [{ id: "a", name: "Cloud" }]; entries: [{ id: "1", title: "80s Metal Hits", mode: "playlist", count: 100, from: { kind: "sources", sources: ["a"], library: true }, prompt: "The 100 metal hits of the 80s", outcome: "saved", created_at: 1796003924 }] }
     WorkingPanel { width: SlopTheme.column; job: ({ phase: "replacing", run: gallery.run, steps: gallery.steps, rows: gallery.rows }) }
     ShortCard { width: SlopTheme.column; gap: ({ have: 41, want: 100, options: [{ key: "fill", via: "model", tokens: 5700 }, { key: "plugins" }, { key: "keep" }, { key: "stop" }] }) }
     ReviewRow { width: SlopTheme.column; entry: gallery.rows[1]; place: 1; last: 2 }
@@ -37,4 +37,6 @@ TitledFlow {
     StatesCard { width: SlopTheme.column; job: ({ phase: "refused", run: gallery.run, refusal: { suggestion: "20 live songs" } }) }
     StatesCard { width: SlopTheme.column; provider: "Anthropic"; job: ({ phase: "error", run: gallery.run, error: { kind: "limit", retry_after_s: 40 } }) }
     ConnectSheet { width: SlopTheme.column; options: ({ connected: false }) }
+    PillButton { text: "Create playlist…"; onClicked: saveDialog.ask("80s Metal Hits", "The 100 metal hits of the 80s") }
+    SaveDialog { id: saveDialog; folder: "AI Lists" }
 }

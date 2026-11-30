@@ -17,16 +17,20 @@ Column {
     property bool busy: false
     property string mode: "playlist"
     property int count: SlopTheme.starts.playlist
-    // "library", "any" or a source's id.
-    property string from: "library"
+    // "any" alone, or the picked ones: "library" and the sources' ids.
+    property var picked: ["library"]
+    readonly property bool libraryOnly: picked.length === 1 && picked[0] === "library"
     property bool onlyNew: false
     property alias prompt: field.text
     signal start(var request)
+    // The listener knows the way: the examples go for good.
+    signal hideExamples()
 
     readonly property var modes: ["playlist", "songs", "albums"]
     readonly property var range: (options.modes || {})[mode] || SlopTheme.bounds[mode]
     readonly property string provider: options.provider_name || options.provider || ""
     readonly property string request: field.text.trim()
+    readonly property bool showExamples: options.examples !== false
     readonly property var examples: [
         I18n.tr("Make me a playlist of the 100 metal hits of the 80s", I18n.rev),
         I18n.tr("The 50 best pop songs of all time", I18n.rev),
@@ -38,16 +42,34 @@ Column {
         count = Math.max(range[0], Math.min(range[1], SlopTheme.starts[next]))
     }
     function step(by) { count = Math.max(range[0], Math.min(range[1], count + by * SlopTheme.steps[mode])) }
+    // Any of my sources stands alone; the library and each source add up,
+    // and the last one picked stays.
+    function pick(id) {
+        if (id === "any") { picked = ["any"]; return }
+        const rest = picked.filter(p => p !== "any")
+        const next = rest.indexOf(id) >= 0 ? rest.filter(p => p !== id) : rest.concat([id])
+        picked = next.length > 0 ? next : [id]
+    }
+    function where() {
+        if (picked[0] === "any") return { kind: "any" }
+        if (libraryOnly) return { kind: "library" }
+        const library = picked.indexOf("library") >= 0
+        const sources = picked.filter(p => p !== "library")
+        return sources.length === 1 && !library ? { kind: "source", source: sources[0] } : { kind: "sources", sources: sources, library: library }
+    }
     // Again what an earlier request asked, from Recent.
     function fill(entry) {
         choose(entry.mode || "playlist")
         count = Math.max(range[0], Math.min(range[1], Number(entry.count) || count))
-        from = !entry.from || entry.from.kind === "library" ? "library" : entry.from.kind === "any" ? "any" : (entry.from.source || "library")
+        const from = entry.from || {}
+        const ids = from.kind === "any" ? ["any"] : from.kind === "source" ? [from.source]
+            : from.kind === "sources" ? (from.library ? ["library"] : []).concat(from.sources || []) : ["library"]
+        picked = ids.filter(id => !!id).length > 0 ? ids.filter(id => !!id) : ["library"]
+        onlyNew = entry.only_new === true
         field.text = entry.prompt || ""
     }
     function payload() {
-        const where = from === "library" || from === "any" ? { kind: from } : { kind: "source", source: from }
-        return { mode: mode, count: count, from: where, only_new: from !== "library" && onlyNew, prompt: request }
+        return { mode: mode, count: count, from: where(), only_new: !libraryOnly && onlyNew, prompt: request }
     }
 
     spacing: Metrics.gap16
@@ -78,26 +100,35 @@ Column {
                 : ask.mode === "albums" ? I18n.tr("Albums like Blackwater Park, heavier and newer", I18n.rev)
                 : I18n.tr("A road trip through 70s Brazilian funk, no ballads", I18n.rev)
         }
-        Row {
+        Item {
             width: ask.width
-            spacing: Metrics.gap8
-            Text { id: tryLabel; text: I18n.tr("Try", I18n.rev); topPadding: Metrics.gap6; color: Theme.color.textTertiary; font.pixelSize: Type.small }
-            Flow {
-                width: ask.width - tryLabel.width - chars.width - Metrics.gap8 * 2 // derived: what the label and the counter leave
-                spacing: Metrics.gap6
-                Repeater {
-                    model: ask.examples
-                    delegate: Chip {
-                        required property string modelData
-                        required property int index
-                        objectName: "slopExample" + index
-                        text: modelData
-                        onClicked: field.text = modelData
+            height: Math.max(examples.visible ? examples.implicitHeight : 0, chars.implicitHeight)
+            Row {
+                id: examples
+                objectName: "slopExamples"
+                visible: ask.showExamples
+                width: parent.width - chars.width - Metrics.gap8 // derived: what the counter leaves
+                spacing: Metrics.gap8
+                Text { id: tryLabel; text: I18n.tr("Try", I18n.rev); topPadding: Metrics.gap6; color: Theme.color.textTertiary; font.pixelSize: Type.small }
+                Flow {
+                    width: examples.width - tryLabel.width - hide.width - Metrics.gap8 * 2 // derived: what the label and the close button leave
+                    spacing: Metrics.gap6
+                    Repeater {
+                        model: ask.examples
+                        delegate: Chip {
+                            required property string modelData
+                            required property int index
+                            objectName: "slopExample" + index
+                            text: modelData
+                            onClicked: field.text = modelData
+                        }
                     }
                 }
+                IconButton { id: hide; objectName: "slopHideExamples"; glyph: Icons.x; size: Metrics.button24; tip: I18n.tr("Hide the examples for good", I18n.rev); onClicked: ask.hideExamples() }
             }
             Text {
                 id: chars
+                anchors.right: parent.right
                 objectName: "slopChars"
                 text: I18n.trArgs("{} / {}", [field.text.length, SlopTheme.promptLimit], I18n.rev)
                 color: Theme.color.textTertiary
@@ -145,15 +176,15 @@ Column {
                     required property var modelData
                     objectName: "slopFrom_" + modelData.id
                     text: modelData.name
-                    active: ask.from === modelData.id
-                    onClicked: ask.from = modelData.id
+                    active: ask.picked.indexOf(modelData.id) >= 0
+                    onClicked: ask.pick(modelData.id)
                 }
             }
         }
     }
 
     Row {
-        visible: ask.from !== "library"
+        visible: !ask.libraryOnly
         spacing: Metrics.gap8
         Toggle { objectName: "slopOnlyNew"; checked: ask.onlyNew; onToggled: on => ask.onlyNew = on }
         Text { text: I18n.tr("Only what I don't have yet", I18n.rev); color: Theme.color.textPrimary; font.pixelSize: Type.row; anchors.verticalCenter: parent.verticalCenter }
@@ -164,7 +195,7 @@ Column {
         width: ask.width
         wrapMode: Text.WordWrap
         text: ask.options.local === true ? I18n.tr("The model runs on this computer: your request does not leave it.", I18n.rev)
-            : ask.from === "library" ? I18n.trArgs("{} receives your request. If your library falls short, you choose how to go on.", [ask.provider], I18n.rev)
+            : ask.libraryOnly ? I18n.trArgs("{} receives your request. If your library falls short, you choose how to go on.", [ask.provider], I18n.rev)
             : I18n.trArgs("{} receives your request and nothing from your library.", [ask.provider], I18n.rev)
         color: Theme.color.textSecondary
         font.pixelSize: Type.small
