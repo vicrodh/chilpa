@@ -42,6 +42,12 @@ TestCase {
         verify(page.working)
         SlopLists.show(doc({ phase: "idle" }, {}, true))
         verify(!page.working, "a command in flight is read by the pending flag, not as work")
+        const poll = findChild(page, "slopPoll")
+        verify(poll.running, "a command in flight is followed")
+        SlopLists.show(Object.assign(doc({ phase: "idle" }), { reading: true }))
+        verify(poll.running, "the options a command changed are read before it rests")
+        SlopLists.show(doc({ phase: "idle" }))
+        verify(!poll.running, "and then it rests")
     }
     function test_a_list_always_has_a_way_back_and_its_actions_fixed_below() {
         for (const [mode, name] of [["playlist", "slopHome"], ["songs", "slopPicksHome"]]) {

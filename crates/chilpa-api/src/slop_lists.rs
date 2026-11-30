@@ -37,6 +37,9 @@ pub(crate) struct State {
     settling: bool,
     /// Recent changed with the last command: read the options again.
     stale_options: bool,
+    /// That read is in flight: the screen keeps asking until it lands, or
+    /// a model chosen or a history cleared would show only after a visit.
+    reading: bool,
     /// Rows taken out or moved that the plugin has not answered yet: until
     /// it has, a status read keeps the rows as the screen already has them.
     edits: u32,
@@ -63,6 +66,9 @@ impl State {
         };
         if matches!(method.as_str(), "slop.remove" | "slop.move") {
             self.edits = self.edits.saturating_sub(1);
+        }
+        if method == "slop.options" {
+            self.reading = false;
         }
         self.stale_options |= matches!(method.as_str(), "slop.create" | "slop.open" | "slop.forget" | "slop.start" | "slop.examples" | "slop.refine" | "slop.model");
         match result {
@@ -102,6 +108,10 @@ impl State {
         }
         self.rows_rev = self.rows_rev.wrapping_add(1);
     }
+    /// Options a command changed are still to be read.
+    fn reading(&self) -> bool {
+        self.stale_options || self.reading
+    }
     fn busy(&self) -> bool {
         !self.queued.is_empty() || self.settling || (self.pending.is_some() && !self.polling)
     }
@@ -132,6 +142,7 @@ impl Chilpa {
         if !self.slop_lists.selected.is_empty() && self.slop_lists.pending.is_none() {
             if std::mem::take(&mut self.slop_lists.stale_options) {
                 self.slop_request("slop.options", json!({}), true);
+                self.slop_lists.reading = true;
             } else if self.slop_lists.last_poll.is_none_or(|t| t.elapsed() > Duration::from_millis(350)) {
                 self.slop_request("slop.status", json!({}), true);
             }
@@ -140,7 +151,7 @@ impl Chilpa {
         let state = &self.slop_lists;
         json!({"installed":!plugins.is_empty(),"plugin":state.selected,"name":self.natives.display_name(&state.selected),
             "options":state.options,"sources":crate::playlist_import::with_icons(crate::plugin_broker::sources(&self.natives), &Self::plugins_dir()),
-            "folders":folders,"folder":FOLDER,"state":state.snapshot,"error":state.error,"pending":state.busy(),"rows_rev":state.rows_rev}).to_string()
+            "folders":folders,"folder":FOLDER,"state":state.snapshot,"error":state.error,"pending":state.busy(),"reading":state.reading(),"rows_rev":state.rows_rev}).to_string()
     }
 
     /// Whether an approved AI Lists plugin runs. It reads the running set
@@ -425,6 +436,20 @@ mod tests {
         assert_eq!((titles(&state), state.rows_rev, state.edits), (vec!["C".to_string(), "B".to_string()], 2, 0));
         state.edit_rows("remove", &json!({"row": 9}));
         assert_eq!((titles(&state).len(), state.rows_rev), (2, 2), "a row the screen does not have is the plugin's to refuse");
+    }
+    #[test]
+    fn the_screen_keeps_reading_until_the_options_a_command_changed_are_in() {
+        let mut state = State::default();
+        state.sent(reply("slop.model", json!({})), false);
+        state.receive();
+        assert!(!state.busy() && state.reading(), "the buttons are free, the options are due");
+        state.stale_options = false;
+        state.reading = true;
+        state.sent(reply("slop.options", json!({"model": "large"})), true);
+        assert!(state.reading(), "the read is in flight");
+        state.receive();
+        assert!(!state.reading());
+        assert_eq!(state.options["model"], "large");
     }
     #[test]
     fn the_screens_own_poll_never_holds_it_busy() {

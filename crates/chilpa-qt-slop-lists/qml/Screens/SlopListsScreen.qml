@@ -36,9 +36,10 @@ Item {
     Component.onCompleted: SlopLists.refresh()
     onVisibleChanged: if (visible) SlopLists.refresh()
     Timer {
+        objectName: "slopPoll"
         interval: Motion.poll
         repeat: true
-        running: page.visible && (!page.loaded || page.doc.pending === true || page.working)
+        running: page.visible && (!page.loaded || page.doc.pending === true || page.doc.reading === true || page.working)
         onTriggered: SlopLists.refresh()
     }
 
