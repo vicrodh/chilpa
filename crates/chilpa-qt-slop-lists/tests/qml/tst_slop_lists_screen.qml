@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.slop.lists
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "../../qml/Theme"
 import "../../qml/Screens"
 
 // The screen chooses its view from the plugin's document, and reads the
@@ -128,10 +129,23 @@ TestCase {
         const entries = [{ id: "1", title: "T", mode: "playlist", count: 50, from: { kind: "any" }, prompt: "p", outcome: "kept", created_at: 1 },
             { id: "2", title: "U", mode: "playlist", count: 20, from: { kind: "library" }, prompt: "q", outcome: "saved", playlist: "7", created_at: 1 }]
         SlopLists.show(doc({ phase: "idle" }, { recent: entries }))
+        tryVerify(() => !!findChild(page, "slopRecentState1"), 1000, "the rows are laid out")
         verify(findChild(page, "slopRecentWhere0").text.indexOf("Any of my sources") >= 0)
         verify(findChild(page, "slopRecentState0").text.indexOf("Not saved yet") === 0)
         verify(findChild(page, "slopRecentWhere1").text.indexOf("My library") >= 0)
         verify(findChild(page, "slopRecentState1").text.indexOf("Playlist saved") === 0)
+    }
+    function test_a_long_recent_scrolls_in_its_own_panel() {
+        const entries = []
+        for (let i = 0; i < 12; ++i)
+            entries.push({ id: String(i), title: "List " + i, mode: "playlist", count: 50, from: { kind: "library" }, prompt: "p" + i, outcome: "kept", created_at: 1 })
+        SlopLists.show(doc({ phase: "idle" }, { recent: entries }))
+        const rows = findChild(page, "slopRecentRows")
+        tryVerify(() => rows.contentHeight > rows.height, 1000, "more rows than the panel shows")
+        verify(findChild(page, "slopRecentPanel").height < findChild(page, "slopRecent0").height * (SlopTheme.recentRows + 1), "the page does not grow with Recent")
+        rows.positionViewAtEnd()
+        tryVerify(() => !!findChild(page, "slopRecent11") && findChild(page, "slopRecent11").visible, 1000, "the last request is reached inside the panel")
+        SlopLists.show(doc({ phase: "idle" }))
     }
     function test_a_retry_starts_the_same_request_again() {
         SlopLists.show(doc({ phase: "error", run: { mode: "songs", count: 10, from: { kind: "any" }, only_new: true, prompt: "trip hop" }, error: { kind: "network" } }))

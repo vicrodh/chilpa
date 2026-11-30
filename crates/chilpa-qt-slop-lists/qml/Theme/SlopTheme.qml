@@ -23,6 +23,8 @@ QtObject {
     readonly property int stepMark: 18
     readonly property int cover: Metrics.artRecord
     readonly property int recentShown: 6
+    // How many requests Recent shows before it scrolls.
+    readonly property int recentRows: 6
     // Bytes of compact text a model reads per token, for the cost shown.
     readonly property int bytesPerToken: 3
     // DSD's rates are multiples of 44.1 kHz: 2.8224 MHz is DSD64.
