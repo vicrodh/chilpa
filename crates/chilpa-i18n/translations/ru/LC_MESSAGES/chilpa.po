@@ -466,9 +466,6 @@ msgstr ""
 msgid "After"
 msgstr ""
 
-msgid "After the replacement rounds. Nothing more is asked until you choose."
-msgstr "После раундов замен. Больше ничего не запрашивается, пока вы не выберете."
-
 msgid "Album"
 msgstr "Альбом"
 
@@ -873,6 +870,12 @@ msgstr "Запрошено у {}: {}"
 
 msgid "Asking Plex for a code…"
 msgstr "Запрашиваем код у Plex…"
+
+msgid "Asking for replacements, round {}"
+msgstr "Запрос замен, раунд {}"
+
+msgid "Asking {} for {}"
+msgstr "Запрос у {}: {}"
 
 msgid "Asks PipeWire or PulseAudio to let go of the card while Chilpa plays on it, and gives it back when Chilpa stops or pauses for long."
 msgstr "Просит PipeWire или PulseAudio освободить карту, пока на ней играет Chilpa, и возвращает её, когда Chilpa останавливается или надолго ставит воспроизведение на паузу."
@@ -1864,6 +1867,9 @@ msgstr "Очистить созданные изображения"
 msgid "Clear generated images?"
 msgstr "Очистить созданные изображения?"
 
+msgid "Clear history"
+msgstr "Очистить историю"
+
 msgid "Clear logs?"
 msgstr "Очистить журналы?"
 
@@ -1893,6 +1899,9 @@ msgstr "Очистить временные удалённые изображе�
 
 msgid "Clear the filter"
 msgstr "Убрать фильтр"
+
+msgid "Clear the history?"
+msgstr "Очистить историю?"
 
 msgid "Clear the selection"
 msgstr "Снять выделение"
@@ -3037,6 +3046,9 @@ msgstr "Каждые 12 часов"
 msgid "Every 24 hours"
 msgstr "Каждые 24 часа"
 
+msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
+msgstr "Все запросы из «Недавних» будут удалены вместе с их списками. Сохранённые плейлисты останутся."
+
 msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
 msgstr "Все треки играют через этот вывод, из какого бы источника они ни были, даже если меняется вывод системы по умолчанию. Если его отключить, Chilpa играет через вывод по умолчанию и сообщает об этом."
 
@@ -3316,6 +3328,15 @@ msgstr "Первая строка статуса. Поля: %title%, %artist%, %
 msgid "First track"
 msgstr "Первый трек"
 
+msgid "Fix the list"
+msgstr "Исправить список"
+
+msgid "Fixed the list"
+msgstr "Список исправлен"
+
+msgid "Fixing the list"
+msgstr "Исправление списка"
+
 msgid "Flat"
 msgstr "Плоский"
 
@@ -3369,9 +3390,6 @@ msgstr "Шрифт"
 
 msgid "For a long while"
 msgstr "Надолго"
-
-msgid "Forget"
-msgstr "Забыть"
 
 msgid "Forget a device"
 msgstr "Забыть устройство"
@@ -3442,14 +3460,8 @@ msgstr "Из меню настроек"
 msgid "From that year on"
 msgstr "С этого года и позже"
 
-msgid "From the model"
-msgstr "От модели"
-
 msgid "From this week"
 msgstr "За эту неделю"
-
-msgid "From your plugins"
-msgstr "Из ваших плагинов"
 
 msgid "From “{}” · {}"
 msgstr "По запросу «{}» · {}"
@@ -3960,9 +3972,6 @@ msgstr ""
 
 msgid "In progress"
 msgstr "В процессе"
-
-msgid "In the list"
-msgstr "В списке"
 
 msgid "In your library"
 msgstr "В вашей библиотеке"
@@ -4680,6 +4689,12 @@ msgstr "Поиск текста песни…"
 
 msgid "Looking for players…"
 msgstr ""
+
+msgid "Looking them up in your library"
+msgstr "Поиск в вашей библиотеке"
+
+msgid "Looking them up in your sources"
+msgstr "Поиск в ваших источниках"
 
 msgid "Looking up metadata is turned off in Settings."
 msgstr ""
@@ -5557,9 +5572,6 @@ msgstr "Нет в библиотеке"
 msgid "Not in the library: this is the folder as it is on disk."
 msgstr "Не в библиотеке: это папка такой, какой она лежит на диске."
 
-msgid "Not in your library"
-msgstr "Нет в вашей библиотеке"
-
 msgid "Not in your library or in your sources"
 msgstr "Нет ни в вашей библиотеке, ни в ваших источниках"
 
@@ -5571,6 +5583,9 @@ msgstr ""
 
 msgid "Not now"
 msgstr "Не сейчас"
+
+msgid "Not quite it? Tell the model what to change: no ballads, only women singers…"
+msgstr "Не совсем то? Скажите модели, что изменить: без баллад, только певицы…"
 
 msgid "Not rated"
 msgstr "Без оценки"
@@ -5805,6 +5820,9 @@ msgstr "Только при включённом эксклюзивном реж
 
 msgid "Only {} holds songs at this level."
 msgstr "На этом уровне песни есть только в {}."
+
+msgid "Only {} of {} found for this list."
+msgstr "Для этого списка найдено только {} из {}."
 
 msgid "Open"
 msgstr "Открыть"
@@ -6187,9 +6205,6 @@ msgstr "Выберите тему или оставьте «Системный»
 msgid "Pick at least one tag for the list."
 msgstr "Выберите хотя бы один тег для списка."
 
-msgid "Picked from your library"
-msgstr "Выбрано из библиотеки"
-
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "Выбирает каждую следующую песню близкой к предыдущей: общий жанр, близкий год, похожие темп и громкость, и никогда один и тот же исполнитель дважды подряд. Начинает работать после первого чтения библиотеки. Воспроизведение альбома или плейлиста сохраняет их порядок."
 
@@ -6240,6 +6255,9 @@ msgstr "Число воспроизведений"
 
 msgid "Play cursor track"
 msgstr "Воспроизвести трек под курсором"
+
+msgid "Play from here"
+msgstr "Воспроизвести отсюда"
 
 msgid "Play from the servers you run, and add sources and features with plugins from the official catalog or the third-party one."
 msgstr "Воспроизводите музыку с собственных серверов и добавляйте источники и функции плагинами из официального или стороннего каталога."
@@ -7138,9 +7156,6 @@ msgstr ""
 msgid "Replace with"
 msgstr "Заменить на"
 
-msgid "Replacement"
-msgstr "Замена"
-
 msgid "Replace…"
 msgstr "Заменить…"
 
@@ -7426,9 +7441,6 @@ msgstr "Сохранить в"
 msgid "Saved"
 msgstr "Сохранено"
 
-msgid "Saved as a playlist."
-msgstr "Сохранено как плейлист."
-
 msgid "Saved as “{}”"
 msgstr "Сохранено как «{}»"
 
@@ -7591,6 +7603,12 @@ msgstr ""
 msgid "Searched your plugins"
 msgstr "Поиск в ваших плагинах выполнен"
 
+msgid "Searched {} and the model picked from what they had"
+msgstr "Поиск в {} выполнен; модель выбрала из найденного"
+
+msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
+msgstr "Поиск в {} с раундами замен. Больше ничего не запрашивается, пока вы не выберете."
+
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "Поиск в MusicBrainz исполнителей {genre}…"
 
@@ -7602,6 +7620,12 @@ msgstr ""
 
 msgid "Searching this network…"
 msgstr "Ищем в этой сети…"
+
+msgid "Searching your plugins"
+msgstr "Поиск в ваших плагинах"
+
+msgid "Searching {}"
+msgstr "Поиск в {}"
 
 msgid "Searching…"
 msgstr "Поиск…"
@@ -7731,6 +7755,9 @@ msgstr "Отправлять в ListenBrainz"
 
 msgid "Sending the change to {}…"
 msgstr "Изменение отправляется на {}…"
+
+msgid "Sending your request to {}"
+msgstr "Отправка запроса в {}"
 
 msgid "Sep"
 msgstr "сент."
@@ -8115,9 +8142,6 @@ msgstr "Песни"
 
 msgid "Songs that sound like early Portishead"
 msgstr "Песни, похожие на ранних Portishead"
-
-msgid "Sounds alike"
-msgstr "Похожее звучание"
 
 msgid "Sounds like the tracks you gave it"
 msgstr "Звучит как треки, у которых он уже есть"
@@ -8824,14 +8848,20 @@ msgstr ""
 msgid "The metadata worker is not available."
 msgstr ""
 
+msgid "The model is picking from your library"
+msgstr "Модель выбирает из вашей библиотеки"
+
+msgid "The model only changes the list."
+msgstr "Модель меняет только список."
+
 msgid "The model picked from your library"
 msgstr "Модель выбрала из вашей библиотеки"
 
 msgid "The model runs on this computer: your request does not leave it."
 msgstr "Модель работает на этом компьютере: ваш запрос не покидает его."
 
-msgid "The model suggested these and you don't have them. They stay out of the playlist; the list is only so you know what it had in mind."
-msgstr "Эти треки предложила модель, но у вас их нет. В плейлист они не попадут; список нужен лишь затем, чтобы вы знали, что она имела в виду."
+msgid "The model suggested these and they were not found. They stay out of the playlist; the list is only so you know what it had in mind."
+msgstr "Модель предложила эти треки, но их не нашли. В плейлист они не входят; список лишь показывает, что она имела в виду."
 
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "Ответ модели — не список, который AI Lists может прочитать."
@@ -10381,6 +10411,9 @@ msgstr ""
 msgid "You can save up to 64 queries."
 msgstr "Можно сохранить до 64 запросов."
 
+msgid "You said: {}"
+msgstr "Вы сказали: {}"
+
 msgid "Your DAC"
 msgstr "Ваш DAC"
 
@@ -10407,9 +10440,6 @@ msgstr ""
 
 msgid "Your library"
 msgstr "Ваша библиотека"
-
-msgid "Your library is not enough for this list: {} of {}."
-msgstr "Вашей библиотеки недостаточно для этого списка: {} из {}."
 
 msgid "Your music"
 msgstr "Ваша музыка"
@@ -11926,6 +11956,9 @@ msgstr "записывать скачанные файлы в папку, кот
 msgid "write the address alone: no user, password or query in it"
 msgstr "укажите только адрес: без пользователя, пароля и запроса"
 
+msgid "your library"
+msgstr "вашей библиотеке"
+
 msgid "your sources"
 msgstr "ваши источники"
 
@@ -12391,6 +12424,12 @@ msgstr "{} с"
 msgid "{} saved · {} failed"
 msgstr ""
 
+msgid "{} search failed"
+msgid_plural "{} searches failed"
+msgstr[0] "{} поиск не удался"
+msgstr[1] "{} поиска не удались"
+msgstr[2] "{} поисков не удались"
+
 msgid "{} sel"
 msgstr "{} выбр."
 
@@ -12430,6 +12469,12 @@ msgstr[2] "{} звёзд"
 msgid "{} still loading · counts may grow"
 msgstr "{} ещё загружается · числа могут вырасти"
 
+msgid "{} suggestion is not in your library or sources"
+msgid_plural "{} suggestions are not in your library or sources"
+msgstr[0] "{} предложение нет ни в библиотеке, ни в источниках"
+msgstr[1] "{} предложения нет ни в библиотеке, ни в источниках"
+msgstr[2] "{} предложений нет ни в библиотеке, ни в источниках"
+
 msgid "{} suggestion was not found, so the model was asked for another."
 msgid_plural "{} suggestions were not found, so the model was asked for others."
 msgstr[0] "{} предложение не найдено, поэтому модель попросили предложить другое."
@@ -12438,6 +12483,9 @@ msgstr[2] "{} предложений не найдено, поэтому мод�
 
 msgid "{} tags read, {} not found here"
 msgstr "Прочитано тегов: {}, не найдено здесь: {}"
+
+msgid "{} taken out, {} brought in"
+msgstr "{} убрано, {} добавлено"
 
 msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "{} к копированию · {} к обновлению · {} к удалению · {} уже на месте"

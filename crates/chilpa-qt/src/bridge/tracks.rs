@@ -883,6 +883,13 @@ impl qobject::TrackListModel {
                 queue_keys = keys;
                 (Rows::Loaded(rows), None)
             }
+            // AI Lists' review: keyed like a queue, its rows act through the plugin.
+            "slopLists" => {
+                let (rows, keys) = app::with(|api| api.slop_lists_rows());
+                queue_keys = keys;
+                let ms = rows.iter().filter_map(|e| if let Entry::Track(t) = e { Some(t.duration_ms) } else { None }).sum();
+                (Rows::Loaded(rows), Some(ms))
+            }
             "queue" | "listenlist" | "history" => {
                 let query = self.rust().key.to_string();
                 let (entries, keys) = app::with(|api| if kind == "history" { api.listen_history(&query) } else { api.listen_rows(id as u64, &query, kind == "listenlist") });

@@ -5,6 +5,7 @@ import app.chilpa.slop.lists
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
+import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "../Theme"
 import "../Patterns"
 import "../Components"
@@ -12,9 +13,12 @@ import "../Components"
 // AI Lists: a playlist, songs or albums a model makes from the listener's
 // request, from the library and the sources. The plugin runs the request;
 // the screen reads its status only while it shows and something is under
-// way (ADR-018), and the request goes on when the screen is left.
-Flickable {
+// way (ADR-018), and the request goes on when the screen is left. A finished
+// playlist is the app's own track list, played from any row, with what can
+// be done with it fixed at the bottom while it scrolls.
+Item {
     id: page
+    clip: true
     readonly property var doc: JSON.parse(SlopLists.snapshot || "{}")
     readonly property var options: doc.options || ({})
     readonly property var job: doc.state || ({})
@@ -25,6 +29,7 @@ Flickable {
     readonly property string view: doc.installed === false ? "absent" : !loaded ? "loading" : options.connected !== true ? "connect"
         : phase === "review" ? (job.run && job.run.mode !== "playlist" ? "picks" : "review")
         : phase === "refused" || phase === "error" ? "state" : working ? "working" : "ask"
+    readonly property var scrollView: view === "review" ? list.rows : flick
 
     function send(action, payload) { SlopLists.command(action, JSON.stringify(payload || {})) }
 
@@ -37,129 +42,151 @@ Flickable {
         onTriggered: SlopLists.refresh()
     }
 
-    contentWidth: width
-    contentHeight: column.implicitHeight + Metrics.contentTop + Metrics.contentBottom
-    clip: true
+    Flickable {
+        id: flick
+        visible: page.view !== "review"
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.visible ? footer.top : parent.bottom }
+        contentWidth: width
+        contentHeight: column.implicitHeight + Metrics.contentTop + Metrics.contentBottom
+        clip: true
 
-    Column {
-        id: column
-        x: Metrics.contentX
-        y: Metrics.contentTop
-        width: page.width - Metrics.contentX * 2 // derived: padding on both sides
-        spacing: Metrics.gap16
+        Column {
+            id: column
+            x: Metrics.contentX
+            y: Metrics.contentTop
+            width: flick.width - Metrics.contentX * 2 // derived: padding on both sides
+            spacing: Metrics.gap16
 
-        ScreenHead {
-            width: column.width
-            title: I18n.tr("AI Lists", I18n.rev)
+            SlopHead { width: column.width; doc: page.doc; back: page.view === "picks"; backName: "slopPicksHome"; onReset: page.send("reset", {}) }
             Text {
-                objectName: "slopModel"
-                visible: page.options.connected === true
-                text: page.options.model || ""
+                width: column.width
+                wrapMode: Text.WordWrap
+                visible: page.view === "ask" || page.view === "connect"
+                text: I18n.tr("Playlists and picks from a model you choose. Your library stays on this computer.", I18n.rev)
                 color: Theme.color.textSecondary
-                font.pixelSize: Type.row
+                font.pixelSize: Type.body
             }
-            PillButton { visible: page.options.connected === true; kind: "ghost"; text: I18n.tr("Change", I18n.rev); onClicked: Navigation.goKey("settings", "plugins") }
-        }
-        Text {
-            width: column.width
-            wrapMode: Text.WordWrap
-            visible: page.view === "ask" || page.view === "connect"
-            text: I18n.tr("Playlists and picks from a model you choose. Your library stays on this computer.", I18n.rev)
-            color: Theme.color.textSecondary
-            font.pixelSize: Type.row
-        }
-        Text {
-            objectName: "slopError"
-            visible: (page.doc.error || "") !== ""
-            width: column.width
-            wrapMode: Text.WordWrap
-            text: page.doc.error || ""
-            color: Theme.color.statusNegative
-            font.pixelSize: Type.row
-        }
-        PillButton {
-            objectName: "slopHome"
-            visible: page.view === "review" || page.view === "picks"
-            kind: "ghost"
-            glyph: Icons.chevronLeft
-            text: I18n.tr("New request", I18n.rev)
-            onClicked: page.send("reset", {})
-        }
-        Text {
-            visible: page.view === "absent"
-            width: column.width
-            wrapMode: Text.WordWrap
-            text: I18n.tr("Install the AI Lists plugin in Settings › Plugins.", I18n.rev)
-            color: Theme.color.textSecondary
-            font.pixelSize: Type.body
-        }
+            Text {
+                visible: page.view === "absent"
+                width: column.width
+                wrapMode: Text.WordWrap
+                text: I18n.tr("Install the AI Lists plugin in Settings › Plugins.", I18n.rev)
+                color: Theme.color.textSecondary
+                font.pixelSize: Type.body
+            }
 
-        ConnectSheet { visible: page.view === "connect"; width: column.width; options: page.options }
+            ConnectSheet { visible: page.view === "connect"; width: column.width; options: page.options }
 
-        Flow {
-            visible: page.view === "ask"
-            width: column.width
-            spacing: Metrics.gap24
-            AskPanel {
-                id: ask
+            Flow {
+                visible: page.view === "ask"
+                width: column.width
+                spacing: Metrics.gap24
+                AskPanel {
+                    id: ask
+                    width: Math.min(column.width, SlopTheme.column)
+                    options: page.options
+                    sources: page.doc.sources || []
+                    busy: page.doc.pending === true
+                    onStart: request => page.send("start", request)
+                    onHideExamples: page.send("examples", { show: false })
+                }
+                RecentList {
+                    width: column.width > SlopTheme.column + SlopTheme.side ? SlopTheme.side : Math.min(column.width, SlopTheme.column) // derived: beside the panel when both fit
+                    entries: page.options.recent || []
+                    sources: page.doc.sources || []
+                    onAgain: entry => { ask.fill(entry); page.send("start", ask.payload()) }
+                    onOpen: id => page.send("open", { id: id })
+                    onForget: id => page.send("forget", { id: id })
+                    onClearAll: clearing.open()
+                }
+            }
+
+            WorkingPanel {
+                visible: page.view === "working"
                 width: Math.min(column.width, SlopTheme.column)
-                options: page.options
+                job: page.job
                 sources: page.doc.sources || []
+                onCancel: page.send("cancel", {})
+            }
+            ShortCard {
+                visible: page.view === "working" && page.phase === "short" && !!page.job.short
+                width: Math.min(column.width, SlopTheme.column)
+                gap: page.job.short || ({})
                 busy: page.doc.pending === true
-                onStart: request => page.send("start", request)
-                onHideExamples: page.send("examples", { show: false })
+                onChoose: option => page.send("choose", { option: option })
             }
-            RecentList {
-                width: column.width > SlopTheme.column + SlopTheme.side ? SlopTheme.side : Math.min(column.width, SlopTheme.column) // derived: beside the panel when both fit
-                entries: page.options.recent || []
-                sources: page.doc.sources || []
-                onAgain: entry => { ask.fill(entry); page.send("start", ask.payload()) }
-                onOpen: id => page.send("open", { id: id })
-                onForget: id => page.send("forget", { id: id })
+            RecommendView {
+                visible: page.view === "picks"
+                width: Math.min(column.width, SlopTheme.column)
+                job: page.job
+            }
+            StatesCard {
+                visible: page.view === "state"
+                width: Math.min(column.width, SlopTheme.column)
+                job: page.job
+                provider: page.options.provider_name || page.options.provider || ""
+                onSuggest: text => { page.send("reset", {}); ask.fill({ mode: (page.job.run || {}).mode, count: (page.job.run || {}).count, from: (page.job.run || {}).from, prompt: text }) }
+                onRetry: { const run = page.job.run || {}; page.send("start", { mode: run.mode, count: run.count, from: run.from, only_new: run.only_new === true, prompt: run.prompt }) }
+                onBack: page.send("reset", {})
             }
         }
+    }
 
-        WorkingPanel {
-            visible: page.view === "working"
-            width: Math.min(column.width, SlopTheme.column)
-            job: page.job
-            sources: page.doc.sources || []
-            onCancel: page.send("cancel", {})
-        }
-        ShortCard {
-            visible: page.view === "working" && page.phase === "short" && !!page.job.short
-            width: Math.min(column.width, SlopTheme.column)
-            gap: page.job.short || ({})
-            busy: page.doc.pending === true
-            onChoose: option => page.send("choose", { option: option })
-        }
+    // The playlist under review, as every track list of the app: it plays
+    // from any row, and its menu takes a row out; rows move by dragging.
+    TrackListModel {
+        id: tracks
+        objectName: "slopTracks"
+        kind: page.view === "review" ? "slopLists" : ""
+        filterRev: page.doc.rows_rev || 0
+        playingPath: Player.path
+    }
+    TrackList {
+        id: list
+        objectName: "slopTrackList"
+        visible: page.view === "review"
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top }
+        anchors.leftMargin: Metrics.contentX
+        anchors.rightMargin: Metrics.contentX
+        scrollbarOverlay: page
+        scrollbarEdge: page.width - Metrics.contentX - Metrics.gap12
+        scrollGutter: 0
+        introHeight: reviewHead.y + reviewHead.height + Metrics.gap16
+        bottomInset: Metrics.gap16
+        header: tracks.count > 0
+        model: tracks
+        sortable: false
+        reorderable: !(page.doc.pending === true)
+    }
+    Column {
+        id: reviewHead
+        parent: list.rows.headerItem || page
+        visible: page.view === "review"
+        y: Metrics.contentTop
+        width: list.width
+        spacing: Metrics.gap16
+        SlopHead { width: reviewHead.width; doc: page.doc; back: true; onReset: page.send("reset", {}) }
+        ReviewPanel { width: reviewHead.width; job: page.job; busy: page.doc.pending === true; onCommand: (action, payload) => page.send(action, payload) }
+    }
 
-        ReviewPanel {
-            visible: page.view === "review"
-            width: column.width
-            job: page.job
-            folder: page.doc.folder || ""
-            busy: page.doc.pending === true
-            onCommand: (action, payload) => page.send(action, payload)
-            onPlay: queueOnly => SlopLists.play(queueOnly)
-        }
-        RecommendView {
-            visible: page.view === "picks"
-            width: Math.min(column.width, SlopTheme.column)
-            job: page.job
-            folder: page.doc.folder || ""
-            busy: page.doc.pending === true
-            onCommand: (action, payload) => page.send(action, payload)
-            onPlay: queueOnly => SlopLists.play(queueOnly)
-        }
-        StatesCard {
-            visible: page.view === "state"
-            width: Math.min(column.width, SlopTheme.column)
-            job: page.job
-            provider: page.options.provider_name || page.options.provider || ""
-            onSuggest: text => { page.send("reset", {}); ask.fill({ mode: (page.job.run || {}).mode, count: (page.job.run || {}).count, from: (page.job.run || {}).from, prompt: text }) }
-            onRetry: { const run = page.job.run || {}; page.send("start", { mode: run.mode, count: run.count, from: run.from, only_new: run.only_new === true, prompt: run.prompt }) }
-            onBack: page.send("reset", {})
-        }
+    ListFooter {
+        id: footer
+        visible: page.view === "review" || page.view === "picks"
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        job: page.job
+        folder: page.doc.folder || ""
+        busy: page.doc.pending === true
+        onCommand: (action, payload) => page.send(action, payload)
+        onPlay: queueOnly => SlopLists.play(queueOnly)
+    }
+
+    ConfirmationDialog {
+        id: clearing
+        objectName: "slopClearConfirmation"
+        title: I18n.tr("Clear the history?", I18n.rev)
+        message: I18n.tr("Every request in Recent goes, with the lists it kept. Saved playlists stay.", I18n.rev)
+        destructive: true
+        confirmText: I18n.tr("Clear", I18n.rev)
+        onConfirmed: page.send("forget", { all: true })
     }
 }

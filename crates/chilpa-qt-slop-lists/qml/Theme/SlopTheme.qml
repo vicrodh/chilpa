@@ -32,8 +32,11 @@ QtObject {
     readonly property color similar: Theme.workMarks[8].bg
     readonly property color library: Theme.workMarks[6].bg
     readonly property color plugin: Theme.workMarks[10].bg
+    readonly property color catalog: Theme.workMarks[3].bg
+    readonly property color refine: Theme.workMarks[9].bg
     function of(origin) {
         return origin === "replacement" ? replacement : origin === "similar" ? similar
-            : origin === "library" ? library : origin === "plugin" ? plugin : model
+            : origin === "library" ? library : origin === "plugin" ? plugin
+            : origin === "catalog" ? catalog : origin === "refine" ? refine : model
     }
 }

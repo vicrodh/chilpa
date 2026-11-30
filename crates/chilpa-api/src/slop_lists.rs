@@ -4,12 +4,16 @@
 use crate::Chilpa;
 use serde_json::{json, Value};
 use std::{
+    collections::VecDeque,
     sync::mpsc,
     time::{Duration, Instant},
 };
 
 /// The folder every list goes into. A product name, not translated.
 pub(crate) const FOLDER: &str = "AI Lists";
+/// The keys of the rows under review in the shared track list: the row's
+/// place after the colon.
+const ROW_KEY: &str = "slop:";
 
 #[derive(Default)]
 pub(crate) struct State {
@@ -19,7 +23,14 @@ pub(crate) struct State {
     error: String,
     pending: Option<Reply>,
     last_poll: Option<Instant>,
-    queued: Option<(String, String)>,
+    /// The listener's commands behind the one in flight, in their order:
+    /// two quick clicks are two commands.
+    queued: VecDeque<(String, String)>,
+    /// Moves when the rows under review change, for the track list to read
+    /// them again.
+    rows_rev: i32,
+    /// What each row under review plays, as the track list last read them.
+    paths: Vec<String>,
     /// The request in flight is the screen's own status poll.
     polling: bool,
     /// A command of the listener ended and the status after it is not read yet.
@@ -46,11 +57,16 @@ impl State {
             "slop.options" | "slop.forget" | "slop.examples" => self.settling,
             _ => true,
         };
-        self.stale_options |= matches!(method.as_str(), "slop.create" | "slop.open" | "slop.forget" | "slop.start" | "slop.examples");
+        self.stale_options |= matches!(method.as_str(), "slop.create" | "slop.open" | "slop.forget" | "slop.start" | "slop.examples" | "slop.refine");
         match result {
             Ok(value) => match method.as_str() {
                 "slop.options" => self.options = value,
-                "slop.status" => self.snapshot = value,
+                "slop.status" => {
+                    if value["rows"] != self.snapshot["rows"] {
+                        self.rows_rev = self.rows_rev.wrapping_add(1);
+                    }
+                    self.snapshot = value
+                }
                 _ => self.last_poll = None,
             },
             Err(error) => self.error = error,
@@ -59,7 +75,7 @@ impl State {
     /// The screen waits on the listener's command: queued, in flight, or
     /// answered without the status after it read. Its own poll is no wait.
     fn busy(&self) -> bool {
-        self.queued.is_some() || self.settling || (self.pending.is_some() && !self.polling)
+        !self.queued.is_empty() || self.settling || (self.pending.is_some() && !self.polling)
     }
 }
 impl Chilpa {
@@ -69,7 +85,7 @@ impl Chilpa {
     pub fn slop_lists_json(&mut self) -> String {
         self.slop_lists.receive();
         if self.slop_lists.pending.is_none() {
-            if let Some((action, text)) = self.slop_lists.queued.take() {
+            if let Some((action, text)) = self.slop_lists.queued.pop_front() {
                 self.slop_lists_command(&action, &text);
             }
         }
@@ -96,7 +112,7 @@ impl Chilpa {
         let state = &self.slop_lists;
         json!({"installed":!plugins.is_empty(),"plugin":state.selected,"name":self.natives.display_name(&state.selected),
             "options":state.options,"sources":crate::playlist_import::with_icons(crate::plugin_broker::sources(&self.natives), &Self::plugins_dir()),
-            "folders":folders,"folder":FOLDER,"state":state.snapshot,"error":state.error,"pending":state.busy()}).to_string()
+            "folders":folders,"folder":FOLDER,"state":state.snapshot,"error":state.error,"pending":state.busy(),"rows_rev":state.rows_rev}).to_string()
     }
 
     /// Whether an approved AI Lists plugin runs. It reads the running set
@@ -118,7 +134,7 @@ impl Chilpa {
             self.natives.broker.revoke(&self.slop_lists.selected);
         }
         if self.slop_lists.pending.is_some() {
-            self.slop_lists.queued = Some((action.into(), payload.into()));
+            self.slop_lists.queued.push_back((action.into(), payload.into()));
             return;
         }
         let mut input: Value = serde_json::from_str(payload).unwrap_or_else(|_| json!({}));
@@ -136,6 +152,7 @@ impl Chilpa {
             "open" => "slop.open",
             "forget" => "slop.forget",
             "examples" => "slop.examples",
+            "refine" => "slop.refine",
             "cancel" => "slop.cancel",
             "reset" => "slop.reset",
             "create" => {
@@ -201,6 +218,107 @@ impl Chilpa {
         if queue_only { self.enqueue_here(&paths) } else { self.play_from(&paths, 0) }
         true
     }
+
+    /// The list under review as the app's track rows, each with its key, so
+    /// the shared track list draws them, plays from any of them, and moves
+    /// or takes them out through the plugin. A library row is the library's
+    /// own; a source row carries what the plugin knows of it.
+    pub fn slop_lists_rows(&mut self) -> (Vec<crate::TrackEntry>, Vec<String>) {
+        let rows: Vec<Value> = self.slop_lists.snapshot["rows"].as_array().cloned().unwrap_or_default();
+        let number = |text: &Value| text.as_str().and_then(|s| s.parse::<i64>().ok());
+        let ids: Vec<i64> = rows.iter().filter(|r| r["source"] == "local").filter_map(|r| number(&r["ref"])).collect();
+        let mut library: std::collections::HashMap<i64, crate::TrackRow> = self.library()
+            .and_then(|lib| lib.tracks_by_ids(&ids).ok()).unwrap_or_default().into_iter()
+            .map(|track| (track.id, crate::browse::row_of(track))).collect();
+        let mut entries = Vec::with_capacity(rows.len());
+        let mut keys = Vec::with_capacity(rows.len());
+        let mut paths = Vec::with_capacity(rows.len());
+        for (index, row) in rows.iter().enumerate() {
+            let own = number(&row["ref"]).filter(|_| row["source"] == "local").and_then(|id| library.remove(&id));
+            let track = own.unwrap_or_else(|| source_row(row));
+            paths.push(track.path.clone());
+            entries.push(crate::TrackEntry::Track(track));
+            keys.push(format!("{ROW_KEY}{index}"));
+        }
+        self.slop_lists.paths = paths;
+        (entries, keys)
+    }
+
+    /// Whether the row under review with this key is the one sounding.
+    pub(crate) fn slop_lists_row_playing(&self, key: &str) -> bool {
+        let Some(index) = row_index(key) else { return false };
+        self.now.playing && self.slop_lists.paths.get(index).is_some_and(|path| !path.is_empty() && *path == self.now.path)
+    }
+
+    /// A row's action from the shared track list: play from it, take it out,
+    /// or move it to another row's place.
+    pub(crate) fn slop_lists_row_action(&mut self, key: &str, action: &str, target: &str) -> bool {
+        let Some(index) = row_index(key) else { return false };
+        match action {
+            "play" => {
+                let paths: Vec<(usize, String)> = self.slop_lists_rows().0.into_iter().enumerate()
+                    .filter_map(|(at, entry)| match entry { crate::TrackEntry::Track(t) if t.available && !t.path.is_empty() => Some((at, t.path)), _ => None }).collect();
+                let Some(start) = paths.iter().position(|(at, _)| *at >= index) else { return false };
+                let paths: Vec<String> = paths.into_iter().map(|(_, path)| path).collect();
+                self.play_from(&paths, start);
+            }
+            "remove" => self.slop_lists_command("remove", &json!({"row": index}).to_string()),
+            "move" => match row_index(target) {
+                Some(to) if to != index => self.slop_lists_command("move", &json!({"row": index, "to": to}).to_string()),
+                _ => return false,
+            },
+            _ => return false,
+        }
+        true
+    }
+
+    /// The menu of a row under review: play from it, or take it out.
+    pub(crate) fn slop_lists_row_menu(&self) -> Vec<Value> {
+        let item = |act: &str, label: &str| json!({"act": act, "text": chilpa_i18n::t(label)});
+        vec![item("play", chilpa_i18n::mark("Play from here")), item("listen:remove", chilpa_i18n::mark("Take out"))]
+    }
+}
+
+/// The row's place from its key in the shared track list.
+pub(crate) fn row_index(key: &str) -> Option<usize> {
+    key.strip_prefix(ROW_KEY)?.parse().ok()
+}
+
+/// A source's track under review, as a list draws it: it plays through its
+/// source, like the whole list does.
+fn source_row(row: &Value) -> crate::TrackRow {
+    let text = |name: &str| row[name].as_str().unwrap_or_default().to_string();
+    let reference = text("ref");
+    let path = match row["source"].as_str() {
+        Some(source) if !reference.is_empty() && source != "local" => crate::source_opener::entry_of(source, &reference),
+        _ => String::new(),
+    };
+    let quality = &row["quality"];
+    crate::TrackRow {
+        id: 0,
+        available: !path.is_empty(),
+        path,
+        title: text("title"),
+        artist: text("artist"),
+        album: text("album"),
+        album_id: 0,
+        disc: 0,
+        number: 0,
+        duration_ms: row["duration_ms"].as_u64().unwrap_or(0),
+        plays: 0,
+        quality: crate::quality::Quality::of_codec(quality["codec"].as_str().unwrap_or_default(),
+            quality["bits"].as_u64().map(|b| b as u8), quality["rate"].as_u64().map(|r| r as u32)),
+        bit_depth: quality["bits"].as_u64().map(|b| b as u8),
+        artwork_path: String::new(),
+        composer: String::new(),
+        disc_subtitle: String::new(),
+        work: String::new(),
+        composer_target: String::new(),
+        groups: None,
+        explicit: None,
+        ai_generated: None,
+        credits: None,
+    }
 }
 
 /// The id of the "AI Lists" folder, made the first time a list is saved.
@@ -259,9 +377,9 @@ mod tests {
     #[test]
     fn a_command_holds_the_screen_busy_until_the_status_after_it_is_read() {
         let mut state = State::default();
-        state.queued = Some(("start".into(), "{}".into()));
+        state.queued.push_back(("start".into(), "{}".into()));
         assert!(state.busy(), "queued behind a poll");
-        state.queued = None;
+        state.queued.clear();
         state.sent(reply("slop.start", json!({"run":"1"})), false);
         assert!(state.busy(), "in flight");
         state.receive();

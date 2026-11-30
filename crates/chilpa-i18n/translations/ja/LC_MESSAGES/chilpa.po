@@ -464,9 +464,6 @@ msgstr ""
 msgid "After"
 msgstr ""
 
-msgid "After the replacement rounds. Nothing more is asked until you choose."
-msgstr "置き換えのラウンドが終わった後の結果です。選択するまで、これ以上は問い合わせません。"
-
 msgid "Album"
 msgstr "アルバム"
 
@@ -871,6 +868,12 @@ msgstr "{} に{}件を依頼しました"
 
 msgid "Asking Plex for a code…"
 msgstr "Plex にコードを問い合わせています…"
+
+msgid "Asking for replacements, round {}"
+msgstr "{}回目の置き換えを依頼中"
+
+msgid "Asking {} for {}"
+msgstr "{} に{}件を依頼中"
 
 msgid "Asks PipeWire or PulseAudio to let go of the card while Chilpa plays on it, and gives it back when Chilpa stops or pauses for long."
 msgstr "Chilpaが再生している間、PipeWireまたはPulseAudioにカードの解放を要求し、Chilpaが停止または長時間一時停止したときに返します。"
@@ -1860,6 +1863,9 @@ msgstr "生成された画像をクリア"
 msgid "Clear generated images?"
 msgstr "生成された画像をクリアしますか？"
 
+msgid "Clear history"
+msgstr "履歴を消去"
+
 msgid "Clear logs?"
 msgstr "ログを消去しますか？"
 
@@ -1889,6 +1895,9 @@ msgstr "一時的なリモート画像をクリアしますか？"
 
 msgid "Clear the filter"
 msgstr "フィルターを解除"
+
+msgid "Clear the history?"
+msgstr "履歴を消去しますか？"
 
 msgid "Clear the selection"
 msgstr "選択を解除"
@@ -3033,6 +3042,9 @@ msgstr "12時間ごと"
 msgid "Every 24 hours"
 msgstr "24時間ごと"
 
+msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
+msgstr "「最近」のリクエストとそのリストをすべて削除します。保存したプレイリストは残ります。"
+
 msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
 msgstr "どのソースのトラックも、システムの既定の出力が変わってもこの出力で再生します。取り外されたときは既定の出力で再生し、そのことを知らせます。"
 
@@ -3312,6 +3324,15 @@ msgstr "ステータスの1行目。フィールド: %title%, %artist%, %album%,
 msgid "First track"
 msgstr "最初のトラック"
 
+msgid "Fix the list"
+msgstr "リストを直す"
+
+msgid "Fixed the list"
+msgstr "リストを直しました"
+
+msgid "Fixing the list"
+msgstr "リストを直しています"
+
 msgid "Flat"
 msgstr "フラット"
 
@@ -3365,9 +3386,6 @@ msgstr "フォント"
 
 msgid "For a long while"
 msgstr "じっくり長く"
-
-msgid "Forget"
-msgstr "履歴から削除"
 
 msgid "Forget a device"
 msgstr "デバイスを削除"
@@ -3438,14 +3456,8 @@ msgstr "設定メニューから"
 msgid "From that year on"
 msgstr "その年以降"
 
-msgid "From the model"
-msgstr "モデルから"
-
 msgid "From this week"
 msgstr "今週"
-
-msgid "From your plugins"
-msgstr "プラグインから"
 
 msgid "From “{}” · {}"
 msgstr "「{}」 · {}"
@@ -3954,9 +3966,6 @@ msgstr ""
 
 msgid "In progress"
 msgstr "進行中"
-
-msgid "In the list"
-msgstr "リスト内"
 
 msgid "In your library"
 msgstr "ライブラリにあります"
@@ -4670,6 +4679,12 @@ msgstr "歌詞を探しています…"
 
 msgid "Looking for players…"
 msgstr ""
+
+msgid "Looking them up in your library"
+msgstr "ライブラリで照合中"
+
+msgid "Looking them up in your sources"
+msgstr "ソースで照合中"
 
 msgid "Looking up metadata is turned off in Settings."
 msgstr ""
@@ -5547,9 +5562,6 @@ msgstr "ライブラリにありません"
 msgid "Not in the library: this is the folder as it is on disk."
 msgstr "ライブラリにはありません。ディスク上のフォルダーそのままの表示です。"
 
-msgid "Not in your library"
-msgstr "ライブラリにありません"
-
 msgid "Not in your library or in your sources"
 msgstr "ライブラリにもソースにもありません"
 
@@ -5561,6 +5573,9 @@ msgstr ""
 
 msgid "Not now"
 msgstr "今はしない"
+
+msgid "Not quite it? Tell the model what to change: no ballads, only women singers…"
+msgstr "イメージと違う？モデルに直してほしい点を伝えてください：バラードなし、女性ボーカルだけ…"
 
 msgid "Not rated"
 msgstr "未評価"
@@ -5795,6 +5810,9 @@ msgstr "排他モードがオンの場合のみ。"
 
 msgid "Only {} holds songs at this level."
 msgstr "この階層で曲があるのは {} だけです。"
+
+msgid "Only {} of {} found for this list."
+msgstr "このリストで見つかったのは {} / {} 件だけです。"
 
 msgid "Open"
 msgstr "開く"
@@ -6177,9 +6195,6 @@ msgstr "テーマを選ぶか、「システム」のままにしてデスクト
 msgid "Pick at least one tag for the list."
 msgstr "リストにはタグを1つ以上選んでください。"
 
-msgid "Picked from your library"
-msgstr "ライブラリから選択"
-
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "次の曲を直前の曲に近いものから選びます。共通のジャンル、近い年、似たテンポとラウドネスで、同じアーティストが2回続くことはありません。ライブラリを初めて読み込んだ後から有効になります。アルバムやプレイリストを再生した場合は元の順序のままです。"
 
@@ -6230,6 +6245,9 @@ msgstr "再生回数"
 
 msgid "Play cursor track"
 msgstr "カーソル位置のトラックを再生"
+
+msgid "Play from here"
+msgstr "ここから再生"
 
 msgid "Play from the servers you run, and add sources and features with plugins from the official catalog or the third-party one."
 msgstr "自分で運用するサーバーから再生し、公式カタログやサードパーティ製カタログのプラグインでソースや機能を追加できます。"
@@ -7126,9 +7144,6 @@ msgstr ""
 msgid "Replace with"
 msgstr "置換後"
 
-msgid "Replacement"
-msgstr "置き換え"
-
 msgid "Replace…"
 msgstr "置換…"
 
@@ -7414,9 +7429,6 @@ msgstr "保存先"
 msgid "Saved"
 msgstr "保存済み"
 
-msgid "Saved as a playlist."
-msgstr "プレイリストとして保存しました。"
-
 msgid "Saved as “{}”"
 msgstr "「{}」として保存しました"
 
@@ -7579,6 +7591,12 @@ msgstr ""
 msgid "Searched your plugins"
 msgstr "プラグインで検索しました"
 
+msgid "Searched {} and the model picked from what they had"
+msgstr "{} で検索し、モデルが結果から選びました"
+
+msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
+msgstr "{} を検索し、置き換えも依頼しました。選ぶまでこれ以上は依頼しません。"
+
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "MusicBrainzで{genre}のアーティストを検索しています…"
 
@@ -7590,6 +7608,12 @@ msgstr ""
 
 msgid "Searching this network…"
 msgstr "このネットワークを検索しています…"
+
+msgid "Searching your plugins"
+msgstr "プラグインで検索中"
+
+msgid "Searching {}"
+msgstr "{} で検索中"
 
 msgid "Searching…"
 msgstr "検索中…"
@@ -7717,6 +7741,9 @@ msgstr "ListenBrainzに送信"
 
 msgid "Sending the change to {}…"
 msgstr "{}に変更を送信しています…"
+
+msgid "Sending your request to {}"
+msgstr "{} にリクエストを送信中"
 
 msgid "Sep"
 msgstr "9月"
@@ -8099,9 +8126,6 @@ msgstr "トラック"
 
 msgid "Songs that sound like early Portishead"
 msgstr "初期の Portishead のような曲"
-
-msgid "Sounds alike"
-msgstr "似た響き"
 
 msgid "Sounds like the tracks you gave it"
 msgstr "このタグを付けたトラックに似ています"
@@ -8802,14 +8826,20 @@ msgstr ""
 msgid "The metadata worker is not available."
 msgstr ""
 
+msgid "The model is picking from your library"
+msgstr "モデルがライブラリから選択中"
+
+msgid "The model only changes the list."
+msgstr "モデルが変えられるのはリストだけです。"
+
 msgid "The model picked from your library"
 msgstr "モデルがライブラリから選択しました"
 
 msgid "The model runs on this computer: your request does not leave it."
 msgstr "モデルはこのコンピューター上で動作します。リクエストは外部に送信されません。"
 
-msgid "The model suggested these and you don't have them. They stay out of the playlist; the list is only so you know what it had in mind."
-msgstr "モデルが提案したもので、ライブラリにはないトラックです。プレイリストには入りません。モデルが考えていた内容を確認するための一覧です。"
+msgid "The model suggested these and they were not found. They stay out of the playlist; the list is only so you know what it had in mind."
+msgstr "モデルが提案したものの、見つかりませんでした。プレイリストには入りません。モデルの意図を知るための一覧です。"
 
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "モデルの回答は、AI Lists が読み取れるリストではありませんでした。"
@@ -10353,6 +10383,9 @@ msgstr ""
 msgid "You can save up to 64 queries."
 msgstr "保存できるクエリは64件までです。"
 
+msgid "You said: {}"
+msgstr "あなたの指示：{}"
+
 msgid "Your DAC"
 msgstr "あなたのDAC"
 
@@ -10379,9 +10412,6 @@ msgstr ""
 
 msgid "Your library"
 msgstr "ライブラリ"
-
-msgid "Your library is not enough for this list: {} of {}."
-msgstr "ライブラリだけではこのリストに足りません（{} / {}）。"
 
 msgid "Your music"
 msgstr "あなたの音楽"
@@ -11894,6 +11924,9 @@ msgstr "このプラグイン用に選んだフォルダーにダウンロード
 msgid "write the address alone: no user, password or query in it"
 msgstr "アドレスのみを書いてください。ユーザー、パスワード、クエリは含めないでください"
 
+msgid "your library"
+msgstr "ライブラリ"
+
 msgid "your sources"
 msgstr "あなたのソース"
 
@@ -12281,6 +12314,10 @@ msgstr "{} 秒"
 msgid "{} saved · {} failed"
 msgstr ""
 
+msgid "{} search failed"
+msgid_plural "{} searches failed"
+msgstr[0] "{}件の検索に失敗"
+
 msgid "{} sel"
 msgstr "{}選択"
 
@@ -12310,12 +12347,19 @@ msgstr[0] "{}つ星"
 msgid "{} still loading · counts may grow"
 msgstr "{} 読み込み中・件数は増える場合があります"
 
+msgid "{} suggestion is not in your library or sources"
+msgid_plural "{} suggestions are not in your library or sources"
+msgstr[0] "{}件の提案はライブラリにもソースにもありません"
+
 msgid "{} suggestion was not found, so the model was asked for another."
 msgid_plural "{} suggestions were not found, so the model was asked for others."
 msgstr[0] "{}件の提案が見つからなかったため、モデルに別の提案を依頼しました。"
 
 msgid "{} tags read, {} not found here"
 msgstr "{}件のタグを読み込み、{}件はここに見つかりませんでした"
+
+msgid "{} taken out, {} brought in"
+msgstr "{}件を外し、{}件を追加"
 
 msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "コピー {} · 更新 {} · 削除 {} · 配置済み {}"

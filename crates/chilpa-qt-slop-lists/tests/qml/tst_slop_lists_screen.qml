@@ -41,17 +41,46 @@ TestCase {
         SlopLists.show(doc({ phase: "idle" }, {}, true))
         verify(!page.working, "a command in flight is read by the pending flag, not as work")
     }
-    function test_a_list_always_has_a_way_back() {
-        for (const mode of ["playlist", "songs"]) {
+    function test_a_list_always_has_a_way_back_and_its_actions_fixed_below() {
+        for (const [mode, name] of [["playlist", "slopHome"], ["songs", "slopPicksHome"]]) {
             SlopLists.asked = []
             SlopLists.show(doc({ phase: "review", run: { mode: mode }, rows: [] }))
-            const home = findChild(page, "slopHome")
-            verify(home.visible, mode)
+            const home = findChild(page, name)
+            verify(home && home.visible, mode)
             home.clicked()
             compare(SlopLists.asked[0].action, "reset")
+            verify(findChild(page, "slopCreate").visible, "the footer under the " + mode + " list")
         }
         SlopLists.show(doc({ phase: "idle" }))
-        verify(!findChild(page, "slopHome").visible, "the start needs no way back")
+        verify(!findChild(page, "slopPicksHome").visible, "the start needs no way back")
+        verify(!findChild(page, "slopCreate").visible, "nor the footer")
+    }
+    function test_a_playlist_under_review_is_the_apps_track_list() {
+        SlopLists.show(doc({ phase: "review", run: { mode: "playlist" }, rows: [{ title: "A", source: "local", ref: "1" }] }))
+        verify(findChild(page, "slopTrackList").visible)
+        compare(findChild(page, "slopTracks").kind, "slopLists")
+        compare(page.scrollView, findChild(page, "slopTrackList").rows, "page transitions keep the list's place")
+        SlopLists.show(doc({ phase: "idle" }))
+        verify(!findChild(page, "slopTrackList").visible)
+    }
+    function test_clearing_the_history_asks_first() {
+        const entries = [{ id: "1", title: "T", mode: "playlist", count: 50, from: { kind: "any" }, prompt: "p", outcome: "kept", created_at: 1 }]
+        SlopLists.show(doc({ phase: "idle" }, { recent: entries }))
+        findChild(page, "slopClearRecent").clicked()
+        const confirm = findChild(page, "slopClearConfirmation")
+        tryVerify(() => confirm.opened)
+        compare(SlopLists.asked.length, 0, "nothing goes before it is confirmed")
+        confirm.confirmed()
+        compare(JSON.stringify(SlopLists.asked[0]), JSON.stringify({ action: "forget", payload: { all: true } }))
+        confirm.close()
+    }
+    function test_a_deleted_request_leaves_at_once() {
+        const entries = [{ id: "1", title: "T", mode: "playlist", count: 50, from: { kind: "any" }, prompt: "p", outcome: "kept", created_at: 1 },
+            { id: "2", title: "U", mode: "playlist", count: 20, from: { kind: "library" }, prompt: "q", outcome: "kept", created_at: 1 }]
+        SlopLists.show(doc({ phase: "idle" }, { recent: entries }))
+        findChild(page, "slopDelete0").clicked()
+        compare(JSON.stringify(SlopLists.asked[0]), JSON.stringify({ action: "forget", payload: { id: "1" } }))
+        tryVerify(() => findChild(page, "slopRecentWhere0").text.indexOf("My library") >= 0, 1000, "the second card moves up before Recent is read again")
     }
     function test_run_again_runs_the_same_request() {
         const entry = { id: "1", title: "T", mode: "playlist", count: 50, from: { kind: "sources", sources: ["a", "b"], library: false }, only_new: true, prompt: "metal", outcome: "kept", created_at: 1 }

@@ -465,9 +465,6 @@ msgstr "Ajusta la ganancia general. El margen automático puede reducir la ganan
 msgid "After"
 msgstr "Después"
 
-msgid "After the replacement rounds. Nothing more is asked until you choose."
-msgstr "Ya pasaron las rondas de reemplazos. No se le pide nada más al modelo hasta que elijas."
-
 msgid "Album"
 msgstr "Álbum"
 
@@ -872,6 +869,12 @@ msgstr "Le preguntó a {}; pidió {}"
 
 msgid "Asking Plex for a code…"
 msgstr "Pidiendo un código a Plex…"
+
+msgid "Asking for replacements, round {}"
+msgstr "Pidiendo reemplazos, ronda {}"
+
+msgid "Asking {} for {}"
+msgstr "Preguntándole a {}; pide {}"
 
 msgid "Asks PipeWire or PulseAudio to let go of the card while Chilpa plays on it, and gives it back when Chilpa stops or pauses for long."
 msgstr "Le pide a PipeWire o a PulseAudio que suelte la tarjeta mientras Chilpa toca en ella, y se la regresa cuando Chilpa se detiene o se pausa un buen rato."
@@ -1862,6 +1865,9 @@ msgstr "Borrar imágenes generadas"
 msgid "Clear generated images?"
 msgstr "¿Borrar las imágenes generadas?"
 
+msgid "Clear history"
+msgstr "Borrar el historial"
+
 msgid "Clear logs?"
 msgstr "¿Borrar los registros?"
 
@@ -1891,6 +1897,9 @@ msgstr "¿Borrar las imágenes remotas temporales?"
 
 msgid "Clear the filter"
 msgstr "Quita el filtro"
+
+msgid "Clear the history?"
+msgstr "¿Borrar el historial?"
 
 msgid "Clear the selection"
 msgstr "Quitar la selección"
@@ -3035,6 +3044,9 @@ msgstr "Cada 12 horas"
 msgid "Every 24 hours"
 msgstr "Cada 24 horas"
 
+msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
+msgstr "Se borran todos los pedidos de Recientes, con las listas que guardaban. Las playlists que creaste se quedan."
+
 msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
 msgstr "Todas las pistas suenan en esta salida, vengan de donde vengan, aunque cambie la salida predeterminada del sistema. Si se desconecta, Chilpa reproduce en la predeterminada y lo avisa."
 
@@ -3314,6 +3326,15 @@ msgstr "Primera línea del estado. Campos: %title%, %artist%, %album%, %albumart
 msgid "First track"
 msgstr "Primera pista"
 
+msgid "Fix the list"
+msgstr "Corregir la lista"
+
+msgid "Fixed the list"
+msgstr "Corrigió la lista"
+
+msgid "Fixing the list"
+msgstr "Corrigiendo la lista"
+
 msgid "Flat"
 msgstr "Plano"
 
@@ -3367,9 +3388,6 @@ msgstr "Fuente"
 
 msgid "For a long while"
 msgstr "Para un rato largo"
-
-msgid "Forget"
-msgstr "Olvidar"
 
 msgid "Forget a device"
 msgstr "Olvidar un dispositivo"
@@ -3440,14 +3458,8 @@ msgstr "Desde el menú de ajustes"
 msgid "From that year on"
 msgstr "De ese año en adelante"
 
-msgid "From the model"
-msgstr "Del modelo"
-
 msgid "From this week"
 msgstr "De esta semana"
-
-msgid "From your plugins"
-msgstr "De tus plugins"
 
 msgid "From “{}” · {}"
 msgstr "De «{}» · {}"
@@ -3957,9 +3969,6 @@ msgstr "En mi biblioteca"
 
 msgid "In progress"
 msgstr "En progreso"
-
-msgid "In the list"
-msgstr "En la lista"
 
 msgid "In your library"
 msgstr "En tu biblioteca"
@@ -4675,6 +4684,12 @@ msgstr "Buscando la letra…"
 
 msgid "Looking for players…"
 msgstr "Buscando reproductores…"
+
+msgid "Looking them up in your library"
+msgstr "Buscándolas en tu biblioteca"
+
+msgid "Looking them up in your sources"
+msgstr "Buscándolas en tus fuentes"
 
 msgid "Looking up metadata is turned off in Settings."
 msgstr "La búsqueda de metadata está desactivada en Ajustes."
@@ -5552,9 +5567,6 @@ msgstr "Fuera de la biblioteca"
 msgid "Not in the library: this is the folder as it is on disk."
 msgstr "No está en la biblioteca: es la carpeta tal como está en el disco."
 
-msgid "Not in your library"
-msgstr "No están en tu biblioteca"
-
 msgid "Not in your library or in your sources"
 msgstr "No está en tu biblioteca ni en tus fuentes"
 
@@ -5566,6 +5578,9 @@ msgstr "Sin instalar"
 
 msgid "Not now"
 msgstr "Ahora no"
+
+msgid "Not quite it? Tell the model what to change: no ballads, only women singers…"
+msgstr "¿No es lo que querías? Dile al modelo qué cambiar: sin baladas, solo cantantes mujeres…"
 
 msgid "Not rated"
 msgstr "Sin calificar"
@@ -5800,6 +5815,9 @@ msgstr "Sólo con el modo exclusivo activo."
 
 msgid "Only {} holds songs at this level."
 msgstr "Solo {} tiene canciones en este nivel."
+
+msgid "Only {} of {} found for this list."
+msgstr "Solo se encontraron {} de {} para esta lista."
 
 msgid "Open"
 msgstr "Abrir"
@@ -6182,9 +6200,6 @@ msgstr "Elige un tema o deja Sistema para seguir a tu escritorio, escoge tu idio
 msgid "Pick at least one tag for the list."
 msgstr "Elige al menos una etiqueta para la lista."
 
-msgid "Picked from your library"
-msgstr "Elegida de tu biblioteca"
-
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "Elige cada siguiente canción cerca de la anterior: un género en común, un año cercano, tempo y volumen percibido parecidos, y nunca el mismo artista dos veces seguidas. Empieza cuando la biblioteca se haya leído por primera vez. Reproducir un álbum o una playlist conserva su orden."
 
@@ -6235,6 +6250,9 @@ msgstr "Reproducciones"
 
 msgid "Play cursor track"
 msgstr "Reproducir pista del cursor"
+
+msgid "Play from here"
+msgstr "Reproducir desde aquí"
 
 msgid "Play from the servers you run, and add sources and features with plugins from the official catalog or the third-party one."
 msgstr "Reproduce desde los servidores que administras y agrega fuentes y funciones con plugins del catálogo oficial o del de terceros."
@@ -7132,9 +7150,6 @@ msgstr "Reemplazar valores"
 msgid "Replace with"
 msgstr "Reemplazar con"
 
-msgid "Replacement"
-msgstr "Reemplazo"
-
 msgid "Replace…"
 msgstr "Reemplazar…"
 
@@ -7420,9 +7435,6 @@ msgstr "Guardar en"
 msgid "Saved"
 msgstr "Guardadas"
 
-msgid "Saved as a playlist."
-msgstr "Guardada como playlist."
-
 msgid "Saved as “{}”"
 msgstr "Guardada como «{}»"
 
@@ -7585,6 +7597,12 @@ msgstr "Buscar en tu biblioteca"
 msgid "Searched your plugins"
 msgstr "Buscó en tus plugins"
 
+msgid "Searched {} and the model picked from what they had"
+msgstr "Buscó en {} y el modelo eligió de lo que había"
+
+msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
+msgstr "Buscó en {}, con rondas de reemplazos. No se pide nada más hasta que elijas."
+
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "Buscando artistas de {genre} en MusicBrainz…"
 
@@ -7596,6 +7614,12 @@ msgstr "Buscando presets…"
 
 msgid "Searching this network…"
 msgstr "Buscando en esta red…"
+
+msgid "Searching your plugins"
+msgstr "Buscando en tus plugins"
+
+msgid "Searching {}"
+msgstr "Buscando en {}"
 
 msgid "Searching…"
 msgstr "Buscando…"
@@ -7724,6 +7748,9 @@ msgstr "Enviar a ListenBrainz"
 
 msgid "Sending the change to {}…"
 msgstr "Enviando el cambio a {}…"
+
+msgid "Sending your request to {}"
+msgstr "Enviando tu pedido a {}"
 
 msgid "Sep"
 msgstr "septiembre"
@@ -8107,9 +8134,6 @@ msgstr "Canciones"
 
 msgid "Songs that sound like early Portishead"
 msgstr "Canciones que suenen como el Portishead de los primeros discos"
-
-msgid "Sounds alike"
-msgstr "Suena parecido"
 
 msgid "Sounds like the tracks you gave it"
 msgstr "Suena como las pistas que ya la tienen"
@@ -8813,14 +8837,20 @@ msgstr "El tipo del valor de metadata no es válido para este campo."
 msgid "The metadata worker is not available."
 msgstr "No está disponible la tarea de edición de metadata."
 
+msgid "The model is picking from your library"
+msgstr "El modelo está eligiendo de tu biblioteca"
+
+msgid "The model only changes the list."
+msgstr "El modelo solo cambia la lista."
+
 msgid "The model picked from your library"
 msgstr "El modelo eligió de tu biblioteca"
 
 msgid "The model runs on this computer: your request does not leave it."
 msgstr "El modelo corre en esta computadora: tu pedido no sale de aquí."
 
-msgid "The model suggested these and you don't have them. They stay out of the playlist; the list is only so you know what it had in mind."
-msgstr "El modelo sugirió estas y no las tienes. Se quedan fuera de la playlist; la lista es solo para que sepas qué tenía en mente."
+msgid "The model suggested these and they were not found. They stay out of the playlist; the list is only so you know what it had in mind."
+msgstr "El modelo sugirió estas y no se encontraron. Se quedan fuera de la playlist; la lista es solo para que sepas qué tenía en mente."
 
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "La respuesta del modelo no fue una lista que AI Lists pueda leer."
@@ -10367,6 +10397,9 @@ msgstr "Puedes guardar hasta 64 perfiles de almacenamiento de dispositivos."
 msgid "You can save up to 64 queries."
 msgstr "Puedes guardar hasta 64 consultas."
 
+msgid "You said: {}"
+msgstr "Dijiste: {}"
+
 msgid "Your DAC"
 msgstr "Tu DAC"
 
@@ -10393,9 +10426,6 @@ msgstr "Tus etiquetas de género"
 
 msgid "Your library"
 msgstr "Tu biblioteca"
-
-msgid "Your library is not enough for this list: {} of {}."
-msgstr "Tu biblioteca no basta para esta lista: {} de {}."
 
 msgid "Your music"
 msgstr "Tu música"
@@ -11910,6 +11940,9 @@ msgstr "guardar archivos descargados en la carpeta que elijas para este plugin"
 msgid "write the address alone: no user, password or query in it"
 msgstr "escribe solo la dirección, sin usuario, contraseña ni parámetros"
 
+msgid "your library"
+msgstr "tu biblioteca"
+
 msgid "your sources"
 msgstr "tus fuentes"
 
@@ -12336,6 +12369,11 @@ msgstr "{} s"
 msgid "{} saved · {} failed"
 msgstr "{} guardados · {} con errores"
 
+msgid "{} search failed"
+msgid_plural "{} searches failed"
+msgstr[0] "{} búsqueda falló"
+msgstr[1] "{} búsquedas fallaron"
+
 msgid "{} sel"
 msgstr "{} sel."
 
@@ -12370,6 +12408,11 @@ msgstr[1] "{} estrellas"
 msgid "{} still loading · counts may grow"
 msgstr "{} sigue cargando · las cuentas pueden crecer"
 
+msgid "{} suggestion is not in your library or sources"
+msgid_plural "{} suggestions are not in your library or sources"
+msgstr[0] "{} sugerencia no está en tu biblioteca ni en tus fuentes"
+msgstr[1] "{} sugerencias no están en tu biblioteca ni en tus fuentes"
+
 msgid "{} suggestion was not found, so the model was asked for another."
 msgid_plural "{} suggestions were not found, so the model was asked for others."
 msgstr[0] "No se encontró {} sugerencia, así que se le pidió otra al modelo."
@@ -12377,6 +12420,9 @@ msgstr[1] "No se encontraron {} sugerencias, así que se le pidieron otras al mo
 
 msgid "{} tags read, {} not found here"
 msgstr "{} etiquetas leídas, {} no se encontraron aquí"
+
+msgid "{} taken out, {} brought in"
+msgstr "{} fuera, {} nuevas"
 
 msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "{} por copiar · {} por actualizar · {} por eliminar · {} ya presentes"

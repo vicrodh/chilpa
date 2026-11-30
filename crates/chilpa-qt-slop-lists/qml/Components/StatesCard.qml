@@ -50,7 +50,7 @@ Rectangle {
             visible: card.kind === "refusal"
             text: I18n.tr("Not a list", I18n.rev)
             color: Theme.color.textTertiary
-            font.pixelSize: Type.small
+            font.pixelSize: Type.row
             font.weight: Type.semibold
         }
         Text {

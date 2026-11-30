@@ -109,7 +109,7 @@ Column {
                 visible: ask.showExamples
                 width: parent.width - chars.width - Metrics.gap8 // derived: what the counter leaves
                 spacing: Metrics.gap8
-                Text { id: tryLabel; text: I18n.tr("Try", I18n.rev); topPadding: Metrics.gap6; color: Theme.color.textTertiary; font.pixelSize: Type.small }
+                Text { id: tryLabel; text: I18n.tr("Try", I18n.rev); topPadding: Metrics.gap6; color: Theme.color.textTertiary; font.pixelSize: Type.row }
                 Flow {
                     width: examples.width - tryLabel.width - hide.width - Metrics.gap8 * 2 // derived: what the label and the close button leave
                     spacing: Metrics.gap6
@@ -132,7 +132,7 @@ Column {
                 objectName: "slopChars"
                 text: I18n.trArgs("{} / {}", [field.text.length, SlopTheme.promptLimit], I18n.rev)
                 color: Theme.color.textTertiary
-                font.pixelSize: Type.small
+                font.pixelSize: Type.row
                 font.features: { "tnum": 1 }
             }
         }
@@ -158,7 +158,7 @@ Column {
             text: (ask.mode === "songs" ? I18n.tr("songs", I18n.rev) : ask.mode === "albums" ? I18n.tr("albums", I18n.rev) : I18n.tr("tracks", I18n.rev))
                 + " · " + I18n.trArgs("{} to {}", [ask.range[0], ask.range[1]], I18n.rev)
             color: Theme.color.textTertiary
-            font.pixelSize: Type.small
+            font.pixelSize: Type.row
             anchors.verticalCenter: parent.verticalCenter
         }
     }
@@ -198,16 +198,22 @@ Column {
             : ask.libraryOnly ? I18n.trArgs("{} receives your request. If your library falls short, you choose how to go on.", [ask.provider], I18n.rev)
             : I18n.trArgs("{} receives your request and nothing from your library.", [ask.provider], I18n.rev)
         color: Theme.color.textSecondary
-        font.pixelSize: Type.small
+        font.pixelSize: Type.row
     }
 
-    PillButton {
-        objectName: "slopStart"
-        kind: "primary"
-        glyph: Icons.soup
-        enabled: !ask.busy && ask.request !== ""
-        text: ask.mode === "songs" ? I18n.tr("Recommend songs", I18n.rev)
-            : ask.mode === "albums" ? I18n.tr("Recommend albums", I18n.rev) : I18n.tr("Make the playlist", I18n.rev)
-        onClicked: ask.start(ask.payload())
+    // The click is on its way to the plugin until the request shows.
+    Row {
+        spacing: Metrics.gap12
+        PillButton {
+            objectName: "slopStart"
+            kind: "primary"
+            glyph: Lucide.botMessageSquare
+            iconFamily: Lucide.font
+            enabled: !ask.busy && ask.request !== ""
+            text: ask.mode === "songs" ? I18n.tr("Recommend songs", I18n.rev)
+                : ask.mode === "albums" ? I18n.tr("Recommend albums", I18n.rev) : I18n.tr("Make the playlist", I18n.rev)
+            onClicked: ask.start(ask.payload())
+        }
+        BusyMark { objectName: "slopStartBusy"; anchors.verticalCenter: parent.verticalCenter; size: Metrics.iconSm; color: Theme.color.accent; visible: ask.busy; active: visible; clock: Pulse }
     }
 }

@@ -5,17 +5,21 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
-// The library fell short, after the replacements: the request waits for
-// the listener and asks nothing more until one option is chosen. Only the
-// options that make sense come, in a fixed order (`short.options`).
+// The list fell short after the replacements, in every place it searched:
+// the request waits for the listener and asks nothing more until one option
+// is chosen. Only the options that make sense come, in a fixed order
+// (`short.options`).
 Rectangle {
     id: card
-    // {have, want, options: [{key, via, tokens}]}
+    // {have, want, library, sources: [names], options: [{key, via, tokens}]}
     property var gap: ({})
     property bool busy: false
     signal choose(string option)
 
     readonly property int missing: Math.max(0, (gap.want || 0) - (gap.have || 0))
+    // Where it looked: the library unless the plugin says it was left out,
+    // and each source by name.
+    readonly property string places: (gap.library === false ? [] : [I18n.tr("your library", I18n.rev)]).concat(gap.sources || []).join(", ")
     function label(option) {
         if (option.key === "fill") return option.via === "mood"
             ? I18n.trArgs("Fill {} with similar · on this computer", [card.missing], I18n.rev)
@@ -40,7 +44,7 @@ Rectangle {
             Icon { glyph: Icons.alertTriangle; size: Metrics.iconSm; color: Theme.color.statusWarning; anchors.verticalCenter: parent.verticalCenter }
             Text {
                 objectName: "slopShortTitle"
-                text: I18n.trArgs("Your library is not enough for this list: {} of {}.", [card.gap.have || 0, card.gap.want || 0], I18n.rev)
+                text: I18n.trArgs("Only {} of {} found for this list.", [card.gap.have || 0, card.gap.want || 0], I18n.rev)
                 color: Theme.color.textPrimary
                 font.pixelSize: Type.body
                 font.weight: Type.semibold
@@ -49,7 +53,8 @@ Rectangle {
         Text {
             width: body.width
             wrapMode: Text.WordWrap
-            text: I18n.tr("After the replacement rounds. Nothing more is asked until you choose.", I18n.rev)
+            objectName: "slopShortPlaces"
+            text: I18n.trArgs("Searched {}, with replacement rounds. Nothing more is asked until you choose.", [card.places], I18n.rev)
             color: Theme.color.textSecondary
             font.pixelSize: Type.row
         }

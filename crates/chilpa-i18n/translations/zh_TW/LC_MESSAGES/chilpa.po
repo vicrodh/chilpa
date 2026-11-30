@@ -472,9 +472,6 @@ msgstr ""
 msgid "After"
 msgstr ""
 
-msgid "After the replacement rounds. Nothing more is asked until you choose."
-msgstr "已完成替代建議的輪次。在你選擇之前，不會再向模型請求任何內容。"
-
 msgid "Album"
 msgstr "專輯"
 
@@ -879,6 +876,12 @@ msgstr "已向 {} 請求 {} 項"
 
 msgid "Asking Plex for a code…"
 msgstr "向 Plex 詢問代號..."
+
+msgid "Asking for replacements, round {}"
+msgstr "正在請求替代建議，第 {} 輪"
+
+msgid "Asking {} for {}"
+msgstr "正在向 {} 請求 {} 項"
 
 msgid "Asks PipeWire or PulseAudio to let go of the card while Chilpa plays on it, and gives it back when Chilpa stops or pauses for long."
 msgstr "當 Chilpa 在音效卡上播放時，請 PipeWire 或 PulseAudio 啟用音效卡；當 Chilpa 停止或長時間暫停時，請 PipeWire 或 PulseAudio 釋放音效卡。"
@@ -1868,6 +1871,9 @@ msgstr "清除產生的圖片"
 msgid "Clear generated images?"
 msgstr "要清除產生的圖片嗎？"
 
+msgid "Clear history"
+msgstr "清除記錄"
+
 msgid "Clear logs?"
 msgstr ""
 
@@ -1897,6 +1903,9 @@ msgstr "要清除暫存的遠端圖片嗎？"
 
 msgid "Clear the filter"
 msgstr "清除篩選條件"
+
+msgid "Clear the history?"
+msgstr "要清除記錄嗎？"
 
 msgid "Clear the selection"
 msgstr "清除選取項目"
@@ -3041,6 +3050,9 @@ msgstr "每 12 小時"
 msgid "Every 24 hours"
 msgstr "每 24 小時"
 
+msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
+msgstr "「近期」中的所有請求及其清單都會刪除。已儲存的播放清單會保留。"
+
 msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
 msgstr ""
 
@@ -3320,6 +3332,15 @@ msgstr ""
 msgid "First track"
 msgstr "第一首曲目"
 
+msgid "Fix the list"
+msgstr "修正清單"
+
+msgid "Fixed the list"
+msgstr "已修正清單"
+
+msgid "Fixing the list"
+msgstr "正在修正清單"
+
 msgid "Flat"
 msgstr "平坦（Flat）"
 
@@ -3373,9 +3394,6 @@ msgstr "字型"
 
 msgid "For a long while"
 msgstr "長期以來"
-
-msgid "Forget"
-msgstr "移除"
 
 msgid "Forget a device"
 msgstr "忘記裝置"
@@ -3446,14 +3464,8 @@ msgstr "來自設定選單"
 msgid "From that year on"
 msgstr "自該年份起"
 
-msgid "From the model"
-msgstr "來自模型"
-
 msgid "From this week"
 msgstr "來自本週"
-
-msgid "From your plugins"
-msgstr "來自你的外掛"
 
 msgid "From “{}” · {}"
 msgstr "來自「{}」 · {}"
@@ -3962,9 +3974,6 @@ msgstr ""
 
 msgid "In progress"
 msgstr "進行中"
-
-msgid "In the list"
-msgstr "清單內"
 
 msgid "In your library"
 msgstr "在你的音樂庫"
@@ -4678,6 +4687,12 @@ msgstr "正在尋找歌詞…"
 
 msgid "Looking for players…"
 msgstr "正在尋找播放器…"
+
+msgid "Looking them up in your library"
+msgstr "正在你的音樂庫中尋找"
+
+msgid "Looking them up in your sources"
+msgstr "正在你的來源中尋找"
 
 msgid "Looking up metadata is turned off in Settings."
 msgstr ""
@@ -5555,9 +5570,6 @@ msgstr ""
 msgid "Not in the library: this is the folder as it is on disk."
 msgstr "不在音樂庫中：此為磁碟上的原始資料夾。"
 
-msgid "Not in your library"
-msgstr "不在你的音樂庫"
-
 msgid "Not in your library or in your sources"
 msgstr "不在你的音樂庫或來源中"
 
@@ -5569,6 +5581,9 @@ msgstr ""
 
 msgid "Not now"
 msgstr "暫不"
+
+msgid "Not quite it? Tell the model what to change: no ballads, only women singers…"
+msgstr "不太對？告訴模型要改什麼：不要抒情歌、只要女歌手…"
 
 msgid "Not rated"
 msgstr "未評分"
@@ -5803,6 +5818,9 @@ msgstr "僅在獨佔模式開啟時。"
 
 msgid "Only {} holds songs at this level."
 msgstr "在此層級中僅有 {} 包含歌曲。"
+
+msgid "Only {} of {} found for this list."
+msgstr "這份清單只找到 {} / {}。"
 
 msgid "Open"
 msgstr "開啟"
@@ -6185,9 +6203,6 @@ msgstr "選擇主題，或保持「系統」以跟隨你的桌面，選擇語言
 msgid "Pick at least one tag for the list."
 msgstr "請至少為清單選擇一個標籤。"
 
-msgid "Picked from your library"
-msgstr "選自你的音樂庫"
-
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "每首下一首歌都挑選與上一首相近的：相同的類型、相近的年份、相似的速度與響度，且不會連續兩次是同一位演出者。資料庫第一次讀取完成後才會開始。播放專輯或播放清單時會保留原本的順序。"
 
@@ -6238,6 +6253,9 @@ msgstr "播放次數"
 
 msgid "Play cursor track"
 msgstr "播放游標所在曲目"
+
+msgid "Play from here"
+msgstr "從這裡播放"
 
 msgid "Play from the servers you run, and add sources and features with plugins from the official catalog or the third-party one."
 msgstr "播放自架伺服器上的內容，並可透過官方或第三方目錄的外掛新增來源與功能。"
@@ -7134,9 +7152,6 @@ msgstr ""
 msgid "Replace with"
 msgstr "取代為"
 
-msgid "Replacement"
-msgstr "替代建議"
-
 msgid "Replace…"
 msgstr "取代…"
 
@@ -7422,9 +7437,6 @@ msgstr "儲存至"
 msgid "Saved"
 msgstr "已儲存"
 
-msgid "Saved as a playlist."
-msgstr "已儲存為播放清單。"
-
 msgid "Saved as “{}”"
 msgstr "已儲存為「{}」"
 
@@ -7587,6 +7599,12 @@ msgstr ""
 msgid "Searched your plugins"
 msgstr "已搜尋你的外掛"
 
+msgid "Searched {} and the model picked from what they had"
+msgstr "已搜尋 {}，模型從結果中挑選"
+
+msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
+msgstr "已搜尋 {}，並請求過替代建議。在你選擇之前不會再請求。"
+
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "正在 MusicBrainz 中搜尋 {genre} 演出者…"
 
@@ -7598,6 +7616,12 @@ msgstr ""
 
 msgid "Searching this network…"
 msgstr "正在搜尋此網路…"
+
+msgid "Searching your plugins"
+msgstr "正在搜尋你的外掛"
+
+msgid "Searching {}"
+msgstr "正在搜尋 {}"
 
 msgid "Searching…"
 msgstr "搜尋中…"
@@ -7725,6 +7749,9 @@ msgstr "傳送至 ListenBrainz"
 
 msgid "Sending the change to {}…"
 msgstr "正在將變更傳送至 {}…"
+
+msgid "Sending your request to {}"
+msgstr "正在將你的請求傳送給 {}"
 
 msgid "Sep"
 msgstr "9 月"
@@ -8107,9 +8134,6 @@ msgstr "歌曲"
 
 msgid "Songs that sound like early Portishead"
 msgstr "聽起來像早期 Portishead 的歌曲"
-
-msgid "Sounds alike"
-msgstr "聽感相近"
 
 msgid "Sounds like the tracks you gave it"
 msgstr "聽起來像已有此標籤的曲目"
@@ -8810,14 +8834,20 @@ msgstr ""
 msgid "The metadata worker is not available."
 msgstr ""
 
+msgid "The model is picking from your library"
+msgstr "模型正在從你的音樂庫中挑選"
+
+msgid "The model only changes the list."
+msgstr "模型只會修改清單。"
+
 msgid "The model picked from your library"
 msgstr "模型已從你的音樂庫中挑選"
 
 msgid "The model runs on this computer: your request does not leave it."
 msgstr "模型在這台電腦上執行：你的請求不會傳出。"
 
-msgid "The model suggested these and you don't have them. They stay out of the playlist; the list is only so you know what it had in mind."
-msgstr "這些是模型建議的，但你沒有。它們不會加入播放清單；列出來只是讓你知道模型的想法。"
+msgid "The model suggested these and they were not found. They stay out of the playlist; the list is only so you know what it had in mind."
+msgstr "模型建議了這些，但沒有找到。它們不會加入播放清單；這份清單只是讓你知道它原本的想法。"
 
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "模型的回答不是 AI Lists 可以讀取的清單。"
@@ -10361,6 +10391,9 @@ msgstr "最多可儲存 64 個裝置儲存設定檔。"
 msgid "You can save up to 64 queries."
 msgstr "最多可儲存 64 個查詢。"
 
+msgid "You said: {}"
+msgstr "你說過：{}"
+
 msgid "Your DAC"
 msgstr "你的 DAC"
 
@@ -10387,9 +10420,6 @@ msgstr ""
 
 msgid "Your library"
 msgstr "你的音樂庫"
-
-msgid "Your library is not enough for this list: {} of {}."
-msgstr "你的音樂庫不足以完成這份清單：{} / {}。"
 
 msgid "Your music"
 msgstr "你的音樂"
@@ -11902,6 +11932,9 @@ msgstr "將下載的檔案寫入你為此外掛程式所選的資料夾中"
 msgid "write the address alone: no user, password or query in it"
 msgstr "僅填寫網址本身：請勿包含使用者、密碼或查詢參數"
 
+msgid "your library"
+msgstr "你的音樂庫"
+
 msgid "your sources"
 msgstr "你的來源"
 
@@ -12289,6 +12322,10 @@ msgstr "{} 秒"
 msgid "{} saved · {} failed"
 msgstr ""
 
+msgid "{} search failed"
+msgid_plural "{} searches failed"
+msgstr[0] "{} 次搜尋失敗"
+
 msgid "{} sel"
 msgstr "已選取 {}"
 
@@ -12318,12 +12355,19 @@ msgstr[0] "{} 顆星"
 msgid "{} still loading · counts may grow"
 msgstr "{} 仍載入中 · 計數可能會增加"
 
+msgid "{} suggestion is not in your library or sources"
+msgid_plural "{} suggestions are not in your library or sources"
+msgstr[0] "{} 項建議不在你的音樂庫或來源中"
+
 msgid "{} suggestion was not found, so the model was asked for another."
 msgid_plural "{} suggestions were not found, so the model was asked for others."
 msgstr[0] "有 {} 項建議找不到，因此已請模型另外提供。"
 
 msgid "{} tags read, {} not found here"
 msgstr "已讀取 {} 個標籤，{} 個在此找不到"
+
+msgid "{} taken out, {} brought in"
+msgstr "移出 {} 首，加入 {} 首"
 
 msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "{} 待複製 · {} 待更新 · {} 待移除 · {} 已存在"

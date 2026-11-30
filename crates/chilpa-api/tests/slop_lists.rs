@@ -12,13 +12,17 @@ import json,sys
 calls={}
 made=[]
 started=False
+edits=[]
+rows=[{'title':'A','artist':'X','source':'com.test.cloud','ref':'t:1','duration_ms':1000},{'title':'B','artist':'Y','source':'com.test.cloud','ref':'t:2','duration_ms':2000}]
 for line in sys.stdin:
     q=json.loads(line);m=q.get('method');p=q.get('params',{})
     if 'id' not in q: continue
     calls[m]=calls.get(m,0)+1
     if m=='initialize': r={'protocol':1,'capabilities':{'slop_lists':1,'settings':True}}
     elif m=='slop.options': r={'connected':True,'provider':'other','model':'fake','recent':[]}
-    elif m=='slop.status': r={'phase':'review' if made else 'asking' if started else 'idle','busy':started and not made,'rows':[],'made':made}
+    elif m=='slop.status': r={'phase':'review' if made or edits else 'asking' if started else 'idle','busy':started and not made,'rows':rows if edits or made else [],'made':made}
+    elif m in ('slop.remove','slop.move'): edits.append({'method':m,'params':p});r={}
+    elif m=='slop.edits': r=edits
     elif m=='slop.start': started=True;r={}
     elif m=='slop.create':
         made.append({'grant':p.get('grant',''),'target':p.get('target'),'title':p.get('title'),'folder':p.get('folder')});r={'ref':str(len(made)),'added':0}
@@ -120,6 +124,36 @@ fn the_screen_waits_until_it_reads_where_a_request_stands() {
     api.slop_lists_command("start", &json!({"mode":"playlist","count":10,"from":{"kind":"any"},"prompt":"p"}).to_string());
     let after = wait(&mut api, |s| s["pending"] == false);
     assert_eq!(after["state"]["phase"], "asking", "the wait ends with the request's own status: {after}");
+}
+
+#[test]
+fn the_rows_under_review_are_track_rows_whose_actions_reach_the_plugin() {
+    let _profile = fresh_profile();
+    let mut api = running();
+    wait(&mut api, |s| s["pending"] == false);
+    // An edit puts the fake in review with two source rows.
+    api.slop_lists_command("move", &json!({"row": 0, "to": 1}).to_string());
+    wait(&mut api, |s| s["state"]["rows"].as_array().is_some_and(|r| r.len() == 2) && s["pending"] == false);
+    let (entries, keys) = api.slop_lists_rows();
+    assert_eq!(keys, ["slop:0", "slop:1"]);
+    let titles: Vec<String> = entries.iter().filter_map(|e| match e { chilpa_api::TrackEntry::Track(t) => Some(t.title.clone()), _ => None }).collect();
+    assert_eq!(titles, ["A", "B"]);
+    assert!(entries.iter().all(|e| matches!(e, chilpa_api::TrackEntry::Track(t) if t.available && !t.path.is_empty())), "a source row plays through its source");
+    let menu: Vec<String> = api.listen_menu("slop:1").iter().filter_map(|i| i["act"].as_str().map(str::to_owned)).collect();
+    assert_eq!(menu, ["play", "listen:remove"]);
+    assert!(api.listen_row_action("slop:1", "remove", ""));
+    assert!(api.listen_row_action("slop:1", "move", "slop:0"));
+    assert!(!api.listen_row_action("slop:1", "move", "slop:1"), "a row does not move onto itself");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let edits = loop {
+        let _ = api.slop_lists_json();
+        let edits = api.native_call(ID, "slop.edits", json!({}), Duration::from_secs(10)).unwrap();
+        if edits.as_array().is_some_and(|e| e.len() == 3) { break edits; }
+        assert!(Instant::now() < deadline, "the row actions reach the plugin: {edits}");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(edits[1], json!({"method": "slop.remove", "params": {"row": 1}}));
+    assert_eq!(edits[2], json!({"method": "slop.move", "params": {"row": 1, "to": 0}}), "two quick commands both go, in their order");
 }
 
 #[test]

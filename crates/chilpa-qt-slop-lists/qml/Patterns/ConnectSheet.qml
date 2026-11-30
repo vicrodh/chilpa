@@ -38,7 +38,7 @@ Flow {
             wrapMode: Text.WordWrap
             text: I18n.tr("On Windows the plugin's sandbox cannot reach a model on this computer: choose a provider with a key.", I18n.rev)
             color: Theme.color.statusWarning
-            font.pixelSize: Type.small
+            font.pixelSize: Type.row
         }
         PillButton {
             objectName: "slopOpenSettings"
@@ -52,7 +52,7 @@ Flow {
             wrapMode: Text.WordWrap
             text: I18n.tr("In Settings › Plugins, open AI Lists. The key is saved in the plugin's own folder on this computer; removing the plugin removes it.", I18n.rev)
             color: Theme.color.textTertiary
-            font.pixelSize: Type.small
+            font.pixelSize: Type.row
         }
     }
 
@@ -76,7 +76,7 @@ Flow {
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: Metrics.gap12 }
                     spacing: Metrics.gap4
                     Text { text: modelData.title; color: Theme.color.textPrimary; font.pixelSize: Type.row; font.weight: Type.semibold }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; text: modelData.text; color: Theme.color.textSecondary; font.pixelSize: Type.small }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; text: modelData.text; color: Theme.color.textSecondary; font.pixelSize: Type.row }
                 }
             }
         }

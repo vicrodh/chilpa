@@ -18,7 +18,8 @@ TestCase {
 
     function test_one_button_per_option_and_the_title_counts() {
         card.gap = { have: 41, want: 100, options: [{ key: "fill", via: "model", tokens: 5700 }, { key: "plugins" }, { key: "keep" }, { key: "stop" }] }
-        compare(findChild(card, "slopShortTitle").text, "Your library is not enough for this list: 41 of 100.")
+        compare(findChild(card, "slopShortTitle").text, "Only 41 of 100 found for this list.")
+        verify(findChild(card, "slopShortPlaces").text.indexOf("Searched your library,") === 0, "a library run names the library alone")
         verify(findChild(card, "slopShort_plugins") !== null)
         verify(findChild(card, "slopShort_more") === null, "no more calls left: not offered")
         verify(findChild(card, "slopShort_fill").text.indexOf("5,700 tokens") > 0, findChild(card, "slopShort_fill").text)
@@ -34,5 +35,11 @@ TestCase {
         compare(fill.kind, "primary")
         fill.clicked()
         compare(chosen, "fill")
+    }
+    function test_the_pause_names_every_place_it_searched() {
+        card.gap = { have: 35, want: 50, library: true, sources: ["Cloud", "Disc"], options: [{ key: "keep" }, { key: "stop" }] }
+        verify(findChild(card, "slopShortPlaces").text.indexOf("Searched your library, Cloud, Disc,") === 0, findChild(card, "slopShortPlaces").text)
+        card.gap = { have: 3, want: 10, library: false, sources: ["Cloud"], options: [{ key: "stop" }] }
+        verify(findChild(card, "slopShortPlaces").text.indexOf("Searched Cloud,") === 0, findChild(card, "slopShortPlaces").text)
     }
 }

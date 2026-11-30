@@ -42,14 +42,40 @@ Column {
 
     spacing: Metrics.gap8
 
-    Row {
-        spacing: Metrics.gap8
-        Text { id: heading; text: I18n.tr("Recent", I18n.rev); color: Theme.color.textPrimary; font.pixelSize: Type.body; font.weight: Type.heading }
-        Text { text: I18n.tr("Kept on this computer", I18n.rev); color: Theme.color.textTertiary; font.pixelSize: Type.small; anchors.baseline: heading.baseline }
+    // Deleted cards leave at once: the plugin's Recent follows a moment later.
+    property var gone: []
+    readonly property var shown: entries.filter(entry => gone.indexOf(entry.id) < 0)
+    onEntriesChanged: gone = gone.filter(id => entries.some(entry => entry.id === id))
+    signal clearAll()
+    function remove(id) {
+        gone = gone.concat([id])
+        forget(id)
+    }
+
+    Item {
+        width: recent.width
+        height: Math.max(heading.implicitHeight, clear.implicitHeight)
+        Row {
+            spacing: Metrics.gap8
+            anchors.verticalCenter: parent.verticalCenter
+            Text { id: heading; text: I18n.tr("Recent", I18n.rev); color: Theme.color.textPrimary; font.pixelSize: Type.body; font.weight: Type.heading }
+            Text { text: I18n.tr("Kept on this computer", I18n.rev); color: Theme.color.textTertiary; font.pixelSize: Type.small; anchors.baseline: heading.baseline }
+        }
+        PillButton {
+            id: clear
+            objectName: "slopClearRecent"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: recent.shown.length > 0
+            kind: "ghost"
+            glyph: Icons.trash
+            text: I18n.tr("Clear history", I18n.rev)
+            onClicked: recent.clearAll()
+        }
     }
     Text {
         objectName: "slopRecentEmpty"
-        visible: recent.entries.length === 0
+        visible: recent.shown.length === 0
         width: recent.width
         wrapMode: Text.WordWrap
         text: I18n.tr("Your requests show up here.", I18n.rev)
@@ -57,7 +83,7 @@ Column {
         font.pixelSize: Type.row
     }
     Repeater {
-        model: recent.entries
+        model: recent.shown
         delegate: Rectangle {
             id: card
             required property var modelData
@@ -77,7 +103,7 @@ Column {
                     elide: Text.ElideRight
                     text: card.modelData.title || card.modelData.prompt
                     color: Theme.color.textPrimary
-                    font.pixelSize: Type.row
+                    font.pixelSize: Type.body
                     font.weight: Type.semibold
                 }
                 Text {
@@ -86,7 +112,7 @@ Column {
                     maximumLineCount: 1
                     text: I18n.trArgs("“{}”", [card.modelData.prompt], I18n.rev)
                     color: Theme.color.textSecondary
-                    font.pixelSize: Type.small
+                    font.pixelSize: Type.row
                 }
                 Text {
                     width: body.width
@@ -94,7 +120,7 @@ Column {
                     objectName: "slopRecentWhere" + card.index
                     text: [recent.kind(card.modelData.mode), String(card.modelData.count), recent.where(card.modelData.from)].join(" · ")
                     color: Theme.color.textSecondary
-                    font.pixelSize: Type.small
+                    font.pixelSize: Type.row
                 }
                 Text {
                     objectName: "slopRecentState" + card.index
@@ -104,17 +130,29 @@ Column {
                     color: card.modelData.outcome === "saved" ? Theme.color.statusPositive : Theme.color.textTertiary
                     font.pixelSize: Type.small
                 }
-                Row {
-                    spacing: Metrics.gap4
-                    PillButton { objectName: "slopAgain" + card.index; kind: "ghost"; glyph: Icons.refresh; text: I18n.tr("Run again", I18n.rev); onClicked: recent.again(card.modelData) }
-                    PillButton {
-                        objectName: "slopOpen" + card.index
-                        kind: "ghost"
-                        visible: card.modelData.outcome === "saved" || card.modelData.outcome === "kept"
-                        text: I18n.tr("Open", I18n.rev)
-                        onClicked: recent.open(card.modelData.id)
+                Item {
+                    width: body.width
+                    height: actions.implicitHeight
+                    Row {
+                        id: actions
+                        spacing: Metrics.gap4
+                        PillButton { objectName: "slopAgain" + card.index; kind: "ghost"; glyph: Icons.refresh; text: I18n.tr("Run again", I18n.rev); onClicked: recent.again(card.modelData) }
+                        PillButton {
+                            objectName: "slopOpen" + card.index
+                            kind: "ghost"
+                            visible: card.modelData.outcome === "saved" || card.modelData.outcome === "kept"
+                            text: I18n.tr("Open", I18n.rev)
+                            onClicked: recent.open(card.modelData.id)
+                        }
                     }
-                    IconButton { tip: I18n.tr("Forget", I18n.rev); glyph: Icons.x; size: Metrics.button24; onClicked: recent.forget(card.modelData.id) }
+                    IconButton {
+                        objectName: "slopDelete" + card.index
+                        anchors.right: parent.right
+                        anchors.verticalCenter: actions.verticalCenter
+                        tip: I18n.tr("Delete", I18n.rev)
+                        glyph: Icons.trash
+                        onClicked: recent.remove(card.modelData.id)
+                    }
                 }
             }
         }
