@@ -23,7 +23,7 @@ Column {
         return mode === "songs" ? I18n.tr("Songs", I18n.rev) : mode === "albums" ? I18n.tr("Albums", I18n.rev) : I18n.tr("Playlist", I18n.rev)
     }
     function outcome(entry) {
-        return entry.outcome === "saved" ? I18n.tr("Saved", I18n.rev) : entry.outcome === "stopped" ? I18n.tr("Stopped", I18n.rev)
+        return entry.outcome === "saved" ? I18n.tr("Playlist saved", I18n.rev) : entry.outcome === "stopped" ? I18n.tr("Stopped", I18n.rev)
             : entry.outcome === "refused" ? I18n.tr("Not a list", I18n.rev) : entry.mode === "playlist" ? I18n.tr("Not saved yet", I18n.rev) : ""
     }
     function where(from) {

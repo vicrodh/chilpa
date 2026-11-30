@@ -67,7 +67,7 @@ TestCase {
         verify(findChild(page, "slopRecentWhere0").text.indexOf("Any of my sources") >= 0)
         verify(findChild(page, "slopRecentState0").text.indexOf("Not saved yet") === 0)
         verify(findChild(page, "slopRecentWhere1").text.indexOf("My library") >= 0)
-        verify(findChild(page, "slopRecentState1").text.indexOf("Saved") === 0)
+        verify(findChild(page, "slopRecentState1").text.indexOf("Playlist saved") === 0)
     }
     function test_a_retry_starts_the_same_request_again() {
         SlopLists.show(doc({ phase: "error", run: { mode: "songs", count: 10, from: { kind: "any" }, only_new: true, prompt: "trip hop" }, error: { kind: "network" } }))

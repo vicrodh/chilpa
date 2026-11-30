@@ -6350,6 +6350,9 @@ msgstr "播放清單名稱"
 msgid "Playlist options"
 msgstr "播放清單選項"
 
+msgid "Playlist saved"
+msgstr "已存成播放清單"
+
 msgid "Playlists"
 msgstr "播放清單"
 

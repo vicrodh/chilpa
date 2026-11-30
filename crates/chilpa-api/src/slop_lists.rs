@@ -42,7 +42,8 @@ impl State {
         // says nothing of where the request stands.
         self.settling = match method.as_str() {
             "slop.status" => false,
-            "slop.options" => self.settling,
+            // Recent and the screen's own choices leave the request as it was.
+            "slop.options" | "slop.forget" | "slop.examples" => self.settling,
             _ => true,
         };
         self.stale_options |= matches!(method.as_str(), "slop.create" | "slop.open" | "slop.forget" | "slop.start" | "slop.examples");
@@ -233,6 +234,17 @@ mod tests {
         state.receive();
         assert!(!state.busy());
         assert_eq!(state.snapshot["phase"], "asking");
+    }
+    #[test]
+    fn forgetting_or_hiding_the_examples_does_not_hold_the_screen() {
+        for method in ["slop.forget", "slop.examples"] {
+            let mut state = State::default();
+            state.sent(reply(method, json!({})), false);
+            assert!(state.busy(), "{method} in flight");
+            state.receive();
+            assert!(!state.busy(), "{method} answered");
+            assert!(state.stale_options, "Recent or the examples read again");
+        }
     }
     #[test]
     fn the_screens_own_poll_never_holds_it_busy() {

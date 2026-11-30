@@ -6352,6 +6352,9 @@ msgstr "Название плейлиста"
 msgid "Playlist options"
 msgstr "Параметры плейлиста"
 
+msgid "Playlist saved"
+msgstr "Плейлист сохранён"
+
 msgid "Playlists"
 msgstr "Плейлисты"
 

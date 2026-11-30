@@ -6347,6 +6347,9 @@ msgstr "Nom de la playlist"
 msgid "Playlist options"
 msgstr "Options de la playlist"
 
+msgid "Playlist saved"
+msgstr "Playlist enregistrée"
+
 msgid "Playlists"
 msgstr "Playlists"
 
