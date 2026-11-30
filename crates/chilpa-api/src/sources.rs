@@ -557,6 +557,9 @@ impl Chilpa {
         document["playing_source"] = playing_source.into();
         document["playing_entry"] = context.into();
         document["on_air_history"] = serde_json::json!(s.on_air_history);
+        // The sidebar draws AI Lists only while its plugin runs: being in this
+        // document, a plugin turned on or off moves the sources' revision.
+        document["slop_lists"] = self.slop_lists_available().into();
         document.to_string()
     }
 

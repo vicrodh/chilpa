@@ -75,8 +75,12 @@ fn the_screen_appears_only_while_an_approved_slop_list_plugin_runs() {
     let mut api = chilpa_api::Chilpa::new();
     api.load_plugins();
     assert!(!api.slop_lists_available(), "installed, never approved");
+    let sources: Value = serde_json::from_str(&api.sources_json()).unwrap();
+    assert_eq!(sources["slop_lists"], false);
     assert_eq!(api.approve_plugin(ID), 1);
     assert!(api.slop_lists_available());
+    let sources: Value = serde_json::from_str(&api.sources_json()).unwrap();
+    assert_eq!(sources["slop_lists"], true, "the sidebar learns of it through the sources' revision");
     let state = wait(&mut api, |s| s["options"]["connected"] == true);
     assert_eq!((state["installed"].as_bool(), state["plugin"].as_str()), (Some(true), Some(ID)), "{state}");
     assert_eq!(state["folder"], "AI Lists");
