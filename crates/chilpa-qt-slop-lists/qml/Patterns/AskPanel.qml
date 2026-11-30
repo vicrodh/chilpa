@@ -81,7 +81,7 @@ Column {
         Row {
             width: ask.width
             spacing: Metrics.gap8
-            Text { id: tryLabel; text: I18n.tr("Try", I18n.rev); color: Theme.color.textTertiary; font.pixelSize: Type.small; anchors.verticalCenter: parent.verticalCenter }
+            Text { id: tryLabel; text: I18n.tr("Try", I18n.rev); topPadding: Metrics.gap6; color: Theme.color.textTertiary; font.pixelSize: Type.small }
             Flow {
                 width: ask.width - tryLabel.width - chars.width - Metrics.gap8 * 2 // derived: what the label and the counter leave
                 spacing: Metrics.gap6

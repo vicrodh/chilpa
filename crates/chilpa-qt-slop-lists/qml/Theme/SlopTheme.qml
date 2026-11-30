@@ -24,6 +24,9 @@ QtObject {
     readonly property int recentShown: 6
     // Bytes of compact text a model reads per token, for the cost shown.
     readonly property int bytesPerToken: 3
+    // DSD's rates are multiples of 44.1 kHz: 2.8224 MHz is DSD64.
+    readonly property int dsdRate: 2822400
+    readonly property int dsdBase: 44100
     readonly property color model: Theme.workMarks[2].bg
     readonly property color replacement: Theme.workMarks[4].bg
     readonly property color similar: Theme.workMarks[8].bg

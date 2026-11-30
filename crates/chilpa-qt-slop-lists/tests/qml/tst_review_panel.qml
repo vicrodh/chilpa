@@ -41,6 +41,12 @@ TestCase {
         compare(JSON.stringify(sent[1]), JSON.stringify({ action: "remove", payload: { row: 1 } }))
         verify(!findChild(findChild(review, "slopRow1"), "slopDown").enabled, "the last row cannot go lower")
     }
+    function test_quality_says_dsd_by_its_multiple() {
+        review.job = job([{ title: "A", artist: "X", origin: "model", source: "local", quality: { codec: "dsf", bits: 1, rate: 5644800 } },
+            { title: "B", artist: "Y", origin: "model", source: "local", quality: { codec: "flac", bits: 24, rate: 96000 } }])
+        compare(findChild(review, "slopRow0").format(review.rows[0].quality), "DSD128")
+        compare(findChild(review, "slopRow1").format(review.rows[1].quality), "FLAC 24/96")
+    }
     function test_a_new_name_is_sent_once_it_is_typed() {
         review.job = job(library)
         const name = findChild(review, "slopName")

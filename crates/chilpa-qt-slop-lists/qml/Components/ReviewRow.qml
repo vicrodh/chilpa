@@ -23,11 +23,12 @@ Item {
     }
     function format(quality) {
         if (!quality.codec) return ""
+        if (quality.rate >= SlopTheme.dsdRate) return "DSD" + Math.round(quality.rate / SlopTheme.dsdBase)
         const rate = quality.rate > 0 ? "/" + String(Math.round(quality.rate / 100) / 10) : "" // derived: hertz to kilohertz with one decimal
         return String(quality.codec).toUpperCase() + (quality.bits > 0 ? " " + quality.bits + rate : "")
     }
 
-    implicitHeight: Metrics.rowRich
+    implicitHeight: Metrics.rowWork
     ListRowSurface { anchors.fill: parent; hovered: pointer.hovered }
     HoverHandler { id: pointer }
 
