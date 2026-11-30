@@ -1137,3 +1137,104 @@ unsatisfiable
 hmac
 # The open playlist format the importer also reads.
 xspf
+# Win32 names the Windows port calls: ASIO and its ASE_ codes, the AVRT
+# thread calls, ES_ power flags, NIF_/NIN_ tray flags. The dictionary reads
+# ase, asio, av, es, nif and nin as Spanish.
+ase
+asio
+av
+es
+nif
+nin
+# Win32, COM and WASAPI names no dictionary knows: Hungarian prefixes
+# (lp, lpsz, sz, hbm, grf, ptstr), handle and message types, flags and the
+# structures behind the tray, the plugin sandbox, ASIO and shared mode.
+acl
+apartmentthreaded
+asfw
+autoconvertpcm
+bitmapinfo
+bitmapinfoheader
+bmi
+bufferflags
+clsid
+contextmenu
+cxsmicon
+dacl
+devnode
+dib
+displaysettings
+dword
+eventcallback
+exitwindows
+gdi
+globalatoms
+grf
+gw
+hbm
+hicon
+hkey
+hns
+hresult
+iasio
+iconinfo
+idw
+ieee
+inproc
+jobobject
+keyselect
+lp
+lparam
+lpfn
+lpproc
+lpsz
+lresult
+mbuttonup
+mf
+msb
+msgflt
+mui
+ner
+nid
+nim
+ninf
+nonotify
+notifyicon
+notifyicondataw
+psecurity
+psid
+ptstr
+readclipboard
+readmode
+resync
+returncmd
+rightbutton
+rrf
+setfocus
+settingchange
+setversion
+showtip
+startf
+startupinfo
+startupinfoexw
+streamflags
+systemparameters
+sz
+toolwindow
+tpm
+uilimit
+usestdhandles
+vtbl
+wc
+wnd
+wndclassexw
+wparam
+wputenv
+writeclipboard
+ws
+# std::env::vars_os, the winresource build crate, Chilpa's chilpa-winshell
+# crate, and how much the ASIO sink may hand its host.
+vars
+winresource
+winshell
+sendable

@@ -201,7 +201,7 @@ mod tests {
     }
 
     #[test]
-    fn only_qts_top_level_class_is_taken() {
+    fn only_the_qt_top_level_class_is_taken() {
         assert!(qt_window_class("Qt6112QWindowIcon"));
         assert!(!qt_window_class("Qt6112QWindowToolSaveBits"));
         assert!(!qt_window_class("ChilpaTray"));

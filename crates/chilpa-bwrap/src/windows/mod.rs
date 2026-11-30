@@ -259,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn chilpas_own_folders_are_found_in_any_case_and_either_spelling() {
+    fn the_private_folders_are_found_in_any_case_and_either_spelling() {
         let paths = NativePaths { folder: PathBuf::new(), data: PathBuf::new(), cache: PathBuf::new(), export: None,
             private: vec![PathBuf::from(r"\\?\C:\Users\Someone\AppData\Roaming\chilpa")] };
         assert!(paths.is_private(Path::new(r"c:\users\someone\appdata\roaming\CHILPA\plugins")));
