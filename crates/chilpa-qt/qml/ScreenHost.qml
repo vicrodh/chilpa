@@ -12,7 +12,6 @@ import "qrc:/qt/qml/app/chilpa/folders/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/folders/qml/Patterns"
 import "qrc:/qt/qml/app/chilpa/stats/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/tags/qml/Screens"
-import "qrc:/qt/qml/app/chilpa/slop/lists/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/devices/qml/Screens"
 import "qrc:/qt/qml/app/chilpa/offline/qml/Screens"
@@ -109,7 +108,9 @@ PageTransition {
     Component { id: folderMetadata; FolderMetadataScreen { routeKey:host.routeKeyOf(parent) } }
     Component { id: stats; StatsScreen {} }
     Component { id: tags; TagsScreen {} }
-    Component { id: slopLists; SlopListsScreen {} }
+    // AI Lists is read from its file on its route: it exists only while its
+    // plugin runs, and the window does not compile it at start (ADR-018).
+    Component { id: slopLists; Loader { readonly property var scrollView: item; source: "qrc:/qt/qml/app/chilpa/slop/lists/qml/Screens/SlopListsScreen.qml" } }
     Component { id: listening; ListeningPage { page: parent?.pageRoute || ""; routeKey: host.routeKeyOf(parent) } }
     Component { id: source; SourceScreen { routeKey: host.routeKeyOf(parent) } }
     Component { id: mediaSource; MediaSourceScreen { routeKey: host.routeKeyOf(parent) } }
