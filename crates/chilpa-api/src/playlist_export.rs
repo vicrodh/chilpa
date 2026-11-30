@@ -91,9 +91,13 @@ fn escaped(text: &str) -> String {
 /// A file path as a `file://` URI, each byte outside the unreserved set
 /// percent-encoded.
 fn file_uri(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    // C:\a\b is written /C:/a/b, the drive's colon kept as it is.
+    #[cfg(windows)]
+    let text = format!("/{}", text.trim_start_matches(r"\\?\").replace('\\', "/"));
     let mut uri = String::from("file://");
-    for byte in path.to_string_lossy().bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) || (cfg!(windows) && byte == b':') {
             uri.push(byte as char);
         } else {
             let _ = write!(uri, "%{byte:02X}");
@@ -268,6 +272,10 @@ impl crate::Chilpa {
 mod tests {
     use super::*;
 
+    /// Where an absolute path starts here, and how its address starts.
+    const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
+    const URI_ROOT: &str = if cfg!(windows) { "file:///C:" } else { "file://" };
+
     fn row(path: &str, title: &str, artist: &str, duration_ms: u64) -> TrackRow {
         let mut row = crate::browse::file_row(path);
         row.title = title.into();
@@ -280,27 +288,34 @@ mod tests {
     #[test]
     fn m3u8_writes_files_relative_to_its_folder_and_leaves_out_the_rest() {
         let rows = [
-            row("/music/a/One.flac", "One", "Band", 61_400),
+            row(&format!("{ROOT}/music/a/One.flac"), "One", "Band", 61_400),
             row("remote:plugin/source/7", "Streamed", "Band", 200_000),
-            row("/elsewhere/Two.flac", "Two", "", 0),
+            row(&format!("{ROOT}/elsewhere/Two.flac"), "Two", "", 0),
         ];
-        let (text, left_out) = m3u8("Mix\nnew", &rows, Path::new("/music"));
+        let (text, left_out) = m3u8("Mix\nnew", &rows, Path::new(&format!("{ROOT}/music")));
         assert_eq!(left_out, 1);
-        assert_eq!(text, "#EXTM3U\n#PLAYLIST:Mix new\n#EXTINF:61,Band - One\na/One.flac\n#EXTINF:-1,Two\n/elsewhere/Two.flac\n");
+        assert_eq!(text, format!("#EXTM3U\n#PLAYLIST:Mix new\n#EXTINF:61,Band - One\na/One.flac\n#EXTINF:-1,Two\n{ROOT}/elsewhere/Two.flac\n"));
     }
 
     #[test]
     fn xspf_keeps_every_track_escaped_with_its_file_when_it_has_one() {
-        let rows = [row("/music/a b/Ünö.flac", "<One>", "Band", 61_400), row("remote:plugin/source/7", "Streamed", "Band & Co", 0)];
+        let rows = [row(&format!("{ROOT}/music/a b/Ünö.flac"), "<One>", "Band", 61_400), row("remote:plugin/source/7", "Streamed", "Band & Co", 0)];
         let text = xspf("Mix 🎸", "for \"now\"", &rows, false);
         assert!(text.contains("<title>Mix 🎸</title>"), "{text}");
         assert!(text.contains("<annotation>for &quot;now&quot;</annotation>"), "{text}");
-        assert!(text.contains("<location>file:///music/a%20b/%C3%9Cn%C3%B6.flac</location>"), "{text}");
+        assert!(text.contains(&format!("<location>{URI_ROOT}/music/a%20b/%C3%9Cn%C3%B6.flac</location>")), "{text}");
         assert!(text.contains("<title>&lt;One&gt;</title>"), "{text}");
         assert!(text.contains("<creator>Band &amp; Co</creator>"), "{text}");
         assert_eq!(text.matches("<track>").count(), 2);
         assert_eq!(text.matches("<location>").count(), 1, "the streamed track has no file");
         assert_eq!(text.matches("<duration>").count(), 1, "an unknown length is not written");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_windows_path_goes_out_as_a_file_address() {
+        assert_eq!(file_uri(Path::new(r"C:\music\a b.flac")), "file:///C:/music/a%20b.flac");
+        assert_eq!(file_uri(Path::new(r"\\?\D:\x.flac")), "file:///D:/x.flac");
     }
 
     #[test]

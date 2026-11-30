@@ -681,7 +681,12 @@ mod tests {
     #[test]
     fn a_cover_on_disk_goes_out_as_a_file_address() {
         assert_eq!(art_url(""), None, "no cover, no property");
-        assert_eq!(art_url("/covers/a b#1.jpg").as_deref(), Some("file:///covers/a%20b%231.jpg"));
+        let (path, address) = if cfg!(windows) {
+            ("C:/covers/a b#1.jpg", "file:///C:/covers/a%20b%231.jpg")
+        } else {
+            ("/covers/a b#1.jpg", "file:///covers/a%20b%231.jpg")
+        };
+        assert_eq!(art_url(path).as_deref(), Some(address));
         assert_eq!(art_url("https://covers.example/1.jpg").as_deref(), Some("https://covers.example/1.jpg"));
         assert_eq!(art_url("covers/1.jpg"), None, "a path that is not whole is not an address");
     }
