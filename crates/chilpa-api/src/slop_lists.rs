@@ -38,8 +38,14 @@ impl State {
     fn receive(&mut self) {
         let Some((method, result)) = self.pending.as_ref().and_then(|rx| rx.try_recv().ok()) else { return };
         self.pending = None;
-        self.settling = !matches!(method.as_str(), "slop.status" | "slop.options");
-        self.stale_options |= matches!(method.as_str(), "slop.create" | "slop.open" | "slop.forget" | "slop.start");
+        // Only a status read ends the wait: Recent read again after a command
+        // says nothing of where the request stands.
+        self.settling = match method.as_str() {
+            "slop.status" => false,
+            "slop.options" => self.settling,
+            _ => true,
+        };
+        self.stale_options |= matches!(method.as_str(), "slop.create" | "slop.open" | "slop.forget" | "slop.start" | "slop.examples");
         match result {
             Ok(value) => match method.as_str() {
                 "slop.options" => self.options = value,
@@ -73,6 +79,9 @@ impl Chilpa {
             if let Some(id) = plugins.first() {
                 self.slop_lists.selected = id.clone();
                 self.slop_request("slop.options", json!({}), false);
+                // The screen waits for the plugin's status, a request
+                // under way included, before it shows anything as settled.
+                self.slop_lists.settling = true;
             }
         }
         if !self.slop_lists.selected.is_empty() && self.slop_lists.pending.is_none() {
@@ -125,6 +134,7 @@ impl Chilpa {
             "rename" => "slop.rename",
             "open" => "slop.open",
             "forget" => "slop.forget",
+            "examples" => "slop.examples",
             "cancel" => "slop.cancel",
             "reset" => "slop.reset",
             "create" => {
@@ -209,6 +219,20 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         tx.send((method.into(), Ok(value))).unwrap();
         rx
+    }
+    #[test]
+    fn reading_recent_after_a_command_does_not_end_the_wait() {
+        let mut state = State::default();
+        state.sent(reply("slop.start", json!({})), false);
+        state.receive();
+        assert!(state.stale_options);
+        state.sent(reply("slop.options", json!({"recent":[{"id":"1"}]})), true);
+        state.receive();
+        assert!(state.busy(), "Recent read, the status after the command not yet");
+        state.sent(reply("slop.status", json!({"phase":"asking","busy":true})), true);
+        state.receive();
+        assert!(!state.busy());
+        assert_eq!(state.snapshot["phase"], "asking");
     }
     #[test]
     fn the_screens_own_poll_never_holds_it_busy() {

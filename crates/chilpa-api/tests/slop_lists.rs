@@ -11,13 +11,15 @@ const FAKE: &str = r#"#!/usr/bin/python3
 import json,sys
 calls={}
 made=[]
+started=False
 for line in sys.stdin:
     q=json.loads(line);m=q.get('method');p=q.get('params',{})
     if 'id' not in q: continue
     calls[m]=calls.get(m,0)+1
     if m=='initialize': r={'protocol':1,'capabilities':{'slop_lists':1,'settings':True}}
     elif m=='slop.options': r={'connected':True,'provider':'other','model':'fake','recent':[]}
-    elif m=='slop.status': r={'phase':'review' if made else 'idle','busy':False,'rows':[],'made':made}
+    elif m=='slop.status': r={'phase':'review' if made else 'asking' if started else 'idle','busy':started and not made,'rows':[],'made':made}
+    elif m=='slop.start': started=True;r={}
     elif m=='slop.create':
         made.append({'grant':p.get('grant',''),'target':p.get('target'),'title':p.get('title'),'folder':p.get('folder')});r={'ref':str(len(made)),'added':0}
     elif m=='slop.calls': r=calls
@@ -105,6 +107,19 @@ fn create_grants_one_destination_and_puts_the_playlist_in_the_ai_lists_folder() 
     assert_eq!(state["state"]["made"][1]["folder"].as_i64(), Some(folders[0].id), "the folder is made once");
     assert_eq!(api.playlist_folders().iter().filter(|f| f.name == "AI Lists").count(), 1);
     assert_ne!(state["state"]["made"][0]["grant"], state["state"]["made"][1]["grant"], "each write its own grant");
+}
+
+#[test]
+fn the_screen_waits_until_it_reads_where_a_request_stands() {
+    let _profile = fresh_profile();
+    let mut api = running();
+    let first: Value = serde_json::from_str(&api.slop_lists_json()).unwrap();
+    assert_eq!(first["pending"], true, "the status is not read yet: {first}");
+    let idle = wait(&mut api, |s| s["pending"] == false);
+    assert_eq!(idle["state"]["phase"], "idle", "{idle}");
+    api.slop_lists_command("start", &json!({"mode":"playlist","count":10,"from":{"kind":"any"},"prompt":"p"}).to_string());
+    let after = wait(&mut api, |s| s["pending"] == false);
+    assert_eq!(after["state"]["phase"], "asking", "the wait ends with the request's own status: {after}");
 }
 
 #[test]
