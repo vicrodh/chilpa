@@ -16,6 +16,8 @@ Item {
 
     // The header's flyout shows the same section, which does not fold there.
     property bool collapsible: true
+    // The least it needs open: its head and the filter under it.
+    readonly property real least: head.height + Metrics.gap6 + Metrics.playlistFilter // derived: the head, a gap and the filter
     property bool folded: collapsible && SettingsModel.kept("ui.playlists.collapsed") === "true"
     function fold(value) { folded = value; SettingsModel.keep("ui.playlists.collapsed", String(value)) }
     function clearFilter() { filter.text = "" }

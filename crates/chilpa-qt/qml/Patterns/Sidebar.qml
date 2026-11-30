@@ -95,9 +95,10 @@ Rectangle {
         Flickable {
             objectName: "sidebarNavigation"
             width: parent.width
-            // Reserve two playlist rows below navigation when it grows, or
-            // the playlists' label while they are folded.
-            height: Math.min(contentHeight, Math.max(0, parent.height - y - (playlists.folded ? Metrics.button24 : Metrics.navItemHeight * 2) - Metrics.sidebarGap - (onboarding.visible ? onboarding.height + Metrics.sidebarGap : 0))) // derived: the rows or the label, and their gap
+            // Reserve two playlist rows below navigation when it grows, and
+            // never less than the playlists' head and filter above the
+            // bottom padding; the label alone while they are folded.
+            height: Math.min(contentHeight, Math.max(0, parent.height - y - (playlists.folded ? Metrics.button24 : Math.max(Metrics.navItemHeight * 2, playlists.least + Metrics.sidebarPadV)) - Metrics.sidebarGap - (onboarding.visible ? onboarding.height + Metrics.sidebarGap : 0))) // derived: the rows or the label, and their gap
             contentWidth: width
             contentHeight: navigation.height
             clip: true
