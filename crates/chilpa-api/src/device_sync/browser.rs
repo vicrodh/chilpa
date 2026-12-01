@@ -165,6 +165,7 @@ impl Browser {
             })?;
         let rows = files
             .into_iter()
+            .filter(|f| f.kind != AssetKind::Cover)
             .map(|f| Track {
                 title: if f.title.is_empty() {
                     f.path.filename().into()

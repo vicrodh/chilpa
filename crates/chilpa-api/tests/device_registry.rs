@@ -142,3 +142,23 @@ fn files_chosen_in_device_are_removed_only_with_their_own_approval() {
         assert_eq!((device["staged_count"].as_u64(), device["loaded"].as_bool()), (Some(0), Some(false)), "a sync drops the old snapshot and the chosen removals");
     });
 }
+
+#[test]
+fn an_album_whose_files_carry_no_picture_gets_the_library_cover_as_cover_jpg() {
+    isolated("an_album_whose_files_carry_no_picture_gets_the_library_cover_as_cover_jpg", || {
+        let card = tempfile::tempdir().unwrap();
+        let desk = Computer::new([b"first audio", b"second audio"]);
+        let art = desk._directory.path().join("art.jpg");
+        std::fs::write(&art, [0xFF, 0xD8, 0xFF, 0xE0, 0, 16]).unwrap();
+        desk._library.connection().execute("UPDATE albums SET artwork_path=?1 WHERE id=10", [art.to_str().unwrap()]).unwrap();
+        let mut service = desk.service(card.path());
+        let token = preview(&mut service);
+        assert_eq!(service.status().covers, 1);
+        assert!(service.change_page(0, 200).iter().any(|row| row.kind == "cover"));
+        service.apply(&token, false).unwrap();
+        wait(&mut service);
+        assert_eq!(std::fs::read(card.path().join("Music/Artist/Record/cover.jpg")).unwrap(), std::fs::read(&art).unwrap());
+        preview(&mut service);
+        assert_eq!((service.status().covers, service.change_count()), (0, 0));
+    });
+}

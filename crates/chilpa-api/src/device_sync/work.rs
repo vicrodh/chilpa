@@ -267,7 +267,7 @@ pub(crate) fn prepare(
     } else {
         Some(selection::resolve_with_progress(library, &profile.picks, cancel, &mut report)?)
     };
-    let mut episode_files = if let Some((inputs, _)) = &mut selection {
+    let mut episode_files = if let Some((inputs, _, _)) = &mut selection {
         super::episodes::resolve(&profile.picks, inputs, cancel)?
     } else { None };
     report(chilpa_sync::ReviewProgress { stage:"connecting", completed:0, total:0, current_path:String::new(), selected_bytes:0 });
@@ -276,13 +276,15 @@ pub(crate) fn prepare(
     device.set_cancellation(cancel);
     report(chilpa_sync::ReviewProgress { stage:"profile", completed:0, total:0, current_path:String::new(), selected_bytes:0 });
     let state = recovered(store, &profile, device.as_mut(), recover, cancel)?;
-    let (mut inputs, playlists) = match selection {
+    let (mut inputs, playlists, wants) = match selection {
         Some(value) => value,
         None => selection::resolve_with_progress(library, &profile.picks, cancel, &mut report)?,
     };
     if recover { episode_files = super::episodes::resolve(&profile.picks, &mut inputs, cancel)?; }
     let instance = super::instance::load(&store.directory)?;
-    let request = chilpa_sync::Request { instance: &instance, inputs: &inputs, playlists: &playlists, covers: &[],
+    // Podcast episodes were appended to the inputs after the selection, so they have no wants.
+    let art = super::artwork::resolve(&wants, cancel, &mut report)?;
+    let request = chilpa_sync::Request { instance: &instance, inputs: &inputs, playlists: &playlists, covers: &art.covers,
         removals: &removals, remove_unselected: profile.remove_unselected };
     let plan = chilpa_sync::review(&state, device.as_mut(), &request, cancel, &mut report).map_err(UiError::from)?;
     Ok(Ready {
@@ -290,7 +292,7 @@ pub(crate) fn prepare(
         profile,
         destination,
         tracks: inputs.len(),
-        covers_missing: Vec::new(),
+        covers_missing: art.missing,
         _episode_files: episode_files,
     })
 }
