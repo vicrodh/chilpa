@@ -90,20 +90,23 @@ impl Inventory {
     }
     pub(crate) fn toggle(&mut self, id: &str) -> Result<(), UiError> {
         let entry = self.entry(id).ok_or_else(unavailable)?;
-        let stageable: Vec<usize> = self.indices(&entry).into_iter().filter(|index| self.items[*index].class != Class::This).collect();
+        let stageable: Vec<usize> = self.indices(&entry).into_iter().filter(|index| self.matches(*index) && self.items[*index].class != Class::This).collect();
         if stageable.is_empty() { return Err(failure(chilpa_i18n::mark("Music this computer synced leaves by unchecking it in Sync."), "")); }
         if stageable.iter().all(|index| self.checked.contains(index)) { for index in stageable { self.checked.remove(&index); } }
         else { self.checked.extend(stageable); }
         Ok(())
     }
-    /// The checked files as removals in their own scope, with what the window shows of each.
-    pub(crate) fn take_checked(&mut self) -> Vec<(chilpa_sync::Removal, String, Class, String)> {
-        std::mem::take(&mut self.checked).into_iter().map(|index| {
-            let item = &self.items[index];
+    /// The checked files as removals in their own scope, with what the window shows of each. The checks
+    /// stay until a sync lands, the profile changes or `clear_checked` is called; a file of this
+    /// computer is never returned, whatever was checked.
+    pub(crate) fn checked(&self) -> Vec<(chilpa_sync::Removal, String, Class, String)> {
+        self.checked.iter().filter(|index| self.items[**index].class != Class::This).map(|index| {
+            let item = &self.items[*index];
             (chilpa_sync::Removal { path: item.path.clone(), storage: item.storage, size: item.size, from_chilpa: item.class == Class::Other },
                 item.title.clone(), item.class, item.instance.clone())
         }).collect()
     }
+    pub(crate) fn clear_checked(&mut self) { self.checked.clear(); }
     fn entry(&self, id: &str) -> Option<Entry> {
         let number = |prefix: &str| id.strip_prefix(prefix).and_then(|n| n.parse::<usize>().ok());
         if let Some(index) = number("file:").filter(|i| *i < self.items.len()) { return Some(Entry::File(index)); }
@@ -230,10 +233,58 @@ mod tests {
         view.set_view("folders").unwrap();
         view.toggle("folder:Old").unwrap();
         assert_eq!(view.document()["checked_count"], 2);
-        let checked = view.take_checked();
+        let checked = view.checked();
         assert_eq!(checked.len(), 2);
         assert!(checked.iter().all(|(removal, _, class, _)| *class == Class::Foreign && !removal.from_chilpa && !removal.storage));
-        assert!(view.take_checked().is_empty());
+        assert_eq!(view.checked().len(), 2, "reading the checks leaves them in place");
+        view.clear_checked();
+        assert!(view.checked().is_empty());
+        assert_eq!(view.document()["checked_count"], 0);
+    }
+
+    /// Two artists, each with one Other and one Foreign file, so a filter can hide half of a row.
+    fn mixed() -> Inventory {
+        let mut items = vec![item("Music/Ann/A/01.flac", Class::Other, Kind::Media, "A"), item("Dump/Ann/B/02.mp3", Class::Foreign, Kind::Media, "B")];
+        items[0].artist = "Ann".into();
+        items[1].artist = "Ann".into();
+        Inventory::new(Snapshot { items, space: Space::default(), covers: BTreeMap::new() }, "card")
+    }
+    fn artist_id(view: &Inventory) -> String { view.document()["rows"][0]["id"].as_str().unwrap().to_owned() }
+
+    #[test]
+    fn checking_a_row_under_an_origin_filter_checks_only_the_visible_files() {
+        let mut view = mixed();
+        view.set_view("artists").unwrap();
+        view.set_origin("foreign").unwrap();
+        view.toggle(&artist_id(&view)).unwrap();
+        let checked = view.checked();
+        assert_eq!(checked.len(), 1);
+        assert_eq!(checked[0].2, Class::Foreign);
+        assert!(!checked[0].0.from_chilpa);
+    }
+
+    #[test]
+    fn checking_a_row_under_a_text_filter_checks_only_the_visible_files() {
+        let mut view = mixed();
+        view.set_view("artists").unwrap();
+        view.filter("02.mp3");
+        view.toggle(&artist_id(&view)).unwrap();
+        assert_eq!(view.checked().len(), 1);
+        assert_eq!(view.document()["rows"][0]["checked"], true);
+        view.filter("");
+        assert_eq!(view.document()["rows"][0]["checked"], false, "the row shows a file that is still unchecked");
+        view.toggle(&artist_id(&view)).unwrap();
+        assert_eq!(view.checked().len(), 2);
+    }
+
+    #[test]
+    fn a_file_of_this_computer_never_comes_back_as_a_removal() {
+        let mut view = inventory();
+        view.checked.insert(0);
+        view.checked.insert(3);
+        let checked = view.checked();
+        assert_eq!(checked.len(), 1);
+        assert!(checked.iter().all(|(_, _, class, _)| *class != Class::This));
     }
 
     #[test]
