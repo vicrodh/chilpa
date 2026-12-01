@@ -3440,6 +3440,9 @@ msgstr "在此網路上找到"
 msgid "Four stars or more; rating:0 has none"
 msgstr "四星或以上；rating:0 為無評分"
 
+msgid "Free"
+msgstr ""
+
 msgid "French"
 msgstr "法文"
 
@@ -5104,6 +5107,9 @@ msgstr "音訊伺服器"
 
 msgid "Music services"
 msgstr "音樂服務"
+
+msgid "Music this computer synced leaves by unchecking it in Sync."
+msgstr ""
 
 msgid "MusicBrainz album artists"
 msgstr "MusicBrainz 專輯演出者"

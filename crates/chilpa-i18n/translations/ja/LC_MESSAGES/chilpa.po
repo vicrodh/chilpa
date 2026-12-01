@@ -3432,6 +3432,9 @@ msgstr "このネットワークで見つかったもの"
 msgid "Four stars or more; rating:0 has none"
 msgstr "星4つ以上。rating:0 は星なし"
 
+msgid "Free"
+msgstr ""
+
 msgid "French"
 msgstr "フランス語"
 
@@ -5096,6 +5099,9 @@ msgstr "音楽サーバー"
 
 msgid "Music services"
 msgstr "音楽サービス"
+
+msgid "Music this computer synced leaves by unchecking it in Sync."
+msgstr ""
 
 msgid "MusicBrainz album artists"
 msgstr "MusicBrainzのアルバムアーティスト"

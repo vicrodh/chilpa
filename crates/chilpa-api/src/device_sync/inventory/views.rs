@@ -1,3 +1,252 @@
-//! I page one device snapshot by view and origin.
+//! Pages one device snapshot by view and origin, 200 rows at a time, and holds the person's
+//! removal checks. Rows are built only for the page shown.
+use super::{art::parent, Class, Item, Kind, Snapshot, Space};
+use crate::device_sync::{failure, UiError};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
 
-pub(crate) struct Inventory;
+const PAGE: usize = 200;
+struct Group { title: String, artist: String, folder: String, items: Vec<usize> }
+enum Entry { File(usize), Album(usize), Artist(usize), Folder(String) }
+
+pub(crate) struct Inventory {
+    items: Vec<Item>,
+    albums: Vec<Group>,
+    artists: Vec<(String, Vec<usize>)>,
+    covers: BTreeMap<String, (&'static str, String)>,
+    space: Space,
+    kind: &'static str,
+    view: &'static str,
+    origin: Option<Class>,
+    query: String,
+    search: String,
+    page: usize,
+    artist: Option<usize>,
+    album: Option<usize>,
+    folder: String,
+    back: Vec<(String, usize)>,
+    checked: BTreeSet<usize>,
+}
+
+fn leaf(path: &str) -> String { path.rsplit('/').next().unwrap_or(path).to_owned() }
+fn unavailable() -> UiError { failure(chilpa_i18n::mark("This album is no longer in the current view."), "") }
+
+impl Inventory {
+    pub(crate) fn new(snapshot: Snapshot, kind: &'static str) -> Self {
+        let mut grouped: BTreeMap<(String, Class), Vec<usize>> = BTreeMap::new();
+        for (index, item) in snapshot.items.iter().enumerate() {
+            if item.kind == Kind::Media { grouped.entry((parent(&item.full), item.class)).or_default().push(index); }
+        }
+        let albums: Vec<Group> = grouped.into_iter().map(|((folder, _), items)| {
+            let first = &snapshot.items[items[0]];
+            Group { title: if first.album.is_empty() { leaf(&folder) } else { first.album.clone() }, artist: first.artist.clone(), folder, items }
+        }).collect();
+        let mut artists: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (index, album) in albums.iter().enumerate() { artists.entry(album.artist.clone()).or_default().push(index); }
+        Self { items: snapshot.items, albums, artists: artists.into_iter().collect(), covers: snapshot.covers, space: snapshot.space, kind,
+            view: "albums", origin: None, query: String::new(), search: String::new(), page: 0, artist: None, album: None,
+            folder: String::new(), back: Vec::new(), checked: BTreeSet::new() }
+    }
+    pub(crate) fn set_view(&mut self, view: &str) -> Result<(), UiError> {
+        self.view = match view { "albums" => "albums", "artists" => "artists", "songs" => "songs", "playlists" => "playlists", "folders" => "folders", _ => return Err(unavailable()) };
+        (self.artist, self.album, self.folder, self.back) = (None, None, String::new(), Vec::new());
+        self.filter("");
+        Ok(())
+    }
+    pub(crate) fn set_origin(&mut self, origin: &str) -> Result<(), UiError> {
+        self.origin = match origin { "all" => None, "this" => Some(Class::This), "other" => Some(Class::Other), "foreign" => Some(Class::Foreign), _ => return Err(unavailable()) };
+        self.page = 0;
+        Ok(())
+    }
+    pub(crate) fn filter(&mut self, text: &str) {
+        self.query = text.chars().take(256).collect();
+        self.search = self.query.to_lowercase();
+        self.page = 0;
+    }
+    pub(crate) fn change_page(&mut self, page: usize) { self.page = page; }
+    pub(crate) fn open(&mut self, id: &str) -> Result<(), UiError> {
+        match self.entry(id) {
+            Some(Entry::Album(album)) if self.album.is_none() => self.album = Some(album),
+            Some(Entry::Artist(artist)) if self.artist.is_none() && self.album.is_none() => self.artist = Some(artist),
+            Some(Entry::Folder(folder)) if self.view == "folders" && self.items.iter().any(|item| item.full.starts_with(&format!("{folder}/"))) => self.folder = folder,
+            _ => return Err(unavailable()),
+        }
+        self.back.push((std::mem::take(&mut self.query), self.page));
+        self.search.clear();
+        self.page = 0;
+        Ok(())
+    }
+    /// False at the top of a view, so its owner knows there is nowhere to go back to.
+    pub(crate) fn back(&mut self) -> bool {
+        if self.album.take().is_none() && self.artist.take().is_none() {
+            if self.folder.is_empty() { return false; }
+            self.folder = self.folder.rsplit_once('/').map_or(String::new(), |(parent, _)| parent.to_owned());
+        }
+        let (query, page) = self.back.pop().unwrap_or_default();
+        self.search = query.to_lowercase();
+        self.query = query;
+        self.page = page;
+        true
+    }
+    pub(crate) fn toggle(&mut self, id: &str) -> Result<(), UiError> {
+        let entry = self.entry(id).ok_or_else(unavailable)?;
+        let stageable: Vec<usize> = self.indices(&entry).into_iter().filter(|index| self.items[*index].class != Class::This).collect();
+        if stageable.is_empty() { return Err(failure(chilpa_i18n::mark("Music this computer synced leaves by unchecking it in Sync."), "")); }
+        if stageable.iter().all(|index| self.checked.contains(index)) { for index in stageable { self.checked.remove(&index); } }
+        else { self.checked.extend(stageable); }
+        Ok(())
+    }
+    /// The checked files as removals in their own scope, with what the window shows of each.
+    pub(crate) fn take_checked(&mut self) -> Vec<(chilpa_sync::Removal, String, Class, String)> {
+        std::mem::take(&mut self.checked).into_iter().map(|index| {
+            let item = &self.items[index];
+            (chilpa_sync::Removal { path: item.path.clone(), storage: item.storage, size: item.size, from_chilpa: item.class == Class::Other },
+                item.title.clone(), item.class, item.instance.clone())
+        }).collect()
+    }
+    fn entry(&self, id: &str) -> Option<Entry> {
+        let number = |prefix: &str| id.strip_prefix(prefix).and_then(|n| n.parse::<usize>().ok());
+        if let Some(index) = number("file:").filter(|i| *i < self.items.len()) { return Some(Entry::File(index)); }
+        if let Some(index) = number("album:").filter(|i| *i < self.albums.len()) { return Some(Entry::Album(index)); }
+        if let Some(index) = number("artist:").filter(|i| *i < self.artists.len()) { return Some(Entry::Artist(index)); }
+        id.strip_prefix("folder:").filter(|folder| !folder.is_empty()).map(|folder| Entry::Folder(folder.to_owned()))
+    }
+    fn indices(&self, entry: &Entry) -> Vec<usize> {
+        match entry {
+            Entry::File(index) => vec![*index],
+            Entry::Album(album) => self.albums[*album].items.clone(),
+            Entry::Artist(artist) => self.artists[*artist].1.iter().flat_map(|album| self.albums[*album].items.iter().copied()).collect(),
+            Entry::Folder(folder) => { let prefix = format!("{folder}/"); (0..self.items.len()).filter(|i| self.items[*i].full.starts_with(&prefix)).collect() }
+        }
+    }
+    fn matches(&self, index: usize) -> bool {
+        let item = &self.items[index];
+        self.origin.is_none_or(|class| item.class == class)
+            && (self.search.is_empty() || [&item.title, &item.artist, &item.album, &item.full].iter().any(|text| text.to_lowercase().contains(&self.search)))
+    }
+    fn shown(&self, entry: &Entry) -> bool { self.indices(entry).into_iter().any(|index| self.matches(index)) }
+    fn entries(&self) -> Vec<Entry> {
+        if let Some(album) = self.album { return self.albums[album].items.iter().copied().filter(|i| self.matches(*i)).map(Entry::File).collect(); }
+        if let Some(artist) = self.artist { return self.artists[artist].1.iter().map(|album| Entry::Album(*album)).filter(|entry| self.shown(entry)).collect(); }
+        match self.view {
+            "artists" => (0..self.artists.len()).map(Entry::Artist).filter(|entry| self.shown(entry)).collect(),
+            "songs" => (0..self.items.len()).filter(|i| self.items[*i].kind == Kind::Media && self.matches(*i)).map(Entry::File).collect(),
+            "playlists" => (0..self.items.len()).filter(|i| self.items[*i].kind == Kind::Playlist && self.matches(*i)).map(Entry::File).collect(),
+            "folders" => {
+                let prefix = if self.folder.is_empty() { String::new() } else { format!("{}/", self.folder) };
+                let (mut folders, mut files) = (BTreeSet::new(), Vec::new());
+                for (index, item) in self.items.iter().enumerate() {
+                    let Some(rest) = item.full.strip_prefix(&prefix) else { continue };
+                    if !self.matches(index) { continue; }
+                    match rest.split_once('/') { Some((child, _)) => { folders.insert(format!("{prefix}{child}")); } None => files.push(Entry::File(index)) }
+                }
+                folders.into_iter().map(Entry::Folder).chain(files).collect()
+            }
+            _ => (0..self.albums.len()).map(Entry::Album).filter(|entry| self.shown(entry)).collect(),
+        }
+    }
+    fn render(&self, entry: &Entry) -> Value {
+        let indices: Vec<usize> = self.indices(entry).into_iter().filter(|index| self.matches(*index)).collect();
+        let size = indices.iter().map(|index| self.items[*index].size).fold(0u64, u64::saturating_add);
+        let stageable: Vec<usize> = indices.iter().copied().filter(|index| self.items[*index].class != Class::This).collect();
+        let classes: BTreeSet<Class> = indices.iter().map(|index| self.items[*index].class).collect();
+        let origin = if classes.len() == 1 { classes.first().copied().map_or("mixed", Class::key) } else { "mixed" };
+        let instance = indices.iter().map(|index| self.items[*index].instance.as_str()).find(|name| !name.is_empty()).unwrap_or("");
+        let count = |one: &str, many: &str, n: usize| chilpa_i18n::tf(one, many, n as i64, &[&n.to_string()]);
+        let joined = |parts: [String; 2]| parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
+        let (id, kind, title, detail, cover, art, open, path) = match entry {
+            Entry::File(index) => {
+                let item = &self.items[*index];
+                let kind = match item.kind { Kind::Media => "song", Kind::Playlist => "playlist", Kind::Cover => "picture", Kind::Other => "file" };
+                (format!("file:{index}"), kind, item.title.clone(), joined([item.artist.clone(), item.album.clone()]), "", String::new(), false, item.full.clone())
+            }
+            Entry::Album(album) => {
+                let group = &self.albums[*album];
+                let (cover, art) = self.covers.get(&group.folder).cloned().unwrap_or(("unknown", String::new()));
+                (format!("album:{album}"), "album", group.title.clone(), joined([group.artist.clone(), count("{} track", "{} tracks", group.items.len())]), cover, art, true, String::new())
+            }
+            Entry::Artist(artist) => {
+                let (name, albums) = &self.artists[*artist];
+                let title = if name.is_empty() { chilpa_i18n::t("Unknown artist") } else { name.clone() };
+                (format!("artist:{artist}"), "artist", title, count("{} album", "{} albums", albums.len()), "", String::new(), true, String::new())
+            }
+            Entry::Folder(folder) => (format!("folder:{folder}"), "folder", leaf(folder), count("{} file", "{} files", indices.len()), "", String::new(), true, String::new()),
+        };
+        json!({"id":id,"kind":kind,"title":title,"detail":detail,"origin":origin,
+            "origin_label":crate::device_sync::origin_label(origin, instance),"origin_tag":crate::device_sync::origin_tag(origin),
+            "cover":cover,"art":art,"size":crate::device_sync::bytes(size),"size_bytes":size,
+            "checked":!stageable.is_empty() && stageable.iter().all(|index| self.checked.contains(index)),
+            "stageable":!stageable.is_empty(),"duplicate":indices.iter().any(|index| self.items[*index].duplicate),"open":open,"path":path})
+    }
+    pub(crate) fn document(&self) -> Value {
+        let entries = self.entries();
+        let pages = entries.len().div_ceil(PAGE).max(1);
+        let page = self.page.min(pages - 1);
+        let rows: Vec<Value> = entries.iter().skip(page * PAGE).take(PAGE).map(|entry| self.render(entry)).collect();
+        let checked_bytes = self.checked.iter().map(|index| self.items[*index].size).fold(0u64, u64::saturating_add);
+        let location = [self.artist.map(|a| self.artists[a].0.clone()), self.album.map(|a| self.albums[a].title.clone()), (!self.folder.is_empty()).then(|| self.folder.clone())]
+            .into_iter().flatten().collect::<Vec<_>>().join(" › ");
+        json!({"loaded":true,"kind":self.kind,"view":self.view,"origin":self.origin.map_or("all", Class::key),"query":self.query,
+            "page":page,"pages":pages,"total":entries.len(),"rows":rows,"location":location,
+            "can_back":self.album.is_some() || self.artist.is_some() || !self.folder.is_empty(),
+            "complete":self.space.complete,"space":super::space_json(&self.space),
+            "checked_count":self.checked.len(),"checked_bytes":crate::device_sync::bytes(checked_bytes)})
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(full: &str, class: Class, kind: Kind, album: &str) -> Item {
+        Item { full: full.into(), path: chilpa_sync::RelativePath::new(full).unwrap(), storage: false, size: 10, class,
+            instance: if class == Class::Other { "mini".into() } else { String::new() }, kind, title: full.rsplit('/').next().unwrap().into(),
+            artist: "Artist".into(), album: album.into(), duplicate: false, key: None }
+    }
+    fn inventory() -> Inventory {
+        let items = vec![item("Music/Artist/Kind/01.flac", Class::This, Kind::Media, "Kind"), item("Music/Artist/Kind/02.flac", Class::This, Kind::Media, "Kind"),
+            item("Music/Artist/Blue/01.flac", Class::Other, Kind::Media, "Blue"), item("Old/song.mp3", Class::Foreign, Kind::Media, "Old"),
+            item("Old/notes.txt", Class::Foreign, Kind::Other, "Old")];
+        Inventory::new(Snapshot { items, space: Space::default(), covers: BTreeMap::from([("Music/Artist/Kind".into(), ("embedded", "file:///art.jpg".into()))]) }, "card")
+    }
+
+    #[test]
+    fn albums_filter_by_origin_and_report_their_cover() {
+        let mut view = inventory();
+        let all = view.document();
+        assert_eq!(all["total"], 3);
+        let kind = all["rows"].as_array().unwrap().iter().find(|row| row["title"] == "Kind").unwrap().clone();
+        assert_eq!((kind["cover"].as_str(), kind["origin"].as_str(), kind["stageable"].as_bool()), (Some("embedded"), Some("this"), Some(false)));
+        assert!(view.toggle(kind["id"].as_str().unwrap()).is_err(), "this computer's music leaves by deselecting it");
+        view.set_origin("other").unwrap();
+        let other = view.document();
+        assert_eq!(other["total"], 1);
+        assert_eq!(other["rows"][0]["origin_label"], crate::device_sync::origin_label("other", "mini"));
+    }
+
+    #[test]
+    fn a_folder_checks_every_file_inside_and_hands_them_over_once() {
+        let mut view = inventory();
+        view.set_view("folders").unwrap();
+        view.toggle("folder:Old").unwrap();
+        assert_eq!(view.document()["checked_count"], 2);
+        let checked = view.take_checked();
+        assert_eq!(checked.len(), 2);
+        assert!(checked.iter().all(|(removal, _, class, _)| *class == Class::Foreign && !removal.from_chilpa && !removal.storage));
+        assert!(view.take_checked().is_empty());
+    }
+
+    #[test]
+    fn folders_open_and_go_back_and_pages_hold_200_rows() {
+        let items: Vec<Item> = (0..450).map(|i| item(&format!("Dump/{i:03}.mp3"), Class::Foreign, Kind::Media, "Dump")).collect();
+        let mut view = Inventory::new(Snapshot { items, space: Space::default(), covers: BTreeMap::new() }, "folder");
+        view.set_view("folders").unwrap();
+        assert_eq!(view.document()["rows"][0]["id"], "folder:Dump");
+        view.open("folder:Dump").unwrap();
+        assert_eq!(view.document()["rows"].as_array().unwrap().len(), 200);
+        view.change_page(9);
+        assert_eq!(view.document()["rows"].as_array().unwrap().len(), 50);
+        assert!(view.back());
+        assert!(!view.back());
+    }
+}

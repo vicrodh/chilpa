@@ -3434,6 +3434,9 @@ msgstr "Encontrados en esta red"
 msgid "Four stars or more; rating:0 has none"
 msgstr "Cuatro estrellas o más; rating:0 es sin estrellas"
 
+msgid "Free"
+msgstr ""
+
 msgid "French"
 msgstr "Francés"
 
@@ -5104,6 +5107,9 @@ msgstr "Servidores de música"
 
 msgid "Music services"
 msgstr "Servicios de música"
+
+msgid "Music this computer synced leaves by unchecking it in Sync."
+msgstr ""
 
 msgid "MusicBrainz album artists"
 msgstr "Artistas del álbum en MusicBrainz"

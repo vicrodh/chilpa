@@ -1,4 +1,4 @@
-//! I list what the paired storage holds by origin, within the sync budgets, for the Device view.
+//! Lists what the paired storage holds by origin, within the sync budgets, for the Device view.
 //! One snapshot lives while the view is open; nothing refreshes it while nobody asks.
 pub(crate) mod art;
 mod views;
@@ -114,6 +114,13 @@ pub(crate) fn space(items: &[Item], capacity: u64, available: u64, complete: boo
     let sum = |class: Class| items.iter().filter(|item| item.class == class).map(|item| item.size).fold(0u64, u64::saturating_add);
     let (this, other) = (sum(Class::This), sum(Class::Other));
     Space { capacity, available, this, other, foreign: capacity.saturating_sub(available).saturating_sub(this).saturating_sub(other), complete }
+}
+
+pub(crate) fn space_json(space: &Space) -> serde_json::Value {
+    let bytes = super::bytes;
+    serde_json::json!({"capacity":space.capacity,"available":space.available,"this":space.this,"other":space.other,"foreign":space.foreign,"complete":space.complete,
+        "capacity_text":bytes(space.capacity),"available_text":bytes(space.available),"this_text":bytes(space.this),"other_text":bytes(space.other),"foreign_text":bytes(space.foreign),
+        "labels":{"this":chilpa_i18n::t("This Chilpa"),"other":chilpa_i18n::t("Other Chilpa"),"foreign":chilpa_i18n::t("Not from Chilpa"),"free":chilpa_i18n::t("Free")}})
 }
 
 /// One read-only session: identity, registry, the whole storage and its space; then the library.
