@@ -294,7 +294,7 @@ impl Store {
             path.push(suffix);
             if let Some(error) = remove(Path::new(&path)) { notice.get_or_insert(error); }
         }
-        if let Ok(picture) = super::picture::path(self, id) {
+        for picture in super::picture::paths(self, id).into_iter().flatten() {
             if let Some(error) = remove(&picture) { notice.get_or_insert(error); }
         }
         drop(lease);
