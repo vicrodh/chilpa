@@ -6,6 +6,7 @@ use chilpa_sync::MAX_METADATA_BYTES;
 use futures::executor::block_on;
 use mtp_rs::mtp::{ByteRange, ListingItem, MtpDevice, NewObjectInfo, ObjectHandle, ObjectInfo, Storage, StorageId};
 use std::io::{Read, Write};
+use std::path::PathBuf;
 use std::time::Duration;
 use std::{cell::RefCell, collections::BTreeMap};
 
@@ -22,7 +23,7 @@ struct ReviewListings {
 struct FolderRef { handle:ObjectHandle, parent:ObjectHandle, reported_parent:ObjectHandle, storage:StorageId }
 
 #[derive(Clone, Debug)]
-pub struct Device { pub location: u64, pub name: String, pub serial: Option<String> }
+pub struct Device { pub location: u64, pub name: String, pub serial: Option<String>, pub node: Option<PathBuf> }
 #[derive(Clone, Debug)]
 pub struct Volume { pub id: u64, pub name: String, pub capacity: u64, pub available: u64, pub writable: bool }
 pub struct Description { pub name:String,pub volumes:Vec<Volume> }
@@ -48,11 +49,40 @@ fn during(operation: &str, error: crate::Error) -> crate::Error {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UsbNode { pub vendor: u16, pub product: u16, pub serial: Option<String>, pub bus: u8, pub address: u8 }
+
+/// One unique match by vendor, product and serial; two serial-less twins stay unknown.
+pub fn node_for(nodes: &[UsbNode], vendor: u16, product: u16, serial: Option<&str>) -> Option<(u8, u8)> {
+    let mut matches = nodes.iter().filter(|n| n.vendor == vendor && n.product == product && n.serial.as_deref() == serial);
+    let first = matches.next()?;
+    matches.next().is_none().then_some((first.bus, first.address))
+}
+
+#[cfg(target_os = "linux")]
+fn usb_nodes() -> Vec<UsbNode> {
+    use nusb::MaybeFuture;
+    nusb::list_devices().wait().map(|devices| devices.take(256).map(|d| UsbNode {
+        vendor: d.vendor_id(), product: d.product_id(), serial: d.serial_number().map(str::to_owned),
+        bus: d.busnum(), address: d.device_address(),
+    }).collect()).unwrap_or_default()
+}
+#[cfg(not(target_os = "linux"))]
+fn usb_nodes() -> Vec<UsbNode> { Vec::new() }
+
 pub fn devices() -> Result<Vec<Device>> {
-    Ok(MtpDevice::list_devices().map_err(protocol)?.into_iter().map(|d| Device {
-        location:d.location_id, name:d.display(), serial:d.serial_number,
+    let listed = MtpDevice::list_devices().map_err(protocol)?;
+    let nodes = usb_nodes();
+    Ok(listed.into_iter().map(|d| Device {
+        location: d.location_id, name: d.display(),
+        node: node_path(node_for(&nodes, d.vendor_id, d.product_id, d.serial_number.as_deref())),
+        serial: d.serial_number,
     }).collect())
 }
+#[cfg(target_os = "linux")]
+fn node_path(found: Option<(u8, u8)>) -> Option<PathBuf> { found.map(|(bus, address)| chilpa_dirs::usb_device_node(bus, address)) }
+#[cfg(not(target_os = "linux"))]
+fn node_path(_found: Option<(u8, u8)>) -> Option<PathBuf> { None }
 fn open(location: u64) -> Result<MtpDevice> { open_cancellable(location, &Cancellation::default()) }
 fn open_cancellable(location: u64, cancel: &Cancellation) -> Result<MtpDevice> {
     let mut last = None;

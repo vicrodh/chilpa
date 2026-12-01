@@ -622,6 +622,7 @@ dependencies = [
  "futures",
  "libc",
  "mtp-rs",
+ "nusb",
  "rusqlite",
  "serde",
  "serde_json",

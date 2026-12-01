@@ -1140,3 +1140,6 @@ xspf
 # An artist named in an example request of AI Lists.
 gabriel
 juan
+# The USB library and its bus-number accessor.
+busnum
+nusb
