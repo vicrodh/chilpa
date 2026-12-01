@@ -1532,6 +1532,9 @@ msgstr "O Chilpa não conseguiu ajustar o grafo do PipeWire para {} Hz: daqui su
 msgid "Chilpa does not send {} requests to a server"
 msgstr "O Chilpa não envia solicitações {} a um servidor"
 
+msgid "Chilpa has not read the player yet."
+msgstr ""
+
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr "O Chilpa instalou o beets {}; esta versão do Chilpa funciona com o beets {}. Atualize-o."
 
@@ -5759,11 +5762,17 @@ msgstr "Nada neste período."
 msgid "Nothing is created until you say so."
 msgstr "Nada é criado até você confirmar."
 
+msgid "Nothing is deleted yet: removals wait in Changes until you approve them."
+msgstr ""
+
 msgid "Nothing is playing. Equipment details remain available."
 msgstr "Nada está sendo reproduzido. Os detalhes do equipamento continuam disponíveis."
 
 msgid "Nothing more is known about it."
 msgstr "Não se sabe mais nada sobre isto."
+
+msgid "Nothing on the player in this view."
+msgstr ""
 
 msgid "Nothing played yet"
 msgstr "Nada reproduzido ainda"
@@ -6920,6 +6929,9 @@ msgstr "Ler playlist"
 msgid "Read the current size of the cache folders in the background."
 msgstr "Lê em segundo plano o tamanho atual das pastas de cache."
 
+msgid "Read the player again"
+msgstr ""
+
 msgid "Read “{}” as words instead"
 msgstr "Ler “{}” como palavras"
 
@@ -7165,6 +7177,9 @@ msgstr "Remover arquivos baixados…"
 
 msgid "Remove filter"
 msgstr "Remover filtro"
+
+msgid "Remove from device"
+msgstr ""
 
 msgid "Remove from disc plan"
 msgstr ""
@@ -7744,6 +7759,9 @@ msgstr "Buscar programas"
 msgid "Search stations by name"
 msgstr "Buscar estações pelo nome"
 
+msgid "Search the player…"
+msgstr ""
+
 msgid "Search these episodes"
 msgstr "Buscar nestes episódios"
 
@@ -7803,6 +7821,9 @@ msgstr "Texto secundário"
 
 msgid "See all"
 msgstr "Ver tudo"
+
+msgid "See what is on the player"
+msgstr ""
 
 msgid "See which local tracks have analysis results and which are pending."
 msgstr "Veja quais faixas locais têm resultados de análise e quais estão pendentes."
@@ -8561,6 +8582,9 @@ msgstr "Sincronizar avaliações"
 msgid "Sync to device…"
 msgstr ""
 
+msgid "Synced from this computer"
+msgstr ""
+
 msgid "Synced music"
 msgstr "Música sincronizada"
 
@@ -9069,6 +9093,9 @@ msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "A saída toca apenas o Chilpa. Os outros programas esperam até que ela seja liberada."
 
 msgid "The people behind the music in your library."
+msgstr ""
+
+msgid "The player holds more files than Chilpa lists at once."
 msgstr ""
 
 msgid "The player is busy. Close the other file transfer application and try again."
@@ -12212,6 +12239,11 @@ msgid_plural "{} albums"
 msgstr[0] "{} álbum"
 msgstr[1] "{} álbuns"
 
+msgid "{} album has no cover on the player"
+msgid_plural "{} albums have no cover on the player"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
 msgstr[0] ""
@@ -12331,6 +12363,11 @@ msgid_plural "{} duplicates"
 msgstr[0] "{} duplicada"
 msgstr[1] "{} duplicadas"
 
+msgid "{} entry"
+msgid_plural "{} entries"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] "{} favorito aguarda envio: {}"
@@ -12338,6 +12375,11 @@ msgstr[1] "{} favoritos aguardam envio: {}"
 
 msgid "{} file already on the player"
 msgid_plural "{} files already on the player"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} file checked"
+msgid_plural "{} files checked"
 msgstr[0] ""
 msgstr[1] ""
 

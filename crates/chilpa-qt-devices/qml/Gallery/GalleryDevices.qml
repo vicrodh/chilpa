@@ -15,7 +15,7 @@ Item {
     readonly property var review: ({phase: "review", label: "Ready to sync", profile: "demo", destination: "storage", plan: "demo-plan", summary: "2 to copy · 0 to update · 1 to remove · 20 unchanged", required: "80 MiB", copies:2, removals: 1})
     readonly property var rows: [{id:"album:0",kind:"album",title:"Kind of Blue",detail:"Miles Davis · 5 tracks",origin:"this",origin_label:"This Chilpa",origin_tag:"",cover:"embedded",art:"",size:"312.4 MiB",checked:false,stageable:false,open:true},
         {id:"album:1",kind:"album",title:"The Köln Concert",detail:"Keith Jarrett · 4 tracks",origin:"other",origin_label:"Other Chilpa · mini",origin_tag:"From other Chilpa instance",cover:"none",art:"",size:"1.4 GiB",checked:true,stageable:true,open:true}]
-    readonly property var device: ({loaded:true,kind:"player",view:"albums",origin:"all",query:"",page:0,pages:3,total:48,location:"",can_back:false,complete:true,rows:gallery.rows,space:gallery.space,checked_count:4,checked_bytes:"1.4 GiB",staged_count:1,staged_bytes:"40.1 MiB",staged:[{path:"Podcasts/old.mp3",storage:true,title:"old",origin:"foreign",origin_label:"Not from Chilpa",size:"40.1 MiB"}],bytes:1000,bytes_text:"146.2 GiB",no_cover:1})
+    readonly property var device: ({loaded:true,kind:"player",view:"albums",origin:"all",query:"",page:0,pages:3,total:48,location:"",can_back:false,complete:true,rows:gallery.rows,space:gallery.space,checked_count:4,checked_bytes:"1.4 GiB",unstaged_count:3,staged_count:1,staged_bytes:"40.1 MiB",staged:[{path:"Podcasts/old.mp3",storage:true,title:"old",origin:"foreign",origin_label:"Not from Chilpa",size:"40.1 MiB"}],bytes:1000,bytes_text:"146.2 GiB",no_cover:1})
     DeviceProfiles { id: profiles; rows: gallery.document.profiles; onForgetAsked: id => rows = rows.filter(row => row.id !== id) }
     Column {
         id: samples
@@ -37,6 +37,11 @@ Item {
         DeviceConnectedNow { width: parent.width; rows: gallery.document.destinations; profiles: gallery.document.profiles; current: "demo" }
         DeviceHero { width: parent.width; document: gallery.document; status: ({profile:"demo",destination:"storage"}); device: gallery.device }
         DeviceHero { width: parent.width; narrow: true; document: gallery.document; status: ({profile:"demo",destination:""}); device: ({loaded:false,kind:"card"}) }
+        DevicePlayerView { width: parent.width; height: DeviceLayout.galleryHeight * 2; device: gallery.device } // derived: two sample heights for a grid
+        DevicePane { width: parent.width; height: DeviceLayout.galleryHeight * 3; document: gallery.document; status: ({profile:"demo",destination:"storage"}); device: gallery.device } // derived: three sample heights for the whole section
+        DevicePane { width: parent.width; height: DeviceLayout.galleryHeight * 3; document: Object.assign({}, gallery.document, {can_review:false}); device: ({loaded:false,kind:"player"}) // derived: three sample heights for a held player
+            status: ({profile:"demo",destination:"",error:{message:"Another service is holding Player.",detail:"Releasing it closes that service.",recovery:false,release:{holder:{kind:"kde"},node:"/dev/bus/usb/003/025"}}})
+            music: ({source:"recorded",title:"Player SD",recorded:true,notice:"Last synced with Chilpa. Files changed elsewhere may differ.",rows:[{id:"album:0",title:"An album",detail:"Artist · 12 tracks",kind:"album",open:true}],page:0,pages:1}) }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; rows: [{id:"one",name:"Evening music",description:"12 tracks",checked:true},{id:"two",name:"A saved query",description:"genre:Jazz year:1960..1969",checked:false}] }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; busy: true }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; kind:"queries"; page:1; pages:3; rows:[{id:"query-one",name:"A saved query",description:"genre:Jazz",checked:true}] }

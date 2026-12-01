@@ -1532,6 +1532,9 @@ msgstr "Chilpa kon de graph van PipeWire niet op {} Hz zetten: de instellingen e
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpa stuurt geen {}-verzoeken naar een server"
 
+msgid "Chilpa has not read the player yet."
+msgstr ""
+
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr "Chilpa heeft beets {} geïnstalleerd; deze versie van Chilpa werkt met beets {}. Werk het bij."
 
@@ -5759,11 +5762,17 @@ msgstr "Niets in deze periode."
 msgid "Nothing is created until you say so."
 msgstr "Er wordt niets gemaakt tot jij het zegt."
 
+msgid "Nothing is deleted yet: removals wait in Changes until you approve them."
+msgstr ""
+
 msgid "Nothing is playing. Equipment details remain available."
 msgstr "Er wordt niets afgespeeld. De apparatuurdetails blijven beschikbaar."
 
 msgid "Nothing more is known about it."
 msgstr "Meer is er niet over bekend."
+
+msgid "Nothing on the player in this view."
+msgstr ""
 
 msgid "Nothing played yet"
 msgstr "Nog niets afgespeeld"
@@ -6920,6 +6929,9 @@ msgstr "Afspeellijst lezen"
 msgid "Read the current size of the cache folders in the background."
 msgstr "Lees de huidige grootte van de cachemappen op de achtergrond."
 
+msgid "Read the player again"
+msgstr ""
+
 msgid "Read “{}” as words instead"
 msgstr "„{}” als woorden lezen"
 
@@ -7165,6 +7177,9 @@ msgstr "Gedownloade bestanden verwijderen…"
 
 msgid "Remove filter"
 msgstr "Filter verwijderen"
+
+msgid "Remove from device"
+msgstr ""
 
 msgid "Remove from disc plan"
 msgstr ""
@@ -7744,6 +7759,9 @@ msgstr "Shows zoeken"
 msgid "Search stations by name"
 msgstr "Zenders zoeken op naam"
 
+msgid "Search the player…"
+msgstr ""
+
 msgid "Search these episodes"
 msgstr "Deze afleveringen doorzoeken"
 
@@ -7803,6 +7821,9 @@ msgstr "Secundaire tekst"
 
 msgid "See all"
 msgstr "Alles bekijken"
+
+msgid "See what is on the player"
+msgstr ""
 
 msgid "See which local tracks have analysis results and which are pending."
 msgstr "Bekijk welke lokale nummers analyseresultaten hebben en welke nog in afwachting zijn."
@@ -8561,6 +8582,9 @@ msgstr "Waarderingen synchroniseren"
 msgid "Sync to device…"
 msgstr ""
 
+msgid "Synced from this computer"
+msgstr ""
+
 msgid "Synced music"
 msgstr "Gesynchroniseerde muziek"
 
@@ -9069,6 +9093,9 @@ msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "De uitvoer speelt alleen Chilpa af. Andere programma's wachten tot Chilpa loslaat."
 
 msgid "The people behind the music in your library."
+msgstr ""
+
+msgid "The player holds more files than Chilpa lists at once."
 msgstr ""
 
 msgid "The player is busy. Close the other file transfer application and try again."
@@ -12212,6 +12239,11 @@ msgid_plural "{} albums"
 msgstr[0] "{} album"
 msgstr[1] "{} albums"
 
+msgid "{} album has no cover on the player"
+msgid_plural "{} albums have no cover on the player"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
 msgstr[0] ""
@@ -12331,6 +12363,11 @@ msgid_plural "{} duplicates"
 msgstr[0] "{} duplicaat"
 msgstr[1] "{} duplicaten"
 
+msgid "{} entry"
+msgid_plural "{} entries"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] "{} favoriet wacht op verzending: {}"
@@ -12338,6 +12375,11 @@ msgstr[1] "{} favorieten wachten op verzending: {}"
 
 msgid "{} file already on the player"
 msgid_plural "{} files already on the player"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} file checked"
+msgid_plural "{} files checked"
 msgstr[0] ""
 msgstr[1] ""
 

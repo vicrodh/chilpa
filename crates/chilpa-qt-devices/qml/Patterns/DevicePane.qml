@@ -1,0 +1,183 @@
+import QtQuick
+import QtQuick.Controls.Basic as Controls
+import app.chilpa.kit
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "../Components"
+import "../Theme"
+
+// Device: what is on the player. The head names the player and its space by
+// origin; under it, the player's music once Chilpa has read it, or why it
+// cannot: the player is held, the storage is not connected or reading it
+// failed. While it cannot, what this computer synced there is still listed,
+// as Synced music did, and the storages connected now are offered.
+Item {
+    id: pane
+    property var backend: null
+    property var document: ({})
+    property var status: ({})
+    property var device: ({})
+    property var music: ({})
+    property bool busy: false
+    property bool narrow: false
+    property bool grid: true
+    signal layoutAsked(bool grid)
+    signal addAsked()
+    signal changesAsked()
+    readonly property bool held: !!status.error?.release
+    readonly property bool readable: document.can_review === true && !held
+    readonly property var others: (document.destinations || []).filter(row => row.id !== "mounted" && row.id !== status.destination)
+    readonly property bool failed: readable && !!device.error && device.loading !== true
+    // Readable, but nothing read, nothing reading and nothing failed: another job runs, or the read is about to start.
+    readonly property bool unread: readable && device.loaded !== true && device.loading !== true && !device.error
+    readonly property bool listing: player.active || recorded.active
+
+    Flickable {
+        id: top
+        objectName: "devicePaneHead"
+        width: parent.width
+        // The list under the head keeps a bounded table's height; a short window scrolls the head.
+        height: Math.min(head.implicitHeight, Math.max(0, pane.height - (pane.listing ? DeviceLayout.galleryHeight : 0)))
+        contentWidth: width
+        contentHeight: head.implicitHeight
+        clip: true
+        interactive: contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+        Controls.ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
+        Column {
+            id: head
+            width: top.width
+            spacing: Metrics.gap16
+            DeviceHero {
+                objectName: "deviceHero"
+                width: parent.width
+                document: pane.document
+                status: pane.status
+                device: pane.device
+                narrow: pane.narrow
+                onPictureChosen: path => pane.backend.setDevicePicture(path)
+                onGenericAsked: pane.backend.clearDevicePicture()
+            }
+            // A picture the profile could not take: the profile's own, so shown whether the player is read or not.
+            DeviceNotice { objectName: "devicePictureError"; width: parent.width; visible: !!pane.document.device_picture_error; error: pane.document.device_picture_error || null; busy: pane.busy }
+            DeviceNotice { objectName: "deviceHeldNotice"; width: parent.width; visible: pane.held; error: pane.held ? pane.status.error : null; busy: pane.busy; onReleaseAsked: pane.backend.releasePlayer() }
+            Text { objectName: "deviceMissingNotice"; width: parent.width; visible: !pane.readable && !pane.held && text !== ""; text: pane.document.storage_notice || ""; textFormat: Text.PlainText; wrapMode: Text.WordWrap; font.pointSize: Type.body; color: Theme.color.textSecondary }
+            DeviceConnectedNow {
+                width: parent.width
+                visible: !pane.readable && pane.others.length > 0
+                rows: pane.others
+                profiles: pane.document.profiles || []
+                current: pane.status.profile || ""
+                busy: pane.busy
+                onProfileAsked: id => pane.backend.selectProfile(id)
+                onDestinationAsked: id => pane.backend.selectDestination(id)
+                onAddAsked: id => { pane.backend.selectDestination(id); pane.addAsked() }
+            }
+            Flow {
+                objectName: "deviceReading"
+                visible: pane.readable && pane.device.loading === true
+                width: parent.width
+                spacing: Metrics.gap12
+                Text { objectName: "deviceReadingLabel"; width: Math.min(implicitWidth, parent.width); height: Metrics.pillHeight; verticalAlignment: Text.AlignVCenter; text: pane.status.label || I18n.tr("Reading the player…", I18n.rev); textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.body; color: Theme.color.textSecondary }
+                PillButton {
+                    objectName: "deviceReadCancel"
+                    text: I18n.tr("Cancel", I18n.rev)
+                    enabled: pane.status.phase !== "cancelling"
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text
+                    Accessible.onPressAction: if (enabled) clicked()
+                    onClicked: pane.backend.cancel()
+                }
+            }
+            Flow {
+                objectName: "deviceNotRead"
+                visible: pane.unread
+                width: parent.width
+                spacing: Metrics.gap12
+                Text { width: Math.min(implicitWidth, parent.width); height: Metrics.pillHeight; verticalAlignment: Text.AlignVCenter; text: I18n.tr("Chilpa has not read the player yet.", I18n.rev); textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.body; color: Theme.color.textSecondary }
+                PillButton {
+                    objectName: "deviceReadFirst"
+                    text: I18n.tr("See what is on the player", I18n.rev)
+                    maximumWidth: parent.width
+                    enabled: !pane.busy
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text
+                    Accessible.onPressAction: if (enabled) clicked()
+                    onClicked: pane.backend.readDevice()
+                }
+            }
+            DeviceNotice { objectName: "deviceReadError"; width: parent.width; visible: pane.failed; error: pane.device.error || null; busy: pane.busy }
+            PillButton {
+                objectName: "deviceReadAgain"
+                visible: pane.failed
+                text: I18n.tr("Read the player again", I18n.rev)
+                maximumWidth: parent.width
+                enabled: !pane.busy
+                Accessible.role: Accessible.Button
+                Accessible.name: text
+                Accessible.onPressAction: if (enabled) clicked()
+                onClicked: pane.backend.readDevice()
+            }
+        }
+    }
+    Loader {
+        id: player
+        objectName: "devicePlayerLoader"
+        y: top.height + Metrics.gap16
+        width: parent.width
+        height: Math.max(0, pane.height - y)
+        active: pane.readable && pane.device.loaded === true
+        sourceComponent: Component {
+            DevicePlayerView {
+                objectName: "devicePlayerView"
+                backend: pane.backend
+                device: pane.device
+                busy: pane.busy
+                narrow: pane.narrow
+                grid: pane.grid
+                onLayoutAsked: grid => pane.layoutAsked(grid)
+                onChangesAsked: pane.changesAsked()
+            }
+        }
+    }
+    Loader {
+        id: recorded
+        objectName: "deviceRecordedLoader"
+        y: top.height + Metrics.gap16
+        width: parent.width
+        height: Math.max(0, pane.height - y)
+        active: !pane.readable && pane.music.source === "recorded"
+        sourceComponent: Component {
+            Item {
+                Text {
+                    id: label
+                    objectName: "deviceRecordedLabel"
+                    width: Math.min(implicitWidth, parent.width)
+                    text: I18n.tr("Synced from this computer", I18n.rev)
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.capitalization: Font.AllUppercase
+                    font.pointSize: Type.label
+                    font.weight: Type.semibold
+                    font.letterSpacing: Type.labelTracking
+                    color: Theme.color.textSecondary
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
+                }
+                DeviceBrowser {
+                    y: label.height + Metrics.gap8
+                    width: parent.width
+                    height: Math.max(0, parent.height - y)
+                    document: pane.music
+                    busy: pane.busy
+                    onAlbumAsked: id => pane.backend.openBrowserAlbum(id)
+                    onBackAsked: pane.backend.browserBack()
+                    onFilterEdited: text => pane.backend.filterBrowser(text)
+                    onViewAsked: view => pane.backend.browserView(view)
+                    onPageAsked: at => pane.backend.browserPage(at)
+                    onReloadAsked: pane.backend.reloadBrowser()
+                }
+            }
+        }
+    }
+}

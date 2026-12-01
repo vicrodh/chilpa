@@ -1532,6 +1532,9 @@ msgstr ""
 msgid "Chilpa does not send {} requests to a server"
 msgstr ""
 
+msgid "Chilpa has not read the player yet."
+msgstr ""
+
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr ""
 
@@ -5759,11 +5762,17 @@ msgstr ""
 msgid "Nothing is created until you say so."
 msgstr ""
 
+msgid "Nothing is deleted yet: removals wait in Changes until you approve them."
+msgstr ""
+
 msgid "Nothing is playing. Equipment details remain available."
 msgstr ""
 
 msgid "Nothing more is known about it."
 msgstr "Nothing more is known about it."
+
+msgid "Nothing on the player in this view."
+msgstr ""
 
 msgid "Nothing played yet"
 msgstr ""
@@ -6920,6 +6929,9 @@ msgstr "Read playlist"
 msgid "Read the current size of the cache folders in the background."
 msgstr ""
 
+msgid "Read the player again"
+msgstr ""
+
 msgid "Read “{}” as words instead"
 msgstr ""
 
@@ -7164,6 +7176,9 @@ msgid "Remove downloaded files…"
 msgstr "Remove downloaded files…"
 
 msgid "Remove filter"
+msgstr ""
+
+msgid "Remove from device"
 msgstr ""
 
 msgid "Remove from disc plan"
@@ -7744,6 +7759,9 @@ msgstr ""
 msgid "Search stations by name"
 msgstr ""
 
+msgid "Search the player…"
+msgstr ""
+
 msgid "Search these episodes"
 msgstr ""
 
@@ -7802,6 +7820,9 @@ msgid "Secondary text"
 msgstr ""
 
 msgid "See all"
+msgstr ""
+
+msgid "See what is on the player"
 msgstr ""
 
 msgid "See which local tracks have analysis results and which are pending."
@@ -8561,6 +8582,9 @@ msgstr ""
 msgid "Sync to device…"
 msgstr "Sync to device…"
 
+msgid "Synced from this computer"
+msgstr ""
+
 msgid "Synced music"
 msgstr "Synced music"
 
@@ -9069,6 +9093,9 @@ msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr ""
 
 msgid "The people behind the music in your library."
+msgstr ""
+
+msgid "The player holds more files than Chilpa lists at once."
 msgstr ""
 
 msgid "The player is busy. Close the other file transfer application and try again."
@@ -12212,6 +12239,11 @@ msgid_plural "{} albums"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} album has no cover on the player"
+msgid_plural "{} albums have no cover on the player"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
 msgstr[0] ""
@@ -12331,6 +12363,11 @@ msgid_plural "{} duplicates"
 msgstr[0] "{} duplicate"
 msgstr[1] "{} duplicates"
 
+msgid "{} entry"
+msgid_plural "{} entries"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] ""
@@ -12338,6 +12375,11 @@ msgstr[1] ""
 
 msgid "{} file already on the player"
 msgid_plural "{} files already on the player"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} file checked"
+msgid_plural "{} files checked"
 msgstr[0] ""
 msgstr[1] ""
 

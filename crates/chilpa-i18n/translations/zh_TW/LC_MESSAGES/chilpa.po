@@ -1538,6 +1538,9 @@ msgstr ""
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpa 不能送 {} 到伺服器"
 
+msgid "Chilpa has not read the player yet."
+msgstr ""
+
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr "Chilpa 安裝的是 beets {}；此版本的 Chilpa 使用 beets {}。請更新。"
 
@@ -5759,11 +5762,17 @@ msgstr "此期間無內容。"
 msgid "Nothing is created until you say so."
 msgstr "在你確認之前不會建立任何內容。"
 
+msgid "Nothing is deleted yet: removals wait in Changes until you approve them."
+msgstr ""
+
 msgid "Nothing is playing. Equipment details remain available."
 msgstr "未在播放。設備詳細資訊仍可檢視。"
 
 msgid "Nothing more is known about it."
 msgstr "無更多相關資訊。"
+
+msgid "Nothing on the player in this view."
+msgstr ""
 
 msgid "Nothing played yet"
 msgstr "尚未播放任何內容"
@@ -6920,6 +6929,9 @@ msgstr "讀取播放清單"
 msgid "Read the current size of the cache folders in the background."
 msgstr "在背景讀取快取資料夾的目前容量。"
 
+msgid "Read the player again"
+msgstr ""
+
 msgid "Read “{}” as words instead"
 msgstr "改將「{}」視為文字讀取"
 
@@ -7165,6 +7177,9 @@ msgstr ""
 
 msgid "Remove filter"
 msgstr "移除篩選"
+
+msgid "Remove from device"
+msgstr ""
 
 msgid "Remove from disc plan"
 msgstr ""
@@ -7743,6 +7758,9 @@ msgstr "搜尋節目"
 msgid "Search stations by name"
 msgstr "依名稱搜尋電台"
 
+msgid "Search the player…"
+msgstr ""
+
 msgid "Search these episodes"
 msgstr "搜尋這些單集"
 
@@ -7802,6 +7820,9 @@ msgstr "次要文字"
 
 msgid "See all"
 msgstr "查看全部"
+
+msgid "See what is on the player"
+msgstr ""
 
 msgid "See which local tracks have analysis results and which are pending."
 msgstr "查看哪些本機曲目已有分析結果，哪些仍在待處理狀態。"
@@ -8558,6 +8579,9 @@ msgstr ""
 msgid "Sync to device…"
 msgstr "同步至裝置…"
 
+msgid "Synced from this computer"
+msgstr ""
+
 msgid "Synced music"
 msgstr "已同步的音樂"
 
@@ -9063,6 +9087,9 @@ msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "該輸出僅播放 Chilpa 的音訊。其他程式需等待其釋放控制權。"
 
 msgid "The people behind the music in your library."
+msgstr ""
+
+msgid "The player holds more files than Chilpa lists at once."
 msgstr ""
 
 msgid "The player is busy. Close the other file transfer application and try again."
@@ -12200,6 +12227,10 @@ msgid "{} album"
 msgid_plural "{} albums"
 msgstr[0] "{} 張專輯"
 
+msgid "{} album has no cover on the player"
+msgid_plural "{} albums have no cover on the player"
+msgstr[0] ""
+
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
 msgstr[0] ""
@@ -12309,12 +12340,20 @@ msgid "{} duplicate"
 msgid_plural "{} duplicates"
 msgstr[0] "{} 首重複"
 
+msgid "{} entry"
+msgid_plural "{} entries"
+msgstr[0] ""
+
 msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] ""
 
 msgid "{} file already on the player"
 msgid_plural "{} files already on the player"
+msgstr[0] ""
+
+msgid "{} file checked"
+msgid_plural "{} files checked"
 msgstr[0] ""
 
 msgid "{} file has pending changes"

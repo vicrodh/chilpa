@@ -38,8 +38,8 @@ Rectangle {
             Flow {
                 width: parent.width
                 spacing: Metrics.gap8
-                PillButton { objectName: "deviceReleasePlayer"; visible: !!notice.error?.release; kind: "primary"; text: I18n.tr("Release the player", I18n.rev); enabled: !notice.busy; onClicked: notice.releaseAsked() }
-                PillButton { visible: (notice.error?.detail || "") !== ""; kind: "ghost"; text: notice.details ? I18n.tr("Hide details", I18n.rev) : I18n.tr("Details", I18n.rev); onClicked: notice.details = !notice.details }
+                PillButton { objectName: "deviceReleasePlayer"; visible: !!notice.error?.release; kind: "primary"; text: I18n.tr("Release the player", I18n.rev); enabled: !notice.busy; Accessible.role: Accessible.Button; Accessible.name: text; Accessible.onPressAction: if (enabled) clicked(); onClicked: notice.releaseAsked() }
+                PillButton { objectName: "deviceNoticeDetails"; visible: (notice.error?.detail || "") !== ""; kind: "ghost"; text: notice.details ? I18n.tr("Hide details", I18n.rev) : I18n.tr("Details", I18n.rev); Accessible.role: Accessible.Button; Accessible.name: text; Accessible.checkable: true; Accessible.checked: notice.details; Accessible.onPressAction: clicked(); onClicked: notice.details = !notice.details }
             }
             Flickable {
                 visible: notice.details

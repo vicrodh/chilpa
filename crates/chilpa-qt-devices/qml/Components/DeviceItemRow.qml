@@ -15,7 +15,8 @@ Item {
     property int rowIndex: 0
     property bool busy: false
     property bool narrow: false
-    readonly property bool stageable: entry.stageable === true
+    // Files this computer synced leave from Sync, never from here, whatever the entry says.
+    readonly property bool stageable: entry.stageable === true && entry.origin !== "this"
     readonly property bool openable: entry.open === true
     readonly property real originWidth: narrow ? 0 : DeviceLayout.originColumn
     readonly property real detailWidth: narrow ? 0 : Math.max(0, (width - lead.width - originWidth - DeviceLayout.sizeWidth) * 0.4) // derived: two fifths of the free width
