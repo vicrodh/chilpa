@@ -485,6 +485,25 @@ fn music_filed_under_another_spelling_of_its_folder_is_not_copied_again() {
 }
 
 #[test]
+fn music_under_an_accented_folder_spelled_in_other_case_is_not_copied_again() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk").case_blind();
+    let mut mini = Computer::new(card.path(), 'b', "mini").case_blind();
+    let plan = mini.plan(card.path(), &[mini.track("one", b"mini audio", "Ñá Ö", "Éx Ü")], &[], &[], false);
+    mini.sync(card.path(), &plan, ALL).unwrap();
+    // The card folds accented letters too: `ÑÁ Ö/ÉX Ü` is the folder it already has.
+    let mine = desk.track("two", b"desk audio!", "ÑÁ Ö", "ÉX Ü");
+    let plan = desk.plan(card.path(), &[mine.clone()], &[], &[], false);
+    let Action::Copy { path, .. } = &plan.actions()[0] else { panic!("a copy") };
+    assert!(path.as_str().starts_with("Music/Ñá Ö/Éx Ü/"), "{path}");
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    let again = desk.plan(card.path(), &[mine], &[], &[], false);
+    assert!(again.actions().is_empty(), "{:?}", again.actions());
+    assert_eq!(music(card.path()).len(), 2);
+    assert!(keys_on_card(card.path()), "the registry names each file as the card spells it");
+}
+
+#[test]
 fn a_registry_and_history_spelled_unlike_the_card_follow_the_card() {
     let card = tempfile::tempdir().unwrap();
     let mut desk = Computer::new(card.path(), 'a', "desk");

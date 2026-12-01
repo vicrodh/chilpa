@@ -18,13 +18,16 @@ impl RelativePath {
     pub fn as_str(&self) -> &str { &self.0 }
     pub fn parent(&self) -> Option<Self> { self.0.rsplit_once('/').map(|(p, _)| Self(p.into())) }
     pub fn filename(&self) -> &str { self.0.rsplit('/').next().unwrap() }
-    /// Whether the path lies inside the top folder `folder`, compared without ASCII case as a
-    /// FAT or exFAT card and a player over USB compare it.
+    /// Whether the path lies inside the top folder `folder`, compared without case as a FAT or
+    /// exFAT card and a player over USB compare it.
     pub fn under(&self, folder: &str) -> bool {
-        let bytes = self.0.as_bytes();
-        bytes.len() > folder.len() + 1 && bytes[folder.len()] == b'/' && bytes[..folder.len()].eq_ignore_ascii_case(folder.as_bytes())
+        self.0.split_once('/').is_some_and(|(top, _)| top.chars().flat_map(char::to_lowercase).eq(folder.chars().flat_map(char::to_lowercase)))
     }
 }
+
+/// A name as a FAT or exFAT card, or a player over USB, compares it: Unicode lowercase, one
+/// character at a time, so `MANÁ` and `Maná` are one name.
+pub fn fold_case(text: &str) -> String { text.chars().flat_map(char::to_lowercase).collect() }
 impl<'de> Deserialize<'de> for RelativePath {
     fn deserialize<D: Deserializer<'de>>(de: D) -> std::result::Result<Self, D::Error> {
         Self::new(String::deserialize(de)?).map_err(serde::de::Error::custom)

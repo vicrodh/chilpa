@@ -2,7 +2,7 @@
 //! Session handles never enter the profile or journal.
 use super::{Entry, Listed, Transport};
 use crate::{conflict, invalid, Cancellation, RelativePath, Result, BUFFER_BYTES, MAX_ASSETS};
-use chilpa_sync::MAX_METADATA_BYTES;
+use chilpa_sync::{fold_case, MAX_METADATA_BYTES};
 use futures::executor::block_on;
 use mtp_rs::mtp::{ByteRange, ListingItem, MtpDevice, NewObjectInfo, ObjectHandle, ObjectInfo, Storage, StorageId};
 use std::io::{Read, Write};
@@ -216,6 +216,7 @@ impl Mtp {
         let mut listing = block_on(self.storage.list_objects_stream(parent)).map_err(|e| during(operation, protocol(e)))?;
         if listing.total() > MAX_ASSETS { return Err(invalid("MTP folder exceeds the sync listing budget")); }
         let mut found = None;
+        let folded = fold_case(name);
         loop {
             self.cancel.check()?;
             let Some(item) = block_on(listing.next()) else { break };
@@ -224,12 +225,12 @@ impl Mtp {
                 ListingItem::Object(info) => info,
                 ListingItem::Skipped(skipped) => return Err(protocol(skipped.error)),
             };
-            if info.filename.eq_ignore_ascii_case(name) {
+            let key = fold_case(&info.filename);
+            if key == folded {
                 if found.is_some() || info.filename != name { return Err(conflict("ambiguous or case-colliding MTP path")); }
                 found = Some(info.clone());
             }
             if reviewing {
-                let key = info.filename.to_ascii_lowercase();
                 snapshot_bytes = snapshot_bytes.saturating_add(info.filename.capacity() + key.capacity()
                     + std::mem::size_of::<ObjectInfo>() + 128);
                 if snapshot.len() >= MAX_ASSETS || snapshot_bytes + 128 > MAX_METADATA_BYTES {
@@ -249,7 +250,7 @@ impl Mtp {
         Ok(found)
     }
     fn review_child(listing: &BTreeMap<String, ObjectInfo>, name: &str) -> Result<Option<ObjectInfo>> {
-        let found = listing.get(&name.to_ascii_lowercase());
+        let found = listing.get(&fold_case(name));
         if found.is_some_and(|info| info.filename != name) { return Err(conflict("ambiguous or case-colliding MTP path")); }
         Ok(found.cloned())
     }
@@ -285,7 +286,7 @@ impl Mtp {
     fn keep(&self, parent: u64, items: &[ObjectInfo]) {
         let (mut snapshot, mut bytes) = (BTreeMap::new(), 0usize);
         for info in items {
-            let key = info.filename.to_ascii_lowercase();
+            let key = fold_case(&info.filename);
             bytes = bytes.saturating_add(info.filename.capacity() + key.capacity() + std::mem::size_of::<ObjectInfo>() + 128);
             if snapshot.insert(key, info.clone()).is_some() || bytes + 128 > MAX_METADATA_BYTES { return; }
         }

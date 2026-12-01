@@ -2,7 +2,7 @@
 //! copied, and nothing another Chilpa still wants is removed.
 use super::{Action, ActionInfo, Approval, Origin, Plan, Reason, Removals};
 use crate::registry::{self, Instance, Record, Registered, Registry};
-use crate::{component, conflict, invalid, model::{fingerprint, hash_text, Source}, state::{Managed, Operation},
+use crate::{component, conflict, fold_case, invalid, model::{fingerprint, hash_text, Source}, state::{Managed, Operation},
     transport::Transport, AssetKind, Cancellation, Fingerprint, Input, Playlist, RelativePath, ReviewProgress, Result, State,
     MAX_ASSETS, MAX_METADATA_BYTES, SPACE_RESERVE};
 use std::collections::{BTreeMap, BTreeSet};
@@ -176,10 +176,10 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     }
     let (mut kept_covers, mut covered) = (0, BTreeSet::new());
     // Folders that hold a cover or folder picture, whoever placed it. Folder names compare
-    // without ASCII case, like the picture names, since the storage may be case-insensitive.
+    // without case, since the storage may be case-insensitive.
     let pictured: BTreeSet<String> = if request.covers.is_empty() { BTreeSet::new() } else {
         present.keys().filter(|other| registry::folder_picture(other.filename())).filter_map(RelativePath::parent)
-            .map(|folder| folder.as_str().to_ascii_lowercase()).collect() };
+            .map(|folder| fold_case(folder.as_str())).collect() };
     for (index, cover) in request.covers.iter().enumerate() {
         progress(ReviewProgress { stage:"covers", completed:index, total:request.covers.len(), current_path:cover.album.clone(), selected_bytes:selected });
         cancel.check()?;
@@ -188,10 +188,10 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         for folder in folders {
             // Album folders that differ only in case are one folder on such a card: one cover.
             let path = spelling.plan(&RelativePath::new(format!("{folder}/cover.jpg"))?);
-            if !covered.insert(path.as_str().to_ascii_lowercase()) || desired.contains_key(&path) { continue; }
+            if !covered.insert(fold_case(path.as_str())) || desired.contains_key(&path) { continue; }
             let stored = base.files.get(&path);
             // A picture Chilpa did not place stays as it is, and so does the folder around it.
-            if stored.is_none() && pictured.contains(&folder.as_str().to_ascii_lowercase()) { kept_covers += 1; continue; }
+            if stored.is_none() && pictured.contains(&fold_case(folder.as_str())) { kept_covers += 1; continue; }
             let source = cover.source.canonicalize()?;
             let stamp = crate::source::Stamp::read(&source)?;
             metadata = metadata.saturating_add(path.as_str().len() + cover.artist.len() + cover.album.len() + 512);
@@ -250,13 +250,13 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     // This computer gives up what it no longer selects; a file leaves only when nobody claims it.
     // Music kept by "remove unselected" being off keeps its folder's cover.
     let mut stays: BTreeSet<String> = desired.iter().filter(|(_, (r, _))| r.kind == AssetKind::Media).filter_map(|(p, _)| p.parent())
-        .map(|folder| folder.as_str().to_ascii_lowercase()).collect();
+        .map(|folder| fold_case(folder.as_str())).collect();
     let mut retiring = Vec::new();
     for (path, stored) in &base.files {
         if !stored.claims.contains(me) || desired.contains_key(path) { continue; }
         let duplicate = registry::non_keeper(&base, &keepers, path);
         if stored.kind == AssetKind::Media && !request.remove_unselected && !duplicate {
-            if let Some(folder) = path.parent() { stays.insert(folder.as_str().to_ascii_lowercase()); }
+            if let Some(folder) = path.parent() { stays.insert(fold_case(folder.as_str())); }
             continue;
         }
         retiring.push((path, stored, duplicate));
@@ -264,7 +264,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     // Playlists leave before the music they name, so an interruption never strands one.
     retiring.sort_by_key(|(path, stored, _)| (rank(stored.kind), (*path).clone()));
     for (path, stored, duplicate) in retiring {
-        if stored.kind == AssetKind::Cover && path.parent().is_some_and(|folder| stays.contains(&folder.as_str().to_ascii_lowercase())) { continue; }
+        if stored.kind == AssetKind::Cover && path.parent().is_some_and(|folder| stays.contains(&fold_case(folder.as_str()))) { continue; }
         let entry = next.files.get_mut(path).ok_or_else(|| conflict(format!("{path} left the registry during review")))?;
         entry.claims.remove(me);
         if entry.claims.is_empty() {
@@ -288,7 +288,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     // file that is gone was removed by an earlier sync; one that is there but differs changed.
     let mut root = None;
     if request.removals.iter().any(|removal| removal.storage) {
-        transport.with_storage(&mut |_, prefix| { root = Some(prefix.as_str().to_ascii_lowercase()); Ok(()) })?;
+        transport.with_storage(&mut |_, prefix| { root = Some(fold_case(prefix.as_str())); Ok(()) })?;
     }
     let mut planned: BTreeSet<(bool, RelativePath)> = draft.operations.iter().map(|op| (op.storage, op.path.clone())).collect();
     for removal in request.removals {
@@ -299,7 +299,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         }
         if removal.storage {
             // A file in this sync folder is chosen by its path there, where its claims are read.
-            let lower = removal.path.as_str().to_ascii_lowercase();
+            let lower = fold_case(removal.path.as_str());
             if root.as_ref().is_some_and(|root| lower == *root || lower.starts_with(&format!("{root}/"))) {
                 return Err(invalid("a file in the sync folder is chosen by its path inside it"));
             }

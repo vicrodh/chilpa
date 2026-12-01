@@ -1,11 +1,17 @@
-//! A storage that finds names without ASCII case, as a FAT or exFAT card does: each existing part
-//! of a path resolves to the name its folder lists, and only new parts keep the given spelling.
+//! A storage that finds names without case, as a FAT or exFAT card does for accented letters too:
+//! each existing part of a path resolves to the name its folder lists, and only new parts keep the
+//! given spelling.
 use crate::transport::{Entry, Listed, Transport};
 use crate::{Cancellation, RelativePath, Result};
 use std::io::{Read, Write};
 use std::ops::DerefMut;
 
 pub(crate) struct CaseBlind<T>(pub T);
+
+/// Two names the card takes for one: equal after Unicode lowercase.
+fn same(listed: &str, given: &str) -> bool {
+    listed.chars().flat_map(char::to_lowercase).eq(given.chars().flat_map(char::to_lowercase))
+}
 
 impl<'t, T: DerefMut<Target = dyn Transport + 't>> CaseBlind<T> {
     /// The path as the storage holds it. The exact name wins; past the first missing part, the
@@ -17,7 +23,7 @@ impl<'t, T: DerefMut<Target = dyn Transport + 't>> CaseBlind<T> {
             let mut name = part.to_owned();
             if !missing {
                 let listed = self.0.list(found.as_ref()).unwrap_or_default();
-                match listed.iter().find(|item| item.name == part).or_else(|| listed.iter().find(|item| item.name.eq_ignore_ascii_case(part))) {
+                match listed.iter().find(|item| item.name == part).or_else(|| listed.iter().find(|item| same(&item.name, part))) {
                     Some(item) => name = item.name.clone(),
                     None => missing = true,
                 }
@@ -72,4 +78,8 @@ fn a_case_blind_storage_reaches_an_existing_name_in_any_case_and_keeps_new_ones_
     assert!(card.path().join("Music/The Beatles/Help!").is_dir() && !card.path().join("Music/THE BEATLES").exists());
     assert!(device.write_new(&path("music/the beatles/A.flac"), &mut b"b".as_slice(), 1, &Cancellation::default(), &mut |_| ()).is_err(),
         "a name taken in another case is taken");
+    device.create_dir_all(&path("Music/ÑÁ Ö/ÉX")).unwrap();
+    assert!(device.stat(&path("music/ñá ö/éx")).unwrap().is_some_and(|entry| entry.directory), "accented letters fold too");
+    device.create_dir_all(&path("Music/ñá ö/éx/Ü")).unwrap();
+    assert!(card.path().join("Music/ÑÁ Ö/ÉX/Ü").is_dir() && !card.path().join("Music/ñá ö").exists());
 }

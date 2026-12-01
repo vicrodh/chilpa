@@ -15,7 +15,7 @@ pub mod transport;
 
 pub use engine::{pair, recover, synchronize, synchronize_with_approvals, synchronize_with_verification};
 pub use model::{AssetKind, Cancellation, Fingerprint, Input, Playlist, Progress, ReviewProgress, Target};
-pub use paths::{component, RelativePath};
+pub use paths::{component, fold_case, RelativePath};
 pub use plan::{prepare, prepare_review, prepare_review_with_progress, review, Action, ActionInfo, Approval, Approvals, Cover, Origin, Plan, Reason, Removal, Removals, Request};
 pub use engine::{inspect_target, parse_target_identity};
 pub use state::State;
