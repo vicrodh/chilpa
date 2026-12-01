@@ -55,6 +55,27 @@ pub fn pair(state: &mut State, transport: &mut dyn Transport, name: &str, cancel
     Ok(target)
 }
 
+/// I run one step where an operation lives: in the sync root, or on the whole storage.
+pub(crate) fn scoped<T>(transport: &mut dyn Transport, storage: bool, step: impl FnOnce(&mut dyn Transport) -> Result<T>) -> Result<T> {
+    if !storage { return step(transport); }
+    let (mut step, mut output) = (Some(step), None);
+    let reached = transport.with_storage(&mut |whole: &mut dyn Transport, _prefix: &RelativePath| -> Result<()> {
+        if let Some(step) = step.take() { output = Some(step(whole)?); }
+        Ok(())
+    })?;
+    if !reached { return Err(conflict("this storage cannot be reached outside its sync folder")); }
+    output.ok_or_else(|| conflict("the storage step did not run"))
+}
+
+/// A size-only fingerprint names a file Chilpa never read: I compare its size, not its bytes.
+fn observe(transport: &mut dyn Transport, path: &RelativePath, expected: Option<&crate::Fingerprint>, cancel: &Cancellation) -> Result<Option<crate::Fingerprint>> {
+    if !expected.is_some_and(crate::Fingerprint::is_size_only) { return transport.fingerprint(path, cancel); }
+    match transport.stat(path)? {
+        Some(entry) if entry.directory => Err(conflict(format!("a directory occupies {path}"))),
+        found => Ok(found.map(|entry| crate::Fingerprint::size_only(entry.size))),
+    }
+}
+
 fn discard_stage(transport: &mut dyn Transport, pending: &Pending) -> Result<()> {
     if let Some(info) = transport.stat(&pending.stage)? {
         if info.directory { return Err(conflict("a directory occupies sync staging")); }
@@ -75,8 +96,9 @@ pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancel
         cancel.check()?;
         check_target(transport, &target, cancel)?;
         let operation = &pending.operation;
-        let actual = transport.fingerprint(&operation.path, cancel)?;
-        let backup = transport.fingerprint(&pending.backup, cancel)?;
+        let storage = operation.storage;
+        let (actual, backup) = scoped(transport, storage, |t| Ok((observe(t, &operation.path, operation.previous.as_ref(), cancel)?,
+            observe(t, &pending.backup, operation.previous.as_ref(), cancel)?)))?;
         if backup.is_some() && backup != operation.previous { return Err(conflict(format!("sync backup changed at {}", pending.backup))); }
         let wanted = operation.desired.as_ref().and_then(|m| m.fingerprint.as_ref());
         let published = match wanted {
@@ -86,14 +108,15 @@ pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancel
         };
         if published {
             state.published(operation)?;
-            transport.published(&operation.path, cancel)?;
-            if backup.is_some() { transport.remove_file(&pending.backup)?; }
-            discard_stage(transport, &pending)?;
+            scoped(transport, storage, |t| {
+                t.published(&operation.path, cancel)?;
+                if backup.is_some() { t.remove_file(&pending.backup)?; }
+                discard_stage(t, &pending)
+            })?;
         } else if actual == operation.previous && backup.is_none() {
-            discard_stage(transport, &pending)?;
+            scoped(transport, storage, |t| discard_stage(t, &pending))?;
         } else if actual.is_none() && backup.is_some() {
-            transport.rename_new(&pending.backup, &operation.path)?;
-            discard_stage(transport, &pending)?;
+            scoped(transport, storage, |t| { t.rename_new(&pending.backup, &operation.path)?; discard_stage(t, &pending) })?;
         } else {
             return Err(conflict(format!("external changes prevent sync recovery at {}", operation.path)));
         }
@@ -145,7 +168,7 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
     for operation in &plan.operations {
         cancel.check()?;
         progress(Progress { completed_files:0, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
-        if !matches_metadata(transport, &operation.path, operation.previous.as_ref())? {
+        if !scoped(transport, operation.storage, |t| matches_metadata(t, &operation.path, operation.previous.as_ref()))? {
             return Err(conflict(format!("device content changed after preview at {}", operation.path)));
         }
     }
@@ -154,6 +177,24 @@ pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transpo
     for (index, (position, pending)) in pending.iter().enumerate() {
         cancel.check()?;
         check_target(transport, &plan.target, cancel)?;
+        if pending.operation.storage {
+            let operation = &pending.operation;
+            progress(Progress { completed_files:index, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
+            // A removal outside the sync root: the same journal and steps, on the storage's own paths.
+            scoped(transport, true, |t| {
+                if !matches_metadata(t, &operation.path, operation.previous.as_ref())? {
+                    return Err(conflict(format!("device content changed before publication at {}", operation.path)));
+                }
+                t.rename_new(&operation.path, &pending.backup)?;
+                if t.stat(&operation.path)?.is_some() { return Err(conflict(format!("published device content failed verification at {}", operation.path))); }
+                Ok(())
+            })?;
+            state.published(operation)?;
+            scoped(transport, true, |t| { t.published(&operation.path, cancel)?; t.remove_file(&pending.backup) })?;
+            state.finished(*position)?;
+            progress(Progress { completed_files:index + 1, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
+            continue;
+        }
         let mut staged = pending.clone();
         let operation = &mut staged.operation;
         progress(Progress { completed_files:index, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });

@@ -265,3 +265,33 @@ fn a_duplicate_nobody_claims_leaves_with_the_next_sync() {
     desk.sync(card.path(), &plan, Approvals { managed: true, other: false, foreign: false }).unwrap();
     assert_eq!(music(card.path()).len(), 1);
 }
+
+#[test]
+fn files_chosen_in_device_leave_only_with_their_own_approval() {
+    let card = tempfile::tempdir().unwrap();
+    let root = card.path().join("Chilpa");
+    std::fs::create_dir_all(root.join("Music/Old")).unwrap();
+    std::fs::create_dir_all(card.path().join("Podcasts")).unwrap();
+    std::fs::write(card.path().join("Podcasts/old.mp3"), b"outside").unwrap();
+    std::fs::write(root.join("Music/Old/stray.mp3"), b"inside").unwrap();
+    let mut desk = Computer::new(&root, 'a', "desk");
+    let mine = desk.input("one", b"mine");
+    let plan = desk.plan(&root, &[mine.clone()], &[], &[], false);
+    desk.sync(&root, &plan, ALL).unwrap();
+    let owned = music(&root).remove(0).strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+    let open = || Mounted::open_in(&root, Some(card.path())).unwrap();
+    let removals = [
+        Removal { path: RelativePath::new("Podcasts/old.mp3").unwrap(), storage: true, size: 7, from_chilpa: false },
+        Removal { path: RelativePath::new("Music/Old/stray.mp3").unwrap(), storage: false, size: 6, from_chilpa: false },
+        Removal { path: RelativePath::new(owned).unwrap(), storage: false, size: 4, from_chilpa: false },
+    ];
+    let request = Request { instance: &desk.instance, inputs: &[mine], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+    let plan = review(&desk.state, &mut open(), &request, &Cancellation::default(), &mut |_| ()).unwrap();
+    assert_eq!((plan.removals(), plan.kept_staged()), (Removals { managed: 0, other: 0, foreign: 2 }, 1), "this computer's music leaves by deselecting it");
+    let managed = Approvals { managed: true, ..Approvals::default() };
+    assert!(synchronize_with_approvals(&mut desk.state, &mut open(), &plan, plan.id(), managed, false, &Cancellation::default(), &mut |_| ()).is_err());
+    assert!(card.path().join("Podcasts/old.mp3").exists());
+    synchronize_with_approvals(&mut desk.state, &mut open(), &plan, plan.id(), ALL, false, &Cancellation::default(), &mut |_| ()).unwrap();
+    assert!(!card.path().join("Podcasts/old.mp3").exists() && !root.join("Music/Old/stray.mp3").exists());
+    assert_eq!(music(&root).len(), 1);
+}

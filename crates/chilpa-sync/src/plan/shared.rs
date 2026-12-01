@@ -90,7 +90,6 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     if request.inputs.len() + request.playlists.len() + request.covers.len() + request.removals.len() > MAX_ASSETS {
         return Err(invalid("too many selected sync assets"));
     }
-    if !request.removals.is_empty() { return Err(invalid("removals chosen in Device need the storage scope")); }
     if !request.covers.is_empty() { return Err(invalid("album covers are planned once the library provides them")); }
     let Registered { registry: base, walk, .. } = registered;
     let present = walk.files;
@@ -173,7 +172,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let now = registry::now();
     let mut next = base.clone();
     let mut draft = Draft { operations:Vec::new(), actions:Vec::new(), removals:Removals::default() };
-    let (mut required, mut unchanged, mut adopted, mut released, kept_staged) = (0u64, 0usize, 0usize, 0usize, 0usize);
+    let (mut required, mut unchanged, mut adopted, mut released, mut kept_staged) = (0u64, 0usize, 0usize, 0usize, 0usize);
     let (mut guards, mut adopt, mut forget, mut copied) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut done = 0;
     for kind in [AssetKind::Media, AssetKind::Cover, AssetKind::Playlist] {
@@ -249,6 +248,50 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         draft.remove(path, Some(stored), stored.size, Fingerprint { size:stored.size, sha256:stored.sha256.clone() },
             origin, Reason::Duplicate, Approval::Managed, false);
     }
+    // Files the person chose in Device. Each path is used exactly as it was listed, files only.
+    let mut root = None;
+    if request.removals.iter().any(|removal| removal.storage) {
+        transport.with_storage(&mut |_, prefix| { root = Some(prefix.as_str().to_ascii_lowercase()); Ok(()) })?;
+    }
+    let mut planned: BTreeSet<(bool, RelativePath)> = draft.operations.iter().map(|op| (op.storage, op.path.clone())).collect();
+    for removal in request.removals {
+        cancel.check()?;
+        if removal.path.as_str().split('/').any(|part| part.eq_ignore_ascii_case(".chilpa-sync"))
+            || crate::walk::is_staging(&removal.path.filename().to_ascii_lowercase()) {
+            return Err(invalid("sync metadata cannot be removed"));
+        }
+        if removal.storage {
+            // A file in this sync folder is chosen by its path there, where its claims are read.
+            let lower = removal.path.as_str().to_ascii_lowercase();
+            if root.as_ref().is_some_and(|root| lower == *root || lower.starts_with(&format!("{root}/"))) {
+                return Err(invalid("a file in the sync folder is chosen by its path inside it"));
+            }
+            if !planned.insert((true, removal.path.clone())) { continue; }
+            let found = crate::engine::scoped(transport, true, |storage| storage.stat(&removal.path))?;
+            if !found.is_some_and(|entry| !entry.directory && entry.size == removal.size) { return Err(conflict(format!("{} changed after it was listed", removal.path))); }
+            let (origin, approval) = if removal.from_chilpa { (Origin::Other(String::new()), Approval::Other) } else { (Origin::Foreign, Approval::Foreign) };
+            draft.remove(&removal.path, None, removal.size, Fingerprint::size_only(removal.size), origin, Reason::Staged, approval, true);
+            continue;
+        }
+        let stored = base.files.get(&removal.path);
+        // This computer's own music leaves by deselecting it in Sync.
+        if desired.contains_key(&removal.path) || stored.is_some_and(|record| record.claims.contains(me)) { kept_staged += 1; continue; }
+        if !planned.insert((false, removal.path.clone())) { continue; }
+        if present.get(&removal.path) != Some(&removal.size) { return Err(conflict(format!("{} changed after it was listed", removal.path))); }
+        match stored {
+            Some(stored) => {
+                next.files.remove(&removal.path);
+                let owner = stored.claims.iter().next().cloned().unwrap_or_else(|| stored.origin.clone());
+                draft.remove(&removal.path, Some(stored), stored.size, Fingerprint { size:stored.size, sha256:stored.sha256.clone() },
+                    Origin::Other(owner), Reason::Staged, Approval::Other, false);
+            }
+            None => {
+                let area = removal.path.as_str().starts_with("Music/") || removal.path.as_str().starts_with("Playlists/");
+                let (origin, approval) = if area && registry::chilpa_named(removal.path.filename()) { (Origin::Other(String::new()), Approval::Other) } else { (Origin::Foreign, Approval::Foreign) };
+                draft.remove(&removal.path, None, removal.size, Fingerprint::size_only(removal.size), origin, Reason::Staged, approval, false);
+            }
+        }
+    }
     for path in known.keys() { if !base.files.contains_key(path) && !desired.contains_key(path) { forget.push(path.clone()); } }
     if draft.operations.len() > MAX_ASSETS { return Err(invalid("too many sync changes in one batch")); }
     registry::check_budget(&next)?;
@@ -280,4 +323,78 @@ pub(crate) fn finish(state: &mut State, transport: &mut dyn Transport, shared: &
     }
     state.settle(&shared.adopt, &shared.forget)?;
     registry::commit(transport, shared.base_revision, next, &shared.instance, cancel)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::transport::memory::Memory;
+
+    #[test]
+    fn a_removal_outside_the_root_survives_a_cut_between_its_two_steps() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut card = Memory::new("Chilpa");
+        let mut state = State::open(&directory.path().join("sync.db")).unwrap();
+        crate::pair(&mut state, &mut card, "Card", &Cancellation::default()).unwrap();
+        card.put("Podcasts/old.mp3", b"outside");
+        card.put("top.mp3", b"top");
+        let removals = [
+            Removal { path: RelativePath::new("Podcasts/old.mp3").unwrap(), storage: true, size: 7, from_chilpa: false },
+            Removal { path: RelativePath::new("top.mp3").unwrap(), storage: true, size: 3, from_chilpa: true },
+        ];
+        let instance = Instance::new(&"a".repeat(32), "desk").unwrap();
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let plan = review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
+        assert_eq!(plan.removals(), Removals { managed: 0, other: 1, foreign: 1 });
+        let only_foreign = crate::Approvals { foreign: true, ..crate::Approvals::default() };
+        assert!(crate::synchronize_with_approvals(&mut state, &mut card, &plan, plan.id(), only_foreign, false, &Cancellation::default(), &mut |_| ()).is_err());
+        assert!(!state.interrupted().unwrap());
+        card.fail_removal = 1;
+        let all = crate::Approvals { managed: true, other: true, foreign: true };
+        assert!(crate::synchronize_with_approvals(&mut state, &mut card, &plan, plan.id(), all, false, &Cancellation::default(), &mut |_| ()).is_err());
+        assert!(state.interrupted().unwrap());
+        assert!(!card.files.contains_key("Podcasts/old.mp3"), "the first step moved it aside");
+        crate::recover(&mut state, &mut card, &Cancellation::default()).unwrap();
+        assert!(!state.interrupted().unwrap());
+        assert!(card.files.keys().all(|path| !path.contains(".chilpa-sync-")), "{:?}", card.files.keys());
+        assert!(!card.files.contains_key("Podcasts/old.mp3"));
+        assert!(card.files.contains_key("top.mp3"), "an operation that never started waits for the next review");
+    }
+
+    #[test]
+    fn a_removal_is_a_listed_file_outside_sync_metadata_reached_in_its_own_scope() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut card = Memory::new("Chilpa");
+        let mut state = State::open(&directory.path().join("sync.db")).unwrap();
+        crate::pair(&mut state, &mut card, "Card", &Cancellation::default()).unwrap();
+        card.put("Podcasts/Show/ep.mp3", b"episode");
+        card.put("Podcasts/.chilpa-sync-run-0.backup", b"journal");
+        card.put("Chilpa/Music/A/B/song.mp3", b"song");
+        let identity = card.files["Chilpa/.chilpa-sync/identity.json"].len() as u64;
+        let instance = Instance::new(&"a".repeat(32), "desk").unwrap();
+        let mut outcome = |path: &str, storage: bool, size: u64| {
+            let removals = [Removal { path: RelativePath::new(path).unwrap(), storage, size, from_chilpa: false }];
+            let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+            match review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()) { Ok(plan) => format!("{:?}", plan.removals()), Err(error) => error.to_string() }
+        };
+        let metadata = "sync metadata cannot be removed";
+        assert_eq!(outcome("Chilpa/.chilpa-sync/identity.json", true, identity), metadata);
+        assert_eq!(outcome("Chilpa/.CHILPA-SYNC/identity.json", true, identity), metadata, "a case-blind card reaches the same folder");
+        assert_eq!(outcome(".chilpa-sync/identity.json", false, identity), metadata);
+        assert_eq!(outcome("Podcasts/.chilpa-sync-run-0.backup", true, 7), metadata, "another session's journal sibling");
+        assert_eq!(outcome("Chilpa/Music/A/B/song.mp3", true, 4), "a file in the sync folder is chosen by its path inside it");
+        assert_eq!(outcome("Podcasts/Show", true, 0), "Podcasts/Show changed after it was listed", "a folder is never removed");
+        assert_eq!(outcome("Music/A/B", false, 0), "Music/A/B changed after it was listed", "a folder is never removed");
+        assert_eq!(outcome("Podcasts/Show/ep.mp3", true, 8), "Podcasts/Show/ep.mp3 changed after it was listed");
+        assert_eq!(outcome("Podcasts/Show/ep.mp3", true, 7), format!("{:?}", Removals { managed: 0, other: 0, foreign: 1 }));
+        // A folder chosen by hand cannot reach past itself.
+        let mut alone = Memory::new("");
+        let mut by_hand = State::open(&directory.path().join("by-hand.db")).unwrap();
+        crate::pair(&mut by_hand, &mut alone, "Folder", &Cancellation::default()).unwrap();
+        alone.put("Podcasts/ep.mp3", b"episode");
+        let removals = [Removal { path: RelativePath::new("Podcasts/ep.mp3").unwrap(), storage: true, size: 7, from_chilpa: false }];
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let refused = review(&by_hand, &mut alone, &request, &Cancellation::default(), &mut |_| ());
+        assert!(matches!(refused, Err(crate::Error::Conflict(text)) if text.contains("cannot be reached outside")));
+    }
 }

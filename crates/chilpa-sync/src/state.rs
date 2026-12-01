@@ -128,7 +128,11 @@ impl State {
             let siblings = item.stage.parent() == item.operation.path.parent() && item.backup.parent() == item.operation.path.parent()
                 && item.stage.filename().starts_with(".chilpa-sync-") && item.stage.filename().ends_with(".partial")
                 && item.backup.filename().starts_with(".chilpa-sync-") && item.backup.filename().ends_with(".backup");
-            if (!legacy && !siblings) || (!item.operation.path.as_str().starts_with("Music/") && !item.operation.path.as_str().starts_with("Playlists/")) {
+            let path = item.operation.path.as_str();
+            let managed = path.starts_with("Music/") || path.starts_with("Playlists/");
+            // A removal the person chose can be anywhere but in sync metadata.
+            let chosen = item.operation.desired.is_none() && !path.split('/').any(|part| part.eq_ignore_ascii_case(".chilpa-sync"));
+            if (!legacy && !siblings) || !(managed || chosen) {
                 return Err(invalid("pending operation escapes sync staging"));
             }
             pending.push((row.get(0)?, item));
@@ -142,11 +146,17 @@ impl State {
         let run = crate::token();
         let mut bytes = 0;
         for (i, operation) in operations.iter().enumerate() {
-            let parent = operation.path.parent().ok_or_else(|| invalid("sync media needs a parent folder"))?;
+            if operation.storage && operation.desired.is_some() { return Err(invalid("only a removal reaches outside the sync folder")); }
+            let parent = match operation.path.parent() {
+                Some(parent) => format!("{parent}/"),
+                // Only a removal at the top of the storage has no folder; its siblings sit there too.
+                None if operation.storage && operation.desired.is_none() => String::new(),
+                None => return Err(invalid("sync media needs a parent folder")),
+            };
             let pending = Pending { operation:operation.clone(),
                 // I need only one rename transaction per transition on MTP, with no cross-folder move.
-                stage:RelativePath::new(format!("{parent}/.chilpa-sync-{run}-{i}.partial"))?,
-                backup:RelativePath::new(format!("{parent}/.chilpa-sync-{run}-{i}.backup"))? };
+                stage:RelativePath::new(format!("{parent}.chilpa-sync-{run}-{i}.partial"))?,
+                backup:RelativePath::new(format!("{parent}.chilpa-sync-{run}-{i}.backup"))? };
             let record = serde_json::to_string(&pending).map_err(|e| invalid(e.to_string()))?;
             bytes += record.len() + operation.desired.as_ref().map_or(0, Managed::digest_growth);
             if bytes > MAX_METADATA_BYTES * 2 { return Err(invalid("sync journal exceeds its metadata budget")); }
@@ -174,6 +184,12 @@ impl State {
     /// I record a published fact before removing its backup or pending row.
     pub(crate) fn published(&mut self, operation: &Operation) -> Result<()> {
         let tx = self.db.transaction()?;
+        // A path from the storage root is never one of this profile's records.
+        if operation.storage {
+            tx.execute("UPDATE sync_target SET revision=revision+1", [])?;
+            tx.commit()?;
+            return Ok(());
+        }
         if let Some(desired) = &operation.desired {
             desired.digest()?;
             let record = serde_json::to_string(desired).map_err(|e| invalid(e.to_string()))?;
