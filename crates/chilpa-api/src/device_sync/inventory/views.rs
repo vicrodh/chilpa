@@ -107,6 +107,34 @@ impl Inventory {
         }).collect()
     }
     pub(crate) fn clear_checked(&mut self) { self.checked.clear(); }
+    /// Drops the checks whose file is not staged for removal; a staged file stays checked.
+    pub(crate) fn clear_unstaged(&mut self, staged: &BTreeSet<(bool, &chilpa_sync::RelativePath)>) {
+        let items = &self.items;
+        self.checked.retain(|index| staged.contains(&(items[*index].storage, &items[*index].path)));
+    }
+    /// How many checks are not yet staged for removal.
+    pub(crate) fn unstaged_count(&self, staged: &BTreeSet<(bool, &chilpa_sync::RelativePath)>) -> usize {
+        self.checked.iter().filter(|index| !staged.contains(&(self.items[**index].storage, &self.items[**index].path))).count()
+    }
+    /// The bytes of what the view lists with its filter, each file once.
+    fn scope_bytes(&self) -> u64 {
+        let total = |indices: Vec<usize>| indices.into_iter().filter(|index| self.matches(*index))
+            .map(|index| self.items[index].size).fold(0u64, u64::saturating_add);
+        if let Some(album) = self.album { return total(self.albums[album].items.clone()); }
+        if let Some(artist) = self.artist {
+            return total(self.artists[artist].1.iter().flat_map(|album| self.albums[*album].items.iter().copied()).collect());
+        }
+        let prefix = if self.folder.is_empty() { String::new() } else { format!("{}/", self.folder) };
+        total((0..self.items.len()).filter(|index| {
+            let item = &self.items[*index];
+            match self.view { "playlists" => item.kind == Kind::Playlist, "folders" => item.full.starts_with(&prefix), _ => item.kind == Kind::Media }
+        }).collect())
+    }
+    /// Albums in the list whose folder the player shows without a cover.
+    fn without_cover(&self, entries: &[Entry]) -> usize {
+        entries.iter().filter(|entry| matches!(entry, Entry::Album(album)
+            if self.covers.get(&self.albums[*album].folder).is_some_and(|(cover, _)| *cover == "none"))).count()
+    }
     /// Unchecks the files a removal path names, so a removal taken back from Changes does not
     /// return the next time the checks are staged.
     pub(crate) fn uncheck(&mut self, path: &str) {
@@ -197,11 +225,12 @@ impl Inventory {
         let pages = entries.len().div_ceil(PAGE).max(1);
         let page = self.page.min(pages - 1);
         let rows: Vec<Value> = entries.iter().skip(page * PAGE).take(PAGE).map(|entry| self.render(entry)).collect();
+        let (bytes, no_cover) = (self.scope_bytes(), self.without_cover(&entries));
         let checked_bytes = self.checked.iter().map(|index| self.items[*index].size).fold(0u64, u64::saturating_add);
         let location = [self.artist.map(|a| self.artists[a].0.clone()), self.album.map(|a| self.albums[a].title.clone()), (!self.folder.is_empty()).then(|| self.folder.clone())]
             .into_iter().flatten().collect::<Vec<_>>().join(" › ");
         json!({"loaded":true,"kind":self.kind,"view":self.view,"origin":self.origin.map_or("all", Class::key),"query":self.query,
-            "page":page,"pages":pages,"total":entries.len(),"rows":rows,"location":location,
+            "page":page,"pages":pages,"total":entries.len(),"rows":rows,"bytes":bytes,"bytes_text":crate::device_sync::bytes(bytes),"no_cover":no_cover,"location":location,
             "can_back":self.album.is_some() || self.artist.is_some() || !self.folder.is_empty(),
             "complete":self.space.complete,"space":super::space_json(&self.space),
             "checked_count":self.checked.len(),"checked_bytes":crate::device_sync::bytes(checked_bytes)})
@@ -310,5 +339,38 @@ mod tests {
         assert_eq!(view.document()["rows"].as_array().unwrap().len(), 50);
         assert!(view.back());
         assert!(!view.back());
+    }
+
+    #[test]
+    fn a_view_counts_its_bytes_and_the_albums_the_player_shows_without_a_cover() {
+        let items = vec![item("Music/A/Kind/01.flac", Class::This, Kind::Media, "Kind"), item("Music/A/Blue/01.flac", Class::Other, Kind::Media, "Blue"),
+            item("Old/notes.txt", Class::Foreign, Kind::Other, "Old")];
+        let covers = BTreeMap::from([("Music/A/Kind".to_string(), ("embedded", String::new())), ("Music/A/Blue".to_string(), ("none", String::new()))]);
+        let mut view = Inventory::new(Snapshot { items, space: Space::default(), covers }, "card");
+        let albums = view.document();
+        assert_eq!((albums["bytes"].as_u64(), albums["no_cover"].as_u64()), (Some(20), Some(1)));
+        assert_eq!(albums["bytes_text"], crate::device_sync::bytes(20));
+        view.set_origin("this").unwrap();
+        let mine = view.document();
+        assert_eq!((mine["bytes"].as_u64(), mine["no_cover"].as_u64()), (Some(10), Some(0)), "the filter counts too");
+        view.set_origin("all").unwrap();
+        view.set_view("folders").unwrap();
+        let folders = view.document();
+        assert_eq!((folders["bytes"].as_u64(), folders["no_cover"].as_u64()), (Some(30), Some(0)), "a folder view counts every file under it");
+    }
+
+    #[test]
+    fn clearing_unstaged_checks_keeps_the_staged_ones_and_the_view() {
+        let mut view = inventory();
+        view.set_view("folders").unwrap();
+        view.toggle("folder:Old").unwrap();
+        let staged_path = chilpa_sync::RelativePath::new("Old/song.mp3").unwrap();
+        let staged = BTreeSet::from([(false, &staged_path)]);
+        assert_eq!(view.unstaged_count(&staged), 1);
+        view.clear_unstaged(&staged);
+        let document = view.document();
+        assert_eq!((document["checked_count"].as_u64(), document["view"].as_str()), (Some(1), Some("folders")));
+        assert_eq!(view.checked()[0].0.path.as_str(), "Old/song.mp3");
+        assert_eq!(view.unstaged_count(&staged), 0);
     }
 }

@@ -128,6 +128,13 @@ impl Service {
         self.revision += 1;
         Ok(())
     }
+    /// The checks go except those staged for removal (staged means checked, so Changes stays
+    /// intact); the view and its page stay.
+    pub fn clear_device_checks(&mut self) {
+        let staged: BTreeSet<_> = self.staged.iter().map(|staged| (staged.removal.storage, &staged.removal.path)).collect();
+        if let Some(inventory) = &mut self.inventory { inventory.clear_unstaged(&staged); }
+        self.revision += 1;
+    }
     /// Takes a removal back from Changes and unchecks its file. A running job keeps its list.
     pub fn unstage_device_removal(&mut self, path: &str) {
         if let Err(error) = self.idle() { self.show_error(error); return; }
@@ -153,6 +160,8 @@ impl Service {
         document["loading"] = json!(self.device_previous.is_some());
         document["error"] = json!(self.device_error);
         let bytes = self.staged.iter().map(|staged| staged.removal.size).fold(0u64, u64::saturating_add);
+        let staged_keys: BTreeSet<_> = self.staged.iter().map(|staged| (staged.removal.storage, &staged.removal.path)).collect();
+        document["unstaged_count"] = json!(self.inventory.as_ref().map_or(0, |inventory| inventory.unstaged_count(&staged_keys)));
         document["staged_count"] = json!(self.staged.len());
         document["staged_bytes"] = json!(crate::device_sync::bytes(bytes));
         document["staged"] = json!(self.staged.iter().take(200).map(|staged| json!({
@@ -218,6 +227,21 @@ mod tests {
     fn counts(service: &Service) -> (Option<u64>, Option<u64>) {
         let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
         (device["staged_count"].as_u64(), device["checked_count"].as_u64())
+    }
+
+    #[test]
+    fn clearing_device_checks_keeps_the_staged_files_checked_and_counts_the_rest() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = checked(directory.path());
+        service.stage_device_removals().unwrap();
+        service.unstage_device_removal("Old/b.mp3");
+        service.inventory.as_mut().unwrap().toggle("folder:Old").unwrap();
+        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        assert_eq!((device["staged_count"].as_u64(), device["unstaged_count"].as_u64()), (Some(1), Some(1)));
+        service.clear_device_checks();
+        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        assert_eq!((device["staged_count"].as_u64(), device["checked_count"].as_u64(), device["unstaged_count"].as_u64()), (Some(1), Some(1), Some(0)));
+        assert_eq!(device["view"], "folders");
     }
 
     #[test]
