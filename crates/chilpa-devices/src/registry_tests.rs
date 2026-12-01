@@ -523,6 +523,31 @@ fn a_registry_and_history_spelled_unlike_the_card_follow_the_card() {
 }
 
 #[test]
+fn an_unselected_track_kept_on_the_card_stays_claimed_when_its_history_spells_the_folder_otherwise() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let plan = desk.plan(card.path(), &[desk.track("one", b"audio", "THE BEATLES", "Help!")], &[], &[], false);
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    std::fs::rename(card.path().join("Music/THE BEATLES"), card.path().join("Music/The Beatles")).unwrap();
+    let mut desk = desk.case_blind();
+    // Out of the selection with "remove unselected" off: the track stays on the card, and stays this computer's.
+    for _ in 0..2 {
+        let kept = desk.plan(card.path(), &[], &[], &[], false);
+        assert_eq!(kept.deletion_count(), 0);
+        desk.sync(card.path(), &kept, ALL).unwrap();
+    }
+    let files = registry(card.path());
+    let claims: Vec<&str> = files["files"].as_object().unwrap().values().next().unwrap()["claims"].as_array().unwrap()
+        .iter().filter_map(|claim| claim.as_str()).collect();
+    assert_eq!(claims, ["a".repeat(32)], "no unclaimed leftover");
+    assert!(keys_on_card(card.path()));
+    let gone = desk.plan(card.path(), &[], &[], &[], true);
+    assert_eq!(gone.deletion_count(), 1, "remove unselected still reaches it");
+    desk.sync(card.path(), &gone, ALL).unwrap();
+    assert!(music(card.path()).is_empty());
+}
+
+#[test]
 fn music_and_playlists_folders_the_card_spells_in_capitals_do_not_fail_a_sync() {
     let card = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(card.path().join("MUSIC")).unwrap();

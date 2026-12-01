@@ -337,6 +337,12 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
             }
         }
     }
+    // History spelled unlike the storage: a claim merge kept through such a row moves to the
+    // storage's spelling, or the next review would find no row for it and drop the claim.
+    for (listed, row) in crate::spelling::place_with(&spelling, known.iter(), &present, |_, _| true) {
+        if known.contains_key(listed) || desired.contains_key(listed) { continue; }
+        if next.files.get(listed).is_some_and(|record| record.claims.contains(me)) { adopt.push((listed.clone(), row.clone())); }
+    }
     for path in known.keys() { if !base.files.contains_key(path) && !desired.contains_key(path) { forget.push(path.clone()); } }
     if draft.operations.len() > MAX_ASSETS { return Err(invalid("too many sync changes in one batch")); }
     registry::check_budget(&next)?;
