@@ -98,6 +98,9 @@ impl Service {
             "playlists" => i18n::mark("Preparing playlists"),
             "destination" => i18n::mark("Checking destination files"),
             "space" => i18n::mark("Checking available space"),
+            "registry" => i18n::mark("Reading the player's list of synced files"),
+            "matching" => i18n::mark("Comparing music already on the player"),
+            "covers" => i18n::mark("Preparing album covers"),
             _ => "",
         }));
         value["review_progress_text"] = json!(if status.total > 0 {
@@ -127,6 +130,18 @@ impl Service {
                 &status.transferred
             ]
         ));
+        let reviewed = !status.plan.is_empty();
+        value["can_sync"] = json!(reviewed && (self.change_count() > 0 || status.adopted > 0 || status.released > 0));
+        value["copy_bytes_text"] = json!(super::bytes(status.copy_bytes));
+        value["removal_bytes_text"] = json!(super::bytes(status.removal_bytes));
+        value["available_after_text"] = json!(if reviewed { i18n::t_args("{} free after sync", &[&super::bytes(status.available_after)]) } else { String::new() });
+        value["adopted_text"] = json!(if status.adopted == 0 { String::new() } else {
+            i18n::tf("{} file already on the player", "{} files already on the player", status.adopted as i64, &[&status.adopted.to_string()]) });
+        value["approval_labels"] = json!({
+            "managed": i18n::tf("I approve removing {} managed file", "I approve removing {} managed files", status.removals_managed as i64, &[&status.removals_managed.to_string()]),
+            "other": i18n::tf("I approve removing {} file from another Chilpa", "I approve removing {} files from another Chilpa", status.removals_other as i64, &[&status.removals_other.to_string()]),
+            "foreign": i18n::tf("I approve removing {} file not from Chilpa", "I approve removing {} files not from Chilpa", status.removals_foreign as i64, &[&status.removals_foreign.to_string()]),
+        });
         value.to_string()
     }
     pub fn changes_json(&self, page: usize) -> String {

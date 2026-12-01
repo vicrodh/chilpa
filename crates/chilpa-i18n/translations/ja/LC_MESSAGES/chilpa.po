@@ -1836,6 +1836,9 @@ msgstr ""
 msgid "Chorale"
 msgstr "コラール"
 
+msgid "Chosen in Device"
+msgstr ""
+
 msgid "Classical"
 msgstr "クラシック"
 
@@ -2027,6 +2030,9 @@ msgstr "スプレッドシートのようなコンパクトな行か、カバー
 
 msgid "Compact view"
 msgstr "コンパクト表示"
+
+msgid "Comparing music already on the player"
+msgstr ""
 
 msgid "Compatibility is not fully verified"
 msgstr "互換性は完全には確認されていません"
@@ -2865,6 +2871,9 @@ msgstr "ドライバーへの問い合わせ。再生は未テストです"
 msgid "Duet"
 msgstr "二重奏曲"
 
+msgid "Duplicate"
+msgstr ""
+
 msgid "Duplicate DSP preset ID."
 msgstr "DSPプリセットのIDが重複しています。"
 
@@ -3447,6 +3456,9 @@ msgstr "メインのサイドバーから"
 msgid "From one year to another, both included"
 msgstr "ある年から別の年まで（両端を含む）"
 
+msgid "From other Chilpa instance"
+msgstr ""
+
 msgid "From plugin"
 msgstr "プラグインから"
 
@@ -3819,6 +3831,18 @@ msgstr "サーバーが再生回数に数えるまでに聴く割合です。あ
 msgid "How much the wallpaper behind the window is blurred: 0% keeps it sharp, 100% is the strongest blur."
 msgstr "ウィンドウの背後に見える壁紙のぼかしの強さ。0%でくっきり、100%で最も強くぼかします。"
 
+msgid "I approve removing {} file from another Chilpa"
+msgid_plural "I approve removing {} files from another Chilpa"
+msgstr[0] ""
+
+msgid "I approve removing {} file not from Chilpa"
+msgid_plural "I approve removing {} files not from Chilpa"
+msgstr[0] ""
+
+msgid "I approve removing {} managed file"
+msgid_plural "I approve removing {} managed files"
+msgstr[0] ""
+
 msgid "I approve removing {} managed file."
 msgid_plural "I approve removing {} managed files."
 msgstr[0] ""
@@ -3847,10 +3871,16 @@ msgstr ""
 msgid "I could not read this Library selection. Try again."
 msgstr ""
 
+msgid "I could not read this computer's device sync identity."
+msgstr ""
+
 msgid "I could not resolve the device query."
 msgstr ""
 
 msgid "I could not save the device profiles."
+msgstr ""
+
+msgid "I could not save this computer's device sync identity."
 msgstr ""
 
 msgid "I could not start the device task."
@@ -5382,6 +5412,9 @@ msgstr "一致する再生はありません。"
 msgid "No log entries."
 msgstr "ログはありません。"
 
+msgid "No longer selected"
+msgstr ""
+
 msgid "No lyrics"
 msgstr "歌詞なし"
 
@@ -5570,6 +5603,9 @@ msgstr "一致なし（{}）"
 
 msgid "Not found on disk"
 msgstr "ディスク上に見つかりません"
+
+msgid "Not from Chilpa"
+msgstr ""
 
 msgid "Not heard first"
 msgstr "未再生を先に"
@@ -6036,6 +6072,12 @@ msgstr "その他"
 msgid "Other / unknown"
 msgstr "その他 / 不明"
 
+msgid "Other Chilpa"
+msgstr ""
+
+msgid "Other Chilpa · {}"
+msgstr ""
+
 msgid "Other cache"
 msgstr "その他のキャッシュ"
 
@@ -6471,6 +6513,9 @@ msgstr "前奏曲とフーガ"
 msgid "Preparing Mood analysis"
 msgstr "ムード解析を準備しています"
 
+msgid "Preparing album covers"
+msgstr ""
+
 msgid "Preparing analysis…"
 msgstr "解析を準備しています…"
 
@@ -6821,6 +6866,9 @@ msgstr "ライブラリを読み込んでいます…"
 
 msgid "Reading the media server's description and its folders…"
 msgstr "メディアサーバーの説明とフォルダを読み込んでいます…"
+
+msgid "Reading the player's list of synced files"
+msgstr ""
 
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "選択したトラックの読み取りがタイムアウトしました。もう一度お試しください。"
@@ -9236,6 +9284,9 @@ msgstr "サードパーティ製（{}）"
 msgid "Third-party plugins"
 msgstr "サードパーティ製プラグイン"
 
+msgid "This Chilpa"
+msgstr ""
+
 msgid "This Library selection is no longer available."
 msgstr ""
 
@@ -9277,6 +9328,9 @@ msgstr "このコレクションは現在のページ上限を超えています
 
 msgid "This computer"
 msgstr "このコンピューター"
+
+msgid "This computer's device sync identity is damaged. I kept its original data."
+msgstr ""
 
 msgid "This deletion request is no longer active."
 msgstr ""
@@ -12149,6 +12203,10 @@ msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] "{}件のお気に入りが送信待ちです: {}"
 
+msgid "{} file already on the player"
+msgid_plural "{} files already on the player"
+msgstr[0] ""
+
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
 msgstr[0] ""
@@ -12175,6 +12233,9 @@ msgstr[0] "{}フォルダー"
 msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "{} 個のフォルダを取り込みます："
+
+msgid "{} free after sync"
+msgstr ""
 
 msgid "{} genre"
 msgid_plural "{} genres"

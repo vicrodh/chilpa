@@ -1244,3 +1244,5 @@ vars
 winresource
 winshell
 sendable
+# tempfile::NamedTempFile::persist_noclobber.
+noclobber

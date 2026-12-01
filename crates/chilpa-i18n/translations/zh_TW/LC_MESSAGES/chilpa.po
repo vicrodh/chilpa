@@ -1844,6 +1844,9 @@ msgstr ""
 msgid "Chorale"
 msgstr "聖詠"
 
+msgid "Chosen in Device"
+msgstr ""
+
 msgid "Classical"
 msgstr "古典"
 
@@ -2035,6 +2038,9 @@ msgstr "像試算表一樣的精簡列，或含封面的豐富列。"
 
 msgid "Compact view"
 msgstr "精簡檢視"
+
+msgid "Comparing music already on the player"
+msgstr ""
 
 msgid "Compatibility is not fully verified"
 msgstr "相容性尚未完全驗證"
@@ -2873,6 +2879,9 @@ msgstr "驅動程式查詢；尚未測試播放"
 msgid "Duet"
 msgstr "二重奏"
 
+msgid "Duplicate"
+msgstr ""
+
 msgid "Duplicate DSP preset ID."
 msgstr "重複的 DSP 預設值 ID。"
 
@@ -3455,6 +3464,9 @@ msgstr "來自主側邊欄"
 msgid "From one year to another, both included"
 msgstr "從某年到另一年（包含頭尾年份）"
 
+msgid "From other Chilpa instance"
+msgstr ""
+
 msgid "From plugin"
 msgstr "來自外掛"
 
@@ -3827,6 +3839,18 @@ msgstr "曲目要聽多少，伺服器才會計入。你自己的記錄維持原
 msgid "How much the wallpaper behind the window is blurred: 0% keeps it sharp, 100% is the strongest blur."
 msgstr "視窗後方桌布的模糊程度：0% 保持清晰，100% 為最強模糊。"
 
+msgid "I approve removing {} file from another Chilpa"
+msgid_plural "I approve removing {} files from another Chilpa"
+msgstr[0] ""
+
+msgid "I approve removing {} file not from Chilpa"
+msgid_plural "I approve removing {} files not from Chilpa"
+msgstr[0] ""
+
+msgid "I approve removing {} managed file"
+msgid_plural "I approve removing {} managed files"
+msgstr[0] ""
+
 msgid "I approve removing {} managed file."
 msgid_plural "I approve removing {} managed files."
 msgstr[0] "我同意移除由 {} 管理的文件。"
@@ -3855,11 +3879,17 @@ msgstr "無法讀取選取的音樂庫曲目。"
 msgid "I could not read this Library selection. Try again."
 msgstr "無法讀取此音樂庫選取內容。請再試一次。"
 
+msgid "I could not read this computer's device sync identity."
+msgstr ""
+
 msgid "I could not resolve the device query."
 msgstr "無法解析裝置查詢。"
 
 msgid "I could not save the device profiles."
 msgstr "無法儲存裝置設定檔。"
+
+msgid "I could not save this computer's device sync identity."
+msgstr ""
 
 msgid "I could not start the device task."
 msgstr "無法啟動裝置任務。"
@@ -5390,6 +5420,9 @@ msgstr "沒有符合的聆聽紀錄。"
 msgid "No log entries."
 msgstr "無日誌條目。"
 
+msgid "No longer selected"
+msgstr ""
+
 msgid "No lyrics"
 msgstr "無歌詞"
 
@@ -5577,6 +5610,9 @@ msgid "Not found ({})"
 msgstr "無符合項目（{}）"
 
 msgid "Not found on disk"
+msgstr ""
+
+msgid "Not from Chilpa"
 msgstr ""
 
 msgid "Not heard first"
@@ -6044,6 +6080,12 @@ msgstr "其他"
 msgid "Other / unknown"
 msgstr "其他 / 未知"
 
+msgid "Other Chilpa"
+msgstr ""
+
+msgid "Other Chilpa · {}"
+msgstr ""
+
 msgid "Other cache"
 msgstr "其他快取"
 
@@ -6479,6 +6521,9 @@ msgstr "前奏曲與賦格"
 msgid "Preparing Mood analysis"
 msgstr "正在準備心情分析"
 
+msgid "Preparing album covers"
+msgstr ""
+
 msgid "Preparing analysis…"
 msgstr "正在準備分析…"
 
@@ -6829,6 +6874,9 @@ msgstr ""
 
 msgid "Reading the media server's description and its folders…"
 msgstr "正在讀取媒體伺服器的描述與其資料夾…"
+
+msgid "Reading the player's list of synced files"
+msgstr ""
 
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "讀取選取的曲目逾時。請再試一次。"
@@ -9244,6 +9292,9 @@ msgstr "由 {} 提供第三方外掛"
 msgid "Third-party plugins"
 msgstr "第三方外掛"
 
+msgid "This Chilpa"
+msgstr ""
+
 msgid "This Library selection is no longer available."
 msgstr "此音樂庫選取內容已無法使用。"
 
@@ -9285,6 +9336,9 @@ msgstr "此合輯超過目前頁面限制。"
 
 msgid "This computer"
 msgstr "此電腦"
+
+msgid "This computer's device sync identity is damaged. I kept its original data."
+msgstr ""
 
 msgid "This deletion request is no longer active."
 msgstr ""
@@ -12157,6 +12211,10 @@ msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] ""
 
+msgid "{} file already on the player"
+msgid_plural "{} files already on the player"
+msgstr[0] ""
+
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
 msgstr[0] ""
@@ -12183,6 +12241,9 @@ msgstr[0] "{} 個資料夾"
 msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "引入 {} 個資料夾："
+
+msgid "{} free after sync"
+msgstr ""
 
 msgid "{} genre"
 msgid_plural "{} genres"

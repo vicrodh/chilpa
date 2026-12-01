@@ -1838,6 +1838,9 @@ msgstr ""
 msgid "Chorale"
 msgstr "Koraal"
 
+msgid "Chosen in Device"
+msgstr ""
+
 msgid "Classical"
 msgstr "Klassiek"
 
@@ -2029,6 +2032,9 @@ msgstr "Compacte rijen zoals in een spreadsheet, of uitgebreide rijen met de hoe
 
 msgid "Compact view"
 msgstr "Compacte weergave"
+
+msgid "Comparing music already on the player"
+msgstr ""
 
 msgid "Compatibility is not fully verified"
 msgstr "Compatibiliteit is niet volledig geverifieerd"
@@ -2867,6 +2873,9 @@ msgstr "Driverquery; afspelen is niet getest"
 msgid "Duet"
 msgstr "Duet"
 
+msgid "Duplicate"
+msgstr ""
+
 msgid "Duplicate DSP preset ID."
 msgstr "Dubbele DSP-preset-id."
 
@@ -3449,6 +3458,9 @@ msgstr "Vanuit hoofdzijbalk"
 msgid "From one year to another, both included"
 msgstr "Van het ene jaar tot het andere, beide inbegrepen"
 
+msgid "From other Chilpa instance"
+msgstr ""
+
 msgid "From plugin"
 msgstr "Vanuit plug-in"
 
@@ -3821,6 +3833,21 @@ msgstr "Hoeveel van een nummer gehoord moet zijn voordat de server het telt. Je 
 msgid "How much the wallpaper behind the window is blurred: 0% keeps it sharp, 100% is the strongest blur."
 msgstr "Hoe sterk de bureaubladachtergrond achter het venster wordt vervaagd: 0% houdt hem scherp, 100% is de sterkste vervaging."
 
+msgid "I approve removing {} file from another Chilpa"
+msgid_plural "I approve removing {} files from another Chilpa"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "I approve removing {} file not from Chilpa"
+msgid_plural "I approve removing {} files not from Chilpa"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "I approve removing {} managed file"
+msgid_plural "I approve removing {} managed files"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "I approve removing {} managed file."
 msgid_plural "I approve removing {} managed files."
 msgstr[0] ""
@@ -3850,10 +3877,16 @@ msgstr ""
 msgid "I could not read this Library selection. Try again."
 msgstr ""
 
+msgid "I could not read this computer's device sync identity."
+msgstr ""
+
 msgid "I could not resolve the device query."
 msgstr ""
 
 msgid "I could not save the device profiles."
+msgstr ""
+
+msgid "I could not save this computer's device sync identity."
 msgstr ""
 
 msgid "I could not start the device task."
@@ -5387,6 +5420,9 @@ msgstr "Geen treffers."
 msgid "No log entries."
 msgstr "Geen logboekregels."
 
+msgid "No longer selected"
+msgstr ""
+
 msgid "No lyrics"
 msgstr "Geen songtekst"
 
@@ -5575,6 +5611,9 @@ msgstr "Zonder overeenkomst ({})"
 
 msgid "Not found on disk"
 msgstr "Niet gevonden op schijf"
+
+msgid "Not from Chilpa"
+msgstr ""
 
 msgid "Not heard first"
 msgstr "Onbeluisterd eerst"
@@ -6041,6 +6080,12 @@ msgstr "Overige"
 msgid "Other / unknown"
 msgstr "Overig / onbekend"
 
+msgid "Other Chilpa"
+msgstr ""
+
+msgid "Other Chilpa · {}"
+msgstr ""
+
 msgid "Other cache"
 msgstr "Overige cache"
 
@@ -6476,6 +6521,9 @@ msgstr "Prelude en fuga"
 msgid "Preparing Mood analysis"
 msgstr "Stemmingsanalyse voorbereiden"
 
+msgid "Preparing album covers"
+msgstr ""
+
 msgid "Preparing analysis…"
 msgstr "Analyse voorbereiden…"
 
@@ -6826,6 +6874,9 @@ msgstr "Bibliotheek lezen…"
 
 msgid "Reading the media server's description and its folders…"
 msgstr "De beschrijving van de mediaserver en zijn mappen worden gelezen…"
+
+msgid "Reading the player's list of synced files"
+msgstr ""
 
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "Het lezen van de geselecteerde nummers duurde te lang. Probeer het opnieuw."
@@ -9249,6 +9300,9 @@ msgstr "Van derden, door {}"
 msgid "Third-party plugins"
 msgstr "Plug-ins van derden"
 
+msgid "This Chilpa"
+msgstr ""
+
 msgid "This Library selection is no longer available."
 msgstr ""
 
@@ -9290,6 +9344,9 @@ msgstr "Deze collectie overschrijdt de huidige paginalimiet."
 
 msgid "This computer"
 msgstr "Deze computer"
+
+msgid "This computer's device sync identity is damaged. I kept its original data."
+msgstr ""
 
 msgid "This deletion request is no longer active."
 msgstr ""
@@ -12177,6 +12234,11 @@ msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] "{} favoriet wacht op verzending: {}"
 msgstr[1] "{} favorieten wachten op verzending: {}"
 
+msgid "{} file already on the player"
+msgid_plural "{} files already on the player"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
 msgstr[0] ""
@@ -12209,6 +12271,9 @@ msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "{} map komt erbij:"
 msgstr[1] "{} mappen komen erbij:"
+
+msgid "{} free after sync"
+msgstr ""
 
 msgid "{} genre"
 msgid_plural "{} genres"

@@ -1838,6 +1838,9 @@ msgstr "Elegir…"
 msgid "Chorale"
 msgstr "Coral"
 
+msgid "Chosen in Device"
+msgstr ""
+
 msgid "Classical"
 msgstr "Clásica"
 
@@ -2029,6 +2032,9 @@ msgstr "Filas compactas como una hoja de cálculo, o filas amplias con la portad
 
 msgid "Compact view"
 msgstr "Vista compacta"
+
+msgid "Comparing music already on the player"
+msgstr ""
 
 msgid "Compatibility is not fully verified"
 msgstr "La compatibilidad no está completamente verificada"
@@ -2867,6 +2873,9 @@ msgstr "Consulta al driver; no se ha probado la reproducción"
 msgid "Duet"
 msgstr "Dueto"
 
+msgid "Duplicate"
+msgstr ""
+
 msgid "Duplicate DSP preset ID."
 msgstr "Hay un identificador de preset DSP duplicado."
 
@@ -3449,6 +3458,9 @@ msgstr "Desde la barra lateral"
 msgid "From one year to another, both included"
 msgstr "De un año a otro, los dos incluidos"
 
+msgid "From other Chilpa instance"
+msgstr ""
+
 msgid "From plugin"
 msgstr "Desde el plugin"
 
@@ -3821,6 +3833,21 @@ msgstr "Cuánto de una pista hay que escuchar para que el servidor la cuente. Tu
 msgid "How much the wallpaper behind the window is blurred: 0% keeps it sharp, 100% is the strongest blur."
 msgstr "Cuánto se difumina el fondo de pantalla detrás de la ventana: 0% lo deja nítido, 100% es el máximo."
 
+msgid "I approve removing {} file from another Chilpa"
+msgid_plural "I approve removing {} files from another Chilpa"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "I approve removing {} file not from Chilpa"
+msgid_plural "I approve removing {} files not from Chilpa"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "I approve removing {} managed file"
+msgid_plural "I approve removing {} managed files"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "I approve removing {} managed file."
 msgid_plural "I approve removing {} managed files."
 msgstr[0] "Autorizo eliminar {} archivo administrado."
@@ -3850,11 +3877,17 @@ msgstr "No pude leer las pistas seleccionadas de la biblioteca."
 msgid "I could not read this Library selection. Try again."
 msgstr "No pude leer esta selección de la biblioteca. Inténtalo de nuevo."
 
+msgid "I could not read this computer's device sync identity."
+msgstr ""
+
 msgid "I could not resolve the device query."
 msgstr "No pude obtener las pistas de la consulta del dispositivo."
 
 msgid "I could not save the device profiles."
 msgstr "No pude guardar los perfiles de dispositivos."
+
+msgid "I could not save this computer's device sync identity."
+msgstr ""
 
 msgid "I could not start the device task."
 msgstr "No pude iniciar la operación del dispositivo."
@@ -5387,6 +5420,9 @@ msgstr "Ninguna escucha coincide."
 msgid "No log entries."
 msgstr "No hay entradas de registro."
 
+msgid "No longer selected"
+msgstr ""
+
 msgid "No lyrics"
 msgstr "Sin letra"
 
@@ -5575,6 +5611,9 @@ msgstr "Sin coincidencia ({})"
 
 msgid "Not found on disk"
 msgstr "No se encuentra en el disco"
+
+msgid "Not from Chilpa"
+msgstr ""
 
 msgid "Not heard first"
 msgstr "Sin escuchar primero"
@@ -6041,6 +6080,12 @@ msgstr "Otros"
 msgid "Other / unknown"
 msgstr "Otro / desconocido"
 
+msgid "Other Chilpa"
+msgstr ""
+
+msgid "Other Chilpa · {}"
+msgstr ""
+
 msgid "Other cache"
 msgstr "Otros datos en caché"
 
@@ -6476,6 +6521,9 @@ msgstr "Preludio y fuga"
 msgid "Preparing Mood analysis"
 msgstr "Preparando el análisis Mood"
 
+msgid "Preparing album covers"
+msgstr ""
+
 msgid "Preparing analysis…"
 msgstr "Preparando análisis…"
 
@@ -6826,6 +6874,9 @@ msgstr "Leyendo la biblioteca…"
 
 msgid "Reading the media server's description and its folders…"
 msgstr "Leyendo la descripción del servidor de medios y sus carpetas…"
+
+msgid "Reading the player's list of synced files"
+msgstr ""
 
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "Se agotó el tiempo para leer las pistas seleccionadas. Inténtalo de nuevo."
@@ -9249,6 +9300,9 @@ msgstr "De terceros, por {}"
 msgid "Third-party plugins"
 msgstr "Plugins de terceros"
 
+msgid "This Chilpa"
+msgstr ""
+
 msgid "This Library selection is no longer available."
 msgstr "Esta selección de la biblioteca ya no está disponible."
 
@@ -9290,6 +9344,9 @@ msgstr "Esta colección excede el límite actual de la página."
 
 msgid "This computer"
 msgstr "Este equipo"
+
+msgid "This computer's device sync identity is damaged. I kept its original data."
+msgstr ""
 
 msgid "This deletion request is no longer active."
 msgstr "Esta solicitud de borrado ya no está activa."
@@ -12177,6 +12234,11 @@ msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] "{} favorito está pendiente de enviarse: {}"
 msgstr[1] "{} favoritos están pendientes de enviarse: {}"
 
+msgid "{} file already on the player"
+msgid_plural "{} files already on the player"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
 msgstr[0] "{} archivo tiene cambios pendientes"
@@ -12209,6 +12271,9 @@ msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "Entra {} carpeta:"
 msgstr[1] "Entran {} carpetas:"
+
+msgid "{} free after sync"
+msgstr ""
 
 msgid "{} genre"
 msgid_plural "{} genres"

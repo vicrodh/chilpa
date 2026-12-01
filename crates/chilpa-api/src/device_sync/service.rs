@@ -10,6 +10,7 @@ use super::{
 use chilpa_sync::Cancellation;
 mod browsing;
 mod connections;
+mod summary;
 use serde::Serialize;
 use std::{
     collections::{HashSet, VecDeque},
@@ -43,6 +44,19 @@ pub struct Status {
     pub verifying: bool,
     pub review_stage: String,
     pub selected_bytes: String,
+    pub adopted: usize,
+    pub released: usize,
+    pub covers: usize,
+    pub kept_covers: usize,
+    pub covers_missing: Vec<String>,
+    pub duplicates: usize,
+    pub removals_managed: usize,
+    pub removals_other: usize,
+    pub removals_foreign: usize,
+    pub kept_staged: usize,
+    pub copy_bytes: u64,
+    pub removal_bytes: u64,
+    pub available_after: u64,
 }
 enum Outcome {
     Refreshed(
@@ -195,6 +209,7 @@ impl Service {
         self.status.required.clear();
         self.status.metadata_review = false;
         self.status.verifying = false;
+        self.status.forget_review();
     }
     fn launch(
         &mut self,
@@ -526,13 +541,14 @@ impl Service {
         let picks = self.selected();
         let remove = self.status.remove_unselected;
         self.invalidate();
+        let removals = Vec::new();
         let phase = if picks.iter().any(|pick| matches!(pick, Pick::Episode { .. })) { "downloading" } else { "preparing" };
         let result = self.review_result.clone();
         let progress = self.review_progress.clone();
         result.lock().unwrap_or_else(|e| e.into_inner()).0 = true;
         self.launch(phase, move |store, library, cancel| {
             let profile = work::save_selection(&store, &profile.id, picks, remove)?;
-            let ready = work::prepare(&store, &library, profile, destination, recover, &cancel, &progress)?;
+            let ready = work::prepare(&store, &library, profile, destination, recover, removals, &cancel, &progress)?;
             let profile = ready.profile.clone();
             let mut slot = result.lock().unwrap_or_else(|e| e.into_inner());
             if slot.0 { slot.1 = Some(ready); }
@@ -543,26 +559,25 @@ impl Service {
         self.apply_with_verification(token, approve_removals, false)
     }
     pub fn apply_with_verification(&mut self, token: &str, approve_removals: bool, verify_copies: bool) -> Result<(), UiError> {
+        self.apply_with_approvals(token, approve_removals, false, false, verify_copies)
+    }
+    /// Each removal group needs its own approval: files this computer manages, files another
+    /// Chilpa placed, files Chilpa did not place.
+    pub fn apply_with_approvals(&mut self, token: &str, managed: bool, other: bool, foreign: bool, verify_copies: bool) -> Result<(), UiError> {
         self.idle()?;
-        let ready = self.ready.as_ref().ok_or_else(|| {
-            failure(
-                chilpa_i18n::mark("Review the device changes before syncing."),
-                "",
-            )
-        })?;
-        if ready.plan.id() != token || (ready.plan.deletion_count() > 0 && !approve_removals) {
-            return Err(failure(
-                chilpa_i18n::mark("Confirm this preview and its removals before syncing."),
-                "",
-            ));
+        let ready = self.ready.as_ref().ok_or_else(|| failure(chilpa_i18n::mark("Review the device changes before syncing."), ""))?;
+        let counts = ready.plan.removals();
+        if ready.plan.id() != token || (counts.managed > 0 && !managed) || (counts.other > 0 && !other) || (counts.foreign > 0 && !foreign) {
+            return Err(failure(chilpa_i18n::mark("Confirm this preview and its removals before syncing."), ""));
         }
         self.protected(&ready.profile, &ready.destination)?;
         self.close_browser();
         let ready = self.ready.take().unwrap();
         let total = ready.plan.actions().len();
         let progress = self.progress.clone();
+        let approvals = chilpa_sync::Approvals { managed, other, foreign };
         self.launch("transferring", move |store, _, cancel| {
-            work::apply(&store, ready, approve_removals, verify_copies, &cancel, &progress)?;
+            work::apply(&store, ready, approvals, verify_copies, &cancel, &progress)?;
             Ok(Outcome::Applied)
         })?;
         self.status.total = total;
@@ -867,6 +882,7 @@ impl Service {
                     self.status.required = super::bytes(ready.plan.required_bytes());
                     self.status.tracks = ready.tracks;
                     self.status.metadata_review = ready.plan.is_metadata_review();
+                    self.summarize(&ready);
                     if self.view_loaded {
                         self.ready = Some(ready);
                         self.status.phase = "review".into();

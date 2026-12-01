@@ -30,6 +30,18 @@ pub struct Destination {
 pub struct ChangeRow {
     pub action: String,
     pub playlist: bool,
+    /// `media`, `playlist` or `cover`.
+    pub kind: String,
+    /// `selected`, `unselected`, `duplicate` or `staged`.
+    pub reason: String,
+    pub reason_label: String,
+    /// `this`, `other` or `foreign`.
+    pub origin: String,
+    pub origin_label: String,
+    /// The approval a removal waits for: `managed`, `other` or `foreign`; empty for a copy.
+    pub approval: String,
+    /// The path is from the storage root, outside the sync folder.
+    pub storage: bool,
     pub title: String,
     pub artist: String,
     pub album: String,
@@ -41,6 +53,7 @@ pub(crate) struct Ready {
     pub profile: Profile,
     pub destination: String,
     pub tracks: usize,
+    pub covers_missing: Vec<String>,
     pub _episode_files: Option<tempfile::TempDir>,
 }
 
@@ -69,7 +82,7 @@ fn transport(root: &Root, destination: &str, create: bool, cancel: &Cancellation
         let volume = chilpa_devices::volumes::Volume::resolve(destination).map_err(UiError::from)?;
         let relative = discovery::folder(root, Some(&volume));
         let path = volume.folder(&relative, create).map_err(UiError::from)?;
-        return Ok(Box::new(chilpa_devices::transport::Mounted::open_in(&path, Some(&volume.path)).map_err(UiError::from)?));
+        return card_session(&path, &volume.path);
     }
     if destination == "mounted" {
         let Root::Mounted { path } = root else {
@@ -95,6 +108,13 @@ fn transport(root: &Root, destination: &str, create: bool, cancel: &Cancellation
         let _ = (root, destination, create);
         Err(failure(chilpa_i18n::mark("USB host sync is available in the desktop application."), ""))
     }
+}
+
+/// A sync folder on a card, opened with the card that holds it. A removal chosen in Device can
+/// sit anywhere on the card, and the review, the sync and the recovery of an interrupted sync
+/// all open this same session, so each one reaches it.
+fn card_session(folder: &Path, card: &Path) -> Result<Box<dyn Transport>, UiError> {
+    Ok(Box::new(chilpa_devices::transport::Mounted::open_in(folder, Some(card)).map_err(UiError::from)?))
 }
 
 fn checked_state(
@@ -197,12 +217,33 @@ pub(crate) fn save_selection(
         Ok(profile.clone())
     })
 }
+/// The profile's history on this storage. An interrupted sync stops a review unless `recover`
+/// asks to finish it first, in the session `device` the sync itself would open.
+fn recovered(store: &Store, profile: &Profile, device: &mut dyn Transport, recover: bool, cancel: &Cancellation) -> Result<State, UiError> {
+    let mut state = checked_state(store, profile, device, cancel)?;
+    if state.interrupted().map_err(UiError::from)? {
+        if !recover {
+            let mut error = failure(
+                chilpa_i18n::mark(
+                    "An interrupted sync needs recovery before reviewing new changes.",
+                ),
+                "",
+            );
+            error.recovery = true;
+            return Err(error);
+        }
+        chilpa_sync::recover(&mut state, device, cancel).map_err(UiError::from)?;
+    }
+    Ok(state)
+}
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn prepare(
     store: &Store,
     library: &Path,
     profile: Profile,
     destination: String,
     recover: bool,
+    removals: Vec<chilpa_sync::Removal>,
     cancel: &Cancellation,
     progress: &Arc<Mutex<Option<chilpa_sync::ReviewProgress>>>,
 ) -> Result<Ready, UiError> {
@@ -221,47 +262,29 @@ pub(crate) fn prepare(
     let mut device = transport(&profile.root, &destination, false, cancel)?;
     device.set_cancellation(cancel);
     report(chilpa_sync::ReviewProgress { stage:"profile", completed:0, total:0, current_path:String::new(), selected_bytes:0 });
-    let mut state = checked_state(store, &profile, device.as_mut(), cancel)?;
-    if state.interrupted().map_err(UiError::from)? {
-        if !recover {
-            let mut error = failure(
-                chilpa_i18n::mark(
-                    "An interrupted sync needs recovery before reviewing new changes.",
-                ),
-                "",
-            );
-            error.recovery = true;
-            return Err(error);
-        }
-        chilpa_sync::recover(&mut state, device.as_mut(), cancel).map_err(UiError::from)?;
-    }
+    let state = recovered(store, &profile, device.as_mut(), recover, cancel)?;
     let (mut inputs, playlists) = match selection {
         Some(value) => value,
         None => selection::resolve_with_progress(library, &profile.picks, cancel, &mut report)?,
     };
     if recover { episode_files = super::episodes::resolve(&profile.picks, &mut inputs, cancel)?; }
-    let plan = chilpa_sync::prepare_review_with_progress(
-        &state,
-        device.as_mut(),
-        &inputs,
-        &playlists,
-        profile.remove_unselected,
-        cancel,
-        &mut report,
-    )
-    .map_err(UiError::from)?;
+    let instance = super::instance::load(&store.directory)?;
+    let request = chilpa_sync::Request { instance: &instance, inputs: &inputs, playlists: &playlists, covers: &[],
+        removals: &removals, remove_unselected: profile.remove_unselected };
+    let plan = chilpa_sync::review(&state, device.as_mut(), &request, cancel, &mut report).map_err(UiError::from)?;
     Ok(Ready {
         plan,
         profile,
         destination,
         tracks: inputs.len(),
+        covers_missing: Vec::new(),
         _episode_files: episode_files,
     })
 }
 pub(crate) fn apply(
     store: &Store,
     ready: Ready,
-    approve_removals: bool,
+    approvals: chilpa_sync::Approvals,
     verify_copies: bool,
     cancel: &Cancellation,
     progress: &Arc<Mutex<Option<chilpa_sync::Progress>>>,
@@ -285,12 +308,12 @@ pub(crate) fn apply(
     }
     let mut device = transport(&current.root, &ready.destination, false, cancel)?;
     let mut state = checked_state(store, &current, device.as_mut(), cancel)?;
-    let result = chilpa_sync::synchronize_with_verification(
+    let result = chilpa_sync::synchronize_with_approvals(
         &mut state,
         device.as_mut(),
         &ready.plan,
         ready.plan.id(),
-        approve_removals,
+        approvals,
         verify_copies,
         cancel,
         &mut |value| {
@@ -306,40 +329,28 @@ pub(crate) fn apply(
     })
 }
 pub(crate) fn rows(plan: &Plan) -> Vec<ChangeRow> {
-    plan.actions()
-        .iter()
-        .map(|action| {
-            let (path, size, info, label) = match action {
-                Action::Copy {
-                    path,
-                    bytes,
-                    replaces,
-                    info,
-                } => (
-                    path,
-                    *bytes,
-                    info,
-                    if *replaces {
-                        chilpa_i18n::mark("Update")
-                    } else {
-                        chilpa_i18n::mark("Copy")
-                    },
-                ),
-                Action::Remove { path, bytes, info } => {
-                    (path, *bytes, info, chilpa_i18n::mark("Remove"))
-                }
-            };
-            ChangeRow {
-                action: chilpa_i18n::t(label),
-                playlist: matches!(info.kind, chilpa_sync::AssetKind::Playlist),
-                title: info.title.clone(),
-                artist: info.artist.clone(),
-                album: info.album.clone(),
-                size: super::bytes(size),
-                path: path.to_string(),
-            }
-        })
-        .collect()
+    use chilpa_sync::{Approval, AssetKind, Origin, Reason};
+    plan.actions().iter().map(|action| {
+        let (path, size, info, label, approval) = match action {
+            Action::Copy { path, bytes, replaces, info } => (path, *bytes, info, if *replaces { chilpa_i18n::mark("Update") } else { chilpa_i18n::mark("Copy") }, ""),
+            Action::Remove { path, bytes, info } => (path, *bytes, info, chilpa_i18n::mark("Remove"),
+                match info.approval { Approval::Managed => "managed", Approval::Other => "other", Approval::Foreign => "foreign" }),
+        };
+        let (origin, name) = match &info.origin { Origin::This => ("this", ""), Origin::Other(id) => ("other", plan.instance_name(id).unwrap_or("")), Origin::Foreign => ("foreign", "") };
+        let (reason, reason_label) = match info.reason {
+            Reason::Selected => ("selected", String::new()),
+            Reason::Unselected => ("unselected", chilpa_i18n::t("No longer selected")),
+            Reason::Duplicate => ("duplicate", chilpa_i18n::t("Duplicate")),
+            Reason::Staged => ("staged", chilpa_i18n::t("Chosen in Device")),
+        };
+        ChangeRow {
+            action: chilpa_i18n::t(label), playlist: info.kind == AssetKind::Playlist,
+            kind: match info.kind { AssetKind::Media => "media", AssetKind::Playlist => "playlist", AssetKind::Cover => "cover" }.into(),
+            reason: reason.into(), reason_label, origin: origin.into(), origin_label: super::origin_label(origin, name),
+            approval: approval.into(), storage: info.storage, title: info.title.clone(), artist: info.artist.clone(), album: info.album.clone(),
+            size: super::bytes(size), path: path.to_string(),
+        }
+    }).collect()
 }
 pub(crate) fn default_library() -> PathBuf {
     chilpa_library::Library::default_path()
@@ -368,5 +379,47 @@ mod local_target_tests {
         assert_eq!(local_target(&mounted, "mounted", None), Some(PathBuf::from("/mnt/player")));
         let usb = Root::Mtp { folder: "Music".into() };
         assert_eq!(local_target(&usb, "1/2", None), None);
+    }
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+    use chilpa_sync::{Approvals, RelativePath, Removal, Request};
+
+    /// A removal chosen on the whole card stops after its journal row is written and before its
+    /// first step. Recovery reaches it only through a session that reaches the card.
+    #[test]
+    fn recovery_reaches_a_removal_journaled_on_the_whole_card() {
+        let (profiles, card) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let folder = card.path().join("Chilpa");
+        std::fs::create_dir_all(card.path().join("Podcasts")).unwrap();
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(card.path().join("Podcasts/old.mp3"), b"outside").unwrap();
+        let store = Store { directory: profiles.path().to_path_buf() };
+        let cancel = Cancellation::default();
+        let mut device = card_session(&folder, card.path()).unwrap();
+        let mut state = State::open(&store.state_path(&"b".repeat(32)).unwrap()).unwrap();
+        let target = chilpa_sync::pair(&mut state, device.as_mut(), "Card", &cancel).unwrap();
+        let profile = Profile { id: "b".repeat(32), target_id: target.id, name: "Card".into(), root: Root::Mtp { folder: "Chilpa".into() },
+            picks: Vec::new(), remove_unselected: false, revision: 0 };
+        let instance = super::super::instance::load(profiles.path()).unwrap();
+        let removals = [Removal { path: RelativePath::new("Podcasts/old.mp3").unwrap(), storage: true, size: 7, from_chilpa: false }];
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let plan = chilpa_sync::review(&state, device.as_mut(), &request, &cancel, &mut |_| ()).unwrap();
+        let (stop, foreign) = (Cancellation::default(), Approvals { foreign: true, ..Approvals::default() });
+        let cut = chilpa_sync::synchronize_with_approvals(&mut state, device.as_mut(), &plan, plan.id(), foreign, false, &stop, &mut |_| stop.cancel());
+        assert!(cut.is_err() && state.interrupted().unwrap());
+        drop((state, device));
+        let interrupted = || State::open(&store.state_path(&profile.id).unwrap()).unwrap().interrupted().unwrap();
+        let mut alone: Box<dyn Transport> = Box::new(chilpa_devices::transport::Mounted::open(&folder).unwrap());
+        assert!(recovered(&store, &profile, alone.as_mut(), true, &cancel).is_err(), "a session inside the sync folder cannot reach the removal");
+        drop(alone);
+        assert!(interrupted());
+        let mut device = card_session(&folder, card.path()).unwrap();
+        let state = recovered(&store, &profile, device.as_mut(), true, &cancel).unwrap();
+        assert!(!state.interrupted().unwrap());
+        assert_eq!(std::fs::read(card.path().join("Podcasts/old.mp3")).unwrap(), b"outside", "a step that never ran keeps its file");
+        assert_eq!(std::fs::read_dir(card.path().join("Podcasts")).unwrap().count(), 1, "no backup or stage is left behind");
     }
 }
