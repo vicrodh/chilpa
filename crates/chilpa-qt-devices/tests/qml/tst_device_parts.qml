@@ -59,6 +59,25 @@ TestCase {
         tabs.width = albums.implicitWidth + 1
         verify(tabs.height > albums.height, "the words wrap when the row is narrow")
     }
+    function test_sub_tabs_are_page_tabs_for_screen_readers() {
+        const tabs = make(tabsComponent)
+        const albums = findChild(tabs, "deviceTab_albums"), songs = findChild(tabs, "deviceTab_songs")
+        compare(tabs.Accessible.role, Accessible.PageTabList)
+        compare(albums.Accessible.role, Accessible.PageTab)
+        compare(albums.Accessible.name, "Albums", "the name is the translated text, not the capitalized rendering")
+        compare(songs.Accessible.name, "Songs")
+        verify(albums.Accessible.selected)
+        verify(!songs.Accessible.selected)
+        tabs.current = "songs"
+        verify(!albums.Accessible.selected)
+        verify(songs.Accessible.selected)
+        const asked = spy(tabs, "activated")
+        albums.Accessible.pressAction()
+        compare(asked.count, 1, "the press action activates it like a click")
+        compare(asked.signalArguments[0][0], "albums")
+        songs.Accessible.pressAction()
+        compare(asked.count, 1, "the chosen view asks nothing")
+    }
     function test_origin_tag_says_nothing_for_this_chilpa() {
         const tag = make(tagComponent, { tag: "" })
         verify(!tag.visible)

@@ -21,6 +21,7 @@ Item {
     implicitWidth: natural
     implicitHeight: flow.height
     activeFocusOnTab: enabled
+    Accessible.role: Accessible.PageTabList
     Keys.onPressed: (event) => {
         const step = event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1 : 0
         const next = tabs.options.findIndex(option => option.value === tabs.current) + step
@@ -48,6 +49,10 @@ Item {
                 font.letterSpacing: Type.labelTracking
                 color: !chosen ? Theme.color.textSecondary : tabs.small ? Theme.color.accent : Theme.color.textPrimary
                 opacity: tabs.enabled ? 1 : Metrics.disabledOpacity
+                Accessible.role: Accessible.PageTab
+                Accessible.name: modelData.text
+                Accessible.selected: chosen
+                Accessible.onPressAction: if (tabs.enabled && !chosen) tabs.activated(modelData.value)
                 MouseArea {
                     anchors.fill: parent
                     enabled: tabs.enabled
