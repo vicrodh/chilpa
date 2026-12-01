@@ -204,9 +204,12 @@ pub(crate) fn register(state: &crate::State, transport: &mut dyn Transport, inst
     if state.interrupted()? { return Err(conflict("recover the interrupted sync before reading the registry")); }
     let target = state.target()?.ok_or_else(|| invalid("pair a storage before reading its registry"))?;
     crate::engine::check_target(transport, &target, cancel)?;
-    let walk = crate::walk::walk(transport, cancel)?;
-    if !walk.complete { return Err(invalid("the sync folder exceeds its listing budget")); }
-    let stored = read(transport, cancel)?;
+    // Over USB a review lists each folder once; outside one, reaching a folder lists its parent
+    // again for every child. The review ends on every way out, before anything is written.
+    transport.begin_review();
+    let listed = listing(transport, cancel);
+    transport.end_review();
+    let (walk, stored) = listed?;
     let merged = merge(stored.clone().unwrap_or_default(), &state.files()?, &walk.files, instance, now());
     if stored.as_ref().is_some_and(|stored| stored.instances == merged.instances && stored.files == merged.files) {
         return Ok(Registered { registry: merged, walk, written: false });
@@ -215,6 +218,13 @@ pub(crate) fn register(state: &crate::State, transport: &mut dyn Transport, inst
     registry.revision = stored.map_or(0, |stored| stored.revision) + 1;
     write(transport, &registry, cancel)?;
     Ok(Registered { registry, walk, written: true })
+}
+
+/// The sync folder's files and its registry, read inside one review.
+fn listing(transport: &mut dyn Transport, cancel: &Cancellation) -> Result<(crate::Walk, Option<Registry>)> {
+    let walk = crate::walk::walk(transport, cancel)?;
+    if !walk.complete { return Err(invalid("the sync folder exceeds its listing budget")); }
+    Ok((walk, read(transport, cancel)?))
 }
 
 /// Files that are gone or changed size leave; this computer's claims follow its own history;
@@ -485,6 +495,58 @@ mod tests {
         assert!(!second.written, "an unchanged registry is not rewritten");
         assert_eq!(storage.files["Chilpa/.chilpa-sync/manifest.json"], stored);
         assert!(storage.files.contains_key("Chilpa/Music/X/Y/stray.mp3"), "registering never touches music");
+    }
+
+    /// Lists like a player over USB: reaching a folder lists its parent, and a review keeps every
+    /// listing, so inside one each folder is listed once. Counts listings by folder.
+    struct Usb { storage: Memory, kept: Option<BTreeSet<String>>, listings: BTreeMap<String, usize>, fail_at: Option<String>, cancel_at: Option<(String, Cancellation)> }
+    impl Usb {
+        fn listed(&mut self, folder: String) {
+            if self.kept.as_mut().is_some_and(|kept| !kept.insert(folder.clone())) { return; }
+            *self.listings.entry(folder).or_default() += 1;
+        }
+    }
+    impl Transport for Usb {
+        fn begin_review(&mut self) { self.kept = Some(BTreeSet::new()); }
+        fn end_review(&mut self) { self.kept = None; }
+        fn available_bytes(&mut self) -> Result<u64> { self.storage.available_bytes() }
+        fn stat(&mut self, path: &RelativePath) -> Result<Option<crate::transport::Entry>> { self.storage.stat(path) }
+        fn create_dir_all(&mut self, path: &RelativePath) -> Result<()> { self.storage.create_dir_all(path) }
+        fn read(&mut self, path: &RelativePath, output: &mut dyn std::io::Write, cancel: &Cancellation) -> Result<()> { self.storage.read(path, output, cancel) }
+        fn write_new(&mut self, path: &RelativePath, input: &mut (dyn std::io::Read + Send), size: u64, cancel: &Cancellation,
+            progress: &mut (dyn FnMut(u64) + Send)) -> Result<()> { self.storage.write_new(path, input, size, cancel, progress) }
+        fn rename_new(&mut self, from: &RelativePath, to: &RelativePath) -> Result<()> { self.storage.rename_new(from, to) }
+        fn remove_file(&mut self, path: &RelativePath) -> Result<()> { self.storage.remove_file(path) }
+        fn list(&mut self, folder: Option<&RelativePath>) -> Result<Vec<crate::transport::Listed>> {
+            let name = folder.map_or_else(String::new, ToString::to_string);
+            if let Some(folder) = folder { self.listed(folder.parent().map_or_else(String::new, |parent| parent.to_string())); }
+            self.listed(name.clone());
+            if self.fail_at.as_ref() == Some(&name) { return Err(crate::Error::Transport { problem: crate::TransportProblem::Timeout, detail: "listing".into() }); }
+            if let Some((_, cancel)) = self.cancel_at.as_ref().filter(|(at, _)| *at == name) { cancel.cancel(); }
+            self.storage.list(folder)
+        }
+    }
+
+    #[test]
+    fn a_review_lists_each_folder_of_the_sync_folder_once_and_ends_on_every_way_out() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut storage = Memory::new("Chilpa");
+        let state = paired(&mut storage, directory.path());
+        for artist in 0..100 { storage.put(&format!("Chilpa/Music/Artist {artist}/Album/01 - a.flac"), b"a"); }
+        let mut usb = Usb { storage, kept: None, listings: BTreeMap::new(), fail_at: None, cancel_at: None };
+        let registered = register(&state, &mut usb, &me(), &Cancellation::default()).unwrap();
+        assert_eq!((registered.walk.files.len(), registered.walk.folders.len()), (100, 201));
+        assert!(usb.kept.is_none(), "the review ended");
+        assert_eq!(usb.listings.len(), 202, "the top, Music, 100 artists and 100 albums");
+        let again: Vec<_> = usb.listings.iter().filter(|(_, count)| **count > 1).collect();
+        assert!(again.is_empty(), "listed more than once: {again:?}");
+        usb.fail_at = Some("Music/Artist 7".into());
+        assert!(register(&state, &mut usb, &me(), &Cancellation::default()).is_err());
+        assert!(usb.kept.is_none(), "a failed listing ends the review");
+        let cancel = Cancellation::default();
+        (usb.fail_at, usb.cancel_at) = (None, Some(("Music/Artist 7".into(), cancel.clone())));
+        assert!(matches!(register(&state, &mut usb, &me(), &cancel), Err(crate::Error::Cancelled)));
+        assert!(usb.kept.is_none(), "a cancelled review ends");
     }
 
     #[test]

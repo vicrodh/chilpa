@@ -276,7 +276,27 @@ impl Mtp {
                 ListingItem::Skipped(skipped) => return Err(protocol(skipped.error)),
             }
         }
+        // A review keeps the listing, so reaching a child of this folder does not list it again.
+        if self.review.borrow().is_some() { self.keep(parent.0, &items); }
         Ok(items)
+    }
+    /// Adds one folder's listing to the review snapshot within its budgets. A folder whose names
+    /// collide without case is not kept: `child` lists it again and refuses the collision.
+    fn keep(&self, parent: u64, items: &[ObjectInfo]) {
+        let (mut snapshot, mut bytes) = (BTreeMap::new(), 0usize);
+        for info in items {
+            let key = info.filename.to_ascii_lowercase();
+            bytes = bytes.saturating_add(info.filename.capacity() + key.capacity() + std::mem::size_of::<ObjectInfo>() + 128);
+            if snapshot.insert(key, info.clone()).is_some() || bytes + 128 > MAX_METADATA_BYTES { return; }
+        }
+        if let Some(review) = self.review.borrow_mut().as_mut() {
+            if review.entries + snapshot.len() > MAX_ASSETS || review.bytes + bytes + 128 > MAX_METADATA_BYTES {
+                *review = ReviewListings::default();
+            }
+            review.entries += snapshot.len();
+            review.bytes += bytes + 128;
+            review.folders.insert(parent, snapshot);
+        }
     }
     fn locate(&self, path: &RelativePath) -> Result<Option<ObjectInfo>> {
         for pause in [0, 50, 200] {

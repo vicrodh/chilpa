@@ -127,6 +127,24 @@ fn review_lists_each_folder_once_and_releases_its_snapshot() {
 }
 
 #[test]
+fn a_walk_in_review_lists_each_folder_once() {
+    let fixture = Fixture::new(true);
+    for index in 0..100 {
+        let album = fixture.directory.path().join(format!("Sync/Music/Artist {index}/Album"));
+        std::fs::create_dir_all(&album).unwrap();
+        std::fs::write(album.join("a.flac"), b"audio").unwrap();
+    }
+    let mut device = fixture.open();
+    device.listing_calls.set(0);
+    device.begin_review();
+    let walked = chilpa_sync::walk(&mut device, &Cancellation::default()).unwrap();
+    device.end_review();
+    assert_eq!(walked.files.len(), 101);
+    // The storage top to find the sync folder, then the sync folder, Music, 101 artists and their albums.
+    assert_eq!(device.listing_calls.get(), 1 + 1 + 1 + 101 + 101);
+}
+
+#[test]
 fn review_absence_is_not_reused_by_upload_or_removal() {
     let fixture = Fixture::new(true);
     let mut device = fixture.open();

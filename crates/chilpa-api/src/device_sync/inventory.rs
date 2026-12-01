@@ -5,7 +5,7 @@ mod views;
 pub(crate) use views::Inventory;
 
 use super::{catalog::{Profile, Store}, UiError};
-use chilpa_sync::{AssetKind, Cancellation, Instance, RecordedFile, Registry, RelativePath, Walk};
+use chilpa_sync::{transport::Transport, AssetKind, Cancellation, Instance, RecordedFile, Registry, RelativePath, Walk};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -131,21 +131,38 @@ pub(crate) fn history(path: &Path, target_id: &str, cancel: &Cancellation) -> Re
     chilpa_sync::State::recorded(path, target_id, cancel).map_err(UiError::from)
 }
 
+/// What one read-only session finds on the storage.
+struct Listing { registry: Option<Registry>, recorded: Vec<RecordedFile>, walk: Walk, available: u64, capacity: u64 }
+
 /// One read-only session: identity, registry, the whole storage and its space; then the library.
 pub(crate) fn read(store: &Store, library: &Path, profile: &Profile, destination: &str, cancel: &Cancellation) -> Result<Snapshot, UiError> {
     let instance = super::instance::load(&store.directory)?;
     let mut device = super::work::transport(&profile.root, destination, false, cancel)?;
-    super::work::matching(device.as_mut(), profile, cancel)?;
-    let registry = chilpa_sync::read_registry(device.as_mut(), cancel).map_err(UiError::from)?;
-    let recorded = history(&store.state_path(&profile.id)?, &profile.target_id, cancel)?;
-    let walk = chilpa_sync::walk_storage(device.as_mut(), cancel).map_err(UiError::from)?;
-    let available = device.available_bytes().map_err(UiError::from)?;
-    let capacity = device.capacity_bytes().map_err(UiError::from)?.unwrap_or(available);
+    let listed = listing(device.as_mut(), store, profile, cancel);
     drop(device);
+    let Listing { registry, recorded, walk, available, capacity } = listed?;
     let items = classify(&walk, registry.as_ref(), &recorded, &instance);
     let complete = walk.complete && items.len() == walk.files.len();
     let covers = art::states(library, &items, cancel)?;
     Ok(Snapshot { space: space(&items, capacity, available, complete), items, covers })
+}
+
+/// The session's reads run inside one review: over USB a review lists each folder once, while
+/// outside one reaching a folder lists its parent again for every child. It ends on every way out.
+fn listing(device: &mut dyn Transport, store: &Store, profile: &Profile, cancel: &Cancellation) -> Result<Listing, UiError> {
+    device.set_cancellation(cancel);
+    device.begin_review();
+    let listed = (|| -> Result<Listing, UiError> {
+        super::work::matching(&mut *device, profile, cancel)?;
+        let registry = chilpa_sync::read_registry(&mut *device, cancel).map_err(UiError::from)?;
+        let recorded = history(&store.state_path(&profile.id)?, &profile.target_id, cancel)?;
+        let walk = chilpa_sync::walk_storage(&mut *device, cancel).map_err(UiError::from)?;
+        let available = device.available_bytes().map_err(UiError::from)?;
+        let capacity = device.capacity_bytes().map_err(UiError::from)?.unwrap_or(available);
+        Ok(Listing { registry, recorded, walk, available, capacity })
+    })();
+    device.end_review();
+    listed
 }
 
 #[cfg(test)]
@@ -201,6 +218,51 @@ mod tests {
             size: 5, title: "a".into(), artist: "A".into(), album: "B".into(), key: "private".into() }];
         let items = classify(&walk, None, &recorded, &me());
         assert_eq!((items[0].class, items[0].key.as_deref()), (Class::This, Some("private")));
+    }
+
+    /// A folder on disk that remembers whether each listing ran inside a review.
+    struct Watched { inner: chilpa_devices::transport::Mounted, reviewing: bool, inside: usize, outside: usize }
+    impl Transport for Watched {
+        fn begin_review(&mut self) { self.reviewing = true; }
+        fn end_review(&mut self) { self.reviewing = false; }
+        fn available_bytes(&mut self) -> chilpa_sync::Result<u64> { self.inner.available_bytes() }
+        fn stat(&mut self, path: &RelativePath) -> chilpa_sync::Result<Option<chilpa_sync::transport::Entry>> { self.inner.stat(path) }
+        fn create_dir_all(&mut self, path: &RelativePath) -> chilpa_sync::Result<()> { self.inner.create_dir_all(path) }
+        fn read(&mut self, path: &RelativePath, output: &mut dyn std::io::Write, cancel: &Cancellation) -> chilpa_sync::Result<()> { self.inner.read(path, output, cancel) }
+        fn write_new(&mut self, path: &RelativePath, input: &mut (dyn std::io::Read + Send), size: u64, cancel: &Cancellation,
+            progress: &mut (dyn FnMut(u64) + Send)) -> chilpa_sync::Result<()> { self.inner.write_new(path, input, size, cancel, progress) }
+        fn rename_new(&mut self, from: &RelativePath, to: &RelativePath) -> chilpa_sync::Result<()> { self.inner.rename_new(from, to) }
+        fn remove_file(&mut self, path: &RelativePath) -> chilpa_sync::Result<()> { self.inner.remove_file(path) }
+        fn list(&mut self, folder: Option<&RelativePath>) -> chilpa_sync::Result<Vec<chilpa_sync::transport::Listed>> {
+            if self.reviewing { self.inside += 1 } else { self.outside += 1 }
+            self.inner.list(folder)
+        }
+        fn capacity_bytes(&mut self) -> chilpa_sync::Result<Option<u64>> { self.inner.capacity_bytes() }
+    }
+
+    #[test]
+    fn the_device_read_lists_inside_one_review_and_ends_it_on_every_way_out() {
+        let (profiles, folder) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        std::fs::create_dir_all(folder.path().join("Music/A/B")).unwrap();
+        std::fs::write(folder.path().join("Music/A/B/a.flac"), b"a").unwrap();
+        let store = Store { directory: profiles.path().to_path_buf() };
+        let cancel = Cancellation::default();
+        let mut device = Watched { inner: chilpa_devices::transport::Mounted::open(folder.path()).unwrap(), reviewing: false, inside: 0, outside: 0 };
+        let mut state = chilpa_sync::State::open(&store.state_path(&"b".repeat(32)).unwrap()).unwrap();
+        let target = chilpa_sync::pair(&mut state, &mut device, "Player", &cancel).unwrap();
+        drop(state);
+        let profile = Profile { id: "b".repeat(32), target_id: target.id, name: "Player".into(), root: super::super::catalog::Root::Mounted { path: folder.path().into() },
+            picks: Vec::new(), remove_unselected: false, revision: 0 };
+        let listed = listing(&mut device, &store, &profile, &cancel).unwrap();
+        assert_eq!(listed.walk.files.len(), 1);
+        assert_eq!((device.inside, device.outside, device.reviewing), (4, 0, false), "the top, Music, A and B, in one review that ended");
+        let other = Profile { target_id: "c".repeat(32), ..profile.clone() };
+        assert!(listing(&mut device, &store, &other, &cancel).is_err());
+        assert!(!device.reviewing, "a storage that no longer matches ends the review");
+        let stop = Cancellation::default();
+        stop.cancel();
+        assert!(listing(&mut device, &store, &profile, &stop).is_err());
+        assert!(!device.reviewing, "a cancelled read ends the review");
     }
 
     #[test]
