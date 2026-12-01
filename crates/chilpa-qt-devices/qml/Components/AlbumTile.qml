@@ -19,19 +19,33 @@ Item {
     property string cover
     property string tag
     property bool checkable: false
+    // What the player may stage for removal; files this computer synced never are.
+    property bool stageable: false
     property bool checked: false
     property bool openable: false
     property bool busy: false
     readonly property bool bare: cover === "none"
+    readonly property bool canCheck: checkable && stageable
     signal opened()
     signal toggled()
     implicitHeight: width + DeviceLayout.tileText
-    activeFocusOnTab: openable || checkable
+    activeFocusOnTab: openable || canCheck
     Accessible.role: Accessible.Button
-    Accessible.name: title
+    Accessible.name: tag === "" ? title : title + ", " + tag
+    Accessible.checkable: canCheck
+    Accessible.checked: canCheck && checked
+    Accessible.onPressAction: tile.activate(false)
+    Accessible.onToggleAction: tile.activate(true)
+    // Enter and the press action open; Space and the toggle action check. A card
+    // that does only one of the two does it with any of them.
+    function activate(check) {
+        if (busy) return
+        if (openable && !(check && canCheck)) opened()
+        else if (canCheck) toggled()
+    }
     Keys.onPressed: (event) => {
-        if (tile.busy || event.isAutoRepeat || (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)) return
-        if (tile.openable) tile.opened(); else if (tile.checkable) tile.toggled()
+        if (event.isAutoRepeat || (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)) return
+        tile.activate(event.key === Qt.Key_Space)
         event.accepted = true
     }
 
@@ -54,13 +68,13 @@ Item {
     }
     MouseArea {
         anchors.fill: picture
-        enabled: !tile.busy && (tile.openable || tile.checkable)
+        enabled: !tile.busy && (tile.openable || tile.canCheck)
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: { if (tile.openable) tile.opened(); else tile.toggled() }
+        onClicked: tile.activate(false)
     }
     Rectangle {
         objectName: "deviceTileCheck"
-        visible: tile.checkable
+        visible: tile.canCheck
         x: Metrics.overlayPad
         y: Metrics.overlayPad
         width: Metrics.overlayCheck

@@ -222,7 +222,7 @@ TestCase {
         mouseRelease(art, art.width / 2, art.height / 2)
     }
     function test_album_tile_marks_a_missing_cover_checks_and_opens() {
-        const tile = make(tileComponent, { tag: "Not from Chilpa", cover: "none", checkable: true, openable: true })
+        const tile = make(tileComponent, { tag: "Not from Chilpa", cover: "none", checkable: true, stageable: true, openable: true })
         compare(tile.implicitHeight, tile.width + DeviceLayout.tileText)
         verify(findChild(tile, "deviceNoCover").visible)
         compare(findChild(tile, "deviceOriginTag").text, "Not from Chilpa")
@@ -264,5 +264,83 @@ TestCase {
         compare(toggled.count, 1)
         row.narrow = true
         verify(!findChild(row, "deviceRowOrigin").visible, "a narrow window keeps the name and the size")
+    }
+    function test_tile_keys_enter_opens_and_space_checks() {
+        const tile = make(tileComponent, { checkable: true, stageable: true, openable: true })
+        const opened = spy(tile, "opened"), toggled = spy(tile, "toggled")
+        tile.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(opened.count, 1)
+        compare(toggled.count, 0)
+        keyClick(Qt.Key_Space)
+        compare(opened.count, 1)
+        compare(toggled.count, 1)
+        tile.openable = false
+        keyClick(Qt.Key_Return)
+        compare(toggled.count, 2, "a card that only checks toggles with either key")
+        tile.openable = true
+        tile.checkable = false
+        keyClick(Qt.Key_Space)
+        compare(opened.count, 2, "a card that only opens opens with either key")
+    }
+    function test_tile_announces_its_check() {
+        const tile = make(tileComponent, { title: "Blue", tag: "Other Chilpa", checkable: true, stageable: true, openable: true })
+        verify(tile.Accessible.checkable)
+        verify(!tile.Accessible.checked)
+        verify(tile.Accessible.name.indexOf("Blue") >= 0 && tile.Accessible.name.indexOf("Other Chilpa") >= 0)
+        const opened = spy(tile, "opened"), toggled = spy(tile, "toggled")
+        tile.Accessible.toggleAction()
+        compare(toggled.count, 1)
+        tile.Accessible.pressAction()
+        compare(opened.count, 1)
+        tile.checked = true
+        verify(tile.Accessible.checked)
+    }
+    function test_tile_that_is_not_stageable_cannot_be_checked() {
+        const tile = make(tileComponent, { checkable: true, stageable: false, openable: false })
+        const toggled = spy(tile, "toggled")
+        verify(!findChild(tile, "deviceTileCheck").visible)
+        verify(!tile.Accessible.checkable)
+        tile.forceActiveFocus()
+        keyClick(Qt.Key_Space)
+        mouseClick(tile, tile.width / 2, tile.width / 2)
+        tile.Accessible.toggleAction()
+        compare(toggled.count, 0)
+    }
+    function test_row_keys_enter_opens_and_space_checks() {
+        const row = make(rowComponent, { entry: { id: "album:3", kind: "album", title: "Blue", stageable: true, checked: false, open: true } })
+        const opened = spy(row, "opened"), toggled = spy(row, "toggled")
+        row.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(opened.count, 1)
+        compare(toggled.count, 0)
+        keyClick(Qt.Key_Space)
+        compare(opened.count, 1)
+        compare(toggled.signalArguments[0][0], "album:3")
+        row.entry = Object.assign({}, row.entry, { open: false })
+        keyClick(Qt.Key_Return)
+        compare(toggled.count, 2)
+        row.entry = Object.assign({}, row.entry, { open: true, stageable: false })
+        keyClick(Qt.Key_Space)
+        compare(opened.count, 2)
+        compare(toggled.count, 2, "files from this computer are never checked")
+    }
+    function test_row_announces_its_check() {
+        const row = make(rowComponent, { entry: { id: "album:3", kind: "album", title: "Blue", origin_label: "Other Chilpa", stageable: true, checked: false, open: true } })
+        compare(row.Accessible.role, Accessible.ListItem)
+        verify(row.Accessible.name.indexOf("Blue") >= 0 && row.Accessible.name.indexOf("Other Chilpa") >= 0)
+        verify(row.Accessible.checkable)
+        verify(!row.Accessible.checked)
+        row.entry = Object.assign({}, row.entry, { checked: true })
+        verify(row.Accessible.checked)
+        const opened = spy(row, "opened"), toggled = spy(row, "toggled")
+        row.Accessible.pressAction()
+        compare(opened.count, 1)
+        row.Accessible.toggleAction()
+        compare(toggled.count, 1)
+        row.entry = Object.assign({}, row.entry, { stageable: false })
+        verify(!row.Accessible.checkable)
+        row.Accessible.toggleAction()
+        compare(toggled.count, 1)
     }
 }

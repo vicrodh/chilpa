@@ -23,9 +23,22 @@ Item {
     signal toggled(string id)
     height: DeviceLayout.lineHeight
     activeFocusOnTab: openable || stageable
+    Accessible.role: Accessible.ListItem
+    Accessible.name: (entry.origin_label || "") === "" ? (entry.title || "") : (entry.title || "") + ", " + entry.origin_label
+    Accessible.checkable: stageable
+    Accessible.checked: stageable && entry.checked === true
+    Accessible.onPressAction: row.activate(false)
+    Accessible.onToggleAction: row.activate(true)
+    // Enter and the press action open; Space and the toggle action check. A row
+    // that does only one of the two does it with any of them.
+    function activate(check) {
+        if (busy) return
+        if (openable && !(check && stageable)) opened(entry.id)
+        else if (stageable) toggled(entry.id)
+    }
     Keys.onPressed: (event) => {
-        if (row.busy || event.isAutoRepeat || (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)) return
-        if (row.openable) row.opened(row.entry.id); else if (row.stageable) row.toggled(row.entry.id)
+        if (event.isAutoRepeat || (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)) return
+        row.activate(event.key === Qt.Key_Space)
         event.accepted = true
     }
 
@@ -36,7 +49,7 @@ Item {
         hoverEnabled: true
         enabled: !row.busy
         cursorShape: row.openable || row.stageable ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: { if (row.openable) row.opened(row.entry.id); else if (row.stageable) row.toggled(row.entry.id) }
+        onClicked: row.activate(false)
     }
     Row {
         id: lead
@@ -58,7 +71,7 @@ Item {
         width: Math.max(0, row.width - x - row.detailWidth - row.originWidth - DeviceLayout.sizeWidth)
         anchors.verticalCenter: parent.verticalCenter
         spacing: Metrics.gap8
-        Text { width: Math.min(implicitWidth, parent.width - (bare.visible ? bare.implicitWidth + parent.spacing : 0)); anchors.verticalCenter: parent.verticalCenter; text: row.entry.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.row; font.weight: Type.medium; color: Theme.color.textPrimary }
+        Text { width: Math.max(0, Math.min(implicitWidth, parent.width - (bare.visible ? bare.implicitWidth + parent.spacing : 0))); anchors.verticalCenter: parent.verticalCenter; text: row.entry.title || ""; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.row; font.weight: Type.medium; color: Theme.color.textPrimary }
         OriginTag { id: bare; objectName: "deviceRowNoCover"; anchors.verticalCenter: parent.verticalCenter; tag: row.entry.cover === "none" ? I18n.tr("No cover on the player", I18n.rev) : "" }
     }
     Text { x: row.width - DeviceLayout.sizeWidth - row.originWidth - row.detailWidth; width: row.detailWidth; visible: width > 0; anchors.verticalCenter: parent.verticalCenter; text: row.entry.detail || ""; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.row; color: Theme.color.textSecondary }
