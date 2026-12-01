@@ -1635,6 +1635,9 @@ msgstr "DSPプラグインを選択してください。"
 msgid "Choose a DSP preset."
 msgstr "DSPプリセットを選択してください。"
 
+msgid "Choose a JPEG, PNG, WebP or BMP picture."
+msgstr ""
+
 msgid "Choose a PCM format, rate and channel count."
 msgstr "PCMフォーマット、サンプルレート、チャンネル数を選択してください。"
 
@@ -1663,6 +1666,9 @@ msgid "Choose a local ZIP file."
 msgstr "ローカルのZIPファイルを選択してください。"
 
 msgid "Choose a local storage folder."
+msgstr ""
+
+msgid "Choose a picture file."
 msgstr ""
 
 msgid "Choose a playback control"
@@ -3883,7 +3889,13 @@ msgstr ""
 msgid "I could not read this computer's device sync identity."
 msgstr ""
 
+msgid "I could not remove the device picture."
+msgstr ""
+
 msgid "I could not resolve the device query."
+msgstr ""
+
+msgid "I could not save the device picture."
 msgstr ""
 
 msgid "I could not save the device profiles."
@@ -7568,6 +7580,9 @@ msgid "Saving a copy of the library first…"
 msgstr "まずライブラリのコピーを保存しています…"
 
 msgid "Saving selection…"
+msgstr ""
+
+msgid "Saving the device picture…"
 msgstr ""
 
 msgid "Saving..."

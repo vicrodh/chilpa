@@ -148,6 +148,26 @@ impl Service {
         })).collect::<Vec<_>>());
         document.to_string()
     }
+    /// The picture is decoded and re-encoded on a worker; the window never waits for it.
+    pub fn set_device_picture(&mut self, source: &str) -> Result<(), UiError> {
+        self.idle()?;
+        let profile = self.status.profile.clone();
+        if profile.is_empty() { return Err(failure(chilpa_i18n::mark("Choose a saved device profile."), "")); }
+        let source = crate::device_sync::catalog::local_path(source).map_err(|_| failure(chilpa_i18n::mark("Choose a picture file."), ""))?;
+        let previous = self.status.clone();
+        self.launch("picture", move |store, _, _| {
+            crate::device_sync::picture::save(&store, &profile, &source)?;
+            Ok(Outcome::Pictured(previous))
+        })
+    }
+    pub fn clear_device_picture(&mut self) -> Result<(), UiError> {
+        crate::device_sync::picture::clear(&self.store, &self.status.profile)?;
+        self.revision += 1;
+        Ok(())
+    }
+    pub(in crate::device_sync) fn device_picture(&self) -> (String, u64) {
+        crate::device_sync::picture::url(&self.store, &self.status.profile)
+    }
 }
 
 #[cfg(test)]

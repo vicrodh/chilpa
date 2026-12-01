@@ -10,6 +10,7 @@ mod service;
 mod work;
 mod view;
 mod library;
+mod picture;
 mod browser;
 pub use catalog::{Catalog, Pick, Profile, Root, Store};
 pub use selection::OptionRow;

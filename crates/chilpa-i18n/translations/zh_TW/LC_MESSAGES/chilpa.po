@@ -1643,6 +1643,9 @@ msgstr "選擇 DSP 外掛。"
 msgid "Choose a DSP preset."
 msgstr "選擇 DSP 預設。"
 
+msgid "Choose a JPEG, PNG, WebP or BMP picture."
+msgstr ""
+
 msgid "Choose a PCM format, rate and channel count."
 msgstr "選擇 PCM 格式、取樣率與聲道數。"
 
@@ -1672,6 +1675,9 @@ msgstr "選擇本機 ZIP 檔案。"
 
 msgid "Choose a local storage folder."
 msgstr "選擇本機儲存資料夾。"
+
+msgid "Choose a picture file."
+msgstr ""
 
 msgid "Choose a playback control"
 msgstr "選擇播放控制"
@@ -3891,8 +3897,14 @@ msgstr "無法讀取此音樂庫選取內容。請再試一次。"
 msgid "I could not read this computer's device sync identity."
 msgstr ""
 
+msgid "I could not remove the device picture."
+msgstr ""
+
 msgid "I could not resolve the device query."
 msgstr "無法解析裝置查詢。"
+
+msgid "I could not save the device picture."
+msgstr ""
 
 msgid "I could not save the device profiles."
 msgstr "無法儲存裝置設定檔。"
@@ -7577,6 +7589,9 @@ msgstr "正在先儲存音樂庫的副本…"
 
 msgid "Saving selection…"
 msgstr "正在儲存選取內容…"
+
+msgid "Saving the device picture…"
+msgstr ""
 
 msgid "Saving..."
 msgstr "正在儲存..."

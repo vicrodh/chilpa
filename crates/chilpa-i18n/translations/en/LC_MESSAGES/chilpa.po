@@ -1637,6 +1637,9 @@ msgstr ""
 msgid "Choose a DSP preset."
 msgstr ""
 
+msgid "Choose a JPEG, PNG, WebP or BMP picture."
+msgstr ""
+
 msgid "Choose a PCM format, rate and channel count."
 msgstr ""
 
@@ -1666,6 +1669,9 @@ msgstr ""
 
 msgid "Choose a local storage folder."
 msgstr "Choose a local storage folder."
+
+msgid "Choose a picture file."
+msgstr ""
 
 msgid "Choose a playback control"
 msgstr ""
@@ -3889,8 +3895,14 @@ msgstr "I could not read this Library selection. Try again."
 msgid "I could not read this computer's device sync identity."
 msgstr ""
 
+msgid "I could not remove the device picture."
+msgstr ""
+
 msgid "I could not resolve the device query."
 msgstr "I could not resolve the device query."
+
+msgid "I could not save the device picture."
+msgstr ""
 
 msgid "I could not save the device profiles."
 msgstr "I could not save the device profiles."
@@ -7578,6 +7590,9 @@ msgstr ""
 
 msgid "Saving selection…"
 msgstr "Saving selection…"
+
+msgid "Saving the device picture…"
+msgstr ""
 
 msgid "Saving..."
 msgstr ""

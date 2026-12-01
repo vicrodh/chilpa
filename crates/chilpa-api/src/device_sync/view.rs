@@ -30,6 +30,7 @@ impl Service {
         let selection_total = options.len();
         let options: Vec<_> = options.into_iter().skip(selection_page * 200).take(200).collect();
         let profile = self.profile();
+        let (picture, picture_version) = self.device_picture();
         let profiles: Vec<_> = self
             .profiles()
             .iter()
@@ -66,7 +67,7 @@ impl Service {
             "storage_notice":Some(self.storage_notice()).filter(|notice| !notice.is_empty() || self.selected_storage_matches())
                 .unwrap_or_else(crate::sandbox::removable_media_notice),
             "removable_notice":crate::sandbox::removable_media_notice(),
-            "device_kind":self.device_kind(),
+            "device_kind":self.device_kind(),"device_picture":picture,"device_picture_version":picture_version,
             "change_count":self.change_count(),"page_count":self.change_count().div_ceil(200).max(1)}).to_string()
     }
     pub fn status_json(&self) -> String {
@@ -82,6 +83,7 @@ impl Service {
             "selecting" => i18n::mark("Reading Library selection…"),
             "browsing" => i18n::mark("Loading music…"),
             "reading" => i18n::mark("Reading the player…"),
+            "picture" => i18n::mark("Saving the device picture…"),
             "downloading" => i18n::mark("Downloading episodes…"),
             "preparing" => i18n::mark("Reviewing changes…"),
             "transferring" if status.verifying => i18n::mark("Verifying copied files…"),

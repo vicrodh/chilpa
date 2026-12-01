@@ -78,6 +78,7 @@ enum Outcome {
     Selected(OptionRow),
     Prepared(Profile),
     Applied,
+    Pictured(Status),
 }
 pub struct Service {
     store: Store,
@@ -906,6 +907,10 @@ impl Service {
                         self.status.plan.clear();
                         self.status.phase = "idle".into();
                     }
+                }
+                Ok(Outcome::Pictured(previous)) => {
+                    self.status = previous;
+                    self.status.busy = false;
                 }
                 Ok(Outcome::Applied) => {
                     self.status.completed = self.status.total;

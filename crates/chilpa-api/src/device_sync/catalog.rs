@@ -294,6 +294,9 @@ impl Store {
             path.push(suffix);
             if let Some(error) = remove(Path::new(&path)) { notice.get_or_insert(error); }
         }
+        if let Ok(picture) = super::picture::path(self, id) {
+            if let Some(error) = remove(&picture) { notice.get_or_insert(error); }
+        }
         drop(lease);
         if let Some(error) = remove(&lock) { notice.get_or_insert(error); }
         if self.active_profile().as_deref() == Some(id) {
