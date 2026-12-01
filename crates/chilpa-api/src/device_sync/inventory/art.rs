@@ -7,8 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub(crate) fn picture(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    ["cover", "folder", "front", "album"].iter().any(|stem| ["jpg", "jpeg", "png"].iter().any(|ext| lower == format!("{stem}.{ext}")))
+    chilpa_sync::folder_picture(name)
 }
 
 pub(crate) fn parent(full: &str) -> String { full.rsplit_once('/').map_or(String::new(), |(folder, _)| folder.to_owned()) }
@@ -60,6 +59,19 @@ mod tests {
     fn item(full: &str, class: Class, kind: Kind, key: Option<&str>) -> Item {
         Item { full: full.into(), path: chilpa_sync::RelativePath::new(full).unwrap(), storage: false, size: 1, class, instance: String::new(), kind,
             title: String::new(), artist: String::new(), album: String::new(), duplicate: false, key: key.map(str::to_owned) }
+    }
+
+    #[test]
+    fn a_folder_picture_is_what_the_player_reads() {
+        let items = [item("M/F/1.flac", Class::Other, Kind::Media, None), item("M/F/front.jpg", Class::Other, Kind::Other, None),
+            item("M/G/1.flac", Class::Other, Kind::Media, None), item("M/G/cover.jpg", Class::Other, Kind::Other, None),
+            item("M/H/1.flac", Class::Other, Kind::Media, None), item("M/H/folder.jpg", Class::Other, Kind::Other, None),
+            item("M/I/album.png", Class::Other, Kind::Other, None)];
+        let states = states_with(Path::new("none"), &items, &Cancellation::default(), |_| false).unwrap();
+        assert!(!states.contains_key("M/F"), "front.jpg is not a picture the player shows");
+        assert!(!states.contains_key("M/I"), "album.png is not a picture the player shows");
+        assert_eq!(states["M/G"].0, "file");
+        assert_eq!(states["M/H"].0, "file");
     }
 
     #[test]

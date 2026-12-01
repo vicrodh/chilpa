@@ -123,13 +123,21 @@ pub(crate) fn space_json(space: &Space) -> serde_json::Value {
         "labels":{"this":chilpa_i18n::t("This Chilpa"),"other":chilpa_i18n::t("Other Chilpa"),"foreign":chilpa_i18n::t("Not from Chilpa"),"free":chilpa_i18n::t("Free")}})
 }
 
+/// What this computer recorded for the storage. No history yet is empty; a cancellation or a damaged
+/// history is an error, since an empty answer would misclassify this computer's files.
+pub(crate) fn history(path: &Path, target_id: &str, cancel: &Cancellation) -> Result<Vec<RecordedFile>, UiError> {
+    cancel.check().map_err(UiError::from)?;
+    if !path.exists() { return Ok(Vec::new()); }
+    chilpa_sync::State::recorded(path, target_id, cancel).map_err(UiError::from)
+}
+
 /// One read-only session: identity, registry, the whole storage and its space; then the library.
 pub(crate) fn read(store: &Store, library: &Path, profile: &Profile, destination: &str, cancel: &Cancellation) -> Result<Snapshot, UiError> {
     let instance = super::instance::load(&store.directory)?;
     let mut device = super::work::transport(&profile.root, destination, false, cancel)?;
     super::work::matching(device.as_mut(), profile, cancel)?;
     let registry = chilpa_sync::read_registry(device.as_mut(), cancel).map_err(UiError::from)?;
-    let recorded = chilpa_sync::State::recorded(&store.state_path(&profile.id)?, &profile.target_id, cancel).unwrap_or_default();
+    let recorded = history(&store.state_path(&profile.id)?, &profile.target_id, cancel)?;
     let walk = chilpa_sync::walk_storage(device.as_mut(), cancel).map_err(UiError::from)?;
     let available = device.available_bytes().map_err(UiError::from)?;
     let capacity = device.capacity_bytes().map_err(UiError::from)?.unwrap_or(available);
@@ -145,6 +153,19 @@ mod tests {
     use super::*;
     fn path(text: &str) -> RelativePath { RelativePath::new(text).unwrap() }
     fn me() -> Instance { Instance::new(&"a".repeat(32), "desk").unwrap() }
+
+    #[test]
+    fn a_cancelled_or_damaged_history_is_an_error_and_a_missing_one_is_empty() {
+        let directory = tempfile::tempdir().unwrap();
+        let missing = directory.path().join("none.sqlite3");
+        assert!(history(&missing, "t", &Cancellation::default()).unwrap().is_empty());
+        let cancel = Cancellation::default();
+        cancel.cancel();
+        assert!(history(&missing, "t", &cancel).is_err(), "a cancelled read must not look like an empty history");
+        let damaged = directory.path().join("damaged.sqlite3");
+        std::fs::write(&damaged, b"this is not a database").unwrap();
+        assert!(history(&damaged, "t", &Cancellation::default()).is_err(), "a damaged history must not look empty");
+    }
 
     #[test]
     fn files_are_classified_by_the_registry_their_names_and_their_place() {
