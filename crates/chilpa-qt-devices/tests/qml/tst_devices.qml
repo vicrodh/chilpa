@@ -262,6 +262,12 @@ TestCase {
         DeviceSync.setStatus({phase:"error",plan:"",error:{message:"An interrupted sync needs recovery.",detail:"",recovery:true}})
         wait(20); click("deviceRecover"); compare(DeviceSync.lastAction,["preview",true])
     }
+    function test_a_held_player_offers_release_only_for_desktop_services() {
+        DeviceSync.setStatus({phase:"idle",error:{message:"KDE's MTP service (used by Dolphin) is holding FiiO M21.",detail:"Releasing it closes kiod6.",recovery:false,release:{holder:{kind:"kde"},node:"/dev/bus/usb/003/025"}}})
+        wait(20); click("deviceReleasePlayer"); compare(DeviceSync.lastAction,["release"])
+        DeviceSync.setStatus({phase:"idle",error:{message:"openmtp is using FiiO M21. Close it and refresh.",detail:"",recovery:false}})
+        wait(20); verify(!child("deviceReleasePlayer").visible)
+    }
     function test_pairing_retains_inputs_until_creation_succeeds() {
         click("deviceAddStorage"); wait(20)
         const name = child("deviceProfileName"), folder = child("deviceManagedFolder")

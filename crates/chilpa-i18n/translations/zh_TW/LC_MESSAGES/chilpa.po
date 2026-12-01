@@ -1514,6 +1514,9 @@ msgstr "Chilpa 無法讀取音樂庫。"
 msgid "Chilpa could not release the exclusive output. Stop playback and try the diagnosis again."
 msgstr "Chilpa 無法釋放獨佔輸出。請停止播放後再試一次診斷。"
 
+msgid "Chilpa could not release the player."
+msgstr "Chilpa 無法釋放播放器。"
+
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr ""
 
@@ -3497,6 +3500,12 @@ msgstr "全寬，頂部"
 msgid "Fullscreen"
 msgstr "Fullscreen"
 
+msgid "GNOME's MTP service (used by Files) is holding the player."
+msgstr "GNOME 的 MTP 服務（「檔案」使用）正在佔用播放器。"
+
+msgid "GNOME's MTP service (used by Files) is holding {}."
+msgstr "GNOME 的 MTP 服務（「檔案」使用）正在佔用 {}。"
+
 msgid "GNU FM API key"
 msgstr "GNU FM API 金鑰"
 
@@ -4312,6 +4321,12 @@ msgstr "6 月"
 
 msgid "June"
 msgstr "六月"
+
+msgid "KDE's MTP service (used by Dolphin) is holding the player."
+msgstr "KDE 的 MTP 服務（Dolphin 使用）正在佔用播放器。"
+
+msgid "KDE's MTP service (used by Dolphin) is holding {}."
+msgstr "KDE 的 MTP 服務（Dolphin 使用）正在佔用 {}。"
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -6953,11 +6968,23 @@ msgstr "版本資訊"
 msgid "Release notes are not available."
 msgstr "無可用的版本資訊。"
 
+msgid "Release the player"
+msgstr "釋放播放器"
+
 msgid "Release type"
 msgstr "發行類型"
 
 msgid "Releases"
 msgstr "發行項目"
+
+msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
+msgstr "釋放後會關閉 kiod6。Dolphin 需要時 KDE 會再次啟動它，並再次要求輸入此作業階段中曾記住的密碼。"
+
+msgid "Releasing it unmounts the player in Files."
+msgstr "釋放後會在「檔案」中卸載播放器。"
+
+msgid "Releasing the player…"
+msgstr "正在釋放播放器…"
 
 msgid "Reload"
 msgstr ""
@@ -8893,6 +8920,9 @@ msgstr "播放器忙碌中。請關閉其他檔案傳輸應用程式後再試一
 
 msgid "The player is not responding. Reconnect it and try again."
 msgstr "播放器沒有回應。請重新連線後再試一次。"
+
+msgid "The player is still held by another program. Close it and refresh."
+msgstr "播放器仍被其他程式佔用。請關閉該程式後重新整理清單。"
 
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr "播放清單已於 {} 發生變更；現在顯示的是伺服器上的內容。請重試。"
@@ -12147,6 +12177,12 @@ msgstr "{} 無法使用。恢復後將開啟該紀錄。"
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"
+
+msgid "{} is using the player. Close it and refresh."
+msgstr "{} 正在使用播放器。請關閉該程式後重新整理清單。"
+
+msgid "{} is using {}. Close it and refresh."
+msgstr "{} 正在使用 {}。請關閉該程式後重新整理清單。"
 
 msgid "{} item"
 msgid_plural "{} items"

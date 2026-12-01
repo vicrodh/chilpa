@@ -263,22 +263,26 @@ impl Service {
     pub fn refresh(&mut self) -> Result<(), UiError> {
         self.idle()?;
         self.invalidate();
-        self.launch("discovering", |store, library, cancel| {
-            let catalog = store.read()?;
-            let options = if library.is_file() {
-                selection::options(&library)?
+        self.launch("discovering", |store, library, cancel| rediscover(&store, &library, &cancel))
+    }
+    /// I ask the desktop service that holds the player to let it go, wait for its USB node and look again.
+    pub fn release_player(&mut self) -> Result<(), UiError> {
+        let Some(held) = self.status.error.as_ref().and_then(|error| error.release.clone()) else { return Ok(()) };
+        self.idle()?;
+        self.invalidate();
+        self.launch("releasing", move |store, library, cancel| {
+            let started = std::time::Instant::now();
+            let holders = chilpa_devices::holder::find(&held.node);
+            if still_held(&held, &holders) {
+                eprintln!("devices: releasing {:?} from {}", held.holder, held.node.display());
+                chilpa_devices::holder::release(&held.holder)
+                    .map_err(|error| failure(chilpa_i18n::mark("Chilpa could not release the player."), error))?;
+                chilpa_devices::holder::wait_free(&held.node, std::time::Duration::from_secs(10), &cancel).map_err(release_timeout)?;
+                eprintln!("devices: {:?} let {} go in {} ms", held.holder, held.node.display(), started.elapsed().as_millis());
             } else {
-                Vec::new()
-            };
-            let (destinations, error) = work::discover(&catalog, &cancel);
-            let labels = library::labels(&library, &catalog, &cancel)?;
-            Ok(Outcome::Refreshed(
-                catalog,
-                destinations,
-                options,
-                labels,
-                error,
-            ))
+                eprintln!("devices: {} has no {:?} holder any more, looking again", held.node.display(), held.holder);
+            }
+            rediscover(&store, &library, &cancel)
         })
     }
     /// I refresh connection metadata only; Library rows and the current selection stay resident.
@@ -915,6 +919,43 @@ fn inside_library(library: &Path, target: &Path) -> bool {
         return true;
     };
     roots.iter().map(|root| real(&root.path)).any(|root| target.starts_with(&root) || root.starts_with(&target))
+}
+
+/// The release runs only while the holder the notice named is still there.
+fn still_held(held: &chilpa_devices::holder::Held, holders: &[chilpa_devices::holder::Holder]) -> bool {
+    holders.contains(&held.holder)
+}
+/// A node that stays busy after the release means something holds it again.
+fn release_timeout(error: chilpa_sync::Error) -> UiError {
+    if matches!(error, chilpa_sync::Error::Cancelled) { return UiError::from(error); }
+    failure(chilpa_i18n::mark("The player is still held by another program. Close it and refresh."), error)
+}
+fn rediscover(store: &Store, library: &Path, cancel: &Cancellation) -> Result<Outcome, UiError> {
+    let catalog = store.read()?;
+    let options = if library.is_file() { selection::options(library)? } else { Vec::new() };
+    let (destinations, error) = work::discover(&catalog, cancel);
+    let labels = library::labels(library, &catalog, cancel)?;
+    Ok(Outcome::Refreshed(catalog, destinations, options, labels, error))
+}
+
+#[cfg(test)]
+mod release_tests {
+    use chilpa_devices::holder::{Held, Holder};
+    #[test]
+    fn the_release_runs_only_while_the_holder_is_still_there() {
+        let held = Held { holder: Holder::Kde, node: "/dev/bus/usb/003/025".into() };
+        assert!(super::still_held(&held, &[Holder::Program { name: "x".into() }, Holder::Kde]));
+        assert!(!super::still_held(&held, &[Holder::Gnome]));
+        assert!(!super::still_held(&held, &[]));
+    }
+    #[test]
+    fn a_release_that_times_out_says_another_program_holds_the_player() {
+        let error = super::release_timeout(chilpa_sync::Error::Conflict("still open".into()));
+        assert!(error.message.contains("still held by another program"));
+        assert!(error.release.is_none());
+        let cancelled = super::release_timeout(chilpa_sync::Error::Cancelled);
+        assert!(!cancelled.message.contains("still held"));
+    }
 }
 
 #[cfg(test)]

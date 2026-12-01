@@ -73,6 +73,7 @@ impl Service {
             "loading" => i18n::mark("Loading device profiles…"),
             "pairing" => i18n::mark("Adding storage…"),
             "forgetting" => i18n::mark("Removing saved profile…"),
+            "releasing" => i18n::mark("Releasing the player…"),
             "saving" => i18n::mark("Saving selection…"),
             "selecting" => i18n::mark("Reading Library selection…"),
             "browsing" => i18n::mark("Loading music…"),

@@ -69,7 +69,7 @@ Item {
                 onCreateAsked: screen.creating = true
                 onProfilesAsked: profiles.open()
             }
-            DeviceNotice { width: parent.width; visible: screen.status.error !== null && screen.status.error !== undefined; error: screen.status.error || null; busy: screen.backend.busy }
+            DeviceNotice { width: parent.width; visible: screen.status.error !== null && screen.status.error !== undefined; error: screen.status.error || null; busy: screen.backend.busy; onReleaseAsked: screen.backend.releasePlayer() }
             Flow {
                 visible: !screen.setup && screen.document.has_profiles === true
                 width: parent.width

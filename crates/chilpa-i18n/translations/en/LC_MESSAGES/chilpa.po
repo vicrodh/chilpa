@@ -1508,6 +1508,9 @@ msgstr ""
 msgid "Chilpa could not release the exclusive output. Stop playback and try the diagnosis again."
 msgstr ""
 
+msgid "Chilpa could not release the player."
+msgstr ""
+
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr ""
 
@@ -3491,6 +3494,12 @@ msgstr ""
 msgid "Fullscreen"
 msgstr "Fullscreen"
 
+msgid "GNOME's MTP service (used by Files) is holding the player."
+msgstr ""
+
+msgid "GNOME's MTP service (used by Files) is holding {}."
+msgstr ""
+
 msgid "GNU FM API key"
 msgstr ""
 
@@ -4308,6 +4317,12 @@ msgid "Jun"
 msgstr ""
 
 msgid "June"
+msgstr ""
+
+msgid "KDE's MTP service (used by Dolphin) is holding the player."
+msgstr ""
+
+msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr ""
 
 msgid "Keep at most 64 DSP output assignments."
@@ -6950,10 +6965,22 @@ msgstr "Release notes"
 msgid "Release notes are not available."
 msgstr "Release notes are not available."
 
+msgid "Release the player"
+msgstr ""
+
 msgid "Release type"
 msgstr "Release type"
 
 msgid "Releases"
+msgstr ""
+
+msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
+msgstr ""
+
+msgid "Releasing it unmounts the player in Files."
+msgstr ""
+
+msgid "Releasing the player…"
 msgstr ""
 
 msgid "Reload"
@@ -8896,6 +8923,9 @@ msgstr "The player is busy. Close the other file transfer application and try ag
 
 msgid "The player is not responding. Reconnect it and try again."
 msgstr "The player is not responding. Reconnect it and try again."
+
+msgid "The player is still held by another program. Close it and refresh."
+msgstr ""
 
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr ""
@@ -12175,6 +12205,12 @@ msgid "{} is not available. The record will open when it is back."
 msgstr ""
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
+msgstr ""
+
+msgid "{} is using the player. Close it and refresh."
+msgstr ""
+
+msgid "{} is using {}. Close it and refresh."
 msgstr ""
 
 msgid "{} item"

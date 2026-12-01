@@ -1508,6 +1508,9 @@ msgstr "Chilpa kon de bibliotheek niet lezen."
 msgid "Chilpa could not release the exclusive output. Stop playback and try the diagnosis again."
 msgstr "Chilpa kon de exclusieve uitvoer niet vrijgeven. Stop de weergave en probeer de diagnose opnieuw."
 
+msgid "Chilpa could not release the player."
+msgstr "Chilpa kon de speler niet vrijgeven."
+
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa kon de graph van PipeWire niet op {} Hz zetten: de instellingen ervan zijn van hieruit te lezen maar niet te wijzigen, en meer mag een programma in een sandbox niet. De graph draait alleen op {} Hz, dus dit nummer zou worden geresampled; voeg de rate ervan toe aan default.clock.allowed-rates of kies de kaart zelf"
 
@@ -3491,6 +3494,12 @@ msgstr "Volledige breedte, bovenaan"
 msgid "Fullscreen"
 msgstr "Volledig scherm"
 
+msgid "GNOME's MTP service (used by Files) is holding the player."
+msgstr "De MTP-dienst van GNOME (gebruikt door Bestanden) houdt de speler bezet."
+
+msgid "GNOME's MTP service (used by Files) is holding {}."
+msgstr "De MTP-dienst van GNOME (gebruikt door Bestanden) houdt {} bezet."
+
 msgid "GNU FM API key"
 msgstr "GNU FM-API-sleutel"
 
@@ -4309,6 +4318,12 @@ msgstr "jun"
 
 msgid "June"
 msgstr "juni"
+
+msgid "KDE's MTP service (used by Dolphin) is holding the player."
+msgstr "De MTP-dienst van KDE (gebruikt door Dolphin) houdt de speler bezet."
+
+msgid "KDE's MTP service (used by Dolphin) is holding {}."
+msgstr "De MTP-dienst van KDE (gebruikt door Dolphin) houdt {} bezet."
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -6950,11 +6965,23 @@ msgstr "Releaseopmerkingen"
 msgid "Release notes are not available."
 msgstr "De releaseopmerkingen zijn niet beschikbaar."
 
+msgid "Release the player"
+msgstr "Speler vrijgeven"
+
 msgid "Release type"
 msgstr "Soort uitgave"
 
 msgid "Releases"
 msgstr "Uitgaven"
+
+msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
+msgstr "Vrijgeven sluit kiod6 af. KDE start het weer zodra Dolphin het nodig heeft en vraagt dan opnieuw om elk wachtwoord dat het in deze sessie had onthouden."
+
+msgid "Releasing it unmounts the player in Files."
+msgstr "Vrijgeven ontkoppelt de speler in Bestanden."
+
+msgid "Releasing the player…"
+msgstr "De speler wordt vrijgegeven…"
 
 msgid "Reload"
 msgstr ""
@@ -8896,6 +8923,9 @@ msgstr ""
 
 msgid "The player is not responding. Reconnect it and try again."
 msgstr ""
+
+msgid "The player is still held by another program. Close it and refresh."
+msgstr "Een ander programma houdt de speler nog bezet. Sluit dat programma en vernieuw de lijst."
 
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr "De afspeellijst is gewijzigd op {}; hij toont nu wat de server heeft. Probeer het opnieuw."
@@ -12176,6 +12206,12 @@ msgstr "{} is niet beschikbaar. Het item wordt geopend zodra het weer beschikbaa
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} synchroniseert zijn bibliotheek nog voor het eerst. Probeer het opnieuw als dat klaar is."
+
+msgid "{} is using the player. Close it and refresh."
+msgstr "{} gebruikt de speler. Sluit dat programma en vernieuw de lijst."
+
+msgid "{} is using {}. Close it and refresh."
+msgstr "{} gebruikt {}. Sluit dat programma en vernieuw de lijst."
 
 msgid "{} item"
 msgid_plural "{} items"

@@ -191,3 +191,26 @@ fn cancellation_stops_review_enumeration_and_a_new_job_can_reopen_the_snapshot()
     assert!(device.stat(&song()).unwrap().is_some());
     device.end_review();
 }
+
+#[test]
+fn a_player_finds_its_usb_node_by_vendor_product_and_serial() {
+    let nodes = [
+        UsbNode { vendor: 0x18d1, product: 0x4ee1, serial: Some("M21A".into()), bus: 3, address: 25 },
+        UsbNode { vendor: 0x18d1, product: 0x4ee1, serial: Some("M21B".into()), bus: 3, address: 26 },
+        UsbNode { vendor: 0x1234, product: 0x0001, serial: None, bus: 1, address: 4 },
+        UsbNode { vendor: 0x1234, product: 0x0001, serial: None, bus: 1, address: 5 },
+    ];
+    assert_eq!(node_for(&nodes, 0x18d1, 0x4ee1, Some("M21B")), Some((3, 26)));
+    assert_eq!(node_for(&nodes, 0x1234, 0x0001, None), None, "two players without serial are ambiguous");
+    assert_eq!(node_for(&nodes[..3], 0x1234, 0x0001, None), Some((1, 4)));
+    assert_eq!(node_for(&nodes, 0x9999, 0x0001, None), None);
+}
+
+#[test]
+fn a_board_id_or_a_serial_is_never_a_player_name() {
+    assert_eq!(label_for(Some(" M21 "), None), Some("M21".to_owned()));
+    assert_eq!(label_for(Some("BOARD-ID_CID:0000_SN:00000000"), Some("1")), None);
+    assert_eq!(label_for(Some("Player 0123ABCD"), Some("0123ABCD")), None);
+    assert_eq!(label_for(Some("  "), None), None);
+    assert_eq!(label_for(None, None), None);
+}

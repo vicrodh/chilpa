@@ -23,6 +23,7 @@ QtObject {
     function poll() { polls++ }
     function connectionsChanged() { lastAction = ["connectionsChanged"] }
     function refresh() { lastAction = ["refresh"] }
+    function releasePlayer() { lastAction = ["release"] }
     function selectProfile(id) { lastAction = ["profile",id] }
     function selectDestination(id) { lastAction = ["destination",id] }
     function createProfile(name,folder) { lastAction = ["create",name,folder] }
