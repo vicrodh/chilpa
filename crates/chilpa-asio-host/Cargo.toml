@@ -1,0 +1,28 @@
+[package]
+name = "chilpa-asio-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# The process that holds an ASIO driver for Chilpa. A driver is a DLL loaded
+# into its host, and most ship for 32 bits only, which a 64-bit Chilpa cannot
+# load: this program is built for the driver's width and Chilpa talks to it
+# over its standard input and output (`protocol`). Its library half is the
+# protocol alone and builds everywhere; the program itself is Windows only.
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "chilpa-asio-host"
+path = "src/main.rs"
+
+[dependencies]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
+] }

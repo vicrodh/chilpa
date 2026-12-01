@@ -34,14 +34,47 @@ pub(crate) fn read(root: &Path, id: &str) -> Option<PathBuf> {
 
 /// Chilpa's own folders, canonical where they exist.
 pub(crate) fn private() -> Vec<PathBuf> {
-    [chilpa_dirs::config(), chilpa_dirs::data(), chilpa_dirs::cache()].into_iter()
+    // The plugins' programs live apart from the data on Windows, and are
+    // Chilpa's as much as the rest.
+    let mut folders = vec![chilpa_dirs::config(), chilpa_dirs::data(), chilpa_dirs::cache()];
+    if chilpa_dirs::local_data() != chilpa_dirs::data() { folders.push(chilpa_dirs::local_data()); }
+    folders.into_iter()
         .map(|folder| folder.canonicalize().unwrap_or(folder)).collect()
 }
 
 /// Whether `folder` is one of `private`, lies inside one or holds one.
 fn is_private(folder: &Path, private: &[PathBuf]) -> bool {
+    // On Windows the file system ignores case, and a canonical path may or
+    // may not carry its `\\?\` prefix.
+    #[cfg(target_os = "windows")]
+    let (folder, private): (PathBuf, Vec<PathBuf>) =
+        (chilpa_bwrap::comparable(folder), private.iter().map(|own| chilpa_bwrap::comparable(own)).collect());
+    #[cfg(target_os = "windows")]
+    let (folder, private) = (folder.as_path(), private.as_slice());
     private.iter().any(|own| own.starts_with(folder) || folder.starts_with(own))
 }
+
+/// On Windows a plugin reaches its export folder through a grant on the
+/// folder itself, which stays when the record goes: it is taken back here.
+/// On a thread of its own: writing the folder's list again walks the whole
+/// tree below it, a music library, and a caller may hold the plugin host.
+#[cfg(target_os = "windows")]
+fn take_back(root: &Path, id: &str, keeping: Option<&Path>) {
+    // What was recorded, even when the folder is gone or its share is off:
+    // that is a grant that stays, and the log says so.
+    if !valid_id(id) { return; }
+    let Some(old) = std::fs::read(file(root, id)).ok().and_then(|bytes| serde_json::from_slice::<String>(&bytes).ok()).map(PathBuf::from)
+        else { return };
+    if keeping.is_some_and(|kept| chilpa_bwrap::comparable(kept) == chilpa_bwrap::comparable(&old)) { return; }
+    let id = id.to_string();
+    let _ = std::thread::Builder::new().name("chilpa-export-revoke".into()).spawn(move || {
+        if !chilpa_bwrap::revoke_folder(&id, &old) {
+            eprintln!("plugin-export: {id}'s grant on its previous destination could not be taken back");
+        }
+    });
+}
+#[cfg(not(target_os = "windows"))]
+fn take_back(_: &Path, _: &str, _: Option<&Path>) {}
 
 /// The folder recorded for the plugin, canonical, before any check.
 fn recorded(root: &Path, id: &str) -> Option<PathBuf> {
@@ -94,6 +127,7 @@ fn set_with(root: &Path, id: &str, selected: &Path, private: &[PathBuf], unconfi
         return Err("Choose a music folder instead of a system or application folder.".into());
     }
     if unconfinable(&selected) { return Err(unconfinable_message()); }
+    take_back(root, id, Some(&selected));
     let parent = root.join(".exports");
     std::fs::create_dir_all(&parent).map_err(|_| "The destination could not be saved.")?;
     let value = serde_json::to_vec(&selected.to_string_lossy().to_string()).map_err(|_| "Invalid destination.")?;
@@ -101,7 +135,9 @@ fn set_with(root: &Path, id: &str, selected: &Path, private: &[PathBuf], unconfi
 }
 
 pub(crate) fn clear(root: &Path, id: &str) {
-    if valid_id(id) { let _ = std::fs::remove_file(file(root, id)); }
+    if !valid_id(id) { return; }
+    take_back(root, id, None);
+    let _ = std::fs::remove_file(file(root, id));
 }
 
 #[cfg(test)]

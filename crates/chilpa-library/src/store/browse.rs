@@ -262,9 +262,39 @@ pub struct FolderEntry {
 /// sorts between `dir/` and `dir0`, the character after `/`. A range keeps
 /// the query to what is under the folder instead of every track.
 fn under(dir: &str) -> (String, String, i64) {
-    let dir = dir.trim_end_matches('/');
+    let separator = separator_of(dir);
+    let dir = dir.trim_end_matches(separator);
+    // Everything that starts with the folder and its separator sorts below
+    // the folder followed by the character after the separator: `0` after
+    // `/`, `]` after Windows' backslash.
+    let past = char::from(separator as u8 + 1);
     // SQLite counts characters, not bytes, in substr and instr.
-    (format!("{dir}/"), format!("{dir}0"), dir.chars().count() as i64 + 2)
+    (format!("{dir}{separator}"), format!("{dir}{past}"), dir.chars().count() as i64 + 2)
+}
+
+/// How the folders of that path are separated, read from the path itself:
+/// a backslash only for a path written with backslashes and no slash, which
+/// is how the scan stores a Windows path (`chilpa_dirs::native_path`). Any
+/// path with a slash in it -- every absolute path on Linux and macOS -- is
+/// separated by slashes, as it always was.
+pub(crate) fn separator_of(dir: &str) -> char {
+    if dir.contains('\\') && !dir.contains('/') { '\\' } else { '/' }
+}
+
+/// The text every path inside `dir` starts with: the folder and one
+/// separator after it.
+pub(crate) fn folder_prefix(dir: &str) -> String {
+    let separator = separator_of(dir);
+    format!("{}{separator}", dir.trim_end_matches(separator))
+}
+
+/// A folder query for paths separated as `dir` is: the queries are written
+/// with `'/'`, which stays as it is for every path with a slash.
+pub(crate) fn separated(sql: String, dir: &str) -> String {
+    match separator_of(dir) {
+        '/' => sql,
+        separator => sql.replace("'/'", &format!("'{separator}'")),
+    }
 }
 
 const LOCAL: &str = "t.source_id = (SELECT id FROM sources WHERE provider = 'local' AND instance = 'default')";
@@ -858,7 +888,7 @@ impl Library {
     pub fn folder_children(&self, dir: &str) -> rusqlite::Result<(Vec<FolderEntry>, Vec<BrowseTrack>)> {
         let (from, to, cut) = under(dir);
         let base = from.clone();
-        let sql = format!(
+        let sql = separated(format!(
             concat!("{} SELECT substr(ft.location, ?3, instr(substr(ft.location, ?3), '/') - 1) AS name,
                     count(*), coalesce(max(nullif(t.release_artwork, '')), max(", album_art!("a"), ")),
                     count(DISTINCT CASE WHEN instr(substr(substr(ft.location, ?3), instr(substr(ft.location, ?3), '/') + 1), '/') > 0
@@ -868,7 +898,7 @@ impl Library {
              FROM tracks t JOIN folder_tracks ft ON ft.id = t.id LEFT JOIN albums a ON a.id = t.album_id
              WHERE instr(substr(ft.location, ?3), '/') > 0
              GROUP BY name ORDER BY name COLLATE NOCASE"), folder_tracks()
-        );
+        ), dir);
         let mut stmt = self.db.prepare(&sql)?;
         let folders = stmt
             .query_map(rusqlite::params![from, to, cut], |r| {
@@ -894,10 +924,10 @@ impl Library {
                 folder.part_of = folder.album_id.take();
             }
         }
-        let sql = format!(
+        let sql = separated(format!(
             "{} {ROW} {FROM} JOIN folder_tracks ft ON ft.id = t.id WHERE instr(substr(ft.location, ?3), '/') = 0
              ORDER BY coalesce(t.release_disc, t.disc_number), t.track_number, t.external_id", folder_tracks()
-        );
+        ), dir);
         let mut stmt = self.db.prepare(&sql)?;
         let tracks = stmt.query_map(rusqlite::params![from, to, cut], row)?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok((folders, tracks))

@@ -271,6 +271,12 @@ msgstr "ALSA-Plugin"
 msgid "API key"
 msgstr "API-Schlüssel"
 
+msgid "ASIO driver"
+msgstr ""
+
+msgid "ASIO driver, 32-bit"
+msgstr ""
+
 msgid "About"
 msgstr "Über"
 
@@ -1489,9 +1495,6 @@ msgstr "Chilpa kann auch Tempo, Tonart und Lautheit der Musik in diesem Ordner e
 
 msgid "Chilpa can run some plugins made for other platforms. Add a plugin catalog you use. Compatibility is not guaranteed; Chilpa is not responsible for these plugins' behavior."
 msgstr "Chilpa kann einige Plugins ausführen, die für andere Plattformen gemacht wurden. Füge einen Plugin-Katalog hinzu, den du nutzt. Kompatibilität ist nicht garantiert; Chilpa ist nicht für das Verhalten dieser Plugins verantwortlich."
-
-msgid "Chilpa can see this machine's outputs but cannot play through them yet"
-msgstr "Chilpa sieht die Ausgaben dieses Rechners, kann aber noch nicht darüber wiedergeben"
 
 msgid "Chilpa cannot change this server's metadata"
 msgstr "Chilpa kann die Metadaten dieses Servers nicht ändern"
@@ -3058,9 +3061,6 @@ msgstr "Jede Woche"
 
 msgid "Everyone who plays on a track"
 msgstr "Alle, die bei einem Titel mitspielen"
-
-msgid "Exact here means the device is Chilpa's alone while a track plays: nothing else on the machine can use it, not even a notification. Turn bit-perfect and exclusive mode off to share it and let Windows mix and resample."
-msgstr "Exakt bedeutet hier, dass das Gerät allein Chilpa gehört, solange ein Titel läuft: Nichts anderes auf dem Rechner kann es nutzen, nicht einmal eine Benachrichtigung. Schalte Bit-perfect und den Exklusivmodus aus, um es zu teilen und Windows Mischen und Resampling zu überlassen."
 
 msgid "Exclude"
 msgstr "Ausschließen"
@@ -5276,6 +5276,9 @@ msgstr "Nächster Tab"
 msgid "No"
 msgstr "Nein"
 
+msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
+msgstr ""
+
 msgid "No Home modules are available for this source."
 msgstr "Für diese Quelle sind keine Startseiten-Module verfügbar."
 
@@ -6544,6 +6547,9 @@ msgstr "Datenschutz und Netzwerk"
 
 msgid "Process plugins cannot run on this system yet."
 msgstr "Prozess-Plugins laufen auf diesem System noch nicht."
+
+msgid "Process plugins do not run while Chilpa runs as administrator."
+msgstr ""
 
 msgid "Process plugins do not run while Chilpa runs as root."
 msgstr "Prozess-Plugins laufen nicht, solange Chilpa als root läuft."
@@ -8534,6 +8540,9 @@ msgstr "Die 50 besten Pop-Songs aller Zeiten"
 msgid "The API key the server knows Chilpa by."
 msgstr "Der API-Schlüssel, unter dem der Server Chilpa kennt."
 
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
+msgstr ""
+
 msgid "The Discogs account changed. Search again."
 msgstr "Das Discogs-Konto hat sich geändert. Suche erneut."
 
@@ -9404,6 +9413,9 @@ msgstr "Diese Ausgabe ist belegt. Stoppen Sie die Wiedergabe vor ihrer Prüfung.
 
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "Diese Ausgabe nimmt in PCM umgewandeltes DSD. DoP braucht den Exklusivmodus und einen DAC, der es decodiert."
+
+msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
+msgstr ""
 
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "Diese Ausgabe nimmt in PCM umgewandeltes DSD. Nur eine Karte an hw nimmt es unverändert an; die Auswahl für die Karte bleibt erhalten."
@@ -10319,6 +10331,9 @@ msgstr "Wem die Alben zugeschrieben werden"
 msgid "Window system"
 msgstr "Fenstersystem"
 
+msgid "Windows audio failed at {} ({})"
+msgstr ""
+
 msgid "Windows audio would not answer ({})"
 msgstr "Windows-Audio hat nicht geantwortet ({})"
 
@@ -10327,6 +10342,15 @@ msgstr "Windows meldet kein Wiedergabegerät"
 
 msgid "Windows would not say what \"{}\" accepts ({})"
 msgstr "Windows wollte nicht sagen, was „{}“ akzeptiert ({})"
+
+msgid "Windows would not take this format on this output"
+msgstr ""
+
+msgid "Windows' outputs take PCM, not native DSD"
+msgstr ""
+
+msgid "With exclusive mode on, the device is Chilpa's alone while a track plays and nothing else on the machine can use it. With it off, Windows mixes Chilpa with everything else and converts it to the rate its mixer runs at."
+msgstr ""
 
 msgid "With options"
 msgstr "Mit Alternativen"
@@ -10633,6 +10657,9 @@ msgstr "und {} weitere"
 
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "ein anderes Programm hat „{}“ für sich allein; schließe es oder schalte den Exklusivmodus aus, um das Gerät gemeinsam zu nutzen"
+
+msgid "another program has this output to itself"
+msgstr ""
 
 msgid "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})"
 msgstr "ein anderes Programm nutzt „{}“; schließe es oder schalte Bit-perfect und den Exklusivmodus aus, um das Gerät gemeinsam zu nutzen ({})"
@@ -11271,6 +11298,24 @@ msgstr "diese Quelle verwendet kein OAuth"
 msgid "that track is no longer in the library"
 msgstr "dieser Titel ist nicht mehr in der Bibliothek"
 
+msgid "the ASIO driver \"{}\" would not answer: {}"
+msgstr ""
+
+msgid "the ASIO host program is missing beside Chilpa"
+msgstr ""
+
+msgid "the ASIO host stopped"
+msgstr ""
+
+msgid "the ASIO host stopped before it answered"
+msgstr ""
+
+msgid "the ASIO host stopped before the stream opened"
+msgstr ""
+
+msgid "the ASIO host would not start: {}"
+msgstr ""
+
 msgid "the CHNL chunk is missing"
 msgstr "der CHNL-Chunk fehlt"
 
@@ -11840,6 +11885,12 @@ msgstr "unter {} gibt es nichts"
 
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "auf diesem Rechner gibt es keinen Ort, um ein Geheimnis aufzubewahren"
+
+msgid "this ASIO driver is not installed any more"
+msgstr ""
+
+msgid "this ASIO output takes one-bit audio with the earliest sample first in memory"
+msgstr ""
 
 msgid "this Mac has no output called \"{}\" any more"
 msgstr "dieser Mac hat keine Ausgabe mehr mit dem Namen „{}“"

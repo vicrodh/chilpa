@@ -13,6 +13,8 @@ crates/chilpa-pulse/
 crates/chilpa-jack/
 crates/chilpa-coreaudio/
 crates/chilpa-wasapi/
+crates/chilpa-asio/
+crates/chilpa-asio-host/
 crates/chilpa-dsd/
 crates/chilpa-sacd/
 crates/chilpa-decode/

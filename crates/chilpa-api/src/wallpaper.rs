@@ -200,7 +200,15 @@ fn windows_wallpaper() -> Option<PathBuf> {
     if transcoded.is_file() {
         return Some(transcoded);
     }
-    let out = std::process::Command::new("reg").args(["query", r"HKCU\Control Panel\Desktop", "/v", "WallPaper"]).output().ok()?;
+    // A console program started from a window opens a console of its own
+    // unless told not to; CREATE_NO_WINDOW keeps it from flashing.
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let out = std::process::Command::new("reg")
+        .args(["query", r"HKCU\Control Panel\Desktop", "/v", "WallPaper"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     let line = text.lines().find(|l| l.contains("WallPaper"))?;
     let value = line.split("REG_SZ").nth(1)?.trim();

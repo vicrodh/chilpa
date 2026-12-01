@@ -23,9 +23,17 @@ pub fn lookup(program: &Path, workspace: &Path, request: &Request, cancelled: &A
 fn exchange(program: &Path, workspace: &Path, request: &Request, cancelled: &AtomicBool, helper: &str, timeout: Duration) -> Result<Response, Error> {
     let input = request.encode()?;
     if cancelled.load(Ordering::Acquire) { return Err(Error::Cancelled); }
-    let child = Command::new(program).args(["-I", "-c", helper]).current_dir(workspace)
-        .env("BEETSDIR", workspace).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
-        .spawn().map_err(|error| if error.kind() == std::io::ErrorKind::NotFound { Error::Unavailable } else { Error::LookupFailed })?;
+    let mut command = Command::new(program);
+    command.args(["-I", "-c", helper]).current_dir(workspace)
+        .env("BEETSDIR", workspace).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // A console program started from a window opens a console of its own
+    // on Windows unless told not to.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let child = command.spawn().map_err(|error| if error.kind() == std::io::ErrorKind::NotFound { Error::Unavailable } else { Error::LookupFailed })?;
     let mut child = OwnedChild(child);
     let mut stdout = child.0.stdout.take().ok_or(Error::LookupFailed)?;
     let mut stdin = child.0.stdin.take().ok_or(Error::LookupFailed)?;

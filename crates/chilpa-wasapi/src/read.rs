@@ -310,6 +310,17 @@ pub fn cases(id: &str) -> windows::core::Result<Vec<chilpa_audio::format::Stream
     Ok(cases)
 }
 
+/// What shared mode takes: any of the rates and words Chilpa asks for,
+/// which Windows converts to its mixer. Assumed, not measured.
+pub fn shared_caps() -> DeviceCaps {
+    DeviceCaps {
+        sample_rates: RATES.to_vec(),
+        formats: WIDTHS.iter().map(|(format, _, _)| *format).collect(),
+        channels: vec![2],
+        probed: false,
+    }
+}
+
 pub fn caps(id: &str) -> windows::core::Result<DeviceCaps> {
     let cases = cases(id)?;
     let mut sample_rates = Vec::new(); let mut formats = Vec::new();
@@ -320,12 +331,86 @@ pub fn caps(id: &str) -> windows::core::Result<DeviceCaps> {
     Ok(DeviceCaps { sample_rates, formats, channels: vec![2], probed: true })
 }
 
+/// The bus that endpoint hangs from, as Windows names it: `USB` for a USB
+/// DAC, `HDAUDIO` for the codec on the board and for HDMI and DisplayPort.
+///
+/// The endpoint itself is a software device (`SWD\MMDEVAPI\<id>`) and says
+/// `SWD` for every output; the device it belongs to is its parent, and the
+/// first part of the parent's id is the bus. Measured on this machine:
+/// `USB\VID_262A&PID_1A0B&MI_01\...` under the Macaron's endpoint,
+/// `HDAUDIO\FUNC_01&VEN_10EC...` under the board's, `HDAUDIO\FUNC_01&VEN_10DE...`
+/// under the monitor's.
+pub fn bus(id: &str) -> Option<String> {
+    use windows::Win32::Devices::DeviceAndDriverInstallation::{
+        CM_Get_Device_IDW, CM_Get_Parent, CM_Locate_DevNodeW, CM_LOCATE_DEVNODE_NORMAL, CR_SUCCESS,
+    };
+    let node = wide(&format!("SWD\\MMDEVAPI\\{id}"));
+    let mut endpoint = 0u32;
+    if unsafe { CM_Locate_DevNodeW(&mut endpoint, PCWSTR(node.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) } != CR_SUCCESS {
+        return None;
+    }
+    let mut parent = 0u32;
+    if unsafe { CM_Get_Parent(&mut parent, endpoint, 0) } != CR_SUCCESS {
+        return None;
+    }
+    let mut buffer = [0u16; 512];
+    if unsafe { CM_Get_Device_IDW(parent, &mut buffer, 0) } != CR_SUCCESS {
+        return None;
+    }
+    let length = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+    let parent_id = String::from_utf16_lossy(&buffer[..length]);
+    Some(parent_id.split('\\').next().unwrap_or_default().to_string())
+}
+
+/// Whether one-bit audio in PCM words may be sent to a device on that bus.
+///
+/// Only USB, where DACs that decode DoP live. The codec on the board and
+/// HDMI to a receiver take 24 bits at 176.4 kHz in exclusive mode just as
+/// well and play DoP as what it is to them, PCM: loud broadband noise. A
+/// Mac leaves its own speakers out the same way. Optical (S/PDIF) outputs
+/// stay out for now, though a DAC behind one may decode DoP; to revisit.
+pub fn carries_dop(bus: &str) -> bool {
+    bus.eq_ignore_ascii_case("USB")
+}
+
+/// What reaches the wire untouched in exclusive mode for one-bit audio
+/// carried in PCM words (DoP): one integer word that holds 24 bits, and the
+/// rates at which the driver said it takes exactly that word.
+///
+/// DoP is 24 bits, and any word that holds them carries it bit for bit: 24
+/// in 32, 32 with zeros below, or three bytes. A DAC that refuses 24 in 32
+/// and takes 32 -- the Macaron does -- carries DoP in 32, as ALSA does.
+///
+/// Exclusive mode passes the samples through, so what the driver accepts
+/// there is what the DAC receives. The rates come from the exact pairs and
+/// not from `caps`, which lists rates and words apart: a DAC that takes
+/// 352.8 kHz only in 32 bits would read there as taking it in 24-in-32, and
+/// a carrier the driver then refuses or converts is no carrier. So one word
+/// is offered, the one with the most rates (24 in 32 first on a tie, then
+/// 32), with only its own rates. `None` when no such word takes any rate.
+pub fn dop_caps(cases: &[chilpa_audio::format::StreamFormat]) -> Option<DeviceCaps> {
+    let mut best: Option<(SampleFormat, Vec<u32>)> = None;
+    for word in [SampleFormat::S24In32, SampleFormat::S32, SampleFormat::S24Packed] {
+        let mut sample_rates = Vec::new();
+        for case in cases {
+            if case.sample_format == word && case.channels == 2 && !sample_rates.contains(&case.sample_rate_hz) {
+                sample_rates.push(case.sample_rate_hz);
+            }
+        }
+        if sample_rates.len() > best.as_ref().map_or(0, |(_, rates)| rates.len()) {
+            best = Some((word, sample_rates));
+        }
+    }
+    let (word, sample_rates) = best?;
+    Some(DeviceCaps { sample_rates, formats: vec![word], channels: vec![2], probed: true })
+}
+
 /// A format description Windows will recognise for integer PCM.
 ///
 /// Extensible and not the plain `WAVEFORMATEX`, because anything above 16
 /// bits or two channels has to be, and a driver handed the plain one for 24
 /// bits answers about something else.
-fn extensible(rate: u32, bits: u16, container: u16, channels: u16) -> WAVEFORMATEXTENSIBLE {
+pub(crate) fn extensible(rate: u32, bits: u16, container: u16, channels: u16) -> WAVEFORMATEXTENSIBLE {
     let block_align = channels * container / 8;
     WAVEFORMATEXTENSIBLE {
         Format: WAVEFORMATEX {
@@ -391,6 +476,60 @@ mod tests {
     /// These only run on Windows, because the crate only exists there. They
     /// are here anyway: the arithmetic is what was wrong first, and a runner
     /// with Windows on it is the only thing that will catch it again.
+    #[test]
+    fn dop_is_offered_only_at_the_rates_of_one_word_that_holds_24_bits() {
+        use chilpa_audio::format::StreamFormat;
+        let cases = [
+            StreamFormat::new(SampleFormat::S24In32, 176_400, 2),
+            StreamFormat::new(SampleFormat::S32, 352_800, 2),
+            StreamFormat::new(SampleFormat::S24Packed, 352_800, 2),
+            StreamFormat::new(SampleFormat::S24In32, 176_400, 2),
+        ];
+        let caps = dop_caps(&cases).expect("one word holds 24 bits");
+        assert_eq!(caps.formats, vec![SampleFormat::S24In32], "on a tie, 24 in 32 is the word");
+        assert_eq!(caps.sample_rates, vec![176_400], "352.8 kHz is not offered in a word it was never asked in");
+        assert!(caps.probed);
+        assert!(dop_caps(&[StreamFormat::new(SampleFormat::S16, 176_400, 2)]).is_none(), "16 bits carry no DoP");
+    }
+
+    #[test]
+    fn a_dac_that_refuses_24_in_32_carries_dop_in_32() {
+        // The Macaron in exclusive mode: 16, packed 24 and 32, never 24 in
+        // 32. Offering 24 in 32 alone turned every DoP track into PCM.
+        use chilpa_audio::format::StreamFormat;
+        let mut cases = Vec::new();
+        for rate in [176_400, 352_800] {
+            for word in [SampleFormat::S16, SampleFormat::S24Packed, SampleFormat::S32] {
+                cases.push(StreamFormat::new(word, rate, 2));
+            }
+        }
+        let caps = dop_caps(&cases).expect("32 bits carry DoP");
+        assert_eq!(caps.formats, vec![SampleFormat::S32]);
+        assert_eq!(caps.sample_rates, vec![176_400, 352_800]);
+    }
+
+    #[test]
+    fn the_word_with_more_rates_carries_more_of_dsd() {
+        use chilpa_audio::format::StreamFormat;
+        let cases = [
+            StreamFormat::new(SampleFormat::S24In32, 176_400, 2),
+            StreamFormat::new(SampleFormat::S32, 176_400, 2),
+            StreamFormat::new(SampleFormat::S32, 352_800, 2),
+        ];
+        let caps = dop_caps(&cases).unwrap();
+        assert_eq!(caps.formats, vec![SampleFormat::S32], "DSD128 reaches the DAC only in 32");
+        assert_eq!(caps.sample_rates, vec![176_400, 352_800]);
+    }
+
+    #[test]
+    fn dop_goes_to_usb_alone() {
+        assert!(carries_dop("USB"));
+        assert!(carries_dop("usb"));
+        assert!(!carries_dop("HDAUDIO"), "the board's codec and HDMI play DoP as noise");
+        assert!(!carries_dop("SWD"));
+        assert!(!carries_dop(""), "a bus Windows would not name carries nothing");
+    }
+
     #[test]
     fn a_word_is_not_the_bits_that_carry_the_signal() {
         // The bug: the word used to be derived from the valid bits, so 24

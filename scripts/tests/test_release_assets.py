@@ -9,7 +9,7 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-from release_platform import architecture, linux_assets, macos_assets
+from release_platform import WINDOWS_ARCHITECTURES, architecture, linux_assets, macos_assets, windows_assets
 from release_version import update_information
 
 spec = importlib.util.spec_from_file_location("assemble_release", SCRIPTS / "assemble-release.py")
@@ -23,8 +23,10 @@ class ReleaseAssetsTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.source = Path(self.directory.name) / "downloaded"
         self.output = Path(self.directory.name) / "dist"
-        for system, names in (("linux", linux_assets), ("macos", macos_assets)):
-            for arch in ("x86_64", "aarch64"):
+        for system, names, architectures in (("linux", linux_assets, ("x86_64", "aarch64")),
+                                             ("macos", macos_assets, ("x86_64", "aarch64")),
+                                             ("windows", windows_assets, WINDOWS_ARCHITECTURES)):
+            for arch in architectures:
                 folder = self.source / f"chilpa-{system}-{arch}"
                 folder.mkdir(parents=True)
                 sums = []
@@ -46,7 +48,7 @@ class ReleaseAssetsTests(unittest.TestCase):
 
     def test_complete_release_has_all_formats_and_one_checksum_file(self):
         self.assemble()
-        self.assertEqual(len(list(self.output.iterdir())), 21)
+        self.assertEqual(len(list(self.output.iterdir())), 24)
         for record in (self.output / "SHA256SUMS").read_text().splitlines():
             digest, name = record.split("  ")
             self.assertEqual(hashlib.sha256((self.output / name).read_bytes()).hexdigest(), digest)
@@ -63,6 +65,12 @@ class ReleaseAssetsTests(unittest.TestCase):
 
     def test_corrupt_payload_blocks_the_entire_release(self):
         (self.source / "chilpa-macos-x86_64/Chilpa-1.2.3-macos-x86_64.dmg").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Missing or unverified"):
+            self.assemble()
+        self.assertFalse(self.output.exists())
+
+    def test_missing_windows_installer_blocks_the_entire_release(self):
+        (self.source / "chilpa-windows-x86_64/Chilpa-1.2.3-windows-x86_64.msi").unlink()
         with self.assertRaisesRegex(ValueError, "Missing or unverified"):
             self.assemble()
         self.assertFalse(self.output.exists())

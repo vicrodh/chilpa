@@ -20,6 +20,10 @@ pub fn paths_from(args: impl IntoIterator<Item = OsString>) -> Vec<String> {
             }
             let path = crate::paths::path_of(&text);
             let path = here.join(Path::new(&path));
+            // An address names C:/x where the library holds C:\x: the same
+            // file, spelled the way Windows spells it.
+            #[cfg(windows)]
+            let path = std::path::PathBuf::from(path.to_string_lossy().replace('/', "\\"));
             path.exists().then(|| path.to_string_lossy().into_owned())
         })
         .collect()

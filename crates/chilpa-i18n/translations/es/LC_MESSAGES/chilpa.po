@@ -271,6 +271,12 @@ msgstr "Plugin de ALSA"
 msgid "API key"
 msgstr "API key"
 
+msgid "ASIO driver"
+msgstr "Driver ASIO"
+
+msgid "ASIO driver, 32-bit"
+msgstr "Driver ASIO, de 32 bits"
+
 msgid "About"
 msgstr "Acerca de"
 
@@ -1489,9 +1495,6 @@ msgstr "Chilpa también puede leer el tempo, la tonalidad y el volumen de lo que
 
 msgid "Chilpa can run some plugins made for other platforms. Add a plugin catalog you use. Compatibility is not guaranteed; Chilpa is not responsible for these plugins' behavior."
 msgstr "Chilpa puede ejecutar algunos plugins de otras plataformas. Agrega un catálogo de plugins que utilices. La compatibilidad no está garantizada; Chilpa no se hace responsable del comportamiento de estos plugins."
-
-msgid "Chilpa can see this machine's outputs but cannot play through them yet"
-msgstr "Chilpa ve las salidas de esta computadora pero todavía no puede reproducir por ellas"
 
 msgid "Chilpa cannot change this server's metadata"
 msgstr "Chilpa no puede cambiar los metadatos de este servidor"
@@ -3058,9 +3061,6 @@ msgstr "Cada semana"
 
 msgid "Everyone who plays on a track"
 msgstr "Todos los que tocan en alguna pista"
-
-msgid "Exact here means the device is Chilpa's alone while a track plays: nothing else on the machine can use it, not even a notification. Turn bit-perfect and exclusive mode off to share it and let Windows mix and resample."
-msgstr "Exacto aquí quiere decir que el aparato es de Chilpa mientras suena una pista: nada más en la computadora lo puede usar, ni siquiera una notificación. Apaga bit-perfect y el modo exclusivo para compartirlo y dejar que Windows mezcle y reconvierta."
 
 msgid "Exclude"
 msgstr "Excluir"
@@ -5276,6 +5276,9 @@ msgstr "Siguiente pestaña"
 msgid "No"
 msgstr "No"
 
+msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
+msgstr "No hay ningún driver ASIO instalado. El fabricante del DAC publica el suyo; con él, el audio de un bit puede llegar al DAC de forma nativa."
+
 msgid "No Home modules are available for this source."
 msgstr "Esta fuente no tiene módulos disponibles para Inicio."
 
@@ -6544,6 +6547,9 @@ msgstr "Privacidad y red"
 
 msgid "Process plugins cannot run on this system yet."
 msgstr "Los plugins de proceso todavía no funcionan en este sistema."
+
+msgid "Process plugins do not run while Chilpa runs as administrator."
+msgstr "Los plugins de proceso no funcionan mientras Chilpa se ejecuta como administrador."
 
 msgid "Process plugins do not run while Chilpa runs as root."
 msgstr "Los plugins de proceso no funcionan mientras Chilpa se ejecuta como root."
@@ -8534,6 +8540,9 @@ msgstr "Las 50 mejores canciones de pop de todos los tiempos"
 msgid "The API key the server knows Chilpa by."
 msgstr "La clave de API con la que el servidor reconoce a Chilpa."
 
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
+msgstr "El driver del fabricante del DAC, que le deja el aparato solo a Chilpa. Con el modo exclusivo activado y DSD en nativo, el audio de un bit llega al DAC tal cual."
+
 msgid "The Discogs account changed. Search again."
 msgstr "La cuenta de Discogs cambió. Busca de nuevo."
 
@@ -9404,6 +9413,9 @@ msgstr "Esta salida está ocupada. Detén la reproducción antes de comprobarla.
 
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "Esta salida toma el DSD convertido a PCM. DoP necesita el modo exclusivo y un DAC que lo decodifique."
+
+msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
+msgstr "Esta salida recibe el DSD convertido a PCM. El DSD nativo por el driver necesita el modo exclusivo."
 
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "Esta salida recibe el DSD convertido a PCM. Solo una tarjeta en hw lo recibe intacto; lo elegido para la tarjeta se conserva."
@@ -10319,6 +10331,9 @@ msgstr "A quién se acreditan los discos"
 msgid "Window system"
 msgstr "Sistema de ventanas"
 
+msgid "Windows audio failed at {} ({})"
+msgstr "El audio de Windows falló en {} ({})"
+
 msgid "Windows audio would not answer ({})"
 msgstr "el audio de Windows no respondió ({})"
 
@@ -10327,6 +10342,15 @@ msgstr "Windows no reporta ningún aparato de reproducción"
 
 msgid "Windows would not say what \"{}\" accepts ({})"
 msgstr "Windows no dijo qué acepta \"{}\" ({})"
+
+msgid "Windows would not take this format on this output"
+msgstr "Windows no tomaría este formato en esta salida"
+
+msgid "Windows' outputs take PCM, not native DSD"
+msgstr "Las salidas de Windows toman PCM, no DSD nativo"
+
+msgid "With exclusive mode on, the device is Chilpa's alone while a track plays and nothing else on the machine can use it. With it off, Windows mixes Chilpa with everything else and converts it to the rate its mixer runs at."
+msgstr "Con el modo exclusivo, el aparato es solo de Chilpa mientras suena una pista y nada más en la computadora lo puede usar. Sin él, Windows mezcla Chilpa con todo lo demás y lo convierte a la frecuencia a la que corre su mezclador."
 
 msgid "With options"
 msgstr "Con opciones"
@@ -10633,6 +10657,9 @@ msgstr "y {} más"
 
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "otro programa tiene \"{}\" para él solo; ciérralo, o apaga el modo exclusivo para compartirlo"
+
+msgid "another program has this output to itself"
+msgstr "otro programa tiene esta salida para él solo"
 
 msgid "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})"
 msgstr "otro programa está usando \"{}\"; ciérralo, o apaga bit-perfect y el modo exclusivo para compartirla ({})"
@@ -11271,6 +11298,24 @@ msgstr "ese source no usa OAuth"
 msgid "that track is no longer in the library"
 msgstr "esa pista ya no está en la biblioteca"
 
+msgid "the ASIO driver \"{}\" would not answer: {}"
+msgstr "el driver ASIO \"{}\" no respondió: {}"
+
+msgid "the ASIO host program is missing beside Chilpa"
+msgstr "falta el programa anfitrión de ASIO junto a Chilpa"
+
+msgid "the ASIO host stopped"
+msgstr "el anfitrión de ASIO se detuvo"
+
+msgid "the ASIO host stopped before it answered"
+msgstr "el anfitrión de ASIO se detuvo antes de responder"
+
+msgid "the ASIO host stopped before the stream opened"
+msgstr "el anfitrión de ASIO se detuvo antes de abrir el stream"
+
+msgid "the ASIO host would not start: {}"
+msgstr "el anfitrión de ASIO no arrancó: {}"
+
 msgid "the CHNL chunk is missing"
 msgstr "falta el chunk CHNL"
 
@@ -11840,6 +11885,12 @@ msgstr "no hay nada de {}"
 
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "no hay dónde guardar un secreto en este equipo"
+
+msgid "this ASIO driver is not installed any more"
+msgstr "este driver ASIO ya no está instalado"
+
+msgid "this ASIO output takes one-bit audio with the earliest sample first in memory"
+msgstr "esta salida ASIO recibe el audio de un bit con la primera muestra primero en memoria"
 
 msgid "this Mac has no output called \"{}\" any more"
 msgstr "esta Mac ya no tiene ninguna salida llamada \"{}\""

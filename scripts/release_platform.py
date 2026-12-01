@@ -22,3 +22,13 @@ def macos_assets(version, arch):
     arch = architecture(arch)
     return [f"Chilpa-{version}-macos-{arch}.zip", f"Chilpa-{version}-macos-{arch}.dmg",
             f"MANIFEST-macos-{arch}.json"]
+
+
+# Windows ships for 64-bit x86 only.
+WINDOWS_ARCHITECTURES = ("x86_64",)
+
+
+def windows_assets(version, arch):
+    arch = architecture(arch)
+    return [f"Chilpa-{version}-windows-{arch}.msi", f"Chilpa-{version}-windows-{arch}.zip",
+            f"MANIFEST-windows-{arch}.json"]

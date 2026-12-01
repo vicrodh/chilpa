@@ -23,10 +23,26 @@ pub struct NativePaths {
 
 impl NativePaths {
     /// Whether `folder` is one of Chilpa's own folders, lies inside one or
-    /// holds one. Both sides are compared as given: canonical paths.
+    /// holds one. Both sides are canonical paths; on Windows they are also
+    /// compared without case and without the `\\?\` prefix, as the file
+    /// system names them.
     pub fn is_private(&self, folder: &Path) -> bool {
-        self.private.iter().any(|own| own.starts_with(folder) || folder.starts_with(own))
+        let folder = comparable(folder);
+        self.private.iter().map(|own| comparable(own)).any(|own| own.starts_with(&folder) || folder.starts_with(&own))
     }
+}
+
+/// A path as the file system compares it.
+#[cfg(target_os = "windows")]
+pub fn comparable(path: &Path) -> PathBuf {
+    let text = path.as_os_str().to_string_lossy();
+    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text).to_lowercase())
+}
+
+/// A path as the file system compares it.
+#[cfg(not(target_os = "windows"))]
+pub fn comparable(path: &Path) -> PathBuf {
+    path.to_path_buf()
 }
 
 /// Why process plugins cannot start on this system, found without starting one.
@@ -57,9 +73,9 @@ pub enum Incompatible {
     Version { library: String, needed: String, newest: Option<String> },
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod process;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub use process::{launcher, LaunchedNative, NativeLauncher, NativeProcess, Notice};
 
 #[cfg(target_os = "linux")]
@@ -92,7 +108,11 @@ mod conformance;
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::Seatbelt;
+#[cfg(target_os = "windows")]
+mod windows;
+#[cfg(target_os = "windows")]
+pub use windows::{forget as forget_container, revoke_folder, AppContainer};
 
 /// Explicitly approved desktop helpers; separate from sandboxed plugins.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub mod desktop;

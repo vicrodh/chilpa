@@ -16,6 +16,22 @@ sha2 = "0.10"
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+chilpa-dirs.workspace = true
+chilpa-plugin.workspace = true
+serde_json = "1"
+sha2 = "0.10"
+# The AppContainer each plugin runs in, its job, and the grants on its folders.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_Pipes",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+] }
 [target.'cfg(target_os = "macos")'.dependencies]
 chilpa-dirs.workspace = true
 chilpa-plugin.workspace = true

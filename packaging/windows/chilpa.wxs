@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Chilpa's Windows installer, WiX 5 authoring.
+
+  Built by scripts/package-windows.py from the folder scripts/qt-run.sh
+  deploys (the executable, windeployqt's Qt, the ASIO hosts):
+    wix build packaging/windows/chilpa.wxs -arch x64
+      -d SourceDir=<deployed folder> -d ProductVersion=x.y.z
+      -d IconPath=<packaging\windows\chilpa.ico> -o Chilpa-x.y.z-windows-x86_64.msi
+
+  WiX stays on 5.0.2: the binaries of 6 and later need the OSMF EULA
+  accepted. This is v5 syntax (v4 namespace, <Files>); Package/@Id is v6.
+
+  - Per user, without elevation, into %LOCALAPPDATA%\Programs\Chilpa: an
+    elevated Chilpa refuses process plugins, and nothing here needs one.
+  - UpgradeCode is fixed for good: another one makes a new version install
+    beside the old instead of replacing it.
+  - `-arch x64` is required: the harvested components take the build's
+    platform, and the default is x86.
+  - The Start menu shortcut carries the AppUserModelID the window sets
+    (app.chilpa.Chilpa), so the taskbar groups it and pins the shortcut.
+  - The Visual C++ runtime is Microsoft's and is not inside: the installer
+    looks for it and, when it is missing, says where Microsoft publishes it.
+  - Files in a per-user package fail ICE38 (wixtoolset/issues#8633); `wix
+    build` does not run ICE validation, and per-machine is not the fix.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <Package Name="Chilpa"
+           Manufacturer="Chilpa"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="7A38C98C-E6BF-47AF-8D6F-BBA3EAA73FE5"
+           Scope="perUser"
+           Language="1033"
+           Codepage="65001"
+           InstallerVersion="500"
+           Compressed="yes">
+
+    <SummaryInformation Description="Chilpa music player" />
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Chilpa is already installed." />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" MaximumUncompressedMediaSize="800" />
+
+    <!-- The Id keeps .ico: it is the stream's name, and without it the
+         Apps list may show no icon. -->
+    <Icon Id="ChilpaIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="ChilpaIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://chilpa.app" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/vicrodh/chilpa/issues" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- The x64 Visual C++ 2015-2022 runtime sets Installed=1 here. -->
+    <Property Id="VCRUNTIME">
+      <RegistrySearch Id="VcRuntimeX64" Root="HKLM" Bitness="always64" Type="raw"
+                      Key="SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" Name="Installed" />
+    </Property>
+    <Launch Condition="Installed OR VCRUNTIME"
+            Message="Chilpa needs the Microsoft Visual C++ Redistributable (x64), which Microsoft publishes at https://aka.ms/vs/17/release/vc_redist.x64.exe. Install it from there, then run this installer again." />
+
+    <!-- WiX 5 has no PerUserProgramFilesFolder id; this is its folder. -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="LocalProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Chilpa" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="Chilpa" Level="1" AllowAbsent="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <!-- Everything deployed beside the executable, which is authored below. -->
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.SourceDir)\**">
+        <Exclude Files="$(var.SourceDir)\chilpa-qt.exe" />
+      </Files>
+    </ComponentGroup>
+
+    <!-- A file and a registry key path in one component: WiX cannot derive
+         its GUID, so it is fixed. Never change it after the first release. -->
+    <Component Id="MainExe" Directory="INSTALLFOLDER" Guid="893AA4E0-C695-4E4D-8F77-9783FCF73FAF">
+      <File Id="ChilpaExe" Source="$(var.SourceDir)\chilpa-qt.exe" />
+      <RegistryValue Root="HKCU" Key="Software\Chilpa\Chilpa" Name="InstallDir"
+                     Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+    </Component>
+
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+      <Shortcut Id="ChilpaStartMenu" Name="Chilpa" Description="Music player"
+                Target="[INSTALLFOLDER]chilpa-qt.exe" WorkingDirectory="INSTALLFOLDER"
+                Icon="ChilpaIcon.ico">
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="app.chilpa.Chilpa" />
+      </Shortcut>
+      <RemoveFolder Id="RemoveProgramMenu" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\Chilpa\Chilpa" Name="StartMenu"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Fragment>
+</Wix>

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import shutil
 
-from release_platform import linux_assets, macos_assets
+from release_platform import WINDOWS_ARCHITECTURES, linux_assets, macos_assets, windows_assets
 from release_version import release_notes, release_version
 
 
@@ -18,8 +18,10 @@ def digest(path):
 def assemble(source, output, version, commit, notes_root=None):
     release_version(version)
     expected = []
-    for system, assets in (("linux", linux_assets), ("macos", macos_assets)):
-        for arch in ("x86_64", "aarch64"):
+    for system, assets, architectures in (("linux", linux_assets, ("x86_64", "aarch64")),
+                                          ("macos", macos_assets, ("x86_64", "aarch64")),
+                                          ("windows", windows_assets, WINDOWS_ARCHITECTURES)):
+        for arch in architectures:
             folder = source / f"chilpa-{system}-{arch}"
             names = assets(version, arch)
             sums = folder / f"SHA256SUMS-{system}-{arch}"

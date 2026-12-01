@@ -41,4 +41,5 @@ chilpa-jack.workspace = true
 chilpa-coreaudio.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
+chilpa-asio.workspace = true
 chilpa-wasapi.workspace = true

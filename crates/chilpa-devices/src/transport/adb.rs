@@ -11,6 +11,13 @@ pub enum AdbSelector { Serial(String), Transport(u64) }
 impl AdbSelector {
     fn command(&self) -> Command {
         let mut command = Command::new("adb");
+        // A console program started from a window opens a console of its own
+        // on Windows unless told not to.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000);
+        }
         match self { Self::Serial(s) => { command.arg("-s").arg(s); }, Self::Transport(id) => { command.arg("-t").arg(id.to_string()); } }
         command
     }

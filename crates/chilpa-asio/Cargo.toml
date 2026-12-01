@@ -1,0 +1,23 @@
+[package]
+name = "chilpa-asio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# ASIO drivers as outputs, on Windows. Each one is held by a
+# `chilpa-asio-host` process of the driver's width, because most drivers
+# ship for 32 bits and a 64-bit Chilpa cannot load them. Elsewhere the crate
+# is empty.
+
+[dependencies]
+
+[target.'cfg(windows)'.dependencies]
+chilpa-asio-host.workspace = true
+chilpa-audio.workspace = true
+chilpa-dirs.workspace = true
+chilpa-i18n.workspace = true
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Registry",
+] }

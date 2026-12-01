@@ -74,6 +74,10 @@ chilpa-mpris.workspace = true
 async-channel = "2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
+# The taskbar identity, the font engine and the one-instance pipe.
+chilpa-winshell.workspace = true
+# The AppContainer process plugins run in.
+chilpa-bwrap.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 # The sign-in window's process group (src/web_sign_in.rs).
 libc = "0.2"

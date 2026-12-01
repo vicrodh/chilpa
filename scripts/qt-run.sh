@@ -21,7 +21,18 @@ say() { printf '[qt-run] %s\n' "$*"; }
 warn() { printf '[qt-run] warning: %s\n' "$*" >&2; }
 die() { printf '[qt-run] error: %s\n' "$*" >&2; exit 1; }
 
+# Windows runs this from Git Bash, which has no pgrep: the process table is
+# read through tasklist there, and the binary carries the .exe suffix.
+is_windows=0
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) is_windows=1 ;; esac
+exe_suffix=""
+[[ "${is_windows}" == 1 ]] && exe_suffix=".exe"
+
 other_builds() {
+  if [[ "${is_windows}" == 1 ]]; then
+    tasklist //NH 2>/dev/null | grep -i -E '^(rustc|cargo)\.exe' || true
+    return
+  fi
   { pgrep -x rustc; pgrep -x cargo; } 2>/dev/null || true
 }
 
@@ -100,7 +111,7 @@ target_dir="$(
   cargo metadata --format-version 1 --no-deps |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])'
 )"
-binary="${target_dir}/${profile}/chilpa-qt"
+binary="${target_dir}/${profile}/chilpa-qt${exe_suffix}"
 
 say "building chilpa-qt profile=${profile}"
 say "target=${target_dir}"
@@ -125,6 +136,31 @@ if [[ "$(uname -s)" =~ ^(Linux|Darwin)$ ]] && pkg-config --atleast-version=6.9 Q
 else
   warn "Qt6WebEngineWidgets 6.9 or later not found: plugin sign-in pages open in the browser"
 fi
+# The ASIO host (crates/chilpa-asio-host), on Windows only: a driver loads
+# into a process of its own width and most ship for 32 bits, so the host is
+# built for both and each is put beside Chilpa under its width's name.
+asio_hosts=()
+if [[ "${is_windows}" == 1 ]]; then
+  say "building chilpa-asio-host, 64-bit"
+  cargo build -p chilpa-asio-host "${profile_args[@]}"
+  install -m 0755 "${target_dir}/${profile}/chilpa-asio-host.exe" "${target_dir}/${profile}/chilpa-asio-host64.exe"
+  asio_hosts+=(chilpa-asio-host64.exe)
+  if rustup target list --installed 2>/dev/null | grep -qx i686-pc-windows-msvc; then
+    say "building chilpa-asio-host, 32-bit"
+    # The x64 linker's sibling links for x86.
+    x86_linker="${CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER:-}"
+    x86_linker="${x86_linker//'Hostx64\x64'/'Hostx64\x86'}"
+    x86_linker="${x86_linker//'Hostx64/x64'/'Hostx64/x86'}"
+    # Without it the link.exe Git Bash carries takes the linker's place.
+    [[ -n "${x86_linker}" ]] || die "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER is not set: it names MSVC's link.exe, whose x86 sibling links the 32-bit ASIO host"
+    export CARGO_TARGET_I686_PC_WINDOWS_MSVC_LINKER="${x86_linker}"
+    cargo build -p chilpa-asio-host --target i686-pc-windows-msvc "${profile_args[@]}"
+    install -m 0755 "${target_dir}/i686-pc-windows-msvc/${profile}/chilpa-asio-host.exe" "${target_dir}/${profile}/chilpa-asio-host32.exe"
+    asio_hosts+=(chilpa-asio-host32.exe)
+  else
+    warn "the i686-pc-windows-msvc target is not installed: 32-bit ASIO drivers will not load (rustup target add i686-pc-windows-msvc)"
+  fi
+fi
 build_seconds="$(( $(date +%s) - build_started ))"
 say "build finished in ${build_seconds}s"
 say "binary=${binary}"
@@ -142,16 +178,34 @@ if [[ "${profile}" == release ]]; then
     artifact_root="${CHILPA_ARTIFACT_DIR}"
   elif [[ -d /mnt/build ]]; then
     artifact_root=/mnt/build/artifacts/chilpa
+  elif [[ "${is_windows}" == 1 && -d C:/dev ]]; then
+    artifact_root=C:/dev/artifacts/chilpa
   else
     artifact_root="${repo_root}/target/smoke-artifacts/chilpa"
   fi
 
   artifact_dir="${artifact_root}/$(date +%Y%m%d)-${short_commit}"
   [[ "${source_state}" == clean ]] || artifact_dir="${artifact_dir}-dirty"
-  artifact="${artifact_dir}/chilpa-qt"
+  artifact="${artifact_dir}/chilpa-qt${exe_suffix}"
   mkdir -p "${artifact_dir}"
   install -m 0755 "${binary}" "${artifact}"
+  # A Windows binary links Qt dynamically: windeployqt copies the Qt
+  # libraries, plugins and QML modules it imports next to it, so the folder
+  # runs on its own. The imports are read from each crate's qml folder and
+  # not from its tests, which would bring the test library along.
+  if [[ "${is_windows}" == 1 ]]; then
+    command -v windeployqt >/dev/null 2>&1 || die "windeployqt is not on PATH (Qt's bin directory)"
+    say "deploying Qt next to the binary"
+    qml_dirs=()
+    for dir in "${repo_root}"/crates/*/qml; do qml_dirs+=(--qmldir "${dir}"); done
+    windeployqt --release --no-translations --no-compiler-runtime \
+      "${qml_dirs[@]}" "${artifact}" > "${artifact_dir}/windeployqt.log" 2>&1 ||
+      die "windeployqt failed; see ${artifact_dir}/windeployqt.log"
+  fi
   [[ -x "${sign_in}" ]] && install -m 0755 "${sign_in}" "${artifact_dir}/chilpa-web-sign-in"
+  for host in ${asio_hosts[@]+"${asio_hosts[@]}"}; do
+    install -m 0755 "${target_dir}/${profile}/${host}" "${artifact_dir}/${host}"
+  done
   if [[ -d "${repo_root}/target/compat-runtime" ]]; then
     "${repo_root}/scripts/package-compat.sh" "${repo_root}/target/compat-runtime" "${artifact_dir}"
     "${repo_root}/scripts/package-compat.sh" "${repo_root}/target/compat-runtime" "$(dirname "${binary}")"
@@ -161,6 +215,9 @@ if [[ "${profile}" == release ]]; then
   if [[ -x "${artifact_dir}/chilpa-web-sign-in" ]]; then
     printf '%s  %s\n' "$(sha256_file "${artifact_dir}/chilpa-web-sign-in")" chilpa-web-sign-in >> "${artifact_dir}/SHA256SUMS"
   fi
+  for host in ${asio_hosts[@]+"${asio_hosts[@]}"}; do
+    printf '%s  %s\n' "$(sha256_file "${artifact_dir}/${host}")" "${host}" >> "${artifact_dir}/SHA256SUMS"
+  done
   printf 'source_commit=%s\nsource_state=%s\nprofile=%s\nservice_key=%s\nbuilt_at=%s\n' \
     "${source_commit}" "${source_state}" "${profile}" "${service_key}" "$(date --iso-8601=seconds 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S%z')" \
     > "${artifact_dir}/MANIFEST.txt"

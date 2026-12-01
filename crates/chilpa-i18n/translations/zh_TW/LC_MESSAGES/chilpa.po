@@ -279,6 +279,12 @@ msgstr "ALSA 外掛"
 msgid "API key"
 msgstr "API 金鑰"
 
+msgid "ASIO driver"
+msgstr ""
+
+msgid "ASIO driver, 32-bit"
+msgstr ""
+
 msgid "About"
 msgstr "關於"
 
@@ -1495,9 +1501,6 @@ msgstr "Chilpa 也能讀取此資料夾內音樂的速度、調性與響度。�
 
 msgid "Chilpa can run some plugins made for other platforms. Add a plugin catalog you use. Compatibility is not guaranteed; Chilpa is not responsible for these plugins' behavior."
 msgstr "Chilpa 可執行部分為其他平台製作的外掛。請新增你使用的外掛目錄。相容性不保證；Chilpa 不對這些外掛的行為負責。"
-
-msgid "Chilpa can see this machine's outputs but cannot play through them yet"
-msgstr "Chilpa 可以看到此機器的輸出，但目前還無法透過它們播放"
 
 msgid "Chilpa cannot change this server's metadata"
 msgstr ""
@@ -3064,9 +3067,6 @@ msgstr "每週"
 
 msgid "Everyone who plays on a track"
 msgstr "參與曲目製作的所有人員"
-
-msgid "Exact here means the device is Chilpa's alone while a track plays: nothing else on the machine can use it, not even a notification. Turn bit-perfect and exclusive mode off to share it and let Windows mix and resample."
-msgstr "在此處「精確」表示播放曲目時裝置僅供 Chilpa 獨佔使用：電腦上的其他程式甚至通知都無法使用它。關閉位元完美與獨佔模式即可共享，讓 Windows 進行混音與重新取樣。"
 
 msgid "Exclude"
 msgstr "排除"
@@ -5279,6 +5279,9 @@ msgstr "下一個分頁"
 msgid "No"
 msgstr "否"
 
+msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
+msgstr ""
+
 msgid "No Home modules are available for this source."
 msgstr "此來源無可用的首頁模組。"
 
@@ -6546,6 +6549,9 @@ msgid "Privacy & network"
 msgstr "隱私與網路"
 
 msgid "Process plugins cannot run on this system yet."
+msgstr ""
+
+msgid "Process plugins do not run while Chilpa runs as administrator."
 msgstr ""
 
 msgid "Process plugins do not run while Chilpa runs as root."
@@ -8531,6 +8537,9 @@ msgstr "史上最棒的 50 首流行歌曲"
 msgid "The API key the server knows Chilpa by."
 msgstr "伺服器用來識別 Chilpa 的 API 金鑰。"
 
+msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
+msgstr ""
+
 msgid "The Discogs account changed. Search again."
 msgstr "Discogs 帳號已變更。請重新搜尋。"
 
@@ -9399,6 +9408,9 @@ msgstr "此輸出忙碌中。檢查前請先停止播放。"
 
 msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it."
 msgstr "此輸出接受轉換為 PCM 的 DSD。DoP 需要獨佔模式以及能解碼的 DAC。"
+
+msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
+msgstr ""
 
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "此輸出接受轉換為 PCM 的 DSD。僅有 hw 上的音效卡能原樣接收；為該音效卡選擇的設定會被保留。"
@@ -10313,6 +10325,9 @@ msgstr "紀錄歸屬的製作人員"
 msgid "Window system"
 msgstr "視窗系統"
 
+msgid "Windows audio failed at {} ({})"
+msgstr ""
+
 msgid "Windows audio would not answer ({})"
 msgstr "Windows 音訊沒有回應 ({})"
 
@@ -10321,6 +10336,15 @@ msgstr "Windows 回報沒有播放裝置"
 
 msgid "Windows would not say what \"{}\" accepts ({})"
 msgstr "Windows 未說明「{}」接受的格式 ({})"
+
+msgid "Windows would not take this format on this output"
+msgstr ""
+
+msgid "Windows' outputs take PCM, not native DSD"
+msgstr ""
+
+msgid "With exclusive mode on, the device is Chilpa's alone while a track plays and nothing else on the machine can use it. With it off, Windows mixes Chilpa with everything else and converts it to the rate its mixer runs at."
+msgstr ""
 
 msgid "With options"
 msgstr "有其他選項"
@@ -10627,6 +10651,9 @@ msgstr "還有 {} 首"
 
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "另一個程式正在獨佔「{}」；請關閉該程式，或關閉獨佔模式以進行共享"
+
+msgid "another program has this output to itself"
+msgstr ""
 
 msgid "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})"
 msgstr "另一個程式正在使用「{}」；請關閉該程式，或關閉位元完美與獨佔模式以進行共享 ({})"
@@ -11263,6 +11290,24 @@ msgstr "該來源未使用 OAuth"
 msgid "that track is no longer in the library"
 msgstr "該曲目已不在音樂庫中"
 
+msgid "the ASIO driver \"{}\" would not answer: {}"
+msgstr ""
+
+msgid "the ASIO host program is missing beside Chilpa"
+msgstr ""
+
+msgid "the ASIO host stopped"
+msgstr ""
+
+msgid "the ASIO host stopped before it answered"
+msgstr ""
+
+msgid "the ASIO host stopped before the stream opened"
+msgstr ""
+
+msgid "the ASIO host would not start: {}"
+msgstr ""
+
 msgid "the CHNL chunk is missing"
 msgstr "缺少 CHNL 區塊"
 
@@ -11832,6 +11877,12 @@ msgstr "{} 下沒有任何內容"
 
 msgid "there is nowhere to keep a secret on this machine"
 msgstr "此電腦無可安全保存機密資訊的位置"
+
+msgid "this ASIO driver is not installed any more"
+msgstr ""
+
+msgid "this ASIO output takes one-bit audio with the earliest sample first in memory"
+msgstr ""
 
 msgid "this Mac has no output called \"{}\" any more"
 msgstr "此 Mac 已無名為「{}」的輸出裝置"

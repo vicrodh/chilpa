@@ -28,7 +28,7 @@ const RESTART_WAITS: [u64; 4] = [1, 2, 5, 30];
 #[derive(Default)]
 pub(crate) struct Natives {
     lifecycle: Mutex<()>,
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     companions: Mutex<HashMap<String, chilpa_bwrap::desktop::Companion>>,
     pub(crate) broker: crate::plugin_broker::Broker,
     personal_changed: Mutex<std::collections::HashSet<String>>,
@@ -39,7 +39,7 @@ pub(crate) struct Natives {
     /// The last generation given to a start.
     generations: std::sync::atomic::AtomicU64,
     /// The backend that starts the processes, chosen on first use.
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     launcher: std::sync::OnceLock<Arc<dyn chilpa_bwrap::NativeLauncher>>,
 }
 
@@ -85,7 +85,7 @@ impl Natives {
         let _guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
         let clients: Vec<_> = self.live.write().unwrap_or_else(|e| e.into_inner()).drain().map(|(_, client)| client).collect();
         for client in clients { client.stop(); }
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.companions.lock().unwrap_or_else(|e| e.into_inner()).clear();
         let plugins: Vec<_> = {
             let mut known = self.known.lock().unwrap_or_else(|e| e.into_inner());
@@ -131,6 +131,14 @@ impl Natives {
     pub(crate) fn domains(&self, id: &str) -> Vec<String> {
         self.known.lock().unwrap_or_else(|e| e.into_inner()).get(id)
             .map(|k| k.manifest.allowed_domains().into_iter().map(str::to_string).collect()).unwrap_or_default()
+    }
+
+    /// The loopback port and key of a plugin's running desktop companion,
+    /// which on Windows Chilpa calls for it.
+    #[cfg(target_os = "windows")]
+    pub(crate) fn companion_endpoint(&self, id: &str) -> Option<(u16, String)> {
+        self.companions.lock().unwrap_or_else(|e| e.into_inner()).get(id)
+            .map(|companion| { let (port, key) = companion.endpoint(); (port, key.to_owned()) })
     }
 
     pub(crate) fn is_native(&self, id: &str) -> bool {
@@ -314,7 +322,7 @@ impl Natives {
     pub(crate) fn stop(&self, id: &str) {
         let _guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
         self.broker.revoke(id);
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         self.known.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         if let Some(client) = self.live.write().unwrap_or_else(|e| e.into_inner()).remove(id) { client.stop(); }
@@ -329,7 +337,7 @@ impl Natives {
         self.start_locked(manifest, folder)
     }
     fn start_locked(self: &Arc<Self>, manifest: &Manifest, folder: &Path) -> Result<Arc<NativeClient>, PluginError> {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(&manifest.id);
         // Said before any folder is made or any process spawned: first for
         // every process plugin, then for this one's program.
@@ -338,10 +346,11 @@ impl Natives {
         let network = process_network(chilpa_core::network::current().offline, manifest);
         let launched = launch(self, manifest, folder, network)?;
         let client = launched.client.clone();
+        // Only the desktop companion adds to it.
         let mut params = greeting(&launched, network);
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         let mut desktop = None;
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         {
             if let Some(chilpa_plugin::Capability::DesktopCompanion { entry }) = manifest.capabilities.iter()
                 .find(|capability| matches!(capability, chilpa_plugin::Capability::DesktopCompanion { .. })) {
@@ -352,6 +361,10 @@ impl Natives {
                         &chilpa_dirs::cache().join("plugin-desktop").join(&manifest.id)) {
                         Ok((owned, reply)) => {
                             desktop = Some(owned);
+                            // Windows keeps an AppContainer off the loopback:
+                            // the plugin reaches its helper through Chilpa.
+                            #[cfg(target_os = "windows")]
+                            let reply = { let mut reply = reply; reply["relay"] = json!(true); reply };
                             reply
                         }
                         Err(problem) => problem,
@@ -359,12 +372,25 @@ impl Natives {
                 } else { json!({"error":"network_disabled"}) };
             }
         }
-        let greeting = client.call("initialize", params, GREETING).map_err(|e| PluginError::Crashed(e.to_string()))?;
+        // On Windows the plugin calls its companion through Chilpa, and its
+        // first calls come while it answers the greeting.
+        #[cfg(target_os = "windows")]
+        if let Some(owned) = desktop.take() { self.companions.lock().unwrap_or_else(|e| e.into_inner()).insert(manifest.id.clone(), owned); }
+        let greeting = match client.call("initialize", params, GREETING) {
+            Ok(greeting) => greeting,
+            Err(error) => {
+                #[cfg(target_os = "windows")]
+                self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(&manifest.id);
+                return Err(PluginError::Crashed(error.to_string()));
+            }
+        };
         if greeting.get("protocol").and_then(Value::as_u64) != Some(PROTOCOL as u64) {
             client.stop();
+            #[cfg(target_os = "windows")]
+            self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(&manifest.id);
             return Err(PluginError::Crashed(format!("it speaks another protocol than {PROTOCOL}")));
         }
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         if let Some(owned) = desktop { self.companions.lock().unwrap_or_else(|e| e.into_inner()).insert(manifest.id.clone(), owned); }
         let id = manifest.id.clone();
         // The channel is live before its generation is published: until then
@@ -474,7 +500,7 @@ pub(crate) fn install(
 }
 
 /// A started plugin and its folders as it sees them.
-#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
 struct Launched {
     client: Arc<NativeClient>,
     data: PathBuf,
@@ -507,7 +533,7 @@ fn process_network(offline: bool, manifest: &Manifest) -> bool {
     !offline && !manifest.allowed_domains().is_empty()
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 fn launch(natives: &Arc<Natives>, manifest: &Manifest, folder: &Path, network: bool) -> Result<Launched, PluginError> {
     let id = manifest.id.clone();
     let paths = chilpa_bwrap::NativePaths {
@@ -537,7 +563,7 @@ fn launch(natives: &Arc<Natives>, manifest: &Manifest, folder: &Path, network: b
     Ok(Launched { client: launched.client, data, cache, export: launched.export })
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 impl Natives {
     fn launcher(&self) -> &Arc<dyn chilpa_bwrap::NativeLauncher> {
         self.launcher.get_or_init(chilpa_bwrap::launcher)
@@ -550,6 +576,8 @@ impl Natives {
             chilpa_bwrap::Unavailable::Portal => chilpa_i18n::t("Process plugins need the Flatpak portal, which is not available."),
             chilpa_bwrap::Unavailable::MissingProgram(program) => chilpa_i18n::t_args(
                 "Process plugins need {}, which is not installed.", &[&program.display().to_string()]),
+            chilpa_bwrap::Unavailable::Privileged if cfg!(windows) =>
+                chilpa_i18n::t("Process plugins do not run while Chilpa runs as administrator."),
             chilpa_bwrap::Unavailable::Privileged => chilpa_i18n::t("Process plugins do not run while Chilpa runs as root."),
         })
     }
@@ -564,7 +592,7 @@ impl Natives {
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 fn incompatible(reason: chilpa_bwrap::Incompatible) -> String {
     use chilpa_bwrap::Incompatible;
     match reason {
@@ -581,12 +609,12 @@ fn incompatible(reason: chilpa_bwrap::Incompatible) -> String {
 }
 
 /// Platforms without process isolation list a reason and never start a worker.
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 fn unsupported() -> String {
     chilpa_i18n::t("Process plugins cannot run on this system yet.")
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 impl Natives {
     pub(crate) fn availability(&self) -> Result<(), String> {
         Err(unsupported())
@@ -597,7 +625,7 @@ impl Natives {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 fn launch(_: &Arc<Natives>, _: &Manifest, _: &Path, _: bool) -> Result<Launched, PluginError> {
     Err(PluginError::RuntimeUnavailable(unsupported()))
 }

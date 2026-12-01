@@ -92,7 +92,7 @@ impl Ranged {
     pub fn open(request: RangedRequest) -> Result<Self, RangedError> {
         let agent = server::agent(Duration::from_secs(20), PER_WINDOW);
         let trace = MemoryTrace::open();
-        let reply = get(&agent, &request, 0, FIRST, trace).map_err(RangedError::Refused)?;
+        let reply = get(&agent, &request, 0, FIRST, trace).map_err(|failed| RangedError::Refused(failed.why))?;
         let Reply { status, total, content_type, body, chunked } = reply;
         if !(200..300).contains(&status) {
             return Err(RangedError::Refused(chilpa_i18n::t_args("the server answered {}", &[&status.to_string()])));
@@ -226,23 +226,69 @@ struct Reply {
     chunked: bool,
 }
 
+/// The waits before a window the server failed to send is asked for again.
+/// A content network can answer 502 for one range in the middle of a track,
+/// and one such answer used to end the track as unreadable halfway through.
+const RETRY_AFTER: [Duration; 2] = [Duration::from_millis(250), Duration::from_secs(1)];
+
 fn window(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trace: MemoryTrace) -> Window {
-    let reply = get(agent, request, start, size, trace)?;
-    if reply.status == 206 {
-        return Ok((start, reply.body));
+    let mut size = size;
+    let mut attempt = 0;
+    loop {
+        let (status, passing, failure) = match get(agent, request, start, size, trace) {
+            Ok(reply) if reply.status == 206 => return Ok((start, reply.body)),
+            Ok(reply) if reply.status == 200 => {
+                // The server sends the whole file instead of the window. It is the
+                // file, so it can still be read: the window is cut out of it.
+                let from = (start as usize).min(reply.body.len());
+                let to = (start + size).min(reply.body.len() as u64) as usize;
+                return Ok((start, reply.body[from..to].to_vec()));
+            }
+            // A refusal (403, 404) stays one; a server that failed may not.
+            Ok(reply) => (
+                Some(reply.status),
+                reply.status >= 500 || reply.status == 408 || reply.status == 429,
+                chilpa_i18n::t_args("the server answered {}", &[&reply.status.to_string()]),
+            ),
+            Err(failed) => (None, failed.again, failed.why),
+        };
+        let Some(wait) = RETRY_AFTER.get(attempt).filter(|_| passing) else {
+            return Err(failure);
+        };
+        attempt += 1;
+        // Numbers only: the address carries the account's signature.
+        eprintln!(
+            "stream-window: retry={attempt} offset={start} size={size} status={}",
+            status.map_or_else(|| "none".to_string(), |status| status.to_string())
+        );
+        std::thread::sleep(*wait);
+        // A smaller window is less to fail, and playing waits on it.
+        size = size.min(FIRST);
     }
-    if reply.status == 200 {
-        // The server sends the whole file instead of the window. It is the
-        // file, so it can still be read: the window is cut out of it.
-        let from = (start as usize).min(reply.body.len());
-        let to = (start + size).min(reply.body.len() as u64) as usize;
-        return Ok((start, reply.body[from..to].to_vec()));
-    }
-    Err(chilpa_i18n::t_args("the server answered {}", &[&reply.status.to_string()]))
 }
 
-fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trace: MemoryTrace) -> Result<Reply, String> {
-    crate::network::check(&request.url)?;
+/// A request that got no answer to use, and whether asking again could get one.
+struct Failed {
+    why: String,
+    again: bool,
+}
+
+impl Failed {
+    /// Final: the network is off, the name does not resolve, the reply is
+    /// not one to read. A request that ran out of time is final too: three
+    /// of them would hold the player three times as long.
+    fn last(why: String) -> Self {
+        Self { why, again: false }
+    }
+
+    /// A connection that dropped or could not be made may be made again.
+    fn of(error: &ureq::Error) -> Self {
+        Self { why: server::describe(error), again: matches!(error, ureq::Error::Io(_) | ureq::Error::ConnectionFailed) }
+    }
+}
+
+fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trace: MemoryTrace) -> Result<Reply, Failed> {
+    crate::network::check(&request.url).map_err(Failed::last)?;
     let mut builder = agent.get(&request.url);
     for (name, value) in &request.headers {
         builder = builder.header(name.as_str(), value.as_str());
@@ -251,7 +297,7 @@ fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trac
         .header("Range", format!("bytes={}-{}", start, start + size - 1))
         .header("Accept-Encoding", "identity")
         .call()
-        .map_err(|e| server::describe(&e))?;
+        .map_err(|e| Failed::of(&e))?;
     let status = reply.status().as_u16();
     let header = |name: &str| reply.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
     let content_type = header("content-type");
@@ -268,7 +314,7 @@ fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trac
         // held whole, which is fine for a track and not for anything the
         // size of a disc image.
         (200, Some(total)) if total > WHOLE_MAX => {
-            return Err(chilpa_i18n::t("the server cannot send part of a file, and this one is too big to take whole"));
+            return Err(Failed::last(chilpa_i18n::t("the server cannot send part of a file, and this one is too big to take whole")));
         }
         (200, Some(total)) => total,
         // No length: nothing worth reading. The caller refuses it.
@@ -279,7 +325,7 @@ fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trac
     let mut body = reply.into_body();
     // One past: ureq's limit fails the read that finds the end right after
     // the last allowed byte.
-    let body = body.with_config().limit(limit + 1).read_to_vec().map_err(|e| server::describe(&e))?;
+    let body = body.with_config().limit(limit + 1).read_to_vec().map_err(|e| Failed::of(&e))?;
     trace.response(status, start, size, total, body.len(), body.capacity());
     Ok(Reply { status, total, content_type, body, chunked })
 }

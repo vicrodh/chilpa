@@ -5,8 +5,11 @@ use crate::{Incompatible, NativePaths, Unavailable};
 use chilpa_plugin::{bridge::BridgeError, native::NativeClient};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::process::Child;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+#[cfg(unix)]
+use std::sync::Mutex;
 
 /// What a plugin reads before `initialize` to find its data folder.
 pub(crate) const DATA_DIR_VARIABLE: &str = "CHILPA_PLUGIN_DATA_DIR";
@@ -80,15 +83,21 @@ pub fn launcher() -> Arc<dyn NativeLauncher> {
     {
         Arc::new(crate::Seatbelt)
     }
+    #[cfg(target_os = "windows")]
+    {
+        Arc::new(crate::AppContainer)
+    }
 }
 
 /// A process this host spawned itself.
+#[cfg(unix)]
 pub(crate) struct ChildProcess {
     child: Mutex<Child>,
     /// The process leads its own group, and ending it ends the group.
     group: bool,
 }
 
+#[cfg(unix)]
 impl ChildProcess {
     pub(crate) fn new(child: Child, group: bool) -> Self {
         Self { child: Mutex::new(child), group }
@@ -100,6 +109,7 @@ impl ChildProcess {
     }
 }
 
+#[cfg(unix)]
 impl NativeProcess for ChildProcess {
     fn alive(&self) -> bool {
         self.child.lock().unwrap_or_else(|e| e.into_inner()).try_wait().is_ok_and(|status| status.is_none())
@@ -143,15 +153,19 @@ fn error_lines(errors: impl Read, mut each: impl FnMut(&str)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::process::{Command, Stdio};
+    #[cfg(unix)]
     use std::time::{Duration, Instant};
 
+    #[cfg(unix)]
     fn shell(script: &str) -> Child {
         Command::new("/bin/sh").args(["-c", script])
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap()
     }
 
     #[test]
+    #[cfg(unix)]
     fn a_process_that_exits_is_seen_before_its_pipes_close() {
         // The background command keeps the pipe after the shell exits.
         let mut child = shell("sleep 3 & exit 0");
@@ -169,6 +183,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn ending_and_waiting_twice_is_harmless() {
         let process = ChildProcess::new(shell("exec sleep 30"), false);
         assert!(process.alive());

@@ -311,8 +311,148 @@ jobs:
           retention-days: 14
 
 
+  windows:
+    needs: identity
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_BUILD_JOBS: '2'
+      QT_VERSION: '6.11.2'
+      # The deep cxx-qt and CMake paths overflow 260 characters under the workspace.
+      CARGO_TARGET_DIR: C:\t
+    steps:
+      - name: Allow long paths in the checkout
+        # LF as committed: the runner's CRLF default changes the bytes the
+        # lint hashes for the pinned vendored sources.
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.identity.outputs.commit }}
+          persist-credentials: false
+      - name: Validate release identity
+        env:
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_EVENT: ${{ github.event_name }}
+        run: python scripts/release_version.py --github-env "$GITHUB_ENV"
+      - name: Install Qt, NASM and WiX
+        run: |
+          python -m venv "$RUNNER_TEMP/qt-installer"
+          # From Qt 6.11 the Windows repository is split per compiler
+          # (qt6_6112/qt6_6112_msvc2022_64); aqtinstall 3.3.0 does not know it
+          # and the fix (miurahr/aqtinstall#959) is not released yet, so this
+          # is master pinned by commit. Back to a release once one has it.
+          "$RUNNER_TEMP/qt-installer/Scripts/python" -m pip install \
+            "aqtinstall @ git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
+          "$RUNNER_TEMP/qt-installer/Scripts/python" -m aqt install-qt windows desktop "$QT_VERSION" win64_msvc2022_64 \
+            -m qtshadertools --outputdir "$RUNNER_TEMP/Qt"
+          qt="$(cygpath -w "$RUNNER_TEMP/Qt/$QT_VERSION/msvc2022_64")"
+          echo "$RUNNER_TEMP/Qt/$QT_VERSION/msvc2022_64/bin" >> "$GITHUB_PATH"
+          choco install nasm --no-progress -y
+          echo "C:\Program Files\NASM" >> "$GITHUB_PATH"
+          # WiX 6 and later need the OSMF EULA accepted; 5.0.2 is the last without it.
+          dotnet tool install --global wix --version 5.0.2
+          # Git's own link.exe shadows MSVC's unless the linker is named.
+          linker="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' \
+            -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\link.exe' | head -n 1)"
+          [[ -n "$linker" ]] || { echo "::error::MSVC's link.exe was not found"; exit 1; }
+          {
+            echo "CMAKE_PREFIX_PATH=$qt"
+            echo "QMAKE=$qt\\bin\\qmake.exe"
+            echo "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$linker"
+            echo "LIBCLANG_PATH=C:\\Program Files\\LLVM\\bin"
+            echo "CMAKE_POLICY_VERSION_MINIMUM=3.5"
+            echo "PYTHONUTF8=1"
+          } >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+        with:
+          toolchain: '1.96.0'
+          # The 32-bit ASIO host, for drivers that ship only in 32 bits.
+          targets: i686-pc-windows-msvc
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: rust-cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            C:\t
+          key: desktop-${{ runner.os }}-${{ runner.arch }}-rust196-qt6112-${{ hashFiles('Cargo.lock') }}
+      - name: Check the Windows engine and the plugin sandbox
+        run: |
+          python -m unittest discover -s scripts/tests -p "test_release_*.py"
+          cargo test --locked -q -p chilpa-dirs --lib
+          cargo build --locked -q -p chilpa-bwrap --examples
+          # The ignored test starts a probe in a real AppContainer, and the
+          # sandbox refuses to start a plugin from an elevated process. Hosted
+          # runners run elevated, so it runs on a Windows machine instead.
+          cargo test --locked -q -p chilpa-bwrap --lib
+          cargo test --locked -q -p chilpa-wasapi --lib
+          cargo test --locked -q -p chilpa-asio-host --lib
+      - name: Build and deploy the Windows binary
+        env:
+          # Signs requests to Chilpa's own services (crates/chilpa-api/src/service_signature.rs).
+          # Only a tag, which the identity job holds to main, gets it.
+          CHILPA_SERVICE_KEY: ${{ github.event_name == 'push' && secrets.CHILPA_SERVICE_KEY || '' }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && ! "$CHILPA_SERVICE_KEY" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::the CHILPA_SERVICE_KEY secret is missing or not 64 hex characters: the release would not sign its requests"
+            exit 1
+          fi
+          [[ -n "$CHILPA_SERVICE_KEY" ]] || echo "::notice::this build does not sign its requests to Chilpa's services"
+          export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=$HOME/.cargo=/cargo"
+          NORUN=1 CHILPA_ARTIFACT_DIR="$RUNNER_TEMP/artifacts" ./scripts/qt-run.sh
+          deployed="$(ls -d "$RUNNER_TEMP"/artifacts/*/ | head -n 1)"
+          echo "DEPLOYED=$deployed" >> "$GITHUB_ENV"
+          # The binary carries the key masked; its text must not be in it.
+          if [[ -n "$CHILPA_SERVICE_KEY" ]] && LC_ALL=C grep -q -a -i -F -f <(printf '%s\n' "$CHILPA_SERVICE_KEY") "$deployed/chilpa-qt.exe"; then
+            echo "::error::the binary carries the service key's text"
+            exit 1
+          fi
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            C:\t
+          key: ${{ steps.rust-cache.outputs.cache-primary-key }}
+      - name: Package the MSI and the portable ZIP
+        run: |
+          python scripts/package-windows.py --deployed "$DEPLOYED" --version "$RELEASE_VERSION" --output dist
+          cd dist
+          sha256sum --check SHA256SUMS-windows-x86_64
+      - name: Install, check and uninstall the MSI
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path "dist/Chilpa-$env:RELEASE_VERSION-windows-x86_64.msi").Path
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v install.log" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "the MSI install failed: $($install.ExitCode)" }
+          $folder = Join-Path $env:LOCALAPPDATA "Programs\Chilpa"
+          foreach ($name in "chilpa-qt.exe", "chilpa-asio-host64.exe", "chilpa-asio-host32.exe", "Qt6Core.dll", "platforms\qwindows.dll", "licenses\LICENSE") {
+            if (-not (Test-Path (Join-Path $folder $name))) { throw "the MSI did not install $name" }
+          }
+          $shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Chilpa.lnk"
+          if (-not (Test-Path $shortcut)) { throw "the MSI made no Start menu shortcut" }
+          $uninstall = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw "the MSI uninstall failed: $($uninstall.ExitCode)" }
+          if (Test-Path (Join-Path $folder "chilpa-qt.exe")) { throw "the uninstall left chilpa-qt.exe" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: chilpa-windows-x86_64
+          path: |
+            dist/*.msi
+            dist/*.zip
+            dist/MANIFEST-windows-x86_64.json
+            dist/SHA256SUMS-windows-x86_64
+          if-no-files-found: error
+          retention-days: 14
+
   assemble:
-    needs: [identity, linux, macos]
+    needs: [identity, linux, macos, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

@@ -82,10 +82,11 @@ def main():
             parser.error(f"{version} is older than {args.not_older_than}, which is published; it does not replace it.")
     if args.github_env:
         epoch = subprocess.check_output(["git", "show", "-s", "--format=%ct", "HEAD"], cwd=root, text=True).strip()
-        with args.github_env.open("a") as output:
+        # LF on Windows too, or the value would end in a CR.
+        with args.github_env.open("a", newline="\n") as output:
             output.write(f"RELEASE_VERSION={version}\nSOURCE_DATE_EPOCH={epoch}\n")
     if args.github_output:
-        with args.github_output.open("a") as output:
+        with args.github_output.open("a", newline="\n") as output:
             output.write(f"version={version}\nprerelease={str(identity['prerelease']).lower()}\n")
     print(json.dumps(identity))
 

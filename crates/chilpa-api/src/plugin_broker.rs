@@ -15,6 +15,10 @@ mod service;
 pub(crate) struct Broker {
     grants: Mutex<HashMap<String, Grant>>,
     running: AtomicUsize,
+    /// Calls relayed to a plugin's desktop companion, counted apart: a
+    /// plugin busy with its browser leaves the others their catalog calls.
+    #[cfg(target_os = "windows")]
+    relaying: AtomicUsize,
     pub changed: AtomicBool,
 }
 struct Grant {
@@ -87,6 +91,29 @@ impl Broker {
 
 pub(crate) fn dispatch(natives: &Arc<Natives>, owner: &str, input: Value) {
     let owner = owner.to_string();
+    // A plugin calls its desktop companion while it answers the greeting,
+    // before its channel is live: the call is made, and answered once it is.
+    #[cfg(target_os = "windows")]
+    if input["method"] == "desktop.request" && natives.client(&owner).is_none() {
+        let natives = natives.clone();
+        std::thread::spawn(move || {
+            let id = input["id"].clone();
+            if !id.is_string() { return; }
+            let reply = match crate::desktop_relay::forward(&natives, &owner, &input["params"]) {
+                Ok(value) => json!({"id":id,"result":value}),
+                Err(error) => json!({"id":id,"error":error}),
+            };
+            let until = std::time::Instant::now() + Duration::from_secs(20);
+            while std::time::Instant::now() < until {
+                if let Some(client) = natives.client(&owner) {
+                    client.notify("host.reply", reply);
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        });
+        return;
+    }
     let Some(client) = natives.client(&owner) else {
         return;
     };
@@ -94,14 +121,20 @@ pub(crate) fn dispatch(natives: &Arc<Natives>, owner: &str, input: Value) {
     if !id.is_string() {
         return;
     }
-    if natives.broker.running.fetch_add(1, Ordering::AcqRel) >= 16 {
-        natives.broker.running.fetch_sub(1, Ordering::AcqRel);
+    #[cfg(target_os = "windows")]
+    let running = if input["method"] == "desktop.request" { &natives.broker.relaying } else { &natives.broker.running };
+    #[cfg(not(target_os = "windows"))]
+    let running = &natives.broker.running;
+    if running.fetch_add(1, Ordering::AcqRel) >= 16 {
+        running.fetch_sub(1, Ordering::AcqRel);
         client.notify(
             "host.reply",
             json!({"id":id,"error":"The catalog broker is busy. Try again shortly."}),
         );
         return;
     }
+    #[cfg(target_os = "windows")]
+    let relayed = input["method"] == "desktop.request";
     let natives = natives.clone();
     std::thread::spawn(move || {
         let result = handle(
@@ -115,7 +148,11 @@ pub(crate) fn dispatch(natives: &Arc<Natives>, owner: &str, input: Value) {
             Err(error) => json!({"id":id,"error":error}),
         };
         client.notify("host.reply", reply);
-        natives.broker.running.fetch_sub(1, Ordering::AcqRel);
+        #[cfg(target_os = "windows")]
+        let running = if relayed { &natives.broker.relaying } else { &natives.broker.running };
+        #[cfg(not(target_os = "windows"))]
+        let running = &natives.broker.running;
+        running.fetch_sub(1, Ordering::AcqRel);
     });
 }
 fn require(natives: &Natives, owner: &str, capability: Capability) -> Result<(), String> {
@@ -169,6 +206,8 @@ fn handle(
     input: &Value,
 ) -> Result<Value, String> {
     match method {
+        #[cfg(target_os = "windows")]
+        "desktop.request" => crate::desktop_relay::forward(natives, owner, input),
         "sources.list" => {
             require(natives, owner, Capability::PluginsRead)?;
             Ok(json!({"sources":sources(natives)}))

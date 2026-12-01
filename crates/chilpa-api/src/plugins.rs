@@ -668,6 +668,9 @@ impl Plugins {
                 if let Ok(Some(source)) = library.find_source(provider, instance) { if library.remove_plugin_source(source).is_err() { return false; } }
             }
         }
+        // The container's profile outlives the plugin's folders otherwise.
+        #[cfg(target_os = "windows")]
+        chilpa_bwrap::forget_container(id);
         self.registry.remove(id);
         self.layouts.remove(id);
         if let Ok(mut requests) = self.network_requests.lock() { requests.remove(id); }
@@ -870,7 +873,7 @@ impl Chilpa {
 
     /// Where the plugins live.
     pub fn plugins_dir() -> PathBuf {
-        chilpa_dirs::data().join("plugins")
+        chilpa_dirs::local_data().join("plugins")
     }
 
     /// Loads whatever plugins there are. It is called once at startup.

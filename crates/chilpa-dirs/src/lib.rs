@@ -67,6 +67,21 @@ pub fn data_base() -> PathBuf {
         .unwrap_or_else(std::env::temp_dir)
 }
 
+/// Where programs that belong to this machine go: the plugins' packages.
+///
+/// On Windows `%LOCALAPPDATA%`: what is under `%APPDATA%` roams with the
+/// user's profile from machine to machine, and a program built for one
+/// does not belong there. Everywhere else it is [`data`].
+pub fn local_data() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    if from_env("XDG_DATA_HOME").is_none() {
+        if let Some(local) = platform_local() {
+            return local.join(NAME);
+        }
+    }
+    data()
+}
+
 /// Where what can be thrown away and rebuilt goes: covers, mostly.
 pub fn cache() -> PathBuf {
     from_env("XDG_CACHE_HOME")
@@ -212,6 +227,23 @@ pub fn executable_helper(name: &str) -> Option<PathBuf> {
     let executable = std::env::current_exe().ok()?;
     let helper = executable.parent()?.join(name);
     helper.is_file().then_some(helper)
+}
+
+/// A path written the way this platform writes its own, so that the
+/// library, which stores paths as text and finds a folder's tracks by text
+/// range, sees one spelling of each folder.
+///
+/// Windows takes both separators, and its dialogs hand Chilpa `C:/Music`
+/// while walking that folder adds `\Album	rack.flac`: one track, two
+/// spellings, and a folder range that holds neither. There the path is
+/// rebuilt from its parts, which Windows writes with `\`. Everywhere else it
+/// comes back as it was given.
+pub fn native_path(path: &std::path::Path) -> PathBuf {
+    if cfg!(windows) {
+        path.components().collect()
+    } else {
+        path.to_path_buf()
+    }
 }
 
 /// I keep the native mount table and its event endpoint beside the other OS conventions.
@@ -423,10 +455,13 @@ fn platform_data() -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "windows")]
+fn platform_local() -> Option<PathBuf> {
+    from_env("LOCALAPPDATA").or_else(|| home().map(|h| h.join("AppData").join("Local")))
+}
+
+#[cfg(target_os = "windows")]
 fn platform_cache() -> Option<PathBuf> {
-    from_env("LOCALAPPDATA")
-        .or_else(|| home().map(|h| h.join("AppData").join("Local")))
-        .map(|p| p.join("cache"))
+    platform_local().map(|p| p.join("cache"))
 }
 
 #[cfg(target_os = "macos")]
@@ -481,6 +516,18 @@ fn platform_cache() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_folder_has_one_spelling_on_this_platform() {
+        let given = std::path::Path::new("C:/Music/Album");
+        if cfg!(windows) {
+            assert_eq!(native_path(given).to_string_lossy(), r"C:\Music\Album", "a dialog's slashes become Windows' own");
+        } else {
+            assert_eq!(native_path(given), given, "elsewhere a path comes back as it was given");
+            let unix = std::path::Path::new("/music/./a/");
+            assert_eq!(native_path(unix), unix, "not even tidied");
+        }
+    }
+
     /// The three of them share a process's environment, so they take turns.
     static LOOKING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -501,6 +548,21 @@ mod tests {
         let _looking = LOOKING.lock();
         std::env::set_var("XDG_DATA_HOME", "/somewhere/else");
         assert_eq!(data(), PathBuf::from("/somewhere/else/chilpa"));
+        std::env::remove_var("XDG_DATA_HOME");
+    }
+
+    #[test]
+    fn programs_stay_on_this_machine_and_an_override_still_wins() {
+        let _looking = LOOKING.lock();
+        std::env::remove_var("XDG_DATA_HOME");
+        if cfg!(windows) {
+            assert_ne!(local_data(), data(), "a roaming profile carries no plugin programs");
+            assert!(local_data().ends_with("chilpa"));
+        } else {
+            assert_eq!(local_data(), data());
+        }
+        std::env::set_var("XDG_DATA_HOME", "/somewhere/else");
+        assert_eq!(local_data(), PathBuf::from("/somewhere/else/chilpa"), "a test's own profile keeps everything in it");
         std::env::remove_var("XDG_DATA_HOME");
     }
 

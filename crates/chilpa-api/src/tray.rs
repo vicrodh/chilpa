@@ -31,7 +31,10 @@ pub fn said(now: Option<&NowPlaying>, sounding: bool) -> (String, String) {
         lines.push(now.album.clone());
     }
     lines.push(chilpa_i18n::t(if sounding { "Middle-click to pause" } else { "Middle-click to play" }));
-    lines.push(chilpa_i18n::t("Scroll to adjust volume"));
+    // The notification area of Windows passes no wheel to an icon.
+    if cfg!(not(windows)) {
+        lines.push(chilpa_i18n::t("Scroll to adjust volume"));
+    }
     (title, lines.join("\n"))
 }
 

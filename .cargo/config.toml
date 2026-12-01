@@ -1,3 +1,14 @@
 # I use the system git client for any explicit development git dependencies.
 [net]
 git-fetch-with-cli = true
+
+# Qt 6 headers do not parse under MSVC without a correct __cplusplus and the
+# conforming mode; cc-rs reads this variable for this target only, so it
+# reaches every Qt bridge crate on Windows and nothing on Linux or macOS.
+[env]
+CXXFLAGS_x86_64_pc_windows_msvc = "/Zc:__cplusplus /permissive- /utf-8"
+
+# The ASIO host is the only program built for 32-bit Windows. It carries the
+# C runtime inside, so a machine without the x86 Visual C++ runtime runs it.
+[target.i686-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

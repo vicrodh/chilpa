@@ -396,7 +396,7 @@ def main():
     }
     en_espanol = []
     for f, n, texto in cadenas:
-        if str(f) in eximidos:
+        if f.as_posix() in eximidos:
             continue
         hay_es = sorted({w for w in palabras_de(texto) if w in espanol})
         if len(hay_es) >= 2:

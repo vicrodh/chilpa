@@ -136,7 +136,7 @@ impl Library {
              ORDER BY t.id
              LIMIT ?3",
         )?;
-        let under = folder.map(|f| format!("{}/", f.trim_end_matches('/')));
+        let under = folder.map(super::browse::folder_prefix);
         let rows = stmt.query_map(params![analyzer, version, limit as i64, under], row_to_track)?;
         rows.collect()
     }

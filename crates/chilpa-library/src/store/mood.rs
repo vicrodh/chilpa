@@ -24,7 +24,7 @@ pub struct MoodTrack {
 
 impl Library {
     pub fn tracks_pending_mood_under(&self, version: i64, folder: Option<&str>) -> rusqlite::Result<Vec<StoredTrack>> {
-        let under = folder.map(|path| format!("{}/", path.trim_end_matches('/')));
+        let under = folder.map(super::browse::folder_prefix);
         let mut stmt = self.db.prepare(
             "SELECT t.id, t.external_id, t.title, t.artist, COALESCE(a.title, ''),
                     t.track_number, t.duration_ms, (t.present = 1 AND t.reachable = 1)

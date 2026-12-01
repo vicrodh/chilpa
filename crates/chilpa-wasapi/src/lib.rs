@@ -14,17 +14,16 @@
 //! That is the one question in this whole project that Windows answers more
 //! honestly than anybody else.
 //!
-//! **None of this has been run.** It compiles for `x86_64-pc-windows-gnu`,
-//! which is checked on every commit, and that is all that is known. The
-//! machine it is meant for has not been switched on yet, and nothing here
-//! pretends otherwise: `open` refuses rather than half-playing, because an
-//! output that opens and delivers nothing looks like it worked.
+//! Playing is `play.rs`: exclusive, with the device to itself, or shared,
+//! through Windows' mixer. An exclusive stream that will not open says why;
+//! it is never opened shared under its name.
 
 // Everything here exists only on Windows. The crate is a workspace member,
 // so `cargo check --workspace` builds it everywhere, and a platform crate
 // that only compiles on its platform is the shape ADR-010 asks for.
 #![cfg(target_os = "windows")]
 
+mod play;
 mod read;
 
 use chilpa_audio::backend::{BackendInfo, BackendKind, BackendOutput, Fidelity, Knob, OutputBackend};
@@ -66,14 +65,14 @@ impl OutputBackend for Wasapi {
                 present: true,
                 missing: String::new(),
                 provider: String::new(),
-                // Exact, and on this platform that word means exclusive
-                // mode. What it costs is in the caveat, because it is not
-                // free: the device belongs to Chilpa while a track plays.
-                fidelity: Fidelity::Exact,
+                // Exact only with the output alone. Shared, Windows' mixer
+                // takes the stream and converts it to the rate it runs at,
+                // so exclusive mode is a real switch here, as on a Mac.
+                fidelity: Fidelity::Depends,
                 caveat: chilpa_i18n::t(
-                    "Exact here means the device is Chilpa's alone while a track plays: nothing \
-                     else on the machine can use it, not even a notification. Turn bit-perfect \
-                     and exclusive mode off to share it and let Windows mix and resample.",
+                    "With exclusive mode on, the device is Chilpa's alone while a track plays and \
+                     nothing else on the machine can use it. With it off, Windows mixes Chilpa with \
+                     everything else and converts it to the rate its mixer runs at.",
                 ),
             },
             Ok(false) => BackendInfo::missing(
@@ -99,10 +98,11 @@ impl OutputBackend for Wasapi {
                     BackendOutput {
                         detail: device.detail(),
                         label: device.name,
-                        // Every output here is reached in exclusive mode,
-                        // which is what "direct" means on Windows. Whether a
-                        // given format opens is a different question, and
-                        // `caps` answers it by asking the driver.
+                        // Every output here can be reached in exclusive
+                        // mode, which is what "direct" means on Windows; the
+                        // verdict of a track says whether it was (shared is
+                        // never exact). Whether a given format opens is a
+                        // different question, and `caps` asks the driver.
                         bit_perfect: true,
                         id: device.id,
                     },
@@ -120,13 +120,27 @@ impl OutputBackend for Wasapi {
     /// Really measured, and this is the platform where that costs least:
     /// `IsFormatSupported` is a question, not an opening, so it can be asked
     /// while somebody else is playing.
+    ///
+    /// When nothing answers for exclusive mode -- another program holds the
+    /// device to itself -- what shared mode takes is said instead, as
+    /// assumed and not measured: Windows converts any of it to its mixer.
     fn caps(&self, id: &str) -> Result<DeviceCaps, SinkError> {
-        read::caps(id).map_err(|code| {
+        read::caps(id).map(|caps| if caps.formats.is_empty() { read::shared_caps() } else { caps }).map_err(|code| {
             SinkError::Backend(chilpa_i18n::t_args(
                 "Windows would not say what \"{}\" accepts ({})",
                 &[id, &code.to_string()],
             ))
         })
+    }
+
+    /// One-bit audio in PCM words goes only to a USB device whose exclusive
+    /// mode takes 24 bits in 32 at the carrier's rate; the core asks this
+    /// for an exclusive route alone. A device nobody can ask carries nothing.
+    fn untouched_caps(&self, id: &str) -> Option<DeviceCaps> {
+        if !read::carries_dop(&read::bus(id)?) {
+            return None;
+        }
+        read::dop_caps(&read::cases(id).ok()?)
     }
 
     fn volume(&self, id: &str) -> Option<Knob> {
@@ -135,18 +149,39 @@ impl OutputBackend for Wasapi {
 
     fn open(
         &self,
-        _id: &str,
-        _format: StreamFormat,
-        _exclusive: bool,
+        id: &str,
+        format: StreamFormat,
+        exclusive: bool,
     ) -> Result<Box<dyn AudioSink + Send>, SinkError> {
-        // Declared debt, in ADR-010's sense, and declared on purpose. The
-        // render path is the half that cannot be written blind with a
-        // straight face: it is a buffer the driver hands out on its own
-        // thread on a deadline, and the ways to get it subtly wrong all
-        // sound like music with something not quite right. It gets written
-        // against a machine that is switched on.
-        Err(SinkError::Backend(chilpa_i18n::t(
-            "Chilpa can see this machine's outputs but cannot play through them yet",
-        )))
+        play::WasapiSink::open(id, format, exclusive).map(|s| Box::new(s) as Box<dyn AudioSink + Send>)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An output Windows cannot answer for carries no DoP: the core then
+    /// converts the track to PCM, where DoP sent blind would be loud noise.
+    /// Runs without a device: no endpoint has this id.
+    #[test]
+    fn an_output_windows_cannot_ask_carries_no_dop() {
+        assert!(Wasapi.untouched_caps("{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}").is_none());
+        assert!(Wasapi.untouched_caps("").is_none());
+    }
+
+    /// Reads the device tree only; nothing opens and nothing sounds.
+    #[test]
+    #[ignore = "reads this machine's outputs"]
+    fn every_output_names_the_bus_of_its_device() {
+        for output in read::outputs().expect("Windows lists its outputs") {
+            let bus = read::bus(&output.id);
+            assert!(
+                bus.as_deref().is_some_and(|bus| !bus.is_empty() && bus != "SWD"),
+                "{} hangs from {bus:?}",
+                output.name
+            );
+            println!("{} -> {}", output.name, bus.unwrap_or_default());
+        }
     }
 }

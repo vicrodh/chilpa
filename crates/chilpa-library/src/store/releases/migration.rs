@@ -1,5 +1,9 @@
 use super::*;
 
+/// Where an absolute folder starts on this system: a drive on Windows,
+/// where a path from the root alone is not absolute.
+const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
+
 #[test]
 fn a_split_three_disc_release_migrates_without_a_rescan() {
     let db = rusqlite::Connection::open_in_memory().unwrap();
@@ -11,7 +15,7 @@ fn a_split_three_disc_release_migrates_without_a_rescan() {
             VALUES (?1, 'The Piper At The Gates Of Dawn (40th Anniversary Edition)', 'Pink Floyd', ?2, ?2)", params![disc, name]).unwrap();
         for track in 1..=count {
             db.execute("INSERT INTO tracks(source_id, external_id, title, artist, album_credit, album_id, disc_number, track_number, added_at)
-                VALUES (1, ?1, 'Track', 'Pink Floyd', 'Pink Floyd', ?2, ?2, ?3, 1)", params![format!("/Piper/{name}/{track}.flac"), disc, track]).unwrap();
+                VALUES (1, ?1, 'Track', 'Pink Floyd', 'Pink Floyd', ?2, ?2, ?3, 1)", params![format!("{ROOT}/Piper/{name}/{track}.flac"), disc, track]).unwrap();
         }
     }
     crate::schema::migrate(&db).unwrap();
@@ -36,7 +40,7 @@ fn scene_folders_with_different_album_tags_form_one_box() {
             params![disc, title, artist]).unwrap();
         lib.db.execute("INSERT INTO tracks(source_id, external_id, title, artist, album_credit, album_id,
             disc_number, track_number, added_at) VALUES (?1, ?2, 'Song', ?3, ?4, ?5, ?6, 1, 1)",
-            params![source, format!("/music/Complete CD-BOX/Scene {disc:02} {title}/01.flac"), artist,
+            params![source, format!("{ROOT}/music/Complete CD-BOX/Scene {disc:02} {title}/01.flac"), artist,
                 artist, disc, if disc == 1 { Some(1) } else { None }]).unwrap();
     }
     lib.assemble_local_releases().unwrap();

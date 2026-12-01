@@ -43,7 +43,8 @@ pub(crate) fn inspect(package: &StagedPackage) -> Result<(PathBuf, Manifest), St
         .map(|value| match value["runtime"].as_str() { Some("process") => Runtime::Process, _ => Runtime::Wasm })
         .ok_or("The plugin manifest is not JSON.")?;
     let manifest = Manifest::parse_for_runtime(&text, runtime).map_err(|error| error.to_string())?;
-    let program = match runtime { Runtime::Process => "plugin", _ => "plugin.wasm" };
+    // A Windows package carries a Windows program, which the system finds by its extension.
+    let program = match runtime { Runtime::Process if cfg!(windows) => "plugin.exe", Runtime::Process => "plugin", _ => "plugin.wasm" };
     if !root.join(program).is_file() {
         return Err("The package does not contain the plugin's program.".into());
     }

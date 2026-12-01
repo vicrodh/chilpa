@@ -1,3 +1,5 @@
+// No console beside the window on Windows; the log goes to its file.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 //! The desktop shell.
 //!
 //! Rust owns state and layered QML draws it (ADR-001). This crate and
@@ -84,6 +86,7 @@ fn main() {
     chilpa_api::startup_chain::arm();
     // An image installs its entry before Qt looks for one below.
     chilpa_api::appimage_desktop::integrate();
+    chilpa_qt_kit::prepare_platform();
     let mut app = QGuiApplication::new();
     // Named after its desktop entry only when one is installed: a build run
     // from the tree has none, and the portal refused it on every start.

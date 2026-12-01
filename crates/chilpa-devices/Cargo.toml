@@ -38,3 +38,8 @@ rusqlite = "0.40"
 
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dev-dependencies]
 mtp-rs = { version = "=0.34.1", features = ["virtual-device"] }
+
+# The tests open a database, and Windows has no system SQLite to link: the
+# same bundled copy the library carries there (chilpa-library/Cargo.toml).
+[target.'cfg(windows)'.dev-dependencies]
+rusqlite = { version = "0.40", features = ["bundled"] }

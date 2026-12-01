@@ -424,31 +424,38 @@ impl Chilpa {
                     pipewire_dsd_row(row, self.exclusive(), self.dsd_mode().key());
                     return;
                 }
-                if !matches!(self.stack_of(output).as_str(), "alsa" | "coreaudio") {
+                let stack = self.stack_of(output);
+                if !matches!(stack.as_str(), "alsa" | "coreaudio" | "wasapi" | "asio") {
                     row.control.clear();
                     return;
                 }
-                // Only a card on hw, or a Mac's output alone, takes DSD
+                // Only a card on hw, a Mac's output or a Windows endpoint
+                // alone, or an ASIO driver with the device alone, takes DSD
                 // untouched. Anywhere else it plays converted, and the row
                 // says so instead of going away: a hidden row left the
                 // choice made for the card looking like the one in force.
-                // A Mac has no native DSD to offer, only DoP.
-                let mac = self.stack_of(output) == "coreaudio";
-                let direct = (self.stack_of(output) == "alsa" && self.alsa_plugin() == "hw") || (mac && self.exclusive());
+                // A Mac's output and a Windows endpoint have no native DSD
+                // to offer, only DoP; an ASIO driver has native DSD and
+                // Chilpa sends it no DoP.
+                let dop_only = matches!(stack.as_str(), "coreaudio" | "wasapi");
+                let asio = stack == "asio";
+                let direct = (stack == "alsa" && self.alsa_plugin() == "hw") || ((dop_only || asio) && self.exclusive());
                 let mode = self.dsd_mode();
                 for (value, label) in fixed(&row.key) {
-                    if mac && value == "native" {
+                    if (dop_only && value == "native") || (asio && value == "dop") {
                         continue;
                     }
                     row.values.push(value.to_string());
                     row.options.push(label);
                 }
-                let shown = if mac && mode.key() == "native" { "pcm" } else { mode.key() };
+                let shown = if (dop_only && mode.key() == "native") || (asio && mode.key() == "dop") { "pcm" } else { mode.key() };
                 row.value = if direct { shown } else { "pcm" }.to_string();
                 if !direct {
                     row.control = "fixed".into();
-                    row.description = if mac {
+                    row.description = if dop_only {
                         chilpa_i18n::t("This output takes DSD converted to PCM. DoP needs exclusive mode, and a DAC that decodes it.")
+                    } else if asio {
+                        chilpa_i18n::t("This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode.")
                     } else {
                         chilpa_i18n::t("This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept.")
                     };

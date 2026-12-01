@@ -56,4 +56,8 @@ fn main() {
             cc.file("src/modules.cpp");
         })
         .build();
+    // The .exe's icon, and a manifest that says only longPathAware: Qt sets DPI awareness itself.
+    #[cfg(windows)]
+    winresource::WindowsResource::new().set_icon("../../packaging/windows/chilpa.ico")
+        .set_manifest_file("../../packaging/windows/chilpa.exe.manifest").compile().expect("the Windows resources compile");
 }
