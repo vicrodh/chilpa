@@ -1,6 +1,6 @@
 //! I serialize a raw MTP session on Linux/macOS and the library's WPD backend on Windows.
 //! Session handles never enter the profile or journal.
-use super::{Entry, Transport};
+use super::{Entry, Listed, Transport};
 use crate::{conflict, invalid, Cancellation, RelativePath, Result, BUFFER_BYTES, MAX_ASSETS};
 use chilpa_sync::MAX_METADATA_BYTES;
 use futures::executor::block_on;
@@ -140,7 +140,7 @@ pub fn describe_identities(location: u64, roots: &[RelativePath], cancel: &Cance
             let volume = storage.id().0;
             volumes.push(Volume { id:volume, name:info.description.clone(), capacity:info.total_capacity,
                 available:info.free_space, writable:info.is_writable });
-            let mut transport = Mtp { device:None, storage, root:RelativePath::new("Chilpa")?, partial_reads:false,
+            let mut transport = Mtp { device:None, storage, root:RelativePath::new("Chilpa")?, partial_reads:false, whole:false,
                 folders:RefCell::default(), review:RefCell::default(), cancel:cancel.clone(),
                 #[cfg(test)] listing_calls:std::cell::Cell::new(0) };
             transport.begin_review();
@@ -160,7 +160,7 @@ pub fn describe_identities(location: u64, roots: &[RelativePath], cancel: &Cance
 }
 
 pub struct Mtp {
-    device: Option<MtpDevice>, storage: Storage, root: RelativePath, partial_reads: bool,
+    device: Option<MtpDevice>, storage: Storage, root: RelativePath, partial_reads: bool, whole: bool,
     folders: RefCell<BTreeMap<String, FolderRef>>,
     review: RefCell<Option<ReviewListings>>,
     cancel: Cancellation,
@@ -183,7 +183,7 @@ impl Mtp {
         }
         let storage = block_on(device.storage(StorageId(volume))).map_err(|e| during("reading selected storage", protocol(e)))?;
         if !storage.info().is_writable { return Err(conflict("selected MTP storage is read-only")); }
-        let transport = Self { device:Some(device), storage, root, partial_reads, folders:RefCell::default(), review:RefCell::default(), cancel:cancel.clone(),
+        let transport = Self { device:Some(device), storage, root, partial_reads, whole:false, folders:RefCell::default(), review:RefCell::default(), cancel:cancel.clone(),
             #[cfg(test)] listing_calls:std::cell::Cell::new(0) };
         let root = transport.root.clone();
         if create { transport.ensure(&root).map_err(|e| during("preparing root folder", e))?; }
@@ -194,7 +194,10 @@ impl Mtp {
         if let Some(device) = self.device.take() { block_on(device.close()).map_err(protocol)?; }
         Ok(())
     }
-    fn path(&self, path: &RelativePath) -> Result<RelativePath> { RelativePath::new(format!("{}/{path}", self.root)) }
+    fn path(&self, path: &RelativePath) -> Result<RelativePath> {
+        if self.whole { return Ok(path.clone()); }
+        RelativePath::new(format!("{}/{path}", self.root))
+    }
     fn child(&self, parent: ObjectHandle, name: &str) -> Result<Option<ObjectInfo>> {
         self.cancel.check()?;
         if let Some(review) = self.review.borrow().as_ref() {
@@ -249,6 +252,31 @@ impl Mtp {
         let found = listing.get(&name.to_ascii_lowercase());
         if found.is_some_and(|info| info.filename != name) { return Err(conflict("ambiguous or case-colliding MTP path")); }
         Ok(found.cloned())
+    }
+    /// Every object in one folder, bounded, from the review snapshot when one is open.
+    fn children(&self, parent: ObjectHandle) -> Result<Vec<ObjectInfo>> {
+        self.cancel.check()?;
+        if let Some(listing) = self.review.borrow().as_ref().and_then(|review| review.folders.get(&parent.0)) {
+            return Ok(listing.values().cloned().collect());
+        }
+        #[cfg(test)] self.listing_calls.set(self.listing_calls.get() + 1);
+        let reported = (parent != ObjectHandle::ROOT).then_some(parent);
+        let mut listing = block_on(self.storage.list_objects_stream(reported)).map_err(|e| during("listing folder", protocol(e)))?;
+        if listing.total() > MAX_ASSETS { return Err(invalid("MTP folder exceeds the sync listing budget")); }
+        let (mut items, mut bytes) = (Vec::new(), 0usize);
+        loop {
+            self.cancel.check()?;
+            let Some(item) = block_on(listing.next()) else { break };
+            match item.map_err(|e| during("reading directory entry", protocol(e)))? {
+                ListingItem::Object(info) => {
+                    bytes = bytes.saturating_add(info.filename.len() + std::mem::size_of::<ObjectInfo>() + 128);
+                    if items.len() >= MAX_ASSETS || bytes > MAX_METADATA_BYTES { return Err(invalid("MTP folder exceeds the sync listing budget")); }
+                    items.push(info);
+                }
+                ListingItem::Skipped(skipped) => return Err(protocol(skipped.error)),
+            }
+        }
+        Ok(items)
     }
     fn locate(&self, path: &RelativePath) -> Result<Option<ObjectInfo>> {
         for pause in [0, 50, 200] {
@@ -418,5 +446,31 @@ impl Transport for Mtp {
         let info = self.locate(&self.path(path)?)?.ok_or_else(|| conflict("MTP removal target disappeared"))?;
         if info.is_folder() { return Err(conflict("MTP sync never recursively removes folders")); }
         block_on(self.storage.delete(info.handle)).map_err(protocol)
+    }
+    fn list(&mut self, folder: Option<&RelativePath>) -> Result<Vec<Listed>> {
+        let parent = match folder {
+            Some(folder) => {
+                let info = self.locate(&self.path(folder)?)?.ok_or_else(|| conflict("MTP folder disappeared"))?;
+                if !info.is_folder() { return Err(conflict("a file occupies an MTP folder")); }
+                info.handle
+            }
+            None if self.whole => ObjectHandle::ROOT,
+            None => self.locate(&self.root)?.filter(ObjectInfo::is_folder).ok_or_else(|| conflict("paired MTP folder is missing"))?.handle,
+        };
+        Ok(self.children(parent)?.into_iter()
+            .map(|info| Listed { size: if info.is_folder() { 0 } else { info.size }, directory: info.is_folder(), name: info.filename })
+            .collect())
+    }
+    fn with_storage(&mut self, use_storage: &mut dyn FnMut(&mut dyn Transport, &RelativePath) -> Result<()>) -> Result<bool> {
+        let prefix = self.root.clone();
+        self.whole = true;
+        let result = use_storage(self, &prefix);
+        self.whole = false;
+        result.map(|()| true)
+    }
+    fn capacity_bytes(&mut self) -> Result<Option<u64>> {
+        self.cancel.check()?;
+        block_on(self.storage.refresh()).map_err(protocol)?;
+        Ok(Some(self.storage.info().total_capacity))
     }
 }

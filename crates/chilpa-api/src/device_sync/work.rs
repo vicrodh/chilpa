@@ -69,7 +69,7 @@ fn transport(root: &Root, destination: &str, create: bool, cancel: &Cancellation
         let volume = chilpa_devices::volumes::Volume::resolve(destination).map_err(UiError::from)?;
         let relative = discovery::folder(root, Some(&volume));
         let path = volume.folder(&relative, create).map_err(UiError::from)?;
-        return Ok(Box::new(chilpa_devices::transport::Mounted::open(&path).map_err(UiError::from)?));
+        return Ok(Box::new(chilpa_devices::transport::Mounted::open_in(&path, Some(&volume.path)).map_err(UiError::from)?));
     }
     if destination == "mounted" {
         let Root::Mounted { path } = root else {

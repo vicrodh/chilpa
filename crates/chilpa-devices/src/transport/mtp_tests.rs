@@ -214,3 +214,21 @@ fn a_board_id_or_a_serial_is_never_a_player_name() {
     assert_eq!(label_for(Some("  "), None), None);
     assert_eq!(label_for(None, None), None);
 }
+
+#[test]
+fn the_whole_storage_is_listed_in_the_same_session_and_the_root_stays_scoped() {
+    let fixture = Fixture::new(true);
+    let mut device = fixture.open();
+    std::fs::create_dir_all(fixture.directory.path().join("Other")).unwrap();
+    std::fs::write(fixture.directory.path().join("Other/old.mp3"), b"old").unwrap();
+    rescan_virtual_device(&fixture.serial).unwrap();
+    let cancel = Cancellation::default();
+    let root = chilpa_sync::walk(&mut device, &cancel).unwrap();
+    assert_eq!(root.files.keys().map(RelativePath::as_str).collect::<Vec<_>>(), ["Music/Artist/Album/a.flac"]);
+    let whole = chilpa_sync::walk_storage(&mut device, &cancel).unwrap();
+    assert_eq!(whole.prefix.as_ref().map(RelativePath::as_str), Some("Sync"));
+    assert!(whole.files.contains_key(&RelativePath::new("Other/old.mp3").unwrap()));
+    assert!(whole.files.contains_key(&RelativePath::new("Sync/Music/Artist/Album/a.flac").unwrap()));
+    assert!(device.capacity_bytes().unwrap().is_some());
+    assert!(device.stat(&song()).unwrap().is_some(), "the root scope returns after the storage walk");
+}
