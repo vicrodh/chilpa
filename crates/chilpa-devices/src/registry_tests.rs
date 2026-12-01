@@ -207,3 +207,61 @@ fn a_stale_review_cannot_remove_a_file_another_computer_claimed_since() {
     assert_eq!(snapshot(card.path()), after_claim, "the refused sync touched the card");
     assert_eq!(music(card.path()).len(), 1, "the claimed file is still there");
 }
+
+/// Each computer synced with the old naming: its own copy of the same bytes and its own playlist.
+fn legacy_copy(card: &Path, computer: &mut Computer) -> (Input, Playlist) {
+    let cancel = Cancellation::default();
+    let input = computer.input("one", b"shared audio");
+    let list = Playlist { id: format!("{}-list", computer.instance.name), name: format!("{} list", computer.instance.name), tracks: vec![input.id.clone()] };
+    let plan = prepare(&computer.state, &mut Mounted::open(card).unwrap(), &[input.clone()], &[list.clone()], false, &cancel).unwrap();
+    synchronize(&mut computer.state, &mut Mounted::open(card).unwrap(), &plan, plan.id(), false, &cancel, &mut |_| ()).unwrap();
+    (input, list)
+}
+
+#[test]
+fn a_duplicate_another_computer_claims_is_never_removed_by_this_one() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let mut mini = Computer::new(card.path(), 'b', "mini");
+    let (desk_input, desk_list) = legacy_copy(card.path(), &mut desk);
+    let (mini_input, mini_list) = legacy_copy(card.path(), &mut mini);
+    let first = desk.plan(card.path(), &[desk_input.clone()], &[desk_list.clone()], &[], false);
+    desk.sync(card.path(), &first, ALL).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    // The mini reviews, which registers and claims its younger copy, but has not converged yet.
+    let _ = mini.plan(card.path(), &[mini_input.clone()], &[mini_list.clone()], &[], false);
+    assert_eq!(music(card.path()).len(), 2);
+    let plan = desk.plan(card.path(), &[desk_input], &[desk_list], &[], true);
+    assert_eq!(plan.removals(), Removals::default(), "a copy only the other computer claims is not this one's to remove");
+    assert!(!plan.actions().iter().any(|action| matches!(action, Action::Remove { .. })));
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    assert_eq!(music(card.path()).len(), 2, "the mini's playlist still names its own copy");
+    // The mini then converges on the desk's older copy by itself.
+    let plan = mini.plan(card.path(), &[mini_input], &[mini_list], &[], false);
+    assert_eq!(plan.removals(), Removals { managed: 1, other: 0, foreign: 0 });
+    mini.sync(card.path(), &plan, ALL).unwrap();
+    assert_eq!(music(card.path()).len(), 1);
+}
+
+#[test]
+fn a_duplicate_nobody_claims_leaves_with_the_next_sync() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let mut mini = Computer::new(card.path(), 'b', "mini");
+    let (desk_input, desk_list) = legacy_copy(card.path(), &mut desk);
+    let (mini_input, mini_list) = legacy_copy(card.path(), &mut mini);
+    let first = desk.plan(card.path(), &[desk_input.clone()], &[desk_list.clone()], &[], false);
+    desk.sync(card.path(), &first, ALL).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let _ = mini.plan(card.path(), &[mini_input], &[mini_list], &[], false);
+    // The same instance paired again from a fresh profile: its review drops the claims it cannot vouch for.
+    let again = Computer::new(card.path(), 'b', "mini");
+    let _ = again.plan(card.path(), &[], &[], &[], false);
+    assert_eq!(music(card.path()).len(), 2);
+    let plan = desk.plan(card.path(), &[desk_input], &[desk_list], &[], false);
+    assert_eq!(plan.removals(), Removals { managed: 1, other: 0, foreign: 0 });
+    assert!(plan.actions().iter().any(|action| matches!(action, Action::Remove { info, .. }
+        if info.reason == Reason::Duplicate && info.origin == Origin::Other("b".repeat(32)))));
+    desk.sync(card.path(), &plan, Approvals { managed: true, other: false, foreign: false }).unwrap();
+    assert_eq!(music(card.path()).len(), 1);
+}
