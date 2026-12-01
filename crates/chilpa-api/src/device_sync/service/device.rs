@@ -1,0 +1,285 @@
+//! I read the paired storage for the Device view and keep the removals the person chose until a
+//! review lists them. Nothing here removes a file.
+use super::{Outcome, Service, UiError};
+use crate::device_sync::{catalog::Root, failure, inventory::{self, Class, Inventory}};
+use serde_json::json;
+use std::collections::HashSet;
+
+pub(crate) struct Staged { pub removal: chilpa_sync::Removal, pub title: String, pub class: Class, pub instance: String }
+
+/// The drawing for a connected destination, by how Chilpa reaches it.
+pub(crate) fn destination_kind(destination: &str) -> &'static str {
+    if destination == "mounted" { "folder" } else if destination.starts_with("volume:") { "card" } else { "player" }
+}
+
+/// The drawing a profile gets: a player over USB, a memory card, or a folder chosen by hand.
+/// A disconnected profile with a relative folder draws a player.
+pub(crate) fn device_kind(destination: &str, root: &Root) -> &'static str {
+    if !destination.is_empty() { return destination_kind(destination); }
+    if matches!(root, Root::Mounted { .. }) { "folder" } else { "player" }
+}
+
+impl Service {
+    /// Drops the staged removals and the snapshot, whose checks go with it: after a sync lands
+    /// they describe a storage that changed, and after a profile change, another storage.
+    pub(super) fn forget_device(&mut self) {
+        self.staged.clear();
+        self.inventory = None;
+        self.device_error = None;
+    }
+    pub(super) fn staged_removals(&self) -> Vec<chilpa_sync::Removal> { self.staged.iter().map(|staged| staged.removal.clone()).collect() }
+    pub(in crate::device_sync) fn device_kind(&self) -> &'static str {
+        self.profile().map_or("player", |profile| device_kind(&self.status.destination, &profile.root))
+    }
+    /// I list the whole storage behind the selected profile once; nothing refreshes it by itself.
+    pub fn read_device(&mut self) -> Result<(), UiError> {
+        self.idle()?;
+        let profile = self.profile().cloned().ok_or_else(|| failure(chilpa_i18n::mark("Choose a saved device profile."), ""))?;
+        if !self.selected_storage_matches() { return Err(failure(chilpa_i18n::mark("Connect the storage paired with this profile."), "")); }
+        let destination = self.status.destination.clone();
+        let kind = device_kind(&destination, &profile.root);
+        let previous = self.status.clone();
+        self.inventory = None;
+        self.device_error = None;
+        self.launch("reading", move |store, library, cancel| {
+            let result = inventory::read(&store, &library, &profile, &destination, &cancel).map(|snapshot| Inventory::new(snapshot, kind));
+            Ok(Outcome::Inventory(result))
+        })?;
+        self.device_previous = Some(previous);
+        self.revision += 1;
+        Ok(())
+    }
+    /// A read that ends after the view left is dropped; a cancelled one says so, which also keeps
+    /// the screen from asking again on its own.
+    pub(super) fn finish_reading(&mut self, result: Result<Inventory, UiError>) {
+        if let Some(previous) = self.device_previous.take() { self.status = previous; }
+        match result {
+            _ if !self.view_loaded => (),
+            Ok(inventory) => self.inventory = Some(inventory),
+            Err(_) if self.cancel.check().is_err() => self.device_error = Some(failure(chilpa_i18n::mark("Reading the player was cancelled."), "")),
+            Err(error) => self.device_error = Some(error),
+        }
+    }
+    /// Cancels a read in progress and drops the snapshot; staged removals stay for Changes.
+    pub(super) fn release_device(&mut self) {
+        if self.device_previous.is_some() { self.cancel.cancel(); }
+        self.inventory = None;
+        self.device_error = None;
+    }
+    pub fn device_view(&mut self, view: &str) -> Result<(), UiError> {
+        if let Some(inventory) = &mut self.inventory { inventory.set_view(view)?; }
+        self.revision += 1;
+        Ok(())
+    }
+    pub fn device_origin(&mut self, origin: &str) -> Result<(), UiError> {
+        if let Some(inventory) = &mut self.inventory { inventory.set_origin(origin)?; }
+        self.revision += 1;
+        Ok(())
+    }
+    pub fn device_search(&mut self, text: &str) {
+        if let Some(inventory) = &mut self.inventory { inventory.filter(text); }
+        self.revision += 1;
+    }
+    pub fn device_page(&mut self, page: usize) {
+        if let Some(inventory) = &mut self.inventory { inventory.change_page(page); }
+        self.revision += 1;
+    }
+    pub fn device_open(&mut self, id: &str) -> Result<(), UiError> {
+        if let Some(inventory) = &mut self.inventory { inventory.open(id)?; }
+        self.revision += 1;
+        Ok(())
+    }
+    pub fn device_back(&mut self) {
+        if let Some(inventory) = &mut self.inventory { inventory.back(); }
+        self.revision += 1;
+    }
+    pub fn device_toggle(&mut self, id: &str) -> Result<(), UiError> {
+        let inventory = self.inventory.as_mut().ok_or_else(|| failure(chilpa_i18n::mark("This album is no longer in the current view."), ""))?;
+        inventory.toggle(id)?;
+        self.revision += 1;
+        Ok(())
+    }
+    /// Checked files wait in Changes until a review lists them, each with its own approval. The
+    /// checks stay, so a refused or failed sync loses nothing. Over the limit nothing is staged.
+    pub fn stage_device_removals(&mut self) -> Result<(), UiError> {
+        self.idle()?;
+        let Some(inventory) = &self.inventory else { return Ok(()) };
+        let mut known: HashSet<(String, bool)> = self.staged.iter().map(|staged| (staged.removal.path.to_string(), staged.removal.storage)).collect();
+        let fresh: Vec<_> = inventory.checked().into_iter().filter(|(removal, ..)| known.insert((removal.path.to_string(), removal.storage))).collect();
+        if self.staged.len().saturating_add(fresh.len()) > chilpa_sync::MAX_ASSETS {
+            return Err(failure(chilpa_i18n::mark("Choose at most 50,000 files to remove at once."), ""));
+        }
+        if fresh.is_empty() { return Ok(()); }
+        self.staged.extend(fresh.into_iter().map(|(removal, title, class, instance)| Staged { removal, title, class, instance }));
+        self.invalidate();
+        self.revision += 1;
+        Ok(())
+    }
+    /// Takes a removal back from Changes and unchecks its file. A running job keeps its list.
+    pub fn unstage_device_removal(&mut self, path: &str) {
+        if let Err(error) = self.idle() { self.show_error(error); return; }
+        let before = self.staged.len();
+        self.staged.retain(|staged| staged.removal.path.as_str() != path);
+        if let Some(inventory) = &mut self.inventory { inventory.uncheck(path); }
+        if self.staged.len() != before { self.invalidate(); }
+        self.revision += 1;
+    }
+    /// Empties the removals in Changes and the checks behind them. A running job keeps its list.
+    pub fn clear_staged_removals(&mut self) {
+        if let Err(error) = self.idle() { self.show_error(error); return; }
+        if let Some(inventory) = &mut self.inventory { inventory.clear_checked(); }
+        if !self.staged.is_empty() {
+            self.staged.clear();
+            self.invalidate();
+        }
+        self.revision += 1;
+    }
+    pub fn device_json(&self) -> String {
+        let mut document = self.inventory.as_ref().map(Inventory::document)
+            .unwrap_or_else(|| json!({"loaded":false,"kind":self.device_kind(),"rows":[],"page":0,"pages":1,"total":0}));
+        document["loading"] = json!(self.device_previous.is_some());
+        document["error"] = json!(self.device_error);
+        let bytes = self.staged.iter().map(|staged| staged.removal.size).fold(0u64, u64::saturating_add);
+        document["staged_count"] = json!(self.staged.len());
+        document["staged_bytes"] = json!(crate::device_sync::bytes(bytes));
+        document["staged"] = json!(self.staged.iter().take(200).map(|staged| json!({
+            "path":staged.removal.path.as_str(),"storage":staged.removal.storage,"title":staged.title,"origin":staged.class.key(),
+            "origin_label":crate::device_sync::origin_label(staged.class.key(), &staged.instance),"size":crate::device_sync::bytes(staged.removal.size)
+        })).collect::<Vec<_>>());
+        document.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::device_sync::inventory::{Item, Kind, Snapshot, Space};
+    use std::{collections::BTreeMap, path::Path, sync::mpsc::sync_channel};
+
+    fn item(full: &str) -> Item {
+        Item { full: full.into(), path: chilpa_sync::RelativePath::new(full).unwrap(), storage: false, size: 10, class: Class::Foreign,
+            instance: String::new(), kind: Kind::Media, title: full.into(), artist: String::new(), album: String::new(), duplicate: false, key: None }
+    }
+    /// An open Device view over two foreign files, both checked.
+    fn checked(directory: &Path) -> Service {
+        let mut service = Service::new(directory.join("absent-library"), directory.join("profiles"));
+        service.view_loaded = true;
+        let mut inventory = Inventory::new(Snapshot { items: vec![item("Old/a.mp3"), item("Old/b.mp3")], space: Space::default(), covers: BTreeMap::new() }, "folder");
+        inventory.set_view("folders").unwrap();
+        inventory.toggle("folder:Old").unwrap();
+        service.inventory = Some(inventory);
+        service
+    }
+    fn finish(service: &mut Service, outcome: Result<Outcome, UiError>) {
+        let (sender, receiver) = sync_channel(1);
+        service.pending = Some(receiver);
+        sender.send(outcome).unwrap();
+        service.poll();
+    }
+    fn counts(service: &Service) -> (Option<u64>, Option<u64>) {
+        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        (device["staged_count"].as_u64(), device["checked_count"].as_u64())
+    }
+
+    #[test]
+    fn a_removal_taken_back_is_unchecked_and_clearing_empties_the_checks() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = checked(directory.path());
+        service.stage_device_removals().unwrap();
+        service.stage_device_removals().unwrap();
+        assert_eq!(counts(&service), (Some(2), Some(2)), "staging twice lists each file once and keeps the checks");
+        service.unstage_device_removal("Old/a.mp3");
+        service.stage_device_removals().unwrap();
+        assert_eq!(counts(&service), (Some(1), Some(1)), "a removal taken back does not return with the next staging");
+        service.clear_staged_removals();
+        assert_eq!(counts(&service), (Some(0), Some(0)));
+    }
+
+    #[test]
+    fn a_running_job_keeps_the_staged_list() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = checked(directory.path());
+        service.stage_device_removals().unwrap();
+        let (_sender, receiver) = sync_channel::<Result<Outcome, UiError>>(1);
+        service.pending = Some(receiver);
+        service.unstage_device_removal("Old/a.mp3");
+        service.clear_staged_removals();
+        assert!(service.stage_device_removals().is_err());
+        assert_eq!(counts(&service), (Some(2), Some(2)));
+        assert!(service.status.error.is_some(), "the person learns why nothing changed");
+    }
+
+    #[test]
+    fn a_landed_sync_or_another_profile_drops_the_snapshot_and_the_staged_list_and_a_failed_sync_keeps_them() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = checked(directory.path());
+        service.stage_device_removals().unwrap();
+        finish(&mut service, Err(failure("The player is not responding.", "")));
+        assert_eq!(counts(&service), (Some(2), Some(2)), "a failed sync loses nothing the person chose");
+        finish(&mut service, Ok(Outcome::Applied));
+        assert_eq!(counts(&service), (Some(0), None));
+        let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Card".into(),
+            root: Root::Mtp { folder: "Chilpa".into() }, picks: vec![], remove_unselected: false, revision: 0 };
+        for change in ["added", "selected"] {
+            let mut service = checked(directory.path());
+            service.stage_device_removals().unwrap();
+            if change == "added" {
+                finish(&mut service, Ok(Outcome::Added(profile.clone())));
+            } else {
+                service.catalog.profiles.push(profile.clone());
+                service.select_profile(&profile.id).unwrap();
+            }
+            assert_eq!(counts(&service), (Some(0), None), "{change}");
+        }
+    }
+
+    #[test]
+    fn leaving_the_view_during_a_read_cancels_it_and_drops_the_review_it_would_restore() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        service.view_loaded = true;
+        let mut previous = service.status.clone();
+        (previous.phase, previous.plan) = ("review".into(), "token".into());
+        service.device_previous = Some(previous);
+        (service.status.phase, service.status.busy) = ("reading".into(), true);
+        let (sender, receiver) = sync_channel(1);
+        service.pending = Some(receiver);
+        service.release_view();
+        assert!(service.cancel.check().is_err());
+        sender.send(Ok(Outcome::Inventory(Err(failure("Device sync was cancelled.", ""))))).unwrap();
+        service.poll();
+        assert_eq!((service.status.phase.as_str(), service.status.plan.as_str(), service.status.busy), ("idle", "", false));
+        assert!(service.device_error.is_none() && service.inventory.is_none(), "a read that ends after the view left leaves nothing behind");
+    }
+
+    #[test]
+    fn a_cancelled_read_says_so() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        service.view_loaded = true;
+        service.device_previous = Some(service.status.clone());
+        service.cancel.cancel();
+        finish(&mut service, Ok(Outcome::Inventory(Err(failure("Device sync was cancelled.", "")))));
+        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        assert_eq!(device["error"]["message"], "Reading the player was cancelled.");
+        assert_eq!((device["loaded"].as_bool(), device["loading"].as_bool()), (Some(false), Some(false)));
+    }
+
+    #[test]
+    fn staging_past_the_limit_stages_nothing() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = checked(directory.path());
+        service.staged = (1..chilpa_sync::MAX_ASSETS).map(|index| Staged { removal: chilpa_sync::Removal {
+            path: chilpa_sync::RelativePath::new(format!("Kept/{index}.mp3")).unwrap(), storage: false, size: 1, from_chilpa: false },
+            title: String::new(), class: Class::Foreign, instance: String::new() }).collect();
+        assert!(service.stage_device_removals().is_err());
+        assert_eq!(service.staged.len(), chilpa_sync::MAX_ASSETS - 1);
+    }
+
+    #[test]
+    fn a_profile_draws_as_how_chilpa_reaches_it() {
+        let (player, folder) = (Root::Mtp { folder: "Chilpa".into() }, Root::Mounted { path: "/media/card/Chilpa".into() });
+        assert_eq!([device_kind("1-2/65537", &folder), device_kind("volume:card", &player), device_kind("mounted", &folder),
+            device_kind("", &player), device_kind("", &folder)], ["player", "card", "folder", "player", "folder"]);
+    }
+}

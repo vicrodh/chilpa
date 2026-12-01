@@ -1246,3 +1246,5 @@ winshell
 sendable
 # tempfile::NamedTempFile::persist_noclobber.
 noclobber
+# Taking a removal chosen in Device back out of Changes (unstage_device_removal).
+unstage

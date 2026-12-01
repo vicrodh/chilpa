@@ -103,3 +103,42 @@ fn a_second_computer_syncing_the_same_music_copies_only_its_playlist() {
         assert_eq!(flac_files(card.path()), 2);
     });
 }
+
+#[test]
+fn files_chosen_in_device_are_removed_only_with_their_own_approval() {
+    isolated("files_chosen_in_device_are_removed_only_with_their_own_approval", || {
+        let card = tempfile::tempdir().unwrap();
+        std::fs::write(card.path().join("unmanaged.flac"), b"foreign file").unwrap();
+        let desk = Computer::new([b"first audio", b"second audio"]);
+        let mut service = desk.service(card.path());
+        let token = preview(&mut service);
+        service.apply(&token, false).unwrap();
+        wait(&mut service);
+        service.read_device().unwrap();
+        wait(&mut service);
+        service.device_view("songs").unwrap();
+        service.device_origin("foreign").unwrap();
+        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        assert_eq!(device["kind"], "folder");
+        assert!(device["space"]["this"].as_u64().unwrap() > 0);
+        let rows = device["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0]["title"].as_str(), rows[0]["origin"].as_str()), (Some("unmanaged"), Some("foreign")));
+        service.device_origin("this").unwrap();
+        let mine: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        assert!(service.device_toggle(mine["rows"][0]["id"].as_str().unwrap()).is_err());
+        service.device_origin("foreign").unwrap();
+        service.device_toggle(rows[0]["id"].as_str().unwrap()).unwrap();
+        service.stage_device_removals().unwrap();
+        let token = preview(&mut service);
+        assert_eq!((service.status().removals_foreign, service.status().removals_managed), (1, 0));
+        assert!(service.change_page(0, 200).iter().any(|row| row.approval == "foreign" && row.reason == "staged"));
+        assert!(service.apply_with_approvals(&token, true, true, false, false).is_err());
+        assert!(card.path().join("unmanaged.flac").exists());
+        service.apply_with_approvals(&token, true, true, true, false).unwrap();
+        wait(&mut service);
+        assert!(!card.path().join("unmanaged.flac").exists());
+        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        assert_eq!((device["staged_count"].as_u64(), device["loaded"].as_bool()), (Some(0), Some(false)), "a sync drops the old snapshot and the chosen removals");
+    });
+}

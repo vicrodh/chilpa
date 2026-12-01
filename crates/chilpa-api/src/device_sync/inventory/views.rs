@@ -107,6 +107,12 @@ impl Inventory {
         }).collect()
     }
     pub(crate) fn clear_checked(&mut self) { self.checked.clear(); }
+    /// Unchecks the files a removal path names, so a removal taken back from Changes does not
+    /// return the next time the checks are staged.
+    pub(crate) fn uncheck(&mut self, path: &str) {
+        let items = &self.items;
+        self.checked.retain(|index| items[*index].path.as_str() != path);
+    }
     fn entry(&self, id: &str) -> Option<Entry> {
         let number = |prefix: &str| id.strip_prefix(prefix).and_then(|n| n.parse::<usize>().ok());
         if let Some(index) = number("file:").filter(|i| *i < self.items.len()) { return Some(Entry::File(index)); }

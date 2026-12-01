@@ -10,6 +10,7 @@ use super::{
 use chilpa_sync::Cancellation;
 mod browsing;
 mod connections;
+pub(super) mod device;
 mod summary;
 use serde::Serialize;
 use std::{
@@ -71,6 +72,7 @@ enum Outcome {
     Connections(Vec<Destination>, Option<UiError>, Status),
     Reopened(Vec<OptionRow>, library::Labels, Vec<Destination>, Option<UiError>, Status),
     Browsed(Result<Browser, UiError>),
+    Inventory(Result<crate::device_sync::inventory::Inventory, UiError>),
     PlaylistRead(Option<UiError>),
     Saved(Profile),
     Selected(OptionRow),
@@ -104,6 +106,10 @@ pub struct Service {
     browser_error: Option<UiError>,
     reading_playlist: bool,
     playlist_result: Arc<Mutex<Option<Browser>>>,
+    inventory: Option<crate::device_sync::inventory::Inventory>,
+    device_previous: Option<Status>,
+    device_error: Option<UiError>,
+    staged: Vec<device::Staged>,
 }
 impl Default for Service {
     fn default() -> Self {
@@ -152,6 +158,10 @@ impl Service {
             browser_error: None,
             reading_playlist: false,
             playlist_result: Arc::new(Mutex::new(None)),
+            inventory: None,
+            device_previous: None,
+            device_error: None,
+            staged: Vec::new(),
         }
     }
     pub fn status(&self) -> &Status {
@@ -345,6 +355,7 @@ impl Service {
         }
         self.store.remember_profile(id)?;
         self.invalidate();
+        self.forget_device();
         self.status.profile = id.into();
         self.align_options();
         self.revision += 1;
@@ -541,7 +552,7 @@ impl Service {
         let picks = self.selected();
         let remove = self.status.remove_unselected;
         self.invalidate();
-        let removals = Vec::new();
+        let removals = self.staged_removals();
         let phase = if picks.iter().any(|pick| matches!(pick, Pick::Episode { .. })) { "downloading" } else { "preparing" };
         let result = self.review_result.clone();
         let progress = self.review_progress.clone();
@@ -599,15 +610,17 @@ impl Service {
     pub fn release_view(&mut self) {
         *self.review_result.lock().unwrap_or_else(|e| e.into_inner()) = (false, None);
         self.close_browser();
+        self.release_device();
         self.labels = library::Labels::new();
         self.rows = Vec::new();
         self.options = Vec::new();
         self.available_options = Vec::new();
         self.view_loaded = false;
-        if self.pending.is_none() || self.reading_playlist {
+        // A read the view started is cancelled with it, so the review it would restore goes too.
+        if self.pending.is_none() || self.reading_playlist || self.device_previous.is_some() {
             self.ready = None;
             self.status.plan.clear();
-            if let Some(previous) = &mut self.browse_previous {
+            for previous in [&mut self.browse_previous, &mut self.device_previous].into_iter().flatten() {
                 previous.plan.clear();
                 if previous.phase == "review" { previous.phase = "idle".into(); }
             }
@@ -708,6 +721,7 @@ impl Service {
         };
         if let Some(outcome) = outcome {
             let mut catalog_changed = true;
+            let profile = self.status.profile.clone();
             self.pending = None;
             self.status.busy = false;
             self.status.error = None;
@@ -845,6 +859,7 @@ impl Service {
                         _ => (),
                     }
                 }
+                Ok(Outcome::Inventory(result)) => self.finish_reading(result),
                 Ok(Outcome::Prepared(profile)) => {
                     self.drafts.clear(&profile.id);
                     self.replace_profile(profile);
@@ -896,10 +911,12 @@ impl Service {
                     self.status.completed = self.status.total;
                     self.status.phase = "done".into();
                     self.status.plan.clear();
+                    self.forget_device();
                 }
                 Err(error) => {
                     self.reading_playlist = false;
                     self.browse_previous = None;
+                    self.device_previous = None;
                     self.playlist_result.lock().unwrap_or_else(|e| e.into_inner()).take();
                     self.status.plan.clear();
                     self.status.phase = if self.cancel.check().is_err() {
@@ -911,6 +928,9 @@ impl Service {
                     self.status.error = Some(error);
                 }
             }
+            // Forgetting the selected profile, adding one or a reload that loses it selects
+            // another storage; what was read and staged belongs to the old one.
+            if self.status.profile != profile { self.forget_device(); }
             if catalog_changed { self.revision += 1; }
             changed = true;
         }

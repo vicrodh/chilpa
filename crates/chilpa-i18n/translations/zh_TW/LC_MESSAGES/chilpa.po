@@ -1736,6 +1736,9 @@ msgstr "請至少選擇兩個不同的佇列。"
 msgid "Choose at most 1024 files for one metadata lookup."
 msgstr ""
 
+msgid "Choose at most 50,000 files to remove at once."
+msgstr ""
+
 msgid "Choose at most 512 playlists or queries for one storage."
 msgstr "單一儲存空間最多可選擇 512 個播放清單或查詢。"
 
@@ -2137,6 +2140,9 @@ msgstr "一次最多連線八台 USB 播放器。"
 
 msgid "Connect on {}"
 msgstr "於 {} 連線"
+
+msgid "Connect the storage paired with this profile."
+msgstr ""
 
 msgid "Connect {}"
 msgstr "連線 {}"
@@ -6881,7 +6887,13 @@ msgstr ""
 msgid "Reading the media server's description and its folders…"
 msgstr "正在讀取媒體伺服器的描述與其資料夾…"
 
+msgid "Reading the player was cancelled."
+msgstr ""
+
 msgid "Reading the player's list of synced files"
+msgstr ""
+
+msgid "Reading the player…"
 msgstr ""
 
 msgid "Reading the selected tracks timed out. Please try again."

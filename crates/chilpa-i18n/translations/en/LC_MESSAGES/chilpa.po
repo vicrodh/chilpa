@@ -1730,6 +1730,9 @@ msgstr ""
 msgid "Choose at most 1024 files for one metadata lookup."
 msgstr ""
 
+msgid "Choose at most 50,000 files to remove at once."
+msgstr ""
+
 msgid "Choose at most 512 playlists or queries for one storage."
 msgstr "Choose at most 512 playlists or queries for one storage."
 
@@ -2130,6 +2133,9 @@ msgid "Connect at most eight USB players at a time."
 msgstr "Connect at most eight USB players at a time."
 
 msgid "Connect on {}"
+msgstr ""
+
+msgid "Connect the storage paired with this profile."
 msgstr ""
 
 msgid "Connect {}"
@@ -6881,7 +6887,13 @@ msgstr ""
 msgid "Reading the media server's description and its folders…"
 msgstr ""
 
+msgid "Reading the player was cancelled."
+msgstr ""
+
 msgid "Reading the player's list of synced files"
+msgstr ""
+
+msgid "Reading the player…"
 msgstr ""
 
 msgid "Reading the selected tracks timed out. Please try again."

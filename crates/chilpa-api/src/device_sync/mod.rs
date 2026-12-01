@@ -3,8 +3,6 @@ mod catalog;
 mod drafts;
 mod episodes;
 mod instance;
-// The Device view reads the inventory once it is wired to the service.
-#[allow(dead_code, unused_imports)]
 mod inventory;
 pub use episodes::Episode;
 mod selection;
@@ -125,7 +123,6 @@ pub(crate) fn origin_label(origin: &str, name: &str) -> String {
     }
 }
 /// The tag a tile wears: none for this computer's music.
-#[allow(dead_code)] // Kept beside origin_label so both change together; no tile shows it yet.
 pub(crate) fn origin_tag(origin: &str) -> String {
     match origin {
         "other" => chilpa_i18n::t("From other Chilpa instance"),

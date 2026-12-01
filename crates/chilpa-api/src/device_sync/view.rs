@@ -33,11 +33,14 @@ impl Service {
         let profiles: Vec<_> = self
             .profiles()
             .iter()
-            .map(|p| json!({"id":p.id,"name":p.name,"connected":self.destinations().iter().any(|d|d.profiles.contains(&p.id))}))
+            .map(|p| json!({"id":p.id,"name":p.name,"connected":self.destinations().iter().any(|d|d.profiles.contains(&p.id)),
+                "kind":match &p.root { Root::Mounted { .. } => "folder", Root::Mtp { .. } => self.destinations().iter().find(|d| d.profiles.contains(&p.id))
+                    .map_or("player", |d| super::service::device::destination_kind(&d.id)) }}))
             .collect();
         let destinations: Vec<_> = self.destinations().iter().map(|d| json!({
             "id":d.id,"name":format!("{} · {}",d.name,d.storage),
-            "detail":if d.available.is_empty(){String::new()}else{i18n::t_args("{} available of {}", &[&d.available,&d.capacity])},"writable":d.writable
+            "detail":if d.available.is_empty(){String::new()}else{i18n::t_args("{} available of {}", &[&d.available,&d.capacity])},"writable":d.writable,
+            "kind":super::service::device::destination_kind(&d.id)
         })).collect();
         let folder = profile
             .map(|p| match &p.root {
@@ -63,6 +66,7 @@ impl Service {
             "storage_notice":Some(self.storage_notice()).filter(|notice| !notice.is_empty() || self.selected_storage_matches())
                 .unwrap_or_else(crate::sandbox::removable_media_notice),
             "removable_notice":crate::sandbox::removable_media_notice(),
+            "device_kind":self.device_kind(),
             "change_count":self.change_count(),"page_count":self.change_count().div_ceil(200).max(1)}).to_string()
     }
     pub fn status_json(&self) -> String {
@@ -77,6 +81,7 @@ impl Service {
             "saving" => i18n::mark("Saving selection…"),
             "selecting" => i18n::mark("Reading Library selection…"),
             "browsing" => i18n::mark("Loading music…"),
+            "reading" => i18n::mark("Reading the player…"),
             "downloading" => i18n::mark("Downloading episodes…"),
             "preparing" => i18n::mark("Reviewing changes…"),
             "transferring" if status.verifying => i18n::mark("Verifying copied files…"),

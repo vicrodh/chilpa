@@ -1728,6 +1728,9 @@ msgstr "異なるキューを2つ以上選択してください。"
 msgid "Choose at most 1024 files for one metadata lookup."
 msgstr ""
 
+msgid "Choose at most 50,000 files to remove at once."
+msgstr ""
+
 msgid "Choose at most 512 playlists or queries for one storage."
 msgstr ""
 
@@ -2129,6 +2132,9 @@ msgstr ""
 
 msgid "Connect on {}"
 msgstr "{}で接続"
+
+msgid "Connect the storage paired with this profile."
+msgstr ""
 
 msgid "Connect {}"
 msgstr "{}に接続"
@@ -6873,7 +6879,13 @@ msgstr "ライブラリを読み込んでいます…"
 msgid "Reading the media server's description and its folders…"
 msgstr "メディアサーバーの説明とフォルダを読み込んでいます…"
 
+msgid "Reading the player was cancelled."
+msgstr ""
+
 msgid "Reading the player's list of synced files"
+msgstr ""
+
+msgid "Reading the player…"
 msgstr ""
 
 msgid "Reading the selected tracks timed out. Please try again."
