@@ -418,7 +418,10 @@ fn a_cover_another_computer_placed_is_claimed_not_copied_again() {
     let (_, covers) = card_cover(&desk);
     let first = desk.plan_with(card.path(), &[desk.input("one", b"audio one")], &covers, false);
     desk.sync(card.path(), &first, ALL).unwrap();
-    let (_, theirs) = card_cover(&mini);
+    // Art of another size: only the claims rule keeps the mini from replacing the desk's cover.
+    let art = mini.sources.path().join("art.jpg");
+    std::fs::write(&art, [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]).unwrap();
+    let theirs = [Cover { artist: "Artist".into(), album: "Album".into(), source: art }];
     let second = mini.plan_with(card.path(), &[mini.input("one", b"audio one")], &theirs, false);
     assert_eq!((copies(&second), cover_copies(&second), second.kept_covers()), (0, 0, 0));
     assert_eq!(second.adopted(), 2, "the track and the cover are claimed");

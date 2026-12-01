@@ -135,12 +135,13 @@ impl Service {
         if let Some(inventory) = &mut self.inventory { inventory.clear_unstaged(&staged); }
         self.revision += 1;
     }
-    /// Takes a removal back from Changes and unchecks its file. A running job keeps its list.
-    pub fn unstage_device_removal(&mut self, path: &str) {
+    /// Takes a removal back from Changes and unchecks its file, named by its scope (`storage` for
+    /// a path from the storage root) and path. A running job keeps its list.
+    pub fn unstage_device_removal(&mut self, path: &str, storage: bool) {
         if let Err(error) = self.idle() { self.show_error(error); return; }
         let before = self.staged.len();
-        self.staged.retain(|staged| staged.removal.path.as_str() != path);
-        if let Some(inventory) = &mut self.inventory { inventory.uncheck(path); }
+        self.staged.retain(|staged| (staged.removal.storage, staged.removal.path.as_str()) != (storage, path));
+        if let Some(inventory) = &mut self.inventory { inventory.uncheck(storage, path); }
         if self.staged.len() != before { self.invalidate(); }
         self.revision += 1;
     }
@@ -234,7 +235,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let mut service = checked(directory.path());
         service.stage_device_removals().unwrap();
-        service.unstage_device_removal("Old/b.mp3");
+        service.unstage_device_removal("Old/b.mp3", false);
         service.inventory.as_mut().unwrap().toggle("folder:Old").unwrap();
         let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
         assert_eq!((device["staged_count"].as_u64(), device["unstaged_count"].as_u64()), (Some(1), Some(1)));
@@ -251,11 +252,30 @@ mod tests {
         service.stage_device_removals().unwrap();
         service.stage_device_removals().unwrap();
         assert_eq!(counts(&service), (Some(2), Some(2)), "staging twice lists each file once and keeps the checks");
-        service.unstage_device_removal("Old/a.mp3");
+        service.unstage_device_removal("Old/a.mp3", false);
         service.stage_device_removals().unwrap();
         assert_eq!(counts(&service), (Some(1), Some(1)), "a removal taken back does not return with the next staging");
         service.clear_staged_removals();
         assert_eq!(counts(&service), (Some(0), Some(0)));
+    }
+
+    #[test]
+    fn taking_back_a_removal_leaves_the_same_path_in_the_other_scope_staged() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        service.view_loaded = true;
+        let inside = Item { full: "Chilpa/Podcasts/a.mp3".into(), ..item("Podcasts/a.mp3") };
+        let outside = Item { storage: true, ..item("Podcasts/a.mp3") };
+        let mut inventory = Inventory::new(Snapshot { items: vec![inside, outside], space: Space::default(), covers: BTreeMap::new() }, "card");
+        inventory.toggle("file:0").unwrap();
+        inventory.toggle("file:1").unwrap();
+        service.inventory = Some(inventory);
+        service.stage_device_removals().unwrap();
+        assert_eq!(counts(&service), (Some(2), Some(2)));
+        service.unstage_device_removal("Podcasts/a.mp3", false);
+        assert_eq!(counts(&service), (Some(1), Some(1)), "the file outside the sync folder stays staged and checked");
+        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        assert_eq!(device["staged"][0]["storage"], true);
     }
 
     #[test]
@@ -265,7 +285,7 @@ mod tests {
         service.stage_device_removals().unwrap();
         let (_sender, receiver) = sync_channel::<Result<Outcome, UiError>>(1);
         service.pending = Some(receiver);
-        service.unstage_device_removal("Old/a.mp3");
+        service.unstage_device_removal("Old/a.mp3", false);
         service.clear_staged_removals();
         assert!(service.stage_device_removals().is_err());
         assert_eq!(counts(&service), (Some(2), Some(2)));

@@ -135,11 +135,11 @@ impl Inventory {
         entries.iter().filter(|entry| matches!(entry, Entry::Album(album)
             if self.covers.get(&self.albums[*album].folder).is_some_and(|(cover, _)| *cover == "none"))).count()
     }
-    /// Unchecks the files a removal path names, so a removal taken back from Changes does not
-    /// return the next time the checks are staged.
-    pub(crate) fn uncheck(&mut self, path: &str) {
+    /// Unchecks the file a removal names by scope and path, so a removal taken back from Changes
+    /// does not return the next time the checks are staged.
+    pub(crate) fn uncheck(&mut self, storage: bool, path: &str) {
         let items = &self.items;
-        self.checked.retain(|index| items[*index].path.as_str() != path);
+        self.checked.retain(|index| (items[*index].storage, items[*index].path.as_str()) != (storage, path));
     }
     /// Unchecks the files a sync already removed, matched by scope and path.
     pub(crate) fn uncheck_removed(&mut self, removed: &BTreeSet<(bool, &chilpa_sync::RelativePath)>) {

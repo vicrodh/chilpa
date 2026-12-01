@@ -66,7 +66,7 @@ QtObject {
     function deviceToggle(id) { lastAction = ["deviceToggle",id] }
     function clearDeviceChecks() { lastAction = ["clearDeviceChecks"] }
     function stageDeviceRemovals() { lastAction = ["stageDeviceRemovals"] }
-    function unstageDeviceRemoval(path) { lastAction = ["unstageDeviceRemoval",path] }
+    function unstageDeviceRemoval(path, storage) { lastAction = ["unstageDeviceRemoval",path,storage] }
     function clearStagedRemovals() { lastAction = ["clearStagedRemovals"] }
     function setDevicePicture(source) { lastAction = ["setDevicePicture",source] }
     function clearDevicePicture() { lastAction = ["clearDevicePicture"] }

@@ -98,7 +98,7 @@ pub mod qobject {
         #[qinvokable]
         fn stage_device_removals(self: Pin<&mut DeviceSync>);
         #[qinvokable]
-        fn unstage_device_removal(self: Pin<&mut DeviceSync>, path: &QString);
+        fn unstage_device_removal(self: Pin<&mut DeviceSync>, path: &QString, storage: bool);
         #[qinvokable]
         fn clear_staged_removals(self: Pin<&mut DeviceSync>);
         #[qinvokable]
@@ -427,8 +427,8 @@ impl qobject::DeviceSync {
     pub fn stage_device_removals(self: Pin<&mut Self>) {
         self.run(Service::stage_device_removals);
     }
-    pub fn unstage_device_removal(mut self: Pin<&mut Self>, path: &QString) {
-        self.as_mut().rust_mut().service.unstage_device_removal(&path.to_string());
+    pub fn unstage_device_removal(mut self: Pin<&mut Self>, path: &QString, storage: bool) {
+        self.as_mut().rust_mut().service.unstage_device_removal(&path.to_string(), storage);
         self.publish(false);
     }
     pub fn clear_staged_removals(mut self: Pin<&mut Self>) {
