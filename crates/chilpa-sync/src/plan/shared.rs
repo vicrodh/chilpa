@@ -90,7 +90,6 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     if request.inputs.len() + request.playlists.len() + request.covers.len() + request.removals.len() > MAX_ASSETS {
         return Err(invalid("too many selected sync assets"));
     }
-    if !request.covers.is_empty() { return Err(invalid("album covers are planned once the library provides them")); }
     let Registered { registry: base, walk, .. } = registered;
     let present = walk.files;
     let known = state.files()?;
@@ -168,7 +167,32 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         desired.insert(path, (Managed { fingerprint:Some(digest), source_stamp:None, kind:AssetKind::Playlist, key:playlist.id.clone(),
             title:playlist.name.clone(), artist:String::new(), album:String::new() }, Source::Bytes(bytes)));
     }
-    let kept_covers = 0;
+    let mut kept_covers = 0;
+    // Folders that hold a cover or folder picture, whoever placed it.
+    let pictured: BTreeSet<RelativePath> = if request.covers.is_empty() { BTreeSet::new() } else {
+        present.keys().filter(|other| registry::folder_picture(other.filename())).filter_map(RelativePath::parent).collect() };
+    for (index, cover) in request.covers.iter().enumerate() {
+        progress(ReviewProgress { stage:"covers", completed:index, total:request.covers.len(), current_path:cover.album.clone(), selected_bytes:selected });
+        cancel.check()?;
+        let folders: BTreeSet<RelativePath> = request.inputs.iter().filter(|input| input.artist == cover.artist && input.album == cover.album)
+            .filter_map(|input| tracks.get(input.id.as_str()).and_then(RelativePath::parent)).collect();
+        for folder in folders {
+            let path = RelativePath::new(format!("{folder}/cover.jpg"))?;
+            if desired.contains_key(&path) { continue; }
+            let stored = base.files.get(&path);
+            // A picture Chilpa did not place stays as it is, and so does the folder around it.
+            if stored.is_none() && pictured.contains(&folder) { kept_covers += 1; continue; }
+            let source = cover.source.canonicalize()?;
+            let stamp = crate::source::Stamp::read(&source)?;
+            metadata = metadata.saturating_add(path.as_str().len() + cover.artist.len() + cover.album.len() + 512);
+            if metadata > MAX_METADATA_BYTES { return Err(invalid("sync selection exceeds its metadata budget")); }
+            // Another computer's cover, or one of the same size, stays as it is: this one only claims it.
+            let fingerprint = stored.filter(|record| record.claims.iter().any(|claim| claim != me) || record.size == stamp.size)
+                .map(|record| Fingerprint { size:record.size, sha256:record.sha256.clone() });
+            desired.insert(path, (Managed { fingerprint, source_stamp:Some(stamp.clone()), kind:AssetKind::Cover, key:format!("cover:{folder}"),
+                title:cover.album.clone(), artist:cover.artist.clone(), album:cover.album.clone() }, Source::CheckedFile { path:source, stamp }));
+        }
+    }
     let now = registry::now();
     let mut next = base.clone();
     let mut draft = Draft { operations:Vec::new(), actions:Vec::new(), removals:Removals::default() };

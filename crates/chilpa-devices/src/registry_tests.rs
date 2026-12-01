@@ -21,6 +21,10 @@ impl Computer {
         let request = Request { instance: &self.instance, inputs, playlists, covers: &[], removals, remove_unselected: remove };
         review(&self.state, &mut Mounted::open(card).unwrap(), &request, &Cancellation::default(), &mut |_| ()).unwrap()
     }
+    fn plan_with(&self, card: &Path, inputs: &[Input], covers: &[Cover], remove: bool) -> Plan {
+        let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], remove_unselected: remove };
+        review(&self.state, &mut Mounted::open(card).unwrap(), &request, &Cancellation::default(), &mut |_| ()).unwrap()
+    }
     fn sync(&mut self, card: &Path, plan: &Plan, approvals: Approvals) -> Result<()> {
         synchronize_with_approvals(&mut self.state, &mut Mounted::open(card).unwrap(), plan, plan.id(), approvals, false, &Cancellation::default(), &mut |_| ())
     }
@@ -311,4 +315,61 @@ fn a_file_chosen_at_the_top_of_the_sync_folder_is_removed_by_an_approved_sync() 
     synchronize_with_approvals(&mut desk.state, &mut open(), &plan, plan.id(), ALL, false, &Cancellation::default(), &mut |_| ()).unwrap();
     assert!(!root.join("notes.txt").exists());
     assert!(std::fs::read_dir(&root).unwrap().all(|entry| !entry.unwrap().file_name().to_string_lossy().starts_with(".chilpa-sync-")), "no stage or backup is left behind");
+}
+
+fn cover_copies(plan: &Plan) -> usize {
+    plan.actions().iter().filter(|action| matches!(action, Action::Copy { info, .. } if info.kind == AssetKind::Cover)).count()
+}
+
+#[test]
+fn an_album_without_embedded_art_gets_one_cover_that_leaves_with_its_music() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let one = desk.input("one", b"audio one");
+    let mut two = desk.input("two", b"audio two!");
+    two.track_number = 2;
+    let art = desk.sources.path().join("art.jpg");
+    std::fs::write(&art, [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]).unwrap();
+    let covers = [Cover { artist: "Artist".into(), album: "Album".into(), source: art.clone() }];
+    let plan = desk.plan_with(card.path(), &[one.clone(), two.clone()], &covers, false);
+    assert_eq!(cover_copies(&plan), 1);
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    assert_eq!(std::fs::read(card.path().join("Music/Artist/Album/cover.jpg")).unwrap(), std::fs::read(&art).unwrap());
+    assert!(desk.plan_with(card.path(), &[one, two], &covers, false).actions().is_empty());
+    let gone = desk.plan_with(card.path(), &[], &[], true);
+    assert_eq!(gone.deletion_count(), 3);
+    desk.sync(card.path(), &gone, ALL).unwrap();
+    assert!(!card.path().join("Music/Artist/Album/cover.jpg").exists());
+}
+
+#[test]
+fn a_cover_picture_already_in_the_folder_is_left_alone() {
+    let card = tempfile::tempdir().unwrap();
+    let desk = Computer::new(card.path(), 'a', "desk");
+    std::fs::create_dir_all(card.path().join("Music/Artist/Album")).unwrap();
+    std::fs::write(card.path().join("Music/Artist/Album/Folder.JPG"), b"mine").unwrap();
+    let art = desk.sources.path().join("art.jpg");
+    std::fs::write(&art, [0xFF, 0xD8, 0xFF, 0xE0]).unwrap();
+    let covers = [Cover { artist: "Artist".into(), album: "Album".into(), source: art }];
+    let plan = desk.plan_with(card.path(), &[desk.input("one", b"audio")], &covers, false);
+    assert_eq!((plan.kept_covers(), cover_copies(&plan)), (1, 0));
+}
+
+#[test]
+fn a_hand_placed_cover_jpg_is_never_replaced_or_removed() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let folder = card.path().join("Music/Artist/Album");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("cover.jpg"), b"mine").unwrap();
+    let art = desk.sources.path().join("art.jpg");
+    std::fs::write(&art, [0xFF, 0xD8, 0xFF, 0xE0, 9]).unwrap();
+    let covers = [Cover { artist: "Artist".into(), album: "Album".into(), source: art }];
+    let one = desk.input("one", b"audio");
+    let plan = desk.plan_with(card.path(), &[one.clone()], &covers, false);
+    assert_eq!((plan.kept_covers(), cover_copies(&plan)), (1, 0));
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    let gone = desk.plan_with(card.path(), &[], &[], true);
+    desk.sync(card.path(), &gone, ALL).unwrap();
+    assert_eq!(std::fs::read(folder.join("cover.jpg")).unwrap(), b"mine");
 }
