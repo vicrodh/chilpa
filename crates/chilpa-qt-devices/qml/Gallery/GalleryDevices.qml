@@ -33,6 +33,7 @@ Item {
         DeviceItemRow { width: parent.width; narrow: true; entry: gallery.rows[0] }
         DeviceViewBar { width: parent.width; tabs: [{value:"albums",text:"Albums"},{value:"songs",text:"Songs"}]; tab: "albums"; filters: [{value:"all",text:"All"},{value:"foreign",text:"Not from Chilpa"}]; filter: "all"; placeholder: "Search the player…"; reloadTip: "Read the player again" }
         DeviceViewBar { width: parent.width; narrow: true; tabs: [{value:"albums",text:"Albums"},{value:"songs",text:"Songs"}]; tab: "songs"; filters: [{value:"all",text:"All"},{value:"foreign",text:"Not from Chilpa"}]; filter: "foreign"; placeholder: "Search the player…" }
+        Row { spacing: Metrics.gap8; BarIconButton { tip: "Show as a grid"; glyph: Icons.layoutGrid; choice: true; checked: true } BarIconButton { tip: "Show as a list"; glyph: Icons.layoutList; choice: true } BarIconButton { tip: "Read the player again"; glyph: Icons.refresh } }
         DeviceConnectedNow { width: parent.width; rows: gallery.document.destinations; profiles: gallery.document.profiles; current: "demo" }
         DeviceHero { width: parent.width; document: gallery.document; status: ({profile:"demo",destination:"storage"}); device: gallery.device }
         DeviceHero { width: parent.width; narrow: true; document: gallery.document; status: ({profile:"demo",destination:""}); device: ({loaded:false,kind:"card"}) }

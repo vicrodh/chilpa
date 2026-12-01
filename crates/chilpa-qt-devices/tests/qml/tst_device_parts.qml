@@ -379,6 +379,74 @@ TestCase {
         bar.busy = true
         verify(!findChild(bar, "probeSearch").enabled)
     }
+    function test_layout_and_reload_take_the_keyboard_and_say_what_they_are() {
+        const bar = make(barComponent, { grid: false })
+        const grid = findChild(bar, "probeGrid"), list = findChild(bar, "probeList"), reload = findChild(bar, "probeReload"), search = findChild(bar, "probeSearch")
+        for (const button of [grid, list, reload]) {
+            verify(button.activeFocusOnTab, button.objectName + " is in the Tab order")
+            compare(button.Accessible.role, Accessible.Button)
+            verify(button.Accessible.name !== "", button.objectName + " has a name")
+        }
+        compare(grid.Accessible.name, "Show as a grid")
+        compare(reload.Accessible.name, "Read the player again")
+        verify(grid.Accessible.checkable && list.Accessible.checkable)
+        verify(!reload.Accessible.checkable)
+        verify(!grid.Accessible.checked)
+        verify(list.Accessible.checked)
+        bar.grid = true
+        verify(grid.Accessible.checked)
+        verify(!list.Accessible.checked)
+        const layout = spy(bar, "layoutAsked"), again = spy(bar, "reloadAsked")
+        grid.forceActiveFocus()
+        verify(grid.activeFocus)
+        keyClick(Qt.Key_Tab)
+        verify(list.activeFocus, "Tab goes from grid to list")
+        keyClick(Qt.Key_Space)
+        compare(layout.count, 1)
+        compare(layout.signalArguments[0][0], false)
+        keyClick(Qt.Key_Return)
+        compare(layout.count, 2)
+        bar.grid = false
+        grid.Accessible.toggleAction()
+        compare(layout.count, 3)
+        compare(layout.signalArguments[2][0], true)
+        keyClick(Qt.Key_Tab)
+        verify(search.editing, "Tab goes on to the search")
+        keyClick(Qt.Key_Tab)
+        verify(reload.activeFocus, "Tab reaches Reload")
+        keyClick(Qt.Key_Space)
+        compare(again.count, 1)
+        keyClick(Qt.Key_Enter)
+        compare(again.count, 2)
+        reload.Accessible.pressAction()
+        compare(again.count, 3)
+        bar.busy = true
+        verify(!grid.enabled && !list.enabled && !reload.enabled)
+    }
+    function test_the_search_has_an_accessible_name() {
+        const bar = make(barComponent)
+        compare(findChild(bar, "probeSearch").Accessible.name, "Search the player…")
+    }
+    function test_a_bar_narrower_than_its_filters_lets_the_origin_box_wrap() {
+        const bar = make(barComponent, { width: 1100, filters: [{value:"all",text:"All"},{value:"this",text:"From this Chilpa"},{value:"other",text:"From other Chilpa instance"},{value:"foreign",text:"Not from Chilpa"}], filter: "all" })
+        for (const width of [360, 420, 520, 640]) {
+            bar.width = width
+            wait(50) // a Flow lays out on the next polish
+            const origins = findChild(bar, "probeOrigin_all").parent.parent, box = origins.parent
+            verify(box.height >= origins.height, "the box is as tall as its wrapped tabs at " + width)
+            const at = box.mapToItem(bar, 0, 0)
+            verify(at.y + box.height <= bar.implicitHeight + 0.5, "the bar holds the box at " + width)
+            for (const other of [findChild(bar, "probeSearch"), findChild(bar, "probeGrid"), findChild(bar, "probeView_albums")]) {
+                const a = other.mapToItem(bar, 0, 0)
+                const sameLine = a.y < at.y + box.height && a.y + other.height > at.y
+                const overlapsX = a.x < at.x + box.width && a.x + other.width > at.x
+                verify(!(sameLine && overlapsX), other.objectName + " does not overlap the origin box at " + width)
+            }
+        }
+        bar.width = 360
+        tryVerify(() => findChild(bar, "probeOrigin_foreign").y > 0, 1000, "the origin words wrap in a bar narrower than them")
+        verify(findChild(bar, "probeOrigin_all").parent.parent.parent.height > Metrics.fieldHeight, "and the box grows past a field's height")
+    }
     function test_a_narrow_view_bar_asks_the_origin_in_a_menu() {
         const bar = make(barComponent, { width: 700, narrow: true })
         const filter = spy(bar, "filterAsked")

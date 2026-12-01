@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives" as Kit
 import "../Theme"
 
 // The line over a list: its views in capitals and, to the right, what to show
@@ -28,8 +29,8 @@ Item {
     signal reloadAsked()
     readonly property var chosenFilter: filters.find(option => option.value === filter) || ({ text: "" })
     readonly property real toolsNatural: (originBox.visible ? originBox.width + tools.spacing : 0) + (originButton.visible ? originButton.width + tools.spacing : 0)
-        + layout.width + tools.spacing + DeviceLayout.searchWidth + (reload.visible ? reload.width + tools.spacing : 0)
-    readonly property bool stacked: narrow || views.natural + toolsNatural + Metrics.gap20 > width
+        + layout.width + tools.spacing + DeviceLayout.searchWidth + (reload.visible ? reload.width + tools.spacing : 0) // derived: each tool's width plus the gap after it
+    readonly property bool stacked: narrow || views.natural + toolsNatural + Metrics.gap20 > width // derived: the views, the tools and a gap must fit in one line
     onQueryChanged: if (search.text !== query) search.text = query
     implicitHeight: stacked ? tools.y + tools.height : Math.max(views.height, tools.height)
 
@@ -53,7 +54,7 @@ Item {
             id: originBox
             visible: bar.filters.length > 0 && !bar.narrow
             width: Math.min(origins.natural, bar.width)
-            height: Metrics.fieldHeight
+            height: Math.max(Metrics.fieldHeight, origins.height) // derived: a wrapped line makes the box taller than a field
             SubTabs { id: origins; width: parent.width; anchors.verticalCenter: parent.verticalCenter; small: true; options: bar.filters; current: bar.filter; prefix: bar.prefix + "Origin"; enabled: !bar.busy; onActivated: value => bar.filterAsked(value) }
         }
         PillButton {
@@ -77,11 +78,12 @@ Item {
         Row {
             id: layout
             spacing: Metrics.gap2
-            IconButton { objectName: bar.prefix + "Grid"; glyph: Icons.layoutGrid; tip: I18n.tr("Show as a grid", I18n.rev); checked: bar.grid; onClicked: if (!bar.grid) bar.layoutAsked(true) }
-            IconButton { objectName: bar.prefix + "List"; glyph: Icons.layoutList; tip: I18n.tr("Show as a list", I18n.rev); checked: !bar.grid; onClicked: if (bar.grid) bar.layoutAsked(false) }
+            BarIconButton { objectName: bar.prefix + "Grid"; choice: true; enabled: !bar.busy; glyph: Icons.layoutGrid; tip: I18n.tr("Show as a grid", I18n.rev); checked: bar.grid; onClicked: if (!bar.grid) bar.layoutAsked(true) }
+            BarIconButton { objectName: bar.prefix + "List"; choice: true; enabled: !bar.busy; glyph: Icons.layoutList; tip: I18n.tr("Show as a list", I18n.rev); checked: !bar.grid; onClicked: if (bar.grid) bar.layoutAsked(false) }
         }
-        SearchField {
+        Kit.SearchField {
             id: search
+            Accessible.name: bar.placeholder
             objectName: bar.prefix + "Search"
             width: bar.narrow ? tools.width : DeviceLayout.searchWidth
             placeholder: bar.placeholder
@@ -89,6 +91,6 @@ Item {
             enabled: !bar.busy
             onTextChanged: if (text !== bar.query) bar.searchEdited(text)
         }
-        IconButton { id: reload; objectName: bar.prefix + "Reload"; visible: bar.reloadTip !== ""; glyph: Icons.refresh; tip: bar.reloadTip; enabled: !bar.busy; onClicked: bar.reloadAsked() }
+        BarIconButton { id: reload; objectName: bar.prefix + "Reload"; visible: bar.reloadTip !== ""; glyph: Icons.refresh; tip: bar.reloadTip; enabled: !bar.busy; onClicked: bar.reloadAsked() }
     }
 }
