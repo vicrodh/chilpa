@@ -314,3 +314,38 @@ fn the_whole_storage_is_listed_in_the_same_session_and_the_root_stays_scoped() {
     assert!(device.capacity_bytes().unwrap().is_some());
     assert!(device.stat(&song()).unwrap().is_some(), "the root scope returns after the storage walk");
 }
+
+/// Linux-written FAT32 can hold two names that differ only in accented-letter case. A lookup of an
+/// exact name resolves to its own entry, a walk lists both, and only a spelling with no exact
+/// entry and several case-blind matches is ambiguous.
+#[test]
+fn a_folder_with_case_twins_resolves_exact_names_and_lists_both() {
+    let fixture = Fixture::new(true);
+    let folder = fixture.directory.path().join("Sync/Music/Twins");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("Ñá Ö.flac"), b"lower").unwrap();
+    std::fs::write(folder.join("ÑÁ Ö.flac"), b"upper").unwrap();
+    std::fs::write(folder.join("Solo Ö.flac"), b"single").unwrap();
+    let at = |name: &str| RelativePath::new(format!("Music/Twins/{name}")).unwrap();
+    for review in [false, true] {
+        let mut device = fixture.open();
+        if review { device.begin_review(); }
+        assert_eq!(device.stat(&at("Ñá Ö.flac")).unwrap().unwrap().size, 5, "review={review}");
+        assert_eq!(device.stat(&at("ÑÁ Ö.flac")).unwrap().unwrap().size, 5, "review={review}");
+        let mut bytes = Vec::new();
+        device.read(&at("ÑÁ Ö.flac"), &mut bytes, &Cancellation::default()).unwrap();
+        assert_eq!(bytes, b"upper", "review={review}");
+        assert!(device.stat(&at("ñÁ Ö.flac")).is_err(), "a third spelling is ambiguous, review={review}");
+        assert_eq!(device.stat(&at("SOLO Ö.flac")).unwrap().unwrap().size, 6, "review={review}");
+        let mut names: Vec<String> = device.list(Some(&RelativePath::new("Music/Twins").unwrap())).unwrap()
+            .into_iter().map(|listed| listed.name).collect();
+        names.sort();
+        assert_eq!(names, ["Solo Ö.flac", "ÑÁ Ö.flac", "Ñá Ö.flac"], "review={review}");
+        if review { device.end_review(); }
+    }
+    let mut device = fixture.open();
+    device.begin_review();
+    let walked = chilpa_sync::walk(&mut device, &Cancellation::default()).unwrap();
+    device.end_review();
+    assert_eq!(walked.files.iter().filter(|(path, _)| path.as_str().starts_with("Music/Twins/")).count(), 3);
+}

@@ -15,7 +15,7 @@ const FOLDER_CACHE_LIMIT: usize = 256;
 // names, map keys and entry overhead. Execution always resolves fresh paths.
 #[derive(Default)]
 struct ReviewListings {
-    folders: BTreeMap<u64, BTreeMap<String, ObjectInfo>>,
+    folders: BTreeMap<u64, BTreeMap<String, Vec<ObjectInfo>>>,
     entries: usize, bytes: usize,
 }
 
@@ -215,7 +215,8 @@ impl Mtp {
         let operation = if parent.is_none() { "listing storage root" } else { "listing folder" };
         let mut listing = block_on(self.storage.list_objects_stream(parent)).map_err(|e| during(operation, protocol(e)))?;
         if listing.total() > MAX_ASSETS { return Err(invalid("MTP folder exceeds the sync listing budget")); }
-        let mut found = None;
+        let mut matches = Vec::new();
+        let mut kept = 0usize;
         let folded = fold_case(name);
         loop {
             self.cancel.check()?;
@@ -226,39 +227,48 @@ impl Mtp {
                 ListingItem::Skipped(skipped) => return Err(protocol(skipped.error)),
             };
             let key = fold_case(&info.filename);
-            if key == folded {
-                if found.is_some() || info.filename != name { return Err(conflict("ambiguous or case-colliding MTP path")); }
-                found = Some(info.clone());
-            }
+            if key == folded { matches.push(info.clone()); }
             if reviewing {
                 snapshot_bytes = snapshot_bytes.saturating_add(info.filename.capacity() + key.capacity()
                     + std::mem::size_of::<ObjectInfo>() + 128);
-                if snapshot.len() >= MAX_ASSETS || snapshot_bytes + 128 > MAX_METADATA_BYTES {
+                if kept >= MAX_ASSETS || snapshot_bytes + 128 > MAX_METADATA_BYTES {
                     return Err(invalid("MTP review listing exceeds its metadata budget"));
                 }
-                if snapshot.insert(key, info).is_some() { return Err(conflict("ambiguous or case-colliding MTP path")); }
+                kept += 1;
+                snapshot.entry(key).or_insert_with(Vec::new).push(info);
             }
         }
         if let Some(review) = self.review.borrow_mut().as_mut() {
-            if review.entries + snapshot.len() > MAX_ASSETS || review.bytes + snapshot_bytes + 128 > MAX_METADATA_BYTES {
+            if review.entries + kept > MAX_ASSETS || review.bytes + snapshot_bytes + 128 > MAX_METADATA_BYTES {
                 *review = ReviewListings::default();
             }
-            review.entries += snapshot.len();
+            review.entries += kept;
             review.bytes += snapshot_bytes + 128;
             review.folders.insert(parent_handle, snapshot);
         }
-        Ok(found)
+        Self::pick(matches.iter(), name)
     }
-    fn review_child(listing: &BTreeMap<String, ObjectInfo>, name: &str) -> Result<Option<ObjectInfo>> {
-        let found = listing.get(&fold_case(name));
-        if found.is_some_and(|info| info.filename != name) { return Err(conflict("ambiguous or case-colliding MTP path")); }
-        Ok(found.cloned())
+    /// The exact name wins whatever case twins the folder holds; with no exact entry, the single
+    /// case-blind match, and two or more of them are ambiguous.
+    fn pick<'a>(candidates: impl Iterator<Item = &'a ObjectInfo>, name: &str) -> Result<Option<ObjectInfo>> {
+        let mut folded: Option<&ObjectInfo> = None;
+        let mut shared = false;
+        for info in candidates {
+            if info.filename == name { return Ok(Some(info.clone())); }
+            shared |= folded.is_some();
+            folded = Some(info);
+        }
+        if shared { return Err(conflict("ambiguous or case-colliding MTP path")); }
+        Ok(folded.cloned())
+    }
+    fn review_child(listing: &BTreeMap<String, Vec<ObjectInfo>>, name: &str) -> Result<Option<ObjectInfo>> {
+        Self::pick(listing.get(&fold_case(name)).into_iter().flatten(), name)
     }
     /// Every object in one folder, bounded, from the review snapshot when one is open.
     fn children(&self, parent: ObjectHandle) -> Result<Vec<ObjectInfo>> {
         self.cancel.check()?;
         if let Some(listing) = self.review.borrow().as_ref().and_then(|review| review.folders.get(&parent.0)) {
-            return Ok(listing.values().cloned().collect());
+            return Ok(listing.values().flatten().cloned().collect());
         }
         #[cfg(test)] self.listing_calls.set(self.listing_calls.get() + 1);
         let reported = (parent != ObjectHandle::ROOT).then_some(parent);
@@ -281,20 +291,21 @@ impl Mtp {
         if self.review.borrow().is_some() { self.keep(parent.0, &items); }
         Ok(items)
     }
-    /// Adds one folder's listing to the review snapshot within its budgets. A folder whose names
-    /// collide without case is not kept: `child` lists it again and refuses the collision.
+    /// Adds one folder's listing to the review snapshot within its budgets. Names that differ only
+    /// in case are kept side by side.
     fn keep(&self, parent: u64, items: &[ObjectInfo]) {
         let (mut snapshot, mut bytes) = (BTreeMap::new(), 0usize);
         for info in items {
             let key = fold_case(&info.filename);
             bytes = bytes.saturating_add(info.filename.capacity() + key.capacity() + std::mem::size_of::<ObjectInfo>() + 128);
-            if snapshot.insert(key, info.clone()).is_some() || bytes + 128 > MAX_METADATA_BYTES { return; }
+            if bytes + 128 > MAX_METADATA_BYTES { return; }
+            snapshot.entry(key).or_insert_with(Vec::new).push(info.clone());
         }
         if let Some(review) = self.review.borrow_mut().as_mut() {
-            if review.entries + snapshot.len() > MAX_ASSETS || review.bytes + bytes + 128 > MAX_METADATA_BYTES {
+            if review.entries + items.len() > MAX_ASSETS || review.bytes + bytes + 128 > MAX_METADATA_BYTES {
                 *review = ReviewListings::default();
             }
-            review.entries += snapshot.len();
+            review.entries += items.len();
             review.bytes += bytes + 128;
             review.folders.insert(parent, snapshot);
         }
