@@ -225,6 +225,11 @@ pub fn process_table() -> &'static std::path::Path { std::path::Path::new("/proc
 /// This process's open descriptors, one entry per number.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn own_descriptors() -> &'static std::path::Path { std::path::Path::new("/proc/self/fd") }
+/// A USB device's character node, by bus number and address.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn usb_device_node(bus: u8, address: u8) -> PathBuf {
+    PathBuf::from(format!("/dev/bus/usb/{bus:03}/{address:03}"))
+}
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn block_device_node(device: &str) -> Option<PathBuf> {
     let (major, minor) = device.split_once(':')?;
@@ -668,5 +673,13 @@ mod tests {
     fn when_nothing_says_anything_it_is_light() {
         let root = desktop_files(&[]);
         assert!(!prefers_dark_from(None, &root));
+    }
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "android")))]
+mod usb_node_tests {
+    #[test]
+    fn a_usb_node_pads_its_bus_and_address() {
+        assert_eq!(super::usb_device_node(3, 25), std::path::Path::new("/dev/bus/usb/003/025"));
     }
 }
