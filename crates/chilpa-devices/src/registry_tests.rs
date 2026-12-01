@@ -373,3 +373,69 @@ fn a_hand_placed_cover_jpg_is_never_replaced_or_removed() {
     desk.sync(card.path(), &gone, ALL).unwrap();
     assert_eq!(std::fs::read(folder.join("cover.jpg")).unwrap(), b"mine");
 }
+
+fn card_cover(desk: &Computer) -> (PathBuf, [Cover; 1]) {
+    let art = desk.sources.path().join("art.jpg");
+    std::fs::write(&art, [0xFF, 0xD8, 0xFF, 0xE0, 1]).unwrap();
+    (art.clone(), [Cover { artist: "Artist".into(), album: "Album".into(), source: art }])
+}
+
+#[test]
+fn a_cover_changed_on_the_device_is_left_alone_and_unclaimed() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let one = desk.input("one", b"audio one");
+    let (_, covers) = card_cover(&desk);
+    let plan = desk.plan_with(card.path(), &[one.clone()], &covers, false);
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    let cover = card.path().join("Music/Artist/Album/cover.jpg");
+    std::fs::write(&cover, b"edited by hand, another size").unwrap();
+    let again = desk.plan_with(card.path(), &[one], &covers, false);
+    assert_eq!((again.kept_covers(), cover_copies(&again)), (1, 0));
+    desk.sync(card.path(), &again, ALL).unwrap();
+    let gone = desk.plan_with(card.path(), &[], &[], true);
+    assert_eq!(gone.deletion_count(), 1);
+    desk.sync(card.path(), &gone, ALL).unwrap();
+    assert_eq!(std::fs::read(&cover).unwrap(), b"edited by hand, another size");
+}
+
+#[test]
+fn a_cover_another_computer_placed_is_claimed_not_copied_again() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let mini = Computer::new(card.path(), 'b', "mini");
+    let (_, covers) = card_cover(&desk);
+    let first = desk.plan_with(card.path(), &[desk.input("one", b"audio one")], &covers, false);
+    desk.sync(card.path(), &first, ALL).unwrap();
+    let (_, theirs) = card_cover(&mini);
+    let second = mini.plan_with(card.path(), &[mini.input("one", b"audio one")], &theirs, false);
+    assert_eq!((copies(&second), cover_copies(&second), second.kept_covers()), (0, 0, 0));
+    assert_eq!(second.adopted(), 2, "the track and the cover are claimed");
+}
+
+#[test]
+fn a_cover_stays_while_its_folders_music_stays() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let one = desk.input("one", b"audio one");
+    let mut two = desk.input("two", b"audio two!");
+    two.track_number = 2;
+    let (_, covers) = card_cover(&desk);
+    let plan = desk.plan_with(card.path(), &[one.clone(), two], &covers, false);
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    let fewer = desk.plan_with(card.path(), &[one], &[], true);
+    assert_eq!(fewer.deletion_count(), 1);
+    desk.sync(card.path(), &fewer, ALL).unwrap();
+    assert!(card.path().join("Music/Artist/Album/cover.jpg").exists());
+}
+
+#[test]
+fn a_picture_in_a_folder_that_differs_in_case_is_left_alone() {
+    let card = tempfile::tempdir().unwrap();
+    let desk = Computer::new(card.path(), 'a', "desk");
+    std::fs::create_dir_all(card.path().join("Music/ARTIST/album")).unwrap();
+    std::fs::write(card.path().join("Music/ARTIST/album/Cover.JPG"), b"mine").unwrap();
+    let (_, covers) = card_cover(&desk);
+    let plan = desk.plan_with(card.path(), &[desk.input("one", b"audio")], &covers, false);
+    assert_eq!((plan.kept_covers(), cover_copies(&plan)), (1, 0));
+}

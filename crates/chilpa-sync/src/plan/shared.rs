@@ -168,9 +168,11 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
             title:playlist.name.clone(), artist:String::new(), album:String::new() }, Source::Bytes(bytes)));
     }
     let mut kept_covers = 0;
-    // Folders that hold a cover or folder picture, whoever placed it.
-    let pictured: BTreeSet<RelativePath> = if request.covers.is_empty() { BTreeSet::new() } else {
-        present.keys().filter(|other| registry::folder_picture(other.filename())).filter_map(RelativePath::parent).collect() };
+    // Folders that hold a cover or folder picture, whoever placed it. Folder names compare
+    // without ASCII case, like the picture names, since the storage may be case-insensitive.
+    let pictured: BTreeSet<String> = if request.covers.is_empty() { BTreeSet::new() } else {
+        present.keys().filter(|other| registry::folder_picture(other.filename())).filter_map(RelativePath::parent)
+            .map(|folder| folder.as_str().to_ascii_lowercase()).collect() };
     for (index, cover) in request.covers.iter().enumerate() {
         progress(ReviewProgress { stage:"covers", completed:index, total:request.covers.len(), current_path:cover.album.clone(), selected_bytes:selected });
         cancel.check()?;
@@ -181,7 +183,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
             if desired.contains_key(&path) { continue; }
             let stored = base.files.get(&path);
             // A picture Chilpa did not place stays as it is, and so does the folder around it.
-            if stored.is_none() && pictured.contains(&folder) { kept_covers += 1; continue; }
+            if stored.is_none() && pictured.contains(&folder.as_str().to_ascii_lowercase()) { kept_covers += 1; continue; }
             let source = cover.source.canonicalize()?;
             let stamp = crate::source::Stamp::read(&source)?;
             metadata = metadata.saturating_add(path.as_str().len() + cover.artist.len() + cover.album.len() + 512);
@@ -239,13 +241,14 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     }
     // This computer gives up what it no longer selects; a file leaves only when nobody claims it.
     // Music kept by "remove unselected" being off keeps its folder's cover.
-    let mut stays: BTreeSet<RelativePath> = desired.iter().filter(|(_, (r, _))| r.kind == AssetKind::Media).filter_map(|(p, _)| p.parent()).collect();
+    let mut stays: BTreeSet<String> = desired.iter().filter(|(_, (r, _))| r.kind == AssetKind::Media).filter_map(|(p, _)| p.parent())
+        .map(|folder| folder.as_str().to_ascii_lowercase()).collect();
     let mut retiring = Vec::new();
     for (path, stored) in &base.files {
         if !stored.claims.contains(me) || desired.contains_key(path) { continue; }
         let duplicate = registry::non_keeper(&base, &keepers, path);
         if stored.kind == AssetKind::Media && !request.remove_unselected && !duplicate {
-            if let Some(folder) = path.parent() { stays.insert(folder); }
+            if let Some(folder) = path.parent() { stays.insert(folder.as_str().to_ascii_lowercase()); }
             continue;
         }
         retiring.push((path, stored, duplicate));
@@ -253,7 +256,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     // Playlists leave before the music they name, so an interruption never strands one.
     retiring.sort_by_key(|(path, stored, _)| (rank(stored.kind), (*path).clone()));
     for (path, stored, duplicate) in retiring {
-        if stored.kind == AssetKind::Cover && path.parent().is_some_and(|folder| stays.contains(&folder)) { continue; }
+        if stored.kind == AssetKind::Cover && path.parent().is_some_and(|folder| stays.contains(&folder.as_str().to_ascii_lowercase())) { continue; }
         let entry = next.files.get_mut(path).ok_or_else(|| conflict(format!("{path} left the registry during review")))?;
         entry.claims.remove(me);
         if entry.claims.is_empty() {
