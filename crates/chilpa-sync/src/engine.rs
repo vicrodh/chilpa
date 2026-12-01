@@ -84,6 +84,19 @@ fn discard_stage(transport: &mut dyn Transport, pending: &Pending) -> Result<()>
     Ok(())
 }
 
+/// A journaled step at the path the storage spells now. Its stage and backup sit beside its file,
+/// so they follow the file's folder; a legacy journal keeps them in sync metadata.
+fn spelled(spelling: &mut crate::spelling::Resolver, transport: &mut dyn Transport, pending: &Pending) -> Result<Pending> {
+    let path = spelling.resolve(transport, &pending.operation.path)?;
+    if path == pending.operation.path { return Ok(pending.clone()); }
+    let beside = |sibling: &RelativePath| match (sibling.parent() == pending.operation.path.parent(), path.parent()) {
+        (true, Some(folder)) => RelativePath::new(format!("{folder}/{}", sibling.filename())),
+        _ => Ok(sibling.clone()),
+    };
+    Ok(Pending { stage: beside(&pending.stage)?, backup: beside(&pending.backup)?,
+        operation: crate::state::Operation { path, ..pending.operation.clone() } })
+}
+
 /// I reconcile the journal against bytes on the device, including the crash window between
 /// a successful rename and its local database commit. I never infer success from a lost reply.
 pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancellation) -> Result<usize> {
@@ -92,11 +105,17 @@ pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancel
     let target = state.target()?.ok_or_else(|| invalid("pair a storage before recovery"))?;
     check_target(transport, &target, cancel)?;
     let mut recovered = 0;
-    for (position, pending) in state.pending()? {
+    // One per scope: the sync root and the whole storage list different folders.
+    let mut spelling = [crate::spelling::Resolver::default(), crate::spelling::Resolver::default()];
+    for (position, journaled) in state.pending()? {
         cancel.check()?;
         check_target(transport, &target, cancel)?;
+        let storage = journaled.operation.storage;
+        // Another writer may have created a folder of this path in other case since the review.
+        let pending = scoped(transport, storage, |t| spelled(&mut spelling[usize::from(storage)], t, &journaled))?;
         let operation = &pending.operation;
-        let storage = operation.storage;
+        // What leaves is recorded under the journal's path, where this profile's row is.
+        let leaving = crate::state::Operation { desired: None, ..journaled.operation.clone() };
         let (actual, backup) = scoped(transport, storage, |t| Ok((observe(t, &operation.path, operation.previous.as_ref(), cancel)?,
             observe(t, &pending.backup, operation.previous.as_ref(), cancel)?)))?;
         if backup.is_some() && backup != operation.previous { return Err(conflict(format!("sync backup changed at {}", pending.backup))); }
@@ -107,7 +126,7 @@ pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancel
             None => operation.desired.is_none() && actual.is_none(),
         };
         if published {
-            state.published(operation)?;
+            state.published(if operation.desired.is_some() { operation } else { &leaving })?;
             scoped(transport, storage, |t| {
                 t.published(&operation.path, cancel)?;
                 if backup.is_some() { t.remove_file(&pending.backup)?; }
@@ -124,7 +143,7 @@ pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancel
         } else {
             // This step moved its previous file aside and another writer refilled the path. The
             // backup holds only a file of this profile that was leaving, so the step ends here.
-            state.published(&crate::state::Operation { desired: None, ..operation.clone() })?;
+            state.published(&leaving)?;
             scoped(transport, storage, |t| { t.remove_file(&pending.backup)?; discard_stage(t, &pending) })?;
         }
         state.finished(position)?;

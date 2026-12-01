@@ -144,6 +144,70 @@ fn a_walk_in_review_lists_each_folder_once() {
     assert_eq!(device.listing_calls.get(), 1 + 1 + 1 + 101 + 101);
 }
 
+/// One computer's side of a shared player: its journal, its library and its name for the artist.
+struct Computer { _profile: tempfile::TempDir, sources: tempfile::TempDir, state: chilpa_sync::State, instance: chilpa_sync::Instance }
+impl Computer {
+    fn new(fixture: &Fixture, id: char, name: &str) -> Self {
+        let profile = tempfile::tempdir().unwrap();
+        let mut state = chilpa_sync::State::open(&profile.path().join("sync.db")).unwrap();
+        chilpa_sync::pair(&mut state, &mut fixture.open(), "Player", &Cancellation::default()).unwrap();
+        Self { _profile: profile, sources: tempfile::tempdir().unwrap(), state, instance: chilpa_sync::Instance::new(&id.to_string().repeat(32), name).unwrap() }
+    }
+    fn track(&self, title: &str, artist: &str, bytes: &[u8]) -> chilpa_sync::Input {
+        let source = self.sources.path().join(format!("{title}.flac"));
+        std::fs::write(&source, bytes).unwrap();
+        chilpa_sync::Input { id: title.into(), source, artist: artist.into(), album: "Help!".into(), title: title.into(), track_number: 1 }
+    }
+    fn review(&self, device: &mut Mtp, inputs: &[chilpa_sync::Input]) -> chilpa_sync::Result<chilpa_sync::Plan> {
+        let request = chilpa_sync::Request { instance: &self.instance, inputs, playlists: &[], covers: &[], removals: &[], remove_unselected: false };
+        chilpa_sync::review(&self.state, device, &request, &Cancellation::default(), &mut |_| ())
+    }
+    fn sync(&mut self, device: &mut Mtp, plan: &chilpa_sync::Plan, cancel: &Cancellation, progress: &mut (dyn FnMut(chilpa_sync::Progress) + Send)) -> chilpa_sync::Result<()> {
+        let all = chilpa_sync::Approvals { managed: true, other: true, foreign: true };
+        chilpa_sync::synchronize_with_approvals(&mut self.state, device, plan, plan.id(), all, false, cancel, progress)
+    }
+}
+
+/// A player over USB refuses a name that matches another only without case. This computer's sync
+/// stops before it creates `Music/THE BEATLES/`; another computer then creates `Music/The Beatles/`.
+/// Recovery finds the step's path where the player spells it, and the next review and sync run.
+#[test]
+fn recovery_follows_a_folder_another_computer_created_in_other_case() {
+    let fixture = Fixture::new(true);
+    let mut desk = Computer::new(&fixture, 'a', "desk");
+    let mut mini = Computer::new(&fixture, 'b', "mini");
+    // Steps run in path order: the cut lands on the first artist, before the second one's folder.
+    let mine = [desk.track("one", "A Band", b"desk band audio"), desk.track("two", "THE BEATLES", b"desk beatles audio")];
+    let mut device = fixture.open();
+    let plan = desk.review(&mut device, &mine).unwrap();
+    let (stop, checks) = (Cancellation::default(), plan.actions().len());
+    let mut reports = 0;
+    let cut = desk.sync(&mut device, &plan, &stop, &mut |_| { reports += 1; if reports > checks { stop.cancel() } });
+    assert!(cut.is_err() && desk.state.interrupted().unwrap());
+    drop(device);
+    let music = fixture.directory.path().join("Sync/Music");
+    assert!(!music.join("THE BEATLES").exists());
+    let mut device = fixture.open();
+    let theirs = mini.review(&mut device, &[mini.track("three", "The Beatles", b"mini audio")]).unwrap();
+    mini.sync(&mut device, &theirs, &Cancellation::default(), &mut |_| ()).unwrap();
+    drop(device);
+    let album = music.join("The Beatles/Help!");
+    let placed: Vec<_> = std::fs::read_dir(&album).unwrap().flatten().map(|entry| entry.path()).collect();
+    assert_eq!(placed.len(), 1);
+    let mut device = fixture.open();
+    assert_eq!(chilpa_sync::recover(&mut desk.state, &mut device, &Cancellation::default()).unwrap(), 2);
+    assert!(!desk.state.interrupted().unwrap());
+    let again = desk.review(&mut device, &mine).unwrap();
+    desk.sync(&mut device, &again, &Cancellation::default(), &mut |_| ()).unwrap();
+    drop(device);
+    assert!(!music.join("THE BEATLES").exists());
+    assert_eq!(std::fs::read(&placed[0]).unwrap(), b"mini audio", "the other computer's file is untouched");
+    let mut names: Vec<String> = std::fs::read_dir(&album).unwrap().flatten().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    assert_eq!(names.len(), 2, "{names:?}");
+    assert!(names.iter().all(|name| !name.starts_with(".chilpa-sync-")), "{names:?}");
+}
+
 #[test]
 fn review_absence_is_not_reused_by_upload_or_removal() {
     let fixture = Fixture::new(true);

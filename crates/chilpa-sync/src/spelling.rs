@@ -2,7 +2,7 @@
 //! without case, accented letters too: a copy planned as `Music/THE BEATLES/...` lands in an
 //! existing `Music/The Beatles/`, and the next walk lists it there. A name that two listed entries
 //! share without case stays exact, so two real files are never taken for one.
-use crate::{paths::fold_case as fold, walk::MAX_FOLDERS, RelativePath, MAX_ASSETS, MAX_METADATA_BYTES};
+use crate::{paths::fold_case as fold, transport::Transport, walk::MAX_FOLDERS, RelativePath, Result, MAX_ASSETS, MAX_METADATA_BYTES};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -106,6 +106,67 @@ impl<'a> Spelling<'a> {
     }
 }
 
+/// Names one folder lists, by their folded form; each with whether it is a folder.
+type Names = BTreeMap<String, Vec<(String, bool)>>;
+
+/// One folder's listing, or `None` when this storage cannot list.
+fn names(transport: &mut dyn Transport, folder: &str) -> Result<Option<Names>> {
+    let at = if folder.is_empty() { None } else { Some(RelativePath::new(folder)?) };
+    let listed = match transport.list(at.as_ref()) {
+        Ok(listed) => listed,
+        Err(crate::Error::Transport { problem: crate::TransportProblem::Unsupported, .. }) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let mut names = Names::new();
+    for item in listed { names.entry(fold(&item.name)).or_default().push((item.name, item.directory)); }
+    Ok(Some(names))
+}
+
+/// The listed name that is `part`, else the one listed name equal to it without case.
+fn pick<'n>(names: &'n Names, part: &str) -> Option<&'n (String, bool)> {
+    let same = names.get(&fold(part))?;
+    same.iter().find(|(name, _)| name == part).or_else(|| (same.len() == 1).then(|| &same[0]))
+}
+
+/// Paths as the storage holds them now, for recovery: another computer may have created a
+/// folder of a journal path in other case since its review, and a player over USB refuses a name
+/// that matches another only without case. Folders above a path's own are listed once and kept
+/// while recovery runs, within 16 MiB of names (ADR-018); a path's own folder is listed each
+/// time, since recovery moves files there. Recovery drops it when it ends.
+#[derive(Default)]
+pub(crate) struct Resolver { kept: BTreeMap<String, (Names, usize)>, bytes: usize }
+
+impl Resolver {
+    /// Each part takes the name its folder lists for it, the exact one first; a missing or shared
+    /// name, a file where a folder belongs, or a storage that cannot list leaves the rest as written.
+    pub fn resolve(&mut self, transport: &mut dyn Transport, path: &RelativePath) -> Result<RelativePath> {
+        let parts: Vec<&str> = path.as_str().split('/').collect();
+        let mut found: Vec<String> = Vec::new();
+        for (index, part) in parts.iter().enumerate() {
+            let folder = found.join("/");
+            let own = index + 1 == parts.len();
+            let kept = if own { None } else { self.kept.remove(&folder) };
+            let listed = match kept {
+                Some((listed, bytes)) => { self.bytes -= bytes; Some(listed) }
+                None => names(transport, &folder)?,
+            };
+            let Some(listed) = listed else { break };
+            let name = pick(&listed, part).filter(|(_, directory)| own || *directory).map(|(name, _)| name.clone());
+            if !own { self.keep(folder, listed); }
+            let Some(name) = name else { break };
+            found.push(name);
+        }
+        let rest = &parts[found.len()..];
+        Ok(RelativePath::new(found.iter().map(String::as_str).chain(rest.iter().copied()).collect::<Vec<_>>().join("/")).unwrap_or_else(|_| path.clone()))
+    }
+
+    fn keep(&mut self, folder: String, listed: Names) {
+        let bytes = folder.len() + listed.iter().map(|(key, same)| key.len() + same.iter().map(|(name, _)| name.len() + 64).sum::<usize>()).sum::<usize>();
+        if self.bytes + bytes > MAX_METADATA_BYTES { self.kept.clear(); self.bytes = 0; }
+        if bytes <= MAX_METADATA_BYTES { self.bytes += bytes; self.kept.insert(folder, (listed, bytes)); }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,6 +225,36 @@ mod tests {
         assert!(spelling.spell(&path(&format!("{}/NEW.flac", names[100].as_str().to_uppercase()))).as_str().starts_with("100/x"));
         assert_eq!(spelling.spell(&path(&format!("{}/new.flac", names[fits + 10].as_str().to_uppercase()))).as_str(),
             format!("{}/new.flac", names[fits + 10].as_str().to_uppercase()), "a folder past 16 MiB of names is left out");
+    }
+
+    #[test]
+    fn recovery_finds_each_part_where_the_storage_spells_it() {
+        let mut card = crate::transport::memory::Memory::new("Chilpa");
+        card.put("Chilpa/Music/The Beatles/Help!/a.flac", b"a");
+        card.put("Chilpa/Music/Ñá Ö/x.flac", b"x");
+        card.put("Chilpa/Music/Twins/x.flac", b"t");
+        card.put("Chilpa/Music/TWINS/x.flac", b"T");
+        card.put("Chilpa/Music/File", b"f");
+        let mut resolver = Resolver::default();
+        let mut resolve = |text: &str| resolver.resolve(&mut card, &path(text)).unwrap();
+        assert_eq!(resolve("Music/THE BEATLES/HELP!/A.flac"), path("Music/The Beatles/Help!/a.flac"));
+        assert_eq!(resolve("music/the beatles/Rubber Soul/b.flac"), path("Music/The Beatles/Rubber Soul/b.flac"), "past a missing part the rest stays as written");
+        assert_eq!(resolve("Music/ÑÁ ö/new.flac"), path("Music/Ñá Ö/new.flac"));
+        assert_eq!(resolve("Music/TWINS/x.flac"), path("Music/TWINS/x.flac"), "the exact name wins");
+        assert_eq!(resolve("Music/twins/x.flac"), path("Music/twins/x.flac"), "a name two folders share stays as written");
+        assert_eq!(resolve("Music/FILE/x.flac"), path("Music/FILE/x.flac"), "a file is no folder");
+        struct Unlisted;
+        impl Transport for Unlisted {
+            fn available_bytes(&mut self) -> Result<u64> { unreachable!() }
+            fn stat(&mut self, _: &RelativePath) -> Result<Option<crate::transport::Entry>> { unreachable!() }
+            fn create_dir_all(&mut self, _: &RelativePath) -> Result<()> { unreachable!() }
+            fn read(&mut self, _: &RelativePath, _: &mut dyn std::io::Write, _: &crate::Cancellation) -> Result<()> { unreachable!() }
+            fn write_new(&mut self, _: &RelativePath, _: &mut (dyn std::io::Read + Send), _: u64, _: &crate::Cancellation,
+                _: &mut (dyn FnMut(u64) + Send)) -> Result<()> { unreachable!() }
+            fn rename_new(&mut self, _: &RelativePath, _: &RelativePath) -> Result<()> { unreachable!() }
+            fn remove_file(&mut self, _: &RelativePath) -> Result<()> { unreachable!() }
+        }
+        assert_eq!(Resolver::default().resolve(&mut Unlisted, &path("Music/X/y.flac")).unwrap(), path("Music/X/y.flac"), "a storage that cannot list");
     }
 
     #[test]
