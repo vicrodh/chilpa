@@ -10,12 +10,14 @@ pub(crate) struct Memory {
     pub capacity: u64,
     /// Removals that fail before the next one succeeds: a cable pulled between two steps.
     pub fail_removal: usize,
+    /// A rename from this full path happens and then reports failure: the reply was lost.
+    pub lose_rename_from: Option<String>,
     root: String,
     whole: bool,
 }
 impl Memory {
     pub fn new(root: &str) -> Self {
-        let mut memory = Self { files: BTreeMap::new(), folders: BTreeSet::new(), capacity: 1 << 40, fail_removal: 0, root: root.into(), whole: false };
+        let mut memory = Self { files: BTreeMap::new(), folders: BTreeSet::new(), capacity: 1 << 40, fail_removal: 0, lose_rename_from: None, root: root.into(), whole: false };
         memory.add_folders(root);
         memory
     }
@@ -70,6 +72,10 @@ impl Transport for Memory {
         if self.files.contains_key(&to) { return Err(conflict("memory destination exists")); }
         let bytes = self.files.remove(&from).ok_or_else(|| conflict("memory source disappeared"))?;
         self.files.insert(to, bytes);
+        if self.lose_rename_from.as_ref() == Some(&from) {
+            self.lose_rename_from = None;
+            return Err(conflict("injected lost rename reply"));
+        }
         Ok(())
     }
     fn remove_file(&mut self, path: &RelativePath) -> Result<()> {

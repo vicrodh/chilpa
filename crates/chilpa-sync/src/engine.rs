@@ -117,8 +117,15 @@ pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancel
             scoped(transport, storage, |t| discard_stage(t, &pending))?;
         } else if actual.is_none() && backup.is_some() {
             scoped(transport, storage, |t| { t.rename_new(&pending.backup, &operation.path)?; discard_stage(t, &pending) })?;
+        } else if backup.is_none() {
+            // Another writer filled the path before this step moved anything: a rename never
+            // replaces, so this step never published. Its file stays; the next review sees it.
+            scoped(transport, storage, |t| discard_stage(t, &pending))?;
         } else {
-            return Err(conflict(format!("external changes prevent sync recovery at {}", operation.path)));
+            // This step moved its previous file aside and another writer refilled the path. The
+            // backup holds only a file of this profile that was leaving, so the step ends here.
+            state.published(&crate::state::Operation { desired: None, ..operation.clone() })?;
+            scoped(transport, storage, |t| { t.remove_file(&pending.backup)?; discard_stage(t, &pending) })?;
         }
         state.finished(position)?;
         recovered += 1;
@@ -265,3 +272,7 @@ fn matches_metadata(transport: &mut dyn Transport, path: &RelativePath, expected
         _ => false,
     })
 }
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;
