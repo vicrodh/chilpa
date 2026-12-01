@@ -60,6 +60,8 @@ mod listening_stats;
 mod listening_tops;
 pub mod listening;
 pub mod list_changes;
+mod list_duration;
+pub use list_duration::{entries_duration_ms, timed_entries, timed_keyed};
 mod metadata;
 mod metadata_batch;
 pub use metadata_batch::{MetadataBatchPhase, MetadataBatchProgress};

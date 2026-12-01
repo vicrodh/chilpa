@@ -795,7 +795,7 @@ impl qobject::TrackListModel {
             if let Rows::Loaded(rows) = &self.rust().rows {
                 let mut rows = rows.clone();
                 app::with(|api| api.refresh_source_track_artwork(&mut rows));
-                let duration = rows.iter().filter_map(|row| match row { Entry::Track(track) => Some(track.duration_ms), _ => None }).sum();
+                let duration = chilpa_api::entries_duration_ms(&rows);
                 return self.show(kind, Rows::Loaded(rows), Some(duration), Vec::new());
             }
         }
@@ -851,31 +851,27 @@ impl qobject::TrackListModel {
         // The rows, and how long they last when the list says so.
         let (rows, length) = match kind.as_str() {
             "source" => {
-                let mut entries = app::with(|api| api.source_track_entries(&self.rust().key.to_string()));
-                if self.rust().limit > 0 { entries.truncate(limit); }
-                let duration = entries.iter().filter_map(|e| match e { Entry::Track(t) => Some(t.duration_ms), _ => None }).sum();
+                let (entries, duration) = app::with(|api| api.timed_source_entries(&self.rust().key.to_string(), (self.rust().limit > 0).then_some(limit)));
                 (Rows::Loaded(entries), Some(duration))
             }
             "artist" | "artistTop" => {
                 let name = self.rust().key.to_string();
                 let top = kind == "artistTop";
                 let (order, count) = if top { (TrackOrder::Plays, 10) } else { (TrackOrder::Artist, 100_000) };
-                let mut tracks = app::with(|api| if top { api.cached_artist_top_tracks(&name) } else { api.artist_tracks(&name, order, count) });
-                if self.rust().limit > 0 { tracks.truncate(limit); }
-                let ms = tracks.iter().map(|t| t.duration_ms).sum::<u64>();
-                (Rows::Loaded(tracks.into_iter().map(Entry::Track).collect()), (!top).then_some(ms))
+                let tracks = app::with(|api| if top { api.cached_artist_top_tracks(&name) } else { api.artist_tracks(&name, order, count) });
+                let (entries, ms) = chilpa_api::timed_entries(tracks.into_iter().map(Entry::Track).collect(), (self.rust().limit > 0).then_some(limit));
+                (Rows::Loaded(entries), (!top).then_some(ms))
             }
             "folder" => {
                 let tracks = chilpa_qt_folders::bridge::folder_view::tracks();
-                let ms = tracks.iter().map(|t| t.duration_ms).sum::<u64>();
-                (Rows::Loaded(tracks.iter().cloned().map(Entry::Track).collect()), Some(ms))
+                let (entries, ms) = chilpa_api::timed_entries(tracks.iter().cloned().map(Entry::Track).collect(), None);
+                (Rows::Loaded(entries), Some(ms))
             }
             "playlist" => {
                 let order = self.rust().order.to_string();
                 let ascending = self.rust().ascending;
                 // What is typed above the list finds its rows, as on a record's page.
-                let rows = chilpa_api::entries_matching(app::with(|api| api.playlist_rows_sorted(id, &order, ascending)).into_iter().map(Entry::Track).collect(), &self.rust().key.to_string());
-                let ms = rows.iter().map(|e| if let Entry::Track(t) = e { t.duration_ms } else { 0 }).sum::<u64>();
+                let (rows, ms) = app::with(|api| api.timed_playlist_entries(id, &order, ascending, &self.rust().key.to_string()));
                 (Rows::Loaded(rows), Some(ms))
             }
             "openMedia" => {
@@ -885,16 +881,14 @@ impl qobject::TrackListModel {
             }
             // AI Lists' review: keyed like a queue, its rows act through the plugin.
             "slopLists" => {
-                let (rows, keys) = app::with(|api| api.slop_lists_rows());
+                let (rows, keys, ms) = chilpa_api::timed_keyed(app::with(|api| api.slop_lists_rows()));
                 queue_keys = keys;
-                let ms = rows.iter().filter_map(|e| if let Entry::Track(t) = e { Some(t.duration_ms) } else { None }).sum();
                 (Rows::Loaded(rows), Some(ms))
             }
             "queue" | "listenlist" | "history" => {
                 let query = self.rust().key.to_string();
-                let (entries, keys) = app::with(|api| if kind == "history" { api.listen_history(&query) } else { api.listen_rows(id as u64, &query, kind == "listenlist") });
+                let (entries, keys, ms) = chilpa_api::timed_keyed(app::with(|api| if kind == "history" { api.listen_history(&query) } else { api.listen_rows(id as u64, &query, kind == "listenlist") }));
                 queue_keys = keys;
-                let ms = entries.iter().filter_map(|e| if let Entry::Track(t) = e { Some(t.duration_ms) } else { None }).sum();
                 (Rows::Loaded(entries), Some(ms))
             }
             "library" => {
