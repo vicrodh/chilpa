@@ -381,6 +381,9 @@ msgstr "加入所有曲目"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add as storage"
+msgstr ""
+
 msgid "Add cover"
 msgstr "新增封面"
 
@@ -2174,11 +2177,17 @@ msgstr "已連線"
 msgid "Connected as {}"
 msgstr "已以 {} 身分連線"
 
+msgid "Connected now"
+msgstr ""
+
 msgid "Connected to {}"
 msgstr "已連線至 {}"
 
 msgid "Connecting…"
 msgstr "連線中…"
+
+msgid "Connection"
+msgstr ""
 
 msgid "Connection error"
 msgstr "連線錯誤"
@@ -3404,8 +3413,14 @@ msgstr ""
 msgid "Folder name"
 msgstr "資料夾名稱"
 
+msgid "Folder on a memory card"
+msgstr ""
+
 msgid "Folder on the memory card"
 msgstr "記憶卡上的資料夾"
+
+msgid "Folder on this computer"
+msgstr ""
 
 msgid "Folder path"
 msgstr "資料夾路徑"
@@ -3750,6 +3765,9 @@ msgid "Heard {} of {}"
 msgstr "已聽過 {} / {}"
 
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
+msgstr ""
+
+msgid "Held by another program"
 msgstr ""
 
 msgid "Hi-Res"
@@ -5639,6 +5657,9 @@ msgstr "尚未檢查"
 msgid "Not compatible"
 msgstr "不相容"
 
+msgid "Not connected"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "這段期間的播放量不足以產生回顧。"
 
@@ -5683,6 +5704,9 @@ msgstr "不太對？告訴模型要改什麼：不要抒情歌、只要女歌手
 
 msgid "Not rated"
 msgstr "未評分"
+
+msgid "Not readable yet"
+msgstr ""
 
 msgid "Not reported"
 msgstr "未回報"
@@ -6442,6 +6466,9 @@ msgstr "播放列"
 
 msgid "Player bar position"
 msgstr "播放列位置"
+
+msgid "Player over USB"
+msgstr ""
 
 msgid "Playing"
 msgstr "播放中"
@@ -8501,6 +8528,9 @@ msgstr "演唱歌詞行"
 msgid "Surface"
 msgstr "表面"
 
+msgid "Switch to {}"
+msgstr ""
+
 msgid "Symphony"
 msgstr "交響曲"
 
@@ -10194,6 +10224,9 @@ msgstr "使用系統語言或選擇語言。"
 
 msgid "Use this output"
 msgstr "使用此輸出"
+
+msgid "Use this storage"
+msgstr ""
 
 msgid "User"
 msgstr "使用者"
@@ -12310,6 +12343,9 @@ msgstr[0] "{} 個資料夾"
 msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "引入 {} 個資料夾："
+
+msgid "{} free"
+msgstr ""
 
 msgid "{} free after sync"
 msgstr ""

@@ -373,6 +373,9 @@ msgstr "Alle nummers toevoegen"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add as storage"
+msgstr ""
+
 msgid "Add cover"
 msgstr "Hoes toevoegen"
 
@@ -2168,11 +2171,17 @@ msgstr "Verbonden"
 msgid "Connected as {}"
 msgstr "Verbonden als {}"
 
+msgid "Connected now"
+msgstr ""
+
 msgid "Connected to {}"
 msgstr "Verbonden met {}"
 
 msgid "Connecting…"
 msgstr "Verbinden…"
+
+msgid "Connection"
+msgstr ""
 
 msgid "Connection error"
 msgstr "Verbindingsfout"
@@ -3398,7 +3407,13 @@ msgstr ""
 msgid "Folder name"
 msgstr "Mapnaam"
 
+msgid "Folder on a memory card"
+msgstr ""
+
 msgid "Folder on the memory card"
+msgstr ""
+
+msgid "Folder on this computer"
 msgstr ""
 
 msgid "Folder path"
@@ -3745,6 +3760,9 @@ msgstr "{} van {} beluisterd"
 
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
 msgstr "Favorieten van nummers en albums op je servers gaan beide kanten op. Uitgeschakeld blijven ze in Chilpa."
+
+msgid "Held by another program"
+msgstr ""
 
 msgid "Hi-Res"
 msgstr "Hi-Res"
@@ -5639,6 +5657,9 @@ msgstr "Nog niet gecontroleerd"
 msgid "Not compatible"
 msgstr "Niet compatibel"
 
+msgid "Not connected"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "In deze periode is niet genoeg afgespeeld voor een terugblik."
 
@@ -5683,6 +5704,9 @@ msgstr "Niet helemaal? Zeg het model wat er anders moet: geen ballades, alleen z
 
 msgid "Not rated"
 msgstr "Niet gewaardeerd"
+
+msgid "Not readable yet"
+msgstr ""
 
 msgid "Not reported"
 msgstr "Niet gemeld"
@@ -6442,6 +6466,9 @@ msgstr "Afspeelbalk"
 
 msgid "Player bar position"
 msgstr "Positie van afspeelbalk"
+
+msgid "Player over USB"
+msgstr ""
 
 msgid "Playing"
 msgstr "Wordt afgespeeld"
@@ -8504,6 +8531,9 @@ msgstr "Gezongen regel"
 msgid "Surface"
 msgstr "Oppervlak"
 
+msgid "Switch to {}"
+msgstr ""
+
 msgid "Symphony"
 msgstr "Symfonie"
 
@@ -10202,6 +10232,9 @@ msgstr "Gebruik de systeemtaal of kies een taal."
 
 msgid "Use this output"
 msgstr "Deze uitvoer gebruiken"
+
+msgid "Use this storage"
+msgstr ""
 
 msgid "User"
 msgstr "Gebruiker"
@@ -12340,6 +12373,9 @@ msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "{} map komt erbij:"
 msgstr[1] "{} mappen komen erbij:"
+
+msgid "{} free"
+msgstr ""
 
 msgid "{} free after sync"
 msgstr ""

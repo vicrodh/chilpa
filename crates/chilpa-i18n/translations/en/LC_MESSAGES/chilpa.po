@@ -373,6 +373,9 @@ msgstr ""
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add as storage"
+msgstr ""
+
 msgid "Add cover"
 msgstr ""
 
@@ -2168,10 +2171,16 @@ msgstr ""
 msgid "Connected as {}"
 msgstr ""
 
+msgid "Connected now"
+msgstr ""
+
 msgid "Connected to {}"
 msgstr ""
 
 msgid "Connecting…"
+msgstr ""
+
+msgid "Connection"
 msgstr ""
 
 msgid "Connection error"
@@ -3398,8 +3407,14 @@ msgstr ""
 msgid "Folder name"
 msgstr ""
 
+msgid "Folder on a memory card"
+msgstr ""
+
 msgid "Folder on the memory card"
 msgstr "Folder on the memory card"
+
+msgid "Folder on this computer"
+msgstr ""
 
 msgid "Folder path"
 msgstr "Folder path"
@@ -3744,6 +3759,9 @@ msgid "Heard {} of {}"
 msgstr ""
 
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
+msgstr ""
+
+msgid "Held by another program"
 msgstr ""
 
 msgid "Hi-Res"
@@ -5639,6 +5657,9 @@ msgstr ""
 msgid "Not compatible"
 msgstr "Not compatible"
 
+msgid "Not connected"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr ""
 
@@ -5682,6 +5703,9 @@ msgid "Not quite it? Tell the model what to change: no ballads, only women singe
 msgstr ""
 
 msgid "Not rated"
+msgstr ""
+
+msgid "Not readable yet"
 msgstr ""
 
 msgid "Not reported"
@@ -6441,6 +6465,9 @@ msgid "Player bar"
 msgstr ""
 
 msgid "Player bar position"
+msgstr ""
+
+msgid "Player over USB"
 msgstr ""
 
 msgid "Playing"
@@ -8504,6 +8531,9 @@ msgstr ""
 msgid "Surface"
 msgstr ""
 
+msgid "Switch to {}"
+msgstr ""
+
 msgid "Symphony"
 msgstr ""
 
@@ -10201,6 +10231,9 @@ msgid "Use the system language or choose a language."
 msgstr ""
 
 msgid "Use this output"
+msgstr ""
+
+msgid "Use this storage"
 msgstr ""
 
 msgid "User"
@@ -12340,6 +12373,9 @@ msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} free"
+msgstr ""
 
 msgid "{} free after sync"
 msgstr ""

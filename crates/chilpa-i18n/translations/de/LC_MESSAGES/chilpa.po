@@ -373,6 +373,9 @@ msgstr "Alle Titel hinzufügen"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add as storage"
+msgstr ""
+
 msgid "Add cover"
 msgstr "Cover hinzufügen"
 
@@ -2168,11 +2171,17 @@ msgstr "Verbunden"
 msgid "Connected as {}"
 msgstr "Verbunden als {}"
 
+msgid "Connected now"
+msgstr ""
+
 msgid "Connected to {}"
 msgstr "Verbunden mit {}"
 
 msgid "Connecting…"
 msgstr "Verbindung wird hergestellt…"
+
+msgid "Connection"
+msgstr ""
 
 msgid "Connection error"
 msgstr "Verbindungsfehler"
@@ -3398,7 +3407,13 @@ msgstr ""
 msgid "Folder name"
 msgstr "Ordnername"
 
+msgid "Folder on a memory card"
+msgstr ""
+
 msgid "Folder on the memory card"
+msgstr ""
+
+msgid "Folder on this computer"
 msgstr ""
 
 msgid "Folder path"
@@ -3745,6 +3760,9 @@ msgstr "{} von {} gehört"
 
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
 msgstr "Favoriten für Titel und Alben deiner Server werden in beide Richtungen abgeglichen. Ausgeschaltet bleiben sie in Chilpa."
+
+msgid "Held by another program"
+msgstr ""
 
 msgid "Hi-Res"
 msgstr "Hi-Res"
@@ -5639,6 +5657,9 @@ msgstr "Noch nicht geprüft"
 msgid "Not compatible"
 msgstr "Nicht kompatibel"
 
+msgid "Not connected"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "In diesem Zeitraum wurde nicht genug gespielt für einen Rückblick."
 
@@ -5683,6 +5704,9 @@ msgstr "Nicht ganz? Sag dem Modell, was es ändern soll: keine Balladen, nur Sä
 
 msgid "Not rated"
 msgstr "Nicht bewertet"
+
+msgid "Not readable yet"
+msgstr ""
 
 msgid "Not reported"
 msgstr "Nicht gemeldet"
@@ -6442,6 +6466,9 @@ msgstr "Player-Leiste"
 
 msgid "Player bar position"
 msgstr "Position der Player-Leiste"
+
+msgid "Player over USB"
+msgstr ""
 
 msgid "Playing"
 msgstr "Läuft"
@@ -8504,6 +8531,9 @@ msgstr "Gesungene Zeile"
 msgid "Surface"
 msgstr "Oberfläche"
 
+msgid "Switch to {}"
+msgstr ""
+
 msgid "Symphony"
 msgstr "Sinfonie"
 
@@ -10202,6 +10232,9 @@ msgstr "Die Systemsprache verwenden oder eine Sprache wählen."
 
 msgid "Use this output"
 msgstr "Diese Ausgabe verwenden"
+
+msgid "Use this storage"
+msgstr ""
 
 msgid "User"
 msgstr "Benutzer"
@@ -12340,6 +12373,9 @@ msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "{} Ordner kommt dazu:"
 msgstr[1] "{} Ordner kommen dazu:"
+
+msgid "{} free"
+msgstr ""
 
 msgid "{} free after sync"
 msgstr ""

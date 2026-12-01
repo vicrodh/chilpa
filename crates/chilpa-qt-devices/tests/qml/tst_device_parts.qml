@@ -26,6 +26,13 @@ TestCase {
             filters: [{value:"all",text:"All"},{value:"foreign",text:"Not from Chilpa"}]; filter: "all"; placeholder: "Search the player…"; reloadTip: "Read the player again" }
     }
     Component { id: rowComponent; DeviceItemRow { width: 1000 } }
+    Component { id: heroComponent; DeviceHero { width: 1000 } }
+    Component { id: connectedComponent; DeviceConnectedNow { width: 800 } }
+    readonly property var catalog: ({ can_review: true, profile_folder: "Chilpa", device_picture: "", device_picture_version: 0,
+        profiles: [{ id: "p", name: "M21 microSD", connected: true, detail: "FiiO M21 · SanDisk microSD", folder: "Chilpa", kind: "player" }],
+        destinations: [{ id: "usb/1", name: "FiiO M21 · SanDisk microSD", player: "FiiO M21", storage: "SanDisk microSD", capacity: "238.5 GiB", available: "57.0 GiB",
+            detail: "57.0 GiB available of 238.5 GiB", writable: true, kind: "player", profile: "p" }] })
+    function texts(item) { return Array.from(item.children).map(child => child.text).filter(text => text !== undefined) }
     readonly property var space: ({ capacity: 1000, available: 400, "this": 300, other: 200, foreign: 100, complete: true, capacity_text: "1000 B", available_text: "400 B",
         this_text: "300 B", other_text: "200 B", foreign_text: "100 B", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
     function init() {
@@ -387,5 +394,99 @@ TestCase {
         compare(filter.signalArguments[0][0], "foreign")
         compare(findChild(bar, "probeSearch").width, bar.width, "the search takes its own line")
         menu.close()
+    }
+    function test_hero_names_the_player_its_profile_and_its_space() {
+        const hero = make(heroComponent, { document: test.catalog, status: { profile: "p", destination: "usb/1", plan: "" }, device: { loaded: true, kind: "player", space: test.space } })
+        compare(findChild(hero, "deviceHeroName").text, "FiiO M21")
+        const facts = findChild(hero, "deviceHeroFacts")
+        verify(facts.visible)
+        verify(texts(facts).includes("SanDisk microSD · 238.5 GiB"))
+        verify(texts(facts).includes("Player over USB · Connected"))
+        verify(findChild(hero, "deviceHeroCapacity").visible)
+        compare(findChild(hero, "deviceHeroCapacity").freeText, "400 B free")
+        verify(!findChild(hero, "deviceHeroArt").dim)
+        verify(findChild(hero, "deviceHeroArt").editable)
+        hero.document = Object.assign({}, test.catalog, { can_review: false })
+        hero.status = { profile: "p", destination: "", error: { message: "KDE's MTP service (used by Dolphin) is holding FiiO M21.", release: { holder: { kind: "kde" } } } }
+        hero.device = { loaded: false, kind: "player" }
+        compare(findChild(hero, "deviceHeroName").text, "M21 microSD", "without the player the profile names it")
+        verify(findChild(hero, "deviceHeroArt").dim)
+        verify(texts(findChild(hero, "deviceHeroFacts")).includes("Player over USB · Held by another program"))
+        verify(!findChild(hero, "deviceHeroCapacity").visible)
+        hero.document = test.catalog
+        hero.status = { profile: "p", destination: "usb/1", plan: "t", copy_bytes: 100, removal_bytes: 0, copy_bytes_text: "100 B", available_after: 300, available_after_text: "300 B free after sync" }
+        hero.device = { loaded: true, kind: "player", space: test.space }
+        compare(findChild(hero, "deviceHeroCapacity").freeText, "300 B free after sync")
+        compare(findChild(hero, "deviceHeroCapacity").adding, 100)
+        hero.document = Object.assign({}, test.catalog, { device_picture: "file:///data/device-sync/pictures/p.jpg", device_picture_version: 7 })
+        compare(findChild(hero, "deviceHeroArt").picture, "file:///data/device-sync/pictures/p.jpg?v=7")
+        hero.narrow = true
+        verify(findChild(hero, "deviceHeroLine").visible)
+        verify(!findChild(hero, "deviceHeroFacts").visible)
+        compare(findChild(hero, "deviceHeroArt").width, DeviceLayout.artCompactWidth)
+    }
+    function test_hero_says_what_a_folder_is_by_where_it_lives() {
+        const folder = Object.assign({}, test.catalog, { profiles: [{ id: "p", name: "Backup", connected: true, folder: "Chilpa", kind: "folder" }],
+            destinations: [{ id: "mounted", name: "Backup", player: "", storage: "", capacity: "", writable: true, kind: "folder", profile: "p" }] })
+        const hero = make(heroComponent, { document: folder, status: { profile: "p", destination: "mounted" }, device: { loaded: true, kind: "folder", space: test.space } })
+        verify(texts(findChild(hero, "deviceHeroFacts")).includes("Folder on this computer · Connected"))
+        hero.document = Object.assign({}, folder, { destinations: [{ id: "volume:card", name: "Card", player: "Card", storage: "Memory card", capacity: "59 GiB", writable: true, kind: "card", profile: "p" }] })
+        hero.status = { profile: "p", destination: "volume:card" }
+        verify(texts(findChild(hero, "deviceHeroFacts")).includes("Folder on a memory card · Connected"))
+        compare(findChild(hero, "deviceHeroName").text, "Card")
+        hero.device = { loaded: true, kind: "card", space: test.space }
+        verify(texts(findChild(hero, "deviceHeroFacts")).includes("Memory card · Connected"))
+    }
+    function test_hero_survives_empty_and_extreme_values() {
+        const hero = make(heroComponent, { width: 300, narrow: true })
+        compare(findChild(hero, "deviceHeroName").text, "")
+        verify(!findChild(hero, "deviceHeroCapacity").visible)
+        verify(findChild(hero, "deviceHeroArt").dim)
+        verify(!findChild(hero, "deviceHeroArt").editable)
+        compare(findChild(hero, "deviceHeroArt").picture, "")
+        hero.document = test.catalog
+        hero.status = { profile: "p", destination: "usb/1", plan: "t", copy_bytes: 10, removal_bytes: 500, available_after: 0, available_after_text: "none" }
+        hero.device = { loaded: true, kind: "player", space: { capacity: 0 } }
+        compare(findChild(hero, "deviceHeroCapacity").adding, 0, "removals larger than copies never go negative")
+        hero.status = { profile: "p", destination: "usb/1", plan: "t", copy_bytes: 9e15, removal_bytes: 0, available_after: 0, available_after_text: "none" }
+        verify(findChild(hero, "deviceHeroCapacity").low)
+        hero.width = 100
+        verify(findChild(hero, "deviceHeroName").width >= 0)
+        hero.document = Object.assign({}, test.catalog, { profiles: [{ id: "p", name: "A very long profile name ".repeat(20), kind: "player" }] })
+        verify(findChild(hero, "deviceHeroLine").width <= hero.width)
+    }
+    function test_connected_storages_switch_profiles_use_one_or_add_one() {
+        const list = make(connectedComponent, { current: "p", profiles: [{ id: "p", name: "M21" }, { id: "car", name: "Car SD" }],
+            rows: [{ id: "volume:car", name: "Car SD · Memory card", player: "Car SD", storage: "Memory card", detail: "21 GiB available of 59 GiB", writable: true, profile: "car" },
+                   { id: "volume:usb", name: "USB drive · Memory card", player: "USB drive", storage: "Memory card", detail: "", writable: true, profile: "" },
+                   { id: "usb/2", name: "FiiO M21 · Internal", player: "FiiO M21", storage: "Internal", detail: "", writable: true, profile: "p" }] })
+        const profile = spy(list, "profileAsked"), destination = spy(list, "destinationAsked"), add = spy(list, "addAsked")
+        compare(findChild(list, "deviceConnectedAction_0").text, "Switch to Car SD")
+        compare(findChild(list, "deviceConnectedAction_1").text, "Add as storage")
+        compare(findChild(list, "deviceConnectedAction_2").text, "Use this storage")
+        mouseClick(findChild(list, "deviceConnectedAction_0"))
+        compare(profile.signalArguments[0][0], "car")
+        mouseClick(findChild(list, "deviceConnectedAction_1"))
+        compare(add.signalArguments[0][0], "volume:usb")
+        mouseClick(findChild(list, "deviceConnectedAction_2"))
+        compare(destination.signalArguments[0][0], "usb/2")
+    }
+    function test_connected_storages_disable_while_busy_or_read_only_and_say_who() {
+        const list = make(connectedComponent, { current: "p", profiles: [{ id: "p", name: "M21" }],
+            rows: [{ id: "usb/2", name: "FiiO M21 · Internal", player: "FiiO M21", storage: "Internal", detail: "", writable: true, profile: "p" },
+                   { id: "volume:ro", name: "Locked", player: "Locked", storage: "Card", detail: "", writable: false, profile: "" }] })
+        const destination = spy(list, "destinationAsked"), add = spy(list, "addAsked")
+        const first = findChild(list, "deviceConnectedAction_0"), second = findChild(list, "deviceConnectedAction_1")
+        verify(first.enabled)
+        verify(!second.enabled, "a read-only storage cannot be added")
+        compare(first.Accessible.name, "Use this storage: FiiO M21")
+        list.busy = true
+        verify(!first.enabled)
+        mouseClick(first)
+        compare(destination.count, 0)
+        compare(add.count, 0)
+        list.rows = []
+        verify(findChild(list, "deviceConnectedAction_0") === null)
+        verify(!list.visible || list.height >= 0)
     }
 }

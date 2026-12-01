@@ -373,6 +373,9 @@ msgstr "Agregar todas"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr "Propón un álbum o artista antes de buscar metadata para archivos sin tags."
 
+msgid "Add as storage"
+msgstr ""
+
 msgid "Add cover"
 msgstr "Agregar carátula"
 
@@ -2168,11 +2171,17 @@ msgstr "Conectado"
 msgid "Connected as {}"
 msgstr "Conectado como {}"
 
+msgid "Connected now"
+msgstr ""
+
 msgid "Connected to {}"
 msgstr "Conectado a {}"
 
 msgid "Connecting…"
 msgstr "Conectando…"
+
+msgid "Connection"
+msgstr ""
 
 msgid "Connection error"
 msgstr "Error de conexión"
@@ -3398,8 +3407,14 @@ msgstr "Metadata de carpetas"
 msgid "Folder name"
 msgstr "Nombre del folder"
 
+msgid "Folder on a memory card"
+msgstr ""
+
 msgid "Folder on the memory card"
 msgstr "Carpeta de la tarjeta de memoria"
+
+msgid "Folder on this computer"
+msgstr ""
 
 msgid "Folder path"
 msgstr "Ruta de la carpeta"
@@ -3745,6 +3760,9 @@ msgstr "Se escuchó {} de {}"
 
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
 msgstr "Los favoritos de las pistas y álbumes de tus servidores se sincronizan en ambos sentidos. Si lo desactivas, se quedan en Chilpa."
+
+msgid "Held by another program"
+msgstr ""
 
 msgid "Hi-Res"
 msgstr "Alta resolución"
@@ -5639,6 +5657,9 @@ msgstr "Por comprobar"
 msgid "Not compatible"
 msgstr "No compatibles"
 
+msgid "Not connected"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "No se reprodujo lo suficiente en este periodo para un resumen."
 
@@ -5683,6 +5704,9 @@ msgstr "¿No es lo que querías? Dile al modelo qué cambiar: sin baladas, solo 
 
 msgid "Not rated"
 msgstr "Sin calificar"
+
+msgid "Not readable yet"
+msgstr ""
 
 msgid "Not reported"
 msgstr "No informado"
@@ -6442,6 +6466,9 @@ msgstr "Barra del reproductor"
 
 msgid "Player bar position"
 msgstr "Posición de la barra del reproductor"
+
+msgid "Player over USB"
+msgstr ""
 
 msgid "Playing"
 msgstr "Reproduciendo"
@@ -8504,6 +8531,9 @@ msgstr "Línea cantada"
 msgid "Surface"
 msgstr "Superficie"
 
+msgid "Switch to {}"
+msgstr ""
+
 msgid "Symphony"
 msgstr "Sinfonía"
 
@@ -10202,6 +10232,9 @@ msgstr "Usa el idioma del sistema o elige uno."
 
 msgid "Use this output"
 msgstr "Usar esta salida"
+
+msgid "Use this storage"
+msgstr ""
 
 msgid "User"
 msgstr "Usuario"
@@ -12340,6 +12373,9 @@ msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "Entra {} carpeta:"
 msgstr[1] "Entran {} carpetas:"
+
+msgid "{} free"
+msgstr ""
 
 msgid "{} free after sync"
 msgstr ""

@@ -373,6 +373,9 @@ msgstr "すべてのトラックを追加"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add as storage"
+msgstr ""
+
 msgid "Add cover"
 msgstr "カバーを追加"
 
@@ -2166,11 +2169,17 @@ msgstr "接続済み"
 msgid "Connected as {}"
 msgstr "{}として接続済み"
 
+msgid "Connected now"
+msgstr ""
+
 msgid "Connected to {}"
 msgstr "{} に接続しました"
 
 msgid "Connecting…"
 msgstr "接続中…"
+
+msgid "Connection"
+msgstr ""
 
 msgid "Connection error"
 msgstr "接続エラー"
@@ -3396,7 +3405,13 @@ msgstr ""
 msgid "Folder name"
 msgstr "フォルダー名"
 
+msgid "Folder on a memory card"
+msgstr ""
+
 msgid "Folder on the memory card"
+msgstr ""
+
+msgid "Folder on this computer"
 msgstr ""
 
 msgid "Folder path"
@@ -3743,6 +3758,9 @@ msgstr "{}/{}を再生済み"
 
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
 msgstr "サーバーの曲とアルバムのお気に入りを双方向で同期します。オフにすると Chilpa の中だけに残ります。"
+
+msgid "Held by another program"
+msgstr ""
 
 msgid "Hi-Res"
 msgstr "ハイレゾ"
@@ -5631,6 +5649,9 @@ msgstr "未確認"
 msgid "Not compatible"
 msgstr "互換性なし"
 
+msgid "Not connected"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "この期間は再生が少なく、まとめを作成できません。"
 
@@ -5675,6 +5696,9 @@ msgstr "イメージと違う？モデルに直してほしい点を伝えてく
 
 msgid "Not rated"
 msgstr "未評価"
+
+msgid "Not readable yet"
+msgstr ""
 
 msgid "Not reported"
 msgstr "報告なし"
@@ -6434,6 +6458,9 @@ msgstr "プレーヤーバー"
 
 msgid "Player bar position"
 msgstr "プレーヤーバーの位置"
+
+msgid "Player over USB"
+msgstr ""
 
 msgid "Playing"
 msgstr "再生中"
@@ -8493,6 +8520,9 @@ msgstr "歌っている行"
 msgid "Surface"
 msgstr "サーフェス"
 
+msgid "Switch to {}"
+msgstr ""
+
 msgid "Symphony"
 msgstr "交響曲"
 
@@ -10186,6 +10216,9 @@ msgstr "システムの言語を使うか、言語を選びます。"
 
 msgid "Use this output"
 msgstr "この出力を使用"
+
+msgid "Use this storage"
+msgstr ""
 
 msgid "User"
 msgstr "ユーザー"
@@ -12302,6 +12335,9 @@ msgstr[0] "{}フォルダー"
 msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "{} 個のフォルダを取り込みます："
+
+msgid "{} free"
+msgstr ""
 
 msgid "{} free after sync"
 msgstr ""

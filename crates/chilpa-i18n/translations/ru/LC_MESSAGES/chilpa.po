@@ -373,6 +373,9 @@ msgstr "Добавить все треки"
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add as storage"
+msgstr ""
+
 msgid "Add cover"
 msgstr "Добавить обложку"
 
@@ -2170,11 +2173,17 @@ msgstr "Подключено"
 msgid "Connected as {}"
 msgstr "Вы вошли как {}"
 
+msgid "Connected now"
+msgstr ""
+
 msgid "Connected to {}"
 msgstr "Подключено к {}"
 
 msgid "Connecting…"
 msgstr "Подключение…"
+
+msgid "Connection"
+msgstr ""
 
 msgid "Connection error"
 msgstr "Ошибка подключения"
@@ -3400,7 +3409,13 @@ msgstr ""
 msgid "Folder name"
 msgstr "Название папки"
 
+msgid "Folder on a memory card"
+msgstr ""
+
 msgid "Folder on the memory card"
+msgstr ""
+
+msgid "Folder on this computer"
 msgstr ""
 
 msgid "Folder path"
@@ -3747,6 +3762,9 @@ msgstr "Прослушано {} из {}"
 
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
 msgstr "Избранное для треков и альбомов на ваших серверах синхронизируется в обе стороны. Если выключить, оно остаётся только в Chilpa."
+
+msgid "Held by another program"
+msgstr ""
 
 msgid "Hi-Res"
 msgstr "Hi-Res"
@@ -5647,6 +5665,9 @@ msgstr "Ещё не проверено"
 msgid "Not compatible"
 msgstr "Несовместим"
 
+msgid "Not connected"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "За этот период прослушано слишком мало для итогов."
 
@@ -5691,6 +5712,9 @@ msgstr "Не совсем то? Скажите модели, что измени
 
 msgid "Not rated"
 msgstr "Без оценки"
+
+msgid "Not readable yet"
+msgstr ""
 
 msgid "Not reported"
 msgstr "Нет данных"
@@ -6450,6 +6474,9 @@ msgstr "Панель плеера"
 
 msgid "Player bar position"
 msgstr "Положение панели плеера"
+
+msgid "Player over USB"
+msgstr ""
 
 msgid "Playing"
 msgstr "Воспроизводится"
@@ -8515,6 +8542,9 @@ msgstr "Текущая строка"
 msgid "Surface"
 msgstr "Поверхность"
 
+msgid "Switch to {}"
+msgstr ""
+
 msgid "Symphony"
 msgstr "Симфония"
 
@@ -10218,6 +10248,9 @@ msgstr "Использовать язык системы или выбрать �
 
 msgid "Use this output"
 msgstr "Использовать этот выход"
+
+msgid "Use this storage"
+msgstr ""
 
 msgid "User"
 msgstr "Пользователь"
@@ -12378,6 +12411,9 @@ msgid_plural "{} folders come in:"
 msgstr[0] "Добавляется {} папка:"
 msgstr[1] "Добавляются {} папки:"
 msgstr[2] "Добавляются {} папок:"
+
+msgid "{} free"
+msgstr ""
 
 msgid "{} free after sync"
 msgstr ""
