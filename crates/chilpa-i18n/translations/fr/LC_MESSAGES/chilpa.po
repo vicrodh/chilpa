@@ -5405,6 +5405,9 @@ msgstr ""
 msgid "No cover"
 msgstr "Aucune pochette"
 
+msgid "No cover on the player"
+msgstr ""
+
 msgid "No credits available"
 msgstr "Aucun crédit disponible"
 

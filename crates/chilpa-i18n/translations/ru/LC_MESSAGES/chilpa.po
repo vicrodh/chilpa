@@ -5413,6 +5413,9 @@ msgstr ""
 msgid "No cover"
 msgstr "Без обложки"
 
+msgid "No cover on the player"
+msgstr ""
+
 msgid "No credits available"
 msgstr "Сведения об авторах недоступны"
 

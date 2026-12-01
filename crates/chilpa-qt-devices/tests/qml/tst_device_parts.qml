@@ -19,6 +19,8 @@ TestCase {
     Component { id: tagComponent; OriginTag {} }
     Component { id: artComponent; DeviceArt {} }
     Component { id: capacityComponent; CapacityBar { width: 500 } }
+    Component { id: tileComponent; AlbumTile { width: 140; title: "Kind of Blue"; detail: "Miles Davis · 5 tracks" } }
+    Component { id: rowComponent; DeviceItemRow { width: 1000 } }
     readonly property var space: ({ capacity: 1000, available: 400, "this": 300, other: 200, foreign: 100, complete: true, capacity_text: "1000 B", available_text: "400 B",
         this_text: "300 B", other_text: "200 B", foreign_text: "100 B", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
     function init() {
@@ -168,5 +170,49 @@ TestCase {
         verify(!menu.opened, "a drawing nobody can change opens no menu")
         art.dim = true
         verify(art.opacity < 1)
+    }
+    function test_album_tile_marks_a_missing_cover_checks_and_opens() {
+        const tile = make(tileComponent, { tag: "Not from Chilpa", cover: "none", checkable: true, openable: true })
+        compare(tile.implicitHeight, tile.width + DeviceLayout.tileText)
+        verify(findChild(tile, "deviceNoCover").visible)
+        compare(findChild(tile, "deviceOriginTag").text, "Not from Chilpa")
+        const opened = spy(tile, "opened"), toggled = spy(tile, "toggled")
+        const check = findChild(tile, "deviceTileCheck")
+        verify(check.visible)
+        mouseClick(check, check.width / 2, check.height / 2)
+        compare(toggled.count, 1)
+        compare(opened.count, 0)
+        mouseClick(tile, tile.width / 2, tile.width / 2)
+        compare(opened.count, 1)
+        tile.cover = "embedded"
+        tile.tag = ""
+        verify(!findChild(tile, "deviceNoCover").visible)
+        verify(!findChild(tile, "deviceOriginTag").visible, "this Chilpa's music wears no tag")
+        tile.openable = false
+        mouseClick(tile, tile.width / 2, tile.width / 2)
+        compare(toggled.count, 2, "a card that does not open is checked from its cover")
+        tile.forceActiveFocus()
+        keyClick(Qt.Key_Space)
+        compare(toggled.count, 3)
+    }
+    function test_item_row_checks_files_from_elsewhere_and_opens_albums() {
+        const row = make(rowComponent, { entry: { id: "album:3", kind: "album", title: "Blue", detail: "Artist · 1 track", origin: "other", origin_label: "Other Chilpa · mini",
+            cover: "none", size: "10 MiB", stageable: true, checked: false, open: true } })
+        const opened = spy(row, "opened"), toggled = spy(row, "toggled")
+        verify(findChild(row, "deviceRowCheck").visible)
+        verify(findChild(row, "deviceRowNoCover").visible)
+        compare(findChild(row, "deviceRowOrigin").text, "Other Chilpa · mini")
+        mouseClick(findChild(row, "deviceRowCheck"))
+        compare(toggled.signalArguments[0][0], "album:3")
+        mouseClick(row, row.width / 2, row.height / 2)
+        compare(opened.signalArguments[0][0], "album:3")
+        row.entry = Object.assign({}, row.entry, { open: false, stageable: false, cover: "embedded" })
+        verify(!findChild(row, "deviceRowCheck").visible)
+        verify(!findChild(row, "deviceRowNoCover").visible)
+        mouseClick(row, row.width / 2, row.height / 2)
+        compare(opened.count, 1)
+        compare(toggled.count, 1)
+        row.narrow = true
+        verify(!findChild(row, "deviceRowOrigin").visible, "a narrow window keeps the name and the size")
     }
 }

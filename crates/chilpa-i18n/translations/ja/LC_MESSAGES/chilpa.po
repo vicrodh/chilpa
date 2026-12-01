@@ -5397,6 +5397,9 @@ msgstr ""
 msgid "No cover"
 msgstr "カバーなし"
 
+msgid "No cover on the player"
+msgstr ""
+
 msgid "No credits available"
 msgstr "クレジットはありません"
 

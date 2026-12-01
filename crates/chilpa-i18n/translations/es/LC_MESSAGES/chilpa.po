@@ -5405,6 +5405,9 @@ msgstr "No hay perfiles conectados"
 msgid "No cover"
 msgstr "Sin carátula"
 
+msgid "No cover on the player"
+msgstr ""
+
 msgid "No credits available"
 msgstr "No hay créditos disponibles"
 

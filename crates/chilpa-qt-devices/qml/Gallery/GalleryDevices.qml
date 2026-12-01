@@ -11,6 +11,8 @@ Item {
     readonly property var space: ({ capacity: 256060514304, available: 61203283968, "this": 40265318400, other: 8053063680, foreign: 146538848256, complete: true, capacity_text: "238.5 GiB", available_text: "57.0 GiB", this_text: "37.5 GiB", other_text: "7.5 GiB", foreign_text: "136.5 GiB", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
     readonly property var document: ({has_profiles: true, profile_names: ["Player SD", "Reader card"], profile_values: ["demo", "offline"], profile_enabled:[true,false], profiles:[{id:"demo",name:"Player SD",connected:true},{id:"offline",name:"Reader card",connected:false}], destination_names: ["Player · Memory card"], destination_values: ["storage"], destination_details: ["40 GiB available"], destination_enabled: [true], selected: "2 selections", can_review: true, change_count: 3, page_count: 2})
     readonly property var review: ({phase: "review", label: "Ready to sync", profile: "demo", destination: "storage", plan: "demo-plan", summary: "2 to copy · 0 to update · 1 to remove · 20 unchanged", required: "80 MiB", copies:2, removals: 1})
+    readonly property var rows: [{id:"album:0",kind:"album",title:"Kind of Blue",detail:"Miles Davis · 5 tracks",origin:"this",origin_label:"This Chilpa",origin_tag:"",cover:"embedded",art:"",size:"312.4 MiB",checked:false,stageable:false,open:true},
+        {id:"album:1",kind:"album",title:"The Köln Concert",detail:"Keith Jarrett · 4 tracks",origin:"other",origin_label:"Other Chilpa · mini",origin_tag:"From other Chilpa instance",cover:"none",art:"",size:"1.4 GiB",checked:true,stageable:true,open:true}]
     DeviceProfiles { id: profiles; rows: gallery.document.profiles; onForgetAsked: id => rows = rows.filter(row => row.id !== id) }
     Column {
         id: samples
@@ -23,6 +25,9 @@ Item {
         CapacityBar { width: Math.min(parent.width, DeviceLayout.capacityWidth); space: gallery.space; freeText: "57.0 GiB free" }
         CapacityBar { width: Math.min(parent.width, DeviceLayout.capacityWidth); space: gallery.space; adding: 3000000000; addingText: "+ 2.8 GiB"; freeText: "54.2 GiB free after sync"; low: true }
         Row { spacing: Metrics.gap16; DeviceArt { kind: "player" } DeviceArt { kind: "card"; dim: true } DeviceArt { kind: "folder" } }
+        Row { spacing: Metrics.gap16; AlbumTile { width: DeviceLayout.tileWidth; title: "Kind of Blue"; detail: "Miles Davis"; cover: "none"; tag: "Not from Chilpa"; checkable: true } AlbumTile { width: DeviceLayout.tileWidth; title: "Evening music"; detail: "12 tracks"; glyph: Icons.playlist; checkable: true; checked: true } }
+        DeviceItemRow { width: parent.width; entry: gallery.rows[1] }
+        DeviceItemRow { width: parent.width; narrow: true; entry: gallery.rows[0] }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; rows: [{id:"one",name:"Evening music",description:"12 tracks",checked:true},{id:"two",name:"A saved query",description:"genre:Jazz year:1960..1969",checked:false}] }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; busy: true }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; kind:"queries"; page:1; pages:3; rows:[{id:"query-one",name:"A saved query",description:"genre:Jazz",checked:true}] }

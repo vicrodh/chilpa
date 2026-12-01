@@ -5405,6 +5405,9 @@ msgstr "無連線的設定档"
 msgid "No cover"
 msgstr "無封面"
 
+msgid "No cover on the player"
+msgstr ""
+
 msgid "No credits available"
 msgstr "無製作人員資訊"
 
