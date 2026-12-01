@@ -3,7 +3,7 @@
 //! existing `Music/The Beatles/`, and the next walk lists it there. A name that two listed entries
 //! share without case stays exact, so two real files are never taken for one.
 use crate::{paths::fold_case as fold, transport::Transport, walk::MAX_FOLDERS, RelativePath, Result, MAX_ASSETS, MAX_METADATA_BYTES};
-use std::borrow::Cow;
+use std::borrow::{Borrow, Cow};
 use std::collections::BTreeMap;
 
 /// Room on one side of the index, counted as the walk counts its listing: each entry's bytes and
@@ -104,6 +104,28 @@ impl<'a> Spelling<'a> {
         }
         spelled
     }
+}
+
+/// Each entry at the file a storage that lists `present` holds for it: its own path, else the one
+/// listed file whose path is the same without case. Exact paths are placed first, a listed file
+/// takes one entry, and `fits` checks the listed size. The engine re-keys its registry and history
+/// this way, and the Device view classifies the same way.
+pub fn place<'a, K: Borrow<RelativePath>, V>(entries: impl IntoIterator<Item = (K, V)>, present: &'a BTreeMap<RelativePath, u64>,
+    fits: impl Fn(&V, u64) -> bool) -> BTreeMap<&'a RelativePath, V> {
+    place_with(&Spelling::new(present.keys(), std::iter::empty()), entries, present, fits)
+}
+
+/// `place` with an index already built over `present`.
+pub(crate) fn place_with<'a, K: Borrow<RelativePath>, V>(disk: &Spelling<'a>, entries: impl IntoIterator<Item = (K, V)>,
+    present: &'a BTreeMap<RelativePath, u64>, fits: impl Fn(&V, u64) -> bool) -> BTreeMap<&'a RelativePath, V> {
+    let (exact, moved): (Vec<_>, Vec<_>) = entries.into_iter().partition(|(path, _)| present.contains_key(path.borrow()));
+    let mut placed = BTreeMap::new();
+    for (path, value) in exact.into_iter().chain(moved) {
+        let found = match present.get_key_value(path.borrow()) { Some((found, _)) => Some(found), None => disk.file(path.borrow()) };
+        let Some(found) = found else { continue };
+        if !placed.contains_key(found) && fits(&value, present[found]) { placed.insert(found, value); }
+    }
+    placed
 }
 
 /// Names one folder lists, by their folded form; each with whether it is a folder.

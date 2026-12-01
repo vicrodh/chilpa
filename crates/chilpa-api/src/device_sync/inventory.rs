@@ -56,17 +56,29 @@ fn asset(kind: AssetKind) -> Kind {
     match kind { AssetKind::Media => Kind::Media, AssetKind::Playlist => Kind::Playlist, AssetKind::Cover => Kind::Cover }
 }
 
+/// A walked path inside the sync root, as the root names it; `None` outside it.
+fn inside_root<'p>(prefix: Option<&str>, full: &'p RelativePath) -> Option<&'p str> {
+    match prefix { Some(prefix) => full.as_str().strip_prefix(prefix), None => Some(full.as_str()) }
+}
+
 /// Registered files take their origin from their claims; Chilpa names without a row are another
-/// computer's that has not reviewed yet; files under another Chilpa root are that root's.
+/// computer's that has not reviewed yet; files under another Chilpa root are that root's. A row
+/// whose path the card spells otherwise follows the one listed file the engine would give it.
 pub(crate) fn classify(walk: &Walk, registry: Option<&Registry>, recorded: &[RecordedFile], me: &Instance) -> Vec<Item> {
     let prefix = walk.prefix.as_ref().map(|prefix| format!("{prefix}/"));
     let own = walk.prefix.as_ref().map(ToString::to_string).unwrap_or_default();
     let others: Vec<String> = walk.roots.iter().filter(|root| **root != own).map(|root| format!("{root}/")).collect();
     let local: BTreeMap<&str, &RecordedFile> = recorded.iter().map(|file| (file.path.as_str(), file)).collect();
+    // The sync folder's files by the path a row names, for rows a card filed under another spelling.
+    let listed: BTreeMap<RelativePath, u64> = walk.files.iter()
+        .filter_map(|(full, size)| inside_root(prefix.as_deref(), full).and_then(|inside| RelativePath::new(inside).ok()).map(|path| (path, *size))).collect();
+    let records = registry.map(|registry| chilpa_sync::place(registry.files.iter().map(|(key, record)| (key, (key, record))), &listed,
+        |&(_, record), size| record.size == size)).unwrap_or_default();
+    let rows = if recorded.is_empty() { BTreeMap::new() } else { chilpa_sync::place(recorded.iter().map(|file| (&file.path, file)), &listed, |file, size| file.size == size) };
     let duplicates = registry.map(chilpa_sync::duplicate_paths).unwrap_or_default();
     let (mut items, mut text) = (Vec::new(), 0usize);
     for (full, size) in &walk.files {
-        let inside = match &prefix { Some(prefix) => full.as_str().strip_prefix(prefix.as_str()), None => Some(full.as_str()) };
+        let inside = inside_root(prefix.as_deref(), full);
         let storage = inside.is_none();
         let Ok(path) = RelativePath::new(inside.unwrap_or(full.as_str()).to_owned()) else { continue };
         let parts: Vec<&str> = path.as_str().split('/').collect();
@@ -76,9 +88,10 @@ pub(crate) fn classify(walk: &Walk, registry: Option<&Registry>, recorded: &[Rec
             kind: kind_of(name), title: name.rsplit_once('.').map_or(name, |(stem, _)| stem).to_owned(), artist: folder(2), album: folder(1),
             duplicate: false, key: None };
         let area = path.under("Music") || path.under("Playlists");
-        let stored = if storage { None } else { registry.and_then(|registry| registry.files.get(&path)) };
-        match (storage, registry, stored) {
-            (false, Some(registry), Some(record)) => {
+        let stored = if storage { None } else { registry.and_then(|registry| registry.files.get_key_value(&path)).or_else(|| records.get(&path).copied()) };
+        let row = if storage { None } else { local.get(path.as_str()).copied().or_else(|| rows.get(&path).copied()) };
+        match (storage, registry, stored, row) {
+            (false, Some(registry), Some((key, record)), _) => {
                 item.class = if record.claims.contains(&me.id) { Class::This } else { Class::Other };
                 if item.class == Class::Other {
                     let owner = record.claims.iter().next().unwrap_or(&record.origin);
@@ -87,18 +100,17 @@ pub(crate) fn classify(walk: &Walk, registry: Option<&Registry>, recorded: &[Rec
                 item.kind = asset(record.kind);
                 if !record.title.is_empty() { item.title = record.title.clone(); }
                 (item.artist, item.album) = (record.artist.clone(), record.album.clone());
-                item.duplicate = duplicates.contains(&path);
-                item.key = local.get(path.as_str()).filter(|_| item.class == Class::This).map(|file| file.key.clone());
+                item.duplicate = duplicates.contains(key);
+                item.key = row.filter(|_| item.class == Class::This).map(|file| file.key.clone());
             }
-            (false, None, _) if local.contains_key(path.as_str()) => {
-                let file = local[path.as_str()];
+            (false, None, _, Some(file)) => {
                 item.class = Class::This;
                 item.kind = asset(file.kind);
                 if !file.title.is_empty() { item.title = file.title.clone(); }
                 (item.artist, item.album, item.key) = (file.artist.clone(), file.album.clone(), Some(file.key.clone()));
             }
-            (false, _, None) if area && chilpa_sync::chilpa_named(name) => item.class = Class::Other,
-            (true, _, _) if others.iter().any(|root| full.as_str().starts_with(root.as_str())) => item.class = Class::Other,
+            (false, _, None, _) if area && chilpa_sync::chilpa_named(name) => item.class = Class::Other,
+            (true, ..) if others.iter().any(|root| full.as_str().starts_with(root.as_str())) => item.class = Class::Other,
             _ => (),
         }
         text = text.saturating_add(item.full.len() + item.title.len() + item.artist.len() + item.album.len());
@@ -209,6 +221,38 @@ mod tests {
         assert_eq!((theirs.title.as_str(), theirs.path.as_str(), theirs.duplicate), ("Song", "Music/Artist/Album/theirs.flac", true));
         let episode = items.iter().find(|item| item.full == "Podcasts/Show/ep.mp3").unwrap();
         assert_eq!((episode.title.as_str(), episode.album.as_str(), episode.artist.as_str(), episode.kind), ("ep", "Show", "Podcasts", Kind::Media));
+    }
+
+    /// A card that compares names without case files a copy planned under `THE BEATLES/` in the
+    /// `The Beatles/` folder it has; until a review renames the registry key, Device still knows it.
+    #[test]
+    fn a_chilpa_file_under_a_folder_the_card_spells_in_other_case_keeps_its_origin() {
+        let mut registry = Registry::default();
+        registry.instances.insert("b".repeat(32), "mini".into());
+        let record = |claims: &[&str], size: u64| chilpa_sync::Record { kind: AssetKind::Media, sha256: "c".repeat(64), size, title: "Song".into(),
+            artist: "Artist".into(), album: "Album".into(), origin: "b".repeat(32), claims: claims.iter().map(|c| c.repeat(32)).collect(), added: 1 };
+        registry.files.insert(path("Music/THE BEATLES/Help!/01 - mine.flac"), record(&["a"], 5));
+        registry.files.insert(path("Music/ÑÁ Ö/Éx/01 - theirs.flac"), record(&["b"], 6));
+        registry.files.insert(path("Music/Twins/A/x.flac"), record(&["a"], 7));
+        registry.files.insert(path("Music/Other/size.flac"), record(&["a"], 8));
+        let walk = Walk { files: BTreeMap::from([
+            (path("Chilpa/Music/The Beatles/Help!/01 - mine.flac"), 5), (path("Chilpa/Music/Ñá ö/éx/01 - theirs.flac"), 6),
+            (path("Chilpa/Music/twins/a/X.flac"), 7), (path("Chilpa/Music/TWINS/A/X.FLAC"), 7), (path("Chilpa/Music/OTHER/size.flac"), 9)]),
+            roots: vec!["Chilpa".into()], prefix: Some(path("Chilpa")), complete: true, skipped: 0, folders: Default::default() };
+        let class = |items: &[Item], full: &str| items.iter().find(|item| item.full == full).map(|item| (item.class, item.instance.clone(), item.key.clone()));
+        let items = classify(&walk, Some(&registry), &[], &me());
+        assert_eq!(class(&items, "Chilpa/Music/The Beatles/Help!/01 - mine.flac"), Some((Class::This, String::new(), None)));
+        assert_eq!(class(&items, "Chilpa/Music/Ñá ö/éx/01 - theirs.flac"), Some((Class::Other, "mini".into(), None)), "accented letters fold too");
+        assert_eq!(class(&items, "Chilpa/Music/twins/a/X.flac").map(|found| found.0), Some(Class::Foreign), "a name two files share matches nothing");
+        assert_eq!(class(&items, "Chilpa/Music/TWINS/A/X.FLAC").map(|found| found.0), Some(Class::Foreign));
+        assert_eq!(class(&items, "Chilpa/Music/OTHER/size.flac").map(|found| found.0), Some(Class::Foreign), "another size is another file");
+        // Before the first review, this computer's history names the file under its own spelling.
+        let recorded = [chilpa_sync::RecordedFile { path: path("Music/THE BEATLES/Help!/01 - mine.flac"), kind: AssetKind::Media,
+            size: 5, title: "mine".into(), artist: "THE BEATLES".into(), album: "Help!".into(), key: "private".into() }];
+        let items = classify(&walk, None, &recorded, &me());
+        assert_eq!(class(&items, "Chilpa/Music/The Beatles/Help!/01 - mine.flac"), Some((Class::This, String::new(), Some("private".into()))));
+        let items = classify(&walk, Some(&registry), &recorded, &me());
+        assert_eq!(class(&items, "Chilpa/Music/The Beatles/Help!/01 - mine.flac"), Some((Class::This, String::new(), Some("private".into()))));
     }
 
     #[test]

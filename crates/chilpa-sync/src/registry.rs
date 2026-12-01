@@ -239,27 +239,15 @@ pub(crate) fn clip(text: &str) -> String {
     text[..end].to_owned()
 }
 
-/// The listed file a registry key or history row names: itself, else the one file a storage that
-/// compares names without case filed it as.
-fn listed<'a>(path: &'a RelativePath, present: &'a BTreeMap<RelativePath, u64>, disk: &crate::spelling::Spelling<'a>) -> Option<&'a RelativePath> {
-    if present.contains_key(path) { Some(path) } else { disk.file(path) }
-}
-
 pub(crate) fn merge(mut registry: Registry, known: &BTreeMap<RelativePath, crate::state::Managed>,
     present: &BTreeMap<RelativePath, u64>, me: &Instance, now: u64) -> Registry {
     // A copy planned as `Music/THE BEATLES/...` is listed in the folder the card already had: its
     // record and history row follow the listed name. An exact key keeps its file first.
     let disk = crate::spelling::Spelling::new(present.keys(), std::iter::empty());
-    let (exact, moved): (Vec<_>, Vec<_>) = std::mem::take(&mut registry.files).into_iter().partition(|(path, _)| present.contains_key(path));
-    for (path, record) in exact.into_iter().chain(moved) {
-        let Some(found) = listed(&path, present, &disk) else { continue };
-        if present.get(found) == Some(&record.size) && !registry.files.contains_key(found) { registry.files.insert(found.clone(), record); }
-    }
-    let (exact, moved): (Vec<_>, Vec<_>) = known.iter().partition(|(path, _)| present.contains_key(*path));
-    let mut mine: BTreeMap<&RelativePath, &crate::state::Managed> = BTreeMap::new();
-    for (path, row) in exact.into_iter().chain(moved) {
-        if let Some(found) = listed(path, present, &disk) { mine.entry(found).or_insert(row); }
-    }
+    let files = std::mem::take(&mut registry.files);
+    registry.files = crate::spelling::place_with(&disk, files, present, |record: &Record, size| record.size == size)
+        .into_iter().map(|(path, record)| (path.clone(), record)).collect();
+    let mine = crate::spelling::place_with(&disk, known.iter(), present, |_, _| true);
     for (path, record) in registry.files.iter_mut() {
         match mine.get(path).and_then(|row| row.digest().ok()) {
             Some(digest) if digest.size == record.size => {

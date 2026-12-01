@@ -21,6 +21,7 @@ pub use engine::{inspect_target, parse_target_identity};
 pub use state::State;
 pub use recorded::RecordedFile;
 pub use registry::{chilpa_named, duplicate_paths, folder_picture, read as read_registry, Instance, Record, Registry};
+pub use spelling::place;
 pub use walk::{walk, walk_storage, Walk};
 
 pub type Result<T> = std::result::Result<T, Error>;
