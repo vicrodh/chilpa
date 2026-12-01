@@ -124,7 +124,7 @@ Item {
             status: screen.status; document: screen.document
             onPreviewAsked: screen.backend.preview(false)
             onRecoverAsked: screen.backend.preview(true)
-            onSyncAsked: (token, removals, verifyCopies) => screen.backend.apply(token, removals, verifyCopies)
+            onSyncAsked: (token, removals, verifyCopies) => screen.backend.apply(token, removals, false, false, verifyCopies)
             onCancelAsked: screen.backend.cancel()
         }
     }

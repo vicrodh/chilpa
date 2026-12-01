@@ -9,6 +9,9 @@ QtObject {
     property string pageRows: '[{"path":"Music/a.flac","action":"Copy","title":"A song","artist":"Artist","album":"Album","size":"24 MiB"}]'
     property var music: ({})
     property string browser: JSON.stringify(music)
+    property var deviceData: ({loaded:true,loading:false,error:null,kind:"player",view:"albums",origin:"all",query:"",page:0,pages:1,total:0,location:"",can_back:false,complete:true,rows:[],checked_count:0,checked_bytes:"0 B",staged_count:0,staged_bytes:"0 B",staged:[],bytes:0,bytes_text:"0 B",no_cover:0,space:{capacity:0,available:0,"this":0,other:0,foreign:0,complete:true,labels:{}}})
+    property string device: JSON.stringify(deviceData)
+    property int reads: 0
     readonly property bool busy: status.busy
     property int page: 0
     property bool hasConnected: true
@@ -37,7 +40,7 @@ QtObject {
     function browserView(view) { music = Object.assign({},music,{view:view,album:null,query:"",page:0}); lastAction = ["browserView",view] }
     function removals(enabled) { lastAction = ["removals",enabled] }
     function preview(recover) { lastAction = ["preview",recover] }
-    function apply(token,removals,verifyCopies) { lastAction = ["apply",token,removals,verifyCopies] }
+    function apply(token,managed,other,foreign,verifyCopies) { lastAction = ["apply",token,managed,other,foreign,verifyCopies] }
     function cancel() { lastAction = ["cancel"] }
     function changePage(at) { page = at; lastAction = ["page",at] }
     function browse(source) {
@@ -53,5 +56,20 @@ QtObject {
     function browserPage(at) { lastAction = ["browserPage",at] }
     function closeBrowser() { music = ({}) }
     function reloadBrowser() { lastAction = ["browse",music.source] }
+    function readDevice() { reads++; lastAction = ["readDevice"] }
+    function deviceView(view) { lastAction = ["deviceView",view] }
+    function deviceOrigin(origin) { lastAction = ["deviceOrigin",origin] }
+    function deviceSearch(text) { lastAction = ["deviceSearch",text] }
+    function devicePage(page) { lastAction = ["devicePage",page] }
+    function deviceOpen(id) { lastAction = ["deviceOpen",id] }
+    function deviceBack() { lastAction = ["deviceBack"] }
+    function deviceToggle(id) { lastAction = ["deviceToggle",id] }
+    function clearDeviceChecks() { lastAction = ["clearDeviceChecks"] }
+    function stageDeviceRemovals() { lastAction = ["stageDeviceRemovals"] }
+    function unstageDeviceRemoval(path) { lastAction = ["unstageDeviceRemoval",path] }
+    function clearStagedRemovals() { lastAction = ["clearStagedRemovals"] }
+    function setDevicePicture(source) { lastAction = ["setDevicePicture",source] }
+    function clearDevicePicture() { lastAction = ["clearDevicePicture"] }
+    function setDevice(value) { deviceData = Object.assign({},deviceData,value) }
     function setStatus(value) { status = Object.assign({},status,value) }
 }
