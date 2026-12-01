@@ -1343,6 +1343,9 @@ msgstr "Afbeelding wijzigen"
 msgid "Change only the selected field"
 msgstr ""
 
+msgid "Change picture"
+msgstr ""
+
 msgid "Change source"
 msgstr "Andere bron"
 
@@ -1679,6 +1682,9 @@ msgstr ""
 msgid "Choose a picture file."
 msgstr ""
 
+msgid "Choose a picture of your player"
+msgstr ""
+
 msgid "Choose a playback control"
 msgstr "Kies een weergavebediening"
 
@@ -1785,6 +1791,9 @@ msgid "Choose music for this storage"
 msgstr ""
 
 msgid "Choose personal presets to delete."
+msgstr ""
+
+msgid "Choose picture…"
 msgstr ""
 
 msgid "Choose playlist"
@@ -6296,6 +6305,9 @@ msgstr "Kies minstens één tag voor de lijst."
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "Kiest elk volgend nummer dicht bij het vorige: een gedeeld genre, een nabij jaar, vergelijkbaar tempo en luidheid, en nooit twee keer achter elkaar dezelfde artiest. Het begint zodra de bibliotheek voor het eerst is ingelezen. Afspelen van een album of playlist houdt de volgorde."
 
+msgid "Pictures"
+msgstr ""
+
 msgid "Pin the DAC + rates (WirePlumber)"
 msgstr "DAC + frequenties vastzetten (WirePlumber)"
 
@@ -10163,6 +10175,9 @@ msgstr "Mijn huidige wachtrij gebruiken"
 
 msgid "Use the default"
 msgstr "Standaard gebruiken"
+
+msgid "Use the generic drawing"
+msgstr ""
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Gebruik de algemene offlinemap of kies een andere bestemming."

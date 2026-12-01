@@ -1341,6 +1341,9 @@ msgstr "画像を変更"
 msgid "Change only the selected field"
 msgstr ""
 
+msgid "Change picture"
+msgstr ""
+
 msgid "Change source"
 msgstr "提供元を変更"
 
@@ -1677,6 +1680,9 @@ msgstr ""
 msgid "Choose a picture file."
 msgstr ""
 
+msgid "Choose a picture of your player"
+msgstr ""
+
 msgid "Choose a playback control"
 msgstr "再生コントロールを選択"
 
@@ -1783,6 +1789,9 @@ msgid "Choose music for this storage"
 msgstr ""
 
 msgid "Choose personal presets to delete."
+msgstr ""
+
+msgid "Choose picture…"
 msgstr ""
 
 msgid "Choose playlist"
@@ -6288,6 +6297,9 @@ msgstr "リストにはタグを1つ以上選んでください。"
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "次の曲を直前の曲に近いものから選びます。共通のジャンル、近い年、似たテンポとラウドネスで、同じアーティストが2回続くことはありません。ライブラリを初めて読み込んだ後から有効になります。アルバムやプレイリストを再生した場合は元の順序のままです。"
 
+msgid "Pictures"
+msgstr ""
+
 msgid "Pin the DAC + rates (WirePlumber)"
 msgstr "DACとレートを固定（WirePlumber）"
 
@@ -10147,6 +10159,9 @@ msgstr "現在のキューを使用"
 
 msgid "Use the default"
 msgstr "既定値を使用"
+
+msgid "Use the generic drawing"
+msgstr ""
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "共通のオフライン用フォルダーを使うか、別の保存先を選択してください。"

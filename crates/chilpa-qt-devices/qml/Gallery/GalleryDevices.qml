@@ -22,6 +22,7 @@ Item {
         OriginTag { tag: "From other Chilpa instance" }
         CapacityBar { width: Math.min(parent.width, DeviceLayout.capacityWidth); space: gallery.space; freeText: "57.0 GiB free" }
         CapacityBar { width: Math.min(parent.width, DeviceLayout.capacityWidth); space: gallery.space; adding: 3000000000; addingText: "+ 2.8 GiB"; freeText: "54.2 GiB free after sync"; low: true }
+        Row { spacing: Metrics.gap16; DeviceArt { kind: "player" } DeviceArt { kind: "card"; dim: true } DeviceArt { kind: "folder" } }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; rows: [{id:"one",name:"Evening music",description:"12 tracks",checked:true},{id:"two",name:"A saved query",description:"genre:Jazz year:1960..1969",checked:false}] }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; busy: true }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; kind:"queries"; page:1; pages:3; rows:[{id:"query-one",name:"A saved query",description:"genre:Jazz",checked:true}] }

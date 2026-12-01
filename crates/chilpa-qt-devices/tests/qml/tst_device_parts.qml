@@ -17,6 +17,7 @@ TestCase {
     Component { id: spyComponent; SignalSpy {} }
     Component { id: tabsComponent; SubTabs { options: [{ value: "albums", text: "Albums" }, { value: "songs", text: "Songs" }, { value: "folders", text: "Folders" }]; current: "albums" } }
     Component { id: tagComponent; OriginTag {} }
+    Component { id: artComponent; DeviceArt {} }
     Component { id: capacityComponent; CapacityBar { width: 500 } }
     readonly property var space: ({ capacity: 1000, available: 400, "this": 300, other: 200, foreign: 100, complete: true, capacity_text: "1000 B", available_text: "400 B",
         this_text: "300 B", other_text: "200 B", foreign_text: "100 B", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
@@ -130,5 +131,42 @@ TestCase {
         bar.space = { capacity: 1000, "this": 300, other: 200, foreign: 500, available: 0, complete: false }
         verify(note.visible)
         verify(findChild(bar, "deviceCapacityBar").Accessible.name.indexOf(note.text) >= 0)
+    }
+
+    function test_device_art_draws_by_kind_and_changes_the_picture_only_from_its_menu() {
+        const art = make(artComponent, { kind: "card", editable: true })
+        compare(art.width, DeviceLayout.artWidth)
+        verify(findChild(art, "deviceArtCard").visible)
+        verify(!findChild(art, "deviceArtPlayer").visible)
+        art.kind = "folder"
+        verify(findChild(art, "deviceArtFolder").visible)
+        art.kind = "player"
+        verify(findChild(art, "deviceArtPlayer").visible)
+        const button = findChild(art, "devicePictureButton")
+        verify(!button.visible, "no button while the pointer is away")
+        mouseMove(art, art.width / 2, art.height / 2)
+        tryVerify(() => button.visible)
+        const chosen = spy(art, "pictureChosen"), generic = spy(art, "genericAsked")
+        mouseClick(art, art.width / 2, art.height / 2, Qt.RightButton)
+        const menu = findChild(art, "devicePictureMenu")
+        tryVerify(() => menu.opened)
+        compare(menu.entries[1].enabled, false, "nothing to undo without a picture")
+        menu.chosen(0)
+        compare(SystemDialogs.asked[0].kind, "file")
+        compare(SystemDialogs.asked[0].asker, "devicePicture")
+        compare(chosen.count, 1)
+        compare(chosen.signalArguments[0][0], "/music/Chosen")
+        menu.close()
+        art.picture = "file:///data/device-sync/pictures/p.jpg?v=3"
+        verify(findChild(art, "deviceArtPicture").visible)
+        verify(!findChild(art, "deviceArtPlayer").visible)
+        compare(menu.entries[1].enabled, true)
+        menu.chosen(1)
+        compare(generic.count, 1)
+        art.editable = false
+        mouseClick(art, art.width / 2, art.height / 2, Qt.RightButton)
+        verify(!menu.opened, "a drawing nobody can change opens no menu")
+        art.dim = true
+        verify(art.opacity < 1)
     }
 }

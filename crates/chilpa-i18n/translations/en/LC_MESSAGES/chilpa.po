@@ -1343,6 +1343,9 @@ msgstr ""
 msgid "Change only the selected field"
 msgstr ""
 
+msgid "Change picture"
+msgstr ""
+
 msgid "Change source"
 msgstr ""
 
@@ -1679,6 +1682,9 @@ msgstr "Choose a local storage folder."
 msgid "Choose a picture file."
 msgstr ""
 
+msgid "Choose a picture of your player"
+msgstr ""
+
 msgid "Choose a playback control"
 msgstr ""
 
@@ -1785,6 +1791,9 @@ msgid "Choose music for this storage"
 msgstr "Choose music for this storage"
 
 msgid "Choose personal presets to delete."
+msgstr ""
+
+msgid "Choose picture…"
 msgstr ""
 
 msgid "Choose playlist"
@@ -6296,6 +6305,9 @@ msgstr ""
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr ""
 
+msgid "Pictures"
+msgstr ""
+
 msgid "Pin the DAC + rates (WirePlumber)"
 msgstr ""
 
@@ -10162,6 +10174,9 @@ msgid "Use my current queue"
 msgstr ""
 
 msgid "Use the default"
+msgstr ""
+
+msgid "Use the generic drawing"
 msgstr ""
 
 msgid "Use the global offline folder or choose a separate destination."
