@@ -295,3 +295,20 @@ fn files_chosen_in_device_leave_only_with_their_own_approval() {
     assert!(!card.path().join("Podcasts/old.mp3").exists() && !root.join("Music/Old/stray.mp3").exists());
     assert_eq!(music(&root).len(), 1);
 }
+
+#[test]
+fn a_file_chosen_at_the_top_of_the_sync_folder_is_removed_by_an_approved_sync() {
+    let card = tempfile::tempdir().unwrap();
+    let root = card.path().join("Chilpa");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("notes.txt"), b"top").unwrap();
+    let mut desk = Computer::new(&root, 'a', "desk");
+    let open = || Mounted::open_in(&root, Some(card.path())).unwrap();
+    let removals = [Removal { path: RelativePath::new("notes.txt").unwrap(), storage: false, size: 3, from_chilpa: false }];
+    let request = Request { instance: &desk.instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+    let plan = review(&desk.state, &mut open(), &request, &Cancellation::default(), &mut |_| ()).unwrap();
+    assert_eq!(plan.removals(), Removals { managed: 0, other: 0, foreign: 1 });
+    synchronize_with_approvals(&mut desk.state, &mut open(), &plan, plan.id(), ALL, false, &Cancellation::default(), &mut |_| ()).unwrap();
+    assert!(!root.join("notes.txt").exists());
+    assert!(std::fs::read_dir(&root).unwrap().all(|entry| !entry.unwrap().file_name().to_string_lossy().starts_with(".chilpa-sync-")), "no stage or backup is left behind");
+}

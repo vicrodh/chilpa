@@ -149,8 +149,8 @@ impl State {
             if operation.storage && operation.desired.is_some() { return Err(invalid("only a removal reaches outside the sync folder")); }
             let parent = match operation.path.parent() {
                 Some(parent) => format!("{parent}/"),
-                // Only a removal at the top of the storage has no folder; its siblings sit there too.
-                None if operation.storage && operation.desired.is_none() => String::new(),
+                // Only a removal can sit at the top of a folder; its stage and backup sit there too.
+                None if operation.desired.is_none() => String::new(),
                 None => return Err(invalid("sync media needs a parent folder")),
             };
             let pending = Pending { operation:operation.clone(),
@@ -277,5 +277,21 @@ mod tests {
         assert!(matches!(error, crate::Error::Invalid(_)));
         assert!(!state.interrupted().unwrap());
         assert!(state.pending().unwrap().is_empty());
+    }
+
+    #[test]
+    fn only_a_removal_may_have_no_parent_folder() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut state = State::open(&directory.path().join("sync.db")).unwrap();
+        let removal = Operation { path:RelativePath::new("notes.txt").unwrap(), previous:None, desired:None, source:None, storage:false };
+        state.start(&[removal]).unwrap();
+        let (_, pending) = state.pending().unwrap().remove(0);
+        assert!(pending.stage.as_str().starts_with(".chilpa-sync-") && pending.stage.as_str().ends_with(".partial"));
+        assert!(pending.backup.as_str().starts_with(".chilpa-sync-") && pending.backup.as_str().ends_with(".backup"));
+        let other = tempfile::tempdir().unwrap();
+        let mut state = State::open(&other.path().join("sync.db")).unwrap();
+        let copy = Operation { path:RelativePath::new("notes.txt").unwrap(), previous:None, desired:Some(deferred_record()), source:None, storage:false };
+        assert!(matches!(state.start(&[copy]), Err(crate::Error::Invalid(_))));
+        assert!(!state.interrupted().unwrap());
     }
 }
