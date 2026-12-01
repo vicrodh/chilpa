@@ -18,6 +18,12 @@ impl RelativePath {
     pub fn as_str(&self) -> &str { &self.0 }
     pub fn parent(&self) -> Option<Self> { self.0.rsplit_once('/').map(|(p, _)| Self(p.into())) }
     pub fn filename(&self) -> &str { self.0.rsplit('/').next().unwrap() }
+    /// Whether the path lies inside the top folder `folder`, compared without ASCII case as a
+    /// FAT or exFAT card and a player over USB compare it.
+    pub fn under(&self, folder: &str) -> bool {
+        let bytes = self.0.as_bytes();
+        bytes.len() > folder.len() + 1 && bytes[folder.len()] == b'/' && bytes[..folder.len()].eq_ignore_ascii_case(folder.as_bytes())
+    }
 }
 impl<'de> Deserialize<'de> for RelativePath {
     fn deserialize<D: Deserializer<'de>>(de: D) -> std::result::Result<Self, D::Error> {

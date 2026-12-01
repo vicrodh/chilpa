@@ -229,11 +229,29 @@ pub(crate) fn clip(text: &str) -> String {
     text[..end].to_owned()
 }
 
+/// The listed file a registry key or history row names: itself, else the one file a storage that
+/// compares names without case filed it as.
+fn listed<'a>(path: &'a RelativePath, present: &'a BTreeMap<RelativePath, u64>, disk: &crate::spelling::Spelling<'a>) -> Option<&'a RelativePath> {
+    if present.contains_key(path) { Some(path) } else { disk.file(path) }
+}
+
 pub(crate) fn merge(mut registry: Registry, known: &BTreeMap<RelativePath, crate::state::Managed>,
     present: &BTreeMap<RelativePath, u64>, me: &Instance, now: u64) -> Registry {
-    registry.files.retain(|path, record| present.get(path) == Some(&record.size));
+    // A copy planned as `Music/THE BEATLES/...` is listed in the folder the card already had: its
+    // record and history row follow the listed name. An exact key keeps its file first.
+    let disk = crate::spelling::Spelling::new(present.keys(), std::iter::empty());
+    let (exact, moved): (Vec<_>, Vec<_>) = std::mem::take(&mut registry.files).into_iter().partition(|(path, _)| present.contains_key(path));
+    for (path, record) in exact.into_iter().chain(moved) {
+        let Some(found) = listed(&path, present, &disk) else { continue };
+        if present.get(found) == Some(&record.size) && !registry.files.contains_key(found) { registry.files.insert(found.clone(), record); }
+    }
+    let (exact, moved): (Vec<_>, Vec<_>) = known.iter().partition(|(path, _)| present.contains_key(*path));
+    let mut mine: BTreeMap<&RelativePath, &crate::state::Managed> = BTreeMap::new();
+    for (path, row) in exact.into_iter().chain(moved) {
+        if let Some(found) = listed(path, present, &disk) { mine.entry(found).or_insert(row); }
+    }
     for (path, record) in registry.files.iter_mut() {
-        match known.get(path).and_then(|row| row.digest().ok()) {
+        match mine.get(path).and_then(|row| row.digest().ok()) {
             Some(digest) if digest.size == record.size => {
                 record.claims.insert(me.id.clone());
                 // Only this computer wants the file and its history has newer content.
@@ -242,7 +260,7 @@ pub(crate) fn merge(mut registry: Registry, known: &BTreeMap<RelativePath, crate
             _ => { record.claims.remove(&me.id); }
         }
     }
-    for (path, row) in known {
+    for (path, row) in mine {
         let Ok(digest) = row.digest() else { continue };
         if registry.files.contains_key(path) || present.get(path) != Some(&digest.size) { continue; }
         registry.files.insert(path.clone(), Record { kind: row.kind, sha256: digest.sha256.clone(), size: digest.size,
@@ -526,6 +544,23 @@ mod tests {
         assert_eq!(merged.files[&path("Music/a.flac")].claims, BTreeSet::from(["b".repeat(32)]));
         assert!(merged.files[&path("Music/mine.flac")].claims.is_empty(), "a claim this computer's history lacks is dropped");
         assert_eq!(merged.instances.get(&"a".repeat(32)).map(String::as_str), Some("desk"));
+    }
+
+    #[test]
+    fn records_and_history_follow_the_one_listed_file_that_differs_only_in_case() {
+        let row = |size: u64| crate::state::Managed { fingerprint: Some(crate::Fingerprint { size, sha256: "d".repeat(64) }), source_stamp: None,
+            kind: AssetKind::Media, key: "k".into(), title: "T".into(), artist: "A".into(), album: "B".into() };
+        let mut registry = Registry::default();
+        registry.files.insert(path("Music/THE BEATLES/a.flac"), record('b', 5, &["b"]));
+        registry.files.insert(path("Music/a/X.FLAC"), record('c', 2, &["b"]));
+        let known = BTreeMap::from([(path("Music/the beatles/MINE.flac"), row(3)), (path("Music/A/X.flac"), row(2))]);
+        // Two listed files share `music/a/x.flac` without case: neither is taken for the other.
+        let present = BTreeMap::from([(path("Music/The Beatles/a.flac"), 5), (path("Music/The Beatles/mine.flac"), 3),
+            (path("Music/A/x.flac"), 2), (path("Music/a/x.flac"), 2)]);
+        let merged = merge(registry, &known, &present, &me(), 7);
+        assert_eq!(merged.files.keys().map(RelativePath::as_str).collect::<Vec<_>>(), ["Music/The Beatles/a.flac", "Music/The Beatles/mine.flac"]);
+        assert_eq!(merged.files[&path("Music/The Beatles/a.flac")].claims, BTreeSet::from(["b".repeat(32)]));
+        assert_eq!(merged.files[&path("Music/The Beatles/mine.flac")].claims, BTreeSet::from(["a".repeat(32)]));
     }
 
     #[test]

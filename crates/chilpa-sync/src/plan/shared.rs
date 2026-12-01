@@ -91,7 +91,10 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         return Err(invalid("too many selected sync assets"));
     }
     let Registered { registry: base, walk, .. } = registered;
-    let present = walk.files;
+    let crate::Walk { files: present, folders, .. } = walk;
+    // Planned paths take the storage's spelling: a card that compares names without case files
+    // them in the folders it already has, and the next walk lists them there.
+    let mut spelling = crate::spelling::Spelling::new(present.keys(), folders.iter());
     let known = state.files()?;
     let mut by_key: BTreeMap<&str, Vec<(&RelativePath, &Managed)>> = BTreeMap::new();
     for (path, record) in &known { if record.kind == AssetKind::Media { by_key.entry(record.key.as_str()).or_default().push((path, record)); } }
@@ -99,7 +102,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let holders = registry::holders(&base, &keepers);
     let sizes: BTreeSet<u64> = base.files.values().filter(|r| r.kind == AssetKind::Media).map(|r| r.size).collect();
     let named: BTreeMap<(String, u64), RelativePath> = present.iter()
-        .filter(|(path, _)| path.as_str().starts_with("Music/") && !base.files.contains_key(*path))
+        .filter(|(path, _)| path.under("Music") && !base.files.contains_key(*path))
         .filter_map(|(path, size)| registry::named_digest(path.filename()).map(|digest| ((digest, *size), path.clone()))).collect();
     let named_sizes: BTreeSet<u64> = named.keys().map(|(_, size)| *size).collect();
     let mut cache = super::source_cache::Cache::load(state)?;
@@ -131,8 +134,11 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
             digest = Some(cache.fingerprint(&source, cancel, true)?);
         }
         stamp.check(&source)?;
-        let path = match (previous, digest.as_ref()) {
-            (Some((path, record)), _) if present.get(path) == Some(&record.size()) && !registry::non_keeper(&base, &keepers, path) => path.clone(),
+        // History keeps the spelling this computer planned; the storage may list the file in its own.
+        let kept = previous.map(|(path, record)| (spelling.spell(path), record))
+            .filter(|(path, record)| present.get(path) == Some(&record.size()) && !registry::non_keeper(&base, &keepers, path));
+        let path = match (kept, digest.as_ref()) {
+            (Some((path, _)), _) => path,
             (_, Some(found)) if holders.contains_key(&found.sha256) => holders[&found.sha256].clone(),
             (_, Some(found)) if named.contains_key(&(found.sha256[..16].to_owned(), found.size)) => {
                 let path = named[&(found.sha256[..16].to_owned(), found.size)].clone();
@@ -141,6 +147,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
             }
             _ => new_path(input, &stamp, digest.as_ref())?,
         };
+        let path = spelling.plan(&path);
         let record = Managed { fingerprint:digest, source_stamp:Some(stamp.clone()), kind:AssetKind::Media, key:input.id.clone(),
             title:input.title.clone(), artist:input.artist.clone(), album:input.album.clone() };
         match desired.get(&path) {
@@ -162,12 +169,12 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         let bytes = super::playlist_bytes(playlist, |id| tracks.get(id))?;
         metadata = metadata.saturating_add(bytes.len() * 2 + playlist.id.len() + playlist.name.len() + 512);
         if metadata > MAX_METADATA_BYTES { return Err(invalid("sync selection exceeds its metadata budget")); }
-        let path = RelativePath::new(format!("Playlists/{}--{}.m3u8", component(&playlist.name), &hash_text(&playlist.id)[..16]))?;
+        let path = spelling.plan(&RelativePath::new(format!("Playlists/{}--{}.m3u8", component(&playlist.name), &hash_text(&playlist.id)[..16]))?);
         let digest = fingerprint(&mut bytes.as_slice(), cancel)?;
         desired.insert(path, (Managed { fingerprint:Some(digest), source_stamp:None, kind:AssetKind::Playlist, key:playlist.id.clone(),
             title:playlist.name.clone(), artist:String::new(), album:String::new() }, Source::Bytes(bytes)));
     }
-    let mut kept_covers = 0;
+    let (mut kept_covers, mut covered) = (0, BTreeSet::new());
     // Folders that hold a cover or folder picture, whoever placed it. Folder names compare
     // without ASCII case, like the picture names, since the storage may be case-insensitive.
     let pictured: BTreeSet<String> = if request.covers.is_empty() { BTreeSet::new() } else {
@@ -179,8 +186,9 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         let folders: BTreeSet<RelativePath> = request.inputs.iter().filter(|input| input.artist == cover.artist && input.album == cover.album)
             .filter_map(|input| tracks.get(input.id.as_str()).and_then(RelativePath::parent)).collect();
         for folder in folders {
-            let path = RelativePath::new(format!("{folder}/cover.jpg"))?;
-            if desired.contains_key(&path) { continue; }
+            // Album folders that differ only in case are one folder on such a card: one cover.
+            let path = spelling.plan(&RelativePath::new(format!("{folder}/cover.jpg"))?);
+            if !covered.insert(path.as_str().to_ascii_lowercase()) || desired.contains_key(&path) { continue; }
             let stored = base.files.get(&path);
             // A picture Chilpa did not place stays as it is, and so does the folder around it.
             if stored.is_none() && pictured.contains(&folder.as_str().to_ascii_lowercase()) { kept_covers += 1; continue; }
@@ -323,7 +331,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
                     Origin::Other(owner), Reason::Staged, Approval::Other, false);
             }
             None => {
-                let area = removal.path.as_str().starts_with("Music/") || removal.path.as_str().starts_with("Playlists/");
+                let area = removal.path.under("Music") || removal.path.under("Playlists");
                 let (origin, approval) = if area && registry::chilpa_named(removal.path.filename()) { (Origin::Other(String::new()), Approval::Other) } else { (Origin::Foreign, Approval::Foreign) };
                 draft.remove(&removal.path, None, removal.size, Fingerprint::size_only(removal.size), origin, Reason::Staged, approval, false);
             }

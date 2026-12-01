@@ -10,6 +10,7 @@ mod walk;
 mod source;
 mod recorded;
 mod registry;
+mod spelling;
 pub mod transport;
 
 pub use engine::{pair, recover, synchronize, synchronize_with_approvals, synchronize_with_verification};

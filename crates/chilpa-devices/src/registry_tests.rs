@@ -1,15 +1,22 @@
 //! Two computers, one card: the registry decides what is copied, claimed and removed.
-use crate::transport::Mounted;
+use crate::case_blind::CaseBlind;
+use crate::transport::{Mounted, Transport};
 use chilpa_sync::*;
 use std::path::{Path, PathBuf};
 
-struct Computer { _profile: tempfile::TempDir, sources: tempfile::TempDir, state: State, instance: Instance }
+struct Computer { _profile: tempfile::TempDir, sources: tempfile::TempDir, state: State, instance: Instance, blind: bool }
 impl Computer {
     fn new(card: &Path, id: char, name: &str) -> Self {
         let profile = tempfile::tempdir().unwrap();
         let mut state = State::open(&profile.path().join("sync.db")).unwrap();
         pair(&mut state, &mut Mounted::open(card).unwrap(), "Card", &Cancellation::default()).unwrap();
-        Self { _profile: profile, sources: tempfile::tempdir().unwrap(), state, instance: Instance::new(&id.to_string().repeat(32), name).unwrap() }
+        Self { _profile: profile, sources: tempfile::tempdir().unwrap(), state, instance: Instance::new(&id.to_string().repeat(32), name).unwrap(), blind: false }
+    }
+    /// The same card as a FAT or exFAT card reaches it: names match without ASCII case.
+    fn case_blind(mut self) -> Self { self.blind = true; self }
+    fn open(&self, card: &Path) -> Box<dyn Transport> {
+        let device: Box<dyn Transport> = Box::new(Mounted::open(card).unwrap());
+        if self.blind { Box::new(CaseBlind(device)) } else { device }
     }
     /// Another computer's library: its own path and key for the same bytes.
     fn input(&self, id: &str, bytes: &[u8]) -> Input {
@@ -17,16 +24,20 @@ impl Computer {
         std::fs::write(&source, bytes).unwrap();
         Input { id: format!("{}:{id}", self.instance.name), source, artist: "Artist".into(), album: "Album".into(), title: id.into(), track_number: 1 }
     }
+    fn track(&self, id: &str, bytes: &[u8], artist: &str, album: &str) -> Input {
+        Input { artist: artist.into(), album: album.into(), ..self.input(id, bytes) }
+    }
     fn plan(&self, card: &Path, inputs: &[Input], playlists: &[Playlist], removals: &[Removal], remove: bool) -> Plan {
         let request = Request { instance: &self.instance, inputs, playlists, covers: &[], removals, remove_unselected: remove };
-        review(&self.state, &mut Mounted::open(card).unwrap(), &request, &Cancellation::default(), &mut |_| ()).unwrap()
+        review(&self.state, self.open(card).as_mut(), &request, &Cancellation::default(), &mut |_| ()).unwrap()
     }
     fn plan_with(&self, card: &Path, inputs: &[Input], covers: &[Cover], remove: bool) -> Plan {
         let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], remove_unselected: remove };
-        review(&self.state, &mut Mounted::open(card).unwrap(), &request, &Cancellation::default(), &mut |_| ()).unwrap()
+        review(&self.state, self.open(card).as_mut(), &request, &Cancellation::default(), &mut |_| ()).unwrap()
     }
     fn sync(&mut self, card: &Path, plan: &Plan, approvals: Approvals) -> Result<()> {
-        synchronize_with_approvals(&mut self.state, &mut Mounted::open(card).unwrap(), plan, plan.id(), approvals, false, &Cancellation::default(), &mut |_| ())
+        let mut device = self.open(card);
+        synchronize_with_approvals(&mut self.state, device.as_mut(), plan, plan.id(), approvals, false, &Cancellation::default(), &mut |_| ())
     }
 }
 const ALL: Approvals = Approvals { managed: true, other: true, foreign: true };
@@ -429,13 +440,100 @@ fn a_cover_stays_while_its_folders_music_stays() {
     assert!(card.path().join("Music/Artist/Album/cover.jpg").exists());
 }
 
+/// Every registry key names a file the card holds under exactly that spelling.
+fn keys_on_card(card: &Path) -> bool {
+    registry(card)["files"].as_object().unwrap().keys().all(|key| card.join(key).is_file())
+}
+
 #[test]
 fn a_picture_in_a_folder_that_differs_in_case_is_left_alone() {
     let card = tempfile::tempdir().unwrap();
-    let desk = Computer::new(card.path(), 'a', "desk");
+    let mut desk = Computer::new(card.path(), 'a', "desk").case_blind();
     std::fs::create_dir_all(card.path().join("Music/ARTIST/album")).unwrap();
     std::fs::write(card.path().join("Music/ARTIST/album/Cover.JPG"), b"mine").unwrap();
     let (_, covers) = card_cover(&desk);
-    let plan = desk.plan_with(card.path(), &[desk.input("one", b"audio")], &covers, false);
+    let one = desk.input("one", b"audio");
+    let plan = desk.plan_with(card.path(), &[one.clone()], &covers, false);
     assert_eq!((plan.kept_covers(), cover_copies(&plan)), (1, 0));
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    let again = desk.plan_with(card.path(), &[one], &covers, false);
+    assert!(again.actions().is_empty(), "the track stays where the card filed it: {:?}", again.actions());
+    assert_eq!(music(card.path()).len(), 1);
+    assert_eq!(std::fs::read(card.path().join("Music/ARTIST/album/Cover.JPG")).unwrap(), b"mine");
+    assert!(keys_on_card(card.path()));
+}
+
+#[test]
+fn music_filed_under_another_spelling_of_its_folder_is_not_copied_again() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk").case_blind();
+    let mut mini = Computer::new(card.path(), 'b', "mini").case_blind();
+    let plan = mini.plan(card.path(), &[mini.track("one", b"mini audio", "The Beatles", "Help!")], &[], &[], false);
+    mini.sync(card.path(), &plan, ALL).unwrap();
+    // The desk's tags spell the artist in capitals; the card files the copy in the folder it has.
+    let mine = desk.track("two", b"desk audio!", "THE BEATLES", "Help!");
+    let plan = desk.plan(card.path(), &[mine.clone()], &[], &[], false);
+    assert_eq!(copies(&plan), 1);
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    let again = desk.plan(card.path(), &[mine], &[], &[], false);
+    assert!(again.actions().is_empty(), "{:?}", again.actions());
+    assert_eq!(music(card.path()).len(), 2);
+    assert!(keys_on_card(card.path()), "the registry names each file as the card spells it");
+}
+
+#[test]
+fn a_registry_and_history_spelled_unlike_the_card_follow_the_card() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let mine = desk.track("one", b"audio", "THE BEATLES", "Help!");
+    let plan = desk.plan(card.path(), &[mine.clone()], &[], &[], false);
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    // As an earlier sync left a FAT card: the copy sits in the folder the card already had.
+    std::fs::rename(card.path().join("Music/THE BEATLES"), card.path().join("Music/The Beatles")).unwrap();
+    let mut desk = desk.case_blind();
+    let again = desk.plan(card.path(), &[mine.clone()], &[], &[], false);
+    assert!(again.actions().is_empty(), "{:?}", again.actions());
+    desk.sync(card.path(), &again, ALL).unwrap();
+    assert!(keys_on_card(card.path()));
+    let settled = desk.plan(card.path(), &[mine], &[], &[], false);
+    assert!(settled.actions().is_empty() && settled.adopted() == 0);
+    assert_eq!(music(card.path()).len(), 1);
+}
+
+#[test]
+fn music_and_playlists_folders_the_card_spells_in_capitals_do_not_fail_a_sync() {
+    let card = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(card.path().join("MUSIC")).unwrap();
+    std::fs::create_dir_all(card.path().join("PLAYLISTS")).unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk").case_blind();
+    let one = desk.input("one", b"audio");
+    let list = Playlist { id: "list".into(), name: "List".into(), tracks: vec![one.id.clone()] };
+    let first = desk.plan(card.path(), &[one.clone()], &[list.clone()], &[], false);
+    desk.sync(card.path(), &first, ALL).unwrap();
+    let again = desk.plan(card.path(), &[one], &[list], &[], false);
+    assert!(again.actions().is_empty(), "{:?}", again.actions());
+    desk.sync(card.path(), &again, ALL).unwrap();
+    assert!(!card.path().join("Music").exists() && !card.path().join("Playlists").exists());
+    assert_eq!(std::fs::read_dir(card.path().join("PLAYLISTS")).unwrap().count(), 1);
+    assert!(keys_on_card(card.path()));
+}
+
+#[test]
+fn two_album_folders_that_differ_only_in_case_get_one_cover() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk").case_blind();
+    let tracks = [desk.track("one", b"audio one", "Artist", "Abbey Road"), desk.track("two", b"audio two!", "Artist", "Abbey road")];
+    let art = |name: &str, bytes: &[u8], album: &str| {
+        let source = desk.sources.path().join(name);
+        std::fs::write(&source, bytes).unwrap();
+        Cover { artist: "Artist".into(), album: album.into(), source }
+    };
+    let covers = [art("a.jpg", &[0xFF, 0xD8, 1], "Abbey Road"), art("b.jpg", &[0xFF, 0xD8, 2, 2], "Abbey road")];
+    let plan = desk.plan_with(card.path(), &tracks, &covers, false);
+    assert_eq!(cover_copies(&plan), 1, "one folder on the card, one cover");
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    let again = desk.plan_with(card.path(), &tracks, &covers, false);
+    assert!(again.actions().is_empty(), "{:?}", again.actions());
+    assert_eq!(music(card.path()).len(), 2);
+    assert!(keys_on_card(card.path()));
 }

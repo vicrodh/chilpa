@@ -10,7 +10,8 @@ pub(crate) fn read_playlist(
     path: &RelativePath,
     cancel: &Cancellation,
 ) -> Result<String, UiError> {
-    if !path.as_str().starts_with("Playlists/") {
+    // A card that compares names without case may list the folder in capitals.
+    if !path.under("Playlists") {
         return Err(failure(
             chilpa_i18n::mark("This playlist is no longer available."),
             "",

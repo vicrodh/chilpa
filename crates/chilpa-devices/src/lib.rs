@@ -16,3 +16,5 @@ fn hash_text(text: &str) -> String {
 mod tests;
 #[cfg(test)]
 mod registry_tests;
+#[cfg(test)]
+mod case_blind;

@@ -1,6 +1,6 @@
 //! I list a storage folder by folder within the sync budgets, without opening any file.
 use crate::{transport::Transport, Cancellation, RelativePath, Result, MAX_ASSETS, MAX_METADATA_BYTES};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_FOLDERS: usize = 16_384;
 const MAX_DEPTH: usize = 32;
@@ -9,6 +9,8 @@ const MAX_DEPTH: usize = 32;
 pub struct Walk {
     /// Files by path inside the walked scope, with their sizes.
     pub files: BTreeMap<RelativePath, u64>,
+    /// Folders inside the walked scope, empty ones too, without sync metadata.
+    pub folders: BTreeSet<RelativePath>,
     /// Folders that hold a `.chilpa-sync` folder, each a Chilpa root; "" is the scope itself.
     pub roots: Vec<String>,
     /// The sync root inside the walked scope, when the whole storage was walked.
@@ -55,11 +57,13 @@ fn walk_scope(transport: &mut dyn Transport, prefix: Option<RelativePath>, cance
             if is_staging(&item.name) { continue; }
             let joined = match &folder { Some(folder) => format!("{folder}/{}", item.name), None => item.name.clone() };
             let Ok(path) = RelativePath::new(joined) else { walked.skipped += 1; continue };
+            bytes = bytes.saturating_add(path.as_str().len() + 64);
             if item.directory {
-                if depth + 1 >= MAX_DEPTH || folders + pending.len() >= MAX_FOLDERS { walked.complete = false; } else { pending.push((Some(path), depth + 1)); }
+                if depth + 1 >= MAX_DEPTH || folders + pending.len() >= MAX_FOLDERS || bytes > MAX_METADATA_BYTES { walked.complete = false; continue; }
+                walked.folders.insert(path.clone());
+                pending.push((Some(path), depth + 1));
                 continue;
             }
-            bytes = bytes.saturating_add(path.as_str().len() + 64);
             if walked.files.len() >= MAX_ASSETS || bytes > MAX_METADATA_BYTES { walked.complete = false; return Ok(walked); }
             walked.files.insert(path, item.size);
         }
@@ -85,6 +89,7 @@ mod tests {
         let root = walk(&mut storage, &cancel).unwrap();
         assert_eq!(root.files.keys().map(RelativePath::as_str).collect::<Vec<_>>(), ["Music/A/B/01 - a--0123456789abcdef.flac"]);
         assert_eq!(root.roots, vec![String::new()]);
+        assert_eq!(root.folders.iter().map(RelativePath::as_str).collect::<Vec<_>>(), ["Music", "Music/A", "Music/A/B"], "sync metadata is no folder of the walk");
         assert!(root.prefix.is_none() && root.complete);
         let whole = walk_storage(&mut storage, &cancel).unwrap();
         assert_eq!(whole.prefix.as_ref().map(RelativePath::as_str), Some("Chilpa"));

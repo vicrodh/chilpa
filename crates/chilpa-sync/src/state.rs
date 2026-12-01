@@ -128,10 +128,11 @@ impl State {
             let siblings = item.stage.parent() == item.operation.path.parent() && item.backup.parent() == item.operation.path.parent()
                 && item.stage.filename().starts_with(".chilpa-sync-") && item.stage.filename().ends_with(".partial")
                 && item.backup.filename().starts_with(".chilpa-sync-") && item.backup.filename().ends_with(".backup");
-            let path = item.operation.path.as_str();
-            let managed = path.starts_with("Music/") || path.starts_with("Playlists/");
+            let path = &item.operation.path;
+            // A card that compares names without case may already spell these folders otherwise.
+            let managed = path.under("Music") || path.under("Playlists");
             // A removal the person chose can be anywhere but in sync metadata.
-            let chosen = item.operation.desired.is_none() && !path.split('/').any(|part| part.eq_ignore_ascii_case(".chilpa-sync"));
+            let chosen = item.operation.desired.is_none() && !path.as_str().split('/').any(|part| part.eq_ignore_ascii_case(".chilpa-sync"));
             if (!legacy && !siblings) || !(managed || chosen) {
                 return Err(invalid("pending operation escapes sync staging"));
             }
