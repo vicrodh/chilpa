@@ -6,6 +6,10 @@ use std::io::{Read, Write};
 #[derive(Clone, Copy, Debug)]
 pub struct Entry { pub size: u64, pub directory: bool }
 
+/// One entry of a folder listing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Listed { pub name: String, pub size: u64, pub directory: bool }
+
 /// I require an exclusive session for this root until the transport is dropped.
 /// Failed lookups and incomplete listings are errors, never an empty collection.
 pub trait Transport {
@@ -25,6 +29,17 @@ pub trait Transport {
     fn remove_file(&mut self, path: &RelativePath) -> Result<()>;
     /// I let a device refresh its own media index after a durable publication or removal.
     fn published(&mut self, _path: &RelativePath, _cancel: &Cancellation) -> Result<()> { Ok(()) }
+    /// List one folder of this scope, or the scope's own top, without opening any file.
+    fn list(&mut self, _folder: Option<&RelativePath>) -> Result<Vec<Listed>> {
+        Err(crate::Error::Transport { problem: crate::TransportProblem::Unsupported, detail: "this transport cannot list folders".into() })
+    }
+    /// Hand `use_storage` this same session addressing the whole storage that holds the sync
+    /// root, with the root's path inside it. False when the session cannot reach past its root.
+    fn with_storage(&mut self, _use_storage: &mut dyn FnMut(&mut dyn Transport, &RelativePath) -> Result<()>) -> Result<bool> {
+        Ok(false)
+    }
+    /// The storage's total size, when the transport knows it.
+    fn capacity_bytes(&mut self) -> Result<Option<u64>> { Ok(None) }
 
     fn fingerprint(&mut self, path: &RelativePath, cancel: &Cancellation) -> Result<Option<Fingerprint>> {
         self.fingerprint_with_progress(path, cancel, &mut |_| ())
@@ -52,3 +67,6 @@ pub trait Transport {
         Ok(Some(digest))
     }
 }
+
+#[cfg(test)]
+pub(crate) mod memory;

@@ -6,6 +6,7 @@ mod model;
 mod paths;
 mod plan;
 mod state;
+mod walk;
 mod source;
 mod recorded;
 pub mod transport;
@@ -17,6 +18,7 @@ pub use plan::{prepare, prepare_review, prepare_review_with_progress, Action, Ac
 pub use engine::{inspect_target, parse_target_identity};
 pub use state::State;
 pub use recorded::RecordedFile;
+pub use walk::{walk, walk_storage, Walk};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
