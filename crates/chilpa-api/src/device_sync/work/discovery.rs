@@ -15,6 +15,33 @@ pub(crate) fn mounted() -> Destination {
     Destination { id:"mounted".into(), name:chilpa_i18n::t("Mounted storage"),
         storage:chilpa_i18n::t("Choose a folder on a memory card or USB drive"), available:String::new(), capacity:String::new(), writable:true, profiles:Vec::new() }
 }
+/// Model names read from players during this run, keyed by USB location and serial, so a player
+/// another program holds later keeps its name. At most 16, in memory for the process lifetime,
+/// never written to disk or to the log.
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+static MODELS: std::sync::Mutex<Models> = std::sync::Mutex::new(Models(Vec::new()));
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+type ModelKey = (u64, Option<String>);
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+struct Models(Vec<(ModelKey, String)>);
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+impl Models {
+    fn remember(&mut self, key: ModelKey, model: &str) {
+        let Some(model) = chilpa_devices::transport::mtp::label_for(Some(model), key.1.as_deref()) else { return };
+        self.0.retain(|(known, _)| *known != key);
+        if self.0.len() >= 16 { self.0.remove(0); }
+        self.0.push((key, model));
+    }
+    fn name(&self, key: &ModelKey) -> Option<String> {
+        self.0.iter().find(|(known, _)| known == key).map(|(_, model)| model.clone())
+    }
+}
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+fn player_name(device: &chilpa_devices::transport::mtp::Device) -> Option<String> {
+    let key = (device.location, device.serial.clone());
+    MODELS.lock().ok().and_then(|models| models.name(&key)).or_else(|| device.label.clone())
+}
+
 pub(crate) fn discover(catalog: &Catalog, cancel: &Cancellation) -> (Vec<Destination>, Option<UiError>) {
     let mut rows = Vec::new();
     let mut error = None;
@@ -43,7 +70,10 @@ pub(crate) fn discover(catalog: &Catalog, cancel: &Cancellation) -> (Vec<Destina
         }
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         match chilpa_devices::transport::mtp::devices() {
-            Err(problem) if error.is_none() => error = Some(UiError::from(problem)),
+            Err(problem) => {
+                eprintln!("devices: listing USB players failed: {problem}");
+                if error.is_none() { error = Some(UiError::from(problem)); }
+            }
             Ok(devices) => {
                 eprintln!("devices: {} USB players listed", devices.len());
                 let roots: Vec<_> = catalog.profiles.iter().map(|p| folder(&p.root, None))
@@ -52,24 +82,26 @@ pub(crate) fn discover(catalog: &Catalog, cancel: &Cancellation) -> (Vec<Destina
                 for device in devices.into_iter().take(8) {
                     if let Err(problem) = cancel.check() { error = Some(UiError::from(problem)); break; }
                     let started = std::time::Instant::now();
+                    let shown = player_name(&device);
+                    let shown = shown.as_deref().unwrap_or("unnamed player");
                     match chilpa_devices::transport::mtp::describe_identities(device.location, &roots, cancel) {
                         Ok((description, identities)) => {
+                            if let Ok(mut models) = MODELS.lock() { models.remember((device.location, device.serial.clone()), &description.name); }
                             eprintln!("devices: {} at {:x} read in {} ms: {} volumes, {} known roots",
-                                device.label, device.location, started.elapsed().as_millis(), description.volumes.len(), identities.len());
+                                shown, device.location, started.elapsed().as_millis(), description.volumes.len(), identities.len());
                             for volume in description.volumes {
                                 if rows.len() >= 128 { error = Some(failure(chilpa_i18n::mark("Too many device storage locations were reported."), "")); break; }
                                 let profiles = catalog.profiles.iter().filter(|profile| identities.iter().any(|(id, root, target)| *id == volume.id && *root == folder(&profile.root, None) && *target == profile.target_id)).map(|p| p.id.clone()).collect();
-                                rows.push(Destination { id:format!("{}/{}", device.location, volume.id), name:if description.name.trim().is_empty() {device.name.clone()} else {description.name.clone()}, storage:volume.name, available:bytes(volume.available), capacity:bytes(volume.capacity), writable:volume.writable, profiles });
+                                rows.push(Destination { id:format!("{}/{}", device.location, volume.id), name:if description.name.trim().is_empty() { player_name(&device).unwrap_or_else(|| chilpa_i18n::t("Player")) } else { description.name.clone() }, storage:volume.name, available:bytes(volume.available), capacity:bytes(volume.capacity), writable:volume.writable, profiles });
                             }
                         }
                         Err(problem) => {
-                            eprintln!("devices: {} at {:x} failed after {} ms: {problem}", device.label, device.location, started.elapsed().as_millis());
+                            eprintln!("devices: {} at {:x} failed after {} ms: {problem}", shown, device.location, started.elapsed().as_millis());
                             if error.is_none() { error = Some(busy_or(problem, &device)); }
                         }
                     }
                 }
             },
-            _ => (),
         }
     }
     rows.push(mounted_for(catalog));
@@ -82,9 +114,10 @@ fn busy_or(problem: chilpa_sync::Error, device: &chilpa_devices::transport::mtp:
     use chilpa_sync::{Error, TransportProblem};
     if let (Error::Transport { problem: TransportProblem::Busy, .. }, Some(node)) = (&problem, &device.node) {
         let holders = chilpa_devices::holder::find(node);
-        eprintln!("devices: {} is held by {holders:?} through {}", device.label, node.display());
+        let name = player_name(device);
+        eprintln!("devices: {} is held by {holders:?} through {}", name.as_deref().unwrap_or("unnamed player"), node.display());
         if let Some(holder) = crate::device_sync::discovery_holder(holders) {
-            return crate::device_sync::held(chilpa_devices::holder::Held { holder, node: node.clone() }, &device.label);
+            return crate::device_sync::held(chilpa_devices::holder::Held { holder, node: node.clone() }, name.as_deref());
         }
     }
     UiError::from(problem)
@@ -101,4 +134,23 @@ pub(crate) fn mounted_for(catalog: &Catalog) -> Destination {
         }
     }
     manual
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+mod tests {
+    use super::Models;
+
+    #[test]
+    fn models_match_location_and_serial_and_keep_sixteen() {
+        let mut models = Models(Vec::new());
+        models.remember((1, Some("A".into())), "FiiO M21");
+        assert_eq!(models.name(&(1, Some("A".into()))), Some("FiiO M21".to_owned()));
+        assert_eq!(models.name(&(1, Some("B".into()))), None);
+        assert_eq!(models.name(&(2, Some("A".into()))), None);
+        models.remember((3, None), "BOARD-ID_CID:0000_SN:00000000");
+        assert_eq!(models.name(&(3, None)), None);
+        for location in 10..26 { models.remember((location, None), "Player X"); }
+        assert_eq!(models.0.len(), 16);
+        assert_eq!(models.name(&(1, Some("A".into()))), None);
+    }
 }

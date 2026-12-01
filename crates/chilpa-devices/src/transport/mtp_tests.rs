@@ -207,9 +207,10 @@ fn a_player_finds_its_usb_node_by_vendor_product_and_serial() {
 }
 
 #[test]
-fn the_label_prefers_the_product_then_the_manufacturer() {
-    assert_eq!(label_for(Some("M21"), Some("FiiO")), "M21");
-    assert_eq!(label_for(Some("  "), Some("FiiO")), "FiiO");
-    assert_eq!(label_for(None, Some("FiiO")), "FiiO");
-    assert_eq!(label_for(None, None), "MTP player");
+fn a_board_id_or_a_serial_is_never_a_player_name() {
+    assert_eq!(label_for(Some(" M21 "), None), Some("M21".to_owned()));
+    assert_eq!(label_for(Some("BOARD-ID_CID:0000_SN:00000000"), Some("1")), None);
+    assert_eq!(label_for(Some("Player 0123ABCD"), Some("0123ABCD")), None);
+    assert_eq!(label_for(Some("  "), None), None);
+    assert_eq!(label_for(None, None), None);
 }

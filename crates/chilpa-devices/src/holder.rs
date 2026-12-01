@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 const MAX_PROCESSES: usize = 32_768;
 const MAX_DESCRIPTORS: usize = 4_096;
+#[cfg(target_os = "linux")]
 const RELEASE_LIMIT: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

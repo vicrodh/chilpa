@@ -3492,6 +3492,9 @@ msgstr "全幅、上"
 msgid "Fullscreen"
 msgstr "全画面表示"
 
+msgid "GNOME's MTP service (used by Files) is holding the player."
+msgstr "GNOMEのMTPサービス（「ファイル」が使用）がプレーヤーを占有しています。"
+
 msgid "GNOME's MTP service (used by Files) is holding {}."
 msgstr "GNOMEのMTPサービス（「ファイル」が使用）が{}を占有しています。"
 
@@ -4310,6 +4313,9 @@ msgstr "6月"
 
 msgid "June"
 msgstr "6月"
+
+msgid "KDE's MTP service (used by Dolphin) is holding the player."
+msgstr "KDEのMTPサービス（Dolphinが使用）がプレーヤーを占有しています。"
 
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr "KDEのMTPサービス（Dolphinが使用）が{}を占有しています。"
@@ -12163,6 +12169,9 @@ msgstr "{}は利用できません。戻り次第、アルバムが開きます�
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{}はライブラリを初めて同期しています。終わってからもう一度お試しください。"
+
+msgid "{} is using the player. Close it and refresh."
+msgstr "{}がプレーヤーを使用しています。そのプログラムを閉じてから一覧を更新してください。"
 
 msgid "{} is using {}. Close it and refresh."
 msgstr "{}が{}を使用しています。そのプログラムを閉じてから一覧を更新してください。"

@@ -3500,6 +3500,9 @@ msgstr "全寬，頂部"
 msgid "Fullscreen"
 msgstr "Fullscreen"
 
+msgid "GNOME's MTP service (used by Files) is holding the player."
+msgstr "GNOME 的 MTP 服務（「檔案」使用）正在佔用播放器。"
+
 msgid "GNOME's MTP service (used by Files) is holding {}."
 msgstr "GNOME 的 MTP 服務（「檔案」使用）正在佔用 {}。"
 
@@ -4318,6 +4321,9 @@ msgstr "6 月"
 
 msgid "June"
 msgstr "六月"
+
+msgid "KDE's MTP service (used by Dolphin) is holding the player."
+msgstr "KDE 的 MTP 服務（Dolphin 使用）正在佔用播放器。"
 
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr "KDE 的 MTP 服務（Dolphin 使用）正在佔用 {}。"
@@ -12171,6 +12177,9 @@ msgstr "{} 無法使用。恢復後將開啟該紀錄。"
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"
+
+msgid "{} is using the player. Close it and refresh."
+msgstr "{} 正在使用播放器。請關閉該程式後重新整理清單。"
 
 msgid "{} is using {}. Close it and refresh."
 msgstr "{} 正在使用 {}。請關閉該程式後重新整理清單。"

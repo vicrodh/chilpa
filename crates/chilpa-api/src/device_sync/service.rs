@@ -927,6 +927,7 @@ fn still_held(held: &chilpa_devices::holder::Held, holders: &[chilpa_devices::ho
 }
 /// A node that stays busy after the release means something holds it again.
 fn release_timeout(error: chilpa_sync::Error) -> UiError {
+    if matches!(error, chilpa_sync::Error::Cancelled) { return UiError::from(error); }
     failure(chilpa_i18n::mark("The player is still held by another program. Close it and refresh."), error)
 }
 fn rediscover(store: &Store, library: &Path, cancel: &Cancellation) -> Result<Outcome, UiError> {
@@ -952,6 +953,8 @@ mod release_tests {
         let error = super::release_timeout(chilpa_sync::Error::Conflict("still open".into()));
         assert!(error.message.contains("still held by another program"));
         assert!(error.release.is_none());
+        let cancelled = super::release_timeout(chilpa_sync::Error::Cancelled);
+        assert!(!cancelled.message.contains("still held"));
     }
 }
 

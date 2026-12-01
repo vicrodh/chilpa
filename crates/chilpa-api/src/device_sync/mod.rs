@@ -38,18 +38,27 @@ pub(crate) fn discovery_holder(holders: Vec<chilpa_devices::holder::Holder>) -> 
     holders.into_iter().find(|holder| !matches!(holder, Holder::Program { name } if name.is_empty()))
 }
 /// A busy player whose holder is known: a desktop MTP service can be released, any other program is named.
-pub(crate) fn held(held: chilpa_devices::holder::Held, player: &str) -> UiError {
+/// Without a safe player name the messages say "the player".
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+pub(crate) fn held(held: chilpa_devices::holder::Held, player: Option<&str>) -> UiError {
     use chilpa_devices::holder::Holder;
-    let (message, detail) = match &held.holder {
-        Holder::Kde => (
-            chilpa_i18n::t_args("KDE's MTP service (used by Dolphin) is holding {}.", &[player]),
+    let (message, detail) = match (&held.holder, player) {
+        (Holder::Kde, player) => (
+            match player {
+                Some(player) => chilpa_i18n::t_args("KDE's MTP service (used by Dolphin) is holding {}.", &[player]),
+                None => chilpa_i18n::t("KDE's MTP service (used by Dolphin) is holding the player."),
+            },
             chilpa_i18n::t("Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."),
         ),
-        Holder::Gnome => (
-            chilpa_i18n::t_args("GNOME's MTP service (used by Files) is holding {}.", &[player]),
+        (Holder::Gnome, player) => (
+            match player {
+                Some(player) => chilpa_i18n::t_args("GNOME's MTP service (used by Files) is holding {}.", &[player]),
+                None => chilpa_i18n::t("GNOME's MTP service (used by Files) is holding the player."),
+            },
             chilpa_i18n::t("Releasing it unmounts the player in Files."),
         ),
-        Holder::Program { name } => (chilpa_i18n::t_args("{} is using {}. Close it and refresh.", &[name, player]), String::new()),
+        (Holder::Program { name }, Some(player)) => (chilpa_i18n::t_args("{} is using {}. Close it and refresh.", &[name, player]), String::new()),
+        (Holder::Program { name }, None) => (chilpa_i18n::t_args("{} is using the player. Close it and refresh.", &[name]), String::new()),
     };
     let release = matches!(held.holder, Holder::Kde | Holder::Gnome).then_some(held);
     UiError { message, detail, recovery: false, release }
@@ -135,7 +144,7 @@ mod tests {
     #[test]
     fn a_kde_holder_names_kde_and_can_be_released() {
         let held = chilpa_devices::holder::Held { holder: chilpa_devices::holder::Holder::Kde, node: "/dev/bus/usb/003/025".into() };
-        let error = super::held(held.clone(), "FiiO M21");
+        let error = super::held(held.clone(), Some("FiiO M21"));
         assert!(error.message.contains("FiiO M21"));
         assert_eq!(error.release, Some(held));
         let json = serde_json::to_value(&error).unwrap();
@@ -144,10 +153,22 @@ mod tests {
     #[test]
     fn a_program_holder_is_named_but_not_released() {
         let held = chilpa_devices::holder::Held { holder: chilpa_devices::holder::Holder::Program { name: "openmtp".into() }, node: "/dev/bus/usb/003/025".into() };
-        let error = super::held(held, "FiiO M21");
+        let error = super::held(held, Some("FiiO M21"));
         assert!(error.message.contains("openmtp"));
         assert!(error.release.is_none());
         assert!(serde_json::to_value(&error).unwrap().get("release").is_none());
+    }
+    #[test]
+    fn a_player_without_a_safe_name_is_called_the_player() {
+        use chilpa_devices::holder::{Held, Holder};
+        let node: std::path::PathBuf = "/dev/bus/usb/003/025".into();
+        let kde = super::held(Held { holder: Holder::Kde, node: node.clone() }, None);
+        assert!(kde.message.contains("is holding the player."));
+        assert!(!kde.message.contains("{}"));
+        assert!(kde.release.is_some());
+        let program = super::held(Held { holder: Holder::Program { name: "openmtp".into() }, node }, None);
+        assert!(program.message.starts_with("openmtp is using the player"));
+        assert!(program.release.is_none());
     }
     #[test]
     fn a_holder_without_a_name_is_skipped() {
