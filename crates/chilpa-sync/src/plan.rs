@@ -1,17 +1,38 @@
+mod shared;
 mod source_cache;
+
+pub use shared::{review, Cover, Removal, Request};
+pub(crate) use shared::finish;
 
 use crate::{component, conflict, invalid, model::{fingerprint, hash_text, Source}, state::{Managed, Operation},
     transport::Transport, Cancellation, Input, Playlist, RelativePath, Result, State, Target,
     AssetKind, MAX_ASSETS, MAX_METADATA_BYTES, SPACE_RESERVE};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Where a file on the storage came from, as this computer sees it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Origin { This, Other(String), Foreign }
+/// Why a plan copies or removes a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason { Selected, Unselected, Duplicate, Staged }
+/// The approval a removal waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Approval { Managed, Other, Foreign }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Removals { pub managed: usize, pub other: usize, pub foreign: usize }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Approvals { pub managed: bool, pub other: bool, pub foreign: bool }
+
 #[derive(Clone, Debug)]
-pub struct ActionInfo { pub key: String, pub kind: AssetKind, pub title: String, pub artist: String, pub album: String }
+pub struct ActionInfo {
+    pub key: String, pub kind: AssetKind, pub title: String, pub artist: String, pub album: String,
+    pub origin: Origin, pub reason: Reason, pub approval: Approval, pub storage: bool,
+}
 impl ActionInfo {
     fn of(record: &Managed, path: &RelativePath) -> Self {
         Self { key:record.key.clone(),kind:record.kind,
             title:if record.title.is_empty() { path.filename().split("--").next().unwrap_or(path.filename()).to_owned() } else { record.title.clone() },
-            artist:record.artist.clone(),album:record.album.clone() }
+            artist:record.artist.clone(),album:record.album.clone(), origin:Origin::This, reason:Reason::Selected, approval:Approval::Managed, storage:false }
     }
 }
 #[derive(Clone, Debug)]
@@ -31,6 +52,14 @@ pub struct Plan {
     source_bytes_hashed: u64,
     metadata_review: bool,
     pub(crate) source_guards: Vec<Source>,
+    removals: Removals,
+    adopted: usize,
+    released: usize,
+    kept_staged: usize,
+    kept_covers: usize,
+    available: u64,
+    instances: BTreeMap<String, String>,
+    pub(crate) shared: Option<shared::Shared>,
 }
 impl Plan {
     pub fn id(&self) -> &str { &self.id }
@@ -42,6 +71,17 @@ impl Plan {
     pub fn is_metadata_review(&self) -> bool { self.metadata_review }
     pub fn source_bytes_hashed(&self) -> u64 { self.source_bytes_hashed }
     pub fn deletion_count(&self) -> usize { self.operations.iter().filter(|op| op.desired.is_none()).count() }
+    pub fn removals(&self) -> Removals { self.removals }
+    /// Files already on the storage that this plan claims instead of copying.
+    pub fn adopted(&self) -> usize { self.adopted }
+    /// Claims this plan gives up on files another computer still wants.
+    pub fn released(&self) -> usize { self.released }
+    /// Files chosen in Device that this computer still syncs, left out of the removals.
+    pub fn kept_staged(&self) -> usize { self.kept_staged }
+    /// Album folders that already had a picture, so no cover was planned.
+    pub fn kept_covers(&self) -> usize { self.kept_covers }
+    pub fn available_bytes(&self) -> u64 { self.available }
+    pub fn instance_name(&self, id: &str) -> Option<&str> { self.instances.get(id).map(String::as_str) }
 }
 
 /// I resolve the whole selection before suggesting any deletion. A missing file or playlist
@@ -108,8 +148,7 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
             else { Some(source_cache.fingerprint(&source, cancel, false)?) };
         stamp.check(&source)?;
         let checked = Source::CheckedFile { path:source, stamp:stamp.clone() };
-        let extension = input.source.extension().and_then(|s| s.to_str()).filter(|s| !s.is_empty() && s.len() <= 16 && s.bytes().all(|b| b.is_ascii_alphanumeric()))
-            .ok_or_else(|| invalid("selected media needs a portable file extension"))?.to_ascii_lowercase();
+        let extension = extension(input)?;
         let id = hash_text(&input.id);
         let version = digest.as_ref().map(|d| d.sha256.clone()).unwrap_or_else(|| format!("m{}", stamp.version()));
         let generated = RelativePath::new(format!("Music/{}/{}/{:02} - {}--{}-{}.{}", component(&input.artist),
@@ -127,14 +166,7 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
         progress(crate::ReviewProgress { stage:"playlists", completed:index, total:playlists.len(), current_path:playlist.name.clone(), selected_bytes });
         cancel.check()?;
         if playlist.id.is_empty() || playlist.id.len() > 4096 || !playlist_ids.insert(&playlist.id) { return Err(invalid("sync playlist identities must be unique and nonempty")); }
-        let mut bytes = b"#EXTM3U\n".to_vec();
-        for id in &playlist.tracks {
-            let path = tracks.get(id).ok_or_else(|| invalid("a playlist member is missing from the resolved sync selection"))?;
-            bytes.extend_from_slice(b"../");
-            bytes.extend_from_slice(path.as_str().as_bytes());
-            bytes.push(b'\n');
-            if bytes.len() > 1024 * 1024 { return Err(invalid("sync playlist exceeds 1 MiB")); }
-        }
+        let bytes = playlist_bytes(playlist, |id| tracks.get(id))?;
         metadata_bytes = metadata_bytes.saturating_add(bytes.len() * 2 + playlist.id.len() + playlist.name.len() + 512);
         if metadata_bytes > MAX_METADATA_BYTES { return Err(invalid("sync selection exceeds its metadata budget")); }
         let id = hash_text(&playlist.id);
@@ -193,7 +225,7 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
             let actual = destination(transport, path, known.get(path), metadata_review, cancel)?;
             destination_completed += 1;
             if actual.is_some() && actual.as_ref() != record.fingerprint.as_ref() { return Err(conflict(format!("externally changed file cannot be removed: {path}"))); }
-            actions.push(Action::Remove { path:path.clone(), bytes:actual.as_ref().map_or(0, |f| f.size),info:ActionInfo::of(record,path) });
+            actions.push(Action::Remove { path:path.clone(), bytes:actual.as_ref().map_or(0, |f| f.size),info:ActionInfo { reason:Reason::Unselected, ..ActionInfo::of(record,path) } });
             operations.push(Operation { path:path.clone(), previous:actual, desired:None, source:None, storage:false });
         }
     }
@@ -207,8 +239,10 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
     cancel.check()?;
     if !operations.is_empty() && available < required_bytes { return Err(crate::Error::Space { required:required_bytes, available }); }
     if !metadata_review { source_cache.save(state)?; }
+    let removals = Removals { managed: operations.iter().filter(|op| op.desired.is_none()).count(), ..Removals::default() };
     Ok(Plan { id:crate::token(), target, revision:state.revision()?, operations, actions, required_bytes, unchanged,
-        source_bytes_hashed:source_cache.bytes_hashed, metadata_review, source_guards })
+        source_bytes_hashed:source_cache.bytes_hashed, metadata_review, source_guards,
+        removals, adopted:0, released:0, kept_staged:0, kept_covers:0, available, instances:BTreeMap::new(), shared:None })
 }
 
 fn destination(transport: &mut dyn Transport, path: &RelativePath, known: Option<&Managed>,
@@ -221,4 +255,21 @@ fn destination(transport: &mut dyn Transport, path: &RelativePath, known: Option
     }
     // I keep the intended digest for optional copy verification, without reading media here.
     Ok(Some(known.digest()?.clone()))
+}
+
+pub(super) fn extension(input: &Input) -> Result<String> {
+    input.source.extension().and_then(|s| s.to_str()).filter(|s| !s.is_empty() && s.len() <= 16 && s.bytes().all(|b| b.is_ascii_alphanumeric()))
+        .map(str::to_ascii_lowercase).ok_or_else(|| invalid("selected media needs a portable file extension"))
+}
+/// An M3U8 that keeps order and repeated members, each relative to the playlist folder.
+pub(super) fn playlist_bytes<'a>(playlist: &Playlist, path_of: impl Fn(&str) -> Option<&'a RelativePath>) -> Result<Vec<u8>> {
+    let mut bytes = b"#EXTM3U\n".to_vec();
+    for id in &playlist.tracks {
+        let path = path_of(id).ok_or_else(|| invalid("a playlist member is missing from the resolved sync selection"))?;
+        bytes.extend_from_slice(b"../");
+        bytes.extend_from_slice(path.as_str().as_bytes());
+        bytes.push(b'\n');
+        if bytes.len() > 1024 * 1024 { return Err(invalid("sync playlist exceeds 1 MiB")); }
+    }
+    Ok(bytes)
 }

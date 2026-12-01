@@ -14,3 +14,5 @@ fn hash_text(text: &str) -> String {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod registry_tests;

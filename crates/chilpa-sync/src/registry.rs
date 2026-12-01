@@ -243,6 +243,84 @@ pub(crate) fn merge(mut registry: Registry, known: &BTreeMap<RelativePath, crate
     registry
 }
 
+/// The copy every computer keeps of content stored more than once: the oldest copy someone
+/// claims, else the oldest; ties go to the smaller path. Every computer computes the same one.
+pub(crate) fn keepers(registry: &Registry) -> BTreeMap<String, RelativePath> {
+    let mut groups: BTreeMap<&str, Vec<(&RelativePath, &Record)>> = BTreeMap::new();
+    for (path, record) in &registry.files {
+        if record.kind == AssetKind::Media { groups.entry(record.sha256.as_str()).or_default().push((path, record)); }
+    }
+    groups.into_iter().filter(|(_, copies)| copies.len() > 1).filter_map(|(sha, copies)| {
+        copies.into_iter().min_by_key(|(path, record)| (record.claims.is_empty(), record.added, *path)).map(|(path, _)| (sha.to_owned(), path.clone()))
+    }).collect()
+}
+/// The path every computer uses for each content: its kept copy, else its only copy.
+pub(crate) fn holders(registry: &Registry, keepers: &BTreeMap<String, RelativePath>) -> BTreeMap<String, RelativePath> {
+    let mut holders = keepers.clone();
+    for (path, record) in &registry.files {
+        if record.kind == AssetKind::Media { holders.entry(record.sha256.clone()).or_insert_with(|| path.clone()); }
+    }
+    holders
+}
+pub(crate) fn non_keeper(registry: &Registry, keepers: &BTreeMap<String, RelativePath>, path: &RelativePath) -> bool {
+    registry.files.get(path).is_some_and(|record| record.kind == AssetKind::Media && keepers.get(&record.sha256).is_some_and(|keeper| keeper != path))
+}
+/// Every copy of content stored more than once.
+pub fn duplicate_paths(registry: &Registry) -> BTreeSet<RelativePath> {
+    let mut groups: BTreeMap<&str, Vec<&RelativePath>> = BTreeMap::new();
+    for (path, record) in &registry.files {
+        if record.kind == AssetKind::Media { groups.entry(record.sha256.as_str()).or_default().push(path); }
+    }
+    groups.into_values().filter(|paths| paths.len() > 1).flatten().cloned().collect()
+}
+
+fn suffix(filename: &str) -> Option<&str> {
+    let stem = filename.rsplit_once('.').map_or(filename, |(stem, _)| stem);
+    stem.rsplit_once("--").map(|(_, suffix)| suffix)
+}
+fn any_hex(text: &str, length: usize) -> bool { text.len() == length && text.bytes().all(|b| b.is_ascii_hexdigit()) }
+fn version(text: &str) -> bool { any_hex(text, 16) || (text.len() == 16 && text.starts_with('m') && any_hex(&text[1..], 15)) }
+/// Whether a file name follows any Chilpa naming: `--{content}`, `--m{metadata}` or the older
+/// `--{library id}-{version}`.
+pub fn chilpa_named(filename: &str) -> bool {
+    suffix(filename).is_some_and(|suffix| version(suffix) || suffix.split_once('-').is_some_and(|(id, rest)| any_hex(id, 16) && version(rest)))
+}
+/// The first 16 digits of the content's SHA-256 a Chilpa name carries, when it carries them.
+pub(crate) fn named_digest(filename: &str) -> Option<String> {
+    let suffix = suffix(filename)?;
+    let content = match suffix.split_once('-') { Some((id, rest)) if any_hex(id, 16) => rest, Some(_) => return None, None => suffix };
+    any_hex(content, 16).then(|| content.to_ascii_lowercase())
+}
+/// A picture a player already finds in an album folder by its name.
+pub fn folder_picture(filename: &str) -> bool {
+    matches!(filename.to_ascii_lowercase().as_str(), "cover.jpg" | "cover.jpeg" | "cover.png" | "folder.jpg" | "folder.jpeg" | "folder.png")
+}
+/// A planned registry is sized with every digest still to be computed at its full length.
+pub(crate) fn check_budget(registry: &Registry) -> Result<()> {
+    let mut sized = registry.clone();
+    for record in sized.files.values_mut().filter(|record| record.sha256.is_empty()) { record.sha256 = "0".repeat(64); }
+    if sized.files.len() > MAX_ASSETS || encode(&sized).is_err() { return Err(invalid("the sync registry would exceed 50,000 files or 16 MiB")); }
+    Ok(())
+}
+/// Reads the registry and refuses one another Chilpa changed since `revision`. A damaged or newer
+/// registry fails the read, so this is also the read that must precede every `write`.
+pub(crate) fn expect_revision(transport: &mut dyn Transport, revision: u64, cancel: &Cancellation) -> Result<()> {
+    if read(transport, cancel)?.map_or(0, |registry| registry.revision) != revision {
+        return Err(conflict("another Chilpa changed this storage after the review"));
+    }
+    Ok(())
+}
+/// Writes a finished sync's registry over the one its review read, and only over that one.
+pub(crate) fn commit(transport: &mut dyn Transport, base: u64, mut next: Registry, instance: &Instance, cancel: &Cancellation) -> Result<()> {
+    expect_revision(transport, base, cancel)?;
+    next.revision = base + 1;
+    next.instances.insert(instance.id.clone(), instance.name.clone());
+    let used: BTreeSet<&str> = next.files.values().flat_map(|record| record.claims.iter().map(String::as_str).chain(std::iter::once(record.origin.as_str()))).collect();
+    next.instances.retain(|id, _| *id == instance.id || used.contains(id.as_str()));
+    if next.instances.len() > MAX_INSTANCES { return Err(invalid("more than 64 Chilpa computers share this storage")); }
+    write(transport, &next, cancel)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -404,6 +482,30 @@ mod tests {
         let before = storage.files.clone();
         assert!(register(&state, &mut storage, &me(), &Cancellation::default()).is_err());
         assert_eq!(storage.files, before);
+    }
+
+    #[test]
+    fn chilpa_names_carry_their_content_prefix_when_they_have_one() {
+        assert_eq!(named_digest("01 - Song--0123456789abcdef.flac").as_deref(), Some("0123456789abcdef"));
+        assert_eq!(named_digest("01 - Song--fedcba9876543210-0123456789ABCDEF.flac").as_deref(), Some("0123456789abcdef"));
+        assert_eq!(named_digest("01 - Song--fedcba9876543210-m123456789abcdef.flac"), None);
+        assert!(chilpa_named("01 - Song--fedcba9876543210-m123456789abcdef.flac"));
+        assert!(chilpa_named("01 - Song--m123456789abcdef.flac"));
+        assert!(!chilpa_named("01 - Song.flac"));
+        assert!(!chilpa_named("Live -- Encore.flac"));
+    }
+
+    #[test]
+    fn every_computer_picks_the_same_copy_to_keep() {
+        let mut registry = Registry::default();
+        registry.files.insert(path("Music/z.flac"), Record { added: 1, ..record('e', 5, &["b"]) });
+        registry.files.insert(path("Music/a.flac"), Record { added: 2, ..record('e', 5, &["a"]) });
+        registry.files.insert(path("Music/m.flac"), Record { added: 0, ..record('e', 5, &[]) });
+        registry.files.insert(path("Music/solo.flac"), record('f', 5, &["a"]));
+        assert_eq!(keepers(&registry), BTreeMap::from([("e".repeat(64), path("Music/z.flac"))]));
+        assert_eq!(holders(&registry, &keepers(&registry))["f".repeat(64).as_str()], path("Music/solo.flac"));
+        assert!(non_keeper(&registry, &keepers(&registry), &path("Music/a.flac")));
+        assert_eq!(duplicate_paths(&registry).len(), 3);
     }
 
     #[test]

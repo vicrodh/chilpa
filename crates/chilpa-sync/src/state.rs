@@ -188,6 +188,20 @@ impl State {
         self.db.execute("DELETE FROM sync_pending WHERE position=?1", [position])?;
         Ok(())
     }
+    /// Records claims a sync took or gave up without moving bytes, in one transaction.
+    pub(crate) fn settle(&mut self, adopt: &[(RelativePath, Managed)], forget: &[RelativePath]) -> Result<()> {
+        if adopt.is_empty() && forget.is_empty() { return Ok(()); }
+        let tx = self.db.transaction()?;
+        for (path, record) in adopt {
+            record.digest()?;
+            let record = serde_json::to_string(record).map_err(|e| invalid(e.to_string()))?;
+            tx.execute("INSERT INTO sync_files(path,record) VALUES (?1,?2) ON CONFLICT(path) DO UPDATE SET record=excluded.record", params![path.as_str(), record])?;
+        }
+        for path in forget { tx.execute("DELETE FROM sync_files WHERE path=?1", [path.as_str()])?; }
+        tx.execute("UPDATE sync_target SET revision=revision+1", [])?;
+        tx.commit()?;
+        Ok(())
+    }
     pub fn managed_count(&self) -> Result<usize> {
         let count: i64 = self.db.query_row("SELECT count(*) FROM sync_files", [], |r| r.get(0))?;
         usize::try_from(count).map_err(|_| invalid("invalid sync file count"))

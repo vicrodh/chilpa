@@ -109,6 +109,20 @@ impl Cache {
         let raw = serde_json::to_string(&self.next).expect("serializable source cache");
         state.save_source_cache(&raw)
     }
+    /// Keeps every entry this review did not touch, so hashes computed during a quick review
+    /// survive it.
+    pub fn save_merged(&self, state: &State) -> Result<()> {
+        let (mut merged, mut bytes) = (self.next.clone(), self.encoded_bytes);
+        for (key, cached) in &self.old {
+            if merged.len() >= MAX_ASSETS { break; }
+            if merged.contains_key(key) { continue; }
+            let size = key.len() + serde_json::to_vec(cached).expect("serializable source stamp").len() + 4;
+            if bytes.saturating_add(size) > MAX_METADATA_BYTES { break; }
+            bytes += size;
+            merged.insert(key.clone(), cached.clone());
+        }
+        state.save_source_cache(&serde_json::to_string(&merged).expect("serializable source cache"))
+    }
 }
 
 #[cfg(test)]

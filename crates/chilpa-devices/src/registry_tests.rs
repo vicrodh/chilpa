@@ -1,0 +1,135 @@
+//! Two computers, one card: the registry decides what is copied, claimed and removed.
+use crate::transport::Mounted;
+use chilpa_sync::*;
+use std::path::{Path, PathBuf};
+
+struct Computer { _profile: tempfile::TempDir, sources: tempfile::TempDir, state: State, instance: Instance }
+impl Computer {
+    fn new(card: &Path, id: char, name: &str) -> Self {
+        let profile = tempfile::tempdir().unwrap();
+        let mut state = State::open(&profile.path().join("sync.db")).unwrap();
+        pair(&mut state, &mut Mounted::open(card).unwrap(), "Card", &Cancellation::default()).unwrap();
+        Self { _profile: profile, sources: tempfile::tempdir().unwrap(), state, instance: Instance::new(&id.to_string().repeat(32), name).unwrap() }
+    }
+    /// Another computer's library: its own path and key for the same bytes.
+    fn input(&self, id: &str, bytes: &[u8]) -> Input {
+        let source = self.sources.path().join(format!("{id}.flac"));
+        std::fs::write(&source, bytes).unwrap();
+        Input { id: format!("{}:{id}", self.instance.name), source, artist: "Artist".into(), album: "Album".into(), title: id.into(), track_number: 1 }
+    }
+    fn plan(&self, card: &Path, inputs: &[Input], playlists: &[Playlist], removals: &[Removal], remove: bool) -> Plan {
+        let request = Request { instance: &self.instance, inputs, playlists, covers: &[], removals, remove_unselected: remove };
+        review(&self.state, &mut Mounted::open(card).unwrap(), &request, &Cancellation::default(), &mut |_| ()).unwrap()
+    }
+    fn sync(&mut self, card: &Path, plan: &Plan, approvals: Approvals) -> Result<()> {
+        synchronize_with_approvals(&mut self.state, &mut Mounted::open(card).unwrap(), plan, plan.id(), approvals, false, &Cancellation::default(), &mut |_| ())
+    }
+}
+const ALL: Approvals = Approvals { managed: true, other: true, foreign: true };
+fn music(card: &Path) -> Vec<PathBuf> {
+    let (mut found, mut folders) = (Vec::new(), vec![card.join("Music")]);
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = std::fs::read_dir(&folder) else { continue };
+        for path in entries.flatten().map(|entry| entry.path()) {
+            if path.is_dir() { folders.push(path); } else if path.extension().is_some_and(|e| e == "flac") { found.push(path); }
+        }
+    }
+    found.sort();
+    found
+}
+fn registry(card: &Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(card.join(".chilpa-sync/manifest.json")).unwrap()).unwrap()
+}
+fn copies(plan: &Plan) -> usize { plan.actions().iter().filter(|action| matches!(action, Action::Copy { .. })).count() }
+
+#[test]
+fn a_second_computer_claims_music_the_first_one_copied_instead_of_copying_it_again() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let mut mini = Computer::new(card.path(), 'b', "mini");
+    let first = desk.plan(card.path(), &[desk.input("one", b"same audio")], &[], &[], false);
+    assert_eq!(copies(&first), 1);
+    desk.sync(card.path(), &first, ALL).unwrap();
+    let theirs = mini.input("one", b"same audio");
+    let second = mini.plan(card.path(), &[theirs.clone()], &[], &[], false);
+    assert_eq!((copies(&second), second.adopted()), (0, 1));
+    assert!(second.source_bytes_hashed() > 0, "a size already on the card is hashed to compare content");
+    mini.sync(card.path(), &second, ALL).unwrap();
+    assert_eq!(music(card.path()).len(), 1);
+    let files = registry(card.path());
+    let claims = files["files"].as_object().unwrap().values().next().unwrap()["claims"].as_array().unwrap().len();
+    assert_eq!(claims, 2);
+    let again = mini.plan(card.path(), &[theirs], &[], &[], false);
+    assert_eq!((copies(&again), again.adopted(), again.source_bytes_hashed()), (0, 0, 0), "the claim and the hash are remembered");
+}
+
+#[test]
+fn a_file_leaves_the_card_only_when_no_computer_still_wants_it() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let mut mini = Computer::new(card.path(), 'b', "mini");
+    let first = desk.plan(card.path(), &[desk.input("one", b"same audio")], &[], &[], false);
+    desk.sync(card.path(), &first, ALL).unwrap();
+    let second = mini.plan(card.path(), &[mini.input("one", b"same audio")], &[], &[], false);
+    mini.sync(card.path(), &second, ALL).unwrap();
+    let released = desk.plan(card.path(), &[], &[], &[], true);
+    assert_eq!((released.deletion_count(), released.released()), (0, 1));
+    desk.sync(card.path(), &released, ALL).unwrap();
+    assert_eq!(music(card.path()).len(), 1, "the other computer still wants it");
+    let removed = mini.plan(card.path(), &[], &[], &[], true);
+    assert_eq!(removed.removals(), Removals { managed: 1, other: 0, foreign: 0 });
+    assert!(mini.sync(card.path(), &removed, Approvals::default()).is_err());
+    mini.sync(card.path(), &removed, ALL).unwrap();
+    assert!(music(card.path()).is_empty());
+}
+
+#[test]
+fn new_copies_are_named_without_the_library_id() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let mini = Computer::new(card.path(), 'b', "mini");
+    let plan = desk.plan(card.path(), &[desk.input("one", b"first audio")], &[], &[], false);
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    let name = music(card.path())[0].file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.starts_with("01 - one--m") && name.len() == "01 - one--".len() + 16 + ".flac".len(), "{name}");
+    // Same size, other content: the review reads it to compare, so it is named by content.
+    let plan = mini.plan(card.path(), &[mini.input("two", b"other audio")], &[], &[], false);
+    let Action::Copy { path, .. } = &plan.actions()[0] else { panic!("a copy") };
+    use sha2::Digest;
+    let digest = format!("{:x}", sha2::Sha256::digest(b"other audio"));
+    assert!(path.as_str().ends_with(&format!("--{}.flac", &digest[..16])), "{path}");
+}
+
+#[test]
+fn an_unregistered_chilpa_file_is_claimed_by_the_content_prefix_in_its_name() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    use sha2::Digest;
+    let digest = format!("{:x}", sha2::Sha256::digest(b"legacy audio"));
+    let legacy = card.path().join(format!("Music/Artist/Album/01 - one--1234567890abcdef-{}.flac", &digest[..16]));
+    std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+    std::fs::write(&legacy, b"legacy audio").unwrap();
+    let plan = desk.plan(card.path(), &[desk.input("one", b"legacy audio")], &[], &[], false);
+    assert_eq!((copies(&plan), plan.adopted()), (0, 1));
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    let stored = &registry(card.path())["files"][format!("Music/Artist/Album/01 - one--1234567890abcdef-{}.flac", &digest[..16])];
+    assert_eq!((stored["origin"].as_str(), stored["sha256"].as_str()), (Some(""), Some(digest.as_str())));
+}
+
+#[test]
+fn music_a_legacy_sync_copied_keeps_its_names_and_is_not_copied_again() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let input = desk.input("one", b"legacy audio");
+    let cancel = Cancellation::default();
+    let legacy = prepare(&desk.state, &mut Mounted::open(card.path()).unwrap(), &[input.clone()], &[], false, &cancel).unwrap();
+    synchronize(&mut desk.state, &mut Mounted::open(card.path()).unwrap(), &legacy, legacy.id(), false, &cancel, &mut |_| ()).unwrap();
+    let before = music(card.path());
+    assert!(!card.path().join(".chilpa-sync/manifest.json").exists());
+    let plan = desk.plan(card.path(), &[input], &[], &[], false);
+    assert!(plan.actions().is_empty());
+    assert_eq!(plan.unchanged_files(), 1);
+    assert!(card.path().join(".chilpa-sync/manifest.json").is_file(), "the first review writes the registry");
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    assert_eq!(music(card.path()), before, "nothing on the card is renamed");
+}

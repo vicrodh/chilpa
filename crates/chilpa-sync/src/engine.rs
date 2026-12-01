@@ -110,22 +110,36 @@ pub fn synchronize(state: &mut State, transport: &mut dyn Transport, plan: &Plan
     synchronize_with_verification(state, transport, plan, approved_plan, approve_removals, false, cancel, progress)
 }
 
-/// I read copied bytes back only when requested; removing managed files never downloads audio.
+/// One approval for every removal: the single-computer path the diagnostic client keeps.
 pub fn synchronize_with_verification(state: &mut State, transport: &mut dyn Transport, plan: &Plan,
     approved_plan: &str, approve_removals: bool, verify_copies: bool, cancel: &Cancellation,
     progress: &mut (dyn FnMut(Progress) + Send)) -> Result<()> {
+    let approvals = crate::Approvals { managed: approve_removals, other: false, foreign: false };
+    synchronize_with_approvals(state, transport, plan, approved_plan, approvals, verify_copies, cancel, progress)
+}
+
+/// Each group of removals needs its own approval. Copied bytes are read back only when
+/// requested; removing managed files never downloads audio.
+pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transport, plan: &Plan,
+    approved_plan: &str, approvals: crate::Approvals, verify_copies: bool, cancel: &Cancellation,
+    progress: &mut (dyn FnMut(Progress) + Send)) -> Result<()> {
     transport.set_cancellation(cancel);
     transport.end_review();
-    if approved_plan != plan.id() || (plan.deletion_count() > 0 && !approve_removals) { return Err(conflict("this sync preview has not been approved")); }
+    let removals = plan.removals();
+    if approved_plan != plan.id() || (removals.managed > 0 && !approvals.managed) || (removals.other > 0 && !approvals.other)
+        || (removals.foreign > 0 && !approvals.foreign) {
+        return Err(conflict("this sync preview has not been approved"));
+    }
     if state.target()?.as_ref().map(|t| &t.id) != Some(&plan.target.id) || state.revision()? != plan.revision {
         return Err(conflict("the sync profile changed after this preview"));
     }
     check_target(transport, &plan.target, cancel)?;
+    if let Some(shared) = &plan.shared { crate::registry::expect_revision(transport, shared.base_revision, cancel)?; }
     cancel.check()?;
     for source in plan.source_guards.iter().chain(plan.operations.iter().filter_map(|op| op.source.as_ref())) {
         cancel.check()?; source.check()?;
     }
-    if plan.operations.is_empty() { return Ok(()); }
+    if plan.operations.is_empty() { return finish(state, transport, plan, cancel); }
     let free = transport.available_bytes()?;
     if free < plan.required_bytes() { return Err(crate::Error::Space { required:plan.required_bytes(), available:free }); }
     for operation in &plan.operations {
@@ -196,7 +210,11 @@ pub fn synchronize_with_verification(state: &mut State, transport: &mut dyn Tran
         progress(Progress { completed_files:index + 1, total_files:plan.actions().len(),
             current_path:operation.path.to_string(), transferred_bytes:operation.desired.as_ref().map_or(0, |m| m.size()), verifying:false });
     }
-    Ok(())
+    finish(state, transport, plan, cancel)
+}
+
+fn finish(state: &mut State, transport: &mut dyn Transport, plan: &Plan, cancel: &Cancellation) -> Result<()> {
+    match &plan.shared { Some(shared) => crate::plan::finish(state, transport, shared, cancel), None => Ok(()) }
 }
 
 fn matches_metadata(transport: &mut dyn Transport, path: &RelativePath, expected: Option<&crate::Fingerprint>) -> Result<bool> {
