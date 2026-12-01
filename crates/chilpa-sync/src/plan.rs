@@ -56,6 +56,7 @@ pub struct Plan {
     adopted: usize,
     released: usize,
     kept_staged: usize,
+    already_removed: Vec<(bool, RelativePath)>,
     kept_covers: usize,
     available: u64,
     instances: BTreeMap<String, String>,
@@ -78,6 +79,9 @@ impl Plan {
     pub fn released(&self) -> usize { self.released }
     /// Files chosen in Device that this computer still syncs, left out of the removals.
     pub fn kept_staged(&self) -> usize { self.kept_staged }
+    /// Files chosen in Device that are no longer on the storage, by scope (`true` for the whole
+    /// storage) and path: an earlier sync removed them, so nothing is left to do for them.
+    pub fn already_removed(&self) -> &[(bool, RelativePath)] { &self.already_removed }
     /// Album folders that already had a picture, so no cover was planned.
     pub fn kept_covers(&self) -> usize { self.kept_covers }
     pub fn available_bytes(&self) -> u64 { self.available }
@@ -242,7 +246,7 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
     let removals = Removals { managed: operations.iter().filter(|op| op.desired.is_none()).count(), ..Removals::default() };
     Ok(Plan { id:crate::token(), target, revision:state.revision()?, operations, actions, required_bytes, unchanged,
         source_bytes_hashed:source_cache.bytes_hashed, metadata_review, source_guards,
-        removals, adopted:0, released:0, kept_staged:0, kept_covers:0, available, instances:BTreeMap::new(), shared:None })
+        removals, adopted:0, released:0, kept_staged:0, already_removed:Vec::new(), kept_covers:0, available, instances:BTreeMap::new(), shared:None })
 }
 
 fn destination(transport: &mut dyn Transport, path: &RelativePath, known: Option<&Managed>,

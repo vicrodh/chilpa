@@ -173,6 +173,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let mut next = base.clone();
     let mut draft = Draft { operations:Vec::new(), actions:Vec::new(), removals:Removals::default() };
     let (mut required, mut unchanged, mut adopted, mut released, mut kept_staged) = (0u64, 0usize, 0usize, 0usize, 0usize);
+    let mut already_removed = Vec::new();
     let (mut guards, mut adopt, mut forget, mut copied) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut done = 0;
     for kind in [AssetKind::Media, AssetKind::Cover, AssetKind::Playlist] {
@@ -248,7 +249,8 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         draft.remove(path, Some(stored), stored.size, Fingerprint { size:stored.size, sha256:stored.sha256.clone() },
             origin, Reason::Duplicate, Approval::Managed, false);
     }
-    // Files the person chose in Device. Each path is used exactly as it was listed, files only.
+    // Files the person chose in Device. Each path is used exactly as it was listed, files only. A
+    // file that is gone was removed by an earlier sync; one that is there but differs changed.
     let mut root = None;
     if request.removals.iter().any(|removal| removal.storage) {
         transport.with_storage(&mut |_, prefix| { root = Some(prefix.as_str().to_ascii_lowercase()); Ok(()) })?;
@@ -267,8 +269,11 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
                 return Err(invalid("a file in the sync folder is chosen by its path inside it"));
             }
             if !planned.insert((true, removal.path.clone())) { continue; }
-            let found = crate::engine::scoped(transport, true, |storage| storage.stat(&removal.path))?;
-            if !found.is_some_and(|entry| !entry.directory && entry.size == removal.size) { return Err(conflict(format!("{} changed after it was listed", removal.path))); }
+            match crate::engine::scoped(transport, true, |storage| storage.stat(&removal.path))? {
+                None => { already_removed.push((true, removal.path.clone())); continue; }
+                Some(entry) if !entry.directory && entry.size == removal.size => (),
+                Some(_) => return Err(conflict(format!("{} changed after it was listed", removal.path))),
+            }
             let (origin, approval) = if removal.from_chilpa { (Origin::Other(String::new()), Approval::Other) } else { (Origin::Foreign, Approval::Foreign) };
             draft.remove(&removal.path, None, removal.size, Fingerprint::size_only(removal.size), origin, Reason::Staged, approval, true);
             continue;
@@ -277,7 +282,12 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         // This computer's own music leaves by deselecting it in Sync.
         if desired.contains_key(&removal.path) || stored.is_some_and(|record| record.claims.contains(me)) { kept_staged += 1; continue; }
         if !planned.insert((false, removal.path.clone())) { continue; }
-        if present.get(&removal.path) != Some(&removal.size) { return Err(conflict(format!("{} changed after it was listed", removal.path))); }
+        match present.get(&removal.path) {
+            Some(size) if *size == removal.size => (),
+            // The walk lists files only and within its budgets, so only the storage says it is gone.
+            None if transport.stat(&removal.path)?.is_none() => { already_removed.push((false, removal.path.clone())); continue; }
+            _ => return Err(conflict(format!("{} changed after it was listed", removal.path))),
+        }
         match stored {
             Some(stored) => {
                 next.files.remove(&removal.path);
@@ -305,7 +315,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let changed = !draft.operations.is_empty() || !adopt.is_empty() || !forget.is_empty() || next.files != base.files || next.instances != base.instances;
     Ok(Plan { id:crate::token(), target, revision:state.revision()?, operations:draft.operations, actions:draft.actions, required_bytes:required,
         unchanged, source_bytes_hashed:cache.bytes_hashed, metadata_review:true, source_guards:guards, removals:draft.removals,
-        adopted, released, kept_staged, kept_covers, available, instances:base.instances.clone(),
+        adopted, released, kept_staged, already_removed, kept_covers, available, instances:base.instances.clone(),
         shared:Some(Shared { instance:request.instance.clone(), base_revision:base.revision, next, adopt, forget, copied, changed }) })
 }
 
@@ -396,5 +406,40 @@ mod tests {
         let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
         let refused = review(&by_hand, &mut alone, &request, &Cancellation::default(), &mut |_| ());
         assert!(matches!(refused, Err(crate::Error::Conflict(text)) if text.contains("cannot be reached outside")));
+    }
+
+    #[test]
+    fn a_staged_file_that_a_cut_sync_already_removed_is_done() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut card = Memory::new("Chilpa");
+        let mut state = State::open(&directory.path().join("sync.db")).unwrap();
+        crate::pair(&mut state, &mut card, "Card", &Cancellation::default()).unwrap();
+        card.put("Podcasts/old.mp3", b"outside");
+        card.put("Chilpa/Old/a.mp3", b"inside");
+        card.put("Chilpa/Old/b.mp3", b"bee");
+        card.put("Podcasts/next.mp3", b"next");
+        let removal = |path: &str, storage: bool, size: u64| Removal { path: RelativePath::new(path).unwrap(), storage, size, from_chilpa: false };
+        let removals = [removal("Podcasts/old.mp3", true, 7), removal("Old/a.mp3", false, 6), removal("Podcasts/next.mp3", true, 4)];
+        let instance = Instance::new(&"a".repeat(32), "desk").unwrap();
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let plan = review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
+        let (stop, all) = (Cancellation::default(), crate::Approvals { managed: true, other: true, foreign: true });
+        let cut = crate::synchronize_with_approvals(&mut state, &mut card, &plan, plan.id(), all, false, &stop,
+            &mut |progress| if progress.completed_files == 2 { stop.cancel() });
+        assert!(cut.is_err() && state.interrupted().unwrap());
+        crate::recover(&mut state, &mut card, &Cancellation::default()).unwrap();
+        assert_eq!(["Podcasts/old.mp3", "Chilpa/Old/a.mp3", "Podcasts/next.mp3"].map(|path| card.files.contains_key(path)), [false, false, true]);
+        let plan = review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
+        let listed: Vec<String> = plan.actions().iter().map(|action| match action { Action::Copy { path, .. } | Action::Remove { path, .. } => path.to_string() }).collect();
+        assert_eq!(listed, ["Podcasts/next.mp3"], "a file the cut sync removed is not listed again");
+        assert_eq!(plan.removals(), Removals { managed: 0, other: 0, foreign: 1 });
+        assert_eq!(plan.already_removed(), [(true, RelativePath::new("Podcasts/old.mp3").unwrap()), (false, RelativePath::new("Old/a.mp3").unwrap())]);
+        // A file that is still there with another size changed after it was listed, in either scope.
+        for (path, storage) in [("Old/b.mp3", false), ("Podcasts/next.mp3", true)] {
+            let changed = [removal(path, storage, 9)];
+            let request = Request { removals: &changed, ..request };
+            let refused = review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ());
+            assert!(matches!(refused, Err(crate::Error::Conflict(text)) if text == format!("{path} changed after it was listed")), "{path}");
+        }
     }
 }
