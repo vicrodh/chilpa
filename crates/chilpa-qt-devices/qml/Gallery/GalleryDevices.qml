@@ -16,6 +16,9 @@ Item {
         width: parent.width
         spacing: Metrics.gap16
         DeviceHeader { width: parent.width; document: gallery.document; status: gallery.review; onProfilesAsked: profiles.open() }
+        SubTabs { options: [{value:"albums",text:"Albums"},{value:"songs",text:"Songs"},{value:"folders",text:"Folders"}]; current: "albums" }
+        SubTabs { small: true; options: [{value:"all",text:"All"},{value:"foreign",text:"Not from Chilpa"}]; current: "all" }
+        OriginTag { tag: "From other Chilpa instance" }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; rows: [{id:"one",name:"Evening music",description:"12 tracks",checked:true},{id:"two",name:"A saved query",description:"genre:Jazz year:1960..1969",checked:false}] }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; busy: true }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; kind:"queries"; page:1; pages:3; rows:[{id:"query-one",name:"A saved query",description:"genre:Jazz",checked:true}] }

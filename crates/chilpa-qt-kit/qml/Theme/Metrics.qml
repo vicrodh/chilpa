@@ -655,6 +655,24 @@ QtObject {
     readonly property int deviceDetailHeight: 96
     readonly property int deviceNoticeHeight: 104
     readonly property int deviceGalleryHeight: 260
+    // The device screen's drawing, cards, columns and space bar (devices canvas, 2026-11-30).
+    readonly property int deviceArtWidth: 120
+    readonly property int deviceArtHeight: 168
+    readonly property int deviceArtCompactWidth: 90
+    readonly property int deviceArtCompactHeight: 126
+    readonly property int deviceTileWidth: 132
+    readonly property int deviceTileText: 58
+    readonly property int deviceBar: 16
+    readonly property int deviceSwatch: 8
+    readonly property int deviceListArt: 26
+    readonly property int deviceLineHeight: 36
+    readonly property int deviceStepMark: 20
+    readonly property int deviceActionColumn: 150
+    readonly property int deviceOriginColumn: 220
+    readonly property int deviceSearchWidth: 220
+    readonly property int deviceCapacityWidth: 560
+    readonly property int deviceNarrowWidth: 880
+    readonly property real deviceTintOpacity: 0.45
     readonly property int visualizerBandTall: 42
     readonly property int statusMessageLines: 6
     readonly property int statusBriefLines: 2

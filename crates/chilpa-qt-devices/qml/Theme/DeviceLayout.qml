@@ -11,4 +11,26 @@ QtObject {
     readonly property int detailHeight: Metrics.deviceDetailHeight
     readonly property int noticeHeight: Metrics.deviceNoticeHeight
     readonly property int galleryHeight: Metrics.deviceGalleryHeight
+    readonly property int artWidth: Metrics.deviceArtWidth
+    readonly property int artHeight: Metrics.deviceArtHeight
+    readonly property int artCompactWidth: Metrics.deviceArtCompactWidth
+    readonly property int artCompactHeight: Metrics.deviceArtCompactHeight
+    readonly property int tileWidth: Metrics.deviceTileWidth
+    readonly property int tileText: Metrics.deviceTileText
+    readonly property int bar: Metrics.deviceBar
+    readonly property int swatch: Metrics.deviceSwatch
+    readonly property int listArt: Metrics.deviceListArt
+    readonly property int lineHeight: Metrics.deviceLineHeight
+    readonly property int stepMark: Metrics.deviceStepMark
+    readonly property int actionColumn: Metrics.deviceActionColumn
+    readonly property int originColumn: Metrics.deviceOriginColumn
+    readonly property int searchWidth: Metrics.deviceSearchWidth
+    readonly property int capacityWidth: Metrics.deviceCapacityWidth
+    readonly property int narrowWidth: Metrics.deviceNarrowWidth
+    readonly property real tintOpacity: Metrics.deviceTintOpacity
+    // The glyph a card or a row wears without a cover, by the facade's kind.
+    function glyph(kind) {
+        return ({ album: Icons.disc, tracks: Icons.disc, artist: Icons.user, song: Icons.music, playlist: Icons.playlist,
+            query: Icons.filter, episode: Icons.microphone2, folder: Icons.folder, picture: Icons.photo })[kind] || Icons.square
+    }
 }
