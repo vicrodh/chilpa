@@ -181,7 +181,7 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
             if actual.is_some() && actual == record.fingerprint { unchanged += 1; source_guards.push(source.clone()); continue; }
             required_bytes = required_bytes.checked_add(record.size()).ok_or_else(|| invalid("sync size overflow"))?;
             actions.push(Action::Copy { path:path.clone(), bytes:record.size(), replaces:actual.is_some(),info:ActionInfo::of(record,path) });
-            operations.push(Operation { path:path.clone(), previous:actual, desired:Some(record.clone()), source:Some(source.clone()) });
+            operations.push(Operation { path:path.clone(), previous:actual, desired:Some(record.clone()), source:Some(source.clone()), storage:false });
         }
     }
     {
@@ -194,7 +194,7 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
             destination_completed += 1;
             if actual.is_some() && actual.as_ref() != record.fingerprint.as_ref() { return Err(conflict(format!("externally changed file cannot be removed: {path}"))); }
             actions.push(Action::Remove { path:path.clone(), bytes:actual.as_ref().map_or(0, |f| f.size),info:ActionInfo::of(record,path) });
-            operations.push(Operation { path:path.clone(), previous:actual, desired:None, source:None });
+            operations.push(Operation { path:path.clone(), previous:actual, desired:None, source:None, storage:false });
         }
     }
     if operations.len() > MAX_ASSETS { return Err(invalid("too many sync changes in one batch")); }

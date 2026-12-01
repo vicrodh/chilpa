@@ -186,6 +186,63 @@ fn settle(transport: &mut dyn Transport) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs())
+}
+
+/// What a review knows about the storage before planning: its registry and its files.
+pub(crate) struct Registered { pub registry: Registry, pub walk: crate::Walk, pub written: bool }
+
+/// Brings the registry up to date with what is on the storage and with this computer's history,
+/// and writes it only when that changed. The first review with a registry is the migration.
+///
+/// The registry is read first and any error aborts before a write, so a damaged or newer one
+/// is never replaced.
+pub(crate) fn register(state: &crate::State, transport: &mut dyn Transport, instance: &Instance, cancel: &Cancellation) -> Result<Registered> {
+    transport.set_cancellation(cancel);
+    transport.end_review();
+    if state.interrupted()? { return Err(conflict("recover the interrupted sync before reading the registry")); }
+    let target = state.target()?.ok_or_else(|| invalid("pair a storage before reading its registry"))?;
+    crate::engine::check_target(transport, &target, cancel)?;
+    let walk = crate::walk::walk(transport, cancel)?;
+    if !walk.complete { return Err(invalid("the sync folder exceeds its listing budget")); }
+    let stored = read(transport, cancel)?;
+    let merged = merge(stored.clone().unwrap_or_default(), &state.files()?, &walk.files, instance, now());
+    if stored.as_ref().is_some_and(|stored| stored.instances == merged.instances && stored.files == merged.files) {
+        return Ok(Registered { registry: merged, walk, written: false });
+    }
+    let mut registry = merged;
+    registry.revision = stored.map_or(0, |stored| stored.revision) + 1;
+    write(transport, &registry, cancel)?;
+    Ok(Registered { registry, walk, written: true })
+}
+
+/// Files that are gone or changed size leave; this computer's claims follow its own history;
+/// what its history published and the storage still holds enters with its claim.
+pub(crate) fn merge(mut registry: Registry, known: &BTreeMap<RelativePath, crate::state::Managed>,
+    present: &BTreeMap<RelativePath, u64>, me: &Instance, now: u64) -> Registry {
+    registry.files.retain(|path, record| present.get(path) == Some(&record.size));
+    for (path, record) in registry.files.iter_mut() {
+        match known.get(path).and_then(|row| row.digest().ok()) {
+            Some(digest) if digest.size == record.size => {
+                record.claims.insert(me.id.clone());
+                // Only this computer wants the file and its history has newer content.
+                if record.sha256 != digest.sha256 && record.claims.len() == 1 { record.sha256 = digest.sha256.clone(); }
+            }
+            _ => { record.claims.remove(&me.id); }
+        }
+    }
+    for (path, row) in known {
+        let Ok(digest) = row.digest() else { continue };
+        if registry.files.contains_key(path) || present.get(path) != Some(&digest.size) { continue; }
+        registry.files.insert(path.clone(), Record { kind: row.kind, sha256: digest.sha256.clone(), size: digest.size,
+            title: row.title.clone(), artist: row.artist.clone(), album: row.album.clone(),
+            origin: me.id.clone(), claims: BTreeSet::from([me.id.clone()]), added: now });
+    }
+    registry.instances.insert(me.id.clone(), me.name.clone());
+    registry
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,6 +342,68 @@ mod tests {
             assert!(outcome.is_err());
             assert_eq!(storage.files, before);
         }
+    }
+
+    fn me() -> Instance { Instance::new(&"a".repeat(32), "desk").unwrap() }
+    fn paired(storage: &mut Memory, directory: &std::path::Path) -> crate::State {
+        let mut state = crate::State::open(&directory.join("sync.db")).unwrap();
+        crate::pair(&mut state, storage, "Card", &Cancellation::default()).unwrap();
+        state
+    }
+    fn publish(state: &mut crate::State, storage: &mut Memory, at: &str, bytes: &[u8]) {
+        storage.put(&format!("Chilpa/{at}"), bytes);
+        let digest = crate::model::fingerprint(&mut &bytes[..], &Cancellation::default()).unwrap();
+        state.published(&crate::state::Operation { path: path(at), previous: None, source: None, storage: false,
+            desired: Some(crate::state::Managed { fingerprint: Some(digest), source_stamp: None, kind: AssetKind::Media, key: at.into(),
+                title: "T".into(), artist: "A".into(), album: "B".into() }) }).unwrap();
+    }
+
+    #[test]
+    fn the_first_review_registers_local_history_once_and_renames_nothing() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut storage = Memory::new("Chilpa");
+        let mut state = paired(&mut storage, directory.path());
+        publish(&mut state, &mut storage, "Music/A/B/01 - T--1111111111111111-2222222222222222.flac", b"audio");
+        publish(&mut state, &mut storage, "Music/A/B/02 - Gone--3333333333333333-4444444444444444.flac", b"gone");
+        storage.files.remove("Chilpa/Music/A/B/02 - Gone--3333333333333333-4444444444444444.flac");
+        storage.put("Chilpa/Music/X/Y/stray.mp3", b"foreign");
+        let cancel = Cancellation::default();
+        let first = register(&state, &mut storage, &me(), &cancel).unwrap();
+        assert!(first.written);
+        assert_eq!(first.registry.files.keys().map(RelativePath::as_str).collect::<Vec<_>>(),
+            ["Music/A/B/01 - T--1111111111111111-2222222222222222.flac"], "only what is there, by the name it has");
+        let mine = first.registry.files.values().next().unwrap();
+        assert_eq!((mine.origin.clone(), mine.claims.len()), ("a".repeat(32), 1));
+        let stored = storage.files["Chilpa/.chilpa-sync/manifest.json"].clone();
+        let second = register(&state, &mut storage, &me(), &cancel).unwrap();
+        assert!(!second.written, "an unchanged registry is not rewritten");
+        assert_eq!(storage.files["Chilpa/.chilpa-sync/manifest.json"], stored);
+        assert!(storage.files.contains_key("Chilpa/Music/X/Y/stray.mp3"), "registering never touches music");
+    }
+
+    #[test]
+    fn another_computer_keeps_its_claims_and_this_one_follows_its_history() {
+        let mut registry = Registry::default();
+        registry.files.insert(path("Music/a.flac"), record('b', 5, &["b"]));
+        registry.files.insert(path("Music/gone.flac"), record('c', 4, &["a", "b"]));
+        registry.files.insert(path("Music/mine.flac"), record('d', 3, &["a"]));
+        let present = BTreeMap::from([(path("Music/a.flac"), 5), (path("Music/mine.flac"), 3)]);
+        let merged = merge(registry, &BTreeMap::new(), &present, &me(), 7);
+        assert_eq!(merged.files.len(), 2, "absent files leave the registry");
+        assert_eq!(merged.files[&path("Music/a.flac")].claims, BTreeSet::from(["b".repeat(32)]));
+        assert!(merged.files[&path("Music/mine.flac")].claims.is_empty(), "a claim this computer's history lacks is dropped");
+        assert_eq!(merged.instances.get(&"a".repeat(32)).map(String::as_str), Some("desk"));
+    }
+
+    #[test]
+    fn a_damaged_registry_aborts_the_review_and_stays_byte_identical() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut storage = Memory::new("Chilpa");
+        let state = paired(&mut storage, directory.path());
+        storage.put("Chilpa/.chilpa-sync/manifest.json", b"{\"version\":2,\"files\":{}}");
+        let before = storage.files.clone();
+        assert!(register(&state, &mut storage, &me(), &Cancellation::default()).is_err());
+        assert_eq!(storage.files, before);
     }
 
     #[test]

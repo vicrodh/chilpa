@@ -90,6 +90,7 @@ mod tests {
                 path: RelativePath::new("Music/a.flac").unwrap(),
                 previous: None,
                 source: None,
+                storage: false,
                 desired: Some(Managed {
                     source_stamp: None,
                     fingerprint: Some(Fingerprint {

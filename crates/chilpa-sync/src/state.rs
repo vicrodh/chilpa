@@ -37,6 +37,9 @@ pub(crate) struct Operation {
     pub previous: Option<Fingerprint>,
     pub desired: Option<Managed>,
     pub source: Option<Source>,
+    /// A removal the person chose outside the sync root: `path` is from the storage root.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub storage: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -218,7 +221,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let mut state = State::open(&directory.path().join("sync.db")).unwrap();
         let operation = Operation { path:RelativePath::new("Music/fixture.flac").unwrap(), previous:None,
-            desired:Some(deferred_record()), source:None };
+            desired:Some(deferred_record()), source:None, storage:false };
         state.start(&[operation]).unwrap();
         let (position, mut pending) = state.pending().unwrap().remove(0);
         let before: String = state.db.query_row("SELECT record FROM sync_pending", [], |r| r.get(0)).unwrap();
@@ -239,7 +242,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("sync.db");
         let mut state = State::open(&path).unwrap();
-        let operation = Operation { path:RelativePath::new("Music/fixture.flac").unwrap(), previous:None, desired:None, source:None };
+        let operation = Operation { path:RelativePath::new("Music/fixture.flac").unwrap(), previous:None, desired:None, source:None, storage:false };
         let error = state.start(&vec![operation; MAX_ASSETS + 1]).unwrap_err();
         assert!(matches!(error, crate::Error::Invalid(_)));
         assert!(!state.interrupted().unwrap());
