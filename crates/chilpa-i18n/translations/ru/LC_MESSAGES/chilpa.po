@@ -6103,6 +6103,9 @@ msgstr "Оратория"
 msgid "Origin"
 msgstr "Источник"
 
+msgid "Origin: {}"
+msgstr ""
+
 msgid "Original audio"
 msgstr "Исходное аудио"
 
@@ -8007,6 +8010,12 @@ msgstr "Показать сочетания клавиш"
 
 msgid "Show artwork"
 msgstr "Показывать обложку"
+
+msgid "Show as a grid"
+msgstr ""
+
+msgid "Show as a list"
+msgstr ""
 
 msgid "Show audio path"
 msgstr "Показать аудиотракт"

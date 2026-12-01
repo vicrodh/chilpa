@@ -6087,6 +6087,9 @@ msgstr "オラトリオ"
 msgid "Origin"
 msgstr "取り込み元"
 
+msgid "Origin: {}"
+msgstr ""
+
 msgid "Original audio"
 msgstr "元のオーディオ"
 
@@ -7987,6 +7990,12 @@ msgstr "ショートカットを表示"
 
 msgid "Show artwork"
 msgstr "アートワークを表示"
+
+msgid "Show as a grid"
+msgstr ""
+
+msgid "Show as a list"
+msgstr ""
 
 msgid "Show audio path"
 msgstr "オーディオ経路を表示"

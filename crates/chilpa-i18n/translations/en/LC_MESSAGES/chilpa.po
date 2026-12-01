@@ -6095,6 +6095,9 @@ msgstr ""
 msgid "Origin"
 msgstr "Origin"
 
+msgid "Origin: {}"
+msgstr ""
+
 msgid "Original audio"
 msgstr "Original audio"
 
@@ -7997,6 +8000,12 @@ msgstr ""
 
 msgid "Show artwork"
 msgstr "Show artwork"
+
+msgid "Show as a grid"
+msgstr ""
+
+msgid "Show as a list"
+msgstr ""
 
 msgid "Show audio path"
 msgstr "Show audio path"

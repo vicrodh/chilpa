@@ -6095,6 +6095,9 @@ msgstr "Oratorio"
 msgid "Origin"
 msgstr "Origine"
 
+msgid "Origin: {}"
+msgstr ""
+
 msgid "Original audio"
 msgstr "Audio original"
 
@@ -7997,6 +8000,12 @@ msgstr "Afficher les raccourcis"
 
 msgid "Show artwork"
 msgstr "Afficher l'illustration"
+
+msgid "Show as a grid"
+msgstr ""
+
+msgid "Show as a list"
+msgstr ""
 
 msgid "Show audio path"
 msgstr "Afficher le chemin audio"

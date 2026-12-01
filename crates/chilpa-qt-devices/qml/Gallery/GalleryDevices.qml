@@ -28,6 +28,8 @@ Item {
         Row { spacing: Metrics.gap16; AlbumTile { width: DeviceLayout.tileWidth; title: "Kind of Blue"; detail: "Miles Davis"; cover: "none"; tag: "Not from Chilpa"; checkable: true; stageable: true } AlbumTile { width: DeviceLayout.tileWidth; title: "Evening music"; detail: "12 tracks"; glyph: Icons.playlist; checkable: true; stageable: true; checked: true } }
         DeviceItemRow { width: parent.width; entry: gallery.rows[1] }
         DeviceItemRow { width: parent.width; narrow: true; entry: gallery.rows[0] }
+        DeviceViewBar { width: parent.width; tabs: [{value:"albums",text:"Albums"},{value:"songs",text:"Songs"}]; tab: "albums"; filters: [{value:"all",text:"All"},{value:"foreign",text:"Not from Chilpa"}]; filter: "all"; placeholder: "Search the player…"; reloadTip: "Read the player again" }
+        DeviceViewBar { width: parent.width; narrow: true; tabs: [{value:"albums",text:"Albums"},{value:"songs",text:"Songs"}]; tab: "songs"; filters: [{value:"all",text:"All"},{value:"foreign",text:"Not from Chilpa"}]; filter: "foreign"; placeholder: "Search the player…" }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; rows: [{id:"one",name:"Evening music",description:"12 tracks",checked:true},{id:"two",name:"A saved query",description:"genre:Jazz year:1960..1969",checked:false}] }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; busy: true }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; kind:"queries"; page:1; pages:3; rows:[{id:"query-one",name:"A saved query",description:"genre:Jazz",checked:true}] }

@@ -6095,6 +6095,9 @@ msgstr "神劇"
 msgid "Origin"
 msgstr "來源"
 
+msgid "Origin: {}"
+msgstr ""
+
 msgid "Original audio"
 msgstr "原始音訊"
 
@@ -7994,6 +7997,12 @@ msgid "Show Shortcuts"
 msgstr "顯示捷徑"
 
 msgid "Show artwork"
+msgstr ""
+
+msgid "Show as a grid"
+msgstr ""
+
+msgid "Show as a list"
 msgstr ""
 
 msgid "Show audio path"

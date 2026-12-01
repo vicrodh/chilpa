@@ -20,6 +20,11 @@ TestCase {
     Component { id: artComponent; DeviceArt {} }
     Component { id: capacityComponent; CapacityBar { width: 500 } }
     Component { id: tileComponent; AlbumTile { width: 140; title: "Kind of Blue"; detail: "Miles Davis · 5 tracks" } }
+    Component {
+        id: barComponent
+        DeviceViewBar { width: 1100; prefix: "probe"; tabs: [{value:"albums",text:"Albums"},{value:"songs",text:"Songs"}]; tab: "albums"
+            filters: [{value:"all",text:"All"},{value:"foreign",text:"Not from Chilpa"}]; filter: "all"; placeholder: "Search the player…"; reloadTip: "Read the player again" }
+    }
     Component { id: rowComponent; DeviceItemRow { width: 1000 } }
     readonly property var space: ({ capacity: 1000, available: 400, "this": 300, other: 200, foreign: 100, complete: true, capacity_text: "1000 B", available_text: "400 B",
         this_text: "300 B", other_text: "200 B", foreign_text: "100 B", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
@@ -342,5 +347,45 @@ TestCase {
         verify(!row.Accessible.checkable)
         row.Accessible.toggleAction()
         compare(toggled.count, 1)
+    }
+    function test_view_bar_asks_for_views_origins_layout_search_and_reading() {
+        const bar = make(barComponent)
+        verify(!bar.stacked)
+        const tab = spy(bar, "tabAsked"), filter = spy(bar, "filterAsked"), layout = spy(bar, "layoutAsked"), search = spy(bar, "searchEdited"), reload = spy(bar, "reloadAsked")
+        mouseClick(findChild(bar, "probeView_songs"))
+        compare(tab.signalArguments[0][0], "songs")
+        mouseClick(findChild(bar, "probeOrigin_foreign"))
+        compare(filter.signalArguments[0][0], "foreign")
+        mouseClick(findChild(bar, "probeList"))
+        compare(layout.signalArguments[0][0], false)
+        mouseClick(findChild(bar, "probeGrid"))
+        compare(layout.count, 1, "the layout in use asks nothing")
+        findChild(bar, "probeSearch").text = "Blue"
+        compare(search.signalArguments[0][0], "Blue")
+        bar.query = "Blue"
+        compare(search.count, 1, "the facade's own query is not sent back")
+        mouseClick(findChild(bar, "probeReload"))
+        compare(reload.count, 1)
+        bar.width = 420
+        verify(bar.stacked)
+        verify(findChild(bar, "probeSearch").mapToItem(bar, 0, 0).y > findChild(bar, "probeView_albums").mapToItem(bar, 0, 0).y)
+        bar.busy = true
+        verify(!findChild(bar, "probeSearch").enabled)
+    }
+    function test_a_narrow_view_bar_asks_the_origin_in_a_menu() {
+        const bar = make(barComponent, { width: 700, narrow: true })
+        const filter = spy(bar, "filterAsked")
+        verify(!findChild(bar, "probeOrigin_foreign").visible)
+        const button = findChild(bar, "probeOriginMenu")
+        verify(button.visible)
+        compare(button.text, "Origin: All")
+        mouseClick(button)
+        const menu = findChild(bar, "probeOriginChoices")
+        tryVerify(() => menu.opened)
+        compare(menu.entries[0].checked, true)
+        menu.chosen(1)
+        compare(filter.signalArguments[0][0], "foreign")
+        compare(findChild(bar, "probeSearch").width, bar.width, "the search takes its own line")
+        menu.close()
     }
 }
