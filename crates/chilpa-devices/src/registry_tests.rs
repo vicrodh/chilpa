@@ -173,3 +173,37 @@ fn copies_of_the_same_content_converge_on_the_oldest_claimed_one() {
     let plan = desk.plan(card.path(), &[desk_input], &[desk_list], &[], false);
     assert!(plan.actions().is_empty(), "the kept copy was the first computer's");
 }
+
+/// Every file on the card with its bytes, registry and staging included.
+fn snapshot(card: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let (mut found, mut folders) = (Vec::new(), vec![card.to_path_buf()]);
+    while let Some(folder) = folders.pop() {
+        for path in std::fs::read_dir(&folder).unwrap().flatten().map(|entry| entry.path()) {
+            if path.is_dir() { folders.push(path); } else { let bytes = std::fs::read(&path).unwrap(); found.push((path, bytes)); }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn a_stale_review_cannot_remove_a_file_another_computer_claimed_since() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let mut mini = Computer::new(card.path(), 'b', "mini");
+    let first = desk.plan(card.path(), &[desk.input("one", b"same audio")], &[], &[], false);
+    desk.sync(card.path(), &first, ALL).unwrap();
+    // The desk reviews a plan that removes the file nobody else wants yet.
+    let stale = desk.plan(card.path(), &[], &[], &[], true);
+    assert_eq!(stale.removals(), Removals { managed: 1, other: 0, foreign: 0 });
+    // The mini claims that file and commits before the desk applies its review.
+    let claim = mini.plan(card.path(), &[mini.input("one", b"same audio")], &[], &[], false);
+    assert_eq!((copies(&claim), claim.adopted()), (0, 1));
+    mini.sync(card.path(), &claim, ALL).unwrap();
+    let after_claim = snapshot(card.path());
+    assert_eq!(music(card.path()).len(), 1);
+    let refused = desk.sync(card.path(), &stale, ALL).expect_err("a review older than the registry must not apply");
+    assert!(refused.to_string().contains("another Chilpa changed this storage after the review"), "unexpected error: {refused}");
+    assert_eq!(snapshot(card.path()), after_claim, "the refused sync touched the card");
+    assert_eq!(music(card.path()).len(), 1, "the claimed file is still there");
+}
