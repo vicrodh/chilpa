@@ -231,7 +231,7 @@ mod tests {
         let paths = NativePaths { folder: package, data: root.path().join("data"), cache: root.path().join("cache"),
             export: None, private: Vec::new() };
         let launched = AppContainer.launch(&paths, "app.chilpa.test.confinement", 256 << 20, network, Box::new(|_, _| {}))
-            .unwrap_or_else(|_| panic!("the probe starts in its container"));
+            .unwrap_or_else(|error| panic!("the probe starts in its container: {error:?}"));
         let (data, cache) = &launched.guest_directories;
         let answer = launched.client.call("initialize", serde_json::json!({"protocol": 1, "outside": outside,
             "data_dir": data, "cache_dir": cache, "address": "1.1.1.1:443"}), std::time::Duration::from_secs(20)).expect("the probe answers");

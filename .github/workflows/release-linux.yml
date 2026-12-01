@@ -382,9 +382,10 @@ jobs:
           python -m unittest discover -s scripts/tests -p "test_release_*.py"
           cargo test --locked -q -p chilpa-dirs --lib
           cargo build --locked -q -p chilpa-bwrap --examples
-          # The ignored test starts a probe in a real AppContainer: it must deny
-          # a user file and the network without the capability.
-          cargo test --locked -q -p chilpa-bwrap --lib -- --include-ignored
+          # The ignored test starts a probe in a real AppContainer, and the
+          # sandbox refuses to start a plugin from an elevated process. Hosted
+          # runners run elevated, so it runs on a Windows machine instead.
+          cargo test --locked -q -p chilpa-bwrap --lib
           cargo test --locked -q -p chilpa-wasapi --lib
           cargo test --locked -q -p chilpa-asio-host --lib
       - name: Build and deploy the Windows binary
