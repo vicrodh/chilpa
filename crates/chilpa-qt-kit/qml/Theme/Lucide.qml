@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
 
-// Generated from Lucide 1.48.0 (ISC, licenses/lucide-icons.txt).
+// Generated from Lucide 1.48.0, bot-plus from 1.74.0 (ISC, licenses/lucide-icons.txt).
 QtObject {
     readonly property FontLoader iconFont: FontLoader { source: "../../assets/icons/lucide.ttf" }
     readonly property string font: iconFont.name
@@ -12,6 +12,8 @@ QtObject {
     readonly property string award: "\ue04f"
     readonly property string blocks: "\ue4fa"
     readonly property string bookOpen: "\ue05f"
+    readonly property string botMessageSquare: "\ue5ce"
+    readonly property string botPlus: "\ue85d"
     readonly property string bug: "\ue20c"
     readonly property string cable: "\ue4e3"
     readonly property string chartColumn: "\ue2a3"

@@ -58,3 +58,5 @@ award
 dices
 circle-arrow-left
 circle-arrow-right
+bot-message-square
+bot-plus

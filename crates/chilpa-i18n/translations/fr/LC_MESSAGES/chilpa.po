@@ -181,11 +181,17 @@ msgstr "Un lecteur pour votre propre musique"
 msgid "A playlist member could not be resolved."
 msgstr ""
 
+msgid "A playlist of 20 covers of Juan Gabriel songs"
+msgstr "Une playlist de 20 reprises de chansons de Juan Gabriel"
+
 msgid "A profile already manages this device folder."
 msgstr ""
 
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr "Un récepteur lit l’audio par le réseau. Son DAC physique n’est pas exposé ici."
+
+msgid "A road trip through 70s Brazilian funk, no ballads"
+msgstr "Un road trip en funk brésilien des années 70, sans ballades"
 
 msgid "A saved query already has that name."
 msgstr "Une requête enregistrée porte déjà ce nom."
@@ -240,6 +246,18 @@ msgstr "Boucle A-B"
 
 msgid "ACCENT"
 msgstr "ACCENT"
+
+msgid "AI Lists"
+msgstr "AI Lists"
+
+msgid "AI Lists asks a model you choose, with your own key, or one that runs on this computer. Choose the provider, paste the key and pick the model in the plugin's settings."
+msgstr "AI Lists interroge un modèle de votre choix, avec votre propre clé, ou un modèle qui tourne sur cet ordinateur. Choisissez le fournisseur, collez la clé et sélectionnez le modèle dans les paramètres du plugin."
+
+msgid "AI Lists only makes playlists and recommends songs or albums."
+msgstr "AI Lists crée uniquement des playlists et recommande des morceaux ou des albums."
+
+msgid "AI Model:"
+msgstr "Modèle d’IA :"
 
 msgid "AI-generated"
 msgstr "Généré par IA"
@@ -504,6 +522,9 @@ msgstr ""
 msgid "Albums in your library"
 msgstr ""
 
+msgid "Albums like Blackwater Park, heavier and newer"
+msgstr "Des albums comme Blackwater Park, plus lourds et plus récents"
+
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "Albums retirés de la bibliothèque. Leurs fichiers n’ont pas été touchés ; chacun peut revenir."
 
@@ -720,6 +741,9 @@ msgstr ""
 msgid "Another tag already has that name."
 msgstr "Un autre tag porte déjà ce nom."
 
+msgid "Any of my sources"
+msgstr "N'importe laquelle de mes sources"
+
 msgid "Any of these"
 msgstr "Au moins l’une d’elles"
 
@@ -831,11 +855,29 @@ msgstr "Illustrations, images générées, données des plugins et autres fichie
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "Demande à l'API de paroles de Chilpa de traduire les paroles qui n'ont pas de traduction dans votre langue. Les lignes de la piste lui sont envoyées. Activé par défaut ; vous pouvez le désactiver."
 
+msgid "Ask again for the similar ones"
+msgstr "Redemander les pistes similaires"
+
 msgid "Ask before quitting"
 msgstr "Demander avant de quitter"
 
+msgid "Ask the model for more"
+msgstr "Demander plus au modèle"
+
+msgid "Asked for replacements, round {}"
+msgstr "Remplacements demandés, tour {}"
+
+msgid "Asked {} for {}"
+msgstr "Demandé à {} : {}"
+
 msgid "Asking Plex for a code…"
 msgstr "Demande d'un code à Plex…"
+
+msgid "Asking for replacements, round {}"
+msgstr "Demande de remplacements, tour {}"
+
+msgid "Asking {} for {}"
+msgstr "Demande à {} : {}"
 
 msgid "Asks PipeWire or PulseAudio to let go of the card while Chilpa plays on it, and gives it back when Chilpa stops or pauses for long."
 msgstr "Demande à PipeWire ou PulseAudio de libérer la carte pendant que Chilpa l'utilise, et la rend quand Chilpa s'arrête ou reste longtemps en pause."
@@ -1460,6 +1502,9 @@ msgstr "Chilpa ne peut pas garder un plugin à l'intérieur d'un dossier choisi 
 msgid "Chilpa cannot read this link"
 msgstr "Chilpa ne peut pas lire ce lien"
 
+msgid "Chilpa could not read the library."
+msgstr "Chilpa n'a pas pu lire la bibliothèque."
+
 msgid "Chilpa could not release the exclusive output. Stop playback and try the diagnosis again."
 msgstr "Chilpa n'a pas pu libérer la sortie exclusive. Arrêtez la lecture et relancez le diagnostic."
 
@@ -1471,6 +1516,9 @@ msgstr "Chilpa n'envoie pas de requêtes {} à un serveur"
 
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr "Chilpa a installé beets {} ; cette version de Chilpa fonctionne avec beets {}. Mettez-le à jour."
+
+msgid "Chilpa is in offline mode."
+msgstr "Chilpa est en mode hors ligne."
 
 msgid "Chilpa is packaged as Flatpak/Snap and can't inspect your host audio stack. If playback already works, you're set. Pick your distribution and init system below for the right setup commands."
 msgstr "Chilpa est empaqueté en Flatpak/Snap et ne peut pas inspecter la pile audio de votre hôte. Si la lecture fonctionne déjà, tout est en ordre. Choisissez ci-dessous votre distribution et votre système d'initialisation pour obtenir les bonnes commandes de configuration."
@@ -1817,6 +1865,9 @@ msgstr "Effacer les images générées"
 msgid "Clear generated images?"
 msgstr "Effacer les images générées ?"
 
+msgid "Clear history"
+msgstr "Effacer l'historique"
+
 msgid "Clear logs?"
 msgstr "Effacer les journaux ?"
 
@@ -1846,6 +1897,9 @@ msgstr "Effacer les images distantes temporaires ?"
 
 msgid "Clear the filter"
 msgstr "Retirer le filtre"
+
+msgid "Clear the history?"
+msgstr "Effacer l'historique ?"
 
 msgid "Clear the selection"
 msgstr "Effacer la sélection"
@@ -2053,6 +2107,9 @@ msgstr "Connecter"
 
 msgid "Connect Jellyfin, Navidrome or another OpenSubsonic server, Plex, or a DLNA / UPnP media server to add its music to your library."
 msgstr "Connectez Jellyfin, Navidrome ou un autre serveur OpenSubsonic, Plex ou un serveur multimédia DLNA / UPnP pour ajouter sa musique à votre bibliothèque."
+
+msgid "Connect a model"
+msgstr "Connecter un modèle"
 
 msgid "Connect a player or memory card. Save a profile for each storage."
 msgstr "Connectez un lecteur ou une carte mémoire. Enregistrez un profil par stockage."
@@ -2516,6 +2573,9 @@ msgstr "Supprimer…"
 msgid "Deleting…"
 msgstr "Suppression…"
 
+msgid "Describe the playlist"
+msgstr "Décrivez la playlist"
+
 msgid "Description"
 msgstr "Description"
 
@@ -2831,6 +2891,9 @@ msgstr ""
 msgid "Each file is copied, the copy is written and read back, and only then does it replace the original. It needs as much free space as the record takes. What is written cannot be undone."
 msgstr "Chaque fichier est copié, la copie est écrite puis relue, et ce n'est qu'alors qu'elle remplace l'original. Il faut autant d'espace libre que le disque en occupe. Ce qui est écrit ne peut pas être annulé."
 
+msgid "Each request is billed to your account by the provider. AI Lists shows the tokens of every run. A local model costs nothing."
+msgstr "Chaque demande est facturée sur votre compte par le fournisseur. AI Lists affiche les jetons de chaque exécution. Un modèle local ne coûte rien."
+
 msgid "Each selected hard-link path is replaced independently. Other hard-link paths keep their previous contents."
 msgstr ""
 
@@ -2980,6 +3043,9 @@ msgstr "Toutes les 12 heures"
 
 msgid "Every 24 hours"
 msgstr "Toutes les 24 heures"
+
+msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
+msgstr "Toutes les demandes de Récent sont supprimées, avec leurs listes. Les playlists enregistrées restent."
 
 msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
 msgstr "Chaque piste est lue sur cette sortie, quelle que soit sa source, même si la sortie par défaut du système change. Si elle est débranchée, Chilpa lit sur la sortie par défaut et le signale."
@@ -3146,6 +3212,15 @@ msgstr "Compléter les compositeurs manquants depuis MusicBrainz"
 msgid "Fill missing genres from MusicBrainz"
 msgstr "Compléter les genres manquants depuis MusicBrainz"
 
+msgid "Fill {} with similar · about {} tokens"
+msgstr "Compléter avec des pistes similaires : {} · environ {} jetons"
+
+msgid "Fill {} with similar · on this computer"
+msgstr "Compléter avec des pistes similaires : {} · sur cet ordinateur"
+
+msgid "Filled with tracks that sound alike, on this computer"
+msgstr "Complété avec des pistes à la sonorité proche, sur cet ordinateur"
+
 msgid "Filter"
 msgstr "Filtre"
 
@@ -3212,8 +3287,14 @@ msgstr ""
 msgid "Find your DAC's PipeWire node name and paste it here:"
 msgstr "Trouvez le nom de nœud PipeWire de votre DAC et collez-le ici :"
 
+msgid "Finding albums"
+msgstr "Recherche d'albums"
+
 msgid "Finding matches…"
 msgstr "Recherche des correspondances…"
+
+msgid "Finding songs"
+msgstr "Recherche de morceaux"
 
 msgid "Finish"
 msgstr "Terminer"
@@ -3244,6 +3325,15 @@ msgstr "Première ligne du statut. Champs : %title%, %artist%, %album%, %albumar
 
 msgid "First track"
 msgstr "Première piste"
+
+msgid "Fix the list"
+msgstr "Corriger la liste"
+
+msgid "Fixed the list"
+msgstr "Liste corrigée"
+
+msgid "Fixing the list"
+msgstr "Correction de la liste"
 
 msgid "Flat"
 msgstr "À plat"
@@ -3370,6 +3460,12 @@ msgstr "À partir de cette année"
 
 msgid "From this week"
 msgstr "De cette semaine"
+
+msgid "From “{}” · {}"
+msgstr "À partir de « {} » · {}"
+
+msgid "From “{}” · {} · {} tokens in, {} out"
+msgstr "À partir de « {} » · {} · {} jetons en entrée, {} en sortie"
 
 msgid "Fugue"
 msgstr "Fugue"
@@ -3644,6 +3740,12 @@ msgstr "Masquer les écoutes passées"
 msgid "Hide the console line"
 msgstr "Masquer la ligne de console"
 
+msgid "Hide the examples for good"
+msgstr "Masquer les exemples définitivement"
+
+msgid "Hide them"
+msgstr "Les masquer"
+
 msgid "Hide token"
 msgstr "Masquer le jeton"
 
@@ -3694,6 +3796,9 @@ msgstr "Accueil"
 
 msgid "How long Litterbox keeps an uploaded cover. While the album still plays, it is uploaded again before then."
 msgstr "Durée pendant laquelle Litterbox conserve une pochette envoyée. Tant que l'album joue, elle est renvoyée avant son expiration."
+
+msgid "How many"
+msgstr "Combien"
 
 msgid "How many tracks should be added to the queue?"
 msgstr ""
@@ -3850,6 +3955,9 @@ msgstr "Importé"
 msgid "Impromptu"
 msgstr "Impromptu"
 
+msgid "In Settings › Plugins, open AI Lists. The key is saved in the plugin's own folder on this computer; removing the plugin removes it."
+msgstr "Dans Paramètres › Plugins, ouvrez AI Lists. La clé est enregistrée dans le dossier propre au plugin sur cet ordinateur ; supprimer le plugin la supprime."
+
 msgid "In a Jellyfin app where you are signed in, open Quick Connect and type this code. Chilpa notices by itself."
 msgstr "Dans une application Jellyfin où vous êtes connecté, ouvrez Quick Connect et saisissez ce code. Chilpa s'en aperçoit tout seul."
 
@@ -3861,6 +3969,9 @@ msgstr ""
 
 msgid "In progress"
 msgstr "En cours"
+
+msgid "In your library"
+msgstr "Dans votre bibliothèque"
 
 msgid "Include"
 msgstr "Inclure"
@@ -3969,6 +4080,9 @@ msgstr ""
 
 msgid "Install plugin from ZIP"
 msgstr "Installer un plugin depuis un ZIP"
+
+msgid "Install the AI Lists plugin in Settings › Plugins."
+msgstr "Installez le plugin AI Lists dans Paramètres › Plugins."
 
 msgid "Install the ALSA bridge so playback can reach PipeWire"
 msgstr "Installez le pont ALSA pour que la lecture atteigne PipeWire"
@@ -4117,6 +4231,9 @@ msgstr "Il ne répond pas pour l'instant ; réessayez quand il sera de retour"
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "Il n'est pas lu, et l'enregistrement le laisse de côté. Retirez-le et choisissez le dossier qui contient vos morceaux."
 
+msgid "It may have been revoked or mistyped. Nothing was sent besides the check."
+msgstr "Elle a peut-être été révoquée ou mal saisie. Rien n'a été envoyé en dehors de la vérification."
+
 msgid "It offers {} music library."
 msgid_plural "It offers {} music libraries."
 msgstr[0] "Il propose {} bibliothèque musicale."
@@ -4126,6 +4243,9 @@ msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "Il affiche {} dossier à son premier niveau. Ouvrez ensuite celui qui contient votre musique."
 msgstr[1] "Il affiche {} dossiers à son premier niveau. Ouvrez ensuite celui qui contient votre musique."
+
+msgid "It understood: {}"
+msgstr "Il a compris : {}"
 
 msgid "Italian"
 msgstr "Italien"
@@ -4223,11 +4343,17 @@ msgstr "Conserver les envois"
 msgid "Keep words literal and match a genre without expanding it"
 msgstr "Lire les mots littéralement et chercher un genre sans élargissement"
 
+msgid "Keep {}"
+msgstr "Garder : {}"
+
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "Gardée dans Chilpa jusqu'à ce que vous ajoutiez ses premières pistes, puis envoyée à {}"
 
 msgid "Kept in Chilpa; tracks from any source mix in it"
 msgstr "Gardée dans Chilpa ; les pistes de toutes les sources s'y mélangent"
+
+msgid "Kept on this computer"
+msgstr "Conservé sur cet ordinateur"
 
 msgid "Kept on this device, over what the server says, until you take it off."
 msgstr "Reste sur cet appareil, par-dessus ce que dit le serveur, jusqu'à ce que vous le retiriez."
@@ -4333,6 +4459,9 @@ msgstr "Laissez-en un vide pour une borne ouverte. Les deux bornes sont incluses
 
 msgid "Leave view"
 msgstr "Quitter la vue"
+
+msgid "Leaving this screen does not stop it."
+msgstr "Quitter cet écran ne l'arrête pas."
 
 msgid "Left"
 msgstr ""
@@ -4493,6 +4622,9 @@ msgstr "Les dossiers locaux organisent cette barre latérale. Les dossiers natif
 msgid "Local library"
 msgstr "Bibliothèque locale"
 
+msgid "Local playlist"
+msgstr "Playlist locale"
+
 msgid "Local tracks"
 msgstr "Pistes locales"
 
@@ -4535,6 +4667,12 @@ msgstr ""
 msgid "Look up with beets"
 msgstr ""
 
+msgid "Looked them up in your library"
+msgstr "Recherchées dans votre bibliothèque"
+
+msgid "Looked them up in your sources"
+msgstr "Recherchées dans vos sources"
+
 msgid "Looking for files…"
 msgstr "Recherche de fichiers…"
 
@@ -4546,6 +4684,12 @@ msgstr "Recherche des paroles…"
 
 msgid "Looking for players…"
 msgstr ""
+
+msgid "Looking them up in your library"
+msgstr "Recherche dans votre bibliothèque"
+
+msgid "Looking them up in your sources"
+msgstr "Recherche dans vos sources"
 
 msgid "Looking up metadata is turned off in Settings."
 msgstr ""
@@ -4570,6 +4714,9 @@ msgstr "Passe-bas"
 
 msgid "Low shelf"
 msgstr "Plateau bas"
+
+msgid "Lower the count"
+msgstr "Diminuer le nombre"
 
 msgid "Lowest frequency"
 msgstr ""
@@ -4616,8 +4763,17 @@ msgstr "Rendre disponible hors ligne"
 msgid "Make it yours"
 msgstr "Personnalisez-le"
 
+msgid "Make me a playlist of the 100 metal hits of the 80s"
+msgstr "Fais-moi une playlist des 100 tubes du metal des années 80"
+
+msgid "Make the playlist"
+msgstr "Créer la playlist"
+
 msgid "Makeup gain"
 msgstr ""
+
+msgid "Making the playlist"
+msgstr "Création de la playlist"
 
 msgid "Manage"
 msgstr "Gérer"
@@ -4678,6 +4834,9 @@ msgstr "Maximum 32/384"
 
 msgid "May"
 msgstr "mai"
+
+msgid "Maybe"
+msgstr "Peut-être"
 
 msgid "Mazurka"
 msgstr "Mazurka"
@@ -4756,6 +4915,9 @@ msgstr ""
 
 msgid "Mixed output"
 msgstr "Sortie mixée"
+
+msgid "Mixed playlist"
+msgstr "Playlist mixte"
 
 msgid "Mixing engineer"
 msgstr "Ingénieur de mixage"
@@ -5056,6 +5218,9 @@ msgstr "Nouvelle file d'attente"
 
 msgid "New releases from your plugins"
 msgstr ""
+
+msgid "New request"
+msgstr "Nouvelle demande"
 
 msgid "New tab"
 msgstr "Nouvel onglet"
@@ -5363,6 +5528,9 @@ msgstr "Aucun"
 msgid "Normalization"
 msgstr "Normalisation"
 
+msgid "Not a list"
+msgstr "Pas une liste"
+
 msgid "Not answering"
 msgstr "Ne répond pas"
 
@@ -5411,11 +5579,17 @@ msgstr ""
 msgid "Not now"
 msgstr "Pas maintenant"
 
+msgid "Not quite it? Tell the model what to change: no ballads, only women singers…"
+msgstr "Pas tout à fait ? Dites au modèle quoi changer : pas de ballades, seulement des chanteuses…"
+
 msgid "Not rated"
 msgstr "Sans note"
 
 msgid "Not reported"
 msgstr "Non renseigné"
+
+msgid "Not saved yet"
+msgstr "Pas encore enregistrée"
 
 msgid "Not specified"
 msgstr "Non précisé"
@@ -5428,6 +5602,9 @@ msgstr "Non vérifié"
 
 msgid "Notch"
 msgstr "Coupe-bande"
+
+msgid "Nothing answers at the local model's address."
+msgstr "Rien ne répond à l'adresse du modèle local."
 
 msgid "Nothing chosen yet. Choose at least one folder."
 msgstr "Rien n'est encore choisi. Choisissez au moins un dossier."
@@ -5456,6 +5633,9 @@ msgstr "Rien sur ces jours."
 msgid "Nothing in this period."
 msgstr "Rien sur cette période."
 
+msgid "Nothing is created until you say so."
+msgstr "Rien n'est créé tant que vous ne l'avez pas demandé."
+
 msgid "Nothing is playing. Equipment details remain available."
 msgstr "Aucune lecture en cours. Les détails de l’équipement restent disponibles."
 
@@ -5482,6 +5662,12 @@ msgstr "Rien à suggérer pour le moment."
 
 msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
 msgstr "Rien à saisir ici. Il vous faut un navigateur où vous pouvez vous connecter à votre compte Plex."
+
+msgid "Nothing was created."
+msgstr "Rien n'a été créé."
+
+msgid "Nothing was created. Trying again asks the model once more."
+msgstr "Rien n'a été créé. Réessayer interroge à nouveau le modèle."
 
 msgid "Nothing was lost: the library is as it was before this step, and a copy from before the update is at {}."
 msgstr "Rien n'a été perdu : la bibliothèque est telle qu'elle était avant cette étape, et une copie d'avant la mise à jour se trouve dans {}."
@@ -5567,6 +5753,9 @@ msgstr "Plus anciens d'abord"
 msgid "On"
 msgstr "Activé"
 
+msgid "On Windows the plugin's sandbox cannot reach a model on this computer: choose a provider with a key."
+msgstr "Sous Windows, le bac à sable du plugin ne peut pas joindre un modèle sur cet ordinateur : choisissez un fournisseur avec une clé."
+
 msgid "On air"
 msgstr "À l'antenne"
 
@@ -5575,6 +5764,9 @@ msgstr "Au démarrage de l’application"
 
 msgid "On the sidebar's destinations."
 msgstr "Sur les destinations de la barre latérale."
+
+msgid "On {}"
+msgstr "Sur {}"
 
 msgid "Onboarding"
 msgstr "Prise en main"
@@ -5615,14 +5807,23 @@ msgstr "Seules les pistes de ce serveur vont dans ses playlists"
 msgid "Only tracks from this source go in its playlists"
 msgstr "Seules les pistes de cette source vont dans ses playlists"
 
+msgid "Only what I don't have yet"
+msgstr "Seulement ce que je n'ai pas encore"
+
 msgid "Only with exclusive mode on."
 msgstr "Uniquement avec le mode exclusif activé."
 
 msgid "Only {} holds songs at this level."
 msgstr "Seul {} contient des morceaux à ce niveau."
 
+msgid "Only {} of {} found for this list."
+msgstr "Seulement {} sur {} trouvés pour cette liste."
+
 msgid "Open"
 msgstr "Ouvrir"
+
+msgid "Open AI Lists settings"
+msgstr "Ouvrir les paramètres d'AI Lists"
 
 msgid "Open Discogs"
 msgstr "Ouvrir Discogs"
@@ -5734,6 +5935,9 @@ msgstr "Ouvrir le dossier hors connexion"
 
 msgid "Open the page"
 msgstr "Ouvrir la page"
+
+msgid "Open the playlist"
+msgstr "Ouvrir la playlist"
 
 msgid "Open the selection again"
 msgstr ""
@@ -6047,6 +6251,9 @@ msgstr "Nombre de lectures"
 msgid "Play cursor track"
 msgstr "Lire la piste sous le curseur"
 
+msgid "Play from here"
+msgstr "Lire à partir d'ici"
+
 msgid "Play from the servers you run, and add sources and features with plugins from the official catalog or the third-party one."
 msgstr "Écoutez depuis les serveurs que vous gérez et ajoutez des sources et des fonctions avec des plugins du catalogue officiel ou du catalogue tiers."
 
@@ -6158,8 +6365,14 @@ msgstr "Nom de la playlist"
 msgid "Playlist options"
 msgstr "Options de la playlist"
 
+msgid "Playlist saved"
+msgstr "Playlist enregistrée"
+
 msgid "Playlists"
 msgstr "Playlists"
+
+msgid "Playlists and picks from a model you choose. Your library stays on this computer."
+msgstr "Des playlists et des recommandations d'un modèle de votre choix. Votre bibliothèque reste sur cet ordinateur."
 
 msgid "Playlists in this folder move to the root."
 msgstr "Les playlists de ce dossier seront déplacées à la racine."
@@ -6500,6 +6713,9 @@ msgstr ""
 msgid "Radio asks for each song's cover once, and the cover stays on screen. Native DSD through PipeWire now plays on a real DAC, with PipeWire 1.6 or later."
 msgstr ""
 
+msgid "Raise the count"
+msgstr "Augmenter le nombre"
+
 msgid "Random album"
 msgstr ""
 
@@ -6655,6 +6871,18 @@ msgstr "Playlists écoutées récemment"
 
 msgid "Recently played playlists in the library"
 msgstr "Playlists écoutées récemment dans la bibliothèque"
+
+msgid "Recommend albums"
+msgstr "Recommander des albums"
+
+msgid "Recommend songs"
+msgstr "Recommander des morceaux"
+
+msgid "Recommended albums"
+msgstr "Albums recommandés"
+
+msgid "Recommended songs"
+msgstr "Morceaux recommandés"
 
 msgid "Recording"
 msgstr ""
@@ -7066,6 +7294,9 @@ msgstr ""
 msgid "Review the matches"
 msgstr "Vérifiez les correspondances"
 
+msgid "Review the playlist"
+msgstr "Vérifier la playlist"
+
 msgid "Review the requested permissions before installing."
 msgstr "Vérifiez les autorisations demandées avant d'installer."
 
@@ -7095,6 +7326,9 @@ msgstr "Rondo"
 
 msgid "Route"
 msgstr "Chemin"
+
+msgid "Run again"
+msgstr "Relancer"
 
 msgid "Runtime"
 msgstr "Exécution"
@@ -7153,6 +7387,9 @@ msgstr "Enregistrer"
 msgid "Save a copy of the current sound, or rename and replace a personal preset. Factory corrections remain available."
 msgstr ""
 
+msgid "Save as"
+msgstr "Enregistrer comme"
+
 msgid "Save as an image"
 msgstr "Enregistrer comme image"
 
@@ -7209,6 +7446,9 @@ msgstr "Enregistré pour les données affichées. Actualisez-les après un chang
 
 msgid "Saved in your account there; only its own tracks"
 msgstr "Enregistrée dans votre compte là-bas ; uniquement ses propres pistes"
+
+msgid "Saved in {}."
+msgstr "Enregistré dans {}."
 
 msgid "Saved lyrics and translations will be fetched again when needed."
 msgstr "Les paroles et traductions enregistrées seront récupérées à nouveau au besoin."
@@ -7303,6 +7543,9 @@ msgstr "Rechercher dans les écoutes"
 msgid "Search logs"
 msgstr "Rechercher dans les journaux"
 
+msgid "Search my plugins"
+msgstr "Chercher dans mes plugins"
+
 msgid "Search playlists and folders"
 msgstr "Rechercher des playlists et des dossiers"
 
@@ -7351,6 +7594,15 @@ msgstr "Rechercher un titre, un artiste ou un album"
 msgid "Search your library"
 msgstr ""
 
+msgid "Searched your plugins"
+msgstr "Recherchées dans vos plugins"
+
+msgid "Searched {} and the model picked from what they had"
+msgstr "Recherche dans {} ; le modèle a choisi parmi les résultats"
+
+msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
+msgstr "Recherche dans {}, avec des tours de remplacement. Rien d'autre n'est demandé tant que vous n'avez pas choisi."
+
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "Recherche d'artistes {genre} sur MusicBrainz…"
 
@@ -7362,6 +7614,12 @@ msgstr ""
 
 msgid "Searching this network…"
 msgstr "Recherche sur ce réseau…"
+
+msgid "Searching your plugins"
+msgstr "Recherche dans vos plugins"
+
+msgid "Searching {}"
+msgstr "Recherche dans {}"
 
 msgid "Searching…"
 msgstr "Recherche…"
@@ -7490,6 +7748,9 @@ msgstr "Envoyer à ListenBrainz"
 
 msgid "Sending the change to {}…"
 msgstr "Envoi de la modification à {}…"
+
+msgid "Sending your request to {}"
+msgstr "Envoi de votre demande à {}"
 
 msgid "Sep"
 msgstr "sept."
@@ -7664,6 +7925,9 @@ msgstr "Afficher la requête en texte de console"
 
 msgid "Show the sidebar"
 msgstr "Afficher la barre latérale"
+
+msgid "Show them"
+msgstr "Les afficher"
 
 msgid "Show time listened"
 msgstr "Afficher le temps d'écoute"
@@ -7850,6 +8114,9 @@ msgstr ""
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Certaines sources n’acceptent qu’une partie de ces caractères et peuvent tronquer le nom."
 
+msgid "Some tracks come from your sources"
+msgstr "Certaines pistes viennent de vos sources"
+
 msgid "Sonata"
 msgstr "Sonate"
 
@@ -7864,6 +8131,9 @@ msgstr "Cycle de mélodies"
 
 msgid "Songs"
 msgstr "Pistes"
+
+msgid "Songs that sound like early Portishead"
+msgstr "Des morceaux qui sonnent comme les débuts de Portishead"
 
 msgid "Sounds like the tracks you gave it"
 msgstr "Sonne comme les morceaux qui l’ont déjà"
@@ -7927,6 +8197,9 @@ msgstr "Notes en étoiles"
 
 msgid "Start"
 msgstr "Commencer"
+
+msgid "Start Ollama or LM Studio, or check the address in the plugin's settings."
+msgstr "Lancez Ollama ou LM Studio, ou vérifiez l'adresse dans les paramètres du plugin."
 
 msgid "Start from current theme"
 msgstr "Partir du thème actuel"
@@ -8171,6 +8444,9 @@ msgstr "Étiquettes : {}"
 msgid "Take it out"
 msgstr "La retirer"
 
+msgid "Take out"
+msgstr "Retirer"
+
 msgid "Take the card from the sound server"
 msgstr "Prendre la carte au serveur audio"
 
@@ -8224,6 +8500,9 @@ msgstr "Ce fichier n’est pas un fichier de tags."
 
 msgid "That saved query no longer exists."
 msgstr "Cette requête enregistrée n’existe plus."
+
+msgid "The 50 best pop songs of all time"
+msgstr "Les 50 meilleurs morceaux pop de tous les temps"
 
 msgid "The API key the server knows Chilpa by."
 msgstr "La clé d'API par laquelle le serveur reconnaît Chilpa."
@@ -8558,6 +8837,24 @@ msgstr ""
 msgid "The metadata worker is not available."
 msgstr ""
 
+msgid "The model is picking from your library"
+msgstr "Le modèle choisit dans votre bibliothèque"
+
+msgid "The model only changes the list."
+msgstr "Le modèle ne modifie que la liste."
+
+msgid "The model picked from your library"
+msgstr "Le modèle a choisi dans votre bibliothèque"
+
+msgid "The model runs on this computer: your request does not leave it."
+msgstr "Le modèle tourne sur cet ordinateur : votre demande n'en sort pas."
+
+msgid "The model suggested these and they were not found. They stay out of the playlist; the list is only so you know what it had in mind."
+msgstr "Le modèle a suggéré ces titres, mais ils n'ont pas été trouvés. Ils restent hors de la playlist ; la liste sert seulement à savoir ce qu'il avait en tête."
+
+msgid "The model's answer was not a list AI Lists can read."
+msgstr "La réponse du modèle n'était pas une liste qu'AI Lists peut lire."
+
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "Le réseau est coupé ; activez-le dans Paramètres › Intégrations"
 
@@ -8644,6 +8941,20 @@ msgstr ""
 
 msgid "The private beets environment exceeded its size limit."
 msgstr ""
+
+msgid "The provider answered with an error ({})."
+msgstr "Le fournisseur a répondu par une erreur ({})."
+
+msgid "The provider asked to wait {} second."
+msgid_plural "The provider asked to wait {} seconds."
+msgstr[0] "Le fournisseur demande d'attendre {} seconde."
+msgstr[1] "Le fournisseur demande d'attendre {} secondes."
+
+msgid "The provider asked to wait."
+msgstr "Le fournisseur demande d'attendre."
+
+msgid "The provider could not be reached."
+msgstr "Le fournisseur est injoignable."
 
 msgid "The provider for Chilpa's lookup engine. Embedded tags only disables online lookup for both engines."
 msgstr ""
@@ -9418,6 +9729,9 @@ msgstr "Émissions populaires"
 msgid "Trio"
 msgstr "Trio"
 
+msgid "Try"
+msgstr "Essayez"
+
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -9888,14 +10202,23 @@ msgstr "Ce qui est essayé en premier pour la pochette d'un album local."
 msgid "What it is"
 msgstr "Ce que c'est"
 
+msgid "What kind of albums?"
+msgstr "Quel genre d'albums ?"
+
 msgid "What kind of server is it?"
 msgstr "Quel type de serveur est-ce ?"
+
+msgid "What leaves this computer"
+msgstr "Ce qui quitte cet ordinateur"
 
 msgid "What one press does. A second press right after goes to the previous track."
 msgstr "Ce que fait un appui. Un second appui juste après revient au titre précédent."
 
 msgid "What should happen to the original queues?"
 msgstr "Que faire des files d'attente d'origine ?"
+
+msgid "What should the songs be like?"
+msgstr "Comment doivent être les morceaux ?"
 
 msgid "What the sidecar says of this record goes, and its tracks show what their files say again. Changes not saved are lost too. This cannot be undone."
 msgstr "Ce que le fichier annexe indique pour cet album est supprimé, et ses pistes affichent de nouveau ce que disent leurs fichiers. Les modifications non enregistrées sont aussi perdues. Cette action est irréversible."
@@ -9917,6 +10240,9 @@ msgstr "Nouveautés"
 
 msgid "What's new in v{}"
 msgstr "Nouveautés de la v{}"
+
+msgid "Where from"
+msgstr "D'où"
 
 msgid "Where is it, and who signs in?"
 msgstr "Où est-il, et qui se connecte ?"
@@ -9953,6 +10279,9 @@ msgstr "Quel serveur ?"
 
 msgid "Which sources count"
 msgstr "Sources prises en compte"
+
+msgid "Who pays"
+msgstr "Qui paie"
 
 msgid "Who the records are credited to"
 msgstr "À qui les disques sont attribués"
@@ -10068,6 +10397,9 @@ msgstr ""
 msgid "You can save up to 64 queries."
 msgstr "Vous pouvez enregistrer jusqu’à 64 requêtes."
 
+msgid "You said: {}"
+msgstr "Vous avez dit : {}"
+
 msgid "Your DAC"
 msgstr "Votre DAC"
 
@@ -10076,6 +10408,12 @@ msgstr "Votre DAC est prêt pour la lecture bit-perfect. Si vous avez appliqué 
 
 msgid "Your Plex account reaches more than one server."
 msgstr "Votre compte Plex atteint plus d'un serveur."
+
+msgid "Your account hit its rate limit or its credit. AI Lists does not retry on its own."
+msgstr "Votre compte a atteint sa limite de débit ou épuisé son crédit. AI Lists ne réessaie pas de lui-même."
+
+msgid "Your account with the provider has no credit left."
+msgstr "Votre compte chez le fournisseur n'a plus de crédit."
 
 msgid "Your audio stack is ready for bit-perfect playback."
 msgstr "Votre pile audio est prête pour la lecture bit-perfect."
@@ -10103,6 +10441,15 @@ msgstr "Votre file d'attente est vide"
 
 msgid "Your queue is empty — add some tracks first, or press Play test."
 msgstr "Votre file d'attente est vide — ajoutez d'abord des pistes, ou appuyez sur Lancer le test."
+
+msgid "Your recent lists still open. A new one needs the network, a local model too: offline mode starts the plugin without any."
+msgstr "Vos listes récentes s'ouvrent toujours. Une nouvelle liste exige le réseau, même avec un modèle local : le mode hors ligne démarre le plugin sans réseau."
+
+msgid "Your request. To fill gaps in your library, the tracks that fit it: title, artist, album, year and genre, compressed. Never file paths, accounts, plays, ratings or tags."
+msgstr "Votre demande. Pour combler les manques de votre bibliothèque, les pistes qui lui correspondent : titre, artiste, album, année et genre, compressés. Jamais de chemins de fichiers, de comptes, de lectures, de notes ni de tags."
+
+msgid "Your requests show up here."
+msgstr "Vos demandes apparaissent ici."
 
 msgid "Your selected sources are taking longer than usual. Try again in a moment."
 msgstr "Vos sources sélectionnées mettent plus de temps que d'habitude. Réessayez dans un instant."
@@ -10230,8 +10577,14 @@ msgstr "added attend une durée comme 30d, 6w, 3m ou 1y"
 msgid "aggregate"
 msgstr "agrégé"
 
+msgid "albums"
+msgstr "albums"
+
 msgid "all"
 msgstr "toutes"
+
+msgid "all from your library"
+msgstr "toutes issues de votre bibliothèque"
 
 msgid "all of"
 msgstr "tous ceux-ci"
@@ -10457,6 +10810,9 @@ msgstr "dans le trousseau de clés système"
 
 msgid "in title, artist or record"
 msgstr "dans le titre, l’artiste ou l’album"
+
+msgid "in {}"
+msgstr "dans {}"
 
 msgid "integrated"
 msgstr "intégré"
@@ -10761,6 +11117,12 @@ msgstr "partagé avec vous"
 
 msgid "sign in to {} again"
 msgstr "reconnectez-vous à {}"
+
+msgid "some from your sources"
+msgstr "certaines issues de vos sources"
+
+msgid "songs"
+msgstr "morceaux"
 
 msgid "stereo"
 msgstr "stéréo"
@@ -11491,6 +11853,9 @@ msgstr "ce plugin n'a déclaré aucune autorisation réseau"
 msgid "this record has no sidecar"
 msgstr "cet album n'a pas de fichier annexe"
 
+msgid "this run: {} tokens in, {} out"
+msgstr "cette exécution : {} jetons en entrée, {} en sortie"
+
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "ce serveur ne peut pas déplacer une piste présente plus d'une fois dans la playlist"
 
@@ -11533,6 +11898,9 @@ msgstr "via {}"
 msgid "track {}: {}"
 msgstr "piste {} : {}"
 
+msgid "tracks"
+msgstr "pistes"
+
 msgid "tracks inside a disc image keep their changes in a sidecar"
 msgstr "les pistes d'une image disque conservent leurs modifications dans un fichier annexe"
 
@@ -11572,6 +11940,9 @@ msgstr "écrire les fichiers téléchargés dans le dossier que vous sélectionn
 msgid "write the address alone: no user, password or query in it"
 msgstr "écrivez l'adresse seule : sans utilisateur, mot de passe ni paramètres"
 
+msgid "your library"
+msgstr "votre bibliothèque"
+
 msgid "your sources"
 msgstr "vos sources"
 
@@ -11586,6 +11957,9 @@ msgstr "{} (séparée)"
 
 msgid "{} ({})"
 msgstr "{} ({})"
+
+msgid "{} / {}"
+msgstr "{} / {}"
 
 msgid "{} / {} artists"
 msgstr "{} / {} artistes"
@@ -11683,6 +12057,9 @@ msgstr[1] "{} jours"
 
 msgid "{} did not accept the account"
 msgstr "{} n'a pas accepté le compte"
+
+msgid "{} did not accept the key."
+msgstr "{} n'a pas accepté la clé."
 
 msgid "{} did not answer"
 msgstr "{} n’a pas répondu"
@@ -11886,6 +12263,9 @@ msgstr "{} de ses pistes seront retirées de {} de vos playlists."
 msgid "{} of the list's tracks are gone"
 msgstr "{} pistes de la liste ont disparu"
 
+msgid "{} of the {} tracks it was sent"
+msgstr "{} des {} pistes envoyées"
+
 msgid "{} of {}"
 msgstr "{} sur {}"
 
@@ -11915,6 +12295,9 @@ msgstr ""
 
 msgid "{} of {} formats come out untouched"
 msgstr "{} formats sur {} sortent intacts"
+
+msgid "{} of {} found"
+msgstr "Trouvées : {} sur {}"
 
 msgid "{} of {} tracks match this release"
 msgstr "{} pistes sur {} correspondent à cette sortie"
@@ -11956,6 +12339,12 @@ msgstr[1] "{} notes en attente d'envoi : {}"
 msgid "{} read, {} unchanged, {} missing"
 msgstr "{} lus, {} inchangés, {} manquants"
 
+msgid "{} receives your request and nothing from your library."
+msgstr "{} reçoit votre demande et rien de votre bibliothèque."
+
+msgid "{} receives your request. If your library falls short, you choose how to go on."
+msgstr "{} reçoit votre demande. Si votre bibliothèque ne suffit pas, vous choisissez comment continuer."
+
 msgid "{} record"
 msgid_plural "{} records"
 msgstr[0] "{} disque"
@@ -11974,8 +12363,16 @@ msgstr[1] ""
 msgid "{} required"
 msgstr ""
 
+msgid "{} s"
+msgstr "{} s"
+
 msgid "{} saved · {} failed"
 msgstr ""
+
+msgid "{} search failed"
+msgid_plural "{} searches failed"
+msgstr[0] "{} recherche a échoué"
+msgstr[1] "{} recherches ont échoué"
 
 msgid "{} sel"
 msgstr "{} sél."
@@ -12011,14 +12408,33 @@ msgstr[1] "{} étoiles"
 msgid "{} still loading · counts may grow"
 msgstr "{} se charge encore · les nombres peuvent augmenter"
 
+msgid "{} suggestion is not in your library or sources"
+msgid_plural "{} suggestions are not in your library or sources"
+msgstr[0] "{} suggestion n'est ni dans votre bibliothèque ni dans vos sources"
+msgstr[1] "{} suggestions ne sont ni dans votre bibliothèque ni dans vos sources"
+
+msgid "{} suggestion was not found, so the model was asked for another."
+msgid_plural "{} suggestions were not found, so the model was asked for others."
+msgstr[0] "{} suggestion est introuvable, une autre a donc été demandée au modèle."
+msgstr[1] "{} suggestions sont introuvables, d'autres ont donc été demandées au modèle."
+
 msgid "{} tags read, {} not found here"
 msgstr "{} tags lus, {} introuvables ici"
+
+msgid "{} taken out, {} brought in"
+msgstr "{} retirés, {} ajoutés"
 
 msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "{} à copier · {} à mettre à jour · {} à supprimer · {} déjà présents"
 
 msgid "{} to copy · {} to update · {} to remove · {} unchanged"
 msgstr ""
+
+msgid "{} to {}"
+msgstr "de {} à {}"
+
+msgid "{} tokens in · {} out · {}"
+msgstr "{} jetons en entrée · {} en sortie · {}"
 
 msgid "{} track"
 msgid_plural "{} tracks"
@@ -12126,6 +12542,9 @@ msgstr "· au maximum"
 
 msgid "Étude"
 msgstr "Étude"
+
+msgid "“{}”"
+msgstr "« {} »"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "« {} » contient des modifications non enregistrées. Si vous ouvrez ce disque, elles seront perdues."

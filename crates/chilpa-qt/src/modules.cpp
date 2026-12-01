@@ -18,6 +18,7 @@ extern const QStaticPlugin qt_static_plugin_app_chilpa_artwork_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_about_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_stats_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_tags_plugin();
+extern const QStaticPlugin qt_static_plugin_app_chilpa_slop_lists_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_sources_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_pages_plugin();
 extern const QStaticPlugin qt_static_plugin_app_chilpa_discovery_plugin();
@@ -57,6 +58,7 @@ extern "C" void chilpa_install_shell()
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_about_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_stats_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_tags_plugin());
+    qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_slop_lists_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_sources_plugin());
     qRegisterStaticPluginFunction(qt_static_plugin_app_chilpa_pages_plugin());
     chilpa_pages_register_qml_types();

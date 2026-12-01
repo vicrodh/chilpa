@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
+import app.chilpa.slop.lists
 import "qrc:/qt/qml/app/chilpa/discovery/qml/Components"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -14,7 +15,7 @@ Rectangle {
     property var openSource: function(action, id, text) { Navigation.goKey("source", id) }
 
     readonly property var panels: JSON.parse(Sources.snapshot || "{}").panels || []
-    LibraryDestinations { id: destinations }
+    LibraryDestinations { id: destinations; extra: ({ slopLists: Sources.revision >= 0 && SlopLists.available() }) }
     readonly property var places: destinations.entries
     .concat([{ screen: "playlistManager", glyph: Icons.playlist, text: I18n.tr("Playlists", I18n.rev) }])
     .concat(panels.map(p => ({ screen: "source", key: p.id, text: p.name,

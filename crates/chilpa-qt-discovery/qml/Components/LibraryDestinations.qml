@@ -6,8 +6,11 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 // The library's own destinations, in the order and with the visibility the
 // facade keeps (Settings > Navigation). `layout` is its normalized string:
 // ids by comma, a leading "-" on one that is off. Empty means every entry.
+// An entry with `when` is drawn only while `extra[when]` holds: AI Lists,
+// while its plugin runs. Settings lists it either way.
 QtObject {
     property string layout: Prefs.sidebar
+    property var extra: ({})
     readonly property var all: [
         { screen: "home", glyph: Icons.home, text: I18n.tr("Home", I18n.rev) },
         { screen: "library", glyph: Icons.columns3, text: I18n.tr("Library", I18n.rev) },
@@ -16,6 +19,7 @@ QtObject {
         { screen: "tracks", glyph: Icons.music, text: I18n.tr("Tracks", I18n.rev) },
         { screen: "genres", glyph: SourceGlyphs.genresTree, family: SourceGlyphs.font, text: I18n.tr("Genres", I18n.rev) },
         { screen: "tags", glyph: Icons.tag, text: I18n.tr("Tags", I18n.rev) },
+        { screen: "slopLists", glyph: Lucide.botMessageSquare, family: Lucide.font, text: I18n.tr("AI Lists", I18n.rev), when: "slopLists" },
         { screen: "composers", glyph: SourceGlyphs.composers, family: SourceGlyphs.font, text: I18n.tr("Composers", I18n.rev) },
         { screen: "compositions", glyph: SourceGlyphs.compositions, family: SourceGlyphs.font, text: I18n.tr("Compositions", I18n.rev) },
         { screen: "folders", glyph: Icons.folder, text: I18n.tr("Folders", I18n.rev) },
@@ -27,5 +31,5 @@ QtObject {
         : layout.split(",").map(id => ({ id: id.replace(/^-/, ""), on: !id.startsWith("-") }))
             .map(item => Object.assign({ on: item.on }, all.find(entry => entry.screen === item.id) || {}))
             .filter(entry => entry.screen !== undefined)
-    readonly property var entries: choices.filter(entry => entry.on)
+    readonly property var entries: choices.filter(entry => entry.on && (entry.when === undefined || extra[entry.when] === true))
 }

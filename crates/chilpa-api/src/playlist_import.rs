@@ -189,7 +189,7 @@ impl Chilpa {
     }
 }
 /// The sources an import can reach, each with its image for the screen.
-fn with_icons(mut sources: Vec<Value>, root: &std::path::Path) -> Vec<Value> {
+pub(crate) fn with_icons(mut sources: Vec<Value>, root: &std::path::Path) -> Vec<Value> {
     for source in &mut sources {
         let id = source["id"].as_str().unwrap_or_default().to_owned();
         source["icon"] = json!(crate::plugin_icons::image_url(root, &id));

@@ -1137,3 +1137,6 @@ unsatisfiable
 hmac
 # The open playlist format the importer also reads.
 xspf
+# An artist named in an example request of AI Lists.
+gabriel
+juan

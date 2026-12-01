@@ -86,8 +86,10 @@ Row {
                 TabButton {
                     required property int index
                     title: Navigation.tabTitles[index] || ""
-                    glyph: Icons[Navigation.tabIcons[index]] || ""
-                    sourceIcon: !Icons[Navigation.tabIcons[index]] ? Navigation.tabIcons[index] || "" : ""
+                    readonly property string named: Navigation.tabIcons[index] || ""
+                    glyph: named.startsWith("lucide:") ? Lucide[named.substring(7)] || "" : Icons[named] || ""
+                    glyphFamily: named.startsWith("lucide:") ? Lucide.font : ""
+                    sourceIcon: !named.startsWith("lucide:") && !Icons[named] ? named : ""
                     active: index === Navigation.active
                     onActivated: Navigation.activate(index)
                     onClosed: Navigation.close(index)

@@ -27,6 +27,7 @@ TestCase {
         page.visible = false; page.contentY = 0
         list.visible = true; plain.visible = true
         list.rich = false
+        list.removable = false
         list.model = plain.model = paged.model = null // I reset the fixture before testing actions.
         tracks.clear()
         for (let i = 1; i <= 3; ++i)
@@ -54,6 +55,24 @@ TestCase {
         mouseClick(list, down.x, down.y)
         compare(tracks.lastAction, "down"); compare(tracks.lastRow, 1)
         compare(tracks.steps, 2)
+    }
+    function test_a_removable_list_takes_a_row_out_from_its_end() {
+        for (const rich of [false, true]) {
+            list.rich = rich
+            list.removable = true
+            wait(30)
+            const end = row(list, 1).end
+            verify(row(list, 1).cols.remove > 0)
+            const at = end.mapToItem(list, end.favoriteWidth + end.removeWidth / 2, end.height / 2)
+            mouseMove(list, at.x, at.y)
+            tryCompare(end, "hovered", 3)
+            mouseClick(list, at.x, at.y)
+            compare(tracks.lastAction, "remove")
+            compare(tracks.lastRow, 1)
+            compare(end.actionAt(end.width - Metrics.rowAction / 2, end.height / 2), 2, "the menu keeps the last cell")
+        }
+        compare(row(plain, 1).cols.remove, 0, "a list that does not allow it has no such cell")
+        compare(row(plain, 1).end.actionAt(row(plain, 1).end.width - Metrics.rowAction * 1.5, 1), 1, "the heart stays beside the menu") // derived: the cell before the menu
     }
     function test_album_name_opens_album_without_playing_or_selecting() {
         for (const rich of [false, true]) {

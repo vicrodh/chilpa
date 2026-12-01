@@ -29,7 +29,8 @@ TREES = [KIT, QML, ROOT / "crates/chilpa-qt-sources/qml", ROOT / "crates/chilpa-
          ROOT / "crates/chilpa-qt-link/qml", ROOT / "crates/chilpa-qt-wizard/qml", ROOT / "crates/chilpa-qt-playlists/qml", ROOT / "crates/chilpa-qt-dsp/qml",
          ROOT / "crates/chilpa-qt-themes/qml", ROOT / "crates/chilpa-qt-query/qml", ROOT / "crates/chilpa-qt-devices/qml",
          ROOT / "crates/chilpa-qt-offline/qml", ROOT / "crates/chilpa-qt-discovery/qml", ROOT / "crates/chilpa-qt-pages/qml",
-         ROOT / "crates/chilpa-qt-server-playback/qml", ROOT / "crates/chilpa-qt-tags/qml"]
+         ROOT / "crates/chilpa-qt-server-playback/qml", ROOT / "crates/chilpa-qt-tags/qml",
+         ROOT / "crates/chilpa-qt-slop-lists/qml"]
 # Where each tree sits in the binary's resources, for imports across them.
 RESOURCES = {"qrc:/qt/qml/app/chilpa/kit/qml/": TREES[0], "qrc:/qt/qml/app/chilpa/qml/": TREES[1],
              "qrc:/qt/qml/app/chilpa/sources/qml/": TREES[2], "qrc:/qt/qml/app/chilpa/controls/qml/": TREES[3],
@@ -52,7 +53,8 @@ RESOURCES = {"qrc:/qt/qml/app/chilpa/kit/qml/": TREES[0], "qrc:/qt/qml/app/chilp
              "qrc:/qt/qml/app/chilpa/discovery/qml/": TREES[24],
              "qrc:/qt/qml/app/chilpa/pages/qml/": TREES[25],
              "qrc:/qt/qml/app/chilpa/server/playback/qml/": TREES[26],
-             "qrc:/qt/qml/app/chilpa/tags/qml/": TREES[27]}
+             "qrc:/qt/qml/app/chilpa/tags/qml/": TREES[27],
+             "qrc:/qt/qml/app/chilpa/slop/lists/qml/": TREES[28]}
 
 ORDER = {"Theme": 0, "Primitives": 1, "Components": 2, "Patterns": 3, "Screens": 4, "Main": 5}
 # The Gallery is a second window that shows every piece; it sits beside the

@@ -14,6 +14,7 @@ Item {
 
     property string title
     property string glyph
+    property string glyphFamily
     property string sourceIcon
     property bool active: false
     property bool renamable: false
@@ -86,6 +87,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: tab.sourceIcon === ""
             glyph: tab.glyph
+            iconFamily: tab.glyphFamily
             size: Metrics.iconSm
             color: Theme.color.textTertiary
         }

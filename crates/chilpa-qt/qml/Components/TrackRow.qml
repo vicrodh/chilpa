@@ -215,6 +215,7 @@ TrackRowSlot {
                 favorite: row.favorite
                 showFavorite: row.cols.showFavorite
                 favoriteWidth: row.cols.favorite
+                removeWidth: row.cols.remove
                 columns: row.cols
                 inViewport: row.immediate
                 hovered: row.actionHovered

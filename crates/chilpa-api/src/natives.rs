@@ -207,6 +207,10 @@ impl Natives {
     pub(crate) fn imports_playlists(&self, id: &str) -> bool {
         self.known.lock().unwrap_or_else(|e| e.into_inner()).get(id).is_some_and(|k| k.capabilities["playlist_import"] == 1)
     }
+    /// Whether the plugin makes AI Lists (`slop_lists` 1 at initialize).
+    pub(crate) fn makes_slop_lists(&self, id: &str) -> bool {
+        self.known.lock().unwrap_or_else(|e| e.into_inner()).get(id).is_some_and(|k| k.capabilities["slop_lists"] == 1)
+    }
     pub(crate) fn display_name(&self, id: &str) -> String {
         self.source_name(id).unwrap_or_else(|| id.into())
     }

@@ -8,6 +8,7 @@
 
 use super::{marks, TAGGED};
 use crate::store::mood::{ANALYZER, VECTOR_LENGTH};
+use crate::store::query::Node;
 use crate::store::{now_unix, Library};
 use rusqlite::{params, params_from_iter};
 use std::cmp::Reverse;
@@ -238,6 +239,63 @@ impl Library {
             out.extend(found.into_iter().map(|(score, track)| Suggestion { tag_key: format!("tag:{}", centre.tag), reason: "similar", track, score }));
         }
         Ok(out)
+    }
+
+    /// Up to `limit` library tracks that sound like `seeds`, closest first,
+    /// each with the seed it sits nearest to. `None` when fewer than
+    /// `MIN_MEMBERS` seeds are analyzed: a centre of so few says nothing.
+    /// Only tracks a plugin may be given come back (`library_ids`), inside
+    /// `within` when there is one. One pass over the vectors, a page at a
+    /// time, with a heap of `limit`.
+    pub fn similar_to(&self, seeds: &[i64], within: Option<&Node>, exclude: &HashSet<i64>, limit: usize) -> rusqlite::Result<Option<(usize, Vec<(i64, i64)>)>> {
+        let mut known: Vec<(i64, Vec<f32>)> = Vec::new();
+        for chunk in seeds.chunks(500) {
+            let mut stmt = self.db.prepare(&format!(
+                "SELECT track_id, embedding FROM mood_features WHERE analyzer = ? AND track_id IN ({})", marks(chunk.len())
+            ))?;
+            let mut args: Vec<rusqlite::types::Value> = vec![ANALYZER.to_string().into()];
+            args.extend(chunk.iter().map(|id| rusqlite::types::Value::Integer(*id)));
+            for row in stmt.query_map(params_from_iter(args), |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?)))? {
+                let (track, bytes) = row?;
+                if let Some(vector) = decode(&bytes).and_then(normalized) {
+                    known.push((track, vector));
+                }
+            }
+        }
+        if known.len() < MIN_MEMBERS {
+            return Ok(None);
+        }
+        let mut sum = vec![0.0f32; VECTOR_LENGTH];
+        for (_, vector) in &known {
+            sum.iter_mut().zip(vector).for_each(|(s, v)| *s += v);
+        }
+        let Some(centre) = normalized(sum) else { return Ok(None) };
+        let inside: HashSet<i64> = self.library_ids(within)?.into_iter().collect();
+        let own: HashSet<i64> = known.iter().map(|(id, _)| *id).collect();
+        let mut best: BinaryHeap<Reverse<(Ordered, i64)>> = BinaryHeap::new();
+        let mut vectors: HashMap<i64, Vec<f32>> = HashMap::new();
+        let mut after = 0;
+        loop {
+            let batch = self.mood_vectors_after(after, 1_000)?;
+            let Some((last, _)) = batch.last() else { break };
+            after = *last;
+            for (track, vector) in batch {
+                if own.contains(&track) || exclude.contains(&track) || !inside.contains(&track) {
+                    continue;
+                }
+                let Some(vector) = normalized(vector) else { continue };
+                best.push(Reverse((Ordered(dot(&vector, &centre)), track)));
+                vectors.insert(track, vector);
+                if best.len() > limit.max(1) {
+                    if let Some(Reverse((_, dropped))) = best.pop() { vectors.remove(&dropped); }
+                }
+            }
+        }
+        let mut found: Vec<(f32, i64)> = best.into_iter().map(|Reverse((Ordered(score), track))| (score, track)).collect();
+        found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        let nearest = |vector: &[f32]| known.iter().max_by(|a, b| dot(&a.1, vector).total_cmp(&dot(&b.1, vector))).map_or(0, |(id, _)| *id);
+        let out = found.into_iter().map(|(_, track)| (track, vectors.get(&track).map_or(0, |v| nearest(v)))).collect();
+        Ok(Some((known.len(), out)))
     }
 
     /// Another copy of a recording that carries a tag, by ISRC or recording

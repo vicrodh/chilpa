@@ -5,7 +5,6 @@ import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/wizard/qml/Components"
-import "../Patterns"
 import "../Theme"
 
 // The playlist importer in four steps: where the list comes from, where it

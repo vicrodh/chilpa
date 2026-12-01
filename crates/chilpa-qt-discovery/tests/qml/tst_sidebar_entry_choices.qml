@@ -12,6 +12,7 @@ TestCase {
     visible: true
     property string sent: ""
     LibraryDestinations { id: destinations }
+    LibraryDestinations { id: gated; layout: "home,tags,slopLists" }
     SidebarEntryChoices { id: choices; width: 400; onChanged: (value) => sent = value }
 
     function init() {
@@ -38,7 +39,16 @@ TestCase {
 
     // Must match ENTRIES in crates/chilpa-api/src/sidebar_entries.rs.
     function test_the_ids_match_the_facade_entries() {
-        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,genres,tags,composers,compositions,folders,openMedia,deviceSync")
+        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync")
+    }
+
+    // AI Lists is a choice in Settings, and in the sidebar only while its
+    // plugin runs.
+    function test_an_entry_with_a_condition_shows_only_while_it_holds() {
+        compare(gated.choices.map(e => e.screen).join(","), "home,tags,slopLists")
+        compare(gated.entries.map(e => e.screen).join(","), "home,tags")
+        gated.extra = { slopLists: true }
+        compare(gated.entries.map(e => e.screen).join(","), "home,tags,slopLists")
     }
 
     function test_the_ends_cannot_move_past_the_edge() {

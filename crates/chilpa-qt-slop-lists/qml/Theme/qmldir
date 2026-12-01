@@ -1,0 +1,2 @@
+module app.chilpa.slop.lists.Theme
+singleton SlopTheme 1.0 SlopTheme.qml

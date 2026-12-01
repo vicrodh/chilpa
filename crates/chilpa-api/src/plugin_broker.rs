@@ -177,6 +177,18 @@ fn handle(
             require(natives, owner, Capability::LibraryRead)?;
             library::search(input)
         }
+        "library.match" => {
+            require(natives, owner, Capability::LibraryRead)?;
+            library::matches(input)
+        }
+        "library.list" => {
+            require(natives, owner, Capability::LibraryRead)?;
+            library::list(input)
+        }
+        "library.similar" => {
+            require(natives, owner, Capability::LibraryRead)?;
+            library::similar(input)
+        }
         "catalog.search" => {
             require(natives, owner, Capability::PluginsRead)?;
             let source = input["source"].as_str().unwrap_or_default();
@@ -305,6 +317,9 @@ mod tests {
         for operation in [
             "sources.list",
             "library.search",
+            "library.match",
+            "library.list",
+            "library.similar",
             "catalog.search",
             "playlists.create",
             "playlists.add",

@@ -3,7 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
-import "../../qml/Screens"
+import "../../qml/Patterns"
 
 TestCase {
     id: test
@@ -12,7 +12,7 @@ TestCase {
     visible: true
     width: 1000
     height: 700
-    PlaylistImportScreen { id: page; anchors.fill: parent }
+    PlaylistImportView { id: page; anchors.fill: parent }
     function document(state, pending) {
         return {installed: true, plugin: "com.test.import", sources: [{id: "com.test.cloud", name: "Cloud", writable: true, icon: ""}], folders: [], choices: {}, error: "", pending: pending,
             options: {inputs: [{id: "url", name: "Playlist link", hint: "", kind: "text"},

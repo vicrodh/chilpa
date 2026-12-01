@@ -62,8 +62,7 @@ PageTransition {
         case "folders": return folders
         case "openMedia": return openMedia
         case "playlist": return playlist
-        case "playlistManager": return playlistManager
-        case "playlistImport": return playlistImport
+        case "playlistManager": case "playlistImport": return playlists
         case "deviceSync": return deviceSync
         case "metadata": return metadata
         case "folderMetadata": return folderMetadata
@@ -71,6 +70,7 @@ PageTransition {
         case "search": return searchResults
         case "stats": return stats
         case "tags": return tags
+        case "slopLists": return slopLists
         case "listeningHistory": case "listeningRecap": case "listeningRanking": return listening
         case "source": return source
         case "sourceEntry": return medium ? mediaDetail : sourceEntry
@@ -96,9 +96,8 @@ PageTransition {
     Component { id: folders; FoldersScreen { routeKey: host.routeKeyOf(parent) } }
     Component { id: openMedia; OpenMediaScreen {} }
     Component { id: playlist; PlaylistScreen { playlistId: host.routeIdOf(parent) } }
-    Component { id: playlistImport; PlaylistImportScreen {} }
     Component { id: deviceSync; DeviceSyncScreen {} }
-    Component { id: playlistManager; PlaylistManagerScreen {} }
+    Component { id: playlists; PlaylistManagerScreen { route: parent?.pageRoute || "" } }
     Component { id: listenlist; ListenListScreen {
         visualizerFeed: Visualizer
         visualizationsReady: true
@@ -109,6 +108,9 @@ PageTransition {
     Component { id: folderMetadata; FolderMetadataScreen { routeKey:host.routeKeyOf(parent) } }
     Component { id: stats; StatsScreen {} }
     Component { id: tags; TagsScreen {} }
+    // AI Lists is read from its file on its route: it exists only while its
+    // plugin runs, and the window does not compile it at start (ADR-018).
+    Component { id: slopLists; Loader { readonly property var scrollView: item ? item.scrollView : null; source: "qrc:/qt/qml/app/chilpa/slop/lists/qml/Screens/SlopListsScreen.qml" } }
     Component { id: listening; ListeningPage { page: parent?.pageRoute || ""; routeKey: host.routeKeyOf(parent) } }
     Component { id: source; SourceScreen { routeKey: host.routeKeyOf(parent) } }
     Component { id: mediaSource; MediaSourceScreen { routeKey: host.routeKeyOf(parent) } }

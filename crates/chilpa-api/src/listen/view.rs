@@ -11,6 +11,7 @@ impl Chilpa {
         self.listen.buffers.iter().find(|b| b.id == self.listen.active).map(|b| b.key(index)).unwrap_or_default()
     }
     pub fn listen_is_playing(&self, key: &str) -> bool {
+        if crate::slop_lists::row_index(key).is_some() { return self.slop_lists_row_playing(key); }
         self.now.playing && self.listen_key(self.now.index) == key
     }
     pub fn listen_playing_key(&self) -> String {
@@ -104,6 +105,8 @@ impl Chilpa {
         Some((b, index))
     }
     pub fn listen_row_action(&mut self, key: &str, action: &str, target: &str) -> bool {
+        // The rows under review in AI Lists ride the same keyed track list.
+        if crate::slop_lists::row_index(key).is_some() { return self.slop_lists_row_action(key, action, target); }
         let Some((mut b, index)) = self.locate(key) else { return false };
         if action == "play" { return self.listen_play(b.id, key); }
         if action == "split" { return self.listen_split(key).is_some(); }
@@ -143,6 +146,7 @@ impl Chilpa {
         self.store_buffer(b); self.persist_buffers(); true
     }
     pub fn listen_menu(&self, key: &str) -> Vec<Value> {
+        if crate::slop_lists::row_index(key).is_some() { return self.slop_lists_row_menu(); }
         let Some((b, index)) = self.locate(key) else { return Vec::new() };
         let item = |act, label| json!({"act":act,"text":chilpa_i18n::t(label)});
         let mut items = vec![item("play", chilpa_i18n::mark("Play now"))];

@@ -31,6 +31,8 @@ Item {
     // The list is kept in its own order: the arrows that move a row go
     // before its number, and the album column gives up the room.
     property bool reorder: false
+    // A row can be taken out of the list from its end, beside its menu.
+    property bool removable: false
 
     readonly property int pad: rich ? Metrics.rowPadRich : Metrics.rowPadCompact
     // How many rows the list has: past three digits, the number column
@@ -70,7 +72,8 @@ Item {
     // The time ends flush right; what follows it keeps its distance.
     readonly property int afterTime: time > 0 ? Metrics.gap16 : 0
     readonly property int favorite: !showFavorite ? 0 : sheet ? named(Metrics.rowAction, favoriteName) : Metrics.rowAction
-    readonly property int more: favorite + Metrics.rowAction
+    readonly property int remove: removable ? Metrics.rowAction : 0
+    readonly property int more: favorite + remove + Metrics.rowAction
 
     // The longest texts the compact rows hold: "title" as [title, credit]
     // pairs, "artist" and "album", measured here in the rows' own fonts into

@@ -181,11 +181,17 @@ msgstr "あなた自身の音楽のためのプレーヤー"
 msgid "A playlist member could not be resolved."
 msgstr ""
 
+msgid "A playlist of 20 covers of Juan Gabriel songs"
+msgstr "Juan Gabriel の曲のカバーを20曲集めたプレイリスト"
+
 msgid "A profile already manages this device folder."
 msgstr ""
 
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr "受信機はネットワーク経由で再生します。物理DACの情報にはここからアクセスできません。"
+
+msgid "A road trip through 70s Brazilian funk, no ballads"
+msgstr "70年代のブラジリアン・ファンクでドライブ旅行、バラードはなしで"
 
 msgid "A saved query already has that name."
 msgstr "同じ名前のクエリがすでにあります。"
@@ -240,6 +246,18 @@ msgstr "ABループ"
 
 msgid "ACCENT"
 msgstr "アクセント"
+
+msgid "AI Lists"
+msgstr "AI Lists"
+
+msgid "AI Lists asks a model you choose, with your own key, or one that runs on this computer. Choose the provider, paste the key and pick the model in the plugin's settings."
+msgstr "AI Lists は、あなたが選んだモデルに、ご自身のキーで問い合わせます。このコンピューター上で動くモデルも使えます。プラグインの設定で、プロバイダーを選び、キーを貼り付けて、モデルを選んでください。"
+
+msgid "AI Lists only makes playlists and recommends songs or albums."
+msgstr "AI Lists が作成できるのは、プレイリストと、曲やアルバムのおすすめだけです。"
+
+msgid "AI Model:"
+msgstr "AIモデル："
 
 msgid "AI-generated"
 msgstr "AI生成"
@@ -503,6 +521,9 @@ msgstr ""
 msgid "Albums in your library"
 msgstr ""
 
+msgid "Albums like Blackwater Park, heavier and newer"
+msgstr "Blackwater Park のような、もっと重くて新しいアルバム"
+
 msgid "Albums taken out of the library. Their files were not touched; any of them can come back."
 msgstr "ライブラリから外したアルバムです。ファイルには手を加えていないので、どれでも戻せます。"
 
@@ -719,6 +740,9 @@ msgstr ""
 msgid "Another tag already has that name."
 msgstr "その名前のタグはすでにあります。"
 
+msgid "Any of my sources"
+msgstr "すべてのソース"
+
 msgid "Any of these"
 msgstr "いずれかに一致"
 
@@ -830,11 +854,29 @@ msgstr "アートワーク、生成された画像、プラグインのデータ
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "お使いの言語の翻訳がない歌詞を、Chilpaの歌詞APIに翻訳させます。トラックの歌詞の行が送信されます。既定ではオンで、オフにもできます。"
 
+msgid "Ask again for the similar ones"
+msgstr "似たトラックをもう一度依頼"
+
 msgid "Ask before quitting"
 msgstr "終了前に確認"
 
+msgid "Ask the model for more"
+msgstr "モデルにさらに依頼"
+
+msgid "Asked for replacements, round {}"
+msgstr "{}回目の置き換えを依頼しました"
+
+msgid "Asked {} for {}"
+msgstr "{} に{}件を依頼しました"
+
 msgid "Asking Plex for a code…"
 msgstr "Plex にコードを問い合わせています…"
+
+msgid "Asking for replacements, round {}"
+msgstr "{}回目の置き換えを依頼中"
+
+msgid "Asking {} for {}"
+msgstr "{} に{}件を依頼中"
 
 msgid "Asks PipeWire or PulseAudio to let go of the card while Chilpa plays on it, and gives it back when Chilpa stops or pauses for long."
 msgstr "Chilpaが再生している間、PipeWireまたはPulseAudioにカードの解放を要求し、Chilpaが停止または長時間一時停止したときに返します。"
@@ -1458,6 +1500,9 @@ msgstr "この方法で選んだフォルダーの中にプラグインをとど
 msgid "Chilpa cannot read this link"
 msgstr "Chilpaはこのリンクを読み取れません"
 
+msgid "Chilpa could not read the library."
+msgstr "Chilpa はライブラリを読み取れませんでした。"
+
 msgid "Chilpa could not release the exclusive output. Stop playback and try the diagnosis again."
 msgstr "Chilpaは排他出力を解放できませんでした。再生を停止して、もう一度診断してください。"
 
@@ -1469,6 +1514,9 @@ msgstr "Chilpaはサーバーに{}リクエストを送信しません"
 
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr "Chilpa がインストールした beets は {} です。このバージョンの Chilpa は beets {} で動作します。更新してください。"
+
+msgid "Chilpa is in offline mode."
+msgstr "Chilpa はオフラインモードです。"
 
 msgid "Chilpa is packaged as Flatpak/Snap and can't inspect your host audio stack. If playback already works, you're set. Pick your distribution and init system below for the right setup commands."
 msgstr "ChilpaはFlatpak/Snapとしてパッケージされているため、ホストのオーディオスタックを調べられません。すでに再生できている場合は問題ありません。下でディストリビューションとinitシステムを選ぶと、適切なセットアップコマンドが表示されます。"
@@ -1815,6 +1863,9 @@ msgstr "生成された画像をクリア"
 msgid "Clear generated images?"
 msgstr "生成された画像をクリアしますか？"
 
+msgid "Clear history"
+msgstr "履歴を消去"
+
 msgid "Clear logs?"
 msgstr "ログを消去しますか？"
 
@@ -1844,6 +1895,9 @@ msgstr "一時的なリモート画像をクリアしますか？"
 
 msgid "Clear the filter"
 msgstr "フィルターを解除"
+
+msgid "Clear the history?"
+msgstr "履歴を消去しますか？"
 
 msgid "Clear the selection"
 msgstr "選択を解除"
@@ -2051,6 +2105,9 @@ msgstr "接続"
 
 msgid "Connect Jellyfin, Navidrome or another OpenSubsonic server, Plex, or a DLNA / UPnP media server to add its music to your library."
 msgstr "Jellyfin、Navidrome などの OpenSubsonic サーバー、Plex、または DLNA / UPnP メディアサーバーを接続すると、その音楽がライブラリに追加されます。"
+
+msgid "Connect a model"
+msgstr "モデルを接続"
 
 msgid "Connect a player or memory card. Save a profile for each storage."
 msgstr "プレーヤーかメモリーカードを接続し、ストレージごとにプロファイルを保存します。"
@@ -2514,6 +2571,9 @@ msgstr "削除…"
 msgid "Deleting…"
 msgstr "削除中…"
 
+msgid "Describe the playlist"
+msgstr "プレイリストの内容を入力"
+
 msgid "Description"
 msgstr "説明"
 
@@ -2829,6 +2889,9 @@ msgstr ""
 msgid "Each file is copied, the copy is written and read back, and only then does it replace the original. It needs as much free space as the record takes. What is written cannot be undone."
 msgstr "各ファイルをコピーし、そのコピーに書き込んで読み戻したうえで、元のファイルを置き換えます。アルバムと同じ大きさの空き容量が必要です。書き込んだ内容は元に戻せません。"
 
+msgid "Each request is billed to your account by the provider. AI Lists shows the tokens of every run. A local model costs nothing."
+msgstr "リクエストごとに、プロバイダーからあなたのアカウントに請求されます。AI Lists は実行ごとのトークン数を表示します。ローカルのモデルは無料です。"
+
 msgid "Each selected hard-link path is replaced independently. Other hard-link paths keep their previous contents."
 msgstr ""
 
@@ -2978,6 +3041,9 @@ msgstr "12時間ごと"
 
 msgid "Every 24 hours"
 msgstr "24時間ごと"
+
+msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
+msgstr "「最近」のリクエストとそのリストをすべて削除します。保存したプレイリストは残ります。"
 
 msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
 msgstr "どのソースのトラックも、システムの既定の出力が変わってもこの出力で再生します。取り外されたときは既定の出力で再生し、そのことを知らせます。"
@@ -3144,6 +3210,15 @@ msgstr "不足している作曲者情報をMusicBrainzから補完"
 msgid "Fill missing genres from MusicBrainz"
 msgstr "MusicBrainzから不足しているジャンルを補完する"
 
+msgid "Fill {} with similar · about {} tokens"
+msgstr "似たトラックで{}件を補う · 約{}トークン"
+
+msgid "Fill {} with similar · on this computer"
+msgstr "似たトラックで{}件を補う · このコンピューターで処理"
+
+msgid "Filled with tracks that sound alike, on this computer"
+msgstr "このコンピューターで、似た響きのトラックで補いました"
+
 msgid "Filter"
 msgstr "フィルター"
 
@@ -3210,8 +3285,14 @@ msgstr ""
 msgid "Find your DAC's PipeWire node name and paste it here:"
 msgstr "DACのPipeWireノード名を見つけてここに貼り付けてください："
 
+msgid "Finding albums"
+msgstr "アルバムを探しています"
+
 msgid "Finding matches…"
 msgstr "一致を探しています…"
+
+msgid "Finding songs"
+msgstr "曲を探しています"
 
 msgid "Finish"
 msgstr "完了"
@@ -3242,6 +3323,15 @@ msgstr "ステータスの1行目。フィールド: %title%, %artist%, %album%,
 
 msgid "First track"
 msgstr "最初のトラック"
+
+msgid "Fix the list"
+msgstr "リストを直す"
+
+msgid "Fixed the list"
+msgstr "リストを直しました"
+
+msgid "Fixing the list"
+msgstr "リストを直しています"
 
 msgid "Flat"
 msgstr "フラット"
@@ -3368,6 +3458,12 @@ msgstr "その年以降"
 
 msgid "From this week"
 msgstr "今週"
+
+msgid "From “{}” · {}"
+msgstr "「{}」 · {}"
+
+msgid "From “{}” · {} · {} tokens in, {} out"
+msgstr "「{}」 · {} · 入力 {} トークン、出力 {}"
 
 msgid "Fugue"
 msgstr "フーガ"
@@ -3642,6 +3738,12 @@ msgstr "スキップした再生を隠す"
 msgid "Hide the console line"
 msgstr "コンソール行を隠す"
 
+msgid "Hide the examples for good"
+msgstr "例を今後表示しない"
+
+msgid "Hide them"
+msgstr "非表示"
+
 msgid "Hide token"
 msgstr "トークンを非表示"
 
@@ -3692,6 +3794,9 @@ msgstr "ホーム"
 
 msgid "How long Litterbox keeps an uploaded cover. While the album still plays, it is uploaded again before then."
 msgstr "アップロードしたカバーを Litterbox が保持する時間。アルバムの再生が続いている間は、期限が切れる前に再度アップロードします。"
+
+msgid "How many"
+msgstr "数"
 
 msgid "How many tracks should be added to the queue?"
 msgstr ""
@@ -3847,6 +3952,9 @@ msgstr "インポート済み"
 msgid "Impromptu"
 msgstr "即興曲"
 
+msgid "In Settings › Plugins, open AI Lists. The key is saved in the plugin's own folder on this computer; removing the plugin removes it."
+msgstr "設定 › プラグインで AI Lists を開いてください。キーはこのコンピューター上のプラグイン専用フォルダーに保存され、プラグインを削除すると一緒に削除されます。"
+
 msgid "In a Jellyfin app where you are signed in, open Quick Connect and type this code. Chilpa notices by itself."
 msgstr "サインイン済みの Jellyfin アプリで Quick Connect を開き、このコードを入力してください。Chilpa が自動で気づきます。"
 
@@ -3858,6 +3966,9 @@ msgstr ""
 
 msgid "In progress"
 msgstr "進行中"
+
+msgid "In your library"
+msgstr "ライブラリにあります"
 
 msgid "Include"
 msgstr "含める"
@@ -3966,6 +4077,9 @@ msgstr ""
 
 msgid "Install plugin from ZIP"
 msgstr "ZIPからプラグインをインストール"
+
+msgid "Install the AI Lists plugin in Settings › Plugins."
+msgstr "設定 › プラグインで AI Lists プラグインをインストールしてください。"
 
 msgid "Install the ALSA bridge so playback can reach PipeWire"
 msgstr "再生がPipeWireに届くようにALSAブリッジをインストール"
@@ -4114,6 +4228,9 @@ msgstr "今は応答がありません。戻ってきたらもう一度お試し
 msgid "It is not read, and saving leaves it out. Take it out and choose the folder that holds your songs."
 msgstr "このフォルダーは読み取られず、保存時に除外されます。外して、曲が入っているフォルダーを選んでください。"
 
+msgid "It may have been revoked or mistyped. Nothing was sent besides the check."
+msgstr "キーが無効になったか、入力を間違えた可能性があります。確認以外は何も送信していません。"
+
 msgid "It offers {} music library."
 msgid_plural "It offers {} music libraries."
 msgstr[0] "{} 個の音楽ライブラリがあります。"
@@ -4121,6 +4238,9 @@ msgstr[0] "{} 個の音楽ライブラリがあります。"
 msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "最上位に {} 個のフォルダがあります。次に、音楽が入っているフォルダを開いてください。"
+
+msgid "It understood: {}"
+msgstr "理解した内容: {}"
 
 msgid "Italian"
 msgstr "イタリア語"
@@ -4218,11 +4338,17 @@ msgstr "アップロードの保持期間"
 msgid "Keep words literal and match a genre without expanding it"
 msgstr "語句をそのまま読み、ジャンルを拡張せずに検索する"
 
+msgid "Keep {}"
+msgstr "{}件のままにする"
+
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
 msgstr "最初の曲を追加するまで Chilpa に保存され、その後 {} に送られます"
 
 msgid "Kept in Chilpa; tracks from any source mix in it"
 msgstr "Chilpa に保存されます。どのソースの曲も混ぜられます"
+
+msgid "Kept on this computer"
+msgstr "このコンピューターに記録されています"
 
 msgid "Kept on this device, over what the server says, until you take it off."
 msgstr "取り消すまで、サーバーの内容より優先してこのデバイスに保存されます。"
@@ -4328,6 +4454,9 @@ msgstr "片方を空にすると上限・下限なし。両端を含みます。
 
 msgid "Leave view"
 msgstr "ビューを閉じる"
+
+msgid "Leaving this screen does not stop it."
+msgstr "この画面を離れても停止しません。"
 
 msgid "Left"
 msgstr ""
@@ -4488,6 +4617,9 @@ msgstr "ローカルフォルダーでこのサイドバーを整理します。
 msgid "Local library"
 msgstr "ローカルライブラリ"
 
+msgid "Local playlist"
+msgstr "ローカルプレイリスト"
+
 msgid "Local tracks"
 msgstr "ローカルトラック"
 
@@ -4530,6 +4662,12 @@ msgstr ""
 msgid "Look up with beets"
 msgstr ""
 
+msgid "Looked them up in your library"
+msgstr "ライブラリで照合しました"
+
+msgid "Looked them up in your sources"
+msgstr "ソースで照合しました"
+
 msgid "Looking for files…"
 msgstr "ファイルを探しています…"
 
@@ -4541,6 +4679,12 @@ msgstr "歌詞を探しています…"
 
 msgid "Looking for players…"
 msgstr ""
+
+msgid "Looking them up in your library"
+msgstr "ライブラリで照合中"
+
+msgid "Looking them up in your sources"
+msgstr "ソースで照合中"
 
 msgid "Looking up metadata is turned off in Settings."
 msgstr ""
@@ -4565,6 +4709,9 @@ msgstr "ローパス"
 
 msgid "Low shelf"
 msgstr "ローシェルフ"
+
+msgid "Lower the count"
+msgstr "減らす"
 
 msgid "Lowest frequency"
 msgstr ""
@@ -4611,8 +4758,17 @@ msgstr "オフラインで再生できるようにする"
 msgid "Make it yours"
 msgstr "自分好みに"
 
+msgid "Make me a playlist of the 100 metal hits of the 80s"
+msgstr "80年代のメタルのヒット曲100曲のプレイリストを作って"
+
+msgid "Make the playlist"
+msgstr "プレイリストを作成"
+
 msgid "Makeup gain"
 msgstr ""
+
+msgid "Making the playlist"
+msgstr "プレイリストを作成しています"
 
 msgid "Manage"
 msgstr "管理"
@@ -4673,6 +4829,9 @@ msgstr "最大 32/384"
 
 msgid "May"
 msgstr "5月"
+
+msgid "Maybe"
+msgstr "代わりに"
 
 msgid "Mazurka"
 msgstr "マズルカ"
@@ -4751,6 +4910,9 @@ msgstr ""
 
 msgid "Mixed output"
 msgstr "ミックス出力"
+
+msgid "Mixed playlist"
+msgstr "混在プレイリスト"
 
 msgid "Mixing engineer"
 msgstr "ミキシングエンジニア"
@@ -5051,6 +5213,9 @@ msgstr "新規キュー"
 
 msgid "New releases from your plugins"
 msgstr ""
+
+msgid "New request"
+msgstr "新しいリクエスト"
 
 msgid "New tab"
 msgstr "新しいタブ"
@@ -5358,6 +5523,9 @@ msgstr "なし"
 msgid "Normalization"
 msgstr "ノーマライズ"
 
+msgid "Not a list"
+msgstr "リスト対象外"
+
 msgid "Not answering"
 msgstr "応答なし"
 
@@ -5406,11 +5574,17 @@ msgstr ""
 msgid "Not now"
 msgstr "今はしない"
 
+msgid "Not quite it? Tell the model what to change: no ballads, only women singers…"
+msgstr "イメージと違う？モデルに直してほしい点を伝えてください：バラードなし、女性ボーカルだけ…"
+
 msgid "Not rated"
 msgstr "未評価"
 
 msgid "Not reported"
 msgstr "報告なし"
+
+msgid "Not saved yet"
+msgstr "未保存"
 
 msgid "Not specified"
 msgstr "未指定"
@@ -5423,6 +5597,9 @@ msgstr "未検証"
 
 msgid "Notch"
 msgstr "ノッチ"
+
+msgid "Nothing answers at the local model's address."
+msgstr "ローカルモデルのアドレスから応答がありません。"
 
 msgid "Nothing chosen yet. Choose at least one folder."
 msgstr "まだ何も選ばれていません。フォルダを1つ以上選んでください。"
@@ -5451,6 +5628,9 @@ msgstr "この期間には何もありません。"
 msgid "Nothing in this period."
 msgstr "この期間には何もありません。"
 
+msgid "Nothing is created until you say so."
+msgstr "指示するまで、何も作成されません。"
+
 msgid "Nothing is playing. Equipment details remain available."
 msgstr "再生中の音声はありません。機器の詳細は引き続き確認できます。"
 
@@ -5477,6 +5657,12 @@ msgstr "今のところ提案はありません。"
 
 msgid "Nothing to type here. You need a browser where you can sign in to your Plex account."
 msgstr "ここで入力するものはありません。Plex アカウントにサインインできるブラウザが必要です。"
+
+msgid "Nothing was created."
+msgstr "何も作成されていません。"
+
+msgid "Nothing was created. Trying again asks the model once more."
+msgstr "何も作成されていません。もう一度試すと、モデルにあらためて問い合わせます。"
 
 msgid "Nothing was lost: the library is as it was before this step, and a copy from before the update is at {}."
 msgstr "何も失われていません。ライブラリはこのステップの前の状態のままで、更新前のコピーは {} にあります。"
@@ -5562,6 +5748,9 @@ msgstr "古い順"
 msgid "On"
 msgstr "オン"
 
+msgid "On Windows the plugin's sandbox cannot reach a model on this computer: choose a provider with a key."
+msgstr "Windows では、プラグインのサンドボックスからこのコンピューター上のモデルにアクセスできません。キーを使うプロバイダーを選んでください。"
+
 msgid "On air"
 msgstr "放送中"
 
@@ -5570,6 +5759,9 @@ msgstr "アプリ起動時"
 
 msgid "On the sidebar's destinations."
 msgstr "サイドバーの各項目で有効です。"
+
+msgid "On {}"
+msgstr "{}にあります"
 
 msgid "Onboarding"
 msgstr "はじめに"
@@ -5610,14 +5802,23 @@ msgstr "このサーバーのプレイリストには、このサーバーの曲
 msgid "Only tracks from this source go in its playlists"
 msgstr "このソースのプレイリストには、このソースの曲だけが入ります"
 
+msgid "Only what I don't have yet"
+msgstr "まだ持っていないものだけ"
+
 msgid "Only with exclusive mode on."
 msgstr "排他モードがオンの場合のみ。"
 
 msgid "Only {} holds songs at this level."
 msgstr "この階層で曲があるのは {} だけです。"
 
+msgid "Only {} of {} found for this list."
+msgstr "このリストで見つかったのは {} / {} 件だけです。"
+
 msgid "Open"
 msgstr "開く"
+
+msgid "Open AI Lists settings"
+msgstr "AI Lists の設定を開く"
 
 msgid "Open Discogs"
 msgstr "Discogsを開く"
@@ -5729,6 +5930,9 @@ msgstr "オフライン用フォルダーを開く"
 
 msgid "Open the page"
 msgstr "ページを開く"
+
+msgid "Open the playlist"
+msgstr "プレイリストを開く"
 
 msgid "Open the selection again"
 msgstr ""
@@ -6042,6 +6246,9 @@ msgstr "再生回数"
 msgid "Play cursor track"
 msgstr "カーソル位置のトラックを再生"
 
+msgid "Play from here"
+msgstr "ここから再生"
+
 msgid "Play from the servers you run, and add sources and features with plugins from the official catalog or the third-party one."
 msgstr "自分で運用するサーバーから再生し、公式カタログやサードパーティ製カタログのプラグインでソースや機能を追加できます。"
 
@@ -6153,8 +6360,14 @@ msgstr "プレイリスト名"
 msgid "Playlist options"
 msgstr "プレイリストのオプション"
 
+msgid "Playlist saved"
+msgstr "プレイリスト保存済み"
+
 msgid "Playlists"
 msgstr "プレイリスト"
+
+msgid "Playlists and picks from a model you choose. Your library stays on this computer."
+msgstr "選んだモデルによるプレイリストとおすすめ。ライブラリはこのコンピューターから出ません。"
 
 msgid "Playlists in this folder move to the root."
 msgstr "このフォルダー内のプレイリストをルートに移動します。"
@@ -6495,6 +6708,9 @@ msgstr ""
 msgid "Radio asks for each song's cover once, and the cover stays on screen. Native DSD through PipeWire now plays on a real DAC, with PipeWire 1.6 or later."
 msgstr ""
 
+msgid "Raise the count"
+msgstr "増やす"
+
 msgid "Random album"
 msgstr ""
 
@@ -6650,6 +6866,18 @@ msgstr "最近再生したプレイリスト"
 
 msgid "Recently played playlists in the library"
 msgstr "ライブラリで最近再生したプレイリスト"
+
+msgid "Recommend albums"
+msgstr "アルバムをおすすめしてもらう"
+
+msgid "Recommend songs"
+msgstr "曲をおすすめしてもらう"
+
+msgid "Recommended albums"
+msgstr "おすすめのアルバム"
+
+msgid "Recommended songs"
+msgstr "おすすめの曲"
 
 msgid "Recording"
 msgstr ""
@@ -7060,6 +7288,9 @@ msgstr ""
 msgid "Review the matches"
 msgstr "一致を確認"
 
+msgid "Review the playlist"
+msgstr "プレイリストを確認"
+
 msgid "Review the requested permissions before installing."
 msgstr "インストールする前に、要求された権限を確認してください。"
 
@@ -7089,6 +7320,9 @@ msgstr "ロンド"
 
 msgid "Route"
 msgstr "経路"
+
+msgid "Run again"
+msgstr "もう一度実行"
 
 msgid "Runtime"
 msgstr "ランタイム"
@@ -7147,6 +7381,9 @@ msgstr "保存"
 msgid "Save a copy of the current sound, or rename and replace a personal preset. Factory corrections remain available."
 msgstr ""
 
+msgid "Save as"
+msgstr "保存形式"
+
 msgid "Save as an image"
 msgstr "画像として保存"
 
@@ -7203,6 +7440,9 @@ msgstr "表示中の確認結果に対応する記録です。機器や設定を
 
 msgid "Saved in your account there; only its own tracks"
 msgstr "そちらのアカウントに保存されます。そのソースの曲だけです"
+
+msgid "Saved in {}."
+msgstr "{}に保存しました。"
 
 msgid "Saved lyrics and translations will be fetched again when needed."
 msgstr "保存済みの歌詞と翻訳は、必要になったときに再取得されます。"
@@ -7297,6 +7537,9 @@ msgstr "再生履歴を検索"
 msgid "Search logs"
 msgstr "ログを検索"
 
+msgid "Search my plugins"
+msgstr "プラグインで検索"
+
 msgid "Search playlists and folders"
 msgstr "プレイリストとフォルダーを検索"
 
@@ -7345,6 +7588,15 @@ msgstr "タイトル、アーティスト、アルバムで検索"
 msgid "Search your library"
 msgstr ""
 
+msgid "Searched your plugins"
+msgstr "プラグインで検索しました"
+
+msgid "Searched {} and the model picked from what they had"
+msgstr "{} で検索し、モデルが結果から選びました"
+
+msgid "Searched {}, with replacement rounds. Nothing more is asked until you choose."
+msgstr "{} を検索し、置き換えも依頼しました。選ぶまでこれ以上は依頼しません。"
+
 msgid "Searching MusicBrainz for {genre} artists…"
 msgstr "MusicBrainzで{genre}のアーティストを検索しています…"
 
@@ -7356,6 +7608,12 @@ msgstr ""
 
 msgid "Searching this network…"
 msgstr "このネットワークを検索しています…"
+
+msgid "Searching your plugins"
+msgstr "プラグインで検索中"
+
+msgid "Searching {}"
+msgstr "{} で検索中"
 
 msgid "Searching…"
 msgstr "検索中…"
@@ -7483,6 +7741,9 @@ msgstr "ListenBrainzに送信"
 
 msgid "Sending the change to {}…"
 msgstr "{}に変更を送信しています…"
+
+msgid "Sending your request to {}"
+msgstr "{} にリクエストを送信中"
 
 msgid "Sep"
 msgstr "9月"
@@ -7657,6 +7918,9 @@ msgstr "クエリをコンソールのテキストで表示"
 
 msgid "Show the sidebar"
 msgstr "サイドバーを表示"
+
+msgid "Show them"
+msgstr "表示"
 
 msgid "Show time listened"
 msgstr "再生時間を表示"
@@ -7842,6 +8106,9 @@ msgstr ""
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "一部のソースはこれらの文字の一部しか受け付けず、名前が途中で切れることがあります。"
 
+msgid "Some tracks come from your sources"
+msgstr "一部のトラックはソースのものです"
+
 msgid "Sonata"
 msgstr "ソナタ"
 
@@ -7856,6 +8123,9 @@ msgstr "歌曲集"
 
 msgid "Songs"
 msgstr "トラック"
+
+msgid "Songs that sound like early Portishead"
+msgstr "初期の Portishead のような曲"
 
 msgid "Sounds like the tracks you gave it"
 msgstr "このタグを付けたトラックに似ています"
@@ -7919,6 +8189,9 @@ msgstr "星による評価"
 
 msgid "Start"
 msgstr "開始"
+
+msgid "Start Ollama or LM Studio, or check the address in the plugin's settings."
+msgstr "Ollama または LM Studio を起動するか、プラグインの設定でアドレスを確認してください。"
 
 msgid "Start from current theme"
 msgstr "現在のテーマから開始"
@@ -8160,6 +8433,9 @@ msgstr "タグ: {}"
 msgid "Take it out"
 msgstr "外す"
 
+msgid "Take out"
+msgstr "リストから外す"
+
 msgid "Take the card from the sound server"
 msgstr "サウンドサーバーからカードを取得します"
 
@@ -8213,6 +8489,9 @@ msgstr "このファイルはタグのファイルではありません。"
 
 msgid "That saved query no longer exists."
 msgstr "この保存済みクエリはもう存在しません。"
+
+msgid "The 50 best pop songs of all time"
+msgstr "史上最高のポップソング50曲"
 
 msgid "The API key the server knows Chilpa by."
 msgstr "サーバーがChilpaを識別するためのAPIキー。"
@@ -8547,6 +8826,24 @@ msgstr ""
 msgid "The metadata worker is not available."
 msgstr ""
 
+msgid "The model is picking from your library"
+msgstr "モデルがライブラリから選択中"
+
+msgid "The model only changes the list."
+msgstr "モデルが変えられるのはリストだけです。"
+
+msgid "The model picked from your library"
+msgstr "モデルがライブラリから選択しました"
+
+msgid "The model runs on this computer: your request does not leave it."
+msgstr "モデルはこのコンピューター上で動作します。リクエストは外部に送信されません。"
+
+msgid "The model suggested these and they were not found. They stay out of the playlist; the list is only so you know what it had in mind."
+msgstr "モデルが提案したものの、見つかりませんでした。プレイリストには入りません。モデルの意図を知るための一覧です。"
+
+msgid "The model's answer was not a list AI Lists can read."
+msgstr "モデルの回答は、AI Lists が読み取れるリストではありませんでした。"
+
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "ネットワークがオフです。設定 › 連携 でオンにしてください"
 
@@ -8633,6 +8930,19 @@ msgstr ""
 
 msgid "The private beets environment exceeded its size limit."
 msgstr ""
+
+msgid "The provider answered with an error ({})."
+msgstr "プロバイダーがエラー（{}）を返しました。"
+
+msgid "The provider asked to wait {} second."
+msgid_plural "The provider asked to wait {} seconds."
+msgstr[0] "プロバイダーから{}秒の待機を求められました。"
+
+msgid "The provider asked to wait."
+msgstr "プロバイダーから待機を求められました。"
+
+msgid "The provider could not be reached."
+msgstr "プロバイダーに接続できませんでした。"
 
 msgid "The provider for Chilpa's lookup engine. Embedded tags only disables online lookup for both engines."
 msgstr ""
@@ -9406,6 +9716,9 @@ msgstr "トレンドの番組"
 msgid "Trio"
 msgstr "三重奏曲"
 
+msgid "Try"
+msgstr "例"
+
 msgid "Try again"
 msgstr "もう一度試す"
 
@@ -9875,14 +10188,23 @@ msgstr "ローカルアルバムのカバーで最初に試す方法。"
 msgid "What it is"
 msgstr "製品"
 
+msgid "What kind of albums?"
+msgstr "どんなアルバムがいいですか？"
+
 msgid "What kind of server is it?"
 msgstr "どの種類のサーバーですか？"
+
+msgid "What leaves this computer"
+msgstr "このコンピューターから送信されるもの"
 
 msgid "What one press does. A second press right after goes to the previous track."
 msgstr "1回押したときの動作です。続けてもう一度押すと前のトラックへ戻ります。"
 
 msgid "What should happen to the original queues?"
 msgstr "元のキューをどうしますか？"
+
+msgid "What should the songs be like?"
+msgstr "どんな曲がいいですか？"
 
 msgid "What the sidecar says of this record goes, and its tracks show what their files say again. Changes not saved are lost too. This cannot be undone."
 msgstr "このアルバムについてサイドカーが持つ情報は削除され、各トラックはファイル自身の情報に戻ります。保存していない変更も失われます。この操作は元に戻せません。"
@@ -9904,6 +10226,9 @@ msgstr "新機能"
 
 msgid "What's new in v{}"
 msgstr "v{} の新機能"
+
+msgid "Where from"
+msgstr "取得元"
 
 msgid "Where is it, and who signs in?"
 msgstr "サーバーの場所とサインインするユーザー"
@@ -9940,6 +10265,9 @@ msgstr "どのサーバーですか？"
 
 msgid "Which sources count"
 msgstr "対象にするソース"
+
+msgid "Who pays"
+msgstr "費用の負担"
 
 msgid "Who the records are credited to"
 msgstr "アルバムのクレジット先"
@@ -10055,6 +10383,9 @@ msgstr ""
 msgid "You can save up to 64 queries."
 msgstr "保存できるクエリは64件までです。"
 
+msgid "You said: {}"
+msgstr "あなたの指示：{}"
+
 msgid "Your DAC"
 msgstr "あなたのDAC"
 
@@ -10063,6 +10394,12 @@ msgstr "DACはビットパーフェクト再生の準備ができています。
 
 msgid "Your Plex account reaches more than one server."
 msgstr "Plex アカウントから複数のサーバーにアクセスできます。"
+
+msgid "Your account hit its rate limit or its credit. AI Lists does not retry on its own."
+msgstr "アカウントのレート制限またはクレジットの上限に達しました。AI Lists は自動では再試行しません。"
+
+msgid "Your account with the provider has no credit left."
+msgstr "プロバイダーのアカウントにクレジットが残っていません。"
 
 msgid "Your audio stack is ready for bit-perfect playback."
 msgstr "オーディオスタックはビットパーフェクト再生の準備ができています。"
@@ -10090,6 +10427,15 @@ msgstr "キューは空です"
 
 msgid "Your queue is empty — add some tracks first, or press Play test."
 msgstr "キューが空です — まずトラックを追加するか、「テストを再生」を押してください。"
+
+msgid "Your recent lists still open. A new one needs the network, a local model too: offline mode starts the plugin without any."
+msgstr "最近のリストは開けます。新しく作るにはネットワークが必要です。ローカルモデルでも同じです。オフラインモードでは、ネットワークなしでプラグインが起動します。"
+
+msgid "Your request. To fill gaps in your library, the tracks that fit it: title, artist, album, year and genre, compressed. Never file paths, accounts, plays, ratings or tags."
+msgstr "あなたのリクエスト。ライブラリの不足分を補うために、リクエストに合うトラックのタイトル、アーティスト、アルバム、年、ジャンルを圧縮して送信します。ファイルパス、アカウント、再生回数、評価、タグは送信しません。"
+
+msgid "Your requests show up here."
+msgstr "リクエストはここに表示されます。"
 
 msgid "Your selected sources are taking longer than usual. Try again in a moment."
 msgstr "選択したソースの応答に通常より時間がかかっています。しばらくしてからもう一度お試しください。"
@@ -10217,8 +10563,14 @@ msgstr "added には 30d、6w、3m、1y のような期間を指定します"
 msgid "aggregate"
 msgstr "アグリゲート"
 
+msgid "albums"
+msgstr "アルバム"
+
 msgid "all"
 msgstr "すべて"
+
+msgid "all from your library"
+msgstr "すべてライブラリから"
 
 msgid "all of"
 msgstr "すべてを含む"
@@ -10444,6 +10796,9 @@ msgstr "システムのキーリング内"
 
 msgid "in title, artist or record"
 msgstr "曲名・アーティスト・アルバムで"
+
+msgid "in {}"
+msgstr "保存先: {}"
 
 msgid "integrated"
 msgstr "内蔵"
@@ -10746,6 +11101,12 @@ msgstr "あなたと共有"
 
 msgid "sign in to {} again"
 msgstr "{}にもう一度ログインしてください"
+
+msgid "some from your sources"
+msgstr "一部はソースから"
+
+msgid "songs"
+msgstr "曲"
 
 msgid "stereo"
 msgstr "ステレオ"
@@ -11476,6 +11837,9 @@ msgstr "このプラグインはネットワーク権限を宣言していませ
 msgid "this record has no sidecar"
 msgstr "このアルバムにはサイドカーがありません"
 
+msgid "this run: {} tokens in, {} out"
+msgstr "今回: 入力 {} トークン、出力 {}"
+
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "このサーバーでは、プレイリストに複数回入っているトラックは移動できません"
 
@@ -11518,6 +11882,9 @@ msgstr "{}経由"
 msgid "track {}: {}"
 msgstr "トラック{}: {}"
 
+msgid "tracks"
+msgstr "トラック"
+
 msgid "tracks inside a disc image keep their changes in a sidecar"
 msgstr "ディスクイメージ内のトラックは、変更をサイドカーファイルに保存します"
 
@@ -11557,6 +11924,9 @@ msgstr "このプラグイン用に選んだフォルダーにダウンロード
 msgid "write the address alone: no user, password or query in it"
 msgstr "アドレスのみを書いてください。ユーザー、パスワード、クエリは含めないでください"
 
+msgid "your library"
+msgstr "ライブラリ"
+
 msgid "your sources"
 msgstr "あなたのソース"
 
@@ -11571,6 +11941,9 @@ msgstr "{}（分割）"
 
 msgid "{} ({})"
 msgstr "{}（{}）"
+
+msgid "{} / {}"
+msgstr "{} / {}"
 
 msgid "{} / {} artists"
 msgstr "{} / {}アーティスト"
@@ -11660,6 +12033,9 @@ msgstr[0] "{}日"
 
 msgid "{} did not accept the account"
 msgstr "{}がアカウントを受け付けませんでした"
+
+msgid "{} did not accept the key."
+msgstr "{}がキーを受け付けませんでした。"
 
 msgid "{} did not answer"
 msgstr "{} から応答がありません"
@@ -11840,6 +12216,9 @@ msgstr "このうち{}トラックが、{}個のプレイリストから削除�
 msgid "{} of the list's tracks are gone"
 msgstr "リストの{}トラックがなくなっています"
 
+msgid "{} of the {} tracks it was sent"
+msgstr "{} / 送信された{}トラック"
+
 msgid "{} of {}"
 msgstr "{} / {}"
 
@@ -11869,6 +12248,9 @@ msgstr ""
 
 msgid "{} of {} formats come out untouched"
 msgstr "{} / {}個のフォーマットがそのまま出力されます"
+
+msgid "{} of {} found"
+msgstr "見つかった数: {} / {}"
 
 msgid "{} of {} tracks match this release"
 msgstr "{} / {}トラックがこのリリースに一致します"
@@ -11905,6 +12287,12 @@ msgstr[0] "{}件の評価が送信待ちです: {}"
 msgid "{} read, {} unchanged, {} missing"
 msgstr "{}個を読み取り、{}個は変更なし、{}個は見つかりません"
 
+msgid "{} receives your request and nothing from your library."
+msgstr "{}が受け取るのはリクエストのみで、ライブラリの内容は送られません。"
+
+msgid "{} receives your request. If your library falls short, you choose how to go on."
+msgstr "{}はリクエストを受け取ります。ライブラリだけでは足りない場合は、続け方を選べます。"
+
 msgid "{} record"
 msgid_plural "{} records"
 msgstr[0] "{}アルバム"
@@ -11920,8 +12308,15 @@ msgstr[0] ""
 msgid "{} required"
 msgstr ""
 
+msgid "{} s"
+msgstr "{} 秒"
+
 msgid "{} saved · {} failed"
 msgstr ""
+
+msgid "{} search failed"
+msgid_plural "{} searches failed"
+msgstr[0] "{}件の検索に失敗"
 
 msgid "{} sel"
 msgstr "{}選択"
@@ -11952,14 +12347,31 @@ msgstr[0] "{}つ星"
 msgid "{} still loading · counts may grow"
 msgstr "{} 読み込み中・件数は増える場合があります"
 
+msgid "{} suggestion is not in your library or sources"
+msgid_plural "{} suggestions are not in your library or sources"
+msgstr[0] "{}件の提案はライブラリにもソースにもありません"
+
+msgid "{} suggestion was not found, so the model was asked for another."
+msgid_plural "{} suggestions were not found, so the model was asked for others."
+msgstr[0] "{}件の提案が見つからなかったため、モデルに別の提案を依頼しました。"
+
 msgid "{} tags read, {} not found here"
 msgstr "{}件のタグを読み込み、{}件はここに見つかりませんでした"
+
+msgid "{} taken out, {} brought in"
+msgstr "{}件を外し、{}件を追加"
 
 msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "コピー {} · 更新 {} · 削除 {} · 配置済み {}"
 
 msgid "{} to copy · {} to update · {} to remove · {} unchanged"
 msgstr ""
+
+msgid "{} to {}"
+msgstr "{}〜{}"
+
+msgid "{} tokens in · {} out · {}"
+msgstr "入力 {} トークン · 出力 {} · {}"
 
 msgid "{} track"
 msgid_plural "{} tracks"
@@ -12057,6 +12469,9 @@ msgstr "・最大"
 
 msgid "Étude"
 msgstr "練習曲"
+
+msgid "“{}”"
+msgstr "「{}」"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "「{}」には保存されていない変更があります。このアルバムを開くと失われます。"
