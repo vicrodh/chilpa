@@ -60,6 +60,7 @@ impl Episode {
             number: 0,
             disc: 1,
             available: true,
+            artwork: None,
         }
     }
 }

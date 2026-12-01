@@ -13,6 +13,7 @@ pub struct ExportTrack {
     pub number: u32,
     pub disc: u32,
     pub available: bool,
+    pub artwork: Option<String>,
 }
 #[derive(Clone, Debug)]
 pub struct ExportPlaylist {
@@ -28,7 +29,8 @@ impl Library {
             let marks = vec!["?"; chunk.len()].join(",");
             let mut statement = self.db.prepare(&format!("SELECT t.id,s.provider,s.instance,t.external_id,t.title,
                 coalesce(nullif(a.album_artist,''),t.artist),coalesce(a.title,''),coalesce(t.track_number,0),
-                coalesce(t.disc_number,0),t.present AND coalesce(r.reachable,1)
+                coalesce(t.disc_number,0),t.present AND coalesce(r.reachable,1),
+                coalesce(t.release_artwork,a.artwork_path)
                 FROM tracks t JOIN sources s ON s.id=t.source_id LEFT JOIN albums a ON a.id=t.album_id
                 LEFT JOIN scanned_files f ON f.path=t.external_id LEFT JOIN roots r ON r.id=f.root_id
                 WHERE t.id IN ({marks})"))?;
@@ -48,6 +50,7 @@ impl Library {
                     number: r.get::<_, i64>(7)? as u32,
                     disc: r.get::<_, i64>(8)? as u32,
                     available: r.get::<_, bool>(9)?,
+                    artwork: r.get(10)?,
                 })
             })? {
                 let row = row?;
@@ -126,6 +129,16 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exported_tracks_carry_their_disc_cover_before_their_album_cover() {
+        let library = Library::in_memory().unwrap();
+        let source = library.source_id("local", "").unwrap();
+        library.db.execute_batch("INSERT INTO albums(id,title,artwork_path) VALUES (1,'Box','/covers/box.jpg'),(2,'Bare',NULL)").unwrap();
+        library.db.execute("INSERT INTO tracks(id,source_id,external_id,title,album_id,release_artwork,added_at) VALUES
+            (1,?1,'/m/a.flac','A',1,'/covers/disc2.jpg',1),(2,?1,'/m/b.flac','B',1,NULL,1),(3,?1,'/m/c.flac','C',2,NULL,1)", [source]).unwrap();
+        let rows = library.export_tracks(&[1, 2, 3]).unwrap();
+        assert_eq!(rows.iter().map(|row| row.artwork.as_deref()).collect::<Vec<_>>(), [Some("/covers/disc2.jpg"), Some("/covers/box.jpg"), None]);
+    }
     #[test]
     fn playlist_keys_survive_renaming_and_do_not_follow_recycled_rows() {
         let library = Library::in_memory().unwrap();
