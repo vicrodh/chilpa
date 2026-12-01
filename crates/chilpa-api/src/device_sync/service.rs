@@ -534,13 +534,16 @@ impl Service {
         self.revision += 1;
         Ok(())
     }
-    /// Protect my library refuses a device folder that is part of the library.
-    fn protected(&self, profile: &Profile, destination: &str) -> Result<(), UiError> {
-        let Some(path) = work::local_target_of(&profile.root, destination) else { return Ok(()) };
-        if crate::library_protection::Protection::kept().on && inside_library(&self.library, &path) {
-            return Err(failure(chilpa_i18n::mark("Protect my library is on, and this device folder is part of your library."), ""));
-        }
-        Ok(())
+    /// Protect my library refuses a device folder that is part of the library. When removals
+    /// chosen in Device reach past that folder (`outside`), it also refuses a card that holds or
+    /// sits in a library folder.
+    fn protected(&self, profile: &Profile, destination: &str, outside: bool) -> Result<(), UiError> {
+        if !crate::library_protection::Protection::kept().on { return Ok(()); }
+        let card = destination.starts_with("volume:");
+        let volume = if card { chilpa_devices::volumes::Volume::resolve(destination).ok() } else { None };
+        if outside && card && volume.is_none() { return Err(failure(chilpa_i18n::mark("Connect the storage paired with this profile."), "")); }
+        let Some(path) = work::local_target(&profile.root, destination, volume.as_ref()) else { return Ok(()) };
+        guard_library(&self.library, &path, volume.as_ref().filter(|_| outside).map(|volume| volume.path.as_path()))
     }
     pub fn preview(&mut self, recover: bool) -> Result<(), UiError> {
         self.idle()?;
@@ -548,7 +551,7 @@ impl Service {
             .profile()
             .cloned()
             .ok_or_else(|| failure(chilpa_i18n::mark("Choose a saved device profile."), ""))?;
-        self.protected(&profile, &self.status.destination)?;
+        self.protected(&profile, &self.status.destination, self.staged.iter().any(|staged| staged.removal.storage))?;
         let destination = self.status.destination.clone();
         let picks = self.selected();
         let remove = self.status.remove_unselected;
@@ -582,7 +585,8 @@ impl Service {
         if ready.plan.id() != token || (counts.managed > 0 && !managed) || (counts.other > 0 && !other) || (counts.foreign > 0 && !foreign) {
             return Err(failure(chilpa_i18n::mark("Confirm this preview and its removals before syncing."), ""));
         }
-        self.protected(&ready.profile, &ready.destination)?;
+        let outside = ready.plan.actions().iter().any(|action| matches!(action, chilpa_sync::Action::Remove { info, .. } if info.storage));
+        self.protected(&ready.profile, &ready.destination, outside)?;
         self.close_browser();
         let ready = self.ready.take().unwrap();
         let total = ready.plan.actions().len();
@@ -871,6 +875,7 @@ impl Service {
                         self.revision += 1;
                         return true;
                     };
+                    self.forget_removed(ready.plan.already_removed());
                     self.rows = work::rows(&ready.plan);
                     self.status.plan = ready.plan.id().into();
                     self.status.copies = ready
@@ -962,6 +967,15 @@ fn inside_library(library: &Path, target: &Path) -> bool {
     roots.iter().map(|root| real(&root.path)).any(|root| target.starts_with(&root) || root.starts_with(&target))
 }
 
+/// The device folder, and the whole card when a removal reaches past that folder, stay out of
+/// the library's folders.
+fn guard_library(library: &Path, folder: &Path, card: Option<&Path>) -> Result<(), UiError> {
+    if inside_library(library, folder) || card.is_some_and(|card| inside_library(library, card)) {
+        return Err(failure(chilpa_i18n::mark("Protect my library is on, and this device folder is part of your library."), ""));
+    }
+    Ok(())
+}
+
 /// The release runs only while the holder the notice named is still there.
 fn still_held(held: &chilpa_devices::holder::Held, holders: &[chilpa_devices::holder::Holder]) -> bool {
     holders.contains(&held.holder)
@@ -1017,6 +1031,21 @@ mod tests {
         assert!(inside_library(&db, &music.join("player")), "inside a library folder");
         assert!(inside_library(&db, dir.path()), "around one");
         assert!(!inside_library(&db, &dir.path().join("elsewhere")));
+    }
+
+    #[test]
+    fn protect_my_library_covers_the_card_when_removals_reach_past_the_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("library.db");
+        let (card, other) = (dir.path().join("card"), dir.path().join("other"));
+        for folder in [card.join("Music"), card.join("Chilpa"), other.join("Chilpa")] { std::fs::create_dir_all(folder).unwrap(); }
+        let lib = chilpa_library::Library::open(&db).unwrap();
+        let local = lib.source_id("local", "default").unwrap();
+        lib.root_id(local, &card.join("Music")).unwrap();
+        drop(lib);
+        assert!(guard_library(&db, &card.join("Chilpa"), None).is_ok(), "the sync folder alone is outside the library");
+        assert!(guard_library(&db, &card.join("Chilpa"), Some(&card)).is_err(), "a removal past the folder can reach the library on this card");
+        assert!(guard_library(&db, &other.join("Chilpa"), Some(&other)).is_ok(), "a card without library folders");
     }
 
     #[test]

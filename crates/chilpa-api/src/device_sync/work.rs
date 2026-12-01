@@ -70,19 +70,13 @@ pub(crate) fn local_target(root: &Root, destination: &str, volume: Option<&chilp
     }
 }
 
-/// `local_target` for a destination id, resolving a removable volume.
-pub(crate) fn local_target_of(root: &Root, destination: &str) -> Option<PathBuf> {
-    let volume = if destination.starts_with("volume:") { chilpa_devices::volumes::Volume::resolve(destination).ok() } else { None };
-    local_target(root, destination, volume.as_ref())
-}
-
 pub(crate) fn transport(root: &Root, destination: &str, create: bool, cancel: &Cancellation) -> Result<Box<dyn Transport>, UiError> {
     cancel.check().map_err(UiError::from)?;
     if destination.starts_with("volume:") {
         let volume = chilpa_devices::volumes::Volume::resolve(destination).map_err(UiError::from)?;
         let relative = discovery::folder(root, Some(&volume));
         let path = volume.folder(&relative, create).map_err(UiError::from)?;
-        return card_session(&path, &volume.path);
+        return volume_session(root, &path, &volume.path);
     }
     if destination == "mounted" {
         let Root::Mounted { path } = root else {
@@ -124,6 +118,16 @@ pub(crate) fn matching(device: &mut dyn Transport, profile: &Profile, cancel: &C
 /// all open this same session, so each one reaches it.
 fn card_session(folder: &Path, card: &Path) -> Result<Box<dyn Transport>, UiError> {
     Ok(Box::new(chilpa_devices::transport::Mounted::open_in(folder, Some(card)).map_err(UiError::from)?))
+}
+
+/// A card profile reaches its whole card. A folder chosen by hand stays inside itself even when
+/// it sits on a detected card, so its reads, removals and recovery keep the scope they have
+/// through `mounted`.
+fn volume_session(root: &Root, folder: &Path, card: &Path) -> Result<Box<dyn Transport>, UiError> {
+    match root {
+        Root::Mtp { .. } => card_session(folder, card),
+        Root::Mounted { .. } => Ok(Box::new(chilpa_devices::transport::Mounted::open(folder).map_err(UiError::from)?)),
+    }
 }
 
 fn checked_state(
@@ -430,5 +434,47 @@ mod recovery_tests {
         assert!(!state.interrupted().unwrap());
         assert_eq!(std::fs::read(card.path().join("Podcasts/old.mp3")).unwrap(), b"outside", "a step that never ran keeps its file");
         assert_eq!(std::fs::read_dir(card.path().join("Podcasts")).unwrap().count(), 1, "no backup or stage is left behind");
+    }
+}
+
+#[cfg(test)]
+mod hand_picked_tests {
+    use super::*;
+    use crate::device_sync::inventory::{classify, Inventory, Snapshot};
+    use chilpa_sync::{Approvals, RelativePath, Removal, Request};
+
+    /// A folder chosen by hand that sits on a card, reached as that card: Device lists, stages and
+    /// removes only inside the folder.
+    #[test]
+    fn a_folder_chosen_by_hand_on_a_card_lists_stages_and_removes_only_inside_itself() {
+        let (profiles, card) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let folder = card.path().join("Chilpa");
+        std::fs::create_dir_all(card.path().join("Podcasts")).unwrap();
+        std::fs::create_dir_all(folder.join("Old")).unwrap();
+        std::fs::write(card.path().join("Podcasts/old.mp3"), b"outside").unwrap();
+        std::fs::write(folder.join("Old/a.mp3"), b"inside").unwrap();
+        let store = Store { directory: profiles.path().to_path_buf() };
+        let cancel = Cancellation::default();
+        let mut device = volume_session(&Root::Mounted { path: folder.clone() }, &folder, card.path()).unwrap();
+        let mut state = State::open(&store.state_path(&"b".repeat(32)).unwrap()).unwrap();
+        chilpa_sync::pair(&mut state, device.as_mut(), "Folder", &cancel).unwrap();
+        let instance = super::super::instance::load(profiles.path()).unwrap();
+        let walk = chilpa_sync::walk_storage(device.as_mut(), &cancel).unwrap();
+        let items = classify(&walk, None, &[], &instance);
+        let listed: Vec<_> = items.iter().map(|item| (item.full.clone(), item.storage)).collect();
+        assert_eq!(listed, [("Old/a.mp3".to_owned(), false)], "Device lists the folder alone");
+        let mut view = Inventory::new(Snapshot { items, space: Default::default(), covers: Default::default() }, "folder");
+        view.toggle("file:0").unwrap();
+        let staged: Vec<Removal> = view.checked().into_iter().map(|(removal, ..)| removal).collect();
+        assert!(staged.iter().all(|removal| !removal.storage), "nothing outside the folder is staged");
+        let outside = [Removal { path: RelativePath::new("Podcasts/old.mp3").unwrap(), storage: true, size: 7, from_chilpa: false }];
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &outside, remove_unselected: false };
+        assert!(chilpa_sync::review(&state, device.as_mut(), &request, &cancel, &mut |_| ()).is_err(), "a removal outside the folder is refused");
+        let request = Request { removals: &staged, ..request };
+        let plan = chilpa_sync::review(&state, device.as_mut(), &request, &cancel, &mut |_| ()).unwrap();
+        let foreign = Approvals { foreign: true, ..Approvals::default() };
+        chilpa_sync::synchronize_with_approvals(&mut state, device.as_mut(), &plan, plan.id(), foreign, false, &cancel, &mut |_| ()).unwrap();
+        assert!(!folder.join("Old/a.mp3").exists());
+        assert_eq!(std::fs::read(card.path().join("Podcasts/old.mp3")).unwrap(), b"outside", "the file outside the folder stays");
     }
 }

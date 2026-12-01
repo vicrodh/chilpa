@@ -113,6 +113,11 @@ impl Inventory {
         let items = &self.items;
         self.checked.retain(|index| items[*index].path.as_str() != path);
     }
+    /// Unchecks the files a sync already removed, matched by scope and path.
+    pub(crate) fn uncheck_removed(&mut self, removed: &BTreeSet<(bool, &chilpa_sync::RelativePath)>) {
+        let items = &self.items;
+        self.checked.retain(|index| !removed.contains(&(items[*index].storage, &items[*index].path)));
+    }
     fn entry(&self, id: &str) -> Option<Entry> {
         let number = |prefix: &str| id.strip_prefix(prefix).and_then(|n| n.parse::<usize>().ok());
         if let Some(index) = number("file:").filter(|i| *i < self.items.len()) { return Some(Entry::File(index)); }

@@ -35,8 +35,7 @@ impl Service {
             .profiles()
             .iter()
             .map(|p| json!({"id":p.id,"name":p.name,"connected":self.destinations().iter().any(|d|d.profiles.contains(&p.id)),
-                "kind":match &p.root { Root::Mounted { .. } => "folder", Root::Mtp { .. } => self.destinations().iter().find(|d| d.profiles.contains(&p.id))
-                    .map_or("player", |d| super::service::device::destination_kind(&d.id)) }}))
+                "kind":super::service::device::device_kind(self.destinations().iter().find(|d| d.profiles.contains(&p.id)).map_or("", |d| d.id.as_str()), &p.root)}))
             .collect();
         let destinations: Vec<_> = self.destinations().iter().map(|d| json!({
             "id":d.id,"name":format!("{} · {}",d.name,d.storage),

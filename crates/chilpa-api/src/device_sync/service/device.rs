@@ -3,7 +3,7 @@
 use super::{Outcome, Service, UiError};
 use crate::device_sync::{catalog::Root, failure, inventory::{self, Class, Inventory}};
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 pub(crate) struct Staged { pub removal: chilpa_sync::Removal, pub title: String, pub class: Class, pub instance: String }
 
@@ -12,11 +12,15 @@ pub(crate) fn destination_kind(destination: &str) -> &'static str {
     if destination == "mounted" { "folder" } else if destination.starts_with("volume:") { "card" } else { "player" }
 }
 
-/// The drawing a profile gets: a player over USB, a memory card, or a folder chosen by hand.
-/// A disconnected profile with a relative folder draws a player.
+/// The drawing a profile gets, in the profile list and in Device alike: a folder chosen by hand
+/// is a folder wherever it sits; any other profile draws as how Chilpa reaches it, and a player
+/// while it is disconnected.
 pub(crate) fn device_kind(destination: &str, root: &Root) -> &'static str {
-    if !destination.is_empty() { return destination_kind(destination); }
-    if matches!(root, Root::Mounted { .. }) { "folder" } else { "player" }
+    match root {
+        Root::Mounted { .. } => "folder",
+        Root::Mtp { .. } if destination.is_empty() => "player",
+        Root::Mtp { .. } => destination_kind(destination),
+    }
 }
 
 impl Service {
@@ -49,16 +53,24 @@ impl Service {
         self.revision += 1;
         Ok(())
     }
-    /// A read that ends after the view left is dropped; a cancelled one says so, which also keeps
-    /// the screen from asking again on its own.
+    /// A read that ends after the view left is dropped; a cancelled one says so and keeps nothing,
+    /// even when its walk had finished, which also keeps the screen from asking again on its own.
     pub(super) fn finish_reading(&mut self, result: Result<Inventory, UiError>) {
         if let Some(previous) = self.device_previous.take() { self.status = previous; }
         match result {
             _ if !self.view_loaded => (),
+            _ if self.cancel.check().is_err() => self.device_error = Some(failure(chilpa_i18n::mark("Reading the player was cancelled."), "")),
             Ok(inventory) => self.inventory = Some(inventory),
-            Err(_) if self.cancel.check().is_err() => self.device_error = Some(failure(chilpa_i18n::mark("Reading the player was cancelled."), "")),
             Err(error) => self.device_error = Some(error),
         }
+    }
+    /// Files a review found already removed, by an earlier sync that was cut or failed, leave
+    /// Changes and their checks, so staging again does not bring them back.
+    pub(super) fn forget_removed(&mut self, removed: &[(bool, chilpa_sync::RelativePath)]) {
+        if removed.is_empty() { return; }
+        let removed: BTreeSet<(bool, &chilpa_sync::RelativePath)> = removed.iter().map(|(storage, path)| (*storage, path)).collect();
+        self.staged.retain(|staged| !removed.contains(&(staged.removal.storage, &staged.removal.path)));
+        if let Some(inventory) = &mut self.inventory { inventory.uncheck_removed(&removed); }
     }
     /// Cancels a read in progress and drops the snapshot; staged removals stay for Changes.
     pub(super) fn release_device(&mut self) {
@@ -273,16 +285,50 @@ mod tests {
     }
 
     #[test]
-    fn a_cancelled_read_says_so() {
+    fn a_cancelled_read_says_so_and_keeps_nothing_even_when_its_walk_had_finished() {
         let directory = tempfile::tempdir().unwrap();
-        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
-        service.view_loaded = true;
-        service.device_previous = Some(service.status.clone());
-        service.cancel.cancel();
-        finish(&mut service, Ok(Outcome::Inventory(Err(failure("Device sync was cancelled.", "")))));
-        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
-        assert_eq!(device["error"]["message"], "Reading the player was cancelled.");
-        assert_eq!((device["loaded"].as_bool(), device["loading"].as_bool()), (Some(false), Some(false)));
+        for walked in [false, true] {
+            let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+            service.view_loaded = true;
+            service.device_previous = Some(service.status.clone());
+            service.cancel.cancel();
+            let result = if walked {
+                Ok(Inventory::new(Snapshot { items: vec![item("Old/a.mp3")], space: Space::default(), covers: BTreeMap::new() }, "folder"))
+            } else { Err(failure("Device sync was cancelled.", "")) };
+            finish(&mut service, Ok(Outcome::Inventory(result)));
+            let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+            assert_eq!(device["error"]["message"], "Reading the player was cancelled.", "walked: {walked}");
+            assert_eq!((device["loaded"].as_bool(), device["loading"].as_bool()), (Some(false), Some(false)), "walked: {walked}");
+        }
+    }
+
+    /// A sync cut after it removed a staged file: the next review leaves that file out, and it
+    /// leaves Changes and its check with it, so staging again does not bring it back.
+    #[test]
+    fn a_review_takes_a_file_already_removed_off_the_staged_list() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = checked(directory.path());
+        service.stage_device_removals().unwrap();
+        let folder = directory.path().join("player");
+        std::fs::create_dir_all(folder.join("Old")).unwrap();
+        std::fs::write(folder.join("Old/b.mp3"), [0u8; 10]).unwrap();
+        let cancel = chilpa_sync::Cancellation::default();
+        let mut device = chilpa_devices::transport::Mounted::open(&folder).unwrap();
+        let mut state = chilpa_sync::State::open(&directory.path().join("sync.sqlite3")).unwrap();
+        chilpa_sync::pair(&mut state, &mut device, "Player", &cancel).unwrap();
+        let instance = crate::device_sync::instance::load(directory.path()).unwrap();
+        let removals = service.staged_removals();
+        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let plan = chilpa_sync::review(&state, &mut device, &request, &cancel, &mut |_| ()).unwrap();
+        let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
+            root: Root::Mounted { path: folder.clone() }, picks: vec![], remove_unselected: false, revision: 0 };
+        *service.review_result.lock().unwrap() = (true, Some(crate::device_sync::work::Ready { plan, profile: profile.clone(),
+            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), _episode_files: None }));
+        finish(&mut service, Ok(Outcome::Prepared(profile)));
+        assert_eq!(service.status.phase, "review");
+        assert_eq!(counts(&service), (Some(1), Some(1)), "the removed file left Changes and its check");
+        service.stage_device_removals().unwrap();
+        assert_eq!(counts(&service), (Some(1), Some(1)), "staging again does not bring it back");
     }
 
     #[test]
@@ -299,7 +345,23 @@ mod tests {
     #[test]
     fn a_profile_draws_as_how_chilpa_reaches_it() {
         let (player, folder) = (Root::Mtp { folder: "Chilpa".into() }, Root::Mounted { path: "/media/card/Chilpa".into() });
-        assert_eq!([device_kind("1-2/65537", &folder), device_kind("volume:card", &player), device_kind("mounted", &folder),
-            device_kind("", &player), device_kind("", &folder)], ["player", "card", "folder", "player", "folder"]);
+        assert_eq!([device_kind("1-2/65537", &folder), device_kind("volume:card", &folder), device_kind("volume:card", &player),
+            device_kind("1-2/65537", &player), device_kind("mounted", &folder), device_kind("", &player), device_kind("", &folder)],
+            ["folder", "folder", "card", "player", "folder", "player", "folder"]);
+    }
+
+    #[test]
+    fn the_profile_list_and_device_draw_a_folder_chosen_by_hand_on_a_card_alike() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Card".into(),
+            root: Root::Mounted { path: "/media/card/Chilpa".into() }, picks: vec![], remove_unselected: false, revision: 0 };
+        service.destinations.push(crate::device_sync::work::Destination { id: "volume:card".into(), name: String::new(), storage: String::new(),
+            available: String::new(), capacity: String::new(), writable: true, profiles: vec![profile.id.clone()] });
+        (service.status.profile, service.status.destination) = (profile.id.clone(), "volume:card".into());
+        service.catalog.profiles.push(profile);
+        let catalog: serde_json::Value = serde_json::from_str(&service.catalog_json("")).unwrap();
+        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        assert_eq!([&catalog["profiles"][0]["kind"], &catalog["device_kind"], &device["kind"]], ["folder", "folder", "folder"]);
     }
 }
