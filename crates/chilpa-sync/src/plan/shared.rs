@@ -69,7 +69,7 @@ impl Draft {
 /// The registry row a copy will have; its digest is written once the transfer computed it.
 fn planned(record: &Managed, origin: String, added: u64) -> Record {
     Record { kind:record.kind, sha256:record.fingerprint.as_ref().map_or_else(String::new, |d| d.sha256.clone()), size:record.size(),
-        title:record.title.clone(), artist:record.artist.clone(), album:record.album.clone(), origin, claims:BTreeSet::new(), added }
+        title:registry::clip(&record.title), artist:registry::clip(&record.artist), album:registry::clip(&record.album), origin, claims:BTreeSet::new(), added }
 }
 
 /// `Music/{artist}/{album}/{NN} - {title}--{content}.{ext}`: no library id, so the name does not

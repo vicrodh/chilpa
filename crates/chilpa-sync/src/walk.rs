@@ -13,8 +13,10 @@ pub struct Walk {
     pub roots: Vec<String>,
     /// The sync root inside the walked scope, when the whole storage was walked.
     pub prefix: Option<RelativePath>,
-    /// False when a budget stopped the walk.
+    /// False when a budget stopped the walk; skipped names do not make it false.
     pub complete: bool,
+    /// Entries whose names cannot be portable paths: never registry candidates.
+    pub skipped: usize,
 }
 
 /// The sync root, without its metadata.
@@ -52,7 +54,7 @@ fn walk_scope(transport: &mut dyn Transport, prefix: Option<RelativePath>, cance
             }
             if is_staging(&item.name) { continue; }
             let joined = match &folder { Some(folder) => format!("{folder}/{}", item.name), None => item.name.clone() };
-            let Ok(path) = RelativePath::new(joined) else { walked.complete = false; continue };
+            let Ok(path) = RelativePath::new(joined) else { walked.skipped += 1; continue };
             if item.directory {
                 if depth + 1 >= MAX_DEPTH || folders + pending.len() >= MAX_FOLDERS { walked.complete = false; } else { pending.push((Some(path), depth + 1)); }
                 continue;
@@ -100,6 +102,18 @@ mod tests {
         let walked = walk(&mut storage, &Cancellation::default()).unwrap();
         assert_eq!(walked.files.len(), MAX_ASSETS);
         assert!(!walked.complete);
+    }
+
+    #[test]
+    fn names_that_cannot_be_portable_paths_are_skipped_and_counted_without_cutting_the_walk() {
+        let mut storage = Memory::new("");
+        storage.put("ok.flac", b"a");
+        storage.put("trailing.", b"b");
+        storage.put("what?.flac", b"c");
+        storage.put(&format!("{}.flac", "\u{9898}".repeat(100)), b"d");
+        let walked = walk(&mut storage, &Cancellation::default()).unwrap();
+        assert!(walked.complete);
+        assert_eq!((walked.skipped, walked.files.len()), (3, 1));
     }
 
     #[test]

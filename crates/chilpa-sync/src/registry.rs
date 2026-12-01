@@ -92,7 +92,7 @@ fn validate(registry: &Registry) -> Result<()> {
     for (path, record) in &registry.files {
         if path.as_str().split('/').any(|part| part == ".chilpa-sync") || !hex(&record.sha256, 64) || record.claims.len() > MAX_INSTANCES
             || !(record.origin.is_empty() || hex(&record.origin, 32)) || record.claims.iter().any(|claim| !hex(claim, 32))
-            || [&record.title, &record.artist, &record.album].iter().any(|text| text.len() > 4096) {
+            || [&record.title, &record.artist, &record.album].iter().any(|text| text.len() > MAX_TEXT) {
             return Err(damaged());
         }
     }
@@ -219,6 +219,16 @@ pub(crate) fn register(state: &crate::State, transport: &mut dyn Transport, inst
 
 /// Files that are gone or changed size leave; this computer's claims follow its own history;
 /// what its history published and the storage still holds enters with its claim.
+/// The longest title, artist or album the registry accepts, in bytes.
+const MAX_TEXT: usize = 4096;
+/// Clips a tag to the registry's limit without splitting a character.
+pub(crate) fn clip(text: &str) -> String {
+    if text.len() <= MAX_TEXT { return text.to_owned(); }
+    let mut end = MAX_TEXT;
+    while !text.is_char_boundary(end) { end -= 1; }
+    text[..end].to_owned()
+}
+
 pub(crate) fn merge(mut registry: Registry, known: &BTreeMap<RelativePath, crate::state::Managed>,
     present: &BTreeMap<RelativePath, u64>, me: &Instance, now: u64) -> Registry {
     registry.files.retain(|path, record| present.get(path) == Some(&record.size));
@@ -236,7 +246,7 @@ pub(crate) fn merge(mut registry: Registry, known: &BTreeMap<RelativePath, crate
         let Ok(digest) = row.digest() else { continue };
         if registry.files.contains_key(path) || present.get(path) != Some(&digest.size) { continue; }
         registry.files.insert(path.clone(), Record { kind: row.kind, sha256: digest.sha256.clone(), size: digest.size,
-            title: row.title.clone(), artist: row.artist.clone(), album: row.album.clone(),
+            title: clip(&row.title), artist: clip(&row.artist), album: clip(&row.album),
             origin: me.id.clone(), claims: BTreeSet::from([me.id.clone()]), added: now });
     }
     registry.instances.insert(me.id.clone(), me.name.clone());
@@ -457,6 +467,51 @@ mod tests {
         assert!(!second.written, "an unchanged registry is not rewritten");
         assert_eq!(storage.files["Chilpa/.chilpa-sync/manifest.json"], stored);
         assert!(storage.files.contains_key("Chilpa/Music/X/Y/stray.mp3"), "registering never touches music");
+    }
+
+    #[test]
+    fn a_foreign_file_with_a_refused_name_does_not_stop_the_review() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut storage = Memory::new("Chilpa");
+        let mut state = paired(&mut storage, directory.path());
+        publish(&mut state, &mut storage, "Music/A/B/01 - T--1111111111111111-2222222222222222.flac", b"audio");
+        storage.put("Chilpa/Music/X/what?.mp3", b"foreign");
+        storage.put("Chilpa/Music/X/trailing.", b"foreign");
+        storage.put(&format!("Chilpa/Music/X/{}.flac", "\u{9898}".repeat(100)), b"foreign");
+        let registered = register(&state, &mut storage, &me(), &Cancellation::default()).unwrap();
+        assert_eq!(registered.registry.files.len(), 1);
+    }
+
+    #[test]
+    fn a_walk_cut_by_its_budget_still_refuses_the_review() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut storage = Memory::new("Chilpa");
+        let state = paired(&mut storage, directory.path());
+        for index in 0..=MAX_ASSETS { storage.files.insert(format!("Chilpa/f{index}"), Vec::new()); }
+        assert!(register(&state, &mut storage, &me(), &Cancellation::default()).is_err());
+    }
+
+    #[test]
+    fn a_title_over_the_registry_limit_is_clipped_on_a_character_boundary() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut storage = Memory::new("Chilpa");
+        let mut state = paired(&mut storage, directory.path());
+        let at = "Music/A/B/01 - T--1111111111111111-2222222222222222.flac";
+        storage.put(&format!("Chilpa/{at}"), b"audio");
+        let digest = crate::model::fingerprint(&mut &b"audio"[..], &Cancellation::default()).unwrap();
+        let long = "\u{9898}".repeat(1667);
+        assert!(long.len() > 5000);
+        state.published(&crate::state::Operation { path: path(at), previous: None, source: None, storage: false,
+            desired: Some(crate::state::Managed { fingerprint: Some(digest), source_stamp: None, kind: AssetKind::Media, key: at.into(),
+                title: long.clone(), artist: long.clone(), album: long }) }).unwrap();
+        let cancel = Cancellation::default();
+        register(&state, &mut storage, &me(), &cancel).unwrap();
+        let stored = read(&mut storage, &cancel).unwrap().unwrap();
+        let record = &stored.files[&path(at)];
+        for text in [&record.title, &record.artist, &record.album] {
+            assert!(text.len() <= 4096 && text.len() > 4090 && text.chars().all(|c| c == '\u{9898}'));
+        }
+        assert!(register(&state, &mut storage, &me(), &cancel).is_ok(), "the next review reads it back");
     }
 
     #[test]
