@@ -1507,7 +1507,7 @@ msgid "Chilpa could not release the exclusive output. Stop playback and try the 
 msgstr "Chilpaは排他出力を解放できませんでした。再生を停止して、もう一度診断してください。"
 
 msgid "Chilpa could not release the player."
-msgstr ""
+msgstr "Chilpaはプレーヤーを解放できませんでした。"
 
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "ChilpaはPipeWireのグラフを{} Hzに設定できませんでした。ここからは設定を読み取れますが変更はできず、サンドボックス内のプログラムに許されているのはそこまでです。グラフは{} Hzでしか動作しないため、このトラックはリサンプリングされます。そのレートをdefault.clock.allowed-ratesに追加するか、カード自体を選んでください"
@@ -3493,7 +3493,7 @@ msgid "Fullscreen"
 msgstr "全画面表示"
 
 msgid "GNOME's MTP service (used by Files) is holding {}."
-msgstr ""
+msgstr "GNOMEのMTPサービス（「ファイル」が使用）が{}を占有しています。"
 
 msgid "GNU FM API key"
 msgstr "GNU FMのAPIキー"
@@ -4312,7 +4312,7 @@ msgid "June"
 msgstr "6月"
 
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
-msgstr ""
+msgstr "KDEのMTPサービス（Dolphinが使用）が{}を占有しています。"
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -6955,7 +6955,7 @@ msgid "Release notes are not available."
 msgstr "リリースノートはありません。"
 
 msgid "Release the player"
-msgstr ""
+msgstr "プレーヤーを解放"
 
 msgid "Release type"
 msgstr "リリース種別"
@@ -6964,13 +6964,13 @@ msgid "Releases"
 msgstr "リリース"
 
 msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
-msgstr ""
+msgstr "解放するとkiod6が終了します。KDEはDolphinが必要とするときに再び起動し、このセッションで記憶していたパスワードをもう一度尋ねます。"
 
 msgid "Releasing it unmounts the player in Files."
-msgstr ""
+msgstr "解放すると「ファイル」でプレーヤーがアンマウントされます。"
 
 msgid "Releasing the player…"
-msgstr ""
+msgstr "プレーヤーを解放しています…"
 
 msgid "Reload"
 msgstr ""
@@ -8908,7 +8908,7 @@ msgid "The player is not responding. Reconnect it and try again."
 msgstr ""
 
 msgid "The player is still held by another program. Close it and refresh."
-msgstr ""
+msgstr "プレーヤーはまだ別のプログラムに占有されています。そのプログラムを閉じてから一覧を更新してください。"
 
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr "{}でプレイリストが変更されました。サーバー上の内容を表示しています。もう一度お試しください。"
@@ -12165,7 +12165,7 @@ msgid "{} is still syncing its library for the first time. Try again when it fin
 msgstr "{}はライブラリを初めて同期しています。終わってからもう一度お試しください。"
 
 msgid "{} is using {}. Close it and refresh."
-msgstr ""
+msgstr "{}が{}を使用しています。そのプログラムを閉じてから一覧を更新してください。"
 
 msgid "{} item"
 msgid_plural "{} items"

@@ -1509,7 +1509,7 @@ msgid "Chilpa could not release the exclusive output. Stop playback and try the 
 msgstr "Chilpa konnte die exklusive Ausgabe nicht freigeben. Stoppe die Wiedergabe und starte die Diagnose erneut."
 
 msgid "Chilpa could not release the player."
-msgstr ""
+msgstr "Chilpa konnte den Player nicht freigeben."
 
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa konnte den Graph von PipeWire nicht auf {} Hz stellen: Seine Einstellungen lassen sich von hier aus lesen, aber nicht ändern, und mehr ist einem Programm in einer Sandbox nicht erlaubt. Der Graph läuft nur mit {} Hz, daher würde dieser Titel per Resampling umgerechnet; füge seine Rate zu default.clock.allowed-rates hinzu oder wähle die Soundkarte selbst"
@@ -3495,7 +3495,7 @@ msgid "Fullscreen"
 msgstr "Vollbild"
 
 msgid "GNOME's MTP service (used by Files) is holding {}."
-msgstr ""
+msgstr "Der MTP-Dienst von GNOME (genutzt von „Dateien“) belegt {}."
 
 msgid "GNU FM API key"
 msgstr "GNU-FM-API-Schlüssel"
@@ -4317,7 +4317,7 @@ msgid "June"
 msgstr "Juni"
 
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
-msgstr ""
+msgstr "Der MTP-Dienst von KDE (genutzt von Dolphin) belegt {}."
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -6960,7 +6960,7 @@ msgid "Release notes are not available."
 msgstr "Die Versionshinweise sind nicht verfügbar."
 
 msgid "Release the player"
-msgstr ""
+msgstr "Player freigeben"
 
 msgid "Release type"
 msgstr "Veröffentlichungsart"
@@ -6969,13 +6969,13 @@ msgid "Releases"
 msgstr "Veröffentlichungen"
 
 msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
-msgstr ""
+msgstr "Das Freigeben beendet kiod6. KDE startet es wieder, sobald Dolphin es braucht, und fragt dann erneut nach jedem Passwort, das es sich in dieser Sitzung gemerkt hatte."
 
 msgid "Releasing it unmounts the player in Files."
-msgstr ""
+msgstr "Das Freigeben hängt den Player in „Dateien“ aus."
 
 msgid "Releasing the player…"
-msgstr ""
+msgstr "Player wird freigegeben…"
 
 msgid "Reload"
 msgstr ""
@@ -8919,7 +8919,7 @@ msgid "The player is not responding. Reconnect it and try again."
 msgstr ""
 
 msgid "The player is still held by another program. Close it and refresh."
-msgstr ""
+msgstr "Ein anderes Programm belegt den Player noch. Schließe es und aktualisiere die Liste."
 
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr "Die Playlist hat sich auf {} geändert; sie zeigt jetzt, was der Server hat. Versuche es noch einmal."
@@ -12202,7 +12202,7 @@ msgid "{} is still syncing its library for the first time. Try again when it fin
 msgstr "{} synchronisiert seine Bibliothek noch zum ersten Mal. Versuche es noch einmal, wenn das fertig ist."
 
 msgid "{} is using {}. Close it and refresh."
-msgstr ""
+msgstr "{} verwendet {}. Schließe das Programm und aktualisiere die Liste."
 
 msgid "{} item"
 msgid_plural "{} items"

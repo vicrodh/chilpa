@@ -1509,7 +1509,7 @@ msgid "Chilpa could not release the exclusive output. Stop playback and try the 
 msgstr "Chilpa n'a pas pu libérer la sortie exclusive. Arrêtez la lecture et relancez le diagnostic."
 
 msgid "Chilpa could not release the player."
-msgstr ""
+msgstr "Chilpa n'a pas pu libérer le lecteur."
 
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa n'a pas pu régler le graphe de PipeWire sur {} Hz : ses paramètres peuvent être lus d'ici mais pas modifiés, c'est tout ce qui est permis à un programme en bac à sable. Le graphe ne tourne qu'à {} Hz, donc cette piste serait rééchantillonnée ; ajoutez sa fréquence à default.clock.allowed-rates, ou choisissez directement la carte son"
@@ -3495,7 +3495,7 @@ msgid "Fullscreen"
 msgstr "Plein écran"
 
 msgid "GNOME's MTP service (used by Files) is holding {}."
-msgstr ""
+msgstr "Le service MTP de GNOME (utilisé par Fichiers) occupe {}."
 
 msgid "GNU FM API key"
 msgstr "Clé d'API GNU FM"
@@ -4317,7 +4317,7 @@ msgid "June"
 msgstr "juin"
 
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
-msgstr ""
+msgstr "Le service MTP de KDE (utilisé par Dolphin) occupe {}."
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -6960,7 +6960,7 @@ msgid "Release notes are not available."
 msgstr "Les notes de version ne sont pas disponibles."
 
 msgid "Release the player"
-msgstr ""
+msgstr "Libérer le lecteur"
 
 msgid "Release type"
 msgstr "Type de sortie"
@@ -6969,13 +6969,13 @@ msgid "Releases"
 msgstr "Sorties"
 
 msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
-msgstr ""
+msgstr "Le libérer ferme kiod6. KDE le relance quand Dolphin en a besoin et redemande tout mot de passe qu'il avait mémorisé pendant cette session."
 
 msgid "Releasing it unmounts the player in Files."
-msgstr ""
+msgstr "Le libérer démonte le lecteur dans Fichiers."
 
 msgid "Releasing the player…"
-msgstr ""
+msgstr "Libération du lecteur…"
 
 msgid "Reload"
 msgstr ""
@@ -8919,7 +8919,7 @@ msgid "The player is not responding. Reconnect it and try again."
 msgstr ""
 
 msgid "The player is still held by another program. Close it and refresh."
-msgstr ""
+msgstr "Le lecteur est toujours occupé par un autre programme. Fermez ce programme et actualisez la liste."
 
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr "La playlist a changé sur {} ; elle affiche maintenant ce que contient le serveur. Réessayez."
@@ -12202,7 +12202,7 @@ msgid "{} is still syncing its library for the first time. Try again when it fin
 msgstr "{} synchronise encore sa bibliothèque pour la première fois. Réessayez quand ce sera terminé."
 
 msgid "{} is using {}. Close it and refresh."
-msgstr ""
+msgstr "{} utilise {}. Fermez ce programme et actualisez la liste."
 
 msgid "{} item"
 msgid_plural "{} items"

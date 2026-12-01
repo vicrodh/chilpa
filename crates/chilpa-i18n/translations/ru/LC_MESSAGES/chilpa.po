@@ -1511,7 +1511,7 @@ msgid "Chilpa could not release the exclusive output. Stop playback and try the 
 msgstr "Chilpa не удалось освободить эксклюзивный вывод. Остановите воспроизведение и повторите диагностику."
 
 msgid "Chilpa could not release the player."
-msgstr ""
+msgstr "Chilpa не удалось освободить плеер."
 
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa не удалось установить граф PipeWire на {} Hz: отсюда его настройки можно прочитать, но не изменить, и большего программе в песочнице не позволено. Граф работает только на частоте {} Hz, поэтому этот трек пришлось бы ресемплировать; добавьте его частоту в default.clock.allowed-rates или выберите саму карту"
@@ -3497,7 +3497,7 @@ msgid "Fullscreen"
 msgstr "Полный экран"
 
 msgid "GNOME's MTP service (used by Files) is holding {}."
-msgstr ""
+msgstr "Служба MTP в GNOME (её использует приложение «Файлы») занимает {}."
 
 msgid "GNU FM API key"
 msgstr "Ключ API GNU FM"
@@ -4322,7 +4322,7 @@ msgid "June"
 msgstr "июня"
 
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
-msgstr ""
+msgstr "Служба MTP в KDE (её использует Dolphin) занимает {}."
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -6965,7 +6965,7 @@ msgid "Release notes are not available."
 msgstr "Примечания к выпуску недоступны."
 
 msgid "Release the player"
-msgstr ""
+msgstr "Освободить плеер"
 
 msgid "Release type"
 msgstr "Тип релиза"
@@ -6974,13 +6974,13 @@ msgid "Releases"
 msgstr "Релизы"
 
 msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
-msgstr ""
+msgstr "Освобождение закроет kiod6. KDE снова запустит его, когда он понадобится Dolphin, и заново запросит все пароли, которые запомнил в этом сеансе."
 
 msgid "Releasing it unmounts the player in Files."
-msgstr ""
+msgstr "Освобождение отмонтирует плеер в приложении «Файлы»."
 
 msgid "Releasing the player…"
-msgstr ""
+msgstr "Освобождение плеера…"
 
 msgid "Reload"
 msgstr ""
@@ -8930,7 +8930,7 @@ msgid "The player is not responding. Reconnect it and try again."
 msgstr ""
 
 msgid "The player is still held by another program. Close it and refresh."
-msgstr ""
+msgstr "Плеер всё ещё занят другой программой. Закройте её и обновите список."
 
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr "Плейлист изменился на {}; теперь он показывает то, что есть на сервере. Попробуйте ещё раз."
@@ -12239,7 +12239,7 @@ msgid "{} is still syncing its library for the first time. Try again when it fin
 msgstr "{} ещё впервые синхронизирует свою библиотеку. Попробуйте ещё раз, когда синхронизация закончится."
 
 msgid "{} is using {}. Close it and refresh."
-msgstr ""
+msgstr "{} использует {}. Закройте эту программу и обновите список."
 
 msgid "{} item"
 msgid_plural "{} items"
