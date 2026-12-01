@@ -78,7 +78,7 @@ enum Outcome {
     Selected(OptionRow),
     Prepared(Profile),
     Applied,
-    Pictured(Status),
+    Pictured(Status, Option<UiError>),
 }
 pub struct Service {
     store: Store,
@@ -110,6 +110,7 @@ pub struct Service {
     inventory: Option<crate::device_sync::inventory::Inventory>,
     device_previous: Option<Status>,
     device_error: Option<UiError>,
+    picture_error: Option<UiError>,
     staged: Vec<device::Staged>,
 }
 impl Default for Service {
@@ -162,6 +163,7 @@ impl Service {
             inventory: None,
             device_previous: None,
             device_error: None,
+            picture_error: None,
             staged: Vec::new(),
         }
     }
@@ -913,9 +915,11 @@ impl Service {
                         self.status.phase = "idle".into();
                     }
                 }
-                Ok(Outcome::Pictured(previous)) => {
+                Ok(Outcome::Pictured(previous, error)) => {
                     self.status = previous;
                     self.status.busy = false;
+                    self.picture_error = error;
+                    catalog_changed = true;
                 }
                 Ok(Outcome::Applied) => {
                     self.status.completed = self.status.total;

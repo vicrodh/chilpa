@@ -131,11 +131,11 @@ pub(crate) fn with_decoded<R: std::io::BufRead + std::io::Seek, T>(
     use_picture: impl FnOnce(image::DynamicImage) -> T,
 ) -> Option<T> {
     let mut permit = DECODE_BUDGET.acquire();
-    decode_image(reader, limits, &mut permit, use_picture)
+    decode_image(reader, limits, &mut permit, false, use_picture)
 }
 
 fn decode_image<R: std::io::BufRead + std::io::Seek, T>(
-    mut reader: image::ImageReader<R>, mut limits: image::Limits, permit: &mut DecodePermit<'_>,
+    mut reader: image::ImageReader<R>, mut limits: image::Limits, permit: &mut DecodePermit<'_>, upright: bool,
     use_picture: impl FnOnce(image::DynamicImage) -> T,
 ) -> Option<T> {
     reader.limits(limits.clone());
@@ -144,15 +144,26 @@ fn decode_image<R: std::io::BufRead + std::io::Seek, T>(
     limits.reserve(bytes).ok()?;
     permit.reserve(bytes)?;
     decoder.set_limits(limits).ok()?;
-    let picture = image::DynamicImage::from_decoder(decoder).ok()?;
+    let orientation = if upright { decoder.orientation().ok() } else { None };
+    let mut picture = image::DynamicImage::from_decoder(decoder).ok()?;
+    if let Some(orientation) = orientation { picture.apply_orientation(orientation); }
     Some(use_picture(picture))
 }
 
 pub(crate) fn with_cover<T>(path: &Path, use_picture: impl FnOnce(image::DynamicImage) -> T) -> Option<T> {
-    with_cover_size(path, None, use_picture)
+    with_cover_inner(path, None, false, use_picture)
+}
+
+/// Like `with_cover`, with the file's EXIF orientation applied to the picture handed over.
+pub(crate) fn with_upright_cover<T>(path: &Path, use_picture: impl FnOnce(image::DynamicImage) -> T) -> Option<T> {
+    with_cover_inner(path, None, true, use_picture)
 }
 
 fn with_cover_size<T>(path: &Path, size: Option<u32>, use_picture: impl FnOnce(image::DynamicImage) -> T) -> Option<T> {
+    with_cover_inner(path, size, false, use_picture)
+}
+
+fn with_cover_inner<T>(path: &Path, size: Option<u32>, upright: bool, use_picture: impl FnOnce(image::DynamicImage) -> T) -> Option<T> {
     use std::io::{Read, Seek};
     let mut permit = DECODE_BUDGET.acquire();
     #[cfg(test)]
@@ -165,7 +176,7 @@ fn with_cover_size<T>(path: &Path, size: Option<u32>, use_picture: impl FnOnce(i
     limits.max_image_height = Some(8192);
     limits.max_alloc = Some(DECODE_BYTES);
     if reader.format() != Some(image::ImageFormat::Jpeg) || size.is_none() {
-        return decode_image(reader, limits, &mut permit, use_picture);
+        return decode_image(reader, limits, &mut permit, upright, use_picture);
     }
     let mut input = reader.into_inner();
     let mut encoded = Vec::new();
@@ -183,7 +194,7 @@ fn with_cover_size<T>(path: &Path, size: Option<u32>, use_picture: impl FnOnce(i
         drop(decoder);
         drop(encoded);
         input.rewind().ok()?;
-        return decode_image(image::ImageReader::with_format(input, image::ImageFormat::Jpeg), limits, &mut permit, use_picture);
+        return decode_image(image::ImageReader::with_format(input, image::ImageFormat::Jpeg), limits, &mut permit, upright, use_picture);
     };
     // Reserve the original raster, not the scaled output: decoder scratch is not free.
     permit.reserve(original_bytes)?;

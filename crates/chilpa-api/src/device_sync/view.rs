@@ -66,7 +66,7 @@ impl Service {
             "storage_notice":Some(self.storage_notice()).filter(|notice| !notice.is_empty() || self.selected_storage_matches())
                 .unwrap_or_else(crate::sandbox::removable_media_notice),
             "removable_notice":crate::sandbox::removable_media_notice(),
-            "device_kind":self.device_kind(),"device_picture":picture,"device_picture_version":picture_version,
+            "device_kind":self.device_kind(),"device_picture":picture,"device_picture_version":picture_version,"device_picture_error":self.picture_error(),
             "change_count":self.change_count(),"page_count":self.change_count().div_ceil(200).max(1)}).to_string()
     }
     pub fn status_json(&self) -> String {

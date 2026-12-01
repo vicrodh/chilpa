@@ -30,6 +30,7 @@ impl Service {
         self.staged.clear();
         self.inventory = None;
         self.device_error = None;
+        self.picture_error = None;
     }
     pub(super) fn staged_removals(&self) -> Vec<chilpa_sync::Removal> { self.staged.iter().map(|staged| staged.removal.clone()).collect() }
     pub(in crate::device_sync) fn device_kind(&self) -> &'static str {
@@ -167,16 +168,22 @@ impl Service {
         if profile.is_empty() { return Err(failure(chilpa_i18n::mark("Choose a saved device profile."), "")); }
         let source = crate::device_sync::catalog::local_path(source).map_err(|_| failure(chilpa_i18n::mark("Choose a picture file."), ""))?;
         let previous = self.status.clone();
+        self.picture_error = None;
         self.launch("picture", move |store, _, _| {
-            crate::device_sync::picture::save(&store, &profile, &source)?;
-            Ok(Outcome::Pictured(previous))
+            // A picture that cannot be used is not a sync failure: the status stays as it was.
+            let error = crate::device_sync::picture::save(&store, &profile, &source).err();
+            Ok(Outcome::Pictured(previous, error))
         })
     }
     pub fn clear_device_picture(&mut self) -> Result<(), UiError> {
+        self.idle()?;
+        if self.status.profile.is_empty() { return Err(failure(chilpa_i18n::mark("Choose a saved device profile."), "")); }
+        self.picture_error = None;
         crate::device_sync::picture::clear(&self.store, &self.status.profile)?;
         self.revision += 1;
         Ok(())
     }
+    pub(in crate::device_sync) fn picture_error(&self) -> Option<&UiError> { self.picture_error.as_ref() }
     pub(in crate::device_sync) fn device_picture(&self) -> (String, u64) {
         crate::device_sync::picture::url(&self.store, &self.status.profile)
     }
@@ -363,5 +370,41 @@ mod tests {
         let catalog: serde_json::Value = serde_json::from_str(&service.catalog_json("")).unwrap();
         let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
         assert_eq!([&catalog["profiles"][0]["kind"], &catalog["device_kind"], &device["kind"]], ["folder", "folder", "folder"]);
+    }
+
+    fn with_profile(directory: &Path) -> Service {
+        let mut service = Service::new(directory.join("absent-library"), directory.join("profiles"));
+        service.status.profile = "c".repeat(32);
+        service
+    }
+
+    #[test]
+    fn clearing_the_picture_waits_for_a_save_in_flight_and_needs_a_profile() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = with_profile(directory.path());
+        let (_sender, receiver) = sync_channel(1);
+        service.pending = Some(receiver);
+        let target = crate::device_sync::picture::path(&service.store, &service.status.profile).unwrap();
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::write(&target, b"kept").unwrap();
+        assert!(service.clear_device_picture().is_err());
+        assert!(target.exists(), "a clear during a save leaves the file for the save to replace");
+        service.pending = None;
+        service.status.profile.clear();
+        assert_eq!(service.clear_device_picture().unwrap_err().message, "Choose a saved device profile.");
+    }
+
+    #[test]
+    fn a_picture_that_cannot_be_used_is_not_a_sync_failure() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = with_profile(directory.path());
+        (service.status.phase, service.status.plan) = ("review".into(), "token".into());
+        let bad = directory.path().join("bad.png");
+        std::fs::write(&bad, b"not a picture").unwrap();
+        service.set_device_picture(bad.to_str().unwrap()).unwrap();
+        while service.idle().is_err() { std::thread::sleep(std::time::Duration::from_millis(10)); }
+        assert_eq!((service.status.phase.as_str(), service.status.plan.as_str(), service.status.busy), ("review", "token", false));
+        assert!(service.status.error.is_none());
+        assert!(service.picture_error().is_some());
     }
 }
