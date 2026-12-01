@@ -20,13 +20,39 @@ pub struct UiError {
     pub message: String,
     pub detail: String,
     pub recovery: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub release: Option<chilpa_devices::holder::Held>,
 }
 pub(crate) fn failure(message: &str, detail: impl std::fmt::Display) -> UiError {
     UiError {
         message: chilpa_i18n::t(message),
         detail: detail.to_string(),
         recovery: false,
+        release: None,
     }
+}
+/// The first holder worth naming: a program whose name is gone (it exited between scans) is skipped.
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos", target_os = "windows")), allow(dead_code))]
+pub(crate) fn discovery_holder(holders: Vec<chilpa_devices::holder::Holder>) -> Option<chilpa_devices::holder::Holder> {
+    use chilpa_devices::holder::Holder;
+    holders.into_iter().find(|holder| !matches!(holder, Holder::Program { name } if name.is_empty()))
+}
+/// A busy player whose holder is known: a desktop MTP service can be released, any other program is named.
+pub(crate) fn held(held: chilpa_devices::holder::Held, player: &str) -> UiError {
+    use chilpa_devices::holder::Holder;
+    let (message, detail) = match &held.holder {
+        Holder::Kde => (
+            chilpa_i18n::t_args("KDE's MTP service (used by Dolphin) is holding {}.", &[player]),
+            chilpa_i18n::t("Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."),
+        ),
+        Holder::Gnome => (
+            chilpa_i18n::t_args("GNOME's MTP service (used by Files) is holding {}.", &[player]),
+            chilpa_i18n::t("Releasing it unmounts the player in Files."),
+        ),
+        Holder::Program { name } => (chilpa_i18n::t_args("{} is using {}. Close it and refresh.", &[name, player]), String::new()),
+    };
+    let release = matches!(held.holder, Holder::Kde | Holder::Gnome).then_some(held);
+    UiError { message, detail, recovery: false, release }
 }
 impl From<chilpa_sync::Error> for UiError {
     fn from(error: chilpa_sync::Error) -> Self {
@@ -106,6 +132,29 @@ impl crate::Chilpa {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_kde_holder_names_kde_and_can_be_released() {
+        let held = chilpa_devices::holder::Held { holder: chilpa_devices::holder::Holder::Kde, node: "/dev/bus/usb/003/025".into() };
+        let error = super::held(held.clone(), "FiiO M21");
+        assert!(error.message.contains("FiiO M21"));
+        assert_eq!(error.release, Some(held));
+        let json = serde_json::to_value(&error).unwrap();
+        assert_eq!(json["release"]["holder"]["kind"], "kde");
+    }
+    #[test]
+    fn a_program_holder_is_named_but_not_released() {
+        let held = chilpa_devices::holder::Held { holder: chilpa_devices::holder::Holder::Program { name: "openmtp".into() }, node: "/dev/bus/usb/003/025".into() };
+        let error = super::held(held, "FiiO M21");
+        assert!(error.message.contains("openmtp"));
+        assert!(error.release.is_none());
+        assert!(serde_json::to_value(&error).unwrap().get("release").is_none());
+    }
+    #[test]
+    fn a_holder_without_a_name_is_skipped() {
+        use chilpa_devices::holder::Holder;
+        assert_eq!(super::discovery_holder(vec![Holder::Program { name: String::new() }]), None);
+        assert_eq!(super::discovery_holder(vec![Holder::Program { name: String::new() }, Holder::Kde]), Some(Holder::Kde));
+    }
     #[test]
     fn mixed_albums_export_only_local_tracks_and_report_omissions() {
         let directory = tempfile::tempdir().unwrap();

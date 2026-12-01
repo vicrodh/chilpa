@@ -1506,6 +1506,9 @@ msgstr "Chilpa はライブラリを読み取れませんでした。"
 msgid "Chilpa could not release the exclusive output. Stop playback and try the diagnosis again."
 msgstr "Chilpaは排他出力を解放できませんでした。再生を停止して、もう一度診断してください。"
 
+msgid "Chilpa could not release the player."
+msgstr ""
+
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "ChilpaはPipeWireのグラフを{} Hzに設定できませんでした。ここからは設定を読み取れますが変更はできず、サンドボックス内のプログラムに許されているのはそこまでです。グラフは{} Hzでしか動作しないため、このトラックはリサンプリングされます。そのレートをdefault.clock.allowed-ratesに追加するか、カード自体を選んでください"
 
@@ -3489,6 +3492,9 @@ msgstr "全幅、上"
 msgid "Fullscreen"
 msgstr "全画面表示"
 
+msgid "GNOME's MTP service (used by Files) is holding {}."
+msgstr ""
+
 msgid "GNU FM API key"
 msgstr "GNU FMのAPIキー"
 
@@ -4304,6 +4310,9 @@ msgstr "6月"
 
 msgid "June"
 msgstr "6月"
+
+msgid "KDE's MTP service (used by Dolphin) is holding {}."
+msgstr ""
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -6950,6 +6959,15 @@ msgstr "リリース種別"
 
 msgid "Releases"
 msgstr "リリース"
+
+msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
+msgstr ""
+
+msgid "Releasing it unmounts the player in Files."
+msgstr ""
+
+msgid "Releasing the player…"
+msgstr ""
 
 msgid "Reload"
 msgstr ""
@@ -12139,6 +12157,9 @@ msgstr "{}は利用できません。戻り次第、アルバムが開きます�
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{}はライブラリを初めて同期しています。終わってからもう一度お試しください。"
+
+msgid "{} is using {}. Close it and refresh."
+msgstr ""
 
 msgid "{} item"
 msgid_plural "{} items"

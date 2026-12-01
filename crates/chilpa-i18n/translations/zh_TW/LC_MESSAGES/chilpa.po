@@ -1514,6 +1514,9 @@ msgstr "Chilpa 無法讀取音樂庫。"
 msgid "Chilpa could not release the exclusive output. Stop playback and try the diagnosis again."
 msgstr "Chilpa 無法釋放獨佔輸出。請停止播放後再試一次診斷。"
 
+msgid "Chilpa could not release the player."
+msgstr ""
+
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr ""
 
@@ -3497,6 +3500,9 @@ msgstr "全寬，頂部"
 msgid "Fullscreen"
 msgstr "Fullscreen"
 
+msgid "GNOME's MTP service (used by Files) is holding {}."
+msgstr ""
+
 msgid "GNU FM API key"
 msgstr "GNU FM API 金鑰"
 
@@ -4312,6 +4318,9 @@ msgstr "6 月"
 
 msgid "June"
 msgstr "六月"
+
+msgid "KDE's MTP service (used by Dolphin) is holding {}."
+msgstr ""
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -6958,6 +6967,15 @@ msgstr "發行類型"
 
 msgid "Releases"
 msgstr "發行項目"
+
+msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
+msgstr ""
+
+msgid "Releasing it unmounts the player in Files."
+msgstr ""
+
+msgid "Releasing the player…"
+msgstr ""
 
 msgid "Reload"
 msgstr ""
@@ -12147,6 +12165,9 @@ msgstr "{} 無法使用。恢復後將開啟該紀錄。"
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"
+
+msgid "{} is using {}. Close it and refresh."
+msgstr ""
 
 msgid "{} item"
 msgid_plural "{} items"

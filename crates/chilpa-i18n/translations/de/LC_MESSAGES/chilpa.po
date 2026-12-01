@@ -1508,6 +1508,9 @@ msgstr "Chilpa konnte die Bibliothek nicht lesen."
 msgid "Chilpa could not release the exclusive output. Stop playback and try the diagnosis again."
 msgstr "Chilpa konnte die exklusive Ausgabe nicht freigeben. Stoppe die Wiedergabe und starte die Diagnose erneut."
 
+msgid "Chilpa could not release the player."
+msgstr ""
+
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa konnte den Graph von PipeWire nicht auf {} Hz stellen: Seine Einstellungen lassen sich von hier aus lesen, aber nicht ändern, und mehr ist einem Programm in einer Sandbox nicht erlaubt. Der Graph läuft nur mit {} Hz, daher würde dieser Titel per Resampling umgerechnet; füge seine Rate zu default.clock.allowed-rates hinzu oder wähle die Soundkarte selbst"
 
@@ -3491,6 +3494,9 @@ msgstr "Volle Breite, oben"
 msgid "Fullscreen"
 msgstr "Vollbild"
 
+msgid "GNOME's MTP service (used by Files) is holding {}."
+msgstr ""
+
 msgid "GNU FM API key"
 msgstr "GNU-FM-API-Schlüssel"
 
@@ -4309,6 +4315,9 @@ msgstr "Juni"
 
 msgid "June"
 msgstr "Juni"
+
+msgid "KDE's MTP service (used by Dolphin) is holding {}."
+msgstr ""
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -6955,6 +6964,15 @@ msgstr "Veröffentlichungsart"
 
 msgid "Releases"
 msgstr "Veröffentlichungen"
+
+msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
+msgstr ""
+
+msgid "Releasing it unmounts the player in Files."
+msgstr ""
+
+msgid "Releasing the player…"
+msgstr ""
 
 msgid "Reload"
 msgstr ""
@@ -12176,6 +12194,9 @@ msgstr "{} ist nicht verfügbar. Das Album öffnet sich, sobald es wieder da ist
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} synchronisiert seine Bibliothek noch zum ersten Mal. Versuche es noch einmal, wenn das fertig ist."
+
+msgid "{} is using {}. Close it and refresh."
+msgstr ""
 
 msgid "{} item"
 msgid_plural "{} items"

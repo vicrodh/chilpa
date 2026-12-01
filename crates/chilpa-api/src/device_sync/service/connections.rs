@@ -28,6 +28,13 @@ impl Service {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn releasing_without_a_held_player_does_nothing() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        assert!(service.release_player().is_ok());
+        assert!(!service.status.busy);
+    }
     use super::*;
     use crate::device_sync::{Profile, work::Destination};
     fn destination(id: &str, profile: &str) -> Destination {
@@ -111,7 +118,7 @@ mod tests {
         assert_eq!(service.revision(), revision, "unchanged connections do not rebuild catalogs");
         service.status.phase = "error".into();
         service.status.plan.clear();
-        service.status.error = Some(crate::device_sync::UiError { message:"Recovery required".into(), detail:String::new(), recovery:true });
+        service.status.error = Some(crate::device_sync::UiError { message:"Recovery required".into(), detail:String::new(), recovery:true, release:None });
         let previous = service.status.clone();
         let destinations = service.destinations.clone();
         finish(&mut service, super::super::Outcome::Connections(destinations, None, previous));
@@ -123,7 +130,7 @@ mod tests {
         let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
         service.status.destination = "mounted".into();
         service.status.phase = "error".into();
-        service.status.error = Some(crate::device_sync::UiError { message:"Recovery required".into(), detail:String::new(), recovery:true });
+        service.status.error = Some(crate::device_sync::UiError { message:"Recovery required".into(), detail:String::new(), recovery:true, release:None });
         let previous = service.status.clone();
         finish(&mut service, super::super::Outcome::Reopened(vec![], super::super::library::Labels::new(), vec![destination("mounted", "")], None, previous));
         assert_eq!(service.status.phase, "error");

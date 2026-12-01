@@ -263,22 +263,20 @@ impl Service {
     pub fn refresh(&mut self) -> Result<(), UiError> {
         self.idle()?;
         self.invalidate();
-        self.launch("discovering", |store, library, cancel| {
-            let catalog = store.read()?;
-            let options = if library.is_file() {
-                selection::options(&library)?
-            } else {
-                Vec::new()
-            };
-            let (destinations, error) = work::discover(&catalog, &cancel);
-            let labels = library::labels(&library, &catalog, &cancel)?;
-            Ok(Outcome::Refreshed(
-                catalog,
-                destinations,
-                options,
-                labels,
-                error,
-            ))
+        self.launch("discovering", |store, library, cancel| rediscover(&store, &library, &cancel))
+    }
+    /// I ask the desktop service that holds the player to let it go, wait for its USB node and look again.
+    pub fn release_player(&mut self) -> Result<(), UiError> {
+        let Some(held) = self.status.error.as_ref().and_then(|error| error.release.clone()) else { return Ok(()) };
+        self.idle()?;
+        self.invalidate();
+        self.launch("releasing", move |store, library, cancel| {
+            let started = std::time::Instant::now();
+            chilpa_devices::holder::release(&held.holder)
+                .map_err(|error| failure(chilpa_i18n::mark("Chilpa could not release the player."), error))?;
+            chilpa_devices::holder::wait_free(&held.node, std::time::Duration::from_secs(10), &cancel).map_err(UiError::from)?;
+            eprintln!("devices: {:?} let {} go in {} ms", held.holder, held.node.display(), started.elapsed().as_millis());
+            rediscover(&store, &library, &cancel)
         })
     }
     /// I refresh connection metadata only; Library rows and the current selection stay resident.
@@ -915,6 +913,14 @@ fn inside_library(library: &Path, target: &Path) -> bool {
         return true;
     };
     roots.iter().map(|root| real(&root.path)).any(|root| target.starts_with(&root) || root.starts_with(&target))
+}
+
+fn rediscover(store: &Store, library: &Path, cancel: &Cancellation) -> Result<Outcome, UiError> {
+    let catalog = store.read()?;
+    let options = if library.is_file() { selection::options(library)? } else { Vec::new() };
+    let (destinations, error) = work::discover(&catalog, cancel);
+    let labels = library::labels(library, &catalog, cancel)?;
+    Ok(Outcome::Refreshed(catalog, destinations, options, labels, error))
 }
 
 #[cfg(test)]
