@@ -151,6 +151,12 @@ pub fn read(transport: &mut dyn Transport, cancel: &Cancellation) -> Result<Opti
 }
 
 /// I write the next file, check its size, move the current one aside, publish, then drop the old.
+///
+/// Callers must have called `read` on this storage successfully first, and must abort on its error
+/// without calling `write`. A damaged registry, or one written by a newer Chilpa, is never
+/// overwritten (R10): I do not check this myself, because reading the registry again on every
+/// write would double the reads over MTP, and `settle` and the replacement below discard whatever
+/// `manifest.next`, `manifest.prev` and `manifest.json` hold.
 pub(crate) fn write(transport: &mut dyn Transport, registry: &Registry, cancel: &Cancellation) -> Result<()> {
     let bytes = encode(registry)?;
     // I never write what I could not read back.
@@ -166,6 +172,9 @@ pub(crate) fn write(transport: &mut dyn Transport, registry: &Registry, cancel: 
 }
 
 /// I finish or discard what an interrupted write left, so a new write starts from one file.
+///
+/// This removes `manifest.next` and `manifest.prev`, damaged or not: it is only safe after a
+/// successful `read`, which is why `write` documents that requirement.
 fn settle(transport: &mut dyn Transport) -> Result<()> {
     if !exists(transport, &current())? && exists(transport, &previous())? {
         let finished = if exists(transport, &next())? { next() } else { previous() };
@@ -253,6 +262,28 @@ mod tests {
             write(&mut storage, &later, &cancel).unwrap();
             assert_eq!(read(&mut storage, &cancel).unwrap(), Some(later));
             assert_eq!(storage.files.keys().filter(|key| key.contains("manifest")).count(), 1);
+        }
+    }
+
+    #[test]
+    fn a_damaged_or_newer_registry_stays_byte_identical_when_the_caller_reads_first() {
+        let cancel = Cancellation::default();
+        let whole = encode(&sample()).unwrap();
+        let newer = br#"{"version":2,"revision":7,"files":{}}"#.to_vec();
+        let damaged = b"{\"vers".to_vec();
+        // A newer current file, and no current with a damaged next beside a whole previous one.
+        let cases: [Vec<(&str, &[u8])>; 2] = [
+            vec![("manifest.json", &newer)],
+            vec![("manifest.next", &damaged), ("manifest.prev", &whole)],
+        ];
+        for files in cases {
+            let mut storage = Memory::new("Chilpa");
+            for (name, bytes) in &files { storage.put(&format!("Chilpa/.chilpa-sync/{name}"), bytes); }
+            let before = storage.files.clone();
+            // The read-then-write path of the callers: a failed read aborts before any write.
+            let outcome = read(&mut storage, &cancel).and_then(|_| write(&mut storage, &sample(), &cancel));
+            assert!(outcome.is_err());
+            assert_eq!(storage.files, before);
         }
     }
 
