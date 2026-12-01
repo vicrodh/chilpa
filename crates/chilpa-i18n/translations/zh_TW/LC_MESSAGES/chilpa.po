@@ -6962,6 +6962,9 @@ msgstr "版本資訊"
 msgid "Release notes are not available."
 msgstr "無可用的版本資訊。"
 
+msgid "Release the player"
+msgstr ""
+
 msgid "Release type"
 msgstr "發行類型"
 

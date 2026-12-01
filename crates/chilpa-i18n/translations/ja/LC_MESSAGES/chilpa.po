@@ -6954,6 +6954,9 @@ msgstr "リリースノート"
 msgid "Release notes are not available."
 msgstr "リリースノートはありません。"
 
+msgid "Release the player"
+msgstr ""
+
 msgid "Release type"
 msgstr "リリース種別"
 

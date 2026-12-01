@@ -6959,6 +6959,9 @@ msgstr "Notas de la versión"
 msgid "Release notes are not available."
 msgstr "Las notas de la versión no están disponibles."
 
+msgid "Release the player"
+msgstr ""
+
 msgid "Release type"
 msgstr "Tipo de lanzamiento"
 

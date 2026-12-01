@@ -9,6 +9,7 @@ Rectangle {
     property var error: null
     property bool busy: false
     property bool details: false
+    signal releaseAsked()
     implicitHeight: Math.min(DeviceLayout.noticeHeight, body.implicitHeight + Metrics.gap12 * 2) // derived: bounded notice and vertical inset
     color: Theme.color.surfacePanel
     radius: Metrics.radiusControl
@@ -37,6 +38,7 @@ Rectangle {
             Flow {
                 width: parent.width
                 spacing: Metrics.gap8
+                PillButton { objectName: "deviceReleasePlayer"; visible: !!notice.error?.release; kind: "primary"; text: I18n.tr("Release the player", I18n.rev); enabled: !notice.busy; onClicked: notice.releaseAsked() }
                 PillButton { visible: (notice.error?.detail || "") !== ""; kind: "ghost"; text: notice.details ? I18n.tr("Hide details", I18n.rev) : I18n.tr("Details", I18n.rev); onClicked: notice.details = !notice.details }
             }
             Flickable {

@@ -6964,6 +6964,9 @@ msgstr "Примечания к выпуску"
 msgid "Release notes are not available."
 msgstr "Примечания к выпуску недоступны."
 
+msgid "Release the player"
+msgstr ""
+
 msgid "Release type"
 msgstr "Тип релиза"
 

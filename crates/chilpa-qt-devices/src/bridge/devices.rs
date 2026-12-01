@@ -27,6 +27,8 @@ pub mod qobject {
         #[qinvokable]
         fn refresh(self: Pin<&mut DeviceSync>);
         #[qinvokable]
+        fn release_player(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
         fn connections_changed(self: Pin<&mut DeviceSync>);
         #[qinvokable]
         fn select_profile(self: Pin<&mut DeviceSync>, id: &QString);
@@ -204,6 +206,9 @@ impl qobject::DeviceSync {
     }
     pub fn refresh(self: Pin<&mut Self>) {
         self.run(Service::refresh);
+    }
+    pub fn release_player(self: Pin<&mut Self>) {
+        self.run(Service::release_player);
     }
     pub fn select_profile(self: Pin<&mut Self>, id: &QString) {
         self.run(|s| s.select_profile(&id.to_string()));
