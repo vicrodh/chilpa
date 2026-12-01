@@ -14,6 +14,8 @@ pub struct RecordedFile {
     pub title: String,
     pub artist: String,
     pub album: String,
+    /// This computer's private library key; never sent to a frontend.
+    pub key: String,
 }
 
 impl State {
@@ -62,6 +64,7 @@ impl State {
                 title: managed.title,
                 artist: managed.artist,
                 album: managed.album,
+                key: managed.key,
             });
         }
         Ok(files)

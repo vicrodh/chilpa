@@ -76,7 +76,7 @@ pub(crate) fn local_target_of(root: &Root, destination: &str) -> Option<PathBuf>
     local_target(root, destination, volume.as_ref())
 }
 
-fn transport(root: &Root, destination: &str, create: bool, cancel: &Cancellation) -> Result<Box<dyn Transport>, UiError> {
+pub(crate) fn transport(root: &Root, destination: &str, create: bool, cancel: &Cancellation) -> Result<Box<dyn Transport>, UiError> {
     cancel.check().map_err(UiError::from)?;
     if destination.starts_with("volume:") {
         let volume = chilpa_devices::volumes::Volume::resolve(destination).map_err(UiError::from)?;
@@ -108,6 +108,15 @@ fn transport(root: &Root, destination: &str, create: bool, cancel: &Cancellation
         let _ = (root, destination, create);
         Err(failure(chilpa_i18n::mark("USB host sync is available in the desktop application."), ""))
     }
+}
+
+/// The connected storage still carries this profile's marker.
+pub(crate) fn matching(device: &mut dyn Transport, profile: &Profile, cancel: &Cancellation) -> Result<(), UiError> {
+    let identity = chilpa_sync::inspect_target(device, cancel).map_err(UiError::from)?;
+    if identity.as_ref().map(|t| t.id.as_str()) != Some(profile.target_id.as_str()) {
+        return Err(failure(chilpa_i18n::mark("The selected storage changed or disconnected."), ""));
+    }
+    Ok(())
 }
 
 /// A sync folder on a card, opened with the card that holds it. A removal chosen in Device can

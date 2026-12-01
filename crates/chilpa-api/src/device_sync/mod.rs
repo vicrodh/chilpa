@@ -3,6 +3,9 @@ mod catalog;
 mod drafts;
 mod episodes;
 mod instance;
+// The Device view reads the inventory once it is wired to the service.
+#[allow(dead_code, unused_imports)]
+mod inventory;
 pub use episodes::Episode;
 mod selection;
 mod service;

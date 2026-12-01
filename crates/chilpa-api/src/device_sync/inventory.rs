@@ -1,0 +1,186 @@
+//! I list what the paired storage holds by origin, within the sync budgets, for the Device view.
+//! One snapshot lives while the view is open; nothing refreshes it while nobody asks.
+pub(crate) mod art;
+mod views;
+pub(crate) use views::Inventory;
+
+use super::{catalog::{Profile, Store}, UiError};
+use chilpa_sync::{AssetKind, Cancellation, Instance, RecordedFile, Registry, RelativePath, Walk};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Class { This, Other, Foreign }
+impl Class {
+    pub(crate) fn key(self) -> &'static str { match self { Self::This => "this", Self::Other => "other", Self::Foreign => "foreign" } }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind { Media, Playlist, Cover, Other }
+
+#[derive(Clone, Debug)]
+pub(crate) struct Item {
+    /// The path as the walk saw it: from the storage root when the whole storage was walked.
+    pub full: String,
+    /// The path a removal names, in its scope.
+    pub path: RelativePath,
+    pub storage: bool,
+    pub size: u64,
+    pub class: Class,
+    pub instance: String,
+    pub kind: Kind,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duplicate: bool,
+    /// This computer's private library key, for its covers; never sent to a frontend.
+    pub key: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Space { pub capacity: u64, pub available: u64, pub this: u64, pub other: u64, pub foreign: u64, pub complete: bool }
+
+pub(crate) struct Snapshot { pub items: Vec<Item>, pub space: Space, pub covers: BTreeMap<String, (&'static str, String)> }
+
+const AUDIO: &[&str] = &["flac", "mp3", "m4a", "aac", "alac", "ogg", "oga", "opus", "wav", "aif", "aiff", "dsf", "dff", "ape", "wv", "wma", "mka", "mpc", "tak"];
+const LISTS: &[&str] = &["m3u", "m3u8", "pls", "cue"];
+
+fn kind_of(name: &str) -> Kind {
+    let extension = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    if AUDIO.contains(&extension.as_str()) { Kind::Media }
+    else if LISTS.contains(&extension.as_str()) { Kind::Playlist }
+    else if art::picture(name) { Kind::Cover }
+    else { Kind::Other }
+}
+
+fn asset(kind: AssetKind) -> Kind {
+    match kind { AssetKind::Media => Kind::Media, AssetKind::Playlist => Kind::Playlist, AssetKind::Cover => Kind::Cover }
+}
+
+/// Registered files take their origin from their claims; Chilpa names without a row are another
+/// computer's that has not reviewed yet; files under another Chilpa root are that root's.
+pub(crate) fn classify(walk: &Walk, registry: Option<&Registry>, recorded: &[RecordedFile], me: &Instance) -> Vec<Item> {
+    let prefix = walk.prefix.as_ref().map(|prefix| format!("{prefix}/"));
+    let own = walk.prefix.as_ref().map(ToString::to_string).unwrap_or_default();
+    let others: Vec<String> = walk.roots.iter().filter(|root| **root != own).map(|root| format!("{root}/")).collect();
+    let local: BTreeMap<&str, &RecordedFile> = recorded.iter().map(|file| (file.path.as_str(), file)).collect();
+    let duplicates = registry.map(chilpa_sync::duplicate_paths).unwrap_or_default();
+    let (mut items, mut text) = (Vec::new(), 0usize);
+    for (full, size) in &walk.files {
+        let inside = match &prefix { Some(prefix) => full.as_str().strip_prefix(prefix.as_str()), None => Some(full.as_str()) };
+        let storage = inside.is_none();
+        let Ok(path) = RelativePath::new(inside.unwrap_or(full.as_str()).to_owned()) else { continue };
+        let parts: Vec<&str> = path.as_str().split('/').collect();
+        let folder = |back: usize| parts.len().checked_sub(back + 1).map_or(String::new(), |at| parts[at].to_owned());
+        let name = path.filename();
+        let mut item = Item { full: full.to_string(), path: path.clone(), storage, size: *size, class: Class::Foreign, instance: String::new(),
+            kind: kind_of(name), title: name.rsplit_once('.').map_or(name, |(stem, _)| stem).to_owned(), artist: folder(2), album: folder(1),
+            duplicate: false, key: None };
+        let area = path.as_str().starts_with("Music/") || path.as_str().starts_with("Playlists/");
+        let stored = if storage { None } else { registry.and_then(|registry| registry.files.get(&path)) };
+        match (storage, registry, stored) {
+            (false, Some(registry), Some(record)) => {
+                item.class = if record.claims.contains(&me.id) { Class::This } else { Class::Other };
+                if item.class == Class::Other {
+                    let owner = record.claims.iter().next().unwrap_or(&record.origin);
+                    item.instance = registry.instances.get(owner).cloned().unwrap_or_default();
+                }
+                item.kind = asset(record.kind);
+                if !record.title.is_empty() { item.title = record.title.clone(); }
+                (item.artist, item.album) = (record.artist.clone(), record.album.clone());
+                item.duplicate = duplicates.contains(&path);
+                item.key = local.get(path.as_str()).filter(|_| item.class == Class::This).map(|file| file.key.clone());
+            }
+            (false, None, _) if local.contains_key(path.as_str()) => {
+                let file = local[path.as_str()];
+                item.class = Class::This;
+                item.kind = asset(file.kind);
+                if !file.title.is_empty() { item.title = file.title.clone(); }
+                (item.artist, item.album, item.key) = (file.artist.clone(), file.album.clone(), Some(file.key.clone()));
+            }
+            (false, _, None) if area && chilpa_sync::chilpa_named(name) => item.class = Class::Other,
+            (true, _, _) if others.iter().any(|root| full.as_str().starts_with(root.as_str())) => item.class = Class::Other,
+            _ => (),
+        }
+        text = text.saturating_add(item.full.len() + item.title.len() + item.artist.len() + item.album.len());
+        if text > chilpa_sync::MAX_METADATA_BYTES { break; }
+        items.push(item);
+    }
+    items
+}
+
+/// Listed bytes for what Chilpa placed; the rest of the used space is not from Chilpa, which also
+/// counts files past a listing budget and the file system's own overhead.
+pub(crate) fn space(items: &[Item], capacity: u64, available: u64, complete: bool) -> Space {
+    let sum = |class: Class| items.iter().filter(|item| item.class == class).map(|item| item.size).fold(0u64, u64::saturating_add);
+    let (this, other) = (sum(Class::This), sum(Class::Other));
+    Space { capacity, available, this, other, foreign: capacity.saturating_sub(available).saturating_sub(this).saturating_sub(other), complete }
+}
+
+/// One read-only session: identity, registry, the whole storage and its space; then the library.
+pub(crate) fn read(store: &Store, library: &Path, profile: &Profile, destination: &str, cancel: &Cancellation) -> Result<Snapshot, UiError> {
+    let instance = super::instance::load(&store.directory)?;
+    let mut device = super::work::transport(&profile.root, destination, false, cancel)?;
+    super::work::matching(device.as_mut(), profile, cancel)?;
+    let registry = chilpa_sync::read_registry(device.as_mut(), cancel).map_err(UiError::from)?;
+    let recorded = chilpa_sync::State::recorded(&store.state_path(&profile.id)?, &profile.target_id, cancel).unwrap_or_default();
+    let walk = chilpa_sync::walk_storage(device.as_mut(), cancel).map_err(UiError::from)?;
+    let available = device.available_bytes().map_err(UiError::from)?;
+    let capacity = device.capacity_bytes().map_err(UiError::from)?.unwrap_or(available);
+    drop(device);
+    let items = classify(&walk, registry.as_ref(), &recorded, &instance);
+    let complete = walk.complete && items.len() == walk.files.len();
+    let covers = art::states(library, &items, cancel)?;
+    Ok(Snapshot { space: space(&items, capacity, available, complete), items, covers })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn path(text: &str) -> RelativePath { RelativePath::new(text).unwrap() }
+    fn me() -> Instance { Instance::new(&"a".repeat(32), "desk").unwrap() }
+
+    #[test]
+    fn files_are_classified_by_the_registry_their_names_and_their_place() {
+        let mut registry = Registry::default();
+        registry.instances.insert("b".repeat(32), "mini".into());
+        let record = |claims: &[&str]| chilpa_sync::Record { kind: AssetKind::Media, sha256: "c".repeat(64), size: 5, title: "Song".into(),
+            artist: "Artist".into(), album: "Album".into(), origin: "b".repeat(32), claims: claims.iter().map(|c| c.repeat(32)).collect(), added: 1 };
+        registry.files.insert(path("Music/Artist/Album/mine.flac"), record(&["a"]));
+        registry.files.insert(path("Music/Artist/Album/theirs.flac"), record(&["b"]));
+        let walk = Walk { files: BTreeMap::from([
+            (path("Chilpa/Music/Artist/Album/mine.flac"), 5), (path("Chilpa/Music/Artist/Album/theirs.flac"), 5),
+            (path("Chilpa/Music/X/Y/01 - t--m123456789abcdef.flac"), 7), (path("Chilpa/notes.txt"), 2),
+            (path("Podcasts/Show/ep.mp3"), 9), (path("Mac/Music/Z/W/01 - z--0123456789abcdef.flac"), 4)]),
+            roots: vec!["Chilpa".into(), "Mac".into()], prefix: Some(path("Chilpa")), complete: true, skipped: 0 };
+        let items = classify(&walk, Some(&registry), &[], &me());
+        let class = |full: &str| items.iter().find(|item| item.full == full).map(|item| (item.class, item.storage, item.instance.clone()));
+        assert_eq!(class("Chilpa/Music/Artist/Album/mine.flac"), Some((Class::This, false, String::new())));
+        assert_eq!(class("Chilpa/Music/Artist/Album/theirs.flac"), Some((Class::Other, false, "mini".into())));
+        assert_eq!(class("Chilpa/Music/X/Y/01 - t--m123456789abcdef.flac"), Some((Class::Other, false, String::new())));
+        assert_eq!(class("Chilpa/notes.txt"), Some((Class::Foreign, false, String::new())));
+        assert_eq!(class("Podcasts/Show/ep.mp3"), Some((Class::Foreign, true, String::new())));
+        assert_eq!(class("Mac/Music/Z/W/01 - z--0123456789abcdef.flac"), Some((Class::Other, true, String::new())));
+        let theirs = items.iter().find(|item| item.full.ends_with("theirs.flac")).unwrap();
+        assert_eq!((theirs.title.as_str(), theirs.path.as_str(), theirs.duplicate), ("Song", "Music/Artist/Album/theirs.flac", true));
+        let episode = items.iter().find(|item| item.full == "Podcasts/Show/ep.mp3").unwrap();
+        assert_eq!((episode.title.as_str(), episode.album.as_str(), episode.artist.as_str(), episode.kind), ("ep", "Show", "Podcasts", Kind::Media));
+    }
+
+    #[test]
+    fn before_the_first_review_this_computer_knows_its_files_from_its_history() {
+        let walk = Walk { files: BTreeMap::from([(path("Music/A/B/01 - a--1111111111111111-2222222222222222.flac"), 5)]), roots: vec![String::new()], prefix: None, complete: true, skipped: 0 };
+        let recorded = [chilpa_sync::RecordedFile { path: path("Music/A/B/01 - a--1111111111111111-2222222222222222.flac"), kind: AssetKind::Media,
+            size: 5, title: "a".into(), artist: "A".into(), album: "B".into(), key: "private".into() }];
+        let items = classify(&walk, None, &recorded, &me());
+        assert_eq!((items[0].class, items[0].key.as_deref()), (Class::This, Some("private")));
+    }
+
+    #[test]
+    fn bytes_per_origin_come_from_listed_sizes_and_the_rest_of_the_used_space_is_not_from_chilpa() {
+        let item = |class, size| Item { full: String::new(), path: path("x"), storage: false, size, class, instance: String::new(), kind: Kind::Media,
+            title: String::new(), artist: String::new(), album: String::new(), duplicate: false, key: None };
+        let measured = space(&[item(Class::This, 100), item(Class::Other, 50), item(Class::Foreign, 7)], 1000, 600, true);
+        assert_eq!((measured.this, measured.other, measured.foreign, measured.available, measured.capacity), (100, 50, 250, 600, 1000));
+        assert_eq!(space(&[], 10, 20, false).foreign, 0);
+    }
+}
