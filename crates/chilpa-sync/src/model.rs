@@ -38,7 +38,7 @@ pub(crate) const MAX_DIGEST_JSON_GROWTH: usize =
     br#"{"size":18446744073709551615,"sha256":""}"#.len() + 64 - b"null".len();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AssetKind { Media, Playlist }
+pub enum AssetKind { Media, Playlist, Cover }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

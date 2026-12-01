@@ -9,6 +9,7 @@ mod state;
 mod walk;
 mod source;
 mod recorded;
+mod registry;
 pub mod transport;
 
 pub use engine::{pair, recover, synchronize, synchronize_with_verification};
@@ -18,6 +19,7 @@ pub use plan::{prepare, prepare_review, prepare_review_with_progress, Action, Ac
 pub use engine::{inspect_target, parse_target_identity};
 pub use state::State;
 pub use recorded::RecordedFile;
+pub use registry::{read as read_registry, Instance, Record, Registry};
 pub use walk::{walk, walk_storage, Walk};
 
 pub type Result<T> = std::result::Result<T, Error>;
