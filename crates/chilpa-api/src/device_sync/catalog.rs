@@ -48,6 +48,15 @@ impl Pick {
             }
         }
     }
+    /// What the window draws for this selection when it has no cover.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Playlist { .. } => "playlist",
+            Self::Query { .. } => "query",
+            Self::Tracks { .. } => "tracks",
+            Self::Episode { .. } => "episode",
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

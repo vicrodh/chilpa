@@ -42,6 +42,7 @@ impl Episode {
             name: self.title.clone(),
             description: self.show.clone(),
             checked: true,
+            art: String::new(),
             pick: Pick::Episode {
                 id,
                 name: self.title.clone(),

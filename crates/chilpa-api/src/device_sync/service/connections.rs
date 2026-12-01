@@ -47,6 +47,41 @@ mod tests {
         service.poll();
     }
     #[test]
+    fn the_catalog_tells_each_storage_profile_and_selection_apart() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        let profile = Profile { id:"a".repeat(32), target_id:"b".repeat(32), name:"M21 microSD".into(), root:Root::Mtp { folder:"Chilpa".into() }, picks:vec![], remove_unselected:false, revision:0 };
+        service.catalog.profiles = vec![profile.clone()];
+        let mut player = destination("usb-1/2", &profile.id);
+        (player.name, player.storage, player.available, player.capacity) = ("FiiO M21".into(), "SanDisk microSD".into(), "57.0 GiB".into(), "238.5 GiB".into());
+        service.destinations = vec![player, destination("volume:reader", "")];
+        service.options = vec![crate::device_sync::OptionRow { id:"query:1".into(), name:"Jazz".into(), description:"genre:Jazz".into(), checked:true, art:String::new(),
+            pick:crate::device_sync::Pick::Query { id:"query:1".into(), name:"Jazz".into(), expression:"genre:Jazz".into() } }];
+        let document: serde_json::Value = serde_json::from_str(&service.catalog_page_json("", "all", 0)).unwrap();
+        let rows = &document["destinations"];
+        assert_eq!((rows[0]["player"].as_str(), rows[0]["storage"].as_str(), rows[0]["available"].as_str(), rows[0]["capacity"].as_str()),
+            (Some("FiiO M21"), Some("SanDisk microSD"), Some("57.0 GiB"), Some("238.5 GiB")));
+        assert_eq!(rows[0]["profile"], profile.id.as_str());
+        assert_eq!(rows[1]["profile"], "", "a storage without a profile names none");
+        assert_eq!(document["profiles"][0]["detail"], "FiiO M21 · SanDisk microSD");
+        assert_eq!(document["profiles"][0]["folder"], "Chilpa");
+        assert_eq!((document["options"][0]["kind"].as_str(), document["options"][0]["art"].as_str()), (Some("query"), Some("")));
+    }
+
+    #[test]
+    fn a_hand_chosen_folder_gives_its_profile_no_player_detail() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        let profile = Profile { id:"c".repeat(32), target_id:"d".repeat(32), name:"Card".into(), root:Root::Mounted { path:"/run/media/me/CARD/Chilpa".into() }, picks:vec![], remove_unselected:false, revision:0 };
+        service.catalog.profiles = vec![profile.clone()];
+        service.destinations = vec![destination("mounted", &profile.id)];
+        let document: serde_json::Value = serde_json::from_str(&service.catalog_page_json("", "all", 0)).unwrap();
+        assert_eq!(document["profiles"][0]["connected"], true);
+        assert_eq!(document["profiles"][0]["detail"], "");
+        assert_eq!(document["profiles"][0]["folder"], "/run/media/me/CARD/Chilpa");
+        assert_eq!(document["profiles"][0]["kind"], "folder");
+    }
+    #[test]
     fn mtp_reader_and_restart_keep_distinct_profiles_and_wait_for_the_matching_storage() {
         let directory = tempfile::tempdir().unwrap();
         let store = crate::device_sync::Store { directory:directory.path().join("profiles") };

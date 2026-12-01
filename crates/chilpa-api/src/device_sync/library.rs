@@ -13,7 +13,7 @@ use std::{
     path::Path,
 };
 
-pub(super) type Labels = HashMap<(String, String), (String, String)>;
+pub(super) type Labels = HashMap<(String, String), (String, String, String)>;
 
 pub(super) fn ids(library: &Library, pick: &Pick) -> Result<Vec<i64>, UiError> {
     let result = match pick {
@@ -134,6 +134,7 @@ pub(super) fn describe(tracks: &[ExportTrack]) -> (String, String) {
 
 pub(super) fn batch(tracks: Vec<ExportTrack>) -> OptionRow {
     let (name, description) = describe(&tracks);
+    let art = cover_url(&tracks);
     let keys: Vec<_> = tracks.into_iter().map(|t| t.key).collect();
     let digest = Sha256::digest(serde_json::to_vec(&keys).unwrap_or_default());
     let id = format!("tracks:{digest:x}");
@@ -147,8 +148,17 @@ pub(super) fn batch(tracks: Vec<ExportTrack>) -> OptionRow {
         name,
         description,
         checked: true,
+        art,
         pick,
     }
+}
+
+/// The first cover among the tracks, as a file URL the window loads.
+pub(super) fn cover_url(tracks: &[ExportTrack]) -> String {
+    tracks.iter().find_map(|track| track.artwork.as_deref())
+        .and_then(|path| url::Url::from_file_path(path).ok())
+        .map(String::from)
+        .unwrap_or_default()
 }
 
 /// I enrich legacy generic selections once per catalog load, without rewriting profiles.
@@ -182,8 +192,8 @@ pub(super) fn labels(
                             .export_track_ids(keys)
                             .and_then(|ids| library.export_tracks(&ids))
                         {
-                            labels
-                                .insert((profile.id.clone(), pick.id().into()), describe(&tracks));
+                            let (name, description) = describe(&tracks);
+                            labels.insert((profile.id.clone(), pick.id().into()), (name, description, cover_url(&tracks)));
                         }
                     }
                 }
@@ -196,4 +206,22 @@ pub(super) fn labels(
                 e,
             )
         })?
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn track(id: i64, album: &str, artwork: Option<&str>) -> ExportTrack {
+        ExportTrack { id, key: format!("key-{id}"), path: None, title: format!("Song {id}"), artist: "Artist".into(), album: album.into(),
+            number: id as u32, disc: 1, available: true, artwork: artwork.map(str::to_owned) }
+    }
+
+    #[test]
+    fn a_batch_wears_the_first_cover_among_its_tracks() {
+        let row = batch(vec![track(1, "Blue", None), track(2, "Blue", Some("/covers/blue.jpg")), track(3, "Blue", Some("/covers/other.jpg"))]);
+        assert_eq!(row.art, "file:///covers/blue.jpg");
+        assert_eq!(batch(vec![track(4, "Bare", None)]).art, "", "no cover leaves the card to its glyph");
+        assert_eq!(cover_url(&[]), "");
+    }
 }

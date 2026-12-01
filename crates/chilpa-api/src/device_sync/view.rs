@@ -3,6 +3,14 @@ use super::{Root, Service};
 use chilpa_i18n as i18n;
 use serde_json::{json, Value};
 
+/// A profile's folder as the window shows it: the folder's name on a player, its path on a card.
+fn root_text(root: &Root) -> String {
+    match root {
+        Root::Mtp { folder } => folder.clone(),
+        Root::Mounted { path } => path.display().to_string(),
+    }
+}
+
 impl Service {
     pub fn catalog_json(&self, query: &str) -> String {
         self.catalog_page_json(query, "all", 0)
@@ -28,26 +36,29 @@ impl Service {
         let selection_pages = options.len().div_ceil(200).max(1);
         let selection_page = page.min(selection_pages - 1);
         let selection_total = options.len();
-        let options: Vec<_> = options.into_iter().skip(selection_page * 200).take(200).collect();
+        let options: Vec<Value> = options.into_iter().skip(selection_page * 200).take(200)
+            .map(|row| { let mut value = json!(row); value["kind"] = json!(row.pick.kind()); value })
+            .collect();
         let profile = self.profile();
         let (picture, picture_version) = self.device_picture();
         let profiles: Vec<_> = self
             .profiles()
             .iter()
-            .map(|p| json!({"id":p.id,"name":p.name,"connected":self.destinations().iter().any(|d|d.profiles.contains(&p.id)),
-                "kind":super::service::device::device_kind(self.destinations().iter().find(|d| d.profiles.contains(&p.id)).map_or("", |d| d.id.as_str()), &p.root)}))
+            .map(|p| {
+                let destination = self.destinations().iter().find(|d| d.profiles.contains(&p.id));
+                let detail = destination.filter(|d| d.id != "mounted").map(|d| format!("{} · {}", d.name, d.storage)).unwrap_or_default();
+                let kind = super::service::device::device_kind(destination.map_or("", |d| d.id.as_str()), &p.root);
+                json!({"id":p.id,"name":p.name,"connected":destination.is_some(),"detail":detail,"folder":root_text(&p.root),"kind":kind})
+            })
             .collect();
         let destinations: Vec<_> = self.destinations().iter().map(|d| json!({
             "id":d.id,"name":format!("{} · {}",d.name,d.storage),
             "detail":if d.available.is_empty(){String::new()}else{i18n::t_args("{} available of {}", &[&d.available,&d.capacity])},"writable":d.writable,
-            "kind":super::service::device::destination_kind(&d.id)
+            "kind":super::service::device::destination_kind(&d.id),
+            "player":d.name,"storage":d.storage,"available":d.available,"capacity":d.capacity,
+            "profile":d.profiles.first().cloned().unwrap_or_default()
         })).collect();
-        let folder = profile
-            .map(|p| match &p.root {
-                Root::Mtp { folder } => folder.clone(),
-                Root::Mounted { path } => path.display().to_string(),
-            })
-            .unwrap_or_default();
+        let folder = profile.map(|p| root_text(&p.root)).unwrap_or_default();
         let selected = self.options().iter().filter(|row| row.checked).count();
         json!({"profile_names":self.profiles().iter().map(|p|&p.name).collect::<Vec<_>>(),
             "profile_values":self.profiles().iter().map(|p|&p.id).collect::<Vec<_>>(),

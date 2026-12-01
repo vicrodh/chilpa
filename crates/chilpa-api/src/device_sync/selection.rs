@@ -14,6 +14,8 @@ pub struct OptionRow {
     pub name: String,
     pub description: String,
     pub checked: bool,
+    /// The cover a card shows, as a file URL; empty when the selection has none.
+    pub art: String,
     #[serde(skip)]
     pub pick: Pick,
 }
@@ -48,6 +50,7 @@ pub fn options(library: &Path) -> Result<Vec<OptionRow>, UiError> {
                 &[&list.tracks.to_string()],
             ),
             checked: false,
+            art: String::new(),
             pick: Pick::Playlist {
                 id,
                 name: list.name,
@@ -65,6 +68,7 @@ pub fn options(library: &Path) -> Result<Vec<OptionRow>, UiError> {
             name: query.name.clone(),
             description: query.expression.clone(),
             checked: false,
+            art: String::new(),
             pick: Pick::Query {
                 id,
                 name: query.name,

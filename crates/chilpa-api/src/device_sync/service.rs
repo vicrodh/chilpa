@@ -660,17 +660,19 @@ impl Service {
                     name: pick.name().into(),
                     description: if let Pick::Episode { episode, .. } = &pick { episode.show.clone() } else { chilpa_i18n::t("Saved device selection") },
                     checked: true,
+                    art: String::new(),
                     pick,
                 });
             }
         }
         for row in &mut self.options {
-            if let Some((name, description)) = self
+            if let Some((name, description, art)) = self
                 .labels
                 .get(&(self.status.profile.clone(), row.id.clone()))
             {
                 row.name = name.clone();
                 row.description = description.clone();
+                row.art = art.clone();
             }
         }
         self.drafts.apply(&self.status.profile, &mut self.options, &mut self.status.remove_unselected);
