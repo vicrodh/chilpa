@@ -906,6 +906,9 @@ msgstr "Asignar a este dispositivo"
 msgid "Assumed fallback: {}"
 msgstr "Alternativa supuesta: {}"
 
+msgid "At least these figures; the listing was cut short"
+msgstr ""
+
 msgid "Attack"
 msgstr "Ataque"
 
@@ -1291,6 +1294,9 @@ msgstr "Cantata"
 
 msgid "Cap the boost so the loudest peak stays under full scale. Off lets quiet tracks reach the target even if their peaks clip."
 msgstr "Limita la subida para que el pico más alto quede por debajo de la escala completa. Apagado, las pistas bajas llegan al objetivo aunque sus picos saturen."
+
+msgid "Capacity unknown"
+msgstr ""
 
 msgid "Capriccio"
 msgstr "Capricho"

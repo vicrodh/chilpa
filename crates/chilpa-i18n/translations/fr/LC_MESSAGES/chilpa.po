@@ -906,6 +906,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "Solution de repli supposée : {}"
 
+msgid "At least these figures; the listing was cut short"
+msgstr ""
+
 msgid "Attack"
 msgstr ""
 
@@ -1291,6 +1294,9 @@ msgstr "Cantate"
 
 msgid "Cap the boost so the loudest peak stays under full scale. Off lets quiet tracks reach the target even if their peaks clip."
 msgstr "Limite l'amplification pour que le pic le plus fort reste sous la pleine échelle. Désactivé, les pistes faibles atteignent la cible même si leurs pics écrêtent."
+
+msgid "Capacity unknown"
+msgstr ""
 
 msgid "Capriccio"
 msgstr "Caprice"

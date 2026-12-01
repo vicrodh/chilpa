@@ -16,7 +16,22 @@ Column {
     property string addingText
     property string freeText
     property bool low: false
-    readonly property real total: Math.max(1, space.capacity || 0)
+    readonly property real total: space.capacity || 0
+    readonly property bool known: total > 0
+    readonly property string unknownText: I18n.tr("Capacity unknown", I18n.rev)
+    readonly property string partialText: I18n.tr("At least these figures; the listing was cut short", I18n.rev)
+    readonly property bool partial: space.complete === false
+    // Each segment gets its share, cut to the width the earlier ones left.
+    readonly property var widths: {
+        let left = bar.width // derived: the track width still unclaimed
+        const wanted = { "this": space["this"], adding: Math.min(adding, space.available || 0), other: space.other, foreign: space.foreign }
+        const out = ({})
+        for (const key of ["this", "adding", "other", "foreign"]) {
+            out[key] = Math.min(left, share(wanted[key]))
+            left -= out[key]
+        }
+        return out
+    }
     readonly property var labels: space.labels || ({})
     readonly property var parts: [
         { key: "this", text: [labels["this"], space.this_text].filter(Boolean).join(" "), shown: true },
@@ -24,7 +39,7 @@ Column {
         { key: "other", text: [labels.other, space.other_text].filter(Boolean).join(" "), shown: true },
         { key: "foreign", text: [labels.foreign, space.foreign_text].filter(Boolean).join(" "), shown: true }
     ]
-    function share(bytes) { return bar.width * Math.max(0, bytes || 0) / total }
+    function share(bytes) { return known ? bar.width * Math.max(0, bytes || 0) / total : 0 } // derived: the bytes' fraction of the capacity
     spacing: Metrics.gap8
 
     Rectangle {
@@ -34,14 +49,15 @@ Column {
         height: DeviceLayout.bar
         radius: Metrics.radiusArtSmall
         color: Theme.color.fillField
+        clip: true
         Accessible.role: Accessible.Indicator
-        Accessible.name: capacity.parts.filter(part => part.shown).map(part => part.text).concat([capacity.freeText]).join(", ")
+        Accessible.name: capacity.parts.filter(part => part.shown).map(part => part.text).concat([capacity.known ? "" : capacity.unknownText, capacity.partial ? capacity.partialText : "", capacity.freeText]).filter(Boolean).join(", ")
         Row {
             height: parent.height
-            Rectangle { objectName: "deviceCapacityThis"; width: capacity.share(capacity.space["this"]); height: parent.height; color: Theme.color.accent; topLeftRadius: bar.radius; bottomLeftRadius: bar.radius }
-            Rectangle { objectName: "deviceCapacityAdding"; width: capacity.share(Math.min(capacity.adding, capacity.space.available || 0)); height: parent.height; color: "transparent"; border.width: Metrics.hairline; border.color: Theme.color.accent }
-            Rectangle { objectName: "deviceCapacityOther"; width: capacity.share(capacity.space.other); height: parent.height; color: Theme.color.accent; opacity: DeviceLayout.tintOpacity }
-            Rectangle { objectName: "deviceCapacityForeign"; width: capacity.share(capacity.space.foreign); height: parent.height; color: Theme.color.textTertiary }
+            Rectangle { objectName: "deviceCapacityThis"; width: capacity.widths["this"]; height: parent.height; color: Theme.color.accent; topLeftRadius: bar.radius; bottomLeftRadius: bar.radius }
+            Rectangle { objectName: "deviceCapacityAdding"; width: capacity.widths.adding; height: parent.height; color: "transparent"; border.width: Metrics.hairline; border.color: Theme.color.accent }
+            Rectangle { objectName: "deviceCapacityOther"; width: capacity.widths.other; height: parent.height; color: Theme.color.accent; opacity: DeviceLayout.tintOpacity }
+            Rectangle { objectName: "deviceCapacityForeign"; width: capacity.widths.foreign; height: parent.height; color: Theme.color.textTertiary }
         }
     }
     Flow {
@@ -66,6 +82,8 @@ Column {
                 Text { text: modelData.text; textFormat: Text.PlainText; font.pointSize: Type.small; color: Theme.color.textSecondary }
             }
         }
+        Text { objectName: "deviceCapacityUnknown"; visible: !capacity.known; text: capacity.unknownText; textFormat: Text.PlainText; font.pointSize: Type.small; color: Theme.color.textSecondary }
+        Text { objectName: "deviceCapacityPartial"; visible: capacity.partial; text: capacity.partialText; textFormat: Text.PlainText; font.pointSize: Type.small; color: Theme.color.textSecondary }
         Row {
             objectName: "deviceCapacityFree"
             spacing: Metrics.gap6

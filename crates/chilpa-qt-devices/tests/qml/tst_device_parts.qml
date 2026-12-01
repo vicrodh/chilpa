@@ -103,4 +103,32 @@ TestCase {
         bar.adding = 5000
         fuzzyCompare(findChild(bar, "deviceCapacityAdding").width, 200, 0.5, "a sync never draws past the free space")
     }
+    function test_capacity_bar_with_unknown_capacity_draws_no_segment() {
+        const bar = make(capacityComponent, { space: { capacity: 0, "this": 900, other: 500, foreign: 700, available: 0, complete: true }, freeText: "" })
+        const track = findChild(bar, "deviceCapacityBar")
+        for (const name of ["This", "Adding", "Other", "Foreign"])
+            verify(findChild(bar, "deviceCapacity" + name).width <= track.width, name + " stays inside the track")
+        compare(findChild(bar, "deviceCapacityThis").width, 0)
+        compare(findChild(bar, "deviceCapacityForeign").width, 0)
+        verify(track.clip)
+        verify(findChild(bar, "deviceCapacityUnknown").visible)
+        verify(track.Accessible.name.indexOf(findChild(bar, "deviceCapacityUnknown").text) >= 0)
+    }
+    function test_capacity_bar_never_passes_its_track() {
+        const bar = make(capacityComponent, { space: { capacity: 1000, "this": 700, other: 600, foreign: 500, available: 100, complete: true }, adding: 80 })
+        const track = findChild(bar, "deviceCapacityBar")
+        let sum = 0
+        for (const name of ["This", "Adding", "Other", "Foreign"])
+            sum += findChild(bar, "deviceCapacity" + name).width
+        verify(sum <= track.width + 0.5, "the segments sum to " + sum + " of " + track.width)
+        verify(!findChild(bar, "deviceCapacityUnknown").visible)
+    }
+    function test_capacity_bar_says_when_the_figures_are_partial() {
+        const bar = make(capacityComponent, { space: { capacity: 1000, "this": 300, other: 200, foreign: 500, available: 0, complete: true } })
+        const note = findChild(bar, "deviceCapacityPartial")
+        verify(!note.visible)
+        bar.space = { capacity: 1000, "this": 300, other: 200, foreign: 500, available: 0, complete: false }
+        verify(note.visible)
+        verify(findChild(bar, "deviceCapacityBar").Accessible.name.indexOf(note.text) >= 0)
+    }
 }

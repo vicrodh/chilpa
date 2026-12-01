@@ -907,6 +907,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "Предполагаемый запасной вариант: {}"
 
+msgid "At least these figures; the listing was cut short"
+msgstr ""
+
 msgid "Attack"
 msgstr ""
 
@@ -1293,6 +1296,9 @@ msgstr "Кантата"
 
 msgid "Cap the boost so the loudest peak stays under full scale. Off lets quiet tracks reach the target even if their peaks clip."
 msgstr "Ограничивает усиление, чтобы самый громкий пик оставался ниже полной шкалы. Если выключено, тихие треки достигают целевой громкости, даже если их пики клиппируют."
+
+msgid "Capacity unknown"
+msgstr ""
 
 msgid "Capriccio"
 msgstr "Каприччио"

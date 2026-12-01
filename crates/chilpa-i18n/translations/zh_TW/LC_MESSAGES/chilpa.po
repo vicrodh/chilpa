@@ -913,6 +913,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "假設的備用方案：{}"
 
+msgid "At least these figures; the listing was cut short"
+msgstr ""
+
 msgid "Attack"
 msgstr ""
 
@@ -1297,6 +1300,9 @@ msgstr "清唱劇"
 
 msgid "Cap the boost so the loudest peak stays under full scale. Off lets quiet tracks reach the target even if their peaks clip."
 msgstr "限制提升幅度，使最大峰值保持在滿刻度以下。關閉時，安靜曲目即使峰值削波也能達到目標。"
+
+msgid "Capacity unknown"
+msgstr ""
 
 msgid "Capriccio"
 msgstr "隨想曲"
