@@ -171,6 +171,56 @@ TestCase {
         art.dim = true
         verify(art.opacity < 1)
     }
+    readonly property string clearPng: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+    function test_device_picture_is_drawn_as_it_is_by_a_plain_image() {
+        const art = make(artComponent, { kind: "player", editable: true, picture: clearPng })
+        const picture = findChild(art, "deviceArtPicture")
+        verify(picture.visible)
+        verify(picture.paintedWidth !== undefined, "a plain Image, not the cover tile")
+        compare(picture.fillMode, Image.PreserveAspectFit)
+        verify(picture.asynchronous)
+        verify(String(picture.source).indexOf("image://contained") < 0, "not flattened to RGB over a dominant-color field")
+        verify(picture.sourceSize.width > 0 && picture.sourceSize.width <= DeviceLayout.artWidth * 4)
+        tryCompare(picture, "status", Image.Ready)
+    }
+    function test_device_art_menu_opens_from_the_keyboard_and_the_button_shows_with_focus() {
+        const art = make(artComponent, { kind: "player", editable: true })
+        const button = findChild(art, "devicePictureButton")
+        const menu = findChild(art, "devicePictureMenu")
+        verify(art.activeFocusOnTab)
+        verify(!button.visible)
+        art.forceActiveFocus()
+        verify(art.activeFocus)
+        tryVerify(() => button.visible, 1000)
+        keyClick(Qt.Key_Menu)
+        tryVerify(() => menu.opened)
+        menu.close()
+        tryVerify(() => !menu.opened)
+        keyClick(Qt.Key_F10, Qt.ShiftModifier)
+        tryVerify(() => menu.opened)
+        menu.close()
+        const fixed = make(artComponent, { kind: "player" })
+        verify(!fixed.activeFocusOnTab, "a drawing nobody can change takes no focus")
+    }
+    function test_device_art_actions_have_accessible_names() {
+        const art = make(artComponent, { kind: "player", editable: true })
+        verify(art.Accessible.name !== "")
+        const button = findChild(art, "devicePictureButton")
+        compare(button.Accessible.name, "Change picture")
+        compare(button.Accessible.role, Accessible.Button)
+        const menu = findChild(art, "devicePictureMenu")
+        verify(!menu.opened)
+        art.openAtCenter()
+        tryVerify(() => menu.opened)
+    }
+    function test_device_art_menu_opens_on_press_and_hold() {
+        const art = make(artComponent, { kind: "player", editable: true })
+        const menu = findChild(art, "devicePictureMenu")
+        mousePress(art, art.width / 2, art.height / 2)
+        wait(900)
+        tryVerify(() => menu.opened)
+        mouseRelease(art, art.width / 2, art.height / 2)
+    }
     function test_album_tile_marks_a_missing_cover_checks_and_opens() {
         const tile = make(tileComponent, { tag: "Not from Chilpa", cover: "none", checkable: true, openable: true })
         compare(tile.implicitHeight, tile.width + DeviceLayout.tileText)

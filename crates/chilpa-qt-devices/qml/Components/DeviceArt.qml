@@ -6,8 +6,10 @@ import "../Theme"
 
 // The player, the memory card or the folder, drawn generic in the theme's
 // colors, or the picture the person chose for this profile. The picture
-// changes only from the context menu, which a small button over the drawing
-// also opens while the pointer is on it; there is no button otherwise.
+// changes only from the context menu (right click, press and hold, the Menu
+// key or Shift+F10), which a small button over the drawing also opens while
+// the pointer is on it or the art has the keyboard; there is no button
+// otherwise. The picture is drawn as it is, with its transparency.
 // `kind` is the facade's: "player", "card" or "folder".
 Item {
     id: art
@@ -24,12 +26,24 @@ Item {
         menu.y = top
         menu.open()
     }
+    // The menu at the middle of the art, for the keyboard and screen readers.
+    function openAtCenter() { openMenu(width / 2, height / 2) }
     implicitWidth: DeviceLayout.artWidth
     implicitHeight: DeviceLayout.artHeight
     width: implicitWidth
     height: implicitHeight
     opacity: dim ? Metrics.disabledOpacity : 1
+    activeFocusOnTab: editable
     Accessible.role: Accessible.Graphic
+    Accessible.focusable: editable
+    Accessible.onPressAction: art.openAtCenter()
+    Keys.onMenuPressed: art.openAtCenter()
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)) {
+            art.openAtCenter()
+            event.accepted = true
+        }
+    }
     Accessible.name: ({ player: I18n.tr("Player", I18n.rev), card: I18n.tr("Memory card", I18n.rev), folder: I18n.tr("Folder", I18n.rev) })[kind] || ""
 
     // A piece of a drawing, placed by fractions of the drawing's frame.
@@ -85,7 +99,10 @@ Item {
         }
         Repeater {
             model: 4 // derived: a card's four contacts
-            Part { required property int index; across: 0.167 + index * 0.119; down: 0.071; wide: 0.06; tall: 0.143; radius: Metrics.hairline; color: Theme.color.textTertiary }
+            Part {
+                required property int index
+                across: 0.167 + index * 0.119 // derived: the first contact's left edge plus 0.119 of the card's width per contact
+                down: 0.071; wide: 0.06; tall: 0.143; radius: Metrics.hairline; color: Theme.color.textTertiary }
         }
         Part { across: 0.19; down: 0.5; wide: 0.62; tall: 0.27; radius: Metrics.radiusArtSmall; color: Theme.color.accent }
     }
@@ -99,29 +116,45 @@ Item {
         Part { across: 0.036; down: 0.2; wide: 0.929; tall: 0.756; radius: Metrics.radiusArtSmall; color: Theme.color.surfacePanel; border.width: Metrics.cardRing; border.color: Theme.color.textSecondary }
         Part { across: 0.357; down: 0.444; wide: 0.286; tall: 0.289; radius: Metrics.radiusArtSmall; color: Theme.color.accent }
     }
-    ArtTile {
-        objectName: "deviceArtPicture"
-        visible: art.picture !== ""
+    // The frame the picture is drawn in: the whole art for a drawing, the
+    // square the picture takes when there is one.
+    Item {
+        id: frame
         anchors.centerIn: parent
         width: art.width
-        height: art.width
-        radius: Metrics.radiusCard
-        contain: true
+        height: art.picture !== "" ? art.width : art.height
+    }
+    Image {
+        objectName: "deviceArtPicture"
+        visible: art.picture !== ""
+        anchors.fill: frame
+        fillMode: Image.PreserveAspectFit
+        asynchronous: true
+        cache: false // the address carries the picture's version, and a new picture must show
+        sourceSize.width: DeviceLayout.artWidth * Screen.devicePixelRatio // derived: the art's own width in device pixels
+        sourceSize.height: DeviceLayout.artWidth * Screen.devicePixelRatio // derived: the frame is square
         source: art.picture
+        Accessible.ignored: true
     }
 
     HoverHandler { id: hover }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => art.openMenu(point.position.x, point.position.y) }
+    // no cursor: a long press is for touch, which has no pointer
+    TapHandler { acceptedButtons: Qt.LeftButton; onLongPressed: art.openAtCenter() }
+    FocusRing { control: art }
     IconButton {
         objectName: "devicePictureButton"
-        visible: art.editable && hover.hovered && !menu.opened
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        visible: art.editable && (hover.hovered || art.activeFocus) && !menu.opened
+        anchors.right: frame.right
+        anchors.bottom: frame.bottom
         anchors.margins: Metrics.gap6
         size: Metrics.button26
         tone: "overlay"
         glyph: Icons.photo
         tip: I18n.tr("Change picture", I18n.rev)
+        Accessible.role: Accessible.Button
+        Accessible.name: tip
+        Accessible.onPressAction: clicked()
         onClicked: art.openMenu(x, y + height)
     }
     Menu {
