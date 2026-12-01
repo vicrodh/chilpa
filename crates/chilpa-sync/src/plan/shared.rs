@@ -134,7 +134,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         }
         stamp.check(&source)?;
         let path = match (previous, digest.as_ref()) {
-            (Some((path, record)), _) if present.get(path) == Some(&record.size()) => path.clone(),
+            (Some((path, record)), _) if present.get(path) == Some(&record.size()) && !registry::non_keeper(&base, &keepers, path) => path.clone(),
             (_, Some(found)) if holders.contains_key(&found.sha256) => holders[&found.sha256].clone(),
             (_, Some(found)) if named.contains_key(&(found.sha256[..16].to_owned(), found.size)) => {
                 let path = named[&(found.sha256[..16].to_owned(), found.size)].clone();
@@ -219,26 +219,35 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let mut retiring = Vec::new();
     for (path, stored) in &base.files {
         if !stored.claims.contains(me) || desired.contains_key(path) { continue; }
-        if stored.kind == AssetKind::Media && !request.remove_unselected {
+        let duplicate = registry::non_keeper(&base, &keepers, path);
+        if stored.kind == AssetKind::Media && !request.remove_unselected && !duplicate {
             if let Some(folder) = path.parent() { stays.insert(folder); }
             continue;
         }
-        retiring.push((path, stored));
+        retiring.push((path, stored, duplicate));
     }
     // Playlists leave before the music they name, so an interruption never strands one.
-    retiring.sort_by_key(|(path, stored)| (rank(stored.kind), (*path).clone()));
-    for (path, stored) in retiring {
+    retiring.sort_by_key(|(path, stored, _)| (rank(stored.kind), (*path).clone()));
+    for (path, stored, duplicate) in retiring {
         if stored.kind == AssetKind::Cover && path.parent().is_some_and(|folder| stays.contains(&folder)) { continue; }
         let entry = next.files.get_mut(path).ok_or_else(|| conflict(format!("{path} left the registry during review")))?;
         entry.claims.remove(me);
         if entry.claims.is_empty() {
             next.files.remove(path);
             draft.remove(path, Some(stored), stored.size, Fingerprint { size:stored.size, sha256:stored.sha256.clone() },
-                Origin::This, Reason::Unselected, Approval::Managed, false);
+                Origin::This, if duplicate { Reason::Duplicate } else { Reason::Unselected }, Approval::Managed, false);
         } else {
             released += 1;
             if known.contains_key(path) { forget.push(path.clone()); }
         }
+    }
+    // Copies of content stored twice that nobody claims leave with the cleanup.
+    for (path, stored) in &base.files {
+        if !stored.claims.is_empty() || desired.contains_key(path) || !registry::non_keeper(&base, &keepers, path) { continue; }
+        next.files.remove(path);
+        let origin = if stored.origin == me { Origin::This } else { Origin::Other(stored.origin.clone()) };
+        draft.remove(path, Some(stored), stored.size, Fingerprint { size:stored.size, sha256:stored.sha256.clone() },
+            origin, Reason::Duplicate, Approval::Managed, false);
     }
     for path in known.keys() { if !base.files.contains_key(path) && !desired.contains_key(path) { forget.push(path.clone()); } }
     if draft.operations.len() > MAX_ASSETS { return Err(invalid("too many sync changes in one batch")); }

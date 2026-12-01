@@ -133,3 +133,43 @@ fn music_a_legacy_sync_copied_keeps_its_names_and_is_not_copied_again() {
     desk.sync(card.path(), &plan, ALL).unwrap();
     assert_eq!(music(card.path()), before, "nothing on the card is renamed");
 }
+
+#[test]
+fn copies_of_the_same_content_converge_on_the_oldest_claimed_one() {
+    let card = tempfile::tempdir().unwrap();
+    let mut desk = Computer::new(card.path(), 'a', "desk");
+    let mut mini = Computer::new(card.path(), 'b', "mini");
+    let cancel = Cancellation::default();
+    // Both computers synced with the old naming, each its own copy and its own playlist.
+    let legacy = |computer: &mut Computer| {
+        let input = computer.input("one", b"shared audio");
+        let list = Playlist { id: format!("{}-list", computer.instance.name), name: format!("{} list", computer.instance.name), tracks: vec![input.id.clone()] };
+        let plan = prepare(&computer.state, &mut Mounted::open(card.path()).unwrap(), &[input.clone()], &[list.clone()], false, &cancel).unwrap();
+        synchronize(&mut computer.state, &mut Mounted::open(card.path()).unwrap(), &plan, plan.id(), false, &cancel, &mut |_| ()).unwrap();
+        (input, list)
+    };
+    let (desk_input, desk_list) = legacy(&mut desk);
+    let (mini_input, mini_list) = legacy(&mut mini);
+    assert_eq!(music(card.path()).len(), 2);
+    let plan = desk.plan(card.path(), &[desk_input.clone()], &[desk_list.clone()], &[], false);
+    assert!(plan.actions().is_empty(), "the other computer's copy is not registered yet");
+    desk.sync(card.path(), &plan, ALL).unwrap();
+    // The second registration happens a later second, so its copy is the younger one.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let plan = mini.plan(card.path(), &[mini_input], &[mini_list], &[], false);
+    assert_eq!(plan.removals(), Removals { managed: 1, other: 0, foreign: 0 });
+    assert!(plan.actions().iter().any(|action| matches!(action, Action::Remove { info, .. } if info.reason == Reason::Duplicate)));
+    assert!(plan.actions().iter().any(|action| matches!(action, Action::Copy { replaces: true, info, .. } if info.kind == AssetKind::Playlist)),
+        "its playlist moves to the kept copy in the same plan");
+    mini.sync(card.path(), &plan, ALL).unwrap();
+    let left = music(card.path());
+    assert_eq!(left.len(), 1);
+    let list = std::fs::read_dir(card.path().join("Playlists")).unwrap().flatten().map(|entry| entry.path())
+        .find(|path| path.to_string_lossy().contains("mini list")).unwrap();
+    let text = std::fs::read_to_string(list).unwrap();
+    for line in text.lines().filter(|line| !line.starts_with('#')) {
+        assert_eq!(card.path().join("Playlists").join(line).canonicalize().unwrap(), left[0].canonicalize().unwrap());
+    }
+    let plan = desk.plan(card.path(), &[desk_input], &[desk_list], &[], false);
+    assert!(plan.actions().is_empty(), "the kept copy was the first computer's");
+}
