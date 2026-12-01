@@ -9628,6 +9628,9 @@ msgstr "此儲存空間與已儲存的設定檔不符。請選擇其原始記憶
 msgid "This storage is read-only."
 msgstr "此儲存空間為唯讀。"
 
+msgid "This sync"
+msgstr ""
+
 msgid "This takes a few seconds."
 msgstr "這需要幾秒鐘的時間。"
 

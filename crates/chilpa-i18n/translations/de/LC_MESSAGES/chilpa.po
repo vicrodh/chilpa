@@ -9636,6 +9636,9 @@ msgstr ""
 msgid "This storage is read-only."
 msgstr ""
 
+msgid "This sync"
+msgstr ""
+
 msgid "This takes a few seconds."
 msgstr "Das dauert ein paar Sekunden."
 

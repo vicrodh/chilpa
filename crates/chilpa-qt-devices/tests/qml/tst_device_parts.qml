@@ -17,6 +17,9 @@ TestCase {
     Component { id: spyComponent; SignalSpy {} }
     Component { id: tabsComponent; SubTabs { options: [{ value: "albums", text: "Albums" }, { value: "songs", text: "Songs" }, { value: "folders", text: "Folders" }]; current: "albums" } }
     Component { id: tagComponent; OriginTag {} }
+    Component { id: capacityComponent; CapacityBar { width: 500 } }
+    readonly property var space: ({ capacity: 1000, available: 400, "this": 300, other: 200, foreign: 100, complete: true, capacity_text: "1000 B", available_text: "400 B",
+        this_text: "300 B", other_text: "200 B", foreign_text: "100 B", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
     function init() {
         ThemeModel.palette = {"surface.window":"#1b1e20","surface.panel":"#232629","text.primary":"#fcfcfc","text.secondary":"#a1a9b1","text.tertiary":"#6e767e","stroke.hairline":"#34373a","fill.field":"#2b2e30","state.selected":"#34373a","state.stripe":"#212426","row.selected":"#3d2225","accent":"#d8323a","text.onAccent":"#ffffff","status.negative":"#e5606d","status.positive":"#27ae60","overlay.button":"#202020","overlay.ink":"#f0f0f0"}
         ThemeModel.rev++
@@ -62,5 +65,23 @@ TestCase {
         tag.tag = "Not from Chilpa"
         verify(tag.visible)
         compare(tag.font.capitalization, Font.AllUppercase)
+    }
+    function test_capacity_bar_draws_each_origin_and_what_a_sync_adds() {
+        const bar = make(capacityComponent, { space: test.space, freeText: "400 B free" })
+        fuzzyCompare(findChild(bar, "deviceCapacityThis").width, 150, 0.5)
+        fuzzyCompare(findChild(bar, "deviceCapacityOther").width, 100, 0.5)
+        fuzzyCompare(findChild(bar, "deviceCapacityForeign").width, 50, 0.5)
+        compare(findChild(bar, "deviceCapacityAdding").width, 0)
+        verify(findChild(bar, "deviceCapacityFreeMark").visible)
+        verify(!findChild(bar, "deviceCapacityLow").visible)
+        verify(findChild(bar, "deviceCapacityBar").Accessible.name.indexOf("400 B free") >= 0)
+        bar.adding = 100
+        bar.addingText = "+ 100 B"
+        bar.low = true
+        fuzzyCompare(findChild(bar, "deviceCapacityAdding").width, 50, 0.5)
+        verify(findChild(bar, "deviceCapacityLow").visible)
+        verify(!findChild(bar, "deviceCapacityFreeMark").visible)
+        bar.adding = 5000
+        fuzzyCompare(findChild(bar, "deviceCapacityAdding").width, 200, 0.5, "a sync never draws past the free space")
     }
 }

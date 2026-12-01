@@ -8,6 +8,7 @@ import "../Theme"
 Item {
     id: gallery
     implicitHeight: samples.implicitHeight
+    readonly property var space: ({ capacity: 256060514304, available: 61203283968, "this": 40265318400, other: 8053063680, foreign: 146538848256, complete: true, capacity_text: "238.5 GiB", available_text: "57.0 GiB", this_text: "37.5 GiB", other_text: "7.5 GiB", foreign_text: "136.5 GiB", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
     readonly property var document: ({has_profiles: true, profile_names: ["Player SD", "Reader card"], profile_values: ["demo", "offline"], profile_enabled:[true,false], profiles:[{id:"demo",name:"Player SD",connected:true},{id:"offline",name:"Reader card",connected:false}], destination_names: ["Player · Memory card"], destination_values: ["storage"], destination_details: ["40 GiB available"], destination_enabled: [true], selected: "2 selections", can_review: true, change_count: 3, page_count: 2})
     readonly property var review: ({phase: "review", label: "Ready to sync", profile: "demo", destination: "storage", plan: "demo-plan", summary: "2 to copy · 0 to update · 1 to remove · 20 unchanged", required: "80 MiB", copies:2, removals: 1})
     DeviceProfiles { id: profiles; rows: gallery.document.profiles; onForgetAsked: id => rows = rows.filter(row => row.id !== id) }
@@ -19,6 +20,8 @@ Item {
         SubTabs { options: [{value:"albums",text:"Albums"},{value:"songs",text:"Songs"},{value:"folders",text:"Folders"}]; current: "albums" }
         SubTabs { small: true; options: [{value:"all",text:"All"},{value:"foreign",text:"Not from Chilpa"}]; current: "all" }
         OriginTag { tag: "From other Chilpa instance" }
+        CapacityBar { width: Math.min(parent.width, DeviceLayout.capacityWidth); space: gallery.space; freeText: "57.0 GiB free" }
+        CapacityBar { width: Math.min(parent.width, DeviceLayout.capacityWidth); space: gallery.space; adding: 3000000000; addingText: "+ 2.8 GiB"; freeText: "54.2 GiB free after sync"; low: true }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; rows: [{id:"one",name:"Evening music",description:"12 tracks",checked:true},{id:"two",name:"A saved query",description:"genre:Jazz year:1960..1969",checked:false}] }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; busy: true }
         DeviceSelection { width: parent.width; height: DeviceLayout.galleryHeight; kind:"queries"; page:1; pages:3; rows:[{id:"query-one",name:"A saved query",description:"genre:Jazz",checked:true}] }
