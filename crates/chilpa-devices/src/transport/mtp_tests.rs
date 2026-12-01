@@ -205,3 +205,11 @@ fn a_player_finds_its_usb_node_by_vendor_product_and_serial() {
     assert_eq!(node_for(&nodes[..3], 0x1234, 0x0001, None), Some((1, 4)));
     assert_eq!(node_for(&nodes, 0x9999, 0x0001, None), None);
 }
+
+#[test]
+fn the_label_prefers_the_product_then_the_manufacturer() {
+    assert_eq!(label_for(Some("M21"), Some("FiiO")), "M21");
+    assert_eq!(label_for(Some("  "), Some("FiiO")), "FiiO");
+    assert_eq!(label_for(None, Some("FiiO")), "FiiO");
+    assert_eq!(label_for(None, None), "MTP player");
+}

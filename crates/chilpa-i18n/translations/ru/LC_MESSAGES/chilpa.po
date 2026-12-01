@@ -8926,6 +8926,9 @@ msgstr ""
 msgid "The player is not responding. Reconnect it and try again."
 msgstr ""
 
+msgid "The player is still held by another program. Close it and refresh."
+msgstr ""
+
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr "Плейлист изменился на {}; теперь он показывает то, что есть на сервере. Попробуйте ещё раз."
 

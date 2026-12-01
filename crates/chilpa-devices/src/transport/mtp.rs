@@ -23,7 +23,7 @@ struct ReviewListings {
 struct FolderRef { handle:ObjectHandle, parent:ObjectHandle, reported_parent:ObjectHandle, storage:StorageId }
 
 #[derive(Clone, Debug)]
-pub struct Device { pub location: u64, pub name: String, pub serial: Option<String>, pub node: Option<PathBuf> }
+pub struct Device { pub location: u64, pub name: String, pub label: String, pub serial: Option<String>, pub node: Option<PathBuf> }
 #[derive(Clone, Debug)]
 pub struct Volume { pub id: u64, pub name: String, pub capacity: u64, pub available: u64, pub writable: bool }
 pub struct Description { pub name:String,pub volumes:Vec<Volume> }
@@ -75,9 +75,14 @@ pub fn devices() -> Result<Vec<Device>> {
     let nodes = usb_nodes();
     Ok(listed.into_iter().map(|d| Device {
         location: d.location_id, name: d.display(),
+        label: label_for(d.product.as_deref(), d.manufacturer.as_deref()),
         node: node_path(node_for(&nodes, d.vendor_id, d.product_id, d.serial_number.as_deref())),
         serial: d.serial_number,
     }).collect())
+}
+/// A name safe to show and log: the product, else the manufacturer, never the serial or the location.
+pub fn label_for(product: Option<&str>, manufacturer: Option<&str>) -> String {
+    [product, manufacturer].into_iter().flatten().map(str::trim).find(|name| !name.is_empty()).unwrap_or("MTP player").to_owned()
 }
 #[cfg(target_os = "linux")]
 fn node_path(found: Option<(u8, u8)>) -> Option<PathBuf> { found.map(|(bus, address)| chilpa_dirs::usb_device_node(bus, address)) }

@@ -8915,6 +8915,9 @@ msgstr "El reproductor está ocupado. Cierra la otra aplicación de transferenci
 msgid "The player is not responding. Reconnect it and try again."
 msgstr "El reproductor no responde. Vuelve a conectarlo e inténtalo de nuevo."
 
+msgid "The player is still held by another program. Close it and refresh."
+msgstr ""
+
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr "La playlist cambió en {}; ahora muestra lo que tiene el servidor. Vuelve a intentarlo."
 

@@ -8915,6 +8915,9 @@ msgstr "The player is busy. Close the other file transfer application and try ag
 msgid "The player is not responding. Reconnect it and try again."
 msgstr "The player is not responding. Reconnect it and try again."
 
+msgid "The player is still held by another program. Close it and refresh."
+msgstr ""
+
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr ""
 

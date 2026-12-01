@@ -8912,6 +8912,9 @@ msgstr "播放器忙碌中。請關閉其他檔案傳輸應用程式後再試一
 msgid "The player is not responding. Reconnect it and try again."
 msgstr "播放器沒有回應。請重新連線後再試一次。"
 
+msgid "The player is still held by another program. Close it and refresh."
+msgstr ""
+
 msgid "The playlist changed on {}; it now shows what the server has. Try again."
 msgstr "播放清單已於 {} 發生變更；現在顯示的是伺服器上的內容。請重試。"
 
