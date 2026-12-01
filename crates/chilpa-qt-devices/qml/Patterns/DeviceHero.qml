@@ -24,15 +24,17 @@ Item {
     readonly property bool connected: document.can_review === true && !held
     readonly property bool reviewed: (status.plan || "") !== ""
     readonly property bool mountedFolder: status.destination === "mounted"
-    readonly property string name: connected && destination && destination.id !== "mounted" ? destination.player || "" : profile.name || ""
+    // Never blank and never a board id: the player's name, else the profile's,
+    // else the plain word.
+    readonly property string name: (connected && destination && destination.id !== "mounted" ? destination.player || "" : "") || profile.name || I18n.tr("Player", I18n.rev)
     // A folder is "on this computer" only when it is the one picked by hand;
     // one on a detected card says so.
     readonly property string folderKind: mountedFolder ? I18n.tr("Folder on this computer", I18n.rev) : destination ? I18n.tr("Folder on a memory card", I18n.rev) : I18n.tr("Folder", I18n.rev)
     readonly property string reach: device.kind === "player" ? I18n.tr("Player over USB", I18n.rev) : device.kind === "card" ? I18n.tr("Memory card", I18n.rev) : device.kind === "folder" ? folderKind : ""
     readonly property string connection: [reach, held ? I18n.tr("Held by another program", I18n.rev) : connected ? I18n.tr("Connected", I18n.rev) : I18n.tr("Not connected", I18n.rev)].filter(Boolean).join(" · ")
     readonly property string storage: connected && destination ? [destination.storage, destination.capacity].filter(Boolean).join(" · ") : I18n.tr("Not readable yet", I18n.rev)
-    readonly property var facts: [I18n.tr("Profile", I18n.rev), profile.name || "", I18n.tr("Storage", I18n.rev), storage,
-        I18n.tr("Folder", I18n.rev), document.profile_folder || "", I18n.tr("Connection", I18n.rev), connection]
+    readonly property var facts: [[I18n.tr("Profile", I18n.rev), profile.name || ""], [I18n.tr("Storage", I18n.rev), storage],
+        [I18n.tr("Folder", I18n.rev), document.profile_folder || ""], [I18n.tr("Connection", I18n.rev), connection]].filter(pair => pair[1] !== "").reduce((all, pair) => all.concat(pair), [])
     implicitHeight: Math.max(drawing.height, column.implicitHeight)
 
     DeviceArt {
@@ -40,7 +42,7 @@ Item {
         objectName: "deviceHeroArt"
         width: hero.narrow ? DeviceLayout.artCompactWidth : DeviceLayout.artWidth
         height: hero.narrow ? DeviceLayout.artCompactHeight : DeviceLayout.artHeight
-        kind: hero.device.kind || "player"
+        kind: hero.device.kind || hero.profile.kind || "player"
         picture: hero.document.device_picture ? hero.document.device_picture + "?v=" + (hero.document.device_picture_version || 0) : ""
         dim: !hero.connected
         editable: (hero.status.profile || "") !== ""
@@ -87,7 +89,7 @@ Item {
                 Text {
                     required property var modelData
                     required property int index
-                    width: index % 2 === 1 ? Math.min(implicitWidth, Math.max(0, column.width - Metrics.button40 * 2)) : implicitWidth // derived: room left beside the key column
+                    width: index % 2 === 1 ? Math.min(implicitWidth, Math.max(0, column.width - x)) : implicitWidth // derived: the room left of the key column and its spacing
                     text: modelData
                     textFormat: Text.PlainText
                     elide: Text.ElideMiddle
@@ -103,7 +105,7 @@ Item {
             space: hero.device.space || ({})
             adding: hero.reviewed ? Math.max(0, (hero.status.copy_bytes || 0) - (hero.status.removal_bytes || 0)) : 0
             addingText: hero.reviewed ? "+ " + (hero.status.copy_bytes_text || "") : ""
-            freeText: hero.reviewed ? hero.status.available_after_text || "" : I18n.trArgs("{} free", [hero.device.space ? hero.device.space.available_text || "" : ""], I18n.rev)
+            freeText: hero.reviewed ? hero.status.available_after_text || "" : hero.device.space && hero.device.space.available_text ? I18n.trArgs("{} free", [hero.device.space.available_text], I18n.rev) : ""
             low: hero.reviewed && (hero.status.available_after || 0) === 0 && (hero.status.copy_bytes || 0) > 0
         }
     }

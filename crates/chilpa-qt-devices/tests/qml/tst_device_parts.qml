@@ -507,12 +507,23 @@ TestCase {
     }
     function test_hero_survives_empty_and_extreme_values() {
         const hero = make(heroComponent, { width: 300, narrow: true })
-        compare(findChild(hero, "deviceHeroName").text, "")
+        compare(findChild(hero, "deviceHeroName").text, "Player", "an unknown player is never blank")
+        verify(!texts(findChild(hero, "deviceHeroFacts")).includes(""), "no fact with an empty value")
+        verify(!texts(findChild(hero, "deviceHeroFacts")).includes("Profile"), "no profile row without a profile")
+        compare(findChild(hero, "deviceHeroArt").kind, "player")
         verify(!findChild(hero, "deviceHeroCapacity").visible)
         verify(findChild(hero, "deviceHeroArt").dim)
         verify(!findChild(hero, "deviceHeroArt").editable)
         compare(findChild(hero, "deviceHeroArt").picture, "")
+        hero.document = Object.assign({}, test.catalog, { destinations: [{ id: "usb/1", name: "Card", player: "", storage: "Memory card", capacity: "", writable: true, kind: "card", profile: "p" }] })
+        hero.status = { profile: "p", destination: "usb/1" }
+        compare(findChild(hero, "deviceHeroName").text, "M21 microSD", "an unnamed player takes the profile name")
+        hero.document = Object.assign({}, test.catalog, { profiles: [{ id: "p", name: "", kind: "card" }], destinations: [{ id: "usb/1", name: "", player: "", storage: "", capacity: "", writable: true, kind: "card", profile: "p" }] })
+        compare(findChild(hero, "deviceHeroName").text, "Player", "nothing known still names the player")
+        compare(findChild(hero, "deviceHeroArt").kind, "card", "the art follows the profile kind when the device does not say")
         hero.document = test.catalog
+        hero.device = { loaded: true, kind: "player", space: {} }
+        compare(findChild(hero, "deviceHeroCapacity").freeText, "", "no free text without the number")
         hero.status = { profile: "p", destination: "usb/1", plan: "t", copy_bytes: 10, removal_bytes: 500, available_after: 0, available_after_text: "none" }
         hero.device = { loaded: true, kind: "player", space: { capacity: 0 } }
         compare(findChild(hero, "deviceHeroCapacity").adding, 0, "removals larger than copies never go negative")
@@ -555,6 +566,7 @@ TestCase {
         compare(add.count, 0)
         list.rows = []
         verify(findChild(list, "deviceConnectedAction_0") === null)
-        verify(!list.visible || list.height >= 0)
+        verify(!list.visible)
+        compare(list.height, 0)
     }
 }

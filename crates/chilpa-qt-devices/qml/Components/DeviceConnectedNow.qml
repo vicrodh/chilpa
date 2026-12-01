@@ -17,6 +17,7 @@ Column {
     signal addAsked(string id)
     spacing: Metrics.gap10
     visible: rows.length > 0
+    height: visible ? implicitHeight : 0
 
     Text {
         text: I18n.tr("Connected now", I18n.rev)
