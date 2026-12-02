@@ -4,7 +4,8 @@ import "../Theme"
 
 // Exclusive options in a field (design/03 SegmentedControl). `options` is
 // a list of { glyph, tip } for icons, or of { text, count } for words; a
-// count above zero shows in a chip after its word, as QBZ's tab bar. An
+// count above zero shows in a chip after its word or its icon, as QBZ's tab
+// bar, so a touch screen reads it without the tip. An
 // option with `disabled: true` is shown faded and cannot be chosen; its
 // `tip` says why. `current` -1 is no option chosen.
 Rectangle {
@@ -53,7 +54,8 @@ Rectangle {
 
                 opacity: off ? Metrics.disabledOpacity : 1
 
-                width: segment.modelData.text ? words.implicitWidth + Metrics.gap12 * 2 - (count > 0 ? Metrics.gap4 : 0) : Metrics.segmentWidth // derived: padding on both sides, narrower beside a count
+                width: segment.modelData.text ? words.implicitWidth + Metrics.gap12 * 2 - (count > 0 ? Metrics.gap4 : 0) // derived: padding on both sides, narrower beside a count
+                    : count > 0 ? words.implicitWidth + Metrics.gap8 * 2 : Metrics.segmentWidth // derived: an icon and its count keep a smaller padding
                 height: Metrics.segmentHeight
                 Shadow {
                     anchors.fill: segmentPanel
@@ -75,12 +77,20 @@ Rectangle {
 
                 Row {
                     id: words
-                    x: Metrics.gap12
+                    x: segment.modelData.text ? Metrics.gap12 : (segment.width - implicitWidth) / 2 // derived: an icon is centred
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: !!segment.modelData.text
-                    spacing: Metrics.countChipGap
+                    spacing: segment.modelData.text ? Metrics.countChipGap : Metrics.gap4
 
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !segment.modelData.text
+                        glyph: segment.modelData.glyph || ""
+                        iconFamily: segment.modelData.iconFamily || ""
+                        size: Metrics.iconMd
+                        color: segment.active ? Theme.color.textPrimary : Theme.color.textSecondary
+                    }
                     Text {
+                        visible: !!segment.modelData.text
                         anchors.verticalCenter: parent.verticalCenter
                         text: segment.modelData.text || ""
                         font.pointSize: Type.row
@@ -105,15 +115,6 @@ Rectangle {
                             color: segment.active ? Theme.color.textPrimary : Theme.color.textSecondary
                         }
                     }
-                }
-
-                Icon {
-                    anchors.centerIn: parent
-                    visible: !segment.modelData.text
-                    glyph: segment.modelData.glyph || ""
-                    iconFamily: segment.modelData.iconFamily || ""
-                    size: Metrics.iconMd
-                    color: segment.active ? Theme.color.textPrimary : Theme.color.textSecondary
                 }
 
                 MouseArea {

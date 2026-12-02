@@ -324,6 +324,29 @@ TestCase {
         compare(sections.options[2].tip,"Changes · 123456","the count moves to the tip")
         bounds(sections)
     }
+    function test_the_changes_count_reads_without_a_pointer_on_a_narrow_screen() {
+        DeviceSync.setDevice({staged_count:3})
+        page.width = 360
+        wait(20)
+        const sections = child("deviceSections")
+        compare(sections.options[2].text,"","a narrow screen shows the icons")
+        compare(sections.options[2].count,3,"and keeps the count")
+        let chip = null
+        const walk = item => { if (!item) return; if (item.objectName === "segmentCount" && item.visible) chip = item; for (const kid of item.children || []) walk(kid) }
+        walk(sections)
+        verify(chip !== null,"the count shows beside the icon, no pointer needed")
+        compare(chip.children[0].text,"3")
+        const at = chip.mapToItem(sections,0,0)
+        verify(at.x >= 0 && at.x + chip.width <= sections.width + 0.5,"inside the control")
+        compare(sections.Accessible.description,"Changes · 3","assistive tech hears it from any section")
+        bounds(sections)
+        DeviceSync.setDevice({staged_count:0})
+        wait(20)
+        chip = null
+        walk(sections)
+        compare(chip,null,"nothing waits, nothing shows")
+        compare(sections.Accessible.description,"")
+    }
     function test_compact_headers_scroll_without_consuming_the_body() {
         page.width = 360; page.height = 420
         DeviceSync.setStatus({phase:"idle",error:{message:"The player is not responding. Reconnect it and try again. Its recovery information is preserved, and nothing else on it changed.",detail:"A USB transfer timed out.",recovery:false}})

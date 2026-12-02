@@ -149,13 +149,15 @@ Item {
                 objectName: "deviceSections"
                 visible: !screen.setup && screen.document.has_profiles === true
                 readonly property var names: [I18n.tr("Device", I18n.rev), I18n.tr("Sync", I18n.rev), screen.status.phase === "done" ? I18n.tr("Last sync", I18n.rev) : I18n.tr("Changes", I18n.rev)]
+                // The removals that wait: beside the word or the icon, so a touch screen reads them too.
+                readonly property string waiting: screen.staged > 0 ? [names[2], String(screen.staged)].join(" · ") : ""
                 options: [{ text: screen.compactSections ? "" : names[0], glyph: Icons.deviceMobile, tip: names[0] },
                     { text: screen.compactSections ? "" : names[1], glyph: Icons.music, tip: names[1] },
-                    { text: screen.compactSections ? "" : names[2], glyph: Icons.list, count: screen.compactSections ? 0 : screen.staged,
-                      tip: [names[2], screen.compactSections && screen.staged > 0 ? String(screen.staged) : ""].filter(Boolean).join(" · ") }]
+                    { text: screen.compactSections ? "" : names[2], glyph: Icons.list, count: screen.staged, tip: waiting || names[2] }]
                 current: screen.sections.indexOf(screen.section)
                 Accessible.role: Accessible.PageTabList
                 Accessible.name: options[current] ? options[current].tip : ""
+                Accessible.description: waiting
                 onActivated: index => screen.show(screen.sections[index])
             }
             Flow {
