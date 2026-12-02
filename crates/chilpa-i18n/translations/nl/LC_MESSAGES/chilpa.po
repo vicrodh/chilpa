@@ -160,6 +160,9 @@ msgstr ""
 msgid "A folder chosen before"
 msgstr "Een eerder gekozen map"
 
+msgid "A folder you choose, on this computer or on a drive"
+msgstr ""
+
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
 
@@ -1672,9 +1675,6 @@ msgstr "Kies een downloadmap voordat je downloadt."
 
 msgid "Choose a file…"
 msgstr "Kies een bestand…"
-
-msgid "Choose a folder on a memory card or USB drive"
-msgstr ""
 
 msgid "Choose a folder on the memory card"
 msgstr ""

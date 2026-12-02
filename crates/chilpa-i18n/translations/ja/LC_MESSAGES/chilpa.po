@@ -160,6 +160,9 @@ msgstr ""
 msgid "A folder chosen before"
 msgstr "以前に選んだフォルダ"
 
+msgid "A folder you choose, on this computer or on a drive"
+msgstr ""
+
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
 
@@ -1670,9 +1673,6 @@ msgstr "ダウンロードの前にダウンロードフォルダーを選択し
 
 msgid "Choose a file…"
 msgstr "ファイルを選択…"
-
-msgid "Choose a folder on a memory card or USB drive"
-msgstr ""
 
 msgid "Choose a folder on the memory card"
 msgstr ""

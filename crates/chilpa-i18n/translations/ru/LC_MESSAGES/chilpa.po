@@ -160,6 +160,9 @@ msgstr ""
 msgid "A folder chosen before"
 msgstr "Папка, выбранная раньше"
 
+msgid "A folder you choose, on this computer or on a drive"
+msgstr ""
+
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
 
@@ -1674,9 +1677,6 @@ msgstr "Перед скачиванием выберите папку для з�
 
 msgid "Choose a file…"
 msgstr "Выбрать файл…"
-
-msgid "Choose a folder on a memory card or USB drive"
-msgstr ""
 
 msgid "Choose a folder on the memory card"
 msgstr ""

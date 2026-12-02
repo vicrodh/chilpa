@@ -223,4 +223,45 @@ mod tests {
         service.destinations.clear();
         assert!(!can_review(&service), "a disconnected card cannot start a review");
     }
+    #[test]
+    fn choosing_a_storage_keeps_a_held_player_s_release_and_drops_other_errors() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        service.destinations = vec![destination("volume:reader", ""), destination("mounted", "")];
+        let held = chilpa_devices::holder::Held { holder: chilpa_devices::holder::Holder::Kde, node: "/dev/bus/usb/003/025".into() };
+        service.status.error = Some(crate::device_sync::held(held.clone(), Some("FiiO M21")));
+        service.select_destination("volume:reader").unwrap();
+        assert_eq!(service.status.destination, "volume:reader");
+        assert_eq!(service.status.error.as_ref().and_then(|error| error.release.clone()), Some(held), "Release the player stays offered");
+        service.status.error = Some(crate::device_sync::failure("The player stopped answering.", ""));
+        service.select_destination("mounted").unwrap();
+        assert!(service.status.error.is_none(), "any other error leaves with the storage it was about");
+    }
+    #[test]
+    fn each_storage_names_the_profiles_and_folders_it_already_holds() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        let profile = |id: &str, name: &str, root: Root| Profile { id:id.repeat(32), target_id:id.repeat(16), name:name.into(), root, picks:vec![], remove_unselected:false, revision:0 };
+        let player = profile("a", "M21 microSD", Root::Mtp { folder:"Chilpa".into() });
+        let music = profile("b", "M21 music", Root::Mtp { folder:"Music/Chilpa".into() });
+        let chosen = profile("c", "Car folder", Root::Mounted { path:"/run/media/me/CAR/Chilpa".into() });
+        service.catalog.profiles = vec![player.clone(), music.clone(), chosen.clone()];
+        let mut usb = destination("usb-1/2", &player.id);
+        usb.profiles.push(music.id.clone());
+        service.destinations = vec![usb, destination("volume:reader", &chosen.id), destination("volume:spare", ""), destination("mounted", &chosen.id)];
+        let document: serde_json::Value = serde_json::from_str(&service.catalog_page_json("", "all", 0)).unwrap();
+        let rows = &document["destinations"];
+        assert_eq!(rows[0]["managed"], serde_json::json!([{"profile":player.id,"name":"M21 microSD","folder":"Chilpa"},{"profile":music.id,"name":"M21 music","folder":"Music/Chilpa"}]));
+        assert_eq!(rows[1]["managed"], serde_json::json!([{"profile":chosen.id,"name":"Car folder","folder":""}]), "a folder chosen on a card is named, its place on the card is not known here");
+        assert_eq!(rows[2]["managed"], serde_json::json!([]));
+        assert_eq!(rows[3]["managed"], serde_json::json!([{"profile":chosen.id,"name":"Car folder","folder":"/run/media/me/CAR/Chilpa"}]));
+    }
+    #[test]
+    fn the_folder_choice_names_no_kind_of_storage() {
+        let directory = tempfile::tempdir().unwrap();
+        let service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        let folder = crate::device_sync::work::mounted_for(&service.catalog);
+        assert_eq!(folder.id, "mounted");
+        assert!(!folder.storage.to_lowercase().contains("memory card"), "{}", folder.storage);
+    }
 }

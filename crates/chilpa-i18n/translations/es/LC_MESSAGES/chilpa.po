@@ -160,6 +160,9 @@ msgstr "Un archivo aparece asignado a más de un disco."
 msgid "A folder chosen before"
 msgstr "Una carpeta elegida antes"
 
+msgid "A folder you choose, on this computer or on a drive"
+msgstr ""
+
 msgid "A lookup file is no longer in the current selection."
 msgstr "Un archivo de la búsqueda ya no está en la selección actual."
 
@@ -1672,9 +1675,6 @@ msgstr "Elige una carpeta de descarga antes de descargar."
 
 msgid "Choose a file…"
 msgstr "Elegir un archivo…"
-
-msgid "Choose a folder on a memory card or USB drive"
-msgstr "Elige una carpeta de una tarjeta de memoria o unidad USB"
 
 msgid "Choose a folder on the memory card"
 msgstr "Elige una carpeta de la tarjeta de memoria"

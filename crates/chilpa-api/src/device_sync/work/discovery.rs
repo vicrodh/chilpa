@@ -13,7 +13,7 @@ pub(super) fn folder(root: &Root, volume: Option<&chilpa_devices::volumes::Volum
 }
 pub(crate) fn mounted() -> Destination {
     Destination { id:"mounted".into(), name:chilpa_i18n::t("Mounted storage"),
-        storage:chilpa_i18n::t("Choose a folder on a memory card or USB drive"), available:String::new(), capacity:String::new(), writable:true, profiles:Vec::new() }
+        storage:chilpa_i18n::t("A folder you choose, on this computer or on a drive"), available:String::new(), capacity:String::new(), writable:true, profiles:Vec::new() }
 }
 /// Model names read from players during this run, keyed by USB location and serial, so a player
 /// another program holds later keeps its name. At most 16, in memory for the process lifetime,

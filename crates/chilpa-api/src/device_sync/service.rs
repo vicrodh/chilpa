@@ -375,7 +375,10 @@ impl Service {
                 "",
             ));
         }
+        // A held player is not one of the storages to choose from: its Release stays offered.
+        let held = self.status.error.take().filter(|error| error.release.is_some());
         self.invalidate();
+        self.status.error = held;
         self.status.destination = id.into();
         self.revision += 1;
         Ok(())

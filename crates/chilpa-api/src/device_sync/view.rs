@@ -11,6 +11,20 @@ fn root_text(root: &Root) -> String {
     }
 }
 
+/// The profiles already saved on this storage, each with its folder as the form for this storage
+/// takes it: a path for a folder chosen on this computer, a folder name on a player or a card. A
+/// folder chosen by hand on a card is named without its folder: its place on the card is not known here.
+fn managed(profiles: &[super::Profile], destination: &super::Destination) -> Vec<Value> {
+    destination.profiles.iter().filter_map(|id| profiles.iter().find(|profile| profile.id == *id)).map(|profile| {
+        let folder = match &profile.root {
+            Root::Mounted { path } if destination.id == "mounted" => path.display().to_string(),
+            Root::Mtp { folder } if destination.id != "mounted" => folder.clone(),
+            _ => String::new(),
+        };
+        json!({"profile":profile.id,"name":profile.name,"folder":folder})
+    }).collect()
+}
+
 impl Service {
     pub fn catalog_json(&self, query: &str) -> String {
         self.catalog_page_json(query, "all", 0)
@@ -56,7 +70,8 @@ impl Service {
             "detail":if d.available.is_empty(){String::new()}else{i18n::t_args("{} available of {}", &[&d.available,&d.capacity])},"writable":d.writable,
             "kind":super::service::device::destination_kind(&d.id),
             "player":d.name,"storage":d.storage,"available":d.available,"capacity":d.capacity,
-            "profile":d.profiles.first().cloned().unwrap_or_default()
+            "profile":d.profiles.first().cloned().unwrap_or_default(),
+            "managed":managed(self.profiles(), d)
         })).collect();
         let folder = profile.map(|p| root_text(&p.root)).unwrap_or_default();
         let selected = self.options().iter().filter(|row| row.checked).count();

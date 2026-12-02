@@ -168,6 +168,9 @@ msgstr ""
 msgid "A folder chosen before"
 msgstr "先前被選定的資料夾"
 
+msgid "A folder you choose, on this computer or on a drive"
+msgstr ""
+
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
 
@@ -1678,9 +1681,6 @@ msgstr "下載前請先選擇下載資料夾。"
 
 msgid "Choose a file…"
 msgstr "選擇檔案…"
-
-msgid "Choose a folder on a memory card or USB drive"
-msgstr "在記憶卡或 USB 磁碟機上選擇資料夾"
 
 msgid "Choose a folder on the memory card"
 msgstr "在記憶卡上選擇資料夾"
