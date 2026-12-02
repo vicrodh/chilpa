@@ -73,7 +73,7 @@ Item {
     onStatusChanged: settle()
     Connections {
         target: screen.backend
-        function onProfileCreated() { screen.creating = false; screen.section = "device" }
+        function onProfileCreated() { screen.show("device") }
         function onSelectionStaged() { screen.show("sync") }
     }
     StorageEvents { objectName: "deviceStorageEvents"; active: screen.shown; onChanged: screen.backend.connectionsChanged() }

@@ -19,6 +19,7 @@ Item {
     // Another place starts at the top, on its first row once the model holds the new rows (moved
     // there earlier, the current row would follow an old one).
     property bool restarting: false
+    function takeFocus() { list.forceActiveFocus() }
     onLocationChanged: restarting = true
     signal albumAsked(string id)
     signal backAsked()

@@ -64,7 +64,14 @@ Item {
         font.letterSpacing: Type.labelTracking
         color: Theme.color.textSecondary
     }
+    // Opening a selection or going back hides the view that had the keys: the other one takes them.
+    property bool keepFocus: false
+    onOpenedChanged: if (keepFocus) {
+        keepFocus = false
+        Qt.callLater(() => (opened ? browser : selections).takeFocus())
+    }
     DeviceSelection {
+        id: selections
         visible: !pane.opened
         y: count.y + count.height + Metrics.gap12
         width: parent.width
@@ -76,9 +83,10 @@ Item {
         place: [pane.kind, pane.page, pane.document.filter || ""].join("/")
         waiting: pane.busy && ["loading", "discovering", "releasing"].includes(pane.status.phase) ? pane.status.label || I18n.tr("Loading…", I18n.rev) : ""
         onToggled: id => pane.backend.toggle(id)
-        onOpened: id => pane.backend.browse(id)
+        onOpened: id => { pane.keepFocus = true; pane.backend.browse(id) }
     }
     DeviceBrowser {
+        id: browser
         visible: pane.opened
         width: parent.width
         height: Math.max(0, foot.y - Metrics.gap12)
@@ -86,7 +94,7 @@ Item {
         document: pane.opened ? pane.music : ({})
         busy: pane.busy
         onAlbumAsked: id => pane.backend.openBrowserAlbum(id)
-        onBackAsked: pane.backend.browserBack()
+        onBackAsked: { pane.keepFocus = true; pane.backend.browserBack() }
         onFilterEdited: text => pane.backend.filterBrowser(text)
         onViewAsked: view => pane.backend.browserView(view)
         onPageAsked: at => pane.backend.browserPage(at)

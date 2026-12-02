@@ -97,9 +97,10 @@ FocusScope {
         Accessible.onPressAction: row.activate(false)
         Accessible.onToggleAction: row.activate(true)
         Keys.onPressed: (event) => {
-            if (event.isAutoRepeat || (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)) return
-            row.activate(event.key === Qt.Key_Space)
+            if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return
+            // A held key is ours too, or the button would press and click on the repeat: check, then open.
             event.accepted = true
+            if (!event.isAutoRepeat) row.activate(event.key === Qt.Key_Space)
         }
         background: FocusRing { objectName: "deviceMusicFocusRing"; control: content }
         contentItem: Item {

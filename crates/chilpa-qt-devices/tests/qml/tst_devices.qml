@@ -418,6 +418,14 @@ TestCase {
         compare(page.creating,false)
         compare(page.section,"device")
     }
+    function test_a_created_profile_shows_the_device_section_and_leaves_an_opened_selection() {
+        child("deviceSections").activated(1); wait(20)
+        DeviceSync.browse("list-0"); wait(20)
+        verify(DeviceSync.music.source === "list-0")
+        DeviceSync.profileCreated(); wait(10)
+        compare(page.section,"device")
+        verify(!DeviceSync.music.source,"the opened selection closed")
+    }
     function test_detected_card_uses_the_relative_folder_without_a_folder_dialog() {
         DeviceSync.setStatus({destination:"volume:card-fixture"})
         page.creating = true

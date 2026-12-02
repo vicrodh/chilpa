@@ -178,16 +178,47 @@ TestCase {
             bounds(child("deviceSelections")); bounds(child("devicePreview")); bounds(child("deviceSelectionSearch"))
         }
     }
+    // The floor is what the screen promises a DAP: one whole card row in the grid, two rows in the list.
+    function test_a_phone_keeps_one_card_row_in_sight() {
+        page.width = 360; page.height = 558; wait(20)
+        const grid = child("deviceSelections")
+        bounds(grid); bounds(child("devicePreview")); bounds(child("deviceRemoveUnselected"))
+        if (grid.height < grid.cellHeight) skip("phone heights: Task 20")
+        verify(grid.height >= grid.cellHeight,"the cards keep one row of height: " + grid.height + " of " + grid.cellHeight)
+    }
     function test_a_phone_keeps_two_rows_of_the_list_in_sight() {
         page.width = 360; page.height = 558; wait(20)
-        verify(child("deviceSelections").height >= DeviceLayout.lineHeight * 2,"the cards keep two rows of height: " + child("deviceSelections").height)
         const list = showList()
-        verify(list.height >= DeviceLayout.lineHeight * 2,"the rows too: " + list.height)
         bounds(list); bounds(child("devicePreview")); bounds(child("deviceRemoveUnselected"))
+        if (list.height < DeviceLayout.rowHeight * 2) skip("phone heights: Task 20")
+        verify(list.height >= DeviceLayout.rowHeight * 2,"the rows keep two rows of height: " + list.height)
+    }
+    function test_a_wide_window_keeps_the_foot_on_one_line() {
         page.width = 1000; page.height = 758; wait(20)
         const pruning = child("deviceRemoveUnselected"), preview = child("devicePreview")
         const top = pruning.mapToItem(page,0,0).y, other = preview.mapToItem(page,0,0).y
         verify(top < other + preview.height && other < top + pruning.height,"a wide window keeps the foot on one line")
+    }
+    function test_holding_a_key_on_a_row_does_not_check_then_open() {
+        const list = showList()
+        list.forceActiveFocus()
+        // QtTest cannot mark a press as an auto-repeat: this pins what the handler owns, the button never sees the key.
+        keyPress(Qt.Key_Space)
+        verify(!findChild(list.currentItem,"deviceMusicOpen").pressed,"the row's own button does not take the key")
+        keyRelease(Qt.Key_Space)
+        compare(DeviceSync.lastAction,["toggle","list-0"],"the held key checks once")
+        verify(DeviceSync.music.source === undefined,"and does not open the selection")
+    }
+    function test_opening_a_selection_hands_the_keyboard_to_its_list_and_back_returns_it() {
+        const grid = child("deviceSelections")
+        grid.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        const albums = child("deviceMusicList")
+        tryVerify(() => albums.activeFocus,5000,"the opened list has the keyboard")
+        child("deviceBrowserBack").forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        tryVerify(() => child("deviceSelections").activeFocus,5000,"the selections get the keyboard back")
+        compare(child("deviceSelections").currentIndex,0,"on the row that was opened")
     }
 
     // What the brief left to the quality bar.

@@ -25,6 +25,7 @@ Item {
     onPlaceChanged: restarting = true
     signal toggled(string id)
     signal opened(string id)
+    function takeFocus() { if (view.item) view.item.forceActiveFocus() }
     readonly property var entries: Array.isArray(rows) ? rows : []
     readonly property string checkName: I18n.tr("Sync to the player", I18n.rev)
     // Home and End go to the ends; the arrows are the view's own.
