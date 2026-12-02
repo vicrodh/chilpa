@@ -1,0 +1,4 @@
+review: opus subagent 1 (Windows box, 2026-11-29), docs/borradores/windows-noche-2026-11-29.md, safe; its should-fix (timeouts retried, tripling the stop wait) fixed before the commit
+review: opus subagent 2 (Windows box, 2026-11-29), same record, safe, same should-fix
+test: a_window_the_server_failed_once_is_asked_again_and_the_file_reads_whole and ...keeps_failing_ends_the_read_after_two_retries fail on the old code (one request where three are due) and pass with the fix; chilpa-stream --lib 59/59. Cherry-pick of bbb09f59.
+smoke: owner 2026-11-29, Windows 11, iBasso Macaron, release binary of 6e07bfaa (20261129-6e07bfaa6, sha256 bb2a855a), the track that had cut twice at a 502 from the source's CDN: "the man who sold the world le tomo en iniciar, bastante diria yo, pero al final arranco y ya no se corta"; the slow start was the plugin's native-resolve (17 s), not the retry.
