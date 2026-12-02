@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -17,7 +18,12 @@ Item {
     readonly property string stageText: status.phase === "cancelling" || !status.review_stage_label ? status.label || "" : status.review_stage_label
     // The share of the work done, clamped so odd counts never leave the bar.
     readonly property real fraction: (status.total || 0) > 0 ? Math.max(0, Math.min(1, (status.completed || 0) / status.total)) : 0
+    property bool wasRunning: false
     function note() {
+        // A review that starts after one that ended begins with no stages.
+        const running = status.phase === "preparing" || status.phase === "cancelling"
+        if (running && !wasRunning) steps = []
+        wasRunning = running
         const key = status.review_stage || ""
         if (key === "") return
         const seen = { key: key, label: status.review_stage_label || status.label || "", count: status.review_progress_text || "" }
@@ -27,10 +33,26 @@ Item {
     onStatusChanged: note()
     Component.onCompleted: note()
 
+    Flickable {
+        id: body
+        objectName: "deviceReviewBody"
+        width: parent.width
+        // Above the footer: what the head and the stages need, or what the footer leaves.
+        height: Math.min(contentHeight, Math.max(0, parent.height - footer.height - Metrics.gap16))
+        contentWidth: width
+        contentHeight: column.height
+        clip: true
+        interactive: contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+        Controls.ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
+    Column {
+        id: column
+        width: Math.min(body.width, Metrics.articleWidth)
+        spacing: Metrics.gap24
     Column {
         id: progress
         objectName: "deviceReviewProgress"
-        width: Math.min(parent.width, Metrics.articleWidth)
+        width: parent.width
         spacing: Metrics.gap14
         Accessible.role: Accessible.ProgressBar
         Accessible.name: review.stageText
@@ -68,8 +90,7 @@ Item {
         Text { width: parent.width; visible: text !== ""; text: review.status.current || ""; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.pointSize: Type.meta; color: Theme.color.textSecondary }
     }
     Column {
-        y: progress.height + Metrics.gap24
-        width: Math.min(parent.width, Metrics.articleWidth)
+        width: parent.width
         spacing: Metrics.gap2
         Repeater {
             model: review.steps
@@ -96,11 +117,14 @@ Item {
                     color: Theme.color.accent
                 }
                 Text { x: DeviceLayout.stepMark + Metrics.gap12; width: Math.max(0, parent.width - x - count.width - Metrics.gap8); anchors.verticalCenter: parent.verticalCenter; text: step.modelData.label; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.body; font.weight: step.done ? Type.regular : Type.semibold; color: Theme.color.textPrimary }
-                Text { id: count; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width / 3); elide: Text.ElideLeft; text: step.modelData.count; textFormat: Text.PlainText; font.pointSize: Type.meta; color: Theme.color.textSecondary } // derived: a count takes at most a third of the line
+                Text { id: count; objectName: "deviceReviewStepCount"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, parent.width / 2); elide: Text.ElideRight; text: step.modelData.count; textFormat: Text.PlainText; font.pointSize: Type.meta; color: Theme.color.textSecondary } // derived: a count takes its measured width, at most half the line
             }
         }
     }
+    }
+    }
     Column {
+        id: footer
         anchors.bottom: parent.bottom
         width: parent.width
         spacing: Metrics.gap8

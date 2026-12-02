@@ -203,4 +203,40 @@ TestCase {
         keyClick(Qt.Key_Return)
         compare(DeviceSync.lastAction, [], "a cancelling review cannot be cancelled again")
     }
+
+    function test_sixteen_steps_scroll_above_a_cancel_that_stays_visible_at_the_size_of_a_player() {
+        const review = make(reviewComponent, { width: 360, height: 558, status: { phase: "preparing", busy: true, review_stage: "s0", review_stage_label: "Stage 0", total: 0, completed: 0 } })
+        for (let at = 1; at < 16; at++) review.status = Object.assign({}, review.status, { review_stage: "s" + at, review_stage_label: "Stage " + at })
+        compare(review.steps.length, 16)
+        const body = findChild(review, "deviceReviewBody")
+        const cancel = findChild(review, "deviceCancel")
+        tryVerify(() => body.contentHeight > body.height, 1000, "the head and the steps are taller than the box left over")
+        verify(body.y + body.height <= cancel.mapToItem(review, 0, 0).y, "the scrolling part ends above Cancel")
+        body.contentY = body.contentHeight - body.height
+        const last = findChild(review, "deviceReviewStep_15")
+        const bottom = last.mapToItem(review, 0, last.height).y
+        verify(bottom <= cancel.mapToItem(review, 0, 0).y, "the last step scrolled into view stays above Cancel")
+        verify(bottom > 0)
+        const at = cancel.mapToItem(review, 0, cancel.height).y
+        verify(at <= review.height, "Cancel stays inside the box")
+        verify(cancel.visible && cancel.enabled)
+    }
+
+    function test_a_long_count_keeps_its_leading_digits() {
+        const review = make(reviewComponent, { width: 360, height: 558, status: { phase: "preparing", review_stage: "a", review_stage_label: "A stage with a rather long name for this width", review_progress_text: "12,345 of 120,000" } })
+        const count = findChild(review, "deviceReviewStep_0").children.filter(c => c.objectName === "deviceReviewStepCount")[0]
+        verify(count, "the count is named")
+        verify(count.width >= count.implicitWidth, "the count has its measured width")
+        verify(count.elide !== Text.ElideLeft)
+    }
+
+    function test_a_new_review_on_the_same_instance_starts_with_no_steps() {
+        const review = make(reviewComponent, { status: { phase: "preparing", review_stage: "registry", review_stage_label: "Registry" } })
+        review.status = Object.assign({}, review.status, { review_stage: "matching", review_stage_label: "Matching" })
+        compare(review.steps.length, 2)
+        review.status = { phase: "ready" }
+        review.status = { phase: "preparing", review_stage: "covers", review_stage_label: "Covers" }
+        compare(review.steps.length, 1, "the old review's stages are gone")
+        compare(review.steps[0].key, "covers")
+    }
 }
