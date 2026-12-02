@@ -64,6 +64,9 @@ msgstr "1 uur"
 msgid "1 hr"
 msgstr "1 uur"
 
+msgid "1 · Choose the storage"
+msgstr "1 · Kies de opslag"
+
 msgid "1. Back up your current PipeWire/WirePlumber config"
 msgstr "1. Maak een back-up van je huidige PipeWire/WirePlumber-configuratie"
 
@@ -78,6 +81,9 @@ msgstr "16 bit"
 
 msgid "2 hr"
 msgstr "2 uur"
+
+msgid "2 · Name it"
+msgstr "2 · Geef een naam"
 
 msgid "2. Run with that number to read the node.name"
 msgstr "2. Voer uit met dat nummer om de node.name te lezen"
@@ -137,10 +143,10 @@ msgid "A device assignment takes priority over its class, then the general defau
 msgstr ""
 
 msgid "A device operation is still running."
-msgstr ""
+msgstr "Er loopt nog een apparaatbewerking."
 
 msgid "A device selection can contain at most 50,000 files and playlists."
-msgstr ""
+msgstr "Een apparaatselectie kan maximaal 50.000 bestanden en afspeellijsten bevatten."
 
 msgid "A disc assignment has no selected files."
 msgstr ""
@@ -153,6 +159,9 @@ msgstr ""
 
 msgid "A folder chosen before"
 msgstr "Een eerder gekozen map"
+
+msgid "A folder you choose, on this computer or on a drive"
+msgstr "Een map die je kiest, op deze computer of op een schijf"
 
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
@@ -167,7 +176,7 @@ msgid "A metadata lookup field exceeds the 4096-byte input limit."
 msgstr ""
 
 msgid "A name for this memory"
-msgstr ""
+msgstr "Een naam voor deze opslag"
 
 msgid "A new version of Chilpa is available."
 msgstr "Er is een nieuwe versie van Chilpa beschikbaar."
@@ -179,13 +188,13 @@ msgid "A player for your own music"
 msgstr "Een speler voor je eigen muziek"
 
 msgid "A playlist member could not be resolved."
-msgstr ""
+msgstr "Een nummer uit een afspeellijst kon niet worden gevonden."
 
 msgid "A playlist of 20 covers of Juan Gabriel songs"
 msgstr "Een afspeellijst met 20 covers van nummers van Juan Gabriel"
 
 msgid "A profile already manages this device folder."
-msgstr ""
+msgstr "Een profiel beheert deze apparaatmap al."
 
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr "Een ontvanger speelt audio via het netwerk af. De fysieke DAC is hier niet toegankelijk."
@@ -212,10 +221,10 @@ msgid "A selected file is missing."
 msgstr ""
 
 msgid "A selected local file is unavailable. I kept the device unchanged."
-msgstr ""
+msgstr "Een geselecteerd lokaal bestand is niet beschikbaar. Ik heb het apparaat ongewijzigd gelaten."
 
 msgid "A selected playlist or one of its tracks is missing. I kept the device unchanged."
-msgstr ""
+msgstr "Een geselecteerde afspeellijst of een van de nummers ontbreekt. Ik heb het apparaat ongewijzigd gelaten."
 
 msgid "A selected queue is no longer available."
 msgstr "Een geselecteerde wachtrij is niet meer beschikbaar."
@@ -233,7 +242,7 @@ msgid "A source's own cover, or the front cover the Cover Art Archive has of a l
 msgstr "De eigen hoes van een bron, of de voorhoes die het Cover Art Archive van een lokaal album heeft, gevonden via de MusicBrainz-ID's van het bestand of via de naam van het album. Lokale albums hebben MusicBrainz nodig."
 
 msgid "A sync operation still uses this profile."
-msgstr ""
+msgstr "Een synchronisatie gebruikt dit profiel nog."
 
 msgid "A track counts once half of it has played, or four minutes. Listens made offline are sent later."
 msgstr "Een nummer telt mee zodra de helft ervan is afgespeeld, of vier minuten. Offline beluisterde nummers worden later verstuurd."
@@ -320,7 +329,7 @@ msgid "Acquisition was not reported by this backend"
 msgstr "Deze backend heeft niet gemeld of de exclusieve modus is verkregen"
 
 msgid "Action"
-msgstr ""
+msgstr "Actie"
 
 msgid "Actions"
 msgstr "Acties"
@@ -356,7 +365,7 @@ msgid "Add a new server"
 msgstr "Server toevoegen"
 
 msgid "Add a storage profile"
-msgstr ""
+msgstr "Een opslagprofiel toevoegen"
 
 msgid "Add a tag"
 msgstr "Tag toevoegen"
@@ -372,6 +381,9 @@ msgstr "Alle nummers toevoegen"
 
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
+
+msgid "Add as storage"
+msgstr "Toevoegen als opslag"
 
 msgid "Add cover"
 msgstr "Hoes toevoegen"
@@ -398,7 +410,7 @@ msgid "Add server"
 msgstr "Server toevoegen"
 
 msgid "Add storage"
-msgstr ""
+msgstr "Opslag toevoegen"
 
 msgid "Add tag"
 msgstr "Tag toevoegen"
@@ -443,7 +455,7 @@ msgid "Added this month"
 msgstr "Deze maand toegevoegd"
 
 msgid "Adding storage…"
-msgstr ""
+msgstr "Opslag wordt toegevoegd…"
 
 msgid "Adding to queue…"
 msgstr "Aan wachtrij toevoegen…"
@@ -513,17 +525,17 @@ msgstr ""
 msgid "Albums"
 msgstr "Albums"
 
+msgid "Albums & tracks"
+msgstr "Albums en nummers"
+
 msgid "Albums ({})"
 msgstr "Albums ({})"
-
-msgid "Albums and tracks"
-msgstr "Albums en nummers"
 
 msgid "Albums appear as they are read"
 msgstr "Albums verschijnen terwijl ze worden gelezen"
 
 msgid "Albums from streaming services will not be synced."
-msgstr ""
+msgstr "Albums van streamingdiensten worden niet gesynchroniseerd."
 
 msgid "Albums in your library"
 msgstr ""
@@ -599,9 +611,6 @@ msgstr "Alle seizoenen"
 
 msgid "All selected files with pending changes will be saved, including files outside the current view. Only reviewed fields will change. Completed writes cannot be undone from Chilpa. Files are not moved or renamed."
 msgstr ""
-
-msgid "All selections"
-msgstr "Alle selecties"
 
 msgid "All servers"
 msgstr "Alle servers"
@@ -697,7 +706,7 @@ msgid "An audio output check is running. Try playback again when it finishes."
 msgstr "Er loopt een controle van de audio-uitvoer. Probeer het afspelen opnieuw zodra deze klaar is."
 
 msgid "An interrupted sync needs recovery before reviewing new changes."
-msgstr ""
+msgstr "Een onderbroken synchronisatie moet worden hersteld voordat je nieuwe wijzigingen controleert."
 
 msgid "Analysis"
 msgstr "Analyse"
@@ -742,7 +751,7 @@ msgid "Another Chilpa process is updating this library. Try opening it again sho
 msgstr ""
 
 msgid "Another device profile update is still running."
-msgstr ""
+msgstr "Een andere update van een apparaatprofiel loopt nog."
 
 msgid "Another tag already has that name."
 msgstr "Een andere tag heeft al die naam."
@@ -905,6 +914,9 @@ msgstr ""
 
 msgid "Assumed fallback: {}"
 msgstr "Aangenomen alternatief: {}"
+
+msgid "At least these figures; the listing was cut short"
+msgstr "Minstens deze aantallen; de lijst is afgekapt"
 
 msgid "Attack"
 msgstr ""
@@ -1281,7 +1293,7 @@ msgid "Cancelling update…"
 msgstr "Update annuleren…"
 
 msgid "Cancelling…"
-msgstr ""
+msgstr "Wordt geannuleerd…"
 
 msgid "Canon"
 msgstr "Canon"
@@ -1291,6 +1303,9 @@ msgstr "Cantate"
 
 msgid "Cap the boost so the loudest peak stays under full scale. Off lets quiet tracks reach the target even if their peaks clip."
 msgstr "Begrenst de versterking zodat de luidste piek onder volle schaal blijft. Uit: stille nummers bereiken het doel, ook als hun pieken clippen."
+
+msgid "Capacity unknown"
+msgstr "Capaciteit onbekend"
 
 msgid "Capriccio"
 msgstr "Capriccio"
@@ -1337,6 +1352,12 @@ msgstr "Afbeelding wijzigen"
 msgid "Change only the selected field"
 msgstr ""
 
+msgid "Change picture"
+msgstr "Afbeelding wijzigen"
+
+msgid "Change removals"
+msgstr "Verwijderingen wijzigen"
+
 msgid "Change source"
 msgstr "Andere bron"
 
@@ -1353,7 +1374,7 @@ msgid "Change the sign-in"
 msgstr "Aanmelding wijzigen"
 
 msgid "Changes"
-msgstr ""
+msgstr "Wijzigingen"
 
 msgid "Changing the positions of an identified release requires a real release match."
 msgstr ""
@@ -1505,6 +1526,9 @@ msgstr "Chilpa kan een plug-in niet binnen een op deze manier gekozen map houden
 msgid "Chilpa cannot read this link"
 msgstr "Chilpa kan deze link niet lezen"
 
+msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
+msgstr "Chilpa kopieert alleen naar deze map. Bestanden elders worden alleen verwijderd als je ze kiest en goedkeurt."
+
 msgid "Chilpa could not read the library."
 msgstr "Chilpa kon de bibliotheek niet lezen."
 
@@ -1519,6 +1543,9 @@ msgstr "Chilpa kon de graph van PipeWire niet op {} Hz zetten: de instellingen e
 
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpa stuurt geen {}-verzoeken naar een server"
+
+msgid "Chilpa has not read the player yet."
+msgstr "Chilpa heeft de speler nog niet gelezen."
 
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr "Chilpa heeft beets {} geïnstalleerd; deze versie van Chilpa werkt met beets {}. Werk het bij."
@@ -1637,6 +1664,9 @@ msgstr "Kies een DSP-plug-in."
 msgid "Choose a DSP preset."
 msgstr "Kies een DSP-preset."
 
+msgid "Choose a JPEG, PNG, WebP or BMP picture."
+msgstr "Kies een JPEG-, PNG-, WebP- of BMP-afbeelding."
+
 msgid "Choose a PCM format, rate and channel count."
 msgstr "Kies een PCM-formaat, een samplefrequentie en een aantal kanalen."
 
@@ -1649,14 +1679,11 @@ msgstr "Kies een downloadmap voordat je downloadt."
 msgid "Choose a file…"
 msgstr "Kies een bestand…"
 
-msgid "Choose a folder on a memory card or USB drive"
-msgstr ""
-
-msgid "Choose a folder on the memory card"
-msgstr ""
+msgid "Choose a folder"
+msgstr "Kies een map"
 
 msgid "Choose a folder…"
-msgstr ""
+msgstr "Kies een map…"
 
 msgid "Choose a keymap: default, letters or vi."
 msgstr "Kies een toetsenschema: default, letters of vi."
@@ -1665,7 +1692,13 @@ msgid "Choose a local ZIP file."
 msgstr "Kies een lokaal ZIP-bestand."
 
 msgid "Choose a local storage folder."
-msgstr ""
+msgstr "Kies een lokale opslagmap."
+
+msgid "Choose a picture file."
+msgstr "Kies een afbeeldingsbestand."
+
+msgid "Choose a picture of your player"
+msgstr "Kies een afbeelding van je speler"
 
 msgid "Choose a playback control"
 msgstr "Kies een weergavebediening"
@@ -1676,6 +1709,9 @@ msgstr ""
 msgid "Choose a preset."
 msgstr "Kies een preset."
 
+msgid "Choose a profile"
+msgstr "Kies een profiel"
+
 msgid "Choose a readable group with at most 1024 files."
 msgstr ""
 
@@ -1683,7 +1719,7 @@ msgid "Choose a resulting album title for each disc."
 msgstr ""
 
 msgid "Choose a saved device profile."
-msgstr ""
+msgstr "Kies een opgeslagen apparaatprofiel."
 
 msgid "Choose a smaller selection, up to 32 discs for one plan."
 msgstr ""
@@ -1713,7 +1749,7 @@ msgid "Choose an autosave policy."
 msgstr ""
 
 msgid "Choose an available writable storage."
-msgstr ""
+msgstr "Kies een beschikbare beschrijfbare opslag."
 
 msgid "Choose an existing environment with beets. Chilpa is tested with beets 2.14.1; another version may not work. Leave this empty to use Chilpa's installed copy."
 msgstr "Kies een bestaande omgeving met beets. Chilpa is getest met beets 2.14.1; een andere versie werkt mogelijk niet. Laat dit leeg om de door Chilpa geïnstalleerde kopie te gebruiken."
@@ -1730,8 +1766,11 @@ msgstr "Kies minstens twee verschillende wachtrijen."
 msgid "Choose at most 1024 files for one metadata lookup."
 msgstr ""
 
+msgid "Choose at most 50,000 files to remove at once."
+msgstr "Kies maximaal 50.000 bestanden om in één keer te verwijderen."
+
 msgid "Choose at most 512 playlists or queries for one storage."
-msgstr ""
+msgstr "Kies maximaal 512 afspeellijsten of zoekopdrachten voor één opslag."
 
 msgid "Choose between 1 and 10,000 server tracks for an offline download."
 msgstr "Selecteer 1 tot 10.000 servernummers om offline te downloaden."
@@ -1740,7 +1779,7 @@ msgid "Choose between 1 and 256 folders or files."
 msgstr ""
 
 msgid "Choose between 1 and 50,000 Library tracks."
-msgstr ""
+msgstr "Kies tussen 1 en 50.000 nummers uit de bibliotheek."
 
 msgid "Choose download folder"
 msgstr "Downloadmap kiezen"
@@ -1767,10 +1806,13 @@ msgid "Choose image…"
 msgstr "Afbeelding kiezen…"
 
 msgid "Choose music for this storage"
-msgstr ""
+msgstr "Kies muziek voor deze opslag"
 
 msgid "Choose personal presets to delete."
 msgstr ""
+
+msgid "Choose picture…"
+msgstr "Afbeelding kiezen…"
 
 msgid "Choose playlist"
 msgstr "Afspeellijst kiezen"
@@ -1793,9 +1835,6 @@ msgstr ""
 msgid "Choose readable files for this metadata lookup."
 msgstr ""
 
-msgid "Choose storage"
-msgstr ""
-
 msgid "Choose supported fields and a genre operation."
 msgstr ""
 
@@ -1806,7 +1845,7 @@ msgid "Choose the Python executable for beets"
 msgstr ""
 
 msgid "Choose the connected player and its storage first."
-msgstr ""
+msgstr "Kies eerst de aangesloten speler en de bijbehorende opslag."
 
 msgid "Choose the engine used by the metadata editor."
 msgstr ""
@@ -1818,7 +1857,7 @@ msgid "Choose the receiver in Play on to connect."
 msgstr "Kies de ontvanger bij Afspelen op om verbinding te maken."
 
 msgid "Choose the storage paired with this profile."
-msgstr ""
+msgstr "Kies de opslag die bij dit profiel hoort."
 
 msgid "Choose up to 32 discs for one plan."
 msgstr ""
@@ -1837,6 +1876,9 @@ msgstr ""
 
 msgid "Chorale"
 msgstr "Koraal"
+
+msgid "Chosen in Device"
+msgstr "Gekozen in Apparaat"
 
 msgid "Classical"
 msgstr "Klassiek"
@@ -2030,6 +2072,9 @@ msgstr "Compacte rijen zoals in een spreadsheet, of uitgebreide rijen met de hoe
 msgid "Compact view"
 msgstr "Compacte weergave"
 
+msgid "Comparing music already on the player"
+msgstr "Muziek op de speler vergelijken"
+
 msgid "Compatibility is not fully verified"
 msgstr "Compatibiliteit is niet volledig geverifieerd"
 
@@ -2100,7 +2145,7 @@ msgid "Confirm"
 msgstr "Bevestigen"
 
 msgid "Confirm this preview and its removals before syncing."
-msgstr ""
+msgstr "Bevestig dit overzicht en de verwijderingen voordat je synchroniseert."
 
 msgid "Confirm “{}” for {}?"
 msgstr "‘{}’ voor {} bevestigen?"
@@ -2121,10 +2166,13 @@ msgid "Connect a player or memory card. Save a profile for each storage."
 msgstr "Sluit een speler of geheugenkaart aan. Sla voor elke opslag een profiel op."
 
 msgid "Connect at most eight USB players at a time."
-msgstr ""
+msgstr "Sluit maximaal acht USB-spelers tegelijk aan."
 
 msgid "Connect on {}"
 msgstr "Verbinden via {}"
+
+msgid "Connect the storage paired with this profile."
+msgstr "Sluit de opslag aan die bij dit profiel hoort."
 
 msgid "Connect {}"
 msgstr "{} verbinden"
@@ -2135,11 +2183,17 @@ msgstr "Verbonden"
 msgid "Connected as {}"
 msgstr "Verbonden als {}"
 
+msgid "Connected now"
+msgstr "Nu verbonden"
+
 msgid "Connected to {}"
 msgstr "Verbonden met {}"
 
 msgid "Connecting…"
 msgstr "Verbinden…"
+
+msgid "Connection"
+msgstr "Verbinding"
 
 msgid "Connection error"
 msgstr "Verbindingsfout"
@@ -2253,7 +2307,7 @@ msgid "Could not read track durations from the library."
 msgstr ""
 
 msgid "Could not remove the saved profile."
-msgstr ""
+msgstr "Het opgeslagen profiel kon niet worden verwijderd."
 
 msgid "Could not save the folder. Please try again."
 msgstr "Kon de map niet opslaan. Probeer het opnieuw."
@@ -2619,16 +2673,16 @@ msgid "Device class"
 msgstr ""
 
 msgid "Device profiles exceed 1 MiB."
-msgstr ""
+msgstr "Apparaatprofielen zijn groter dan 1 MiB."
 
 msgid "Device selections exceed 512 edits or 1 MiB. Save a selection before adding more."
-msgstr ""
+msgstr "Apparaatselecties bevatten meer dan 512 bewerkingen of zijn groter dan 1 MiB. Sla een selectie op voordat je meer toevoegt."
 
 msgid "Device sync"
-msgstr ""
+msgstr "Apparaatsynchronisatie"
 
 msgid "Device sync was cancelled. Its progress is saved for recovery."
-msgstr ""
+msgstr "De apparaatsynchronisatie is geannuleerd. De voortgang is bewaard voor herstel."
 
 msgid "Devices"
 msgstr ""
@@ -2835,7 +2889,7 @@ msgid "Downloaded"
 msgstr "Gedownload"
 
 msgid "Downloading episodes…"
-msgstr ""
+msgstr "Afleveringen downloaden…"
 
 msgid "Downloading for offline listening"
 msgstr "Downloaden om offline te luisteren"
@@ -2866,6 +2920,9 @@ msgstr "Driverquery; afspelen is niet getest"
 
 msgid "Duet"
 msgstr "Duet"
+
+msgid "Duplicate"
+msgstr "Dubbel"
 
 msgid "Duplicate DSP preset ID."
 msgstr "Dubbele DSP-preset-id."
@@ -3197,6 +3254,12 @@ msgstr "Velden"
 msgid "File"
 msgstr "Bestand"
 
+msgid "File from another Chilpa"
+msgstr "Bestand van een andere Chilpa"
+
+msgid "File not from Chilpa"
+msgstr "Bestand niet van Chilpa"
+
 msgid "File size"
 msgstr "Bestandsgrootte"
 
@@ -3205,6 +3268,9 @@ msgstr "Bestanden"
 
 msgid "Files to change"
 msgstr ""
+
+msgid "Files waiting to be removed"
+msgstr "Bestanden die wachten op verwijdering"
 
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr ""
@@ -3362,8 +3428,11 @@ msgstr ""
 msgid "Folder name"
 msgstr "Mapnaam"
 
-msgid "Folder on the memory card"
-msgstr ""
+msgid "Folder on a memory card"
+msgstr "Map op een geheugenkaart"
+
+msgid "Folder on this computer"
+msgstr "Map op deze computer"
 
 msgid "Folder path"
 msgstr "Mappad"
@@ -3425,6 +3494,9 @@ msgstr "Gevonden in dit netwerk"
 msgid "Four stars or more; rating:0 has none"
 msgstr "Vier sterren of meer; rating:0 is zonder sterren"
 
+msgid "Free"
+msgstr "Vrij"
+
 msgid "French"
 msgstr "Frans"
 
@@ -3448,6 +3520,9 @@ msgstr "Vanuit hoofdzijbalk"
 
 msgid "From one year to another, both included"
 msgstr "Van het ene jaar tot het andere, beide inbegrepen"
+
+msgid "From other Chilpa instance"
+msgstr "Van andere Chilpa-instantie"
 
 msgid "From plugin"
 msgstr "Vanuit plug-in"
@@ -3704,6 +3779,9 @@ msgstr "{} van {} beluisterd"
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
 msgstr "Favorieten van nummers en albums op je servers gaan beide kanten op. Uitgeschakeld blijven ze in Chilpa."
 
+msgid "Held by another program"
+msgstr "Bezet door een ander programma"
+
 msgid "Hi-Res"
 msgstr "Hi-Res"
 
@@ -3736,9 +3814,6 @@ msgstr "Verbergen in zijbalk"
 
 msgid "Hide manual entry"
 msgstr "Handmatige invoer verbergen"
-
-msgid "Hide review details"
-msgstr "Controledetails verbergen"
 
 msgid "Hide sidebar"
 msgstr "Zijbalk verbergen"
@@ -3821,43 +3896,65 @@ msgstr "Hoeveel van een nummer gehoord moet zijn voordat de server het telt. Je 
 msgid "How much the wallpaper behind the window is blurred: 0% keeps it sharp, 100% is the strongest blur."
 msgstr "Hoe sterk de bureaubladachtergrond achter het venster wordt vervaagd: 0% houdt hem scherp, 100% is de sterkste vervaging."
 
-msgid "I approve removing {} managed file."
-msgid_plural "I approve removing {} managed files."
-msgstr[0] ""
-msgstr[1] ""
+msgid "I approve removing {} file from another Chilpa"
+msgid_plural "I approve removing {} files from another Chilpa"
+msgstr[0] "Ik keur het verwijderen van {} bestand van een andere Chilpa goed"
+msgstr[1] "Ik keur het verwijderen van {} bestanden van een andere Chilpa goed"
+
+msgid "I approve removing {} file not from Chilpa"
+msgid_plural "I approve removing {} files not from Chilpa"
+msgstr[0] "Ik keur het verwijderen goed van {} bestand dat niet van Chilpa komt"
+msgstr[1] "Ik keur het verwijderen goed van {} bestanden die niet van Chilpa komen"
+
+msgid "I approve removing {} managed file"
+msgid_plural "I approve removing {} managed files"
+msgstr[0] "Ik keur het verwijderen van {} beheerd bestand goed"
+msgstr[1] "Ik keur het verwijderen van {} beheerde bestanden goed"
 
 msgid "I could not finish this device operation. I kept its recovery information."
-msgstr ""
+msgstr "Ik kon deze apparaatbewerking niet afronden. Ik heb de herstelgegevens bewaard."
 
 msgid "I could not read the Library for device sync."
-msgstr ""
+msgstr "Ik kon de bibliotheek niet lezen voor apparaatsynchronisatie."
 
 msgid "I could not read the device profiles."
-msgstr ""
+msgstr "Ik kon de apparaatprofielen niet lezen."
 
 msgid "I could not read the last synced music for this storage."
 msgstr "Ik kon de laatst gesynchroniseerde muziek op deze opslag niet lezen."
 
 msgid "I could not read the local playlists."
-msgstr ""
+msgstr "Ik kon de lokale afspeellijsten niet lezen."
 
 msgid "I could not read the saved queries."
-msgstr ""
+msgstr "Ik kon de opgeslagen zoekopdrachten niet lezen."
 
 msgid "I could not read the selected Library tracks."
-msgstr ""
+msgstr "Ik kon de geselecteerde nummers uit de bibliotheek niet lezen."
 
 msgid "I could not read this Library selection. Try again."
-msgstr ""
+msgstr "Ik kon deze selectie uit de bibliotheek niet lezen. Probeer het opnieuw."
+
+msgid "I could not read this computer's device sync identity."
+msgstr "Ik kon de identiteit voor apparaatsynchronisatie van deze computer niet lezen."
+
+msgid "I could not remove the device picture."
+msgstr "Ik kon de afbeelding van het apparaat niet verwijderen."
 
 msgid "I could not resolve the device query."
-msgstr ""
+msgstr "Ik kon de apparaatzoekopdracht niet uitvoeren."
+
+msgid "I could not save the device picture."
+msgstr "Ik kon de afbeelding van het apparaat niet opslaan."
 
 msgid "I could not save the device profiles."
-msgstr ""
+msgstr "Ik kon de apparaatprofielen niet opslaan."
+
+msgid "I could not save this computer's device sync identity."
+msgstr "Ik kon de identiteit voor apparaatsynchronisatie van deze computer niet opslaan."
 
 msgid "I could not start the device task."
-msgstr ""
+msgstr "Ik kon de apparaattaak niet starten."
 
 msgid "I created a backup"
 msgstr "Ik heb een back-up gemaakt"
@@ -3872,7 +3969,7 @@ msgid "I did not understand that request."
 msgstr "Ik heb dat verzoek niet begrepen."
 
 msgid "I do not have permission to access this USB device."
-msgstr ""
+msgstr "Ik heb geen toestemming voor toegang tot dit USB-apparaat."
 
 msgid "I do not know the list \"{}\""
 msgstr "Ik ken de lijst ‘{}' niet"
@@ -4325,6 +4422,9 @@ msgstr "De MTP-dienst van KDE (gebruikt door Dolphin) houdt de speler bezet."
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr "De MTP-dienst van KDE (gebruikt door Dolphin) houdt {} bezet."
 
+msgid "Keep all on the player"
+msgstr "Alles op de speler bewaren"
+
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
 
@@ -4348,6 +4448,9 @@ msgstr ""
 
 msgid "Keep the queue between sessions"
 msgstr "De wachtrij tussen sessies bewaren"
+
+msgid "Keep this file on the player"
+msgstr "Dit bestand op de speler bewaren"
 
 msgid "Keep track numbers"
 msgstr ""
@@ -4434,7 +4537,7 @@ msgid "Last playlist"
 msgstr "Laatste afspeellijst"
 
 msgid "Last sync"
-msgstr ""
+msgstr "Laatste synchronisatie"
 
 msgid "Last synced with Chilpa. Files changed elsewhere may differ."
 msgstr "Laatst gesynchroniseerd met Chilpa. Bestanden die elders zijn gewijzigd, kunnen afwijken."
@@ -4605,7 +4708,7 @@ msgid "Loading albums…"
 msgstr "Albums laden…"
 
 msgid "Loading device profiles…"
-msgstr ""
+msgstr "Apparaatprofielen laden…"
 
 msgid "Loading music was cancelled."
 msgstr "Het laden van muziek is geannuleerd."
@@ -4698,7 +4801,7 @@ msgid "Looking for lyrics…"
 msgstr "Songtekst zoeken…"
 
 msgid "Looking for players…"
-msgstr ""
+msgstr "Spelers zoeken…"
 
 msgid "Looking them up in your library"
 msgstr "Zoekt in je bibliotheek"
@@ -4800,7 +4903,10 @@ msgid "Manage playlists"
 msgstr "Afspeellijsten beheren"
 
 msgid "Manage profiles"
-msgstr ""
+msgstr "Profielen beheren"
+
+msgid "Managed file"
+msgstr "Beheerd bestand"
 
 msgid "Manually"
 msgstr "Handmatig"
@@ -5031,7 +5137,7 @@ msgid "Motet"
 msgstr "Motet"
 
 msgid "Mounted storage"
-msgstr ""
+msgstr "Gekoppelde opslag"
 
 msgid "Move"
 msgstr "Verplaatsen"
@@ -5058,7 +5164,7 @@ msgid "Move up"
 msgstr "Omhoog verplaatsen"
 
 msgid "Music"
-msgstr ""
+msgstr "Muziek"
 
 msgid "Music folder"
 msgstr "Muziekmap"
@@ -5071,6 +5177,9 @@ msgstr "Muziekservers"
 
 msgid "Music services"
 msgstr "Muziekdiensten"
+
+msgid "Music this computer synced leaves by unchecking it in Sync."
+msgstr "Muziek die deze computer heeft gesynchroniseerd, verdwijnt als je het vinkje in Synchroniseren weghaalt."
 
 msgid "MusicBrainz album artists"
 msgstr "MusicBrainz-albumartiesten"
@@ -5328,10 +5437,16 @@ msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "Nog geen voorwaarden. Voeg er hieronder een toe, of klik op waarden in Kolommen."
 
 msgid "No connected profiles"
-msgstr ""
+msgstr "Geen verbonden profielen"
 
 msgid "No cover"
 msgstr "Geen hoes"
+
+msgid "No cover on the player"
+msgstr "Geen hoes op de speler"
+
+msgid "No cover to copy for: {}"
+msgstr "Geen hoes om te kopiëren voor: {}"
 
 msgid "No credits available"
 msgstr "Geen credits beschikbaar"
@@ -5349,7 +5464,7 @@ msgid "No file chosen"
 msgstr "Geen bestand gekozen"
 
 msgid "No files need to change."
-msgstr ""
+msgstr "Er hoeven geen bestanden te veranderen."
 
 msgid "No folder"
 msgstr "Geen map"
@@ -5387,6 +5502,9 @@ msgstr "Geen treffers."
 msgid "No log entries."
 msgstr "Geen logboekregels."
 
+msgid "No longer selected"
+msgstr "Niet meer geselecteerd"
+
 msgid "No lyrics"
 msgstr "Geen songtekst"
 
@@ -5406,7 +5524,7 @@ msgid "No matching plugins"
 msgstr "Geen overeenkomende plug-ins"
 
 msgid "No matching selections. Create a local playlist or save a query in Refine."
-msgstr ""
+msgstr "Geen overeenkomende selecties. Maak een lokale afspeellijst of sla een zoekopdracht op in Verfijnen."
 
 msgid "No media server answered the search. Some do not answer searches: type its address below, such as 192.168.0.20:8200."
 msgstr "Geen mediaserver antwoordde op de zoekactie. Sommige antwoorden niet op zoekacties: typ het adres hieronder, bijvoorbeeld 192.168.0.20:8200."
@@ -5495,6 +5613,9 @@ msgstr "Geen nummers: hij is leeg"
 msgid "No sources"
 msgstr "Geen bronnen"
 
+msgid "No storage is connected. Connect a player or memory card, then refresh."
+msgstr "Er is geen opslag verbonden. Sluit een speler of geheugenkaart aan en vernieuw de lijst."
+
 msgid "No stories for this artist"
 msgstr "Geen verhalen voor deze artiest"
 
@@ -5561,6 +5682,12 @@ msgstr "Nog niet gecontroleerd"
 msgid "Not compatible"
 msgstr "Niet compatibel"
 
+msgid "Not connected"
+msgstr "Niet verbonden"
+
+msgid "Not connected · {}"
+msgstr "Niet verbonden · {}"
+
 msgid "Not enough was played in this period for a recap."
 msgstr "In deze periode is niet genoeg afgespeeld voor een terugblik."
 
@@ -5575,6 +5702,9 @@ msgstr "Zonder overeenkomst ({})"
 
 msgid "Not found on disk"
 msgstr "Niet gevonden op schijf"
+
+msgid "Not from Chilpa"
+msgstr "Niet van Chilpa"
 
 msgid "Not heard first"
 msgstr "Onbeluisterd eerst"
@@ -5602,6 +5732,9 @@ msgstr "Niet helemaal? Zeg het model wat er anders moet: geen ballades, alleen z
 
 msgid "Not rated"
 msgstr "Niet gewaardeerd"
+
+msgid "Not readable yet"
+msgstr "Nog niet leesbaar"
 
 msgid "Not reported"
 msgstr "Niet gemeld"
@@ -5654,11 +5787,17 @@ msgstr "Niets in deze periode."
 msgid "Nothing is created until you say so."
 msgstr "Er wordt niets gemaakt tot jij het zegt."
 
+msgid "Nothing is deleted yet: removals wait in Changes until you approve them."
+msgstr "Er wordt nog niets verwijderd: verwijderingen wachten in Wijzigingen tot je ze goedkeurt."
+
 msgid "Nothing is playing. Equipment details remain available."
 msgstr "Er wordt niets afgespeeld. De apparatuurdetails blijven beschikbaar."
 
 msgid "Nothing more is known about it."
 msgstr "Meer is er niet over bekend."
+
+msgid "Nothing on the player in this view."
+msgstr "Niets op de speler in deze weergave."
 
 msgid "Nothing played yet"
 msgstr "Nog niets afgespeeld"
@@ -5742,7 +5881,7 @@ msgid "Off"
 msgstr "Uit"
 
 msgid "Offline"
-msgstr ""
+msgstr "Offline"
 
 msgid "Offline download failed"
 msgstr "Offline download mislukt"
@@ -5943,7 +6082,7 @@ msgid "Open the HiFi Wizard"
 msgstr "HiFi-wizard openen"
 
 msgid "Open the Library before choosing music for a device."
-msgstr ""
+msgstr "Open de bibliotheek voordat je muziek voor een apparaat kiest."
 
 msgid "Open the folder used for disposable files."
 msgstr "Open de map voor wegwerpbestanden."
@@ -5994,13 +6133,13 @@ msgid "Operating system"
 msgstr "Besturingssysteem"
 
 msgid "Operation cancelled"
-msgstr ""
+msgstr "Bewerking geannuleerd"
 
 msgid "Operation complete"
 msgstr ""
 
 msgid "Operation stopped with errors"
-msgstr ""
+msgstr "Bewerking gestopt met fouten"
 
 msgid "Operetta"
 msgstr "Operette"
@@ -6013,6 +6152,9 @@ msgstr "Oratorium"
 
 msgid "Origin"
 msgstr "Herkomst"
+
+msgid "Origin: {}"
+msgstr "Herkomst: {}"
 
 msgid "Original audio"
 msgstr "Originele audio"
@@ -6040,6 +6182,12 @@ msgstr "Overige"
 
 msgid "Other / unknown"
 msgstr "Overig / onbekend"
+
+msgid "Other Chilpa"
+msgstr "Andere Chilpa"
+
+msgid "Other Chilpa · {}"
+msgstr "Andere Chilpa · {}"
 
 msgid "Other cache"
 msgstr "Overige cache"
@@ -6084,7 +6232,7 @@ msgid "PEAK"
 msgstr "PIEK"
 
 msgid "Page {} of {}"
-msgstr ""
+msgstr "Pagina {} van {}"
 
 msgid "Parametric EQ"
 msgstr ""
@@ -6221,6 +6369,9 @@ msgstr "Kies minstens één tag voor de lijst."
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr "Kiest elk volgend nummer dicht bij het vorige: een gedeeld genre, een nabij jaar, vergelijkbaar tempo en luidheid, en nooit twee keer achter elkaar dezelfde artiest. Het begint zodra de bibliotheek voor het eerst is ingelezen. Afspelen van een album of playlist houdt de volgorde."
 
+msgid "Pictures"
+msgstr "Afbeeldingen"
+
 msgid "Pin the DAC + rates (WirePlumber)"
 msgstr "DAC + frequenties vastzetten (WirePlumber)"
 
@@ -6341,14 +6492,14 @@ msgstr "10 keer of vaker afgespeeld"
 msgid "Player"
 msgstr "Speler"
 
-msgid "Player and storage"
-msgstr ""
-
 msgid "Player bar"
 msgstr "Afspeelbalk"
 
 msgid "Player bar position"
 msgstr "Positie van afspeelbalk"
+
+msgid "Player over USB"
+msgstr "Speler via USB"
 
 msgid "Playing"
 msgstr "Wordt afgespeeld"
@@ -6435,7 +6586,7 @@ msgid "Plugins"
 msgstr "Plug-ins"
 
 msgid "Podcasts"
-msgstr ""
+msgstr "Podcasts"
 
 msgid "Points show individual filter gains. Drag to adjust frequency and gain; scroll over a point to adjust Q. Locked filters stay fixed."
 msgstr ""
@@ -6475,6 +6626,9 @@ msgstr "Prelude en fuga"
 
 msgid "Preparing Mood analysis"
 msgstr "Stemmingsanalyse voorbereiden"
+
+msgid "Preparing album covers"
+msgstr "Albumhoezen voorbereiden"
 
 msgid "Preparing analysis…"
 msgstr "Analyse voorbereiden…"
@@ -6579,7 +6733,7 @@ msgid "Profile name"
 msgstr "Profielnaam"
 
 msgid "Profile removed. Some local sync history could not be cleared."
-msgstr ""
+msgstr "Profiel verwijderd. Een deel van de lokale synchronisatiegeschiedenis kon niet worden gewist."
 
 msgid "Pronunciation"
 msgstr "Uitspraak"
@@ -6696,7 +6850,7 @@ msgid "Quick Connect is turned off on that server"
 msgstr "Quick Connect is uitgeschakeld op die server"
 
 msgid "Quick review by size"
-msgstr ""
+msgstr "Snelle controle op grootte"
 
 msgid "Quick view"
 msgstr "Snelweergave"
@@ -6797,11 +6951,14 @@ msgstr "Afspeellijst lezen"
 msgid "Read the current size of the cache folders in the background."
 msgstr "Lees de huidige grootte van de cachemappen op de achtergrond."
 
+msgid "Read the player again"
+msgstr "De speler opnieuw lezen"
+
 msgid "Read “{}” as words instead"
 msgstr "„{}” als woorden lezen"
 
 msgid "Reading Library selection…"
-msgstr ""
+msgstr "Selectie uit de bibliotheek lezen…"
 
 msgid "Reading file sizes"
 msgstr "Bestandsgrootten lezen"
@@ -6827,6 +6984,15 @@ msgstr "Bibliotheek lezen…"
 msgid "Reading the media server's description and its folders…"
 msgstr "De beschrijving van de mediaserver en zijn mappen worden gelezen…"
 
+msgid "Reading the player was cancelled."
+msgstr "Het lezen van de speler is geannuleerd."
+
+msgid "Reading the player's list of synced files"
+msgstr "De lijst met gesynchroniseerde bestanden op de speler lezen"
+
+msgid "Reading the player…"
+msgstr "De speler lezen…"
+
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "Het lezen van de geselecteerde nummers duurde te lang. Probeer het opnieuw."
 
@@ -6846,7 +7012,7 @@ msgid "Ready to add it"
 msgstr "Klaar om toe te voegen"
 
 msgid "Ready to sync"
-msgstr ""
+msgstr "Klaar om te synchroniseren"
 
 msgid "Rebuild bands"
 msgstr ""
@@ -6906,7 +7072,7 @@ msgid "Recommended songs"
 msgstr "Aanbevolen nummers"
 
 msgid "Recording"
-msgstr ""
+msgstr "Opname"
 
 msgid "Recording engineer"
 msgstr "Opnametechnicus"
@@ -6927,7 +7093,7 @@ msgid "Records with that composer"
 msgstr "Albums met die componist"
 
 msgid "Recover interrupted sync"
-msgstr ""
+msgstr "Onderbroken synchronisatie herstellen"
 
 msgid "Refine"
 msgstr "Verfijnen"
@@ -6939,7 +7105,7 @@ msgid "Refresh"
 msgstr "Vernieuwen"
 
 msgid "Refresh connected players"
-msgstr ""
+msgstr "Verbonden spelers vernieuwen"
 
 msgid "Refresh mix"
 msgstr "Mix vernieuwen"
@@ -6990,7 +7156,7 @@ msgid "Releasing the player…"
 msgstr "De speler wordt vrijgegeven…"
 
 msgid "Reload"
-msgstr ""
+msgstr "Opnieuw laden"
 
 msgid "Remember"
 msgstr "Onthouden"
@@ -7009,6 +7175,9 @@ msgstr "Externe albumhoezen"
 
 msgid "Remote image limit"
 msgstr "Limiet voor externe afbeeldingen"
+
+msgid "Removals need your approval"
+msgstr "Verwijderingen hebben jouw goedkeuring nodig"
 
 msgid "Remove"
 msgstr "Verwijderen"
@@ -7033,6 +7202,9 @@ msgstr "Gedownloade bestanden verwijderen…"
 
 msgid "Remove filter"
 msgstr "Filter verwijderen"
+
+msgid "Remove from device"
+msgstr "Van het apparaat verwijderen"
 
 msgid "Remove from disc plan"
 msgstr ""
@@ -7108,11 +7280,14 @@ msgstr "Verwijderde albums"
 msgid "Remove…"
 msgstr "Verwijderen…"
 
+msgid "Removing a profile forgets it on this computer. The music and the mark on the storage stay."
+msgstr "Als je een profiel verwijdert, wordt het op deze computer vergeten. De muziek en de markering op de opslag blijven staan."
+
 msgid "Removing offline copy"
 msgstr "Offline kopie wordt verwijderd"
 
 msgid "Removing saved profile…"
-msgstr ""
+msgstr "Opgeslagen profiel wordt verwijderd…"
 
 msgid "Removing {}"
 msgstr "{} wordt verwijderd"
@@ -7297,6 +7472,9 @@ msgstr "Controleren"
 msgid "Review & Apply"
 msgstr "Controleren en toepassen"
 
+msgid "Review again"
+msgstr "Opnieuw controleren"
+
 msgid "Review and copy logs…"
 msgstr "Logs controleren en kopiëren…"
 
@@ -7304,10 +7482,10 @@ msgid "Review and export…"
 msgstr "Controleren en exporteren…"
 
 msgid "Review changes"
-msgstr ""
+msgstr "Wijzigingen controleren"
 
 msgid "Review changes to check what this storage needs."
-msgstr ""
+msgstr "Controleer de wijzigingen om te zien wat deze opslag nodig heeft."
 
 msgid "Review diagnostics"
 msgstr "Diagnostiek controleren"
@@ -7322,7 +7500,7 @@ msgid "Review the current proposal before applying it."
 msgstr ""
 
 msgid "Review the device changes before syncing."
-msgstr ""
+msgstr "Controleer de apparaatwijzigingen voordat je synchroniseert."
 
 msgid "Review the matches"
 msgstr "Controleer de overeenkomsten"
@@ -7334,7 +7512,7 @@ msgid "Review the requested permissions before installing."
 msgstr "Controleer de gevraagde toestemmingen voordat je installeert."
 
 msgid "Reviewing changes…"
-msgstr ""
+msgstr "Wijzigingen worden gecontroleerd…"
 
 msgid "Rhapsody"
 msgstr "Rapsodie"
@@ -7445,7 +7623,7 @@ msgid "Save copy"
 msgstr ""
 
 msgid "Save profile"
-msgstr ""
+msgstr "Profiel opslaan"
 
 msgid "Save query"
 msgstr "Zoekopdracht opslaan"
@@ -7468,11 +7646,14 @@ msgstr "Opslaan in"
 msgid "Saved"
 msgstr "Opgeslagen"
 
+msgid "Saved as {}"
+msgstr "Opgeslagen als {}"
+
 msgid "Saved as “{}”"
 msgstr "Opgeslagen als “{}”"
 
 msgid "Saved device selection"
-msgstr ""
+msgstr "Opgeslagen apparaatselectie"
 
 msgid "Saved for the displayed inspection. Refresh after changing equipment or configuration."
 msgstr "Opgeslagen voor de getoonde inspectie. Vernieuw na wijzigingen aan apparatuur of configuratie."
@@ -7492,9 +7673,6 @@ msgstr "Wordt op de server bewaard; alleen zijn eigen nummers"
 msgid "Saved position"
 msgstr "Opgeslagen positie"
 
-msgid "Saved profile"
-msgstr ""
-
 msgid "Saved queries"
 msgstr "Opgeslagen zoekopdrachten"
 
@@ -7508,7 +7686,10 @@ msgid "Saving a copy of the library first…"
 msgstr "Eerst een kopie van de bibliotheek opslaan…"
 
 msgid "Saving selection…"
-msgstr ""
+msgstr "Selectie opslaan…"
+
+msgid "Saving the device picture…"
+msgstr "De afbeelding van het apparaat opslaan…"
 
 msgid "Saving..."
 msgstr "Opslaan..."
@@ -7609,6 +7790,9 @@ msgstr "Shows zoeken"
 msgid "Search stations by name"
 msgstr "Zenders zoeken op naam"
 
+msgid "Search the player…"
+msgstr "De speler doorzoeken…"
+
 msgid "Search these episodes"
 msgstr "Deze afleveringen doorzoeken"
 
@@ -7668,6 +7852,9 @@ msgstr "Secundaire tekst"
 
 msgid "See all"
 msgstr "Alles bekijken"
+
+msgid "See what is on the player"
+msgstr "Bekijk wat er op de speler staat"
 
 msgid "See which local tracks have analysis results and which are pending."
 msgstr "Bekijk welke lokale nummers analyseresultaten hebben en welke nog in afwachting zijn."
@@ -7893,6 +8080,12 @@ msgstr "Sneltoetsen tonen"
 msgid "Show artwork"
 msgstr "Albumhoes tonen"
 
+msgid "Show as a grid"
+msgstr "Als raster tonen"
+
+msgid "Show as a list"
+msgstr "Als lijst tonen"
+
 msgid "Show audio path"
 msgstr "Audiopad tonen"
 
@@ -7924,7 +8117,7 @@ msgid "Show lyrics from files, cache and online services. Turn off to stop all l
 msgstr "Toon songteksten uit bestanden, de cache en onlinediensten. Zet uit om alle opzoekingen en vertalingen van songteksten te stoppen en de huidige songtekst te wissen."
 
 msgid "Show offline profiles"
-msgstr ""
+msgstr "Offlineprofielen tonen"
 
 msgid "Show older versions"
 msgstr "Oudere versies tonen"
@@ -7940,9 +8133,6 @@ msgstr "Toon de uitspraak in Latijns schrift. De songtekst-API van Chilpa genere
 
 msgid "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
 msgstr "Toon de uitspraak in Latijns schrift. Stuur de songtekst naar de API van Chilpa om ontbrekende lezingen te genereren. Standaard uitgeschakeld."
-
-msgid "Show review details"
-msgstr "Controledetails tonen"
 
 msgid "Show saved tracks in Tracks"
 msgstr "Opgeslagen nummers tonen in Nummers"
@@ -8136,7 +8326,7 @@ msgid "Some ratings or favorites could not reach their source. Chilpa will try a
 msgstr "Sommige waarderingen of favorieten konden hun bron niet bereiken. Chilpa probeert het opnieuw."
 
 msgid "Some selected Library tracks are missing. I kept the device unchanged."
-msgstr ""
+msgstr "Een deel van de geselecteerde nummers uit de bibliotheek ontbreekt. Ik heb het apparaat ongewijzigd gelaten."
 
 msgid "Some selected files have no mapping in this candidate. Adjust the selection before applying it."
 msgstr ""
@@ -8390,14 +8580,20 @@ msgstr "Gezongen regel"
 msgid "Surface"
 msgstr "Oppervlak"
 
+msgid "Switch to {}"
+msgstr "Overschakelen naar {}"
+
 msgid "Symphony"
 msgstr "Symfonie"
 
+msgid "Sync"
+msgstr "Synchroniseren"
+
 msgid "Sync cancelled"
-msgstr ""
+msgstr "Synchronisatie geannuleerd"
 
 msgid "Sync complete"
-msgstr ""
+msgstr "Synchronisatie voltooid"
 
 msgid "Sync favorites"
 msgstr "Favorieten synchroniseren"
@@ -8406,7 +8602,7 @@ msgid "Sync favorites with sources"
 msgstr "Favorieten met bronnen synchroniseren"
 
 msgid "Sync needs attention"
-msgstr ""
+msgstr "Synchronisatie vraagt aandacht"
 
 msgid "Sync now"
 msgstr "Nu synchroniseren"
@@ -8415,16 +8611,19 @@ msgid "Sync ratings"
 msgstr "Waarderingen synchroniseren"
 
 msgid "Sync to device…"
-msgstr ""
+msgstr "Naar apparaat synchroniseren…"
 
-msgid "Synced music"
-msgstr "Gesynchroniseerde muziek"
+msgid "Sync to the player"
+msgstr "Naar de speler synchroniseren"
+
+msgid "Synced from this computer"
+msgstr "Gesynchroniseerd vanaf deze computer"
 
 msgid "Syncing"
 msgstr "Synchroniseren"
 
 msgid "Syncing music…"
-msgstr ""
+msgstr "Muziek synchroniseren…"
 
 msgid "Syncing: {} track read"
 msgid_plural "Syncing: {} tracks read"
@@ -8502,7 +8701,7 @@ msgid "Tells the server what plays and where. This server counts a play as soon 
 msgstr "Vertelt de server wat er speelt en waar. Deze server telt een afspeelbeurt zodra hij hoort dat die begonnen is, en geeft die door aan de diensten waarnaar hij scrobblet."
 
 msgid "Temporary episode storage is unavailable."
-msgstr ""
+msgstr "Tijdelijke opslag voor afleveringen is niet beschikbaar."
 
 msgid "Test"
 msgstr "Testen"
@@ -8568,7 +8767,7 @@ msgid "The PulseAudio protocol mixes every program together and resamples the re
 msgstr "Het PulseAudio-protocol mixt alle programma's samen en resamplet het resultaat naar één samplefrequentie, zodat een nummer het apparaat nooit bereikt zoals het uit het bestand kwam. Hier is geen instelling die dat verandert. Het is de optie die overal werkt; kies voor ongewijzigde samples de kaart zelf of PipeWire."
 
 msgid "The USB connection changed. Refresh the device list."
-msgstr ""
+msgstr "De USB-verbinding is veranderd. Vernieuw de apparatenlijst."
 
 msgid "The account did not connect. You can close this tab."
 msgstr "Het account kon niet worden verbonden. Je kunt dit tabblad sluiten."
@@ -8637,25 +8836,28 @@ msgid "The device list is full. Forget a device to add another."
 msgstr "De apparatenlijst is vol. Vergeet een apparaat om een ander toe te voegen."
 
 msgid "The device playlist picker can show at most 2,048 playlists."
-msgstr ""
+msgstr "De keuzelijst voor apparaatafspeellijsten kan maximaal 2.048 afspeellijsten tonen."
 
 msgid "The device profile catalog is damaged. I kept its original data."
-msgstr ""
+msgstr "De catalogus met apparaatprofielen is beschadigd. Ik heb de oorspronkelijke gegevens bewaard."
 
 msgid "The device profile changed. Review it again."
-msgstr ""
+msgstr "Het apparaatprofiel is gewijzigd. Controleer het opnieuw."
 
 msgid "The device profile revision is invalid."
-msgstr ""
+msgstr "De revisie van het apparaatprofiel is ongeldig."
 
 msgid "The device query cannot be read."
-msgstr ""
+msgstr "De apparaatzoekopdracht kan niet worden gelezen."
 
 msgid "The device review needs attention before continuing."
-msgstr ""
+msgstr "De apparaatcontrole vraagt aandacht voordat je verdergaat."
 
 msgid "The device task stopped. Its progress is saved for recovery."
-msgstr ""
+msgstr "De apparaattaak is gestopt. De voortgang is bewaard voor herstel."
+
+msgid "The device task was cancelled."
+msgstr "De apparaattaak is geannuleerd."
 
 msgid "The disc proposal was cancelled."
 msgstr ""
@@ -8778,7 +8980,7 @@ msgid "The library could not be changed. Try again; the detail below says what h
 msgstr "De bibliotheek kon niet worden gewijzigd. Probeer het opnieuw; het detail hieronder zegt wat er gebeurde."
 
 msgid "The library could not be opened."
-msgstr ""
+msgstr "De bibliotheek kon niet worden geopend."
 
 msgid "The library could not be read."
 msgstr "De bibliotheek kon niet worden gelezen."
@@ -8927,11 +9129,14 @@ msgstr "De uitvoer speelt alleen Chilpa af. Andere programma's wachten tot Chilp
 msgid "The people behind the music in your library."
 msgstr ""
 
+msgid "The player holds more files than Chilpa lists at once."
+msgstr "De speler bevat meer bestanden dan Chilpa in één keer toont."
+
 msgid "The player is busy. Close the other file transfer application and try again."
-msgstr ""
+msgstr "De speler is bezet. Sluit de andere toepassing voor bestandsoverdracht en probeer het opnieuw."
 
 msgid "The player is not responding. Reconnect it and try again."
-msgstr ""
+msgstr "De speler reageert niet. Sluit hem opnieuw aan en probeer het opnieuw."
 
 msgid "The player is still held by another program. Close it and refresh."
 msgstr "Een ander programma houdt de speler nog bezet. Sluit dat programma en vernieuw de lijst."
@@ -9077,10 +9282,10 @@ msgid "The saved sign-in could not be opened."
 msgstr "De opgeslagen inloggegevens konden niet worden geopend."
 
 msgid "The saved storage folder is unavailable. Reconnect its original memory."
-msgstr ""
+msgstr "De bewaarde opslagmap is niet beschikbaar. Sluit de oorspronkelijke opslag opnieuw aan."
 
 msgid "The saved storage is not connected."
-msgstr ""
+msgstr "De bewaarde opslag is niet verbonden."
 
 msgid "The scan could not start: {}"
 msgstr "De scan kon niet worden gestart: {}"
@@ -9226,7 +9431,7 @@ msgid "There is not enough free space on the disk for this file."
 msgstr "Er is niet genoeg vrije ruimte op de schijf voor dit bestand."
 
 msgid "There is not enough space for this selection and its temporary files."
-msgstr ""
+msgstr "Er is niet genoeg ruimte voor deze selectie en de bijbehorende tijdelijke bestanden."
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "Deze antwoordden op een zoekactie in dit netwerk. Kies de jouwe of typ het adres."
@@ -9249,8 +9454,11 @@ msgstr "Van derden, door {}"
 msgid "Third-party plugins"
 msgstr "Plug-ins van derden"
 
+msgid "This Chilpa"
+msgstr "Deze Chilpa"
+
 msgid "This Library selection is no longer available."
-msgstr ""
+msgstr "Deze selectie uit de bibliotheek is niet meer beschikbaar."
 
 msgid "This address belongs to a different server."
 msgstr "Dit adres hoort bij een andere server."
@@ -9291,6 +9499,9 @@ msgstr "Deze collectie overschrijdt de huidige paginalimiet."
 msgid "This computer"
 msgstr "Deze computer"
 
+msgid "This computer's device sync identity is damaged. I kept its original data."
+msgstr "De identiteit voor apparaatsynchronisatie van deze computer is beschadigd. Ik heb de oorspronkelijke gegevens bewaard."
+
 msgid "This deletion request is no longer active."
 msgstr ""
 
@@ -9313,7 +9524,7 @@ msgid "This entry is no longer at hand. Open it again from its source."
 msgstr "Dit item is niet meer beschikbaar. Open het opnieuw vanuit de bron."
 
 msgid "This episode does not have a supported public audio file."
-msgstr ""
+msgstr "Deze aflevering heeft geen ondersteund openbaar audiobestand."
 
 msgid "This episode material could not be loaded."
 msgstr "Dit afleveringsmateriaal kon niet worden geladen."
@@ -9484,7 +9695,7 @@ msgid "This preset uses precise filters; each band shows its level. To move the 
 msgstr "Deze preset gebruikt nauwkeurige filters; elke band toont zijn niveau. Maak een aparte grafische EQ om de banden te verschuiven. Je kunt je vorige EQ herstellen."
 
 msgid "This proposal summary exceeds the metadata page limit. Choose fewer groups or fields."
-msgstr ""
+msgstr "Dit overzicht van het voorstel overschrijdt de paginalimiet voor metagegevens. Kies minder groepen of velden."
 
 msgid "This purchase is unavailable for download."
 msgstr "Deze aankoop kan niet worden gedownload."
@@ -9514,7 +9725,7 @@ msgid "This selection has no tracks."
 msgstr "Deze selectie bevat geen nummers."
 
 msgid "This selection includes music without an available local file. I kept the device unchanged."
-msgstr ""
+msgstr "Deze selectie bevat muziek zonder beschikbaar lokaal bestand. Ik heb het apparaat ongewijzigd gelaten."
 
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr "Deze server zet muziek om voor elk apparaat. Kies de gewenste kwaliteit uit wat hij aanbiedt. Een hogere bitrate klinkt beter; deze waarden en hun grenzen zijn die van de server zelf."
@@ -9538,13 +9749,16 @@ msgid "This source's folders are read-only. Choose a local folder to organize it
 msgstr "De mappen van deze bron zijn alleen-lezen. Kies een lokale map om de afspeellijsten ervan in Chilpa te ordenen."
 
 msgid "This storage belongs to another saved profile."
-msgstr ""
+msgstr "Deze opslag hoort bij een ander opgeslagen profiel."
 
 msgid "This storage does not match the saved profile. Choose its original memory or create a new profile."
-msgstr ""
+msgstr "Deze opslag komt niet overeen met het opgeslagen profiel. Kies de oorspronkelijke opslag of maak een nieuw profiel."
 
 msgid "This storage is read-only."
-msgstr ""
+msgstr "Deze opslag is alleen-lezen."
+
+msgid "This sync"
+msgstr "Deze synchronisatie"
 
 msgid "This takes a few seconds."
 msgstr "Dit duurt een paar seconden."
@@ -9646,7 +9860,7 @@ msgid "Tone poem"
 msgstr "Symfonisch gedicht"
 
 msgid "Too many device storage locations were reported."
-msgstr ""
+msgstr "Er zijn te veel opslaglocaties van het apparaat gemeld."
 
 msgid "Too many outputs have remembered stereo conversion. Forget one in Audio settings."
 msgstr ""
@@ -9823,7 +10037,7 @@ msgid "UP NEXT"
 msgstr "HIERNA"
 
 msgid "USB host sync is available in the desktop application."
-msgstr ""
+msgstr "USB-hostsynchronisatie is beschikbaar in de desktoptoepassing."
 
 msgid "Unassigned"
 msgstr "Niet toegewezen"
@@ -10065,6 +10279,9 @@ msgstr "Mijn huidige wachtrij gebruiken"
 msgid "Use the default"
 msgstr "Standaard gebruiken"
 
+msgid "Use the generic drawing"
+msgstr "De algemene tekening gebruiken"
+
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Gebruik de algemene offlinemap of kies een andere bestemming."
 
@@ -10076,6 +10293,9 @@ msgstr "Gebruik de systeemtaal of kies een taal."
 
 msgid "Use this output"
 msgstr "Deze uitvoer gebruiken"
+
+msgid "Use this storage"
+msgstr "Deze opslag gebruiken"
 
 msgid "User"
 msgstr "Gebruiker"
@@ -10093,10 +10313,10 @@ msgid "Variations"
 msgstr "Variaties"
 
 msgid "Verify files after transfer"
-msgstr ""
+msgstr "Bestanden na de overdracht controleren"
 
 msgid "Verifying copied files…"
-msgstr ""
+msgstr "Gekopieerde bestanden controleren…"
 
 msgid "Verifying downloaded audio…"
 msgstr "Gedownloade audio verifiëren…"
@@ -10445,8 +10665,11 @@ msgstr "Gisteren"
 msgid "You are responsible for your own backups. This is a helper, not a system recovery tool."
 msgstr "Je bent zelf verantwoordelijk voor je back-ups. Dit is een hulpmiddel, geen systeemhersteltool."
 
+msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
+msgstr "Je kunt dit scherm verlaten: de overdracht wordt vanzelf afgerond. Bij annuleren blijft wat al is gekopieerd behouden en kan de synchronisatie worden hersteld."
+
 msgid "You can save at most 64 device storage profiles."
-msgstr ""
+msgstr "Je kunt maximaal 64 opslagprofielen voor apparaten opslaan."
 
 msgid "You can save up to 64 queries."
 msgstr "U kunt maximaal 64 zoekopdrachten opslaan."
@@ -10488,7 +10711,10 @@ msgid "Your music files on the server are not touched."
 msgstr "Je muziekbestanden op de server blijven onaangeroerd."
 
 msgid "Your music is up to date"
-msgstr ""
+msgstr "Je muziek is up-to-date"
+
+msgid "Your music on the player stays as it is while Chilpa reviews."
+msgstr "Je muziek op de speler blijft zoals ze is terwijl Chilpa controleert."
 
 msgid "Your queue is empty"
 msgstr "Je wachtrij is leeg"
@@ -10654,6 +10880,11 @@ msgstr "er loopt al een analyse"
 
 msgid "and {} more"
 msgstr "en nog {}"
+
+msgid "and {} more file"
+msgid_plural "and {} more files"
+msgstr[0] "en nog {} bestand"
+msgstr[1] "en nog {} bestanden"
 
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "een ander programma heeft ‘{}' voor zichzelf; sluit het, of zet de exclusieve modus uit om het te delen"
@@ -12009,6 +12240,9 @@ msgstr "virtueel"
 msgid "vs {}"
 msgstr "vs {}"
 
+msgid "waits to be removed"
+msgstr "wacht op verwijdering"
+
 msgid "what the server says now could not be written down in the library: {}; sync it to see it"
 msgstr "wat de server nu zegt kon niet in de bibliotheek worden opgenomen: {}; synchroniseer hem om het te zien"
 
@@ -12053,15 +12287,38 @@ msgid_plural "{} albums"
 msgstr[0] "{} album"
 msgstr[1] "{} albums"
 
+msgid "{} album gets a cover.jpg: its cover is not inside the files."
+msgid_plural "{} albums get a cover.jpg: their cover is not inside the files."
+msgstr[0] "{} album krijgt een cover.jpg: de hoes zit niet in de bestanden."
+msgstr[1] "{} albums krijgen een cover.jpg: hun hoes zit niet in de bestanden."
+
+msgid "{} album got its cover on the player."
+msgid_plural "{} albums got their cover on the player."
+msgstr[0] "{} album heeft zijn hoes op de speler gekregen."
+msgstr[1] "{} albums hebben hun hoes op de speler gekregen."
+
+msgid "{} album has no cover on the player"
+msgid_plural "{} albums have no cover on the player"
+msgstr[0] "{} album heeft geen hoes op de speler"
+msgstr[1] "{} albums hebben geen hoes op de speler"
+
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} album keeps the picture already on the player"
+msgid_plural "{} albums keep the picture already on the player"
+msgstr[0] "{} album behoudt zijn hoes die al op de speler staat"
+msgstr[1] "{} albums behouden hun hoes die al op de speler staat"
+
 msgid "{} albumless track"
 msgid_plural "{} albumless tracks"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} already manages this folder."
+msgstr "{} beheert deze map al."
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr "{} geanalyseerd, {} zonder puls, {} onleesbaar"
@@ -12084,7 +12341,7 @@ msgid "{} artists"
 msgstr "{} artiesten"
 
 msgid "{} available of {}"
-msgstr ""
+msgstr "{} van {} beschikbaar"
 
 msgid "{} bit at {} Hz, {}"
 msgstr "{} bit op {} Hz, {}"
@@ -12172,15 +12429,40 @@ msgid_plural "{} duplicates"
 msgstr[0] "{} duplicaat"
 msgstr[1] "{} duplicaten"
 
+msgid "{} entry"
+msgid_plural "{} entries"
+msgstr[0] "{} item"
+msgstr[1] "{} items"
+
 msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] "{} favoriet wacht op verzending: {}"
 msgstr[1] "{} favorieten wachten op verzending: {}"
 
+msgid "{} file already on the player"
+msgid_plural "{} files already on the player"
+msgstr[0] "{} bestand staat al op de speler"
+msgstr[1] "{} bestanden staan al op de speler"
+
+msgid "{} file checked"
+msgid_plural "{} files checked"
+msgstr[0] "{} bestand aangevinkt"
+msgstr[1] "{} bestanden aangevinkt"
+
+msgid "{} file chosen in Device stays: this computer still syncs it."
+msgid_plural "{} files chosen in Device stay: this computer still syncs them."
+msgstr[0] "{} bestand gekozen in Apparaat blijft staan: deze computer synchroniseert het nog."
+msgstr[1] "{} bestanden gekozen in Apparaat blijven staan: deze computer synchroniseert ze nog."
+
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} file is a duplicate with the same content. One of each stays."
+msgid_plural "{} files are duplicates with the same content. One of each stays."
+msgstr[0] "{} bestand is een duplicaat met dezelfde inhoud. Van elk blijft er één staan."
+msgstr[1] "{} bestanden zijn duplicaten met dezelfde inhoud. Van elk blijft er één staan."
 
 msgid "{} file read"
 msgid_plural "{} files read"
@@ -12191,6 +12473,11 @@ msgid "{} file saved"
 msgid_plural "{} files saved"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} file waits to be removed"
+msgid_plural "{} files wait to be removed"
+msgstr[0] "{} bestand wacht op verwijdering"
+msgstr[1] "{} bestanden wachten op verwijdering"
 
 msgid "{} file whose tags disagree"
 msgid_plural "{} files whose tags disagree"
@@ -12209,6 +12496,12 @@ msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] "{} map komt erbij:"
 msgstr[1] "{} mappen komen erbij:"
+
+msgid "{} free"
+msgstr "{} vrij"
+
+msgid "{} free after sync"
+msgstr "{} vrij na synchronisatie"
 
 msgid "{} genre"
 msgid_plural "{} genres"
@@ -12378,7 +12671,7 @@ msgid "{} of {} files were changed before it failed: {}"
 msgstr "{} van {} bestanden zijn gewijzigd voordat het mislukte: {}"
 
 msgid "{} of {} files · {}"
-msgstr ""
+msgstr "{} van {} bestanden · {}"
 
 msgid "{} of {} formats come out untouched"
 msgstr "{} van {} formaten komen ongewijzigd aan"
@@ -12448,7 +12741,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} required"
-msgstr ""
+msgstr "{} nodig"
 
 msgid "{} s"
 msgstr "{} s"
@@ -12464,6 +12757,9 @@ msgstr[1] "{} zoekopdrachten mislukt"
 msgid "{} sel"
 msgstr "{} gesel."
 
+msgid "{} selected"
+msgstr "{} geselecteerd"
+
 msgid "{} selected file"
 msgid_plural "{} selected files"
 msgstr[0] ""
@@ -12471,8 +12767,8 @@ msgstr[1] ""
 
 msgid "{} selection"
 msgid_plural "{} selections"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} selectie"
+msgstr[1] "{} selecties"
 
 msgid "{} shown"
 msgstr "{} getoond"
@@ -12515,7 +12811,7 @@ msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "{} te kopiëren · {} bij te werken · {} te verwijderen · {} al aanwezig"
 
 msgid "{} to copy · {} to update · {} to remove · {} unchanged"
-msgstr ""
+msgstr "{} te kopiëren · {} bij te werken · {} te verwijderen · {} ongewijzigd"
 
 msgid "{} to {}"
 msgstr "{} tot {}"

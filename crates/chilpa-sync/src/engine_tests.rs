@@ -1,0 +1,104 @@
+//! Recovery after another computer wrote a path this computer's interrupted sync was going to fill.
+use crate::transport::memory::Memory;
+use crate::{recover, synchronize_with_approvals, Action, Approvals, AssetKind, Cancellation, Cover, Input, Instance, Plan, Request,
+    State};
+
+const ALL: Approvals = Approvals { managed: true, other: true, foreign: true };
+const COVER: &str = "Chilpa/Music/Artist/Album/cover.jpg";
+
+struct Computer { _profile: tempfile::TempDir, sources: tempfile::TempDir, state: State, instance: Instance }
+impl Computer {
+    fn new(card: &mut Memory, id: char, name: &str) -> Self {
+        let profile = tempfile::tempdir().unwrap();
+        let mut state = State::open(&profile.path().join("sync.db")).unwrap();
+        crate::pair(&mut state, card, "Card", &Cancellation::default()).unwrap();
+        Self { _profile: profile, sources: tempfile::tempdir().unwrap(), state, instance: Instance::new(&id.to_string().repeat(32), name).unwrap() }
+    }
+    fn input(&self, title: &str, bytes: &[u8]) -> Input {
+        let source = self.sources.path().join(format!("{title}.flac"));
+        std::fs::write(&source, bytes).unwrap();
+        Input { id: format!("{}:{title}", self.instance.name), source, artist: "Artist".into(), album: "Album".into(), title: title.into(), track_number: 1 }
+    }
+    fn cover(&self, bytes: &[u8]) -> Cover {
+        let source = self.sources.path().join(format!("art-{}.jpg", bytes.len()));
+        std::fs::write(&source, bytes).unwrap();
+        Cover { artist: "Artist".into(), album: "Album".into(), source }
+    }
+    fn review(&self, card: &mut Memory, inputs: &[Input], covers: &[Cover], remove: bool) -> Plan {
+        let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], remove_unselected: remove };
+        crate::review(&self.state, card, &request, &Cancellation::default(), &mut |_| ()).unwrap()
+    }
+    fn sync(&mut self, card: &mut Memory, plan: &Plan) -> crate::Result<()> {
+        synchronize_with_approvals(&mut self.state, card, plan, plan.id(), ALL, false, &Cancellation::default(), &mut |_| ())
+    }
+}
+
+fn cover_copies(plan: &Plan) -> usize {
+    plan.actions().iter().filter(|action| matches!(action, Action::Copy { info, .. } if info.kind == AssetKind::Cover)).count()
+}
+fn staging_left(card: &Memory) -> Vec<String> { card.files.keys().filter(|path| path.contains("/.chilpa-sync-")).cloned().collect() }
+
+/// The first computer's sync stops on its first track with the album's cover still to place; the
+/// second computer places that cover. The first one recovers, keeps the other cover and claims it.
+#[test]
+fn a_cover_another_computer_placed_after_this_sync_was_cut_is_kept_and_claimed() {
+    let mut card = Memory::new("Chilpa");
+    let mut desk = Computer::new(&mut card, 'a', "desk");
+    let mut mini = Computer::new(&mut card, 'b', "mini");
+    let desk_covers = [desk.cover(b"desk picture")];
+    let desk_tracks = [desk.input("one", b"desk audio")];
+    let plan = desk.review(&mut card, &desk_tracks, &desk_covers, false);
+    assert_eq!(cover_copies(&plan), 1);
+    // The checks before the journal report each operation once; the next report is the first track.
+    let (stop, operations) = (Cancellation::default(), plan.actions().len());
+    let mut reports = 0;
+    let cut = synchronize_with_approvals(&mut desk.state, &mut card, &plan, plan.id(), ALL, false, &stop,
+        &mut |_| { reports += 1; if reports > operations { stop.cancel() } });
+    assert!(cut.is_err() && desk.state.interrupted().unwrap());
+    assert!(!card.files.contains_key(COVER));
+    let theirs = mini.review(&mut card, &[mini.input("two", b"mini audio")], &[mini.cover(b"mini's picture")], false);
+    assert_eq!(cover_copies(&theirs), 1);
+    mini.sync(&mut card, &theirs).unwrap();
+    assert_eq!(card.files[COVER], b"mini's picture");
+    assert_eq!(recover(&mut desk.state, &mut card, &Cancellation::default()).unwrap(), 2);
+    assert!(!desk.state.interrupted().unwrap());
+    assert_eq!(staging_left(&card), Vec::<String>::new());
+    let again = desk.review(&mut card, &desk_tracks, &desk_covers, false);
+    assert_eq!((cover_copies(&again), again.adopted()), (0, 1), "the other computer's cover is claimed, not copied over");
+    desk.sync(&mut card, &again).unwrap();
+    assert_eq!(card.files[COVER], b"mini's picture");
+    let registry = crate::read_registry(&mut card, &Cancellation::default()).unwrap().unwrap();
+    assert_eq!(registry.files[&crate::RelativePath::new("Music/Artist/Album/cover.jpg").unwrap()].claims.len(), 2);
+}
+
+/// A replace or removal of this computer's cover stops after the old cover moved aside; another
+/// computer then places its own cover there. Recovery ends this step and keeps the new cover.
+#[test]
+fn a_cover_step_cut_after_its_file_moved_aside_ends_when_another_computer_refilled_the_path() {
+    for replace in [true, false] {
+        let mut card = Memory::new("Chilpa");
+        let mut desk = Computer::new(&mut card, 'a', "desk");
+        let mut mini = Computer::new(&mut card, 'b', "mini");
+        let tracks = [desk.input("one", b"shared audio")];
+        let first = desk.review(&mut card, &tracks, &[desk.cover(b"old cover")], false);
+        desk.sync(&mut card, &first).unwrap();
+        let (step_tracks, step_covers) = if replace { (tracks.to_vec(), vec![desk.cover(b"a new, larger cover")]) } else { (Vec::new(), Vec::new()) };
+        let step = desk.review(&mut card, &step_tracks, &step_covers, !replace);
+        assert_eq!(cover_copies(&step), usize::from(replace), "replace: {replace}");
+        card.lose_rename_from = Some(COVER.into());
+        assert!(desk.sync(&mut card, &step).is_err(), "replace: {replace}");
+        assert!(desk.state.interrupted().unwrap() && !card.files.contains_key(COVER), "replace: {replace}");
+        let theirs = mini.review(&mut card, &[mini.input("one", b"shared audio")], &[mini.cover(b"mini's picture")], false);
+        assert_eq!((cover_copies(&theirs), theirs.adopted()), (1, 1), "replace: {replace}");
+        mini.sync(&mut card, &theirs).unwrap();
+        recover(&mut desk.state, &mut card, &Cancellation::default()).unwrap();
+        assert!(!desk.state.interrupted().unwrap());
+        assert_eq!(staging_left(&card), Vec::<String>::new(), "replace: {replace}");
+        assert_eq!(card.files[COVER], b"mini's picture", "replace: {replace}");
+        let again = desk.review(&mut card, &step_tracks, &step_covers, !replace);
+        assert_eq!((cover_copies(&again), again.deletion_count()), (0, 0), "replace: {replace}");
+        desk.sync(&mut card, &again).unwrap();
+        assert_eq!(card.files[COVER], b"mini's picture", "replace: {replace}");
+        assert!(card.files.keys().any(|path| path.ends_with(".flac")), "the other computer still wants the music");
+    }
+}

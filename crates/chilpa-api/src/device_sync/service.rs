@@ -10,6 +10,8 @@ use super::{
 use chilpa_sync::Cancellation;
 mod browsing;
 mod connections;
+pub(super) mod device;
+mod summary;
 use serde::Serialize;
 use std::{
     collections::{HashSet, VecDeque},
@@ -43,6 +45,21 @@ pub struct Status {
     pub verifying: bool,
     pub review_stage: String,
     pub selected_bytes: String,
+    pub adopted: usize,
+    pub released: usize,
+    pub covers: usize,
+    pub kept_covers: usize,
+    pub covers_missing: Vec<String>,
+    pub duplicates: usize,
+    pub removals_managed: usize,
+    pub removals_other: usize,
+    pub removals_foreign: usize,
+    pub kept_staged: usize,
+    /// The job this status began with; a stopped job is named by it.
+    pub job: String,
+    pub copy_bytes: u64,
+    pub removal_bytes: u64,
+    pub available_after: u64,
 }
 enum Outcome {
     Refreshed(
@@ -57,11 +74,13 @@ enum Outcome {
     Connections(Vec<Destination>, Option<UiError>, Status),
     Reopened(Vec<OptionRow>, library::Labels, Vec<Destination>, Option<UiError>, Status),
     Browsed(Result<Browser, UiError>),
+    Inventory(Result<crate::device_sync::inventory::Inventory, UiError>),
     PlaylistRead(Option<UiError>),
     Saved(Profile),
     Selected(OptionRow),
     Prepared(Profile),
     Applied,
+    Pictured(Status, Option<UiError>),
 }
 pub struct Service {
     store: Store,
@@ -90,6 +109,11 @@ pub struct Service {
     browser_error: Option<UiError>,
     reading_playlist: bool,
     playlist_result: Arc<Mutex<Option<Browser>>>,
+    inventory: Option<crate::device_sync::inventory::Inventory>,
+    device_previous: Option<Status>,
+    device_error: Option<UiError>,
+    picture_error: Option<UiError>,
+    staged: Vec<device::Staged>,
 }
 impl Default for Service {
     fn default() -> Self {
@@ -138,6 +162,11 @@ impl Service {
             browser_error: None,
             reading_playlist: false,
             playlist_result: Arc::new(Mutex::new(None)),
+            inventory: None,
+            device_previous: None,
+            device_error: None,
+            picture_error: None,
+            staged: Vec::new(),
         }
     }
     pub fn status(&self) -> &Status {
@@ -154,6 +183,10 @@ impl Service {
     }
     pub fn profiles(&self) -> &[Profile] {
         &self.catalog.profiles
+    }
+    /// Whether this view read the saved profiles yet: before that, no profile is not a first run.
+    pub(crate) fn view_loaded(&self) -> bool {
+        self.view_loaded
     }
     pub fn profile(&self) -> Option<&Profile> {
         self.catalog
@@ -195,6 +228,7 @@ impl Service {
         self.status.required.clear();
         self.status.metadata_review = false;
         self.status.verifying = false;
+        self.status.forget_review();
     }
     fn launch(
         &mut self,
@@ -204,6 +238,7 @@ impl Service {
         if self.pending.is_some() { return Err(failure(chilpa_i18n::mark("A device operation is still running."), "")); }
         self.cancel = Cancellation::default();
         self.status.phase = phase.into();
+        self.status.job = phase.into();
         self.status.busy = true;
         self.status.error = None;
         self.status.completed = 0;
@@ -330,6 +365,7 @@ impl Service {
         }
         self.store.remember_profile(id)?;
         self.invalidate();
+        self.forget_device();
         self.status.profile = id.into();
         self.align_options();
         self.revision += 1;
@@ -346,7 +382,10 @@ impl Service {
                 "",
             ));
         }
+        // A held player is not one of the storages to choose from: its Release stays offered.
+        let held = self.status.error.take().filter(|error| error.release.is_some());
         self.invalidate();
+        self.status.error = held;
         self.status.destination = id.into();
         self.revision += 1;
         Ok(())
@@ -507,13 +546,16 @@ impl Service {
         self.revision += 1;
         Ok(())
     }
-    /// Protect my library refuses a device folder that is part of the library.
-    fn protected(&self, profile: &Profile, destination: &str) -> Result<(), UiError> {
-        let Some(path) = work::local_target_of(&profile.root, destination) else { return Ok(()) };
-        if crate::library_protection::Protection::kept().on && inside_library(&self.library, &path) {
-            return Err(failure(chilpa_i18n::mark("Protect my library is on, and this device folder is part of your library."), ""));
-        }
-        Ok(())
+    /// Protect my library refuses a device folder that is part of the library. When removals
+    /// chosen in Device reach past that folder (`outside`), it also refuses a card that holds or
+    /// sits in a library folder.
+    fn protected(&self, profile: &Profile, destination: &str, outside: bool) -> Result<(), UiError> {
+        if !crate::library_protection::Protection::kept().on { return Ok(()); }
+        let card = destination.starts_with("volume:");
+        let volume = if card { chilpa_devices::volumes::Volume::resolve(destination).ok() } else { None };
+        if outside && card && volume.is_none() { return Err(failure(chilpa_i18n::mark("Connect the storage paired with this profile."), "")); }
+        let Some(path) = work::local_target(&profile.root, destination, volume.as_ref()) else { return Ok(()) };
+        guard_library(&self.library, &path, volume.as_ref().filter(|_| outside).map(|volume| volume.path.as_path()))
     }
     pub fn preview(&mut self, recover: bool) -> Result<(), UiError> {
         self.idle()?;
@@ -521,52 +563,64 @@ impl Service {
             .profile()
             .cloned()
             .ok_or_else(|| failure(chilpa_i18n::mark("Choose a saved device profile."), ""))?;
-        self.protected(&profile, &self.status.destination)?;
+        self.protected(&profile, &self.status.destination, self.staged.iter().any(|staged| staged.removal.storage))?;
         let destination = self.status.destination.clone();
         let picks = self.selected();
         let remove = self.status.remove_unselected;
         self.invalidate();
+        let removals = self.staged_removals();
         let phase = if picks.iter().any(|pick| matches!(pick, Pick::Episode { .. })) { "downloading" } else { "preparing" };
         let result = self.review_result.clone();
         let progress = self.review_progress.clone();
         result.lock().unwrap_or_else(|e| e.into_inner()).0 = true;
         self.launch(phase, move |store, library, cancel| {
             let profile = work::save_selection(&store, &profile.id, picks, remove)?;
-            let ready = work::prepare(&store, &library, profile, destination, recover, &cancel, &progress)?;
+            let ready = work::prepare(&store, &library, profile, destination, recover, removals, &cancel, &progress)?;
             let profile = ready.profile.clone();
             let mut slot = result.lock().unwrap_or_else(|e| e.into_inner());
             if slot.0 { slot.1 = Some(ready); }
             Ok(Outcome::Prepared(profile))
-        })
+        })?;
+        // A recovery finishes the interrupted sync before it reviews: stopped, it is a sync that stopped.
+        if recover { self.status.job = "recovering".into(); }
+        Ok(())
     }
     pub fn apply(&mut self, token: &str, approve_removals: bool) -> Result<(), UiError> {
         self.apply_with_verification(token, approve_removals, false)
     }
     pub fn apply_with_verification(&mut self, token: &str, approve_removals: bool, verify_copies: bool) -> Result<(), UiError> {
+        self.apply_with_approvals(token, approve_removals, false, false, verify_copies)
+    }
+    /// Each removal group needs its own approval: files this computer manages, files another
+    /// Chilpa placed, files Chilpa did not place.
+    pub fn apply_with_approvals(&mut self, token: &str, managed: bool, other: bool, foreign: bool, verify_copies: bool) -> Result<(), UiError> {
         self.idle()?;
-        let ready = self.ready.as_ref().ok_or_else(|| {
-            failure(
-                chilpa_i18n::mark("Review the device changes before syncing."),
-                "",
-            )
-        })?;
-        if ready.plan.id() != token || (ready.plan.deletion_count() > 0 && !approve_removals) {
-            return Err(failure(
-                chilpa_i18n::mark("Confirm this preview and its removals before syncing."),
-                "",
-            ));
+        let ready = self.ready.as_ref().ok_or_else(|| failure(chilpa_i18n::mark("Review the device changes before syncing."), ""))?;
+        let counts = ready.plan.removals();
+        if ready.plan.id() != token || (counts.managed > 0 && !managed) || (counts.other > 0 && !other) || (counts.foreign > 0 && !foreign) {
+            return Err(failure(chilpa_i18n::mark("Confirm this preview and its removals before syncing."), ""));
         }
-        self.protected(&ready.profile, &ready.destination)?;
+        let outside = ready.plan.actions().iter().any(|action| matches!(action, chilpa_sync::Action::Remove { info, .. } if info.storage));
+        self.protected(&ready.profile, &ready.destination, outside)?;
         self.close_browser();
         let ready = self.ready.take().unwrap();
         let total = ready.plan.actions().len();
         let progress = self.progress.clone();
+        let approvals = chilpa_sync::Approvals { managed, other, foreign };
         self.launch("transferring", move |store, _, cancel| {
-            work::apply(&store, ready, approve_removals, verify_copies, &cancel, &progress)?;
+            work::apply(&store, ready, approvals, verify_copies, &cancel, &progress)?;
             Ok(Outcome::Applied)
         })?;
         self.status.total = total;
         self.status.current = self.rows.first().map(|row| row.title.clone()).unwrap_or_default();
+        Ok(())
+    }
+    /// Drops a ready, failed or cancelled review and its token, so the removals staged in Device
+    /// can change before the next review; they and their checks stay.
+    pub fn discard_review(&mut self) -> Result<(), UiError> {
+        self.idle()?;
+        self.invalidate();
+        self.revision += 1;
         Ok(())
     }
     pub fn cancel(&mut self) {
@@ -584,15 +638,17 @@ impl Service {
     pub fn release_view(&mut self) {
         *self.review_result.lock().unwrap_or_else(|e| e.into_inner()) = (false, None);
         self.close_browser();
+        self.release_device();
         self.labels = library::Labels::new();
         self.rows = Vec::new();
         self.options = Vec::new();
         self.available_options = Vec::new();
         self.view_loaded = false;
-        if self.pending.is_none() || self.reading_playlist {
+        // A read the view started is cancelled with it, so the review it would restore goes too.
+        if self.pending.is_none() || self.reading_playlist || self.device_previous.is_some() {
             self.ready = None;
             self.status.plan.clear();
-            if let Some(previous) = &mut self.browse_previous {
+            for previous in [&mut self.browse_previous, &mut self.device_previous].into_iter().flatten() {
                 previous.plan.clear();
                 if previous.phase == "review" { previous.phase = "idle".into(); }
             }
@@ -625,17 +681,19 @@ impl Service {
                     name: pick.name().into(),
                     description: if let Pick::Episode { episode, .. } = &pick { episode.show.clone() } else { chilpa_i18n::t("Saved device selection") },
                     checked: true,
+                    art: String::new(),
                     pick,
                 });
             }
         }
         for row in &mut self.options {
-            if let Some((name, description)) = self
+            if let Some((name, description, art)) = self
                 .labels
                 .get(&(self.status.profile.clone(), row.id.clone()))
             {
                 row.name = name.clone();
                 row.description = description.clone();
+                row.art = art.clone();
             }
         }
         self.drafts.apply(&self.status.profile, &mut self.options, &mut self.status.remove_unselected);
@@ -693,6 +751,7 @@ impl Service {
         };
         if let Some(outcome) = outcome {
             let mut catalog_changed = true;
+            let profile = self.status.profile.clone();
             self.pending = None;
             self.status.busy = false;
             self.status.error = None;
@@ -830,6 +889,7 @@ impl Service {
                         _ => (),
                     }
                 }
+                Ok(Outcome::Inventory(result)) => self.finish_reading(result),
                 Ok(Outcome::Prepared(profile)) => {
                     self.drafts.clear(&profile.id);
                     self.replace_profile(profile);
@@ -840,6 +900,7 @@ impl Service {
                         self.revision += 1;
                         return true;
                     };
+                    self.forget_removed(ready.plan.already_removed());
                     self.rows = work::rows(&ready.plan);
                     self.status.plan = ready.plan.id().into();
                     self.status.copies = ready
@@ -867,6 +928,7 @@ impl Service {
                     self.status.required = super::bytes(ready.plan.required_bytes());
                     self.status.tracks = ready.tracks;
                     self.status.metadata_review = ready.plan.is_metadata_review();
+                    self.summarize(&ready);
                     if self.view_loaded {
                         self.ready = Some(ready);
                         self.status.phase = "review".into();
@@ -876,25 +938,35 @@ impl Service {
                         self.status.phase = "idle".into();
                     }
                 }
+                Ok(Outcome::Pictured(previous, error)) => {
+                    self.status = previous;
+                    self.status.busy = false;
+                    self.picture_error = error;
+                    catalog_changed = true;
+                }
                 Ok(Outcome::Applied) => {
                     self.status.completed = self.status.total;
                     self.status.phase = "done".into();
                     self.status.plan.clear();
+                    self.forget_device();
                 }
                 Err(error) => {
                     self.reading_playlist = false;
                     self.browse_previous = None;
+                    self.device_previous = None;
                     self.playlist_result.lock().unwrap_or_else(|e| e.into_inner()).take();
                     self.status.plan.clear();
-                    self.status.phase = if self.cancel.check().is_err() {
-                        "cancelled"
-                    } else {
-                        "error"
-                    }
-                    .into();
-                    self.status.error = Some(error);
+                    let cancelled = self.cancel.check().is_err();
+                    self.status.phase = if cancelled { "cancelled" } else { "error" }.into();
+                    // Only a sync has progress saved for recovery: any other job says only that it stopped.
+                    self.status.error = Some(if cancelled && !error.recovery && !self.status.syncing() {
+                        failure(chilpa_i18n::mark("The device task was cancelled."), "")
+                    } else { error });
                 }
             }
+            // Forgetting the selected profile, adding one or a reload that loses it selects
+            // another storage; what was read and staged belongs to the old one.
+            if self.status.profile != profile { self.forget_device(); }
             if catalog_changed { self.revision += 1; }
             changed = true;
         }
@@ -919,6 +991,15 @@ fn inside_library(library: &Path, target: &Path) -> bool {
         return true;
     };
     roots.iter().map(|root| real(&root.path)).any(|root| target.starts_with(&root) || root.starts_with(&target))
+}
+
+/// The device folder, and the whole card when a removal reaches past that folder, stay out of
+/// the library's folders.
+fn guard_library(library: &Path, folder: &Path, card: Option<&Path>) -> Result<(), UiError> {
+    if inside_library(library, folder) || card.is_some_and(|card| inside_library(library, card)) {
+        return Err(failure(chilpa_i18n::mark("Protect my library is on, and this device folder is part of your library."), ""));
+    }
+    Ok(())
 }
 
 /// The release runs only while the holder the notice named is still there.
@@ -979,6 +1060,21 @@ mod tests {
     }
 
     #[test]
+    fn protect_my_library_covers_the_card_when_removals_reach_past_the_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("library.db");
+        let (card, other) = (dir.path().join("card"), dir.path().join("other"));
+        for folder in [card.join("Music"), card.join("Chilpa"), other.join("Chilpa")] { std::fs::create_dir_all(folder).unwrap(); }
+        let lib = chilpa_library::Library::open(&db).unwrap();
+        let local = lib.source_id("local", "default").unwrap();
+        lib.root_id(local, &card.join("Music")).unwrap();
+        drop(lib);
+        assert!(guard_library(&db, &card.join("Chilpa"), None).is_ok(), "the sync folder alone is outside the library");
+        assert!(guard_library(&db, &card.join("Chilpa"), Some(&card)).is_err(), "a removal past the folder can reach the library on this card");
+        assert!(guard_library(&db, &other.join("Chilpa"), Some(&other)).is_ok(), "a card without library folders");
+    }
+
+    #[test]
     fn a_library_that_cannot_be_read_counts_as_inside() {
         let dir = tempfile::tempdir().unwrap();
         assert!(inside_library(&dir.path().join("missing.db"), &dir.path().join("device")));
@@ -1004,6 +1100,61 @@ mod tests {
         let view: serde_json::Value = serde_json::from_str(&service.status_json()).unwrap();
         assert!(!view["review_stage_label"].as_str().unwrap().is_empty());
         assert_eq!(view["review_progress_text"], chilpa_i18n::t_args("{} of {}", &["19", "20"]));
+    }
+
+    /// A stopped job is named by what stopped: only a sync, or the recovery of one, says it was a
+    /// sync and that its progress is saved.
+    #[test]
+    fn a_stopped_job_is_named_by_what_stopped() {
+        let directory = tempfile::tempdir().unwrap();
+        let sync_cancelled = "Device sync was cancelled. Its progress is saved for recovery.";
+        let task_cancelled = "The device task was cancelled.";
+        let conflict = "The device review needs attention before continuing.";
+        for (job, cancelled, label, message) in [
+            ("transferring", true, "Sync cancelled", sync_cancelled), ("recovering", true, "Sync cancelled", sync_cancelled),
+            ("preparing", true, "Operation cancelled", task_cancelled), ("downloading", true, "Operation cancelled", task_cancelled),
+            ("discovering", true, "Operation cancelled", task_cancelled), ("loading", true, "Operation cancelled", task_cancelled),
+            ("transferring", false, "Sync needs attention", conflict), ("preparing", false, "Operation stopped with errors", conflict),
+            ("discovering", false, "Operation stopped with errors", conflict),
+        ] {
+            let mut service = Service::new(directory.path().join("library"), directory.path().join("profiles"));
+            let (sender, receiver) = sync_channel(1);
+            service.pending = Some(receiver);
+            (service.status.phase, service.status.busy, service.status.job) = (job.into(), true, job.into());
+            if cancelled { service.cancel(); }
+            let error = if cancelled { chilpa_sync::Error::Cancelled } else { chilpa_sync::Error::Conflict("Old/a.mp3 changed after it was listed".into()) };
+            sender.send(Err(UiError::from(error))).unwrap();
+            service.poll();
+            let view: serde_json::Value = serde_json::from_str(&service.status_json()).unwrap();
+            assert_eq!(view["phase"], if cancelled { "cancelled" } else { "error" }, "{job}");
+            assert_eq!((view["label"].as_str(), view["error"]["message"].as_str()), (Some(label), Some(message)), "{job}, cancelled: {cancelled}");
+        }
+        let mut service = Service::new(directory.path().join("library"), directory.path().join("profiles"));
+        service.launch("preparing", |_, _, _| Ok(Outcome::Applied)).unwrap();
+        assert_eq!(service.status.job, "preparing", "a job is named when it begins");
+        while service.idle().is_err() { std::thread::sleep(std::time::Duration::from_millis(5)); }
+    }
+
+    /// A review that finds an interrupted sync stops on that sync: failed or cancelled, it reads as a
+    /// sync and keeps its recovery.
+    #[test]
+    fn a_review_stopped_by_an_interrupted_sync_reads_as_a_sync() {
+        let directory = tempfile::tempdir().unwrap();
+        let interrupted = "An interrupted sync needs recovery before reviewing new changes.";
+        for (cancelled, label) in [(false, "Sync needs attention"), (true, "Sync cancelled")] {
+            let mut service = Service::new(directory.path().join("library"), directory.path().join("profiles"));
+            let (sender, receiver) = sync_channel(1);
+            service.pending = Some(receiver);
+            (service.status.phase, service.status.busy, service.status.job) = ("preparing".into(), true, "preparing".into());
+            if cancelled { service.cancel(); }
+            let mut error = failure(interrupted, "");
+            error.recovery = true;
+            sender.send(Err(error)).unwrap();
+            service.poll();
+            let view: serde_json::Value = serde_json::from_str(&service.status_json()).unwrap();
+            assert_eq!((view["label"].as_str(), view["error"]["message"].as_str()), (Some(label), Some(interrupted)), "cancelled: {cancelled}");
+            assert_eq!(view["error"]["recovery"], true, "cancelled: {cancelled}");
+        }
     }
 
     #[test]

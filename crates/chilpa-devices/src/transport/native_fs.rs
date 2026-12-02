@@ -17,6 +17,16 @@ pub fn available(path: &Path) -> Result<u64> {
     Ok((info.f_bavail as u64).saturating_mul(info.f_frsize as u64))
 }
 
+#[cfg(unix)]
+pub fn capacity(path: &Path) -> Result<u64> {
+    let path = c_string_path(path)?;
+    let mut info = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+    // statvfs gets an initialized C string and enough writable space for its output.
+    if unsafe { libc::statvfs(path.as_ptr(), info.as_mut_ptr()) } != 0 { return Err(std::io::Error::last_os_error().into()); }
+    let info = unsafe { info.assume_init() };
+    Ok((info.f_blocks as u64).saturating_mul(info.f_frsize as u64))
+}
+
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn rename_new(from: &Path, to: &Path) -> Result<()> {
     let (from, to) = (c_string_path(from)?, c_string_path(to)?);
@@ -46,6 +56,14 @@ pub fn available(path: &Path) -> Result<u64> {
     let code = unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(path.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
     if code == 0 { return Err(std::io::Error::last_os_error().into()); }
     Ok(free)
+}
+#[cfg(windows)]
+pub fn capacity(path: &Path) -> Result<u64> {
+    let path = wide(path);
+    let mut total = 0;
+    let code = unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(path.as_ptr(), std::ptr::null_mut(), &mut total, std::ptr::null_mut()) };
+    if code == 0 { return Err(std::io::Error::last_os_error().into()); }
+    Ok(total)
 }
 #[cfg(windows)]
 pub fn rename_new(from: &Path, to: &Path) -> Result<()> {

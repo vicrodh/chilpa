@@ -31,6 +31,11 @@ impl Target {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fingerprint { pub size: u64, pub sha256: String }
+impl Fingerprint {
+    /// A file known only by its size: Chilpa never wrote it and never read it.
+    pub fn size_only(size: u64) -> Self { Self { size, sha256: String::new() } }
+    pub fn is_size_only(&self) -> bool { self.sha256.is_empty() }
+}
 
 // I reserve the largest compact Fingerprint replacing a deferred JSON null.
 // A validated digest has exactly 64 hexadecimal bytes, none requiring escaping.
@@ -38,7 +43,7 @@ pub(crate) const MAX_DIGEST_JSON_GROWTH: usize =
     br#"{"size":18446744073709551615,"sha256":""}"#.len() + 64 - b"null".len();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AssetKind { Media, Playlist }
+pub enum AssetKind { Media, Playlist, Cover }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

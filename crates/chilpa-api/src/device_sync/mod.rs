@@ -1,13 +1,17 @@
 //! I expose device profiles, Library selections and bounded background jobs to every frontend.
+mod artwork;
 mod catalog;
 mod drafts;
 mod episodes;
+mod instance;
+mod inventory;
 pub use episodes::Episode;
 mod selection;
 mod service;
 mod work;
 mod view;
 mod library;
+mod picture;
 mod browser;
 pub use catalog::{Catalog, Pick, Profile, Root, Store};
 pub use selection::OptionRow;
@@ -110,6 +114,24 @@ pub(crate) fn bytes(value: u64) -> String {
     }
     format!("{value} B")
 }
+/// The words a person reads for where a file came from.
+pub(crate) fn origin_label(origin: &str, name: &str) -> String {
+    match origin {
+        "this" => chilpa_i18n::t("This Chilpa"),
+        "other" if !name.is_empty() => chilpa_i18n::t_args("Other Chilpa · {}", &[name]),
+        "other" => chilpa_i18n::t("Other Chilpa"),
+        "mixed" => chilpa_i18n::t("Mixed"),
+        _ => chilpa_i18n::t("Not from Chilpa"),
+    }
+}
+/// The tag a tile wears: none for this computer's music.
+pub(crate) fn origin_tag(origin: &str) -> String {
+    match origin {
+        "other" => chilpa_i18n::t("From other Chilpa instance"),
+        "foreign" => chilpa_i18n::t("Not from Chilpa"),
+        _ => String::new(),
+    }
+}
 
 impl crate::Chilpa {
     /// I initialize the main connection before device workers open read-only snapshots.
@@ -169,6 +191,15 @@ mod tests {
         let program = super::held(Held { holder: Holder::Program { name: "openmtp".into() }, node }, None);
         assert!(program.message.starts_with("openmtp is using the player"));
         assert!(program.release.is_none());
+    }
+    #[test]
+    fn a_file_reads_as_this_chilpa_another_one_or_none() {
+        assert_eq!(super::origin_label("this", ""), "This Chilpa");
+        assert_eq!(super::origin_label("other", "desk"), "Other Chilpa · desk");
+        assert_eq!(super::origin_label("other", ""), "Other Chilpa");
+        assert_eq!(super::origin_label("foreign", ""), "Not from Chilpa");
+        assert!(super::origin_tag("this").is_empty());
+        assert_eq!(super::origin_tag("other"), "From other Chilpa instance");
     }
     #[test]
     fn a_holder_without_a_name_is_skipped() {

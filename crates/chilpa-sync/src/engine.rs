@@ -55,12 +55,46 @@ pub fn pair(state: &mut State, transport: &mut dyn Transport, name: &str, cancel
     Ok(target)
 }
 
+/// I run one step where an operation lives: in the sync root, or on the whole storage.
+pub(crate) fn scoped<T>(transport: &mut dyn Transport, storage: bool, step: impl FnOnce(&mut dyn Transport) -> Result<T>) -> Result<T> {
+    if !storage { return step(transport); }
+    let (mut step, mut output) = (Some(step), None);
+    let reached = transport.with_storage(&mut |whole: &mut dyn Transport, _prefix: &RelativePath| -> Result<()> {
+        if let Some(step) = step.take() { output = Some(step(whole)?); }
+        Ok(())
+    })?;
+    if !reached { return Err(conflict("this storage cannot be reached outside its sync folder")); }
+    output.ok_or_else(|| conflict("the storage step did not run"))
+}
+
+/// A size-only fingerprint names a file Chilpa never read: I compare its size, not its bytes.
+fn observe(transport: &mut dyn Transport, path: &RelativePath, expected: Option<&crate::Fingerprint>, cancel: &Cancellation) -> Result<Option<crate::Fingerprint>> {
+    if !expected.is_some_and(crate::Fingerprint::is_size_only) { return transport.fingerprint(path, cancel); }
+    match transport.stat(path)? {
+        Some(entry) if entry.directory => Err(conflict(format!("a directory occupies {path}"))),
+        found => Ok(found.map(|entry| crate::Fingerprint::size_only(entry.size))),
+    }
+}
+
 fn discard_stage(transport: &mut dyn Transport, pending: &Pending) -> Result<()> {
     if let Some(info) = transport.stat(&pending.stage)? {
         if info.directory { return Err(conflict("a directory occupies sync staging")); }
         transport.remove_file(&pending.stage)?;
     }
     Ok(())
+}
+
+/// A journaled step at the path the storage spells now. Its stage and backup sit beside its file,
+/// so they follow the file's folder; a legacy journal keeps them in sync metadata.
+fn spelled(spelling: &mut crate::spelling::Resolver, transport: &mut dyn Transport, pending: &Pending) -> Result<Pending> {
+    let path = spelling.resolve(transport, &pending.operation.path)?;
+    if path == pending.operation.path { return Ok(pending.clone()); }
+    let beside = |sibling: &RelativePath| match (sibling.parent() == pending.operation.path.parent(), path.parent()) {
+        (true, Some(folder)) => RelativePath::new(format!("{folder}/{}", sibling.filename())),
+        _ => Ok(sibling.clone()),
+    };
+    Ok(Pending { stage: beside(&pending.stage)?, backup: beside(&pending.backup)?,
+        operation: crate::state::Operation { path, ..pending.operation.clone() } })
 }
 
 /// I reconcile the journal against bytes on the device, including the crash window between
@@ -71,12 +105,19 @@ pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancel
     let target = state.target()?.ok_or_else(|| invalid("pair a storage before recovery"))?;
     check_target(transport, &target, cancel)?;
     let mut recovered = 0;
-    for (position, pending) in state.pending()? {
+    // One per scope: the sync root and the whole storage list different folders.
+    let mut spelling = [crate::spelling::Resolver::default(), crate::spelling::Resolver::default()];
+    for (position, journaled) in state.pending()? {
         cancel.check()?;
         check_target(transport, &target, cancel)?;
+        let storage = journaled.operation.storage;
+        // Another writer may have created a folder of this path in other case since the review.
+        let pending = scoped(transport, storage, |t| spelled(&mut spelling[usize::from(storage)], t, &journaled))?;
         let operation = &pending.operation;
-        let actual = transport.fingerprint(&operation.path, cancel)?;
-        let backup = transport.fingerprint(&pending.backup, cancel)?;
+        // What leaves is recorded under the journal's path, where this profile's row is.
+        let leaving = crate::state::Operation { desired: None, ..journaled.operation.clone() };
+        let (actual, backup) = scoped(transport, storage, |t| Ok((observe(t, &operation.path, operation.previous.as_ref(), cancel)?,
+            observe(t, &pending.backup, operation.previous.as_ref(), cancel)?)))?;
         if backup.is_some() && backup != operation.previous { return Err(conflict(format!("sync backup changed at {}", pending.backup))); }
         let wanted = operation.desired.as_ref().and_then(|m| m.fingerprint.as_ref());
         let published = match wanted {
@@ -85,17 +126,25 @@ pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancel
             None => operation.desired.is_none() && actual.is_none(),
         };
         if published {
-            state.published(operation)?;
-            transport.published(&operation.path, cancel)?;
-            if backup.is_some() { transport.remove_file(&pending.backup)?; }
-            discard_stage(transport, &pending)?;
+            state.published(if operation.desired.is_some() { operation } else { &leaving })?;
+            scoped(transport, storage, |t| {
+                t.published(&operation.path, cancel)?;
+                if backup.is_some() { t.remove_file(&pending.backup)?; }
+                discard_stage(t, &pending)
+            })?;
         } else if actual == operation.previous && backup.is_none() {
-            discard_stage(transport, &pending)?;
+            scoped(transport, storage, |t| discard_stage(t, &pending))?;
         } else if actual.is_none() && backup.is_some() {
-            transport.rename_new(&pending.backup, &operation.path)?;
-            discard_stage(transport, &pending)?;
+            scoped(transport, storage, |t| { t.rename_new(&pending.backup, &operation.path)?; discard_stage(t, &pending) })?;
+        } else if backup.is_none() {
+            // Another writer filled the path before this step moved anything: a rename never
+            // replaces, so this step never published. Its file stays; the next review sees it.
+            scoped(transport, storage, |t| discard_stage(t, &pending))?;
         } else {
-            return Err(conflict(format!("external changes prevent sync recovery at {}", operation.path)));
+            // This step moved its previous file aside and another writer refilled the path. The
+            // backup holds only a file of this profile that was leaving, so the step ends here.
+            state.published(&leaving)?;
+            scoped(transport, storage, |t| { t.remove_file(&pending.backup)?; discard_stage(t, &pending) })?;
         }
         state.finished(position)?;
         recovered += 1;
@@ -110,28 +159,42 @@ pub fn synchronize(state: &mut State, transport: &mut dyn Transport, plan: &Plan
     synchronize_with_verification(state, transport, plan, approved_plan, approve_removals, false, cancel, progress)
 }
 
-/// I read copied bytes back only when requested; removing managed files never downloads audio.
+/// One approval for every removal: the single-computer path the diagnostic client keeps.
 pub fn synchronize_with_verification(state: &mut State, transport: &mut dyn Transport, plan: &Plan,
     approved_plan: &str, approve_removals: bool, verify_copies: bool, cancel: &Cancellation,
     progress: &mut (dyn FnMut(Progress) + Send)) -> Result<()> {
+    let approvals = crate::Approvals { managed: approve_removals, other: false, foreign: false };
+    synchronize_with_approvals(state, transport, plan, approved_plan, approvals, verify_copies, cancel, progress)
+}
+
+/// Each group of removals needs its own approval. Copied bytes are read back only when
+/// requested; removing managed files never downloads audio.
+pub fn synchronize_with_approvals(state: &mut State, transport: &mut dyn Transport, plan: &Plan,
+    approved_plan: &str, approvals: crate::Approvals, verify_copies: bool, cancel: &Cancellation,
+    progress: &mut (dyn FnMut(Progress) + Send)) -> Result<()> {
     transport.set_cancellation(cancel);
     transport.end_review();
-    if approved_plan != plan.id() || (plan.deletion_count() > 0 && !approve_removals) { return Err(conflict("this sync preview has not been approved")); }
+    let removals = plan.removals();
+    if approved_plan != plan.id() || (removals.managed > 0 && !approvals.managed) || (removals.other > 0 && !approvals.other)
+        || (removals.foreign > 0 && !approvals.foreign) {
+        return Err(conflict("this sync preview has not been approved"));
+    }
     if state.target()?.as_ref().map(|t| &t.id) != Some(&plan.target.id) || state.revision()? != plan.revision {
         return Err(conflict("the sync profile changed after this preview"));
     }
     check_target(transport, &plan.target, cancel)?;
+    if let Some(shared) = &plan.shared { crate::registry::expect_revision(transport, shared.base_revision, cancel)?; }
     cancel.check()?;
     for source in plan.source_guards.iter().chain(plan.operations.iter().filter_map(|op| op.source.as_ref())) {
         cancel.check()?; source.check()?;
     }
-    if plan.operations.is_empty() { return Ok(()); }
+    if plan.operations.is_empty() { return finish(state, transport, plan, cancel); }
     let free = transport.available_bytes()?;
     if free < plan.required_bytes() { return Err(crate::Error::Space { required:plan.required_bytes(), available:free }); }
     for operation in &plan.operations {
         cancel.check()?;
         progress(Progress { completed_files:0, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
-        if !matches_metadata(transport, &operation.path, operation.previous.as_ref())? {
+        if !scoped(transport, operation.storage, |t| matches_metadata(t, &operation.path, operation.previous.as_ref()))? {
             return Err(conflict(format!("device content changed after preview at {}", operation.path)));
         }
     }
@@ -140,6 +203,24 @@ pub fn synchronize_with_verification(state: &mut State, transport: &mut dyn Tran
     for (index, (position, pending)) in pending.iter().enumerate() {
         cancel.check()?;
         check_target(transport, &plan.target, cancel)?;
+        if pending.operation.storage {
+            let operation = &pending.operation;
+            progress(Progress { completed_files:index, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
+            // A removal outside the sync root: the same journal and steps, on the storage's own paths.
+            scoped(transport, true, |t| {
+                if !matches_metadata(t, &operation.path, operation.previous.as_ref())? {
+                    return Err(conflict(format!("device content changed before publication at {}", operation.path)));
+                }
+                t.rename_new(&operation.path, &pending.backup)?;
+                if t.stat(&operation.path)?.is_some() { return Err(conflict(format!("published device content failed verification at {}", operation.path))); }
+                Ok(())
+            })?;
+            state.published(operation)?;
+            scoped(transport, true, |t| { t.published(&operation.path, cancel)?; t.remove_file(&pending.backup) })?;
+            state.finished(*position)?;
+            progress(Progress { completed_files:index + 1, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
+            continue;
+        }
         let mut staged = pending.clone();
         let operation = &mut staged.operation;
         progress(Progress { completed_files:index, total_files:plan.actions().len(), current_path:operation.path.to_string(), transferred_bytes:0, verifying:false });
@@ -196,7 +277,11 @@ pub fn synchronize_with_verification(state: &mut State, transport: &mut dyn Tran
         progress(Progress { completed_files:index + 1, total_files:plan.actions().len(),
             current_path:operation.path.to_string(), transferred_bytes:operation.desired.as_ref().map_or(0, |m| m.size()), verifying:false });
     }
-    Ok(())
+    finish(state, transport, plan, cancel)
+}
+
+fn finish(state: &mut State, transport: &mut dyn Transport, plan: &Plan, cancel: &Cancellation) -> Result<()> {
+    match &plan.shared { Some(shared) => crate::plan::finish(state, transport, shared, cancel), None => Ok(()) }
 }
 
 fn matches_metadata(transport: &mut dyn Transport, path: &RelativePath, expected: Option<&crate::Fingerprint>) -> Result<bool> {
@@ -206,3 +291,7 @@ fn matches_metadata(transport: &mut dyn Transport, path: &RelativePath, expected
         _ => false,
     })
 }
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

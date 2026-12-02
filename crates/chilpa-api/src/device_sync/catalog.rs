@@ -48,6 +48,15 @@ impl Pick {
             }
         }
     }
+    /// What the window draws for this selection when it has no cover.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Playlist { .. } => "playlist",
+            Self::Query { .. } => "query",
+            Self::Tracks { .. } => "tracks",
+            Self::Episode { .. } => "episode",
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -293,6 +302,9 @@ impl Store {
             let mut path = state.as_os_str().to_os_string();
             path.push(suffix);
             if let Some(error) = remove(Path::new(&path)) { notice.get_or_insert(error); }
+        }
+        for picture in super::picture::paths(self, id).into_iter().flatten() {
+            if let Some(error) = remove(&picture) { notice.get_or_insert(error); }
         }
         drop(lease);
         if let Some(error) = remove(&lock) { notice.get_or_insert(error); }

@@ -14,6 +14,7 @@ pub mod qobject {
         #[qproperty(QString, catalog)]
         #[qproperty(QString, page_rows)]
         #[qproperty(QString, browser)]
+        #[qproperty(QString, device)]
         #[qproperty(bool, busy)]
         #[qproperty(bool, has_connected)]
         #[qproperty(i32, page)]
@@ -55,7 +56,7 @@ pub mod qobject {
         #[qinvokable]
         fn preview(self: Pin<&mut DeviceSync>, recover: bool);
         #[qinvokable]
-        fn apply(self: Pin<&mut DeviceSync>, token: &QString, approve_removals: bool, verify_copies: bool);
+        fn apply(self: Pin<&mut DeviceSync>, token: &QString, managed: bool, other: bool, foreign: bool, verify_copies: bool);
         #[qinvokable]
         fn cancel(self: Pin<&mut DeviceSync>);
         #[qinvokable]
@@ -76,6 +77,36 @@ pub mod qobject {
         fn close_browser(self: Pin<&mut DeviceSync>);
         #[qinvokable]
         fn reload_browser(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
+        fn read_device(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
+        fn device_view(self: Pin<&mut DeviceSync>, view: &QString);
+        #[qinvokable]
+        fn device_origin(self: Pin<&mut DeviceSync>, origin: &QString);
+        #[qinvokable]
+        fn device_search(self: Pin<&mut DeviceSync>, text: &QString);
+        #[qinvokable]
+        fn device_page(self: Pin<&mut DeviceSync>, page: i32);
+        #[qinvokable]
+        fn device_open(self: Pin<&mut DeviceSync>, id: &QString);
+        #[qinvokable]
+        fn device_back(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
+        fn device_toggle(self: Pin<&mut DeviceSync>, id: &QString);
+        #[qinvokable]
+        fn clear_device_checks(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
+        fn stage_device_removals(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
+        fn unstage_device_removal(self: Pin<&mut DeviceSync>, path: &QString, storage: bool);
+        #[qinvokable]
+        fn clear_staged_removals(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
+        fn discard_review(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
+        fn set_device_picture(self: Pin<&mut DeviceSync>, source: &QString);
+        #[qinvokable]
+        fn clear_device_picture(self: Pin<&mut DeviceSync>);
         #[qsignal]
         fn profile_created(self: Pin<&mut DeviceSync>);
         #[qsignal]
@@ -93,6 +124,7 @@ pub struct DeviceSyncRust {
     catalog: QString,
     page_rows: QString,
     browser: QString,
+    device: QString,
     busy: bool,
     has_connected: bool,
     page: i32,
@@ -103,6 +135,9 @@ pub struct DeviceSyncRust {
     published_revision: Option<u64>,
     viewers: usize,
     connection_pending: bool,
+    // Music staged while no screen is open: the Library opens the screen after staging, so the
+    // next enter() says it, when the screen listens.
+    selection_waiting: bool,
 }
 impl qobject::DeviceSync {
     fn run(mut self: Pin<&mut Self>, command: impl FnOnce(&mut Service) -> Result<(), UiError>) {
@@ -120,6 +155,7 @@ impl qobject::DeviceSync {
             let catalog = QString::from(&self.rust().service.catalog_page_json(&self.rust().filter, &self.rust().selection_kind, self.rust().selection_page));
             let rows = QString::from(&self.rust().service.changes_json(*self.page() as usize));
             let browser = QString::from(&self.rust().service.browser_json());
+            let device = QString::from(&self.rust().service.device_json());
             let connected = self
                 .rust()
                 .service
@@ -136,6 +172,9 @@ impl qobject::DeviceSync {
             if self.browser() != &browser {
                 self.as_mut().set_browser(browser);
             }
+            if self.device() != &device {
+                self.as_mut().set_device(device);
+            }
             if *self.has_connected() != connected {
                 self.as_mut().set_has_connected(connected);
             }
@@ -151,10 +190,21 @@ impl qobject::DeviceSync {
         self.as_mut().rust_mut().viewers += 1;
         if let Err(error) = chilpa_qt_kit::app::with(|api| api.open_device_library()) {
             self.as_mut().rust_mut().service.show_error(error);
-            self.publish(true);
-            return;
+            self.as_mut().publish(true);
+        } else {
+            self.as_mut().run(Service::open_view);
         }
-        self.run(Service::open_view);
+        if std::mem::take(&mut self.as_mut().rust_mut().selection_waiting) {
+            self.selection_staged();
+        }
+    }
+    /// Says that music was staged now when a screen listens, else when the next one enters.
+    fn staged(mut self: Pin<&mut Self>) {
+        if self.rust().viewers > 0 {
+            self.selection_staged();
+        } else {
+            self.as_mut().rust_mut().selection_waiting = true;
+        }
     }
     pub fn leave(mut self: Pin<&mut Self>) {
         let viewers = self.rust().viewers.saturating_sub(1);
@@ -170,6 +220,7 @@ impl qobject::DeviceSync {
         self.as_mut().set_catalog(QString::default());
         self.as_mut().set_page_rows(QString::default());
         self.as_mut().set_browser(QString::default());
+        self.as_mut().set_device(QString::default());
         self.as_mut().rust_mut().published_revision = None;
     }
     pub fn poll(mut self: Pin<&mut Self>) {
@@ -239,7 +290,7 @@ impl qobject::DeviceSync {
             }
             Ok(())
         });
-        if staged { self.as_mut().selection_staged(); }
+        if staged { self.as_mut().staged(); }
         staged
     }
     pub fn use_episode(mut self: Pin<&mut Self>, source: &QString, id: &QString) -> bool {
@@ -250,7 +301,7 @@ impl qobject::DeviceSync {
         self.as_mut().rust_mut().selection_page = 0;
         let mut staged = false;
         self.as_mut().run(|service| { service.stage_episode(episode)?; staged = true; Ok(()) });
-        if staged { self.as_mut().selection_staged(); }
+        if staged { self.as_mut().staged(); }
         staged
     }
     pub fn filter(mut self: Pin<&mut Self>, text: &QString) {
@@ -279,8 +330,8 @@ impl qobject::DeviceSync {
         self.as_mut().set_page(0);
         self.run(|s| s.preview(recover));
     }
-    pub fn apply(self: Pin<&mut Self>, token: &QString, approve_removals: bool, verify_copies: bool) {
-        self.run(|s| s.apply_with_verification(&token.to_string(), approve_removals, verify_copies));
+    pub fn apply(self: Pin<&mut Self>, token: &QString, managed: bool, other: bool, foreign: bool, verify_copies: bool) {
+        self.run(|s| s.apply_with_approvals(&token.to_string(), managed, other, foreign, verify_copies));
     }
     pub fn cancel(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().service.cancel();
@@ -349,5 +400,64 @@ impl qobject::DeviceSync {
     pub fn reload_browser(self: Pin<&mut Self>) {
         if self.rust().viewers == 0 { return; }
         self.run(Service::reload_browser);
+    }
+    pub fn read_device(self: Pin<&mut Self>) {
+        if self.rust().viewers == 0 { return; }
+        self.run(Service::read_device);
+    }
+    pub fn device_view(self: Pin<&mut Self>, view: &QString) {
+        if self.rust().viewers == 0 { return; }
+        self.run(|s| s.device_view(&view.to_string()));
+    }
+    pub fn device_origin(self: Pin<&mut Self>, origin: &QString) {
+        if self.rust().viewers == 0 { return; }
+        self.run(|s| s.device_origin(&origin.to_string()));
+    }
+    pub fn device_search(mut self: Pin<&mut Self>, text: &QString) {
+        if self.rust().viewers == 0 { return; }
+        self.as_mut().rust_mut().service.device_search(&text.to_string());
+        self.publish(false);
+    }
+    pub fn device_page(mut self: Pin<&mut Self>, page: i32) {
+        if self.rust().viewers == 0 { return; }
+        self.as_mut().rust_mut().service.device_page(page.max(0) as usize);
+        self.publish(false);
+    }
+    pub fn device_open(self: Pin<&mut Self>, id: &QString) {
+        if self.rust().viewers == 0 { return; }
+        self.run(|s| s.device_open(&id.to_string()));
+    }
+    pub fn device_back(mut self: Pin<&mut Self>) {
+        if self.rust().viewers == 0 { return; }
+        self.as_mut().rust_mut().service.device_back();
+        self.publish(false);
+    }
+    pub fn device_toggle(self: Pin<&mut Self>, id: &QString) {
+        if self.rust().viewers == 0 { return; }
+        self.run(|s| s.device_toggle(&id.to_string()));
+    }
+    pub fn clear_device_checks(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().service.clear_device_checks();
+        self.publish(false);
+    }
+    pub fn stage_device_removals(self: Pin<&mut Self>) {
+        self.run(Service::stage_device_removals);
+    }
+    pub fn unstage_device_removal(mut self: Pin<&mut Self>, path: &QString, storage: bool) {
+        self.as_mut().rust_mut().service.unstage_device_removal(&path.to_string(), storage);
+        self.publish(false);
+    }
+    pub fn clear_staged_removals(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().service.clear_staged_removals();
+        self.publish(false);
+    }
+    pub fn discard_review(self: Pin<&mut Self>) {
+        self.run(Service::discard_review);
+    }
+    pub fn set_device_picture(self: Pin<&mut Self>, source: &QString) {
+        self.run(|s| s.set_device_picture(&source.to_string()));
+    }
+    pub fn clear_device_picture(self: Pin<&mut Self>) {
+        self.run(Service::clear_device_picture);
     }
 }

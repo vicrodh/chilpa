@@ -64,6 +64,9 @@ msgstr "1 hour"
 msgid "1 hr"
 msgstr ""
 
+msgid "1 · Choose the storage"
+msgstr ""
+
 msgid "1. Back up your current PipeWire/WirePlumber config"
 msgstr ""
 
@@ -77,6 +80,9 @@ msgid "16 bit"
 msgstr ""
 
 msgid "2 hr"
+msgstr ""
+
+msgid "2 · Name it"
 msgstr ""
 
 msgid "2. Run with that number to read the node.name"
@@ -152,6 +158,9 @@ msgid "A file appears in more than one disc assignment."
 msgstr ""
 
 msgid "A folder chosen before"
+msgstr ""
+
+msgid "A folder you choose, on this computer or on a drive"
 msgstr ""
 
 msgid "A lookup file is no longer in the current selection."
@@ -373,6 +382,9 @@ msgstr ""
 msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
+msgid "Add as storage"
+msgstr ""
+
 msgid "Add cover"
 msgstr ""
 
@@ -513,11 +525,11 @@ msgstr ""
 msgid "Albums"
 msgstr ""
 
+msgid "Albums & tracks"
+msgstr ""
+
 msgid "Albums ({})"
 msgstr "Albums ({})"
-
-msgid "Albums and tracks"
-msgstr "Albums and tracks"
 
 msgid "Albums appear as they are read"
 msgstr ""
@@ -599,9 +611,6 @@ msgstr ""
 
 msgid "All selected files with pending changes will be saved, including files outside the current view. Only reviewed fields will change. Completed writes cannot be undone from Chilpa. Files are not moved or renamed."
 msgstr ""
-
-msgid "All selections"
-msgstr "All selections"
 
 msgid "All servers"
 msgstr ""
@@ -904,6 +913,9 @@ msgid "Assign to this device"
 msgstr ""
 
 msgid "Assumed fallback: {}"
+msgstr ""
+
+msgid "At least these figures; the listing was cut short"
 msgstr ""
 
 msgid "Attack"
@@ -1292,6 +1304,9 @@ msgstr ""
 msgid "Cap the boost so the loudest peak stays under full scale. Off lets quiet tracks reach the target even if their peaks clip."
 msgstr ""
 
+msgid "Capacity unknown"
+msgstr ""
+
 msgid "Capriccio"
 msgstr ""
 
@@ -1335,6 +1350,12 @@ msgid "Change image"
 msgstr ""
 
 msgid "Change only the selected field"
+msgstr ""
+
+msgid "Change picture"
+msgstr ""
+
+msgid "Change removals"
 msgstr ""
 
 msgid "Change source"
@@ -1505,6 +1526,9 @@ msgstr ""
 msgid "Chilpa cannot read this link"
 msgstr ""
 
+msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
+msgstr ""
+
 msgid "Chilpa could not read the library."
 msgstr ""
 
@@ -1518,6 +1542,9 @@ msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read 
 msgstr ""
 
 msgid "Chilpa does not send {} requests to a server"
+msgstr ""
+
+msgid "Chilpa has not read the player yet."
 msgstr ""
 
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
@@ -1637,6 +1664,9 @@ msgstr ""
 msgid "Choose a DSP preset."
 msgstr ""
 
+msgid "Choose a JPEG, PNG, WebP or BMP picture."
+msgstr ""
+
 msgid "Choose a PCM format, rate and channel count."
 msgstr ""
 
@@ -1649,11 +1679,8 @@ msgstr "Choose a download folder before downloading."
 msgid "Choose a file…"
 msgstr ""
 
-msgid "Choose a folder on a memory card or USB drive"
-msgstr "Choose a folder on a memory card or USB drive"
-
-msgid "Choose a folder on the memory card"
-msgstr "Choose a folder on the memory card"
+msgid "Choose a folder"
+msgstr ""
 
 msgid "Choose a folder…"
 msgstr "Choose a folder…"
@@ -1667,6 +1694,12 @@ msgstr ""
 msgid "Choose a local storage folder."
 msgstr "Choose a local storage folder."
 
+msgid "Choose a picture file."
+msgstr ""
+
+msgid "Choose a picture of your player"
+msgstr ""
+
 msgid "Choose a playback control"
 msgstr ""
 
@@ -1674,6 +1707,9 @@ msgid "Choose a preset"
 msgstr ""
 
 msgid "Choose a preset."
+msgstr ""
+
+msgid "Choose a profile"
 msgstr ""
 
 msgid "Choose a readable group with at most 1024 files."
@@ -1730,6 +1766,9 @@ msgstr ""
 msgid "Choose at most 1024 files for one metadata lookup."
 msgstr ""
 
+msgid "Choose at most 50,000 files to remove at once."
+msgstr ""
+
 msgid "Choose at most 512 playlists or queries for one storage."
 msgstr "Choose at most 512 playlists or queries for one storage."
 
@@ -1772,6 +1811,9 @@ msgstr "Choose music for this storage"
 msgid "Choose personal presets to delete."
 msgstr ""
 
+msgid "Choose picture…"
+msgstr ""
+
 msgid "Choose playlist"
 msgstr ""
 
@@ -1791,9 +1833,6 @@ msgid "Choose readable files for the disc plan."
 msgstr ""
 
 msgid "Choose readable files for this metadata lookup."
-msgstr ""
-
-msgid "Choose storage"
 msgstr ""
 
 msgid "Choose supported fields and a genre operation."
@@ -1836,6 +1875,9 @@ msgid "Choose…"
 msgstr ""
 
 msgid "Chorale"
+msgstr ""
+
+msgid "Chosen in Device"
 msgstr ""
 
 msgid "Classical"
@@ -2030,6 +2072,9 @@ msgstr ""
 msgid "Compact view"
 msgstr ""
 
+msgid "Comparing music already on the player"
+msgstr ""
+
 msgid "Compatibility is not fully verified"
 msgstr "Compatibility is not fully verified"
 
@@ -2126,6 +2171,9 @@ msgstr "Connect at most eight USB players at a time."
 msgid "Connect on {}"
 msgstr ""
 
+msgid "Connect the storage paired with this profile."
+msgstr ""
+
 msgid "Connect {}"
 msgstr ""
 
@@ -2135,10 +2183,16 @@ msgstr ""
 msgid "Connected as {}"
 msgstr ""
 
+msgid "Connected now"
+msgstr ""
+
 msgid "Connected to {}"
 msgstr ""
 
 msgid "Connecting…"
+msgstr ""
+
+msgid "Connection"
 msgstr ""
 
 msgid "Connection error"
@@ -2867,6 +2921,9 @@ msgstr ""
 msgid "Duet"
 msgstr ""
 
+msgid "Duplicate"
+msgstr ""
+
 msgid "Duplicate DSP preset ID."
 msgstr ""
 
@@ -3197,6 +3254,12 @@ msgstr ""
 msgid "File"
 msgstr ""
 
+msgid "File from another Chilpa"
+msgstr ""
+
+msgid "File not from Chilpa"
+msgstr ""
+
 msgid "File size"
 msgstr "File size"
 
@@ -3204,6 +3267,9 @@ msgid "Files"
 msgstr ""
 
 msgid "Files to change"
+msgstr ""
+
+msgid "Files waiting to be removed"
 msgstr ""
 
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
@@ -3362,8 +3428,11 @@ msgstr ""
 msgid "Folder name"
 msgstr ""
 
-msgid "Folder on the memory card"
-msgstr "Folder on the memory card"
+msgid "Folder on a memory card"
+msgstr ""
+
+msgid "Folder on this computer"
+msgstr ""
 
 msgid "Folder path"
 msgstr "Folder path"
@@ -3425,6 +3494,9 @@ msgstr ""
 msgid "Four stars or more; rating:0 has none"
 msgstr ""
 
+msgid "Free"
+msgstr ""
+
 msgid "French"
 msgstr ""
 
@@ -3447,6 +3519,9 @@ msgid "From main sidebar"
 msgstr "From main sidebar"
 
 msgid "From one year to another, both included"
+msgstr ""
+
+msgid "From other Chilpa instance"
 msgstr ""
 
 msgid "From plugin"
@@ -3704,6 +3779,9 @@ msgstr ""
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
 msgstr ""
 
+msgid "Held by another program"
+msgstr ""
+
 msgid "Hi-Res"
 msgstr ""
 
@@ -3736,9 +3814,6 @@ msgstr ""
 
 msgid "Hide manual entry"
 msgstr ""
-
-msgid "Hide review details"
-msgstr "Hide review details"
 
 msgid "Hide sidebar"
 msgstr ""
@@ -3821,10 +3896,20 @@ msgstr ""
 msgid "How much the wallpaper behind the window is blurred: 0% keeps it sharp, 100% is the strongest blur."
 msgstr ""
 
-msgid "I approve removing {} managed file."
-msgid_plural "I approve removing {} managed files."
-msgstr[0] "I approve removing {} managed file."
-msgstr[1] "I approve removing {} managed files."
+msgid "I approve removing {} file from another Chilpa"
+msgid_plural "I approve removing {} files from another Chilpa"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "I approve removing {} file not from Chilpa"
+msgid_plural "I approve removing {} files not from Chilpa"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "I approve removing {} managed file"
+msgid_plural "I approve removing {} managed files"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "I could not finish this device operation. I kept its recovery information."
 msgstr "I could not finish this device operation. I kept its recovery information."
@@ -3850,11 +3935,23 @@ msgstr "I could not read the selected Library tracks."
 msgid "I could not read this Library selection. Try again."
 msgstr "I could not read this Library selection. Try again."
 
+msgid "I could not read this computer's device sync identity."
+msgstr ""
+
+msgid "I could not remove the device picture."
+msgstr ""
+
 msgid "I could not resolve the device query."
 msgstr "I could not resolve the device query."
 
+msgid "I could not save the device picture."
+msgstr ""
+
 msgid "I could not save the device profiles."
 msgstr "I could not save the device profiles."
+
+msgid "I could not save this computer's device sync identity."
+msgstr ""
 
 msgid "I could not start the device task."
 msgstr "I could not start the device task."
@@ -4325,6 +4422,9 @@ msgstr ""
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr ""
 
+msgid "Keep all on the player"
+msgstr ""
+
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
 
@@ -4347,6 +4447,9 @@ msgid "Keep the original channels for multichannel output, or mix decoded audio 
 msgstr ""
 
 msgid "Keep the queue between sessions"
+msgstr ""
+
+msgid "Keep this file on the player"
 msgstr ""
 
 msgid "Keep track numbers"
@@ -4802,6 +4905,9 @@ msgstr ""
 msgid "Manage profiles"
 msgstr ""
 
+msgid "Managed file"
+msgstr ""
+
 msgid "Manually"
 msgstr "Manually"
 
@@ -5072,6 +5178,9 @@ msgstr "Music servers"
 msgid "Music services"
 msgstr "Music services"
 
+msgid "Music this computer synced leaves by unchecking it in Sync."
+msgstr ""
+
 msgid "MusicBrainz album artists"
 msgstr ""
 
@@ -5333,6 +5442,12 @@ msgstr ""
 msgid "No cover"
 msgstr ""
 
+msgid "No cover on the player"
+msgstr ""
+
+msgid "No cover to copy for: {}"
+msgstr ""
+
 msgid "No credits available"
 msgstr "No credits available"
 
@@ -5386,6 +5501,9 @@ msgstr ""
 
 msgid "No log entries."
 msgstr "No log entries."
+
+msgid "No longer selected"
+msgstr ""
 
 msgid "No lyrics"
 msgstr ""
@@ -5495,6 +5613,9 @@ msgstr ""
 msgid "No sources"
 msgstr ""
 
+msgid "No storage is connected. Connect a player or memory card, then refresh."
+msgstr ""
+
 msgid "No stories for this artist"
 msgstr ""
 
@@ -5561,6 +5682,12 @@ msgstr ""
 msgid "Not compatible"
 msgstr "Not compatible"
 
+msgid "Not connected"
+msgstr ""
+
+msgid "Not connected · {}"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr ""
 
@@ -5575,6 +5702,9 @@ msgstr "Not found ({})"
 
 msgid "Not found on disk"
 msgstr "Not found on disk"
+
+msgid "Not from Chilpa"
+msgstr ""
 
 msgid "Not heard first"
 msgstr ""
@@ -5601,6 +5731,9 @@ msgid "Not quite it? Tell the model what to change: no ballads, only women singe
 msgstr ""
 
 msgid "Not rated"
+msgstr ""
+
+msgid "Not readable yet"
 msgstr ""
 
 msgid "Not reported"
@@ -5654,11 +5787,17 @@ msgstr ""
 msgid "Nothing is created until you say so."
 msgstr ""
 
+msgid "Nothing is deleted yet: removals wait in Changes until you approve them."
+msgstr ""
+
 msgid "Nothing is playing. Equipment details remain available."
 msgstr ""
 
 msgid "Nothing more is known about it."
 msgstr "Nothing more is known about it."
+
+msgid "Nothing on the player in this view."
+msgstr ""
 
 msgid "Nothing played yet"
 msgstr ""
@@ -6014,6 +6153,9 @@ msgstr ""
 msgid "Origin"
 msgstr "Origin"
 
+msgid "Origin: {}"
+msgstr ""
+
 msgid "Original audio"
 msgstr "Original audio"
 
@@ -6039,6 +6181,12 @@ msgid "Other"
 msgstr "Other"
 
 msgid "Other / unknown"
+msgstr ""
+
+msgid "Other Chilpa"
+msgstr ""
+
+msgid "Other Chilpa · {}"
 msgstr ""
 
 msgid "Other cache"
@@ -6221,6 +6369,9 @@ msgstr ""
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
 msgstr ""
 
+msgid "Pictures"
+msgstr ""
+
 msgid "Pin the DAC + rates (WirePlumber)"
 msgstr ""
 
@@ -6341,13 +6492,13 @@ msgstr ""
 msgid "Player"
 msgstr ""
 
-msgid "Player and storage"
-msgstr "Player and storage"
-
 msgid "Player bar"
 msgstr ""
 
 msgid "Player bar position"
+msgstr ""
+
+msgid "Player over USB"
 msgstr ""
 
 msgid "Playing"
@@ -6474,6 +6625,9 @@ msgid "Prelude and fugue"
 msgstr ""
 
 msgid "Preparing Mood analysis"
+msgstr ""
+
+msgid "Preparing album covers"
 msgstr ""
 
 msgid "Preparing analysis…"
@@ -6797,6 +6951,9 @@ msgstr "Read playlist"
 msgid "Read the current size of the cache folders in the background."
 msgstr ""
 
+msgid "Read the player again"
+msgstr ""
+
 msgid "Read “{}” as words instead"
 msgstr ""
 
@@ -6825,6 +6982,15 @@ msgid "Reading the library…"
 msgstr ""
 
 msgid "Reading the media server's description and its folders…"
+msgstr ""
+
+msgid "Reading the player was cancelled."
+msgstr ""
+
+msgid "Reading the player's list of synced files"
+msgstr ""
+
+msgid "Reading the player…"
 msgstr ""
 
 msgid "Reading the selected tracks timed out. Please try again."
@@ -7010,6 +7176,9 @@ msgstr ""
 msgid "Remote image limit"
 msgstr ""
 
+msgid "Removals need your approval"
+msgstr ""
+
 msgid "Remove"
 msgstr "Remove"
 
@@ -7032,6 +7201,9 @@ msgid "Remove downloaded files…"
 msgstr "Remove downloaded files…"
 
 msgid "Remove filter"
+msgstr ""
+
+msgid "Remove from device"
 msgstr ""
 
 msgid "Remove from disc plan"
@@ -7106,6 +7278,9 @@ msgid "Removed albums"
 msgstr ""
 
 msgid "Remove…"
+msgstr ""
+
+msgid "Removing a profile forgets it on this computer. The music and the mark on the storage stay."
 msgstr ""
 
 msgid "Removing offline copy"
@@ -7297,6 +7472,9 @@ msgstr "Review"
 msgid "Review & Apply"
 msgstr ""
 
+msgid "Review again"
+msgstr ""
+
 msgid "Review and copy logs…"
 msgstr "Review and copy logs…"
 
@@ -7468,6 +7646,9 @@ msgstr ""
 msgid "Saved"
 msgstr ""
 
+msgid "Saved as {}"
+msgstr ""
+
 msgid "Saved as “{}”"
 msgstr ""
 
@@ -7492,9 +7673,6 @@ msgstr ""
 msgid "Saved position"
 msgstr ""
 
-msgid "Saved profile"
-msgstr "Saved profile"
-
 msgid "Saved queries"
 msgstr "Saved queries"
 
@@ -7509,6 +7687,9 @@ msgstr ""
 
 msgid "Saving selection…"
 msgstr "Saving selection…"
+
+msgid "Saving the device picture…"
+msgstr ""
 
 msgid "Saving..."
 msgstr ""
@@ -7609,6 +7790,9 @@ msgstr ""
 msgid "Search stations by name"
 msgstr ""
 
+msgid "Search the player…"
+msgstr ""
+
 msgid "Search these episodes"
 msgstr ""
 
@@ -7667,6 +7851,9 @@ msgid "Secondary text"
 msgstr ""
 
 msgid "See all"
+msgstr ""
+
+msgid "See what is on the player"
 msgstr ""
 
 msgid "See which local tracks have analysis results and which are pending."
@@ -7893,6 +8080,12 @@ msgstr ""
 msgid "Show artwork"
 msgstr "Show artwork"
 
+msgid "Show as a grid"
+msgstr ""
+
+msgid "Show as a list"
+msgstr ""
+
 msgid "Show audio path"
 msgstr "Show audio path"
 
@@ -7940,9 +8133,6 @@ msgstr "Show pronunciation in Latin script. Missing readings are generated by Ch
 
 msgid "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
 msgstr "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
-
-msgid "Show review details"
-msgstr "Show review details"
 
 msgid "Show saved tracks in Tracks"
 msgstr ""
@@ -8390,7 +8580,13 @@ msgstr ""
 msgid "Surface"
 msgstr ""
 
+msgid "Switch to {}"
+msgstr ""
+
 msgid "Symphony"
+msgstr ""
+
+msgid "Sync"
 msgstr ""
 
 msgid "Sync cancelled"
@@ -8417,8 +8613,11 @@ msgstr ""
 msgid "Sync to device…"
 msgstr "Sync to device…"
 
-msgid "Synced music"
-msgstr "Synced music"
+msgid "Sync to the player"
+msgstr ""
+
+msgid "Synced from this computer"
+msgstr ""
 
 msgid "Syncing"
 msgstr ""
@@ -8656,6 +8855,9 @@ msgstr "The device review needs attention before continuing."
 
 msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "The device task stopped. Its progress is saved for recovery."
+
+msgid "The device task was cancelled."
+msgstr ""
 
 msgid "The disc proposal was cancelled."
 msgstr ""
@@ -8925,6 +9127,9 @@ msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr ""
 
 msgid "The people behind the music in your library."
+msgstr ""
+
+msgid "The player holds more files than Chilpa lists at once."
 msgstr ""
 
 msgid "The player is busy. Close the other file transfer application and try again."
@@ -9249,6 +9454,9 @@ msgstr ""
 msgid "Third-party plugins"
 msgstr "Third-party plugins"
 
+msgid "This Chilpa"
+msgstr ""
+
 msgid "This Library selection is no longer available."
 msgstr "This Library selection is no longer available."
 
@@ -9289,6 +9497,9 @@ msgid "This collection exceeds the current page limit."
 msgstr ""
 
 msgid "This computer"
+msgstr ""
+
+msgid "This computer's device sync identity is damaged. I kept its original data."
 msgstr ""
 
 msgid "This deletion request is no longer active."
@@ -9544,6 +9755,9 @@ msgid "This storage does not match the saved profile. Choose its original memory
 msgstr "This storage does not match the saved profile. Choose its original memory or create a new profile."
 
 msgid "This storage is read-only."
+msgstr ""
+
+msgid "This sync"
 msgstr ""
 
 msgid "This takes a few seconds."
@@ -10065,6 +10279,9 @@ msgstr ""
 msgid "Use the default"
 msgstr ""
 
+msgid "Use the generic drawing"
+msgstr ""
+
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Use the global offline folder or choose a separate destination."
 
@@ -10075,6 +10292,9 @@ msgid "Use the system language or choose a language."
 msgstr ""
 
 msgid "Use this output"
+msgstr ""
+
+msgid "Use this storage"
 msgstr ""
 
 msgid "User"
@@ -10445,6 +10665,9 @@ msgstr ""
 msgid "You are responsible for your own backups. This is a helper, not a system recovery tool."
 msgstr ""
 
+msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
+msgstr ""
+
 msgid "You can save at most 64 device storage profiles."
 msgstr "You can save at most 64 device storage profiles."
 
@@ -10489,6 +10712,9 @@ msgstr ""
 
 msgid "Your music is up to date"
 msgstr "Your music is up to date"
+
+msgid "Your music on the player stays as it is while Chilpa reviews."
+msgstr ""
 
 msgid "Your queue is empty"
 msgstr ""
@@ -10654,6 +10880,11 @@ msgstr ""
 
 msgid "and {} more"
 msgstr "and {} more"
+
+msgid "and {} more file"
+msgid_plural "and {} more files"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr ""
@@ -12009,6 +12240,9 @@ msgstr ""
 msgid "vs {}"
 msgstr ""
 
+msgid "waits to be removed"
+msgstr ""
+
 msgid "what the server says now could not be written down in the library: {}; sync it to see it"
 msgstr ""
 
@@ -12053,8 +12287,28 @@ msgid_plural "{} albums"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} album gets a cover.jpg: its cover is not inside the files."
+msgid_plural "{} albums get a cover.jpg: their cover is not inside the files."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} album got its cover on the player."
+msgid_plural "{} albums got their cover on the player."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} album has no cover on the player"
+msgid_plural "{} albums have no cover on the player"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} album keeps the picture already on the player"
+msgid_plural "{} albums keep the picture already on the player"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -12062,6 +12316,9 @@ msgid "{} albumless track"
 msgid_plural "{} albumless tracks"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} already manages this folder."
+msgstr ""
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr ""
@@ -12172,13 +12429,38 @@ msgid_plural "{} duplicates"
 msgstr[0] "{} duplicate"
 msgstr[1] "{} duplicates"
 
+msgid "{} entry"
+msgid_plural "{} entries"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} file already on the player"
+msgid_plural "{} files already on the player"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} file checked"
+msgid_plural "{} files checked"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} file chosen in Device stays: this computer still syncs it."
+msgid_plural "{} files chosen in Device stay: this computer still syncs them."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} file is a duplicate with the same content. One of each stays."
+msgid_plural "{} files are duplicates with the same content. One of each stays."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -12189,6 +12471,11 @@ msgstr[1] ""
 
 msgid "{} file saved"
 msgid_plural "{} files saved"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} file waits to be removed"
+msgid_plural "{} files wait to be removed"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -12209,6 +12496,12 @@ msgid "{} folder comes in:"
 msgid_plural "{} folders come in:"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} free"
+msgstr ""
+
+msgid "{} free after sync"
+msgstr ""
 
 msgid "{} genre"
 msgid_plural "{} genres"
@@ -12462,6 +12755,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} sel"
+msgstr ""
+
+msgid "{} selected"
 msgstr ""
 
 msgid "{} selected file"

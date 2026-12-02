@@ -14,6 +14,8 @@ pub struct OptionRow {
     pub name: String,
     pub description: String,
     pub checked: bool,
+    /// The cover a card shows, as a file URL; empty when the selection has none.
+    pub art: String,
     #[serde(skip)]
     pub pick: Pick,
 }
@@ -48,6 +50,7 @@ pub fn options(library: &Path) -> Result<Vec<OptionRow>, UiError> {
                 &[&list.tracks.to_string()],
             ),
             checked: false,
+            art: String::new(),
             pick: Pick::Playlist {
                 id,
                 name: list.name,
@@ -65,6 +68,7 @@ pub fn options(library: &Path) -> Result<Vec<OptionRow>, UiError> {
             name: query.name.clone(),
             description: query.expression.clone(),
             checked: false,
+            art: String::new(),
             pick: Pick::Query {
                 id,
                 name: query.name,
@@ -75,9 +79,9 @@ pub fn options(library: &Path) -> Result<Vec<OptionRow>, UiError> {
     Ok(rows)
 }
 pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
-    progress: &mut (dyn FnMut(chilpa_sync::ReviewProgress) + Send)) -> Result<(Vec<Input>, Vec<Playlist>), UiError> {
+    progress: &mut (dyn FnMut(chilpa_sync::ReviewProgress) + Send)) -> Result<(Vec<Input>, Vec<Playlist>, Vec<super::artwork::Want>), UiError> {
     if picks.iter().all(|pick| matches!(pick, Pick::Episode { .. })) {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok((Vec::new(), Vec::new(), Vec::new()));
     }
     let library = Library::open_read_only(path).map_err(|e| {
         failure(
@@ -109,20 +113,24 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
         let tracks=library.export_tracks(&ids).map_err(|e|failure(chilpa_i18n::mark("Some selected Library tracks are missing. I kept the device unchanged."),e))?;
         let mut inputs=Vec::with_capacity(tracks.len());let mut keys=BTreeMap::new();
         let total = tracks.len();
+        // The lowest-numbered file of each album folder decides whether it needs a cover.
+        let mut wants: BTreeMap<(String, String), (u32, PathBuf, Option<PathBuf>)> = BTreeMap::new();
         for (index, track) in tracks.into_iter().enumerate() {
             progress(chilpa_sync::ReviewProgress { stage:"selection_files", completed:index, total, current_path:track.title.clone(), selected_bytes:0 });
             cancel.check().map_err(UiError::from)?;
             let path=track.path.filter(|_|track.available).ok_or_else(||failure(chilpa_i18n::mark("This selection includes music without an available local file. I kept the device unchanged."),&track.title))?;
             if !Path::new(&path).is_file() {return Err(failure(chilpa_i18n::mark("A selected local file is unavailable. I kept the device unchanged."),&track.title));}
             keys.insert(track.id,track.key.clone());
-            inputs.push(Input{id:track.key,source:PathBuf::from(path),artist:track.artist,
-                album:if track.disc>1 {format!("{} - Disc {}",track.album,track.disc)}else{track.album},title:track.title,track_number:track.number});
+            let album = if track.disc>1 {format!("{} - Disc {}",track.album,track.disc)} else {track.album};
+            let first = wants.entry((track.artist.clone(), album.clone())).or_insert((u32::MAX, PathBuf::new(), None));
+            if track.number < first.0 { *first = (track.number, PathBuf::from(&path), track.artwork.map(PathBuf::from)); }
+            inputs.push(Input{id:track.key,source:PathBuf::from(path),artist:track.artist,album,title:track.title,track_number:track.number});
         }
         let mut playlists=Vec::with_capacity(lists.len());
         for(id,name,ids) in lists {
             let tracks=ids.iter().map(|id|keys.get(id).cloned().ok_or_else(||failure(chilpa_i18n::mark("A playlist member could not be resolved."),""))).collect::<Result<_,_>>()?;
             playlists.push(Playlist{id,name,tracks});
         }
-        Ok((inputs,playlists))
+        Ok((inputs, playlists, wants.into_iter().map(|((artist, album), (_, first, artwork))| super::artwork::Want { artist, album, first, artwork }).collect()))
     }).map_err(|e|failure(chilpa_i18n::mark("I could not read this Library selection. Try again."),e))?
 }

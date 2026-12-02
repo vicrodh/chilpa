@@ -229,6 +229,41 @@ pub fn executable_helper(name: &str) -> Option<PathBuf> {
     helper.is_file().then_some(helper)
 }
 
+/// This computer's name as people see it on the network, first label only: "blitzmini", not
+/// "blitzmini.local". `None` when the system does not say.
+pub fn host_name() -> Option<String> {
+    host_label(&host_name_raw()?)
+}
+
+/// The first label of a host name, 1 to 64 characters and no control characters.
+pub fn host_label(raw: &str) -> Option<String> {
+    let label = raw.trim().split('.').next()?.trim();
+    (!label.is_empty() && label.chars().count() <= 64 && !label.chars().any(char::is_control)).then(|| label.to_owned())
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn host_name_raw() -> Option<String> {
+    use std::io::Read;
+    let mut text = String::new();
+    std::fs::File::open("/proc/sys/kernel/hostname").ok()?.take(256).read_to_string(&mut text).ok()?;
+    Some(text)
+}
+#[cfg(target_os = "macos")]
+fn host_name_raw() -> Option<String> {
+    // The Bonjour name Sharing shows; the kernel's own name is often a leftover from DHCP.
+    let output = std::process::Command::new("scutil").args(["--get", "LocalHostName"])
+        .stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok()?;
+    output.status.success().then(|| String::from_utf8_lossy(&output.stdout[..output.stdout.len().min(256)]).into_owned())
+}
+#[cfg(target_os = "windows")]
+fn host_name_raw() -> Option<String> {
+    std::env::var("COMPUTERNAME").ok()
+}
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos", target_os = "windows")))]
+fn host_name_raw() -> Option<String> {
+    None
+}
+
 /// A path written the way this platform writes its own, so that the
 /// library, which stores paths as text and finds a folder's tracks by text
 /// range, sees one spelling of each folder.
@@ -743,5 +778,18 @@ mod usb_node_tests {
     #[test]
     fn a_usb_node_pads_its_bus_and_address() {
         assert_eq!(super::usb_device_node(3, 25), std::path::Path::new("/dev/bus/usb/003/025"));
+    }
+}
+
+#[cfg(test)]
+mod host_name_tests {
+    #[test]
+    fn a_host_name_keeps_its_first_label_only() {
+        assert_eq!(super::host_label("blitzmini.local\n").as_deref(), Some("blitzmini"));
+        assert_eq!(super::host_label("  desktop ").as_deref(), Some("desktop"));
+        assert_eq!(super::host_label(""), None);
+        assert_eq!(super::host_label(".local"), None);
+        assert_eq!(super::host_label("bad\u{7}name"), None);
+        assert_eq!(super::host_label(&"a".repeat(65)), None);
     }
 }

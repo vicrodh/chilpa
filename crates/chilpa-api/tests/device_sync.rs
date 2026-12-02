@@ -13,9 +13,11 @@ fn isolated(name: &str, run: impl FnOnce()) {
         return;
     }
     let profile = tempfile::tempdir().unwrap();
+    // A child never looks for a real USB player: a test must not open one that is plugged in.
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", name, "--nocapture"])
         .env("CHILPA_DEVICE_TEST", name)
+        .env("CHILPA_DEVICE_TEST_MOUNTED_ONLY", "1")
         .envs(chilpa_dirs::profile_environment(profile.path()))
         .output()
         .unwrap();

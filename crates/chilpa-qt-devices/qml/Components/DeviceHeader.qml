@@ -4,94 +4,75 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
-Column {
+// The screen's title and, on its line while they fit, one selector for the
+// profile and its storage, Add storage, Manage profiles and Refresh connected
+// players; under the title when they do not. The closed selector says the
+// player and its storage, or that the profile's storage is not connected.
+// Every control takes Tab and says its name; they wait while a task runs.
+Item {
     id: head
     property var document: ({})
     property var status: ({})
-    property bool showStorageNotice: true
+    property bool busy: false
     signal profileAsked(string id)
-    signal destinationAsked(string id)
     signal refreshAsked()
     signal createAsked()
     signal profilesAsked()
-    spacing: Metrics.gap12
+    readonly property var profiles: document.profiles || []
+    readonly property bool wraps: width - tools.implicitWidth - Metrics.gap12 < DeviceLayout.selectWidth
+    implicitHeight: wraps ? title.height + Metrics.gap8 + tools.height : Math.max(title.height, tools.height)
 
+    Text {
+        id: title
+        width: head.wraps ? head.width : Math.max(0, head.width - tools.width - Metrics.gap12)
+        text: I18n.tr("Device sync", I18n.rev)
+        font.pointSize: Type.title
+        font.weight: Type.bold
+        font.letterSpacing: Type.titleTracking
+        color: Theme.color.textPrimary
+        elide: Text.ElideRight
+        Accessible.role: Accessible.Heading
+        Accessible.name: text
+    }
     Row {
-        width: parent.width
-        spacing: Metrics.gap12
-        Text {
-            width: Math.max(0, parent.width - actions.width - parent.spacing)
-            text: I18n.tr("Device sync", I18n.rev)
-            font.pointSize: Type.title
-            font.weight: Type.bold
-            font.letterSpacing: Type.titleTracking
-            color: Theme.color.textPrimary
-            elide: Text.ElideRight
-        }
-        Row {
-            id: actions
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Metrics.gap6
-            PillButton { objectName: "deviceAddStorage"; text: I18n.tr("Add storage", I18n.rev); enabled: !head.status.busy; onClicked: head.createAsked() }
-            IconButton { objectName: "deviceManageProfiles"; visible: head.document.has_profiles === true; glyph: Icons.settings; tip: I18n.tr("Manage profiles", I18n.rev); enabled: !head.status.busy; onClicked: head.profilesAsked() }
-            IconButton { objectName: "deviceRefresh"; glyph: Icons.refresh; tip: I18n.tr("Refresh connected players", I18n.rev); enabled: !head.status.busy; onClicked: head.refreshAsked() }
-        }
-    }
-    Flow {
-        width: parent.width
-        spacing: Metrics.gap12
-        Column {
+        id: tools
+        x: head.wraps ? 0 : head.width - width
+        y: head.wraps ? title.height + Metrics.gap8 : Math.max(0, (title.height - height) / 2) // derived: centered on the title's line
+        spacing: Metrics.gap8
+        SelectField {
+            id: selector
+            objectName: "deviceProfile"
             visible: head.document.has_profiles === true
-            width: Math.min(DeviceLayout.selectWidth, head.document.has_profiles ? (parent.width - Metrics.gap12) / 2 : parent.width) // derived: two selectors share the row
-            spacing: Metrics.gap4
-            Text { text: I18n.tr("Saved profile", I18n.rev); color: Theme.color.textSecondary; font.pointSize: Type.small }
-            SelectField {
-                objectName: "deviceProfile"
-                width: parent.width
-                options: head.document.profile_names || []
-                values: head.document.profile_values || []
-                enabledOptions: head.document.profile_enabled || []
-                value: head.status.profile || ""
-                enabled: !head.status.busy
-                onPicked: value => head.profileAsked(value)
-            }
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, Math.min(wholeWidth, DeviceLayout.selectWidth, head.width - add.width - refresh.width - (manage.visible ? manage.width + tools.spacing : 0) - tools.spacing * 2)) // derived: the room the buttons leave
+            options: head.profiles.map(row => row.name)
+            values: head.profiles.map(row => row.id)
+            details: head.profiles.map(row => row.connected ? row.detail || row.folder || "" : I18n.tr("Offline", I18n.rev))
+            briefs: head.profiles.map(row => row.connected ? row.detail || row.folder || row.name : I18n.trArgs("Not connected · {}", [row.name], I18n.rev))
+            enabledOptions: head.document.profile_enabled || []
+            rich: true
+            value: head.status.profile || ""
+            placeholder: I18n.tr("Choose a profile", I18n.rev)
+            enabled: !head.busy
+            Accessible.role: Accessible.ComboBox
+            Accessible.name: I18n.tr("Profile", I18n.rev)
+            Accessible.description: current >= 0 ? briefs[current] || "" : placeholder
+            Accessible.onPressAction: if (enabled) show()
+            onPicked: value => head.profileAsked(value)
         }
-        Column {
-            width: Math.min(DeviceLayout.selectWidth, head.document.has_profiles ? (parent.width - Metrics.gap12) / 2 : parent.width) // derived: two selectors share the row
-            spacing: Metrics.gap4
-            Text { text: I18n.tr("Player and storage", I18n.rev); color: Theme.color.textSecondary; font.pointSize: Type.small }
-            SelectField {
-                objectName: "deviceDestination"
-                width: parent.width
-                options: head.document.destination_names || []
-                values: head.document.destination_values || []
-                details: head.document.destination_details || []
-                enabledOptions: head.document.destination_enabled || []
-                value: head.status.destination || ""
-                placeholder: I18n.tr("Choose storage", I18n.rev)
-                enabled: !head.status.busy
-                onPicked: value => head.destinationAsked(value)
-            }
+        PillButton {
+            id: add
+            objectName: "deviceAddStorage"
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Add storage", I18n.rev)
+            enabled: !head.busy
+            Accessible.role: Accessible.Button
+            Accessible.name: text
+            Accessible.onPressAction: if (enabled) clicked()
+            onClicked: head.createAsked()
         }
-    }
-    Text {
-        width: parent.width
-        visible: text !== ""
-        text: [head.document.storage_detail, head.document.profile_folder].filter(Boolean).join(" · ")
-        textFormat: Text.PlainText
-        font.pointSize: Type.small
-        color: Theme.color.textSecondary
-        elide: Text.ElideMiddle
-    }
-    Text {
-        objectName: "deviceStorageNotice"
-        width: parent.width
-        visible: head.showStorageNotice && !head.status.error && text !== ""
-        text: head.document.storage_notice || ""
-        textFormat: Text.PlainText
-        wrapMode: Text.WordWrap
-        color: Theme.color.textSecondary
-        font.pointSize: Type.small
+        BarIconButton { id: manage; objectName: "deviceManageProfiles"; anchors.verticalCenter: parent.verticalCenter; visible: head.document.has_profiles === true; glyph: Icons.settings; tip: I18n.tr("Manage profiles", I18n.rev); enabled: !head.busy; onClicked: head.profilesAsked() }
+        BarIconButton { id: refresh; objectName: "deviceRefresh"; anchors.verticalCenter: parent.verticalCenter; glyph: Icons.refresh; tip: I18n.tr("Refresh connected players", I18n.rev); enabled: !head.busy; onClicked: head.refreshAsked() }
     }
     CutTextTips { watching: head }
 }
