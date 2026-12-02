@@ -26,8 +26,10 @@ Item {
         if (top < 0) moveTo(list.contentY + top - Metrics.gap8)
         else if (top + item.height > list.height) moveTo(list.contentY + top + item.height - list.height + Metrics.gap8)
     }
+    // Reveals the item that has the keyboard when it belongs to this head.
+    function keep() { for (let at = focused; at; at = at.parent) if (at === rider.parent) { reveal(focused); return } }
     readonly property Item focused: Window.activeFocusItem
-    onFocusedChanged: { for (let at = focused; at; at = at.parent) if (at === rider.parent) { reveal(focused); return } }
+    onFocusedChanged: keep()
     DragHandler {
         id: drag
         parent: rider.parent

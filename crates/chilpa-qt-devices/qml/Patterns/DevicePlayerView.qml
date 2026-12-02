@@ -49,8 +49,11 @@ Item {
     property bool folded: false
     property real lead: 0
     readonly property real over: lead + head.height + Metrics.gap12
+    // An empty list cannot scroll (an item view keeps it at its start): the pane's head then stays
+    // scrolled away over it and the note shows under the bar.
+    readonly property real margin: !folded ? 0 : rows.length === 0 ? over - lead : over
     // How far the list has scrolled from its very top.
-    readonly property real scrolled: content.item ? Math.max(0, content.item.contentY - content.item.originY + content.item.topMargin) : 0
+    readonly property real scrolled: content.item ? Math.max(0, content.item.contentY - content.item.originY + content.item.topMargin) + (margin < over ? lead : 0) : 0
     // The cards or the rows on screen, whose margin the folded head rides, and what sits under them.
     readonly property Item list: content.item
     readonly property real footRoom: foot.height + Metrics.gap8 // derived: the foot and the gap over it
@@ -127,7 +130,7 @@ Item {
                 busy: view.busy
                 onBackAsked: view.backend.deviceBack()
             }
-            ListRider { list: view.list; active: view.folded }
+            ListRider { id: rider; list: view.list; active: view.folded }
         }
         Loader {
             id: content
@@ -145,6 +148,8 @@ Item {
             view.restarting = false
             view.toTop()
             content.item.currentIndex = content.item.count > 0 ? 0 : -1
+            // Folded, a control of the bar keeps the keyboard in sight.
+            rider.keep()
         }
     }
     // Said where the music would be: under the bar, scrolling with the list and its head; in the
@@ -179,12 +184,12 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => view.jump(cardGrid, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, GridView.Contain)
-            onActiveFocusChanged: if (activeFocus && currentIndex >= 0) positionViewAtIndex(currentIndex, GridView.Contain)
+            onActiveFocusChanged: if (activeFocus && currentItem && currentItem.activeFocus) positionViewAtIndex(currentIndex, GridView.Contain)
             footer: nothing
             readonly property int columns: view.columns
             cellWidth: view.cellWidth
             cellHeight: view.cellHeight
-            topMargin: view.folded ? view.over : 0
+            topMargin: view.margin
             // A new margin over the first row keeps a list at its very top there; a scrolled one keeps its rows.
             property bool atTop: true
             onContentYChanged: atTop = contentY - originY + topMargin < 0.5
@@ -228,9 +233,9 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => view.jump(lineList, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, ListView.Contain)
-            onActiveFocusChanged: if (activeFocus && currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+            onActiveFocusChanged: if (activeFocus && currentItem && currentItem.activeFocus) positionViewAtIndex(currentIndex, ListView.Contain)
             footer: nothing
-            topMargin: view.folded ? view.over : 0
+            topMargin: view.margin
             // A new margin over the first row keeps a list at its very top there; a scrolled one keeps its rows.
             property bool atTop: true
             onContentYChanged: atTop = contentY - originY + topMargin < 0.5

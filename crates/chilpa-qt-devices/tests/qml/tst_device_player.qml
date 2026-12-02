@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import QtTest
 import app.chilpa.devices
 import app.chilpa.kit
@@ -462,6 +463,8 @@ TestCase {
                 compare(pane.folded, folds, where)
                 if (folds) verify(head.height <= head.contentHeight && head.mapToItem(pane, 0, head.height).y <= stage.mapToItem(pane, 0, 0).y, where + ": folded, the head rides the list and stops over the foot")
                 else verify(head.height <= head.contentHeight && head.height + child("devicePlayerLoader").height <= pane.height, where + ": the head gives way first: " + head.height + " of " + head.contentHeight)
+                // A head cut by the fold rides the list: its own scrollbar never shows.
+                compare(child("devicePaneHeadScrollBar").policy, folds ? Controls.ScrollBar.AlwaysOff : Controls.ScrollBar.AsNeeded, where)
             }
         }
     }

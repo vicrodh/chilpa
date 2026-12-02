@@ -272,6 +272,24 @@ TestCase {
             tryVerify(() => scrolled() > 0,1000,"the wheel over " + what + " scrolls them")
         }
     }
+    // A click on a row while the keyboard is elsewhere opens that row, where it is: the list does not
+    // jump to its current row on the press.
+    function test_a_click_on_a_scrolled_row_opens_that_row() {
+        page.width = 1000; page.height = 758; wait(20)
+        const list = showList()
+        child("deviceSelectionSearch").forceActiveFocus()
+        list.contentY = list.originY + list.contentHeight - list.height
+        wait(40)
+        compare(list.currentIndex,0)
+        const at = list.indexAt(list.width / 2,list.contentY + list.height / 2)
+        verify(at > 10,"a row far from the current one: " + at)
+        const row = list.itemAtIndex(at), title = findChild(row,"deviceMusicOpen")
+        const before = list.contentY
+        DeviceSync.lastAction = []
+        mouseClick(title,title.width / 3,title.height / 2)
+        compare(list.contentY,before,"the list stays where it was clicked")
+        compare(DeviceSync.lastAction,["browse",DeviceSync.data.options[at].id],"the clicked row opens")
+    }
     function test_a_desktop_keeps_the_bar_over_the_list() {
         page.width = 1000; page.height = 758; wait(20)
         for (const grid of [true,false]) {

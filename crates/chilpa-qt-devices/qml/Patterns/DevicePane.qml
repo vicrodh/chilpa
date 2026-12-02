@@ -61,7 +61,8 @@ Item {
         clip: true
         interactive: !pane.folded && contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
-        Controls.ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
+        // Folded, the head rides the list: a scrollbar of its own would move it off that ride.
+        Controls.ScrollBar.vertical: ViewportScrollBar { objectName: "devicePaneHeadScrollBar"; gutter: Metrics.gap4; policy: pane.folded ? Controls.ScrollBar.AlwaysOff : Controls.ScrollBar.AsNeeded }
         Column {
             id: head
             width: top.width

@@ -45,7 +45,8 @@ Item {
     readonly property real floor: grid ? cellHeight : DeviceLayout.rowHeight * 2 // derived: one card row or two rows
     readonly property var entries: Array.isArray(rows) ? rows : []
     readonly property string checkName: I18n.tr("Sync to the player", I18n.rev)
-    // Home and End go to the ends; the arrows are the view's own.
+    // Home and End go to the ends; the arrows are the view's own. A list that takes the keyboard
+    // brings its current entry into view; a press on another row leaves the list where it is.
     function jump(list, event) {
         if (event.key === Qt.Key_Home) list.currentIndex = 0
         else if (event.key === Qt.Key_End) list.currentIndex = list.count - 1
@@ -75,7 +76,7 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => panel.jump(cardGrid, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, GridView.Contain)
-            onActiveFocusChanged: if (activeFocus && currentIndex >= 0) positionViewAtIndex(currentIndex, GridView.Contain)
+            onActiveFocusChanged: if (activeFocus && currentItem && currentItem.activeFocus) positionViewAtIndex(currentIndex, GridView.Contain)
             readonly property int columns: panel.columns
             cellWidth: panel.cellWidth
             cellHeight: panel.cellHeight
@@ -123,7 +124,7 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => panel.jump(lineList, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, ListView.Contain)
-            onActiveFocusChanged: if (activeFocus && currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+            onActiveFocusChanged: if (activeFocus && currentItem && currentItem.activeFocus) positionViewAtIndex(currentIndex, ListView.Contain)
             topMargin: panel.topMargin
             // A new margin over the first row keeps a list at its very top there; a scrolled one keeps its rows.
             property bool atTop: true
