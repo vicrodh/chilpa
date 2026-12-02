@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa.devices
 import app.chilpa.kit
 import "../../qml/Screens"
+import "../../qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
 TestCase {
@@ -337,6 +338,42 @@ TestCase {
             bounds(child("devicePreview")); bounds(child("deviceSelections"))
             child("deviceSections").activated(0); wait(20)
         }
+    }
+    function test_a_narrow_window_keeps_each_section_usable() {
+        page.width = 700
+        wait(20)
+        verify(page.narrow)
+        verify(child("deviceHeroLine").visible)
+        verify(!child("deviceHeroFacts").visible)
+        compare(child("deviceHeroArt").width,DeviceLayout.artCompactWidth)
+        verify(child("devicePlayerOriginMenu").visible)
+        verify(!child("devicePlayerOrigin_foreign").visible)
+        compare(child("devicePlayerSearch").width,child("devicePlayerView").width)
+        child("deviceSections").activated(1)
+        wait(20)
+        compare(child("deviceSelectionSearch").width,child("deviceSelectionSearch").parent.width)
+        DeviceSync.pageRows = JSON.stringify([{path:"Old/a.mp3",action:"Remove",title:"a",artist:"Artist",album:"Album",size:"1 MiB",origin_label:"Not from Chilpa",approval:"foreign",reason_label:""}])
+        DeviceSync.setStatus({phase:"review",plan:"n",can_sync:true,removals:1,removals_foreign:1,approval_labels:{foreign:"I approve removing 1 file not from Chilpa"}})
+        wait(20)
+        compare(page.section,"changes")
+        const list = child("deviceChangeList")
+        tryVerify(() => list.itemAtIndex(0) !== null)
+        const part = name => findChild(list.itemAtIndex(0),name)
+        const centre = item => item.mapToItem(list.itemAtIndex(0),0,item.height / 2).y
+        // The origin column folds into the music: its line under the action, whole.
+        verify(list.itemAtIndex(0).stacked)
+        verify(part("deviceChangeOrigin").visible && !part("deviceChangeOrigin").truncated)
+        verify(centre(part("deviceChangeOrigin")) > centre(part("deviceChangeAction")) + 1,"the origin goes on the music's line")
+        page.width = 1280
+        wait(20)
+        verify(!list.itemAtIndex(0).stacked)
+        verify(part("deviceChangeOrigin").visible)
+        fuzzyCompare(centre(part("deviceChangeOrigin")),centre(part("deviceChangeAction")),1,"a wide window keeps the origin in its own column")
+        child("deviceSections").activated(0)
+        wait(20)
+        verify(!page.narrow)
+        verify(child("deviceHeroFacts").visible)
+        verify(child("devicePlayerOrigin_foreign").visible)
     }
     function test_a_ready_review_keeps_its_list_approval_and_sync_in_view() {
         DeviceSync.setStatus({phase:"review",plan:"quick",label:"Ready to sync",can_sync:true,removals:1,removals_managed:1,approval_labels:{managed:"I approve removing 1 managed file"},summary:"2 to copy · 1 to remove · 12 already present",review_note:"Quick review by size"})

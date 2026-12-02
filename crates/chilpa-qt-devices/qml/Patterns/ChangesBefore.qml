@@ -17,11 +17,13 @@ Item {
     property var document: ({})
     property var device: ({})
     property bool busy: false
+    property bool narrow: false
     readonly property var staged: device.staged || []
     readonly property int stagedCount: Math.max(0, Number(device.staged_count) || 0)
     // The facade lists a bounded part of what is staged; the rest is said, not drawn.
     readonly property int unlisted: Math.max(0, stagedCount - staged.length)
-    readonly property real originWidth: width < DeviceLayout.narrowWidth ? 0 : DeviceLayout.originColumn
+    // A narrow window, or a pane as narrow as one, folds the origin into the file's line.
+    readonly property real originWidth: narrow || width < DeviceLayout.narrowWidth ? 0 : DeviceLayout.originColumn
     readonly property real tail: DeviceLayout.sizeWidth + Metrics.button32
     function keep(index) {
         const entry = staged[index]

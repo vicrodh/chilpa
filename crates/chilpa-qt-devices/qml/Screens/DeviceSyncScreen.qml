@@ -46,6 +46,8 @@ Item {
     function holdFirstRun() { if (setup && document.has_profiles !== true) creating = true }
     onSetupChanged: Qt.callLater(holdFirstRun)
     readonly property bool compactSections: width < Metrics.deviceSelectWidth * 2 // derived: the space of two storage selectors
+    // A narrow window: smaller drawing, facts on one line, the origin filter in a menu, searches on their own line.
+    readonly property bool narrow: width < DeviceLayout.narrowWidth
     readonly property bool shown: visible && (!Window.window || (Window.window.visible && Window.window.visibility !== Window.Minimized))
     readonly property bool readable: document.can_review === true && !status.error?.release
     // The removals that wait in Changes, as a whole number whatever the facade sends.
@@ -190,7 +192,7 @@ Item {
     }
     DeviceProfiles { id: profiles; rows: screen.document.profiles || []; busy: screen.backend.busy; onForgetAsked: id => screen.backend.forgetProfile(id) }
     Component { id: pairing; DevicePairing { objectName: "devicePairing"; document: screen.document; busy: screen.backend.busy; choice: screen.pairingChoice; onCreateAsked: (id, name, folder) => screen.pair(id, name, folder); onDismissed: screen.leavePairing() } }
-    Component { id: devicePane; DevicePane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; music: screen.music; busy: screen.backend.busy; grid: screen.deviceGrid; onLayoutAsked: grid => screen.deviceGrid = grid; onAddAsked: id => screen.openPairing(id); onChangesAsked: screen.show("changes") } }
-    Component { id: syncPane; DeviceSyncPane { backend: screen.backend; document: screen.document; status: screen.status; music: screen.music; busy: screen.backend.busy; grid: screen.syncGrid; onLayoutAsked: grid => screen.syncGrid = grid; onReviewAsked: screen.show("changes") } }
-    Component { id: changesPane; DeviceChangesPane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; rows: JSON.parse(screen.backend.pageRows || "[]"); page: screen.backend.page; busy: screen.backend.busy; onDeviceAsked: screen.show("device") } }
+    Component { id: devicePane; DevicePane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; music: screen.music; busy: screen.backend.busy; narrow: screen.narrow; grid: screen.deviceGrid; onLayoutAsked: grid => screen.deviceGrid = grid; onAddAsked: id => screen.openPairing(id); onChangesAsked: screen.show("changes") } }
+    Component { id: syncPane; DeviceSyncPane { backend: screen.backend; document: screen.document; status: screen.status; music: screen.music; busy: screen.backend.busy; narrow: screen.narrow; grid: screen.syncGrid; onLayoutAsked: grid => screen.syncGrid = grid; onReviewAsked: screen.show("changes") } }
+    Component { id: changesPane; DeviceChangesPane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; rows: JSON.parse(screen.backend.pageRows || "[]"); page: screen.backend.page; busy: screen.backend.busy; narrow: screen.narrow; onDeviceAsked: screen.show("device") } }
 }
