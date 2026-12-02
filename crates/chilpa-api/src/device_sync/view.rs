@@ -83,7 +83,7 @@ impl Service {
             "destination_details":destinations.iter().map(|d|&d["detail"]).collect::<Vec<_>>(),
             "destination_enabled":self.destinations().iter().map(|d|d.writable).collect::<Vec<_>>(),
             "profiles":profiles,"destinations":destinations,"options":options,"profile_folder":folder,"filter":filter,
-            "has_profiles":!profiles.is_empty(),"has_connected":self.destinations().iter().any(|d|d.id!="mounted"),
+            "has_profiles":!profiles.is_empty(),"loaded":self.view_loaded(),"has_connected":self.destinations().iter().any(|d|d.id!="mounted"),
             "selection_kind":kind,"selection_page":selection_page,"selection_pages":selection_pages,"selection_total":selection_total,
             "selected":i18n::tf("{} selection","{} selections",selected as i64,&[&selected.to_string()]),
             "storage_detail":destinations.iter().zip(self.destinations()).find(|(_,d)|d.id==self.status().destination).map(|(row,_)|&row["detail"]),

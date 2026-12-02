@@ -257,6 +257,18 @@ mod tests {
         assert_eq!(rows[3]["managed"], serde_json::json!([{"profile":chosen.id,"name":"Car folder","folder":"/run/media/me/CAR/Chilpa"}]));
     }
     #[test]
+    fn the_catalog_says_whether_its_profiles_were_read() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));
+        let loaded = |service: &Service| serde_json::from_str::<serde_json::Value>(&service.catalog_json("")).unwrap()["loaded"].clone();
+        assert_eq!(loaded(&service), false, "no profile read yet is not a first run");
+        let catalog = service.catalog.clone();
+        finish(&mut service, super::super::Outcome::Refreshed(catalog, vec![destination("mounted", "")], vec![], super::super::library::Labels::new(), None));
+        assert_eq!(loaded(&service), true);
+        service.release_view();
+        assert_eq!(loaded(&service), false);
+    }
+    #[test]
     fn the_folder_choice_names_no_kind_of_storage() {
         let directory = tempfile::tempdir().unwrap();
         let service = Service::new(directory.path().join("absent-library"), directory.path().join("profiles"));

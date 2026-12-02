@@ -182,6 +182,10 @@ impl Service {
     pub fn profiles(&self) -> &[Profile] {
         &self.catalog.profiles
     }
+    /// Whether this view read the saved profiles yet: before that, no profile is not a first run.
+    pub(crate) fn view_loaded(&self) -> bool {
+        self.view_loaded
+    }
     pub fn profile(&self) -> Option<&Profile> {
         self.catalog
             .profiles
