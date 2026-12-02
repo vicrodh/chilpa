@@ -39,9 +39,6 @@ Item {
     readonly property real over: head.height + Metrics.gap12
     // A short pane folds the bar and the count into the list: they scroll away with it and come back with it.
     readonly property bool folded: height - foot.height - Metrics.gap12 - over < selections.floor
-    // The keyboard reaching the bar after the list scrolled it away brings it back.
-    readonly property bool barFocused: { for (let item = Window.activeFocusItem; item; item = item.parent) if (item === head) return true; return false }
-    onBarFocusedChanged: if (barFocused && head.y < 0) selections.toTop()
     // Opening a selection or going back hides the view that had the keys: the other one takes them.
     property bool keepFocus: false
     onOpenedChanged: if (keepFocus) {
@@ -61,11 +58,8 @@ Item {
             z: 1
             width: parent.width
             height: count.y + count.height
-            y: {
-                const list = selections.list
-                if (!pane.folded || !list) return 0
-                return -Math.min(pane.over, Math.max(0, list.contentY - list.originY + list.topMargin))
-            }
+            // Folded, it rides the list's margin a pixel for a pixel.
+            y: pane.folded && selections.list ? -Math.max(0, selections.list.contentY - selections.list.originY + selections.list.topMargin) : 0
             DeviceViewBar {
                 id: bar
                 width: parent.width
@@ -86,7 +80,8 @@ Item {
                 objectName: "deviceSelectionCount"
                 y: bar.height + Metrics.gap12
                 width: Math.min(implicitWidth, head.width)
-                text: pane.shown
+                // A stacked foot with pages has no room for the selected count: it is said here.
+                text: [pane.shown, tools.stacked && pane.pages > 1 ? pane.document.selected || "" : ""].filter(Boolean).join(" · ")
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.capitalization: Font.AllUppercase
@@ -95,6 +90,7 @@ Item {
                 font.letterSpacing: Type.labelTracking
                 color: Theme.color.textSecondary
             }
+            ListRider { list: selections.list; active: pane.folded }
         }
         DeviceSelection {
             id: selections
@@ -155,7 +151,7 @@ Item {
                 HoverHandler { enabled: pruning.visible; onHoveredChanged: hovered ? TipState.show(pruning.Accessible.description, pruning) : TipState.hide(pruning) }
                 Component.onDestruction: TipState.hide(pruning)
             }
-            SelectedCount { stackedOne: true; visible: text !== "" && tools.stacked }
+            SelectedCount { stackedOne: true; visible: text !== "" && tools.stacked && pane.pages <= 1 }
             DevicePager {
                 id: pager
                 objectName: "deviceSelectionPager"

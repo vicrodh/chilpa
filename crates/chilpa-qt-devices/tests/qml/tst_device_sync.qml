@@ -188,8 +188,9 @@ TestCase {
         verify(head.mapToItem(view,0,head.height).y <= 0.5,"the bar and the count scroll away with the list")
         const first = view.itemAtIndex(0).mapToItem(view,0,0).y
         verify(first >= -0.5 && first + rowHeight <= view.height + 0.5,"a whole row in sight under them: " + first + " + " + rowHeight + " of " + view.height)
-        child("deviceSelectionSearch").forceActiveFocus()
-        tryVerify(() => Math.abs(head.mapToItem(view,0,0).y) < 0.5,1000,"the keyboard brings them back")
+        const search = child("deviceSelectionSearch")
+        search.forceActiveFocus()
+        tryVerify(() => search.mapToItem(view,0,0).y >= -0.5 && search.mapToItem(view,0,search.height).y <= view.height + 0.5,1000,"the keyboard brings the search back")
     }
     function test_a_phone_keeps_one_card_row_in_sight() {
         page.width = 360; page.height = 558; wait(20)
@@ -204,6 +205,51 @@ TestCase {
         bounds(list); bounds(child("devicePreview")); bounds(child("deviceRemoveUnselected"))
         verify(list.height >= DeviceLayout.rowHeight * 2,"the rows keep two rows of height: " + list.height)
         scrollsWithTheList(list,DeviceLayout.rowHeight * 2)
+    }
+    // With more than a page of selections the pager joins the foot and the floor still holds.
+    function test_a_phone_keeps_one_card_row_with_the_pager_in() {
+        DeviceSync.data = Object.assign({},DeviceSync.data,{selection_pages:2,selection_page:0})
+        page.width = 360; page.height = 558; wait(20)
+        const grid = child("deviceSelections")
+        verify(child("deviceSelectionPager").visible)
+        bounds(grid); bounds(child("devicePreview")); bounds(child("deviceSelectionsNextPage")); bounds(child("deviceRemoveUnselected"))
+        verify(grid.height >= grid.cellHeight,"the cards keep one row of height: " + grid.height + " of " + grid.cellHeight)
+        compare(child("deviceSelectionCount").text,"80 shown · 1 selection","the selected count goes over the list")
+        scrollsWithTheList(grid,grid.cellHeight)
+    }
+    function test_the_keyboard_never_lands_out_of_sight_on_a_phone() {
+        page.width = 360; page.height = 558; wait(20)
+        for (const grid of [true,false]) {
+            // The toggle is clicked where it can be seen: back at the top first.
+            const cards = child("deviceSelections")
+            cards.contentY = cards.originY - cards.topMargin
+            wait(20)
+            const view = grid ? cards : showList()
+            view.contentY = view.originY - view.topMargin
+            wait(20)
+            const inSight = item => { const top = item.mapToItem(view,0,0).y; return top >= -0.5 && top + item.height <= view.height + 0.5 }
+            view.forceActiveFocus()
+            tryVerify(() => inSight(view.currentItem),1000,(grid ? "the current card" : "the current row") + " is in sight when the list takes the keyboard")
+            child("deviceSelectionSearch").forceActiveFocus()
+            tryVerify(() => inSight(child("deviceSelectionSearch")),1000,"and the search when it does")
+        }
+    }
+    function test_a_drag_or_the_wheel_over_the_bar_scrolls_the_selections() {
+        page.width = 360; page.height = 558; wait(20)
+        const grid = child("deviceSelections"), head = child("deviceSelectionHead"), count = child("deviceSelectionCount"), word = child("deviceSelectionView_queries")
+        const scrolled = () => grid.contentY - grid.originY + grid.topMargin
+        const rest = () => { grid.cancelFlick(); grid.contentY = grid.originY - grid.topMargin; wait(20); compare(scrolled(),0) }
+        const starts = [[head,head.width - 4,count.mapToItem(head,0,count.height / 2).y,"a blank part of the bar"],[word,word.width / 2,word.height / 2,"a kind's word"]]
+        for (const [item, x, y, what] of starts) {
+            rest()
+            DeviceSync.lastAction = []
+            mouseDrag(item,x,y,0,-100)
+            tryVerify(() => scrolled() > 0,1000,"a drag on " + what + " scrolls the selections")
+            compare(DeviceSync.lastAction,[],"and chooses nothing")
+            rest()
+            mouseWheel(item,x,y,0,-120)
+            tryVerify(() => scrolled() > 0,1000,"the wheel over " + what + " scrolls them")
+        }
     }
     function test_a_desktop_keeps_the_bar_over_the_list() {
         page.width = 1000; page.height = 758; wait(20)

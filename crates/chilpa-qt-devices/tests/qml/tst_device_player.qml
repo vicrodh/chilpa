@@ -426,6 +426,7 @@ TestCase {
         const view = child("devicePlayerView")
         for (const name of ["devicePlayerCount", "devicePlayerNoCover", "devicePlayerCheckedCount", "deviceStageRemovals", "deviceClearChecks"])
             inside(child(name), view, name)
+        compare(child("devicePlayerCheckedCount").text, "2147483647 files checked · 16.0 EiB", "the count given to the translator stays a 32-bit whole number")
         pane.width = 360
         pane.height = 558
         wait(20)
@@ -444,19 +445,24 @@ TestCase {
         pane.width = 360
         pane.height = 558
         pane.device = loaded({ checked_count: 3, unstaged_count: 3, checked_bytes: "1.9 GiB" })
-        for (const grid of [true, false]) {
-            pane.grid = grid
-            tryVerify(() => findChild(pane, "devicePlayerItems") !== null && (findChild(pane, "devicePlayerItems").cellWidth === undefined) === !grid)
-            settled()
-            const view = child("devicePlayerView"), items = child("devicePlayerItems"), head = child("devicePaneHead")
-            compare(view.minimumList, grid ? view.cellHeight : DeviceLayout.rowHeight * 2)
-            verify(items.height >= view.minimumList, (grid ? "cards keep one row" : "rows keep two") + " in sight: " + items.height)
-            verify(child("devicePlayerChecked").visible)
-            const stage = child("deviceStageRemovals")
-            verify(stage.mapToItem(pane, 0, 0).y + stage.height <= pane.height + 0.5, "the removal bar stays in the pane")
-            // A pane this short folds: the head rides the list whole. A taller one gives the head's height first.
-            if (pane.folded) compare(head.height, head.contentHeight, "folded, the head rides the list whole")
-            else verify(head.height <= head.contentHeight && head.height + child("devicePlayerLoader").height <= pane.height, "the head gives way first: " + head.height + " of " + head.contentHeight)
+        // A pane of 700 px gives the head's height first; one of 400 px folds, the head riding the list.
+        for (const [height, folds] of [[700, false], [400, true]]) {
+            pane.height = height
+            for (const grid of [true, false]) {
+                pane.grid = grid
+                tryVerify(() => findChild(pane, "devicePlayerItems") !== null && (findChild(pane, "devicePlayerItems").cellWidth === undefined) === !grid)
+                settled()
+                const where = height + " px, " + (grid ? "cards" : "rows")
+                const view = child("devicePlayerView"), items = child("devicePlayerItems"), head = child("devicePaneHead")
+                compare(view.minimumList, grid ? view.cellHeight : DeviceLayout.rowHeight * 2)
+                verify(items.height >= view.minimumList, where + " keep their floor: " + items.height)
+                verify(child("devicePlayerChecked").visible)
+                const stage = child("deviceStageRemovals")
+                verify(stage.mapToItem(pane, 0, 0).y + stage.height <= pane.height + 0.5, where + ": the removal bar stays in the pane")
+                compare(pane.folded, folds, where)
+                if (folds) verify(head.height <= head.contentHeight && head.mapToItem(pane, 0, head.height).y <= stage.mapToItem(pane, 0, 0).y, where + ": folded, the head rides the list and stops over the foot")
+                else verify(head.height <= head.contentHeight && head.height + child("devicePlayerLoader").height <= pane.height, where + ": the head gives way first: " + head.height + " of " + head.contentHeight)
+            }
         }
     }
     function test_without_a_list_the_head_takes_the_pane() {

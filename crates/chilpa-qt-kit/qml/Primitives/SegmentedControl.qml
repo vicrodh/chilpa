@@ -77,7 +77,7 @@ Rectangle {
 
                 Row {
                     id: words
-                    x: segment.modelData.text ? Metrics.gap12 : (segment.width - implicitWidth) / 2 // derived: an icon is centred
+                    x: segment.modelData.text ? Metrics.gap12 : Math.floor((segment.width - implicitWidth) / 2) // derived: an icon is centred, on a whole pixel
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: segment.modelData.text ? Metrics.countChipGap : Metrics.gap4
 

@@ -75,6 +75,7 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => panel.jump(cardGrid, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, GridView.Contain)
+            onActiveFocusChanged: if (activeFocus && currentIndex >= 0) positionViewAtIndex(currentIndex, GridView.Contain)
             readonly property int columns: panel.columns
             cellWidth: panel.cellWidth
             cellHeight: panel.cellHeight
@@ -122,6 +123,7 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => panel.jump(lineList, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, ListView.Contain)
+            onActiveFocusChanged: if (activeFocus && currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
             topMargin: panel.topMargin
             // A new margin over the first row keeps a list at its very top there; a scrolled one keeps its rows.
             property bool atTop: true

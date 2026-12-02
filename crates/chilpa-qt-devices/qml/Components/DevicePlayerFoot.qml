@@ -33,7 +33,8 @@ Column {
         objectName: narrowOne === foot.narrow ? "devicePlayerCheckedCount" : ""
         height: Metrics.pillHeight
         verticalAlignment: Text.AlignVCenter
-        text: [I18n.trCount("{} file checked", "{} files checked", foot.unstaged, I18n.rev), foot.unstaged === foot.device.checked_count ? foot.device.checked_bytes : ""].filter(Boolean).join(" · ")
+        // The translator takes a 32-bit whole number; the facade never stages that many.
+        text: [I18n.trCount("{} file checked", "{} files checked", Math.min(foot.unstaged, 2147483647), I18n.rev), foot.unstaged === foot.device.checked_count ? foot.device.checked_bytes : ""].filter(Boolean).join(" · ")
         textFormat: Text.PlainText
         elide: Text.ElideRight
         font.pointSize: Type.row
@@ -65,10 +66,13 @@ Column {
             enabled: !foot.busy
             Accessible.role: Accessible.Button
             Accessible.name: text
-            Accessible.description: foot.note
+            // On a narrow foot the note is not drawn: the button says it, on hover and with the keyboard.
+            Accessible.description: foot.narrow ? foot.note : ""
             Accessible.onPressAction: if (enabled) clicked()
             onClicked: foot.stageAsked()
-            HoverHandler { enabled: foot.narrow; onHoveredChanged: hovered ? TipState.show(foot.note, remove) : TipState.hide(remove) }
+            function tip(on) { if (on && foot.narrow) TipState.show(foot.note, remove); else TipState.hide(remove) }
+            onActiveFocusChanged: tip(activeFocus)
+            HoverHandler { enabled: foot.narrow; onHoveredChanged: remove.tip(hovered) }
             Component.onDestruction: TipState.hide(remove)
         }
         PillButton {

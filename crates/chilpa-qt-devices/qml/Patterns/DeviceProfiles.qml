@@ -17,7 +17,8 @@ Modal {
     property var rows: []
     property bool busy: false
     property bool showOffline: false
-    property bool narrow: false
+    // Narrow by the modal's own width, which follows the window, not the screen beside the sidebar.
+    readonly property bool narrow: width < DeviceLayout.selectWidth * 2 // derived: a name and a status column, each as wide as a selector
     readonly property var displayedRows: visible ? rows.filter(row => showOffline || row.connected) : []
     signal forgetAsked(string id)
     preferredWidth: Math.min(Metrics.settingsMaxWidth, parent ? parent.width - Metrics.modalInsets : Metrics.settingsMaxWidth)

@@ -43,6 +43,17 @@ Item {
         DevicePlayerView { width: parent.width; height: DeviceLayout.galleryHeight * 2; device: gallery.device } // derived: two sample heights for a grid
         DevicePlayerView { width: DeviceLayout.selectWidth + DeviceLayout.tileWidth; height: DeviceLayout.galleryHeight * 2; narrow: true; folded: true; device: gallery.device } // derived: a phone's width, folded
         DevicePlayerFoot { width: DeviceLayout.selectWidth + DeviceLayout.tileWidth; narrow: true; device: gallery.device; unstaged: 3 } // derived: a phone's width
+        // A head riding a list's margin, as a folded view's bar does: a drag or the wheel over it moves the rows.
+        Item {
+            width: DeviceLayout.selectWidth + DeviceLayout.tileWidth // derived: a phone's width
+            height: DeviceLayout.galleryHeight
+            clip: true
+            ListView { id: ridden; anchors.fill: parent; topMargin: riding.height; model: gallery.document.options.concat(gallery.document.options, gallery.document.options, gallery.document.options, gallery.document.options)
+                delegate: Text { required property var modelData; height: DeviceLayout.rowHeight; verticalAlignment: Text.AlignVCenter; text: modelData.name; color: Theme.color.textPrimary } }
+            Item { id: riding; width: parent.width; height: ridingTabs.height; y: -Math.max(0, ridden.contentY - ridden.originY + ridden.topMargin)
+                SubTabs { id: ridingTabs; width: parent.width; options: [{value:"all",text:"All"},{value:"playlists",text:"Playlists"}]; current: "all" }
+                ListRider { list: ridden; active: true } }
+        }
         DevicePlayerFoot { width: parent.width; device: gallery.device; unstaged: 3 }
         DevicePlayerFoot { width: parent.width; device: gallery.device; unstaged: 2; stageFailed: true; error: ({message:"Choose at most 50,000 files to remove at once.",detail:"",recovery:false}) }
         DevicePane { width: parent.width; height: DeviceLayout.galleryHeight * 3; document: gallery.document; status: ({profile:"demo",destination:"storage"}); device: gallery.device } // derived: three sample heights for the whole section

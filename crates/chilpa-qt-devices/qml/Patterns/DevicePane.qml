@@ -43,21 +43,19 @@ Item {
     // scroll away with the list as one, and the list takes the pane down to its foot.
     readonly property bool folded: player.item !== null && pane.height - listFloor < DeviceLayout.rowHeight
     // Folded, what rides the list's margin over the player's bar: the head and the gap under it.
-    readonly property real lead: folded ? top.height + Metrics.gap16 : 0
-    // The keyboard reaching the head after the list scrolled it away brings it back.
-    readonly property bool headFocused: { for (let item = Window.activeFocusItem; item; item = item.parent) if (item === top) return true; return false }
-    onHeadFocusedChanged: if (headFocused && folded && top.y < 0) player.item.toTop()
+    readonly property real lead: folded ? head.implicitHeight + Metrics.gap16 : 0
     clip: folded
 
     Flickable {
         id: top
         objectName: "devicePaneHead"
-        // Over the list, whose margin it rides while folded.
+        // Over the list, whose margin it rides while folded, a pixel for a pixel.
         z: 1
-        y: pane.folded ? -Math.min(height + Metrics.gap16, player.item.scrolled) : 0
+        y: pane.folded ? -player.item.scrolled : 0
         width: parent.width
         // The list under the head keeps a bounded table's height; a short window scrolls the head.
-        height: pane.folded ? head.implicitHeight : Math.min(head.implicitHeight, Math.max(0, pane.height - (pane.listing ? pane.listFloor : 0)))
+        // Folded, it is cut where the list's view ends, so it never draws over the foot.
+        height: pane.folded ? Math.min(head.implicitHeight, Math.max(0, pane.height - player.item.footRoom - y)) : Math.min(head.implicitHeight, Math.max(0, pane.height - (pane.listing ? pane.listFloor : 0)))
         contentWidth: width
         contentHeight: head.implicitHeight
         clip: true
@@ -140,6 +138,7 @@ Item {
                 onClicked: pane.backend.readDevice()
             }
         }
+        ListRider { list: pane.folded ? player.item.list : null; active: pane.folded }
     }
     Loader {
         id: player

@@ -5,6 +5,7 @@ import app.chilpa.kit
 import "../../qml/Screens"
 import "../../qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 TestCase {
     id: test
@@ -338,8 +339,20 @@ TestCase {
         compare(chip.children[0].text,"3")
         const at = chip.mapToItem(sections,0,0)
         verify(at.x >= 0 && at.x + chip.width <= sections.width + 0.5,"inside the control")
-        compare(sections.Accessible.description,"Changes · 3","assistive tech hears it from any section")
+        compare(sections.Accessible.description,"Changes · 3","assistive tech hears it from the other sections")
         bounds(sections)
+        // Icons sit on whole pixels, alone or beside a count.
+        const icons = []
+        const glyphs = item => { if (!item) return; if (item.glyph !== undefined && item.size !== undefined && item.visible) icons.push(item); for (const kid of item.children || []) glyphs(kid) }
+        glyphs(sections)
+        compare(icons.length,3)
+        for (const icon of icons) { const x = icon.mapToItem(icon.parent.parent,0,0).x; compare(x,Math.floor(x),"an icon on a whole pixel") }
+        sections.activated(2)
+        wait(20)
+        compare(sections.Accessible.name,"Changes · 3")
+        compare(sections.Accessible.description,"","in Changes its name already says it")
+        sections.activated(0)
+        wait(20)
         DeviceSync.setDevice({staged_count:0})
         wait(20)
         chip = null
@@ -432,7 +445,12 @@ TestCase {
                     fuzzyCompare(line(child("devicePlayerCheckedCount")),line(child("devicePlayerNextPage")),1,"the count shares the pager's line")
                     fuzzyCompare(line(child("deviceStageRemovals")),line(child("deviceClearChecks")),1,"Remove and Clear share one line")
                     verify(!child("devicePlayerRemovalNote").visible,"the note leaves the phone's screen")
-                    compare(child("deviceStageRemovals").Accessible.description,child("devicePlayerRemovalNote").text,"and stays with the button")
+                    const remove = child("deviceStageRemovals")
+                    compare(remove.Accessible.description,child("devicePlayerRemovalNote").text,"and stays with the button")
+                    remove.forceActiveFocus()
+                    verify(TipState.target === remove && TipState.text === child("devicePlayerRemovalNote").text,"the keyboard on Remove shows it too")
+                    child("deviceClearChecks").forceActiveFocus()
+                    verify(TipState.target !== remove,"and leaving Remove hides it")
                 }
                 items.contentY = items.originY
                 wait(20)
@@ -440,11 +458,12 @@ TestCase {
                 verify(hero.mapToItem(page,0,hero.height).y <= body.y + 0.5,where + ": and so does the drawing")
                 const first = items.itemAtIndex(0).mapToItem(items,0,0).y
                 verify(first >= -0.5 && first + floor <= items.height + 0.5,where + ": the floor is in sight under them")
+                const inSight = item => { const top = item.mapToItem(items,0,0).y; return top >= -0.5 && top + item.height <= items.height + 0.5 }
                 child("devicePlayerSearch").forceActiveFocus()
-                tryVerify(() => head.mapToItem(items,0,0).y >= -0.5,1000,where + ": the keyboard brings the bar back")
+                tryVerify(() => inSight(child("devicePlayerSearch")),1000,where + ": the keyboard brings the search back")
                 items.contentY = items.originY
                 child("deviceHeroArt").forceActiveFocus()
-                tryVerify(() => Math.abs(hero.mapToItem(page,0,0).y - body.y) < 0.5,1000,where + ": and the drawing")
+                tryVerify(() => inSight(child("deviceHeroArt")),1000,where + ": and the drawing")
                 items.forceActiveFocus()
             }
         }
@@ -458,7 +477,80 @@ TestCase {
             verify(head.mapToItem(page,0,head.height).y <= items.mapToItem(page,0,0).y + 0.5)
             verify(items.height >= (grid ? items.cellHeight : DeviceLayout.rowHeight * 2))
             verify(child("devicePlayerRemovalNote").visible,"a desktop says the removals wait")
+            compare(child("deviceStageRemovals").Accessible.description,"","once: the note on screen is read, not repeated by the button")
             bounds(child("deviceStageRemovals"))
+        }
+    }
+    // The music's place at rest: under the drawing and the bar, scrolling with them.
+    function test_an_empty_view_says_so_where_the_music_would_be() {
+        page.width = 360; page.height = 558
+        for (const checked of [0,3]) {
+            DeviceSync.setDevice({rows:[],total:0,pages:1,query:"Nothing like this",unstaged_count:checked,checked_count:checked,checked_bytes:checked ? "1.9 GiB" : "0 B"})
+            wait(40)
+            const where = checked ? "with files checked" : "without"
+            const items = child("devicePlayerItems"), head = child("devicePlayerHead"), note = child("devicePlayerEmpty")
+            verify(child("devicePlayerView").folded,where)
+            compare(note.text,"No matching music.")
+            verify(note.mapToItem(items,0,0).y >= head.mapToItem(items,0,head.height).y - 0.5,where + ": under the bar, where the first card would be")
+            const before = note.mapToItem(items,0,0).y
+            items.contentY = items.originY + items.contentHeight + items.bottomMargin - items.height
+            wait(20)
+            const top = note.mapToItem(items,0,0).y
+            verify(top < before - 1,where + ": it moves with the list")
+            verify(top >= head.mapToItem(items,0,head.height).y - 0.5 && top + note.height <= items.height + 0.5,where + ": scrolled, the whole text is in sight: " + top + " + " + note.height + " of " + items.height)
+        }
+        page.width = 1000; page.height = 758
+        wait(40)
+        const items = child("devicePlayerItems"), note = child("devicePlayerEmpty")
+        verify(!child("devicePlayerView").folded)
+        const top = note.mapToItem(items,0,0).y
+        verify(top >= 0 && top + note.height <= items.height,"a desktop keeps it in the middle of the list")
+        fuzzyCompare(top + note.height / 2,items.height / 2,2)
+    }
+    // On a folded view the keyboard never lands on something out of sight: the list scrolls and the
+    // drawing and the bar ride it.
+    function test_the_keyboard_never_lands_out_of_sight_on_a_phone() {
+        DeviceSync.setDevice({rows:albums(40),total:40,pages:3,location:"Artist",can_back:true,unstaged_count:3,checked_count:3,checked_bytes:"1.9 GiB"})
+        wait(40)
+        page.width = 360; page.height = 558
+        wait(40)
+        const items = child("devicePlayerItems")
+        verify(child("devicePlayerView").folded)
+        const inSight = item => { const top = item.mapToItem(items,0,0).y; return top >= -0.5 && top + item.height <= items.height + 0.5 }
+        for (const name of ["devicePlayerBack","devicePlayerSearch","deviceHeroArt","devicePlayerReload","devicePlayerBack"]) {
+            child(name).forceActiveFocus()
+            tryVerify(() => inSight(child(name)),1000,name + " is in sight when it takes the keyboard")
+        }
+        keyClick(Qt.Key_Tab)
+        verify(items.activeFocus,"Tab from Back reaches the cards")
+        tryVerify(() => inSight(items.currentItem),1000,"and its current card is in sight")
+        keyClick(Qt.Key_Tab,Qt.ShiftModifier)
+        verify(child("devicePlayerBack").activeFocus)
+        tryVerify(() => inSight(child("devicePlayerBack")),1000,"Back again on the way back")
+    }
+    // A touch screen's first gesture: at rest the drawing and the bar fill the list's view, and a drag
+    // or the wheel that starts on them scrolls the music.
+    function test_a_drag_or_the_wheel_over_the_drawing_or_the_bar_scrolls_the_music() {
+        DeviceSync.setDevice({rows:albums(40),total:40,pages:3})
+        wait(40)
+        page.width = 360; page.height = 558
+        wait(40)
+        const view = child("devicePlayerView"), items = child("devicePlayerItems"), head = child("devicePlayerHead")
+        verify(view.folded)
+        const rest = () => { items.cancelFlick(); items.contentY = items.originY - items.topMargin; wait(20); compare(view.scrolled,0) }
+        const count = child("devicePlayerCount"), songs = child("devicePlayerView_songs"), art = child("deviceHeroArt")
+        const starts = [[art,art.width / 2,art.height / 2,"the drawing"],[head,head.width - 4,count.mapToItem(head,0,count.height / 2).y,"a blank part of the bar"],[songs,songs.width / 2,songs.height / 2,"a view's word"]]
+        for (const [item, x, y, what] of starts) {
+            rest()
+            DeviceSync.lastAction = []
+            mouseDrag(item,x,y,0,-120)
+            tryVerify(() => view.scrolled > 0,1000,"a drag on " + what + " scrolls the music")
+            compare(DeviceSync.lastAction,[],"and chooses nothing")
+        }
+        for (const [item, x, y, what] of starts) {
+            rest()
+            mouseWheel(item,x,y,0,-120)
+            tryVerify(() => view.scrolled > 0,1000,"the wheel over " + what + " scrolls the music")
         }
     }
     function test_a_ready_review_keeps_its_list_approval_and_sync_in_view() {
@@ -1157,10 +1249,12 @@ TestCase {
         child("deviceStorageOption_storage").forceActiveFocus()
         for (const name of ["deviceProfileName","deviceManagedFolder","deviceCreateProfile","devicePairingBack"]) {
             keyClick(Qt.Key_Tab)
+            verify(child(name).activeFocus || child(name).editing === true,name + " takes the keyboard")
             tryVerify(() => seen(name),1000,name + " is in sight when it takes the keyboard")
         }
         for (const name of ["deviceCreateProfile","deviceManagedFolder","deviceProfileName","deviceStorageOption_storage"]) {
             keyClick(Qt.Key_Tab,Qt.ShiftModifier)
+            verify(child(name).activeFocus || child(name).editing === true,name + " takes the keyboard going back")
             tryVerify(() => seen(name),1000,name + " is in sight going back")
         }
     }
@@ -1171,9 +1265,12 @@ TestCase {
         page.width = 360; page.height = 558
         wait(20)
         const manager = child("deviceProfiles")
-        verify(manager.narrow)
-        // The modal sizes to its window: a phone's here.
+        // The modal sizes to its window, not to the screen beside the sidebar: its own width decides.
+        manager.parent = createTemporaryQmlObject("import QtQuick; Item { width: 1000; height: 758 }",test)
+        verify(!manager.narrow,"a modal with room keeps the status column")
+        // A phone's window.
         manager.parent = createTemporaryQmlObject("import QtQuick; Item { width: 360; height: 558 }",test)
+        verify(manager.narrow)
         manager.open()
         tryCompare(manager,"opened",true)
         const show = findChild(manager,"deviceShowOfflineProfiles")
