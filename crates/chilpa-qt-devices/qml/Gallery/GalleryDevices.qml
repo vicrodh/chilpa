@@ -9,6 +9,7 @@ Item {
     id: gallery
     implicitHeight: samples.implicitHeight
     readonly property var space: ({ capacity: 256060514304, available: 61203283968, "this": 40265318400, other: 8053063680, foreign: 146538848256, complete: true, capacity_text: "238.5 GiB", available_text: "57.0 GiB", this_text: "37.5 GiB", other_text: "7.5 GiB", foreign_text: "136.5 GiB", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
+    readonly property var changes: [{path:"Music/a.flac",action:"Copy",title:"First song",artist:"Artist",album:"Album",size:"24 MiB",origin_label:"This Chilpa",approval:"",reason_label:""},{path:"Old/b.mp3",action:"Remove",title:"Old song",artist:"",album:"",size:"16 MiB",origin_label:"Not from Chilpa",approval:"foreign",reason_label:"Chosen in Device"}]
     readonly property var document: ({has_profiles: true, profile_names: ["Player SD", "Reader card"], profile_values: ["demo", "offline"], profile_enabled:[true,false], profiles:[{id:"demo",name:"Player SD",connected:true,detail:"Player · Memory card",folder:"Chilpa",kind:"player"},{id:"offline",name:"Reader card",connected:false,detail:"",folder:"/run/media/reader/Chilpa",kind:"card"}],
         destinations:[{id:"storage",name:"Player · Memory card",player:"Player",storage:"Memory card",capacity:"238.5 GiB",available:"57.0 GiB",detail:"57.0 GiB available of 238.5 GiB",writable:true,kind:"player",profile:"demo"},{id:"volume:car",name:"Car SD · Memory card",player:"Car SD",storage:"Memory card",capacity:"59.4 GiB",available:"21.0 GiB",detail:"21.0 GiB available of 59.4 GiB",writable:true,kind:"card",profile:""}],
         profile_folder:"Chilpa", device_picture:"", device_picture_version:0, destination_names: ["Player · Memory card"], destination_values: ["storage"], destination_details: ["40 GiB available"], destination_enabled: [true], selected: "2 selections", can_review: true, change_count: 3, page_count: 2})
@@ -60,7 +61,8 @@ Item {
         DeviceBrowser { width: parent.width; height: DeviceLayout.galleryHeight; document: ({source:"demo",title:"Evening music",query:"Missing song",rows:[],page:0,pages:1}) }
         DeviceBrowser { width: parent.width; height: DeviceLayout.galleryHeight; busy:true; document: ({source:"demo",title:"Evening music",loading:true,rows:[],page:0,pages:1}) }
         DeviceBrowser { width: parent.width; height: DeviceLayout.galleryHeight; document: ({source:"recorded",title:"Player SD",recorded:true,error:{message:"I could not read the last synced music for this storage.",detail:"The saved history is unavailable.",recovery:false},rows:[],page:0,pages:1}) }
-        DeviceChanges { width: parent.width; height: DeviceLayout.galleryHeight; pages: 2; rows: [{action:"Copy",title:"First song",artist:"Artist",album:"Album",size:"24 MiB"},{action:"Remove",title:"Another song",artist:"Artist",album:"Album",size:"16 MiB"}] }
+        DeviceChanges { width: parent.width; height: DeviceLayout.galleryHeight; pages: 2; rows: gallery.changes }
+        DeviceChanges { width: parent.width; height: DeviceLayout.galleryHeight; narrow: true; rows: gallery.changes }
         DeviceChanges { width: parent.width; height: DeviceLayout.galleryHeight }
         DeviceNotice { width: parent.width; error: ({message:"The player is not responding. Reconnect it and try again.",detail:"A transport stopped responding.",recovery:false}) }
         DeviceNotice { width: parent.width; error: ({message:"An interrupted sync needs recovery before reviewing new changes.",detail:"",recovery:true}) }
