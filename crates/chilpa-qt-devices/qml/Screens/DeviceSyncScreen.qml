@@ -190,8 +190,8 @@ Item {
         height: Math.max(0, screen.bottomEdge - y)
         sourceComponent: screen.setup ? pairing : screen.section === "sync" ? syncPane : screen.section === "changes" ? changesPane : devicePane
     }
-    DeviceProfiles { id: profiles; rows: screen.document.profiles || []; busy: screen.backend.busy; onForgetAsked: id => screen.backend.forgetProfile(id) }
-    Component { id: pairing; DevicePairing { objectName: "devicePairing"; document: screen.document; busy: screen.backend.busy; choice: screen.pairingChoice; onCreateAsked: (id, name, folder) => screen.pair(id, name, folder); onDismissed: screen.leavePairing() } }
+    DeviceProfiles { id: profiles; rows: screen.document.profiles || []; busy: screen.backend.busy; narrow: screen.narrow; onForgetAsked: id => screen.backend.forgetProfile(id) }
+    Component { id: pairing; DevicePairing { objectName: "devicePairing"; document: screen.document; busy: screen.backend.busy; narrow: screen.narrow; choice: screen.pairingChoice; onCreateAsked: (id, name, folder) => screen.pair(id, name, folder); onDismissed: screen.leavePairing() } }
     Component { id: devicePane; DevicePane { objectName: "devicePane"; backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; music: screen.music; busy: screen.backend.busy; narrow: screen.narrow; grid: screen.deviceGrid; onLayoutAsked: grid => screen.deviceGrid = grid; onAddAsked: id => screen.openPairing(id); onChangesAsked: screen.show("changes") } }
     Component { id: syncPane; DeviceSyncPane { backend: screen.backend; document: screen.document; status: screen.status; music: screen.music; busy: screen.backend.busy; narrow: screen.narrow; grid: screen.syncGrid; onLayoutAsked: grid => screen.syncGrid = grid; onReviewAsked: screen.show("changes") } }
     Component { id: changesPane; DeviceChangesPane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; rows: JSON.parse(screen.backend.pageRows || "[]"); page: screen.backend.page; busy: screen.backend.busy; narrow: screen.narrow; onDeviceAsked: screen.show("device") } }

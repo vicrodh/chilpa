@@ -1087,6 +1087,65 @@ TestCase {
         compare(art.width,Metrics.deviceArtWidth)
         verify(first.mapToItem(page,0,0).x > art.mapToItem(page,0,0).x + art.width,"a wide window keeps the art beside the steps")
     }
+    function test_tab_keeps_the_pairing_form_s_focus_in_sight_on_a_phone() {
+        DeviceSync.data = Object.assign({},DeviceSync.data,{destinations:[test.player,test.card,test.mountedFolder]})
+        page.width = 360; page.height = 558
+        click("deviceAddStorage")
+        wait(40)
+        const form = child("devicePairing")
+        verify(form.narrow)
+        verify(form.contentHeight > form.height,"the form scrolls on a phone")
+        child("deviceProfileName").text = "Travel card"
+        const seen = name => { const item = child(name), top = item.mapToItem(form,0,0).y; return top >= -0.5 && top + item.height <= form.height + 0.5 }
+        child("deviceStorageOption_storage").forceActiveFocus()
+        for (const name of ["deviceProfileName","deviceManagedFolder","deviceCreateProfile","devicePairingBack"]) {
+            keyClick(Qt.Key_Tab)
+            tryVerify(() => seen(name),1000,name + " is in sight when it takes the keyboard")
+        }
+        for (const name of ["deviceCreateProfile","deviceManagedFolder","deviceProfileName","deviceStorageOption_storage"]) {
+            keyClick(Qt.Key_Tab,Qt.ShiftModifier)
+            tryVerify(() => seen(name),1000,name + " is in sight going back")
+        }
+    }
+    function test_the_profiles_fit_a_phone_or_scroll() {
+        const many = []
+        for (let at = 0; at < 8; at++) many.push({id:"p" + at,name:"A profile with a rather long name " + at,connected:at % 2 === 0,detail:"FiiO M21 · SanDisk microSD",folder:"/run/media/me/CARD/Chilpa"})
+        DeviceSync.data = Object.assign({},DeviceSync.data,{profiles:many,profile_enabled:many.map(() => true)})
+        page.width = 360; page.height = 558
+        wait(20)
+        const manager = child("deviceProfiles")
+        verify(manager.narrow)
+        // The modal sizes to its window: a phone's here.
+        manager.parent = createTemporaryQmlObject("import QtQuick; Item { width: 360; height: 558 }",test)
+        manager.open()
+        tryCompare(manager,"opened",true)
+        const show = findChild(manager,"deviceShowOfflineProfiles")
+        mouseClick(show,show.width / 2,show.height / 2)
+        verify(manager.x >= 0 && manager.y >= 0 && manager.x + manager.width <= 360 && manager.y + manager.height <= 558,"the modal fits the window")
+        const list = findChild(manager,"deviceProfileList")
+        tryVerify(() => list.itemAtIndex(1) !== null)
+        for (const at of [0,1]) {
+            const row = list.itemAtIndex(at)
+            for (const name of ["deviceProfileDetail","deviceRemoveProfile","deviceProfileDot"]) {
+                const item = findChild(row,name), x = item.mapToItem(row,0,0).x
+                verify(item.width > 0 && x >= 0 && x + item.width <= row.width + 0.5,name + " fits its row")
+            }
+            verify(!findChild(row,"deviceProfileStatus").visible,"a narrow row keeps the dot")
+        }
+        compare(findChild(list.itemAtIndex(0),"deviceProfileDetail").text,"Connected · FiiO M21 · SanDisk microSD · /run/media/me/CARD/Chilpa","and says its status in words")
+        compare(findChild(list.itemAtIndex(1),"deviceProfileDetail").text.indexOf("Offline · "),0)
+        const viewport = manager.contentItem, close = child("deviceProfilesClose")
+        if (viewport.contentHeight > viewport.height) {
+            verify(viewport.interactive,"a modal taller than the window scrolls")
+            viewport.contentY = viewport.contentHeight - viewport.height
+            wait(20)
+        }
+        const top = close.mapToItem(viewport,0,0).y
+        verify(top >= 0 && top + close.height <= viewport.height + 0.5,"Close is in reach")
+        compare(close.Accessible.role,Accessible.Button)
+        compare(close.Accessible.name,"Close")
+        manager.close()
+    }
     function test_an_incoming_album_opens_sync_and_clears_the_picker_filter() {
         compare(page.section,"device")
         DeviceSync.useTracks("[42,43]")

@@ -16,11 +16,14 @@ import "../Theme"
 // choice stays in the form: only Save makes it the active storage and pairs
 // it, so looking through the storages leaves a ready review alone. Back
 // leaves the form while there is a profile to go back to; it waits while a
-// task runs, whose Cancel the screen shows.
+// task runs, whose Cancel the screen shows. On a short window the field or
+// button the keyboard reaches scrolls into sight.
 Flickable {
     id: form
     property var document: ({})
     property bool busy: false
+    // A narrow window keeps the drawing small, over the steps.
+    property bool narrow: false
     // The storage chosen here; the active one changes only with Save.
     property string choice: ""
     property string chosenFolder: ""
@@ -49,7 +52,18 @@ Flickable {
     // Set while a sandbox hides memory cards: how to reach one anyway.
     readonly property string removableNotice: document.removable_notice || ""
     // The art beside the steps while they keep two selectors' width; above them, smaller, otherwise.
-    readonly property bool beside: page.width - DeviceLayout.artWidth - Metrics.gap24 >= DeviceLayout.selectWidth * 2 // derived: two selectors beside the art
+    readonly property bool beside: !narrow && page.width - DeviceLayout.artWidth - Metrics.gap24 >= DeviceLayout.selectWidth * 2 // derived: two selectors beside the art
+    // What has the keyboard inside the form is kept in sight, with a gap around it.
+    readonly property Item focused: Window.activeFocusItem
+    onFocusedChanged: reveal(focused)
+    function reveal(item) {
+        let inside = false
+        for (let at = item; at && !inside; at = at.parent) inside = at === page
+        if (!inside) return
+        const top = item.mapToItem(page, 0, 0).y, bottom = top + item.height
+        if (top < contentY) contentY = Math.max(0, top - Metrics.gap8)
+        else if (bottom > contentY + height) contentY = Math.min(Math.max(0, contentHeight - height), bottom - height + Metrics.gap8)
+    }
     signal createAsked(string id, string name, string folder)
     signal dismissed()
     contentWidth: width
