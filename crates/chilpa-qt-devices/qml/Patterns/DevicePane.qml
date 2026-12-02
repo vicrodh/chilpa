@@ -36,20 +36,32 @@ Item {
     readonly property bool ownsError: held || (!!status.error && player.item !== null && player.item.stageFailed === true && player.item.unstaged > 0)
     // A read of the player in progress offers its own Cancel, under the head.
     readonly property bool offersCancel: readable && device.loading === true
-    // The height kept for what sits under the head: the player's view asks for its bar, its count,
-    // two rows and its foot; the head scrolls for the rest.
-    readonly property real listFloor: Math.max(DeviceLayout.galleryHeight, player.item ? player.item.minimumHeight : 0) + Metrics.gap16 // derived: the floor and the gap over it
+    // The height kept for what sits under the head, which scrolls for the rest: the player's view
+    // with its bar over the list.
+    readonly property real listFloor: Math.max(DeviceLayout.galleryHeight, player.item ? player.item.naturalHeight : 0) + Metrics.gap16 // derived: the floor and the gap over it
+    // A pane where the head would keep less than a row folds: the head, the player's bar and its count
+    // scroll away with the list as one, and the list takes the pane down to its foot.
+    readonly property bool folded: player.item !== null && pane.height - listFloor < DeviceLayout.rowHeight
+    // Folded, what rides the list's margin over the player's bar: the head and the gap under it.
+    readonly property real lead: folded ? top.height + Metrics.gap16 : 0
+    // The keyboard reaching the head after the list scrolled it away brings it back.
+    readonly property bool headFocused: { for (let item = Window.activeFocusItem; item; item = item.parent) if (item === top) return true; return false }
+    onHeadFocusedChanged: if (headFocused && folded && top.y < 0) player.item.toTop()
+    clip: folded
 
     Flickable {
         id: top
         objectName: "devicePaneHead"
+        // Over the list, whose margin it rides while folded.
+        z: 1
+        y: pane.folded ? -Math.min(height + Metrics.gap16, player.item.scrolled) : 0
         width: parent.width
         // The list under the head keeps a bounded table's height; a short window scrolls the head.
-        height: Math.min(head.implicitHeight, Math.max(0, pane.height - (pane.listing ? pane.listFloor : 0)))
+        height: pane.folded ? head.implicitHeight : Math.min(head.implicitHeight, Math.max(0, pane.height - (pane.listing ? pane.listFloor : 0)))
         contentWidth: width
         contentHeight: head.implicitHeight
         clip: true
-        interactive: contentHeight > height
+        interactive: !pane.folded && contentHeight > height
         boundsBehavior: Flickable.StopAtBounds
         Controls.ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
         Column {
@@ -132,7 +144,7 @@ Item {
     Loader {
         id: player
         objectName: "devicePlayerLoader"
-        y: top.height + Metrics.gap16
+        y: pane.folded ? 0 : top.height + Metrics.gap16
         width: parent.width
         height: Math.max(0, pane.height - y)
         active: pane.readable && pane.device.loaded === true
@@ -145,6 +157,8 @@ Item {
                 busy: pane.busy
                 narrow: pane.narrow
                 grid: pane.grid
+                folded: pane.folded
+                lead: pane.lead
                 onLayoutAsked: grid => pane.layoutAsked(grid)
                 onChangesAsked: pane.changesAsked()
             }

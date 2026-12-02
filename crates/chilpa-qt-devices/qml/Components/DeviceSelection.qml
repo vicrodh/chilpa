@@ -23,9 +23,26 @@ Item {
     property string place
     property bool restarting: false
     onPlaceChanged: restarting = true
+    // Room over the first row, for what scrolls with the list.
+    property real topMargin: 0
     signal toggled(string id)
     signal opened(string id)
     function takeFocus() { if (view.item) view.item.forceActiveFocus() }
+    // The very top, margin included: the views' own positionViewAtBeginning stops under the margin.
+    function toTop() {
+        if (!view.item) return
+        view.item.cancelFlick()
+        view.item.contentY = view.item.originY - view.item.topMargin
+    }
+    // The cards or the rows on screen.
+    readonly property Item list: view.item
+    // Cards share the track left of the scrollbar's gutter; what always stays in sight is one card row
+    // in the grid and two rows in the list.
+    readonly property real track: Math.max(0, width - Metrics.gap16) // derived: the scrollbar's gutter
+    readonly property int columns: Math.max(1, Math.floor((track + Metrics.gridGap) / (DeviceLayout.tileWidth + Metrics.gridGap))) // derived: as many tiles and gaps as the track holds
+    readonly property real cellWidth: Math.max(1, Math.floor(track / columns)) // derived: the track shared by the columns
+    readonly property real cellHeight: cellWidth - Metrics.gridGap + DeviceLayout.tileText + Metrics.gap22 // derived: a square cover, its text and the gap under it
+    readonly property real floor: grid ? cellHeight : DeviceLayout.rowHeight * 2 // derived: one card row or two rows
     readonly property var entries: Array.isArray(rows) ? rows : []
     readonly property string checkName: I18n.tr("Sync to the player", I18n.rev)
     // Home and End go to the ends; the arrows are the view's own.
@@ -42,7 +59,7 @@ Item {
         function onTriggered() {
             if (!panel.restarting || !view.item) return
             panel.restarting = false
-            view.item.positionViewAtBeginning()
+            panel.toTop()
             view.item.currentIndex = view.item.count > 0 ? 0 : -1
         }
     }
@@ -58,10 +75,14 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => panel.jump(cardGrid, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, GridView.Contain)
-            readonly property real track: Math.max(0, width - Metrics.gap16) // derived: the scrollbar's gutter
-            readonly property int columns: Math.max(1, Math.floor((track + Metrics.gridGap) / (DeviceLayout.tileWidth + Metrics.gridGap))) // derived: as many tiles and gaps as the track holds
-            cellWidth: Math.max(1, Math.floor(track / columns)) // derived: the track shared by the columns
-            cellHeight: cellWidth - Metrics.gridGap + DeviceLayout.tileText + Metrics.gap22 // derived: a square cover, its text and the gap under it
+            readonly property int columns: panel.columns
+            cellWidth: panel.cellWidth
+            cellHeight: panel.cellHeight
+            topMargin: panel.topMargin
+            // A new margin over the first row keeps a list at its very top there; a scrolled one keeps its rows.
+            property bool atTop: true
+            onContentYChanged: atTop = contentY - originY + topMargin < 0.5
+            onTopMarginChanged: if (atTop) contentY = originY - topMargin
             model: selections
             clip: true
             reuseItems: true
@@ -101,6 +122,11 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => panel.jump(lineList, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, ListView.Contain)
+            topMargin: panel.topMargin
+            // A new margin over the first row keeps a list at its very top there; a scrolled one keeps its rows.
+            property bool atTop: true
+            onContentYChanged: atTop = contentY - originY + topMargin < 0.5
+            onTopMarginChanged: if (atTop) contentY = originY - topMargin
             model: selections
             clip: true
             reuseItems: true
@@ -124,7 +150,8 @@ Item {
     }
     Text {
         objectName: "deviceSelectionEmpty"
-        anchors.centerIn: parent
+        x: Metrics.gap16
+        y: panel.topMargin + Math.max(0, panel.height - panel.topMargin - height) / 2 // derived: centred under the margin
         width: Math.max(0, parent.width - Metrics.gap16 * 2) // derived: symmetric empty-status padding
         visible: panel.entries.length === 0
         text: panel.waiting !== "" ? panel.waiting : I18n.tr("No matching selections. Create a local playlist or save a query in Refine.", I18n.rev)

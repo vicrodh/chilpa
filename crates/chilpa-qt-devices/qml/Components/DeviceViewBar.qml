@@ -8,7 +8,8 @@ import "../Theme"
 // The line over a list: its views in capitals and, to the right, what to show
 // by origin, grid or list, a search and reading again. The tools go under the
 // views when they do not fit beside them; a narrow window asks for the origin
-// in a menu and gives the search its own line.
+// in a menu, keeps reading again beside grid or list and gives the search its
+// own line.
 Item {
     id: bar
     property var tabs: []
@@ -81,6 +82,8 @@ Item {
             BarIconButton { objectName: bar.prefix + "Grid"; choice: true; enabled: !bar.busy; glyph: Icons.layoutGrid; tip: I18n.tr("Show as a grid", I18n.rev); checked: bar.grid; onClicked: if (!bar.grid) bar.layoutAsked(true) }
             BarIconButton { objectName: bar.prefix + "List"; choice: true; enabled: !bar.busy; glyph: Icons.layoutList; tip: I18n.tr("Show as a list", I18n.rev); checked: !bar.grid; onClicked: if (bar.grid) bar.layoutAsked(false) }
         }
+        // One reload on screen: before the search on a narrow bar, after it otherwise.
+        BarIconButton { objectName: bar.narrow ? bar.prefix + "Reload" : ""; visible: bar.narrow && bar.reloadTip !== ""; glyph: Icons.refresh; tip: bar.reloadTip; enabled: !bar.busy; onClicked: bar.reloadAsked() }
         Kit.SearchField {
             id: search
             Accessible.name: bar.placeholder
@@ -91,6 +94,6 @@ Item {
             enabled: !bar.busy
             onTextChanged: if (text !== bar.query) bar.searchEdited(text)
         }
-        BarIconButton { id: reload; objectName: bar.prefix + "Reload"; visible: bar.reloadTip !== ""; glyph: Icons.refresh; tip: bar.reloadTip; enabled: !bar.busy; onClicked: bar.reloadAsked() }
+        BarIconButton { id: reload; objectName: bar.narrow ? "" : bar.prefix + "Reload"; visible: !bar.narrow && bar.reloadTip !== ""; glyph: Icons.refresh; tip: bar.reloadTip; enabled: !bar.busy; onClicked: bar.reloadAsked() }
     }
 }

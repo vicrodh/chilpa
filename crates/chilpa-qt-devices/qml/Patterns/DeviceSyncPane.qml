@@ -32,58 +32,85 @@ Item {
     readonly property int pages: Math.max(1, Math.floor(Number(document.selection_pages) || 1))
     readonly property int page: Math.min(pages - 1, Math.max(0, Math.floor(Number(document.selection_page) || 0)))
     readonly property string shown: I18n.trArgs("{} shown", [String(total)], I18n.rev)
+    // One count on screen at a time: first on one line, under the option when the foot stacks.
+    component SelectedCount: Text { property bool stackedOne: false; objectName: stackedOne === tools.stacked ? "deviceSelectedCount" : ""; width: Math.min(implicitWidth, foot.width); height: Metrics.pillHeight; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: pane.document.selected || ""; textFormat: Text.PlainText; font.pointSize: Type.row; font.weight: Type.semibold; color: Theme.color.textPrimary }
 
-    DeviceViewBar {
-        id: bar
-        visible: !pane.opened
-        width: parent.width
-        prefix: "deviceSelection"
-        tabs: pane.kinds
-        tab: pane.kind
-        grid: pane.grid
-        query: pane.document.filter || ""
-        placeholder: I18n.tr("Find music or saved selections…", I18n.rev)
-        narrow: pane.narrow
-        busy: pane.busy
-        onTabAsked: value => pane.backend.selectionKind(value)
-        onLayoutAsked: grid => pane.layoutAsked(grid)
-        onSearchEdited: text => pane.backend.filter(text)
-    }
-    Text {
-        id: count
-        objectName: "deviceSelectionCount"
-        visible: !pane.opened
-        y: bar.height + Metrics.gap12
-        width: Math.min(implicitWidth, pane.width)
-        text: pane.shown
-        textFormat: Text.PlainText
-        elide: Text.ElideRight
-        font.capitalization: Font.AllUppercase
-        font.pointSize: Type.label
-        font.weight: Type.semibold
-        font.letterSpacing: Type.labelTracking
-        color: Theme.color.textSecondary
-    }
+    // The bar and the count over the list, with the gap under them.
+    readonly property real over: head.height + Metrics.gap12
+    // A short pane folds the bar and the count into the list: they scroll away with it and come back with it.
+    readonly property bool folded: height - foot.height - Metrics.gap12 - over < selections.floor
+    // The keyboard reaching the bar after the list scrolled it away brings it back.
+    readonly property bool barFocused: { for (let item = Window.activeFocusItem; item; item = item.parent) if (item === head) return true; return false }
+    onBarFocusedChanged: if (barFocused && head.y < 0) selections.toTop()
     // Opening a selection or going back hides the view that had the keys: the other one takes them.
     property bool keepFocus: false
     onOpenedChanged: if (keepFocus) {
         keepFocus = false
         Qt.callLater(() => (opened ? browser : selections).takeFocus())
     }
-    DeviceSelection {
-        id: selections
+    Item {
+        id: frame
         visible: !pane.opened
-        y: count.y + count.height + Metrics.gap12
         width: parent.width
-        height: Math.max(0, foot.y - y - Metrics.gap12)
-        rows: pane.document.options || []
-        grid: pane.grid
-        busy: pane.busy
-        label: [pane.kindText, pane.shown].join(" · ")
-        place: [pane.kind, pane.page, pane.document.filter || ""].join("/")
-        waiting: pane.busy && ["loading", "discovering", "releasing"].includes(pane.status.phase) ? pane.status.label || I18n.tr("Loading…", I18n.rev) : ""
-        onToggled: id => pane.backend.toggle(id)
-        onOpened: id => { pane.keepFocus = true; pane.backend.browse(id) }
+        height: Math.max(0, foot.y - Metrics.gap12)
+        clip: pane.folded
+        // Before the list in the tree, so Tab reaches the bar first; over it on screen while folded.
+        Item {
+            id: head
+            objectName: "deviceSelectionHead"
+            z: 1
+            width: parent.width
+            height: count.y + count.height
+            y: {
+                const list = selections.list
+                if (!pane.folded || !list) return 0
+                return -Math.min(pane.over, Math.max(0, list.contentY - list.originY + list.topMargin))
+            }
+            DeviceViewBar {
+                id: bar
+                width: parent.width
+                prefix: "deviceSelection"
+                tabs: pane.kinds
+                tab: pane.kind
+                grid: pane.grid
+                query: pane.document.filter || ""
+                placeholder: I18n.tr("Find music or saved selections…", I18n.rev)
+                narrow: pane.narrow
+                busy: pane.busy
+                onTabAsked: value => pane.backend.selectionKind(value)
+                onLayoutAsked: grid => pane.layoutAsked(grid)
+                onSearchEdited: text => pane.backend.filter(text)
+            }
+            Text {
+                id: count
+                objectName: "deviceSelectionCount"
+                y: bar.height + Metrics.gap12
+                width: Math.min(implicitWidth, head.width)
+                text: pane.shown
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font.capitalization: Font.AllUppercase
+                font.pointSize: Type.label
+                font.weight: Type.semibold
+                font.letterSpacing: Type.labelTracking
+                color: Theme.color.textSecondary
+            }
+        }
+        DeviceSelection {
+            id: selections
+            y: pane.folded ? 0 : pane.over
+            width: parent.width
+            height: Math.max(0, parent.height - y)
+            topMargin: pane.folded ? pane.over : 0
+            rows: pane.document.options || []
+            grid: pane.grid
+            busy: pane.busy
+            label: [pane.kindText, pane.shown].join(" · ")
+            place: [pane.kind, pane.page, pane.document.filter || ""].join("/")
+            waiting: pane.busy && ["loading", "discovering", "releasing"].includes(pane.status.phase) ? pane.status.label || I18n.tr("Loading…", I18n.rev) : ""
+            onToggled: id => pane.backend.toggle(id)
+            onOpened: id => { pane.keepFocus = true; pane.backend.browse(id) }
+        }
     }
     DeviceBrowser {
         id: browser
@@ -108,11 +135,13 @@ Item {
         Rectangle { width: parent.width; height: Metrics.hairline; color: Theme.color.strokeHairline }
         Flow {
             id: tools
-            // What the foot asks for on one line; a window too narrow for it stacks the lines closer.
+            // What the foot asks for on one line. A window too narrow for it stacks the lines closer,
+            // the option on its own line and the count with the pages and Review under it.
             readonly property real natural: selected.implicitWidth + pruning.implicitWidth + (pager.visible ? pager.implicitWidth : 0) + review.implicitWidth + Metrics.gap16 * 3 // derived: four pieces and their gaps
+            readonly property bool stacked: natural > width
             width: parent.width
-            spacing: natural > width ? Metrics.gap8 : Metrics.gap16
-            Text { id: selected; objectName: "deviceSelectedCount"; width: Math.min(implicitWidth, foot.width); height: Metrics.pillHeight; visible: text !== ""; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: pane.document.selected || ""; textFormat: Text.PlainText; font.pointSize: Type.row; font.weight: Type.semibold; color: Theme.color.textPrimary }
+            spacing: stacked ? Metrics.gap8 : Metrics.gap16
+            SelectedCount { id: selected; visible: text !== "" && !tools.stacked }
             CircleCheck {
                 id: pruning
                 objectName: "deviceRemoveUnselected"
@@ -126,6 +155,7 @@ Item {
                 HoverHandler { enabled: pruning.visible; onHoveredChanged: hovered ? TipState.show(pruning.Accessible.description, pruning) : TipState.hide(pruning) }
                 Component.onDestruction: TipState.hide(pruning)
             }
+            SelectedCount { stackedOne: true; visible: text !== "" && tools.stacked }
             DevicePager {
                 id: pager
                 objectName: "deviceSelectionPager"

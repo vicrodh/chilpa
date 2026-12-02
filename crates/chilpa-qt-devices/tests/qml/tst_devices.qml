@@ -39,6 +39,11 @@ TestCase {
         for (let at = 0; at < count; at++) rows.push({id:"list-" + at,name:"Evening collection " + (at + 1),description:at % 2 ? "genre:Jazz year:1960..1989" : "24 tracks",checked:at === 0,kind:at % 2 ? "query" : "playlist",art:""})
         return rows
     }
+    function albums(count) {
+        const rows = []
+        for (let at = 0; at < count; at++) rows.push({id:"album:" + at,kind:"album",title:"Record " + at,detail:"Artist · 2 tracks",origin:"foreign",origin_label:"Not from Chilpa",origin_tag:"",cover:"none",art:"",size:"20 MiB",checked:false,stageable:true,open:true})
+        return rows
+    }
     function child(name) { const item = findChild(page,name); verify(item !== null,name); return item }
     // Positioners place a control that just appeared on the next frame: wait for it before aiming.
     function click(name) { wait(20); const item = child(name); verify(item.visible,name); mouseClick(item,item.width / 2,item.height / 2) }
@@ -374,6 +379,64 @@ TestCase {
         verify(!page.narrow)
         verify(child("deviceHeroFacts").visible)
         verify(child("devicePlayerOrigin_foreign").visible)
+    }
+    // The floor is what the screen promises a DAP: one whole card row in the grid, two rows in the list,
+    // with files checked for removal or not. The bar and the count scroll away with the music to give it
+    // that height, and the removal foot keeps to two lines.
+    function test_a_phone_keeps_the_player_s_music_in_sight() {
+        DeviceSync.setDevice({rows:albums(40),total:40,pages:3})
+        wait(40)
+        page.width = 360; page.height = 558
+        for (const checked of [0,3]) {
+            DeviceSync.setDevice({unstaged_count:checked,checked_count:checked,checked_bytes:checked ? "1.9 GiB" : "0 B"})
+            for (const grid of [true,false]) {
+                page.deviceGrid = grid
+                tryVerify(() => findChild(page,"devicePlayerItems") !== null && (findChild(page,"devicePlayerItems").cellWidth === undefined) === !grid)
+                wait(20)
+                const where = (grid ? "cards" : "rows") + (checked ? " with files checked" : "")
+                const items = child("devicePlayerItems"), view = child("devicePlayerView"), head = child("devicePlayerHead")
+                const floor = grid ? items.cellHeight : DeviceLayout.rowHeight * 2
+                verify(view.folded,where + ": the bar folds into the list")
+                bounds(items); bounds(child("devicePlayerNextPage"))
+                verify(items.height >= floor,where + " keep their floor: " + items.height + " of " + floor)
+                const hero = child("devicePaneHead"), body = child("deviceBody")
+                verify(child("devicePane").folded,where + ": the drawing folds into the list too")
+                fuzzyCompare(hero.mapToItem(page,0,0).y,body.y,0.5,where + ": at the top the drawing comes first")
+                compare(hero.height,hero.contentHeight,"whole, not a strip")
+                if (checked) {
+                    for (const name of ["devicePlayerCheckedCount","deviceStageRemovals","deviceClearChecks"]) bounds(child(name))
+                    const line = item => item.mapToItem(page,0,item.height / 2).y
+                    fuzzyCompare(line(child("devicePlayerCheckedCount")),line(child("devicePlayerNextPage")),1,"the count shares the pager's line")
+                    fuzzyCompare(line(child("deviceStageRemovals")),line(child("deviceClearChecks")),1,"Remove and Clear share one line")
+                    verify(!child("devicePlayerRemovalNote").visible,"the note leaves the phone's screen")
+                    compare(child("deviceStageRemovals").Accessible.description,child("devicePlayerRemovalNote").text,"and stays with the button")
+                }
+                items.contentY = items.originY
+                wait(20)
+                verify(head.mapToItem(items,0,head.height).y <= 0.5,where + ": the bar scrolls away with the music")
+                verify(hero.mapToItem(page,0,hero.height).y <= body.y + 0.5,where + ": and so does the drawing")
+                const first = items.itemAtIndex(0).mapToItem(items,0,0).y
+                verify(first >= -0.5 && first + floor <= items.height + 0.5,where + ": the floor is in sight under them")
+                child("devicePlayerSearch").forceActiveFocus()
+                tryVerify(() => head.mapToItem(items,0,0).y >= -0.5,1000,where + ": the keyboard brings the bar back")
+                items.contentY = items.originY
+                child("deviceHeroArt").forceActiveFocus()
+                tryVerify(() => Math.abs(hero.mapToItem(page,0,0).y - body.y) < 0.5,1000,where + ": and the drawing")
+                items.forceActiveFocus()
+            }
+        }
+        page.width = 1000; page.height = 758
+        for (const grid of [true,false]) {
+            page.deviceGrid = grid
+            tryVerify(() => findChild(page,"devicePlayerItems") !== null && (findChild(page,"devicePlayerItems").cellWidth === undefined) === !grid)
+            wait(20)
+            const items = child("devicePlayerItems"), head = child("devicePlayerHead")
+            verify(!child("devicePlayerView").folded && !child("devicePane").folded,"a desktop keeps the bar over the list")
+            verify(head.mapToItem(page,0,head.height).y <= items.mapToItem(page,0,0).y + 0.5)
+            verify(items.height >= (grid ? items.cellHeight : DeviceLayout.rowHeight * 2))
+            verify(child("devicePlayerRemovalNote").visible,"a desktop says the removals wait")
+            bounds(child("deviceStageRemovals"))
+        }
     }
     function test_a_ready_review_keeps_its_list_approval_and_sync_in_view() {
         DeviceSync.setStatus({phase:"review",plan:"quick",label:"Ready to sync",can_sync:true,removals:1,removals_managed:1,approval_labels:{managed:"I approve removing 1 managed file"},summary:"2 to copy · 1 to remove · 12 already present",review_note:"Quick review by size"})

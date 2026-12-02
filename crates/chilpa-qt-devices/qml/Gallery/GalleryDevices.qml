@@ -39,7 +39,10 @@ Item {
         DeviceConnectedNow { width: parent.width; rows: gallery.document.destinations; profiles: gallery.document.profiles; current: "demo" }
         DeviceHero { width: parent.width; document: gallery.document; status: ({profile:"demo",destination:"storage"}); device: gallery.device }
         DeviceHero { width: parent.width; narrow: true; document: gallery.document; status: ({profile:"demo",destination:""}); device: ({loaded:false,kind:"card"}) }
+        DevicePlayerCount { width: parent.width; device: Object.assign({}, gallery.device, {location:"Keith Jarrett", can_back:true, complete:false}); noun: "12 albums" }
         DevicePlayerView { width: parent.width; height: DeviceLayout.galleryHeight * 2; device: gallery.device } // derived: two sample heights for a grid
+        DevicePlayerView { width: DeviceLayout.selectWidth + DeviceLayout.tileWidth; height: DeviceLayout.galleryHeight * 2; narrow: true; folded: true; device: gallery.device } // derived: a phone's width, folded
+        DevicePlayerFoot { width: DeviceLayout.selectWidth + DeviceLayout.tileWidth; narrow: true; device: gallery.device; unstaged: 3 } // derived: a phone's width
         DevicePlayerFoot { width: parent.width; device: gallery.device; unstaged: 3 }
         DevicePlayerFoot { width: parent.width; device: gallery.device; unstaged: 2; stageFailed: true; error: ({message:"Choose at most 50,000 files to remove at once.",detail:"",recovery:false}) }
         DevicePane { width: parent.width; height: DeviceLayout.galleryHeight * 3; document: gallery.document; status: ({profile:"demo",destination:"storage"}); device: gallery.device } // derived: three sample heights for the whole section

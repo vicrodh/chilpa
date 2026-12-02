@@ -41,6 +41,17 @@ TestCase {
         SystemDialogs.asked = []
         DeviceSync.lastAction = []
     }
+    // How many items with this name are drawn: findChild stops at the first one.
+    function shownCount(root, name) {
+        let count = 0
+        const walk = item => {
+            if (!item) return
+            if (item.objectName === name && item.visible) count++
+            for (const kid of item.children || []) walk(kid)
+        }
+        walk(root)
+        return count
+    }
     function make(component, properties) { const item = createTemporaryObject(component, test, properties || {}); verify(item); return item }
     function spy(target, signalName) { return createTemporaryObject(spyComponent, test, { target: target, signalName: signalName }) }
 
@@ -462,6 +473,20 @@ TestCase {
         compare(filter.signalArguments[0][0], "foreign")
         compare(findChild(bar, "probeSearch").width, bar.width, "the search takes its own line")
         menu.close()
+        // Reading again stays on the line of grid or list, before the search, also for Tab.
+        const reload = findChild(bar, "probeReload"), list = findChild(bar, "probeList"), search = findChild(bar, "probeSearch")
+        verify(reload.visible)
+        const line = item => item.mapToItem(bar, 0, item.height / 2).y
+        fuzzyCompare(line(reload), line(list), 1, "reload beside grid or list")
+        verify(line(search) > line(reload) + 1, "the search under them")
+        compare(shownCount(bar, "probeReload"), 1, "one reload on screen")
+        list.forceActiveFocus()
+        keyClick(Qt.Key_Tab)
+        verify(reload.activeFocus, "Tab reaches reload before the search")
+        bar.narrow = false
+        wait(20)
+        const wide = findChild(bar, "probeReload")
+        verify(wide.visible && wide.mapToItem(bar, 0, 0).x > search.mapToItem(bar, 0, 0).x, "a wide bar keeps reload after the search")
     }
     function test_hero_names_the_player_its_profile_and_its_space() {
         const hero = make(heroComponent, { document: test.catalog, status: { profile: "p", destination: "usb/1", plan: "" }, device: { loaded: true, kind: "player", space: test.space } })

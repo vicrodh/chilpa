@@ -25,7 +25,7 @@ Item {
     readonly property string place: [device.view, device.origin, device.location, device.page, device.query].join("/")
     // Checks not yet in Changes: a file staged for removal stays checked and is
     // counted there, so the bar here asks only about the rest.
-    readonly property int unstaged: Math.max(0, device.unstaged_count || 0)
+    readonly property real unstaged: Math.max(0, Math.floor(Number(device.unstaged_count) || 0))
     readonly property string noun: {
         const n = Math.max(0, device.total || 0)
         const kind = device.location ? (rows[0] ? rows[0].kind : "") : device.view || "albums"
@@ -35,9 +35,31 @@ Item {
         if (kind === "playlists" || kind === "playlist") return I18n.trCount("{} playlist", "{} playlists", n, I18n.rev)
         return I18n.trCount("{} entry", "{} entries", n, I18n.rev)
     }
-    // Two rows stay in sight whatever the bar, the count and the foot take; the pane's head scrolls first.
-    readonly property real minimumList: DeviceLayout.lineHeight * 2 // derived: two rows of the list
-    readonly property real minimumHeight: content.y + minimumList + Metrics.gap8 + foot.height // derived: what sits over the list, its floor and the foot
+    // Cards share the track left of the scrollbar's gutter; a card row is a square cover and its text.
+    readonly property real track: Math.max(0, width - Metrics.gap16) // derived: the scrollbar's gutter
+    readonly property int columns: Math.max(1, Math.floor((track + Metrics.gridGap) / (DeviceLayout.tileWidth + Metrics.gridGap))) // derived: as many tiles and gaps as the track holds
+    readonly property real cellWidth: Math.max(1, Math.floor(track / columns)) // derived: the track shared by the columns
+    readonly property real cellHeight: cellWidth - Metrics.gridGap + DeviceLayout.tileText + Metrics.gap22 // derived: a square cover, its text and the gap under it
+    // What always stays in sight: one card row in the grid, two rows in the list.
+    readonly property real minimumList: grid ? cellHeight : DeviceLayout.rowHeight * 2 // derived: one card row or two rows
+    // The height that keeps the bar and the count over the list.
+    readonly property real naturalHeight: head.height + Metrics.gap12 + minimumList + Metrics.gap8 + foot.height // derived: the bar and count, the gaps, the list's floor and the foot
+    // Folded, the pane's head (the lead), the bar and the count ride the list's top margin: they
+    // scroll away with it and come back with it. The pane folds the view when it is short.
+    property bool folded: false
+    property real lead: 0
+    readonly property real over: lead + head.height + Metrics.gap12
+    // How far the list has scrolled from its very top.
+    readonly property real scrolled: content.item ? Math.max(0, content.item.contentY - content.item.originY + content.item.topMargin) : 0
+    // The keyboard reaching the bar after the list scrolled it away brings it back.
+    readonly property bool barFocused: { for (let item = Window.activeFocusItem; item; item = item.parent) if (item === head) return true; return false }
+    onBarFocusedChanged: if (barFocused && head.y < 0) toTop()
+    // The very top, margin included: the views' own positionViewAtBeginning stops under the margin.
+    function toTop() {
+        if (!content.item) return
+        content.item.cancelFlick()
+        content.item.contentY = content.item.originY - content.item.topMargin
+    }
     // Another view, filter, place, page or search starts at the top, on its first entry once the
     // model holds the new rows: moved there earlier, the current entry would follow an old row.
     property bool restarting: false
@@ -61,56 +83,69 @@ Item {
         event.accepted = true
     }
 
-    DeviceViewBar {
-        id: bar
+    Item {
+        id: frame
         width: parent.width
-        prefix: "devicePlayer"
-        tabs: [{ value: "albums", text: I18n.tr("Albums", I18n.rev) }, { value: "artists", text: I18n.tr("Artists", I18n.rev) }, { value: "songs", text: I18n.tr("Songs", I18n.rev) },
-            { value: "playlists", text: I18n.tr("Playlists", I18n.rev) }, { value: "folders", text: I18n.tr("Folders", I18n.rev) }]
-        tab: view.device.view || "albums"
-        filters: [{ value: "all", text: I18n.tr("All", I18n.rev) }, { value: "this", text: I18n.tr("This Chilpa", I18n.rev) },
-            { value: "other", text: I18n.tr("Other Chilpa", I18n.rev) }, { value: "foreign", text: I18n.tr("Not from Chilpa", I18n.rev) }]
-        filter: view.device.origin || "all"
-        grid: view.grid
-        query: view.device.query || ""
-        placeholder: I18n.tr("Search the player…", I18n.rev)
-        reloadTip: I18n.tr("Read the player again", I18n.rev)
-        narrow: view.narrow
-        busy: view.busy
-        onTabAsked: value => view.backend.deviceView(value)
-        onFilterAsked: value => view.backend.deviceOrigin(value)
-        onLayoutAsked: grid => view.layoutAsked(grid)
-        onSearchEdited: text => view.backend.deviceSearch(text)
-        onReloadAsked: view.backend.readDevice()
-    }
-    Flow {
-        id: count
-        y: bar.height + Metrics.gap12
-        width: parent.width
-        spacing: Metrics.gap14
-        BarIconButton { objectName: "devicePlayerBack"; visible: view.device.can_back === true; glyph: Icons.chevronLeft; tip: I18n.tr("Back", I18n.rev); enabled: !view.busy; onClicked: view.backend.deviceBack() }
-        Repeater {
-            model: [
-                { name: "devicePlayerCount", shown: true, text: [view.device.location, view.noun, view.device.bytes_text].filter(Boolean).join(" · ") },
-                { name: "devicePlayerNoCover", shown: (view.device.no_cover || 0) > 0, text: I18n.trCount("{} album has no cover on the player", "{} albums have no cover on the player", Math.max(0, view.device.no_cover || 0), I18n.rev) },
-                { name: "devicePlayerIncomplete", shown: view.device.complete === false, text: I18n.tr("The player holds more files than Chilpa lists at once.", I18n.rev) }
-            ]
-            Text {
-                required property var modelData
-                objectName: modelData.name
-                visible: modelData.shown
-                width: Math.min(implicitWidth, count.width)
-                height: Metrics.button28
-                verticalAlignment: Text.AlignVCenter
-                text: modelData.text
-                textFormat: Text.PlainText
-                elide: Text.ElideMiddle
-                font.capitalization: Font.AllUppercase
-                font.pointSize: Type.label
-                font.weight: Type.semibold
-                font.letterSpacing: Type.labelTracking
-                color: Theme.color.textSecondary
+        height: Math.max(0, foot.y - Metrics.gap8)
+        clip: view.folded
+        // Before the list in the tree, so Tab reaches the bar first; over it on screen while folded.
+        Item {
+            id: head
+            objectName: "devicePlayerHead"
+            z: 1
+            width: parent.width
+            height: count.y + count.height
+            y: view.folded ? view.lead - Math.min(view.over, view.scrolled) : 0
+            DeviceViewBar {
+                id: bar
+                width: parent.width
+                prefix: "devicePlayer"
+                tabs: [{ value: "albums", text: I18n.tr("Albums", I18n.rev) }, { value: "artists", text: I18n.tr("Artists", I18n.rev) }, { value: "songs", text: I18n.tr("Songs", I18n.rev) },
+                    { value: "playlists", text: I18n.tr("Playlists", I18n.rev) }, { value: "folders", text: I18n.tr("Folders", I18n.rev) }]
+                tab: view.device.view || "albums"
+                filters: [{ value: "all", text: I18n.tr("All", I18n.rev) }, { value: "this", text: I18n.tr("This Chilpa", I18n.rev) },
+                    { value: "other", text: I18n.tr("Other Chilpa", I18n.rev) }, { value: "foreign", text: I18n.tr("Not from Chilpa", I18n.rev) }]
+                filter: view.device.origin || "all"
+                grid: view.grid
+                query: view.device.query || ""
+                placeholder: I18n.tr("Search the player…", I18n.rev)
+                reloadTip: I18n.tr("Read the player again", I18n.rev)
+                narrow: view.narrow
+                busy: view.busy
+                onTabAsked: value => view.backend.deviceView(value)
+                onFilterAsked: value => view.backend.deviceOrigin(value)
+                onLayoutAsked: grid => view.layoutAsked(grid)
+                onSearchEdited: text => view.backend.deviceSearch(text)
+                onReloadAsked: view.backend.readDevice()
             }
+            DevicePlayerCount {
+                id: count
+                y: bar.height + Metrics.gap12
+                width: parent.width
+                device: view.device
+                noun: view.noun
+                busy: view.busy
+                onBackAsked: view.backend.deviceBack()
+            }
+        }
+        Loader {
+            id: content
+            y: view.folded ? 0 : head.height + Metrics.gap12
+            width: parent.width
+            height: Math.max(0, parent.height - y)
+            sourceComponent: view.grid ? cards : lines
+        }
+        Text {
+            objectName: "devicePlayerEmpty"
+            x: Metrics.gap16
+            y: view.over + Math.max(0, parent.height - view.over - height) / 2 // derived: centred under the bar
+            width: Math.max(0, parent.width - Metrics.gap16 * 2) // derived: padding on both sides
+            visible: view.rows.length === 0
+            text: view.device.query ? I18n.tr("No matching music.", I18n.rev) : I18n.tr("Nothing on the player in this view.", I18n.rev)
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+            font.pointSize: Type.body
+            color: Theme.color.textSecondary
         }
     }
     KeyedModel { id: items; keyField: "id"; items: view.rows }
@@ -119,27 +154,9 @@ Item {
         function onTriggered() {
             if (!view.restarting || !content.item) return
             view.restarting = false
-            content.item.positionViewAtBeginning()
+            view.toTop()
             content.item.currentIndex = content.item.count > 0 ? 0 : -1
         }
-    }
-    Loader {
-        id: content
-        y: count.y + count.height + Metrics.gap12
-        width: parent.width
-        height: Math.max(0, foot.y - y - Metrics.gap8)
-        sourceComponent: view.grid ? cards : lines
-    }
-    Text {
-        objectName: "devicePlayerEmpty"
-        anchors.centerIn: content
-        width: Math.max(0, content.width - Metrics.gap16 * 2) // derived: padding on both sides
-        visible: view.rows.length === 0
-        text: view.device.query ? I18n.tr("No matching music.", I18n.rev) : I18n.tr("Nothing on the player in this view.", I18n.rev)
-        wrapMode: Text.WordWrap
-        horizontalAlignment: Text.AlignHCenter
-        font.pointSize: Type.body
-        color: Theme.color.textSecondary
     }
     Component {
         id: cards
@@ -152,10 +169,14 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => view.jump(cardGrid, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, GridView.Contain)
-            readonly property real track: Math.max(0, width - Metrics.gap16) // derived: the scrollbar's gutter
-            readonly property int columns: Math.max(1, Math.floor((track + Metrics.gridGap) / (DeviceLayout.tileWidth + Metrics.gridGap)))
-            cellWidth: Math.max(1, Math.floor(track / columns))
-            cellHeight: cellWidth - Metrics.gridGap + DeviceLayout.tileText + Metrics.gap22
+            readonly property int columns: view.columns
+            cellWidth: view.cellWidth
+            cellHeight: view.cellHeight
+            topMargin: view.folded ? view.over : 0
+            // A new margin over the first row keeps a list at its very top there; a scrolled one keeps its rows.
+            property bool atTop: true
+            onContentYChanged: atTop = contentY - originY + topMargin < 0.5
+            onTopMarginChanged: if (atTop) contentY = originY - topMargin
             model: items
             clip: true
             reuseItems: true
@@ -195,6 +216,11 @@ Item {
             keyNavigationEnabled: true
             Keys.onPressed: (event) => view.jump(lineList, event)
             onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, ListView.Contain)
+            topMargin: view.folded ? view.over : 0
+            // A new margin over the first row keeps a list at its very top there; a scrolled one keeps its rows.
+            property bool atTop: true
+            onContentYChanged: atTop = contentY - originY + topMargin < 0.5
+            onTopMarginChanged: if (atTop) contentY = originY - topMargin
             model: items
             clip: true
             reuseItems: true
@@ -224,6 +250,7 @@ Item {
         unstaged: view.unstaged
         error: view.error
         stageFailed: view.stageFailed
+        narrow: view.narrow
         onPageAsked: page => view.backend.devicePage(page)
         onStageAsked: view.stage()
         onClearAsked: view.backend.clearDeviceChecks()

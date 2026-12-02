@@ -449,12 +449,14 @@ TestCase {
             tryVerify(() => findChild(pane, "devicePlayerItems") !== null && (findChild(pane, "devicePlayerItems").cellWidth === undefined) === !grid)
             settled()
             const view = child("devicePlayerView"), items = child("devicePlayerItems"), head = child("devicePaneHead")
-            compare(view.minimumList, DeviceLayout.lineHeight * 2)
-            verify(items.height >= view.minimumList, (grid ? "cards" : "rows") + " keep two rows in sight: " + items.height)
+            compare(view.minimumList, grid ? view.cellHeight : DeviceLayout.rowHeight * 2)
+            verify(items.height >= view.minimumList, (grid ? "cards keep one row" : "rows keep two") + " in sight: " + items.height)
             verify(child("devicePlayerChecked").visible)
             const stage = child("deviceStageRemovals")
             verify(stage.mapToItem(pane, 0, 0).y + stage.height <= pane.height + 0.5, "the removal bar stays in the pane")
-            verify(head.height < head.contentHeight && head.interactive, "the head scrolls instead: " + head.height + " of " + head.contentHeight)
+            // A pane this short folds: the head rides the list whole. A taller one gives the head's height first.
+            if (pane.folded) compare(head.height, head.contentHeight, "folded, the head rides the list whole")
+            else verify(head.height <= head.contentHeight && head.height + child("devicePlayerLoader").height <= pane.height, "the head gives way first: " + head.height + " of " + head.contentHeight)
         }
     }
     function test_without_a_list_the_head_takes_the_pane() {

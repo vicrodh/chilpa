@@ -179,19 +179,42 @@ TestCase {
         }
     }
     // The floor is what the screen promises a DAP: one whole card row in the grid, two rows in the list.
+    // The bar and the count scroll away with the list to give it that height, and come back with it.
+    function scrollsWithTheList(view, rowHeight) {
+        const head = child("deviceSelectionHead")
+        fuzzyCompare(head.mapToItem(view,0,0).y,0,0.5,"at the top the bar sits over the first row")
+        view.contentY = view.originY
+        wait(20)
+        verify(head.mapToItem(view,0,head.height).y <= 0.5,"the bar and the count scroll away with the list")
+        const first = view.itemAtIndex(0).mapToItem(view,0,0).y
+        verify(first >= -0.5 && first + rowHeight <= view.height + 0.5,"a whole row in sight under them: " + first + " + " + rowHeight + " of " + view.height)
+        child("deviceSelectionSearch").forceActiveFocus()
+        tryVerify(() => Math.abs(head.mapToItem(view,0,0).y) < 0.5,1000,"the keyboard brings them back")
+    }
     function test_a_phone_keeps_one_card_row_in_sight() {
         page.width = 360; page.height = 558; wait(20)
         const grid = child("deviceSelections")
         bounds(grid); bounds(child("devicePreview")); bounds(child("deviceRemoveUnselected"))
-        if (grid.height < grid.cellHeight) skip("phone heights: Task 20")
         verify(grid.height >= grid.cellHeight,"the cards keep one row of height: " + grid.height + " of " + grid.cellHeight)
+        scrollsWithTheList(grid,grid.cellHeight)
     }
     function test_a_phone_keeps_two_rows_of_the_list_in_sight() {
         page.width = 360; page.height = 558; wait(20)
         const list = showList()
         bounds(list); bounds(child("devicePreview")); bounds(child("deviceRemoveUnselected"))
-        if (list.height < DeviceLayout.rowHeight * 2) skip("phone heights: Task 20")
         verify(list.height >= DeviceLayout.rowHeight * 2,"the rows keep two rows of height: " + list.height)
+        scrollsWithTheList(list,DeviceLayout.rowHeight * 2)
+    }
+    function test_a_desktop_keeps_the_bar_over_the_list() {
+        page.width = 1000; page.height = 758; wait(20)
+        for (const grid of [true,false]) {
+            const view = grid ? child("deviceSelections") : showList()
+            const head = child("deviceSelectionHead")
+            verify(head.mapToItem(page,0,head.height).y <= view.mapToItem(page,0,0).y + 0.5,"the bar stays over the list, not on it")
+            view.contentY = view.originY + DeviceLayout.rowHeight
+            wait(20)
+            verify(head.mapToItem(page,0,0).y >= child("deviceBody").y - 0.5,"and does not scroll with it")
+        }
     }
     function test_a_wide_window_keeps_the_foot_on_one_line() {
         page.width = 1000; page.height = 758; wait(20)
