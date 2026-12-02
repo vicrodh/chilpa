@@ -94,6 +94,7 @@ QtObject {
     }
     function unstageDeviceRemoval(path, storage) { lastAction = ["unstageDeviceRemoval",path,storage] }
     function clearStagedRemovals() { lastAction = ["clearStagedRemovals"] }
+    function discardReview() { lastAction = ["discardReview"] }
     function setDevicePicture(source) { lastAction = ["setDevicePicture",source] }
     function clearDevicePicture() { lastAction = ["clearDevicePicture"] }
     function setDevice(value) { deviceData = Object.assign({},deviceData,value) }

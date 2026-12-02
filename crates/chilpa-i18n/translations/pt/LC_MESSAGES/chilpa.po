@@ -1355,6 +1355,9 @@ msgstr ""
 msgid "Change picture"
 msgstr "Alterar imagem"
 
+msgid "Change removals"
+msgstr ""
+
 msgid "Change source"
 msgstr "Alterar fonte"
 

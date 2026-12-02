@@ -3,7 +3,7 @@
 use super::{Outcome, Service, UiError};
 use crate::device_sync::{catalog::Root, failure, inventory::{self, Class, Inventory}};
 use serde_json::json;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 pub(crate) struct Staged { pub removal: chilpa_sync::Removal, pub title: String, pub class: Class, pub instance: String }
 
@@ -114,16 +114,34 @@ impl Service {
     }
     /// Checked files wait in Changes until a review lists them, each with its own approval. The
     /// checks stay, so a refused or failed sync loses nothing. Over the limit nothing is staged.
+    /// A file staged again from a newer listing takes what that listing says of it, so a file that
+    /// changed on the player since it was staged can be reviewed.
     pub fn stage_device_removals(&mut self) -> Result<(), UiError> {
         self.idle()?;
         let Some(inventory) = &self.inventory else { return Ok(()) };
-        let mut known: HashSet<(String, bool)> = self.staged.iter().map(|staged| (staged.removal.path.to_string(), staged.removal.storage)).collect();
-        let fresh: Vec<_> = inventory.checked().into_iter().filter(|(removal, ..)| known.insert((removal.path.to_string(), removal.storage))).collect();
+        let known: HashMap<(String, bool), usize> = self.staged.iter().enumerate()
+            .map(|(at, staged)| ((staged.removal.path.to_string(), staged.removal.storage), at)).collect();
+        let (mut seen, mut fresh, mut renewed) = (HashSet::new(), Vec::new(), Vec::new());
+        for (removal, title, class, instance) in inventory.checked() {
+            let key = (removal.path.to_string(), removal.storage);
+            if !seen.insert(key.clone()) { continue; }
+            let entry = Staged { removal, title, class, instance };
+            match known.get(&key) {
+                None => fresh.push(entry),
+                Some(&at) => {
+                    let staged = &self.staged[at];
+                    if (staged.removal.size, staged.removal.from_chilpa, staged.class) != (entry.removal.size, entry.removal.from_chilpa, entry.class) {
+                        renewed.push((at, entry));
+                    }
+                }
+            }
+        }
         if self.staged.len().saturating_add(fresh.len()) > chilpa_sync::MAX_ASSETS {
             return Err(failure(chilpa_i18n::mark("Choose at most 50,000 files to remove at once."), ""));
         }
-        if fresh.is_empty() { return Ok(()); }
-        self.staged.extend(fresh.into_iter().map(|(removal, title, class, instance)| Staged { removal, title, class, instance }));
+        if fresh.is_empty() && renewed.is_empty() { return Ok(()); }
+        for (at, entry) in renewed { self.staged[at] = entry; }
+        self.staged.extend(fresh);
         self.invalidate();
         self.revision += 1;
         Ok(())
@@ -380,6 +398,84 @@ mod tests {
         assert_eq!(counts(&service), (Some(1), Some(1)), "the removed file left Changes and its check");
         service.stage_device_removals().unwrap();
         assert_eq!(counts(&service), (Some(1), Some(1)), "staging again does not bring it back");
+    }
+
+    /// A real review of the two staged files in a paired folder, finished as its worker finishes it.
+    fn review(service: &mut Service, directory: &Path) {
+        let folder = directory.join("player");
+        std::fs::create_dir_all(folder.join("Old")).unwrap();
+        for name in ["a", "b"] { std::fs::write(folder.join(format!("Old/{name}.mp3")), [0u8; 10]).unwrap(); }
+        let cancel = chilpa_sync::Cancellation::default();
+        let mut device = chilpa_devices::transport::Mounted::open(&folder).unwrap();
+        let mut state = chilpa_sync::State::open(&directory.join("sync.sqlite3")).unwrap();
+        chilpa_sync::pair(&mut state, &mut device, "Player", &cancel).unwrap();
+        let instance = crate::device_sync::instance::load(directory).unwrap();
+        let removals = service.staged_removals();
+        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let plan = chilpa_sync::review(&state, &mut device, &request, &cancel, &mut |_| ()).unwrap();
+        let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
+            root: Root::Mounted { path: folder }, picks: vec![], remove_unselected: false, revision: 0 };
+        *service.review_result.lock().unwrap() = (true, Some(crate::device_sync::work::Ready { plan, profile: profile.clone(),
+            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), _episode_files: None }));
+        finish(service, Ok(Outcome::Prepared(profile)));
+    }
+
+    /// A ready, failed or cancelled review never holds the staged list: discarding it drops the
+    /// review and its token and keeps the removals and their checks.
+    #[test]
+    fn discarding_a_review_drops_it_and_keeps_the_staged_removals() {
+        for phase in ["review", "error", "cancelled"] {
+            let directory = tempfile::tempdir().unwrap();
+            let mut service = checked(directory.path());
+            service.stage_device_removals().unwrap();
+            review(&mut service, directory.path());
+            assert_eq!(service.status.phase, "review");
+            let token = service.status.plan.clone();
+            assert!(!token.is_empty() && service.change_count() == 2);
+            if phase != "review" {
+                service.status.phase = phase.into();
+                service.status.error = Some(failure("The device review needs attention before continuing.", "Old/a.mp3 changed after it was listed"));
+            }
+            let revision = service.revision();
+            service.discard_review().unwrap();
+            assert_eq!((service.status.phase.as_str(), service.status.plan.as_str(), service.change_count()), ("idle", "", 0), "{phase}");
+            assert!(service.status.error.is_none(), "{phase}");
+            assert!(service.revision() > revision, "{phase}: the window reads the change");
+            assert_eq!(counts(&service), (Some(2), Some(2)), "{phase}: the staged removals and their checks stay");
+            let refused = service.apply_with_approvals(&token, false, false, true, false).unwrap_err();
+            assert_eq!(refused.message, "Review the device changes before syncing.", "{phase}: the old token syncs nothing");
+        }
+    }
+
+    #[test]
+    fn a_running_job_keeps_its_review() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = checked(directory.path());
+        (service.status.phase, service.status.plan) = ("transferring".into(), "token".into());
+        let (_sender, receiver) = sync_channel::<Result<Outcome, UiError>>(1);
+        service.pending = Some(receiver);
+        assert!(service.discard_review().is_err());
+        assert_eq!((service.status.phase.as_str(), service.status.plan.as_str()), ("transferring", "token"));
+    }
+
+    /// A file that changed on the player after it was staged can be reviewed: staging it again from a
+    /// newer listing takes its new size and drops the review of the old one. The same sizes keep it.
+    #[test]
+    fn staging_a_staged_file_again_takes_the_size_of_the_newer_listing() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = checked(directory.path());
+        service.stage_device_removals().unwrap();
+        service.status.plan = "token".into();
+        service.stage_device_removals().unwrap();
+        assert_eq!(service.status.plan, "token", "the same sizes keep the review");
+        let mut newer = Inventory::new(Snapshot { items: vec![Item { size: 25, ..item("Old/a.mp3") }, item("Old/b.mp3")], space: Space::default(), covers: BTreeMap::new() }, "folder");
+        newer.set_view("folders").unwrap();
+        newer.toggle("folder:Old").unwrap();
+        service.inventory = Some(newer);
+        service.stage_device_removals().unwrap();
+        assert_eq!(service.staged.iter().map(|staged| staged.removal.size).collect::<Vec<_>>(), [25, 10]);
+        assert!(service.status.plan.is_empty(), "the review of the old size goes");
+        assert_eq!(counts(&service), (Some(2), Some(2)));
     }
 
     #[test]

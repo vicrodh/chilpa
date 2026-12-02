@@ -8,7 +8,8 @@ import "../Theme"
 
 // A sync while it runs and after it: the transfer with its count and file;
 // the last sync with its summary; how far a cancelled one got; an interrupted
-// one with its notice, its details open, and Recover. The changes stay listed
+// one with its notice, its details open, and Recover. A cancelled or failed
+// review gives back the removals chosen in Device. The changes stay listed
 // under a running or finished sync. The head scrolls when the window is short,
 // so the list keeps a usable height and Cancel is always in view.
 Item {
@@ -16,6 +17,7 @@ Item {
     property var backend: null
     property var document: ({})
     property var status: ({})
+    property var device: ({})
     property var rows: []
     property int page: 0
     property bool busy: false
@@ -24,6 +26,7 @@ Item {
     readonly property string phase: status.phase || ""
     readonly property bool stopped: phase === "error" || phase === "cancelled"
     readonly property bool recovery: status.error?.recovery === true
+    readonly property int staged: Math.max(0, Math.floor(Number(device.staged_count) || 0))
     readonly property bool counted: (status.total || 0) > 0
     readonly property real fraction: Math.min(1, Math.max(0, Number(status.progress) || 0))
     // Header, two rows and the pager: the list never gets less than this while the head can scroll.
@@ -95,6 +98,7 @@ Item {
             PillButton { objectName: "deviceCancel"; visible: progress.busy; text: I18n.tr("Cancel", I18n.rev); enabled: progress.phase !== "cancelling"; Accessible.role: Accessible.Button; Accessible.name: text; Accessible.onPressAction: if (enabled) clicked(); onClicked: progress.backend.cancel() }
             PillButton { objectName: "deviceRecover"; visible: !progress.busy && progress.recovery; kind: "primary"; text: I18n.tr("Recover interrupted sync", I18n.rev); Accessible.role: Accessible.Button; Accessible.name: text; Accessible.onPressAction: if (enabled) clicked(); onClicked: progress.backend.preview(true) }
             PillButton { objectName: "deviceSeePlayer"; visible: !progress.busy && progress.phase === "done"; text: I18n.tr("See what is on the player", I18n.rev); Accessible.role: Accessible.Button; Accessible.name: text; Accessible.onPressAction: if (enabled) clicked(); onClicked: progress.deviceAsked() }
+            PillButton { objectName: "deviceChangeRemovals"; visible: !progress.busy && progress.stopped && !progress.recovery && progress.staged > 0; kind: "ghost"; text: I18n.tr("Change removals", I18n.rev); Accessible.role: Accessible.Button; Accessible.name: text; Accessible.onPressAction: if (enabled) clicked(); onClicked: progress.backend.discardReview() }
             PillButton { objectName: "deviceReviewAgain"; visible: !progress.busy && !progress.recovery; text: I18n.tr("Review again", I18n.rev); enabled: progress.document.can_review === true; Accessible.role: Accessible.Button; Accessible.name: text; Accessible.onPressAction: if (enabled) clicked(); onClicked: progress.backend.preview(false) }
         }
     }

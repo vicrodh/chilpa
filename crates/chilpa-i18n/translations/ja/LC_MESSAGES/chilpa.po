@@ -1353,6 +1353,9 @@ msgstr ""
 msgid "Change picture"
 msgstr "画像を変更"
 
+msgid "Change removals"
+msgstr ""
+
 msgid "Change source"
 msgstr "提供元を変更"
 

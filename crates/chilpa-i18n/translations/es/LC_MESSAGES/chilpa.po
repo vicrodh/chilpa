@@ -1355,6 +1355,9 @@ msgstr "Cambiar sólo el campo elegido"
 msgid "Change picture"
 msgstr "Cambiar imagen"
 
+msgid "Change removals"
+msgstr ""
+
 msgid "Change source"
 msgstr "Cambiar fuente"
 

@@ -482,6 +482,57 @@ TestCase {
         pane.device = { staged_count: 0, staged: [] }
         verify(!findChild(pane, "deviceStagedList").visible)
     }
+    // A ready, failed or cancelled review never traps the removals chosen in Device.
+    function test_a_review_gives_back_the_staged_removals() {
+        const ready = make(readyComponent, { rows: test.changes, document: { page_count: 1 }, status: test.reviewed, device: { staged_count: 0, staged: [] } })
+        const change = findChild(ready, "deviceChangeRemovals")
+        verify(change && !change.visible, "nothing staged, nothing to change")
+        ready.device = test.stagedDevice
+        verify(change.visible)
+        compare(change.Accessible.role, Accessible.Button)
+        compare(change.Accessible.name, "Change removals")
+        ready.busy = true
+        verify(!change.enabled, "a task that runs keeps its review")
+        ready.busy = false
+        wait(20)
+        mouseClick(change)
+        compare(DeviceSync.lastAction, ["discardReview"])
+        const progress = make(progressComponent, { rows: [], document: { page_count: 1, can_review: true }, device: test.stagedDevice, status: { phase: "cancelled", busy: false, label: "Operation cancelled" } })
+        const again = findChild(progress, "deviceChangeRemovals")
+        verify(again && again.visible, "a cancelled review")
+        progress.status = { phase: "error", busy: false, label: "Operation stopped with errors", error: { message: "The device review needs attention before continuing.", detail: "Old/fratres.mp3 changed after it was listed", recovery: false } }
+        verify(again.visible, "a failed review")
+        DeviceSync.lastAction = []
+        again.forceActiveFocus()
+        keyClick(Qt.Key_Space)
+        compare(DeviceSync.lastAction, ["discardReview"])
+        DeviceSync.lastAction = []
+        again.Accessible.pressAction()
+        compare(DeviceSync.lastAction, ["discardReview"])
+        progress.status = Object.assign({}, progress.status, { error: { message: "The player is not responding.", detail: "", recovery: true } })
+        verify(!again.visible, "an interrupted sync is recovered first")
+        progress.status = { phase: "done", busy: false, label: "Sync complete" }
+        verify(!again.visible, "a sync that landed has nothing staged to change")
+        progress.status = { phase: "cancelled", busy: false }
+        progress.device = { staged_count: 0, staged: [] }
+        verify(!again.visible)
+        progress.device = test.stagedDevice
+        progress.busy = true
+        verify(!again.visible, "a task that runs keeps its list")
+    }
+    function test_changing_removals_goes_back_to_the_staged_list() {
+        const pane = make(changesPaneComponent, { rows: test.changes, document: { page_count: 1, can_review: true }, device: test.stagedDevice, status: test.reviewed })
+        tryVerify(() => findChild(pane, "deviceChangeRemovals") !== null && findChild(pane, "deviceChangeRemovals").visible)
+        wait(20)
+        mouseClick(findChild(pane, "deviceChangeRemovals"))
+        compare(DeviceSync.lastAction, ["discardReview"])
+        // As the facade publishes a discarded review.
+        pane.status = { phase: "idle", plan: "" }
+        compare(pane.mode, "before")
+        tryVerify(() => findChild(pane, "deviceStagedList") !== null)
+        tryCompare(findChild(pane, "deviceStagedList"), "count", 2)
+        verify(findChild(pane, "deviceClearStaged").enabled)
+    }
     function test_the_staged_list_works_from_the_keyboard() {
         const before = make(beforeComponent, { document: { can_review: true }, device: test.stagedDevice })
         const list = findChild(before, "deviceStagedList")

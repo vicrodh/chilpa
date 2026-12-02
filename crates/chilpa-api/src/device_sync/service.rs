@@ -609,6 +609,14 @@ impl Service {
         self.status.current = self.rows.first().map(|row| row.title.clone()).unwrap_or_default();
         Ok(())
     }
+    /// Drops a ready, failed or cancelled review and its token, so the removals staged in Device
+    /// can change before the next review; they and their checks stay.
+    pub fn discard_review(&mut self) -> Result<(), UiError> {
+        self.idle()?;
+        self.invalidate();
+        self.revision += 1;
+        Ok(())
+    }
     pub fn cancel(&mut self) {
         self.incoming_ids.clear();
         self.cancel.cancel();

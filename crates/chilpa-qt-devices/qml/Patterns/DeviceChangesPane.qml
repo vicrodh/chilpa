@@ -33,5 +33,5 @@ Item {
     Component { id: before; ChangesBefore { backend: pane.backend; document: pane.document; device: pane.device; busy: pane.working; narrow: pane.narrow } }
     Component { id: reviewing; ChangesReview { backend: pane.backend; status: pane.status } }
     Component { id: ready; ChangesReady { backend: pane.backend; document: pane.document; status: pane.status; device: pane.device; rows: pane.rows; page: pane.page; busy: pane.working; narrow: pane.narrow } }
-    Component { id: progress; ChangesProgress { backend: pane.backend; document: pane.document; status: pane.status; rows: pane.rows; page: pane.page; busy: pane.working; narrow: pane.narrow; onDeviceAsked: pane.deviceAsked() } }
+    Component { id: progress; ChangesProgress { backend: pane.backend; document: pane.document; status: pane.status; device: pane.device; rows: pane.rows; page: pane.page; busy: pane.working; narrow: pane.narrow; onDeviceAsked: pane.deviceAsked() } }
 }

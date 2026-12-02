@@ -1361,6 +1361,9 @@ msgstr ""
 msgid "Change picture"
 msgstr "更換圖片"
 
+msgid "Change removals"
+msgstr ""
+
 msgid "Change source"
 msgstr "變更來源"
 

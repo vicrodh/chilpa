@@ -102,6 +102,8 @@ pub mod qobject {
         #[qinvokable]
         fn clear_staged_removals(self: Pin<&mut DeviceSync>);
         #[qinvokable]
+        fn discard_review(self: Pin<&mut DeviceSync>);
+        #[qinvokable]
         fn set_device_picture(self: Pin<&mut DeviceSync>, source: &QString);
         #[qinvokable]
         fn clear_device_picture(self: Pin<&mut DeviceSync>);
@@ -448,6 +450,9 @@ impl qobject::DeviceSync {
     pub fn clear_staged_removals(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().service.clear_staged_removals();
         self.publish(false);
+    }
+    pub fn discard_review(self: Pin<&mut Self>) {
+        self.run(Service::discard_review);
     }
     pub fn set_device_picture(self: Pin<&mut Self>, source: &QString) {
         self.run(|s| s.set_device_picture(&source.to_string()));

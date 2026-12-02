@@ -10,8 +10,10 @@ import "../Theme"
 // adds and the duplicates it clears, the space it leaves, every change with
 // its origin, one approval for each origin it removes from, verification and
 // Sync now. Sync now waits for every approval the review asks; a new review
-// clears the approvals and the verification. The head scrolls when the window
-// is short, so the changes keep a usable list and the footer never covers it.
+// clears the approvals and the verification. Change removals drops the review
+// and lists the removals chosen in Device again. The head scrolls when the
+// window is short, so the changes keep a usable list and the footer never
+// covers it.
 Item {
     id: ready
     property var backend: null
@@ -24,6 +26,8 @@ Item {
     property bool narrow: false
     readonly property string token: status.plan || ""
     readonly property var labels: status.approval_labels || ({})
+    // The removals chosen in Device, as a whole number whatever the facade sends.
+    readonly property int staged: Math.max(0, Math.floor(Number(device.staged_count) || 0))
     readonly property bool approved: ((status.removals_managed || 0) === 0 || managed.checked)
         && ((status.removals_other || 0) === 0 || other.checked) && ((status.removals_foreign || 0) === 0 || foreign.checked)
     // Header, two rows and the pager: the list never gets less than this while the head can scroll.
@@ -112,6 +116,17 @@ Item {
                 Accessible.name: text
                 Accessible.onPressAction: if (enabled) clicked()
                 onClicked: ready.backend.apply(ready.token, managed.checked, other.checked, foreign.checked, verification.checked)
+            }
+            PillButton {
+                objectName: "deviceChangeRemovals"
+                visible: ready.staged > 0
+                kind: "ghost"
+                text: I18n.tr("Change removals", I18n.rev)
+                enabled: !ready.busy
+                Accessible.role: Accessible.Button
+                Accessible.name: text
+                Accessible.onPressAction: if (enabled) clicked()
+                onClicked: ready.backend.discardReview()
             }
         }
     }
