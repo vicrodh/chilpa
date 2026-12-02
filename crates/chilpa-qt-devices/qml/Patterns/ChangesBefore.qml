@@ -9,8 +9,8 @@ import "../Theme"
 // Changes before a review: what reviewing does, and the files chosen in
 // Device that wait to be removed, each of which can stay after all. Nothing
 // leaves the player before a review lists it and its removal is approved.
-// The list is one tab stop: arrows move, Enter, Space, Delete and Backspace
-// keep the file on the player.
+// The list is one tab stop: arrows move, Enter and Space keep the file on the
+// player.
 Item {
     id: before
     property var backend: null
@@ -59,7 +59,8 @@ Item {
         Accessible.role: Accessible.List
         Accessible.name: I18n.tr("Files waiting to be removed", I18n.rev)
         Keys.onPressed: (event) => {
-            const keys = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Delete, Qt.Key_Backspace]
+            // Delete would read as removing the file, the opposite of what the key does here.
+            const keys = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space]
             if (event.isAutoRepeat || !keys.includes(event.key)) return
             before.keep(list.currentIndex)
             event.accepted = true

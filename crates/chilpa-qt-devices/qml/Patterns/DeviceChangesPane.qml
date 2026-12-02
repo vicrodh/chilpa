@@ -17,6 +17,8 @@ Item {
     property bool narrow: false
     signal deviceAsked()
     readonly property string phase: status.phase || "idle"
+    // A task runs when the owner says so or the status does: Cancel shows and the other actions wait.
+    readonly property bool working: busy || status.busy === true
     readonly property string mode: phase === "review" ? "ready"
         : phase === "preparing" || phase === "downloading" || (phase === "cancelling" && !!status.review_stage) ? "reviewing"
         : ["transferring", "cancelling", "done", "cancelled", "error"].includes(phase) ? "progress" : "before"
@@ -26,8 +28,8 @@ Item {
         anchors.fill: parent
         sourceComponent: pane.mode === "ready" ? ready : pane.mode === "reviewing" ? reviewing : pane.mode === "progress" ? progress : before
     }
-    Component { id: before; ChangesBefore { backend: pane.backend; document: pane.document; device: pane.device; busy: pane.busy } }
+    Component { id: before; ChangesBefore { backend: pane.backend; document: pane.document; device: pane.device; busy: pane.working } }
     Component { id: reviewing; ChangesReview { backend: pane.backend; status: pane.status } }
-    Component { id: ready; ChangesReady { backend: pane.backend; document: pane.document; status: pane.status; device: pane.device; rows: pane.rows; page: pane.page; busy: pane.busy; narrow: pane.narrow } }
-    Component { id: progress; ChangesProgress { backend: pane.backend; document: pane.document; status: pane.status; rows: pane.rows; page: pane.page; busy: pane.busy; narrow: pane.narrow; onDeviceAsked: pane.deviceAsked() } }
+    Component { id: ready; ChangesReady { backend: pane.backend; document: pane.document; status: pane.status; device: pane.device; rows: pane.rows; page: pane.page; busy: pane.working; narrow: pane.narrow } }
+    Component { id: progress; ChangesProgress { backend: pane.backend; document: pane.document; status: pane.status; rows: pane.rows; page: pane.page; busy: pane.working; narrow: pane.narrow; onDeviceAsked: pane.deviceAsked() } }
 }

@@ -496,8 +496,13 @@ TestCase {
         keyClick(Qt.Key_Space)
         compare(DeviceSync.lastAction, ["unstageDeviceRemoval", "Music/x.flac", false])
         DeviceSync.lastAction = []
-        keyClick(Qt.Key_Delete)
+        keyClick(Qt.Key_Return)
         compare(DeviceSync.lastAction, ["unstageDeviceRemoval", "Music/x.flac", false])
+        DeviceSync.lastAction = []
+        // Delete and Backspace would read as removing the file: they do nothing here.
+        keyClick(Qt.Key_Delete)
+        keyClick(Qt.Key_Backspace)
+        compare(DeviceSync.lastAction, [])
         list.itemAtIndex(0).Accessible.pressAction()
         compare(DeviceSync.lastAction, ["unstageDeviceRemoval", "Old/fratres.mp3", true])
     }
@@ -543,6 +548,22 @@ TestCase {
         compare(pane.mode, "progress", "cancelling a transfer stays on the transfer")
         pane.status = { phase: "review", plan: "p", can_sync: true }
         tryVerify(() => findChild(pane, "deviceSyncNow") !== null)
+    }
+    function test_a_sync_the_status_says_runs_shows_cancel_whatever_busy_the_owner_passes() {
+        const pane = make(changesPaneComponent, { busy: false, rows: test.changes, document: { page_count: 1, can_review: true }, device: {},
+            status: { phase: "transferring", busy: true, label: "Syncing music…", total: 10, completed: 4, progress: 0.4, progress_text: "4 of 10 files" } })
+        tryVerify(() => findChild(pane, "deviceCancel") !== null)
+        verify(findChild(pane, "deviceCancel").visible, "Cancel shows while the status runs")
+        verify(!findChild(pane, "deviceReviewAgain").visible, "no new review while one runs")
+        verify(!findChild(pane, "deviceSeePlayer").visible)
+        verify(findChild(pane, "deviceProgressLeave").visible)
+        pane.status = test.reviewed
+        pane.status = Object.assign({}, test.reviewed, { busy: true })
+        tryVerify(() => findChild(pane, "deviceSyncNow") !== null)
+        verify(!findChild(pane, "deviceSyncNow").enabled, "Sync now waits for the task that runs")
+        pane.status = { phase: "idle", busy: true }
+        tryVerify(() => findChild(pane, "devicePreview") !== null)
+        verify(!findChild(pane, "devicePreview").enabled, "Review changes waits for the task that runs")
     }
     function test_a_held_player_in_a_failed_sync_can_be_released_from_the_pane() {
         const pane = make(changesPaneComponent, { status: { phase: "error", label: "Sync needs attention", error: { message: "The player is busy.", detail: "", release: true, recovery: false } }, document: {}, device: {} })
