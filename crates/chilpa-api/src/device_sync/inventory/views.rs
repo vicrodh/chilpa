@@ -107,6 +107,12 @@ impl Inventory {
         }).collect()
     }
     pub(crate) fn clear_checked(&mut self) { self.checked.clear(); }
+    /// Checks the files staged for removal, matched by scope and path: staged means checked. A file
+    /// of this computer is never checked.
+    pub(crate) fn check_staged(&mut self, staged: &BTreeSet<(bool, &chilpa_sync::RelativePath)>) {
+        let items = &self.items;
+        self.checked.extend((0..items.len()).filter(|index| items[*index].class != Class::This && staged.contains(&(items[*index].storage, &items[*index].path))));
+    }
     /// Drops the checks whose file is not staged for removal; a staged file stays checked.
     pub(crate) fn clear_unstaged(&mut self, staged: &BTreeSet<(bool, &chilpa_sync::RelativePath)>) {
         let items = &self.items;

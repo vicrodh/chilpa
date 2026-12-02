@@ -56,12 +56,17 @@ impl Service {
     }
     /// A read that ends after the view left is dropped; a cancelled one says so and keeps nothing,
     /// even when its walk had finished, which also keeps the screen from asking again on its own.
+    /// Staged means checked: the new listing checks the files still staged for removal.
     pub(super) fn finish_reading(&mut self, result: Result<Inventory, UiError>) {
         if let Some(previous) = self.device_previous.take() { self.status = previous; }
         match result {
             _ if !self.view_loaded => (),
             _ if self.cancel.check().is_err() => self.device_error = Some(failure(chilpa_i18n::mark("Reading the player was cancelled."), "")),
-            Ok(inventory) => self.inventory = Some(inventory),
+            Ok(mut inventory) => {
+                let staged: BTreeSet<_> = self.staged.iter().map(|staged| (staged.removal.storage, &staged.removal.path)).collect();
+                inventory.check_staged(&staged);
+                self.inventory = Some(inventory);
+            }
             Err(error) => self.device_error = Some(error),
         }
     }
@@ -476,6 +481,24 @@ mod tests {
         assert_eq!(service.staged.iter().map(|staged| staged.removal.size).collect::<Vec<_>>(), [25, 10]);
         assert!(service.status.plan.is_empty(), "the review of the old size goes");
         assert_eq!(counts(&service), (Some(2), Some(2)));
+    }
+
+    /// Staged means checked: reading the player again checks the files still staged, each in its own
+    /// scope, and not one taken back.
+    #[test]
+    fn reading_the_player_again_checks_the_staged_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut service = checked(directory.path());
+        service.stage_device_removals().unwrap();
+        service.unstage_device_removal("Old/b.mp3", false);
+        service.device_previous = Some(service.status.clone());
+        let items = vec![item("Old/a.mp3"), item("Old/b.mp3"), Item { storage: true, ..item("Old/a.mp3") }];
+        let fresh = Inventory::new(Snapshot { items, space: Space::default(), covers: BTreeMap::new() }, "folder");
+        finish(&mut service, Ok(Outcome::Inventory(Ok(fresh))));
+        let device: serde_json::Value = serde_json::from_str(&service.device_json()).unwrap();
+        assert_eq!((device["staged_count"].as_u64(), device["checked_count"].as_u64(), device["unstaged_count"].as_u64()), (Some(1), Some(1), Some(0)));
+        let checked = service.inventory.as_ref().unwrap().checked();
+        assert_eq!((checked[0].0.path.as_str(), checked[0].0.storage), ("Old/a.mp3", false), "the same path outside the sync folder stays unchecked");
     }
 
     #[test]
