@@ -1674,7 +1674,7 @@ msgstr "ダウンロードの前にダウンロードフォルダーを選択し
 msgid "Choose a file…"
 msgstr "ファイルを選択…"
 
-msgid "Choose a folder on the memory card"
+msgid "Choose a folder"
 msgstr ""
 
 msgid "Choose a folder…"
@@ -3424,9 +3424,6 @@ msgid "Folder name"
 msgstr "フォルダー名"
 
 msgid "Folder on a memory card"
-msgstr ""
-
-msgid "Folder on the memory card"
 msgstr ""
 
 msgid "Folder on this computer"
@@ -7640,6 +7637,9 @@ msgstr "保存先"
 
 msgid "Saved"
 msgstr "保存済み"
+
+msgid "Saved as {}"
+msgstr ""
 
 msgid "Saved as “{}”"
 msgstr "「{}」として保存しました"
@@ -12280,6 +12280,9 @@ msgstr[0] ""
 msgid "{} albumless track"
 msgid_plural "{} albumless tracks"
 msgstr[0] ""
+
+msgid "{} already manages this folder."
+msgstr ""
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr "解析済み{}件、ビートなし{}件、読み取り不可{}件"

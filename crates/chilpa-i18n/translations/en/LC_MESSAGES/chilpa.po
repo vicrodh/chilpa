@@ -1676,8 +1676,8 @@ msgstr "Choose a download folder before downloading."
 msgid "Choose a file…"
 msgstr ""
 
-msgid "Choose a folder on the memory card"
-msgstr "Choose a folder on the memory card"
+msgid "Choose a folder"
+msgstr ""
 
 msgid "Choose a folder…"
 msgstr "Choose a folder…"
@@ -3427,9 +3427,6 @@ msgstr ""
 
 msgid "Folder on a memory card"
 msgstr ""
-
-msgid "Folder on the memory card"
-msgstr "Folder on the memory card"
 
 msgid "Folder on this computer"
 msgstr ""
@@ -7647,6 +7644,9 @@ msgid "Save to"
 msgstr ""
 
 msgid "Saved"
+msgstr ""
+
+msgid "Saved as {}"
 msgstr ""
 
 msgid "Saved as “{}”"
@@ -12305,6 +12305,9 @@ msgid "{} albumless track"
 msgid_plural "{} albumless tracks"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} already manages this folder."
+msgstr ""
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr ""

@@ -1682,8 +1682,8 @@ msgstr "下載前請先選擇下載資料夾。"
 msgid "Choose a file…"
 msgstr "選擇檔案…"
 
-msgid "Choose a folder on the memory card"
-msgstr "在記憶卡上選擇資料夾"
+msgid "Choose a folder"
+msgstr ""
 
 msgid "Choose a folder…"
 msgstr "選擇資料夾…"
@@ -3433,9 +3433,6 @@ msgstr "資料夾名稱"
 
 msgid "Folder on a memory card"
 msgstr ""
-
-msgid "Folder on the memory card"
-msgstr "記憶卡上的資料夾"
 
 msgid "Folder on this computer"
 msgstr ""
@@ -7648,6 +7645,9 @@ msgstr "儲存至"
 
 msgid "Saved"
 msgstr "已儲存"
+
+msgid "Saved as {}"
+msgstr ""
 
 msgid "Saved as “{}”"
 msgstr "已儲存為「{}」"
@@ -12288,6 +12288,9 @@ msgstr[0] ""
 msgid "{} albumless track"
 msgid_plural "{} albumless tracks"
 msgstr[0] ""
+
+msgid "{} already manages this folder."
+msgstr ""
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr "已分析 {}，{} 無脈衝，{} 無法讀取"

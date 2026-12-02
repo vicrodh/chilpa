@@ -1676,7 +1676,7 @@ msgstr "Kies een downloadmap voordat je downloadt."
 msgid "Choose a file…"
 msgstr "Kies een bestand…"
 
-msgid "Choose a folder on the memory card"
+msgid "Choose a folder"
 msgstr ""
 
 msgid "Choose a folder…"
@@ -3426,9 +3426,6 @@ msgid "Folder name"
 msgstr "Mapnaam"
 
 msgid "Folder on a memory card"
-msgstr ""
-
-msgid "Folder on the memory card"
 msgstr ""
 
 msgid "Folder on this computer"
@@ -7648,6 +7645,9 @@ msgstr "Opslaan in"
 
 msgid "Saved"
 msgstr "Opgeslagen"
+
+msgid "Saved as {}"
+msgstr ""
 
 msgid "Saved as “{}”"
 msgstr "Opgeslagen als “{}”"
@@ -12305,6 +12305,9 @@ msgid "{} albumless track"
 msgid_plural "{} albumless tracks"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} already manages this folder."
+msgstr ""
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr "{} geanalyseerd, {} zonder puls, {} onleesbaar"

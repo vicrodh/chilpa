@@ -33,6 +33,10 @@ Item {
     property string interrupted: ""
     readonly property var sections: ["device", "sync", "changes"]
     readonly property bool setup: creating || (!document.has_profiles && !status.busy)
+    // A first run holds its form once it shows: Save, Refresh, Release and a storage plugged in run
+    // under it, and what was typed stays. Saving the first profile lets it go (show()).
+    function holdFirstRun() { if (setup && document.has_profiles !== true) creating = true }
+    onSetupChanged: Qt.callLater(holdFirstRun)
     readonly property bool compactSections: width < Metrics.deviceSelectWidth * 2 // derived: the space of two storage selectors
     readonly property bool shown: visible && (!Window.window || (Window.window.visible && Window.window.visibility !== Window.Minimized))
     readonly property bool readable: document.can_review === true && !status.error?.release
@@ -79,7 +83,7 @@ Item {
     }
     onWantsReadChanged: if (wantsRead) Qt.callLater(() => { if (screen.wantsRead) screen.backend.readDevice() })
     onWantsRecordedChanged: if (wantsRecorded) Qt.callLater(() => { if (screen.wantsRecorded) screen.backend.browse("recorded") })
-    Component.onCompleted: { backend.enter(); settle() }
+    Component.onCompleted: { backend.enter(); settle(); holdFirstRun() }
     Component.onDestruction: backend.leave()
     onStatusChanged: settle()
     Connections {

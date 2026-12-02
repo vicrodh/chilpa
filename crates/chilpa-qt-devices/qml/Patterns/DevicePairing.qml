@@ -10,7 +10,8 @@ import "../Theme"
 // Add a storage profile, in the body: choose one of the storages connected
 // now, name the profile, give the folder Chilpa writes in (a name on a
 // player or a card; a folder chosen on this computer), and save. A storage
-// that cannot be written is shown but cannot be chosen. The storages are one
+// that cannot be written is shown but cannot be chosen; one with profiles
+// names them, and a folder one of them keeps holds Save with that reason. The storages are one
 // group of choices: one Tab stop, and the arrows choose the next one. Back
 // leaves the form while there is a profile to go back to; it waits while a
 // task runs, whose Cancel the screen shows.
@@ -23,8 +24,17 @@ Flickable {
     readonly property var destinations: document.destinations || []
     readonly property var chosen: destinations.find(row => row.id === status.destination) || null
     readonly property bool mounted: (status.destination || "") === "mounted"
-    readonly property bool canSave: !busy && chosen !== null && chosen.writable !== false && name.text.trim() !== ""
-        && (mounted ? chosenFolder !== "" : folder.text.trim() !== "")
+    // The folder this form would pair: a path chosen on this computer, a folder name on a player or a card.
+    readonly property string wanted: mounted ? LocalPaths.fromUrl(chosenFolder) : folder.text.trim()
+    // The profile already saved on the chosen storage and folder, by the facade's list: pairing it
+    // again would fail, so Save waits and says why.
+    readonly property var taken: {
+        const key = text => String(text || "").trim().replace(/^[\/\\]+|[\/\\]+$/g, "")
+        if (!chosen || key(wanted) === "") return null
+        return (chosen.managed || []).find(row => key(row.folder) !== "" && key(row.folder) === key(wanted)) || null
+    }
+    readonly property string takenText: taken ? I18n.trArgs("{} already manages this folder.", [taken.name || ""], I18n.rev) : ""
+    readonly property bool canSave: !busy && chosen !== null && chosen.writable !== false && name.text.trim() !== "" && wanted !== "" && taken === null
     // Set while a sandbox hides memory cards: how to reach one anyway.
     readonly property string removableNotice: document.removable_notice || ""
     // The art beside the steps while they keep two selectors' width; above them, smaller, otherwise.
@@ -71,25 +81,22 @@ Flickable {
                     objectName: "deviceStorageOptions"
                     width: parent.width
                     spacing: Metrics.gap2
-                    // One Tab stop for the group: the storage chosen, or the first one that can be.
-                    readonly property int stop: {
-                        const at = form.destinations.findIndex(row => row.id === form.status.destination && row.writable !== false)
-                        return at >= 0 ? at : form.destinations.findIndex(row => row.writable !== false)
-                    }
+                    // One Tab stop for the group, by storage: the one chosen, or the first that can be.
+                    readonly property string stop: (form.destinations.find(row => row.id === form.status.destination && row.writable !== false)
+                        || form.destinations.find(row => row.writable !== false) || {}).id || ""
                     Accessible.role: Accessible.Grouping
                     Accessible.name: heading.text
                     // The keyboard moves first: the choice publishes at once, and moves the Tab stop with it.
-                    function choose(at, moving) {
-                        const row = form.destinations[at]
-                        if (!row || row.writable === false || form.busy) return
-                        const item = options.itemAt(at)
-                        if (moving && item) item.forceActiveFocus()
-                        if (row.id !== form.status.destination) form.destinationAsked(row.id)
+                    function choose(option, moving) {
+                        if (!option || !option.usable || form.busy) return
+                        if (moving) option.forceActiveFocus()
+                        if (option.entry.id !== form.status.destination) form.destinationAsked(option.entry.id)
                     }
-                    // The arrows choose the next storage that can be written, as a group of radio buttons does.
+                    // The arrows choose the next storage on screen that can be written, as a group of radio buttons does.
                     function step(from, by) {
-                        for (let at = from + by; at >= 0 && at < form.destinations.length; at += by) {
-                            if (form.destinations[at].writable !== false) { choose(at, true); return }
+                        for (let at = from + by; at >= 0 && at < options.count; at += by) {
+                            const option = options.itemAt(at)
+                            if (option && option.usable) { choose(option, true); return }
                         }
                     }
                     Caption { id: heading; text: I18n.tr("1 · Choose the storage", I18n.rev); bottomPadding: Metrics.gap6 }
@@ -102,33 +109,39 @@ Flickable {
                         font.pointSize: Type.body
                         color: Theme.color.textSecondary
                     }
+                    // Keyed by storage: a catalog published again keeps each row, and the keyboard on it.
+                    KeyedModel { id: rows; keyField: "id"; items: form.destinations }
                     Repeater {
                         id: options
-                        model: form.destinations
+                        model: rows
                         Item {
                             id: option
-                            required property var modelData
+                            required property var entry
                             required property int index
-                            readonly property bool chosen: modelData.id === form.status.destination
-                            readonly property bool usable: modelData.writable !== false
-                            readonly property string title: modelData.id === "mounted" ? I18n.tr("Folder on this computer", I18n.rev) : modelData.name || ""
-                            readonly property string detail: modelData.id === "mounted" ? modelData.storage || "" : modelData.detail || ""
+                            readonly property bool chosen: entry.id === form.status.destination
+                            readonly property bool usable: entry.writable !== false
+                            readonly property bool manual: entry.id === "mounted"
+                            readonly property string title: manual ? I18n.tr("Folder on this computer", I18n.rev) : entry.name || ""
+                            readonly property string detail: manual ? entry.storage || "" : entry.detail || ""
+                            // The profiles already saved on this storage; the folder choice is not one storage.
+                            readonly property var owners: manual ? [] : (entry.managed || []).map(row => row.name).filter(Boolean)
+                            readonly property string saved: owners.length > 0 ? I18n.trArgs("Saved as {}", [owners.join(", ")], I18n.rev) : ""
                             readonly property string why: usable ? "" : I18n.tr("This storage is read-only.", I18n.rev)
-                            objectName: "deviceStorageOption_" + modelData.id
+                            objectName: "deviceStorageOption_" + entry.id
                             width: fields.width
                             height: DeviceLayout.rowHeight
                             enabled: usable && !form.busy
                             opacity: usable ? 1 : Metrics.disabledOpacity
                             // The stop stays on the option that has the keyboard until it leaves it.
-                            activeFocusOnTab: index === storages.stop || activeFocus
+                            activeFocusOnTab: entry.id === storages.stop || activeFocus
                             Accessible.role: Accessible.RadioButton
-                            Accessible.name: [title, detail, form.kindText(modelData.kind), why].filter(Boolean).join(", ")
+                            Accessible.name: [title, detail, saved, form.kindText(entry.kind), why].filter(Boolean).join(", ")
                             Accessible.checkable: true
                             Accessible.checked: chosen
-                            Accessible.onPressAction: storages.choose(index, false)
-                            Accessible.onToggleAction: storages.choose(index, false)
+                            Accessible.onPressAction: storages.choose(option, false)
+                            Accessible.onToggleAction: storages.choose(option, false)
                             Keys.onPressed: event => {
-                                if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!event.isAutoRepeat) storages.choose(index, false) }
+                                if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!event.isAutoRepeat) storages.choose(option, false) }
                                 else if (event.key === Qt.Key_Up || event.key === Qt.Key_Left) storages.step(index, -1)
                                 else if (event.key === Qt.Key_Down || event.key === Qt.Key_Right) storages.step(index, 1)
                                 else return
@@ -142,11 +155,11 @@ Flickable {
                                 width: Math.max(0, parent.width - x - (kindLabel.visible ? kindLabel.width + Metrics.gap12 : 0) - Metrics.gap10)
                                 anchors.verticalCenter: parent.verticalCenter
                                 Text { objectName: "deviceStorageTitle"; width: parent.width; text: option.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.body; font.weight: Type.medium; color: Theme.color.textPrimary }
-                                Text { width: parent.width; visible: text !== ""; text: [option.detail, option.why].filter(Boolean).join(" · "); textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.meta; color: Theme.color.textSecondary }
+                                Text { objectName: "deviceStorageDetail"; width: parent.width; visible: text !== ""; text: [option.detail, option.saved, option.why].filter(Boolean).join(" · "); textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.meta; color: Theme.color.textSecondary }
                             }
                             // On a narrow form the art and the accessible name say the kind.
-                            Caption { id: kindLabel; visible: form.beside; anchors.right: parent.right; anchors.rightMargin: Metrics.gap10; anchors.verticalCenter: parent.verticalCenter; text: form.kindText(option.modelData.kind) }
-                            MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: storages.choose(option.index, false) }
+                            Caption { id: kindLabel; visible: form.beside; anchors.right: parent.right; anchors.rightMargin: Metrics.gap10; anchors.verticalCenter: parent.verticalCenter; text: form.kindText(option.entry.kind) }
+                            MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: storages.choose(option, false) }
                         }
                     }
                 }
@@ -158,26 +171,27 @@ Flickable {
                         width: Math.min(parent.width, DeviceLayout.selectWidth + Metrics.contentX)
                         spacing: Metrics.gap4
                         Hint { text: I18n.tr("Profile name", I18n.rev) }
-                        TextField { id: name; objectName: "deviceProfileName"; width: parent.width; placeholder: I18n.tr("A name for this memory", I18n.rev); enabled: !form.busy; Accessible.name: I18n.tr("Profile name", I18n.rev) }
+                        TextField { id: name; objectName: "deviceProfileName"; width: parent.width; placeholder: I18n.tr("A name for this memory", I18n.rev); Accessible.name: I18n.tr("Profile name", I18n.rev) }
                     }
                     Column {
                         visible: !form.mounted
                         width: Math.min(parent.width, DeviceLayout.selectWidth + Metrics.contentX)
                         spacing: Metrics.gap4
                         Hint { text: I18n.tr("Music folder", I18n.rev) }
-                        TextField { id: folder; objectName: "deviceManagedFolder"; width: parent.width; text: "Chilpa"; enabled: !form.busy; Accessible.name: I18n.tr("Music folder", I18n.rev) }
+                        TextField { id: folder; objectName: "deviceManagedFolder"; width: parent.width; text: "Chilpa"; Accessible.name: I18n.tr("Music folder", I18n.rev) }
                         Hint { width: parent.width; wrapMode: Text.WordWrap; text: I18n.tr("Chilpa only writes inside this folder.", I18n.rev) }
                     }
                     Column {
                         visible: form.mounted
                         width: parent.width
                         spacing: Metrics.gap4
-                        Hint { text: I18n.tr("Folder on the memory card", I18n.rev) }
+                        Hint { objectName: "deviceFolderLabel"; text: I18n.tr("Folder", I18n.rev) }
                         Hint { objectName: "deviceRemovableNotice"; width: parent.width; visible: form.removableNotice !== ""; text: form.removableNotice; textFormat: Text.PlainText; wrapMode: Text.WordWrap }
-                        FormButton { objectName: "deviceChooseFolder"; text: I18n.tr("Choose a folder…", I18n.rev); maximumWidth: parent.width; enabled: !form.busy; onClicked: SystemDialogs.pickFolder("devicePairing", I18n.tr("Choose a folder on the memory card", I18n.rev), "") }
+                        FormButton { objectName: "deviceChooseFolder"; text: I18n.tr("Choose a folder…", I18n.rev); maximumWidth: parent.width; enabled: !form.busy; onClicked: SystemDialogs.pickFolder("devicePairing", I18n.tr("Choose a folder", I18n.rev), "") }
                         Hint { objectName: "deviceChosenFolder"; width: parent.width; visible: text !== ""; text: LocalPaths.fromUrl(form.chosenFolder); textFormat: Text.PlainText; elide: Text.ElideMiddle }
                     }
                 }
+                Text { objectName: "devicePairingTaken"; width: parent.width; visible: form.taken !== null; text: form.takenText; textFormat: Text.PlainText; wrapMode: Text.WordWrap; font.pointSize: Type.small; color: Theme.color.statusNegative }
                 Flow {
                     width: parent.width
                     spacing: Metrics.gap8
@@ -187,7 +201,8 @@ Flickable {
                         text: I18n.tr("Save profile", I18n.rev)
                         maximumWidth: parent.width
                         enabled: form.canSave
-                        onClicked: if (form.canSave) form.createAsked(name.text, form.mounted ? form.chosenFolder : folder.text)
+                        Accessible.description: form.takenText
+                        onClicked: if (form.canSave) form.createAsked(name.text, form.mounted ? form.chosenFolder : form.wanted)
                     }
                     // Back, not Cancel: the Cancel on screen while a task runs stops the task.
                     FormButton { objectName: "devicePairingBack"; visible: form.document.has_profiles === true; text: I18n.tr("Back", I18n.rev); maximumWidth: parent.width; enabled: !form.busy; onClicked: form.dismissed() }

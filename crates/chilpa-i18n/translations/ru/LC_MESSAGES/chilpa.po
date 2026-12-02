@@ -1678,7 +1678,7 @@ msgstr "Перед скачиванием выберите папку для з�
 msgid "Choose a file…"
 msgstr "Выбрать файл…"
 
-msgid "Choose a folder on the memory card"
+msgid "Choose a folder"
 msgstr ""
 
 msgid "Choose a folder…"
@@ -3428,9 +3428,6 @@ msgid "Folder name"
 msgstr "Название папки"
 
 msgid "Folder on a memory card"
-msgstr ""
-
-msgid "Folder on the memory card"
 msgstr ""
 
 msgid "Folder on this computer"
@@ -7656,6 +7653,9 @@ msgstr "Сохранить в"
 
 msgid "Saved"
 msgstr "Сохранено"
+
+msgid "Saved as {}"
+msgstr ""
 
 msgid "Saved as “{}”"
 msgstr "Сохранено как «{}»"
@@ -12330,6 +12330,9 @@ msgid_plural "{} albumless tracks"
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
+
+msgid "{} already manages this folder."
+msgstr ""
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr "Проанализировано: {}, без пульса: {}, нечитаемых: {}"

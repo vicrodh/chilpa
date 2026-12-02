@@ -28,9 +28,15 @@ QtObject {
     function refresh() { lastAction = ["refresh"] }
     function releasePlayer() { lastAction = ["release"] }
     function selectProfile(id) { lastAction = ["profile",id] }
-    // Set to answer as the facade does: the choice published before the call returns.
+    // Set to answer as the facade does: the choice published before the call returns, the status
+    // keeping only an error that offers to release a held player, and the catalog parsed anew.
     property bool publishesDestination: false
-    function selectDestination(id) { lastAction = ["destination",id]; if (publishesDestination) setStatus({destination:id}) }
+    function selectDestination(id) {
+        lastAction = ["destination",id]
+        if (!publishesDestination) return
+        setStatus({destination:id,error:status.error && status.error.release ? status.error : null})
+        data = JSON.parse(JSON.stringify(Object.assign({},data,{storage_detail:"after " + id})))
+    }
     function createProfile(name,folder) { lastAction = ["create",name,folder] }
     function forgetProfile(id) { lastAction = ["forget",id] }
     function toggle(id) { lastAction = ["toggle",id] }
