@@ -7283,6 +7283,9 @@ msgstr "已移除的專輯"
 msgid "Remove…"
 msgstr "移除…"
 
+msgid "Removing a profile forgets it on this computer. The music and the mark on the storage stay."
+msgstr ""
+
 msgid "Removing offline copy"
 msgstr ""
 

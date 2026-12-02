@@ -7283,6 +7283,9 @@ msgstr "Entfernte Alben"
 msgid "Remove…"
 msgstr "Entfernen…"
 
+msgid "Removing a profile forgets it on this computer. The music and the mark on the storage stay."
+msgstr ""
+
 msgid "Removing offline copy"
 msgstr "Offline-Kopie wird entfernt"
 
