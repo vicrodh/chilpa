@@ -22,7 +22,8 @@ TestCase {
         verify(findChild(card, "slopShortPlaces").text.indexOf("Searched your library,") === 0, "a library run names the library alone")
         verify(findChild(card, "slopShort_plugins") !== null)
         verify(findChild(card, "slopShort_more") === null, "no more calls left: not offered")
-        verify(findChild(card, "slopShort_fill").text.indexOf("5,700 tokens") > 0, findChild(card, "slopShort_fill").text)
+        // The count follows the system locale: "5,700" here, "5700" under C.
+        verify(findChild(card, "slopShort_fill").text.indexOf(Number(5700).toLocaleString(Qt.locale(), "f", 0) + " tokens") > 0, findChild(card, "slopShort_fill").text)
         verify(findChild(card, "slopShort_keep").text.indexOf("41") > 0)
         findChild(card, "slopShort_stop").clicked()
         compare(chosen, "stop")
