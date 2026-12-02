@@ -73,7 +73,7 @@ msgid "1 hr"
 msgstr "1 小時"
 
 msgid "1 · Choose the storage"
-msgstr ""
+msgstr "1 · 選擇儲存空間"
 
 msgid "1. Back up your current PipeWire/WirePlumber config"
 msgstr "1. 備份你目前的 PipeWire/WirePlumber 設定"
@@ -91,7 +91,7 @@ msgid "2 hr"
 msgstr "2 小時"
 
 msgid "2 · Name it"
-msgstr ""
+msgstr "2 · 命名"
 
 msgid "2. Run with that number to read the node.name"
 msgstr "2. 使用該編號執行以讀取 node.name"
@@ -169,7 +169,7 @@ msgid "A folder chosen before"
 msgstr "先前被選定的資料夾"
 
 msgid "A folder you choose, on this computer or on a drive"
-msgstr ""
+msgstr "你選擇的資料夾，位於這台電腦或磁碟機上"
 
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
@@ -391,7 +391,7 @@ msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
 msgid "Add as storage"
-msgstr ""
+msgstr "新增為儲存空間"
 
 msgid "Add cover"
 msgstr "新增封面"
@@ -533,7 +533,7 @@ msgid "Albums"
 msgstr "專輯"
 
 msgid "Albums & tracks"
-msgstr ""
+msgstr "專輯與曲目"
 
 msgid "Albums ({})"
 msgstr "專輯 ({})"
@@ -923,7 +923,7 @@ msgid "Assumed fallback: {}"
 msgstr "假設的備用方案：{}"
 
 msgid "At least these figures; the listing was cut short"
-msgstr ""
+msgstr "至少為這些數值；清單被截斷了"
 
 msgid "Attack"
 msgstr ""
@@ -1311,7 +1311,7 @@ msgid "Cap the boost so the loudest peak stays under full scale. Off lets quiet 
 msgstr "限制提升幅度，使最大峰值保持在滿刻度以下。關閉時，安靜曲目即使峰值削波也能達到目標。"
 
 msgid "Capacity unknown"
-msgstr ""
+msgstr "容量未知"
 
 msgid "Capriccio"
 msgstr "隨想曲"
@@ -1359,7 +1359,7 @@ msgid "Change only the selected field"
 msgstr ""
 
 msgid "Change picture"
-msgstr ""
+msgstr "更換圖片"
 
 msgid "Change source"
 msgstr "變更來源"
@@ -1545,7 +1545,7 @@ msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpa 不能送 {} 到伺服器"
 
 msgid "Chilpa has not read the player yet."
-msgstr ""
+msgstr "Chilpa 尚未讀取播放器。"
 
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr "Chilpa 安裝的是 beets {}；此版本的 Chilpa 使用 beets {}。請更新。"
@@ -1569,7 +1569,7 @@ msgid "Chilpa never writes these files"
 msgstr "Chilpa 不會寫入這些檔案"
 
 msgid "Chilpa only writes inside this folder."
-msgstr ""
+msgstr "Chilpa 只會在此資料夾內寫入。"
 
 msgid "Chilpa opens with the tabs it had when it closed."
 msgstr "Chilpa 會以關閉前的分頁狀態重新開啟。"
@@ -1668,7 +1668,7 @@ msgid "Choose a DSP preset."
 msgstr "選擇 DSP 預設。"
 
 msgid "Choose a JPEG, PNG, WebP or BMP picture."
-msgstr ""
+msgstr "請選擇 JPEG、PNG、WebP 或 BMP 圖片。"
 
 msgid "Choose a PCM format, rate and channel count."
 msgstr "選擇 PCM 格式、取樣率與聲道數。"
@@ -1683,7 +1683,7 @@ msgid "Choose a file…"
 msgstr "選擇檔案…"
 
 msgid "Choose a folder"
-msgstr ""
+msgstr "選擇資料夾"
 
 msgid "Choose a folder…"
 msgstr "選擇資料夾…"
@@ -1698,10 +1698,10 @@ msgid "Choose a local storage folder."
 msgstr "選擇本機儲存資料夾。"
 
 msgid "Choose a picture file."
-msgstr ""
+msgstr "請選擇圖片檔案。"
 
 msgid "Choose a picture of your player"
-msgstr ""
+msgstr "選擇你的播放器圖片"
 
 msgid "Choose a playback control"
 msgstr "選擇播放控制"
@@ -1713,7 +1713,7 @@ msgid "Choose a preset."
 msgstr "選擇預設。"
 
 msgid "Choose a profile"
-msgstr ""
+msgstr "選擇設定檔"
 
 msgid "Choose a readable group with at most 1024 files."
 msgstr ""
@@ -1770,7 +1770,7 @@ msgid "Choose at most 1024 files for one metadata lookup."
 msgstr ""
 
 msgid "Choose at most 50,000 files to remove at once."
-msgstr ""
+msgstr "一次最多可選擇 50,000 個要移除的檔案。"
 
 msgid "Choose at most 512 playlists or queries for one storage."
 msgstr "單一儲存空間最多可選擇 512 個播放清單或查詢。"
@@ -1815,7 +1815,7 @@ msgid "Choose personal presets to delete."
 msgstr ""
 
 msgid "Choose picture…"
-msgstr ""
+msgstr "選擇圖片…"
 
 msgid "Choose playlist"
 msgstr "選擇播放清單"
@@ -1881,7 +1881,7 @@ msgid "Chorale"
 msgstr "聖詠"
 
 msgid "Chosen in Device"
-msgstr ""
+msgstr "已在「裝置」中選取"
 
 msgid "Classical"
 msgstr "古典"
@@ -2076,7 +2076,7 @@ msgid "Compact view"
 msgstr "精簡檢視"
 
 msgid "Comparing music already on the player"
-msgstr ""
+msgstr "正在比對播放器上已有的音樂"
 
 msgid "Compatibility is not fully verified"
 msgstr "相容性尚未完全驗證"
@@ -2175,7 +2175,7 @@ msgid "Connect on {}"
 msgstr "於 {} 連線"
 
 msgid "Connect the storage paired with this profile."
-msgstr ""
+msgstr "請連線與此設定檔配對的儲存空間。"
 
 msgid "Connect {}"
 msgstr "連線 {}"
@@ -2187,7 +2187,7 @@ msgid "Connected as {}"
 msgstr "已以 {} 身分連線"
 
 msgid "Connected now"
-msgstr ""
+msgstr "目前已連線"
 
 msgid "Connected to {}"
 msgstr "已連線至 {}"
@@ -2196,7 +2196,7 @@ msgid "Connecting…"
 msgstr "連線中…"
 
 msgid "Connection"
-msgstr ""
+msgstr "連線"
 
 msgid "Connection error"
 msgstr "連線錯誤"
@@ -2925,7 +2925,7 @@ msgid "Duet"
 msgstr "二重奏"
 
 msgid "Duplicate"
-msgstr ""
+msgstr "重複"
 
 msgid "Duplicate DSP preset ID."
 msgstr "重複的 DSP 預設值 ID。"
@@ -3258,10 +3258,10 @@ msgid "File"
 msgstr "檔案"
 
 msgid "File from another Chilpa"
-msgstr ""
+msgstr "來自其他 Chilpa 的檔案"
 
 msgid "File not from Chilpa"
-msgstr ""
+msgstr "非 Chilpa 的檔案"
 
 msgid "File size"
 msgstr "檔案大小"
@@ -3273,7 +3273,7 @@ msgid "Files to change"
 msgstr ""
 
 msgid "Files waiting to be removed"
-msgstr ""
+msgstr "等待移除的檔案"
 
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr ""
@@ -3432,10 +3432,10 @@ msgid "Folder name"
 msgstr "資料夾名稱"
 
 msgid "Folder on a memory card"
-msgstr ""
+msgstr "記憶卡上的資料夾"
 
 msgid "Folder on this computer"
-msgstr ""
+msgstr "這台電腦上的資料夾"
 
 msgid "Folder path"
 msgstr "資料夾路徑"
@@ -3498,7 +3498,7 @@ msgid "Four stars or more; rating:0 has none"
 msgstr "四星或以上；rating:0 為無評分"
 
 msgid "Free"
-msgstr ""
+msgstr "可用"
 
 msgid "French"
 msgstr "法文"
@@ -3525,7 +3525,7 @@ msgid "From one year to another, both included"
 msgstr "從某年到另一年（包含頭尾年份）"
 
 msgid "From other Chilpa instance"
-msgstr ""
+msgstr "來自其他 Chilpa 執行個體"
 
 msgid "From plugin"
 msgstr "來自外掛"
@@ -3783,7 +3783,7 @@ msgid "Hearts on the tracks and records of your servers go both ways. Turned off
 msgstr ""
 
 msgid "Held by another program"
-msgstr ""
+msgstr "被其他程式佔用"
 
 msgid "Hi-Res"
 msgstr "高解析（Hi-Res）"
@@ -3901,15 +3901,15 @@ msgstr "視窗後方桌布的模糊程度：0% 保持清晰，100% 為最強模�
 
 msgid "I approve removing {} file from another Chilpa"
 msgid_plural "I approve removing {} files from another Chilpa"
-msgstr[0] ""
+msgstr[0] "我核准移除 {} 個來自其他 Chilpa 的檔案"
 
 msgid "I approve removing {} file not from Chilpa"
 msgid_plural "I approve removing {} files not from Chilpa"
-msgstr[0] ""
+msgstr[0] "我核准移除 {} 個非 Chilpa 的檔案"
 
 msgid "I approve removing {} managed file"
 msgid_plural "I approve removing {} managed files"
-msgstr[0] ""
+msgstr[0] "我核准移除 {} 個受管理的檔案"
 
 msgid "I could not finish this device operation. I kept its recovery information."
 msgstr "無法完成此裝置操作。已保留復原資訊。"
@@ -3936,22 +3936,22 @@ msgid "I could not read this Library selection. Try again."
 msgstr "無法讀取此音樂庫選取內容。請再試一次。"
 
 msgid "I could not read this computer's device sync identity."
-msgstr ""
+msgstr "無法讀取這台電腦的裝置同步識別。"
 
 msgid "I could not remove the device picture."
-msgstr ""
+msgstr "無法移除裝置圖片。"
 
 msgid "I could not resolve the device query."
 msgstr "無法解析裝置查詢。"
 
 msgid "I could not save the device picture."
-msgstr ""
+msgstr "無法儲存裝置圖片。"
 
 msgid "I could not save the device profiles."
 msgstr "無法儲存裝置設定檔。"
 
 msgid "I could not save this computer's device sync identity."
-msgstr ""
+msgstr "無法儲存這台電腦的裝置同步識別。"
 
 msgid "I could not start the device task."
 msgstr "無法啟動裝置任務。"
@@ -4421,7 +4421,7 @@ msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr "KDE 的 MTP 服務（Dolphin 使用）正在佔用 {}。"
 
 msgid "Keep all on the player"
-msgstr ""
+msgstr "全部保留在播放器上"
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -4448,7 +4448,7 @@ msgid "Keep the queue between sessions"
 msgstr "在不同作業階段間保留播放佇列"
 
 msgid "Keep this file on the player"
-msgstr ""
+msgstr "將此檔案保留在播放器上"
 
 msgid "Keep track numbers"
 msgstr ""
@@ -4904,7 +4904,7 @@ msgid "Manage profiles"
 msgstr "管理設定檔"
 
 msgid "Managed file"
-msgstr ""
+msgstr "受管理的檔案"
 
 msgid "Manually"
 msgstr "手動"
@@ -5177,7 +5177,7 @@ msgid "Music services"
 msgstr "音樂服務"
 
 msgid "Music this computer synced leaves by unchecking it in Sync."
-msgstr ""
+msgstr "在「同步」中取消勾選，即可移除這台電腦同步的音樂。"
 
 msgid "MusicBrainz album artists"
 msgstr "MusicBrainz 專輯演出者"
@@ -5441,10 +5441,10 @@ msgid "No cover"
 msgstr "無封面"
 
 msgid "No cover on the player"
-msgstr ""
+msgstr "播放器上沒有封面"
 
 msgid "No cover to copy for: {}"
-msgstr ""
+msgstr "沒有可複製的封面：{}"
 
 msgid "No credits available"
 msgstr "無製作人員資訊"
@@ -5501,7 +5501,7 @@ msgid "No log entries."
 msgstr "無日誌條目。"
 
 msgid "No longer selected"
-msgstr ""
+msgstr "已不再選取"
 
 msgid "No lyrics"
 msgstr "無歌詞"
@@ -5612,7 +5612,7 @@ msgid "No sources"
 msgstr "無來源"
 
 msgid "No storage is connected. Connect a player or memory card, then refresh."
-msgstr ""
+msgstr "沒有已連線的儲存空間。請連線播放器或記憶卡，然後重新整理。"
 
 msgid "No stories for this artist"
 msgstr "無此演出者的背景故事"
@@ -5681,10 +5681,10 @@ msgid "Not compatible"
 msgstr "不相容"
 
 msgid "Not connected"
-msgstr ""
+msgstr "未連線"
 
 msgid "Not connected · {}"
-msgstr ""
+msgstr "未連線 · {}"
 
 msgid "Not enough was played in this period for a recap."
 msgstr "這段期間的播放量不足以產生回顧。"
@@ -5702,7 +5702,7 @@ msgid "Not found on disk"
 msgstr ""
 
 msgid "Not from Chilpa"
-msgstr ""
+msgstr "非 Chilpa"
 
 msgid "Not heard first"
 msgstr "非首次聆聽"
@@ -5732,7 +5732,7 @@ msgid "Not rated"
 msgstr "未評分"
 
 msgid "Not readable yet"
-msgstr ""
+msgstr "尚無法讀取"
 
 msgid "Not reported"
 msgstr "未回報"
@@ -5786,7 +5786,7 @@ msgid "Nothing is created until you say so."
 msgstr "在你確認之前不會建立任何內容。"
 
 msgid "Nothing is deleted yet: removals wait in Changes until you approve them."
-msgstr ""
+msgstr "尚未刪除任何內容：移除項目會在「變更」中等待你的核准。"
 
 msgid "Nothing is playing. Equipment details remain available."
 msgstr "未在播放。設備詳細資訊仍可檢視。"
@@ -5795,10 +5795,10 @@ msgid "Nothing more is known about it."
 msgstr "無更多相關資訊。"
 
 msgid "Nothing on the player changes while Chilpa reviews."
-msgstr ""
+msgstr "Chilpa 檢視期間，播放器上的內容不會變動。"
 
 msgid "Nothing on the player in this view."
-msgstr ""
+msgstr "此檢視中播放器上沒有內容。"
 
 msgid "Nothing played yet"
 msgstr "尚未播放任何內容"
@@ -6155,7 +6155,7 @@ msgid "Origin"
 msgstr "來源"
 
 msgid "Origin: {}"
-msgstr ""
+msgstr "來源：{}"
 
 msgid "Original audio"
 msgstr "原始音訊"
@@ -6185,10 +6185,10 @@ msgid "Other / unknown"
 msgstr "其他 / 未知"
 
 msgid "Other Chilpa"
-msgstr ""
+msgstr "其他 Chilpa"
 
 msgid "Other Chilpa · {}"
-msgstr ""
+msgstr "其他 Chilpa · {}"
 
 msgid "Other cache"
 msgstr "其他快取"
@@ -6371,7 +6371,7 @@ msgid "Picks each next song close to the last one: a shared genre, a near year, 
 msgstr "每首下一首歌都挑選與上一首相近的：相同的類型、相近的年份、相似的速度與響度，且不會連續兩次是同一位演出者。資料庫第一次讀取完成後才會開始。播放專輯或播放清單時會保留原本的順序。"
 
 msgid "Pictures"
-msgstr ""
+msgstr "圖片"
 
 msgid "Pin the DAC + rates (WirePlumber)"
 msgstr "固定 DAC + 取樣率 (WirePlumber)"
@@ -6500,7 +6500,7 @@ msgid "Player bar position"
 msgstr "播放列位置"
 
 msgid "Player over USB"
-msgstr ""
+msgstr "USB 播放器"
 
 msgid "Playing"
 msgstr "播放中"
@@ -6629,7 +6629,7 @@ msgid "Preparing Mood analysis"
 msgstr "正在準備心情分析"
 
 msgid "Preparing album covers"
-msgstr ""
+msgstr "正在準備專輯封面"
 
 msgid "Preparing analysis…"
 msgstr "正在準備分析…"
@@ -6953,7 +6953,7 @@ msgid "Read the current size of the cache folders in the background."
 msgstr "在背景讀取快取資料夾的目前容量。"
 
 msgid "Read the player again"
-msgstr ""
+msgstr "重新讀取播放器"
 
 msgid "Read “{}” as words instead"
 msgstr "改將「{}」視為文字讀取"
@@ -6986,13 +6986,13 @@ msgid "Reading the media server's description and its folders…"
 msgstr "正在讀取媒體伺服器的描述與其資料夾…"
 
 msgid "Reading the player was cancelled."
-msgstr ""
+msgstr "讀取播放器已取消。"
 
 msgid "Reading the player's list of synced files"
-msgstr ""
+msgstr "正在讀取播放器上已同步的檔案清單"
 
 msgid "Reading the player…"
-msgstr ""
+msgstr "正在讀取播放器…"
 
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "讀取選取的曲目逾時。請再試一次。"
@@ -7073,7 +7073,7 @@ msgid "Recommended songs"
 msgstr "推薦歌曲"
 
 msgid "Recording"
-msgstr ""
+msgstr "錄音"
 
 msgid "Recording engineer"
 msgstr "錄音工程師"
@@ -7157,7 +7157,7 @@ msgid "Releasing the player…"
 msgstr "正在釋放播放器…"
 
 msgid "Reload"
-msgstr ""
+msgstr "重新載入"
 
 msgid "Remember"
 msgstr "記住設定"
@@ -7178,7 +7178,7 @@ msgid "Remote image limit"
 msgstr "遠端圖片限制"
 
 msgid "Removals need your approval"
-msgstr ""
+msgstr "移除項目需要你的核准"
 
 msgid "Remove"
 msgstr "移除"
@@ -7205,7 +7205,7 @@ msgid "Remove filter"
 msgstr "移除篩選"
 
 msgid "Remove from device"
-msgstr ""
+msgstr "從裝置移除"
 
 msgid "Remove from disc plan"
 msgstr ""
@@ -7281,7 +7281,7 @@ msgid "Remove…"
 msgstr "移除…"
 
 msgid "Removing a profile forgets it on this computer. The music and the mark on the storage stay."
-msgstr ""
+msgstr "移除設定檔只會在這台電腦上忘記它。音樂與儲存空間上的標記會保留。"
 
 msgid "Removing offline copy"
 msgstr ""
@@ -7473,7 +7473,7 @@ msgid "Review & Apply"
 msgstr "檢視並套用"
 
 msgid "Review again"
-msgstr ""
+msgstr "重新檢視"
 
 msgid "Review and copy logs…"
 msgstr "檢視並複製日誌…"
@@ -7647,7 +7647,7 @@ msgid "Saved"
 msgstr "已儲存"
 
 msgid "Saved as {}"
-msgstr ""
+msgstr "已儲存為 {}"
 
 msgid "Saved as “{}”"
 msgstr "已儲存為「{}」"
@@ -7689,7 +7689,7 @@ msgid "Saving selection…"
 msgstr "正在儲存選取內容…"
 
 msgid "Saving the device picture…"
-msgstr ""
+msgstr "正在儲存裝置圖片…"
 
 msgid "Saving..."
 msgstr "正在儲存..."
@@ -7791,7 +7791,7 @@ msgid "Search stations by name"
 msgstr "依名稱搜尋電台"
 
 msgid "Search the player…"
-msgstr ""
+msgstr "搜尋播放器…"
 
 msgid "Search these episodes"
 msgstr "搜尋這些單集"
@@ -7854,7 +7854,7 @@ msgid "See all"
 msgstr "查看全部"
 
 msgid "See what is on the player"
-msgstr ""
+msgstr "查看播放器上有什麼"
 
 msgid "See which local tracks have analysis results and which are pending."
 msgstr "查看哪些本機曲目已有分析結果，哪些仍在待處理狀態。"
@@ -8080,10 +8080,10 @@ msgid "Show artwork"
 msgstr ""
 
 msgid "Show as a grid"
-msgstr ""
+msgstr "以網格顯示"
 
 msgid "Show as a list"
-msgstr ""
+msgstr "以列表顯示"
 
 msgid "Show audio path"
 msgstr "顯示音訊路徑"
@@ -8579,13 +8579,13 @@ msgid "Surface"
 msgstr "表面"
 
 msgid "Switch to {}"
-msgstr ""
+msgstr "切換至 {}"
 
 msgid "Symphony"
 msgstr "交響曲"
 
 msgid "Sync"
-msgstr ""
+msgstr "同步"
 
 msgid "Sync cancelled"
 msgstr "同步已取消"
@@ -8612,10 +8612,10 @@ msgid "Sync to device…"
 msgstr "同步至裝置…"
 
 msgid "Sync to the player"
-msgstr ""
+msgstr "同步至播放器"
 
 msgid "Synced from this computer"
-msgstr ""
+msgstr "已從這台電腦同步"
 
 msgid "Syncing"
 msgstr "同步中"
@@ -8972,7 +8972,7 @@ msgid "The library could not be changed. Try again; the detail below says what h
 msgstr "無法變更音樂庫。請重試；下方的詳細資訊說明了發生的情況。"
 
 msgid "The library could not be opened."
-msgstr ""
+msgstr "無法開啟音樂庫。"
 
 msgid "The library could not be read."
 msgstr ""
@@ -9122,7 +9122,7 @@ msgid "The people behind the music in your library."
 msgstr ""
 
 msgid "The player holds more files than Chilpa lists at once."
-msgstr ""
+msgstr "播放器上的檔案數量超過 Chilpa 一次可列出的上限。"
 
 msgid "The player is busy. Close the other file transfer application and try again."
 msgstr "播放器忙碌中。請關閉其他檔案傳輸應用程式後再試一次。"
@@ -9445,7 +9445,7 @@ msgid "Third-party plugins"
 msgstr "第三方外掛"
 
 msgid "This Chilpa"
-msgstr ""
+msgstr "此 Chilpa"
 
 msgid "This Library selection is no longer available."
 msgstr "此音樂庫選取內容已無法使用。"
@@ -9490,7 +9490,7 @@ msgid "This computer"
 msgstr "此電腦"
 
 msgid "This computer's device sync identity is damaged. I kept its original data."
-msgstr ""
+msgstr "這台電腦的裝置同步識別已損壞。已保留其原始資料。"
 
 msgid "This deletion request is no longer active."
 msgstr ""
@@ -9685,7 +9685,7 @@ msgid "This preset uses precise filters; each band shows its level. To move the 
 msgstr "此預設值使用精確濾波器；每個頻段顯示其音量。若要移動頻段，請建立獨立的圖形 EQ。你可以還原先前的 EQ。"
 
 msgid "This proposal summary exceeds the metadata page limit. Choose fewer groups or fields."
-msgstr ""
+msgstr "此提案摘要超過中繼資料頁面上限。請選擇較少的群組或欄位。"
 
 msgid "This purchase is unavailable for download."
 msgstr "此購買項目無法下載。"
@@ -9748,7 +9748,7 @@ msgid "This storage is read-only."
 msgstr "此儲存空間為唯讀。"
 
 msgid "This sync"
-msgstr ""
+msgstr "本次同步"
 
 msgid "This takes a few seconds."
 msgstr "這需要幾秒鐘的時間。"
@@ -10270,7 +10270,7 @@ msgid "Use the default"
 msgstr "使用預設值"
 
 msgid "Use the generic drawing"
-msgstr ""
+msgstr "使用通用插圖"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr ""
@@ -10285,7 +10285,7 @@ msgid "Use this output"
 msgstr "使用此輸出"
 
 msgid "Use this storage"
-msgstr ""
+msgstr "使用此儲存空間"
 
 msgid "User"
 msgstr "使用者"
@@ -10655,7 +10655,7 @@ msgid "You are responsible for your own backups. This is a helper, not a system 
 msgstr "你需自行負責備份。此為輔助工具，而非系統復原工具。"
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
-msgstr ""
+msgstr "你可以離開此畫面：傳輸會自行完成。取消後會保留已複製的內容，並可復原。"
 
 msgid "You can save at most 64 device storage profiles."
 msgstr "最多可儲存 64 個裝置儲存設定檔。"
@@ -10869,7 +10869,7 @@ msgstr "還有 {} 首"
 
 msgid "and {} more file"
 msgid_plural "and {} more files"
-msgstr[0] ""
+msgstr[0] "另有 {} 個檔案"
 
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "另一個程式正在獨佔「{}」；請關閉該程式，或關閉獨佔模式以進行共享"
@@ -12224,7 +12224,7 @@ msgid "vs {}"
 msgstr "對比 {}"
 
 msgid "waits to be removed"
-msgstr ""
+msgstr "等待移除"
 
 msgid "what the server says now could not be written down in the library: {}; sync it to see it"
 msgstr ""
@@ -12271,15 +12271,15 @@ msgstr[0] "{} 張專輯"
 
 msgid "{} album gets a cover.jpg: its cover is not inside the files."
 msgid_plural "{} albums get a cover.jpg: their cover is not inside the files."
-msgstr[0] ""
+msgstr[0] "{} 張專輯將取得 cover.jpg：其封面不在檔案內。"
 
 msgid "{} album got its cover on the player."
 msgid_plural "{} albums got their cover on the player."
-msgstr[0] ""
+msgstr[0] "{} 張專輯已在播放器上取得封面。"
 
 msgid "{} album has no cover on the player"
 msgid_plural "{} albums have no cover on the player"
-msgstr[0] ""
+msgstr[0] "{} 張專輯在播放器上沒有封面"
 
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
@@ -12290,7 +12290,7 @@ msgid_plural "{} albumless tracks"
 msgstr[0] ""
 
 msgid "{} already manages this folder."
-msgstr ""
+msgstr "{} 已在管理此資料夾。"
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr "已分析 {}，{} 無脈衝，{} 無法讀取"
@@ -12395,7 +12395,7 @@ msgstr[0] "{} 首重複"
 
 msgid "{} entry"
 msgid_plural "{} entries"
-msgstr[0] ""
+msgstr[0] "{} 個項目"
 
 msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
@@ -12403,15 +12403,15 @@ msgstr[0] ""
 
 msgid "{} file already on the player"
 msgid_plural "{} files already on the player"
-msgstr[0] ""
+msgstr[0] "播放器上已有 {} 個檔案"
 
 msgid "{} file checked"
 msgid_plural "{} files checked"
-msgstr[0] ""
+msgstr[0] "已勾選 {} 個檔案"
 
 msgid "{} file chosen in Device stays: this computer still syncs it."
 msgid_plural "{} files chosen in Device stay: this computer still syncs them."
-msgstr[0] ""
+msgstr[0] "在「裝置」中選取的 {} 個檔案會保留：這台電腦仍會同步它們。"
 
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
@@ -12419,7 +12419,7 @@ msgstr[0] ""
 
 msgid "{} file is a duplicate with the same content. One of each stays."
 msgid_plural "{} files are duplicates with the same content. One of each stays."
-msgstr[0] ""
+msgstr[0] "{} 個檔案內容相同，屬於重複檔案。每組會保留一個。"
 
 msgid "{} file read"
 msgid_plural "{} files read"
@@ -12431,7 +12431,7 @@ msgstr[0] ""
 
 msgid "{} file waits to be removed"
 msgid_plural "{} files wait to be removed"
-msgstr[0] ""
+msgstr[0] "{} 個檔案等待移除"
 
 msgid "{} file whose tags disagree"
 msgid_plural "{} files whose tags disagree"
@@ -12449,10 +12449,10 @@ msgid_plural "{} folders come in:"
 msgstr[0] "引入 {} 個資料夾："
 
 msgid "{} free"
-msgstr ""
+msgstr "可用 {}"
 
 msgid "{} free after sync"
-msgstr ""
+msgstr "同步後可用 {}"
 
 msgid "{} genre"
 msgid_plural "{} genres"
@@ -12687,7 +12687,7 @@ msgid "{} sel"
 msgstr "已選取 {}"
 
 msgid "{} selected"
-msgstr ""
+msgstr "已選取 {}"
 
 msgid "{} selected file"
 msgid_plural "{} selected files"

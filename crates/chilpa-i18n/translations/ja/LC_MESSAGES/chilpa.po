@@ -65,7 +65,7 @@ msgid "1 hr"
 msgstr "1時間"
 
 msgid "1 · Choose the storage"
-msgstr ""
+msgstr "1 · ストレージを選択"
 
 msgid "1. Back up your current PipeWire/WirePlumber config"
 msgstr "1. 現在のPipeWire/WirePlumber設定をバックアップします"
@@ -83,7 +83,7 @@ msgid "2 hr"
 msgstr "2時間"
 
 msgid "2 · Name it"
-msgstr ""
+msgstr "2 · 名前を付ける"
 
 msgid "2. Run with that number to read the node.name"
 msgstr "2. その番号で実行してnode.nameを読み取ります"
@@ -143,10 +143,10 @@ msgid "A device assignment takes priority over its class, then the general defau
 msgstr ""
 
 msgid "A device operation is still running."
-msgstr ""
+msgstr "デバイスの操作がまだ実行中です。"
 
 msgid "A device selection can contain at most 50,000 files and playlists."
-msgstr ""
+msgstr "デバイスの選択に含められるのは、ファイルとプレイリストの合計で最大50,000件です。"
 
 msgid "A disc assignment has no selected files."
 msgstr ""
@@ -161,7 +161,7 @@ msgid "A folder chosen before"
 msgstr "以前に選んだフォルダ"
 
 msgid "A folder you choose, on this computer or on a drive"
-msgstr ""
+msgstr "このコンピューター上またはドライブ内の、選んだフォルダー"
 
 msgid "A lookup file is no longer in the current selection."
 msgstr ""
@@ -176,7 +176,7 @@ msgid "A metadata lookup field exceeds the 4096-byte input limit."
 msgstr ""
 
 msgid "A name for this memory"
-msgstr ""
+msgstr "このメモリーの名前"
 
 msgid "A new version of Chilpa is available."
 msgstr "Chilpaの新しいバージョンがあります。"
@@ -188,13 +188,13 @@ msgid "A player for your own music"
 msgstr "あなた自身の音楽のためのプレーヤー"
 
 msgid "A playlist member could not be resolved."
-msgstr ""
+msgstr "プレイリスト内のトラックが1つ見つかりませんでした。"
 
 msgid "A playlist of 20 covers of Juan Gabriel songs"
 msgstr "Juan Gabriel の曲のカバーを20曲集めたプレイリスト"
 
 msgid "A profile already manages this device folder."
-msgstr ""
+msgstr "すでに別のプロファイルがこのデバイスのフォルダーを管理しています。"
 
 msgid "A receiver uses network playback. Its physical DAC is not exposed here."
 msgstr "受信機はネットワーク経由で再生します。物理DACの情報にはここからアクセスできません。"
@@ -221,10 +221,10 @@ msgid "A selected file is missing."
 msgstr ""
 
 msgid "A selected local file is unavailable. I kept the device unchanged."
-msgstr ""
+msgstr "選択したローカルファイルが利用できません。デバイスは変更していません。"
 
 msgid "A selected playlist or one of its tracks is missing. I kept the device unchanged."
-msgstr ""
+msgstr "選択したプレイリストまたはその中のトラックが見つかりません。デバイスは変更していません。"
 
 msgid "A selected queue is no longer available."
 msgstr "選択したキューは利用できなくなりました。"
@@ -242,7 +242,7 @@ msgid "A source's own cover, or the front cover the Cover Art Archive has of a l
 msgstr "ソース自身のカバー、またはローカルアルバムについて Cover Art Archive にあるフロントカバー。ファイルの MusicBrainz ID かアルバム名で探します。ローカルアルバムには MusicBrainz を有効にする必要があります。"
 
 msgid "A sync operation still uses this profile."
-msgstr ""
+msgstr "同期処理がまだこのプロファイルを使用しています。"
 
 msgid "A track counts once half of it has played, or four minutes. Listens made offline are sent later."
 msgstr "トラックは半分または4分再生された時点で1回として数えられます。オフラインでの再生は後で送信されます。"
@@ -329,7 +329,7 @@ msgid "Acquisition was not reported by this backend"
 msgstr "このバックエンドは排他モードを取得したかどうかを報告していません"
 
 msgid "Action"
-msgstr ""
+msgstr "操作"
 
 msgid "Actions"
 msgstr "操作"
@@ -365,7 +365,7 @@ msgid "Add a new server"
 msgstr "サーバーを追加"
 
 msgid "Add a storage profile"
-msgstr ""
+msgstr "ストレージプロファイルを追加"
 
 msgid "Add a tag"
 msgstr "タグを追加"
@@ -383,7 +383,7 @@ msgid "Add an album or artist proposal before looking up files with empty tags."
 msgstr ""
 
 msgid "Add as storage"
-msgstr ""
+msgstr "ストレージとして追加"
 
 msgid "Add cover"
 msgstr "カバーを追加"
@@ -410,7 +410,7 @@ msgid "Add server"
 msgstr "サーバーを追加"
 
 msgid "Add storage"
-msgstr ""
+msgstr "ストレージを追加"
 
 msgid "Add tag"
 msgstr "タグを追加"
@@ -455,7 +455,7 @@ msgid "Added this month"
 msgstr "今月追加"
 
 msgid "Adding storage…"
-msgstr ""
+msgstr "ストレージを追加中…"
 
 msgid "Adding to queue…"
 msgstr "キューに追加中…"
@@ -525,7 +525,7 @@ msgid "Albums"
 msgstr "アルバム"
 
 msgid "Albums & tracks"
-msgstr ""
+msgstr "アルバムとトラック"
 
 msgid "Albums ({})"
 msgstr "アルバム（{}）"
@@ -534,7 +534,7 @@ msgid "Albums appear as they are read"
 msgstr "アルバムは読み込みに合わせて順に表示されます"
 
 msgid "Albums from streaming services will not be synced."
-msgstr ""
+msgstr "ストリーミングサービスのアルバムは同期されません。"
 
 msgid "Albums in your library"
 msgstr ""
@@ -705,7 +705,7 @@ msgid "An audio output check is running. Try playback again when it finishes."
 msgstr "音声出力のチェックを実行中です。完了後に再生をやり直してください。"
 
 msgid "An interrupted sync needs recovery before reviewing new changes."
-msgstr ""
+msgstr "新しい変更を確認する前に、中断された同期を復旧する必要があります。"
 
 msgid "Analysis"
 msgstr "解析"
@@ -750,7 +750,7 @@ msgid "Another Chilpa process is updating this library. Try opening it again sho
 msgstr ""
 
 msgid "Another device profile update is still running."
-msgstr ""
+msgstr "別のデバイスプロファイルの更新がまだ実行中です。"
 
 msgid "Another tag already has that name."
 msgstr "その名前のタグはすでにあります。"
@@ -915,7 +915,7 @@ msgid "Assumed fallback: {}"
 msgstr "仮定した代替値：{}"
 
 msgid "At least these figures; the listing was cut short"
-msgstr ""
+msgstr "少なくともこの値です。一覧が途中で打ち切られました"
 
 msgid "Attack"
 msgstr ""
@@ -1291,7 +1291,7 @@ msgid "Cancelling update…"
 msgstr "アップデートをキャンセル中…"
 
 msgid "Cancelling…"
-msgstr ""
+msgstr "キャンセルしています…"
 
 msgid "Canon"
 msgstr "カノン"
@@ -1303,7 +1303,7 @@ msgid "Cap the boost so the loudest peak stays under full scale. Off lets quiet 
 msgstr "最大ピークがフルスケールを超えないようブーストを制限します。オフにすると、ピークがクリップしても静かなトラックが目標に達します。"
 
 msgid "Capacity unknown"
-msgstr ""
+msgstr "容量不明"
 
 msgid "Capriccio"
 msgstr "カプリッチョ"
@@ -1351,7 +1351,7 @@ msgid "Change only the selected field"
 msgstr ""
 
 msgid "Change picture"
-msgstr ""
+msgstr "画像を変更"
 
 msgid "Change source"
 msgstr "提供元を変更"
@@ -1369,7 +1369,7 @@ msgid "Change the sign-in"
 msgstr "サインインを変更"
 
 msgid "Changes"
-msgstr ""
+msgstr "変更"
 
 msgid "Changing the positions of an identified release requires a real release match."
 msgstr ""
@@ -1537,7 +1537,7 @@ msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpaはサーバーに{}リクエストを送信しません"
 
 msgid "Chilpa has not read the player yet."
-msgstr ""
+msgstr "Chilpaはまだプレーヤーを読み取っていません。"
 
 msgid "Chilpa installed beets {}; this version of Chilpa works with beets {}. Update it."
 msgstr "Chilpa がインストールした beets は {} です。このバージョンの Chilpa は beets {} で動作します。更新してください。"
@@ -1561,7 +1561,7 @@ msgid "Chilpa never writes these files"
 msgstr "Chilpaはこれらのファイルを書き込みません"
 
 msgid "Chilpa only writes inside this folder."
-msgstr ""
+msgstr "Chilpaはこのフォルダー内にのみ書き込みます。"
 
 msgid "Chilpa opens with the tabs it had when it closed."
 msgstr "Chilpaは、前回閉じたときのタブで開きます。"
@@ -1660,7 +1660,7 @@ msgid "Choose a DSP preset."
 msgstr "DSPプリセットを選択してください。"
 
 msgid "Choose a JPEG, PNG, WebP or BMP picture."
-msgstr ""
+msgstr "JPEG、PNG、WebP、BMPのいずれかの画像を選択してください。"
 
 msgid "Choose a PCM format, rate and channel count."
 msgstr "PCMフォーマット、サンプルレート、チャンネル数を選択してください。"
@@ -1675,10 +1675,10 @@ msgid "Choose a file…"
 msgstr "ファイルを選択…"
 
 msgid "Choose a folder"
-msgstr ""
+msgstr "フォルダーを選択"
 
 msgid "Choose a folder…"
-msgstr ""
+msgstr "フォルダーを選択…"
 
 msgid "Choose a keymap: default, letters or vi."
 msgstr "キーマップを選択してください: default、letters、vi。"
@@ -1687,13 +1687,13 @@ msgid "Choose a local ZIP file."
 msgstr "ローカルのZIPファイルを選択してください。"
 
 msgid "Choose a local storage folder."
-msgstr ""
+msgstr "ローカルのストレージフォルダーを選択してください。"
 
 msgid "Choose a picture file."
-msgstr ""
+msgstr "画像ファイルを選択してください。"
 
 msgid "Choose a picture of your player"
-msgstr ""
+msgstr "プレーヤーの画像を選択"
 
 msgid "Choose a playback control"
 msgstr "再生コントロールを選択"
@@ -1705,7 +1705,7 @@ msgid "Choose a preset."
 msgstr "プリセットを選択してください。"
 
 msgid "Choose a profile"
-msgstr ""
+msgstr "プロファイルを選択"
 
 msgid "Choose a readable group with at most 1024 files."
 msgstr ""
@@ -1714,7 +1714,7 @@ msgid "Choose a resulting album title for each disc."
 msgstr ""
 
 msgid "Choose a saved device profile."
-msgstr ""
+msgstr "保存済みのデバイスプロファイルを選択してください。"
 
 msgid "Choose a smaller selection, up to 32 discs for one plan."
 msgstr ""
@@ -1744,7 +1744,7 @@ msgid "Choose an autosave policy."
 msgstr ""
 
 msgid "Choose an available writable storage."
-msgstr ""
+msgstr "書き込み可能で利用できるストレージを選択してください。"
 
 msgid "Choose an existing environment with beets. Chilpa is tested with beets 2.14.1; another version may not work. Leave this empty to use Chilpa's installed copy."
 msgstr "beets が入った既存の環境を選んでください。Chilpa は beets 2.14.1 で検証されています。ほかのバージョンでは動作しない場合があります。空欄にすると Chilpa がインストールしたコピーを使います。"
@@ -1762,10 +1762,10 @@ msgid "Choose at most 1024 files for one metadata lookup."
 msgstr ""
 
 msgid "Choose at most 50,000 files to remove at once."
-msgstr ""
+msgstr "一度に削除できるファイルは50,000個までです。"
 
 msgid "Choose at most 512 playlists or queries for one storage."
-msgstr ""
+msgstr "1つのストレージにつき、プレイリストまたはクエリは最大512件まで選択できます。"
 
 msgid "Choose between 1 and 10,000 server tracks for an offline download."
 msgstr "オフライン用にサーバーの曲を1〜10,000曲選択してください。"
@@ -1774,7 +1774,7 @@ msgid "Choose between 1 and 256 folders or files."
 msgstr ""
 
 msgid "Choose between 1 and 50,000 Library tracks."
-msgstr ""
+msgstr "ライブラリのトラックを1〜50,000件の範囲で選択してください。"
 
 msgid "Choose download folder"
 msgstr "ダウンロードフォルダーを選択"
@@ -1801,13 +1801,13 @@ msgid "Choose image…"
 msgstr "画像を選択…"
 
 msgid "Choose music for this storage"
-msgstr ""
+msgstr "このストレージに入れる音楽を選択"
 
 msgid "Choose personal presets to delete."
 msgstr ""
 
 msgid "Choose picture…"
-msgstr ""
+msgstr "画像を選択…"
 
 msgid "Choose playlist"
 msgstr "プレイリストを選択"
@@ -1840,7 +1840,7 @@ msgid "Choose the Python executable for beets"
 msgstr ""
 
 msgid "Choose the connected player and its storage first."
-msgstr ""
+msgstr "先に、接続されているプレーヤーとそのストレージを選択してください。"
 
 msgid "Choose the engine used by the metadata editor."
 msgstr ""
@@ -1852,7 +1852,7 @@ msgid "Choose the receiver in Play on to connect."
 msgstr "接続するには「再生先」で受信機を選択してください。"
 
 msgid "Choose the storage paired with this profile."
-msgstr ""
+msgstr "このプロファイルに対応するストレージを選択してください。"
 
 msgid "Choose up to 32 discs for one plan."
 msgstr ""
@@ -1873,7 +1873,7 @@ msgid "Chorale"
 msgstr "コラール"
 
 msgid "Chosen in Device"
-msgstr ""
+msgstr "「デバイス」で選択済み"
 
 msgid "Classical"
 msgstr "クラシック"
@@ -2068,7 +2068,7 @@ msgid "Compact view"
 msgstr "コンパクト表示"
 
 msgid "Comparing music already on the player"
-msgstr ""
+msgstr "プレーヤーにある音楽と比較中"
 
 msgid "Compatibility is not fully verified"
 msgstr "互換性は完全には確認されていません"
@@ -2140,7 +2140,7 @@ msgid "Confirm"
 msgstr "確認"
 
 msgid "Confirm this preview and its removals before syncing."
-msgstr ""
+msgstr "同期する前に、このプレビューと削除内容を確認して承認してください。"
 
 msgid "Confirm “{}” for {}?"
 msgstr "{2}の「{1}」を確認しますか？"
@@ -2161,13 +2161,13 @@ msgid "Connect a player or memory card. Save a profile for each storage."
 msgstr "プレーヤーかメモリーカードを接続し、ストレージごとにプロファイルを保存します。"
 
 msgid "Connect at most eight USB players at a time."
-msgstr ""
+msgstr "一度に接続できるUSBプレーヤーは最大8台です。"
 
 msgid "Connect on {}"
 msgstr "{}で接続"
 
 msgid "Connect the storage paired with this profile."
-msgstr ""
+msgstr "このプロファイルに対応するストレージを接続してください。"
 
 msgid "Connect {}"
 msgstr "{}に接続"
@@ -2179,7 +2179,7 @@ msgid "Connected as {}"
 msgstr "{}として接続済み"
 
 msgid "Connected now"
-msgstr ""
+msgstr "現在接続中"
 
 msgid "Connected to {}"
 msgstr "{} に接続しました"
@@ -2188,7 +2188,7 @@ msgid "Connecting…"
 msgstr "接続中…"
 
 msgid "Connection"
-msgstr ""
+msgstr "接続"
 
 msgid "Connection error"
 msgstr "接続エラー"
@@ -2302,7 +2302,7 @@ msgid "Could not read track durations from the library."
 msgstr ""
 
 msgid "Could not remove the saved profile."
-msgstr ""
+msgstr "保存済みプロファイルを削除できませんでした。"
 
 msgid "Could not save the folder. Please try again."
 msgstr "フォルダーを保存できませんでした。もう一度お試しください。"
@@ -2668,16 +2668,16 @@ msgid "Device class"
 msgstr ""
 
 msgid "Device profiles exceed 1 MiB."
-msgstr ""
+msgstr "デバイスプロファイルが1 MiBを超えています。"
 
 msgid "Device selections exceed 512 edits or 1 MiB. Save a selection before adding more."
-msgstr ""
+msgstr "デバイスの選択が512件の編集または1 MiBを超えています。追加する前に選択を保存してください。"
 
 msgid "Device sync"
-msgstr ""
+msgstr "デバイス同期"
 
 msgid "Device sync was cancelled. Its progress is saved for recovery."
-msgstr ""
+msgstr "デバイスの同期はキャンセルされました。進行状況は復旧用に保存されています。"
 
 msgid "Devices"
 msgstr ""
@@ -2884,7 +2884,7 @@ msgid "Downloaded"
 msgstr "ダウンロード済み"
 
 msgid "Downloading episodes…"
-msgstr ""
+msgstr "エピソードをダウンロード中…"
 
 msgid "Downloading for offline listening"
 msgstr "オフライン再生用にダウンロード中"
@@ -2917,7 +2917,7 @@ msgid "Duet"
 msgstr "二重奏曲"
 
 msgid "Duplicate"
-msgstr ""
+msgstr "重複"
 
 msgid "Duplicate DSP preset ID."
 msgstr "DSPプリセットのIDが重複しています。"
@@ -3250,10 +3250,10 @@ msgid "File"
 msgstr "ファイル"
 
 msgid "File from another Chilpa"
-msgstr ""
+msgstr "他のChilpaのファイル"
 
 msgid "File not from Chilpa"
-msgstr ""
+msgstr "Chilpa以外のファイル"
 
 msgid "File size"
 msgstr "ファイルサイズ"
@@ -3265,7 +3265,7 @@ msgid "Files to change"
 msgstr ""
 
 msgid "Files waiting to be removed"
-msgstr ""
+msgstr "削除待ちのファイル"
 
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr ""
@@ -3424,10 +3424,10 @@ msgid "Folder name"
 msgstr "フォルダー名"
 
 msgid "Folder on a memory card"
-msgstr ""
+msgstr "メモリーカード上のフォルダー"
 
 msgid "Folder on this computer"
-msgstr ""
+msgstr "このコンピューター上のフォルダー"
 
 msgid "Folder path"
 msgstr "フォルダーのパス"
@@ -3490,7 +3490,7 @@ msgid "Four stars or more; rating:0 has none"
 msgstr "星4つ以上。rating:0 は星なし"
 
 msgid "Free"
-msgstr ""
+msgstr "空き"
 
 msgid "French"
 msgstr "フランス語"
@@ -3517,7 +3517,7 @@ msgid "From one year to another, both included"
 msgstr "ある年から別の年まで（両端を含む）"
 
 msgid "From other Chilpa instance"
-msgstr ""
+msgstr "他のChilpaインスタンスから"
 
 msgid "From plugin"
 msgstr "プラグインから"
@@ -3775,7 +3775,7 @@ msgid "Hearts on the tracks and records of your servers go both ways. Turned off
 msgstr "サーバーの曲とアルバムのお気に入りを双方向で同期します。オフにすると Chilpa の中だけに残ります。"
 
 msgid "Held by another program"
-msgstr ""
+msgstr "他のプログラムが占有中"
 
 msgid "Hi-Res"
 msgstr "ハイレゾ"
@@ -3893,60 +3893,60 @@ msgstr "ウィンドウの背後に見える壁紙のぼかしの強さ。0%で�
 
 msgid "I approve removing {} file from another Chilpa"
 msgid_plural "I approve removing {} files from another Chilpa"
-msgstr[0] ""
+msgstr[0] "他のChilpaのファイル{}個の削除を承認します"
 
 msgid "I approve removing {} file not from Chilpa"
 msgid_plural "I approve removing {} files not from Chilpa"
-msgstr[0] ""
+msgstr[0] "Chilpa以外のファイル{}個の削除を承認します"
 
 msgid "I approve removing {} managed file"
 msgid_plural "I approve removing {} managed files"
-msgstr[0] ""
+msgstr[0] "管理対象ファイル{}個の削除を承認します"
 
 msgid "I could not finish this device operation. I kept its recovery information."
-msgstr ""
+msgstr "このデバイス操作を完了できませんでした。復旧情報は保持しました。"
 
 msgid "I could not read the Library for device sync."
-msgstr ""
+msgstr "デバイス同期用にライブラリを読み取れませんでした。"
 
 msgid "I could not read the device profiles."
-msgstr ""
+msgstr "デバイスプロファイルを読み取れませんでした。"
 
 msgid "I could not read the last synced music for this storage."
 msgstr "このストレージで最後に同期した音楽を読み取れませんでした。"
 
 msgid "I could not read the local playlists."
-msgstr ""
+msgstr "ローカルのプレイリストを読み取れませんでした。"
 
 msgid "I could not read the saved queries."
-msgstr ""
+msgstr "保存済みクエリを読み取れませんでした。"
 
 msgid "I could not read the selected Library tracks."
-msgstr ""
+msgstr "選択したライブラリのトラックを読み取れませんでした。"
 
 msgid "I could not read this Library selection. Try again."
-msgstr ""
+msgstr "このライブラリの選択を読み取れませんでした。もう一度お試しください。"
 
 msgid "I could not read this computer's device sync identity."
-msgstr ""
+msgstr "このコンピューターのデバイス同期IDを読み取れませんでした。"
 
 msgid "I could not remove the device picture."
-msgstr ""
+msgstr "デバイスの画像を削除できませんでした。"
 
 msgid "I could not resolve the device query."
-msgstr ""
+msgstr "デバイスのクエリに該当するトラックを取得できませんでした。"
 
 msgid "I could not save the device picture."
-msgstr ""
+msgstr "デバイスの画像を保存できませんでした。"
 
 msgid "I could not save the device profiles."
-msgstr ""
+msgstr "デバイスプロファイルを保存できませんでした。"
 
 msgid "I could not save this computer's device sync identity."
-msgstr ""
+msgstr "このコンピューターのデバイス同期IDを保存できませんでした。"
 
 msgid "I could not start the device task."
-msgstr ""
+msgstr "デバイスのタスクを開始できませんでした。"
 
 msgid "I created a backup"
 msgstr "バックアップを作成しました"
@@ -3961,7 +3961,7 @@ msgid "I did not understand that request."
 msgstr "リクエストを理解できませんでした。"
 
 msgid "I do not have permission to access this USB device."
-msgstr ""
+msgstr "このUSBデバイスにアクセスする権限がありません。"
 
 msgid "I do not know the list \"{}\""
 msgstr "リスト「{}」は見つかりません"
@@ -4413,7 +4413,7 @@ msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr "KDEのMTPサービス（Dolphinが使用）が{}を占有しています。"
 
 msgid "Keep all on the player"
-msgstr ""
+msgstr "すべてプレーヤーに残す"
 
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
@@ -4440,7 +4440,7 @@ msgid "Keep the queue between sessions"
 msgstr "セッション間でキューを保持"
 
 msgid "Keep this file on the player"
-msgstr ""
+msgstr "このファイルをプレーヤーに残す"
 
 msgid "Keep track numbers"
 msgstr ""
@@ -4527,7 +4527,7 @@ msgid "Last playlist"
 msgstr "前回のプレイリスト"
 
 msgid "Last sync"
-msgstr ""
+msgstr "前回の同期"
 
 msgid "Last synced with Chilpa. Files changed elsewhere may differ."
 msgstr "Chilpaで最後に同期した内容です。他のアプリで変更したファイルは異なる場合があります。"
@@ -4698,7 +4698,7 @@ msgid "Loading albums…"
 msgstr "アルバムを読み込み中…"
 
 msgid "Loading device profiles…"
-msgstr ""
+msgstr "デバイスプロファイルを読み込み中…"
 
 msgid "Loading music was cancelled."
 msgstr "音楽の読み込みをキャンセルしました。"
@@ -4791,7 +4791,7 @@ msgid "Looking for lyrics…"
 msgstr "歌詞を探しています…"
 
 msgid "Looking for players…"
-msgstr ""
+msgstr "プレーヤーを探しています…"
 
 msgid "Looking them up in your library"
 msgstr "ライブラリで照合中"
@@ -4893,10 +4893,10 @@ msgid "Manage playlists"
 msgstr "プレイリストを管理"
 
 msgid "Manage profiles"
-msgstr ""
+msgstr "プロファイルを管理"
 
 msgid "Managed file"
-msgstr ""
+msgstr "管理対象ファイル"
 
 msgid "Manually"
 msgstr "手動"
@@ -5127,7 +5127,7 @@ msgid "Motet"
 msgstr "モテット"
 
 msgid "Mounted storage"
-msgstr ""
+msgstr "マウント済みストレージ"
 
 msgid "Move"
 msgstr "移動"
@@ -5154,7 +5154,7 @@ msgid "Move up"
 msgstr "上に移動"
 
 msgid "Music"
-msgstr ""
+msgstr "音楽"
 
 msgid "Music folder"
 msgstr "音楽フォルダー"
@@ -5169,7 +5169,7 @@ msgid "Music services"
 msgstr "音楽サービス"
 
 msgid "Music this computer synced leaves by unchecking it in Sync."
-msgstr ""
+msgstr "このコンピューターが同期した音楽は、「同期」でチェックを外すと削除対象になります。"
 
 msgid "MusicBrainz album artists"
 msgstr "MusicBrainzのアルバムアーティスト"
@@ -5427,16 +5427,16 @@ msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "条件はまだありません。下で追加するか、列で値をクリックしてください。"
 
 msgid "No connected profiles"
-msgstr ""
+msgstr "接続中のプロファイルはありません"
 
 msgid "No cover"
 msgstr "カバーなし"
 
 msgid "No cover on the player"
-msgstr ""
+msgstr "プレーヤーにカバーなし"
 
 msgid "No cover to copy for: {}"
-msgstr ""
+msgstr "コピーするカバーがありません: {}"
 
 msgid "No credits available"
 msgstr "クレジットはありません"
@@ -5454,7 +5454,7 @@ msgid "No file chosen"
 msgstr "ファイルが選択されていません"
 
 msgid "No files need to change."
-msgstr ""
+msgstr "変更が必要なファイルはありません。"
 
 msgid "No folder"
 msgstr "フォルダーなし"
@@ -5493,7 +5493,7 @@ msgid "No log entries."
 msgstr "ログはありません。"
 
 msgid "No longer selected"
-msgstr ""
+msgstr "選択解除済み"
 
 msgid "No lyrics"
 msgstr "歌詞なし"
@@ -5514,7 +5514,7 @@ msgid "No matching plugins"
 msgstr "一致するプラグインはありません"
 
 msgid "No matching selections. Create a local playlist or save a query in Refine."
-msgstr ""
+msgstr "一致する選択がありません。ローカルのプレイリストを作成するか、「絞り込み」でクエリを保存してください。"
 
 msgid "No media server answered the search. Some do not answer searches: type its address below, such as 192.168.0.20:8200."
 msgstr "検索に応答したメディアサーバーはありません。検索に応答しないサーバーもあります。下にアドレスを入力してください（例：192.168.0.20:8200）。"
@@ -5604,7 +5604,7 @@ msgid "No sources"
 msgstr "ソースなし"
 
 msgid "No storage is connected. Connect a player or memory card, then refresh."
-msgstr ""
+msgstr "接続されているストレージがありません。プレーヤーまたはメモリーカードを接続してから更新してください。"
 
 msgid "No stories for this artist"
 msgstr "このアーティストのストーリーはありません"
@@ -5673,10 +5673,10 @@ msgid "Not compatible"
 msgstr "互換性なし"
 
 msgid "Not connected"
-msgstr ""
+msgstr "未接続"
 
 msgid "Not connected · {}"
-msgstr ""
+msgstr "未接続 · {}"
 
 msgid "Not enough was played in this period for a recap."
 msgstr "この期間は再生が少なく、まとめを作成できません。"
@@ -5694,7 +5694,7 @@ msgid "Not found on disk"
 msgstr "ディスク上に見つかりません"
 
 msgid "Not from Chilpa"
-msgstr ""
+msgstr "Chilpa以外"
 
 msgid "Not heard first"
 msgstr "未再生を先に"
@@ -5724,7 +5724,7 @@ msgid "Not rated"
 msgstr "未評価"
 
 msgid "Not readable yet"
-msgstr ""
+msgstr "まだ読み取れません"
 
 msgid "Not reported"
 msgstr "報告なし"
@@ -5778,7 +5778,7 @@ msgid "Nothing is created until you say so."
 msgstr "指示するまで、何も作成されません。"
 
 msgid "Nothing is deleted yet: removals wait in Changes until you approve them."
-msgstr ""
+msgstr "まだ何も削除されません。削除は、承認するまで「変更」で待機します。"
 
 msgid "Nothing is playing. Equipment details remain available."
 msgstr "再生中の音声はありません。機器の詳細は引き続き確認できます。"
@@ -5787,10 +5787,10 @@ msgid "Nothing more is known about it."
 msgstr "これ以上の情報はありません。"
 
 msgid "Nothing on the player changes while Chilpa reviews."
-msgstr ""
+msgstr "Chilpaが確認している間、プレーヤーには何も変更されません。"
 
 msgid "Nothing on the player in this view."
-msgstr ""
+msgstr "この表示ではプレーヤーに何もありません。"
 
 msgid "Nothing played yet"
 msgstr "まだ再生履歴がありません"
@@ -5874,7 +5874,7 @@ msgid "Off"
 msgstr "オフ"
 
 msgid "Offline"
-msgstr ""
+msgstr "オフライン"
 
 msgid "Offline download failed"
 msgstr "オフライン用のダウンロードに失敗しました"
@@ -6075,7 +6075,7 @@ msgid "Open the HiFi Wizard"
 msgstr "HiFiウィザードを開く"
 
 msgid "Open the Library before choosing music for a device."
-msgstr ""
+msgstr "デバイスに入れる音楽を選択する前に、ライブラリを開いてください。"
 
 msgid "Open the folder used for disposable files."
 msgstr "使い捨てファイルに使うフォルダーを開きます。"
@@ -6147,7 +6147,7 @@ msgid "Origin"
 msgstr "取り込み元"
 
 msgid "Origin: {}"
-msgstr ""
+msgstr "取り込み元: {}"
 
 msgid "Original audio"
 msgstr "元のオーディオ"
@@ -6177,10 +6177,10 @@ msgid "Other / unknown"
 msgstr "その他 / 不明"
 
 msgid "Other Chilpa"
-msgstr ""
+msgstr "他のChilpa"
 
 msgid "Other Chilpa · {}"
-msgstr ""
+msgstr "他のChilpa · {}"
 
 msgid "Other cache"
 msgstr "その他のキャッシュ"
@@ -6225,7 +6225,7 @@ msgid "PEAK"
 msgstr "ピーク"
 
 msgid "Page {} of {}"
-msgstr ""
+msgstr "{}/{}ページ"
 
 msgid "Parametric EQ"
 msgstr ""
@@ -6363,7 +6363,7 @@ msgid "Picks each next song close to the last one: a shared genre, a near year, 
 msgstr "次の曲を直前の曲に近いものから選びます。共通のジャンル、近い年、似たテンポとラウドネスで、同じアーティストが2回続くことはありません。ライブラリを初めて読み込んだ後から有効になります。アルバムやプレイリストを再生した場合は元の順序のままです。"
 
 msgid "Pictures"
-msgstr ""
+msgstr "画像"
 
 msgid "Pin the DAC + rates (WirePlumber)"
 msgstr "DACとレートを固定（WirePlumber）"
@@ -6492,7 +6492,7 @@ msgid "Player bar position"
 msgstr "プレーヤーバーの位置"
 
 msgid "Player over USB"
-msgstr ""
+msgstr "USB接続のプレーヤー"
 
 msgid "Playing"
 msgstr "再生中"
@@ -6579,7 +6579,7 @@ msgid "Plugins"
 msgstr "プラグイン"
 
 msgid "Podcasts"
-msgstr ""
+msgstr "ポッドキャスト"
 
 msgid "Points show individual filter gains. Drag to adjust frequency and gain; scroll over a point to adjust Q. Locked filters stay fixed."
 msgstr ""
@@ -6621,7 +6621,7 @@ msgid "Preparing Mood analysis"
 msgstr "ムード解析を準備しています"
 
 msgid "Preparing album covers"
-msgstr ""
+msgstr "アルバムのカバーを準備中"
 
 msgid "Preparing analysis…"
 msgstr "解析を準備しています…"
@@ -6726,7 +6726,7 @@ msgid "Profile name"
 msgstr "プロファイル名"
 
 msgid "Profile removed. Some local sync history could not be cleared."
-msgstr ""
+msgstr "プロファイルを削除しました。ローカルの同期履歴の一部を消去できませんでした。"
 
 msgid "Pronunciation"
 msgstr "発音"
@@ -6843,7 +6843,7 @@ msgid "Quick Connect is turned off on that server"
 msgstr "そのサーバーではQuick Connectがオフになっています"
 
 msgid "Quick review by size"
-msgstr ""
+msgstr "サイズによるクイック確認"
 
 msgid "Quick view"
 msgstr "クイックビュー"
@@ -6945,13 +6945,13 @@ msgid "Read the current size of the cache folders in the background."
 msgstr "キャッシュフォルダーの現在のサイズをバックグラウンドで読み取ります。"
 
 msgid "Read the player again"
-msgstr ""
+msgstr "プレーヤーを再読み込み"
 
 msgid "Read “{}” as words instead"
 msgstr "「{}」を語として扱う"
 
 msgid "Reading Library selection…"
-msgstr ""
+msgstr "ライブラリの選択を読み取り中…"
 
 msgid "Reading file sizes"
 msgstr "ファイルサイズを読み取り中"
@@ -6978,13 +6978,13 @@ msgid "Reading the media server's description and its folders…"
 msgstr "メディアサーバーの説明とフォルダを読み込んでいます…"
 
 msgid "Reading the player was cancelled."
-msgstr ""
+msgstr "プレーヤーの読み取りをキャンセルしました。"
 
 msgid "Reading the player's list of synced files"
-msgstr ""
+msgstr "プレーヤーの同期済みファイル一覧を読み取り中"
 
 msgid "Reading the player…"
-msgstr ""
+msgstr "プレーヤーを読み取り中…"
 
 msgid "Reading the selected tracks timed out. Please try again."
 msgstr "選択したトラックの読み取りがタイムアウトしました。もう一度お試しください。"
@@ -7005,7 +7005,7 @@ msgid "Ready to add it"
 msgstr "追加の準備ができました"
 
 msgid "Ready to sync"
-msgstr ""
+msgstr "同期の準備完了"
 
 msgid "Rebuild bands"
 msgstr ""
@@ -7065,7 +7065,7 @@ msgid "Recommended songs"
 msgstr "おすすめの曲"
 
 msgid "Recording"
-msgstr ""
+msgstr "録音"
 
 msgid "Recording engineer"
 msgstr "録音エンジニア"
@@ -7086,7 +7086,7 @@ msgid "Records with that composer"
 msgstr "その作曲者のアルバム"
 
 msgid "Recover interrupted sync"
-msgstr ""
+msgstr "中断された同期を復旧"
 
 msgid "Refine"
 msgstr "絞り込み"
@@ -7098,7 +7098,7 @@ msgid "Refresh"
 msgstr "更新"
 
 msgid "Refresh connected players"
-msgstr ""
+msgstr "接続中のプレーヤーを更新"
 
 msgid "Refresh mix"
 msgstr "ミックスを更新"
@@ -7149,7 +7149,7 @@ msgid "Releasing the player…"
 msgstr "プレーヤーを解放しています…"
 
 msgid "Reload"
-msgstr ""
+msgstr "再読み込み"
 
 msgid "Remember"
 msgstr "前回のまま"
@@ -7170,7 +7170,7 @@ msgid "Remote image limit"
 msgstr "リモート画像の上限"
 
 msgid "Removals need your approval"
-msgstr ""
+msgstr "削除には承認が必要です"
 
 msgid "Remove"
 msgstr "削除"
@@ -7197,7 +7197,7 @@ msgid "Remove filter"
 msgstr "フィルターを削除"
 
 msgid "Remove from device"
-msgstr ""
+msgstr "デバイスから削除"
 
 msgid "Remove from disc plan"
 msgstr ""
@@ -7273,13 +7273,13 @@ msgid "Remove…"
 msgstr "削除…"
 
 msgid "Removing a profile forgets it on this computer. The music and the mark on the storage stay."
-msgstr ""
+msgstr "プロファイルを削除すると、このコンピューターからは保存情報が消えます。音楽とストレージ上の目印は残ります。"
 
 msgid "Removing offline copy"
 msgstr "オフラインのコピーを削除中"
 
 msgid "Removing saved profile…"
-msgstr ""
+msgstr "保存済みプロファイルを削除中…"
 
 msgid "Removing {}"
 msgstr "{}を削除しています"
@@ -7465,7 +7465,7 @@ msgid "Review & Apply"
 msgstr "確認して適用"
 
 msgid "Review again"
-msgstr ""
+msgstr "もう一度確認"
 
 msgid "Review and copy logs…"
 msgstr "ログを確認してコピー…"
@@ -7474,10 +7474,10 @@ msgid "Review and export…"
 msgstr "確認してエクスポート…"
 
 msgid "Review changes"
-msgstr ""
+msgstr "変更を確認"
 
 msgid "Review changes to check what this storage needs."
-msgstr ""
+msgstr "変更を確認して、このストレージに必要な内容を調べます。"
 
 msgid "Review diagnostics"
 msgstr "診断情報を確認"
@@ -7492,7 +7492,7 @@ msgid "Review the current proposal before applying it."
 msgstr ""
 
 msgid "Review the device changes before syncing."
-msgstr ""
+msgstr "同期する前にデバイスの変更を確認してください。"
 
 msgid "Review the matches"
 msgstr "一致を確認"
@@ -7504,7 +7504,7 @@ msgid "Review the requested permissions before installing."
 msgstr "インストールする前に、要求された権限を確認してください。"
 
 msgid "Reviewing changes…"
-msgstr ""
+msgstr "変更を確認中…"
 
 msgid "Rhapsody"
 msgstr "狂詩曲"
@@ -7615,7 +7615,7 @@ msgid "Save copy"
 msgstr ""
 
 msgid "Save profile"
-msgstr ""
+msgstr "プロファイルを保存"
 
 msgid "Save query"
 msgstr "クエリを保存"
@@ -7639,13 +7639,13 @@ msgid "Saved"
 msgstr "保存済み"
 
 msgid "Saved as {}"
-msgstr ""
+msgstr "{}として保存済み"
 
 msgid "Saved as “{}”"
 msgstr "「{}」として保存しました"
 
 msgid "Saved device selection"
-msgstr ""
+msgstr "保存済みのデバイス選択"
 
 msgid "Saved for the displayed inspection. Refresh after changing equipment or configuration."
 msgstr "表示中の確認結果に対応する記録です。機器や設定を変更したら情報を再取得してください。"
@@ -7678,10 +7678,10 @@ msgid "Saving a copy of the library first…"
 msgstr "まずライブラリのコピーを保存しています…"
 
 msgid "Saving selection…"
-msgstr ""
+msgstr "選択を保存中…"
 
 msgid "Saving the device picture…"
-msgstr ""
+msgstr "デバイスの画像を保存中…"
 
 msgid "Saving..."
 msgstr "保存中..."
@@ -7783,7 +7783,7 @@ msgid "Search stations by name"
 msgstr "名前でステーションを検索"
 
 msgid "Search the player…"
-msgstr ""
+msgstr "プレーヤー内を検索…"
 
 msgid "Search these episodes"
 msgstr "これらのエピソードを検索"
@@ -7846,7 +7846,7 @@ msgid "See all"
 msgstr "すべて表示"
 
 msgid "See what is on the player"
-msgstr ""
+msgstr "プレーヤーの内容を見る"
 
 msgid "See which local tracks have analysis results and which are pending."
 msgstr "どのローカルトラックに解析結果があり、どれが未処理かを確認できます。"
@@ -8072,10 +8072,10 @@ msgid "Show artwork"
 msgstr "アートワークを表示"
 
 msgid "Show as a grid"
-msgstr ""
+msgstr "グリッドで表示"
 
 msgid "Show as a list"
-msgstr ""
+msgstr "リストで表示"
 
 msgid "Show audio path"
 msgstr "オーディオ経路を表示"
@@ -8108,7 +8108,7 @@ msgid "Show lyrics from files, cache and online services. Turn off to stop all l
 msgstr "ファイル、キャッシュ、オンラインから歌詞を表示します。オフにすると、すべての歌詞の検索と翻訳を止め、現在の歌詞を消去します。"
 
 msgid "Show offline profiles"
-msgstr ""
+msgstr "オフラインのプロファイルを表示"
 
 msgid "Show older versions"
 msgstr "以前のバージョンを表示"
@@ -8316,7 +8316,7 @@ msgid "Some ratings or favorites could not reach their source. Chilpa will try a
 msgstr "一部の評価やお気に入りをソースに送れませんでした。Chilpaが再試行します。"
 
 msgid "Some selected Library tracks are missing. I kept the device unchanged."
-msgstr ""
+msgstr "選択したライブラリのトラックの一部が見つかりません。デバイスは変更していません。"
 
 msgid "Some selected files have no mapping in this candidate. Adjust the selection before applying it."
 msgstr ""
@@ -8571,19 +8571,19 @@ msgid "Surface"
 msgstr "サーフェス"
 
 msgid "Switch to {}"
-msgstr ""
+msgstr "{}に切り替え"
 
 msgid "Symphony"
 msgstr "交響曲"
 
 msgid "Sync"
-msgstr ""
+msgstr "同期"
 
 msgid "Sync cancelled"
-msgstr ""
+msgstr "同期をキャンセルしました"
 
 msgid "Sync complete"
-msgstr ""
+msgstr "同期が完了しました"
 
 msgid "Sync favorites"
 msgstr "お気に入りを同期"
@@ -8592,7 +8592,7 @@ msgid "Sync favorites with sources"
 msgstr "お気に入りをソースと同期"
 
 msgid "Sync needs attention"
-msgstr ""
+msgstr "同期に確認が必要です"
 
 msgid "Sync now"
 msgstr "今すぐ同期"
@@ -8601,19 +8601,19 @@ msgid "Sync ratings"
 msgstr "評価を同期"
 
 msgid "Sync to device…"
-msgstr ""
+msgstr "デバイスに同期…"
 
 msgid "Sync to the player"
-msgstr ""
+msgstr "プレーヤーに同期"
 
 msgid "Synced from this computer"
-msgstr ""
+msgstr "このコンピューターから同期済み"
 
 msgid "Syncing"
 msgstr "同期中"
 
 msgid "Syncing music…"
-msgstr ""
+msgstr "音楽を同期中…"
 
 msgid "Syncing: {} track read"
 msgid_plural "Syncing: {} tracks read"
@@ -8688,7 +8688,7 @@ msgid "Tells the server what plays and where. This server counts a play as soon 
 msgstr "再生中の曲と再生位置をサーバーに伝えます。このサーバーは再生開始を受け取った時点で再生回数に数え、Scrobble 先のサービスにも送ります。"
 
 msgid "Temporary episode storage is unavailable."
-msgstr ""
+msgstr "エピソード用の一時ストレージが利用できません。"
 
 msgid "Test"
 msgstr "テスト"
@@ -8754,7 +8754,7 @@ msgid "The PulseAudio protocol mixes every program together and resamples the re
 msgstr "PulseAudioプロトコルはすべてのプログラムの音をミックスし、結果を1つのレートにリサンプリングするため、トラックがファイルのままデバイスに届くことはありません。ここで変更できる設定はありません。どこでも動作する方式です。サンプルをそのまま届けるには、カード自体かPipeWireを選んでください。"
 
 msgid "The USB connection changed. Refresh the device list."
-msgstr ""
+msgstr "USB接続が変更されました。デバイス一覧を更新してください。"
 
 msgid "The account did not connect. You can close this tab."
 msgstr "アカウントに接続できませんでした。このタブは閉じて構いません。"
@@ -8823,25 +8823,25 @@ msgid "The device list is full. Forget a device to add another."
 msgstr "デバイス一覧がいっぱいです。追加するにはデバイスを削除してください。"
 
 msgid "The device playlist picker can show at most 2,048 playlists."
-msgstr ""
+msgstr "デバイスのプレイリスト選択に表示できるのは最大2,048件です。"
 
 msgid "The device profile catalog is damaged. I kept its original data."
-msgstr ""
+msgstr "デバイスプロファイルのカタログが破損しています。元のデータは保持しました。"
 
 msgid "The device profile changed. Review it again."
-msgstr ""
+msgstr "デバイスプロファイルが変更されました。もう一度確認してください。"
 
 msgid "The device profile revision is invalid."
-msgstr ""
+msgstr "デバイスプロファイルのリビジョンが無効です。"
 
 msgid "The device query cannot be read."
-msgstr ""
+msgstr "デバイスのクエリを読み取れません。"
 
 msgid "The device review needs attention before continuing."
-msgstr ""
+msgstr "デバイスの確認で対応が必要な点があります。続行する前に対処してください。"
 
 msgid "The device task stopped. Its progress is saved for recovery."
-msgstr ""
+msgstr "デバイスのタスクが停止しました。進行状況は復旧用に保存されています。"
 
 msgid "The disc proposal was cancelled."
 msgstr ""
@@ -8964,7 +8964,7 @@ msgid "The library could not be changed. Try again; the detail below says what h
 msgstr "ライブラリを変更できませんでした。もう一度お試しください。下の詳細に何が起きたかが書かれています。"
 
 msgid "The library could not be opened."
-msgstr ""
+msgstr "ライブラリを開けませんでした。"
 
 msgid "The library could not be read."
 msgstr "ライブラリを読み取れませんでした。"
@@ -9114,13 +9114,13 @@ msgid "The people behind the music in your library."
 msgstr ""
 
 msgid "The player holds more files than Chilpa lists at once."
-msgstr ""
+msgstr "プレーヤーにあるファイルが、Chilpaが一度に表示できる数を超えています。"
 
 msgid "The player is busy. Close the other file transfer application and try again."
-msgstr ""
+msgstr "プレーヤーがビジー状態です。他のファイル転送アプリを閉じてから、もう一度お試しください。"
 
 msgid "The player is not responding. Reconnect it and try again."
-msgstr ""
+msgstr "プレーヤーが応答しません。再接続してから、もう一度お試しください。"
 
 msgid "The player is still held by another program. Close it and refresh."
 msgstr "プレーヤーはまだ別のプログラムに占有されています。そのプログラムを閉じてから一覧を更新してください。"
@@ -9265,10 +9265,10 @@ msgid "The saved sign-in could not be opened."
 msgstr "保存されたログイン情報を開けませんでした。"
 
 msgid "The saved storage folder is unavailable. Reconnect its original memory."
-msgstr ""
+msgstr "保存したストレージのフォルダーが利用できません。元のメモリーを再接続してください。"
 
 msgid "The saved storage is not connected."
-msgstr ""
+msgstr "保存したストレージが接続されていません。"
 
 msgid "The scan could not start: {}"
 msgstr "スキャンを開始できませんでした: {}"
@@ -9413,7 +9413,7 @@ msgid "There is not enough free space on the disk for this file."
 msgstr "このファイルを保存できる空き容量がディスクにありません。"
 
 msgid "There is not enough space for this selection and its temporary files."
-msgstr ""
+msgstr "この選択内容と一時ファイルに必要な空き容量がありません。"
 
 msgid "These answered a search of this network. Choose yours, or type its address."
 msgstr "このネットワークの検索に応答したサーバーです。自分のサーバーを選ぶか、アドレスを入力してください。"
@@ -9437,10 +9437,10 @@ msgid "Third-party plugins"
 msgstr "サードパーティ製プラグイン"
 
 msgid "This Chilpa"
-msgstr ""
+msgstr "このChilpa"
 
 msgid "This Library selection is no longer available."
-msgstr ""
+msgstr "このライブラリの選択は利用できなくなりました。"
 
 msgid "This address belongs to a different server."
 msgstr "このアドレスは別のサーバーのものです。"
@@ -9482,7 +9482,7 @@ msgid "This computer"
 msgstr "このコンピューター"
 
 msgid "This computer's device sync identity is damaged. I kept its original data."
-msgstr ""
+msgstr "このコンピューターのデバイス同期IDが破損しています。元のデータは保持しました。"
 
 msgid "This deletion request is no longer active."
 msgstr ""
@@ -9506,7 +9506,7 @@ msgid "This entry is no longer at hand. Open it again from its source."
 msgstr "この項目はもう利用できません。ソースからもう一度開いてください。"
 
 msgid "This episode does not have a supported public audio file."
-msgstr ""
+msgstr "このエピソードには、対応している公開音声ファイルがありません。"
 
 msgid "This episode material could not be loaded."
 msgstr "このエピソードの資料を読み込めませんでした。"
@@ -9677,7 +9677,7 @@ msgid "This preset uses precise filters; each band shows its level. To move the 
 msgstr "このプリセットは精密フィルターを使っています。各バンドにそのレベルを表示しています。バンドを動かすには、別にグラフィックEQを作成してください。以前のEQに戻すこともできます。"
 
 msgid "This proposal summary exceeds the metadata page limit. Choose fewer groups or fields."
-msgstr ""
+msgstr "この提案の概要がメタデータのページ上限を超えています。グループまたはフィールドを減らしてください。"
 
 msgid "This purchase is unavailable for download."
 msgstr "この購入はダウンロードできません。"
@@ -9707,7 +9707,7 @@ msgid "This selection has no tracks."
 msgstr "この選択には曲がありません。"
 
 msgid "This selection includes music without an available local file. I kept the device unchanged."
-msgstr ""
+msgstr "この選択には、利用できるローカルファイルがない音楽が含まれています。デバイスは変更していません。"
 
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr "このサーバーはデバイスごとに音楽を変換します。提供されている中から希望の品質を選んでください。ビットレートが高いほど音質が良くなります。これらの値と上限はサーバー自身のものです。"
@@ -9731,16 +9731,16 @@ msgid "This source's folders are read-only. Choose a local folder to organize it
 msgstr "このソースのフォルダーは読み取り専用です。Chilpaでプレイリストを整理するには、ローカルフォルダーを選んでください。"
 
 msgid "This storage belongs to another saved profile."
-msgstr ""
+msgstr "このストレージは別の保存済みプロファイルに属しています。"
 
 msgid "This storage does not match the saved profile. Choose its original memory or create a new profile."
-msgstr ""
+msgstr "このストレージは保存済みプロファイルと一致しません。元のメモリーを選択するか、新しいプロファイルを作成してください。"
 
 msgid "This storage is read-only."
-msgstr ""
+msgstr "このストレージは読み取り専用です。"
 
 msgid "This sync"
-msgstr ""
+msgstr "今回の同期"
 
 msgid "This takes a few seconds."
 msgstr "数秒かかります。"
@@ -9842,7 +9842,7 @@ msgid "Tone poem"
 msgstr "交響詩"
 
 msgid "Too many device storage locations were reported."
-msgstr ""
+msgstr "報告されたデバイスのストレージ場所が多すぎます。"
 
 msgid "Too many outputs have remembered stereo conversion. Forget one in Audio settings."
 msgstr ""
@@ -10019,7 +10019,7 @@ msgid "UP NEXT"
 msgstr "次に再生"
 
 msgid "USB host sync is available in the desktop application."
-msgstr ""
+msgstr "USBホストの同期はデスクトップアプリで利用できます。"
 
 msgid "Unassigned"
 msgstr "未割り当て"
@@ -10262,7 +10262,7 @@ msgid "Use the default"
 msgstr "既定値を使用"
 
 msgid "Use the generic drawing"
-msgstr ""
+msgstr "汎用のイラストを使う"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "共通のオフライン用フォルダーを使うか、別の保存先を選択してください。"
@@ -10277,7 +10277,7 @@ msgid "Use this output"
 msgstr "この出力を使用"
 
 msgid "Use this storage"
-msgstr ""
+msgstr "このストレージを使う"
 
 msgid "User"
 msgstr "ユーザー"
@@ -10295,10 +10295,10 @@ msgid "Variations"
 msgstr "変奏曲"
 
 msgid "Verify files after transfer"
-msgstr ""
+msgstr "転送後にファイルを検証"
 
 msgid "Verifying copied files…"
-msgstr ""
+msgstr "コピーしたファイルを検証中…"
 
 msgid "Verifying downloaded audio…"
 msgstr "ダウンロードした音声を検証中…"
@@ -10647,10 +10647,10 @@ msgid "You are responsible for your own backups. This is a helper, not a system 
 msgstr "バックアップはご自身の責任で行ってください。これは補助ツールであり、システム復旧ツールではありません。"
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
-msgstr ""
+msgstr "この画面から移動しても、転送は自動で完了します。キャンセルしても、コピー済みのものは保持され、復旧できます。"
 
 msgid "You can save at most 64 device storage profiles."
-msgstr ""
+msgstr "保存できるデバイスのストレージプロファイルは最大64個です。"
 
 msgid "You can save up to 64 queries."
 msgstr "保存できるクエリは64件までです。"
@@ -10692,7 +10692,7 @@ msgid "Your music files on the server are not touched."
 msgstr "サーバー上の音楽ファイルには触れません。"
 
 msgid "Your music is up to date"
-msgstr ""
+msgstr "音楽は最新の状態です"
 
 msgid "Your queue is empty"
 msgstr "キューは空です"
@@ -10861,7 +10861,7 @@ msgstr "ほか {} 曲"
 
 msgid "and {} more file"
 msgid_plural "and {} more files"
-msgstr[0] ""
+msgstr[0] "ほか{}個のファイル"
 
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "別のプログラムが「{}」を占有しています。そのプログラムを閉じるか、排他モードをオフにして共有してください"
@@ -12216,7 +12216,7 @@ msgid "vs {}"
 msgstr "vs {}"
 
 msgid "waits to be removed"
-msgstr ""
+msgstr "削除待ち"
 
 msgid "what the server says now could not be written down in the library: {}; sync it to see it"
 msgstr "サーバーの現在の内容をライブラリに記録できませんでした: {}。確認するには同期してください"
@@ -12263,15 +12263,15 @@ msgstr[0] "{}アルバム"
 
 msgid "{} album gets a cover.jpg: its cover is not inside the files."
 msgid_plural "{} albums get a cover.jpg: their cover is not inside the files."
-msgstr[0] ""
+msgstr[0] "{}個のアルバムにcover.jpgを追加します。カバーがファイル内に含まれていないためです。"
 
 msgid "{} album got its cover on the player."
 msgid_plural "{} albums got their cover on the player."
-msgstr[0] ""
+msgstr[0] "{}個のアルバムのカバーをプレーヤーに追加しました。"
 
 msgid "{} album has no cover on the player"
 msgid_plural "{} albums have no cover on the player"
-msgstr[0] ""
+msgstr[0] "プレーヤーにカバーがないアルバム {}個"
 
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
@@ -12282,7 +12282,7 @@ msgid_plural "{} albumless tracks"
 msgstr[0] ""
 
 msgid "{} already manages this folder."
-msgstr ""
+msgstr "{}がすでにこのフォルダーを管理しています。"
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr "解析済み{}件、ビートなし{}件、読み取り不可{}件"
@@ -12304,7 +12304,7 @@ msgid "{} artists"
 msgstr "{}アーティスト"
 
 msgid "{} available of {}"
-msgstr ""
+msgstr "{2}のうち{1}が利用可能"
 
 msgid "{} bit at {} Hz, {}"
 msgstr "{}ビット・{} Hz、{}"
@@ -12387,7 +12387,7 @@ msgstr[0] "重複 {} 曲"
 
 msgid "{} entry"
 msgid_plural "{} entries"
-msgstr[0] ""
+msgstr[0] "{}件"
 
 msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
@@ -12395,15 +12395,15 @@ msgstr[0] "{}件のお気に入りが送信待ちです: {}"
 
 msgid "{} file already on the player"
 msgid_plural "{} files already on the player"
-msgstr[0] ""
+msgstr[0] "すでにプレーヤーにあるファイル {}個"
 
 msgid "{} file checked"
 msgid_plural "{} files checked"
-msgstr[0] ""
+msgstr[0] "チェックしたファイル {}個"
 
 msgid "{} file chosen in Device stays: this computer still syncs it."
 msgid_plural "{} files chosen in Device stay: this computer still syncs them."
-msgstr[0] ""
+msgstr[0] "「デバイス」で選択した{}個のファイルは残ります。このコンピューターが引き続き同期するためです。"
 
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
@@ -12411,7 +12411,7 @@ msgstr[0] ""
 
 msgid "{} file is a duplicate with the same content. One of each stays."
 msgid_plural "{} files are duplicates with the same content. One of each stays."
-msgstr[0] ""
+msgstr[0] "{}個のファイルは内容が同じ重複です。それぞれ1つが残ります。"
 
 msgid "{} file read"
 msgid_plural "{} files read"
@@ -12423,7 +12423,7 @@ msgstr[0] ""
 
 msgid "{} file waits to be removed"
 msgid_plural "{} files wait to be removed"
-msgstr[0] ""
+msgstr[0] "{}個のファイルが削除待ちです"
 
 msgid "{} file whose tags disagree"
 msgid_plural "{} files whose tags disagree"
@@ -12441,10 +12441,10 @@ msgid_plural "{} folders come in:"
 msgstr[0] "{} 個のフォルダを取り込みます："
 
 msgid "{} free"
-msgstr ""
+msgstr "空き {}"
 
 msgid "{} free after sync"
-msgstr ""
+msgstr "同期後の空き {}"
 
 msgid "{} genre"
 msgid_plural "{} genres"
@@ -12601,7 +12601,7 @@ msgid "{} of {} files were changed before it failed: {}"
 msgstr "失敗するまでに{} / {}個のファイルが変更されました: {}"
 
 msgid "{} of {} files · {}"
-msgstr ""
+msgstr "{}/{}個のファイル · {}"
 
 msgid "{} of {} formats come out untouched"
 msgstr "{} / {}個のフォーマットがそのまま出力されます"
@@ -12663,7 +12663,7 @@ msgid_plural "{} recordings"
 msgstr[0] ""
 
 msgid "{} required"
-msgstr ""
+msgstr "{}が必要"
 
 msgid "{} s"
 msgstr "{} 秒"
@@ -12679,7 +12679,7 @@ msgid "{} sel"
 msgstr "{}選択"
 
 msgid "{} selected"
-msgstr ""
+msgstr "選択済み {}"
 
 msgid "{} selected file"
 msgid_plural "{} selected files"
@@ -12687,7 +12687,7 @@ msgstr[0] ""
 
 msgid "{} selection"
 msgid_plural "{} selections"
-msgstr[0] ""
+msgstr[0] "{}件の選択"
 
 msgid "{} shown"
 msgstr "{}件を表示"
@@ -12725,7 +12725,7 @@ msgid "{} to copy · {} to update · {} to remove · {} already present"
 msgstr "コピー {} · 更新 {} · 削除 {} · 配置済み {}"
 
 msgid "{} to copy · {} to update · {} to remove · {} unchanged"
-msgstr ""
+msgstr "コピー {} · 更新 {} · 削除 {} · 変更なし {}"
 
 msgid "{} to {}"
 msgstr "{}〜{}"
