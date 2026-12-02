@@ -245,7 +245,12 @@ fn recovered(store: &Store, profile: &Profile, device: &mut dyn Transport, recov
             error.recovery = true;
             return Err(error);
         }
-        chilpa_sync::recover(&mut state, device, cancel).map_err(UiError::from)?;
+        // A recovery that stops leaves the sync interrupted, so Recover stays on offer.
+        chilpa_sync::recover(&mut state, device, cancel).map_err(|error| {
+            let mut error = UiError::from(error);
+            error.recovery = state.interrupted().unwrap_or(true);
+            error
+        })?;
     }
     Ok(state)
 }
@@ -428,7 +433,8 @@ mod recovery_tests {
         drop((state, device));
         let interrupted = || State::open(&store.state_path(&profile.id).unwrap()).unwrap().interrupted().unwrap();
         let mut alone: Box<dyn Transport> = Box::new(chilpa_devices::transport::Mounted::open(&folder).unwrap());
-        assert!(recovered(&store, &profile, alone.as_mut(), true, &cancel).is_err(), "a session inside the sync folder cannot reach the removal");
+        let failed = recovered(&store, &profile, alone.as_mut(), true, &cancel).err().expect("a session inside the sync folder cannot reach the removal");
+        assert!(failed.recovery, "the sync stays interrupted, so a failed recovery still offers Recover");
         drop(alone);
         assert!(interrupted());
         let mut device = card_session(&folder, card.path()).unwrap();

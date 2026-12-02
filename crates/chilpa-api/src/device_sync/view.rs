@@ -98,6 +98,7 @@ impl Service {
     pub fn status_json(&self) -> String {
         let status = self.status();
         let mut value = serde_json::to_value(status).unwrap_or(Value::Null);
+        let recovery = status.error.as_ref().is_some_and(|error| error.recovery);
         let label = match status.phase.as_str() {
             "discovering" | "reconnecting" => i18n::mark("Looking for players…"),
             "loading" => i18n::mark("Loading device profiles…"),
@@ -115,12 +116,13 @@ impl Service {
             "transferring" => i18n::mark("Syncing music…"),
             "cancelling" => i18n::mark("Cancelling…"),
             "done" => i18n::mark("Sync complete"),
-            // A stopped job is named by what stopped: only a sync was a sync.
-            "cancelled" if status.syncing() => i18n::mark("Sync cancelled"),
+            // A stopped job is named by what stopped: only a sync was a sync, and so is the
+            // interrupted one a review found.
+            "cancelled" if status.syncing() || recovery => i18n::mark("Sync cancelled"),
             "cancelled" => i18n::mark("Operation cancelled"),
             "review" if self.change_count() == 0 => i18n::mark("Your music is up to date"),
             "review" => i18n::mark("Ready to sync"),
-            "error" if status.syncing() => i18n::mark("Sync needs attention"),
+            "error" if status.syncing() || recovery => i18n::mark("Sync needs attention"),
             "error" => i18n::mark("Operation stopped with errors"),
             _ => i18n::mark("Choose music for this storage"),
         };

@@ -1135,6 +1135,28 @@ mod tests {
         while service.idle().is_err() { std::thread::sleep(std::time::Duration::from_millis(5)); }
     }
 
+    /// A review that finds an interrupted sync stops on that sync: failed or cancelled, it reads as a
+    /// sync and keeps its recovery.
+    #[test]
+    fn a_review_stopped_by_an_interrupted_sync_reads_as_a_sync() {
+        let directory = tempfile::tempdir().unwrap();
+        let interrupted = "An interrupted sync needs recovery before reviewing new changes.";
+        for (cancelled, label) in [(false, "Sync needs attention"), (true, "Sync cancelled")] {
+            let mut service = Service::new(directory.path().join("library"), directory.path().join("profiles"));
+            let (sender, receiver) = sync_channel(1);
+            service.pending = Some(receiver);
+            (service.status.phase, service.status.busy, service.status.job) = ("preparing".into(), true, "preparing".into());
+            if cancelled { service.cancel(); }
+            let mut error = failure(interrupted, "");
+            error.recovery = true;
+            sender.send(Err(error)).unwrap();
+            service.poll();
+            let view: serde_json::Value = serde_json::from_str(&service.status_json()).unwrap();
+            assert_eq!((view["label"].as_str(), view["error"]["message"].as_str()), (Some(label), Some(interrupted)), "cancelled: {cancelled}");
+            assert_eq!(view["error"]["recovery"], true, "cancelled: {cancelled}");
+        }
+    }
+
     #[test]
     fn a_stopped_playlist_worker_cannot_restore_a_busy_session_on_close() {
         let directory = tempfile::tempdir().unwrap();
