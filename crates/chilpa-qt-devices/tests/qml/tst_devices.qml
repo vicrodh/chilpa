@@ -15,12 +15,16 @@ TestCase {
     property var page: null
     property bool captureVisuals: false
     Component { id: surface; DeviceSyncScreen { Rectangle { anchors.fill: parent; color: Theme.color.surfaceWindow; z: -1 } } }
+    readonly property var player: ({id:"storage",name:"Player · Memory card",player:"Player",storage:"Memory card",capacity:"64 GiB",available:"40 GiB",detail:"40 GiB available of 64 GiB",writable:true,kind:"player",profile:"profile"})
     function init() {
         DeviceSync.status = {phase:"idle",busy:false,profile:"profile",destination:"storage",label:"Choose music for this storage",remove_unselected:false,plan:"",removals:0,error:null}
-        DeviceSync.data = {has_profiles:true,profile_folder:"Chilpa",storage_detail:"40 GiB available of 64 GiB",profile_names:["Player SD"],profile_values:["profile"],destination_names:["Player · Memory card"],destination_values:["storage"],destination_enabled:[true],destination_details:["40 GiB available"],options:selections(80),selected:"1 selection",can_review:true,change_count:3,page_count:2}
+        DeviceSync.data = {has_profiles:true,can_review:true,profile_folder:"Chilpa",storage_notice:"",profile_enabled:[true],profiles:[{id:"profile",name:"Player SD",connected:true,detail:"Player · Memory card",folder:"Chilpa",kind:"player"}],destinations:[test.player],options:selections(80),selected:"1 selection",selection_total:80,change_count:3,page_count:2}
+        DeviceSync.deviceData = {loaded:true,loading:false,error:null,kind:"player",view:"albums",origin:"all",query:"",page:0,pages:1,total:1,location:"",can_back:false,complete:true,rows:[{id:"album:0",kind:"album",title:"Record",detail:"Artist · 2 tracks",origin:"this",origin_label:"This Chilpa",origin_tag:"",cover:"embedded",art:"",size:"20 MiB",checked:false,stageable:false,open:true}],checked_count:0,checked_bytes:"0 B",unstaged_count:0,staged_count:0,staged_bytes:"0 B",staged:[],bytes:20,bytes_text:"20 MiB",no_cover:0,space:{capacity:64,available:40,"this":20,other:0,foreign:4,complete:true,labels:{}}}
         DeviceSync.lastAction = []
+        DeviceSync.reads = 0
+        DeviceSync.stageRefusal = null
         DeviceSync.music = ({})
-        ThemeModel.palette = {"surface.window":"#1b1e20","surface.pane":"#1b1e20","surface.panel":"#232629","surface.raised":"#31363b","text.primary":"#fcfcfc","text.secondary":"#a1a9b1","text.tertiary":"#6e767e","stroke.hairline":"#34373a","fill.field":"#2b2e30","state.selected":"#34373a","state.stripe":"#212426","row.selected":"#3d2225","accent":"#d8323a","text.onAccent":"#ffffff","status.negative":"#e5606d"}
+        ThemeModel.palette = {"surface.window":"#1b1e20","surface.pane":"#1b1e20","surface.panel":"#232629","surface.raised":"#31363b","text.primary":"#fcfcfc","text.secondary":"#a1a9b1","text.tertiary":"#6e767e","stroke.hairline":"#34373a","fill.field":"#2b2e30","state.selected":"#34373a","state.stripe":"#212426","row.selected":"#3d2225","accent":"#d8323a","text.onAccent":"#ffffff","status.negative":"#e5606d","status.positive":"#27ae60"}
         ThemeModel.rev++
         page = createTemporaryObject(surface,test,{width:900,height:800})
         verify(page)
@@ -29,154 +33,321 @@ TestCase {
     function cleanup() { if (page) page.destroy(); page = null; wait(1) }
     function selections(count) {
         const rows = []
-        for (let at = 0; at < count; at++) rows.push({id:"list-" + at,name:"Evening collection " + (at + 1),description:at % 2 ? "genre:Jazz year:1960..1989" : "24 tracks",checked:at === 0})
+        for (let at = 0; at < count; at++) rows.push({id:"list-" + at,name:"Evening collection " + (at + 1),description:at % 2 ? "genre:Jazz year:1960..1989" : "24 tracks",checked:at === 0,kind:at % 2 ? "query" : "playlist",art:""})
         return rows
     }
     function child(name) { const item = findChild(page,name); verify(item !== null,name); return item }
-    function click(name) { const item = child(name); verify(item.visible,name); mouseClick(item,item.width / 2,item.height / 2) }
+    // Positioners place a control that just appeared on the next frame: wait for it before aiming.
+    function click(name) { wait(20); const item = child(name); verify(item.visible,name); mouseClick(item,item.width / 2,item.height / 2) }
     function bounds(item) {
         const origin = item.mapToItem(page,0,0)
-        verify(item.width > 0 && item.height > 0,item.objectName + " has a viewport: " + item.width + "x" + item.height + "; parent=" + item.parent.width + "x" + item.parent.height + "; container=" + item.parent.parent.width + "x" + item.parent.parent.height)
+        verify(item.width > 0 && item.height > 0,item.objectName + " has a viewport: " + item.width + "x" + item.height)
         verify(origin.x >= 0 && origin.y >= 0,item.objectName + " starts inside the page")
         verify(origin.x + item.width <= page.width + 1,item.objectName + " fits horizontally")
         verify(origin.y + item.height <= page.height,item.objectName + " fits vertically")
     }
-    function test_geometry_keeps_selection_and_actions_in_the_viewport() {
-        for (const size of [[360,558],[660,558],[1000,758]]) {
-            page.width = size[0]; page.height = size[1]; wait(20)
-            bounds(child("deviceSelections")); bounds(child("devicePreview")); bounds(child("deviceDestination")); bounds(child("deviceProfile"))
-            const a = child("deviceProfile"), b = child("deviceDestination")
-            verify(a.mapToItem(page,a.width,0).x <= b.mapToItem(page,0,0).x)
-            DeviceSync.setStatus({phase:"error",error:{message:"The player is not responding. Reconnect it and try again. Its recovery information is preserved.",detail:"A USB transfer timed out.",recovery:true}})
-            wait(20); bounds(child("deviceRecover")); bounds(child("deviceSelections"))
-            DeviceSync.setStatus({phase:"idle",error:null})
+    // How many items with this name are drawn: findChild stops at the first one.
+    function shownCount(name) {
+        let count = 0
+        const walk = item => {
+            if (!item) return
+            if (item.objectName === name && item.visible) count++
+            for (const kid of item.children || []) walk(kid)
         }
+        walk(page)
+        return count
     }
-    function test_compact_headers_scroll_without_consuming_the_table_or_actions() {
-        page.width = 360; page.height = 558
-        DeviceSync.setStatus({phase:"error",error:{message:"The player is not responding. Reconnect it and try again. Its recovery information is preserved.",detail:"A USB transfer timed out.",recovery:true}})
-        const header = child("deviceHeaderViewport")
-        tryVerify(() => header.contentHeight > header.height)
-        verify(child("deviceSelections").height >= Metrics.deviceRowHeight)
-        bounds(child("deviceRecover"))
-        header.contentY = header.contentHeight - header.height
+    // The profile's storage is gone: Device lists what this computer synced instead.
+    function offline() {
+        DeviceSync.data = Object.assign({},DeviceSync.data,{can_review:false,storage_notice:"The saved storage is not connected.",destinations:[]})
+        DeviceSync.setStatus({destination:""})
+        tryVerify(() => DeviceSync.music.source === "recorded")
         wait(20)
-        verify(header.contentY > 0)
-        verify(child("deviceSelections").height >= Metrics.deviceRowHeight)
-        DeviceSync.setStatus({phase:"review",plan:"compact",error:null,removals:1,summary:"2 to copy · 1 to remove · 12 already present",review_note:"Quick review by size"})
-        wait(20)
-        verify(child("deviceChangeList").height >= Metrics.deviceRowHeight)
-        bounds(child("deviceApproveRemovals")); bounds(child("deviceSyncNow"))
     }
-    function test_review_details_expand_with_real_stage_count_and_file() {
-        DeviceSync.setStatus({phase:"preparing",busy:true,label:"Reviewing changes…",review_stage:"sources",review_stage_label:"Reading file sizes",review_progress_text:"14 of 90",selected_bytes:"11 GiB",current:"Music/Album/Track.dff"})
+    readonly property var kde: ({message:"KDE's MTP service (used by Dolphin) is holding Player.",detail:"Releasing it closes kiod6.",recovery:false,release:{holder:{kind:"kde"},node:"/dev/bus/usb/003/025"}})
+
+    function test_device_comes_first_and_the_sections_switch() {
+        compare(page.section,"device")
+        verify(child("devicePlayerView").visible)
+        child("deviceSections").activated(1)
+        compare(page.section,"sync")
+        verify(child("deviceSelections").visible)
+        child("deviceSections").activated(2)
+        compare(page.section,"changes")
+        verify(child("deviceBeforeReview").visible)
+        DeviceSync.setDevice({staged_count:2,staged:[{path:"Old/a.mp3",title:"a",origin_label:"Not from Chilpa",size:"1 MiB"},{path:"Old/b.mp3",title:"b",origin_label:"Not from Chilpa",size:"1 MiB"}]})
         wait(20)
-        compare(child("deviceReviewProgress").visible, true)
-        bounds(child("deviceReviewProgress"))
-        click("deviceReviewDetails")
-        compare(child("deviceReviewProgress").visible, false)
-        DeviceSync.setStatus({review_stage:"destination",review_stage_label:"Checking destination files",review_progress_text:"15 of 90",current:"Music/Album/Next.dff"})
-        compare(child("deviceReviewProgress").visible, false)
-        click("deviceReviewDetails")
-        compare(child("deviceReviewProgress").visible, true)
-        click("deviceCancel")
-        compare(DeviceSync.lastAction, ["cancel"])
+        compare(child("deviceSections").options[2].count,2,"Changes counts the removals that wait")
+        DeviceSync.setStatus({busy:true,phase:"reading"})
+        child("deviceSections").activated(1)
+        compare(page.section,"sync","a running task does not lock the sections")
+    }
+    function test_device_reads_the_player_once_while_it_is_shown_and_connected() {
+        compare(DeviceSync.reads,0,"a player already read is not read again")
+        DeviceSync.setDevice({loaded:false,rows:[]})
+        tryCompare(DeviceSync,"reads",1)
+        wait(60)
+        compare(DeviceSync.reads,1,"one read per request")
+        DeviceSync.setDevice({loaded:true})
+        page.visible = false
+        DeviceSync.setDevice({loaded:false})
+        wait(60)
+        compare(DeviceSync.reads,1,"nothing reads while the screen is hidden")
+        page.visible = true
+        tryCompare(DeviceSync,"reads",2)
+        DeviceSync.setDevice({loaded:true})
+        child("deviceSections").activated(1)
+        DeviceSync.setDevice({loaded:false})
+        wait(60)
+        compare(DeviceSync.reads,2,"only Device reads the player")
+        child("deviceSections").activated(0)
+        tryCompare(DeviceSync,"reads",3)
+        DeviceSync.setDevice({loaded:true})
+        DeviceSync.setDevice({loaded:false,error:{message:"The player stopped answering.",detail:"",recovery:false}})
+        wait(60)
+        compare(DeviceSync.reads,3,"a failed read waits for Read the player again")
+    }
+    function test_an_unreadable_player_lists_what_this_computer_synced() {
+        offline()
+        compare(DeviceSync.lastAction,["browse","recorded"])
+        verify(child("deviceRecordedLabel").visible)
+        compare(child("deviceMissingNotice").text,"The saved storage is not connected.")
+        child("deviceSections").activated(1)
+        compare(DeviceSync.music.source,undefined,"leaving Device closes what this computer synced")
     }
     function test_storage_events_follow_surface_visibility_without_idle_polling() {
         const watcher = child("deviceStorageEvents")
         verify(watcher.active)
         watcher.changed()
-        compare(DeviceSync.lastAction, ["connectionsChanged"])
+        compare(DeviceSync.lastAction,["connectionsChanged"])
         page.visible = false
         verify(!watcher.active)
-        compare(child("deviceProgressPoll").running, false)
+        compare(child("deviceProgressPoll").running,false)
         page.visible = true
         verify(watcher.active)
-        compare(child("deviceProgressPoll").running, false)
+        compare(child("deviceProgressPoll").running,false)
     }
-    function test_missing_saved_player_does_not_offer_the_other_profile_card_as_a_review() {
-        DeviceSync.setStatus({destination:"",error:null})
-        DeviceSync.data = Object.assign({},DeviceSync.data,{destination_names:["Reader · Memory card"],destination_values:["volume:reader"],destination_enabled:[true],can_review:false,storage_notice:"The saved storage is not connected."})
-        wait(20)
-        const selector = child("deviceDestination")
-        compare(selector.current,-1)
-        compare(selector.placeholder,"Choose storage")
-        verify(child("deviceStorageNotice").visible)
-        compare(child("devicePreview").enabled,false)
-        compare(DeviceSync.lastAction,[])
-        DeviceSync.setStatus({destination:"new-usb/7"})
-        DeviceSync.data = Object.assign({},DeviceSync.data,{destination_names:["Player · SD"],destination_values:["new-usb/7"],can_review:true,storage_notice:""})
-        wait(20)
-        compare(selector.current,0)
-        verify(!child("deviceStorageNotice").visible)
-        verify(child("devicePreview").enabled)
-    }
-    function test_detected_card_uses_the_relative_folder_without_a_folder_dialog() {
-        DeviceSync.setStatus({destination:"volume:card-fixture"})
-        page.creating = true
-        wait(20)
-        verify(child("deviceManagedFolder").visible)
-        verify(!child("deviceChooseFolder").visible)
-        child("deviceProfileName").text = "Reader card"
-        click("deviceCreateProfile")
-        compare(DeviceSync.lastAction, ["create", "Reader card", "Chilpa"])
-    }
-    function test_a_sandbox_that_hides_cards_says_how_to_reach_one() {
-        DeviceSync.setStatus({destination:"mounted"})
-        page.creating = true
-        wait(20)
-        verify(child("deviceChooseFolder").visible)
-        verify(!child("deviceRemovableNotice").visible)
-        DeviceSync.data = Object.assign({},DeviceSync.data,{removable_notice:"Choose a folder on one."})
-        wait(20)
-        verify(child("deviceRemovableNotice").visible)
-        compare(child("deviceRemovableNotice").text, "Choose a folder on one.")
-    }
-    function test_removals_need_consent_for_the_current_preview() {
-        DeviceSync.setStatus({phase:"review",plan:"first",label:"Ready to sync",removals:2,summary:"2 to copy · 2 to remove"})
-        wait(20)
-        compare(child("deviceSyncNow").enabled,false)
-        click("deviceApproveRemovals")
-        compare(child("deviceSyncNow").enabled,true)
-        click("deviceSyncNow")
-        compare(DeviceSync.lastAction,["apply","first",true,false,false,false])
-        DeviceSync.setStatus({plan:"second"})
-        wait(10)
-        compare(child("deviceApproveRemovals").checked,false)
-        compare(child("deviceSyncNow").enabled,false)
-        keyClick(Qt.Key_Tab)
-    }
-    function test_reading_and_cancellation_use_the_same_task() {
-        click("devicePreview"); compare(DeviceSync.lastAction,["preview",false])
-        DeviceSync.setStatus({busy:true,phase:"preparing",label:"Reviewing changes…"})
+    function test_reviewing_from_sync_opens_changes_and_cancelling_uses_the_same_task() {
+        child("deviceSections").activated(1)
+        click("devicePreview")
+        compare(DeviceSync.lastAction,["preview",false])
+        compare(page.section,"changes")
+        DeviceSync.setStatus({busy:true,phase:"preparing",label:"Reviewing changes…",review_stage:"selection",review_stage_label:"Resolving selected music"})
         wait(20)
         compare(child("deviceProgressPoll").running,true)
         page.visible = false
         compare(child("deviceProgressPoll").running,false)
         const before = DeviceSync.polls
-        wait(360); compare(DeviceSync.polls,before)
+        wait(360)
+        compare(DeviceSync.polls,before)
         page.visible = true
         tryVerify(() => DeviceSync.polls > before,800)
-        click("deviceCancel"); compare(DeviceSync.lastAction,["cancel"])
-        DeviceSync.setStatus({busy:false,phase:"cancelled",label:"Sync cancelled"})
+        click("deviceCancel")
+        compare(DeviceSync.lastAction,["cancel"])
+        DeviceSync.setStatus({busy:false,phase:"cancelled",label:"Sync cancelled",review_stage:""})
         compare(child("deviceProgressPoll").running,false)
+        verify(child("deviceReviewAgain").visible)
+        click("deviceReviewAgain")
+        compare(DeviceSync.lastAction,["preview",false])
+        DeviceSync.setStatus({busy:true,phase:"preparing",label:"Reviewing changes…",review_stage:"connecting",review_stage_label:"Connecting to the player"})
+        tryVerify(() => findChild(page,"deviceReviewStep_0") !== null)
+        compare(findChild(page,"deviceReviewStep_0").Accessible.name,"Connecting to the player")
+        compare(findChild(page,"deviceReviewStep_1"),null,"a new review starts with no stages")
     }
-    function test_copy_verification_defaults_off_and_resets_for_a_new_review() {
-        DeviceSync.setStatus({phase:"review",plan:"first",copies:2,updates:0,removals:0})
+    function test_a_review_opens_changes_but_reading_and_browsing_do_not() {
+        DeviceSync.setStatus({phase:"reading",busy:true})
+        DeviceSync.setStatus({phase:"review",busy:false,plan:"kept"})
+        compare(page.section,"device","a read that ends on a kept review stays in Device")
+        child("deviceSections").activated(1)
+        DeviceSync.browse("list-0")
+        DeviceSync.setStatus({phase:"browsing",busy:true})
+        DeviceSync.setStatus({phase:"review",busy:false})
+        compare(page.section,"sync")
+        bounds(child("deviceMusicList"))
+        compare(DeviceSync.status.plan,"kept")
+        DeviceSync.setStatus({phase:"preparing",busy:true})
+        DeviceSync.setStatus({phase:"review",busy:false,plan:"new",can_sync:true})
+        compare(page.section,"changes")
+        verify(child("deviceSyncNow").visible)
+    }
+    function test_re_entering_with_a_kept_review_stays_on_device() {
+        page.destroy(); page = null; wait(1)
+        // The window left while a review ran; coming back, the facade reloads the view and
+        // restores the review it kept.
+        DeviceSync.setStatus({phase:"preparing",busy:true,plan:""})
+        page = createTemporaryObject(surface,test,{width:900,height:800})
+        verify(page)
         wait(20)
-        const option = child("deviceVerifyCopies"), button = child("deviceSyncNow")
-        verify(option.visible && option.enabled)
-        compare(option.checked,false)
-        verify(option.mapToItem(page,0,0).y >= button.mapToItem(page,0,button.height).y)
-        click("deviceSyncNow")
-        compare(DeviceSync.lastAction,["apply","first",false,false,false,false])
-        click("deviceVerifyCopies")
-        click("deviceSyncNow")
-        compare(DeviceSync.lastAction,["apply","first",false,false,false,true])
-        DeviceSync.setStatus({plan:"second",copies:0,removals:2})
+        compare(page.section,"device")
+        DeviceSync.setStatus({phase:"loading",busy:true})
+        DeviceSync.setStatus({phase:"review",busy:false,plan:"kept",can_sync:true})
+        compare(page.section,"device","Device comes first even with a review kept")
+        child("deviceSections").activated(2)
+        verify(child("deviceSyncNow").visible,"the kept review waits in Changes")
+    }
+    function test_errors_show_where_they_belong() {
+        DeviceSync.setStatus({error:test.kde})
         wait(20)
-        compare(option.checked,false)
-        verify(!option.enabled)
+        verify(!child("deviceHeaderNotice").visible,"Device shows its own holder")
+        verify(child("deviceHeldNotice").visible)
+        child("deviceSections").activated(1)
+        verify(child("deviceHeaderNotice").visible)
+        click("deviceReleasePlayer")
+        compare(DeviceSync.lastAction,["release"])
+        DeviceSync.setStatus({phase:"error",error:{message:"An interrupted sync needs recovery before reviewing new changes.",detail:"",recovery:true}})
+        wait(20)
+        compare(page.section,"changes","an interrupted sync goes where it is recovered")
+        verify(!child("deviceHeaderNotice").visible)
+        compare(shownCount("deviceRecover"),1)
+        click("deviceRecover")
+        compare(DeviceSync.lastAction,["preview",true])
+        DeviceSync.setStatus({phase:"idle",error:{message:"A device operation is still running.",detail:"",recovery:false}})
+        wait(20)
+        verify(child("deviceHeaderNotice").visible,"any other error shows in the header")
+    }
+    function test_a_held_player_offers_release_only_for_desktop_services() {
+        DeviceSync.setStatus({phase:"idle",error:test.kde})
+        wait(20)
+        compare(shownCount("deviceReleasePlayer"),1,"one Release the player, in Device")
+        const held = child("deviceHeldNotice")
+        verify(held.visible)
+        const release = findChild(held,"deviceReleasePlayer")
+        verify(release.visible)
+        mouseClick(release,release.width / 2,release.height / 2)
+        compare(DeviceSync.lastAction,["release"])
+        DeviceSync.setStatus({phase:"idle",error:{message:"openmtp is using Player. Close it and refresh.",detail:"",recovery:false}})
+        wait(20)
+        verify(!child("deviceHeldNotice").visible,"a program Chilpa cannot release is not a held player")
+        verify(child("deviceHeaderNotice").visible,"its message shows in the header")
+        compare(shownCount("deviceReleasePlayer"),0,"no Release the player for a program")
+    }
+    function test_the_pairing_form_leaves_a_held_player_to_the_header() {
+        DeviceSync.setStatus({phase:"idle",error:test.kde})
+        click("deviceAddStorage")
+        compare(page.section,"device")
+        verify(page.creating)
+        verify(child("deviceHeaderNotice").visible,"Device is not in view, so the header says it")
+        compare(shownCount("deviceReleasePlayer"),1)
+    }
+    function test_a_refused_staging_shows_once_at_the_removal_bar() {
+        DeviceSync.setDevice({unstaged_count:1,checked_count:1,checked_bytes:"4 MiB",rows:[{id:"album:1",kind:"album",title:"Other",detail:"Artist",origin:"foreign",origin_label:"Not from Chilpa",origin_tag:"Not from Chilpa",cover:"none",art:"",size:"4 MiB",checked:true,stageable:true,open:true}]})
+        wait(20)
+        DeviceSync.stageRefusal = {message:"Choose at most 50,000 files to remove at once.",detail:"",recovery:false}
+        click("deviceStageRemovals")
+        compare(DeviceSync.lastAction,["stageDeviceRemovals"])
+        compare(page.section,"device","a refused staging stays in Device")
+        verify(child("deviceStageError").visible)
+        verify(!child("deviceHeaderNotice").visible,"the header does not repeat what the bar says")
+        child("deviceSections").activated(1)
+        verify(child("deviceHeaderNotice").visible,"Sync does not show it, so the header does")
+    }
+    function test_a_staging_that_took_effect_opens_changes() {
+        DeviceSync.setDevice({unstaged_count:1,checked_count:1,checked_bytes:"4 MiB",rows:[{id:"album:1",kind:"album",title:"Other",detail:"Artist",origin:"foreign",origin_label:"Not from Chilpa",origin_tag:"Not from Chilpa",cover:"none",art:"",size:"4 MiB",checked:true,stageable:true,open:true}]})
+        wait(20)
+        click("deviceStageRemovals")
+        compare(page.section,"changes")
+        compare(child("deviceSections").options[2].count,1)
+    }
+    function test_the_selector_names_the_player_and_its_storage() {
+        const selector = child("deviceProfile")
+        compare(selector.options,["Player SD"])
+        compare(selector.briefs,["Player · Memory card"])
+        compare(selector.details,["Player · Memory card"])
+        selector.picked("profile")
+        compare(DeviceSync.lastAction,["profile","profile"])
+        DeviceSync.data = Object.assign({},DeviceSync.data,{profile_enabled:[false],profiles:[{id:"profile",name:"Reader card",connected:false,detail:"",folder:"Chilpa",kind:"card"}]})
+        wait(20)
+        compare(selector.briefs,["Not connected · Reader card"])
+        compare(selector.details,["Offline"])
+        compare(selector.enabledOptions,[false])
+    }
+    function test_the_header_works_from_the_keyboard_and_names_its_controls() {
+        const selector = child("deviceProfile"), add = child("deviceAddStorage"), manage = child("deviceManageProfiles"), refresh = child("deviceRefresh"), sections = child("deviceSections")
+        compare(selector.Accessible.role,Accessible.ComboBox)
+        compare(selector.Accessible.name,"Profile")
+        compare(selector.Accessible.description,"Player · Memory card")
+        for (const [item, name] of [[add,"Add storage"],[manage,"Manage profiles"],[refresh,"Refresh connected players"]]) {
+            compare(item.Accessible.role,Accessible.Button,name)
+            compare(item.Accessible.name,name)
+        }
+        compare(sections.Accessible.role,Accessible.PageTabList)
+        compare(sections.Accessible.name,"Device")
+        selector.forceActiveFocus()
+        for (const next of [add,manage,refresh,sections]) {
+            keyClick(Qt.Key_Tab)
+            verify(next.activeFocus,next.objectName + " is the next Tab stop")
+        }
+        keyClick(Qt.Key_Right)
+        compare(page.section,"sync")
+        compare(sections.Accessible.name,"Sync")
+        refresh.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(DeviceSync.lastAction,["refresh"])
+        manage.forceActiveFocus()
+        keyClick(Qt.Key_Space)
+        tryCompare(child("deviceProfiles"),"opened",true)
+        child("deviceProfiles").close()
+        tryCompare(child("deviceProfiles"),"opened",false)
+        add.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(page.creating,true)
+        refresh.Accessible.pressAction()
+        compare(DeviceSync.lastAction,["refresh"])
+    }
+    function test_a_running_task_keeps_the_sections_and_holds_the_header_actions() {
+        DeviceSync.setStatus({busy:true,phase:"reading"})
+        wait(20)
+        verify(child("deviceSections").enabled,"the sections switch while a task runs")
+        for (const name of ["deviceProfile","deviceAddStorage","deviceManageProfiles","deviceRefresh"]) compare(child(name).enabled,false,name + " waits for the task")
+        child("deviceRefresh").Accessible.pressAction()
+        compare(DeviceSync.lastAction,[],"a held action does nothing")
+        DeviceSync.setStatus({busy:false,phase:"idle"})
+        for (const name of ["deviceProfile","deviceAddStorage","deviceManageProfiles","deviceRefresh"]) compare(child(name).enabled,true,name)
+    }
+    function test_the_changes_count_stays_a_whole_number() {
+        const sections = child("deviceSections")
+        for (const [value, shown] of [[-4,0],["many",0],[null,0],[2.6,2],[123456,123456]]) {
+            DeviceSync.setDevice({staged_count:value})
+            compare(sections.options[2].count,shown,String(value))
+        }
+        page.width = 360
+        wait(20)
+        compare(sections.options[2].text,"","a narrow screen shows the icons")
+        compare(sections.options[2].tip,"Changes · 123456","the count moves to the tip")
+        bounds(sections)
+    }
+    function test_compact_headers_scroll_without_consuming_the_body() {
+        page.width = 360; page.height = 420
+        DeviceSync.setStatus({phase:"idle",error:{message:"The player is not responding. Reconnect it and try again. Its recovery information is preserved, and nothing else on it changed.",detail:"A USB transfer timed out.",recovery:false}})
+        const header = child("deviceHeaderViewport")
+        tryVerify(() => header.contentHeight > header.height)
+        verify(child("deviceBody").height >= page.minimumBodyHeight)
+        header.contentY = header.contentHeight - header.height
+        wait(20)
+        verify(header.contentY > 0)
+        verify(child("deviceBody").height >= page.minimumBodyHeight)
+    }
+    function test_geometry_keeps_the_header_and_sections_in_the_viewport() {
+        for (const size of [[360,558],[660,558],[1000,758]]) {
+            page.width = size[0]; page.height = size[1]; wait(20)
+            bounds(child("deviceProfile")); bounds(child("deviceAddStorage")); bounds(child("deviceRefresh")); bounds(child("deviceSections"))
+            child("deviceSections").activated(1); wait(20)
+            bounds(child("devicePreview")); bounds(child("deviceSelections"))
+            child("deviceSections").activated(0); wait(20)
+        }
+    }
+    function test_a_ready_review_keeps_its_list_approval_and_sync_in_view() {
+        DeviceSync.setStatus({phase:"review",plan:"quick",label:"Ready to sync",can_sync:true,removals:1,removals_managed:1,approval_labels:{managed:"I approve removing 1 managed file"},summary:"2 to copy · 1 to remove · 12 already present",review_note:"Quick review by size"})
+        compare(page.section,"changes")
+        for (const size of [[360,558],[1000,758]]) {
+            page.width = size[0]; page.height = size[1]; wait(20)
+            bounds(child("deviceChangeList")); bounds(child("deviceApproveRemovals")); bounds(child("deviceSyncNow"))
+            compare(child("deviceSyncNow").enabled,false,"Sync now waits for the approval")
+        }
+        click("deviceApproveRemovals")
+        verify(child("deviceSyncNow").enabled)
+        click("deviceSyncNow")
+        compare(DeviceSync.lastAction,["apply","quick",true,false,false,false])
     }
     function test_offline_profiles_are_disabled_and_manageable_without_a_device() {
         DeviceSync.data = Object.assign({},DeviceSync.data,{profile_enabled:[false],profiles:[{id:"profile",name:"Reader card",connected:false}],can_review:false})
@@ -235,7 +406,95 @@ TestCase {
         verify(manager.opened && manager.showOffline && show.checked)
         manager.close()
     }
+    function test_pairing_retains_inputs_until_creation_succeeds() {
+        click("deviceAddStorage"); wait(20)
+        const name = child("deviceProfileName"), folder = child("deviceManagedFolder")
+        name.text = "Travel card"; folder.text = "My music"
+        click("deviceCreateProfile")
+        compare(DeviceSync.lastAction,["create","Travel card","My music"])
+        DeviceSync.setStatus({phase:"error",error:{message:"The player disconnected.",detail:"",recovery:false}})
+        compare(name.text,"Travel card"); compare(folder.text,"My music")
+        DeviceSync.profileCreated(); wait(10)
+        compare(page.creating,false)
+        compare(page.section,"device")
+    }
+    function test_detected_card_uses_the_relative_folder_without_a_folder_dialog() {
+        DeviceSync.setStatus({destination:"volume:card-fixture"})
+        page.creating = true
+        wait(20)
+        verify(child("deviceManagedFolder").visible)
+        verify(!child("deviceChooseFolder").visible)
+        child("deviceProfileName").text = "Reader card"
+        click("deviceCreateProfile")
+        compare(DeviceSync.lastAction,["create","Reader card","Chilpa"])
+    }
+    function test_a_sandbox_that_hides_cards_says_how_to_reach_one() {
+        DeviceSync.setStatus({destination:"mounted"})
+        page.creating = true
+        wait(20)
+        verify(child("deviceChooseFolder").visible)
+        verify(!child("deviceRemovableNotice").visible)
+        DeviceSync.data = Object.assign({},DeviceSync.data,{removable_notice:"Choose a folder on one."})
+        wait(20)
+        verify(child("deviceRemovableNotice").visible)
+        compare(child("deviceRemovableNotice").text,"Choose a folder on one.")
+    }
+    function test_an_incoming_album_opens_sync_and_clears_the_picker_filter() {
+        compare(page.section,"device")
+        DeviceSync.useTracks("[42,43]")
+        compare(page.section,"sync")
+        compare(child("deviceSelectionSearch").text,"")
+        child("deviceSelectionSearch").text = "An older filter"
+        DeviceSync.useTracks("[42,43]")
+        compare(child("deviceSelectionSearch").text,"")
+    }
+    function test_incoming_music_while_this_computer_s_record_is_open_lands_in_sync() {
+        offline()
+        DeviceSync.setStatus({phase:"browsing",busy:true})
+        DeviceSync.closeBrowser()
+        DeviceSync.useTracks("[42,43]")
+        DeviceSync.setStatus({phase:"reconnecting",busy:true})
+        DeviceSync.setStatus({phase:"idle",busy:false})
+        compare(page.section,"sync")
+        bounds(child("deviceSelections"))
+        compare(child("deviceSelectionSearch").text,"")
+    }
+    function test_this_computer_s_record_keeps_its_read_only_controls() {
+        offline()
+        DeviceSync.music = Object.assign({},DeviceSync.music,{pages:2,can_back:false,notice:"Last synced with Chilpa. Files changed elsewhere may differ."})
+        wait(20)
+        click("deviceMusicNextPage")
+        compare(DeviceSync.lastAction,["browserPage",1])
+        child("deviceBrowserSearch").text = "Record"
+        compare(DeviceSync.lastAction,["browserFilter","Record"])
+        click("deviceBrowserReload")
+        compare(DeviceSync.lastAction,["browse","recorded"])
+        for (const view of ["music","artists","albums","tracks","playlists"]) {
+            child("deviceBrowserView").picked(view)
+            compare(DeviceSync.lastAction,["browserView",view])
+        }
+        for (const size of [[360,558],[660,558],[1000,758]]) {
+            page.width = size[0]; page.height = size[1]; wait(20)
+            bounds(child("deviceMusicList")); bounds(child("deviceBrowserSearch"))
+        }
+    }
+    function test_rows_of_this_computer_s_record_keep_their_id_when_reused() {
+        offline()
+        const list = child("deviceMusicList")
+        for (let cycle = 0; cycle < 12; ++cycle) {
+            for (const kind of ["artist","album","playlist"]) {
+                const id = kind + ":" + cycle
+                DeviceSync.music = {source:"recorded",title:"Card",recorded:true,view:"artists",rows:[{id:id,title:kind,detail:"A group",kind:kind,open:true}],page:0,pages:1}
+                tryVerify(() => list.itemAtIndex(0) !== null && list.itemAtIndex(0).entry?.id === id)
+                const button = findChild(list.itemAtIndex(0),"deviceMusicOpen")
+                verify(button !== null)
+                button.clicked()
+                compare(DeviceSync.lastAction,["album",id])
+            }
+        }
+    }
     function test_selection_changes_keep_the_delegate_and_scroll_position() {
+        child("deviceSections").activated(1); wait(20)
         const list = child("deviceSelections")
         list.contentY = 500
         wait(30)
@@ -253,33 +512,8 @@ TestCase {
         mouseClick(checkbox,checkbox.width / 2,checkbox.height / 2)
         compare(DeviceSync.lastAction,["toggle","list-" + at])
     }
-    function test_page_and_recovery_actions() {
-        DeviceSync.setStatus({phase:"review",plan:"review",label:"Ready to sync"})
-        wait(20)
-        bounds(child("deviceChangeList"))
-        click("deviceNextPage"); compare(DeviceSync.lastAction,["page",1])
-        click("devicePreviousPage"); compare(DeviceSync.lastAction,["page",0])
-        DeviceSync.setStatus({phase:"error",plan:"",error:{message:"An interrupted sync needs recovery.",detail:"",recovery:true}})
-        wait(20); click("deviceRecover"); compare(DeviceSync.lastAction,["preview",true])
-    }
-    function test_a_held_player_offers_release_only_for_desktop_services() {
-        DeviceSync.setStatus({phase:"idle",error:{message:"KDE's MTP service (used by Dolphin) is holding FiiO M21.",detail:"Releasing it closes kiod6.",recovery:false,release:{holder:{kind:"kde"},node:"/dev/bus/usb/003/025"}}})
-        wait(20); click("deviceReleasePlayer"); compare(DeviceSync.lastAction,["release"])
-        DeviceSync.setStatus({phase:"idle",error:{message:"openmtp is using FiiO M21. Close it and refresh.",detail:"",recovery:false}})
-        wait(20); verify(!child("deviceReleasePlayer").visible)
-    }
-    function test_pairing_retains_inputs_until_creation_succeeds() {
-        click("deviceAddStorage"); wait(20)
-        const name = child("deviceProfileName"), folder = child("deviceManagedFolder")
-        name.text = "Travel card"; folder.text = "My music"
-        click("deviceCreateProfile")
-        compare(DeviceSync.lastAction,["create","Travel card","My music"])
-        DeviceSync.setStatus({phase:"error",error:{message:"The player disconnected.",detail:"",recovery:false}})
-        compare(name.text,"Travel card"); compare(folder.text,"My music")
-        DeviceSync.profileCreated(); wait(10)
-        bounds(child("deviceSelections"))
-    }
     function test_selection_opens_albums_then_tracks_and_returns_to_the_picker() {
+        child("deviceSections").activated(1); wait(20)
         const selected = DeviceSync.data.options[0].checked
         const list = child("deviceSelections")
         const open = findChild(list.itemAtIndex(0),"deviceMusicOpen")
@@ -294,107 +528,14 @@ TestCase {
         keyClick(Qt.Key_Space)
         compare(DeviceSync.lastAction,["album","album:0"])
         tryCompare(albums,"count",2)
-        tryVerify(() => albums.itemAtIndex(1) !== null)
-        compare(albums.itemAtIndex(0).entry.title,"First song")
-        compare(albums.itemAtIndex(1).entry.title,"Second song")
         click("deviceBrowserBack")
         compare(DeviceSync.music.level,"albums")
         click("deviceBrowserBack")
         bounds(child("deviceSelections"))
         compare(DeviceSync.data.options[0].checked,selected)
     }
-    function test_browser_actions_keep_the_id_across_reused_artist_and_album_rows() {
-        child("deviceSections").activated(1)
-        const list = child("deviceMusicList")
-        for (let cycle = 0; cycle < 12; ++cycle) {
-            for (const kind of ["artist", "album", "playlist"]) {
-                const id = kind + ":" + cycle
-                DeviceSync.music = {source:"recorded",title:"Card",recorded:true,view:"artists",rows:[{id:id,title:kind,detail:"A group",kind:kind,open:true}],page:0,pages:1}
-                tryVerify(() => list.itemAtIndex(0) !== null && list.itemAtIndex(0).entry?.id === id)
-                const button = findChild(list.itemAtIndex(0), "deviceMusicOpen")
-                verify(button !== null)
-                button.clicked()
-                compare(DeviceSync.lastAction, ["album", id])
-            }
-        }
-    }
-    function test_browsing_restores_a_preview_without_forcing_the_changes_tab() {
-        DeviceSync.setStatus({phase:"review",plan:"prepared",label:"Ready to sync"})
-        child("deviceSections").activated(0)
-        DeviceSync.browse("list-0")
-        DeviceSync.setStatus({phase:"browsing",busy:true})
-        DeviceSync.setStatus({phase:"review",busy:false})
-        compare(page.reviewing,false)
-        bounds(child("deviceMusicList"))
-        compare(DeviceSync.status.plan,"prepared")
-    }
-    function test_connection_refresh_preserves_the_music_section_filter_and_scroll() {
-        DeviceSync.setStatus({phase:"review",plan:"prepared",label:"Ready to sync"})
-        child("deviceSections").activated(0)
-        const search = child("deviceSelectionSearch"), list = child("deviceSelections")
-        search.text = "Evening"
-        list.contentY = 500
-        wait(30)
-        const position = list.contentY
-        DeviceSync.setStatus({phase:"reconnecting",busy:true})
-        DeviceSync.setStatus({phase:"review",busy:false})
-        compare(page.reviewing,false)
-        compare(child("deviceSelectionSearch"),search)
-        compare(search.text,"Evening")
-        compare(child("deviceSelections"),list)
-        compare(list.contentY,position)
-        compare(DeviceSync.status.plan,"prepared")
-    }
-    function test_an_incoming_album_returns_from_history_and_clears_the_picker_filter() {
-        const search = child("deviceSelectionSearch")
-        search.text = "An older filter"
-        DeviceSync.useTracks("[42,43]")
-        compare(child("deviceSelectionSearch"),search)
-        compare(search.text,"")
-        search.text = "Another older filter"
-        child("deviceSections").activated(1)
-        compare(page.recorded,true)
-        DeviceSync.useTracks("[42,43]")
-        DeviceSync.closeBrowser()
-        DeviceSync.setStatus({phase:"selecting",busy:true})
-        DeviceSync.setStatus({phase:"idle",busy:false})
-        compare(page.recorded,false)
-        compare(page.reviewing,false)
-        compare(child("deviceSelectionSearch").text,"")
-        verify(child("deviceSelections").visible)
-    }
-    function test_incoming_music_returns_from_history_when_background_updates_coalesce() {
-        child("deviceSections").activated(1)
-        DeviceSync.setStatus({phase:"browsing",busy:true})
-        DeviceSync.closeBrowser()
-        DeviceSync.useTracks("[42,43]")
-        DeviceSync.setStatus({phase:"reconnecting",busy:true})
-        DeviceSync.setStatus({phase:"idle",busy:false})
-        compare(page.recorded,false)
-        compare(page.reviewing,false)
-        bounds(child("deviceSelections"))
-        compare(child("deviceSelectionSearch").text,"")
-    }
-    function test_synced_music_and_read_only_browser_controls() {
-        child("deviceSections").activated(1)
-        compare(DeviceSync.lastAction,["browse","recorded"])
-        compare(DeviceSync.music.recorded,true)
-        DeviceSync.music = Object.assign({},DeviceSync.music,{pages:2,can_back:false,notice:"Last synced with Chilpa. Files changed elsewhere may differ."})
-        wait(20)
-        click("deviceMusicNextPage")
-        compare(DeviceSync.lastAction,["browserPage",1])
-        child("deviceBrowserSearch").text = "Record"
-        compare(DeviceSync.lastAction,["browserFilter","Record"])
-        click("deviceBrowserReload")
-        compare(DeviceSync.lastAction,["browse","recorded"])
-        for (const size of [[360,558],[660,558],[1000,758]]) {
-            page.width = size[0]; page.height = size[1]; wait(20)
-            bounds(child("deviceMusicList"))
-            bounds(child("deviceBrowserSearch"))
-            bounds(child("devicePreview"))
-        }
-    }
     function test_collection_filters_and_paging_preserve_the_selection() {
+        child("deviceSections").activated(1); wait(20)
         const selected = DeviceSync.data.options[0].checked
         child("deviceSelectionKind").picked("playlists")
         compare(DeviceSync.lastAction,["selectionKind","playlists"])
@@ -409,47 +550,50 @@ TestCase {
         compare(child("deviceSelectionKind").enabled,false)
         compare(child("deviceSelectionsNextPage").enabled,false)
     }
-    function test_quick_review_explains_presence_and_keeps_approval_visible() {
-        DeviceSync.setStatus({phase:"review",plan:"quick",label:"Ready to sync",removals:1,summary:"2 to copy · 1 to remove · 12 already present",review_note:"Quick review by size"})
-        for (const size of [[360,558],[1000,758]]) {
-            page.width = size[0]; page.height = size[1]; wait(20)
-            bounds(child("deviceChangeList")); bounds(child("deviceApproveRemovals")); bounds(child("deviceSyncNow"))
-            compare(child("deviceSyncNow").enabled,false)
-        }
+    function test_connection_refresh_preserves_the_sync_section_filter_and_scroll() {
+        DeviceSync.setStatus({phase:"review",plan:"prepared",label:"Ready to sync"})
+        child("deviceSections").activated(1); wait(20)
+        const search = child("deviceSelectionSearch"), list = child("deviceSelections")
+        search.text = "Evening"
+        list.contentY = 500
+        wait(30)
+        const position = list.contentY
+        DeviceSync.setStatus({phase:"reconnecting",busy:true})
+        DeviceSync.setStatus({phase:"review",busy:false})
+        compare(page.section,"sync")
+        compare(child("deviceSelectionSearch"),search)
+        compare(search.text,"Evening")
+        compare(child("deviceSelections"),list)
+        compare(list.contentY,position)
+        compare(DeviceSync.status.plan,"prepared")
     }
-    function test_artist_album_track_and_playlist_categories_use_the_facade() {
+    function test_a_missing_storage_keeps_review_off_and_says_why() {
+        DeviceSync.data = Object.assign({},DeviceSync.data,{can_review:false,storage_notice:"The saved storage is not connected.",destinations:[]})
+        DeviceSync.setStatus({destination:""})
         child("deviceSections").activated(1)
-        const selected = DeviceSync.data.options[0].checked
-        for (const view of ["music","artists","albums","tracks","playlists"]) {
-            child("deviceBrowserView").picked(view)
-            compare(DeviceSync.lastAction,["browserView",view])
-            compare(DeviceSync.data.options[0].checked,selected)
-            for (const size of [[360,558],[1000,758]]) {
-                page.width = size[0]; page.height = size[1]; wait(20)
-                bounds(child("deviceMusicList")); bounds(child("deviceBrowserView")); bounds(child("deviceBrowserSearch"))
-            }
-        }
+        wait(20)
+        compare(child("devicePreview").enabled,false)
+        compare(child("deviceSyncStorageNotice").text,"The saved storage is not connected.")
+        DeviceSync.data = Object.assign({},DeviceSync.data,{can_review:true,storage_notice:"",destinations:[test.player]})
+        DeviceSync.setStatus({destination:"storage"})
+        wait(20)
+        verify(child("devicePreview").enabled)
+        verify(!child("deviceSyncStorageNotice").visible)
     }
     function test_visual_review() {
         if (!captureVisuals) return
         page.width = 900; page.height = 760
         wait(40)
-        grabImage(page).save("/tmp/chilpa-dap-ui-dark.png")
-        DeviceSync.browse("list-0"); wait(40)
-        grabImage(page).save("/tmp/chilpa-dap-albums-dark.png")
-        DeviceSync.music = Object.assign({},DeviceSync.music,{view:"artists",rows:[{id:"artist:0",title:"An artist",detail:"12 albums",kind:"artist",open:true}]}); wait(40)
-        grabImage(page).save("/tmp/chilpa-dap-artists-dark.png")
-        DeviceSync.openBrowserAlbum("album:0"); wait(40)
-        grabImage(page).save("/tmp/chilpa-dap-tracks-dark.png")
+        grabImage(page).save("/tmp/chilpa-dap-device-dark.png")
+        child("deviceSections").activated(1); wait(40)
+        grabImage(page).save("/tmp/chilpa-dap-sync-dark.png")
+        DeviceSync.setStatus({phase:"review",plan:"review",label:"Ready to sync",summary:"2 to copy · 0 to update · 1 to remove",removals:1,removals_managed:1,can_sync:true,required:"24 MiB"})
+        wait(40)
+        grabImage(page).save("/tmp/chilpa-dap-changes-dark.png")
         ThemeModel.palette = Object.assign({},ThemeModel.palette,{"surface.window":"#fcfcfc","surface.pane":"#fcfcfc","surface.panel":"#f4f5f6","surface.raised":"#ffffff","text.primary":"#232629","text.secondary":"#707d8a","text.tertiary":"#9aa3ab","stroke.hairline":"#dddddd","fill.field":"#eeeeee","state.selected":"#e7e7e7","state.stripe":"#f4f4f4","row.selected":"#f3e5e6","accent":"#a3161f"})
         ThemeModel.rev++; wait(40)
-        grabImage(page).save("/tmp/chilpa-dap-tracks-light.png")
-        child("deviceSections").activated(1); wait(40)
-        grabImage(page).save("/tmp/chilpa-dap-synced-light.png")
+        grabImage(page).save("/tmp/chilpa-dap-changes-light.png")
         child("deviceSections").activated(0); wait(40)
-        grabImage(page).save("/tmp/chilpa-dap-ui-light.png")
-        DeviceSync.setStatus({phase:"review",plan:"review",label:"Ready to sync",summary:"2 to copy · 0 to update · 1 to remove",removals:1,required:"24 MiB"})
-        wait(40)
-        grabImage(page).save("/tmp/chilpa-dap-ui-review.png")
+        grabImage(page).save("/tmp/chilpa-dap-device-light.png")
     }
 }

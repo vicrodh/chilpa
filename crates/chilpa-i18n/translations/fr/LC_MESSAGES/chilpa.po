@@ -1700,6 +1700,9 @@ msgstr ""
 msgid "Choose a preset."
 msgstr "Choisissez un préréglage."
 
+msgid "Choose a profile"
+msgstr ""
+
 msgid "Choose a readable group with at most 1024 files."
 msgstr ""
 
@@ -1821,9 +1824,6 @@ msgid "Choose readable files for the disc plan."
 msgstr ""
 
 msgid "Choose readable files for this metadata lookup."
-msgstr ""
-
-msgid "Choose storage"
 msgstr ""
 
 msgid "Choose supported fields and a genre operation."
@@ -3809,9 +3809,6 @@ msgstr "Masquer de la barre latérale"
 msgid "Hide manual entry"
 msgstr "Masquer la saisie manuelle"
 
-msgid "Hide review details"
-msgstr "Masquer les détails de la vérification"
-
 msgid "Hide sidebar"
 msgstr "Masquer la barre latérale"
 
@@ -3905,11 +3902,6 @@ msgstr[1] ""
 
 msgid "I approve removing {} managed file"
 msgid_plural "I approve removing {} managed files"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "I approve removing {} managed file."
-msgid_plural "I approve removing {} managed files."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5684,6 +5676,9 @@ msgstr "Non compatible"
 msgid "Not connected"
 msgstr ""
 
+msgid "Not connected · {}"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "Pas assez d'écoutes sur cette période pour un récap."
 
@@ -6490,9 +6485,6 @@ msgstr "Écoutés 10 fois ou plus"
 
 msgid "Player"
 msgstr "Lecteur"
-
-msgid "Player and storage"
-msgstr ""
 
 msgid "Player bar"
 msgstr "Barre de lecture"
@@ -7669,9 +7661,6 @@ msgstr "Enregistrée sur le serveur ; uniquement ses propres pistes"
 msgid "Saved position"
 msgstr "Position enregistrée"
 
-msgid "Saved profile"
-msgstr ""
-
 msgid "Saved queries"
 msgstr "Requêtes enregistrées"
 
@@ -8133,9 +8122,6 @@ msgstr "Afficher la prononciation en caractères latins. L’API de paroles de C
 msgid "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
 msgstr "Afficher la prononciation en caractères latins. Si elle manque, envoyer les paroles à l’API de Chilpa pour la générer. Désactivé par défaut."
 
-msgid "Show review details"
-msgstr "Afficher les détails de la vérification"
-
 msgid "Show saved tracks in Tracks"
 msgstr "Afficher les pistes enregistrées dans Pistes"
 
@@ -8588,6 +8574,9 @@ msgstr ""
 msgid "Symphony"
 msgstr "Symphonie"
 
+msgid "Sync"
+msgstr ""
+
 msgid "Sync cancelled"
 msgstr ""
 
@@ -8614,9 +8603,6 @@ msgstr ""
 
 msgid "Synced from this computer"
 msgstr ""
-
-msgid "Synced music"
-msgstr "Musique synchronisée"
 
 msgid "Syncing"
 msgstr "Synchronisation"

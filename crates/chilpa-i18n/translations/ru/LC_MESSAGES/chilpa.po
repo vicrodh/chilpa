@@ -1702,6 +1702,9 @@ msgstr ""
 msgid "Choose a preset."
 msgstr "Выберите пресет."
 
+msgid "Choose a profile"
+msgstr ""
+
 msgid "Choose a readable group with at most 1024 files."
 msgstr ""
 
@@ -1823,9 +1826,6 @@ msgid "Choose readable files for the disc plan."
 msgstr ""
 
 msgid "Choose readable files for this metadata lookup."
-msgstr ""
-
-msgid "Choose storage"
 msgstr ""
 
 msgid "Choose supported fields and a genre operation."
@@ -3811,9 +3811,6 @@ msgstr "Скрыть с боковой панели"
 msgid "Hide manual entry"
 msgstr "Скрыть ручной ввод"
 
-msgid "Hide review details"
-msgstr "Скрыть подробности проверки"
-
 msgid "Hide sidebar"
 msgstr "Скрыть боковую панель"
 
@@ -3909,12 +3906,6 @@ msgstr[2] ""
 
 msgid "I approve removing {} managed file"
 msgid_plural "I approve removing {} managed files"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-
-msgid "I approve removing {} managed file."
-msgid_plural "I approve removing {} managed files."
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
@@ -5692,6 +5683,9 @@ msgstr "Несовместим"
 msgid "Not connected"
 msgstr ""
 
+msgid "Not connected · {}"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "За этот период прослушано слишком мало для итогов."
 
@@ -6498,9 +6492,6 @@ msgstr "Прослушанные 10 раз и больше"
 
 msgid "Player"
 msgstr "Плеер"
-
-msgid "Player and storage"
-msgstr ""
 
 msgid "Player bar"
 msgstr "Панель плеера"
@@ -7678,9 +7669,6 @@ msgstr "Сохраняется на сервере; только его собс
 msgid "Saved position"
 msgstr "Сохранённая позиция"
 
-msgid "Saved profile"
-msgstr ""
-
 msgid "Saved queries"
 msgstr "Сохранённые запросы"
 
@@ -8143,9 +8131,6 @@ msgstr "Показывать произношение латиницей. API т
 msgid "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
 msgstr "Показывать произношение латиницей. Если его нет, отправлять текст песни в API Chilpa для создания. По умолчанию отключено."
 
-msgid "Show review details"
-msgstr "Показать подробности проверки"
-
 msgid "Show saved tracks in Tracks"
 msgstr "Показывать сохранённые треки в «Треках»"
 
@@ -8599,6 +8584,9 @@ msgstr ""
 msgid "Symphony"
 msgstr "Симфония"
 
+msgid "Sync"
+msgstr ""
+
 msgid "Sync cancelled"
 msgstr ""
 
@@ -8625,9 +8613,6 @@ msgstr ""
 
 msgid "Synced from this computer"
 msgstr ""
-
-msgid "Synced music"
-msgstr "Синхронизированная музыка"
 
 msgid "Syncing"
 msgstr "Синхронизация"

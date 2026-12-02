@@ -1706,6 +1706,9 @@ msgstr ""
 msgid "Choose a preset."
 msgstr "選擇預設。"
 
+msgid "Choose a profile"
+msgstr ""
+
 msgid "Choose a readable group with at most 1024 files."
 msgstr ""
 
@@ -1828,9 +1831,6 @@ msgstr ""
 
 msgid "Choose readable files for this metadata lookup."
 msgstr ""
-
-msgid "Choose storage"
-msgstr "選擇儲存空間"
 
 msgid "Choose supported fields and a genre operation."
 msgstr ""
@@ -3815,9 +3815,6 @@ msgstr "從側邊欄隱藏"
 msgid "Hide manual entry"
 msgstr "隱藏手動輸入"
 
-msgid "Hide review details"
-msgstr "隱藏審核詳細資訊"
-
 msgid "Hide sidebar"
 msgstr "隱藏側邊欄"
 
@@ -3910,10 +3907,6 @@ msgstr[0] ""
 msgid "I approve removing {} managed file"
 msgid_plural "I approve removing {} managed files"
 msgstr[0] ""
-
-msgid "I approve removing {} managed file."
-msgid_plural "I approve removing {} managed files."
-msgstr[0] "我同意移除由 {} 管理的文件。"
 
 msgid "I could not finish this device operation. I kept its recovery information."
 msgstr "無法完成此裝置操作。已保留復原資訊。"
@@ -5684,6 +5677,9 @@ msgstr "不相容"
 msgid "Not connected"
 msgstr ""
 
+msgid "Not connected · {}"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "這段期間的播放量不足以產生回顧。"
 
@@ -6490,9 +6486,6 @@ msgstr "已播放 10 次或以上"
 
 msgid "Player"
 msgstr "播放器"
-
-msgid "Player and storage"
-msgstr "播放器與儲存空間"
 
 msgid "Player bar"
 msgstr "播放列"
@@ -7668,9 +7661,6 @@ msgstr "已儲存於伺服器；僅限其本身的曲目"
 msgid "Saved position"
 msgstr "儲存的位置"
 
-msgid "Saved profile"
-msgstr "已儲存的設定檔"
-
 msgid "Saved queries"
 msgstr "已儲存的查詢"
 
@@ -8131,9 +8121,6 @@ msgstr ""
 msgid "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
 msgstr ""
 
-msgid "Show review details"
-msgstr "顯示審核詳細資訊"
-
 msgid "Show saved tracks in Tracks"
 msgstr "在「曲目」中顯示已儲存的曲目"
 
@@ -8585,6 +8572,9 @@ msgstr ""
 msgid "Symphony"
 msgstr "交響曲"
 
+msgid "Sync"
+msgstr ""
+
 msgid "Sync cancelled"
 msgstr "同步已取消"
 
@@ -8611,9 +8601,6 @@ msgstr "同步至裝置…"
 
 msgid "Synced from this computer"
 msgstr ""
-
-msgid "Synced music"
-msgstr "已同步的音樂"
 
 msgid "Syncing"
 msgstr "同步中"

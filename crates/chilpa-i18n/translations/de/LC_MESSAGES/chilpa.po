@@ -1700,6 +1700,9 @@ msgstr ""
 msgid "Choose a preset."
 msgstr "Wähle ein Preset."
 
+msgid "Choose a profile"
+msgstr ""
+
 msgid "Choose a readable group with at most 1024 files."
 msgstr ""
 
@@ -1821,9 +1824,6 @@ msgid "Choose readable files for the disc plan."
 msgstr ""
 
 msgid "Choose readable files for this metadata lookup."
-msgstr ""
-
-msgid "Choose storage"
 msgstr ""
 
 msgid "Choose supported fields and a genre operation."
@@ -3809,9 +3809,6 @@ msgstr "In der Seitenleiste ausblenden"
 msgid "Hide manual entry"
 msgstr "Manuelle Eingabe ausblenden"
 
-msgid "Hide review details"
-msgstr "Prüfdetails ausblenden"
-
 msgid "Hide sidebar"
 msgstr "Seitenleiste ausblenden"
 
@@ -3905,11 +3902,6 @@ msgstr[1] ""
 
 msgid "I approve removing {} managed file"
 msgid_plural "I approve removing {} managed files"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "I approve removing {} managed file."
-msgid_plural "I approve removing {} managed files."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5684,6 +5676,9 @@ msgstr "Nicht kompatibel"
 msgid "Not connected"
 msgstr ""
 
+msgid "Not connected · {}"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "In diesem Zeitraum wurde nicht genug gespielt für einen Rückblick."
 
@@ -6490,9 +6485,6 @@ msgstr "10-mal oder öfter gespielt"
 
 msgid "Player"
 msgstr "Player"
-
-msgid "Player and storage"
-msgstr ""
 
 msgid "Player bar"
 msgstr "Player-Leiste"
@@ -7669,9 +7661,6 @@ msgstr "Wird auf dem Server gespeichert; nur seine eigenen Titel"
 msgid "Saved position"
 msgstr "Gespeicherte Position"
 
-msgid "Saved profile"
-msgstr ""
-
 msgid "Saved queries"
 msgstr "Gespeicherte Abfragen"
 
@@ -8133,9 +8122,6 @@ msgstr "Aussprache in lateinischer Schrift anzeigen. Fehlende Lesungen werden vo
 msgid "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
 msgstr "Aussprache in lateinischer Schrift anzeigen. Fehlt sie, werden die Liedtexte zur Erzeugung an Chilpas Liedtext-API gesendet. Standardmäßig deaktiviert."
 
-msgid "Show review details"
-msgstr "Prüfdetails anzeigen"
-
 msgid "Show saved tracks in Tracks"
 msgstr "Gespeicherte Titel unter Titel anzeigen"
 
@@ -8588,6 +8574,9 @@ msgstr ""
 msgid "Symphony"
 msgstr "Sinfonie"
 
+msgid "Sync"
+msgstr ""
+
 msgid "Sync cancelled"
 msgstr ""
 
@@ -8614,9 +8603,6 @@ msgstr ""
 
 msgid "Synced from this computer"
 msgstr ""
-
-msgid "Synced music"
-msgstr "Synchronisierte Musik"
 
 msgid "Syncing"
 msgstr "Wird synchronisiert"

@@ -1700,6 +1700,9 @@ msgstr "Elegir un preset"
 msgid "Choose a preset."
 msgstr "Elige un preset."
 
+msgid "Choose a profile"
+msgstr ""
+
 msgid "Choose a readable group with at most 1024 files."
 msgstr "Elige un álbum cuyos archivos se puedan leer, con un máximo de 1024 archivos."
 
@@ -1822,9 +1825,6 @@ msgstr "Elige archivos que se puedan leer para la propuesta de discos."
 
 msgid "Choose readable files for this metadata lookup."
 msgstr "Elige archivos que se puedan leer para esta búsqueda de metadata."
-
-msgid "Choose storage"
-msgstr "Elige un almacenamiento"
 
 msgid "Choose supported fields and a genre operation."
 msgstr "Elige campos compatibles y una operación para los géneros."
@@ -3809,9 +3809,6 @@ msgstr "Ocultar del sidebar"
 msgid "Hide manual entry"
 msgstr "Ocultar la captura manual"
 
-msgid "Hide review details"
-msgstr "Ocultar detalles de la revisión"
-
 msgid "Hide sidebar"
 msgstr "Ocultar barra lateral"
 
@@ -3907,11 +3904,6 @@ msgid "I approve removing {} managed file"
 msgid_plural "I approve removing {} managed files"
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "I approve removing {} managed file."
-msgid_plural "I approve removing {} managed files."
-msgstr[0] "Autorizo eliminar {} archivo administrado."
-msgstr[1] "Autorizo eliminar {} archivos administrados."
 
 msgid "I could not finish this device operation. I kept its recovery information."
 msgstr "No pude terminar esta operación del dispositivo. Conservé la información para recuperarla."
@@ -5684,6 +5676,9 @@ msgstr "No compatibles"
 msgid "Not connected"
 msgstr ""
 
+msgid "Not connected · {}"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "No se reprodujo lo suficiente en este periodo para un resumen."
 
@@ -6490,9 +6485,6 @@ msgstr "Escuchadas 10 veces o más"
 
 msgid "Player"
 msgstr "Reproductor"
-
-msgid "Player and storage"
-msgstr "Reproductor y memoria"
 
 msgid "Player bar"
 msgstr "Barra del reproductor"
@@ -7669,9 +7661,6 @@ msgstr "Se guarda en el servidor; solo sus propias pistas"
 msgid "Saved position"
 msgstr "Posición guardada"
 
-msgid "Saved profile"
-msgstr "Perfil guardado"
-
 msgid "Saved queries"
 msgstr "Consultas guardadas"
 
@@ -8133,9 +8122,6 @@ msgstr "Mostrar la pronunciación con letras latinas. La API de letras de Chilpa
 msgid "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
 msgstr "Mostrar la pronunciación con letras latinas. Si falta, enviar las letras a la API de letras de Chilpa para generarla. Desactivada por defecto."
 
-msgid "Show review details"
-msgstr "Mostrar detalles de la revisión"
-
 msgid "Show saved tracks in Tracks"
 msgstr "Mostrar canciones guardadas en Canciones"
 
@@ -8588,6 +8574,9 @@ msgstr ""
 msgid "Symphony"
 msgstr "Sinfonía"
 
+msgid "Sync"
+msgstr ""
+
 msgid "Sync cancelled"
 msgstr "Sincronización cancelada"
 
@@ -8614,9 +8603,6 @@ msgstr "Sincronizar con dispositivo…"
 
 msgid "Synced from this computer"
 msgstr ""
-
-msgid "Synced music"
-msgstr "Música sincronizada"
 
 msgid "Syncing"
 msgstr "Sincronizando"

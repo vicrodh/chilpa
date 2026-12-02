@@ -31,6 +31,9 @@ Item {
     // Readable, but nothing read, nothing reading and nothing failed: another job runs, or the read is about to start.
     readonly property bool unread: readable && device.loaded !== true && device.loading !== true && !device.error
     readonly property bool listing: player.active || recorded.active
+    // The status error this section shows itself, so the screen does not repeat it: a held
+    // player, or a staging the removal bar says was refused.
+    readonly property bool ownsError: held || (!!status.error && player.item !== null && player.item.stageFailed === true && player.item.unstaged > 0)
     // The height kept for what sits under the head: the player's view asks for its bar, its count,
     // two rows and its foot; the head scrolls for the rest.
     readonly property real listFloor: Math.max(DeviceLayout.galleryHeight, player.item ? player.item.minimumHeight : 0) + Metrics.gap16 // derived: the floor and the gap over it

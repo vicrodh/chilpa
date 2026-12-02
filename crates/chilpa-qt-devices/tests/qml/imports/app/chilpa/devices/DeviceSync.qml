@@ -65,7 +65,13 @@ QtObject {
     function deviceBack() { lastAction = ["deviceBack"] }
     function deviceToggle(id) { lastAction = ["deviceToggle",id] }
     function clearDeviceChecks() { lastAction = ["clearDeviceChecks"] }
-    function stageDeviceRemovals() { lastAction = ["stageDeviceRemovals"] }
+    // As the facade does, synchronously: the checked files join Changes, or the status says why not.
+    property var stageRefusal: null
+    function stageDeviceRemovals() {
+        lastAction = ["stageDeviceRemovals"]
+        if (stageRefusal) setStatus({error:stageRefusal})
+        else setDevice({staged_count:(deviceData.staged_count || 0) + (deviceData.unstaged_count || 0),unstaged_count:0})
+    }
     function unstageDeviceRemoval(path, storage) { lastAction = ["unstageDeviceRemoval",path,storage] }
     function clearStagedRemovals() { lastAction = ["clearStagedRemovals"] }
     function setDevicePicture(source) { lastAction = ["setDevicePicture",source] }

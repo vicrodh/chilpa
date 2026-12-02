@@ -1698,6 +1698,9 @@ msgstr ""
 msgid "Choose a preset."
 msgstr "プリセットを選択してください。"
 
+msgid "Choose a profile"
+msgstr ""
+
 msgid "Choose a readable group with at most 1024 files."
 msgstr ""
 
@@ -1819,9 +1822,6 @@ msgid "Choose readable files for the disc plan."
 msgstr ""
 
 msgid "Choose readable files for this metadata lookup."
-msgstr ""
-
-msgid "Choose storage"
 msgstr ""
 
 msgid "Choose supported fields and a genre operation."
@@ -3807,9 +3807,6 @@ msgstr "サイドバーから非表示"
 msgid "Hide manual entry"
 msgstr "手動入力を非表示"
 
-msgid "Hide review details"
-msgstr "確認の詳細を隠す"
-
 msgid "Hide sidebar"
 msgstr "サイドバーを非表示"
 
@@ -3901,10 +3898,6 @@ msgstr[0] ""
 
 msgid "I approve removing {} managed file"
 msgid_plural "I approve removing {} managed files"
-msgstr[0] ""
-
-msgid "I approve removing {} managed file."
-msgid_plural "I approve removing {} managed files."
 msgstr[0] ""
 
 msgid "I could not finish this device operation. I kept its recovery information."
@@ -5676,6 +5669,9 @@ msgstr "互換性なし"
 msgid "Not connected"
 msgstr ""
 
+msgid "Not connected · {}"
+msgstr ""
+
 msgid "Not enough was played in this period for a recap."
 msgstr "この期間は再生が少なく、まとめを作成できません。"
 
@@ -6482,9 +6478,6 @@ msgstr "10 回以上再生"
 
 msgid "Player"
 msgstr "プレーヤー"
-
-msgid "Player and storage"
-msgstr ""
 
 msgid "Player bar"
 msgstr "プレーヤーバー"
@@ -7660,9 +7653,6 @@ msgstr "サーバーに保存されます。そのサーバーの曲だけです
 msgid "Saved position"
 msgstr "保存した位置"
 
-msgid "Saved profile"
-msgstr ""
-
 msgid "Saved queries"
 msgstr "保存したクエリ"
 
@@ -8123,9 +8113,6 @@ msgstr "発音をラテン文字で表示します。読みがない場合は、
 msgid "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
 msgstr "発音をラテン文字で表示します。読みがない場合は歌詞をChilpaの歌詞APIに送信して生成します。初期設定では無効です。"
 
-msgid "Show review details"
-msgstr "確認の詳細を表示"
-
 msgid "Show saved tracks in Tracks"
 msgstr "保存したトラックを「トラック」に表示"
 
@@ -8577,6 +8564,9 @@ msgstr ""
 msgid "Symphony"
 msgstr "交響曲"
 
+msgid "Sync"
+msgstr ""
+
 msgid "Sync cancelled"
 msgstr ""
 
@@ -8603,9 +8593,6 @@ msgstr ""
 
 msgid "Synced from this computer"
 msgstr ""
-
-msgid "Synced music"
-msgstr "同期済みの音楽"
 
 msgid "Syncing"
 msgstr "同期中"
