@@ -38,7 +38,10 @@ Item {
     // Two rows stay in sight whatever the bar, the count and the foot take; the pane's head scrolls first.
     readonly property real minimumList: DeviceLayout.lineHeight * 2 // derived: two rows of the list
     readonly property real minimumHeight: content.y + minimumList + Metrics.gap8 + foot.height // derived: what sits over the list, its floor and the foot
-    onPlaceChanged: if (content.item) { content.item.positionViewAtBeginning(); content.item.currentIndex = 0 }
+    // Another view, filter, place, page or search starts at the top, on its first entry once the
+    // model holds the new rows: moved there earlier, the current entry would follow an old row.
+    property bool restarting: false
+    onPlaceChanged: restarting = true
     onUnstagedChanged: stageFailed = false
     onErrorChanged: if (!error) stageFailed = false
     // The facade publishes before the call returns: a staging that took effect grew the list in
@@ -111,6 +114,15 @@ Item {
         }
     }
     KeyedModel { id: items; keyField: "id"; items: view.rows }
+    Connections {
+        target: items.pending
+        function onTriggered() {
+            if (!view.restarting || !content.item) return
+            view.restarting = false
+            content.item.positionViewAtBeginning()
+            content.item.currentIndex = content.item.count > 0 ? 0 : -1
+        }
+    }
     Loader {
         id: content
         y: count.y + count.height + Metrics.gap12

@@ -373,6 +373,29 @@ TestCase {
         keyClick(Qt.Key_Tab, Qt.ShiftModifier)
         verify(back.activeFocus, "and leaves them in one more")
     }
+    function test_a_new_view_or_page_starts_on_its_first_entry_once_its_rows_arrive() {
+        const items = child("devicePlayerItems")
+        tryCompare(items, "count", 30)
+        items.forceActiveFocus()
+        keyClick(Qt.Key_End)
+        compare(items.currentIndex, 29)
+        // Rows that share no key with the old ones: the model inserts them, then drops the old.
+        const artists = rows(5).map((row, at) => Object.assign({}, row, { id: "artist:" + at, kind: "artist", title: "Artist " + at }))
+        pane.device = loaded({ view: "artists", total: 5, rows: artists })
+        tryCompare(items, "count", 5)
+        settled()
+        compare(items.currentIndex, 0, "the first card is current, not the one the old rows pushed last")
+        compare(items.currentItem.entry.id, "artist:0")
+        keyClick(Qt.Key_End)
+        compare(items.currentIndex, 4)
+        const next = rows(30).map((row, at) => Object.assign({}, row, { id: "album:p2:" + at }))
+        pane.device = loaded({ view: "artists", page: 1, rows: next })
+        tryCompare(items, "count", 30)
+        settled()
+        compare(items.currentIndex, 0, "a new page starts on its first card")
+        compare(items.currentItem.entry.id, "album:p2:0")
+        verify(items.contentY <= items.originY + 0.5, "and at the top")
+    }
     function test_busy_turns_off_what_asks_for_work() {
         pane.device = loaded({ can_back: true, location: "Artist", checked_count: 1, unstaged_count: 1 })
         pane.busy = true
