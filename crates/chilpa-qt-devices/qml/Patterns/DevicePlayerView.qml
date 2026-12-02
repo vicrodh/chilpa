@@ -16,6 +16,9 @@ Item {
     property bool busy: false
     property bool narrow: false
     property bool grid: true
+    // The status error, shown at the removal bar only when staging was refused there.
+    property var error: null
+    property bool stageFailed: false
     signal layoutAsked(bool grid)
     signal changesAsked()
     readonly property var rows: device.rows || []
@@ -32,7 +35,28 @@ Item {
         if (kind === "playlists" || kind === "playlist") return I18n.trCount("{} playlist", "{} playlists", n, I18n.rev)
         return I18n.trCount("{} entry", "{} entries", n, I18n.rev)
     }
-    onPlaceChanged: if (content.item) content.item.positionViewAtBeginning()
+    // Two rows stay in sight whatever the bar, the count and the foot take; the pane's head scrolls first.
+    readonly property real minimumList: DeviceLayout.lineHeight * 2 // derived: two rows of the list
+    readonly property real minimumHeight: content.y + minimumList + Metrics.gap8 + foot.height // derived: what sits over the list, its floor and the foot
+    onPlaceChanged: if (content.item) { content.item.positionViewAtBeginning(); content.item.currentIndex = 0 }
+    onUnstagedChanged: stageFailed = false
+    onErrorChanged: if (!error) stageFailed = false
+    // The facade publishes before the call returns: a staging that took effect grew the list in
+    // Changes. One that did not stays here, and the bar says why.
+    function stage() {
+        const before = Math.max(0, device.staged_count || 0)
+        backend.stageDeviceRemovals()
+        stageFailed = Math.max(0, device.staged_count || 0) <= before
+        if (!stageFailed) changesAsked()
+    }
+    // One Tab stop per list: the arrows move the current item, Home and End go to the ends, and
+    // the current item takes Enter and Space itself.
+    function jump(list, event) {
+        if (event.key === Qt.Key_Home) list.currentIndex = 0
+        else if (event.key === Qt.Key_End) list.currentIndex = list.count - 1
+        else return
+        event.accepted = true
+    }
 
     DeviceViewBar {
         id: bar
@@ -112,8 +136,13 @@ Item {
             objectName: "devicePlayerItems"
             Accessible.role: Accessible.List
             Accessible.name: view.noun
-            readonly property int columns: Math.max(1, Math.floor((width + Metrics.gridGap) / (DeviceLayout.tileWidth + Metrics.gridGap)))
-            cellWidth: Math.max(1, Math.floor(width / columns))
+            activeFocusOnTab: count > 0
+            keyNavigationEnabled: true
+            Keys.onPressed: (event) => view.jump(cardGrid, event)
+            onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, GridView.Contain)
+            readonly property real track: Math.max(0, width - Metrics.gap16) // derived: the scrollbar's gutter
+            readonly property int columns: Math.max(1, Math.floor((track + Metrics.gridGap) / (DeviceLayout.tileWidth + Metrics.gridGap)))
+            cellWidth: Math.max(1, Math.floor(track / columns))
             cellHeight: cellWidth - Metrics.gridGap + DeviceLayout.tileText + Metrics.gap22
             model: items
             clip: true
@@ -137,9 +166,9 @@ Item {
                 checked: entry.checked === true
                 openable: entry.open === true
                 busy: view.busy
-                onActiveFocusChanged: if (activeFocus) cardGrid.positionViewAtIndex(index, GridView.Contain)
-                onOpened: view.backend.deviceOpen(entry.id)
-                onToggled: view.backend.deviceToggle(entry.id)
+                activeFocusOnTab: false
+                onOpened: { cardGrid.currentIndex = index; view.backend.deviceOpen(entry.id) }
+                onToggled: { cardGrid.currentIndex = index; view.backend.deviceToggle(entry.id) }
             }
         }
     }
@@ -150,6 +179,10 @@ Item {
             objectName: "devicePlayerItems"
             Accessible.role: Accessible.List
             Accessible.name: view.noun
+            activeFocusOnTab: count > 0
+            keyNavigationEnabled: true
+            Keys.onPressed: (event) => view.jump(lineList, event)
+            onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, ListView.Contain)
             model: items
             clip: true
             reuseItems: true
@@ -164,9 +197,9 @@ Item {
                 rowIndex: index
                 busy: view.busy
                 narrow: view.narrow
-                onActiveFocusChanged: if (activeFocus) lineList.positionViewAtIndex(index, ListView.Contain)
-                onOpened: id => view.backend.deviceOpen(id)
-                onToggled: id => view.backend.deviceToggle(id)
+                activeFocusOnTab: false
+                onOpened: id => { lineList.currentIndex = index; view.backend.deviceOpen(id) }
+                onToggled: id => { lineList.currentIndex = index; view.backend.deviceToggle(id) }
             }
         }
     }
@@ -181,6 +214,7 @@ Item {
             height: pager.height
             DevicePager { id: pager; anchors.right: parent.right; controlPrefix: "devicePlayer"; page: view.device.page || 0; pages: view.device.pages || 1; busy: view.busy; onPageAsked: page => view.backend.devicePage(page) }
         }
+        DeviceNotice { objectName: "deviceStageError"; width: parent.width; visible: checks.visible && view.stageFailed && !!view.error; error: view.stageFailed ? view.error : null; busy: view.busy }
         Rectangle { visible: checks.visible; width: parent.width; height: Metrics.hairline; color: Theme.color.strokeHairline }
         Flow {
             id: checks
@@ -209,7 +243,7 @@ Item {
                 Accessible.role: Accessible.Button
                 Accessible.name: text
                 Accessible.onPressAction: if (enabled) clicked()
-                onClicked: { view.backend.stageDeviceRemovals(); view.changesAsked() }
+                onClicked: view.stage()
             }
             PillButton {
                 objectName: "deviceClearChecks"

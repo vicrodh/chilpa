@@ -31,13 +31,16 @@ Item {
     // Readable, but nothing read, nothing reading and nothing failed: another job runs, or the read is about to start.
     readonly property bool unread: readable && device.loaded !== true && device.loading !== true && !device.error
     readonly property bool listing: player.active || recorded.active
+    // The height kept for what sits under the head: the player's view asks for its bar, its count,
+    // two rows and its foot; the head scrolls for the rest.
+    readonly property real listFloor: Math.max(DeviceLayout.galleryHeight, player.item ? player.item.minimumHeight : 0) + Metrics.gap16 // derived: the floor and the gap over it
 
     Flickable {
         id: top
         objectName: "devicePaneHead"
         width: parent.width
         // The list under the head keeps a bounded table's height; a short window scrolls the head.
-        height: Math.min(head.implicitHeight, Math.max(0, pane.height - (pane.listing ? DeviceLayout.galleryHeight : 0)))
+        height: Math.min(head.implicitHeight, Math.max(0, pane.height - (pane.listing ? pane.listFloor : 0)))
         contentWidth: width
         contentHeight: head.implicitHeight
         clip: true
@@ -132,6 +135,7 @@ Item {
                 objectName: "devicePlayerView"
                 backend: pane.backend
                 device: pane.device
+                error: pane.status.error || null
                 busy: pane.busy
                 narrow: pane.narrow
                 grid: pane.grid

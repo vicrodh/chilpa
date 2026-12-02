@@ -16,6 +16,21 @@ TestCase {
     property var pane: null
     Component { id: spyComponent; SignalSpy {} }
     Component { id: paneComponent; DevicePane { backend: DeviceSync; width: 1100; height: 760 } }
+    // A facade that stages synchronously, as the bridge publishes: it grows the list in Changes,
+    // or refuses with the error the bridge would put in the status.
+    Component {
+        id: stagingComponent
+        QtObject {
+            property var pane: null
+            property bool refuse: false
+            property int asked: 0
+            function stageDeviceRemovals() {
+                asked++
+                if (refuse) pane.status = Object.assign({}, pane.status, { error: { message: "Choose at most 50,000 files to remove at once.", detail: "", recovery: false } })
+                else pane.device = Object.assign({}, pane.device, { staged_count: (pane.device.staged_count || 0) + (pane.device.unstaged_count || 0), unstaged_count: 0 })
+            }
+        }
+    }
     readonly property var space: ({ capacity: 1000, available: 400, "this": 300, other: 200, foreign: 100, complete: true, available_text: "400 B", this_text: "300 B", other_text: "200 B", foreign_text: "100 B", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
     readonly property var catalog: ({ can_review: true, profile_folder: "Chilpa", device_picture: "", device_picture_version: 0, device_picture_error: null, storage_notice: "",
         profiles: [{ id: "p", name: "M21 microSD", connected: true, detail: "FiiO M21 · SanDisk microSD", folder: "Chilpa", kind: "player" }],
@@ -102,18 +117,69 @@ TestCase {
         verify(findChild(items.itemAtIndex(1), "deviceRowCheck").visible)
         mouseClick(findChild(items.itemAtIndex(1), "deviceRowCheck"))
         compare(DeviceSync.lastAction, ["deviceToggle", "album:1"])
+        verify(items.activeFocusOnTab, "the list is one Tab stop")
+        verify(!items.itemAtIndex(1).activeFocusOnTab, "its rows are not")
+        items.forceActiveFocus()
+        compare(items.currentIndex, 1, "a row used with the mouse becomes the current one")
+        verify(items.currentItem.activeFocus, "the current row draws the focus ring")
+        keyClick(Qt.Key_Up)
+        compare(items.currentIndex, 0)
+        keyClick(Qt.Key_Up)
+        compare(items.currentIndex, 0, "the first row stays first")
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Down)
+        compare(items.currentIndex, 2)
+        keyClick(Qt.Key_Space)
+        compare(DeviceSync.lastAction, ["deviceToggle", "album:2"])
+        keyClick(Qt.Key_Return)
+        compare(DeviceSync.lastAction, ["deviceOpen", "album:2"])
+        keyClick(Qt.Key_End)
+        compare(items.currentIndex, 29)
+        tryVerify(() => items.currentItem.y + items.currentItem.height <= items.contentY + items.height + 0.5 && items.currentItem.y >= items.contentY - 0.5, 5000, "the last row is in sight")
+        keyClick(Qt.Key_Home)
+        compare(items.currentIndex, 0)
     }
     function test_checked_files_wait_in_changes_until_a_review_is_approved() {
         verify(!child("devicePlayerChecked").visible)
         pane.device = loaded({ checked_count: 3, unstaged_count: 3, checked_bytes: "1.9 GiB" })
         verify(child("devicePlayerChecked").visible)
         compare(child("devicePlayerCheckedCount").text, "3 files checked · 1.9 GiB")
-        const changes = spy(pane, "changesAsked")
         click("deviceStageRemovals")
         compare(DeviceSync.lastAction, ["stageDeviceRemovals"])
-        compare(changes.count, 1)
         click("deviceClearChecks")
         compare(DeviceSync.lastAction, ["clearDeviceChecks"])
+    }
+    function test_staging_that_took_effect_goes_to_changes() {
+        const staging = createTemporaryObject(stagingComponent, test, { pane: pane })
+        pane.backend = staging
+        pane.device = loaded({ checked_count: 4, unstaged_count: 3, staged_count: 1, checked_bytes: "1.9 GiB" })
+        const changes = spy(pane, "changesAsked")
+        click("deviceStageRemovals")
+        compare(staging.asked, 1)
+        compare(changes.count, 1)
+        verify(!child("deviceStageError").visible)
+    }
+    function test_staging_that_fails_stays_on_device_and_says_why_at_the_bar() {
+        pane.status = Object.assign({}, pane.status, { error: { message: "An older error.", detail: "", recovery: false } })
+        const staging = createTemporaryObject(stagingComponent, test, { pane: pane, refuse: true })
+        pane.backend = staging
+        pane.device = loaded({ checked_count: 3, unstaged_count: 3, checked_bytes: "1.9 GiB" })
+        verify(!child("deviceStageError").visible, "an error from elsewhere does not show at the bar")
+        const changes = spy(pane, "changesAsked")
+        click("deviceStageRemovals")
+        compare(staging.asked, 1)
+        compare(changes.count, 0, "a refused staging stays on Device")
+        settled()
+        const notice = child("deviceStageError"), bar = child("devicePlayerChecked")
+        verify(notice.visible)
+        compare(notice.error.message, "Choose at most 50,000 files to remove at once.")
+        verify(notice.mapToItem(pane, 0, 0).y + notice.height <= bar.mapToItem(pane, 0, 0).y + 0.5, "the reason sits over the bar that was pressed")
+        inside(notice, child("devicePlayerView"), "the reason")
+        pane.device = loaded({ checked_count: 2, unstaged_count: 2, checked_bytes: "1 GiB" })
+        verify(!child("deviceStageError").visible, "changing the checks puts the reason away")
+        staging.refuse = false
+        click("deviceStageRemovals")
+        compare(changes.count, 1, "a staging that takes effect goes on to Changes")
     }
     function test_the_removal_bar_counts_only_checks_not_yet_in_changes() {
         pane.device = loaded({ checked_count: 3, unstaged_count: 0, staged_count: 3, checked_bytes: "1.9 GiB" })
@@ -250,46 +316,62 @@ TestCase {
         keyClick(Qt.Key_Space)
         compare(DeviceSync.lastAction, ["deviceOpen", "album:0"])
     }
-    function test_the_keyboard_reaches_back_pages_and_the_removal_bar() {
+    function test_the_keyboard_walks_back_the_cards_the_pages_and_the_removal_bar() {
         pane.device = loaded({ can_back: true, location: "Artist", checked_count: 1, unstaged_count: 1, checked_bytes: "1 MiB" })
-        const back = child("devicePlayerBack")
-        verify(back.activeFocusOnTab)
+        settled()
+        const back = child("devicePlayerBack"), items = child("devicePlayerItems")
         compare(back.Accessible.role, Accessible.Button)
         compare(back.Accessible.name, "Back")
         back.forceActiveFocus()
         keyClick(Qt.Key_Return)
         compare(DeviceSync.lastAction, ["deviceBack"])
+        tryVerify(() => items.itemAtIndex(29) !== null)
+        verify(!items.itemAtIndex(1).activeFocusOnTab, "cards are not Tab stops")
+        keyClick(Qt.Key_Tab)
+        verify(items.activeFocus, "Tab from Back reaches the cards")
+        compare(items.currentIndex, 0)
+        verify(items.currentItem.activeFocus, "the current card draws the focus ring")
+        keyClick(Qt.Key_Right)
+        compare(items.currentIndex, 1)
+        verify(items.currentItem.activeFocus)
+        keyClick(Qt.Key_Space)
+        compare(DeviceSync.lastAction, ["deviceToggle", "album:1"])
+        keyClick(Qt.Key_Return)
+        compare(DeviceSync.lastAction, ["deviceOpen", "album:1"])
+        keyClick(Qt.Key_Down)
+        compare(items.currentIndex, 1 + items.columns)
+        keyClick(Qt.Key_Left)
+        compare(items.currentIndex, items.columns)
+        keyClick(Qt.Key_End)
+        compare(items.currentIndex, 29)
+        tryVerify(() => items.currentItem.y >= items.contentY - 0.5 && items.currentItem.y + items.currentItem.height <= items.contentY + items.height + 0.5, 5000, "the current card is in sight")
+        verify(items.contentY > 0)
+        keyClick(Qt.Key_Home)
+        compare(items.currentIndex, 0)
+        tryCompare(items, "contentY", 0, 5000, "Home brings the first card back in sight")
         const previous = child("devicePlayerPreviousPage"), next = child("devicePlayerNextPage")
-        verify(!previous.enabled && !previous.activeFocusOnTab, "the first page has no previous one")
-        verify(next.activeFocusOnTab)
+        verify(!previous.activeFocusOnTab, "the first page has no previous one")
+        keyClick(Qt.Key_Tab)
+        verify(next.activeFocus, "one Tab leaves the cards for the pager")
         compare(next.Accessible.name, "Next page")
-        next.forceActiveFocus()
         keyClick(Qt.Key_Space)
         compare(DeviceSync.lastAction, ["devicePage", 1])
-        const changes = spy(pane, "changesAsked")
         const stage = child("deviceStageRemovals"), clear = child("deviceClearChecks")
+        keyClick(Qt.Key_Tab)
+        verify(stage.activeFocus, "Tab goes on to Remove from device")
         compare(stage.Accessible.role, Accessible.Button)
         compare(stage.Accessible.name, "Remove from device")
-        compare(clear.Accessible.name, "Clear")
-        stage.forceActiveFocus()
-        keyClick(Qt.Key_Return)
-        compare(DeviceSync.lastAction, ["stageDeviceRemovals"])
-        compare(changes.count, 1)
         keyClick(Qt.Key_Tab)
-        verify(clear.activeFocus, "Tab goes from Remove from device to Clear")
+        verify(clear.activeFocus)
+        compare(clear.Accessible.name, "Clear")
         keyClick(Qt.Key_Space)
         compare(DeviceSync.lastAction, ["clearDeviceChecks"])
-        stage.Accessible.pressAction()
-        compare(changes.count, 2)
-    }
-    function test_a_focused_card_scrolls_into_sight() {
-        const items = child("devicePlayerItems")
-        tryVerify(() => items.itemAtIndex(29) !== null)
-        compare(items.contentY, 0)
-        const last = items.itemAtIndex(29)
-        last.forceActiveFocus()
-        tryVerify(() => last.y >= items.contentY - 0.5 && last.y + last.height <= items.contentY + items.height + 0.5, 5000, "the focused card is in sight")
-        verify(items.contentY > 0)
+        keyClick(Qt.Key_Tab, Qt.ShiftModifier)
+        keyClick(Qt.Key_Tab, Qt.ShiftModifier)
+        keyClick(Qt.Key_Tab, Qt.ShiftModifier)
+        verify(items.activeFocus, "Shift+Tab comes back from the pager to the cards in one step")
+        keyClick(Qt.Key_Tab, Qt.ShiftModifier)
+        verify(back.activeFocus, "and leaves them in one more")
     }
     function test_busy_turns_off_what_asks_for_work() {
         pane.device = loaded({ can_back: true, location: "Artist", checked_count: 1, unstaged_count: 1 })
@@ -331,6 +413,24 @@ TestCase {
         pane.height = 40
         wait(20)
         verify(head.height >= 0 && loader.height >= 0 && child("devicePlayerItems").height >= 0, "a tiny pane draws nothing negative")
+    }
+    function test_a_phone_width_keeps_the_list_in_sight_with_the_removal_bar() {
+        pane.narrow = true
+        pane.width = 360
+        pane.height = 558
+        pane.device = loaded({ checked_count: 3, unstaged_count: 3, checked_bytes: "1.9 GiB" })
+        for (const grid of [true, false]) {
+            pane.grid = grid
+            tryVerify(() => findChild(pane, "devicePlayerItems") !== null && (findChild(pane, "devicePlayerItems").cellWidth === undefined) === !grid)
+            settled()
+            const view = child("devicePlayerView"), items = child("devicePlayerItems"), head = child("devicePaneHead")
+            compare(view.minimumList, DeviceLayout.lineHeight * 2)
+            verify(items.height >= view.minimumList, (grid ? "cards" : "rows") + " keep two rows in sight: " + items.height)
+            verify(child("devicePlayerChecked").visible)
+            const stage = child("deviceStageRemovals")
+            verify(stage.mapToItem(pane, 0, 0).y + stage.height <= pane.height + 0.5, "the removal bar stays in the pane")
+            verify(head.height < head.contentHeight && head.interactive, "the head scrolls instead: " + head.height + " of " + head.contentHeight)
+        }
     }
     function test_without_a_list_the_head_takes_the_pane() {
         pane.document = Object.assign({}, test.catalog, { can_review: false, storage_notice: "The saved storage is not connected." })
