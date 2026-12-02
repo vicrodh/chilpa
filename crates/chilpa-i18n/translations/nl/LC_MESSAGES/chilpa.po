@@ -3245,6 +3245,12 @@ msgstr "Velden"
 msgid "File"
 msgstr "Bestand"
 
+msgid "File from another Chilpa"
+msgstr ""
+
+msgid "File not from Chilpa"
+msgstr ""
+
 msgid "File size"
 msgstr "Bestandsgrootte"
 
@@ -4890,6 +4896,9 @@ msgid "Manage playlists"
 msgstr "Afspeellijsten beheren"
 
 msgid "Manage profiles"
+msgstr ""
+
+msgid "Managed file"
 msgstr ""
 
 msgid "Manually"

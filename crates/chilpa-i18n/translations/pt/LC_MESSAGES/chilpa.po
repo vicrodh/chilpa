@@ -3245,6 +3245,12 @@ msgstr "Campos"
 msgid "File"
 msgstr "Arquivo"
 
+msgid "File from another Chilpa"
+msgstr ""
+
+msgid "File not from Chilpa"
+msgstr ""
+
 msgid "File size"
 msgstr "Tamanho do arquivo"
 
@@ -4890,6 +4896,9 @@ msgid "Manage playlists"
 msgstr "Gerenciar playlists"
 
 msgid "Manage profiles"
+msgstr ""
+
+msgid "Managed file"
 msgstr ""
 
 msgid "Manually"

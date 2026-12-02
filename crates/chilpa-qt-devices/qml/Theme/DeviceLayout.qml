@@ -5,7 +5,6 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 QtObject {
     readonly property int selectWidth: Metrics.deviceSelectWidth
     readonly property int rowHeight: Metrics.deviceRowHeight
-    readonly property int actionWidth: Metrics.deviceActionWidth
     readonly property int sizeWidth: Metrics.deviceSizeWidth
     readonly property int tableHeader: Metrics.deviceTableHeader
     readonly property int detailHeight: Metrics.deviceDetailHeight
@@ -21,6 +20,7 @@ QtObject {
     readonly property int swatch: Metrics.deviceSwatch
     readonly property int listArt: Metrics.deviceListArt
     readonly property int lineHeight: Metrics.deviceLineHeight
+    readonly property real stackedLineHeight: lineHeight * 3 / 2 // derived: a change that takes two lines
     readonly property int stepMark: Metrics.deviceStepMark
     readonly property int actionColumn: Metrics.deviceActionColumn
     readonly property int originColumn: Metrics.deviceOriginColumn

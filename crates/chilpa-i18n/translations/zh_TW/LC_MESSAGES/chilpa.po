@@ -3251,6 +3251,12 @@ msgstr "欄位"
 msgid "File"
 msgstr "檔案"
 
+msgid "File from another Chilpa"
+msgstr ""
+
+msgid "File not from Chilpa"
+msgstr ""
+
 msgid "File size"
 msgstr "檔案大小"
 
@@ -4891,6 +4897,9 @@ msgstr "管理播放清單"
 
 msgid "Manage profiles"
 msgstr "管理設定檔"
+
+msgid "Managed file"
+msgstr ""
 
 msgid "Manually"
 msgstr "手動"

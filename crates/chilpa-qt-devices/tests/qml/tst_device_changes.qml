@@ -37,7 +37,8 @@ TestCase {
         const list = findChild(table, "deviceChangeList")
         tryCompare(list, "count", 4)
         const removal = rowAt(list, 3)
-        compare(findChild(removal, "deviceChangeAction").text, "Remove · Chosen in Device")
+        compare(findChild(removal, "deviceChangeAction").text, "Remove")
+        compare(findChild(removal, "deviceChangeReason").text, "Chosen in Device")
         verify(Qt.colorEqual(findChild(removal, "deviceChangeAction").color, Theme.color.statusNegative))
         compare(findChild(removal, "deviceChangeOrigin").text, "Not from Chilpa")
         verify(!Qt.colorEqual(findChild(rowAt(list, 0), "deviceChangeAction").color, Theme.color.statusNegative))
@@ -47,8 +48,9 @@ TestCase {
         mouseClick(findChild(table, "deviceNextPage"))
         compare(paged.signalArguments[0][0], 1)
         table.narrow = true
-        verify(!findChild(rowAt(list, 3), "deviceChangeOrigin").visible)
-        compare(findChild(rowAt(list, 3), "deviceChangeBy").text, "Arvo Pärt · Tabula Rasa · Not from Chilpa", "a narrow window folds the origin into the music")
+        compare(findChild(rowAt(list, 3), "deviceChangeOrigin").text, "Not from Chilpa", "a narrow window keeps the origin on a second line")
+        verify(findChild(rowAt(list, 3), "deviceChangeOrigin").visible)
+        compare(rowAt(list, 3).height, DeviceLayout.stackedLineHeight)
         table.rows = []
         tryCompare(list, "count", 0)
     }
@@ -64,7 +66,7 @@ TestCase {
         tryCompare(list, "count", 2)
         for (let i = 0; i < 2; ++i) {
             const line = rowAt(list, i)
-            compare(line.height, DeviceLayout.lineHeight)
+            compare(line.height, DeviceLayout.stackedLineHeight)
             const action = findChild(line, "deviceChangeAction")
             verify(action.x >= 0 && action.x + action.width <= line.width)
             const by = findChild(line, "deviceChangeBy")
@@ -76,12 +78,67 @@ TestCase {
         verify(table.musicWidth >= 0 && table.actionWidth >= 0 && table.originWidth >= 0)
     }
 
+    readonly property var removals: [
+        { path: "r/1", action: "Remove", title: "A title that is far too long to fit a 360 pixel row beside anything", artist: "Keith Jarrett", album: "The Köln Concert", size: "402 MiB", reason_label: "No longer selected", origin_label: "Other Chilpa · mini", approval: "other" },
+        { path: "r/2", action: "Remove", title: "A title that is far too long to fit a 360 pixel row beside anything", artist: "Arvo Pärt", album: "Tabula Rasa", size: "118 MiB", reason_label: "Chosen in Device", origin_label: "Not from Chilpa", approval: "foreign" },
+        { path: "r/3", action: "Remove", title: "A title that is far too long to fit a 360 pixel row beside anything", artist: "Bill Evans", album: "Waltz for Debby", size: "9 MiB", reason_label: "Duplicate", origin_label: "This Chilpa", approval: "managed" }
+    ]
+    function checkWhyAndWhere(table) {
+        const list = findChild(table, "deviceChangeList")
+        tryCompare(list, "count", 3)
+        for (let i = 0; i < 3; ++i) {
+            const line = rowAt(list, i)
+            const reason = findChild(line, "deviceChangeReason")
+            verify(reason.visible, "row " + i + " shows its reason")
+            verify(!reason.truncated, "the reason of row " + i + " is not elided")
+            verify(reason.width >= reason.implicitWidth, "the reason of row " + i + " has its measured width")
+            const origin = findChild(line, "deviceChangeOrigin")
+            verify(origin.visible && origin.width > 0, "the origin of row " + i + " is visible")
+            verify(!origin.truncated, "the origin of row " + i + " is not elided")
+            const right = origin.mapToItem(line, origin.width, 0).x
+            verify(right <= line.width, "the origin stays inside the row")
+        }
+    }
+
+    function test_the_why_and_the_where_stay_visible_at_the_width_of_a_player() {
+        const table = make(tableComponent, { rows: test.removals, width: 360, narrow: true })
+        checkWhyAndWhere(table)
+        const list = findChild(table, "deviceChangeList")
+        const line = rowAt(list, 0)
+        compare(line.height, DeviceLayout.stackedLineHeight)
+        const reason = findChild(line, "deviceChangeReason")
+        const origin = findChild(line, "deviceChangeOrigin")
+        verify(reason.y < origin.y, "the reason is on the first line and the origin on the second")
+    }
+
+    function test_the_why_and_the_where_stay_visible_at_a_normal_width() {
+        const table = make(tableComponent, { rows: test.removals })
+        checkWhyAndWhere(table)
+        const line = rowAt(findChild(table, "deviceChangeList"), 0)
+        verify(findChild(line, "deviceChangeReason").width > 0)
+    }
+
+    function test_a_table_too_tight_for_columns_stacks_its_rows_without_the_narrow_flag() {
+        const table = make(tableComponent, { rows: test.removals, width: 500 })
+        checkWhyAndWhere(table)
+        compare(rowAt(findChild(table, "deviceChangeList"), 0).height, DeviceLayout.stackedLineHeight)
+    }
+
+    function test_the_approval_group_is_in_the_accessible_name() {
+        const table = make(tableComponent, { rows: test.removals })
+        const list = findChild(table, "deviceChangeList")
+        tryCompare(list, "count", 3)
+        verify(rowAt(list, 0).Accessible.name.indexOf("File from another Chilpa") >= 0)
+        verify(rowAt(list, 1).Accessible.name.indexOf("File not from Chilpa") >= 0)
+        verify(rowAt(list, 2).Accessible.name.indexOf("Managed file") >= 0)
+    }
+
     function test_a_row_reads_as_one_sentence_to_a_screen_reader() {
         const table = make(tableComponent, { rows: test.changes })
         const list = findChild(table, "deviceChangeList")
         tryCompare(list, "count", 4)
         compare(rowAt(list, 3).Accessible.role, Accessible.ListItem)
-        compare(rowAt(list, 3).Accessible.name, "Remove · Chosen in Device, Fratres, Arvo Pärt · Tabula Rasa, Not from Chilpa, 118 MiB")
+        compare(rowAt(list, 3).Accessible.name, "Remove · Chosen in Device, Fratres, Arvo Pärt · Tabula Rasa, Not from Chilpa, File not from Chilpa, 118 MiB")
     }
 
     function test_the_pager_hides_on_one_page() {

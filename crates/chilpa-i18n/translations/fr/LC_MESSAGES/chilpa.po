@@ -3245,6 +3245,12 @@ msgstr "Champs"
 msgid "File"
 msgstr "Fichier"
 
+msgid "File from another Chilpa"
+msgstr ""
+
+msgid "File not from Chilpa"
+msgstr ""
+
 msgid "File size"
 msgstr "Taille du fichier"
 
@@ -4890,6 +4896,9 @@ msgid "Manage playlists"
 msgstr "Gérer les playlists"
 
 msgid "Manage profiles"
+msgstr ""
+
+msgid "Managed file"
 msgstr ""
 
 msgid "Manually"

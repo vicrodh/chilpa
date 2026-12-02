@@ -3243,6 +3243,12 @@ msgstr "項目"
 msgid "File"
 msgstr "ファイル"
 
+msgid "File from another Chilpa"
+msgstr ""
+
+msgid "File not from Chilpa"
+msgstr ""
+
 msgid "File size"
 msgstr "ファイルサイズ"
 
@@ -4882,6 +4888,9 @@ msgid "Manage playlists"
 msgstr "プレイリストを管理"
 
 msgid "Manage profiles"
+msgstr ""
+
+msgid "Managed file"
 msgstr ""
 
 msgid "Manually"

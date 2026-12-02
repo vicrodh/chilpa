@@ -649,7 +649,6 @@ QtObject {
     // I keep the device screen's bounded tables and wrapping controls in the shared theme.
     readonly property int deviceSelectWidth: 280
     readonly property int deviceRowHeight: 52
-    readonly property int deviceActionWidth: 90
     readonly property int deviceSizeWidth: 84
     readonly property int deviceTableHeader: 32
     readonly property int deviceDetailHeight: 96
@@ -667,7 +666,7 @@ QtObject {
     readonly property int deviceListArt: 26
     readonly property int deviceLineHeight: 36
     readonly property int deviceStepMark: 20
-    readonly property int deviceActionColumn: 150
+    readonly property int deviceActionColumn: 200
     readonly property int deviceOriginColumn: 220
     readonly property int deviceSearchWidth: 220
     readonly property int deviceCapacityWidth: 560
