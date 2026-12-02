@@ -204,7 +204,7 @@ Flickable {
                         spacing: Metrics.gap4
                         Hint { text: I18n.tr("Music folder", I18n.rev) }
                         TextField { id: folder; objectName: "deviceManagedFolder"; width: parent.width; text: "Chilpa"; Accessible.name: I18n.tr("Music folder", I18n.rev) }
-                        Hint { width: parent.width; wrapMode: Text.WordWrap; text: I18n.tr("Chilpa only writes inside this folder.", I18n.rev) }
+                        Hint { objectName: "deviceFolderNote"; width: parent.width; wrapMode: Text.WordWrap; text: I18n.tr("Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve.", I18n.rev) }
                     }
                     Column {
                         visible: form.mounted

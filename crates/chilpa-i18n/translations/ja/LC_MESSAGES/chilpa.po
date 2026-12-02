@@ -1524,6 +1524,9 @@ msgstr "この方法で選んだフォルダーの中にプラグインをとど
 msgid "Chilpa cannot read this link"
 msgstr "Chilpaはこのリンクを読み取れません"
 
+msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
+msgstr ""
+
 msgid "Chilpa could not read the library."
 msgstr "Chilpa はライブラリを読み取れませんでした。"
 
@@ -1562,9 +1565,6 @@ msgstr "Chilpaが勝手にライブラリを変更することはありません
 
 msgid "Chilpa never writes these files"
 msgstr "Chilpaはこれらのファイルを書き込みません"
-
-msgid "Chilpa only writes inside this folder."
-msgstr "Chilpaはこのフォルダー内にのみ書き込みます。"
 
 msgid "Chilpa opens with the tabs it had when it closed."
 msgstr "Chilpaは、前回閉じたときのタブで開きます。"
@@ -5788,9 +5788,6 @@ msgstr "再生中の音声はありません。機器の詳細は引き続き確
 
 msgid "Nothing more is known about it."
 msgstr "これ以上の情報はありません。"
-
-msgid "Nothing on the player changes while Chilpa reviews."
-msgstr "Chilpaが確認している間、プレーヤーには何も変更されません。"
 
 msgid "Nothing on the player in this view."
 msgstr "この表示ではプレーヤーに何もありません。"
@@ -10697,6 +10694,9 @@ msgstr "サーバー上の音楽ファイルには触れません。"
 msgid "Your music is up to date"
 msgstr "音楽は最新の状態です"
 
+msgid "Your music on the player stays as it is while Chilpa reviews."
+msgstr ""
+
 msgid "Your queue is empty"
 msgstr "キューは空です"
 
@@ -12278,6 +12278,10 @@ msgstr[0] "プレーヤーにカバーがないアルバム {}個"
 
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
+msgstr[0] ""
+
+msgid "{} album keeps the picture already on the player"
+msgid_plural "{} albums keep the picture already on the player"
 msgstr[0] ""
 
 msgid "{} albumless track"

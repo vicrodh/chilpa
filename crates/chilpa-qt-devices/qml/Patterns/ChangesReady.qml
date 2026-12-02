@@ -7,13 +7,13 @@ import "../Components"
 import "../Theme"
 
 // A review ready to sync: what it copies, updates and removes, the covers it
-// adds and the duplicates it clears, the space it leaves, every change with
-// its origin, one approval for each origin it removes from, verification and
-// Sync now. Sync now waits for every approval the review asks; a new review
-// clears the approvals and the verification. Change removals drops the review
-// and lists the removals chosen in Device again. The head scrolls when the
-// window is short, so the changes keep a usable list and the footer never
-// covers it.
+// adds or leaves as they are on the player, the duplicates it clears, the
+// space it leaves, every change with its origin, one approval for each origin
+// it removes from, verification and Sync now. Sync now waits for every
+// approval the review asks; a new review clears the approvals and the
+// verification. Change removals drops the review and lists the removals chosen
+// in Device again. The head scrolls when the window is short, so the changes
+// keep a usable list and the footer never covers it.
 Item {
     id: ready
     property var backend: null
@@ -57,7 +57,9 @@ Item {
                     { name: "deviceReadyCoversMissing", shown: (ready.status.covers_missing || []).length > 0, text: I18n.trArgs("No cover to copy for: {}", [(ready.status.covers_missing || []).join(", ")], I18n.rev) },
                     { name: "deviceReadyDuplicates", shown: (ready.status.duplicates || 0) > 0, text: I18n.trCount("{} file is a duplicate with the same content. One of each stays.", "{} files are duplicates with the same content. One of each stays.", ready.status.duplicates || 0, I18n.rev) },
                     { name: "deviceReadyAdopted", shown: !!ready.status.adopted_text, text: ready.status.adopted_text || "" },
-                    { name: "deviceReadyKept", shown: (ready.status.kept_staged || 0) > 0, text: I18n.trCount("{} file chosen in Device stays: this computer still syncs it.", "{} files chosen in Device stay: this computer still syncs them.", ready.status.kept_staged || 0, I18n.rev) }
+                    { name: "deviceReadyKept", shown: (ready.status.kept_staged || 0) > 0, text: I18n.trCount("{} file chosen in Device stays: this computer still syncs it.", "{} files chosen in Device stay: this computer still syncs them.", ready.status.kept_staged || 0, I18n.rev) },
+                    // Albums whose folder already holds a picture Chilpa did not place: it stays and nothing is copied.
+                    { name: "deviceReadyKeptCovers", shown: (ready.status.kept_covers || 0) > 0, text: I18n.trCount("{} album keeps the picture already on the player", "{} albums keep the picture already on the player", ready.status.kept_covers || 0, I18n.rev) }
                 ]
                 Text { required property var modelData; objectName: modelData.name; visible: modelData.shown; width: head.width; wrapMode: Text.WordWrap; text: modelData.text; textFormat: Text.PlainText; font.pointSize: Type.row; color: Theme.color.textPrimary }
             }

@@ -693,6 +693,7 @@ TestCase {
         page.creating = true
         wait(20)
         verify(child("deviceManagedFolder").visible)
+        compare(child("deviceFolderNote").text,"Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve.")
         verify(!child("deviceChooseFolder").visible)
         child("deviceProfileName").text = "Reader card"
         click("deviceCreateProfile")

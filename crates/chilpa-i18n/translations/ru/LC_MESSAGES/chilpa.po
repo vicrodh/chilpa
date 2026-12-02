@@ -1528,6 +1528,9 @@ msgstr "Chilpa не может удержать плагин внутри пап
 msgid "Chilpa cannot read this link"
 msgstr "Chilpa не может прочитать эту ссылку"
 
+msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
+msgstr ""
+
 msgid "Chilpa could not read the library."
 msgstr "Chilpa не удалось прочитать библиотеку."
 
@@ -1566,9 +1569,6 @@ msgstr "Chilpa никогда не меняет вашу библиотеку с
 
 msgid "Chilpa never writes these files"
 msgstr "Chilpa никогда не записывает эти файлы"
-
-msgid "Chilpa only writes inside this folder."
-msgstr "Chilpa записывает файлы только в эту папку."
 
 msgid "Chilpa opens with the tabs it had when it closed."
 msgstr "Chilpa открывается с теми вкладками, которые были при закрытии."
@@ -5802,9 +5802,6 @@ msgstr "Ничего не воспроизводится. Данные обор�
 
 msgid "Nothing more is known about it."
 msgstr "Больше об этом ничего не известно."
-
-msgid "Nothing on the player changes while Chilpa reviews."
-msgstr "Пока Chilpa проверяет, на плеере ничего не меняется."
 
 msgid "Nothing on the player in this view."
 msgstr "В этом представлении на плеере ничего нет."
@@ -10729,6 +10726,9 @@ msgstr "Ваши музыкальные файлы на сервере не за
 msgid "Your music is up to date"
 msgstr "Ваша музыка актуальна"
 
+msgid "Your music on the player stays as it is while Chilpa reviews."
+msgstr ""
+
 msgid "Your queue is empty"
 msgstr "Очередь пуста"
 
@@ -12324,6 +12324,12 @@ msgstr[2] "{} альбомов без обложки на плеере"
 
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "{} album keeps the picture already on the player"
+msgid_plural "{} albums keep the picture already on the player"
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""

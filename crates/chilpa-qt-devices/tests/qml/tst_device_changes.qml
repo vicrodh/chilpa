@@ -31,7 +31,7 @@ TestCase {
     readonly property var reviewed: ({ phase: "review", label: "Ready to sync", plan: "first", can_sync: true, summary: "2 to copy · 0 to update · 3 to remove · 12 unchanged", required: "2.4 GiB",
         copies: 2, updates: 0, removals: 3, removals_managed: 1, removals_other: 1, removals_foreign: 1,
         approval_labels: { managed: "I approve removing 1 managed file", other: "I approve removing 1 file from another Chilpa", foreign: "I approve removing 1 file not from Chilpa" },
-        covers: 4, covers_missing: ["Bare album"], duplicates: 6, adopted_text: "12 files already on the player", kept_staged: 1,
+        covers: 4, covers_missing: ["Bare album"], duplicates: 6, adopted_text: "12 files already on the player", kept_staged: 1, kept_covers: 3,
         copy_bytes: 300, removal_bytes: 100, copy_bytes_text: "300 B", available_after: 200, available_after_text: "200 B free after sync", review_note: "" })
     readonly property var stagedDevice: ({ staged_count: 2, staged_bytes: "158 MiB", staged: [{ path: "Old/fratres.mp3", storage: true, title: "Fratres", origin: "foreign", origin_label: "Not from Chilpa", size: "118 MiB" },
         { path: "Music/x.flac", storage: false, title: "Part I", origin: "other", origin_label: "Other Chilpa · mini", size: "40 MiB" }] })
@@ -180,6 +180,11 @@ TestCase {
         compare(findChild(review, "deviceReviewStage").text, "Cancelling…")
     }
 
+    // A review can write the player's list of synced files: it promises only the music.
+    function test_a_review_promises_only_what_it_keeps() {
+        const review = make(reviewComponent, { status: { phase: "preparing", busy: true, review_stage: "registry", review_stage_label: "Reading the player's list of synced files" } })
+        compare(findChild(review, "deviceReviewNote").text, "Your music on the player stays as it is while Chilpa reviews.")
+    }
     function test_a_review_keeps_its_bar_and_text_inside_its_box_with_odd_values() {
         const long = "A very long stage name ".repeat(40)
         const review = make(reviewComponent, { status: { phase: "preparing", busy: true, review_stage: "a", review_stage_label: long, review_progress_text: "9999999999 of 1", total: 1, completed: 9999999999, selected_bytes: long, current: long } })
@@ -333,9 +338,14 @@ TestCase {
 
     function test_ready_says_what_the_review_adds_and_the_space_it_leaves() {
         const ready = make(readyComponent, { status: test.reviewed, rows: test.changes, document: { page_count: 1 }, device: { loaded: true, space: test.space } })
-        const lines = ["deviceReadyCovers", "deviceReadyCoversMissing", "deviceReadyDuplicates", "deviceReadyAdopted", "deviceReadyKept"]
+        const lines = ["deviceReadyCovers", "deviceReadyCoversMissing", "deviceReadyDuplicates", "deviceReadyAdopted", "deviceReadyKept", "deviceReadyKeptCovers"]
         for (const name of lines) verify(findChild(ready, name).visible, name)
         compare(findChild(ready, "deviceReadyCovers").text, "4 albums get a cover.jpg: their cover is not inside the files.")
+        // The pictures already on the player stay, and the review says so.
+        compare(findChild(ready, "deviceReadyKeptCovers").text, "3 albums keep the picture already on the player")
+        ready.status = Object.assign({}, test.reviewed, { kept_covers: 1 })
+        compare(findChild(ready, "deviceReadyKeptCovers").text, "1 album keeps the picture already on the player")
+        ready.status = test.reviewed
         compare(findChild(ready, "deviceReadyCoversMissing").text, "No cover to copy for: Bare album")
         compare(findChild(ready, "deviceReadySummary").text, "2 to copy · 0 to update · 3 to remove · 12 unchanged · 2.4 GiB required")
         const capacity = findChild(ready, "deviceReadyCapacity")
@@ -343,7 +353,7 @@ TestCase {
         compare(capacity.freeText, "200 B free after sync")
         compare(capacity.adding, 200)
         tryCompare(findChild(ready, "deviceChangeList"), "count", 4)
-        ready.status = Object.assign({}, test.reviewed, { covers: 0, covers_missing: [], duplicates: 0, adopted_text: "", kept_staged: 0 })
+        ready.status = Object.assign({}, test.reviewed, { covers: 0, covers_missing: [], duplicates: 0, adopted_text: "", kept_staged: 0, kept_covers: 0 })
         for (const name of lines) verify(!findChild(ready, name).visible, name)
     }
     function test_copy_verification_defaults_off_and_resets_for_a_new_review() {

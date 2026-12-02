@@ -1526,6 +1526,9 @@ msgstr "Chilpa kann ein Plugin nicht auf einen so gewählten Ordner beschränken
 msgid "Chilpa cannot read this link"
 msgstr "Chilpa kann diesen Link nicht lesen"
 
+msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
+msgstr ""
+
 msgid "Chilpa could not read the library."
 msgstr "Chilpa konnte die Bibliothek nicht lesen."
 
@@ -1564,9 +1567,6 @@ msgstr "Chilpa ändert deine Bibliothek nie von selbst: Jede Änderung geht übe
 
 msgid "Chilpa never writes these files"
 msgstr "Chilpa schreibt diese Dateien nie"
-
-msgid "Chilpa only writes inside this folder."
-msgstr "Chilpa schreibt nur in diesen Ordner."
 
 msgid "Chilpa opens with the tabs it had when it closed."
 msgstr "Chilpa merkt sich die offenen Tabs und stellt diese beim Starten automatisch wieder her."
@@ -5795,9 +5795,6 @@ msgstr "Es wird nichts wiedergegeben. Die Gerätedetails bleiben verfügbar."
 
 msgid "Nothing more is known about it."
 msgstr "Mehr ist darüber nicht bekannt."
-
-msgid "Nothing on the player changes while Chilpa reviews."
-msgstr "Auf dem Player ändert sich nichts, während Chilpa prüft."
 
 msgid "Nothing on the player in this view."
 msgstr "In dieser Ansicht ist nichts auf dem Player."
@@ -10713,6 +10710,9 @@ msgstr "Deine Musikdateien auf dem Server bleiben unberührt."
 msgid "Your music is up to date"
 msgstr "Deine Musik ist auf dem neuesten Stand"
 
+msgid "Your music on the player stays as it is while Chilpa reviews."
+msgstr ""
+
 msgid "Your queue is empty"
 msgstr "Deine Warteschlange ist leer"
 
@@ -12301,6 +12301,11 @@ msgstr[1] "{} Alben haben kein Cover auf dem Player"
 
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} album keeps the picture already on the player"
+msgid_plural "{} albums keep the picture already on the player"
 msgstr[0] ""
 msgstr[1] ""
 

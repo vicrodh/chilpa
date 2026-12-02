@@ -132,7 +132,7 @@ Item {
         Flow {
             width: parent.width
             spacing: Metrics.gap16
-            Text { width: Math.min(implicitWidth, parent.width); height: Metrics.pillHeight; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: I18n.tr("Nothing on the player changes while Chilpa reviews.", I18n.rev); font.pointSize: Type.meta; color: Theme.color.textSecondary }
+            Text { objectName: "deviceReviewNote"; width: Math.min(implicitWidth, parent.width); height: Metrics.pillHeight; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: I18n.tr("Your music on the player stays as it is while Chilpa reviews.", I18n.rev); font.pointSize: Type.meta; color: Theme.color.textSecondary }
             PillButton {
                 objectName: "deviceCancel"
                 text: I18n.tr("Cancel", I18n.rev)
