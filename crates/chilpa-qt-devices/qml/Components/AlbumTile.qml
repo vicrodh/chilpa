@@ -22,6 +22,8 @@ Item {
     // What the player may stage for removal; files this computer synced never are.
     property bool stageable: false
     property bool checked: false
+    // What checking does, said to assistive tech; Sync names it, as there the check syncs.
+    property string checkName
     property bool openable: false
     property bool busy: false
     readonly property bool bare: cover === "none"
@@ -34,6 +36,7 @@ Item {
     Accessible.name: tag === "" ? title : title + ", " + tag
     Accessible.checkable: canCheck
     Accessible.checked: canCheck && checked
+    Accessible.description: canCheck ? checkName : ""
     Accessible.onPressAction: tile.activate(false)
     Accessible.onToggleAction: tile.activate(true)
     // Enter and the press action open; Space and the toggle action check. A card
@@ -81,6 +84,7 @@ Item {
         height: Metrics.overlayCheck
         radius: width / 2 // derived: a round check
         color: tile.checked ? Theme.color.accent : Theme.color.overlayButton
+        opacity: tile.busy ? Metrics.disabledOpacity : 1
         border.width: tile.checked ? 0 : Metrics.cardRing
         border.color: Theme.color.overlayInk
         Icon { anchors.centerIn: parent; visible: tile.checked; glyph: Icons.check; size: Metrics.iconSm; color: Theme.color.textOnAccent }
@@ -90,8 +94,8 @@ Item {
         y: picture.height + Metrics.gap6
         width: tile.width
         spacing: Metrics.hairline
-        Text { width: parent.width; text: tile.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.body; font.weight: Type.medium; color: Theme.color.textPrimary }
-        Text { width: parent.width; visible: text !== ""; text: tile.detail; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.meta; color: Theme.color.textSecondary }
+        Text { objectName: "deviceTileTitle"; width: parent.width; text: tile.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.body; font.weight: Type.medium; color: Theme.color.textPrimary }
+        Text { objectName: "deviceTileDetail"; width: parent.width; visible: text !== ""; text: tile.detail; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.meta; color: Theme.color.textSecondary }
         OriginTag { width: parent.width; tag: tile.tag }
     }
     FocusRing { control: tile }

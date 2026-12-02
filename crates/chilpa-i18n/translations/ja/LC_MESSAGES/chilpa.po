@@ -515,11 +515,11 @@ msgstr ""
 msgid "Albums"
 msgstr "アルバム"
 
+msgid "Albums & tracks"
+msgstr ""
+
 msgid "Albums ({})"
 msgstr "アルバム（{}）"
-
-msgid "Albums and tracks"
-msgstr "アルバムと曲"
 
 msgid "Albums appear as they are read"
 msgstr "アルバムは読み込みに合わせて順に表示されます"
@@ -601,9 +601,6 @@ msgstr "すべてのシーズン"
 
 msgid "All selected files with pending changes will be saved, including files outside the current view. Only reviewed fields will change. Completed writes cannot be undone from Chilpa. Files are not moved or renamed."
 msgstr ""
-
-msgid "All selections"
-msgstr "すべての選択"
 
 msgid "All servers"
 msgstr "すべてのサーバー"
@@ -8589,6 +8586,9 @@ msgid "Sync ratings"
 msgstr "評価を同期"
 
 msgid "Sync to device…"
+msgstr ""
+
+msgid "Sync to the player"
 msgstr ""
 
 msgid "Synced from this computer"

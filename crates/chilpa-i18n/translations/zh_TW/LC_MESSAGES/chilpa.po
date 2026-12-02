@@ -523,11 +523,11 @@ msgstr ""
 msgid "Albums"
 msgstr "專輯"
 
+msgid "Albums & tracks"
+msgstr ""
+
 msgid "Albums ({})"
 msgstr "專輯 ({})"
-
-msgid "Albums and tracks"
-msgstr "專輯與曲目"
 
 msgid "Albums appear as they are read"
 msgstr "專輯會在被讀取時顯示"
@@ -609,9 +609,6 @@ msgstr "所有季節"
 
 msgid "All selected files with pending changes will be saved, including files outside the current view. Only reviewed fields will change. Completed writes cannot be undone from Chilpa. Files are not moved or renamed."
 msgstr ""
-
-msgid "All selections"
-msgstr "所有選取項目"
 
 msgid "All servers"
 msgstr ""
@@ -8598,6 +8595,9 @@ msgstr ""
 
 msgid "Sync to device…"
 msgstr "同步至裝置…"
+
+msgid "Sync to the player"
+msgstr ""
 
 msgid "Synced from this computer"
 msgstr ""

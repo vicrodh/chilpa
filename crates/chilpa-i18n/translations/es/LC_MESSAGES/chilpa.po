@@ -516,11 +516,11 @@ msgstr "Título del álbum"
 msgid "Albums"
 msgstr "Álbumes"
 
+msgid "Albums & tracks"
+msgstr ""
+
 msgid "Albums ({})"
 msgstr "Álbumes ({})"
-
-msgid "Albums and tracks"
-msgstr "Álbumes y pistas"
 
 msgid "Albums appear as they are read"
 msgstr "Los álbumes irán apareciendo conforme se lean"
@@ -602,9 +602,6 @@ msgstr "Todas las temporadas"
 
 msgid "All selected files with pending changes will be saved, including files outside the current view. Only reviewed fields will change. Completed writes cannot be undone from Chilpa. Files are not moved or renamed."
 msgstr "Se guardarán todos los archivos seleccionados con cambios pendientes, incluidos los que estén fuera de esta vista. Sólo cambiarán los campos revisados. Chilpa no puede deshacer los cambios ya guardados. Los archivos no se moverán ni renombrarán."
-
-msgid "All selections"
-msgstr "Todas las selecciones"
 
 msgid "All servers"
 msgstr "Todos los servidores"
@@ -8600,6 +8597,9 @@ msgstr "Sincronizar calificaciones"
 
 msgid "Sync to device…"
 msgstr "Sincronizar con dispositivo…"
+
+msgid "Sync to the player"
+msgstr ""
 
 msgid "Synced from this computer"
 msgstr ""

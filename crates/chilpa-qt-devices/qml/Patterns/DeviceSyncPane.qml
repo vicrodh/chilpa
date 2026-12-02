@@ -4,9 +4,11 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Components"
 
-// Sync: what goes to the player. The saved selections; one opens to its
-// tracks; at the foot, how many are checked, whether unchecked music leaves
-// too, and Review changes, with the reason when the storage is missing.
+// Sync: what goes to the player. Saved selections by kind, in capitals, as
+// cards with a check over the cover or as a list, with a search; one opens
+// to its tracks under its trail. At the foot, how many are checked, whether
+// unchecked music leaves too, the pages, and Review changes, with the reason
+// when the storage is missing.
 Item {
     id: pane
     property var backend: null
@@ -14,31 +16,73 @@ Item {
     property var status: ({})
     property var music: ({})
     property bool busy: false
+    property bool narrow: false
+    property bool grid: true
     signal reviewAsked()
+    signal layoutAsked(bool grid)
     readonly property bool opened: !!music.source && music.source !== "recorded"
     // Review changes asks for a task: it waits for a storage, for the task that runs and for a recovery.
     readonly property bool reviewable: document.can_review === true && !busy && status.error?.recovery !== true
+    readonly property var kinds: [{ value: "all", text: I18n.tr("All", I18n.rev) }, { value: "playlists", text: I18n.tr("Playlists", I18n.rev) }, { value: "queries", text: I18n.tr("Queries", I18n.rev) },
+        { value: "tracks", text: I18n.tr("Albums & tracks", I18n.rev) }, { value: "podcasts", text: I18n.tr("Podcasts", I18n.rev) }]
+    readonly property string kind: document.selection_kind || "all"
+    readonly property string kindText: (kinds.find(option => option.value === kind) || kinds[0]).text
+    // Whole numbers whatever the facade sends: a count never negative, a page inside its pages.
+    readonly property real total: Math.max(0, Math.floor(Number(document.selection_total) || 0))
+    readonly property int pages: Math.max(1, Math.floor(Number(document.selection_pages) || 1))
+    readonly property int page: Math.min(pages - 1, Math.max(0, Math.floor(Number(document.selection_page) || 0)))
+    readonly property string shown: I18n.trArgs("{} shown", [String(total)], I18n.rev)
 
-    DeviceSelection {
+    DeviceViewBar {
+        id: bar
         visible: !pane.opened
         width: parent.width
-        height: Math.max(0, foot.y - Metrics.gap12)
-        rows: pane.document.options || []
+        prefix: "deviceSelection"
+        tabs: pane.kinds
+        tab: pane.kind
+        grid: pane.grid
         query: pane.document.filter || ""
-        kind: pane.document.selection_kind || "all"
-        page: pane.document.selection_page || 0
-        pages: pane.document.selection_pages || 1
+        placeholder: I18n.tr("Find music or saved selections…", I18n.rev)
+        narrow: pane.narrow
         busy: pane.busy
+        onTabAsked: value => pane.backend.selectionKind(value)
+        onLayoutAsked: grid => pane.layoutAsked(grid)
+        onSearchEdited: text => pane.backend.filter(text)
+    }
+    Text {
+        id: count
+        objectName: "deviceSelectionCount"
+        visible: !pane.opened
+        y: bar.height + Metrics.gap12
+        width: Math.min(implicitWidth, pane.width)
+        text: pane.shown
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        font.capitalization: Font.AllUppercase
+        font.pointSize: Type.label
+        font.weight: Type.semibold
+        font.letterSpacing: Type.labelTracking
+        color: Theme.color.textSecondary
+    }
+    DeviceSelection {
+        visible: !pane.opened
+        y: count.y + count.height + Metrics.gap12
+        width: parent.width
+        height: Math.max(0, foot.y - y - Metrics.gap12)
+        rows: pane.document.options || []
+        grid: pane.grid
+        busy: pane.busy
+        label: [pane.kindText, pane.shown].join(" · ")
+        place: [pane.kind, pane.page, pane.document.filter || ""].join("/")
+        waiting: pane.busy && ["loading", "discovering", "releasing"].includes(pane.status.phase) ? pane.status.label || I18n.tr("Loading…", I18n.rev) : ""
         onToggled: id => pane.backend.toggle(id)
         onOpened: id => pane.backend.browse(id)
-        onKindAsked: kind => pane.backend.selectionKind(kind)
-        onPageAsked: page => pane.backend.selectionPage(page)
-        onFilterEdited: text => pane.backend.filter(text)
     }
     DeviceBrowser {
         visible: pane.opened
         width: parent.width
         height: Math.max(0, foot.y - Metrics.gap12)
+        trail: [I18n.tr("Sync", I18n.rev), pane.kindText].join(" › ")
         document: pane.opened ? pane.music : ({})
         busy: pane.busy
         onAlbumAsked: id => pane.backend.openBrowserAlbum(id)
@@ -55,9 +99,12 @@ Item {
         spacing: Metrics.gap8
         Rectangle { width: parent.width; height: Metrics.hairline; color: Theme.color.strokeHairline }
         Flow {
+            id: tools
+            // What the foot asks for on one line; a window too narrow for it stacks the lines closer.
+            readonly property real natural: selected.implicitWidth + pruning.implicitWidth + (pager.visible ? pager.implicitWidth : 0) + review.implicitWidth + Metrics.gap16 * 3 // derived: four pieces and their gaps
             width: parent.width
-            spacing: Metrics.gap16
-            Text { objectName: "deviceSelectedCount"; width: Math.min(implicitWidth, foot.width); height: Metrics.pillHeight; visible: text !== ""; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: pane.document.selected || ""; textFormat: Text.PlainText; font.pointSize: Type.row; font.weight: Type.semibold; color: Theme.color.textPrimary }
+            spacing: natural > width ? Metrics.gap8 : Metrics.gap16
+            Text { id: selected; objectName: "deviceSelectedCount"; width: Math.min(implicitWidth, foot.width); height: Metrics.pillHeight; visible: text !== ""; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: pane.document.selected || ""; textFormat: Text.PlainText; font.pointSize: Type.row; font.weight: Type.semibold; color: Theme.color.textPrimary }
             CircleCheck {
                 id: pruning
                 objectName: "deviceRemoveUnselected"
@@ -71,7 +118,18 @@ Item {
                 HoverHandler { enabled: pruning.visible; onHoveredChanged: hovered ? TipState.show(pruning.Accessible.description, pruning) : TipState.hide(pruning) }
                 Component.onDestruction: TipState.hide(pruning)
             }
+            DevicePager {
+                id: pager
+                objectName: "deviceSelectionPager"
+                visible: !pane.opened && pane.pages > 1
+                controlPrefix: "deviceSelections"
+                page: pane.page
+                pages: pane.pages
+                busy: pane.busy
+                onPageAsked: page => pane.backend.selectionPage(page)
+            }
             PillButton {
+                id: review
                 objectName: "devicePreview"
                 kind: "primary"
                 text: I18n.tr("Review changes", I18n.rev)

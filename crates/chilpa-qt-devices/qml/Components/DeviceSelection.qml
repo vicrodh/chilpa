@@ -5,98 +5,133 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
-Rectangle {
+// The saved selections of one kind: cards with a check over the cover, or
+// rows with a check. A card's cover or a row opens its tracks; the check
+// marks it for the next review. Nothing reaches the player before a sync.
+// Cards and rows are one Tab stop: the arrows move, Enter opens, Space checks.
+Item {
     id: panel
     property var rows: []
+    property bool grid: true
     property bool busy: false
-    property string query: ""
-    property string kind: "all"
-    property int page: 0
-    property int pages: 1
-    onQueryChanged: if (search && search.text !== query) search.text = query
+    // The list's name for assistive tech.
+    property string label
+    // What a task that reads the selections says while it runs; the list is empty until it ends.
+    property string waiting
+    // The kind, page and search shown: another one starts at the top, on its first entry once
+    // the model holds the new rows (moved there earlier, the current entry would follow an old row).
+    property string place
+    property bool restarting: false
+    onPlaceChanged: restarting = true
     signal toggled(string id)
-    signal filterEdited(string text)
     signal opened(string id)
-    signal kindAsked(string kind)
-    signal pageAsked(int page)
-    radius: Metrics.radiusMenu
-    color: Theme.color.surfacePane
-    border.color: Theme.color.strokeHairline
-    border.width: Metrics.hairline
+    readonly property var entries: Array.isArray(rows) ? rows : []
+    readonly property string checkName: I18n.tr("Sync to the player", I18n.rev)
+    // Home and End go to the ends; the arrows are the view's own.
+    function jump(list, event) {
+        if (event.key === Qt.Key_Home) list.currentIndex = 0
+        else if (event.key === Qt.Key_End) list.currentIndex = list.count - 1
+        else return
+        event.accepted = true
+    }
 
-    Row {
-        id: head
-        x: Metrics.gap8; y: Metrics.gap8
-        width: parent.width - Metrics.gap8 * 2 // derived: equal insets
-        spacing: Metrics.gap8
-        SelectField {
-            objectName: "deviceSelectionKind"
-            width: (parent.width - Metrics.gap8) / 2 // derived: two equal fields and their gap
-            options: [I18n.tr("All selections", I18n.rev), I18n.tr("Playlists", I18n.rev), I18n.tr("Queries", I18n.rev), I18n.tr("Albums and tracks", I18n.rev), I18n.tr("Podcasts", I18n.rev)]
-            values: ["all", "playlists", "queries", "tracks", "podcasts"]
-            value: panel.kind
-            enabled: !panel.busy
-            onPicked: kind => panel.kindAsked(kind)
-        }
-        SearchField {
-            id: search
-            objectName: "deviceSelectionSearch"
-            width: (parent.width - Metrics.gap8) / 2 // derived: two equal fields and their gap
-            placeholder: I18n.tr("Find music or saved selections…", I18n.rev)
-            enabled: !panel.busy
-            text: panel.query
-            onTextChanged: if (text !== panel.query) panel.filterEdited(text)
+    KeyedModel { id: selections; keyField: "id"; items: panel.entries }
+    Connections {
+        target: selections.pending
+        function onTriggered() {
+            if (!panel.restarting || !view.item) return
+            panel.restarting = false
+            view.item.positionViewAtBeginning()
+            view.item.currentIndex = view.item.count > 0 ? 0 : -1
         }
     }
-    KeyedModel { id: selections; keyField: "id"; items: panel.rows }
-    ListView {
-        id: list
-        objectName: "deviceSelections"
-        x: Metrics.gap4
-        y: head.y + head.height + Metrics.gap8
-        width: parent.width - Metrics.gap4 * 2 - Metrics.gap16 // derived: insets and scrollbar gutter
-        height: Math.max(0, footer.y - y - Metrics.gap4)
-        model: selections
-        clip: true
-        reuseItems: true
-        cacheBuffer: DeviceLayout.rowHeight * 2 // derived: two rows on each side
-        boundsBehavior: Flickable.StopAtBounds
-        Controls.ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
-        delegate: DeviceMusicRow {
-            id: row
-            required property var model
-            required property int index
-            readonly property var sourceEntry: model?.entry || ({})
-            width: list.width
-            rowIndex: index
-            entry: ({id:sourceEntry.id || "",title:sourceEntry.name || "",detail:sourceEntry.description || "",checked:sourceEntry.checked === true,open:!!sourceEntry.id})
-            checkable: true
-            busy: panel.busy
-            onToggled: id => panel.toggled(id)
-            onOpened: id => panel.opened(id)
+    Loader { id: view; anchors.fill: parent; sourceComponent: panel.grid ? cards : lines }
+    Component {
+        id: cards
+        GridView {
+            id: cardGrid
+            objectName: "deviceSelections"
+            Accessible.role: Accessible.List
+            Accessible.name: panel.label
+            activeFocusOnTab: count > 0
+            keyNavigationEnabled: true
+            Keys.onPressed: (event) => panel.jump(cardGrid, event)
+            onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, GridView.Contain)
+            readonly property real track: Math.max(0, width - Metrics.gap16) // derived: the scrollbar's gutter
+            readonly property int columns: Math.max(1, Math.floor((track + Metrics.gridGap) / (DeviceLayout.tileWidth + Metrics.gridGap))) // derived: as many tiles and gaps as the track holds
+            cellWidth: Math.max(1, Math.floor(track / columns)) // derived: the track shared by the columns
+            cellHeight: cellWidth - Metrics.gridGap + DeviceLayout.tileText + Metrics.gap22 // derived: a square cover, its text and the gap under it
+            model: selections
+            clip: true
+            reuseItems: true
+            cacheBuffer: cellHeight * 2 // derived: two rows of runway
+            boundsBehavior: Flickable.StopAtBounds
+            Controls.ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
+            delegate: AlbumTile {
+                required property var entry
+                required property int index
+                width: Math.max(0, cardGrid.cellWidth - Metrics.gridGap)
+                title: entry.name || ""
+                detail: entry.description || ""
+                art: entry.art || ""
+                glyph: DeviceLayout.glyph(entry.kind)
+                // The check syncs the selection to the player: every saved selection may be
+                // chosen, so the removal gate stays open and only an entry without an id is held.
+                checkable: !!entry.id
+                stageable: true
+                checkName: panel.checkName
+                checked: entry.checked === true
+                openable: !!entry.id
+                busy: panel.busy
+                activeFocusOnTab: false
+                onOpened: { cardGrid.currentIndex = index; panel.opened(entry.id) }
+                onToggled: { cardGrid.currentIndex = index; panel.toggled(entry.id) }
+            }
         }
     }
-    DevicePager {
-        id: footer
-        anchors.right: parent.right
-        anchors.rightMargin: Metrics.gap8
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Metrics.gap4
-        controlPrefix: "deviceSelections"
-        page: panel.page
-        pages: panel.pages
-        busy: panel.busy
-        onPageAsked: page => panel.pageAsked(page)
+    Component {
+        id: lines
+        ListView {
+            id: lineList
+            objectName: "deviceSelections"
+            Accessible.role: Accessible.List
+            Accessible.name: panel.label
+            activeFocusOnTab: count > 0
+            keyNavigationEnabled: true
+            Keys.onPressed: (event) => panel.jump(lineList, event)
+            onCurrentIndexChanged: if (activeFocus) positionViewAtIndex(currentIndex, ListView.Contain)
+            model: selections
+            clip: true
+            reuseItems: true
+            cacheBuffer: DeviceLayout.rowHeight * 2 // derived: two rows on each side
+            boundsBehavior: Flickable.StopAtBounds
+            Controls.ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
+            delegate: DeviceMusicRow {
+                required property var model
+                required property int index
+                readonly property var sourceEntry: model?.entry || ({})
+                width: Math.max(0, lineList.width - Metrics.gap16) // derived: the scrollbar's gutter
+                rowIndex: index
+                entry: ({ id: sourceEntry.id || "", title: sourceEntry.name || "", detail: sourceEntry.description || "", checked: sourceEntry.checked === true, open: !!sourceEntry.id })
+                checkable: true
+                checkName: panel.checkName
+                busy: panel.busy
+                onToggled: id => { lineList.currentIndex = index; panel.toggled(id) }
+                onOpened: id => { lineList.currentIndex = index; panel.opened(id) }
+            }
+        }
     }
     Text {
-        anchors.centerIn: list
-        width: list.width - Metrics.gap16 * 2 // derived: symmetric empty-status padding
-        visible: panel.rows.length === 0 && !panel.busy
-        text: I18n.tr("No matching selections. Create a local playlist or save a query in Refine.", I18n.rev)
+        objectName: "deviceSelectionEmpty"
+        anchors.centerIn: parent
+        width: Math.max(0, parent.width - Metrics.gap16 * 2) // derived: symmetric empty-status padding
+        visible: panel.entries.length === 0
+        text: panel.waiting !== "" ? panel.waiting : I18n.tr("No matching selections. Create a local playlist or save a query in Refine.", I18n.rev)
+        textFormat: Text.PlainText
         wrapMode: Text.WordWrap
         horizontalAlignment: Text.AlignHCenter
         font.pointSize: Type.body
         color: Theme.color.textSecondary
     }
-    CutTextTips { watching: list }
+    CutTextTips { watching: panel }
 }
