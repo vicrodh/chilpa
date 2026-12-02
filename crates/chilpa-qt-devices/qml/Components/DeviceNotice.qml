@@ -9,13 +9,15 @@ Rectangle {
     property var error: null
     property bool busy: false
     property bool details: false
+    property bool openDetails: false
     signal releaseAsked()
     implicitHeight: Math.min(DeviceLayout.noticeHeight, body.implicitHeight + Metrics.gap12 * 2) // derived: bounded notice and vertical inset
     color: Theme.color.surfacePanel
     radius: Metrics.radiusControl
     border.width: Metrics.hairline
     border.color: Theme.color.strokeHairline
-    onErrorChanged: details = false
+    onErrorChanged: details = openDetails
+    Component.onCompleted: details = openDetails
 
     Flickable {
         anchors.fill: parent

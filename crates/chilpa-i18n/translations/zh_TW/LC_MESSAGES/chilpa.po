@@ -7461,6 +7461,9 @@ msgstr "檢視/審核"
 msgid "Review & Apply"
 msgstr "檢視並套用"
 
+msgid "Review again"
+msgstr ""
+
 msgid "Review and copy logs…"
 msgstr "檢視並複製日誌…"
 
@@ -10640,6 +10643,9 @@ msgstr "昨天"
 msgid "You are responsible for your own backups. This is a helper, not a system recovery tool."
 msgstr "你需自行負責備份。此為輔助工具，而非系統復原工具。"
 
+msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
+msgstr ""
+
 msgid "You can save at most 64 device storage profiles."
 msgstr "最多可儲存 64 個裝置儲存設定檔。"
 
@@ -12247,6 +12253,10 @@ msgstr[0] "{} 張專輯"
 
 msgid "{} album gets a cover.jpg: its cover is not inside the files."
 msgid_plural "{} albums get a cover.jpg: their cover is not inside the files."
+msgstr[0] ""
+
+msgid "{} album got its cover on the player."
+msgid_plural "{} albums got their cover on the player."
 msgstr[0] ""
 
 msgid "{} album has no cover on the player"

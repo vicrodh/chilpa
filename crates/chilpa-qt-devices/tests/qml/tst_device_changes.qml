@@ -17,6 +17,7 @@ TestCase {
     Component { id: spyComponent; SignalSpy {} }
     Component { id: reviewComponent; ChangesReview { width: 1100; height: 600; backend: DeviceSync } }
     Component { id: readyComponent; ChangesReady { width: 1100; height: 700; backend: DeviceSync } }
+    Component { id: progressComponent; ChangesProgress { width: 1100; height: 700; backend: DeviceSync } }
     Component { id: tableComponent; DeviceChanges { width: 1100; height: 400 } }
     readonly property var changes: [
         { path: "Music/a.flac", action: "Copy", title: "Blue Train", artist: "John Coltrane", album: "Blue Train", size: "96 MiB", kind: "media", reason: "selected", reason_label: "", origin: "this", origin_label: "This Chilpa", approval: "", storage: false, playlist: false },
@@ -340,5 +341,65 @@ TestCase {
         verify(findChild(ready, "deviceReadyCapacity").visible)
         ready.busy = true
         verify(!findChild(ready, "deviceVerifyCopies").enabled)
+    }
+    function test_a_sync_in_progress_says_how_far_it_is_and_can_be_cancelled() {
+        const progress = make(progressComponent, { busy: true, rows: test.changes, document: { page_count: 1, can_review: true }, status: { phase: "transferring", busy: true, label: "Syncing music…", total: 131, completed: 46, progress: 0.35, progress_text: "46 of 131 files · 1.2 GiB", current: "Locomotion" } })
+        compare(findChild(progress, "deviceProgressTitle").text, "Syncing music…")
+        compare(findChild(progress, "deviceProgressText").text, "46 of 131 files · 1.2 GiB")
+        verify(findChild(progress, "deviceProgressLeave").visible)
+        verify(findChild(progress, "deviceChangeList").visible)
+        mouseClick(findChild(progress, "deviceCancel"))
+        compare(DeviceSync.lastAction, ["cancel"])
+        progress.status = Object.assign({}, progress.status, { phase: "cancelling", label: "Cancelling…" })
+        verify(!findChild(progress, "deviceCancel").enabled)
+    }
+    function test_the_last_sync_says_what_it_did_and_offers_the_player_and_a_new_review() {
+        const progress = make(progressComponent, { rows: test.changes, document: { page_count: 1, can_review: true }, status: { phase: "done", busy: false, label: "Sync complete", summary: "120 to copy · 3 to update · 6 to remove · 400 unchanged", covers: 4, total: 129, completed: 129, progress: 1, progress_text: "129 of 129 files · 3.1 GiB" } })
+        verify(findChild(progress, "deviceProgressSummary").visible)
+        compare(findChild(progress, "deviceProgressCovers").text, "4 albums got their cover on the player.")
+        const asked = spy(progress, "deviceAsked")
+        mouseClick(findChild(progress, "deviceSeePlayer"))
+        compare(asked.count, 1)
+        mouseClick(findChild(progress, "deviceReviewAgain"))
+        compare(DeviceSync.lastAction, ["preview", false])
+        verify(!findChild(progress, "deviceCancel").visible)
+    }
+    function test_an_interrupted_sync_shows_its_details_and_recovers() {
+        const progress = make(progressComponent, { rows: [], document: { page_count: 1, can_review: true }, status: { phase: "error", busy: false, label: "Sync needs attention", total: 131, completed: 62, progress: 0.47, progress_text: "62 of 131 files · 1.6 GiB", current: "Music/Miles Davis/Sketches of Spain/01.flac",
+            error: { message: "The player is not responding. Reconnect it and try again.", detail: "transport: mtp\nproblem: timeout", recovery: true } } })
+        const notice = findChild(progress, "deviceProgressNotice")
+        verify(notice.visible)
+        verify(notice.details, "the details are open in Changes")
+        verify(!findChild(progress, "deviceChangeList").visible)
+        verify(!findChild(progress, "deviceReviewAgain").visible)
+        mouseClick(findChild(progress, "deviceRecover"))
+        compare(DeviceSync.lastAction, ["preview", true])
+        progress.status = { phase: "cancelled", busy: false, label: "Sync cancelled", total: 10, completed: 4, progress: 0.4, progress_text: "4 of 10 files · 20 MiB", error: { message: "Device sync was cancelled. Its progress is saved for recovery.", detail: "", recovery: false } }
+        verify(findChild(progress, "deviceReviewAgain").visible)
+        verify(!findChild(progress, "deviceRecover").visible)
+    }
+    function test_a_running_sync_keeps_its_list_and_cancel_on_a_short_screen() {
+        for (const size of [[360, 558], [1000, 758]]) {
+            const progress = make(progressComponent, { width: size[0], height: size[1], narrow: size[0] < 500, busy: true, rows: test.changes, document: { page_count: 1, can_review: true }, status: { phase: "transferring", busy: true, label: "Syncing music…", total: 131, completed: 46, progress: 0.35, progress_text: "46 of 131 files · 1.2 GiB", current: "Locomotion" } })
+            const list = inside(progress, "deviceChangeList")
+            verify(list.height >= DeviceLayout.stackedLineHeight * 2, "the list shows two rows at " + size + ": " + list.height)
+            inside(progress, "deviceCancel")
+            const foot = findChild(progress, "deviceCancel").mapToItem(progress, 0, 0).y
+            verify(list.mapToItem(progress, 0, list.height).y <= foot, "the footer does not cover the list at " + size)
+        }
+    }
+    function test_empty_huge_and_unknown_progress_stays_inside_the_box() {
+        const long = "Very long ".repeat(60)
+        const progress = make(progressComponent, { width: 360, height: 558, narrow: true, busy: true, rows: [], document: {}, status: { phase: "transferring", busy: true, label: long, total: 5, completed: 99, progress: 7, progress_text: long, current: long } })
+        verify(findChild(progress, "deviceProgressTitle").width <= progress.width)
+        verify(findChild(progress, "deviceProgressBar").fill <= findChild(progress, "deviceProgressBar").width, "an overshooting progress is clamped")
+        inside(progress, "deviceCancel")
+        progress.status = { phase: "done", label: "Sync complete", total: 0, progress: -3, covers: -2 }
+        progress.busy = false
+        verify(!findChild(progress, "deviceProgressBar").visible)
+        verify(!findChild(progress, "deviceProgressCovers").visible)
+        verify(!findChild(progress, "deviceReviewAgain").enabled, "no review without can_review")
+        progress.status = {}
+        compare(findChild(progress, "deviceProgressTitle").text, "")
     }
 }

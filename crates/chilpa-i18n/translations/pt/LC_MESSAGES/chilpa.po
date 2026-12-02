@@ -7462,6 +7462,9 @@ msgstr "Revisar"
 msgid "Review & Apply"
 msgstr "Revisar e aplicar"
 
+msgid "Review again"
+msgstr ""
+
 msgid "Review and copy logs…"
 msgstr "Revisar e copiar registros…"
 
@@ -10649,6 +10652,9 @@ msgstr "Ontem"
 msgid "You are responsible for your own backups. This is a helper, not a system recovery tool."
 msgstr "Você é responsável pelos seus próprios backups. Isto é uma ajuda, não uma ferramenta de recuperação do sistema."
 
+msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
+msgstr ""
+
 msgid "You can save at most 64 device storage profiles."
 msgstr ""
 
@@ -12259,6 +12265,11 @@ msgstr[1] "{} álbuns"
 
 msgid "{} album gets a cover.jpg: its cover is not inside the files."
 msgid_plural "{} albums get a cover.jpg: their cover is not inside the files."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} album got its cover on the player."
+msgid_plural "{} albums got their cover on the player."
 msgstr[0] ""
 msgstr[1] ""
 

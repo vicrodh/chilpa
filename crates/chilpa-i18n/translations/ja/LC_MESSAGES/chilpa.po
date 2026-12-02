@@ -7453,6 +7453,9 @@ msgstr "確認"
 msgid "Review & Apply"
 msgstr "確認して適用"
 
+msgid "Review again"
+msgstr ""
+
 msgid "Review and copy logs…"
 msgstr "ログを確認してコピー…"
 
@@ -10632,6 +10635,9 @@ msgstr "昨日"
 msgid "You are responsible for your own backups. This is a helper, not a system recovery tool."
 msgstr "バックアップはご自身の責任で行ってください。これは補助ツールであり、システム復旧ツールではありません。"
 
+msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
+msgstr ""
+
 msgid "You can save at most 64 device storage profiles."
 msgstr ""
 
@@ -12239,6 +12245,10 @@ msgstr[0] "{}アルバム"
 
 msgid "{} album gets a cover.jpg: its cover is not inside the files."
 msgid_plural "{} albums get a cover.jpg: their cover is not inside the files."
+msgstr[0] ""
+
+msgid "{} album got its cover on the player."
+msgid_plural "{} albums got their cover on the player."
 msgstr[0] ""
 
 msgid "{} album has no cover on the player"
