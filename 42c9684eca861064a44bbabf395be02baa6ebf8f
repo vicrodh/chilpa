@@ -1,0 +1,3 @@
+review: claude subagent 1 (Windows box, 2026-11-28), docs/borradores/windows-escudo-wasapi-exclusivo-windows-2026-11-28.md, safe on this fix
+review: claude subagent 2 (Windows box, 2026-11-28), same record, safe on this fix
+smoke: owner 2026-11-28, Windows 11, release binary of 42c9684e (20261128-42c9684ec, sha256 2d170bdf): exclusive mode, FLAC bit-perfect; 2026-11-29 "Si a ambas" (deliveries 2 and 3 green); 2026-11-30, MSI from release workflow run 46554783823 (tree of 35e58b0c, sha256 d1070f94): "Modo exclusivo confirmado".
