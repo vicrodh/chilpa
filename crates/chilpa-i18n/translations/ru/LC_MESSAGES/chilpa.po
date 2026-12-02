@@ -5446,6 +5446,9 @@ msgstr "Без обложки"
 msgid "No cover on the player"
 msgstr ""
 
+msgid "No cover to copy for: {}"
+msgstr ""
+
 msgid "No credits available"
 msgstr "Сведения об авторах недоступны"
 
@@ -7173,6 +7176,9 @@ msgstr "Удалённые обложки"
 
 msgid "Remote image limit"
 msgstr "Лимит удалённых изображений"
+
+msgid "Removals need your approval"
+msgstr ""
 
 msgid "Remove"
 msgstr "Удалить"
@@ -12271,6 +12277,12 @@ msgstr[0] "{} альбом"
 msgstr[1] "{} альбома"
 msgstr[2] "{} альбомов"
 
+msgid "{} album gets a cover.jpg: its cover is not inside the files."
+msgid_plural "{} albums get a cover.jpg: their cover is not inside the files."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 msgid "{} album has no cover on the player"
 msgid_plural "{} albums have no cover on the player"
 msgstr[0] ""
@@ -12430,8 +12442,20 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
+msgid "{} file chosen in Device stays: this computer still syncs it."
+msgid_plural "{} files chosen in Device stay: this computer still syncs them."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "{} file is a duplicate with the same content. One of each stays."
+msgid_plural "{} files are duplicates with the same content. One of each stays."
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""

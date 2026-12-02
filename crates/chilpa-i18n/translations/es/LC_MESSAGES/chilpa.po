@@ -5438,6 +5438,9 @@ msgstr "Sin carátula"
 msgid "No cover on the player"
 msgstr ""
 
+msgid "No cover to copy for: {}"
+msgstr ""
+
 msgid "No credits available"
 msgstr "No hay créditos disponibles"
 
@@ -7165,6 +7168,9 @@ msgstr "Portadas remotas"
 
 msgid "Remote image limit"
 msgstr "Límite de imágenes remotas"
+
+msgid "Removals need your approval"
+msgstr ""
 
 msgid "Remove"
 msgstr "Quitar"
@@ -12251,6 +12257,11 @@ msgid_plural "{} albums"
 msgstr[0] "{} álbum"
 msgstr[1] "{} álbumes"
 
+msgid "{} album gets a cover.jpg: its cover is not inside the files."
+msgid_plural "{} albums get a cover.jpg: their cover is not inside the files."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} album has no cover on the player"
 msgid_plural "{} albums have no cover on the player"
 msgstr[0] ""
@@ -12395,10 +12406,20 @@ msgid_plural "{} files checked"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} file chosen in Device stays: this computer still syncs it."
+msgid_plural "{} files chosen in Device stay: this computer still syncs them."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
 msgstr[0] "{} archivo tiene cambios pendientes"
 msgstr[1] "{} archivos tienen cambios pendientes"
+
+msgid "{} file is a duplicate with the same content. One of each stays."
+msgid_plural "{} files are duplicates with the same content. One of each stays."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} file read"
 msgid_plural "{} files read"

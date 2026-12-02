@@ -16,6 +16,7 @@ TestCase {
     height: 900
     Component { id: spyComponent; SignalSpy {} }
     Component { id: reviewComponent; ChangesReview { width: 1100; height: 600; backend: DeviceSync } }
+    Component { id: readyComponent; ChangesReady { width: 1100; height: 700; backend: DeviceSync } }
     Component { id: tableComponent; DeviceChanges { width: 1100; height: 400 } }
     readonly property var changes: [
         { path: "Music/a.flac", action: "Copy", title: "Blue Train", artist: "John Coltrane", album: "Blue Train", size: "96 MiB", kind: "media", reason: "selected", reason_label: "", origin: "this", origin_label: "This Chilpa", approval: "", storage: false, playlist: false },
@@ -23,6 +24,12 @@ TestCase {
         { path: "Music/c.flac", action: "Remove", title: "Part I", artist: "Keith Jarrett", album: "The Köln Concert", size: "402 MiB", kind: "media", reason: "duplicate", reason_label: "Duplicate", origin: "other", origin_label: "Other Chilpa · mini", approval: "other", storage: false, playlist: false },
         { path: "Old/fratres.mp3", action: "Remove", title: "Fratres", artist: "Arvo Pärt", album: "Tabula Rasa", size: "118 MiB", kind: "media", reason: "staged", reason_label: "Chosen in Device", origin: "foreign", origin_label: "Not from Chilpa", approval: "foreign", storage: true, playlist: false }
     ]
+    readonly property var space: ({ capacity: 1000, available: 400, "this": 300, other: 200, foreign: 100, complete: true, capacity_text: "1000 B", available_text: "400 B", this_text: "300 B", other_text: "200 B", foreign_text: "100 B", labels: { "this": "This Chilpa", other: "Other Chilpa", foreign: "Not from Chilpa", free: "Free" } })
+    readonly property var reviewed: ({ phase: "review", label: "Ready to sync", plan: "first", can_sync: true, summary: "2 to copy · 0 to update · 3 to remove · 12 unchanged", required: "2.4 GiB",
+        copies: 2, updates: 0, removals: 3, removals_managed: 1, removals_other: 1, removals_foreign: 1,
+        approval_labels: { managed: "I approve removing 1 managed file", other: "I approve removing 1 file from another Chilpa", foreign: "I approve removing 1 file not from Chilpa" },
+        covers: 4, covers_missing: ["Bare album"], duplicates: 6, adopted_text: "12 files already on the player", kept_staged: 1,
+        copy_bytes: 300, removal_bytes: 100, copy_bytes_text: "300 B", available_after: 200, available_after_text: "200 B free after sync", review_note: "" })
     function init() {
         ThemeModel.palette = {"surface.window":"#1b1e20","surface.panel":"#232629","text.primary":"#fcfcfc","text.secondary":"#a1a9b1","text.tertiary":"#6e767e","stroke.hairline":"#34373a","fill.field":"#2b2e30","state.selected":"#34373a","state.stripe":"#212426","row.selected":"#3d2225","accent":"#d8323a","text.onAccent":"#ffffff","status.negative":"#e5606d","status.positive":"#27ae60","overlay.button":"#202020","overlay.ink":"#f0f0f0"}
         ThemeModel.rev++
@@ -238,5 +245,100 @@ TestCase {
         review.status = { phase: "preparing", review_stage: "covers", review_stage_label: "Covers" }
         compare(review.steps.length, 1, "the old review's stages are gone")
         compare(review.steps[0].key, "covers")
+    }
+
+    function test_ready_asks_one_approval_per_origin_it_removes_from() {
+        const ready = make(readyComponent, { status: test.reviewed, rows: test.changes, document: { page_count: 1 } })
+        const sync = findChild(ready, "deviceSyncNow")
+        verify(!sync.enabled)
+        const managed = findChild(ready, "deviceApproveRemovals"), other = findChild(ready, "deviceApproveOther"), foreign = findChild(ready, "deviceApproveForeign")
+        compare(managed.text, "I approve removing 1 managed file")
+        mouseClick(managed)
+        verify(!sync.enabled)
+        mouseClick(other)
+        verify(!sync.enabled, "every group with removals is approved before syncing")
+        mouseClick(foreign)
+        verify(sync.enabled)
+        mouseClick(sync)
+        compare(DeviceSync.lastAction, ["apply", "first", true, true, true, false])
+        ready.status = Object.assign({}, test.reviewed, { plan: "second" })
+        verify(!managed.checked && !other.checked && !foreign.checked, "a new review asks again")
+        verify(!sync.enabled)
+        ready.status = Object.assign({}, test.reviewed, { plan: "third", removals: 0, removals_managed: 0, removals_other: 0, removals_foreign: 0 })
+        verify(!findChild(ready, "deviceApprovals").visible)
+        verify(sync.enabled)
+        ready.status = Object.assign({}, ready.status, { can_sync: false })
+        verify(!sync.enabled, "nothing to sync, nothing to press")
+    }
+    function test_ready_says_what_the_review_adds_and_the_space_it_leaves() {
+        const ready = make(readyComponent, { status: test.reviewed, rows: test.changes, document: { page_count: 1 }, device: { loaded: true, space: test.space } })
+        const lines = ["deviceReadyCovers", "deviceReadyCoversMissing", "deviceReadyDuplicates", "deviceReadyAdopted", "deviceReadyKept"]
+        for (const name of lines) verify(findChild(ready, name).visible, name)
+        compare(findChild(ready, "deviceReadyCovers").text, "4 albums get a cover.jpg: their cover is not inside the files.")
+        compare(findChild(ready, "deviceReadyCoversMissing").text, "No cover to copy for: Bare album")
+        compare(findChild(ready, "deviceReadySummary").text, "2 to copy · 0 to update · 3 to remove · 12 unchanged · 2.4 GiB required")
+        const capacity = findChild(ready, "deviceReadyCapacity")
+        verify(capacity.visible)
+        compare(capacity.freeText, "200 B free after sync")
+        compare(capacity.adding, 200)
+        tryCompare(findChild(ready, "deviceChangeList"), "count", 4)
+        ready.status = Object.assign({}, test.reviewed, { covers: 0, covers_missing: [], duplicates: 0, adopted_text: "", kept_staged: 0 })
+        for (const name of lines) verify(!findChild(ready, name).visible, name)
+    }
+    function test_copy_verification_defaults_off_and_resets_for_a_new_review() {
+        const ready = make(readyComponent, { status: Object.assign({}, test.reviewed, { removals: 0, removals_managed: 0, removals_other: 0, removals_foreign: 0 }), document: { page_count: 1 } })
+        const option = findChild(ready, "deviceVerifyCopies")
+        verify(option.visible && option.enabled)
+        compare(option.checked, false)
+        mouseClick(findChild(ready, "deviceSyncNow"))
+        compare(DeviceSync.lastAction, ["apply", "first", false, false, false, false])
+        mouseClick(option)
+        mouseClick(findChild(ready, "deviceSyncNow"))
+        compare(DeviceSync.lastAction, ["apply", "first", false, false, false, true])
+        ready.status = Object.assign({}, ready.status, { plan: "second", copies: 0, updates: 0 })
+        compare(option.checked, false)
+        verify(!option.enabled)
+    }
+    function test_a_quick_review_says_so_beside_sync_now() {
+        const ready = make(readyComponent, { status: Object.assign({}, test.reviewed, { review_note: "Quick review by size" }), document: { page_count: 2 } })
+        compare(findChild(ready, "deviceReadyNote").text, "Quick review by size")
+        mouseClick(findChild(ready, "deviceNextPage"))
+        compare(DeviceSync.lastAction, ["page", 1])
+        ready.status = test.reviewed
+        compare(findChild(ready, "deviceReadyNote").text, "Original music files")
+    }
+    function inside(ready, name) {
+        const item = findChild(ready, name)
+        verify(item, name)
+        const at = item.mapToItem(ready, 0, 0)
+        verify(at.y >= 0 && at.y + item.height <= ready.height + 1, name + " is inside the box: y " + at.y + " height " + item.height + " of " + ready.height)
+        verify(at.x >= 0 && at.x + item.width <= ready.width + 1, name + " is inside the box horizontally")
+        return item
+    }
+    function test_a_short_screen_keeps_the_list_and_the_footer_usable() {
+        for (const size of [[360, 558], [1000, 758]]) {
+            const ready = make(readyComponent, { width: size[0], height: size[1], narrow: size[0] < 500, status: test.reviewed, rows: test.changes, document: { page_count: 1 }, device: { loaded: true, space: test.space } })
+            const list = inside(ready, "deviceChangeList")
+            verify(list.height >= DeviceLayout.stackedLineHeight * 2, "the list shows two rows at " + size + ": " + list.height)
+            inside(ready, "deviceApproveRemovals")
+            inside(ready, "deviceSyncNow")
+            const foot = findChild(ready, "deviceSyncNow").mapToItem(ready, 0, 0).y
+            verify(list.mapToItem(ready, 0, list.height).y <= foot, "the footer does not cover the list at " + size)
+        }
+    }
+    function test_empty_huge_and_unknown_values_stay_inside_the_box() {
+        const long = "Very long ".repeat(60)
+        const ready = make(readyComponent, { width: 360, height: 558, narrow: true, status: Object.assign({}, test.reviewed, { label: long, copy_bytes: 1e18, removal_bytes: -5, available_after: -1, available_after_text: long, covers_missing: [long], approval_labels: { managed: long, other: long, foreign: long } }), rows: [], document: {}, device: { loaded: true, space: {} } })
+        const capacity = findChild(ready, "deviceReadyCapacity")
+        verify(capacity.adding >= 0)
+        verify(findChild(ready, "deviceReadyTitle").width <= ready.width)
+        inside(ready, "deviceSyncNow")
+        inside(ready, "deviceApproveForeign")
+        ready.status = {}
+        verify(!findChild(ready, "deviceSyncNow").enabled)
+        verify(!findChild(ready, "deviceApprovals").visible)
+        verify(findChild(ready, "deviceReadyCapacity").visible)
+        ready.busy = true
+        verify(!findChild(ready, "deviceVerifyCopies").enabled)
     }
 }
