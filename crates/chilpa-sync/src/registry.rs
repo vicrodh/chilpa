@@ -191,7 +191,7 @@ pub(crate) fn now() -> u64 {
 }
 
 /// What a review knows about the storage before planning: its registry and its files.
-pub(crate) struct Registered { pub registry: Registry, pub walk: crate::Walk, pub written: bool }
+pub(crate) struct Registered { pub registry: Registry, pub walk: crate::Walk }
 
 /// Brings the registry up to date with what is on the storage and with this computer's history,
 /// and writes it only when that changed. The first review with a registry is the migration.
@@ -212,12 +212,12 @@ pub(crate) fn register(state: &crate::State, transport: &mut dyn Transport, inst
     let (walk, stored) = listed?;
     let merged = merge(stored.clone().unwrap_or_default(), &state.files()?, &walk.files, instance, now());
     if stored.as_ref().is_some_and(|stored| stored.instances == merged.instances && stored.files == merged.files) {
-        return Ok(Registered { registry: merged, walk, written: false });
+        return Ok(Registered { registry: merged, walk });
     }
     let mut registry = merged;
     registry.revision = stored.map_or(0, |stored| stored.revision) + 1;
     write(transport, &registry, cancel)?;
-    Ok(Registered { registry, walk, written: true })
+    Ok(Registered { registry, walk })
 }
 
 /// The sync folder's files and its registry, read inside one review.
@@ -473,15 +473,15 @@ mod tests {
         storage.put("Chilpa/Music/X/Y/stray.mp3", b"foreign");
         let cancel = Cancellation::default();
         let first = register(&state, &mut storage, &me(), &cancel).unwrap();
-        assert!(first.written);
+        assert!(storage.files.contains_key("Chilpa/.chilpa-sync/manifest.json"), "the first review writes the registry");
         assert_eq!(first.registry.files.keys().map(RelativePath::as_str).collect::<Vec<_>>(),
             ["Music/A/B/01 - T--1111111111111111-2222222222222222.flac"], "only what is there, by the name it has");
         let mine = first.registry.files.values().next().unwrap();
         assert_eq!((mine.origin.clone(), mine.claims.len()), ("a".repeat(32), 1));
         let stored = storage.files["Chilpa/.chilpa-sync/manifest.json"].clone();
-        let second = register(&state, &mut storage, &me(), &cancel).unwrap();
-        assert!(!second.written, "an unchanged registry is not rewritten");
-        assert_eq!(storage.files["Chilpa/.chilpa-sync/manifest.json"], stored);
+        register(&state, &mut storage, &me(), &cancel).unwrap();
+        // A rewrite raises the revision, so the same bytes mean it was not written again.
+        assert_eq!(storage.files["Chilpa/.chilpa-sync/manifest.json"], stored, "an unchanged registry is not rewritten");
         assert!(storage.files.contains_key("Chilpa/Music/X/Y/stray.mp3"), "registering never touches music");
     }
 
