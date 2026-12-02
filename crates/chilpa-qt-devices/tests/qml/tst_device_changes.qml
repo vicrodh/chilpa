@@ -15,6 +15,7 @@ TestCase {
     width: 1280
     height: 900
     Component { id: spyComponent; SignalSpy {} }
+    Component { id: reviewComponent; ChangesReview { width: 1100; height: 600; backend: DeviceSync } }
     Component { id: tableComponent; DeviceChanges { width: 1100; height: 400 } }
     readonly property var changes: [
         { path: "Music/a.flac", action: "Copy", title: "Blue Train", artist: "John Coltrane", album: "Blue Train", size: "96 MiB", kind: "media", reason: "selected", reason_label: "", origin: "this", origin_label: "This Chilpa", approval: "", storage: false, playlist: false },
@@ -86,5 +87,63 @@ TestCase {
     function test_the_pager_hides_on_one_page() {
         const table = make(tableComponent)
         verify(!findChild(table, "deviceNextPage").visible)
+    }
+
+    function test_a_review_shows_its_stage_open_and_names_each_stage_it_passed() {
+        const review = make(reviewComponent, { status: { phase: "preparing", busy: true, label: "Reviewing changes…", review_stage: "selection", review_stage_label: "Resolving selected music", review_progress_text: "4 of 12", total: 12, completed: 4, selected_bytes: "", current: "Evening music" } })
+        verify(findChild(review, "deviceReviewProgress").visible, "the review's progress is always open")
+        compare(findChild(review, "deviceReviewStage").text, "Resolving selected music")
+        compare(review.steps.length, 1)
+        review.status = { phase: "preparing", busy: true, label: "Reviewing changes…", review_stage: "registry", review_stage_label: "Reading the player's list of synced files", review_progress_text: "", total: 0, completed: 0, selected_bytes: "3.1 GiB", current: "" }
+        compare(review.steps.length, 2)
+        compare(review.steps[0].count, "4 of 12", "a stage passed keeps its last count")
+        verify(findChild(review, "deviceReviewStep_0").done)
+        verify(!findChild(review, "deviceReviewStep_1").done)
+        review.status = Object.assign({}, review.status, { review_stage: "selection", review_stage_label: "Resolving selected music" })
+        compare(review.steps.length, 2, "a stage seen again moves to the end")
+        compare(review.steps[1].key, "selection")
+        for (let at = 0; at < 20; at++) review.status = Object.assign({}, review.status, { review_stage: "stage-" + at, review_stage_label: "Stage " + at })
+        compare(review.steps.length, 16, "at most 16 stages are kept")
+        mouseClick(findChild(review, "deviceCancel"))
+        compare(DeviceSync.lastAction, ["cancel"])
+        review.status = Object.assign({}, review.status, { phase: "cancelling", label: "Cancelling…" })
+        verify(!findChild(review, "deviceCancel").enabled)
+        compare(findChild(review, "deviceReviewStage").text, "Cancelling…")
+    }
+
+    function test_a_review_keeps_its_bar_and_text_inside_its_box_with_odd_values() {
+        const long = "A very long stage name ".repeat(40)
+        const review = make(reviewComponent, { status: { phase: "preparing", busy: true, review_stage: "a", review_stage_label: long, review_progress_text: "9999999999 of 1", total: 1, completed: 9999999999, selected_bytes: long, current: long } })
+        const bar = findChild(review, "deviceReviewBar")
+        verify(bar.fill.width <= bar.width, "a count past the total is clamped")
+        review.status = { phase: "preparing", review_stage: "a", total: 5, completed: -3 }
+        verify(findChild(review, "deviceReviewBar").fill.width >= 0, "a negative count draws nothing")
+        review.status = { phase: "preparing", review_stage: "a", total: 0, completed: 4 }
+        compare(findChild(review, "deviceReviewBar").fill.width, 0, "an unknown total draws an empty bar")
+        review.status = {}
+        compare(review.steps.length, 1, "a status with no stage keeps what it had")
+        const step = findChild(review, "deviceReviewStep_0")
+        verify(step.width <= review.width)
+        verify(findChild(review, "deviceCancel").enabled)
+    }
+
+    function test_a_review_is_reachable_by_keyboard_and_assistive_technology() {
+        const review = make(reviewComponent, { status: { phase: "preparing", busy: true, review_stage: "registry", review_stage_label: "Reading the player's list", review_progress_text: "1 of 2", total: 2, completed: 1 } })
+        const cancel = findChild(review, "deviceCancel")
+        compare(cancel.Accessible.role, Accessible.Button)
+        compare(cancel.Accessible.name, "Cancel")
+        const progress = findChild(review, "deviceReviewProgress")
+        compare(progress.Accessible.role, Accessible.ProgressBar)
+        compare(progress.Accessible.name, "Reading the player's list")
+        cancel.forceActiveFocus()
+        keyClick(Qt.Key_Space)
+        compare(DeviceSync.lastAction, ["cancel"])
+        DeviceSync.lastAction = []
+        keyClick(Qt.Key_Return)
+        compare(DeviceSync.lastAction, ["cancel"])
+        DeviceSync.lastAction = []
+        review.status = { phase: "cancelling", review_stage: "registry", label: "Cancelling…" }
+        keyClick(Qt.Key_Return)
+        compare(DeviceSync.lastAction, [], "a cancelling review cannot be cancelled again")
     }
 }

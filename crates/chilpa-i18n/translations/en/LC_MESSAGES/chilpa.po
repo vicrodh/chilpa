@@ -5771,6 +5771,9 @@ msgstr ""
 msgid "Nothing more is known about it."
 msgstr "Nothing more is known about it."
 
+msgid "Nothing on the player changes while Chilpa reviews."
+msgstr ""
+
 msgid "Nothing on the player in this view."
 msgstr ""
 
@@ -12674,6 +12677,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} sel"
+msgstr ""
+
+msgid "{} selected"
 msgstr ""
 
 msgid "{} selected file"

@@ -5763,6 +5763,9 @@ msgstr "再生中の音声はありません。機器の詳細は引き続き確
 msgid "Nothing more is known about it."
 msgstr "これ以上の情報はありません。"
 
+msgid "Nothing on the player changes while Chilpa reviews."
+msgstr ""
+
 msgid "Nothing on the player in this view."
 msgstr ""
 
@@ -12612,6 +12615,9 @@ msgstr[0] "{}件の検索に失敗"
 
 msgid "{} sel"
 msgstr "{}選択"
+
+msgid "{} selected"
+msgstr ""
 
 msgid "{} selected file"
 msgid_plural "{} selected files"

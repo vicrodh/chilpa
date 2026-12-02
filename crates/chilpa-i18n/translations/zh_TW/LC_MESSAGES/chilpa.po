@@ -5771,6 +5771,9 @@ msgstr "未在播放。設備詳細資訊仍可檢視。"
 msgid "Nothing more is known about it."
 msgstr "無更多相關資訊。"
 
+msgid "Nothing on the player changes while Chilpa reviews."
+msgstr ""
+
 msgid "Nothing on the player in this view."
 msgstr ""
 
@@ -12620,6 +12623,9 @@ msgstr[0] "{} 次搜尋失敗"
 
 msgid "{} sel"
 msgstr "已選取 {}"
+
+msgid "{} selected"
+msgstr ""
 
 msgid "{} selected file"
 msgid_plural "{} selected files"

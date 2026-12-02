@@ -5779,6 +5779,9 @@ msgstr "Ничего не воспроизводится. Данные обор�
 msgid "Nothing more is known about it."
 msgstr "Больше об этом ничего не известно."
 
+msgid "Nothing on the player changes while Chilpa reviews."
+msgstr ""
+
 msgid "Nothing on the player in this view."
 msgstr ""
 
@@ -12738,6 +12741,9 @@ msgstr[2] "{} поисков не удались"
 
 msgid "{} sel"
 msgstr "{} выбр."
+
+msgid "{} selected"
+msgstr ""
 
 msgid "{} selected file"
 msgid_plural "{} selected files"

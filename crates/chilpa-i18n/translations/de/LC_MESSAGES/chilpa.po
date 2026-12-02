@@ -5771,6 +5771,9 @@ msgstr "Es wird nichts wiedergegeben. Die Gerätedetails bleiben verfügbar."
 msgid "Nothing more is known about it."
 msgstr "Mehr ist darüber nicht bekannt."
 
+msgid "Nothing on the player changes while Chilpa reviews."
+msgstr ""
+
 msgid "Nothing on the player in this view."
 msgstr ""
 
@@ -12675,6 +12678,9 @@ msgstr[1] "{} Suchen fehlgeschlagen"
 
 msgid "{} sel"
 msgstr "{} ausgew."
+
+msgid "{} selected"
+msgstr ""
 
 msgid "{} selected file"
 msgid_plural "{} selected files"

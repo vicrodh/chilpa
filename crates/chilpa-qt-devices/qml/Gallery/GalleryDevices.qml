@@ -64,6 +64,7 @@ Item {
         DeviceChanges { width: parent.width; height: DeviceLayout.galleryHeight; pages: 2; rows: gallery.changes }
         DeviceChanges { width: parent.width; height: DeviceLayout.galleryHeight; narrow: true; rows: gallery.changes }
         DeviceChanges { width: parent.width; height: DeviceLayout.galleryHeight }
+        ChangesReview { width: parent.width; height: DeviceLayout.galleryHeight; status: ({phase:"preparing",busy:true,label:"Reviewing changes…",review_stage:"registry",review_stage_label:"Reading the player's list of synced files",total:90,completed:14,review_progress_text:"14 of 90",selected_bytes:"11 GiB",current:"Music/Album/Track.dff"}) }
         DeviceNotice { width: parent.width; error: ({message:"The player is not responding. Reconnect it and try again.",detail:"A transport stopped responding.",recovery:false}) }
         DeviceNotice { width: parent.width; error: ({message:"An interrupted sync needs recovery before reviewing new changes.",detail:"",recovery:true}) }
         DeviceFooter { width: parent.width; document: gallery.document; status: gallery.review }
