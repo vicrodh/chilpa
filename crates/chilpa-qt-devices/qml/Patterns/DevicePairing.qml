@@ -12,26 +12,37 @@ import "../Theme"
 // player or a card; a folder chosen on this computer), and save. A storage
 // that cannot be written is shown but cannot be chosen; one with profiles
 // names them, and a folder one of them keeps holds Save with that reason. The storages are one
-// group of choices: one Tab stop, and the arrows choose the next one. Back
+// group of choices: one Tab stop, and the arrows choose the next one. The
+// choice stays in the form: only Save makes it the active storage and pairs
+// it, so looking through the storages leaves a ready review alone. Back
 // leaves the form while there is a profile to go back to; it waits while a
 // task runs, whose Cancel the screen shows.
 Flickable {
     id: form
     property var document: ({})
-    property var status: ({})
     property bool busy: false
+    // The storage chosen here; the active one changes only with Save.
+    property string choice: ""
     property string chosenFolder: ""
     readonly property var destinations: document.destinations || []
-    readonly property var chosen: destinations.find(row => row.id === status.destination) || null
-    readonly property bool mounted: (status.destination || "") === "mounted"
+    readonly property var chosen: destinations.find(row => row.id === choice) || null
+    readonly property bool mounted: choice === "mounted"
     // The folder this form would pair: a path chosen on this computer, a folder name on a player or a card.
     readonly property string wanted: mounted ? LocalPaths.fromUrl(chosenFolder) : folder.text.trim()
     // The profile already saved on the chosen storage and folder, by the facade's list: pairing it
-    // again would fail, so Save waits and says why.
+    // again would fail, so Save waits and says why. A player or a card compares names as FAT and
+    // exFAT do, Unicode lowercase a character at a time, as the engine does; a name two profiles
+    // share in different case still matches only exactly. A folder on this computer is its path.
     readonly property var taken: {
-        const key = text => String(text || "").trim().replace(/^[\/\\]+|[\/\\]+$/g, "")
-        if (!chosen || key(wanted) === "") return null
-        return (chosen.managed || []).find(row => key(row.folder) !== "" && key(row.folder) === key(wanted)) || null
+        const key = text => String(text || "").trim().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/|\/$/g, "")
+        const fold = text => Array.from(text).map(letter => letter.toLowerCase()).join("")
+        const wantedKey = key(wanted)
+        if (!chosen || wantedKey === "") return null
+        const rows = (chosen.managed || []).filter(row => key(row.folder) !== "")
+        const exact = rows.find(row => key(row.folder) === wantedKey) || null
+        if (exact || mounted) return exact
+        const folded = rows.filter(row => fold(key(row.folder)) === fold(wantedKey))
+        return folded.length === 1 ? folded[0] : null
     }
     readonly property string takenText: taken ? I18n.trArgs("{} already manages this folder.", [taken.name || ""], I18n.rev) : ""
     readonly property bool canSave: !busy && chosen !== null && chosen.writable !== false && name.text.trim() !== "" && wanted !== "" && taken === null
@@ -39,8 +50,7 @@ Flickable {
     readonly property string removableNotice: document.removable_notice || ""
     // The art beside the steps while they keep two selectors' width; above them, smaller, otherwise.
     readonly property bool beside: page.width - DeviceLayout.artWidth - Metrics.gap24 >= DeviceLayout.selectWidth * 2 // derived: two selectors beside the art
-    signal createAsked(string name, string folder)
-    signal destinationAsked(string id)
+    signal createAsked(string id, string name, string folder)
     signal dismissed()
     contentWidth: width
     contentHeight: page.height + Metrics.gap16
@@ -82,15 +92,15 @@ Flickable {
                     width: parent.width
                     spacing: Metrics.gap2
                     // One Tab stop for the group, by storage: the one chosen, or the first that can be.
-                    readonly property string stop: (form.destinations.find(row => row.id === form.status.destination && row.writable !== false)
+                    readonly property string stop: (form.destinations.find(row => row.id === form.choice && row.writable !== false)
                         || form.destinations.find(row => row.writable !== false) || {}).id || ""
                     Accessible.role: Accessible.Grouping
                     Accessible.name: heading.text
-                    // The keyboard moves first: the choice publishes at once, and moves the Tab stop with it.
+                    // The keyboard moves first, then the choice and the Tab stop with it.
                     function choose(option, moving) {
-                        if (!option || !option.usable || form.busy) return
+                        if (!option || !option.usable) return
                         if (moving) option.forceActiveFocus()
-                        if (option.entry.id !== form.status.destination) form.destinationAsked(option.entry.id)
+                        form.choice = option.entry.id
                     }
                     // The arrows choose the next storage on screen that can be written, as a group of radio buttons does.
                     function step(from, by) {
@@ -118,7 +128,7 @@ Flickable {
                             id: option
                             required property var entry
                             required property int index
-                            readonly property bool chosen: entry.id === form.status.destination
+                            readonly property bool chosen: entry.id === form.choice
                             readonly property bool usable: entry.writable !== false
                             readonly property bool manual: entry.id === "mounted"
                             readonly property string title: manual ? I18n.tr("Folder on this computer", I18n.rev) : entry.name || ""
@@ -130,7 +140,8 @@ Flickable {
                             objectName: "deviceStorageOption_" + entry.id
                             width: fields.width
                             height: DeviceLayout.rowHeight
-                            enabled: usable && !form.busy
+                            // Choosing stays open while a task runs: it changes nothing until Save.
+                            enabled: usable
                             opacity: usable ? 1 : Metrics.disabledOpacity
                             // The stop stays on the option that has the keyboard until it leaves it.
                             activeFocusOnTab: entry.id === storages.stop || activeFocus
@@ -202,7 +213,7 @@ Flickable {
                         maximumWidth: parent.width
                         enabled: form.canSave
                         Accessible.description: form.takenText
-                        onClicked: if (form.canSave) form.createAsked(name.text, form.mounted ? form.chosenFolder : form.wanted)
+                        onClicked: if (form.canSave) form.createAsked(form.choice, name.text, form.mounted ? form.chosenFolder : form.wanted)
                     }
                     // Back, not Cancel: the Cancel on screen while a task runs stops the task.
                     FormButton { objectName: "devicePairingBack"; visible: form.document.has_profiles === true; text: I18n.tr("Back", I18n.rev); maximumWidth: parent.width; enabled: !form.busy; onClicked: form.dismissed() }

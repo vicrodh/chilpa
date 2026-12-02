@@ -28,12 +28,15 @@ QtObject {
     function refresh() { lastAction = ["refresh"] }
     function releasePlayer() { lastAction = ["release"] }
     function selectProfile(id) { lastAction = ["profile",id] }
-    // Set to answer as the facade does: the choice published before the call returns, the status
-    // keeping only an error that offers to release a held player, and the catalog parsed anew.
-    property bool publishesDestination: false
+    // As the facade does: the choice published before the call returns, the status keeping only an
+    // error that offers to release a held player, and the catalog parsed anew. Every storage asked
+    // for is logged; one the facade refuses leaves the status's error and keeps the old storage.
+    property var chosenDestinations: []
+    property var destinationRefusal: null
     function selectDestination(id) {
         lastAction = ["destination",id]
-        if (!publishesDestination) return
+        chosenDestinations = chosenDestinations.concat([id])
+        if (destinationRefusal) { setStatus({error:destinationRefusal}); return }
         setStatus({destination:id,error:status.error && status.error.release ? status.error : null})
         data = JSON.parse(JSON.stringify(Object.assign({},data,{storage_detail:"after " + id})))
     }

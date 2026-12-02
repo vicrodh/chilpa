@@ -222,9 +222,11 @@ TestCase {
         compare(child("deviceMissingNotice").text, "The saved storage is not connected.")
         verify(child("deviceMissingNotice").visible)
         const add = spy(pane, "addAsked")
+        DeviceSync.lastAction = []
         click("deviceConnectedAction_1")
-        compare(DeviceSync.lastAction, ["destination", "volume:car"])
+        compare(DeviceSync.lastAction, [], "the form chooses it; the active storage changes only with Save")
         compare(add.count, 1)
+        compare(add.signalArguments[0][0], "volume:car")
         click("deviceConnectedAction_0")
         compare(DeviceSync.lastAction, ["destination", "usb/1"])
     }

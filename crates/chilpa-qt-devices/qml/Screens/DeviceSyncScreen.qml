@@ -23,16 +23,24 @@ Item {
     readonly property var device: JSON.parse(backend.device || "{}")
     property string section: "device"
     property bool creating: false
-    // The storage selected when the form opened.
+    // The storage the form starts with chosen, and the profile and storage it opened on.
+    property string pairingChoice: ""
     property string pairingFrom: ""
-    onCreatingChanged: if (creating) pairingFrom = status.destination || ""
+    property string pairingProfile: ""
+    onCreatingChanged: {
+        if (!creating) { pairingChoice = ""; return }
+        pairingFrom = status.destination || ""
+        pairingProfile = status.profile || ""
+        if (pairingChoice === "") pairingChoice = pairingFrom
+    }
     property bool deviceGrid: true
     property bool syncGrid: true
     property string lastPhase: ""
     // The phase a cancel interrupted: "cancelling" ends the task it stopped, not a task of its own.
     property string interrupted: ""
     readonly property var sections: ["device", "sync", "changes"]
-    readonly property bool setup: creating || (!document.has_profiles && !status.busy)
+    // No profile counts only once the profiles were read: before that, an empty catalog is not a first run.
+    readonly property bool setup: creating || (document.loaded === true && !document.has_profiles && !status.busy)
     // A first run holds its form once it shows: Save, Refresh, Release and a storage plugged in run
     // under it, and what was typed stays. Saving the first profile lets it go (show()).
     function holdFirstRun() { if (setup && document.has_profiles !== true) creating = true }
@@ -67,11 +75,22 @@ Item {
         if (["browsing", "reconnecting", "reading", "picture", "releasing", "loading"].includes(previous)) return
         if (["review", "transferring", "done"].includes(phase) || status.error?.recovery === true) show("changes")
     }
-    // Leaving the form without saving puts back the storage it opened on, if it is still
-    // connected: a storage chosen there and not saved does not stay the profile's.
+    function openPairing(id) {
+        pairingChoice = id || ""
+        creating = true
+    }
+    // Save: only now the storage chosen in the form becomes the active one, and it is paired once it did.
+    function pair(id, name, folder) {
+        if ((status.destination || "") !== id) backend.selectDestination(id)
+        if ((status.destination || "") === id) backend.createProfile(name, folder)
+    }
+    // The form changes the active storage only on Save. Back after a Save that failed puts the
+    // profile it opened for back on its storage, while it is still connected; after a profile
+    // chosen in the header, that profile keeps its own.
     function leavePairing() {
         const back = pairingFrom
-        if (back !== "" && back !== (status.destination || "") && (document.destinations || []).some(row => row.id === back && row.writable !== false))
+        if (back !== "" && (status.profile || "") === pairingProfile && back !== (status.destination || "")
+                && (document.destinations || []).some(row => row.id === back && row.writable !== false))
             backend.selectDestination(back)
         creating = false
     }
@@ -119,7 +138,7 @@ Item {
                 busy: screen.backend.busy
                 onProfileAsked: id => screen.backend.selectProfile(id)
                 onRefreshAsked: screen.backend.refresh()
-                onCreateAsked: screen.creating = true
+                onCreateAsked: screen.openPairing("")
                 onProfilesAsked: profiles.open()
             }
             // Text or icons (the kit draws one of the two); the switch never waits for a task.
@@ -170,8 +189,8 @@ Item {
         sourceComponent: screen.setup ? pairing : screen.section === "sync" ? syncPane : screen.section === "changes" ? changesPane : devicePane
     }
     DeviceProfiles { id: profiles; rows: screen.document.profiles || []; busy: screen.backend.busy; onForgetAsked: id => screen.backend.forgetProfile(id) }
-    Component { id: pairing; DevicePairing { objectName: "devicePairing"; document: screen.document; status: screen.status; busy: screen.backend.busy; onCreateAsked: (name, folder) => screen.backend.createProfile(name, folder); onDestinationAsked: id => screen.backend.selectDestination(id); onDismissed: screen.leavePairing() } }
-    Component { id: devicePane; DevicePane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; music: screen.music; busy: screen.backend.busy; grid: screen.deviceGrid; onLayoutAsked: grid => screen.deviceGrid = grid; onAddAsked: screen.creating = true; onChangesAsked: screen.show("changes") } }
+    Component { id: pairing; DevicePairing { objectName: "devicePairing"; document: screen.document; busy: screen.backend.busy; choice: screen.pairingChoice; onCreateAsked: (id, name, folder) => screen.pair(id, name, folder); onDismissed: screen.leavePairing() } }
+    Component { id: devicePane; DevicePane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; music: screen.music; busy: screen.backend.busy; grid: screen.deviceGrid; onLayoutAsked: grid => screen.deviceGrid = grid; onAddAsked: id => screen.openPairing(id); onChangesAsked: screen.show("changes") } }
     Component { id: syncPane; DeviceSyncPane { backend: screen.backend; document: screen.document; status: screen.status; music: screen.music; busy: screen.backend.busy; grid: screen.syncGrid; onLayoutAsked: grid => screen.syncGrid = grid; onReviewAsked: screen.show("changes") } }
     Component { id: changesPane; DeviceChangesPane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; rows: JSON.parse(screen.backend.pageRows || "[]"); page: screen.backend.page; busy: screen.backend.busy; onDeviceAsked: screen.show("device") } }
 }

@@ -22,7 +22,7 @@ Item {
     property bool narrow: false
     property bool grid: true
     signal layoutAsked(bool grid)
-    signal addAsked()
+    signal addAsked(string id)
     signal changesAsked()
     readonly property bool held: !!status.error?.release
     readonly property bool readable: document.can_review === true && !held
@@ -79,7 +79,8 @@ Item {
                 busy: pane.busy
                 onProfileAsked: id => pane.backend.selectProfile(id)
                 onDestinationAsked: id => pane.backend.selectDestination(id)
-                onAddAsked: id => { pane.backend.selectDestination(id); pane.addAsked() }
+                // The form chooses it; the active storage changes only when it is saved.
+                onAddAsked: id => pane.addAsked(id)
             }
             Flow {
                 objectName: "deviceReading"
