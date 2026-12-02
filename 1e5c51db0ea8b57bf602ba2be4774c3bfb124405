@@ -1,0 +1,4 @@
+review: opus subagent A (Linux, 2026-12-02), /mnt/build/artifacts/chilpa/shield-reviews-20261202/review-a.md, safe; no test fails on the old code (an ignored device test asserting no DoP on every non-USB output would)
+review: opus subagent B (Linux, 2026-12-02), /mnt/build/artifacts/chilpa/shield-reviews-20261202/review-b.md, safe and fail-safe (unknown or non-USB outputs get PCM); only the endpoint's immediate parent is read, so an extra driver layer would read as non-USB and quietly lose DoP
+open: ADR-021 point 3, a test that fails on the old code
+smoke: owner 2026-11-28, Windows 11, release binary of 3052ecc0 (20261128-3052ecc05; its sha256 is not in the log): DoP through exclusive WASAPI, "Of wolf and man que no habia sonado, ahora suena perfecto"; the Fosi shows DSD over WASAPI; "Pause y Skip ya estan smoked todo bien". The binary before it sent PCM 88.2 to the Macaron, which refuses 24-in-32; 3052ecc0 packs DoP in 32.
