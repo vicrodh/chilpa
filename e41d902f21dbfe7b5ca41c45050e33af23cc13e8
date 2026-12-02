@@ -1,0 +1,3 @@
+review: opus subagent A (Linux, 2026-12-02), /mnt/build/artifacts/chilpa/shield-reviews-20261202/review-a.md, safe, comment only; it holds only for S/PDIF on the board's codec, a USB device's S/PDIF endpoint still gets DoP
+review: opus subagent B (Linux, 2026-12-02), /mnt/build/artifacts/chilpa/shield-reviews-20261202/review-b.md, safe, comment only, same nit
+smoke: owner 2026-11-30, MSI from release workflow run 46554783823 (tree of 35e58b0c, sha256 d1070f94), which holds this comment: "Modo exclusivo confirmado". The code it describes is the DoP path smoked on 2026-11-28 with the release binary of 3052ecc0 ("Of wolf and man que no habia sonado, ahora suena perfecto").
