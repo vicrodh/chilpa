@@ -493,6 +493,75 @@ TestCase {
             }
         }
     }
+    // Every Cancel the screen draws: the task row's, the Device read's and Changes' own.
+    function cancels() { return shownCount("deviceTaskCancel") + shownCount("deviceReadCancel") + shownCount("deviceCancel") }
+    function test_every_task_offers_one_cancel_wherever_it_runs() {
+        const cases = [["discovering","Looking for players…",0],["releasing","Releasing the player…",0],["loading","Loading device profiles…",0],
+            ["browsing","Loading music…",1],["selecting","Reading Library selection…",1],["discovering","Looking for players…",1],["reading","Reading the player…",1],["discovering","Looking for players…",2]]
+        for (const [phase, label, at] of cases) {
+            child("deviceSections").activated(at)
+            DeviceSync.setStatus({phase:phase,busy:true,label:label})
+            wait(20)
+            const where = phase + " in " + page.section
+            compare(cancels(),1,where + " offers one Cancel")
+            verify(child("deviceTaskRow").visible,where)
+            compare(child("deviceTaskLabel").text,label)
+            compare(child("deviceTaskRow").Accessible.name,label)
+            compare(child("deviceTaskCancel").Accessible.role,Accessible.Button)
+            DeviceSync.lastAction = []
+            click("deviceTaskCancel")
+            compare(DeviceSync.lastAction,["cancel"],where)
+            DeviceSync.setStatus({phase:"cancelling",label:"Cancelling…"})
+            wait(20)
+            verify(!child("deviceTaskCancel").enabled,"a cancel already asked waits")
+            DeviceSync.lastAction = []
+            child("deviceTaskCancel").Accessible.pressAction()
+            compare(DeviceSync.lastAction,[])
+            DeviceSync.setStatus({phase:"idle",busy:false,label:"Choose music for this storage"})
+            wait(20)
+            compare(cancels(),0,"nothing to cancel once " + where + " ends")
+            verify(!child("deviceTaskRow").visible)
+        }
+    }
+    function test_a_task_with_its_own_cancel_gets_no_second_one() {
+        DeviceSync.setDevice({loading:true})
+        DeviceSync.setStatus({phase:"reading",busy:true,label:"Reading the player…"})
+        wait(20)
+        compare(cancels(),1,"the Device read offers its own")
+        verify(child("deviceReadCancel").visible)
+        verify(!child("deviceTaskRow").visible)
+        DeviceSync.setDevice({loading:false})
+        DeviceSync.setStatus({phase:"preparing",label:"Reviewing changes…",review_stage:"selection",review_stage_label:"Resolving selected music"})
+        child("deviceSections").activated(2)
+        wait(20)
+        compare(cancels(),1,"the review offers its own")
+        verify(!child("deviceTaskRow").visible)
+        DeviceSync.setStatus({phase:"transferring",review_stage:"",label:"Syncing music…",total:3,completed:1,progress:0.3})
+        wait(20)
+        compare(cancels(),1,"the transfer offers its own")
+        DeviceSync.setStatus({phase:"cancelling",label:"Cancelling…"})
+        wait(20)
+        compare(cancels(),1,"so does a transfer being cancelled")
+        child("deviceSections").activated(1)
+        wait(20)
+        compare(cancels(),1,"Sync shows the task row for the transfer")
+        verify(child("deviceTaskRow").visible)
+    }
+    function test_pairing_offers_cancel_and_keeps_the_form() {
+        click("deviceAddStorage")
+        child("deviceProfileName").text = "Travel card"
+        click("deviceCreateProfile")
+        compare(DeviceSync.lastAction,["create","Travel card","Chilpa"],"today's default storage and folder")
+        DeviceSync.setStatus({phase:"pairing",busy:true,label:"Adding storage…"})
+        wait(20)
+        verify(page.creating)
+        compare(cancels(),1)
+        compare(child("deviceTaskLabel").text,"Adding storage…")
+        click("deviceTaskCancel")
+        compare(DeviceSync.lastAction,["cancel"])
+        DeviceSync.setStatus({phase:"cancelled",busy:false,label:"Sync cancelled"})
+        compare(child("deviceProfileName").text,"Travel card","the form keeps what was typed")
+    }
     function test_re_entering_with_an_interrupted_sync_opens_changes_to_recover_it() {
         page.destroy(); page = null; wait(1)
         // Coming back, the facade reloads the view and restores the interrupted sync's error.

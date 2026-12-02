@@ -22,6 +22,8 @@ Item {
     readonly property string mode: phase === "review" ? "ready"
         : phase === "preparing" || phase === "downloading" || (phase === "cancelling" && !!status.review_stage) ? "reviewing"
         : ["transferring", "cancelling", "done", "cancelled", "error"].includes(phase) ? "progress" : "before"
+    // A review offers Cancel while it runs, and so does a transfer; the screen offers it for the rest.
+    readonly property bool offersCancel: mode === "reviewing" || (mode === "progress" && working)
 
     Loader {
         objectName: "deviceChangesState"

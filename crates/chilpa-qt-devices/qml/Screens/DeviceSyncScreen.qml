@@ -39,6 +39,8 @@ Item {
     // Device, an interrupted or cancelled sync in Changes. The pairing form shows none of them.
     readonly property bool ownsError: !setup && ((section === "device" && (!!status.error?.release || body.item?.ownsError === true))
         || (section === "changes" && ["error", "cancelled"].includes(status.phase)))
+    // A task runs and nothing in view offers to cancel it: the row under the sections does.
+    readonly property bool taskRow: backend.busy && body.item?.offersCancel !== true
     readonly property bool wantsRead: shown && !setup && section === "device" && readable && !backend.busy && device.loaded === false && device.loading !== true && !device.error && !status.error
     readonly property bool wantsRecorded: shown && !setup && section === "device" && !readable && (status.profile || "") !== "" && !backend.busy && music.source !== "recorded"
     readonly property real bottomEdge: height - Metrics.playerSpace - Metrics.gap20
@@ -119,6 +121,26 @@ Item {
                 Accessible.role: Accessible.PageTabList
                 Accessible.name: options[current] ? options[current].tip : ""
                 onActivated: index => screen.show(screen.sections[index])
+            }
+            Flow {
+                id: task
+                objectName: "deviceTaskRow"
+                visible: screen.taskRow
+                width: parent.width
+                spacing: Metrics.gap12
+                Accessible.role: Accessible.StatusBar
+                Accessible.name: taskLabel.text
+                Text { id: taskLabel; objectName: "deviceTaskLabel"; width: Math.min(implicitWidth, task.width); height: Metrics.pillHeight; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: screen.status.label || ""; textFormat: Text.PlainText; font.pointSize: Type.body; color: Theme.color.textSecondary }
+                PillButton {
+                    objectName: "deviceTaskCancel"
+                    text: I18n.tr("Cancel", I18n.rev)
+                    maximumWidth: task.width
+                    enabled: screen.status.phase !== "cancelling"
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text
+                    Accessible.onPressAction: if (enabled) clicked()
+                    onClicked: screen.backend.cancel()
+                }
             }
             DeviceNotice { objectName: "deviceHeaderNotice"; width: parent.width; visible: !!screen.status.error && !screen.ownsError; error: screen.status.error || null; busy: screen.backend.busy; onReleaseAsked: screen.backend.releasePlayer() }
         }
