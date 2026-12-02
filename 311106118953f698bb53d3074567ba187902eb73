@@ -1,0 +1,4 @@
+review: opus subagent A (Linux, 2026-12-02), /mnt/build/artifacts/chilpa/shield-reviews-20261202/review-a.md, safe; the unit test pins the starts_now predicate, not its call in feed
+review: opus subagent B (Linux, 2026-12-02), /mnt/build/artifacts/chilpa/shield-reviews-20261202/review-b.md, safe, faithful refactor; reverting feed alone would pass every test
+open: ADR-021 point 3, a test that fails when feed goes back to the old rule
+smoke: owner 2026-11-28/29, Windows 11, release binary of 42c9684e (20261128-42c9684ec, sha256 2d170bdf), which holds shared and exclusive WASAPI: delivery 2 (shared) passed with window issues only ("pasó en amarillo": no tiling, no tray); delivery 3 exclusive, FLAC bit-perfect; on 2026-11-29, asked whether "Hasta aquí todo bien" was the green of deliveries 2 and 3: "Si a ambas".
