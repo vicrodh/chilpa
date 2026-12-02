@@ -1,0 +1,3 @@
+review: claude subagent 1 (Windows box, 2026-11-28), docs/borradores/windows-escudo-dop-asio-windows-2026-11-28.md, safe
+review: claude subagent 2 (Windows box, 2026-11-28), same record, safe
+smoke: owner 2026-11-28, Windows 11, release binary of 3052ecc0 (20261128-3052ecc05; its sha256 is not in the log): DoP through exclusive WASAPI, "Of wolf and man que no habia sonado, ahora suena perfecto"; the Fosi shows DSD over WASAPI; "Pause y Skip ya estan smoked todo bien". The binary before it sent PCM 88.2 to the Macaron, which refuses 24-in-32; 3052ecc0 packs DoP in 32.
