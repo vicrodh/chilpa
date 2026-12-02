@@ -1356,7 +1356,7 @@ msgid "Change picture"
 msgstr "Afbeelding wijzigen"
 
 msgid "Change removals"
-msgstr ""
+msgstr "Verwijderingen wijzigen"
 
 msgid "Change source"
 msgstr "Andere bron"
@@ -1527,7 +1527,7 @@ msgid "Chilpa cannot read this link"
 msgstr "Chilpa kan deze link niet lezen"
 
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
-msgstr ""
+msgstr "Chilpa kopieert alleen naar deze map. Bestanden elders worden alleen verwijderd als je ze kiest en goedkeurt."
 
 msgid "Chilpa could not read the library."
 msgstr "Chilpa kon de bibliotheek niet lezen."
@@ -6133,13 +6133,13 @@ msgid "Operating system"
 msgstr "Besturingssysteem"
 
 msgid "Operation cancelled"
-msgstr ""
+msgstr "Bewerking geannuleerd"
 
 msgid "Operation complete"
 msgstr ""
 
 msgid "Operation stopped with errors"
-msgstr ""
+msgstr "Bewerking gestopt met fouten"
 
 msgid "Operetta"
 msgstr "Operette"
@@ -8857,7 +8857,7 @@ msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "De apparaattaak is gestopt. De voortgang is bewaard voor herstel."
 
 msgid "The device task was cancelled."
-msgstr ""
+msgstr "De apparaattaak is geannuleerd."
 
 msgid "The disc proposal was cancelled."
 msgstr ""
@@ -10714,7 +10714,7 @@ msgid "Your music is up to date"
 msgstr "Je muziek is up-to-date"
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
-msgstr ""
+msgstr "Je muziek op de speler blijft zoals ze is terwijl Chilpa controleert."
 
 msgid "Your queue is empty"
 msgstr "Je wachtrij is leeg"
@@ -12309,8 +12309,8 @@ msgstr[1] ""
 
 msgid "{} album keeps the picture already on the player"
 msgid_plural "{} albums keep the picture already on the player"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} album behoudt zijn hoes die al op de speler staat"
+msgstr[1] "{} albums behouden hun hoes die al op de speler staat"
 
 msgid "{} albumless track"
 msgid_plural "{} albumless tracks"

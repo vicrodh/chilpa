@@ -1356,7 +1356,7 @@ msgid "Change picture"
 msgstr "Alterar imagem"
 
 msgid "Change removals"
-msgstr ""
+msgstr "Alterar remoções"
 
 msgid "Change source"
 msgstr "Alterar fonte"
@@ -1527,7 +1527,7 @@ msgid "Chilpa cannot read this link"
 msgstr "O Chilpa não consegue ler este link"
 
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
-msgstr ""
+msgstr "O Chilpa copia apenas para esta pasta. Os arquivos de outros locais só são removidos quando você os escolhe e aprova."
 
 msgid "Chilpa could not read the library."
 msgstr "O Chilpa não conseguiu ler a biblioteca."
@@ -6133,13 +6133,13 @@ msgid "Operating system"
 msgstr "Sistema operacional"
 
 msgid "Operation cancelled"
-msgstr ""
+msgstr "Operação cancelada"
 
 msgid "Operation complete"
 msgstr ""
 
 msgid "Operation stopped with errors"
-msgstr ""
+msgstr "Operação interrompida com erros"
 
 msgid "Operetta"
 msgstr "Opereta"
@@ -8857,7 +8857,7 @@ msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "A tarefa do dispositivo parou. O progresso foi salvo para recuperação."
 
 msgid "The device task was cancelled."
-msgstr ""
+msgstr "A tarefa do dispositivo foi cancelada."
 
 msgid "The disc proposal was cancelled."
 msgstr ""
@@ -10714,7 +10714,7 @@ msgid "Your music is up to date"
 msgstr "Sua música está atualizada"
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
-msgstr ""
+msgstr "Sua música no player permanece como está enquanto o Chilpa revisa."
 
 msgid "Your queue is empty"
 msgstr "Sua fila está vazia"
@@ -12309,8 +12309,8 @@ msgstr[1] ""
 
 msgid "{} album keeps the picture already on the player"
 msgid_plural "{} albums keep the picture already on the player"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} álbum mantém a capa que já está no player"
+msgstr[1] "{} álbuns mantêm as capas que já estão no player"
 
 msgid "{} albumless track"
 msgid_plural "{} albumless tracks"

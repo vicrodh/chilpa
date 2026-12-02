@@ -1356,7 +1356,7 @@ msgid "Change picture"
 msgstr "Bild ändern"
 
 msgid "Change removals"
-msgstr ""
+msgstr "Auswahl zum Entfernen ändern"
 
 msgid "Change source"
 msgstr "Quelle wechseln"
@@ -1527,7 +1527,7 @@ msgid "Chilpa cannot read this link"
 msgstr "Chilpa kann diesen Link nicht lesen"
 
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
-msgstr ""
+msgstr "Chilpa kopiert nur in diesen Ordner. Dateien an anderen Orten werden nur entfernt, wenn du sie auswählst und es bestätigst."
 
 msgid "Chilpa could not read the library."
 msgstr "Chilpa konnte die Bibliothek nicht lesen."
@@ -6133,13 +6133,13 @@ msgid "Operating system"
 msgstr "Betriebssystem"
 
 msgid "Operation cancelled"
-msgstr ""
+msgstr "Vorgang abgebrochen"
 
 msgid "Operation complete"
 msgstr ""
 
 msgid "Operation stopped with errors"
-msgstr ""
+msgstr "Vorgang mit Fehlern beendet"
 
 msgid "Operetta"
 msgstr "Operette"
@@ -8857,7 +8857,7 @@ msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "Die Geräteaufgabe wurde angehalten. Ihr Fortschritt ist für die Wiederherstellung gespeichert."
 
 msgid "The device task was cancelled."
-msgstr ""
+msgstr "Die Geräteaufgabe wurde abgebrochen."
 
 msgid "The disc proposal was cancelled."
 msgstr ""
@@ -10714,7 +10714,7 @@ msgid "Your music is up to date"
 msgstr "Deine Musik ist auf dem neuesten Stand"
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
-msgstr ""
+msgstr "Deine Musik auf dem Player bleibt unverändert, während Chilpa prüft."
 
 msgid "Your queue is empty"
 msgstr "Deine Warteschlange ist leer"
@@ -12309,8 +12309,8 @@ msgstr[1] ""
 
 msgid "{} album keeps the picture already on the player"
 msgid_plural "{} albums keep the picture already on the player"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Album behält sein Cover, das bereits auf dem Player ist"
+msgstr[1] "{} Alben behalten ihr Cover, das bereits auf dem Player ist"
 
 msgid "{} albumless track"
 msgid_plural "{} albumless tracks"

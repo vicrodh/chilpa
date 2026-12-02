@@ -1356,7 +1356,7 @@ msgid "Change picture"
 msgstr "Changer l’image"
 
 msgid "Change removals"
-msgstr ""
+msgstr "Modifier les suppressions"
 
 msgid "Change source"
 msgstr "Changer de source"
@@ -1527,7 +1527,7 @@ msgid "Chilpa cannot read this link"
 msgstr "Chilpa ne peut pas lire ce lien"
 
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
-msgstr ""
+msgstr "Chilpa ne copie que dans ce dossier. Les fichiers situés ailleurs ne sont supprimés que si vous les choisissez et l’approuvez."
 
 msgid "Chilpa could not read the library."
 msgstr "Chilpa n'a pas pu lire la bibliothèque."
@@ -6133,13 +6133,13 @@ msgid "Operating system"
 msgstr "Système d’exploitation"
 
 msgid "Operation cancelled"
-msgstr ""
+msgstr "Opération annulée"
 
 msgid "Operation complete"
 msgstr ""
 
 msgid "Operation stopped with errors"
-msgstr ""
+msgstr "Opération arrêtée avec des erreurs"
 
 msgid "Operetta"
 msgstr "Opérette"
@@ -8857,7 +8857,7 @@ msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "La tâche du périphérique s’est arrêtée. Sa progression est enregistrée pour la récupération."
 
 msgid "The device task was cancelled."
-msgstr ""
+msgstr "La tâche du périphérique a été annulée."
 
 msgid "The disc proposal was cancelled."
 msgstr ""
@@ -10714,7 +10714,7 @@ msgid "Your music is up to date"
 msgstr "Votre musique est à jour"
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
-msgstr ""
+msgstr "Votre musique sur le lecteur reste telle quelle pendant que Chilpa vérifie."
 
 msgid "Your queue is empty"
 msgstr "Votre file d'attente est vide"
@@ -12309,8 +12309,8 @@ msgstr[1] ""
 
 msgid "{} album keeps the picture already on the player"
 msgid_plural "{} albums keep the picture already on the player"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} album conserve sa pochette déjà présente sur le lecteur"
+msgstr[1] "{} albums conservent leur pochette déjà présente sur le lecteur"
 
 msgid "{} albumless track"
 msgid_plural "{} albumless tracks"

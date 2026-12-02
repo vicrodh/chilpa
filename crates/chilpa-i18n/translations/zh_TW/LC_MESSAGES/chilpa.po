@@ -1362,7 +1362,7 @@ msgid "Change picture"
 msgstr "更換圖片"
 
 msgid "Change removals"
-msgstr ""
+msgstr "變更移除項目"
 
 msgid "Change source"
 msgstr "變更來源"
@@ -1533,7 +1533,7 @@ msgid "Chilpa cannot read this link"
 msgstr "Chilpa 無法讀取此連結"
 
 msgid "Chilpa copies only into this folder. Files elsewhere leave only when you choose them and approve."
-msgstr ""
+msgstr "Chilpa 只會複製到此資料夾。其他位置的檔案，必須由你選取並核准後才會移除。"
 
 msgid "Chilpa could not read the library."
 msgstr "Chilpa 無法讀取音樂庫。"
@@ -6134,13 +6134,13 @@ msgid "Operating system"
 msgstr "作業系統"
 
 msgid "Operation cancelled"
-msgstr ""
+msgstr "操作已取消"
 
 msgid "Operation complete"
 msgstr ""
 
 msgid "Operation stopped with errors"
-msgstr ""
+msgstr "操作因錯誤而停止"
 
 msgid "Operetta"
 msgstr "輕歌劇"
@@ -8852,7 +8852,7 @@ msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "裝置任務已停止。進度已儲存以供復原。"
 
 msgid "The device task was cancelled."
-msgstr ""
+msgstr "裝置任務已取消。"
 
 msgid "The disc proposal was cancelled."
 msgstr ""
@@ -10706,7 +10706,7 @@ msgid "Your music is up to date"
 msgstr "你的音樂已是最新狀態"
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
-msgstr ""
+msgstr "Chilpa 檢視期間，播放器上的音樂會維持原樣。"
 
 msgid "Your queue is empty"
 msgstr "你的佇列為空"
@@ -12293,7 +12293,7 @@ msgstr[0] ""
 
 msgid "{} album keeps the picture already on the player"
 msgid_plural "{} albums keep the picture already on the player"
-msgstr[0] ""
+msgstr[0] "{} 張專輯保留播放器上已有的封面"
 
 msgid "{} albumless track"
 msgid_plural "{} albumless tracks"
