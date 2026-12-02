@@ -134,18 +134,25 @@ TestCase {
         compare(page.section,"changes")
     }
     function test_connection_refresh_preserves_the_filter_and_the_scroll() {
+        // A review kept from before: a reconnect that puts it back leaves the owner in Sync.
+        DeviceSync.setStatus({phase:"review",plan:"prepared",label:"Ready to sync",can_sync:true})
+        child("deviceSections").activated(1)
+        wait(20)
         const search = child("deviceSelectionSearch"), list = child("deviceSelections")
         search.text = "Evening"
         list.contentY = 500
         wait(30)
         const position = list.contentY
         DeviceSync.setStatus({phase:"reconnecting",busy:true})
-        DeviceSync.setStatus({phase:"idle",busy:false})
-        compare(page.section,"sync")
+        DeviceSync.setStatus({phase:"review",busy:false})
+        compare(page.section,"sync","a reconnect does not take the owner to Changes")
+        compare(DeviceSync.status.plan,"prepared")
         compare(child("deviceSelectionSearch"),search)
         compare(search.text,"Evening")
         compare(child("deviceSelections"),list)
         compare(list.contentY,position)
+        child("deviceSections").activated(2)
+        verify(child("deviceSyncNow").visible,"the kept review still waits in Changes")
     }
     function test_a_missing_storage_keeps_review_off_and_says_why() {
         DeviceSync.data = Object.assign({},DeviceSync.data,{can_review:false,storage_notice:"The saved storage is not connected.",destinations:[]})

@@ -493,6 +493,45 @@ TestCase {
             }
         }
     }
+    function test_re_entering_with_an_interrupted_sync_opens_changes_to_recover_it() {
+        page.destroy(); page = null; wait(1)
+        // Coming back, the facade reloads the view and restores the interrupted sync's error.
+        DeviceSync.setStatus({phase:"loading",busy:true,error:null})
+        page = createTemporaryObject(surface,test,{width:900,height:800})
+        verify(page)
+        wait(20)
+        compare(page.section,"device")
+        DeviceSync.setStatus({phase:"error",busy:false,error:{message:"An interrupted sync needs recovery before reviewing new changes.",detail:"",recovery:true}})
+        compare(page.section,"changes","an interrupted sync goes where it is recovered")
+        wait(20)
+        compare(shownCount("deviceRecover"),1)
+        verify(!child("deviceHeaderNotice").visible)
+    }
+    function test_cancelling_a_read_or_a_browse_ends_where_it_began() {
+        DeviceSync.setStatus({phase:"loading",busy:true})
+        DeviceSync.setStatus({phase:"review",busy:false,plan:"kept",can_sync:true})
+        compare(page.section,"device")
+        DeviceSync.setDevice({loaded:false,loading:true})
+        DeviceSync.setStatus({phase:"reading",busy:true,label:"Reading the player…"})
+        click("deviceReadCancel")
+        compare(DeviceSync.lastAction,["cancel"])
+        DeviceSync.setStatus({phase:"cancelling",label:"Cancelling…"})
+        // The facade puts the review back and says the read was cancelled.
+        DeviceSync.setDevice({loading:false,error:{message:"Reading the player was cancelled.",detail:"",recovery:false}})
+        DeviceSync.setStatus({phase:"review",busy:false,label:"Ready to sync"})
+        compare(page.section,"device","a cancelled read stays on Device")
+        verify(child("deviceReadError").visible)
+        child("deviceSections").activated(1)
+        DeviceSync.browse("list-0")
+        DeviceSync.setStatus({phase:"browsing",busy:true,label:"Loading music…"})
+        DeviceSync.setStatus({phase:"cancelling",label:"Cancelling…"})
+        DeviceSync.setStatus({phase:"review",busy:false,label:"Ready to sync"})
+        compare(page.section,"sync","a cancelled browse stays on Sync")
+        DeviceSync.setStatus({phase:"preparing",busy:true,label:"Reviewing changes…"})
+        DeviceSync.setStatus({phase:"cancelling",label:"Cancelling…"})
+        DeviceSync.setStatus({phase:"idle",busy:false})
+        compare(page.section,"sync")
+    }
     function test_visual_review() {
         if (!captureVisuals) return
         page.width = 900; page.height = 760

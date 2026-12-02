@@ -26,6 +26,8 @@ Item {
     property bool deviceGrid: true
     property bool syncGrid: true
     property string lastPhase: ""
+    // The phase a cancel interrupted: "cancelling" ends the task it stopped, not a task of its own.
+    property string interrupted: ""
     readonly property var sections: ["device", "sync", "changes"]
     readonly property bool setup: creating || (!document.has_profiles && !status.busy)
     readonly property bool compactSections: width < Metrics.deviceSelectWidth * 2 // derived: the space of two storage selectors
@@ -43,14 +45,18 @@ Item {
     readonly property int minimumBodyHeight: Metrics.deviceTableHeader + Metrics.deviceRowHeight + Metrics.button32 + Metrics.gap24
 
     // A review, a sync or a recovery opens Changes when it begins or ends here. Phases that put
-    // the status back as it was (a read, a browse, reloading the view on the way in) leave the
-    // section alone: Device comes first.
+    // the status back as it was (a read, a browse, a reconnect, reloading the view on the way in)
+    // leave the section alone: Device comes first. A recovery the reload brings back still goes
+    // where it is recovered.
     function settle() {
-        if (status.phase === lastPhase) return
-        const previous = lastPhase
-        lastPhase = status.phase || ""
+        const phase = status.phase || ""
+        if (phase === lastPhase) return
+        const previous = lastPhase === "cancelling" ? interrupted : lastPhase
+        if (phase === "cancelling") interrupted = lastPhase
+        lastPhase = phase
+        if (previous === "loading" && status.error?.recovery === true) { show("changes"); return }
         if (["browsing", "reconnecting", "reading", "picture", "releasing", "loading"].includes(previous)) return
-        if (["review", "transferring", "done"].includes(lastPhase) || status.error?.recovery === true) show("changes")
+        if (["review", "transferring", "done"].includes(phase) || status.error?.recovery === true) show("changes")
     }
     function show(next) {
         const source = music.source || ""
