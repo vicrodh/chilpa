@@ -1,0 +1,4 @@
+review: claude subagent 1 (Windows box, 2026-11-28), docs/borradores/windows-escudo-dop-asio-windows-2026-11-28.md: round 1 not safe (a pause stalled the stream), closed by 6c39ee29; round 2 not safe (a fixed 0.2 s budget with long driver halves), closed by 9b209fff and fe465e83; confirmation safe, its details closed in 2b31ff6e
+review: claude subagent 2 (Windows box, 2026-11-28), same record and rounds, same verdicts
+test: asio_drive.py pause on the Macaron, silence only: the host of 38c5a651 stops reading during the pause and the write blocks until timeout; the host of 2b31ff6e plays 132096, holds at 0 while paused and drains
+smoke: owner 2026-11-28, Windows 11, iBasso Macaron with the 32-bit Bravo-HD ASIO driver, release binary of 3052ecc0 (20261128-3052ecc05 with chilpa-asio-host32/64; its sha256 is not in the log): native DSD through ASIO, DSD256 and DSD64 bit-perfect per the log; "Pause y Skip ya estan smoked todo bien".
