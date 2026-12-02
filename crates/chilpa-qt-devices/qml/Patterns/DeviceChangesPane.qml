@@ -19,9 +19,15 @@ Item {
     readonly property string phase: status.phase || "idle"
     // A task runs when the owner says so or the status does: Cancel shows and the other actions wait.
     readonly property bool working: busy || status.busy === true
-    readonly property string mode: phase === "review" ? "ready"
-        : phase === "preparing" || phase === "downloading" || (phase === "cancelling" && !!status.review_stage) ? "reviewing"
-        : ["transferring", "cancelling", "done", "cancelled", "error"].includes(phase) ? "progress" : "before"
+    // A task that puts the status back as it was (a reconnect, a browse, a picture) runs over a
+    // ready review without unmounting it, so its approvals stay. One binding over the status, so a
+    // new status never passes through a mode it does not end in.
+    readonly property string mode: {
+        const phase = status.phase || "idle"
+        if (phase === "review" || ((status.plan || "") !== "" && ["reconnecting", "browsing", "picture"].includes(phase))) return "ready"
+        if (phase === "preparing" || phase === "downloading" || (phase === "cancelling" && !!status.review_stage)) return "reviewing"
+        return ["transferring", "cancelling", "done", "cancelled", "error"].includes(phase) ? "progress" : "before"
+    }
     // A review offers Cancel while it runs, and so does a transfer; the screen offers it for the rest.
     readonly property bool offersCancel: mode === "reviewing" || (mode === "progress" && working)
 

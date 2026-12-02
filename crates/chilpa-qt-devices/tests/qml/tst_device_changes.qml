@@ -610,6 +610,26 @@ TestCase {
         pane.status = { phase: "review", plan: "p", can_sync: true }
         tryVerify(() => findChild(pane, "deviceSyncNow") !== null)
     }
+    // A storage plugged in, a browse or a picture runs over a ready review and puts the status back:
+    // the review stays mounted, its approvals with it.
+    function test_a_task_that_puts_the_status_back_keeps_a_ready_review_and_its_approvals() {
+        const pane = make(changesPaneComponent, { rows: test.changes, document: { page_count: 1, can_review: true }, device: {}, status: test.reviewed })
+        tryVerify(() => findChild(pane, "deviceApproveForeign") !== null)
+        const foreign = findChild(pane, "deviceApproveForeign")
+        wait(20)
+        mouseClick(foreign)
+        verify(foreign.checked)
+        for (const phase of ["reconnecting", "browsing", "picture"]) {
+            pane.status = Object.assign({}, test.reviewed, { phase: phase, busy: true, label: "Looking for players…" })
+            compare(pane.mode, "ready", phase)
+            verify(!findChild(pane, "deviceSyncNow").enabled, phase + ": Sync now waits for the task")
+            pane.status = test.reviewed
+            verify(findChild(pane, "deviceApproveForeign") === foreign, phase + ": the same review")
+            verify(foreign.checked, phase + ": its approval stays")
+        }
+        pane.status = Object.assign({}, test.reviewed, { phase: "reconnecting", busy: true, plan: "" })
+        compare(pane.mode, "before", "a task without a review shows the staged list")
+    }
     function test_a_sync_the_status_says_runs_shows_cancel_whatever_busy_the_owner_passes() {
         const pane = make(changesPaneComponent, { busy: false, rows: test.changes, document: { page_count: 1, can_review: true }, device: {},
             status: { phase: "transferring", busy: true, label: "Syncing music…", total: 10, completed: 4, progress: 0.4, progress_text: "4 of 10 files" } })
