@@ -271,6 +271,62 @@ TestCase {
         ready.status = Object.assign({}, ready.status, { can_sync: false })
         verify(!sync.enabled, "nothing to sync, nothing to press")
     }
+    readonly property var groupNames: ["managed", "other", "foreign"]
+    readonly property var groupObjects: ({ managed: "deviceApproveRemovals", other: "deviceApproveOther", foreign: "deviceApproveForeign" })
+    readonly property var groupLabels: ({ managed: "I approve removing 2 managed files", other: "I approve removing 3 files from another Chilpa", foreign: "I approve removing 4 files not from Chilpa" })
+    function groupStatus(present, plan) {
+        const counts = { managed: present.includes("managed") ? 2 : 0, other: present.includes("other") ? 3 : 0, foreign: present.includes("foreign") ? 4 : 0 }
+        return Object.assign({}, test.reviewed, { plan: plan, removals: counts.managed + counts.other + counts.foreign, removals_managed: counts.managed, removals_other: counts.other, removals_foreign: counts.foreign, approval_labels: test.groupLabels })
+    }
+
+    function test_each_group_alone_gates_the_sync_and_is_sent_in_its_own_slot() {
+        // The apply slots are (managed, other, foreign): a lone group lands in its own position.
+        const slots = { managed: [true, false, false], other: [false, true, false], foreign: [false, false, true] }
+        for (const group of test.groupNames) {
+            const ready = make(readyComponent, { status: test.groupStatus([group], "only-" + group), rows: test.changes, document: { page_count: 1 } })
+            const sync = findChild(ready, "deviceSyncNow")
+            for (const other of test.groupNames) {
+                const box = findChild(ready, test.groupObjects[other])
+                compare(box.visible, other === group, group + " alone: approval " + other + " visibility")
+            }
+            const box = findChild(ready, test.groupObjects[group])
+            compare(box.text, test.groupLabels[group], group + " names its own group and count")
+            verify(!sync.enabled, group + " alone: Sync now waits for its approval")
+            mouseClick(box)
+            verify(box.checked, group)
+            verify(sync.enabled, group + " alone: Sync now opens once approved")
+            mouseClick(findChild(ready, "deviceVerifyCopies"))
+            mouseClick(sync)
+            compare(DeviceSync.lastAction, ["apply", "only-" + group].concat(slots[group], [true]), group + " alone: apply argument order")
+            DeviceSync.lastAction = []
+            mouseClick(box)
+            verify(!sync.enabled, group + " alone: unchecking closes Sync now again")
+        }
+    }
+
+    function test_with_all_three_groups_each_one_left_unchecked_keeps_sync_closed() {
+        const ready = make(readyComponent, { status: test.groupStatus(test.groupNames, "all"), rows: test.changes, document: { page_count: 1 } })
+        const sync = findChild(ready, "deviceSyncNow")
+        for (const group of test.groupNames) {
+            compare(findChild(ready, test.groupObjects[group]).text, test.groupLabels[group], group + " label")
+            verify(findChild(ready, test.groupObjects[group]).visible, group)
+        }
+        for (const left of test.groupNames) {
+            for (const group of test.groupNames) {
+                const box = findChild(ready, test.groupObjects[group])
+                if (box.checked !== (group !== left)) mouseClick(box)
+            }
+            verify(!sync.enabled, "Sync now stays closed while " + left + " is unchecked")
+        }
+        for (const group of test.groupNames) {
+            const box = findChild(ready, test.groupObjects[group])
+            if (!box.checked) mouseClick(box)
+        }
+        verify(sync.enabled, "Sync now opens with all three approved")
+        mouseClick(sync)
+        compare(DeviceSync.lastAction, ["apply", "all", true, true, true, false])
+    }
+
     function test_ready_says_what_the_review_adds_and_the_space_it_leaves() {
         const ready = make(readyComponent, { status: test.reviewed, rows: test.changes, document: { page_count: 1 }, device: { loaded: true, space: test.space } })
         const lines = ["deviceReadyCovers", "deviceReadyCoversMissing", "deviceReadyDuplicates", "deviceReadyAdopted", "deviceReadyKept"]
