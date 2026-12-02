@@ -27,7 +27,13 @@ QtObject {
     function connectionsChanged() { lastAction = ["connectionsChanged"] }
     function refresh() { lastAction = ["refresh"] }
     function releasePlayer() { lastAction = ["release"] }
-    function selectProfile(id) { lastAction = ["profile",id] }
+    // As the facade does: another profile aligns its own storage, or none while that one is not connected.
+    function selectProfile(id) {
+        lastAction = ["profile",id]
+        if (id === status.profile) return
+        const own = (data.destinations || []).find(row => row.profile === id)
+        setStatus({profile:id,destination:own ? own.id : ""})
+    }
     // As the facade does: the choice published before the call returns, the status keeping only an
     // error that offers to release a held player, and the catalog parsed anew. Every storage asked
     // for is logged; one the facade refuses leaves the status's error and keeps the old storage.

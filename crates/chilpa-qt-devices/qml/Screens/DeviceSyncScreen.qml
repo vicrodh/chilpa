@@ -96,6 +96,12 @@ Item {
             backend.selectDestination(back)
         creating = false
     }
+    // Another profile chosen in the header closes the form first, as Back would: a storage looked at
+    // or tried there never stays under the new profile, which takes its own.
+    function chooseProfile(id) {
+        if (creating && id !== (status.profile || "")) leavePairing()
+        backend.selectProfile(id)
+    }
     function show(next) {
         const source = music.source || ""
         if ((source === "recorded" && next !== "device") || (source !== "" && source !== "recorded" && next !== "sync")) backend.closeBrowser()
@@ -138,7 +144,7 @@ Item {
                 document: screen.document
                 status: screen.status
                 busy: screen.backend.busy
-                onProfileAsked: id => screen.backend.selectProfile(id)
+                onProfileAsked: id => screen.chooseProfile(id)
                 onRefreshAsked: screen.backend.refresh()
                 onCreateAsked: screen.openPairing("")
                 onProfilesAsked: profiles.open()

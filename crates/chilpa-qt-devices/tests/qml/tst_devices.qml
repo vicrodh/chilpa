@@ -713,7 +713,7 @@ TestCase {
         compare(DeviceSync.chosenDestinations,[],"nothing was selected, so nothing is put back")
         compare(DeviceSync.status.destination,"storage")
         compare(page.creating,false)
-        // A profile chosen in the header while the form is open keeps its own storage after Back.
+        // A profile that changes while the form is open, not from the header, keeps its own storage after Back.
         click("deviceAddStorage")
         DeviceSync.setStatus({profile:"other",destination:"usb-other/1"})
         click("devicePairingBack")
@@ -742,6 +742,40 @@ TestCase {
         click("devicePairingBack")
         compare(DeviceSync.chosenDestinations,["volume:car","storage","volume:car"])
         compare(page.creating,false)
+    }
+    function test_a_profile_chosen_in_the_header_closes_the_form() {
+        const other = Object.assign({},test.card,{id:"usb-other/1",name:"Other · Memory card",profile:"other"})
+        DeviceSync.data = Object.assign({},DeviceSync.data,{profile_enabled:[true,true],profiles:DeviceSync.data.profiles.concat([{id:"other",name:"Other SD",connected:true,detail:"Other · Memory card",folder:"Chilpa",kind:"card"}]),destinations:[test.player,test.card,other]})
+        click("deviceAddStorage")
+        wait(20)
+        const card = child("deviceStorageOption_volume:car")
+        mouseClick(card,card.width / 2,card.height / 2)
+        child("deviceProfile").picked("other")
+        compare(DeviceSync.lastAction,["profile","other"])
+        verify(!page.creating,"the form closes as Back would")
+        tryVerify(() => findChild(page,"devicePairing") === null && findChild(page,"devicePane") !== null,1000,"Device shows again")
+        compare(DeviceSync.status.profile,"other")
+        compare(DeviceSync.status.destination,"usb-other/1","the new profile keeps its own storage")
+        compare(DeviceSync.chosenDestinations,[],"the storage looked at in the form was never chosen")
+        // A Save that failed made the card the active storage: Back's restore runs first, then the
+        // profile chosen in the header takes its own storage.
+        click("deviceAddStorage")
+        wait(20)
+        const again = child("deviceStorageOption_volume:car")
+        mouseClick(again,again.width / 2,again.height / 2)
+        child("deviceProfileName").text = "Travel card"
+        click("deviceCreateProfile")
+        DeviceSync.setStatus({phase:"error",busy:false,error:{message:"The player disconnected.",detail:"",recovery:false}})
+        compare(DeviceSync.status.destination,"volume:car")
+        child("deviceProfile").picked("profile")
+        verify(!page.creating)
+        compare(DeviceSync.status.profile,"profile")
+        compare(DeviceSync.status.destination,"storage")
+        compare(DeviceSync.chosenDestinations,["volume:car","usb-other/1"])
+        // The profile already chosen, picked again, changes nothing: the form stays.
+        click("deviceAddStorage")
+        child("deviceProfile").picked("profile")
+        verify(page.creating)
     }
     function test_add_as_storage_opens_the_form_on_that_storage_and_selects_nothing() {
         DeviceSync.data = Object.assign({},DeviceSync.data,{can_review:false,storage_notice:"The saved storage is not connected.",destinations:[test.card,test.mountedFolder]})
