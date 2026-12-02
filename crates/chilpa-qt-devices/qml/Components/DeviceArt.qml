@@ -18,6 +18,8 @@ Item {
     property bool dim: false
     property bool editable: false
     readonly property string asker: "devicePicture"
+    // A drawing that stops being editable closes a menu left open.
+    onEditableChanged: if (!editable) menu.close()
     signal pictureChosen(string path)
     signal genericAsked()
     function openMenu(left, top) {

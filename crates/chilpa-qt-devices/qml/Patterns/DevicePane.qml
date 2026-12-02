@@ -73,6 +73,7 @@ Item {
                 status: pane.status
                 device: pane.device
                 narrow: pane.narrow
+                busy: pane.busy
                 onPictureChosen: path => pane.backend.setDevicePicture(path)
                 onGenericAsked: pane.backend.clearDevicePicture()
             }

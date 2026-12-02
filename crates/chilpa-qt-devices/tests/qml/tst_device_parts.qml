@@ -518,6 +518,28 @@ TestCase {
         verify(!findChild(hero, "deviceHeroFacts").visible)
         compare(findChild(hero, "deviceHeroArt").width, DeviceLayout.artCompactWidth)
     }
+    // A picture saved during a sync would fail over it: the menu and its button wait for the task.
+    function test_the_picture_waits_for_a_task_that_runs() {
+        const hero = make(heroComponent, { document: test.catalog, status: { profile: "p", destination: "usb/1", plan: "" }, device: { loaded: true, kind: "player", space: test.space } })
+        const art = findChild(hero, "deviceHeroArt"), menu = findChild(art, "devicePictureMenu"), button = findChild(art, "devicePictureButton")
+        verify(art.editable)
+        art.openAtCenter()
+        tryVerify(() => menu.opened)
+        hero.busy = true
+        verify(!art.editable, "no picture menu while a task runs")
+        tryVerify(() => !menu.opened, 1000, "an open menu closes")
+        verify(!art.activeFocusOnTab)
+        art.forceActiveFocus()
+        mouseMove(art, art.width / 2, art.height / 2)
+        wait(20)
+        verify(!button.visible, "no button over the drawing")
+        art.openAtCenter()
+        mouseClick(art, art.width / 2, art.height / 2, Qt.RightButton)
+        verify(!menu.opened)
+        hero.busy = false
+        verify(art.editable)
+        tryVerify(() => button.visible)
+    }
     function test_hero_says_what_a_folder_is_by_where_it_lives() {
         const folder = Object.assign({}, test.catalog, { profiles: [{ id: "p", name: "Backup", connected: true, folder: "Chilpa", kind: "folder" }],
             destinations: [{ id: "mounted", name: "Backup", player: "", storage: "", capacity: "", writable: true, kind: "folder", profile: "p" }] })

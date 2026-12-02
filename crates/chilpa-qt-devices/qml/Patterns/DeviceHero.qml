@@ -9,13 +9,15 @@ import "../Theme"
 // the profile, its storage and folder and how Chilpa reaches it, and the
 // space by origin once Chilpa has read the storage; after a review, what the
 // sync adds and the space it leaves. A narrow window keeps the drawing
-// smaller and the facts on one line.
+// smaller and the facts on one line. The picture changes only while no task
+// runs.
 Item {
     id: hero
     property var document: ({})
     property var status: ({})
     property var device: ({})
     property bool narrow: false
+    property bool busy: false
     signal pictureChosen(string path)
     signal genericAsked()
     readonly property var profile: (document.profiles || []).find(row => row.id === status.profile) || ({})
@@ -45,7 +47,7 @@ Item {
         kind: hero.device.kind || hero.profile.kind || "player"
         picture: hero.document.device_picture ? hero.document.device_picture + "?v=" + (hero.document.device_picture_version || 0) : ""
         dim: !hero.connected
-        editable: (hero.status.profile || "") !== ""
+        editable: (hero.status.profile || "") !== "" && !hero.busy
         onPictureChosen: path => hero.pictureChosen(path)
         onGenericAsked: hero.genericAsked()
     }
