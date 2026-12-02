@@ -55,6 +55,27 @@ TestCase {
         return list
     }
 
+    // The Library stages first and opens the screen after: a screen that did not exist yet still
+    // opens on Sync, for an album and for an episode, and only the screen that follows the request.
+    function test_music_sent_before_the_screen_exists_opens_it_on_sync() {
+        for (const send of [() => DeviceSync.useTracks("[42,43]"), () => DeviceSync.useEpisode("feed","episode-1")]) {
+            page.destroy()
+            page = null
+            tryVerify(() => DeviceSync.enters === DeviceSync.leaves,1000,"no screen is open")
+            verify(send())
+            page = createTemporaryObject(surface,test,{width:900,height:800})
+            verify(page)
+            wait(40)
+            compare(page.section,"sync","the screen opens where the music was sent")
+            verify(child("deviceSelections").visible)
+        }
+        page.destroy()
+        page = null
+        tryVerify(() => DeviceSync.enters === DeviceSync.leaves)
+        page = createTemporaryObject(surface,test,{width:900,height:800})
+        wait(40)
+        compare(page.section,"device","the request opened one screen, not every screen after it")
+    }
     function test_kinds_search_and_pages_use_the_facade_and_keep_the_selection() {
         const selected = DeviceSync.data.options[0].checked
         click("deviceSelectionView_playlists")

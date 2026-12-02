@@ -21,7 +21,10 @@ QtObject {
     property var lastAction: []
     signal profileCreated()
     signal selectionStaged()
-    function enter() { enters++ }
+    // As the bridge does: music staged while no screen is open waits for the next screen's enter().
+    property bool selectionWaiting: false
+    function enter() { enters++; if (selectionWaiting) { selectionWaiting = false; selectionStaged() } }
+    function staged() { if (enters > leaves) selectionStaged(); else selectionWaiting = true }
     function leave() { leaves++ }
     function poll() { polls++ }
     function connectionsChanged() { lastAction = ["connectionsChanged"] }
@@ -49,8 +52,8 @@ QtObject {
     function createProfile(name,folder) { lastAction = ["create",name,folder] }
     function forgetProfile(id) { lastAction = ["forget",id] }
     function toggle(id) { lastAction = ["toggle",id] }
-    function useEpisode(source,id) { lastAction = ["episode",source,id]; selectionStaged(); return true }
-    function useTracks(ids) { data = Object.assign({},data,{filter:""}); lastAction = ["tracks",ids]; selectionStaged(); return true }
+    function useEpisode(source,id) { lastAction = ["episode",source,id]; staged(); return true }
+    function useTracks(ids) { data = Object.assign({},data,{filter:""}); lastAction = ["tracks",ids]; staged(); return true }
     function filter(text) { data = Object.assign({},data,{filter:text}); lastAction = ["filter",text] }
     function selectionKind(kind) { data = Object.assign({},data,{selection_kind:kind,selection_page:0}); lastAction = ["selectionKind",kind] }
     function selectionPage(page) { data = Object.assign({},data,{selection_page:page}); lastAction = ["selectionPage",page] }

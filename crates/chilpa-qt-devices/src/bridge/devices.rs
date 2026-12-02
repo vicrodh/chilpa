@@ -133,6 +133,9 @@ pub struct DeviceSyncRust {
     published_revision: Option<u64>,
     viewers: usize,
     connection_pending: bool,
+    // Music staged while no screen is open: the Library opens the screen after staging, so the
+    // next enter() says it, when the screen listens.
+    selection_waiting: bool,
 }
 impl qobject::DeviceSync {
     fn run(mut self: Pin<&mut Self>, command: impl FnOnce(&mut Service) -> Result<(), UiError>) {
@@ -185,10 +188,21 @@ impl qobject::DeviceSync {
         self.as_mut().rust_mut().viewers += 1;
         if let Err(error) = chilpa_qt_kit::app::with(|api| api.open_device_library()) {
             self.as_mut().rust_mut().service.show_error(error);
-            self.publish(true);
-            return;
+            self.as_mut().publish(true);
+        } else {
+            self.as_mut().run(Service::open_view);
         }
-        self.run(Service::open_view);
+        if std::mem::take(&mut self.as_mut().rust_mut().selection_waiting) {
+            self.selection_staged();
+        }
+    }
+    /// Says that music was staged now when a screen listens, else when the next one enters.
+    fn staged(mut self: Pin<&mut Self>) {
+        if self.rust().viewers > 0 {
+            self.selection_staged();
+        } else {
+            self.as_mut().rust_mut().selection_waiting = true;
+        }
     }
     pub fn leave(mut self: Pin<&mut Self>) {
         let viewers = self.rust().viewers.saturating_sub(1);
@@ -274,7 +288,7 @@ impl qobject::DeviceSync {
             }
             Ok(())
         });
-        if staged { self.as_mut().selection_staged(); }
+        if staged { self.as_mut().staged(); }
         staged
     }
     pub fn use_episode(mut self: Pin<&mut Self>, source: &QString, id: &QString) -> bool {
@@ -285,7 +299,7 @@ impl qobject::DeviceSync {
         self.as_mut().rust_mut().selection_page = 0;
         let mut staged = false;
         self.as_mut().run(|service| { service.stage_episode(episode)?; staged = true; Ok(()) });
-        if staged { self.as_mut().selection_staged(); }
+        if staged { self.as_mut().staged(); }
         staged
     }
     pub fn filter(mut self: Pin<&mut Self>, text: &QString) {
