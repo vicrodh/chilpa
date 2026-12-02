@@ -18,6 +18,9 @@ TestCase {
     function init() {
         sent = ""
         choices.value = "home,library,artists,albums,tracks,genres,tags,composers,compositions,folders,openMedia,deviceSync"
+        // A new value rebuilds the rows, and the column places them at its next
+        // polish. A click before that lands on the last row stacked at the top.
+        waitForPolish(choices)
     }
 
     function test_moving_an_entry_sends_the_whole_layout() {
