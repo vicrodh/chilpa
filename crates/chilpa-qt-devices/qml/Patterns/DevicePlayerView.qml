@@ -203,61 +203,18 @@ Item {
             }
         }
     }
-    Column {
+    DevicePlayerFoot {
         id: foot
         anchors.bottom: parent.bottom
         width: parent.width
-        spacing: Metrics.gap8
-        Item {
-            visible: pager.visible
-            width: parent.width
-            height: pager.height
-            DevicePager { id: pager; anchors.right: parent.right; controlPrefix: "devicePlayer"; page: view.device.page || 0; pages: view.device.pages || 1; busy: view.busy; onPageAsked: page => view.backend.devicePage(page) }
-        }
-        DeviceNotice { objectName: "deviceStageError"; width: parent.width; visible: checks.visible && view.stageFailed && !!view.error; error: view.stageFailed ? view.error : null; busy: view.busy }
-        Rectangle { visible: checks.visible; width: parent.width; height: Metrics.hairline; color: Theme.color.strokeHairline }
-        Flow {
-            id: checks
-            objectName: "devicePlayerChecked"
-            visible: view.unstaged > 0
-            width: parent.width
-            spacing: Metrics.gap12
-            Text {
-                objectName: "devicePlayerCheckedCount"
-                width: Math.min(implicitWidth, checks.width)
-                height: Metrics.pillHeight
-                verticalAlignment: Text.AlignVCenter
-                // The checked bytes count the staged files too; they are said only when every check is still here.
-                text: [I18n.trCount("{} file checked", "{} files checked", view.unstaged, I18n.rev), view.unstaged === view.device.checked_count ? view.device.checked_bytes : ""].filter(Boolean).join(" · ")
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                font.pointSize: Type.row
-                font.weight: Type.semibold
-                color: Theme.color.textPrimary
-            }
-            PillButton {
-                objectName: "deviceStageRemovals"
-                text: I18n.tr("Remove from device", I18n.rev)
-                maximumWidth: checks.width
-                enabled: !view.busy
-                Accessible.role: Accessible.Button
-                Accessible.name: text
-                Accessible.onPressAction: if (enabled) clicked()
-                onClicked: view.stage()
-            }
-            PillButton {
-                objectName: "deviceClearChecks"
-                kind: "ghost"
-                text: I18n.tr("Clear", I18n.rev)
-                maximumWidth: checks.width
-                enabled: !view.busy
-                Accessible.role: Accessible.Button
-                Accessible.name: text
-                Accessible.onPressAction: if (enabled) clicked()
-                onClicked: view.backend.clearDeviceChecks()
-            }
-        }
-        Text { visible: checks.visible; width: parent.width; wrapMode: Text.WordWrap; text: I18n.tr("Nothing is deleted yet: removals wait in Changes until you approve them.", I18n.rev); textFormat: Text.PlainText; font.pointSize: Type.small; color: Theme.color.textSecondary }
+        device: view.device
+        busy: view.busy
+        unstaged: view.unstaged
+        error: view.error
+        stageFailed: view.stageFailed
+        onPageAsked: page => view.backend.devicePage(page)
+        onStageAsked: view.stage()
+        onClearAsked: view.backend.clearDeviceChecks()
     }
     CutTextTips { watching: view }
 }

@@ -40,6 +40,8 @@ Item {
         DeviceHero { width: parent.width; document: gallery.document; status: ({profile:"demo",destination:"storage"}); device: gallery.device }
         DeviceHero { width: parent.width; narrow: true; document: gallery.document; status: ({profile:"demo",destination:""}); device: ({loaded:false,kind:"card"}) }
         DevicePlayerView { width: parent.width; height: DeviceLayout.galleryHeight * 2; device: gallery.device } // derived: two sample heights for a grid
+        DevicePlayerFoot { width: parent.width; device: gallery.device; unstaged: 3 }
+        DevicePlayerFoot { width: parent.width; device: gallery.device; unstaged: 2; stageFailed: true; error: ({message:"Choose at most 50,000 files to remove at once.",detail:"",recovery:false}) }
         DevicePane { width: parent.width; height: DeviceLayout.galleryHeight * 3; document: gallery.document; status: ({profile:"demo",destination:"storage"}); device: gallery.device } // derived: three sample heights for the whole section
         DevicePane { width: parent.width; height: DeviceLayout.galleryHeight * 3; document: Object.assign({}, gallery.document, {can_review:false}); device: ({loaded:false,kind:"player"}) // derived: three sample heights for a held player
             status: ({profile:"demo",destination:"",error:{message:"Another service is holding Player.",detail:"Releasing it closes that service.",recovery:false,release:{holder:{kind:"kde"},node:"/dev/bus/usb/003/025"}}})
