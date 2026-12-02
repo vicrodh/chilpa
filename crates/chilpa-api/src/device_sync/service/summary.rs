@@ -3,6 +3,8 @@ use super::{Service, Status};
 use crate::device_sync::work::Ready;
 
 impl Status {
+    /// Whether the job this status began with is a sync or the recovery of one.
+    pub(in crate::device_sync) fn syncing(&self) -> bool { matches!(self.job.as_str(), "transferring" | "recovering") }
     pub(super) fn forget_review(&mut self) {
         (self.adopted, self.released, self.covers, self.kept_covers, self.duplicates, self.kept_staged) = (0, 0, 0, 0, 0, 0);
         (self.removals_managed, self.removals_other, self.removals_foreign) = (0, 0, 0);

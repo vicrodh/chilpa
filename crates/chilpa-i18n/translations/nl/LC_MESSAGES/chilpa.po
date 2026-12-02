@@ -8856,6 +8856,9 @@ msgstr "De apparaatcontrole vraagt aandacht voordat je verdergaat."
 msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "De apparaattaak is gestopt. De voortgang is bewaard voor herstel."
 
+msgid "The device task was cancelled."
+msgstr ""
+
 msgid "The disc proposal was cancelled."
 msgstr ""
 

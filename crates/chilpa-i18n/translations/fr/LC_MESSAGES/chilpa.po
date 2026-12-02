@@ -8856,6 +8856,9 @@ msgstr "La vérification du périphérique demande votre attention avant de cont
 msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "La tâche du périphérique s’est arrêtée. Sa progression est enregistrée pour la récupération."
 
+msgid "The device task was cancelled."
+msgstr ""
+
 msgid "The disc proposal was cancelled."
 msgstr ""
 

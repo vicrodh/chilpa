@@ -8856,6 +8856,9 @@ msgstr "Necesito que revises los cambios del dispositivo antes de continuar."
 msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "La operación del dispositivo se detuvo. Conservé su avance para poder recuperarla."
 
+msgid "The device task was cancelled."
+msgstr ""
+
 msgid "The disc proposal was cancelled."
 msgstr "Se canceló la propuesta de discos."
 

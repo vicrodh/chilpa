@@ -55,6 +55,8 @@ pub struct Status {
     pub removals_other: usize,
     pub removals_foreign: usize,
     pub kept_staged: usize,
+    /// The job this status began with; a stopped job is named by it.
+    pub job: String,
     pub copy_bytes: u64,
     pub removal_bytes: u64,
     pub available_after: u64,
@@ -236,6 +238,7 @@ impl Service {
         if self.pending.is_some() { return Err(failure(chilpa_i18n::mark("A device operation is still running."), "")); }
         self.cancel = Cancellation::default();
         self.status.phase = phase.into();
+        self.status.job = phase.into();
         self.status.busy = true;
         self.status.error = None;
         self.status.completed = 0;
@@ -577,7 +580,10 @@ impl Service {
             let mut slot = result.lock().unwrap_or_else(|e| e.into_inner());
             if slot.0 { slot.1 = Some(ready); }
             Ok(Outcome::Prepared(profile))
-        })
+        })?;
+        // A recovery finishes the interrupted sync before it reviews: stopped, it is a sync that stopped.
+        if recover { self.status.job = "recovering".into(); }
+        Ok(())
     }
     pub fn apply(&mut self, token: &str, approve_removals: bool) -> Result<(), UiError> {
         self.apply_with_verification(token, approve_removals, false)
@@ -950,13 +956,12 @@ impl Service {
                     self.device_previous = None;
                     self.playlist_result.lock().unwrap_or_else(|e| e.into_inner()).take();
                     self.status.plan.clear();
-                    self.status.phase = if self.cancel.check().is_err() {
-                        "cancelled"
-                    } else {
-                        "error"
-                    }
-                    .into();
-                    self.status.error = Some(error);
+                    let cancelled = self.cancel.check().is_err();
+                    self.status.phase = if cancelled { "cancelled" } else { "error" }.into();
+                    // Only a sync has progress saved for recovery: any other job says only that it stopped.
+                    self.status.error = Some(if cancelled && !error.recovery && !self.status.syncing() {
+                        failure(chilpa_i18n::mark("The device task was cancelled."), "")
+                    } else { error });
                 }
             }
             // Forgetting the selected profile, adding one or a reload that loses it selects
@@ -1095,6 +1100,39 @@ mod tests {
         let view: serde_json::Value = serde_json::from_str(&service.status_json()).unwrap();
         assert!(!view["review_stage_label"].as_str().unwrap().is_empty());
         assert_eq!(view["review_progress_text"], chilpa_i18n::t_args("{} of {}", &["19", "20"]));
+    }
+
+    /// A stopped job is named by what stopped: only a sync, or the recovery of one, says it was a
+    /// sync and that its progress is saved.
+    #[test]
+    fn a_stopped_job_is_named_by_what_stopped() {
+        let directory = tempfile::tempdir().unwrap();
+        let sync_cancelled = "Device sync was cancelled. Its progress is saved for recovery.";
+        let task_cancelled = "The device task was cancelled.";
+        let conflict = "The device review needs attention before continuing.";
+        for (job, cancelled, label, message) in [
+            ("transferring", true, "Sync cancelled", sync_cancelled), ("recovering", true, "Sync cancelled", sync_cancelled),
+            ("preparing", true, "Operation cancelled", task_cancelled), ("downloading", true, "Operation cancelled", task_cancelled),
+            ("discovering", true, "Operation cancelled", task_cancelled), ("loading", true, "Operation cancelled", task_cancelled),
+            ("transferring", false, "Sync needs attention", conflict), ("preparing", false, "Operation stopped with errors", conflict),
+            ("discovering", false, "Operation stopped with errors", conflict),
+        ] {
+            let mut service = Service::new(directory.path().join("library"), directory.path().join("profiles"));
+            let (sender, receiver) = sync_channel(1);
+            service.pending = Some(receiver);
+            (service.status.phase, service.status.busy, service.status.job) = (job.into(), true, job.into());
+            if cancelled { service.cancel(); }
+            let error = if cancelled { chilpa_sync::Error::Cancelled } else { chilpa_sync::Error::Conflict("Old/a.mp3 changed after it was listed".into()) };
+            sender.send(Err(UiError::from(error))).unwrap();
+            service.poll();
+            let view: serde_json::Value = serde_json::from_str(&service.status_json()).unwrap();
+            assert_eq!(view["phase"], if cancelled { "cancelled" } else { "error" }, "{job}");
+            assert_eq!((view["label"].as_str(), view["error"]["message"].as_str()), (Some(label), Some(message)), "{job}, cancelled: {cancelled}");
+        }
+        let mut service = Service::new(directory.path().join("library"), directory.path().join("profiles"));
+        service.launch("preparing", |_, _, _| Ok(Outcome::Applied)).unwrap();
+        assert_eq!(service.status.job, "preparing", "a job is named when it begins");
+        while service.idle().is_err() { std::thread::sleep(std::time::Duration::from_millis(5)); }
     }
 
     #[test]

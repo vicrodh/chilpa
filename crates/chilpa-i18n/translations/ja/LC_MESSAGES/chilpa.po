@@ -8843,6 +8843,9 @@ msgstr "デバイスの確認で対応が必要な点があります。続行す
 msgid "The device task stopped. Its progress is saved for recovery."
 msgstr "デバイスのタスクが停止しました。進行状況は復旧用に保存されています。"
 
+msgid "The device task was cancelled."
+msgstr ""
+
 msgid "The disc proposal was cancelled."
 msgstr ""
 
