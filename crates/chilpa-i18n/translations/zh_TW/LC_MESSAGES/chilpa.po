@@ -3266,6 +3266,9 @@ msgstr "檔案"
 msgid "Files to change"
 msgstr ""
 
+msgid "Files waiting to be removed"
+msgstr ""
+
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr ""
 
@@ -4421,6 +4424,9 @@ msgstr "KDE 的 MTP 服務（Dolphin 使用）正在佔用播放器。"
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr "KDE 的 MTP 服務（Dolphin 使用）正在佔用 {}。"
 
+msgid "Keep all on the player"
+msgstr ""
+
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
 
@@ -4444,6 +4450,9 @@ msgstr ""
 
 msgid "Keep the queue between sessions"
 msgstr "在不同作業階段間保留播放佇列"
+
+msgid "Keep this file on the player"
+msgstr ""
 
 msgid "Keep track numbers"
 msgstr ""
@@ -10856,6 +10865,10 @@ msgstr "分析已在進行中"
 msgid "and {} more"
 msgstr "還有 {} 首"
 
+msgid "and {} more file"
+msgid_plural "and {} more files"
+msgstr[0] ""
+
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "另一個程式正在獨佔「{}」；請關閉該程式，或關閉獨佔模式以進行共享"
 
@@ -12208,6 +12221,9 @@ msgstr "虛擬"
 msgid "vs {}"
 msgstr "對比 {}"
 
+msgid "waits to be removed"
+msgstr ""
+
 msgid "what the server says now could not be written down in the library: {}; sync it to see it"
 msgstr ""
 
@@ -12406,6 +12422,10 @@ msgstr[0] ""
 
 msgid "{} file saved"
 msgid_plural "{} files saved"
+msgstr[0] ""
+
+msgid "{} file waits to be removed"
+msgid_plural "{} files wait to be removed"
 msgstr[0] ""
 
 msgid "{} file whose tags disagree"

@@ -3258,6 +3258,9 @@ msgstr "ファイル"
 msgid "Files to change"
 msgstr ""
 
+msgid "Files waiting to be removed"
+msgstr ""
+
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr ""
 
@@ -4413,6 +4416,9 @@ msgstr "KDEのMTPサービス（Dolphinが使用）がプレーヤーを占有�
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr "KDEのMTPサービス（Dolphinが使用）が{}を占有しています。"
 
+msgid "Keep all on the player"
+msgstr ""
+
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
 
@@ -4436,6 +4442,9 @@ msgstr ""
 
 msgid "Keep the queue between sessions"
 msgstr "セッション間でキューを保持"
+
+msgid "Keep this file on the player"
+msgstr ""
 
 msgid "Keep track numbers"
 msgstr ""
@@ -10848,6 +10857,10 @@ msgstr "解析はすでに実行中です"
 msgid "and {} more"
 msgstr "ほか {} 曲"
 
+msgid "and {} more file"
+msgid_plural "and {} more files"
+msgstr[0] ""
+
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "別のプログラムが「{}」を占有しています。そのプログラムを閉じるか、排他モードをオフにして共有してください"
 
@@ -12200,6 +12213,9 @@ msgstr "仮想"
 msgid "vs {}"
 msgstr "vs {}"
 
+msgid "waits to be removed"
+msgstr ""
+
 msgid "what the server says now could not be written down in the library: {}; sync it to see it"
 msgstr "サーバーの現在の内容をライブラリに記録できませんでした: {}。確認するには同期してください"
 
@@ -12398,6 +12414,10 @@ msgstr[0] ""
 
 msgid "{} file saved"
 msgid_plural "{} files saved"
+msgstr[0] ""
+
+msgid "{} file waits to be removed"
+msgid_plural "{} files wait to be removed"
 msgstr[0] ""
 
 msgid "{} file whose tags disagree"

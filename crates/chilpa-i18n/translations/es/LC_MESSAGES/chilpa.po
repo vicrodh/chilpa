@@ -3260,6 +3260,9 @@ msgstr "Archivos"
 msgid "Files to change"
 msgstr "Archivos que se modificarán"
 
+msgid "Files waiting to be removed"
+msgstr ""
+
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr "Se modificaron archivos antes de que terminara esta sesión. Se completaron {} guardados. Vuelve a abrir la selección para revisar lo que queda pendiente."
 
@@ -4421,6 +4424,9 @@ msgstr "El servicio MTP de KDE (el que usa Dolphin) está ocupando el reproducto
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr "El servicio MTP de KDE (el que usa Dolphin) está ocupando {}."
 
+msgid "Keep all on the player"
+msgstr ""
+
 msgid "Keep at most 64 DSP output assignments."
 msgstr "Conserva hasta 64 asignaciones de salida DSP."
 
@@ -4444,6 +4450,9 @@ msgstr "Conservar los canales originales para una salida multicanal o mezclar el
 
 msgid "Keep the queue between sessions"
 msgstr "Conservar la cola entre sesiones"
+
+msgid "Keep this file on the player"
+msgstr ""
 
 msgid "Keep track numbers"
 msgstr "Conservar los números de pista"
@@ -10865,6 +10874,11 @@ msgstr "ya hay un análisis corriendo"
 msgid "and {} more"
 msgstr "y {} más"
 
+msgid "and {} more file"
+msgid_plural "and {} more files"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "otro programa tiene \"{}\" para él solo; ciérralo, o apaga el modo exclusivo para compartirlo"
 
@@ -12219,6 +12233,9 @@ msgstr "virtual"
 msgid "vs {}"
 msgstr "vs {}"
 
+msgid "waits to be removed"
+msgstr ""
+
 msgid "what the server says now could not be written down in the library: {}; sync it to see it"
 msgstr "lo que el servidor dice ahora no se pudo anotar en la biblioteca: {}; sincronízalo para verlo"
 
@@ -12441,6 +12458,11 @@ msgid "{} file saved"
 msgid_plural "{} files saved"
 msgstr[0] "{} archivo guardado"
 msgstr[1] "{} archivos guardados"
+
+msgid "{} file waits to be removed"
+msgid_plural "{} files wait to be removed"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} file whose tags disagree"
 msgid_plural "{} files whose tags disagree"

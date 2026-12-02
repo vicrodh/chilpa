@@ -1,0 +1,33 @@
+import QtQuick
+
+// Changes: review, approve, sync. Before a review, the removals chosen in
+// Device and Review changes; then the review's stages; the ready list with
+// its approvals; and the transfer, the last sync, a cancelled one or an
+// interrupted one. `mode` says which. Each mode is mounted when it begins,
+// so a review starts with no stages and a ready list with its approvals unset.
+Item {
+    id: pane
+    property var backend: null
+    property var document: ({})
+    property var status: ({})
+    property var device: ({})
+    property var rows: []
+    property int page: 0
+    property bool busy: false
+    property bool narrow: false
+    signal deviceAsked()
+    readonly property string phase: status.phase || "idle"
+    readonly property string mode: phase === "review" ? "ready"
+        : phase === "preparing" || phase === "downloading" || (phase === "cancelling" && !!status.review_stage) ? "reviewing"
+        : ["transferring", "cancelling", "done", "cancelled", "error"].includes(phase) ? "progress" : "before"
+
+    Loader {
+        objectName: "deviceChangesState"
+        anchors.fill: parent
+        sourceComponent: pane.mode === "ready" ? ready : pane.mode === "reviewing" ? reviewing : pane.mode === "progress" ? progress : before
+    }
+    Component { id: before; ChangesBefore { backend: pane.backend; document: pane.document; device: pane.device; busy: pane.busy } }
+    Component { id: reviewing; ChangesReview { backend: pane.backend; status: pane.status } }
+    Component { id: ready; ChangesReady { backend: pane.backend; document: pane.document; status: pane.status; device: pane.device; rows: pane.rows; page: pane.page; busy: pane.busy; narrow: pane.narrow } }
+    Component { id: progress; ChangesProgress { backend: pane.backend; document: pane.document; status: pane.status; rows: pane.rows; page: pane.page; busy: pane.busy; narrow: pane.narrow; onDeviceAsked: pane.deviceAsked() } }
+}

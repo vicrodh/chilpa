@@ -18,6 +18,8 @@ TestCase {
     Component { id: reviewComponent; ChangesReview { width: 1100; height: 600; backend: DeviceSync } }
     Component { id: readyComponent; ChangesReady { width: 1100; height: 700; backend: DeviceSync } }
     Component { id: progressComponent; ChangesProgress { width: 1100; height: 700; backend: DeviceSync } }
+    Component { id: changesPaneComponent; DeviceChangesPane { width: 1100; height: 700; backend: DeviceSync } }
+    Component { id: beforeComponent; ChangesBefore { width: 1100; height: 600; backend: DeviceSync } }
     Component { id: tableComponent; DeviceChanges { width: 1100; height: 400 } }
     readonly property var changes: [
         { path: "Music/a.flac", action: "Copy", title: "Blue Train", artist: "John Coltrane", album: "Blue Train", size: "96 MiB", kind: "media", reason: "selected", reason_label: "", origin: "this", origin_label: "This Chilpa", approval: "", storage: false, playlist: false },
@@ -31,6 +33,8 @@ TestCase {
         approval_labels: { managed: "I approve removing 1 managed file", other: "I approve removing 1 file from another Chilpa", foreign: "I approve removing 1 file not from Chilpa" },
         covers: 4, covers_missing: ["Bare album"], duplicates: 6, adopted_text: "12 files already on the player", kept_staged: 1,
         copy_bytes: 300, removal_bytes: 100, copy_bytes_text: "300 B", available_after: 200, available_after_text: "200 B free after sync", review_note: "" })
+    readonly property var stagedDevice: ({ staged_count: 2, staged_bytes: "158 MiB", staged: [{ path: "Old/fratres.mp3", storage: true, title: "Fratres", origin: "foreign", origin_label: "Not from Chilpa", size: "118 MiB" },
+        { path: "Music/x.flac", storage: false, title: "Part I", origin: "other", origin_label: "Other Chilpa · mini", size: "40 MiB" }] })
     function init() {
         ThemeModel.palette = {"surface.window":"#1b1e20","surface.panel":"#232629","text.primary":"#fcfcfc","text.secondary":"#a1a9b1","text.tertiary":"#6e767e","stroke.hairline":"#34373a","fill.field":"#2b2e30","state.selected":"#34373a","state.stripe":"#212426","row.selected":"#3d2225","accent":"#d8323a","text.onAccent":"#ffffff","status.negative":"#e5606d","status.positive":"#27ae60","overlay.button":"#202020","overlay.ink":"#f0f0f0"}
         ThemeModel.rev++
@@ -457,5 +461,103 @@ TestCase {
         verify(!findChild(progress, "deviceReviewAgain").enabled, "no review without can_review")
         progress.status = {}
         compare(findChild(progress, "deviceProgressTitle").text, "")
+    }
+
+    function test_before_a_review_the_files_chosen_in_device_wait_and_can_stay() {
+        const pane = make(changesPaneComponent, { status: { phase: "idle" }, document: { can_review: true }, device: test.stagedDevice })
+        compare(pane.mode, "before")
+        verify(findChild(pane, "deviceBeforeReview").visible)
+        compare(findChild(pane, "deviceStagedCount").text, "2 files wait to be removed · 158 MiB")
+        const list = findChild(pane, "deviceStagedList")
+        tryCompare(list, "count", 2)
+        tryVerify(() => list.itemAtIndex(0) !== null)
+        mouseClick(findChild(list.itemAtIndex(0), "deviceUnstage"))
+        compare(DeviceSync.lastAction, ["unstageDeviceRemoval", "Old/fratres.mp3", true])
+        mouseClick(findChild(pane, "deviceClearStaged"))
+        compare(DeviceSync.lastAction, ["clearStagedRemovals"])
+        mouseClick(findChild(pane, "devicePreview"))
+        compare(DeviceSync.lastAction, ["preview", false])
+        pane.document = { can_review: false }
+        verify(!findChild(pane, "devicePreview").enabled)
+        pane.device = { staged_count: 0, staged: [] }
+        verify(!findChild(pane, "deviceStagedList").visible)
+    }
+    function test_the_staged_list_works_from_the_keyboard() {
+        const before = make(beforeComponent, { document: { can_review: true }, device: test.stagedDevice })
+        const list = findChild(before, "deviceStagedList")
+        tryVerify(() => list.itemAtIndex(1) !== null)
+        verify(list.activeFocusOnTab)
+        compare(list.itemAtIndex(1).Accessible.role, Accessible.ListItem)
+        verify(list.itemAtIndex(1).Accessible.name.includes("Part I"))
+        verify(list.itemAtIndex(1).Accessible.name.includes("Other Chilpa"))
+        list.forceActiveFocus()
+        keyClick(Qt.Key_Down)
+        compare(list.currentIndex, 1)
+        keyClick(Qt.Key_Space)
+        compare(DeviceSync.lastAction, ["unstageDeviceRemoval", "Music/x.flac", false])
+        DeviceSync.lastAction = []
+        keyClick(Qt.Key_Delete)
+        compare(DeviceSync.lastAction, ["unstageDeviceRemoval", "Music/x.flac", false])
+        list.itemAtIndex(0).Accessible.pressAction()
+        compare(DeviceSync.lastAction, ["unstageDeviceRemoval", "Old/fratres.mp3", true])
+    }
+    function test_a_busy_before_does_nothing_and_odd_counts_stay_inside() {
+        const before = make(beforeComponent, { busy: true, document: { can_review: true }, device: test.stagedDevice })
+        const list = findChild(before, "deviceStagedList")
+        tryVerify(() => list.itemAtIndex(0) !== null)
+        verify(!findChild(before, "devicePreview").enabled)
+        verify(!findChild(before, "deviceClearStaged").enabled)
+        verify(!list.activeFocusOnTab)
+        list.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(DeviceSync.lastAction, [])
+        before.busy = false
+        before.device = { staged_count: -5, staged: [] }
+        compare(before.stagedCount, 0)
+        verify(!list.visible)
+        // A listing cut by its budget says how many are not drawn.
+        before.device = { staged_count: 900000, staged: test.stagedDevice.staged, staged_bytes: "1 TiB" }
+        verify(findChild(before, "deviceStagedMore").visible)
+        compare(findChild(before, "deviceStagedMore").text, "and 899998 more files")
+        verify(list.height >= 0)
+        verify(list.y + list.height <= findChild(before, "devicePreview").mapToItem(before, 0, 0).y)
+    }
+    function test_the_staged_list_keeps_a_height_on_a_phone() {
+        const before = make(beforeComponent, { width: 360, height: 558, document: { can_review: true }, device: test.stagedDevice })
+        const list = findChild(before, "deviceStagedList")
+        tryVerify(() => list.itemAtIndex(1) !== null)
+        verify(list.height >= DeviceLayout.lineHeight)
+        verify(!findChild(list.itemAtIndex(0), "deviceStagedOrigin").visible)
+        verify(list.itemAtIndex(0).width <= before.width)
+    }
+    function test_each_phase_has_its_state() {
+        const pane = make(changesPaneComponent, { status: { phase: "idle" }, document: {}, device: {} })
+        const expected = [["idle", "before"], ["reading", "before"], ["preparing", "reviewing"], ["downloading", "reviewing"], ["review", "ready"], ["transferring", "progress"], ["done", "progress"], ["cancelled", "progress"], ["error", "progress"]]
+        for (const [phase, mode] of expected) {
+            pane.status = { phase: phase }
+            compare(pane.mode, mode, phase)
+        }
+        pane.status = { phase: "cancelling", review_stage: "sources" }
+        compare(pane.mode, "reviewing", "cancelling a review stays on the review")
+        pane.status = { phase: "cancelling", review_stage: "" }
+        compare(pane.mode, "progress", "cancelling a transfer stays on the transfer")
+        pane.status = { phase: "review", plan: "p", can_sync: true }
+        tryVerify(() => findChild(pane, "deviceSyncNow") !== null)
+    }
+    function test_a_held_player_in_a_failed_sync_can_be_released_from_the_pane() {
+        const pane = make(changesPaneComponent, { status: { phase: "error", label: "Sync needs attention", error: { message: "The player is busy.", detail: "", release: true, recovery: false } }, document: {}, device: {} })
+        tryVerify(() => findChild(pane, "deviceReleasePlayer") !== null && findChild(pane, "deviceReleasePlayer").visible)
+        const release = findChild(pane, "deviceReleasePlayer")
+        wait(50)
+        mouseClick(release)
+        compare(DeviceSync.lastAction, ["release"])
+        pane.status = { phase: "transferring", busy: true, total: 3, completed: 1, progress: 0.3, label: "Syncing" }
+        pane.busy = true
+        tryVerify(() => findChild(pane, "deviceCancel") !== null && findChild(pane, "deviceCancel").visible)
+        pane.status = { phase: "preparing", busy: true, review_stage: "registry", review_stage_label: "Reading", total: 4, completed: 1 }
+        pane.status = { phase: "idle" }
+        pane.status = { phase: "preparing", busy: true, review_stage: "sources", review_stage_label: "Sources", total: 4, completed: 1 }
+        tryVerify(() => findChild(pane, "deviceReviewStep_0") !== null)
+        verify(findChild(pane, "deviceReviewStep_1") === null, "a new review starts with no stages")
     }
 }

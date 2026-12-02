@@ -3260,6 +3260,9 @@ msgstr "Fichiers"
 msgid "Files to change"
 msgstr ""
 
+msgid "Files waiting to be removed"
+msgstr ""
+
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr ""
 
@@ -4421,6 +4424,9 @@ msgstr "Le service MTP de KDE (utilisé par Dolphin) occupe le lecteur."
 msgid "KDE's MTP service (used by Dolphin) is holding {}."
 msgstr "Le service MTP de KDE (utilisé par Dolphin) occupe {}."
 
+msgid "Keep all on the player"
+msgstr ""
+
 msgid "Keep at most 64 DSP output assignments."
 msgstr ""
 
@@ -4444,6 +4450,9 @@ msgstr ""
 
 msgid "Keep the queue between sessions"
 msgstr "Conserver la file d'attente entre les sessions"
+
+msgid "Keep this file on the player"
+msgstr ""
 
 msgid "Keep track numbers"
 msgstr ""
@@ -10865,6 +10874,11 @@ msgstr "une analyse est déjà en cours"
 msgid "and {} more"
 msgstr "et {} de plus"
 
+msgid "and {} more file"
+msgid_plural "and {} more files"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "another program has \"{}\" to itself; close it, or turn exclusive mode off to share it"
 msgstr "un autre programme a « {} » pour lui seul ; fermez-le, ou désactivez le mode exclusif pour le partager"
 
@@ -12219,6 +12233,9 @@ msgstr "virtuel"
 msgid "vs {}"
 msgstr "vs {}"
 
+msgid "waits to be removed"
+msgstr ""
+
 msgid "what the server says now could not be written down in the library: {}; sync it to see it"
 msgstr "ce que le serveur indique maintenant n'a pas pu être inscrit dans la bibliothèque : {} ; synchronisez-le pour le voir"
 
@@ -12439,6 +12456,11 @@ msgstr[1] ""
 
 msgid "{} file saved"
 msgid_plural "{} files saved"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} file waits to be removed"
+msgid_plural "{} files wait to be removed"
 msgstr[0] ""
 msgstr[1] ""
 
