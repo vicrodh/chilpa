@@ -23,6 +23,7 @@ TestCase {
         DeviceSync.lastAction = []
         DeviceSync.reads = 0
         DeviceSync.stageRefusal = null
+        DeviceSync.publishesDestination = false
         DeviceSync.music = ({})
         ThemeModel.palette = {"surface.window":"#1b1e20","surface.pane":"#1b1e20","surface.panel":"#232629","surface.raised":"#31363b","text.primary":"#fcfcfc","text.secondary":"#a1a9b1","text.tertiary":"#6e767e","stroke.hairline":"#34373a","fill.field":"#2b2e30","state.selected":"#34373a","state.stripe":"#212426","row.selected":"#3d2225","accent":"#d8323a","text.onAccent":"#ffffff","status.negative":"#e5606d","status.positive":"#27ae60"}
         ThemeModel.rev++
@@ -427,6 +428,7 @@ TestCase {
         verify(!DeviceSync.music.source,"the opened selection closed")
     }
     function test_detected_card_uses_the_relative_folder_without_a_folder_dialog() {
+        DeviceSync.data = Object.assign({},DeviceSync.data,{destinations:[test.player,Object.assign({},test.card,{id:"volume:card-fixture"})]})
         DeviceSync.setStatus({destination:"volume:card-fixture"})
         page.creating = true
         wait(20)
@@ -446,6 +448,237 @@ TestCase {
         wait(20)
         verify(child("deviceRemovableNotice").visible)
         compare(child("deviceRemovableNotice").text,"Choose a folder on one.")
+    }
+    function test_add_storage_lists_the_storages_connected_now_and_names_the_profile() {
+        DeviceSync.data = Object.assign({},DeviceSync.data,{destinations:[test.player,
+            {id:"volume:car",name:"Car SD · Memory card",player:"Car SD",storage:"Memory card",detail:"21 GiB available of 59 GiB",writable:false,kind:"card",profile:""},
+            {id:"mounted",name:"Mounted storage · Choose a folder on a memory card or USB drive",player:"Mounted storage",storage:"",detail:"",writable:true,kind:"folder",profile:""}]})
+        click("deviceAddStorage")
+        wait(20)
+        compare(child("devicePairingArt").kind,"player")
+        const card = child("deviceStorageOption_volume:car")
+        verify(card.opacity < 1,"a storage that cannot be written is shown but cannot be chosen")
+        mouseClick(card,card.width / 2,card.height / 2)
+        compare(DeviceSync.lastAction,[])
+        const mounted = child("deviceStorageOption_mounted")
+        mouseClick(mounted,mounted.width / 2,mounted.height / 2)
+        compare(DeviceSync.lastAction,["destination","mounted"])
+        DeviceSync.setStatus({destination:"mounted"})
+        wait(20)
+        compare(child("devicePairingArt").kind,"folder")
+        verify(child("deviceChooseFolder").visible)
+        verify(!child("deviceManagedFolder").visible)
+    }
+    readonly property var card: ({id:"volume:car",name:"Car SD · Memory card",player:"Car SD",storage:"Memory card",capacity:"59 GiB",available:"21 GiB",detail:"21 GiB available of 59 GiB",writable:true,kind:"card",profile:""})
+    readonly property var mountedFolder: ({id:"mounted",name:"Mounted storage · Choose a folder on a memory card or USB drive",player:"Mounted storage",storage:"Choose a folder on a memory card or USB drive",capacity:"",available:"",detail:"",writable:true,kind:"folder",profile:""})
+    // How many buttons saying this are drawn, whatever their name: what a person counts.
+    function buttonsSaying(words) {
+        let count = 0
+        const walk = item => {
+            if (!item) return
+            if (item.visible && item.text === words && typeof item.clicked === "function") count++
+            for (const kid of item.children || []) walk(kid)
+        }
+        walk(page)
+        return count
+    }
+    // A first run: no profile saved yet, a player, a card and the folder choice connected now.
+    function firstRun() {
+        page.destroy(); page = null; wait(1)
+        DeviceSync.status = {phase:"idle",busy:false,profile:"",destination:"",label:"",remove_unselected:false,plan:"",removals:0,error:null}
+        DeviceSync.data = {has_profiles:false,can_review:false,profile_folder:"",storage_notice:"",profile_enabled:[],profiles:[],options:[],selected:"",selection_total:0,change_count:0,page_count:1,
+            destinations:[Object.assign({},test.player,{profile:""}),test.card,test.mountedFolder]}
+        page = createTemporaryObject(surface,test,{width:900,height:800})
+        verify(page)
+        wait(40)
+    }
+    function test_a_first_run_pairs_each_kind_of_storage_and_lands_on_device_data() {
+        return [{tag:"player storage",id:"storage",kind:"player",folder:"Chilpa"},
+            {tag:"memory card",id:"volume:car",kind:"card",folder:"Chilpa"},
+            {tag:"folder on this computer",id:"mounted",kind:"folder",folder:"/music/Chosen"}]
+    }
+    function test_a_first_run_pairs_each_kind_of_storage_and_lands_on_device(row) {
+        firstRun()
+        verify(page.setup,"with no profile the form is the screen")
+        verify(child("devicePairing").visible)
+        compare(buttonsSaying("Back"),0,"nothing to go back to")
+        child("deviceProfileName").text = "First " + row.kind
+        verify(!child("deviceCreateProfile").enabled,"no storage chosen yet")
+        const option = child("deviceStorageOption_" + row.id)
+        mouseClick(option,option.width / 2,option.height / 2)
+        compare(DeviceSync.lastAction,["destination",row.id])
+        DeviceSync.setStatus({destination:row.id})
+        wait(20)
+        compare(child("devicePairingArt").kind,row.kind)
+        verify(option.Accessible.checked)
+        if (row.id === "mounted") {
+            verify(!child("deviceCreateProfile").enabled,"a folder on this computer waits for its folder")
+            SystemDialogs.answer = "/music/Chosen"
+            click("deviceChooseFolder")
+            compare(SystemDialogs.asked[SystemDialogs.asked.length - 1].asker,"devicePairing")
+        }
+        click("deviceCreateProfile")
+        compare(DeviceSync.lastAction,["create","First " + row.kind,row.folder])
+        DeviceSync.setStatus({phase:"pairing",busy:true,label:"Adding storage…"})
+        wait(20)
+        compare(buttonsSaying("Cancel"),1,"the task row's")
+        // The facade saves the profile, selects it on its storage and says so.
+        DeviceSync.data = Object.assign({},DeviceSync.data,{has_profiles:true,can_review:true,profile_enabled:[true],
+            profiles:[{id:"new",name:"First " + row.kind,connected:true,detail:"",folder:row.folder,kind:row.kind}]})
+        DeviceSync.setStatus({phase:"idle",busy:false,profile:"new",destination:row.id,label:""})
+        DeviceSync.profileCreated()
+        wait(20)
+        verify(!page.setup)
+        compare(page.section,"device")
+        verify(child("deviceHero").visible,"Device shows the new profile")
+    }
+    function test_going_back_from_the_form_puts_the_profile_s_storage_back() {
+        DeviceSync.data = Object.assign({},DeviceSync.data,{destinations:[test.player,test.card,test.mountedFolder]})
+        click("deviceAddStorage")
+        const card = child("deviceStorageOption_volume:car")
+        mouseClick(card,card.width / 2,card.height / 2)
+        compare(DeviceSync.lastAction,["destination","volume:car"])
+        DeviceSync.setStatus({destination:"volume:car"})
+        click("devicePairingBack")
+        compare(DeviceSync.lastAction,["destination","storage"],"the profile's storage again")
+        compare(page.creating,false)
+        DeviceSync.setStatus({destination:"storage"})
+        click("deviceAddStorage")
+        DeviceSync.setStatus({destination:"volume:car"})
+        // The storage the form opened on left meanwhile: nothing to put back.
+        DeviceSync.data = Object.assign({},DeviceSync.data,{destinations:[test.card,test.mountedFolder]})
+        DeviceSync.lastAction = []
+        click("devicePairingBack")
+        compare(DeviceSync.lastAction,[])
+        compare(page.creating,false)
+    }
+    function test_the_storages_are_one_group_of_choices_from_the_keyboard() {
+        const locked = Object.assign({},test.card,{id:"volume:locked",name:"Locked SD · Memory card",writable:false})
+        DeviceSync.data = Object.assign({},DeviceSync.data,{destinations:[test.player,locked,test.card,test.mountedFolder]})
+        click("deviceAddStorage")
+        const player = child("deviceStorageOption_storage"), held = child("deviceStorageOption_volume:locked"), card = child("deviceStorageOption_volume:car"), mounted = child("deviceStorageOption_mounted")
+        compare(child("deviceStorageOptions").Accessible.role,Accessible.Grouping)
+        compare(child("deviceStorageOptions").Accessible.name,"1 · Choose the storage")
+        for (const option of [player,held,card,mounted]) {
+            compare(option.Accessible.role,Accessible.RadioButton,option.objectName)
+            verify(option.Accessible.checkable,option.objectName)
+        }
+        verify(player.Accessible.checked)
+        verify(!card.Accessible.checked)
+        compare(player.Accessible.name,"Player · Memory card, 40 GiB available of 64 GiB, Player")
+        compare(mounted.Accessible.name,"Folder on this computer, Choose a folder on a memory card or USB drive, Folder")
+        verify(held.Accessible.name.indexOf("This storage is read-only.") >= 0,held.Accessible.name)
+        verify(!held.enabled)
+        verify(player.activeFocusOnTab,"one Tab stop: the storage chosen")
+        for (const other of [held,card,mounted]) verify(!other.activeFocusOnTab,other.objectName)
+        player.forceActiveFocus()
+        keyClick(Qt.Key_Down)
+        compare(DeviceSync.lastAction,["destination","volume:car"],"Down skips a storage that cannot be written")
+        verify(card.activeFocus)
+        DeviceSync.setStatus({destination:"volume:car"})
+        wait(20)
+        verify(card.activeFocusOnTab)
+        keyClick(Qt.Key_Down)
+        compare(DeviceSync.lastAction,["destination","mounted"])
+        verify(mounted.activeFocus)
+        DeviceSync.setStatus({destination:"mounted"})
+        DeviceSync.lastAction = []
+        keyClick(Qt.Key_Down)
+        compare(DeviceSync.lastAction,[],"the last storage stays")
+        keyClick(Qt.Key_Up)
+        compare(DeviceSync.lastAction,["destination","volume:car"])
+        DeviceSync.lastAction = []
+        player.forceActiveFocus()
+        keyClick(Qt.Key_Space)
+        compare(DeviceSync.lastAction,["destination","storage"])
+        DeviceSync.lastAction = []
+        mounted.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(DeviceSync.lastAction,[],"Enter on the storage chosen changes nothing")
+        player.Accessible.pressAction()
+        compare(DeviceSync.lastAction,["destination","storage"])
+        DeviceSync.setStatus({destination:"storage"})
+        wait(20)
+        // Tab goes on through the name, the folder, Save and Back.
+        const name = child("deviceProfileName"), folder = child("deviceManagedFolder"), save = child("deviceCreateProfile"), back = child("devicePairingBack")
+        name.text = "Travel card"
+        player.forceActiveFocus()
+        keyClick(Qt.Key_Tab)
+        verify(name.editing,"the name is the next stop")
+        keyClick(Qt.Key_Tab)
+        verify(folder.editing,"then the folder")
+        keyClick(Qt.Key_Tab)
+        verify(save.activeFocus,"then Save")
+        keyClick(Qt.Key_Tab)
+        verify(back.activeFocus,"then Back")
+        for (const [item, words] of [[save,"Save profile"],[back,"Back"]]) {
+            compare(item.Accessible.role,Accessible.Button,words)
+            compare(item.Accessible.name,words)
+        }
+        compare(name.Accessible.name,"Profile name")
+        compare(folder.Accessible.name,"Music folder")
+        DeviceSync.lastAction = []
+        save.Accessible.pressAction()
+        compare(DeviceSync.lastAction,["create","Travel card","Chilpa"])
+        DeviceSync.setStatus({busy:true,phase:"discovering",label:"Looking for players…"})
+        wait(20)
+        verify(!player.enabled && !card.enabled,"the choice waits while a task runs")
+        verify(!save.enabled && !back.enabled)
+    }
+    function test_an_arrow_keeps_one_tab_stop_when_the_choice_publishes_at_once() {
+        failOnWarning(/activeFocusOnTab/)
+        DeviceSync.data = Object.assign({},DeviceSync.data,{destinations:[test.player,test.card,test.mountedFolder]})
+        DeviceSync.publishesDestination = true
+        click("deviceAddStorage")
+        const player = child("deviceStorageOption_storage"), card = child("deviceStorageOption_volume:car")
+        player.forceActiveFocus()
+        keyClick(Qt.Key_Down)
+        compare(DeviceSync.status.destination,"volume:car")
+        verify(card.activeFocus && card.activeFocusOnTab)
+        verify(!player.activeFocusOnTab,"one Tab stop")
+    }
+    function test_pairing_without_a_storage_says_so_and_cannot_save() {
+        DeviceSync.data = Object.assign({},DeviceSync.data,{destinations:[]})
+        DeviceSync.setStatus({destination:""})
+        click("deviceAddStorage")
+        verify(child("devicePairingEmpty").visible,"no storage connected is said")
+        child("deviceProfileName").text = "Travel card"
+        verify(!child("deviceCreateProfile").enabled)
+        compare(child("devicePairingArt").kind,"player")
+        DeviceSync.setStatus({busy:true,phase:"discovering",label:"Looking for players…"})
+        wait(20)
+        verify(!child("devicePairingEmpty").visible,"while players are looked for, the task row speaks")
+        DeviceSync.setStatus({busy:false,phase:"idle",destination:"volume:gone"})
+        wait(20)
+        verify(!child("deviceCreateProfile").enabled,"a storage the list does not have cannot be saved to")
+    }
+    function test_the_form_fits_a_phone_and_long_names_stay_in_their_row() {
+        const long = Object.assign({},test.card,{name:"A memory card with a name far longer than any phone is wide · Memory card"})
+        DeviceSync.data = Object.assign({},DeviceSync.data,{destinations:[test.player,long,test.mountedFolder]})
+        page.width = 360; page.height = 558
+        page.creating = true
+        wait(40)
+        const form = child("devicePairing")
+        for (const id of ["storage","volume:car","mounted"]) {
+            const option = child("deviceStorageOption_" + id)
+            const at = option.mapToItem(page,0,0)
+            verify(at.x >= 0 && at.x + option.width <= page.width,id + " fits across")
+        }
+        const title = findChild(child("deviceStorageOption_volume:car"),"deviceStorageTitle")
+        verify(title.truncated,"a long name is cut, not drawn outside its row")
+        verify(title.x + title.width <= child("deviceStorageOption_volume:car").width)
+        compare(child("devicePairingArt").width,Metrics.deviceArtCompactWidth)
+        verify(form.contentHeight > form.height,"the form scrolls on a phone")
+        form.contentY = form.contentHeight - form.height
+        wait(20)
+        const save = child("deviceCreateProfile")
+        const y = save.mapToItem(page,0,0).y
+        verify(y >= 0 && y + save.height <= page.height,"Save is reachable")
+        page.width = 900; page.height = 800
+        wait(40)
+        const art = child("devicePairingArt"), first = child("deviceStorageOption_storage")
+        compare(art.width,Metrics.deviceArtWidth)
+        verify(first.mapToItem(page,0,0).x > art.mapToItem(page,0,0).x + art.width,"a wide window keeps the art beside the steps")
     }
     function test_an_incoming_album_opens_sync_and_clears_the_picker_filter() {
         compare(page.section,"device")
@@ -557,6 +790,8 @@ TestCase {
     }
     function test_pairing_offers_cancel_and_keeps_the_form() {
         click("deviceAddStorage")
+        compare(buttonsSaying("Cancel"),0,"the form leaves with Back, so Cancel only ever stops a task")
+        compare(buttonsSaying("Back"),1)
         child("deviceProfileName").text = "Travel card"
         click("deviceCreateProfile")
         compare(DeviceSync.lastAction,["create","Travel card","Chilpa"],"today's default storage and folder")
@@ -564,6 +799,8 @@ TestCase {
         wait(20)
         verify(page.creating)
         compare(cancels(),1)
+        compare(buttonsSaying("Cancel"),1,"one visible Cancel while the task runs: the task row's")
+        verify(!child("devicePairingBack").enabled,"Back waits for the task")
         compare(child("deviceTaskLabel").text,"Adding storage…")
         click("deviceTaskCancel")
         compare(DeviceSync.lastAction,["cancel"])

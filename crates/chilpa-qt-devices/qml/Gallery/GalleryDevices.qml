@@ -78,6 +78,8 @@ Item {
         DeviceChangesPane { width: parent.width; height: DeviceLayout.galleryHeight * 2; document: gallery.document; status: gallery.reviewed; device: gallery.device; rows: gallery.changes } // derived: room for the ready list under its summary
         DeviceNotice { width: parent.width; error: ({message:"The player is not responding. Reconnect it and try again.",detail:"A transport stopped responding.",recovery:false}) }
         DeviceNotice { width: parent.width; error: ({message:"An interrupted sync needs recovery before reviewing new changes.",detail:"",recovery:true}) }
-        DevicePairing { width: parent.width; height: DeviceLayout.galleryHeight }
+        DevicePairing { width: parent.width; height: DeviceLayout.galleryHeight * 2; document: gallery.document; status: ({destination:"storage"}) } // derived: the wizard's two steps
+        DevicePairing { width: parent.width; height: DeviceLayout.galleryHeight * 2; status: ({destination:"mounted"}) // derived: the wizard's two steps
+            document: Object.assign({}, gallery.document, {removable_notice: "Choose a folder on a memory card or USB drive.", destinations: gallery.document.destinations.concat([{id:"mounted",name:"Mounted storage",storage:"Choose a folder on a memory card or USB drive",detail:"",writable:true,kind:"folder",profile:""}])}) }
     }
 }

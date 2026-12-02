@@ -28,7 +28,9 @@ QtObject {
     function refresh() { lastAction = ["refresh"] }
     function releasePlayer() { lastAction = ["release"] }
     function selectProfile(id) { lastAction = ["profile",id] }
-    function selectDestination(id) { lastAction = ["destination",id] }
+    // Set to answer as the facade does: the choice published before the call returns.
+    property bool publishesDestination: false
+    function selectDestination(id) { lastAction = ["destination",id]; if (publishesDestination) setStatus({destination:id}) }
     function createProfile(name,folder) { lastAction = ["create",name,folder] }
     function forgetProfile(id) { lastAction = ["forget",id] }
     function toggle(id) { lastAction = ["toggle",id] }

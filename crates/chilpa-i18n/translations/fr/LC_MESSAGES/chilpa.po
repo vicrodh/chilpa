@@ -64,6 +64,9 @@ msgstr "1 heure"
 msgid "1 hr"
 msgstr "1 h"
 
+msgid "1 · Choose the storage"
+msgstr ""
+
 msgid "1. Back up your current PipeWire/WirePlumber config"
 msgstr "1. Sauvegardez votre configuration PipeWire/WirePlumber actuelle"
 
@@ -78,6 +81,9 @@ msgstr "16 bits"
 
 msgid "2 hr"
 msgstr "2 h"
+
+msgid "2 · Name it"
+msgstr ""
 
 msgid "2. Run with that number to read the node.name"
 msgstr "2. Exécutez avec ce numéro pour lire le node.name"
@@ -1552,6 +1558,9 @@ msgstr "Chilpa ne modifie jamais votre bibliothèque de lui-même : chaque chang
 
 msgid "Chilpa never writes these files"
 msgstr "Chilpa n'écrit jamais ces fichiers"
+
+msgid "Chilpa only writes inside this folder."
+msgstr ""
 
 msgid "Chilpa opens with the tabs it had when it closed."
 msgstr "Chilpa s'ouvre avec les onglets qu'il avait à sa fermeture."
@@ -5603,6 +5612,9 @@ msgstr "Aucun morceau : il est vide"
 
 msgid "No sources"
 msgstr "Aucune source"
+
+msgid "No storage is connected. Connect a player or memory card, then refresh."
+msgstr ""
 
 msgid "No stories for this artist"
 msgstr "Aucun article sur cet artiste"

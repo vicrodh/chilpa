@@ -64,6 +64,9 @@ msgstr "1 hour"
 msgid "1 hr"
 msgstr ""
 
+msgid "1 · Choose the storage"
+msgstr ""
+
 msgid "1. Back up your current PipeWire/WirePlumber config"
 msgstr ""
 
@@ -77,6 +80,9 @@ msgid "16 bit"
 msgstr ""
 
 msgid "2 hr"
+msgstr ""
+
+msgid "2 · Name it"
 msgstr ""
 
 msgid "2. Run with that number to read the node.name"
@@ -1551,6 +1557,9 @@ msgid "Chilpa never changes your library on its own: every change goes through y
 msgstr "Chilpa never changes your library on its own: every change goes through you. To rule out edits and anything that can't be undone, turn this on. It blocks tag and cover edits, deletions, changes to server playlists and syncing to a device whose folder is in your library. Favorites, ratings and adding sources keep working."
 
 msgid "Chilpa never writes these files"
+msgstr ""
+
+msgid "Chilpa only writes inside this folder."
 msgstr ""
 
 msgid "Chilpa opens with the tabs it had when it closed."
@@ -5602,6 +5611,9 @@ msgid "No songs in it: it is empty"
 msgstr ""
 
 msgid "No sources"
+msgstr ""
+
+msgid "No storage is connected. Connect a player or memory card, then refresh."
 msgstr ""
 
 msgid "No stories for this artist"

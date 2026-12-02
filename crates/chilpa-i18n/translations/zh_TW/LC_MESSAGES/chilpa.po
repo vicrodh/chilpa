@@ -72,6 +72,9 @@ msgstr ""
 msgid "1 hr"
 msgstr "1 小時"
 
+msgid "1 · Choose the storage"
+msgstr ""
+
 msgid "1. Back up your current PipeWire/WirePlumber config"
 msgstr "1. 備份你目前的 PipeWire/WirePlumber 設定"
 
@@ -86,6 +89,9 @@ msgstr "16 位元"
 
 msgid "2 hr"
 msgstr "2 小時"
+
+msgid "2 · Name it"
+msgstr ""
 
 msgid "2. Run with that number to read the node.name"
 msgstr "2. 使用該編號執行以讀取 node.name"
@@ -1558,6 +1564,9 @@ msgstr "Chilpa 從不自行更動你的音樂庫：每項變更都由你決定�
 
 msgid "Chilpa never writes these files"
 msgstr "Chilpa 不會寫入這些檔案"
+
+msgid "Chilpa only writes inside this folder."
+msgstr ""
 
 msgid "Chilpa opens with the tabs it had when it closed."
 msgstr "Chilpa 會以關閉前的分頁狀態重新開啟。"
@@ -5604,6 +5613,9 @@ msgstr "內無歌曲：此處為空"
 
 msgid "No sources"
 msgstr "無來源"
+
+msgid "No storage is connected. Connect a player or memory card, then refresh."
+msgstr ""
 
 msgid "No stories for this artist"
 msgstr "無此演出者的背景故事"

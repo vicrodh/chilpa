@@ -23,6 +23,9 @@ Item {
     readonly property var device: JSON.parse(backend.device || "{}")
     property string section: "device"
     property bool creating: false
+    // The storage selected when the form opened.
+    property string pairingFrom: ""
+    onCreatingChanged: if (creating) pairingFrom = status.destination || ""
     property bool deviceGrid: true
     property bool syncGrid: true
     property string lastPhase: ""
@@ -59,6 +62,14 @@ Item {
         if (previous === "loading" && status.error?.recovery === true) { show("changes"); return }
         if (["browsing", "reconnecting", "reading", "picture", "releasing", "loading"].includes(previous)) return
         if (["review", "transferring", "done"].includes(phase) || status.error?.recovery === true) show("changes")
+    }
+    // Leaving the form without saving puts back the storage it opened on, if it is still
+    // connected: a storage chosen there and not saved does not stay the profile's.
+    function leavePairing() {
+        const back = pairingFrom
+        if (back !== "" && back !== (status.destination || "") && (document.destinations || []).some(row => row.id === back && row.writable !== false))
+            backend.selectDestination(back)
+        creating = false
     }
     function show(next) {
         const source = music.source || ""
@@ -155,7 +166,7 @@ Item {
         sourceComponent: screen.setup ? pairing : screen.section === "sync" ? syncPane : screen.section === "changes" ? changesPane : devicePane
     }
     DeviceProfiles { id: profiles; rows: screen.document.profiles || []; busy: screen.backend.busy; onForgetAsked: id => screen.backend.forgetProfile(id) }
-    Component { id: pairing; DevicePairing { mounted: screen.status.destination === "mounted"; removableNotice: screen.document.removable_notice || ""; busy: screen.backend.busy; onCreateAsked: (name, folder) => screen.backend.createProfile(name, folder); onDismissed: screen.creating = false } }
+    Component { id: pairing; DevicePairing { objectName: "devicePairing"; document: screen.document; status: screen.status; busy: screen.backend.busy; onCreateAsked: (name, folder) => screen.backend.createProfile(name, folder); onDestinationAsked: id => screen.backend.selectDestination(id); onDismissed: screen.leavePairing() } }
     Component { id: devicePane; DevicePane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; music: screen.music; busy: screen.backend.busy; grid: screen.deviceGrid; onLayoutAsked: grid => screen.deviceGrid = grid; onAddAsked: screen.creating = true; onChangesAsked: screen.show("changes") } }
     Component { id: syncPane; DeviceSyncPane { backend: screen.backend; document: screen.document; status: screen.status; music: screen.music; busy: screen.backend.busy; grid: screen.syncGrid; onLayoutAsked: grid => screen.syncGrid = grid; onReviewAsked: screen.show("changes") } }
     Component { id: changesPane; DeviceChangesPane { backend: screen.backend; document: screen.document; status: screen.status; device: screen.device; rows: JSON.parse(screen.backend.pageRows || "[]"); page: screen.backend.page; busy: screen.backend.busy; onDeviceAsked: screen.show("device") } }
