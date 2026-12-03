@@ -91,7 +91,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config cmake clang libclang-dev nasm \
             libasound2-dev libjack-jackd2-dev libpulse-dev libpipewire-0.3-dev \
-            libdbus-1-dev libssl-dev bubblewrap libgl1-mesa-dev libegl1-mesa-dev \
+            libdbus-1-dev libssl-dev bubblewrap libgl1-mesa-dev libegl1-mesa-dev appstream \
             libxkbcommon-dev libwayland-dev libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 libxcb-shape0 \
