@@ -32,8 +32,11 @@
         let
           modules = pkgs.buildEnv {
             name = "chilpa-compat-modules";
+            # The modules packaging/flatpak/modules/perl-modules.yml builds,
+            # where nixpkgs has them; requiredPerlModules adds what they need.
             paths = pkgs.perlPackages.requiredPerlModules (with pkgs.perlPackages; [
               URI HTTPMessage HTTPCookies XMLParser TemplateToolkit HTMLTree HTMLParser TextUnidecode
+              JSONXS JSONXSVersionOneAndTwo AnyEvent ListMoreUtils TieCacheLRU TieCacheLRUExpires
             ]);
             pathsToLink = [ "/lib/perl5" ];
           };
@@ -43,6 +46,13 @@
           cp -r ${./compat/perl}/. $out/adapter/
           # Real files: the worker's revision is a hash of this tree.
           cp -rL ${modules}/lib/perl5/site_perl/${pkgs.perl.version}/. $out/libraries/lib/perl5/
+          # The Flatpak's check: every module loads from this tree alone, as
+          # the worker loads them, through PERL5LIB.
+          env -i PERL5LIB=$out/libraries/lib/perl5 ${pkgs.perl}/bin/perl \
+            -MXML::Parser -MTemplate -MTemplate::Stash::XS -MHTML::TreeBuilder -MHTTP::Cookies \
+            -MHTTP::Request -MHTTP::Response -MHTTP::Headers -MURI -MJSON::XS -MAnyEvent -MList::MoreUtils \
+            -MClone -MTie::Cache::LRU -MTie::Cache::LRU::Expires -MDate::Parse -MTry::Tiny \
+            -MJSON::XS::VersionOneAndTwo -e 1
         '';
 
       nativeDeps = pkgs: with pkgs; [
