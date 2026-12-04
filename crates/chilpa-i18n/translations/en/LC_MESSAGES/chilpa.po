@@ -504,6 +504,21 @@ msgstr ""
 msgid "Album contains"
 msgstr ""
 
+msgid "Auto (default)"
+msgstr ""
+
+msgid "Album gain from the file's tags"
+msgstr ""
+
+msgid "Album gain from the music"
+msgstr ""
+
+msgid "Album gain from the streaming service"
+msgstr ""
+
+msgid "Album gain from {}"
+msgstr ""
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4827,6 +4842,9 @@ msgstr "Lossless or Hi-Res records; quality also takes lossy or dsd"
 msgid "Lossy"
 msgstr ""
 
+msgid "Loudness from"
+msgstr ""
+
 msgid "Low pass"
 msgstr ""
 
@@ -4855,6 +4873,9 @@ msgid "Lyrics show here while a track plays."
 msgstr ""
 
 msgid "Lyrics source:"
+msgstr ""
+
+msgid "Lyrics that come with the music"
 msgstr ""
 
 msgid "Lyrics view"
@@ -4960,6 +4981,18 @@ msgid "Maybe"
 msgstr ""
 
 msgid "Mazurka"
+msgstr ""
+
+msgid "Measured by Chilpa"
+msgstr ""
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr ""
+
+msgid "Measured by Chilpa during this play"
+msgstr ""
+
+msgid "Measured by Chilpa over part of the track"
 msgstr ""
 
 msgid "Media info"
@@ -5667,6 +5700,9 @@ msgstr ""
 msgid "Normalization"
 msgstr "Normalization"
 
+msgid "Normalization: {}"
+msgstr ""
+
 msgid "Not a list"
 msgstr ""
 
@@ -5722,6 +5758,9 @@ msgid "Not inspected"
 msgstr "Not inspected"
 
 msgid "Not installed"
+msgstr ""
+
+msgid "Not known yet: measuring"
 msgstr ""
 
 msgid "Not now"
@@ -9919,6 +9958,21 @@ msgstr ""
 msgid "Track format"
 msgstr "Track format"
 
+msgid "Track gain from the file's tags"
+msgstr ""
+
+msgid "Track gain from the music"
+msgstr ""
+
+msgid "Track gain from the streaming service"
+msgstr ""
+
+msgid "Track gain from {}"
+msgstr ""
+
+msgid "Track gain kept from an earlier play"
+msgstr ""
+
 msgid "Track info"
 msgstr "Track info"
 
@@ -10284,6 +10338,9 @@ msgstr ""
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Use the global offline folder or choose a separate destination."
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr ""
 
 msgid "Use the playlist icon or a cover collage."
 msgstr ""
@@ -11076,6 +11133,9 @@ msgid "headphones"
 msgstr ""
 
 msgid "headset"
+msgstr ""
+
+msgid "held back from clipping"
 msgstr ""
 
 msgid "how the account connects does not work: {}"

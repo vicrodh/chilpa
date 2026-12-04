@@ -243,6 +243,10 @@ impl Chilpa {
         self.note_place(index, path);
         self.sample_rate = opened.sample_rate_hz;
         self.now.path = path.display().to_string();
+        self.now.server_label = match chilpa_models::RemoteEntry::parse(&self.now.path) {
+            Some(entry) => self.library().and_then(|lib| crate::servers::opener::label(lib, &entry)).unwrap_or_default(),
+            None => String::new(),
+        };
         // What came from a source already carries its card: without it the
         // window would show the raw URL, which is all the decoder knows.
         self.now.artwork_path = face.cover.clone();
@@ -273,6 +277,9 @@ impl Chilpa {
         self.now.index = self.base + index;
         self.now.queue_len = if self.queue.is_empty() { queue_len } else { self.queue.len() };
         self.look_past_unavailable();
+        // Automatic loudness follows where the next track came from, once
+        // what cannot play after this one is left out.
+        self.apply_normalization();
         self.now.total_seconds = match (total_frames, opened.sample_rate_hz) {
             (Some(f), rate) if rate > 0 => f as f64 / f64::from(rate),
             _ => 0.0,

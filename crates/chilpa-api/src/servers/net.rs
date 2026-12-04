@@ -99,5 +99,6 @@ pub(crate) fn track(stored: &chilpa_library::StoredServer, t: chilpa_servers::Tr
         recording_mbid: t.recording_mbid,
         revision: t.revision,
         added_at: t.added_at,
+        loudness: chilpa_library::ServerLoudness { track: t.gain.track, track_peak: t.gain.track_peak, album: t.gain.album, album_peak: t.gain.album_peak },
     }
 }

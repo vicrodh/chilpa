@@ -176,6 +176,8 @@ pub struct Player {
 
 impl Player {
     pub fn gain_active(&self) -> bool { self.controls.gain_active.load(Ordering::Acquire) }
+    /// The normalization of the track playing: where its gain came from.
+    pub fn gain_now(&self) -> Option<crate::loudness::Applied> { self.controls.gain_now.read() }
     pub fn dsp(&self) -> chilpa_audio::dsp::Control { self.controls.dsp.clone() }
     /// Starts the player thread.
     pub fn spawn(probe: ProbeDevice, open: OpenSink) -> Self {
@@ -221,6 +223,7 @@ impl Player {
                                 ),
                             );
                             launch.controls.gain_active.store(false, Ordering::Release);
+                            launch.controls.gain_now.set(None);
                             // Whatever seek or Next was asked before the play
                             // was taken is not for it: serving it would drop
                             // somebody into the middle of a track they just
@@ -378,6 +381,9 @@ impl Player {
         };
         controls.stop_after.set(stop_after);
         self.controls.pause.set(paused);
+        // What the play on its way out was leveled with is not this one's:
+        // the window stops saying it now, not when the thread takes this.
+        self.controls.gain_now.set(None);
         chilpa_audio::diagnostics::trace(
             "player",
             "order_sent",
@@ -465,11 +471,13 @@ impl Player {
         self.controls.normalize.set(on);
     }
 
-    /// The loudness tracks are brought to, in LUFS, and whether a boost
-    /// stops short of clipping; from the next track on, as in QBZ.
-    pub fn set_normalization(&self, target: f32, prevent_clipping: bool) {
+    /// The loudness tracks are brought to, in LUFS, whether a boost stops
+    /// short of clipping, and which figure a track starts at; from the next
+    /// track on, as in QBZ.
+    pub fn set_normalization(&self, target: f32, prevent_clipping: bool, prefer: crate::loudness::Prefer) {
         self.controls.normalize_target.set(target);
         self.controls.prevent_clipping.set(prevent_clipping);
+        self.controls.normalize_prefer.set(prefer);
     }
 
     /// What the samples are multiplied by, heard as soon as what the device

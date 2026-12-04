@@ -504,6 +504,21 @@ msgstr "Albumartiesten"
 msgid "Album contains"
 msgstr "Album bevat"
 
+msgid "Auto (default)"
+msgstr "Automatisch (standaard)"
+
+msgid "Album gain from the file's tags"
+msgstr "Album-gain uit de tags van het bestand"
+
+msgid "Album gain from the music"
+msgstr "Album-gain uit de muziek"
+
+msgid "Album gain from the streaming service"
+msgstr "Album-gain van de streamingdienst"
+
+msgid "Album gain from {}"
+msgstr "Album-gain van {}"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4827,6 +4842,9 @@ msgstr "Lossless- of hi-resalbums; quality accepteert ook lossy of dsd"
 msgid "Lossy"
 msgstr "Lossy"
 
+msgid "Loudness from"
+msgstr "Bron van de luidheid"
+
 msgid "Low pass"
 msgstr "Laagdoorlaat"
 
@@ -4856,6 +4874,9 @@ msgstr "Songteksten verschijnen hier terwijl een nummer wordt afgespeeld."
 
 msgid "Lyrics source:"
 msgstr "Songtekstbron:"
+
+msgid "Lyrics that come with the music"
+msgstr "Songteksten die bij de muziek horen"
 
 msgid "Lyrics view"
 msgstr "Songtekstweergave"
@@ -4961,6 +4982,18 @@ msgstr "Misschien"
 
 msgid "Mazurka"
 msgstr "Mazurka"
+
+msgid "Measured by Chilpa"
+msgstr "Gemeten door Chilpa"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr "Gemeten door Chilpa terwijl elk nummer speelt, of de ReplayGain die de muziek in haar tags of op je server meebrengt; een nummer zonder ReplayGain wordt gemeten. Automatisch neemt de album-gain als een album op volgorde speelt, en anders die van het nummer."
+
+msgid "Measured by Chilpa during this play"
+msgstr "Gemeten door Chilpa tijdens deze weergave"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "Door Chilpa gemeten over een deel van het nummer"
 
 msgid "Media info"
 msgstr "Media-info"
@@ -5667,6 +5700,9 @@ msgstr "Geen"
 msgid "Normalization"
 msgstr "Normalisatie"
 
+msgid "Normalization: {}"
+msgstr "Normalisatie: {}"
+
 msgid "Not a list"
 msgstr "Geen lijst"
 
@@ -5723,6 +5759,9 @@ msgstr "Niet geïnspecteerd"
 
 msgid "Not installed"
 msgstr ""
+
+msgid "Not known yet: measuring"
+msgstr "Nog onbekend: wordt gemeten"
 
 msgid "Not now"
 msgstr "Niet nu"
@@ -9919,6 +9958,21 @@ msgstr "Nummerdetails · {}"
 msgid "Track format"
 msgstr "Formaat van nummer"
 
+msgid "Track gain from the file's tags"
+msgstr "Track-gain uit de tags van het bestand"
+
+msgid "Track gain from the music"
+msgstr "Track-gain uit de muziek"
+
+msgid "Track gain from the streaming service"
+msgstr "Track-gain van de streamingdienst"
+
+msgid "Track gain from {}"
+msgstr "Track-gain van {}"
+
+msgid "Track gain kept from an earlier play"
+msgstr "Track-gain bewaard van een eerdere weergave"
+
 msgid "Track info"
 msgstr "Nummerinfo"
 
@@ -10284,6 +10338,9 @@ msgstr "De algemene tekening gebruiken"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Gebruik de algemene offlinemap of kies een andere bestemming."
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "Gebruikt de songteksten uit de tags van het bestand, uit een .lrc ernaast, uit een offline kopie of van je muziekserver. Zet uit om alleen online gevonden songteksten te gebruiken."
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "Gebruik het afspeellijstpictogram of een hoescollage."
@@ -11077,6 +11134,9 @@ msgstr "hoofdtelefoon"
 
 msgid "headset"
 msgstr "headset"
+
+msgid "held back from clipping"
+msgstr "begrensd tegen oversturing"
 
 msgid "how the account connects does not work: {}"
 msgstr "de manier waarop het account verbindt werkt niet: {}"

@@ -1035,3 +1035,20 @@ fn what_a_container_holds_is_told_by_its_class_or_its_first_page() {
     let read = page(&net, &plex(&["prefs"]), None).unwrap();
     assert!(read.tracks.is_empty() && !read.partial && read.next.is_none(), "{read:?}");
 }
+
+#[test]
+fn a_revision_reads_the_track_as_it_was_before_it_carried_a_loudness() {
+    // What `{track:?}` printed before `Track` had a `gain`, byte for byte:
+    // every DLNA revision, and the offline copy checked against it, is a
+    // hash of this text.
+    let track = Track {
+        id: "7".into(), title: "Song \"Q\"".into(), artist: "A, B".into(), artists: vec!["A".into(), "B".into()],
+        album: "Rec".into(), album_artist: "A".into(), album_id: "al".into(), cover: Some("c".into()),
+        disc: Some(1), discs: None, number: Some(3), year: Some(1999), genres: vec!["Rock".into()], duration_ms: 1000,
+        codec: Some("flac".into()), bits: Some(24), rate: Some(96000), channels: Some(2), isrc: None,
+        recording_mbid: None, revision: None, added_at: None, complete: true, gain: Default::default(),
+    };
+    let old = r#"Track { id: "7", title: "Song \"Q\"", artist: "A, B", artists: ["A", "B"], album: "Rec", album_artist: "A", album_id: "al", cover: Some("c"), disc: Some(1), discs: None, number: Some(3), year: Some(1999), genres: ["Rock"], duration_ms: 1000, codec: Some("flac"), bits: Some(24), rate: Some(96000), channels: Some(2), isrc: None, recording_mbid: None, revision: None, added_at: None, complete: true }"#;
+    assert_eq!(track.described(), old);
+    assert_eq!(fingerprint(&track.described()), fingerprint(old));
+}

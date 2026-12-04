@@ -343,6 +343,9 @@ pub struct NowPlaying {
     /// Where it came from: "file", "tags", the name of the plugin that
     /// gave them, or empty.
     pub lyrics_source: String,
+    /// The music server a track comes from, by its label, named once as it
+    /// starts: who said its loudness when its source did. Empty otherwise.
+    pub server_label: String,
     /// Grows when other lyrics arrive; then read [`Chilpa::lyrics_json`].
     pub lyrics_revision: u64,
     /// The last problem, empty if there is none.

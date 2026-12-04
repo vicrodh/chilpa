@@ -504,6 +504,21 @@ msgstr "Album-Interpreten"
 msgid "Album contains"
 msgstr "Album enthält"
 
+msgid "Auto (default)"
+msgstr "Automatisch (Standard)"
+
+msgid "Album gain from the file's tags"
+msgstr "Album-Gain aus den Tags der Datei"
+
+msgid "Album gain from the music"
+msgstr "Album-Gain aus der Musik"
+
+msgid "Album gain from the streaming service"
+msgstr "Album-Gain vom Streamingdienst"
+
+msgid "Album gain from {}"
+msgstr "Album-Gain von {}"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4827,6 +4842,9 @@ msgstr "Verlustfreie oder Hi-Res-Alben; quality akzeptiert auch lossy oder dsd"
 msgid "Lossy"
 msgstr "Verlustbehaftet"
 
+msgid "Loudness from"
+msgstr "Lautheitsquelle"
+
 msgid "Low pass"
 msgstr "Tiefpass"
 
@@ -4856,6 +4874,9 @@ msgstr "Songtexte erscheinen hier, während ein Titel wiedergegeben wird."
 
 msgid "Lyrics source:"
 msgstr "Songtext-Quelle:"
+
+msgid "Lyrics that come with the music"
+msgstr "Songtexte, die die Musik mitbringt"
 
 msgid "Lyrics view"
 msgstr "Songtext-Ansicht"
@@ -4961,6 +4982,18 @@ msgstr "Vielleicht"
 
 msgid "Mazurka"
 msgstr "Mazurka"
+
+msgid "Measured by Chilpa"
+msgstr "Von Chilpa gemessen"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr "Von Chilpa beim Abspielen jedes Titels gemessen oder das ReplayGain, das die Musik in ihren Tags oder auf deinem Server mitbringt; ein Titel ohne ReplayGain wird gemessen. Automatisch nimmt den Album-Gain, wenn ein Album in seiner Reihenfolge läuft, sonst den des Titels."
+
+msgid "Measured by Chilpa during this play"
+msgstr "Von Chilpa bei dieser Wiedergabe gemessen"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "Von Chilpa über einen Teil des Titels gemessen"
 
 msgid "Media info"
 msgstr "Medieninfo"
@@ -5667,6 +5700,9 @@ msgstr "Keine"
 msgid "Normalization"
 msgstr "Normalisierung"
 
+msgid "Normalization: {}"
+msgstr "Normalisierung: {}"
+
 msgid "Not a list"
 msgstr "Keine Liste"
 
@@ -5723,6 +5759,9 @@ msgstr "Nicht geprüft"
 
 msgid "Not installed"
 msgstr ""
+
+msgid "Not known yet: measuring"
+msgstr "Noch unbekannt: wird gemessen"
 
 msgid "Not now"
 msgstr "Jetzt nicht"
@@ -9919,6 +9958,21 @@ msgstr "Titeldetails · {}"
 msgid "Track format"
 msgstr "Format des Titels"
 
+msgid "Track gain from the file's tags"
+msgstr "Titel-Gain aus den Tags der Datei"
+
+msgid "Track gain from the music"
+msgstr "Titel-Gain aus der Musik"
+
+msgid "Track gain from the streaming service"
+msgstr "Titel-Gain vom Streamingdienst"
+
+msgid "Track gain from {}"
+msgstr "Titel-Gain von {}"
+
+msgid "Track gain kept from an earlier play"
+msgstr "Titel-Gain aus einer früheren Wiedergabe gespeichert"
+
 msgid "Track info"
 msgstr "Titelinfo"
 
@@ -10284,6 +10338,9 @@ msgstr "Allgemeine Zeichnung verwenden"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Verwende den globalen Offline-Ordner oder wähle ein anderes Ziel."
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "Verwendet die Songtexte aus den Tags der Datei, aus einer .lrc daneben, aus einer Offline-Kopie oder von deinem Musikserver. Schalte die Option aus, um nur online gefundene Songtexte zu verwenden."
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "Das Playlist-Symbol oder eine Cover-Collage verwenden."
@@ -11077,6 +11134,9 @@ msgstr "Kopfhörer"
 
 msgid "headset"
 msgstr "Headset"
+
+msgid "held back from clipping"
+msgstr "begrenzt, damit nichts übersteuert"
 
 msgid "how the account connects does not work: {}"
 msgstr "die Art, wie sich das Konto verbindet, funktioniert nicht: {}"

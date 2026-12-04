@@ -94,6 +94,19 @@ pub struct ServerTrack {
     pub revision: Option<String>,
     /// When it arrived on the server, in unix seconds.
     pub added_at: Option<i64>,
+    /// What the server says about its loudness.
+    pub loudness: ServerLoudness,
+}
+
+/// A track's loudness as its server gives it, ReplayGain 2.0's way: the gain
+/// in dB to -18 LUFS and the peak as a fraction of full scale, the track's
+/// and its album's.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ServerLoudness {
+    pub track: Option<f32>,
+    pub track_peak: Option<f32>,
+    pub album: Option<f32>,
+    pub album_peak: Option<f32>,
 }
 
 /// What removing a server takes out of the library, counted before doing it
@@ -240,7 +253,12 @@ impl Library {
     /// Every track of the server the library holds, with its revision. What
     /// a sync compares against so it only asks again about what changed.
     pub fn server_revisions(&self, source_id: i64) -> rusqlite::Result<HashMap<String, Option<String>>> {
-        let mut stmt = self.db.prepare("SELECT external_id, revision FROM tracks WHERE source_id = ?1 AND present IN (0, 1)")?;
+        // A track whose loudness was never asked for has no revision to
+        // compare: the sync describes it again (`MIGRATION_V60`).
+        let mut stmt = self.db.prepare(
+            "SELECT external_id, CASE WHEN loudness_read = 1 THEN revision END
+             FROM tracks WHERE source_id = ?1 AND present IN (0, 1)",
+        )?;
         let rows = stmt.query_map(params![source_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
         rows.collect()
     }
@@ -291,9 +309,10 @@ impl Library {
                    (source_id, external_id, title, artist, album_id, track_number, disc_number,
                     duration_ms, sample_rate_hz, bit_depth, channels, codec, isrc, recording_mbid,
                     present, reachable, added_at, album_credit, album_title, disc_total,
-                    release_year, sync_generation, revision)
+                    release_year, sync_generation, revision,
+                    replaygain_track, replaygain_track_peak, replaygain_album, replaygain_album_peak, loudness_read)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
-                         1, 1, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
+                         1, 1, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, 1)
                  ON CONFLICT(source_id, external_id) DO UPDATE SET
                    title = excluded.title, artist = excluded.artist, album_id = excluded.album_id,
                    track_number = excluded.track_number, disc_number = excluded.disc_number,
@@ -304,7 +323,12 @@ impl Library {
                    reachable = 1, album_credit = excluded.album_credit,
                    album_title = excluded.album_title, disc_total = excluded.disc_total,
                    release_year = excluded.release_year, sync_generation = excluded.sync_generation,
-                   revision = excluded.revision",
+                   revision = excluded.revision,
+                   replaygain_track = excluded.replaygain_track,
+                   replaygain_track_peak = excluded.replaygain_track_peak,
+                   replaygain_album = excluded.replaygain_album,
+                   replaygain_album_peak = excluded.replaygain_album_peak,
+                   loudness_read = 1",
                 params![
                     source_id,
                     track.external_id,
@@ -327,6 +351,10 @@ impl Library {
                     track.year,
                     generation,
                     track.revision,
+                    track.loudness.track,
+                    track.loudness.track_peak,
+                    track.loudness.album,
+                    track.loudness.album_peak,
                 ],
             )?;
             let track_id: i64 = tx.query_row(
@@ -449,6 +477,19 @@ impl Library {
                 "SELECT codec, revision FROM tracks WHERE source_id = ?1 AND external_id = ?2",
                 params![source_id, external_id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+    }
+
+    /// What a server said about one of its track's loudness, at its last
+    /// reading.
+    pub fn server_track_loudness(&self, source_id: i64, external_id: &str) -> rusqlite::Result<Option<ServerLoudness>> {
+        self.db
+            .query_row(
+                "SELECT replaygain_track, replaygain_track_peak, replaygain_album, replaygain_album_peak
+                 FROM tracks WHERE source_id = ?1 AND external_id = ?2",
+                params![source_id, external_id],
+                |r| Ok(ServerLoudness { track: r.get(0)?, track_peak: r.get(1)?, album: r.get(2)?, album_peak: r.get(3)? }),
             )
             .optional()
     }

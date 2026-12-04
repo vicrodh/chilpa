@@ -511,6 +511,21 @@ msgstr "專輯演出者"
 msgid "Album contains"
 msgstr "專輯包含"
 
+msgid "Auto (default)"
+msgstr "自動（預設）"
+
+msgid "Album gain from the file's tags"
+msgstr "檔案標籤中的專輯增益"
+
+msgid "Album gain from the music"
+msgstr "音樂內的專輯增益"
+
+msgid "Album gain from the streaming service"
+msgstr "串流服務提供的專輯增益"
+
+msgid "Album gain from {}"
+msgstr "來自 {} 的專輯增益"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4828,6 +4843,9 @@ msgstr "無損或高解析紀錄；品質也可接受 lossy 或 dsd"
 msgid "Lossy"
 msgstr "破壞性壓縮（Lossy）"
 
+msgid "Loudness from"
+msgstr "響度來源"
+
 msgid "Low pass"
 msgstr "低通（Low Pass）"
 
@@ -4857,6 +4875,9 @@ msgstr "播放曲目時，歌詞會顯示於此。"
 
 msgid "Lyrics source:"
 msgstr "歌詞來源："
+
+msgid "Lyrics that come with the music"
+msgstr "音樂附帶的歌詞"
 
 msgid "Lyrics view"
 msgstr "歌詞檢視"
@@ -4962,6 +4983,18 @@ msgstr "或許"
 
 msgid "Mazurka"
 msgstr "馬厝卡"
+
+msgid "Measured by Chilpa"
+msgstr "由 Chilpa 測量"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr "由 Chilpa 在每首曲目播放時測量，或使用音樂標籤或伺服器上的 ReplayGain；沒有 ReplayGain 的曲目會進行測量。「自動」在依序播放專輯時使用專輯增益，其他情況使用曲目增益。"
+
+msgid "Measured by Chilpa during this play"
+msgstr "由 Chilpa 在本次播放時測量"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "由 Chilpa 測量曲目的一部分"
 
 msgid "Media info"
 msgstr ""
@@ -5668,6 +5701,9 @@ msgstr "無"
 msgid "Normalization"
 msgstr "響度標準化"
 
+msgid "Normalization: {}"
+msgstr "響度標準化：{}"
+
 msgid "Not a list"
 msgstr "非清單"
 
@@ -5724,6 +5760,9 @@ msgstr "未檢查"
 
 msgid "Not installed"
 msgstr ""
+
+msgid "Not known yet: measuring"
+msgstr "尚未得知：測量中"
 
 msgid "Not now"
 msgstr "暫不"
@@ -9912,6 +9951,21 @@ msgstr "曲目詳細資訊 · {}"
 msgid "Track format"
 msgstr "曲目格式"
 
+msgid "Track gain from the file's tags"
+msgstr "檔案標籤中的曲目增益"
+
+msgid "Track gain from the music"
+msgstr "音樂內的曲目增益"
+
+msgid "Track gain from the streaming service"
+msgstr "串流服務提供的曲目增益"
+
+msgid "Track gain from {}"
+msgstr "來自 {} 的曲目增益"
+
+msgid "Track gain kept from an earlier play"
+msgstr "先前播放時保存的曲目增益"
+
 msgid "Track info"
 msgstr ""
 
@@ -10277,6 +10331,9 @@ msgstr "使用通用插圖"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr ""
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "使用檔案標籤、旁邊的 .lrc、離線副本或音訊伺服器上的歌詞。關閉後只使用線上找到的歌詞。"
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "使用播放清單圖示或封面拼貼。"
@@ -11068,6 +11125,9 @@ msgstr "耳機"
 
 msgid "headset"
 msgstr "頭戴式耳機"
+
+msgid "held back from clipping"
+msgstr "為避免削波而受限"
 
 msgid "how the account connects does not work: {}"
 msgstr "帳號連線方式無法運作：{}"

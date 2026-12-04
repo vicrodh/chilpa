@@ -276,7 +276,8 @@ impl Chilpa {
         self.mix = false;
         let (repeat, total) = (self.repeat, self.queue.len());
         let (gapless, normalize, exclusive) = (self.gapless(), self.normalize(), self.exclusive());
-        let (target, prevent_clipping) = (self.normalize_target(), self.prevent_clipping());
+        // The track starting is `from`, whatever played before.
+        let (target, prevent_clipping, prefer) = (self.normalize_target(), self.prevent_clipping(), self.normalize_prefer_at(from));
         let dsd_mode = self.dsd_mode();
         self.prepare_channel_output(device);
         let stereo_downmix = self.stereo_downmix_enabled();
@@ -293,7 +294,7 @@ impl Chilpa {
         player.set_repeat(repeat);
         player.set_gapless(gapless);
         player.set_normalize(normalize);
-        player.set_normalization(target, prevent_clipping);
+        player.set_normalization(target, prevent_clipping, prefer);
         player.set_exclusive(exclusive);
         player.set_dsd_mode(dsd_mode);
         player.set_stereo_downmix(stereo_downmix);
@@ -429,6 +430,7 @@ impl Chilpa {
         if let Some(q) = self.removed.get_mut(index) {
             *q = true;
         }
+        self.apply_normalization();
         true
     }
 
@@ -597,6 +599,8 @@ impl Chilpa {
         self.casting.order = order;
         self.now.queue_len = self.queue.len();
         self.protect_queue_catalog();
+        // What comes next may have changed.
+        self.apply_normalization();
     }
 
     /// `enqueue` on the output chosen in Settings, which is the one the
@@ -713,7 +717,13 @@ impl Chilpa {
                 *entry = replacements.next().expect("one replacement for every visible queue row");
             }
         }
-        if self.casting.active() { self.casting.order = order; true } else { self.set_walk_order(order, own) }
+        if self.casting.active() {
+            self.casting.order = order;
+            return true;
+        }
+        let moved = self.set_walk_order(order, own);
+        self.apply_normalization();
+        moved
     }
 
     /// Folding is presentation state only; it never changes traversal.
@@ -875,10 +885,10 @@ impl Chilpa {
         if let Some(p) = &self.player {
             p.set_gapless(self.gapless());
             p.set_normalize(self.normalize());
-            p.set_normalization(self.normalize_target(), self.prevent_clipping());
             p.set_dsd_mode(dsd_mode);
             p.set_stereo_downmix(stereo_downmix);
         }
+        self.apply_normalization();
         self.apply_volume();
     }
 
@@ -906,6 +916,7 @@ impl Chilpa {
             if self.casting.active() { self.casting.order = (0..self.queue.len()).collect(); }
             self.clear_walk_order();
         }
+        self.apply_normalization();
     }
 
     /// Whether the queue plays shuffled.
@@ -924,6 +935,7 @@ impl Chilpa {
         self.casting.order = order.clone();
         if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order.clone(); }
         self.set_walk_order(order, self.queue.len());
+        self.apply_normalization();
     }
 
     pub fn repeat(&self) -> Repeat {

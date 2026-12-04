@@ -503,6 +503,21 @@ msgstr "アルバムアーティスト"
 msgid "Album contains"
 msgstr "アルバム名に含む"
 
+msgid "Auto (default)"
+msgstr "自動（既定）"
+
+msgid "Album gain from the file's tags"
+msgstr "ファイルのタグのアルバムゲイン"
+
+msgid "Album gain from the music"
+msgstr "音楽のアルバムゲイン"
+
+msgid "Album gain from the streaming service"
+msgstr "ストリーミングサービスのアルバムゲイン"
+
+msgid "Album gain from {}"
+msgstr "{}のアルバムゲイン"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4820,6 +4835,9 @@ msgstr "ロスレスまたはハイレゾのアルバム。quality には lossy 
 msgid "Lossy"
 msgstr "ロッシー"
 
+msgid "Loudness from"
+msgstr "ラウドネスの取得元"
+
 msgid "Low pass"
 msgstr "ローパス"
 
@@ -4849,6 +4867,9 @@ msgstr "トラックの再生中にここに歌詞が表示されます。"
 
 msgid "Lyrics source:"
 msgstr "歌詞のソース:"
+
+msgid "Lyrics that come with the music"
+msgstr "音楽に付属する歌詞"
 
 msgid "Lyrics view"
 msgstr "歌詞表示"
@@ -4954,6 +4975,18 @@ msgstr "代わりに"
 
 msgid "Mazurka"
 msgstr "マズルカ"
+
+msgid "Measured by Chilpa"
+msgstr "Chilpaが測定"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr "各トラックの再生中にChilpaが測定するか、音楽のタグやサーバーにあるReplayGainを使います。ReplayGainのないトラックは測定されます。「自動」は、アルバムを順番どおりに再生するときはアルバムゲインを、それ以外はトラックゲインを使います。"
+
+msgid "Measured by Chilpa during this play"
+msgstr "この再生中にChilpaが測定"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "トラックの一部をChilpaが測定"
 
 msgid "Media info"
 msgstr "メディア情報"
@@ -5660,6 +5693,9 @@ msgstr "なし"
 msgid "Normalization"
 msgstr "ノーマライズ"
 
+msgid "Normalization: {}"
+msgstr "ノーマライズ: {}"
+
 msgid "Not a list"
 msgstr "リスト対象外"
 
@@ -5716,6 +5752,9 @@ msgstr "未検査"
 
 msgid "Not installed"
 msgstr ""
+
+msgid "Not known yet: measuring"
+msgstr "まだ不明：測定中"
 
 msgid "Not now"
 msgstr "今はしない"
@@ -9904,6 +9943,21 @@ msgstr "トラックの詳細 · {}"
 msgid "Track format"
 msgstr "曲の形式"
 
+msgid "Track gain from the file's tags"
+msgstr "ファイルのタグのトラックゲイン"
+
+msgid "Track gain from the music"
+msgstr "音楽のトラックゲイン"
+
+msgid "Track gain from the streaming service"
+msgstr "ストリーミングサービスのトラックゲイン"
+
+msgid "Track gain from {}"
+msgstr "{}のトラックゲイン"
+
+msgid "Track gain kept from an earlier play"
+msgstr "以前の再生で保存したトラックゲイン"
+
 msgid "Track info"
 msgstr "トラック情報"
 
@@ -10269,6 +10323,9 @@ msgstr "汎用のイラストを使う"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "共通のオフライン用フォルダーを使うか、別の保存先を選択してください。"
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "ファイルのタグ、横にある.lrc、オフラインのコピー、または音楽サーバーの歌詞を使います。オフにすると、オンラインで見つかった歌詞だけを使います。"
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "プレイリストアイコンまたはカバーのコラージュを使用します。"
@@ -11060,6 +11117,9 @@ msgstr "ヘッドホン"
 
 msgid "headset"
 msgstr "ヘッドセット"
+
+msgid "held back from clipping"
+msgstr "クリップしないよう抑制"
 
 msgid "how the account connects does not work: {}"
 msgstr "アカウントの接続方法が機能しません: {}"

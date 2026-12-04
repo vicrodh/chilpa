@@ -58,6 +58,12 @@ pub trait Source: Send + Sync {
     /// `language` is the one a translation is wanted in next to the
     /// original, when one is.
     fn lyrics(&self, reference: &str, track: &Track, language: Option<&str>, timeout: Duration) -> Answer;
+    /// Whether what it answers is kept in the cache. A source that is the
+    /// lyrics' own home, like the listener's music server, is asked every
+    /// time instead: what it has may change, and asking it is cheap.
+    fn kept(&self) -> bool {
+        true
+    }
 }
 
 /// How long the source, the service and the translator are waited for.
@@ -254,7 +260,7 @@ impl Pipeline {
         let mut stale = false;
         if !fresh {
             let cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some((source, reference)) = &request.source {
+            if let Some((source, reference)) = request.source.as_ref().filter(|(source, _)| source.kept()) {
                 match cache.get_from_source(source.id(), &kept(reference), track) {
                     Some(Hit::Found { document, origin, stale: old }) => {
                         stale |= old;
@@ -297,10 +303,12 @@ impl Pipeline {
                 Some(Ok(Some(candidate))) => {
                     let origin = Origin { provider: source.id().to_string(), name: source.name().to_string() };
                     let raw = candidate.raw.as_ref().map(|(f, t)| (f.as_str(), t.as_str()));
-                    cache.put_from_source(source.id(), &kept(reference), track, &candidate.document, &origin, raw);
+                    if source.kept() {
+                        cache.put_from_source(source.id(), &kept(reference), track, &candidate.document, &origin, raw);
+                    }
                     from_source = Some(Resolved { document: candidate.document.clone(), origin });
                 }
-                Some(Ok(None)) => cache.put_none_from_source(source.id(), &kept(reference), track),
+                Some(Ok(None)) if source.kept() => cache.put_none_from_source(source.id(), &kept(reference), track),
                 _ => {}
             }
         }
@@ -467,14 +475,19 @@ mod tests {
         delay: Duration,
         answer: Answer,
         calls: AtomicUsize,
+        kept: bool,
     }
 
     impl Fake {
         fn new(id: &'static str, answer: Answer) -> Arc<Fake> {
-            Arc::new(Fake { id, delay: Duration::ZERO, answer, calls: AtomicUsize::new(0) })
+            Arc::new(Fake { id, delay: Duration::ZERO, answer, calls: AtomicUsize::new(0), kept: true })
         }
         fn slow(id: &'static str, delay: Duration, answer: Answer) -> Arc<Fake> {
-            Arc::new(Fake { id, delay, answer, calls: AtomicUsize::new(0) })
+            Arc::new(Fake { id, delay, answer, calls: AtomicUsize::new(0), kept: true })
+        }
+        /// A source asked every time, like a music server.
+        fn home(id: &'static str, answer: Answer) -> Arc<Fake> {
+            Arc::new(Fake { id, delay: Duration::ZERO, answer, calls: AtomicUsize::new(0), kept: false })
         }
         fn calls(&self) -> usize {
             self.calls.load(Ordering::SeqCst)
@@ -507,6 +520,9 @@ mod tests {
         }
         fn lyrics(&self, _: &str, _: &Track, _: Option<&str>, _: Duration) -> Answer {
             self.answer()
+        }
+        fn kept(&self) -> bool {
+            self.kept
         }
     }
 
@@ -591,6 +607,21 @@ mod tests {
 
         let p = pipeline(Fake::new("service", Answer::Found(vec![wrong, candidate(LINES, 200_000)])));
         assert_eq!(p.resolve(&request(None), false).resolved.unwrap().document.timing, Timing::Line, "the right one among several is kept");
+    }
+
+    #[test]
+    fn a_source_that_is_the_lyrics_home_is_asked_every_time_and_never_cached() {
+        let server = Fake::home("server", found(LINES));
+        let p = pipeline(Fake::new("service", found(WORDS)));
+        assert_eq!(origin(&p.resolve(&request(Some(server.clone())), false)), "server");
+        assert_eq!(origin(&p.resolve(&request(Some(server.clone())), false)), "server");
+        assert_eq!(server.calls(), 2, "what it has may have changed since");
+
+        let none = Fake::home("server", Answer::None);
+        let p = pipeline(Fake::new("service", found(WORDS)));
+        assert_eq!(origin(&p.resolve(&request(Some(none.clone())), false)), "service");
+        let added = Fake::home("server", found(LINES));
+        assert_eq!(origin(&p.resolve(&request(Some(added)), false)), "server", "lyrics added on the server since show at once");
     }
 
     #[test]

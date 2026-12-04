@@ -102,7 +102,7 @@ pub use find::Found;
 pub use playlists::{PlaylistEdit, PlaylistEntry, PlaylistFolder, PlaylistMembership, PlaylistTrackMetadata, StoredPlaylist};
 pub use plays::{RecentRelease, Stats, TrackStat};
 pub use server_playlists::{MirroredPlaylist, ServerPlaylist};
-pub use servers::{NewServer, Removal, ServerTrack, StoredServer};
+pub use servers::{NewServer, Removal, ServerLoudness, ServerTrack, StoredServer};
 
 use crate::schema;
 use rusqlite::{params, Connection, OptionalExtension};

@@ -168,7 +168,7 @@ impl Chilpa {
             self.set_musicbrainz_enabled(value == "true");
             return true;
         }
-        if matches!(key, "integrations.offline" | "integrations.proxy.enabled" | "integrations.lyrics.enabled" | "integrations.lyrics.service" | "integrations.lyrics.translate" | "integrations.lyrics.romanize")
+        if matches!(key, "integrations.offline" | "integrations.proxy.enabled" | "integrations.lyrics.enabled" | "integrations.lyrics.fromTrack" | "integrations.lyrics.service" | "integrations.lyrics.translate" | "integrations.lyrics.romanize")
             || key.starts_with("integrations.lyrics.provider.") {
             self.remember_preference(key, value);
             return true;
@@ -505,7 +505,7 @@ impl Chilpa {
             "integrations.lastfm.enabled" => row.value = self.lastfm().enabled.to_string(),
             "integrations.musicbrainz.enabled" => row.value = self.musicbrainz_enabled().to_string(),
             "integrations.offline" => row.value = self.pref_on(&row.key, false),
-            "integrations.proxy.enabled" | "integrations.lyrics.enabled" | "integrations.lyrics.service" => row.value = self.pref_on(&row.key, true),
+            "integrations.proxy.enabled" | "integrations.lyrics.enabled" | "integrations.lyrics.fromTrack" | "integrations.lyrics.service" => row.value = self.pref_on(&row.key, true),
             "integrations.lyrics.translate" => {
                 row.value = self.pref_on(&row.key, true);
                 if self.preference("integrations.lyrics.service").as_deref() == Some("false") {

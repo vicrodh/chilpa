@@ -15,6 +15,8 @@ use std::sync::Arc;
 pub struct Normalize {
     pub target: f32,
     pub prevent_clipping: bool,
+    /// Whether the music's own figure comes before a measurement.
+    pub prefer: super::Prefer,
 }
 
 /// The track being leveled: its key in the cache, its own rate and
@@ -36,12 +38,14 @@ pub struct Leveler {
     reset: bool,
     /// The start gain, and whether it was known.
     start: super::StartGain,
+    /// Where it came from, and the gain the ramp follows, for the window.
+    origin: Option<(super::Origin, super::Live)>,
 }
 
 impl Leveler {
     /// The volume alone: normalization is off.
     pub fn volume_only(volume: Option<Level>) -> Self {
-        Self { ramp: None, volume, analyzer: None, pending: None, reset: false, start: super::StartGain { gain: 1.0, known: true } }
+        Self { ramp: None, volume, analyzer: None, pending: None, reset: false, start: super::StartGain { gain: 1.0, known: true }, origin: None }
     }
 
     /// Normalization on for one track: its gain worked out before its first
@@ -51,17 +55,18 @@ impl Leveler {
         settings: Normalize,
         cache: &LoudnessCache,
         analyzer: SyncSender<Message>,
-        said: Option<(f32, Option<f32>)>,
-        tags: impl FnOnce() -> (Option<f32>, Option<f32>),
+        said: Option<super::Told>,
+        tags: impl FnOnce() -> super::Told,
         volume: Option<Level>,
     ) -> Self {
-        let start = super::start_gain(cache, shape.key, said, tags, settings.target, settings.prevent_clipping);
+        let (start, origin) = super::start_gain_from(cache, shape.key, settings.prefer, said, tags, settings.target, settings.prevent_clipping);
         chilpa_audio::diagnostics::trace(
             "loudness",
             "start_gain",
-            format_args!("key={} gain={:.4} known={}", shape.key, start.gain, start.known),
+            format_args!("key={} gain={:.4} known={} from={:?} said={} limited={}", shape.key, start.gain, start.known, origin.from, origin.said, origin.limited),
         );
         let shared = Arc::new(AtomicU32::new(start.gain.to_bits()));
+        let measured = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let rate = shape.rate.max(1);
         let track = Track {
             key: shape.key.to_string(),
@@ -72,21 +77,29 @@ impl Leveler {
             prevent_clipping: settings.prevent_clipping,
             gain: Arc::clone(&shared),
             known: start.known,
+            measured: Arc::clone(&measured),
         };
         Self {
-            ramp: Some(GainRamp::new(shared, start.gain, rate, shape.channels.max(1))),
+            ramp: Some(GainRamp::new(Arc::clone(&shared), start.gain, rate, shape.channels.max(1))),
             volume,
             analyzer: Some(analyzer),
             pending: Some(track),
             reset: false,
             start,
+            origin: Some((origin, super::Live { gain: shared, measured })),
         }
+    }
+
+    /// Where this track's gain came from and the gain it is at, for the
+    /// window; nothing when it is not leveled.
+    pub fn origin(&self) -> Option<(super::Origin, super::Live)> {
+        self.origin.clone()
     }
 
     /// I leave the analyzer with the decoder and move gains to consumption.
     pub fn take_output(&mut self) -> Self {
         Self { ramp: self.ramp.take(), volume: self.volume.take(), analyzer: None,
-            pending: None, reset: false, start: super::StartGain { gain: self.start.gain, known: self.start.known } }
+            pending: None, reset: false, start: super::StartGain { gain: self.start.gain, known: self.start.known }, origin: None }
     }
 
     pub fn packed(&mut self, bytes: &mut [u8], format: chilpa_audio::format::StreamFormat, duplicate_mono: bool) -> bool {
@@ -205,7 +218,7 @@ mod tests {
         Shape { key, rate: 1000, channels: 1, frames: Some(60_000) }
     }
 
-    const ON: Normalize = Normalize { target: -14.0, prevent_clipping: true };
+    const ON: Normalize = Normalize { target: -14.0, prevent_clipping: true, prefer: crate::loudness::Prefer::Measured };
 
     #[test]
     fn off_it_is_the_volume_and_nothing_else() {
@@ -226,7 +239,7 @@ mod tests {
         let cache = LoudnessCache::in_memory();
         let (sender, receiver) = sync_channel(64);
         // ReplayGain -10 dB: -8 LUFS, six over a -14 target.
-        let mut level = Leveler::normalizing(shape("a"), ON, &cache, sender, Some((-10.0, None)), || (None, None), None);
+        let mut level = Leveler::normalizing(shape("a"), ON, &cache, sender, Some(crate::loudness::Told::track(crate::loudness::Loudness::from_replaygain(-10.0, None))), crate::loudness::Told::default, None);
         assert!(level.touches());
         let mut ints = vec![16384];
         level.int(&mut ints, 16);
@@ -238,10 +251,40 @@ mod tests {
     }
 
     #[test]
+    fn the_preference_reaches_the_first_sample() {
+        use crate::loudness::{Loudness, Prefer, Told};
+        let cache = LoudnessCache::in_memory();
+        // Measured here at -20 LUFS with a 0.3 peak; the music says -10.
+        cache.store("b", -20.0, Some(0.3), crate::loudness::cache::Rank::Measured);
+        let told = Told::track(Loudness::from_replaygain(-8.0, None));
+        let first = |prefer| {
+            let (sender, _receiver) = sync_channel(64);
+            let mut level = Leveler::normalizing(shape("b"), Normalize { prefer, ..ON }, &cache, sender, Some(told), Told::default, None);
+            let mut ints = vec![4096];
+            level.int(&mut ints, 16);
+            ints[0]
+        };
+        assert_eq!(first(Prefer::Measured), (4096.0 * super::super::db_to_linear(6.0)).round() as i32, "the measurement, six up");
+        assert_eq!(first(Prefer::Track), (4096.0 * super::super::db_to_linear(-4.0)).round() as i32, "the music's own -10, four down");
+    }
+
+    #[test]
+    fn the_leveler_tells_where_its_gain_came_from_and_the_volume_alone_tells_nothing() {
+        use crate::loudness::{GainFrom, Loudness, Told};
+        let cache = LoudnessCache::in_memory();
+        let (sender, _receiver) = sync_channel(64);
+        let level = Leveler::normalizing(shape("c"), ON, &cache, sender, Some(Told::track(Loudness::from_replaygain(-10.0, Some(0.5)))), Told::default, None);
+        let (origin, live) = level.origin().expect("a leveled track says where its gain came from");
+        assert_eq!((origin.from, origin.said), (GainFrom::Track, true));
+        assert!((f32::from_bits(live.gain.load(std::sync::atomic::Ordering::Relaxed)) - super::super::db_to_linear(-6.0)).abs() < 0.001);
+        assert!(Leveler::volume_only(Some(Level::new(0.5))).origin().is_none());
+    }
+
+    #[test]
     fn an_unknown_gain_starts_at_unity_and_still_says_it_touches() {
         let cache = LoudnessCache::in_memory();
         let (sender, _receiver) = sync_channel(64);
-        let mut level = Leveler::normalizing(shape("b"), ON, &cache, sender, None, || (None, None), None);
+        let mut level = Leveler::normalizing(shape("b"), ON, &cache, sender, None, crate::loudness::Told::default, None);
         assert!(level.touches(), "the analyzer may move it");
         let mut floats = vec![0.25f32];
         level.float(&mut floats);
@@ -253,7 +296,7 @@ mod tests {
         let cache = LoudnessCache::in_memory();
         let (sender, receiver) = sync_channel(1);
         sender.try_send(Message::Reset).unwrap();
-        let mut level = Leveler::normalizing(shape("c"), ON, &cache, sender, None, || (None, None), None);
+        let mut level = Leveler::normalizing(shape("c"), ON, &cache, sender, None, crate::loudness::Told::default, None);
         level.float(&mut [0.1]);
         assert!(matches!(receiver.try_recv(), Ok(Message::Reset)));
         assert!(receiver.try_recv().is_err(), "the block went nowhere");

@@ -140,3 +140,13 @@ fn a_stream_is_the_static_file_with_the_session_in_its_header() {
     let cover = cover(&server, &key, "e910/5188c5", 1200);
     assert_eq!(cover.url, "http://jf.lan:8096/Items/e910/Images/Primary?maxWidth=1200&quality=90&tag=5188c5");
 }
+
+#[test]
+fn jellyfin_s_own_normalization_gain_is_the_track_s() {
+    let item = serde_json::json!({"Id": "abc", "Name": "Song", "NormalizationGain": -7.2,
+        "MediaSources": [{"MediaStreams": [{"Type": "Audio", "Codec": "FLAC"}]}]});
+    let found = track(&item).unwrap();
+    assert_eq!(found.gain, crate::model::ReplayGain { track: Some(-7.2), ..Default::default() });
+    let without = serde_json::json!({"Id": "abc", "Name": "Song"});
+    assert_eq!(track(&without).unwrap().gain, crate::model::ReplayGain::default());
+}

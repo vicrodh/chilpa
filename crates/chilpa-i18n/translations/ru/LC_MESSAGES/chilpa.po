@@ -505,6 +505,21 @@ msgstr "Исполнители альбома"
 msgid "Album contains"
 msgstr "Альбом содержит"
 
+msgid "Auto (default)"
+msgstr "Авто (по умолчанию)"
+
+msgid "Album gain from the file's tags"
+msgstr "Усиление альбома из тегов файла"
+
+msgid "Album gain from the music"
+msgstr "Усиление альбома из музыки"
+
+msgid "Album gain from the streaming service"
+msgstr "Усиление альбома от стримингового сервиса"
+
+msgid "Album gain from {}"
+msgstr "Усиление альбома от {}"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4834,6 +4849,9 @@ msgstr "Альбомы без потерь или в высоком разреш
 msgid "Lossy"
 msgstr "С потерями"
 
+msgid "Loudness from"
+msgstr "Источник громкости"
+
 msgid "Low pass"
 msgstr "Фильтр нижних частот"
 
@@ -4863,6 +4881,9 @@ msgstr "Текст песни появится здесь во время вос
 
 msgid "Lyrics source:"
 msgstr "Источник текста:"
+
+msgid "Lyrics that come with the music"
+msgstr "Тексты песен из самой музыки"
 
 msgid "Lyrics view"
 msgstr "Вид текста песни"
@@ -4968,6 +4989,18 @@ msgstr "Возможно"
 
 msgid "Mazurka"
 msgstr "Мазурка"
+
+msgid "Measured by Chilpa"
+msgstr "Измерено Chilpa"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr "Chilpa измеряет громкость во время воспроизведения каждого трека или берёт ReplayGain из тегов музыки или с вашего сервера; трек без ReplayGain измеряется. «Авто» берёт усиление альбома, когда альбом играет по порядку, а в остальных случаях — усиление трека."
+
+msgid "Measured by Chilpa during this play"
+msgstr "Измерено Chilpa во время этого воспроизведения"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "Измерено Chilpa по части трека"
 
 msgid "Media info"
 msgstr "Медиаинформация"
@@ -5674,6 +5707,9 @@ msgstr "Нет"
 msgid "Normalization"
 msgstr "Нормализация"
 
+msgid "Normalization: {}"
+msgstr "Нормализация: {}"
+
 msgid "Not a list"
 msgstr "Не список"
 
@@ -5730,6 +5766,9 @@ msgstr "Не проверен"
 
 msgid "Not installed"
 msgstr ""
+
+msgid "Not known yet: measuring"
+msgstr "Пока неизвестно: идёт измерение"
 
 msgid "Not now"
 msgstr "Не сейчас"
@@ -9934,6 +9973,21 @@ msgstr "Сведения о треке · {}"
 msgid "Track format"
 msgstr "Формат трека"
 
+msgid "Track gain from the file's tags"
+msgstr "Усиление трека из тегов файла"
+
+msgid "Track gain from the music"
+msgstr "Усиление трека из музыки"
+
+msgid "Track gain from the streaming service"
+msgstr "Усиление трека от стримингового сервиса"
+
+msgid "Track gain from {}"
+msgstr "Усиление трека от {}"
+
+msgid "Track gain kept from an earlier play"
+msgstr "Усиление трека, сохранённое с прошлого воспроизведения"
+
 msgid "Track info"
 msgstr "Информация о треке"
 
@@ -10299,6 +10353,9 @@ msgstr "Использовать стандартный рисунок"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Используйте общую папку офлайн-музыки или выберите другое расположение."
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "Использует тексты песен из тегов файла, из .lrc рядом с ним, из офлайн-копии или с вашего музыкального сервера. Выключите, чтобы использовать только тексты, найденные в интернете."
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "Использовать значок плейлиста или коллаж из обложек."
@@ -11094,6 +11151,9 @@ msgstr "наушники"
 
 msgid "headset"
 msgstr "гарнитура"
+
+msgid "held back from clipping"
+msgstr "ограничено, чтобы избежать клиппинга"
 
 msgid "how the account connects does not work: {}"
 msgstr "способ подключения учётной записи не работает: {}"

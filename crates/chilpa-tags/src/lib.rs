@@ -76,15 +76,62 @@ pub struct Tags {
     /// The track's peak (`REPLAYGAIN_TRACK_PEAK`), in millionths of full
     /// scale.
     pub replaygain_track_peak: Option<u32>,
+    /// The album's ReplayGain (`REPLAYGAIN_ALBUM_GAIN`), in hundredths of a
+    /// dB, and its peak in millionths of full scale.
+    pub replaygain_album_gain: Option<i32>,
+    pub replaygain_album_peak: Option<u32>,
+    /// Opus's own gains (`R128_TRACK_GAIN`, `R128_ALBUM_GAIN`): dB in 1/256
+    /// steps, to -23 LUFS, over the output gain the decoder already applies.
+    pub r128_track_gain: Option<i32>,
+    pub r128_album_gain: Option<i32>,
+}
+
+/// ReplayGain 2.0's reference loudness, in LUFS.
+pub const REPLAYGAIN_REFERENCE: f32 = -18.0;
+/// EBU R128's, which Opus's own gain tags are written to.
+pub const R128_REFERENCE: f32 = -23.0;
+
+/// A loudness figure a file carries: the gain that brings it to
+/// `reference` LUFS, and its peak as a fraction of full scale when known.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gain {
+    pub db: f32,
+    pub reference: f32,
+    pub peak: Option<f32>,
+}
+
+impl Gain {
+    /// How loud the music is, in LUFS: what the gain was worked out from.
+    pub fn lufs(&self) -> f32 {
+        self.reference - self.db
+    }
 }
 
 impl Tags {
-    /// The ReplayGain in dB and the peak as a fraction of full scale.
-    pub fn replaygain(&self) -> (Option<f32>, Option<f32>) {
-        (
-            self.replaygain_track_gain.map(|g| g as f32 / 100.0),
-            self.replaygain_track_peak.map(|p| p as f32 / 1_000_000.0),
-        )
+    /// The track's gain: Opus's own tag when there is one, else ReplayGain.
+    pub fn track_gain(&self) -> Option<Gain> {
+        gain(self.r128_track_gain, self.replaygain_track_gain, self.replaygain_track_peak)
+    }
+
+    /// The album's gain, the same way.
+    pub fn album_gain(&self) -> Option<Gain> {
+        gain(self.r128_album_gain, self.replaygain_album_gain, self.replaygain_album_peak)
+    }
+}
+
+/// Opus's gain is the one its decoder is written for, and a ReplayGain tag
+/// in the same file may have been worked out without its output gain. Opus
+/// has no peak tag of its own, and a ReplayGain peak in the same file may
+/// have been read before that output gain: it is not lent to the Opus gain.
+fn gain(r128: Option<i32>, replaygain: Option<i32>, peak: Option<u32>) -> Option<Gain> {
+    match (r128, replaygain) {
+        (Some(steps), _) => Some(Gain { db: steps as f32 / 256.0, reference: R128_REFERENCE, peak: None }),
+        (None, Some(hundredths)) => Some(Gain {
+            db: hundredths as f32 / 100.0,
+            reference: REPLAYGAIN_REFERENCE,
+            peak: peak.map(|p| p as f32 / 1_000_000.0).filter(|p| *p > 0.0),
+        }),
+        (None, None) => None,
     }
 }
 
@@ -222,24 +269,37 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
             .get_string(ItemKey::MusicBrainzRecordingId)
             .map(str::to_string),
         pictures: tag.picture_count() as usize,
-        replaygain_track_gain: tag
-            .get_string(ItemKey::ReplayGainTrackGain)
-            .and_then(number)
-            .map(|db| (db * 100.0).round() as i32),
-        replaygain_track_peak: tag
-            .get_string(ItemKey::ReplayGainTrackPeak)
-            .and_then(number)
-            .filter(|p| *p >= 0.0)
-            .map(|p| (p * 1_000_000.0).round() as u32),
+        replaygain_track_gain: tag.get_string(ItemKey::ReplayGainTrackGain).and_then(hundredths),
+        replaygain_track_peak: tag.get_string(ItemKey::ReplayGainTrackPeak).and_then(peak),
+        replaygain_album_gain: tag.get_string(ItemKey::ReplayGainAlbumGain).and_then(hundredths),
+        replaygain_album_peak: tag.get_string(ItemKey::ReplayGainAlbumPeak).and_then(peak),
+        r128_track_gain: tag.get_string(ItemKey::R128TrackGain).and_then(steps),
+        r128_album_gain: tag.get_string(ItemKey::R128AlbumGain).and_then(steps),
     };
     Ok(info)
 }
 
-/// A ReplayGain value as tags write it: "-7.23 dB", "+1.5 dB", "0.987654".
 fn disc_index(value: u32) -> Option<u16> {
     u16::try_from(value).ok().filter(|value| *value > 0)
 }
 
+/// A ReplayGain gain in hundredths of a dB.
+fn hundredths(text: &str) -> Option<i32> {
+    number(text).map(|db| (db * 100.0).round() as i32)
+}
+
+/// A ReplayGain peak in millionths of full scale.
+fn peak(text: &str) -> Option<u32> {
+    number(text).filter(|p| *p >= 0.0).map(|p| (p * 1_000_000.0).round() as u32)
+}
+
+/// An Opus gain as its specification writes it: a whole number of 1/256
+/// dB steps that fits in 16 bits, "-2283". Anything else is not that tag.
+fn steps(text: &str) -> Option<i32> {
+    text.trim().parse::<i16>().ok().map(i32::from)
+}
+
+/// A ReplayGain value as tags write it: "-7.23 dB", "+1.5 dB", "0.987654".
 fn number(text: &str) -> Option<f32> {
     let text = text.trim();
     let text = text.strip_suffix("dB").or_else(|| text.strip_suffix("db")).unwrap_or(text).trim();
@@ -471,6 +531,33 @@ mod tests {
         assert_eq!(number(" 0.987654 "), Some(0.987654));
         assert_eq!(number("loud"), None);
         assert_eq!(number("inf"), None);
+    }
+
+    #[test]
+    fn opus_gains_are_whole_steps() {
+        assert_eq!(steps("-2283"), Some(-2283));
+        assert_eq!(steps(" 512 "), Some(512));
+        assert_eq!(steps("-8.9 dB"), None);
+        assert_eq!(steps(""), None);
+        assert_eq!(steps("-2283000"), None, "a gain written at another scale is not one");
+    }
+
+    #[test]
+    fn a_gain_is_opus_own_first_then_replaygain() {
+        let tags = Tags {
+            replaygain_track_gain: Some(-723),
+            replaygain_track_peak: Some(987_654),
+            r128_album_gain: Some(-2283),
+            ..Tags::default()
+        };
+        let track = tags.track_gain().unwrap();
+        assert_eq!((track.db, track.reference, track.peak), (-7.23, REPLAYGAIN_REFERENCE, Some(0.987654)));
+        assert!((track.lufs() - -10.77).abs() < 0.001);
+        let album = tags.album_gain().unwrap();
+        assert_eq!((album.db, album.reference, album.peak), (-2283.0 / 256.0, R128_REFERENCE, None));
+        let both = Tags { r128_track_gain: Some(0), ..tags };
+        assert_eq!(both.track_gain().map(|gain| (gain.lufs(), gain.peak)), Some((-23.0, None)), "the Opus tag wins in the same file, without the ReplayGain peak");
+        assert_eq!(Tags::default().track_gain(), None);
     }
 
     #[test]

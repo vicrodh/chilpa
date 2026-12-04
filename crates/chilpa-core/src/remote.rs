@@ -10,17 +10,10 @@ use chilpa_models::RemoteEntry;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
+/// The loudness the source gives for a track and its album.
+pub type Normalization = crate::loudness::Told;
+
 /// Where a track is read from.
-#[derive(Clone, Copy, Debug)]
-pub struct Normalization {
-    pub gain_db: f32,
-    pub peak: Option<f32>,
-}
-impl Normalization {
-    pub fn valid(self) -> Option<Self> {
-        self.gain_db.is_finite().then(|| Self { gain_db: self.gain_db, peak: self.peak.filter(|p| p.is_finite() && *p > 0.0) })
-    }
-}
 
 pub enum Media {
     Remote(chilpa_stream::RangedRequest),

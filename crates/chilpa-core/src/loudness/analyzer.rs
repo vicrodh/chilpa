@@ -37,6 +37,9 @@ pub struct Track {
     /// The gain the ramp reads, written here once when it was not known.
     pub gain: Arc<AtomicU32>,
     pub known: bool,
+    /// Set once that gain is written, whatever it is: a measurement that
+    /// leaves the track at unity is still one.
+    pub measured: Arc<std::sync::atomic::AtomicBool>,
 }
 
 pub enum Message {
@@ -168,6 +171,8 @@ impl State {
         // again.
         if !self.track.known && !self.gain_written {
             self.track.gain.store(gain.to_bits(), Ordering::Relaxed);
+            // Released after the gain: whoever sees the flag sees the gain.
+            self.track.measured.store(true, Ordering::Release);
             self.gain_written = true;
             eprintln!("loudness: {} measured {lufs:.1} LUFS after {seconds} s, gain {gain:.3}", self.track.key);
         }
@@ -200,7 +205,7 @@ mod tests {
 
     fn track(key: &str, duration_secs: u64, known: bool) -> (Track, Arc<AtomicU32>) {
         let gain = Arc::new(AtomicU32::new(1.0f32.to_bits()));
-        (Track { key: key.into(), rate: 8000, channels: 2, duration_secs, target: -14.0, prevent_clipping: true, gain: gain.clone(), known }, gain)
+        (Track { key: key.into(), rate: 8000, channels: 2, duration_secs, target: -14.0, prevent_clipping: true, gain: gain.clone(), known, measured: Default::default() }, gain)
     }
 
     fn feed_seconds(state: &mut State, cache: &LoudnessCache, seconds: u32) {
@@ -213,12 +218,15 @@ mod tests {
     fn an_unknown_start_is_set_once_after_ten_seconds_and_kept_from_thirty() {
         let cache = LoudnessCache::in_memory();
         let (t, gain) = track("unknown", 40, false);
+        let measured = Arc::clone(&t.measured);
         let mut state = State::new(t).unwrap();
         feed_seconds(&mut state, &cache, 9);
         assert_eq!(f32::from_bits(gain.load(Ordering::Relaxed)), 1.0, "nothing before ten seconds");
+        assert!(!measured.load(Ordering::Acquire), "nor does it say it measured");
         feed_seconds(&mut state, &cache, 2);
         let first = f32::from_bits(gain.load(Ordering::Relaxed));
         assert!(first != 1.0, "the first measurement sets the gain");
+        assert!(measured.load(Ordering::Acquire), "and says so");
         assert!(cache.lookup("unknown").is_none(), "an eleven-second window is not kept");
         gain.store(0.123f32.to_bits(), Ordering::Relaxed);
         feed_seconds(&mut state, &cache, 20);
@@ -232,10 +240,29 @@ mod tests {
     fn a_known_start_is_never_moved_but_still_kept() {
         let cache = LoudnessCache::in_memory();
         let (t, gain) = track("known", 0, true);
+        let measured = Arc::clone(&t.measured);
         let mut state = State::new(t).unwrap();
         feed_seconds(&mut state, &cache, 35);
         assert_eq!(f32::from_bits(gain.load(Ordering::Relaxed)), 1.0);
+        assert!(!measured.load(Ordering::Acquire), "a known start is not measured here");
         assert_eq!(cache.lookup("known").map(|r| r.rank), Some(Rank::Partial));
+    }
+
+    #[test]
+    fn a_measurement_that_leaves_the_track_at_unity_still_says_it_measured() {
+        // Quiet, with a short burst near full scale every second: it asks
+        // for a boost its peak forbids, so the gain it writes is unity.
+        let cache = LoudnessCache::in_memory();
+        let (t, gain) = track("unity", 0, false);
+        let measured = Arc::clone(&t.measured);
+        let mut state = State::new(t).unwrap();
+        let mut second = tone(8000, 2, 1.0, 0.02);
+        second[..160].copy_from_slice(&tone(8000, 2, 0.01, 0.95));
+        for _ in 0..11 {
+            state.feed(&second, &cache);
+        }
+        assert!(measured.load(Ordering::Acquire), "the analyzer measured it");
+        assert_eq!(f32::from_bits(gain.load(Ordering::Relaxed)), 1.0, "and left it at unity");
     }
 
     #[test]

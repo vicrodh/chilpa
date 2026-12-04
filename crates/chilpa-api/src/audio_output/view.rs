@@ -78,6 +78,7 @@ impl crate::Chilpa {
             else { chilpa_i18n::t("No sample changes are reported in Chilpa; the downstream path is unverified.") };
         let mut processing = transforms;
         if dsp { processing.push(chilpa_i18n::t("DSP applied to consumed PCM blocks")); }
+        if let Some(leveled) = self.normalization_said() { processing.push(chilpa_i18n::t_args("Normalization: {}", &[&leveled])); }
         if gain { processing.push(chilpa_i18n::t("Gain applied to consumed PCM blocks")); }
         if processing.is_empty() { processing.push(chilpa_i18n::t("No sample processing reported in Chilpa")); }
         let readback: Vec<_> = route.observation.formats.iter().map(range_name).collect();

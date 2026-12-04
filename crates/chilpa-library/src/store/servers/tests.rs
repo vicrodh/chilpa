@@ -508,3 +508,23 @@ fn the_artists_a_server_gives_apart_are_kept_and_go_with_the_server() {
     let left: i64 = lib.connection().query_row("SELECT count(*) FROM credit_parts", [], |r| r.get(0)).unwrap();
     assert_eq!(left, 0);
 }
+
+#[test]
+fn a_server_s_loudness_is_kept_and_a_track_never_asked_for_it_is_described_again() {
+    let lib = Library::in_memory().unwrap();
+    let server = lib.add_server(&new_server("aaaa", "")).unwrap();
+    let entry = "remote:example-server/aaaa/1".to_string();
+    let loud = ServerLoudness { track: Some(-7.5), track_peak: Some(0.98), album: Some(-6.25), album_peak: None };
+    synced(&lib, server, &[ServerTrack { loudness: loud, ..track(&entry, "One") }]);
+    assert_eq!(lib.server_track_loudness(server, &entry).unwrap(), Some(loud));
+    assert_eq!(lib.server_revisions(server).unwrap().get(&entry), Some(&Some(format!("r1-{entry}"))));
+
+    // A row the step to 60 found: its revision is not trusted until the
+    // server is asked once more.
+    lib.db.execute("UPDATE tracks SET loudness_read = 0, replaygain_track = NULL WHERE external_id = ?1", [&entry]).unwrap();
+    assert_eq!(lib.server_revisions(server).unwrap().get(&entry), Some(&None), "the sync sees it as changed");
+    synced(&lib, server, &[ServerTrack { loudness: ServerLoudness::default(), ..track(&entry, "One") }]);
+    assert_eq!(lib.server_track_loudness(server, &entry).unwrap(), Some(ServerLoudness::default()), "a server that says nothing clears it");
+    assert_eq!(lib.server_revisions(server).unwrap().get(&entry), Some(&Some(format!("r1-{entry}"))));
+    assert_eq!(lib.server_track_loudness(server, "remote:example-server/aaaa/9").unwrap(), None);
+}

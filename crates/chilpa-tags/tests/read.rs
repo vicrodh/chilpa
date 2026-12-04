@@ -90,3 +90,60 @@ fn the_genre_is_read_as_a_list() {
     assert_eq!(info.tags.genres, vec!["Rock".to_string()]);
     let _ = std::fs::remove_file(path);
 }
+
+/// A one-second file of the given kind, carrying whatever tags it is given.
+fn encoded(name: &str, extension: &str, codec: &[&str], tags: &[(&str, &str)]) -> Option<PathBuf> {
+    if !has_ffmpeg() {
+        return None;
+    }
+    let target = std::env::temp_dir().join(format!("chilpa-tags-{name}.{extension}"));
+    let mut cmd = Command::new("ffmpeg");
+    cmd.args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1"]);
+    cmd.args(codec);
+    for (key, value) in tags {
+        cmd.arg("-metadata").arg(format!("{key}={value}"));
+    }
+    cmd.arg(&target);
+    cmd.output().ok()?.status.success().then_some(target)
+}
+
+#[test]
+fn a_flac_gives_its_track_and_album_replaygain() {
+    let Some(path) = file(
+        "replaygain",
+        &[
+            ("REPLAYGAIN_TRACK_GAIN", "-7.23 dB"),
+            ("REPLAYGAIN_TRACK_PEAK", "0.987654"),
+            ("REPLAYGAIN_ALBUM_GAIN", "-6.10 dB"),
+            ("REPLAYGAIN_ALBUM_PEAK", "1.000000"),
+        ],
+    ) else {
+        eprintln!("no ffmpeg: skipped");
+        return;
+    };
+    let tags = read(&path).unwrap().tags;
+    let track = tags.track_gain().expect("the track gain");
+    assert_eq!((track.db, track.reference, track.peak), (-7.23, -18.0, Some(0.987654)));
+    let album = tags.album_gain().expect("the album gain");
+    assert_eq!((album.db, album.reference, album.peak), (-6.1, -18.0, Some(1.0)));
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn an_opus_gives_its_own_r128_gains() {
+    let Some(path) = encoded(
+        "r128",
+        "opus",
+        &["-c:a", "libopus"],
+        &[("R128_TRACK_GAIN", "-2283"), ("R128_ALBUM_GAIN", "-1792")],
+    ) else {
+        eprintln!("no ffmpeg with libopus: skipped");
+        return;
+    };
+    let tags = read(&path).unwrap().tags;
+    let track = tags.track_gain().expect("the track gain");
+    assert_eq!((track.db, track.reference), (-2283.0 / 256.0, -23.0));
+    assert!((track.lufs() - (-23.0 + 2283.0 / 256.0)).abs() < 0.001);
+    assert_eq!(tags.album_gain().map(|gain| gain.db), Some(-7.0));
+    let _ = std::fs::remove_file(path);
+}

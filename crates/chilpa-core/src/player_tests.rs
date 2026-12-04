@@ -243,6 +243,47 @@ fn rapid_replacements_discard_stale_play_orders_and_their_queues() {
 }
 
 #[test]
+fn a_new_play_stops_saying_the_old_gain_as_it_is_asked_for() {
+    // The thread is held measuring the output of the first play, so only
+    // the call that asks for the second can clear what the window reads.
+    let probing = Arc::new(AtomicBool::new(false));
+    let release = Arc::new(AtomicBool::new(false));
+    let (seen, held) = (Arc::clone(&probing), Arc::clone(&release));
+    let written = Arc::new(AtomicU64::new(0));
+    let p = Player::spawn(
+        Box::new(move |_| {
+            seen.store(true, Ordering::Release);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !held.load(Ordering::Acquire) && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Ok(DeviceCaps { sample_rates: vec![44_100], formats: vec![SampleFormat::S16], channels: vec![2], probed: true })
+        }),
+        Box::new(move |_, stream, _| Ok(Box::new(NullSink { stream, written: Arc::clone(&written) }) as Box<dyn AudioSink + Send>)),
+    );
+    let first = wav("gain-report-first", 1_000);
+    let second = wav("gain-report-second", 1_000);
+
+    p.play(&first, "fake");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !probing.load(Ordering::Acquire) {
+        assert!(Instant::now() < deadline, "the first play never measured its output");
+        std::thread::yield_now();
+    }
+    let old = crate::loudness::Origin { from: crate::loudness::GainFrom::Track, said: false, limited: false };
+    p.controls.gain_now.set(Some((old, crate::loudness::Live::default())));
+    assert!(p.gain_now().is_some());
+    p.play(&second, "fake");
+    assert_eq!(p.gain_now(), None, "cleared as the play is asked for, not when the thread takes it");
+
+    release.store(true, Ordering::Release);
+    wait(&p, |events| events.iter().filter(|event| matches!(event, PlayerEvent::Finished { .. })).count() >= 2);
+    for path in [first, second] {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+#[test]
 fn the_exclusive_switch_asks_for_the_output_alone() {
     let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
     let seen = Arc::clone(&asked);

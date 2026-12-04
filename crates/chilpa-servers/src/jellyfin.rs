@@ -280,6 +280,12 @@ fn track(item: &Value) -> Option<Track> {
         revision: string(item, "Etag"),
         added_at: string(item, "DateCreated").as_deref().and_then(unix_time),
         complete: audio.is_some(),
+        // What Jellyfin measured itself, as `-18 - LUFS`: ReplayGain's
+        // reference. It gives no peak, and the album's is on the album.
+        gain: crate::model::ReplayGain {
+            track: item.get("NormalizationGain").and_then(Value::as_f64).map(|gain| gain as f32).filter(|gain| gain.is_finite()),
+            ..Default::default()
+        },
     })
 }
 

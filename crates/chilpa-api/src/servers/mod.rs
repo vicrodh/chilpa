@@ -12,7 +12,7 @@ pub(crate) mod background;
 pub(crate) mod keys;
 mod lan;
 pub(crate) mod net;
-mod opener;
+pub(crate) mod opener;
 pub(crate) mod report;
 pub(crate) mod favorites;
 pub(crate) mod playlists;
@@ -68,6 +68,8 @@ pub struct ServerRow {
 #[derive(Default)]
 pub(crate) struct Servers {
     pub(crate) keys: Option<Arc<Keys>>,
+    /// The player's opener, which also answers for the servers' lyrics.
+    pub(crate) opener: Option<Arc<opener::Opener>>,
     setup: setup::Setup,
     syncer: Option<sync::Syncer>,
     watcher: Option<watch::Watcher>,
@@ -149,7 +151,9 @@ impl Chilpa {
             return;
         }
         let keys = Arc::new(Keys::new(chilpa_dirs::data().join("servers")));
-        self.sources.servers_opener = Some(Arc::new(opener::Opener::new(Arc::clone(&keys), Arc::clone(&self.servers.failures),self.servers.invalid_copies.clone())));
+        let opener = Arc::new(opener::Opener::new(Arc::clone(&keys), Arc::clone(&self.servers.failures),self.servers.invalid_copies.clone()));
+        self.servers.opener = Some(Arc::clone(&opener));
+        self.sources.servers_opener = Some(opener);
         self.install_openers();
         self.servers.syncer = Some(sync::Syncer::start(Arc::clone(&keys), Arc::clone(&self.servers.gate)));
         self.servers.watcher = Some(watch::Watcher::start(Arc::clone(&keys), Arc::clone(&self.servers.gate),self.servers.invalid_copies.clone()));
