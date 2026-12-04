@@ -84,6 +84,17 @@ context.objects = [
 
 #[test]
 fn isolated_graph_transports_native_dsd() {
+    isolated("private_graph_worker");
+}
+
+#[test]
+fn a_held_output_names_its_holder() {
+    isolated("private_holder_worker");
+}
+
+/// Runs the test `worker` of this binary inside a graph of its own: a
+/// private PipeWire server, WirePlumber with no hardware, and a session bus.
+fn isolated(worker: &str) {
     let directory = tempfile::tempdir().unwrap();
     let config = directory.path().join("config");
     fs::create_dir_all(config.join("wireplumber/wireplumber.conf.d")).unwrap();
@@ -105,7 +116,7 @@ wireplumber.profiles = { main = {
     let output = Command::new("dbus-run-session")
         .args(["--"])
         .arg(std::env::current_exe().unwrap())
-        .args(["--exact", "private_graph_worker", "--nocapture"])
+        .args(["--exact", worker, "--nocapture"])
         .env("CHILPA_DSD_TEST_WORKER", directory.path())
         .env("XDG_RUNTIME_DIR", directory.path())
         .env("PIPEWIRE_RUNTIME_DIR", directory.path())
@@ -223,38 +234,7 @@ fn private_graph_worker() {
         return;
     };
     let directory = std::path::PathBuf::from(directory);
-    let log = fs::File::create(directory.join("pipewire.log")).unwrap();
-    let _server = Process(
-        Command::new("pipewire")
-            .arg("-c")
-            .arg(directory.join("pipewire.conf"))
-            .stdout(Stdio::null())
-            .stderr(log)
-            .spawn()
-            .unwrap(),
-    );
-    let start = Instant::now();
-    while !directory.join("chilpa-dsd-test").exists() {
-        assert!(
-            start.elapsed() < Duration::from_secs(3),
-            "private server starts"
-        );
-        thread::sleep(Duration::from_millis(10));
-    }
-    let log = fs::File::create(directory.join("wireplumber.log")).unwrap();
-    let mut policy = Process(
-        Command::new("wireplumber")
-            .env("WIREPLUMBER_DEBUG", "2")
-            .stdout(Stdio::null())
-            .stderr(log)
-            .spawn()
-            .unwrap(),
-    );
-    thread::sleep(Duration::from_millis(500));
-    assert!(
-        policy.0.try_wait().unwrap().is_none(),
-        "private policy remains running"
-    );
+    let _graph = graph(&directory);
     for index in 0..4 {
         for (format, interleave) in [(SampleFormat::DsdU32Be, 4), (SampleFormat::DsdU32Le, -4)] {
             let name = format!("dsd-fixture-{index}-{interleave}");
@@ -382,4 +362,103 @@ fn private_graph_worker() {
     }
     let pcm = PipeWire.caps("unchanged").unwrap();
     assert!(pcm.formats.iter().all(|format| !format.is_dsd()));
+}
+
+#[test]
+fn private_holder_worker() {
+    let Some(directory) = std::env::var_os("CHILPA_DSD_TEST_WORKER") else {
+        return;
+    };
+    let _graph = graph(&std::path::PathBuf::from(directory));
+    an_output_held_alone_names_its_holder();
+}
+
+/// Starts the private server and its policy in `directory`. Both stop when
+/// what it returns is dropped, the policy first.
+fn graph(directory: &std::path::Path) -> (Process, Process) {
+    let log = fs::File::create(directory.join("pipewire.log")).unwrap();
+    let server = Process(
+        Command::new("pipewire")
+            .arg("-c")
+            .arg(directory.join("pipewire.conf"))
+            .stdout(Stdio::null())
+            .stderr(log)
+            .spawn()
+            .unwrap(),
+    );
+    let start = Instant::now();
+    while !directory.join("chilpa-dsd-test").exists() {
+        assert!(
+            start.elapsed() < Duration::from_secs(3),
+            "private server starts"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+    let log = fs::File::create(directory.join("wireplumber.log")).unwrap();
+    let mut policy = Process(
+        Command::new("wireplumber")
+            .env("WIREPLUMBER_DEBUG", "2")
+            .stdout(Stdio::null())
+            .stderr(log)
+            .spawn()
+            .unwrap(),
+    );
+    thread::sleep(Duration::from_millis(500));
+    assert!(
+        policy.0.try_wait().unwrap().is_none(),
+        "private policy remains running"
+    );
+    (policy, server)
+}
+
+/// A second stream asking for an output another one holds alone is refused,
+/// and WirePlumber says it as "target not found", which reads as the output
+/// being gone. The refusal names whoever is playing to it.
+fn an_output_held_alone_names_its_holder() {
+    chilpa_i18n::set_language("en");
+    let name = "dsd-held-fixture";
+    let _peer = Peer::new(name, 88_200, 4);
+    wait_caps(name);
+    let format = StreamFormat::new(SampleFormat::DsdU32Be, 88_200, 2);
+    let _holder = PipeWire.open(name, format, true).expect("the first stream takes the output");
+    let refused = match PipeWire.open(name, format, true) {
+        Ok(_) => panic!("an output held alone takes no second stream"),
+        Err(error) => error.to_string(),
+    };
+    assert!(
+        refused.contains(&format!("Chilpa is using \"{name}\"")),
+        "the refusal names the program holding the output: {refused}\n{}",
+        graph_held()
+    );
+    assert!(!refused.contains("target not found"), "{refused}");
+}
+
+/// The graph's nodes and links as `pw-dump` gives them, one line each, for a
+/// failure to show what the lookup had to work with.
+fn graph_held() -> String {
+    let dump = Command::new("pw-dump").output().expect("pw-dump is installed for the isolated graph test");
+    let mut lines = vec![format!(
+        "pw-dump: {} with {} bytes; stderr: {}",
+        dump.status,
+        dump.stdout.len(),
+        String::from_utf8_lossy(&dump.stderr).trim()
+    )];
+    let objects: Vec<serde_json::Value> = serde_json::from_slice(&dump.stdout).unwrap_or_default();
+    for object in &objects {
+        let kind = object["type"].as_str().unwrap_or_default();
+        if kind.ends_with(":Node") {
+            let props = &object["info"]["props"];
+            lines.push(format!(
+                "node {} name={} class={} application={} client={}",
+                object["id"], props["node.name"], props["media.class"], props["application.name"], props["client.id"]
+            ));
+        } else if kind.ends_with(":Link") {
+            let info = &object["info"];
+            lines.push(format!(
+                "link {} {} -> {} state={}",
+                object["id"], info["output-node-id"], info["input-node-id"], info["state"]
+            ));
+        }
+    }
+    lines.join("\n")
 }

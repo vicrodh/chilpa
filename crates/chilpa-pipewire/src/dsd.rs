@@ -161,8 +161,21 @@ impl DsdSink {
                 error.len(),
             )
         };
-        let native = NonNull::new(pointer)
-            .ok_or_else(|| SinkError::Backend(format!("PipeWire: {}", message(&error))))?;
+        let Some(native) = NonNull::new(pointer) else {
+            // An output somebody else is playing to refuses this stream, and
+            // WirePlumber says so as "target not found". Its words go to the
+            // trace; the window names who is playing.
+            let said = format!("PipeWire: {}", message(&error));
+            chilpa_audio::diagnostics::trace(
+                "pipewire-dsd",
+                "refused",
+                format_args!("reason={said}"),
+            );
+            return Err(SinkError::Backend(super::busy::refused(
+                &self.name.to_string_lossy(),
+                said,
+            )));
+        };
         self.serial = unsafe { chilpa_pw_dsd_serial(native.as_ptr()) };
         self.cookie = unsafe { chilpa_pw_dsd_cookie(native.as_ptr()) };
         self.native = Some(native);

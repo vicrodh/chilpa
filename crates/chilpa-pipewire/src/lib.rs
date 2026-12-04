@@ -24,6 +24,7 @@ use chilpa_audio::sink::{AudioSink, SinkError};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+mod busy;
 pub mod setup;
 #[cfg(target_os = "linux")]
 mod dsd;
@@ -547,11 +548,18 @@ impl OutputBackend for PipeWire {
             // exclusive ask means somebody else has it. ALSA says that as
             // "snd_pcm_hw_params failed with error 'No such file or
             // directory'", and nobody can act on that. What somebody can act
-            // on is knowing another program is holding the output.
-            Err(e) if exclusive => Err(SinkError::Backend(chilpa_i18n::t_args(
-                "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})",
-                &[id, &e.to_string()],
-            ))),
+            // on is knowing which program is holding the output, by name
+            // when the server can say it. ALSA's words go to the trace.
+            Err(e) if exclusive => {
+                chilpa_audio::diagnostics::trace("pipewire", "refused", format_args!("reason={e}"));
+                Err(SinkError::Backend(busy::refused(
+                    id,
+                    chilpa_i18n::t_args(
+                        "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})",
+                        &[id, &e.to_string()],
+                    ),
+                )))
+            }
             Err(e) => Err(e),
         }
     }

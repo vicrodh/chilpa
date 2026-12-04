@@ -12551,6 +12551,11 @@ msgstr "{} ist nicht verfügbar. Das Album öffnet sich, sobald es wieder da ist
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} synchronisiert seine Bibliothek noch zum ersten Mal. Versuche es noch einmal, wenn das fertig ist."
 
+msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
+msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
+msgstr[0] "{} nutzt „{}“; schließe das Programm oder schalte Bit-perfect und den Exklusivmodus aus, um das Gerät gemeinsam zu nutzen"
+msgstr[1] "{} nutzen „{}“; schließe diese Programme oder schalte Bit-perfect und den Exklusivmodus aus, um das Gerät gemeinsam zu nutzen"
+
 msgid "{} is using the player. Close it and refresh."
 msgstr "{} verwendet den Player. Schließe das Programm und aktualisiere die Liste."
 

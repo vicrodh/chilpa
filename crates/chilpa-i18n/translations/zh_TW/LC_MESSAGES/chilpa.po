@@ -12509,6 +12509,10 @@ msgstr "{} 無法使用。恢復後將開啟該紀錄。"
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"
 
+msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
+msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
+msgstr[0] "{} 正在使用「{}」；請關閉該程式，或關閉位元完美與獨佔模式以進行共享"
+
 msgid "{} is using the player. Close it and refresh."
 msgstr "{} 正在使用播放器。請關閉該程式後重新整理清單。"
 
