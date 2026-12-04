@@ -140,36 +140,39 @@ pub struct Applied {
     pub db: f32,
 }
 
+/// The gain a track's ramp follows, and whether the analyzer has written
+/// it during this play.
+#[derive(Clone, Debug, Default)]
+pub struct Live {
+    pub gain: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    pub measured: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
 /// What the player tells the window about the gain of the track it is
 /// playing. Set as each track's gain stage is built, never per block.
 #[derive(Default)]
-pub struct GainNow(std::sync::Mutex<Option<(Origin, std::sync::Arc<std::sync::atomic::AtomicU32>, u32)>>);
+pub struct GainNow(std::sync::Mutex<Option<(Origin, Live)>>);
 
 impl GainNow {
     /// The track now playing is leveled from `origin`, at the gain `live`
     /// holds; or, with nothing, it is not leveled at all.
-    pub fn set(&self, now: Option<(Origin, std::sync::Arc<std::sync::atomic::AtomicU32>)>) {
-        let now = now.map(|(origin, live)| {
-            let start = live.load(std::sync::atomic::Ordering::Relaxed);
-            (origin, live, start)
-        });
+    pub fn set(&self, now: Option<(Origin, Live)>) {
         if let Ok(mut held) = self.0.lock() {
             *held = now;
         }
     }
 
     /// The normalization of the track playing, if it is leveled. A start
-    /// that knew nothing becomes [`GainFrom::Live`] once the analyzer moves
-    /// its gain.
+    /// that knew nothing becomes [`GainFrom::Live`] once the analyzer has
+    /// written its gain, even when that gain is unity.
     pub fn read(&self) -> Option<Applied> {
         let held = self.0.lock().ok()?;
-        let (origin, live, start) = held.as_ref()?;
-        let bits = live.load(std::sync::atomic::Ordering::Relaxed);
+        let (origin, live) = held.as_ref()?;
         let mut origin = *origin;
-        if origin.from == GainFrom::Measuring && bits != *start {
+        if origin.from == GainFrom::Measuring && live.measured.load(std::sync::atomic::Ordering::Relaxed) {
             origin.from = GainFrom::Live;
         }
-        Some(Applied { origin, db: linear_to_db(f32::from_bits(bits)) })
+        Some(Applied { origin, db: linear_to_db(f32::from_bits(live.gain.load(std::sync::atomic::Ordering::Relaxed))) })
     }
 }
 
@@ -474,13 +477,16 @@ mod tests {
 
     #[test]
     fn the_window_reads_the_gain_now_and_a_live_measurement_as_one() {
-        use std::sync::atomic::{AtomicU32, Ordering};
+        use std::sync::atomic::Ordering;
         let now = GainNow::default();
         assert_eq!(now.read(), None);
-        let live = std::sync::Arc::new(AtomicU32::new(1.0f32.to_bits()));
+        let live = Live { gain: std::sync::Arc::new(std::sync::atomic::AtomicU32::new(1.0f32.to_bits())), ..Live::default() };
         now.set(Some((Origin { from: GainFrom::Measuring, said: false, limited: false }, live.clone())));
         assert_eq!(now.read().map(|applied| (applied.origin.from, applied.db)), Some((GainFrom::Measuring, 0.0)));
-        live.store(db_to_linear(-6.0).to_bits(), Ordering::Relaxed);
+        // Measured and left at unity: a peak that forbids the boost.
+        live.measured.store(true, Ordering::Relaxed);
+        assert_eq!(now.read().map(|applied| (applied.origin.from, applied.db)), Some((GainFrom::Live, 0.0)), "measured, even at unity");
+        live.gain.store(db_to_linear(-6.0).to_bits(), Ordering::Relaxed);
         let measured = now.read().expect("still leveled");
         assert_eq!(measured.origin.from, GainFrom::Live);
         assert!((measured.db - -6.0).abs() < 0.01);

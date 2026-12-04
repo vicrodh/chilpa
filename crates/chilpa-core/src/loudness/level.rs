@@ -39,7 +39,7 @@ pub struct Leveler {
     /// The start gain, and whether it was known.
     start: super::StartGain,
     /// Where it came from, and the gain the ramp follows, for the window.
-    origin: Option<(super::Origin, Arc<AtomicU32>)>,
+    origin: Option<(super::Origin, super::Live)>,
 }
 
 impl Leveler {
@@ -66,6 +66,7 @@ impl Leveler {
             format_args!("key={} gain={:.4} known={} from={:?} said={} limited={}", shape.key, start.gain, start.known, origin.from, origin.said, origin.limited),
         );
         let shared = Arc::new(AtomicU32::new(start.gain.to_bits()));
+        let measured = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let rate = shape.rate.max(1);
         let track = Track {
             key: shape.key.to_string(),
@@ -76,6 +77,7 @@ impl Leveler {
             prevent_clipping: settings.prevent_clipping,
             gain: Arc::clone(&shared),
             known: start.known,
+            measured: Arc::clone(&measured),
         };
         Self {
             ramp: Some(GainRamp::new(Arc::clone(&shared), start.gain, rate, shape.channels.max(1))),
@@ -84,13 +86,13 @@ impl Leveler {
             pending: Some(track),
             reset: false,
             start,
-            origin: Some((origin, shared)),
+            origin: Some((origin, super::Live { gain: shared, measured })),
         }
     }
 
     /// Where this track's gain came from and the gain it is at, for the
     /// window; nothing when it is not leveled.
-    pub fn origin(&self) -> Option<(super::Origin, Arc<AtomicU32>)> {
+    pub fn origin(&self) -> Option<(super::Origin, super::Live)> {
         self.origin.clone()
     }
 
@@ -274,7 +276,7 @@ mod tests {
         let level = Leveler::normalizing(shape("c"), ON, &cache, sender, Some(Told::track(Loudness::from_replaygain(-10.0, Some(0.5)))), Told::default, None);
         let (origin, live) = level.origin().expect("a leveled track says where its gain came from");
         assert_eq!((origin.from, origin.said), (GainFrom::Track, true));
-        assert!((f32::from_bits(live.load(std::sync::atomic::Ordering::Relaxed)) - super::super::db_to_linear(-6.0)).abs() < 0.001);
+        assert!((f32::from_bits(live.gain.load(std::sync::atomic::Ordering::Relaxed)) - super::super::db_to_linear(-6.0)).abs() < 0.001);
         assert!(Leveler::volume_only(Some(Level::new(0.5))).origin().is_none());
     }
 

@@ -37,6 +37,9 @@ pub struct Track {
     /// The gain the ramp reads, written here once when it was not known.
     pub gain: Arc<AtomicU32>,
     pub known: bool,
+    /// Set once that gain is written, whatever it is: a measurement that
+    /// leaves the track at unity is still one.
+    pub measured: Arc<std::sync::atomic::AtomicBool>,
 }
 
 pub enum Message {
@@ -168,6 +171,7 @@ impl State {
         // again.
         if !self.track.known && !self.gain_written {
             self.track.gain.store(gain.to_bits(), Ordering::Relaxed);
+            self.track.measured.store(true, Ordering::Relaxed);
             self.gain_written = true;
             eprintln!("loudness: {} measured {lufs:.1} LUFS after {seconds} s, gain {gain:.3}", self.track.key);
         }
@@ -200,7 +204,7 @@ mod tests {
 
     fn track(key: &str, duration_secs: u64, known: bool) -> (Track, Arc<AtomicU32>) {
         let gain = Arc::new(AtomicU32::new(1.0f32.to_bits()));
-        (Track { key: key.into(), rate: 8000, channels: 2, duration_secs, target: -14.0, prevent_clipping: true, gain: gain.clone(), known }, gain)
+        (Track { key: key.into(), rate: 8000, channels: 2, duration_secs, target: -14.0, prevent_clipping: true, gain: gain.clone(), known, measured: Default::default() }, gain)
     }
 
     fn feed_seconds(state: &mut State, cache: &LoudnessCache, seconds: u32) {
