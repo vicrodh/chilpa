@@ -4867,6 +4867,9 @@ msgstr "播放曲目時，歌詞會顯示於此。"
 msgid "Lyrics source:"
 msgstr "歌詞來源："
 
+msgid "Lyrics that come with the music"
+msgstr "音樂附帶的歌詞"
+
 msgid "Lyrics view"
 msgstr "歌詞檢視"
 
@@ -10295,6 +10298,9 @@ msgstr "使用通用插圖"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr ""
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "使用檔案標籤、旁邊的 .lrc、離線副本或音訊伺服器上的歌詞。關閉後只使用線上找到的歌詞。"
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "使用播放清單圖示或封面拼貼。"

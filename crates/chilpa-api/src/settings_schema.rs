@@ -430,6 +430,7 @@ pub const SECTIONS: &[Section] = &[
             ] },
             Group { title: Chilpa::mark("Lyrics"), settings: &[
                 setting("integrations.lyrics.enabled", Chilpa::mark("Enable lyrics"), Chilpa::mark("Show lyrics from files, cache and online services. Turn off to stop all lyric lookups and translations and clear the current lyrics."), Control::Toggle),
+                setting(crate::lyrics_service::FROM_TRACK, Chilpa::mark("Lyrics that come with the music"), Chilpa::mark("Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."), Control::Toggle),
                 setting("integrations.lyrics.service", Chilpa::mark("Chilpa lyrics API"), Chilpa::mark("Look up lyrics through Chilpa's lyrics service when the file and its source have none."), Control::Toggle),
                 setting("integrations.lyrics.translate", Chilpa::mark("Translate lyrics"), Chilpa::mark("Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."), Control::Toggle),
                 setting("integrations.lyrics.romanize", Chilpa::mark("Pronunciation"), Chilpa::mark("Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."), Control::Toggle),

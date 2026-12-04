@@ -4866,6 +4866,9 @@ msgstr "Songteksten verschijnen hier terwijl een nummer wordt afgespeeld."
 msgid "Lyrics source:"
 msgstr "Songtekstbron:"
 
+msgid "Lyrics that come with the music"
+msgstr "Songteksten die bij de muziek horen"
+
 msgid "Lyrics view"
 msgstr "Songtekstweergave"
 
@@ -10302,6 +10305,9 @@ msgstr "De algemene tekening gebruiken"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Gebruik de algemene offlinemap of kies een andere bestemming."
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "Gebruikt de songteksten uit de tags van het bestand, uit een .lrc ernaast, uit een offline kopie of van je muziekserver. Zet uit om alleen online gevonden songteksten te gebruiken."
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "Gebruik het afspeellijstpictogram of een hoescollage."

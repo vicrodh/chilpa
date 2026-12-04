@@ -4866,6 +4866,9 @@ msgstr "As letras aparecem aqui enquanto uma faixa toca."
 msgid "Lyrics source:"
 msgstr "Fonte da letra:"
 
+msgid "Lyrics that come with the music"
+msgstr "Letras que vêm com a música"
+
 msgid "Lyrics view"
 msgstr "Visualização de letras"
 
@@ -10302,6 +10305,9 @@ msgstr "Usar o desenho genérico"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Use a pasta offline global ou escolha outro destino."
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "Usa as letras das tags do arquivo, de um .lrc ao lado dele, de uma cópia offline ou do seu servidor de música. Desative para usar apenas letras encontradas online."
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "Use o ícone da playlist ou uma colagem de capas."

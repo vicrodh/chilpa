@@ -4866,6 +4866,9 @@ msgstr "Songtexte erscheinen hier, während ein Titel wiedergegeben wird."
 msgid "Lyrics source:"
 msgstr "Songtext-Quelle:"
 
+msgid "Lyrics that come with the music"
+msgstr "Songtexte, die die Musik mitbringt"
+
 msgid "Lyrics view"
 msgstr "Songtext-Ansicht"
 
@@ -10302,6 +10305,9 @@ msgstr "Allgemeine Zeichnung verwenden"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Verwende den globalen Offline-Ordner oder wähle ein anderes Ziel."
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "Verwendet die Songtexte aus den Tags der Datei, aus einer .lrc daneben, aus einer Offline-Kopie oder von deinem Musikserver. Schalte die Option aus, um nur online gefundene Songtexte zu verwenden."
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "Das Playlist-Symbol oder eine Cover-Collage verwenden."

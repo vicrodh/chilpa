@@ -4873,6 +4873,9 @@ msgstr "Текст песни появится здесь во время вос
 msgid "Lyrics source:"
 msgstr "Источник текста:"
 
+msgid "Lyrics that come with the music"
+msgstr "Тексты песен из самой музыки"
+
 msgid "Lyrics view"
 msgstr "Вид текста песни"
 
@@ -10317,6 +10320,9 @@ msgstr "Использовать стандартный рисунок"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Используйте общую папку офлайн-музыки или выберите другое расположение."
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "Использует тексты песен из тегов файла, из .lrc рядом с ним, из офлайн-копии или с вашего музыкального сервера. Выключите, чтобы использовать только тексты, найденные в интернете."
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "Использовать значок плейлиста или коллаж из обложек."

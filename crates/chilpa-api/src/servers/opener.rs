@@ -33,6 +33,40 @@ impl Opener {
         Self { keys, library: Mutex::new(Some(library)), failures: Arc::default(), invalid }
     }
 
+    fn stored(&self, entry: &RemoteEntry) -> Option<chilpa_library::StoredServer> {
+        self.with_library(|lib| lib.server(lib.find_source(&entry.source.provider, &entry.source.instance).ok()??).ok()?)
+    }
+
+    /// The name of the server a track comes from, when it is enabled and can
+    /// be asked for its lyrics.
+    pub(crate) fn lyrics_home(&self, entry: &RemoteEntry) -> Option<String> {
+        let stored = self.stored(entry).filter(|stored| stored.enabled)?;
+        let server = super::net::server(&stored)?;
+        chilpa_servers::lyrics::offered(&server).then_some(stored.label)
+    }
+
+    /// The lyrics a server keeps for one of its tracks: `None` when it has
+    /// none, or when the server can no longer be asked for them.
+    pub(crate) fn lyrics(&self, entry: &RemoteEntry, timeout: std::time::Duration) -> Result<Option<chilpa_servers::lyrics::Lyrics>, String> {
+        let Some(stored) = self.stored(entry).filter(|stored| stored.enabled) else { return Ok(None) };
+        let Some(server) = super::net::server(&stored) else { return Ok(None) };
+        let key = super::net::key(&self.keys, &stored).ok_or_else(|| chilpa_i18n::t_args("sign in to {} again", &[&stored.label]))?;
+        chilpa_servers::lyrics::lyrics(&super::net::Network, &server, &key, &entry.external_id, timeout).map_err(|failure| failure.to_string())
+    }
+
+    /// The finished offline copy of a server's track, for what its own tags
+    /// say. Its bytes are not checked here: playing it checks them.
+    pub(crate) fn offline_file(&self, entry: &RemoteEntry) -> Option<std::path::PathBuf> {
+        let written = entry.to_entry();
+        self.with_library(|lib| {
+            let source = lib.find_source(&entry.source.provider, &entry.source.instance).ok()??;
+            let stored = lib.server(source).ok()??;
+            lib.offline_copy(source, &stored.account, &stored.identity, &written).ok().flatten()
+        })
+        .map(|copy| std::path::PathBuf::from(copy.path))
+        .filter(|path| path.is_file())
+    }
+
     fn with_library<T>(&self, f: impl FnOnce(&chilpa_library::Library) -> Option<T>) -> Option<T> {
         let mut library = self.library.lock().unwrap_or_else(|e| e.into_inner());
         if library.is_none() {

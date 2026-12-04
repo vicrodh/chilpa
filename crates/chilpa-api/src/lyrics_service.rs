@@ -48,6 +48,17 @@ pub(crate) const TRANSLATE: &str = "integrations.lyrics.translate";
 pub(crate) const ROMANIZE: &str = "integrations.lyrics.romanize";
 pub(crate) const LYRICS_API: &str = "integrations.lyrics.service";
 pub(crate) const ENABLED: &str = "integrations.lyrics.enabled";
+/// Whether the lyrics the music carries are used: the file's tags, a
+/// `.lrc` beside it, an offline copy's tags, the listener's music server.
+/// On unless the listener turned it off.
+pub(crate) const FROM_TRACK: &str = "integrations.lyrics.fromTrack";
+
+/// Who has a track's own lyrics, besides the file: the plugin it plays from,
+/// or the music server it is on.
+pub(crate) enum Home {
+    Plugin(String, String),
+    Server(Arc<dyn Source>, String),
+}
 pub(crate) const REMOTE_PROVIDERS: &[&str] = &["lrclib", "netease", "qq", "kugou"];
 
 /// Where the lyrics of what plays stand, for the window to say so.
@@ -214,16 +225,18 @@ impl LyricsService {
     /// The plugins are the ones running now, handed in with every request:
     /// the first track can start before they do, and whoever kept the
     /// plugins of that moment would never ask a source for its lyrics.
-    pub(crate) fn request(&self, natives: &Arc<Natives>, generation: u64, request: (Track, Option<std::path::PathBuf>, Option<(String, String)>, Option<String>, bool, bool, bool, Option<Vec<String>>), feedback: Option<Feedback>, shown: Option<Resolved>) {
+    pub(crate) fn request(&self, natives: &Arc<Natives>, generation: u64, request: (Track, Option<std::path::PathBuf>, Option<Home>, Option<String>, bool, bool, bool, Option<Vec<String>>), feedback: Option<Feedback>, shown: Option<Resolved>) {
         let (track, path, source, language, translate, romanize, allow_remote, remote_providers) = request;
         self.cancel(generation);
         *self.seed.lock().unwrap_or_else(|e| e.into_inner()) = shown.map(|document| (generation, document));
-        let source = source
-            .filter(|(id, _)| natives.has_track_lyrics(id))
-            .map(|(id, reference)| {
+        let source = match source {
+            Some(Home::Plugin(id, reference)) if natives.has_track_lyrics(&id) => {
                 let name = natives.display_name(&id);
-                (Arc::new(NativeSource { natives: natives.clone(), id, name }) as Arc<dyn Source>, reference)
-            });
+                Some((Arc::new(NativeSource { natives: natives.clone(), id, name }) as Arc<dyn Source>, reference))
+            }
+            Some(Home::Server(source, reference)) => Some((source, reference)),
+            Some(Home::Plugin(..)) | None => None,
+        };
         let _ = self.jobs.send(Job { generation, feedback, request: Request { track, path, source, language, translate, romanize, allow_remote, offline: chilpa_core::network::current().offline, remote_providers } });
     }
 
@@ -272,6 +285,11 @@ impl crate::Chilpa {
             return;
         }
         let source = crate::source_opener::of_plugin(&self.now.path);
+        let from_track = self.preference(FROM_TRACK).as_deref() != Some("false");
+        // A track on a music server: its offline copy's tags, and the server.
+        let server = chilpa_models::RemoteEntry::parse(&self.now.path)
+            .filter(|_| source.is_none() && from_track && alternative.is_none())
+            .and_then(|entry| self.servers.opener.clone().map(|opener| (opener, entry)));
         // The ISRC the scan read from the tags, when the file is in the
         // library: with it, lyrics for another recording cannot get through.
         let (isrc, mbid) = match source {
@@ -292,8 +310,17 @@ impl crate::Chilpa {
             isrc,
             mbid,
         };
-        let file = (alternative.is_none() && source.is_none() && path.is_file()).then(|| path.to_path_buf());
-        let source = source.filter(|_| alternative.is_none());
+        let file = match &server {
+            Some((opener, entry)) => opener.offline_file(entry),
+            None => (from_track && alternative.is_none() && source.is_none() && path.is_file()).then(|| path.to_path_buf()),
+        };
+        let source = match server {
+            Some((opener, entry)) => opener.lyrics_home(&entry).map(|name| {
+                let id = format!("{}/{}", entry.source.provider, entry.source.instance);
+                Home::Server(Arc::new(ServerSource { opener, entry: entry.clone(), id, name }) as Arc<dyn Source>, entry.external_id)
+            }),
+            None => source.filter(|_| alternative.is_none()).map(|(id, reference)| Home::Plugin(id, reference)),
+        };
         let language = self.translation_language();
         let translate = self.translating();
         let romanize = self.preference(ROMANIZE).as_deref() == Some("true");
@@ -365,7 +392,7 @@ impl crate::Chilpa {
     /// and the service when translating is on; for any other track it only
     /// changes which translation is offered.
     pub(crate) fn lyrics_preference_changed(&mut self, key: &str) {
-        if !matches!(key, TRANSLATION_LANGUAGE | TRANSLATE | ROMANIZE | LYRICS_API | ENABLED | "integrations.offline")
+        if !matches!(key, TRANSLATION_LANGUAGE | TRANSLATE | ROMANIZE | LYRICS_API | ENABLED | FROM_TRACK | "integrations.offline")
             && !key.starts_with("integrations.lyrics.provider.") {
             return;
         }
@@ -500,6 +527,43 @@ struct NativeSource {
     natives: Arc<Natives>,
     id: String,
     name: String,
+}
+
+/// The listener's music server, for the lyrics it keeps for its own tracks.
+/// It is asked every time: what it keeps may change, and it is near.
+struct ServerSource {
+    opener: Arc<crate::servers::opener::Opener>,
+    entry: chilpa_models::RemoteEntry,
+    /// `<provider>/<instance>`: the lyrics cache and a rejection name it so.
+    id: String,
+    name: String,
+}
+
+impl Source for ServerSource {
+    fn id(&self) -> &str {
+        &self.id
+    }
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn lyrics(&self, _reference: &str, track: &Track, _language: Option<&str>, timeout: Duration) -> Answer {
+        let policy = chilpa_core::network::current();
+        if policy.offline || !policy.lyrics { return Answer::None; }
+        let lyrics = match self.opener.lyrics(&self.entry, timeout) {
+            Ok(Some(chilpa_servers::lyrics::Lyrics::Lrc(text))) => serde_json::json!({"format": "lrc", "text": text}),
+            Ok(Some(chilpa_servers::lyrics::Lyrics::Plain(text))) => serde_json::json!({"format": "plain", "text": text}),
+            Ok(None) => return Answer::None,
+            Err(message) => return Answer::Failed { retry_after: None, message },
+        };
+        match wire::read_source(&serde_json::json!({"status": "found", "lyrics": lyrics}), track) {
+            Ok(Some(candidate)) => Answer::Found(vec![candidate]),
+            Ok(None) => Answer::None,
+            Err(message) => Answer::Failed { retry_after: None, message },
+        }
+    }
+    fn kept(&self) -> bool {
+        false
+    }
 }
 
 impl Source for NativeSource {

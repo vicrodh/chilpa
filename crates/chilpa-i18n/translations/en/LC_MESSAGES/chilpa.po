@@ -4866,6 +4866,9 @@ msgstr ""
 msgid "Lyrics source:"
 msgstr ""
 
+msgid "Lyrics that come with the music"
+msgstr ""
+
 msgid "Lyrics view"
 msgstr ""
 
@@ -10302,6 +10305,9 @@ msgstr ""
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "Use the global offline folder or choose a separate destination."
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr ""
 
 msgid "Use the playlist icon or a cover collage."
 msgstr ""

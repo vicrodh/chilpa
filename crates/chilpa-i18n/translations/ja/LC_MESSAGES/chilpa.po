@@ -4859,6 +4859,9 @@ msgstr "トラックの再生中にここに歌詞が表示されます。"
 msgid "Lyrics source:"
 msgstr "歌詞のソース:"
 
+msgid "Lyrics that come with the music"
+msgstr "音楽に付属する歌詞"
+
 msgid "Lyrics view"
 msgstr "歌詞表示"
 
@@ -10287,6 +10290,9 @@ msgstr "汎用のイラストを使う"
 
 msgid "Use the global offline folder or choose a separate destination."
 msgstr "共通のオフライン用フォルダーを使うか、別の保存先を選択してください。"
+
+msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
+msgstr "ファイルのタグ、横にある.lrc、オフラインのコピー、または音楽サーバーの歌詞を使います。オフにすると、オンラインで見つかった歌詞だけを使います。"
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "プレイリストアイコンまたはカバーのコラージュを使用します。"
