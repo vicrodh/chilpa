@@ -8,6 +8,19 @@ use crate::Chilpa;
 
 pub const TARGET: &str = "playback.normalizeTarget";
 pub const PREVENT_CLIPPING: &str = "playback.preventClipping";
+/// Which loudness a track starts at: what Chilpa measured, or what the
+/// music says about itself (#55, #62).
+pub const SOURCE: &str = "playback.normalizeFrom";
+
+/// Where a track's loudness comes from, value and label. "auto" is the
+/// album's figure for an album played in order, the track's otherwise.
+pub const SOURCE_CHOICES: [(&str, &str); 4] = [
+    ("measured", chilpa_i18n::mark("Measured by Chilpa")),
+    ("track", chilpa_i18n::mark("Track gain from the music")),
+    ("album", chilpa_i18n::mark("Album gain from the music")),
+    ("auto", chilpa_i18n::mark("Album gain for albums, track gain otherwise (default)")),
+];
+const DEFAULT_SOURCE: &str = "auto";
 
 /// The targets offered, value and label, in QBZ's order. A label names a
 /// use, never a service (ADR-004).
@@ -33,9 +46,34 @@ impl Chilpa {
         self.preference(PREVENT_CLIPPING).as_deref() != Some("false")
     }
 
+    /// Where a track's loudness comes from, as chosen.
+    fn normalize_source(&self) -> String {
+        self.preference(SOURCE)
+            .filter(|value| SOURCE_CHOICES.iter().any(|(choice, _)| choice == value))
+            .unwrap_or_else(|| DEFAULT_SOURCE.to_string())
+    }
+
+    /// The figure the next track starts at. Automatic, an album played in
+    /// order keeps its tracks' levels against each other; a playlist, a
+    /// search or shuffle brings each track to the target on its own. What
+    /// decides is the track playing now: the player opens the next one ahead
+    /// of time, so a queue that moves from an album into something else
+    /// changes one track late.
+    pub fn normalize_prefer(&self) -> chilpa_core::loudness::Prefer {
+        prefer(&self.normalize_source(), self.shuffle, self.playing_origin().map(|origin| origin.screen.as_str()))
+    }
+
+    /// Hands the player what it reads as each track starts.
+    pub(crate) fn apply_normalization(&self) {
+        if let Some(player) = &self.player {
+            player.set_normalization(self.normalize_target(), self.prevent_clipping(), self.normalize_prefer());
+        }
+    }
+
     pub(crate) fn normalization_setting(&mut self, key: &str, value: &str) -> bool {
         let valid = match key {
             TARGET => TARGET_CHOICES.iter().any(|(choice, _)| *choice == value),
+            SOURCE => SOURCE_CHOICES.iter().any(|(choice, _)| *choice == value),
             PREVENT_CLIPPING => matches!(value, "true" | "false"),
             _ => return false,
         };
@@ -46,9 +84,9 @@ impl Chilpa {
         true
     }
 
-    /// The two rows, shown only while normalization is on, as in QBZ.
+    /// Its rows, shown only while normalization is on, as in QBZ.
     pub(crate) fn normalization_row(&self, row: &mut crate::SettingsRow) -> bool {
-        if row.key != TARGET && row.key != PREVENT_CLIPPING {
+        if row.key != TARGET && row.key != PREVENT_CLIPPING && row.key != SOURCE {
             return false;
         }
         if !self.normalize() {
@@ -61,6 +99,12 @@ impl Chilpa {
                 row.options.push(chilpa_i18n::t(label));
             }
             row.value = format!("{}", self.normalize_target());
+        } else if row.key == SOURCE {
+            for (value, label) in SOURCE_CHOICES {
+                row.values.push(value.to_string());
+                row.options.push(chilpa_i18n::t(label));
+            }
+            row.value = self.normalize_source();
         } else {
             row.value = self.prevent_clipping().to_string();
         }
@@ -68,9 +112,35 @@ impl Chilpa {
     }
 }
 
+/// Which figure a track starts at, for the choice made in Settings, whether
+/// shuffle is on and the screen the playing track was started from.
+fn prefer(source: &str, shuffle: bool, screen: Option<&str>) -> chilpa_core::loudness::Prefer {
+    use chilpa_core::loudness::Prefer;
+    match source {
+        "measured" => Prefer::Measured,
+        "track" => Prefer::Track,
+        "album" => Prefer::Album,
+        _ if !shuffle && screen == Some("album") => Prefer::Album,
+        _ => Prefer::Track,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chilpa_core::loudness::Prefer;
+
+    #[test]
+    fn automatic_keeps_an_album_in_order_at_its_own_levels_and_brings_the_rest_to_the_target() {
+        assert_eq!(prefer("auto", false, Some("album")), Prefer::Album);
+        assert_eq!(prefer("auto", true, Some("album")), Prefer::Track, "shuffled, the album's levels mean nothing");
+        assert_eq!(prefer("auto", false, Some("playlist")), Prefer::Track);
+        assert_eq!(prefer("auto", false, None), Prefer::Track);
+        assert_eq!(prefer("album", true, Some("search")), Prefer::Album, "a fixed choice is kept");
+        assert_eq!(prefer("track", false, Some("album")), Prefer::Track);
+        assert_eq!(prefer("measured", false, Some("album")), Prefer::Measured);
+        assert!(SOURCE_CHOICES.iter().any(|(value, _)| *value == DEFAULT_SOURCE));
+    }
 
     #[test]
     fn every_target_offered_is_one_the_player_knows() {

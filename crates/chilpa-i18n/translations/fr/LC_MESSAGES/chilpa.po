@@ -504,6 +504,12 @@ msgstr "Artistes de l'album"
 msgid "Album contains"
 msgstr "L’album contient"
 
+msgid "Album gain for albums, track gain otherwise (default)"
+msgstr "Gain d'album pour les albums, sinon gain de piste (par défaut)"
+
+msgid "Album gain from the music"
+msgstr "Gain d'album de la musique"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4827,6 +4833,9 @@ msgstr "Disques sans perte ou haute résolution ; quality accepte aussi lossy ou
 msgid "Lossy"
 msgstr "Avec perte"
 
+msgid "Loudness from"
+msgstr "Source de la sonie"
+
 msgid "Low pass"
 msgstr "Passe-bas"
 
@@ -4961,6 +4970,12 @@ msgstr "Peut-être"
 
 msgid "Mazurka"
 msgstr "Mazurka"
+
+msgid "Measured by Chilpa"
+msgstr "Mesurée par Chilpa"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
+msgstr "Mesurée par Chilpa pendant la lecture de chaque piste, ou le ReplayGain que la musique porte dans ses étiquettes ou sur votre serveur. Une piste qui n'en a pas est mesurée."
 
 msgid "Media info"
 msgstr "Infos sur le média"
@@ -9918,6 +9933,9 @@ msgstr "Détails de la piste · {}"
 
 msgid "Track format"
 msgstr "Format du morceau"
+
+msgid "Track gain from the music"
+msgstr "Gain de piste de la musique"
 
 msgid "Track info"
 msgstr "Infos sur la piste"

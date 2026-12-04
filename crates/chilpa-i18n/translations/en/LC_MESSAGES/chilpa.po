@@ -504,6 +504,12 @@ msgstr ""
 msgid "Album contains"
 msgstr ""
 
+msgid "Album gain for albums, track gain otherwise (default)"
+msgstr ""
+
+msgid "Album gain from the music"
+msgstr ""
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4827,6 +4833,9 @@ msgstr "Lossless or Hi-Res records; quality also takes lossy or dsd"
 msgid "Lossy"
 msgstr ""
 
+msgid "Loudness from"
+msgstr ""
+
 msgid "Low pass"
 msgstr ""
 
@@ -4960,6 +4969,12 @@ msgid "Maybe"
 msgstr ""
 
 msgid "Mazurka"
+msgstr ""
+
+msgid "Measured by Chilpa"
+msgstr ""
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
 msgstr ""
 
 msgid "Media info"
@@ -9918,6 +9933,9 @@ msgstr ""
 
 msgid "Track format"
 msgstr "Track format"
+
+msgid "Track gain from the music"
+msgstr ""
 
 msgid "Track info"
 msgstr "Track info"

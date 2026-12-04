@@ -504,6 +504,12 @@ msgstr "Albumartiesten"
 msgid "Album contains"
 msgstr "Album bevat"
 
+msgid "Album gain for albums, track gain otherwise (default)"
+msgstr "Album-gain bij albums, anders track-gain (standaard)"
+
+msgid "Album gain from the music"
+msgstr "Album-gain uit de muziek"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4827,6 +4833,9 @@ msgstr "Lossless- of hi-resalbums; quality accepteert ook lossy of dsd"
 msgid "Lossy"
 msgstr "Lossy"
 
+msgid "Loudness from"
+msgstr "Bron van de luidheid"
+
 msgid "Low pass"
 msgstr "Laagdoorlaat"
 
@@ -4961,6 +4970,12 @@ msgstr "Misschien"
 
 msgid "Mazurka"
 msgstr "Mazurka"
+
+msgid "Measured by Chilpa"
+msgstr "Gemeten door Chilpa"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
+msgstr "Gemeten door Chilpa terwijl elk nummer speelt, of de ReplayGain die de muziek in haar tags of op je server meebrengt. Een nummer zonder ReplayGain wordt gemeten."
 
 msgid "Media info"
 msgstr "Media-info"
@@ -9918,6 +9933,9 @@ msgstr "Nummerdetails · {}"
 
 msgid "Track format"
 msgstr "Formaat van nummer"
+
+msgid "Track gain from the music"
+msgstr "Track-gain uit de muziek"
 
 msgid "Track info"
 msgstr "Nummerinfo"

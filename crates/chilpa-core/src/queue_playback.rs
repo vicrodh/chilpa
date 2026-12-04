@@ -370,6 +370,9 @@ pub struct Controls {
     /// short of clipping. Read as each track starts.
     pub normalize_target: Level,
     pub prevent_clipping: Switch,
+    /// Whether a track starts at the loudness the music says it has, its own
+    /// or its album's, rather than at what was measured.
+    pub normalize_prefer: Preference,
     /// The output asked for alone: nothing else is mixed in, while Chilpa may
     /// still convert. Read when the output opens.
     pub exclusive: Switch,
@@ -433,6 +436,30 @@ impl Switch {
     }
 }
 
+/// Which loudness a track starts at, shared with whoever drives the queue,
+/// read each track.
+#[derive(Clone, Debug, Default)]
+pub struct Preference(std::sync::Arc<std::sync::atomic::AtomicU8>);
+
+impl Preference {
+    pub fn set(&self, prefer: crate::loudness::Prefer) {
+        let value = match prefer {
+            crate::loudness::Prefer::Measured => 0,
+            crate::loudness::Prefer::Track => 1,
+            crate::loudness::Prefer::Album => 2,
+        };
+        self.0.store(value, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn get(&self) -> crate::loudness::Prefer {
+        match self.0.load(std::sync::atomic::Ordering::Relaxed) {
+            1 => crate::loudness::Prefer::Track,
+            2 => crate::loudness::Prefer::Album,
+            _ => crate::loudness::Prefer::Measured,
+        }
+    }
+}
+
 impl Default for Controls {
     fn default() -> Self {
         Self {
@@ -450,6 +477,7 @@ impl Default for Controls {
             gain_active: Default::default(),
             normalize_target: Level::new(crate::loudness::DEFAULT_TARGET),
             prevent_clipping: Switch::new(true),
+            normalize_prefer: Preference::default(),
             exclusive: Switch::new(false),
             volume: Level::new(1.0),
             dsd_mode: DsdModeChoice::default(),
@@ -836,7 +864,7 @@ where
     K: AudioSink,
 {
     // `exclusive` was read when the output was chosen, before the queue.
-    let Controls { stop, pause, seek, skip, repeat, order, stop_after, gapless, normalize, normalize_target, prevent_clipping, volume, .. } = controls;
+    let Controls { stop, pause, seek, skip, repeat, order, stop_after, gapless, normalize, normalize_target, prevent_clipping, normalize_prefer, volume, .. } = controls;
     let mut results = Vec::new();
     // The tracks announced and still owed an ending. Declared before the
     // device: however this returns, the device is let go first, its meter
@@ -1065,14 +1093,14 @@ where
         let mut level = match shape {
             Some((rate, channels, frames)) if normalize.get() => {
                 let key = path.to_string_lossy();
-                let said = match &source { Source::Pcm(_, _, data) => data.and_then(crate::remote::Normalization::valid).map(|d| (d.gain_db, d.peak)), _ => None };
+                let said = match &source { Source::Pcm(_, _, data) => data.and_then(crate::remote::Normalization::valid), _ => None };
                 crate::loudness::level::Leveler::normalizing(
                     crate::loudness::level::Shape { key: &key, rate, channels, frames },
-                    crate::loudness::level::Normalize { target: normalize_target.get(), prevent_clipping: prevent_clipping.get() },
+                    crate::loudness::level::Normalize { target: normalize_target.get(), prevent_clipping: prevent_clipping.get(), prefer: normalize_prefer.get() },
                     crate::loudness::cache::shared(),
                     crate::loudness::analyzer::sender(),
                     said,
-                    || about.tags.as_ref().map(|tags| tags.replaygain()).unwrap_or_default(),
+                    || about.tags.as_ref().map(crate::loudness::told_by).unwrap_or_default(),
                     volume.clone(),
                 )
             }

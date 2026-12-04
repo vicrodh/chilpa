@@ -465,11 +465,13 @@ impl Player {
         self.controls.normalize.set(on);
     }
 
-    /// The loudness tracks are brought to, in LUFS, and whether a boost
-    /// stops short of clipping; from the next track on, as in QBZ.
-    pub fn set_normalization(&self, target: f32, prevent_clipping: bool) {
+    /// The loudness tracks are brought to, in LUFS, whether a boost stops
+    /// short of clipping, and which figure a track starts at; from the next
+    /// track on, as in QBZ.
+    pub fn set_normalization(&self, target: f32, prevent_clipping: bool, prefer: crate::loudness::Prefer) {
         self.controls.normalize_target.set(target);
         self.controls.prevent_clipping.set(prevent_clipping);
+        self.controls.normalize_prefer.set(prefer);
     }
 
     /// What the samples are multiplied by, heard as soon as what the device

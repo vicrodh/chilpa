@@ -504,6 +504,12 @@ msgstr "Album-Interpreten"
 msgid "Album contains"
 msgstr "Album enthält"
 
+msgid "Album gain for albums, track gain otherwise (default)"
+msgstr "Album-Gain bei Alben, sonst Titel-Gain (Standard)"
+
+msgid "Album gain from the music"
+msgstr "Album-Gain aus der Musik"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4827,6 +4833,9 @@ msgstr "Verlustfreie oder Hi-Res-Alben; quality akzeptiert auch lossy oder dsd"
 msgid "Lossy"
 msgstr "Verlustbehaftet"
 
+msgid "Loudness from"
+msgstr "Lautheitsquelle"
+
 msgid "Low pass"
 msgstr "Tiefpass"
 
@@ -4961,6 +4970,12 @@ msgstr "Vielleicht"
 
 msgid "Mazurka"
 msgstr "Mazurka"
+
+msgid "Measured by Chilpa"
+msgstr "Von Chilpa gemessen"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
+msgstr "Von Chilpa beim Abspielen jedes Titels gemessen oder das ReplayGain, das die Musik in ihren Tags oder auf deinem Server mitbringt. Ein Titel ohne ReplayGain wird gemessen."
 
 msgid "Media info"
 msgstr "Medieninfo"
@@ -9918,6 +9933,9 @@ msgstr "Titeldetails · {}"
 
 msgid "Track format"
 msgstr "Format des Titels"
+
+msgid "Track gain from the music"
+msgstr "Titel-Gain aus der Musik"
 
 msgid "Track info"
 msgstr "Titelinfo"

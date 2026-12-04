@@ -503,6 +503,12 @@ msgstr "アルバムアーティスト"
 msgid "Album contains"
 msgstr "アルバム名に含む"
 
+msgid "Album gain for albums, track gain otherwise (default)"
+msgstr "アルバムではアルバムゲイン、それ以外はトラックゲイン（既定）"
+
+msgid "Album gain from the music"
+msgstr "音楽のアルバムゲイン"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4820,6 +4826,9 @@ msgstr "ロスレスまたはハイレゾのアルバム。quality には lossy 
 msgid "Lossy"
 msgstr "ロッシー"
 
+msgid "Loudness from"
+msgstr "ラウドネスの取得元"
+
 msgid "Low pass"
 msgstr "ローパス"
 
@@ -4954,6 +4963,12 @@ msgstr "代わりに"
 
 msgid "Mazurka"
 msgstr "マズルカ"
+
+msgid "Measured by Chilpa"
+msgstr "Chilpaが測定"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
+msgstr "各トラックの再生中にChilpaが測定するか、音楽のタグやサーバーにあるReplayGainを使います。ReplayGainのないトラックは測定されます。"
 
 msgid "Media info"
 msgstr "メディア情報"
@@ -9903,6 +9918,9 @@ msgstr "トラックの詳細 · {}"
 
 msgid "Track format"
 msgstr "曲の形式"
+
+msgid "Track gain from the music"
+msgstr "音楽のトラックゲイン"
 
 msgid "Track info"
 msgstr "トラック情報"

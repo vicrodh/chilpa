@@ -276,7 +276,7 @@ impl Chilpa {
         self.mix = false;
         let (repeat, total) = (self.repeat, self.queue.len());
         let (gapless, normalize, exclusive) = (self.gapless(), self.normalize(), self.exclusive());
-        let (target, prevent_clipping) = (self.normalize_target(), self.prevent_clipping());
+        let (target, prevent_clipping, prefer) = (self.normalize_target(), self.prevent_clipping(), self.normalize_prefer());
         let dsd_mode = self.dsd_mode();
         self.prepare_channel_output(device);
         let stereo_downmix = self.stereo_downmix_enabled();
@@ -293,7 +293,7 @@ impl Chilpa {
         player.set_repeat(repeat);
         player.set_gapless(gapless);
         player.set_normalize(normalize);
-        player.set_normalization(target, prevent_clipping);
+        player.set_normalization(target, prevent_clipping, prefer);
         player.set_exclusive(exclusive);
         player.set_dsd_mode(dsd_mode);
         player.set_stereo_downmix(stereo_downmix);
@@ -875,10 +875,10 @@ impl Chilpa {
         if let Some(p) = &self.player {
             p.set_gapless(self.gapless());
             p.set_normalize(self.normalize());
-            p.set_normalization(self.normalize_target(), self.prevent_clipping());
             p.set_dsd_mode(dsd_mode);
             p.set_stereo_downmix(stereo_downmix);
         }
+        self.apply_normalization();
         self.apply_volume();
     }
 
@@ -924,6 +924,7 @@ impl Chilpa {
         self.casting.order = order.clone();
         if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order.clone(); }
         self.set_walk_order(order, self.queue.len());
+        self.apply_normalization();
     }
 
     pub fn repeat(&self) -> Repeat {

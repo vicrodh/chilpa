@@ -15,6 +15,8 @@ use std::sync::Arc;
 pub struct Normalize {
     pub target: f32,
     pub prevent_clipping: bool,
+    /// Whether the music's own figure comes before a measurement.
+    pub prefer: super::Prefer,
 }
 
 /// The track being leveled: its key in the cache, its own rate and
@@ -51,11 +53,11 @@ impl Leveler {
         settings: Normalize,
         cache: &LoudnessCache,
         analyzer: SyncSender<Message>,
-        said: Option<(f32, Option<f32>)>,
-        tags: impl FnOnce() -> (Option<f32>, Option<f32>),
+        said: Option<super::Told>,
+        tags: impl FnOnce() -> super::Told,
         volume: Option<Level>,
     ) -> Self {
-        let start = super::start_gain(cache, shape.key, said, tags, settings.target, settings.prevent_clipping);
+        let start = super::start_gain(cache, shape.key, settings.prefer, said, tags, settings.target, settings.prevent_clipping);
         chilpa_audio::diagnostics::trace(
             "loudness",
             "start_gain",
@@ -205,7 +207,7 @@ mod tests {
         Shape { key, rate: 1000, channels: 1, frames: Some(60_000) }
     }
 
-    const ON: Normalize = Normalize { target: -14.0, prevent_clipping: true };
+    const ON: Normalize = Normalize { target: -14.0, prevent_clipping: true, prefer: crate::loudness::Prefer::Measured };
 
     #[test]
     fn off_it_is_the_volume_and_nothing_else() {
@@ -226,7 +228,7 @@ mod tests {
         let cache = LoudnessCache::in_memory();
         let (sender, receiver) = sync_channel(64);
         // ReplayGain -10 dB: -8 LUFS, six over a -14 target.
-        let mut level = Leveler::normalizing(shape("a"), ON, &cache, sender, Some((-10.0, None)), || (None, None), None);
+        let mut level = Leveler::normalizing(shape("a"), ON, &cache, sender, Some(crate::loudness::Told::track(crate::loudness::Loudness::from_replaygain(-10.0, None))), crate::loudness::Told::default, None);
         assert!(level.touches());
         let mut ints = vec![16384];
         level.int(&mut ints, 16);
@@ -241,7 +243,7 @@ mod tests {
     fn an_unknown_gain_starts_at_unity_and_still_says_it_touches() {
         let cache = LoudnessCache::in_memory();
         let (sender, _receiver) = sync_channel(64);
-        let mut level = Leveler::normalizing(shape("b"), ON, &cache, sender, None, || (None, None), None);
+        let mut level = Leveler::normalizing(shape("b"), ON, &cache, sender, None, crate::loudness::Told::default, None);
         assert!(level.touches(), "the analyzer may move it");
         let mut floats = vec![0.25f32];
         level.float(&mut floats);
@@ -253,7 +255,7 @@ mod tests {
         let cache = LoudnessCache::in_memory();
         let (sender, receiver) = sync_channel(1);
         sender.try_send(Message::Reset).unwrap();
-        let mut level = Leveler::normalizing(shape("c"), ON, &cache, sender, None, || (None, None), None);
+        let mut level = Leveler::normalizing(shape("c"), ON, &cache, sender, None, crate::loudness::Told::default, None);
         level.float(&mut [0.1]);
         assert!(matches!(receiver.try_recv(), Ok(Message::Reset)));
         assert!(receiver.try_recv().is_err(), "the block went nowhere");

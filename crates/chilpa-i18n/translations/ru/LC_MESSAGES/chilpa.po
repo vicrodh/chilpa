@@ -505,6 +505,12 @@ msgstr "Исполнители альбома"
 msgid "Album contains"
 msgstr "Альбом содержит"
 
+msgid "Album gain for albums, track gain otherwise (default)"
+msgstr "Усиление альбома для альбомов, иначе трека (по умолчанию)"
+
+msgid "Album gain from the music"
+msgstr "Усиление альбома из музыки"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4834,6 +4840,9 @@ msgstr "Альбомы без потерь или в высоком разреш
 msgid "Lossy"
 msgstr "С потерями"
 
+msgid "Loudness from"
+msgstr "Источник громкости"
+
 msgid "Low pass"
 msgstr "Фильтр нижних частот"
 
@@ -4968,6 +4977,12 @@ msgstr "Возможно"
 
 msgid "Mazurka"
 msgstr "Мазурка"
+
+msgid "Measured by Chilpa"
+msgstr "Измерено Chilpa"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
+msgstr "Chilpa измеряет громкость во время воспроизведения каждого трека или берёт ReplayGain из тегов музыки или с вашего сервера. Трек без ReplayGain измеряется."
 
 msgid "Media info"
 msgstr "Медиаинформация"
@@ -9933,6 +9948,9 @@ msgstr "Сведения о треке · {}"
 
 msgid "Track format"
 msgstr "Формат трека"
+
+msgid "Track gain from the music"
+msgstr "Усиление трека из музыки"
 
 msgid "Track info"
 msgstr "Информация о треке"

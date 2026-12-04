@@ -511,6 +511,12 @@ msgstr "專輯演出者"
 msgid "Album contains"
 msgstr "專輯包含"
 
+msgid "Album gain for albums, track gain otherwise (default)"
+msgstr "專輯使用專輯增益，其他使用曲目增益（預設）"
+
+msgid "Album gain from the music"
+msgstr "音樂內的專輯增益"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -4828,6 +4834,9 @@ msgstr "無損或高解析紀錄；品質也可接受 lossy 或 dsd"
 msgid "Lossy"
 msgstr "破壞性壓縮（Lossy）"
 
+msgid "Loudness from"
+msgstr "響度來源"
+
 msgid "Low pass"
 msgstr "低通（Low Pass）"
 
@@ -4962,6 +4971,12 @@ msgstr "或許"
 
 msgid "Mazurka"
 msgstr "馬厝卡"
+
+msgid "Measured by Chilpa"
+msgstr "由 Chilpa 測量"
+
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
+msgstr "由 Chilpa 在每首曲目播放時測量，或使用音樂標籤或伺服器上的 ReplayGain。沒有 ReplayGain 的曲目會進行測量。"
 
 msgid "Media info"
 msgstr ""
@@ -9911,6 +9926,9 @@ msgstr "曲目詳細資訊 · {}"
 
 msgid "Track format"
 msgstr "曲目格式"
+
+msgid "Track gain from the music"
+msgstr "音樂內的曲目增益"
 
 msgid "Track info"
 msgstr ""

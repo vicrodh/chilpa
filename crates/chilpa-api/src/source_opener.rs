@@ -108,9 +108,9 @@ impl Openers {
             .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
             .ok_or_else(|| chilpa_i18n::t("the source gave no address to play"))?;
         Ok(Located {
-            normalization: answer["normalization"]["gain_db"].as_f64().map(|gain| chilpa_core::remote::Normalization {
-                gain_db: gain as f32, peak: answer["normalization"]["peak"].as_f64().map(|p| p as f32),
-            }).and_then(chilpa_core::remote::Normalization::valid),
+            normalization: answer["normalization"]["gain_db"].as_f64().map(|gain| chilpa_core::remote::Normalization::track(
+                chilpa_core::loudness::Loudness::from_replaygain(gain as f32, answer["normalization"]["peak"].as_f64().map(|p| p as f32)),
+            )).and_then(chilpa_core::remote::Normalization::valid),
             playback: answer.get("resolution_id").and_then(serde_json::Value::as_str).and_then(|id| natives.playback(plugin, id)),
             media: chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url: url.to_string(), headers: Vec::new() }),
             extension: answer.pointer("/format/codec").and_then(serde_json::Value::as_str).filter(|c| !c.is_empty() && *c != "unknown").map(str::to_string),
