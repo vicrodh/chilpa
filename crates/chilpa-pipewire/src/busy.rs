@@ -1,32 +1,44 @@
 //! Who is playing to an output that would not open alone.
 //!
-//! An output asked for exclusively is refused while another program plays to
-//! it. WirePlumber's word for that is "target not found", which reads as the
+//! An output asked for exclusively is refused while another program uses it.
+//! WirePlumber's word for that is "target not found", which reads as the
 //! output having gone away, and the PCM path only knew to say "another
 //! program". What somebody can act on is the program's name, and the graph
-//! has it: what WirePlumber checks before refusing is the links into the
-//! output, and each link starts at a node that carries its program's
+//! has it. Before refusing, WirePlumber checks whether any link reaches the
+//! output, into it from a player or out of its monitor to a meter or a
+//! recorder; the node at the other end of each link carries its program's
 //! `application.name`. `pw-dump` shows both from inside a Flatpak too.
 
+use chilpa_audio::SinkError;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::time::Duration;
 
-/// What to say when the output `id` would not open alone: who is playing to
-/// it, or `otherwise` when nobody is, because then the refusal had another
-/// cause.
+/// How long `pw-dump` may take. It answers in about 20 ms, and it is only
+/// asked after the server has just answered with a refusal, so it is up;
+/// whoever opened the output is waiting.
+const LOOKUP: Duration = Duration::from_millis(300);
+
+/// Why the output `id` would not open alone: busy, with who is using it, or
+/// `otherwise` when nobody is, because then the refusal had another cause.
+///
+/// `serial` is the `object.serial` the output was opened at before, or 0 the
+/// first time. A node of the same name at another serial is not the output
+/// that refused: a DAC unplugged and plugged back is a new node.
 ///
 /// Chilpa's own streams are named like anybody else's: one of them still
 /// linked to the output is the reason as much as any other program would be.
-pub(crate) fn refused(id: &str, otherwise: String) -> String {
-    super::run("pw-dump", &[])
-        .and_then(|json| named(id, &json))
-        .unwrap_or(otherwise)
+pub(crate) fn refused(id: &str, serial: u64, otherwise: String) -> SinkError {
+    match super::run_for("pw-dump", &[], LOOKUP).and_then(|json| named(id, serial, &json)) {
+        Some(named) => SinkError::Busy(named),
+        None => SinkError::Backend(otherwise),
+    }
 }
 
 /// The refusal with names in it, out of what `pw-dump` said. Nothing when
 /// nobody is linked to `id`.
-fn named(id: &str, json: &str) -> Option<String> {
-    let (shown, names) = holders(id, json)?;
+fn named(id: &str, serial: u64, json: &str) -> Option<String> {
+    let (shown, names) = holders(id, serial, json)?;
     if names.is_empty() {
         return None;
     }
@@ -39,11 +51,11 @@ fn named(id: &str, json: &str) -> Option<String> {
 }
 
 /// What a person reads for the sink called `id` ("Fosi Audio ZH3 Analog
-/// Stereo" rather than its node name), and the programs whose nodes are
-/// linked into it: each once, in the order the graph lists the links. A
-/// program with one link per channel, or one stream per tab, is still one
-/// program.
-fn holders(id: &str, json: &str) -> Option<(String, Vec<String>)> {
+/// Stereo" rather than its node name), and the programs at the other end of
+/// every link that reaches it: each once, in the order the graph lists the
+/// links. A program with one link per channel, or one stream per tab, is
+/// still one program.
+fn holders(id: &str, serial: u64, json: &str) -> Option<(String, Vec<String>)> {
     let Ok(Value::Array(objects)) = serde_json::from_str::<Value>(json) else { return None };
     let of = |kind: &str| {
         let kind = format!("PipeWire:Interface:{kind}");
@@ -54,18 +66,23 @@ fn holders(id: &str, json: &str) -> Option<(String, Vec<String>)> {
         of("Node").filter_map(|o| Some((o["id"].as_i64()?, props(o)))).collect();
     let clients: HashMap<i64, Value> =
         of("Client").filter_map(|o| Some((o["id"].as_i64()?, props(o)))).collect();
-    let (&target, sink) = nodes.iter().find(|(_, p)| p["node.name"].as_str() == Some(id))?;
-    let shown = ["node.description", "node.nick"]
-        .iter()
-        .find_map(|key| sink[*key].as_str().filter(|text| !text.is_empty()))
-        .unwrap_or(id)
-        .to_string();
+    let (&target, sink) = nodes.iter().find(|(_, p)| {
+        p["node.name"].as_str() == Some(id)
+            && p["media.class"].as_str().is_some_and(|class| class.ends_with("Sink"))
+            && (serial == 0 || number(&p["object.serial"]) == Some(serial))
+    })?;
+    let shown = described(sink).unwrap_or(id).to_string();
     let mut names: Vec<String> = Vec::new();
     for link in of("Link") {
-        if link["info"]["input-node-id"].as_i64() != Some(target) {
-            continue;
-        }
-        let Some(node) = link["info"]["output-node-id"].as_i64().and_then(|n| nodes.get(&n)) else { continue };
+        let from = link["info"]["output-node-id"].as_i64();
+        let to = link["info"]["input-node-id"].as_i64();
+        // Into the output from a player, or out of its monitor to a reader.
+        let other = match (from, to) {
+            (_, Some(to)) if to == target => from,
+            (Some(from), _) if from == target => to,
+            _ => continue,
+        };
+        let Some(node) = other.and_then(|n| nodes.get(&n)) else { continue };
         let client = node["client.id"].as_i64().and_then(|c| clients.get(&c));
         if let Some(name) = program(node, client) {
             if !names.contains(&name) {
@@ -73,91 +90,49 @@ fn holders(id: &str, json: &str) -> Option<(String, Vec<String>)> {
             }
         }
     }
-    Some((shown, names))
+    Some((clean(&shown), names))
+}
+
+/// A number `pw-dump` may give as a number or as text.
+fn number(value: &Value) -> Option<u64> {
+    value.as_u64().or_else(|| value.as_str()?.parse().ok())
+}
+
+/// The name a node gives itself for people, when it has one.
+fn described(node: &Value) -> Option<&str> {
+    ["node.description", "node.nick"]
+        .iter()
+        .find_map(|key| node[*key].as_str().filter(|text| !text.is_empty()))
 }
 
 /// What a program calls itself, from its node or else from its connection to
 /// the graph, and failing that the file it runs from.
+///
+/// A loopback or a filter the server runs itself carries the server's name,
+/// and "pipewire is using it; close it" asks for something nobody can do:
+/// such a node is named by its own description instead.
 fn program(node: &Value, client: Option<&Value>) -> Option<String> {
     let places = [Some(node), client];
-    ["application.name", "application.process.binary"]
+    let name = ["application.name", "application.process.binary"]
         .iter()
         .flat_map(|key| places.iter().flatten().map(move |p| p[*key].as_str()))
         .flatten()
-        .find(|name| !name.is_empty())
-        .map(str::to_string)
+        .find(|name| !name.is_empty())?;
+    let server = ["pipewire", "wireplumber"].iter().any(|s| name.eq_ignore_ascii_case(s));
+    let name = if server {
+        described(node).or(node["node.name"].as_str()).unwrap_or(name)
+    } else {
+        name
+    };
+    Some(clean(name))
+}
+
+/// A name other programs choose, made safe to show: the window shows
+/// messages as rich text when they look like markup, and a name is not
+/// markup.
+fn clean(name: &str) -> String {
+    name.replace(['<', '>'], "")
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    // Trimmed from `pw-dump` against PipeWire 1.6: the DAC, a browser with
-    // two streams of two channels each, a player that names itself only on
-    // its client, and a chat program on the laptop's speakers.
-    const DUMP: &str = r#"[
-  { "id": 60, "type": "PipeWire:Interface:Node", "info": { "props": {
-      "node.name": "alsa_output.usb-Fosi_Fosi_Audio_ZH3-00.analog-stereo",
-      "node.description": "Fosi Audio ZH3 Analog Stereo", "media.class": "Audio/Sink" } } },
-  { "id": 62, "type": "PipeWire:Interface:Node", "info": { "props": {
-      "node.name": "alsa_output.pci-0000_00_1f.3.analog-stereo",
-      "node.description": "Built-in Audio Analog Stereo", "media.class": "Audio/Sink" } } },
-  { "id": 70, "type": "PipeWire:Interface:Node", "info": { "props": {
-      "node.name": "dsd-fixture", "media.class": "Audio/Sink" } } },
-  { "id": 78, "type": "PipeWire:Interface:Client", "info": { "props": { "application.name": "Brave" } } },
-  { "id": 79, "type": "PipeWire:Interface:Node", "info": { "props": {
-      "application.name": "Brave", "client.id": 78, "media.class": "Stream/Output/Audio" } } },
-  { "id": 80, "type": "PipeWire:Interface:Node", "info": { "props": {
-      "application.name": "Brave", "client.id": 78, "media.class": "Stream/Output/Audio" } } },
-  { "id": 85, "type": "PipeWire:Interface:Client", "info": { "props": {
-      "application.name": "mpv Media Player", "application.process.binary": "mpv" } } },
-  { "id": 86, "type": "PipeWire:Interface:Node", "info": { "props": {
-      "client.id": 85, "media.class": "Stream/Output/Audio" } } },
-  { "id": 90, "type": "PipeWire:Interface:Node", "info": { "props": {
-      "application.name": "Slack", "media.class": "Stream/Output/Audio" } } },
-  { "id": 94, "type": "PipeWire:Interface:Link", "info": { "output-node-id": 79, "input-node-id": 60, "state": "active" } },
-  { "id": 95, "type": "PipeWire:Interface:Link", "info": { "output-node-id": 79, "input-node-id": 60, "state": "active" } },
-  { "id": 96, "type": "PipeWire:Interface:Link", "info": { "output-node-id": 80, "input-node-id": 60, "state": "paused" } },
-  { "id": 97, "type": "PipeWire:Interface:Link", "info": { "output-node-id": 86, "input-node-id": 60, "state": "active" } },
-  { "id": 98, "type": "PipeWire:Interface:Link", "info": { "output-node-id": 90, "input-node-id": 62, "state": "active" } }
-]"#;
-
-    const DAC: &str = "alsa_output.usb-Fosi_Fosi_Audio_ZH3-00.analog-stereo";
-
-    #[test]
-    fn a_refused_output_names_the_programs_playing_to_it() {
-        chilpa_i18n::set_language("en");
-        assert_eq!(
-            named(DAC, DUMP).as_deref(),
-            Some(
-                "Brave, mpv Media Player are using \"Fosi Audio ZH3 Analog Stereo\"; close them, \
-                 or turn bit-perfect and exclusive mode off to share it"
-            )
-        );
-    }
-
-    #[test]
-    fn one_program_reads_in_the_singular() {
-        chilpa_i18n::set_language("en");
-        assert_eq!(
-            named("alsa_output.pci-0000_00_1f.3.analog-stereo", DUMP).as_deref(),
-            Some(
-                "Slack is using \"Built-in Audio Analog Stereo\"; close it, or turn bit-perfect \
-                 and exclusive mode off to share it"
-            )
-        );
-    }
-
-    #[test]
-    fn nobody_linked_leaves_the_reason_to_the_caller() {
-        assert_eq!(named("dsd-fixture", DUMP), None, "an output with no links into it");
-        assert_eq!(named("gone", DUMP), None, "an output the graph does not list");
-        assert_eq!(named(DAC, "not json"), None, "a dump cut short");
-    }
-
-    #[test]
-    fn a_sink_without_a_description_is_shown_by_its_name() {
-        let held = DUMP.replace(r#""output-node-id": 90, "input-node-id": 62"#, r#""output-node-id": 90, "input-node-id": 70"#);
-        assert_eq!(holders("dsd-fixture", &held), Some(("dsd-fixture".to_string(), vec!["Slack".to_string()])));
-    }
-}
+mod tests;

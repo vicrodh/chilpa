@@ -18,6 +18,10 @@ use std::{
 const OPEN_LIMIT: Duration = Duration::from_millis(800);
 const DRAIN_LIMIT: Duration = Duration::from_secs(2);
 const RATE_BASE: u32 = 88_200;
+/// The server refusing to link a stream: WirePlumber's linking scripts send
+/// -ENOENT ("target not found") when the output is held by another stream
+/// or is gone.
+const REFUSED: i32 = -2;
 
 #[repr(C)]
 #[derive(Default, Debug)]
@@ -44,6 +48,7 @@ unsafe extern "C" {
         interleave: i32,
         error: *mut c_char,
         size: usize,
+        code: *mut i32,
     ) -> *mut Native;
     fn chilpa_pw_dsd_serial(sink: *mut Native) -> u64;
     fn chilpa_pw_dsd_cookie(sink: *mut Native) -> u32;
@@ -150,6 +155,7 @@ impl DsdSink {
             }
         };
         let mut error = [0; 256];
+        let mut code = 0;
         let pointer = unsafe {
             chilpa_pw_dsd_open(
                 self.name.as_ptr(),
@@ -159,22 +165,25 @@ impl DsdSink {
                 interleave,
                 error.as_mut_ptr(),
                 error.len(),
+                &mut code,
             )
         };
         let Some(native) = NonNull::new(pointer) else {
-            // An output somebody else is playing to refuses this stream, and
-            // WirePlumber says so as "target not found". Its words go to the
-            // trace; the window names who is playing.
             let said = format!("PipeWire: {}", message(&error));
             chilpa_audio::diagnostics::trace(
                 "pipewire-dsd",
-                "refused",
-                format_args!("reason={said}"),
+                "failed",
+                format_args!("code={code} reason={said}"),
             );
-            return Err(SinkError::Backend(super::busy::refused(
-                &self.name.to_string_lossy(),
-                said,
-            )));
+            // An output somebody else is playing to refuses this stream, and
+            // WirePlumber says so as "target not found": the window names who
+            // is playing instead. Only a refusal is looked into. A server that
+            // timed out or went away is not asked again, and nothing waits on
+            // it a second time.
+            if code != REFUSED {
+                return Err(SinkError::Backend(said));
+            }
+            return Err(super::busy::refused(&self.name.to_string_lossy(), self.serial, said));
         };
         self.serial = unsafe { chilpa_pw_dsd_serial(native.as_ptr()) };
         self.cookie = unsafe { chilpa_pw_dsd_cookie(native.as_ptr()) };

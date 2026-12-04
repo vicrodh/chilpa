@@ -95,6 +95,9 @@ fn a_held_output_names_its_holder() {
 /// Runs the test `worker` of this binary inside a graph of its own: a
 /// private PipeWire server, WirePlumber with no hardware, and a session bus.
 fn isolated(worker: &str) {
+    // One graph at a time: the tests measure how long things take.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let directory = tempfile::tempdir().unwrap();
     let config = directory.path().join("config");
     fs::create_dir_all(config.join("wireplumber/wireplumber.conf.d")).unwrap();
@@ -423,7 +426,8 @@ fn an_output_held_alone_names_its_holder() {
     let _holder = PipeWire.open(name, format, true).expect("the first stream takes the output");
     let refused = match PipeWire.open(name, format, true) {
         Ok(_) => panic!("an output held alone takes no second stream"),
-        Err(error) => error.to_string(),
+        Err(error @ SinkError::Busy(_)) => error.to_string(),
+        Err(error) => panic!("an output somebody holds is busy, not {error:?}\n{}", graph_held()),
     };
     assert!(
         refused.contains(&format!("Chilpa is using \"{name}\"")),

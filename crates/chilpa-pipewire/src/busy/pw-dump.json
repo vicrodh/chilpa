@@ -1,0 +1,14 @@
+[
+  {"id": 33, "type": "PipeWire:Interface:Client", "info": {"props": {"application.name": "pipewire", "application.process.binary": "pipewire", "object.serial": 33}}},
+  {"id": 37, "type": "PipeWire:Interface:Client", "info": {"props": {"application.name": "WirePlumber", "application.process.binary": "wireplumber", "object.serial": 37}}},
+  {"id": 60, "type": "PipeWire:Interface:Node", "info": {"props": {"node.name": "alsa_output.usb-Fosi_Fosi_Audio_ZH3-00.analog-stereo", "node.description": "Fosi Audio ZH3 Analog Stereo", "node.nick": "Fosi Audio ZH3", "media.class": "Audio/Sink", "object.serial": 60, "client.id": 37, "device.api": "alsa"}}},
+  {"id": 49, "type": "PipeWire:Interface:Node", "info": {"props": {"node.name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "node.description": "Built-in Audio Analog Stereo", "node.nick": "ALC3254 Analog", "media.class": "Audio/Sink", "object.serial": 62, "client.id": 37, "device.api": "alsa"}}},
+  {"id": 124, "type": "PipeWire:Interface:Client", "info": {"props": {"application.name": "ProbeMeter", "application.process.binary": "pacat", "object.serial": 16874}}},
+  {"id": 99, "type": "PipeWire:Interface:Client", "info": {"props": {"application.name": "ProbeSilence", "application.process.binary": "pacat", "object.serial": 16875}}},
+  {"id": 93, "type": "PipeWire:Interface:Node", "info": {"props": {"node.name": "ProbeMeter", "media.class": "Stream/Input/Audio", "object.serial": 16876, "client.id": 124, "application.name": "ProbeMeter", "application.process.binary": "pacat"}}},
+  {"id": 92, "type": "PipeWire:Interface:Node", "info": {"props": {"node.name": "ProbeSilence", "media.class": "Stream/Output/Audio", "object.serial": 16877, "client.id": 99, "application.name": "ProbeSilence", "application.process.binary": "pacat"}}},
+  {"id": 94, "type": "PipeWire:Interface:Link", "info": {"output-node-id": 49, "output-port-id": 67, "input-node-id": 93, "input-port-id": 128, "state": "active"}},
+  {"id": 108, "type": "PipeWire:Interface:Link", "info": {"output-node-id": 49, "output-port-id": 68, "input-node-id": 93, "input-port-id": 85, "state": "active"}},
+  {"id": 79, "type": "PipeWire:Interface:Link", "info": {"output-node-id": 92, "output-port-id": 104, "input-node-id": 49, "input-port-id": 65, "state": "active"}},
+  {"id": 103, "type": "PipeWire:Interface:Link", "info": {"output-node-id": 92, "output-port-id": 61, "input-node-id": 49, "input-port-id": 66, "state": "active"}}
+]
