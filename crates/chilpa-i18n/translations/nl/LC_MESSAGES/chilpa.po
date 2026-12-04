@@ -504,8 +504,8 @@ msgstr "Albumartiesten"
 msgid "Album contains"
 msgstr "Album bevat"
 
-msgid "Album gain for albums, track gain otherwise (default)"
-msgstr "Album-gain bij albums, anders track-gain (standaard)"
+msgid "Auto (default)"
+msgstr "Automatisch (standaard)"
 
 msgid "Album gain from the file's tags"
 msgstr "Album-gain uit de tags van het bestand"
@@ -4986,8 +4986,8 @@ msgstr "Mazurka"
 msgid "Measured by Chilpa"
 msgstr "Gemeten door Chilpa"
 
-msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
-msgstr "Gemeten door Chilpa terwijl elk nummer speelt, of de ReplayGain die de muziek in haar tags of op je server meebrengt. Een nummer zonder ReplayGain wordt gemeten."
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr "Gemeten door Chilpa terwijl elk nummer speelt, of de ReplayGain die de muziek in haar tags of op je server meebrengt; een nummer zonder ReplayGain wordt gemeten. Automatisch neemt de album-gain als een album op volgorde speelt, en anders die van het nummer."
 
 msgid "Measured by Chilpa during this play"
 msgstr "Gemeten door Chilpa tijdens deze weergave"

@@ -18,7 +18,7 @@ pub const SOURCE_CHOICES: [(&str, &str); 4] = [
     ("measured", chilpa_i18n::mark("Measured by Chilpa")),
     ("track", chilpa_i18n::mark("Track gain from the music")),
     ("album", chilpa_i18n::mark("Album gain from the music")),
-    ("auto", chilpa_i18n::mark("Album gain for albums, track gain otherwise (default)")),
+    ("auto", chilpa_i18n::mark("Auto (default)")),
 ];
 const DEFAULT_SOURCE: &str = "auto";
 

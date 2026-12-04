@@ -504,8 +504,8 @@ msgstr "Album-Interpreten"
 msgid "Album contains"
 msgstr "Album enthält"
 
-msgid "Album gain for albums, track gain otherwise (default)"
-msgstr "Album-Gain bei Alben, sonst Titel-Gain (Standard)"
+msgid "Auto (default)"
+msgstr "Automatisch (Standard)"
 
 msgid "Album gain from the file's tags"
 msgstr "Album-Gain aus den Tags der Datei"
@@ -4986,8 +4986,8 @@ msgstr "Mazurka"
 msgid "Measured by Chilpa"
 msgstr "Von Chilpa gemessen"
 
-msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
-msgstr "Von Chilpa beim Abspielen jedes Titels gemessen oder das ReplayGain, das die Musik in ihren Tags oder auf deinem Server mitbringt. Ein Titel ohne ReplayGain wird gemessen."
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr "Von Chilpa beim Abspielen jedes Titels gemessen oder das ReplayGain, das die Musik in ihren Tags oder auf deinem Server mitbringt; ein Titel ohne ReplayGain wird gemessen. Automatisch nimmt den Album-Gain, wenn ein Album in seiner Reihenfolge läuft, sonst den des Titels."
 
 msgid "Measured by Chilpa during this play"
 msgstr "Von Chilpa bei dieser Wiedergabe gemessen"

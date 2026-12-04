@@ -505,8 +505,8 @@ msgstr "Исполнители альбома"
 msgid "Album contains"
 msgstr "Альбом содержит"
 
-msgid "Album gain for albums, track gain otherwise (default)"
-msgstr "Усиление альбома для альбомов, иначе трека (по умолчанию)"
+msgid "Auto (default)"
+msgstr "Авто (по умолчанию)"
 
 msgid "Album gain from the file's tags"
 msgstr "Усиление альбома из тегов файла"
@@ -4993,8 +4993,8 @@ msgstr "Мазурка"
 msgid "Measured by Chilpa"
 msgstr "Измерено Chilpa"
 
-msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
-msgstr "Chilpa измеряет громкость во время воспроизведения каждого трека или берёт ReplayGain из тегов музыки или с вашего сервера. Трек без ReplayGain измеряется."
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr "Chilpa измеряет громкость во время воспроизведения каждого трека или берёт ReplayGain из тегов музыки или с вашего сервера; трек без ReplayGain измеряется. «Авто» берёт усиление альбома, когда альбом играет по порядку, а в остальных случаях — усиление трека."
 
 msgid "Measured by Chilpa during this play"
 msgstr "Измерено Chilpa во время этого воспроизведения"

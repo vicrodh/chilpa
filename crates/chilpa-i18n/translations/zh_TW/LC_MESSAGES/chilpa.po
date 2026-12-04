@@ -511,8 +511,8 @@ msgstr "專輯演出者"
 msgid "Album contains"
 msgstr "專輯包含"
 
-msgid "Album gain for albums, track gain otherwise (default)"
-msgstr "專輯使用專輯增益，其他使用曲目增益（預設）"
+msgid "Auto (default)"
+msgstr "自動（預設）"
 
 msgid "Album gain from the file's tags"
 msgstr "檔案標籤中的專輯增益"
@@ -4987,8 +4987,8 @@ msgstr "馬厝卡"
 msgid "Measured by Chilpa"
 msgstr "由 Chilpa 測量"
 
-msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
-msgstr "由 Chilpa 在每首曲目播放時測量，或使用音樂標籤或伺服器上的 ReplayGain。沒有 ReplayGain 的曲目會進行測量。"
+msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server; a track without it is measured. Auto takes the album's gain for an album played in order, and the track's otherwise."
+msgstr "由 Chilpa 在每首曲目播放時測量，或使用音樂標籤或伺服器上的 ReplayGain；沒有 ReplayGain 的曲目會進行測量。「自動」在依序播放專輯時使用專輯增益，其他情況使用曲目增益。"
 
 msgid "Measured by Chilpa during this play"
 msgstr "由 Chilpa 在本次播放時測量"
