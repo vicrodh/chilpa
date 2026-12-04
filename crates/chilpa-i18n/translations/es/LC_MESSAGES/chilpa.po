@@ -507,8 +507,17 @@ msgstr "El disco contiene"
 msgid "Album gain for albums, track gain otherwise (default)"
 msgstr "Ganancia de álbum en álbumes, de pista en lo demás (predeterminado)"
 
+msgid "Album gain from the file's tags"
+msgstr "Ganancia de álbum de los tags del archivo"
+
 msgid "Album gain from the music"
 msgstr "Ganancia de álbum que trae la música"
+
+msgid "Album gain from the streaming service"
+msgstr "Ganancia de álbum del servicio de streaming"
+
+msgid "Album gain from {}"
+msgstr "Ganancia de álbum de {}"
 
 msgid "Album grouping"
 msgstr "Agrupación de álbumes"
@@ -4980,6 +4989,12 @@ msgstr "Medido por Chilpa"
 msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
 msgstr "Chilpa lo mide mientras suena cada pista, o usa el ReplayGain que trae la música en sus tags o en tu servidor. Una pista que no lo trae se mide."
 
+msgid "Measured by Chilpa during this play"
+msgstr "Medido por Chilpa en esta reproducción"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "Medido por Chilpa en parte de la pista"
+
 msgid "Media info"
 msgstr "Información del medio"
 
@@ -5685,6 +5700,9 @@ msgstr "Ninguno"
 msgid "Normalization"
 msgstr "Normalización"
 
+msgid "Normalization: {}"
+msgstr "Normalización: {}"
+
 msgid "Not a list"
 msgstr "No es una lista"
 
@@ -5741,6 +5759,9 @@ msgstr "Sin inspeccionar"
 
 msgid "Not installed"
 msgstr "Sin instalar"
+
+msgid "Not known yet: measuring"
+msgstr "Aún no se sabe: midiendo"
 
 msgid "Not now"
 msgstr "Ahora no"
@@ -9937,8 +9958,20 @@ msgstr "Detalles de la pista · {}"
 msgid "Track format"
 msgstr "Formato de la pista"
 
+msgid "Track gain from the file's tags"
+msgstr "Ganancia de pista de los tags del archivo"
+
 msgid "Track gain from the music"
 msgstr "Ganancia de pista que trae la música"
+
+msgid "Track gain from the streaming service"
+msgstr "Ganancia de pista del servicio de streaming"
+
+msgid "Track gain from {}"
+msgstr "Ganancia de pista de {}"
+
+msgid "Track gain kept from an earlier play"
+msgstr "Ganancia de pista guardada de una reproducción anterior"
 
 msgid "Track info"
 msgstr "Información de la pista"
@@ -11101,6 +11134,9 @@ msgstr "audífonos"
 
 msgid "headset"
 msgstr "diadema"
+
+msgid "held back from clipping"
+msgstr "contenida para no saturar"
 
 msgid "how the account connects does not work: {}"
 msgstr "cómo conecta la cuenta no sirve: {}"

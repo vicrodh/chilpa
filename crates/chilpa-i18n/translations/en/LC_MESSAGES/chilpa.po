@@ -507,7 +507,16 @@ msgstr ""
 msgid "Album gain for albums, track gain otherwise (default)"
 msgstr ""
 
+msgid "Album gain from the file's tags"
+msgstr ""
+
 msgid "Album gain from the music"
+msgstr ""
+
+msgid "Album gain from the streaming service"
+msgstr ""
+
+msgid "Album gain from {}"
 msgstr ""
 
 msgid "Album grouping"
@@ -4980,6 +4989,12 @@ msgstr ""
 msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
 msgstr ""
 
+msgid "Measured by Chilpa during this play"
+msgstr ""
+
+msgid "Measured by Chilpa over part of the track"
+msgstr ""
+
 msgid "Media info"
 msgstr "Media info"
 
@@ -5685,6 +5700,9 @@ msgstr ""
 msgid "Normalization"
 msgstr "Normalization"
 
+msgid "Normalization: {}"
+msgstr ""
+
 msgid "Not a list"
 msgstr ""
 
@@ -5740,6 +5758,9 @@ msgid "Not inspected"
 msgstr "Not inspected"
 
 msgid "Not installed"
+msgstr ""
+
+msgid "Not known yet: measuring"
 msgstr ""
 
 msgid "Not now"
@@ -9937,7 +9958,19 @@ msgstr ""
 msgid "Track format"
 msgstr "Track format"
 
+msgid "Track gain from the file's tags"
+msgstr ""
+
 msgid "Track gain from the music"
+msgstr ""
+
+msgid "Track gain from the streaming service"
+msgstr ""
+
+msgid "Track gain from {}"
+msgstr ""
+
+msgid "Track gain kept from an earlier play"
 msgstr ""
 
 msgid "Track info"
@@ -11100,6 +11133,9 @@ msgid "headphones"
 msgstr ""
 
 msgid "headset"
+msgstr ""
+
+msgid "held back from clipping"
 msgstr ""
 
 msgid "how the account connects does not work: {}"

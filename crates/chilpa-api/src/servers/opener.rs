@@ -37,6 +37,11 @@ impl Opener {
         self.with_library(|lib| lib.server(lib.find_source(&entry.source.provider, &entry.source.instance).ok()??).ok()?)
     }
 
+    /// The name a server's track is shown with: the server's own label.
+    pub(crate) fn label(&self, entry: &RemoteEntry) -> Option<String> {
+        self.stored(entry).map(|stored| stored.label)
+    }
+
     /// The name of the server a track comes from, when it is enabled and can
     /// be asked for its lyrics.
     pub(crate) fn lyrics_home(&self, entry: &RemoteEntry) -> Option<String> {

@@ -366,6 +366,8 @@ pub struct Controls {
     pub normalize: Switch,
     /// I publish gain actually applied to the most recent consumed PCM block.
     pub gain_active: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Where the leveled track's gain came from, for the window.
+    pub gain_now: std::sync::Arc<crate::loudness::GainNow>,
     /// The loudness they are brought to, in LUFS, and whether a boost stops
     /// short of clipping. Read as each track starts.
     pub normalize_target: Level,
@@ -475,6 +477,7 @@ impl Default for Controls {
             gapless: Switch::new(true),
             normalize: Switch::new(false),
             gain_active: Default::default(),
+            gain_now: Default::default(),
             normalize_target: Level::new(crate::loudness::DEFAULT_TARGET),
             prevent_clipping: Switch::new(true),
             normalize_prefer: Preference::default(),
@@ -1142,6 +1145,7 @@ where
         }
         controls.dsp.begin_stream();
         controls.gain_active.store(false, std::sync::atomic::Ordering::Release);
+        controls.gain_now.set(level.origin());
         // What changes this track's samples on the way out marks it as it
         // happens; a track nobody announced has nobody to tell.
         let touched = if on_track(attempt, index, path, &delivery, &about) {

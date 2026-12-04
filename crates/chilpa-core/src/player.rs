@@ -176,6 +176,8 @@ pub struct Player {
 
 impl Player {
     pub fn gain_active(&self) -> bool { self.controls.gain_active.load(Ordering::Acquire) }
+    /// The normalization of the track playing: where its gain came from.
+    pub fn gain_now(&self) -> Option<crate::loudness::Applied> { self.controls.gain_now.read() }
     pub fn dsp(&self) -> chilpa_audio::dsp::Control { self.controls.dsp.clone() }
     /// Starts the player thread.
     pub fn spawn(probe: ProbeDevice, open: OpenSink) -> Self {
@@ -221,6 +223,7 @@ impl Player {
                                 ),
                             );
                             launch.controls.gain_active.store(false, Ordering::Release);
+                            launch.controls.gain_now.set(None);
                             // Whatever seek or Next was asked before the play
                             // was taken is not for it: serving it would drop
                             // somebody into the middle of a track they just

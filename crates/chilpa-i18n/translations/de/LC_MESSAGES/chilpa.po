@@ -507,8 +507,17 @@ msgstr "Album enthält"
 msgid "Album gain for albums, track gain otherwise (default)"
 msgstr "Album-Gain bei Alben, sonst Titel-Gain (Standard)"
 
+msgid "Album gain from the file's tags"
+msgstr "Album-Gain aus den Tags der Datei"
+
 msgid "Album gain from the music"
 msgstr "Album-Gain aus der Musik"
+
+msgid "Album gain from the streaming service"
+msgstr "Album-Gain vom Streamingdienst"
+
+msgid "Album gain from {}"
+msgstr "Album-Gain von {}"
 
 msgid "Album grouping"
 msgstr ""
@@ -4980,6 +4989,12 @@ msgstr "Von Chilpa gemessen"
 msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
 msgstr "Von Chilpa beim Abspielen jedes Titels gemessen oder das ReplayGain, das die Musik in ihren Tags oder auf deinem Server mitbringt. Ein Titel ohne ReplayGain wird gemessen."
 
+msgid "Measured by Chilpa during this play"
+msgstr "Von Chilpa bei dieser Wiedergabe gemessen"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "Von Chilpa über einen Teil des Titels gemessen"
+
 msgid "Media info"
 msgstr "Medieninfo"
 
@@ -5685,6 +5700,9 @@ msgstr "Keine"
 msgid "Normalization"
 msgstr "Normalisierung"
 
+msgid "Normalization: {}"
+msgstr "Normalisierung: {}"
+
 msgid "Not a list"
 msgstr "Keine Liste"
 
@@ -5741,6 +5759,9 @@ msgstr "Nicht geprüft"
 
 msgid "Not installed"
 msgstr ""
+
+msgid "Not known yet: measuring"
+msgstr "Noch unbekannt: wird gemessen"
 
 msgid "Not now"
 msgstr "Jetzt nicht"
@@ -9937,8 +9958,20 @@ msgstr "Titeldetails · {}"
 msgid "Track format"
 msgstr "Format des Titels"
 
+msgid "Track gain from the file's tags"
+msgstr "Titel-Gain aus den Tags der Datei"
+
 msgid "Track gain from the music"
 msgstr "Titel-Gain aus der Musik"
+
+msgid "Track gain from the streaming service"
+msgstr "Titel-Gain vom Streamingdienst"
+
+msgid "Track gain from {}"
+msgstr "Titel-Gain von {}"
+
+msgid "Track gain kept from an earlier play"
+msgstr "Titel-Gain aus einer früheren Wiedergabe gespeichert"
 
 msgid "Track info"
 msgstr "Titelinfo"
@@ -11101,6 +11134,9 @@ msgstr "Kopfhörer"
 
 msgid "headset"
 msgstr "Headset"
+
+msgid "held back from clipping"
+msgstr "begrenzt, damit nichts übersteuert"
 
 msgid "how the account connects does not work: {}"
 msgstr "die Art, wie sich das Konto verbindet, funktioniert nicht: {}"

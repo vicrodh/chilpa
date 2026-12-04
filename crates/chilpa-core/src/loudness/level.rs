@@ -38,12 +38,14 @@ pub struct Leveler {
     reset: bool,
     /// The start gain, and whether it was known.
     start: super::StartGain,
+    /// Where it came from, and the gain the ramp follows, for the window.
+    origin: Option<(super::Origin, Arc<AtomicU32>)>,
 }
 
 impl Leveler {
     /// The volume alone: normalization is off.
     pub fn volume_only(volume: Option<Level>) -> Self {
-        Self { ramp: None, volume, analyzer: None, pending: None, reset: false, start: super::StartGain { gain: 1.0, known: true } }
+        Self { ramp: None, volume, analyzer: None, pending: None, reset: false, start: super::StartGain { gain: 1.0, known: true }, origin: None }
     }
 
     /// Normalization on for one track: its gain worked out before its first
@@ -57,11 +59,11 @@ impl Leveler {
         tags: impl FnOnce() -> super::Told,
         volume: Option<Level>,
     ) -> Self {
-        let start = super::start_gain(cache, shape.key, settings.prefer, said, tags, settings.target, settings.prevent_clipping);
+        let (start, origin) = super::start_gain_from(cache, shape.key, settings.prefer, said, tags, settings.target, settings.prevent_clipping);
         chilpa_audio::diagnostics::trace(
             "loudness",
             "start_gain",
-            format_args!("key={} gain={:.4} known={}", shape.key, start.gain, start.known),
+            format_args!("key={} gain={:.4} known={} from={:?} said={} limited={}", shape.key, start.gain, start.known, origin.from, origin.said, origin.limited),
         );
         let shared = Arc::new(AtomicU32::new(start.gain.to_bits()));
         let rate = shape.rate.max(1);
@@ -76,19 +78,26 @@ impl Leveler {
             known: start.known,
         };
         Self {
-            ramp: Some(GainRamp::new(shared, start.gain, rate, shape.channels.max(1))),
+            ramp: Some(GainRamp::new(Arc::clone(&shared), start.gain, rate, shape.channels.max(1))),
             volume,
             analyzer: Some(analyzer),
             pending: Some(track),
             reset: false,
             start,
+            origin: Some((origin, shared)),
         }
+    }
+
+    /// Where this track's gain came from and the gain it is at, for the
+    /// window; nothing when it is not leveled.
+    pub fn origin(&self) -> Option<(super::Origin, Arc<AtomicU32>)> {
+        self.origin.clone()
     }
 
     /// I leave the analyzer with the decoder and move gains to consumption.
     pub fn take_output(&mut self) -> Self {
         Self { ramp: self.ramp.take(), volume: self.volume.take(), analyzer: None,
-            pending: None, reset: false, start: super::StartGain { gain: self.start.gain, known: self.start.known } }
+            pending: None, reset: false, start: super::StartGain { gain: self.start.gain, known: self.start.known }, origin: None }
     }
 
     pub fn packed(&mut self, bytes: &mut [u8], format: chilpa_audio::format::StreamFormat, duplicate_mono: bool) -> bool {
@@ -255,6 +264,18 @@ mod tests {
         };
         assert_eq!(first(Prefer::Measured), (4096.0 * super::super::db_to_linear(6.0)).round() as i32, "the measurement, six up");
         assert_eq!(first(Prefer::Track), (4096.0 * super::super::db_to_linear(-4.0)).round() as i32, "the music's own -10, four down");
+    }
+
+    #[test]
+    fn the_leveler_tells_where_its_gain_came_from_and_the_volume_alone_tells_nothing() {
+        use crate::loudness::{GainFrom, Loudness, Told};
+        let cache = LoudnessCache::in_memory();
+        let (sender, _receiver) = sync_channel(64);
+        let level = Leveler::normalizing(shape("c"), ON, &cache, sender, Some(Told::track(Loudness::from_replaygain(-10.0, Some(0.5)))), Told::default, None);
+        let (origin, live) = level.origin().expect("a leveled track says where its gain came from");
+        assert_eq!((origin.from, origin.said), (GainFrom::Track, true));
+        assert!((f32::from_bits(live.load(std::sync::atomic::Ordering::Relaxed)) - super::super::db_to_linear(-6.0)).abs() < 0.001);
+        assert!(Leveler::volume_only(Some(Level::new(0.5))).origin().is_none());
     }
 
     #[test]

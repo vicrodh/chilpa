@@ -507,8 +507,17 @@ msgstr "O álbum contém"
 msgid "Album gain for albums, track gain otherwise (default)"
 msgstr "Ganho de álbum em álbuns, de faixa no resto (padrão)"
 
+msgid "Album gain from the file's tags"
+msgstr "Ganho de álbum das tags do arquivo"
+
 msgid "Album gain from the music"
 msgstr "Ganho de álbum da música"
+
+msgid "Album gain from the streaming service"
+msgstr "Ganho de álbum do serviço de streaming"
+
+msgid "Album gain from {}"
+msgstr "Ganho de álbum de {}"
 
 msgid "Album grouping"
 msgstr ""
@@ -4980,6 +4989,12 @@ msgstr "Medida pelo Chilpa"
 msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
 msgstr "Medida pelo Chilpa enquanto cada faixa toca, ou o ReplayGain que a música traz nas tags ou no seu servidor. Uma faixa sem ele é medida."
 
+msgid "Measured by Chilpa during this play"
+msgstr "Medido pelo Chilpa nesta reprodução"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "Medido pelo Chilpa em parte da faixa"
+
 msgid "Media info"
 msgstr "Informações da mídia"
 
@@ -5685,6 +5700,9 @@ msgstr "Nenhum"
 msgid "Normalization"
 msgstr "Normalização"
 
+msgid "Normalization: {}"
+msgstr "Normalização: {}"
+
 msgid "Not a list"
 msgstr "Não é uma lista"
 
@@ -5741,6 +5759,9 @@ msgstr "Não inspecionado"
 
 msgid "Not installed"
 msgstr ""
+
+msgid "Not known yet: measuring"
+msgstr "Ainda desconhecido: medindo"
 
 msgid "Not now"
 msgstr "Agora não"
@@ -9937,8 +9958,20 @@ msgstr "Detalhes da faixa · {}"
 msgid "Track format"
 msgstr "Formato da faixa"
 
+msgid "Track gain from the file's tags"
+msgstr "Ganho de faixa das tags do arquivo"
+
 msgid "Track gain from the music"
 msgstr "Ganho de faixa da música"
+
+msgid "Track gain from the streaming service"
+msgstr "Ganho de faixa do serviço de streaming"
+
+msgid "Track gain from {}"
+msgstr "Ganho de faixa de {}"
+
+msgid "Track gain kept from an earlier play"
+msgstr "Ganho de faixa guardado de uma reprodução anterior"
 
 msgid "Track info"
 msgstr "Informações da faixa"
@@ -11101,6 +11134,9 @@ msgstr "fones de ouvido"
 
 msgid "headset"
 msgstr "headset"
+
+msgid "held back from clipping"
+msgstr "contido para não saturar"
 
 msgid "how the account connects does not work: {}"
 msgstr "a forma de conexão da conta não funciona: {}"

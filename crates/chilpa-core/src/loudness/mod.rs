@@ -88,13 +88,93 @@ impl Told {
         (told.track.is_some() || told.album.is_some()).then_some(told)
     }
 
-    /// The figure `prefer` asks for, or the other one when it is missing.
-    fn chosen(self, prefer: Prefer) -> Option<Loudness> {
+    /// The figure `prefer` asks for, or the other one when it is missing,
+    /// and which one it is.
+    fn chosen(self, prefer: Prefer) -> Option<(Loudness, GainFrom)> {
+        let album = self.album.map(|album| (album, GainFrom::Album));
+        let track = self.track.map(|track| (track, GainFrom::Track));
         match prefer {
-            Prefer::Album => self.album.or(self.track),
-            Prefer::Track | Prefer::Measured => self.track.or(self.album),
+            Prefer::Album => album.or(track),
+            Prefer::Track | Prefer::Measured => track.or(album),
         }
     }
+}
+
+/// Where the gain a track plays at comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GainFrom {
+    /// The album's figure, as the music says it.
+    Album,
+    /// The track's own figure, as the music says it.
+    Track,
+    /// A track figure the music said on an earlier play, kept in the cache.
+    Kept,
+    /// Measured here over the whole track.
+    Measured,
+    /// Measured here over part of the track.
+    Partial,
+    /// Nothing was known as it started: the analyzer sets it after its
+    /// first window.
+    Measuring,
+    /// Measured here during this play, after it started at unity.
+    Live,
+}
+
+/// Where a start gain came from, and whether a peak held its boost down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Origin {
+    pub from: GainFrom,
+    /// Said by the track's source (a server, an offline copy of it), not
+    /// read from the file's tags.
+    pub said: bool,
+    /// A known peak, or no peak known at all, kept it from the boost the
+    /// figure asked for.
+    pub limited: bool,
+}
+
+/// The normalization of the track playing, as the window reads it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Applied {
+    pub origin: Origin,
+    /// The gain now, in dB: the analyzer may move it once after the start.
+    pub db: f32,
+}
+
+/// What the player tells the window about the gain of the track it is
+/// playing. Set as each track's gain stage is built, never per block.
+#[derive(Default)]
+pub struct GainNow(std::sync::Mutex<Option<(Origin, std::sync::Arc<std::sync::atomic::AtomicU32>, u32)>>);
+
+impl GainNow {
+    /// The track now playing is leveled from `origin`, at the gain `live`
+    /// holds; or, with nothing, it is not leveled at all.
+    pub fn set(&self, now: Option<(Origin, std::sync::Arc<std::sync::atomic::AtomicU32>)>) {
+        let now = now.map(|(origin, live)| {
+            let start = live.load(std::sync::atomic::Ordering::Relaxed);
+            (origin, live, start)
+        });
+        if let Ok(mut held) = self.0.lock() {
+            *held = now;
+        }
+    }
+
+    /// The normalization of the track playing, if it is leveled. A start
+    /// that knew nothing becomes [`GainFrom::Live`] once the analyzer moves
+    /// its gain.
+    pub fn read(&self) -> Option<Applied> {
+        let held = self.0.lock().ok()?;
+        let (origin, live, start) = held.as_ref()?;
+        let bits = live.load(std::sync::atomic::Ordering::Relaxed);
+        let mut origin = *origin;
+        if origin.from == GainFrom::Measuring && bits != *start {
+            origin.from = GainFrom::Live;
+        }
+        Some(Applied { origin, db: linear_to_db(f32::from_bits(bits)) })
+    }
+}
+
+fn linear_to_db(gain: f32) -> f32 {
+    if gain > 0.0 { 20.0 * gain.log10() } else { f32::NEG_INFINITY }
 }
 
 /// What a file's tags say about its loudness and its album's.
@@ -165,28 +245,52 @@ pub fn start_gain(
     target: f32,
     prevent_clipping: bool,
 ) -> StartGain {
+    start_gain_from(cache, key, prefer, said, tags, target, prevent_clipping).0
+}
+
+/// [`start_gain`], and where it came from.
+pub fn start_gain_from(
+    cache: &cache::LoudnessCache,
+    key: &str,
+    prefer: Prefer,
+    said: Option<Told>,
+    tags: impl FnOnce() -> Told,
+    target: f32,
+    prevent_clipping: bool,
+) -> (StartGain, Origin) {
+    let said = said.and_then(Told::valid);
+    let by_source = said.is_some();
     let mut tags = Some(tags);
-    let mut told = || said.and_then(Told::valid).or_else(|| tags.take().and_then(|tags| tags().valid()));
-    let guarded = |lufs: f32, peak: Option<f32>| StartGain { gain: gain_for(lufs, peak, target, prevent_clipping), known: true };
+    let mut told = || said.or_else(|| tags.take().and_then(|tags| tags().valid()));
+    let guarded = |lufs: f32, peak: Option<f32>, from: GainFrom, said: bool| {
+        let gain = gain_for(lufs, peak, target, prevent_clipping);
+        let asked = db_to_linear((target - lufs).min(MAX_BOOST_DB));
+        (StartGain { gain, known: true }, Origin { from, said, limited: gain < asked * 0.999 })
+    };
     let measured = cache.lookup(key);
     if prefer != Prefer::Measured {
         if let Some(told) = told() {
-            if let Some(chosen) = told.chosen(prefer) {
+            if let Some((chosen, from)) = told.chosen(prefer) {
                 let peaks = [chosen.peak, told.track.and_then(|t| t.peak), told.album.and_then(|a| a.peak), measured.as_ref().and_then(|row| row.peak)];
-                return guarded(chosen.lufs, peaks.into_iter().flatten().reduce(f32::max));
+                return guarded(chosen.lufs, peaks.into_iter().flatten().reduce(f32::max), from, by_source);
             }
         }
     }
     if let Some(row) = measured {
-        return guarded(row.lufs, row.peak);
+        let from = match row.rank {
+            cache::Rank::Measured => GainFrom::Measured,
+            cache::Rank::Partial => GainFrom::Partial,
+            cache::Rank::ReplayGain => GainFrom::Kept,
+        };
+        return guarded(row.lufs, row.peak, from, false);
     }
     if prefer == Prefer::Measured {
         if let Some(track) = told().and_then(|told| told.track) {
             cache.store(key, track.lufs, track.peak, cache::Rank::ReplayGain);
-            return guarded(track.lufs, track.peak);
+            return guarded(track.lufs, track.peak, GainFrom::Track, by_source);
         }
     }
-    StartGain { gain: 1.0, known: false }
+    (StartGain { gain: 1.0, known: false }, Origin { from: GainFrom::Measuring, said: false, limited: false })
 }
 
 #[cfg(test)]
@@ -333,6 +437,45 @@ mod tests {
         assert_eq!(start_gain(&cache, "p", Prefer::Track, Some(broken), nothing, -14.0, true), StartGain { gain: 1.0, known: false });
         let silent = Told::track(Loudness::from_replaygain(500.0, None));
         assert_eq!(start_gain(&cache, "q", Prefer::Track, Some(silent), nothing, -14.0, true), StartGain { gain: 1.0, known: false });
+    }
+
+    #[test]
+    fn the_start_gain_says_where_it_came_from() {
+        let cache = cache::LoudnessCache::in_memory();
+        let from = |key: &str, prefer, said: Option<Told>, tags: Told| start_gain_from(&cache, key, prefer, said, || tags, -14.0, true).1;
+        let both = Told { track: Some(Loudness { lufs: -10.0, peak: Some(0.9) }), album: Some(Loudness { lufs: -12.0, peak: Some(0.9) }) };
+        assert_eq!(from("a", Prefer::Album, None, both), Origin { from: GainFrom::Album, said: false, limited: false }, "the file's album figure");
+        assert_eq!(from("a", Prefer::Track, Some(both), nothing()), Origin { from: GainFrom::Track, said: true, limited: false }, "the server's track figure");
+        assert_eq!(from("a", Prefer::Album, None, Told { album: None, ..both }).from, GainFrom::Track, "no album figure: the track's");
+        assert_eq!(from("b", Prefer::Measured, None, nothing()), Origin { from: GainFrom::Measuring, said: false, limited: false });
+        // Measuring by default, the track's figure is kept and said as kept the next time.
+        assert_eq!(from("c", Prefer::Measured, None, both).from, GainFrom::Track);
+        assert_eq!(from("c", Prefer::Measured, None, nothing()).from, GainFrom::Kept);
+        cache.store("d", -14.0, Some(0.5), cache::Rank::Measured);
+        cache.store("e", -14.0, Some(0.5), cache::Rank::Partial);
+        assert_eq!(from("d", Prefer::Measured, None, nothing()).from, GainFrom::Measured);
+        assert_eq!(from("e", Prefer::Measured, None, nothing()).from, GainFrom::Partial);
+        // A quiet track whose peak leaves no room: held down. A cut never is.
+        let quiet = Told::track(Loudness { lufs: -25.0, peak: Some(0.97) });
+        assert!(from("f", Prefer::Track, Some(quiet), nothing()).limited);
+        assert!(from("f", Prefer::Track, Some(Told::track(Loudness { lufs: -25.0, peak: None })), nothing()).limited, "no peak, no boost");
+        assert!(!from("f", Prefer::Track, Some(Told::track(Loudness { lufs: -8.0, peak: None })), nothing()).limited);
+    }
+
+    #[test]
+    fn the_window_reads_the_gain_now_and_a_live_measurement_as_one() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let now = GainNow::default();
+        assert_eq!(now.read(), None);
+        let live = std::sync::Arc::new(AtomicU32::new(1.0f32.to_bits()));
+        now.set(Some((Origin { from: GainFrom::Measuring, said: false, limited: false }, live.clone())));
+        assert_eq!(now.read().map(|applied| (applied.origin.from, applied.db)), Some((GainFrom::Measuring, 0.0)));
+        live.store(db_to_linear(-6.0).to_bits(), Ordering::Relaxed);
+        let measured = now.read().expect("still leveled");
+        assert_eq!(measured.origin.from, GainFrom::Live);
+        assert!((measured.db - -6.0).abs() < 0.01);
+        now.set(None);
+        assert_eq!(now.read(), None, "a track not leveled says nothing");
     }
 
     #[test]

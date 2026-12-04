@@ -507,8 +507,17 @@ msgstr "Album bevat"
 msgid "Album gain for albums, track gain otherwise (default)"
 msgstr "Album-gain bij albums, anders track-gain (standaard)"
 
+msgid "Album gain from the file's tags"
+msgstr "Album-gain uit de tags van het bestand"
+
 msgid "Album gain from the music"
 msgstr "Album-gain uit de muziek"
+
+msgid "Album gain from the streaming service"
+msgstr "Album-gain van de streamingdienst"
+
+msgid "Album gain from {}"
+msgstr "Album-gain van {}"
 
 msgid "Album grouping"
 msgstr ""
@@ -4980,6 +4989,12 @@ msgstr "Gemeten door Chilpa"
 msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
 msgstr "Gemeten door Chilpa terwijl elk nummer speelt, of de ReplayGain die de muziek in haar tags of op je server meebrengt. Een nummer zonder ReplayGain wordt gemeten."
 
+msgid "Measured by Chilpa during this play"
+msgstr "Gemeten door Chilpa tijdens deze weergave"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "Door Chilpa gemeten over een deel van het nummer"
+
 msgid "Media info"
 msgstr "Media-info"
 
@@ -5685,6 +5700,9 @@ msgstr "Geen"
 msgid "Normalization"
 msgstr "Normalisatie"
 
+msgid "Normalization: {}"
+msgstr "Normalisatie: {}"
+
 msgid "Not a list"
 msgstr "Geen lijst"
 
@@ -5741,6 +5759,9 @@ msgstr "Niet geïnspecteerd"
 
 msgid "Not installed"
 msgstr ""
+
+msgid "Not known yet: measuring"
+msgstr "Nog onbekend: wordt gemeten"
 
 msgid "Not now"
 msgstr "Niet nu"
@@ -9937,8 +9958,20 @@ msgstr "Nummerdetails · {}"
 msgid "Track format"
 msgstr "Formaat van nummer"
 
+msgid "Track gain from the file's tags"
+msgstr "Track-gain uit de tags van het bestand"
+
 msgid "Track gain from the music"
 msgstr "Track-gain uit de muziek"
+
+msgid "Track gain from the streaming service"
+msgstr "Track-gain van de streamingdienst"
+
+msgid "Track gain from {}"
+msgstr "Track-gain van {}"
+
+msgid "Track gain kept from an earlier play"
+msgstr "Track-gain bewaard van een eerdere weergave"
 
 msgid "Track info"
 msgstr "Nummerinfo"
@@ -11101,6 +11134,9 @@ msgstr "hoofdtelefoon"
 
 msgid "headset"
 msgstr "headset"
+
+msgid "held back from clipping"
+msgstr "begrensd tegen oversturing"
 
 msgid "how the account connects does not work: {}"
 msgstr "de manier waarop het account verbindt werkt niet: {}"

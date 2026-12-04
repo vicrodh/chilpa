@@ -508,8 +508,17 @@ msgstr "Альбом содержит"
 msgid "Album gain for albums, track gain otherwise (default)"
 msgstr "Усиление альбома для альбомов, иначе трека (по умолчанию)"
 
+msgid "Album gain from the file's tags"
+msgstr "Усиление альбома из тегов файла"
+
 msgid "Album gain from the music"
 msgstr "Усиление альбома из музыки"
+
+msgid "Album gain from the streaming service"
+msgstr "Усиление альбома от стримингового сервиса"
+
+msgid "Album gain from {}"
+msgstr "Усиление альбома от {}"
 
 msgid "Album grouping"
 msgstr ""
@@ -4987,6 +4996,12 @@ msgstr "Измерено Chilpa"
 msgid "Measured by Chilpa as each track plays, or the ReplayGain the music carries in its tags or on your server. A track without it is measured."
 msgstr "Chilpa измеряет громкость во время воспроизведения каждого трека или берёт ReplayGain из тегов музыки или с вашего сервера. Трек без ReplayGain измеряется."
 
+msgid "Measured by Chilpa during this play"
+msgstr "Измерено Chilpa во время этого воспроизведения"
+
+msgid "Measured by Chilpa over part of the track"
+msgstr "Измерено Chilpa по части трека"
+
 msgid "Media info"
 msgstr "Медиаинформация"
 
@@ -5692,6 +5707,9 @@ msgstr "Нет"
 msgid "Normalization"
 msgstr "Нормализация"
 
+msgid "Normalization: {}"
+msgstr "Нормализация: {}"
+
 msgid "Not a list"
 msgstr "Не список"
 
@@ -5748,6 +5766,9 @@ msgstr "Не проверен"
 
 msgid "Not installed"
 msgstr ""
+
+msgid "Not known yet: measuring"
+msgstr "Пока неизвестно: идёт измерение"
 
 msgid "Not now"
 msgstr "Не сейчас"
@@ -9952,8 +9973,20 @@ msgstr "Сведения о треке · {}"
 msgid "Track format"
 msgstr "Формат трека"
 
+msgid "Track gain from the file's tags"
+msgstr "Усиление трека из тегов файла"
+
 msgid "Track gain from the music"
 msgstr "Усиление трека из музыки"
+
+msgid "Track gain from the streaming service"
+msgstr "Усиление трека от стримингового сервиса"
+
+msgid "Track gain from {}"
+msgstr "Усиление трека от {}"
+
+msgid "Track gain kept from an earlier play"
+msgstr "Усиление трека, сохранённое с прошлого воспроизведения"
 
 msgid "Track info"
 msgstr "Информация о треке"
@@ -11118,6 +11151,9 @@ msgstr "наушники"
 
 msgid "headset"
 msgstr "гарнитура"
+
+msgid "held back from clipping"
+msgstr "ограничено, чтобы избежать клиппинга"
 
 msgid "how the account connects does not work: {}"
 msgstr "способ подключения учётной записи не работает: {}"
