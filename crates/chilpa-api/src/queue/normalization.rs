@@ -57,14 +57,16 @@ impl Chilpa {
     /// in order keeps its tracks' levels against each other; a playlist, a
     /// search, shuffle or the mix brings each track to the target on its
     /// own. The player reads it as each track starts, and it moves on by
-    /// itself to the one after the one playing: that is the one asked for.
+    /// itself to the one after the one playing: that is the one asked for,
+    /// found the way the player walks the queue, past removed rows.
     pub fn normalize_prefer(&self) -> chilpa_core::loudness::Prefer {
-        let next = self.now.index + 1;
-        let upcoming = match self.repeat {
-            crate::Repeat::One => self.now.index,
-            _ if next < self.queue.len() => next,
-            crate::Repeat::All => 0,
-            _ => self.now.index,
+        let at = self.now.index;
+        let upcoming = if self.repeat == crate::Repeat::One {
+            at
+        } else {
+            let removed = self.removed_for_player();
+            let gone = |index: usize| removed.get(index).copied().unwrap_or(false);
+            super::unavailable::walk(&self.full_queue_order(), at, false, self.repeat == crate::Repeat::All, None, gone, |_| false).target.unwrap_or(at)
         };
         self.normalize_prefer_at(upcoming)
     }
@@ -171,6 +173,22 @@ mod tests {
         app.mix = true;
         app.now.index = 0;
         assert_eq!(app.normalize_prefer(), Prefer::Track, "the mix is not the album's order");
+        app.mix = false;
+        // The album's second track was removed: the playlist's is next.
+        app.removed = vec![false, true, false];
+        assert_eq!(app.normalize_prefer(), Prefer::Track, "a removed row is passed, as the player passes it");
+        // "Play next" put the playlist's track right after the album's first.
+        app.removed = vec![false; 3];
+        let active = app.listen.active;
+        app.listen.buffers.iter_mut().find(|b| b.id == active).expect("the active buffer").order = vec![0, 2, 1];
+        assert_eq!(app.normalize_prefer(), Prefer::Track, "next in the walk, not in the list");
+        app.now.index = 2;
+        assert_eq!(app.normalize_prefer(), Prefer::Album, "and then the album goes on");
+        app.listen.buffers.iter_mut().find(|b| b.id == active).expect("the active buffer").order.clear();
+        // Repeat all, at the last track: the album's first comes round.
+        app.repeat = crate::Repeat::All;
+        app.now.index = 2;
+        assert_eq!(app.normalize_prefer(), Prefer::Album);
     }
 
     #[test]

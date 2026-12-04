@@ -271,10 +271,11 @@ impl Chilpa {
         // The player counts over what it was given; the view
         // counts over the whole queue.
         self.now.index = self.base + index;
-        // Automatic loudness follows where the next track came from.
-        self.apply_normalization();
         self.now.queue_len = if self.queue.is_empty() { queue_len } else { self.queue.len() };
         self.look_past_unavailable();
+        // Automatic loudness follows where the next track came from, once
+        // what cannot play after this one is left out.
+        self.apply_normalization();
         self.now.total_seconds = match (total_frames, opened.sample_rate_hz) {
             (Some(f), rate) if rate > 0 => f as f64 / f64::from(rate),
             _ => 0.0,

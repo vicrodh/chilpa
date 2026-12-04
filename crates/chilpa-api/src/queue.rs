@@ -430,6 +430,7 @@ impl Chilpa {
         if let Some(q) = self.removed.get_mut(index) {
             *q = true;
         }
+        self.apply_normalization();
         true
     }
 
@@ -598,6 +599,8 @@ impl Chilpa {
         self.casting.order = order;
         self.now.queue_len = self.queue.len();
         self.protect_queue_catalog();
+        // What comes next may have changed.
+        self.apply_normalization();
     }
 
     /// `enqueue` on the output chosen in Settings, which is the one the
@@ -714,7 +717,13 @@ impl Chilpa {
                 *entry = replacements.next().expect("one replacement for every visible queue row");
             }
         }
-        if self.casting.active() { self.casting.order = order; true } else { self.set_walk_order(order, own) }
+        if self.casting.active() {
+            self.casting.order = order;
+            return true;
+        }
+        let moved = self.set_walk_order(order, own);
+        self.apply_normalization();
+        moved
     }
 
     /// Folding is presentation state only; it never changes traversal.
@@ -907,6 +916,7 @@ impl Chilpa {
             if self.casting.active() { self.casting.order = (0..self.queue.len()).collect(); }
             self.clear_walk_order();
         }
+        self.apply_normalization();
     }
 
     /// Whether the queue plays shuffled.
