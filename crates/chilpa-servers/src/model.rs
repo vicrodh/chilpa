@@ -255,6 +255,32 @@ pub struct Track {
     /// Whether this description carries the quality. A listing that does not
     /// is completed by `details`.
     pub complete: bool,
+    /// What the server says about its loudness, when it says anything.
+    pub gain: ReplayGain,
+}
+
+impl Track {
+    /// The track as a DLNA revision reads it: what it printed before it
+    /// carried a loudness, which DLNA never gives. Every revision written
+    /// then stays the same, and so do the offline copies checked against it.
+    pub(crate) fn described(&self) -> String {
+        let whole = format!("{self:?}");
+        match whole.strip_suffix(&format!(", gain: {:?} }}", self.gain)) {
+            Some(before) => format!("{before} }}"),
+            None => whole,
+        }
+    }
+}
+
+/// A track's loudness as a server gives it, ReplayGain 2.0's way: the gain
+/// in dB that brings it to -18 LUFS, and the peak as a fraction of full
+/// scale; the track's and its album's.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ReplayGain {
+    pub track: Option<f32>,
+    pub track_peak: Option<f32>,
+    pub album: Option<f32>,
+    pub album_peak: Option<f32>,
 }
 
 /// A page of the catalogue.

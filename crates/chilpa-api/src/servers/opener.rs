@@ -23,13 +23,13 @@ impl Opener {
         let mut failures=self.failures.lock().unwrap_or_else(|error| error.into_inner());
         if failures.len()<64 && !failures.contains(&source) {failures.push(source);}
     }
-    pub(crate) fn new(keys: Arc<Keys>, failures: Arc<Mutex<Vec<i64>>>,invalid:super::offline::InvalidCopies) -> Self {
+    pub(in crate::servers) fn new(keys: Arc<Keys>, failures: Arc<Mutex<Vec<i64>>>,invalid:super::offline::InvalidCopies) -> Self {
         Self { keys, library: Mutex::new(None), failures,invalid }
     }
 
     /// An opener on a library of the test's own.
     #[cfg(test)]
-    pub(crate) fn on(keys: Arc<Keys>, library: chilpa_library::Library, invalid: super::offline::InvalidCopies) -> Self {
+    pub(in crate::servers) fn on(keys: Arc<Keys>, library: chilpa_library::Library, invalid: super::offline::InvalidCopies) -> Self {
         Self { keys, library: Mutex::new(Some(library)), failures: Arc::default(), invalid }
     }
 
@@ -50,9 +50,10 @@ impl RemoteOpener for Opener {
             let stored = lib.server(source).ok()??;
             let (codec, revision) = lib.server_track(source, &written).ok()??;
             let copy=lib.offline_copy(source,&stored.account,&stored.identity,&written).ok().flatten();
-            Some((stored, codec, revision, copy))
+            let loudness = lib.server_track_loudness(source, &written).ok().flatten().unwrap_or_default();
+            Some((stored, codec, revision, copy, loudness))
         });
-        let Some((stored, codec, revision, copy)) = found else {
+        let Some((stored, codec, revision, copy, loudness)) = found else {
             return Err(chilpa_i18n::t("that track is no longer in the library"));
         };
         if !stored.enabled {
@@ -79,7 +80,13 @@ impl RemoteOpener for Opener {
                 .is_some_and(|current| current.enabled && current.account==stored.account && current.identity==stored.identity) {
                 return Err(super::session::changed());
             }
-            return Ok(Located {normalization:None,playback:None,media:Media::File {file,lease},extension:copy.as_ref().map(|item| item.extension.clone()),server:stored.label});
+            // The copy is the file itself: its own tags say more than the
+            // server's reading of them (an album's gain, Opus's own).
+            let normalization = copy.as_ref()
+                .and_then(|item| chilpa_tags::read(std::path::Path::new(&item.path)).ok())
+                .and_then(|info| chilpa_core::loudness::told_by(&info.tags).valid())
+                .or_else(|| told(loudness));
+            return Ok(Located {normalization,playback:None,media:Media::File {file,lease},extension:copy.as_ref().map(|item| item.extension.clone()),server:stored.label});
         }
         if chilpa_core::network::current().offline {
             return Err(chilpa_i18n::t("This track has no verified offline copy. Download it while connected."));
@@ -94,7 +101,7 @@ impl RemoteOpener for Opener {
         let key = super::net::key(&self.keys, &stored).ok_or_else(|| chilpa_i18n::t_args("sign in to {} again", &[&stored.label]))?;
         let stream = chilpa_servers::stream(&server, &key, &entry.external_id, codec.as_deref(), revision.as_deref());
         Ok(Located {
-            normalization: None,
+            normalization: told(loudness),
             playback: None,
             media: chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url: stream.url, headers: stream.headers }),
             extension: stream.extension,
@@ -120,5 +127,30 @@ impl RemoteOpener for Opener {
         if let Some(source) = source {
             self.signal_failure(source);
         }
+    }
+}
+
+/// What the server said about a track's loudness, as the player reads it:
+/// nothing when it said nothing.
+fn told(loudness: chilpa_library::ServerLoudness) -> Option<chilpa_core::remote::Normalization> {
+    use chilpa_core::loudness::Loudness;
+    chilpa_core::remote::Normalization {
+        track: loudness.track.map(|gain| Loudness::from_replaygain(gain, loudness.track_peak)),
+        album: loudness.album.map(|gain| Loudness::from_replaygain(gain, loudness.album_peak)),
+    }
+    .valid()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_server_said_of_a_track_s_loudness_reaches_the_player_and_silence_is_nothing() {
+        assert_eq!(told(chilpa_library::ServerLoudness::default()), None);
+        let said = told(chilpa_library::ServerLoudness { track: Some(-7.5), track_peak: Some(0.98), album: Some(-6.0), album_peak: None }).unwrap();
+        let track = said.track.unwrap();
+        assert!((track.lufs - -10.5).abs() < 1e-4, "-18 - (-7.5): {}", track.lufs);
+        assert!((said.album.unwrap().lufs - -12.0).abs() < 1e-4);
     }
 }

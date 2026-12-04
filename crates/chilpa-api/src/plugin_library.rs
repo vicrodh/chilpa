@@ -86,6 +86,7 @@ fn collect(id: &str, at: &str, mut request: impl FnMut(&str, Value) -> Result<Ve
                 bit_depth: quality.bit_depth.and_then(|n| u8::try_from(n).ok()), sample_rate_hz: quality.sample_rate_hz,
                 channels: quality.channels, isrc: display.metadata.get("isrc").cloned(),
                 recording_mbid: display.metadata.get("musicbrainz_recording_id").cloned(), revision: None, added_at: None,
+                loudness: Default::default(),
             });
         }
     }

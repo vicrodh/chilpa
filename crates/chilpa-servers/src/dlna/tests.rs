@@ -1035,3 +1035,11 @@ fn what_a_container_holds_is_told_by_its_class_or_its_first_page() {
     let read = page(&net, &plex(&["prefs"]), None).unwrap();
     assert!(read.tracks.is_empty() && !read.partial && read.next.is_none(), "{read:?}");
 }
+
+#[test]
+fn a_revision_reads_the_track_as_it_was_before_it_carried_a_loudness() {
+    let track = Track { id: "7".into(), title: "Song".into(), complete: true, ..Track::default() };
+    let text = track.described();
+    assert!(!text.contains("gain"), "{text}");
+    assert!(text.starts_with("Track { id: \"7\", title: \"Song\", ") && text.ends_with(", complete: true }"), "{text}");
+}

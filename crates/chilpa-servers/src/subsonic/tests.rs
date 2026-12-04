@@ -220,3 +220,13 @@ fn a_numeric_id_from_funkwhale_is_an_id_like_any_other() {
     let t = track(&song, &serde_json::json!({})).unwrap();
     assert_eq!((t.id.as_str(), t.album_id.as_str(), t.codec.as_deref()), ("2059", "31", Some("mp3")));
 }
+
+#[test]
+fn a_song_s_replaygain_is_what_its_tags_said_and_nothing_else() {
+    let song = serde_json::json!({"id": "1", "title": "Song", "replayGain": {
+        "trackGain": -7.5, "albumGain": -6.25, "trackPeak": 0.98, "albumPeak": 0, "baseGain": -3.0, "fallbackGain": -8.0}});
+    let gain = replay_gain(&song);
+    assert_eq!(gain, crate::model::ReplayGain { track: Some(-7.5), track_peak: Some(0.98), album: Some(-6.25), album_peak: None }, "a peak of 0 is no peak, and the server's own gains are not the music's");
+    assert_eq!(replay_gain(&serde_json::json!({"replayGain": {}})), crate::model::ReplayGain::default(), "Navidrome sends an empty object for a song without tags");
+    assert_eq!(replay_gain(&serde_json::json!({})), crate::model::ReplayGain::default());
+}

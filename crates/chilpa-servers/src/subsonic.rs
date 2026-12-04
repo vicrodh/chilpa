@@ -367,7 +367,19 @@ fn track(song: &Value, album: &Value) -> Option<Track> {
         revision: None,
         added_at: string(song, "created").as_deref().and_then(unix_time),
         complete: true,
+        gain: replay_gain(song),
     })
+}
+
+/// OpenSubsonic's `replayGain`, as the file's tags carry it; empty when
+/// they carry none. `baseGain` is Opus's output gain, which the decoder
+/// applies on its own, and `fallbackGain` is a setting of the server's, not
+/// something the track says: neither is read.
+fn replay_gain(song: &Value) -> crate::model::ReplayGain {
+    let said = song.get("replayGain");
+    let figure = |key: &str| said.and_then(|gain| gain.get(key)).and_then(Value::as_f64).map(|value| value as f32).filter(|value| value.is_finite());
+    let peak = |key: &str| figure(key).filter(|peak| *peak > 0.0);
+    crate::model::ReplayGain { track: figure("trackGain"), track_peak: peak("trackPeak"), album: figure("albumGain"), album_peak: peak("albumPeak") }
 }
 
 /// Subsonic says the file's suffix, not its codec. An `m4a` is ALAC when it

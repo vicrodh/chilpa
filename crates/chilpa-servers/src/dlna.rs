@@ -1169,10 +1169,11 @@ fn track(
         revision: None,
         added_at: None,
         complete: true,
+        gain: Default::default(),
     };
     let stamp = fingerprint(&format!(
-        "{track:?}\u{1f}{:?}\u{1f}{}",
-        original.size, original.url
+        "{}\u{1f}{:?}\u{1f}{}",
+        track.described(), original.size, original.url
     ));
     track.revision = Some(format!("{stamp:016x} {}", original.url));
     Some(track)

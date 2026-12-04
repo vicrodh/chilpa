@@ -334,6 +334,9 @@ fn track(meta: &Value) -> Option<Track> {
         revision: string(&part, "key"),
         added_at: meta.get("addedAt").and_then(Value::as_i64),
         complete: audio.is_some(),
+        // Plex's loudness analysis is not read until it is seen on a
+        // server that ran it.
+        gain: Default::default(),
     })
 }
 
