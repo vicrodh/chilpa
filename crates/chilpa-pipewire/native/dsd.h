@@ -59,6 +59,10 @@ struct dsd_session {
     uint32_t rate;
     int32_t interleave;
     int sync_seq, done_seq, error;
+    /* The code of the first error the server sent. A refusal reaches the
+     * stream first, which reports it as -EIO; the server's own code comes
+     * with the core's error event, in the same dispatch. */
+    int server_error;
     char message[DSD_ERROR_BYTES];
     enum pw_stream_state state;
     bool started_loop, physical, closing, opened, format_valid;
@@ -102,8 +106,12 @@ int dsd_session_start_stream(struct dsd_session *s, const struct timespec *deadl
 void dsd_stream_format(void *data, uint32_t id, const struct spa_pod *param);
 
 int chilpa_pw_dsd_query(const char *name, struct dsd_caps *caps, char *error, size_t size);
+/* On failure `code` receives the negative errno the server sent, or else the
+ * one the session failed with: -ENOENT is the server refusing to link the
+ * stream. */
 struct dsd_session *chilpa_pw_dsd_open(const char *name, uint64_t serial,
-        uint32_t cookie, uint32_t rate, int32_t interleave, char *error, size_t size);
+        uint32_t cookie, uint32_t rate, int32_t interleave, char *error, size_t size,
+        int *code);
 int64_t chilpa_pw_dsd_write(struct dsd_session *s, const uint8_t *bytes, size_t size);
 int chilpa_pw_dsd_pause(struct dsd_session *s, bool paused);
 int chilpa_pw_dsd_flush(struct dsd_session *s);

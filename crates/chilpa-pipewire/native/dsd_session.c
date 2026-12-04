@@ -53,7 +53,9 @@ static void core_info(void *data, const struct pw_core_info *info)
 static void core_error(void *data, uint32_t id, int seq, int result, const char *message)
 {
     (void)id; (void)seq;
-    dsd_fail(data, result, message);
+    struct dsd_session *s = data;
+    if (!s->server_error) s->server_error = result;
+    dsd_fail(s, result, message);
 }
 
 static const struct pw_core_events core_events = {

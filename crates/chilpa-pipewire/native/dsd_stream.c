@@ -240,12 +240,19 @@ int dsd_session_start_stream(struct dsd_session *s, const struct timespec *deadl
 }
 
 struct dsd_session *chilpa_pw_dsd_open(const char *name, uint64_t serial,
-        uint32_t cookie, uint32_t rate, int32_t interleave, char *error, size_t size)
+        uint32_t cookie, uint32_t rate, int32_t interleave, char *error, size_t size,
+        int *code)
 {
     struct timespec deadline;
+    *code = 0;
     struct dsd_session *s = dsd_session_new(name, serial, cookie, &deadline);
-    if (!s) { snprintf(error, size, "Cannot allocate PipeWire DSD session"); return NULL; }
+    if (!s) {
+        snprintf(error, size, "Cannot allocate PipeWire DSD session");
+        *code = -ENOMEM;
+        return NULL;
+    }
     if (s->error) {
+        *code = s->server_error ? s->server_error : s->error;
         chilpa_pw_dsd_error(s, error, size);
         chilpa_pw_dsd_close(s);
         return NULL;
@@ -270,6 +277,7 @@ struct dsd_session *chilpa_pw_dsd_open(const char *name, uint64_t serial,
     }
     pw_thread_loop_unlock(s->loop);
     if (s->error) {
+        *code = s->server_error ? s->server_error : s->error;
         chilpa_pw_dsd_error(s, error, size);
         chilpa_pw_dsd_close(s);
         return NULL;

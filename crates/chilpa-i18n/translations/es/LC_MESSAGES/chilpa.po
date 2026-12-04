@@ -12551,6 +12551,11 @@ msgstr "{} no está disponible. El disco se abrirá cuando regrese."
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} todavía está sincronizando su biblioteca por primera vez. Vuelve a intentarlo cuando termine."
 
+msgid "{} is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it"
+msgid_plural "{} are using \"{}\"; close them, or turn bit-perfect and exclusive mode off to share it"
+msgstr[0] "{} está usando \"{}\"; ciérralo, o apaga bit-perfect y el modo exclusivo para compartirla"
+msgstr[1] "{} están usando \"{}\"; ciérralos, o apaga bit-perfect y el modo exclusivo para compartirla"
+
 msgid "{} is using the player. Close it and refresh."
 msgstr "{} está usando el reproductor. Cierra ese programa y actualiza la lista."
 

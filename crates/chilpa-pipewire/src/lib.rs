@@ -24,6 +24,7 @@ use chilpa_audio::sink::{AudioSink, SinkError};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+mod busy;
 pub mod setup;
 #[cfg(target_os = "linux")]
 mod dsd;
@@ -91,6 +92,12 @@ fn ask(args: &[&str]) -> Option<String> {
 /// forever is the difference between a window that is slow and a window that
 /// is stuck.
 fn run(program: &str, args: &[&str]) -> Option<String> {
+    run_for(program, args, PATIENCE)
+}
+
+/// [`run`] with a patience of its own, for a question asked where waiting
+/// costs more than two seconds can.
+fn run_for(program: &str, args: &[&str], patience: Duration) -> Option<String> {
     let mut child = std::process::Command::new(program)
         .args(args)
         // In C, because the field names are what gets read and `pactl`
@@ -112,7 +119,7 @@ fn run(program: &str, args: &[&str]) -> Option<String> {
     // out and the stack said it was missing.
     let mut stdout = child.stdout.take()?;
     let reader = std::thread::spawn(move || read_capped(&mut stdout));
-    let deadline = std::time::Instant::now() + PATIENCE;
+    let deadline = std::time::Instant::now() + patience;
     loop {
         match child.try_wait() {
             Ok(Some(status)) if status.success() => break,
@@ -547,11 +554,19 @@ impl OutputBackend for PipeWire {
             // exclusive ask means somebody else has it. ALSA says that as
             // "snd_pcm_hw_params failed with error 'No such file or
             // directory'", and nobody can act on that. What somebody can act
-            // on is knowing another program is holding the output.
-            Err(e) if exclusive => Err(SinkError::Backend(chilpa_i18n::t_args(
-                "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})",
-                &[id, &e.to_string()],
-            ))),
+            // on is knowing which program is holding the output, by name
+            // when the server can say it. ALSA's words go to the trace.
+            Err(e) if exclusive => {
+                chilpa_audio::diagnostics::trace("pipewire", "refused", format_args!("reason={e}"));
+                Err(busy::refused(
+                    id,
+                    0,
+                    chilpa_i18n::t_args(
+                        "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})",
+                        &[id, &e.to_string()],
+                    ),
+                ))
+            }
             Err(e) => Err(e),
         }
     }
