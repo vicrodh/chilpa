@@ -34,20 +34,7 @@ impl Opener {
     }
 
     fn stored(&self, entry: &RemoteEntry) -> Option<chilpa_library::StoredServer> {
-        self.with_library(|lib| lib.server(lib.find_source(&entry.source.provider, &entry.source.instance).ok()??).ok()?)
-    }
-
-    /// The name a server's track is shown with: the server's own label.
-    pub(crate) fn label(&self, entry: &RemoteEntry) -> Option<String> {
-        self.stored(entry).map(|stored| stored.label)
-    }
-
-    /// The name of the server a track comes from, when it is enabled and can
-    /// be asked for its lyrics.
-    pub(crate) fn lyrics_home(&self, entry: &RemoteEntry) -> Option<String> {
-        let stored = self.stored(entry).filter(|stored| stored.enabled)?;
-        let server = super::net::server(&stored)?;
-        chilpa_servers::lyrics::offered(&server).then_some(stored.label)
+        self.with_library(|lib| stored(lib, entry))
     }
 
     /// The lyrics a server keeps for one of its tracks: `None` when it has
@@ -59,19 +46,6 @@ impl Opener {
         chilpa_servers::lyrics::lyrics(&super::net::Network, &server, &key, &entry.external_id, timeout).map_err(|failure| failure.to_string())
     }
 
-    /// The finished offline copy of a server's track, for what its own tags
-    /// say. Its bytes are not checked here: playing it checks them.
-    pub(crate) fn offline_file(&self, entry: &RemoteEntry) -> Option<std::path::PathBuf> {
-        let written = entry.to_entry();
-        self.with_library(|lib| {
-            let source = lib.find_source(&entry.source.provider, &entry.source.instance).ok()??;
-            let stored = lib.server(source).ok()??;
-            lib.offline_copy(source, &stored.account, &stored.identity, &written).ok().flatten()
-        })
-        .map(|copy| std::path::PathBuf::from(copy.path))
-        .filter(|path| path.is_file())
-    }
-
     fn with_library<T>(&self, f: impl FnOnce(&chilpa_library::Library) -> Option<T>) -> Option<T> {
         let mut library = self.library.lock().unwrap_or_else(|e| e.into_inner());
         if library.is_none() {
@@ -79,6 +53,34 @@ impl Opener {
         }
         f(library.as_ref()?)
     }
+}
+
+/// A server as the library keeps it, for one of its tracks.
+fn stored(lib: &chilpa_library::Library, entry: &RemoteEntry) -> Option<chilpa_library::StoredServer> {
+    lib.server(lib.find_source(&entry.source.provider, &entry.source.instance).ok()??).ok()?
+}
+
+/// The name a server's track is shown with: the server's own label. Asked
+/// by the window on its own connection, never on the player's.
+pub(crate) fn label(lib: &chilpa_library::Library, entry: &RemoteEntry) -> Option<String> {
+    stored(lib, entry).map(|stored| stored.label)
+}
+
+/// The name of the server a track comes from, when it is enabled and can
+/// be asked for its lyrics.
+pub(crate) fn lyrics_home(lib: &chilpa_library::Library, entry: &RemoteEntry) -> Option<String> {
+    let stored = stored(lib, entry).filter(|stored| stored.enabled)?;
+    let server = super::net::server(&stored)?;
+    chilpa_servers::lyrics::offered(&server).then_some(stored.label)
+}
+
+/// The finished offline copy of a server's track, for what its own tags
+/// say. Its bytes are not checked here: playing it checks them.
+pub(crate) fn offline_file(lib: &chilpa_library::Library, entry: &RemoteEntry) -> Option<std::path::PathBuf> {
+    let source = lib.find_source(&entry.source.provider, &entry.source.instance).ok()??;
+    let stored = lib.server(source).ok()??;
+    let copy = lib.offline_copy(source, &stored.account, &stored.identity, &entry.to_entry()).ok().flatten()?;
+    Some(std::path::PathBuf::from(copy.path)).filter(|path| path.is_file())
 }
 
 impl RemoteOpener for Opener {

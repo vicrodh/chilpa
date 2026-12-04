@@ -243,7 +243,10 @@ impl Chilpa {
         self.note_place(index, path);
         self.sample_rate = opened.sample_rate_hz;
         self.now.path = path.display().to_string();
-        self.now.server_label = chilpa_models::RemoteEntry::parse(&self.now.path).and_then(|entry| self.servers.opener.as_ref()?.label(&entry)).unwrap_or_default();
+        self.now.server_label = match chilpa_models::RemoteEntry::parse(&self.now.path) {
+            Some(entry) => self.library().and_then(|lib| crate::servers::opener::label(lib, &entry)).unwrap_or_default(),
+            None => String::new(),
+        };
         // What came from a source already carries its card: without it the
         // window would show the raw URL, which is all the decoder knows.
         self.now.artwork_path = face.cover.clone();

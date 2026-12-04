@@ -381,6 +381,9 @@ impl Player {
         };
         controls.stop_after.set(stop_after);
         self.controls.pause.set(paused);
+        // What the play on its way out was leveled with is not this one's:
+        // the window stops saying it now, not when the thread takes this.
+        self.controls.gain_now.set(None);
         chilpa_audio::diagnostics::trace(
             "player",
             "order_sent",

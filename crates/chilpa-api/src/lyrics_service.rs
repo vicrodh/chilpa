@@ -310,12 +310,15 @@ impl crate::Chilpa {
             isrc,
             mbid,
         };
-        let file = match &server {
-            Some((opener, entry)) => opener.offline_file(entry),
-            None => (from_track && alternative.is_none() && source.is_none() && path.is_file()).then(|| path.to_path_buf()),
+        // Asked on the window's own connection: the opener's is the player's.
+        let (file, home) = match &server {
+            Some((_, entry)) => self.library().map_or((None, None), |lib| {
+                (crate::servers::opener::offline_file(lib, entry), crate::servers::opener::lyrics_home(lib, entry))
+            }),
+            None => ((from_track && alternative.is_none() && source.is_none() && path.is_file()).then(|| path.to_path_buf()), None),
         };
         let source = match server {
-            Some((opener, entry)) => opener.lyrics_home(&entry).map(|name| {
+            Some((opener, entry)) => home.map(|name| {
                 let id = format!("{}/{}", entry.source.provider, entry.source.instance);
                 Home::Server(Arc::new(ServerSource { opener, entry: entry.clone(), id, name }) as Arc<dyn Source>, entry.external_id)
             }),
