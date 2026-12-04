@@ -240,6 +240,24 @@ mod tests {
     }
 
     #[test]
+    fn the_preference_reaches_the_first_sample() {
+        use crate::loudness::{Loudness, Prefer, Told};
+        let cache = LoudnessCache::in_memory();
+        // Measured here at -20 LUFS with a 0.3 peak; the music says -10.
+        cache.store("b", -20.0, Some(0.3), crate::loudness::cache::Rank::Measured);
+        let told = Told::track(Loudness::from_replaygain(-8.0, None));
+        let first = |prefer| {
+            let (sender, _receiver) = sync_channel(64);
+            let mut level = Leveler::normalizing(shape("b"), Normalize { prefer, ..ON }, &cache, sender, Some(told), Told::default, None);
+            let mut ints = vec![4096];
+            level.int(&mut ints, 16);
+            ints[0]
+        };
+        assert_eq!(first(Prefer::Measured), (4096.0 * super::super::db_to_linear(6.0)).round() as i32, "the measurement, six up");
+        assert_eq!(first(Prefer::Track), (4096.0 * super::super::db_to_linear(-4.0)).round() as i32, "the music's own -10, four down");
+    }
+
+    #[test]
     fn an_unknown_gain_starts_at_unity_and_still_says_it_touches() {
         let cache = LoudnessCache::in_memory();
         let (sender, _receiver) = sync_channel(64);

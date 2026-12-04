@@ -53,14 +53,26 @@ impl Chilpa {
             .unwrap_or_else(|| DEFAULT_SOURCE.to_string())
     }
 
-    /// The figure the next track starts at. Automatic, an album played in
-    /// order keeps its tracks' levels against each other; a playlist, a
-    /// search or shuffle brings each track to the target on its own. What
-    /// decides is the track playing now: the player opens the next one ahead
-    /// of time, so a queue that moves from an album into something else
-    /// changes one track late.
+    /// The figure the next track to start takes. Automatic, an album played
+    /// in order keeps its tracks' levels against each other; a playlist, a
+    /// search, shuffle or the mix brings each track to the target on its
+    /// own. The player reads it as each track starts, and it moves on by
+    /// itself to the one after the one playing: that is the one asked for.
     pub fn normalize_prefer(&self) -> chilpa_core::loudness::Prefer {
-        prefer(&self.normalize_source(), self.shuffle, self.playing_origin().map(|origin| origin.screen.as_str()))
+        let next = self.now.index + 1;
+        let upcoming = match self.repeat {
+            crate::Repeat::One => self.now.index,
+            _ if next < self.queue.len() => next,
+            crate::Repeat::All => 0,
+            _ => self.now.index,
+        };
+        self.normalize_prefer_at(upcoming)
+    }
+
+    /// The figure the track at `index` of the queue starts at.
+    pub(crate) fn normalize_prefer_at(&self, index: usize) -> chilpa_core::loudness::Prefer {
+        let screen = self.queue_origins.get(index).and_then(Option::as_ref).map(|origin| origin.screen.as_str());
+        prefer(&self.normalize_source(), self.shuffle || self.mix, screen)
     }
 
     /// Hands the player what it reads as each track starts.
@@ -140,6 +152,25 @@ mod tests {
         assert_eq!(prefer("track", false, Some("album")), Prefer::Track);
         assert_eq!(prefer("measured", false, Some("album")), Prefer::Measured);
         assert!(SOURCE_CHOICES.iter().any(|(value, _)| *value == DEFAULT_SOURCE));
+    }
+
+    #[test]
+    fn automatic_asks_for_the_track_that_starts_next_not_the_one_that_played() {
+        use crate::queue_origin::QueueOrigin;
+        let mut app = Chilpa::new();
+        let from = |screen: &str| Some(QueueOrigin { screen: screen.into(), ..Default::default() });
+        app.queue = vec!["a1".into(), "a2".into(), "p1".into()];
+        app.queue_origins = vec![from("album"), from("album"), from("playlist")];
+        // Left over from a longer playlist that played before the album.
+        app.now.index = 15;
+        assert_eq!(app.normalize_prefer_at(0), Prefer::Album, "a launch asks for the track it starts");
+        app.now.index = 0;
+        assert_eq!(app.normalize_prefer(), Prefer::Album, "the album's second track is next");
+        app.now.index = 1;
+        assert_eq!(app.normalize_prefer(), Prefer::Track, "next comes the playlist's");
+        app.mix = true;
+        app.now.index = 0;
+        assert_eq!(app.normalize_prefer(), Prefer::Track, "the mix is not the album's order");
     }
 
     #[test]

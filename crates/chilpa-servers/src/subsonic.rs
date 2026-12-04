@@ -377,9 +377,12 @@ fn track(song: &Value, album: &Value) -> Option<Track> {
 /// something the track says: neither is read.
 fn replay_gain(song: &Value) -> crate::model::ReplayGain {
     let said = song.get("replayGain");
-    let figure = |key: &str| said.and_then(|gain| gain.get(key)).and_then(Value::as_f64).map(|value| value as f32).filter(|value| value.is_finite());
-    let peak = |key: &str| figure(key).filter(|peak| *peak > 0.0);
-    crate::model::ReplayGain { track: figure("trackGain"), track_peak: peak("trackPeak"), album: figure("albumGain"), album_peak: peak("albumPeak") }
+    let number = |key: &str| said.and_then(|gain| gain.get(key)).and_then(Value::as_f64).map(|value| value as f32).filter(|value| value.is_finite());
+    // A peak of exactly 0 is no music: a server that fills the object with
+    // zeros for a song without tags. Its gain beside it is not believed.
+    let gain = |key: &str, peak: &str| number(key).filter(|_| number(peak) != Some(0.0));
+    let peak = |key: &str| number(key).filter(|peak| *peak > 0.0);
+    crate::model::ReplayGain { track: gain("trackGain", "trackPeak"), track_peak: peak("trackPeak"), album: gain("albumGain", "albumPeak"), album_peak: peak("albumPeak") }
 }
 
 /// Subsonic says the file's suffix, not its codec. An `m4a` is ALAC when it

@@ -56,11 +56,17 @@ impl Loudness {
         Self { lufs: lufs_from_replaygain(gain_db), peak }
     }
 
-    /// Nothing when the figure is no number; a peak that is none is dropped.
+    /// Nothing when the figure is no loudness music has: not a number, or
+    /// outside [`PLAUSIBLE`], as a tag written at another scale would be. A
+    /// peak that is none is dropped.
     fn valid(self) -> Option<Self> {
-        self.lufs.is_finite().then(|| Self { lufs: self.lufs, peak: self.peak.filter(|p| p.is_finite() && *p > 0.0) })
+        PLAUSIBLE.contains(&self.lufs).then(|| Self { lufs: self.lufs, peak: self.peak.filter(|p| p.is_finite() && *p > 0.0) })
     }
 }
+
+/// The loudness a figure the music carries may say, in LUFS. Past either
+/// end it is a broken tag: a cut that would silence the track, or a boost.
+pub const PLAUSIBLE: std::ops::RangeInclusive<f32> = -70.0..=3.0;
 
 /// What a track says about its own loudness and its album's: from its
 /// source or its file's tags.
@@ -139,10 +145,17 @@ pub struct StartGain {
 ///
 /// Measured first, by default: the cache, then the track's figure from its
 /// source or its file's tags, which is kept in the cache as a full-track
-/// figure. With the music's own figures preferred, the one asked for -- the
-/// track's or the album's, or the other when it is missing -- comes before
-/// the cache, and nothing is kept: an album's figure is not the track's.
-/// Unity when nothing is known, and the analyzer measures it.
+/// figure when it says its peak. With the music's own figures preferred, the
+/// one asked for -- the track's or the album's, or the other when it is
+/// missing -- comes before the cache, and nothing is kept: an album's figure
+/// is not the track's. Unity when nothing is known, and the analyzer
+/// measures it.
+///
+/// The peak that guards a boost is the highest one known for the track: its
+/// own, its album's, or the one measured here. With `prevent_clipping` and no
+/// peak known anywhere, nothing says a boost is safe, and none is made: a
+/// cut still is. A figure kept without its peak would later boost blind, so
+/// it is not kept.
 ///
 /// What the source says is the whole answer when it says anything; the
 /// file's tags are read only otherwise, and only when needed.
@@ -157,19 +170,28 @@ pub fn start_gain(
 ) -> StartGain {
     let mut tags = Some(tags);
     let mut told = || said.and_then(Told::valid).or_else(|| tags.take().and_then(|tags| tags().valid()));
-    let known = |loudness: Loudness| StartGain { gain: gain_for(loudness.lufs, loudness.peak, target, prevent_clipping), known: true };
+    let guarded = |lufs: f32, peak: Option<f32>| {
+        let gain = gain_for(lufs, peak, target, prevent_clipping);
+        StartGain { gain: if prevent_clipping && peak.is_none() { gain.min(1.0) } else { gain }, known: true }
+    };
+    let measured = cache.lookup(key);
     if prefer != Prefer::Measured {
-        if let Some(loudness) = told().and_then(|told| told.chosen(prefer)) {
-            return known(loudness);
+        if let Some(told) = told() {
+            if let Some(chosen) = told.chosen(prefer) {
+                let peaks = [chosen.peak, told.track.and_then(|t| t.peak), told.album.and_then(|a| a.peak), measured.as_ref().and_then(|row| row.peak)];
+                return guarded(chosen.lufs, peaks.into_iter().flatten().reduce(f32::max));
+            }
         }
     }
-    if let Some((gain, _)) = cache.resolve_gain(key, target, prevent_clipping) {
-        return StartGain { gain, known: true };
+    if let Some(row) = measured {
+        return guarded(row.lufs, row.peak);
     }
     if prefer == Prefer::Measured {
         if let Some(track) = told().and_then(|told| told.track) {
-            cache.store(key, track.lufs, track.peak, cache::Rank::ReplayGain);
-            return known(track);
+            if track.peak.is_some() {
+                cache.store(key, track.lufs, track.peak, cache::Rank::ReplayGain);
+            }
+            return guarded(track.lufs, track.peak);
         }
     }
     StartGain { gain: 1.0, known: false }
@@ -222,13 +244,17 @@ mod tests {
         let unknown = start_gain(&cache, "a", measured, None, nothing, -14.0, true);
         assert_eq!(unknown, StartGain { gain: 1.0, known: false });
         // ReplayGain -4 dB is -14 LUFS: at a -14 target, unity, and it is kept.
-        let said = start_gain(&cache, "b", measured, Some(replaygain(-4.0, None)), || panic!("the source's gain wins over the tags"), -14.0, true);
+        let said = start_gain(&cache, "b", measured, Some(replaygain(-4.0, Some(0.5))), || panic!("the source's gain wins over the tags"), -14.0, true);
         assert_eq!(said, StartGain { gain: 1.0, known: true });
         assert_eq!(cache.lookup("b").map(|r| r.rank), Some(cache::Rank::ReplayGain));
+        // Without its peak it is used, but not kept: kept, it would boost blind.
+        let without_peak = start_gain(&cache, "b2", measured, Some(replaygain(-4.0, None)), nothing, -14.0, true);
+        assert_eq!(without_peak, StartGain { gain: 1.0, known: true });
+        assert_eq!(cache.lookup("b2"), None);
         let tagged = start_gain(&cache, "c", measured, None, || replaygain(-4.0, Some(0.5)), -18.0, true);
         assert!(tagged.known && (tagged.gain - db_to_linear(-4.0)).abs() < 0.001);
         // A measured row wins over everything.
-        cache.store("d", -20.0, None, cache::Rank::Measured);
+        cache.store("d", -20.0, Some(0.3), cache::Rank::Measured);
         let kept = start_gain(&cache, "d", measured, Some(replaygain(-10.0, None)), nothing, -14.0, true);
         assert!((kept.gain - db_to_linear(6.0)).abs() < 0.001);
     }
@@ -246,7 +272,7 @@ mod tests {
     fn the_music_s_own_figure_wins_over_a_measurement_when_preferred() {
         let cache = cache::LoudnessCache::in_memory();
         // Measured at -20 LUFS after a whole play; the file says -10.
-        cache.store("e", -20.0, None, cache::Rank::Measured);
+        cache.store("e", -20.0, Some(0.3), cache::Rank::Measured);
         let tags = || replaygain(-8.0, None);
         let measured = start_gain(&cache, "e", Prefer::Measured, None, tags, -14.0, true);
         assert!((measured.gain - db_to_linear(6.0)).abs() < 0.001, "by default the measurement stays");
@@ -273,6 +299,46 @@ mod tests {
         // Measuring by default, an album figure alone is not the track's.
         let alone = start_gain(&cache, "g", Prefer::Measured, Some(album_only), nothing, -14.0, true);
         assert_eq!(alone, StartGain { gain: 1.0, known: false });
+    }
+
+    #[test]
+    fn a_boost_is_guarded_by_the_highest_peak_known_and_never_made_blind() {
+        // A Jellyfin track at -25 LUFS whose true peak, measured here, is
+        // 0.97: its server says +7 dB and no peak. Six dB up would clip it.
+        let cache = cache::LoudnessCache::in_memory();
+        let server = Told::track(Loudness::from_replaygain(7.0, None));
+        cache.store("j", -25.0, Some(0.97), cache::Rank::Measured);
+        let guarded = start_gain(&cache, "j", Prefer::Track, Some(server), nothing, -14.0, true);
+        assert_eq!(guarded, StartGain { gain: 1.0, known: true }, "the measured peak leaves no room");
+        // Nothing measured yet: no peak anywhere, so no boost at all.
+        let blind = start_gain(&cache, "k", Prefer::Track, Some(server), nothing, -14.0, true);
+        assert_eq!(blind, StartGain { gain: 1.0, known: true });
+        // A cut needs no peak, and with the guard off the boost is the listener's call.
+        let loud = start_gain(&cache, "k", Prefer::Track, Some(Told::track(Loudness::from_replaygain(-6.0, None))), nothing, -14.0, true);
+        assert!((loud.gain - db_to_linear(-2.0)).abs() < 0.001);
+        let unguarded = start_gain(&cache, "k", Prefer::Track, Some(server), nothing, -14.0, false);
+        assert!((unguarded.gain - db_to_linear(6.0)).abs() < 0.001);
+        // The album's figure has no peak, the track's says 0.98: that one guards.
+        let album = Told { track: Some(Loudness { lufs: -20.0, peak: Some(0.98) }), album: Some(Loudness { lufs: -22.0, peak: None }) };
+        let kept = start_gain(&cache, "l", Prefer::Album, Some(album), nothing, -14.0, true);
+        assert_eq!(kept, StartGain { gain: 1.0, known: true });
+        // Measuring by default, a figure without a peak is not kept to boost later.
+        let first = start_gain(&cache, "m", Prefer::Measured, Some(server), nothing, -14.0, true);
+        assert_eq!(first, StartGain { gain: 1.0, known: true });
+        assert_eq!(cache.lookup("m"), None);
+        // A row kept before without a peak boosts blind no more.
+        cache.store("o", -25.0, None, cache::Rank::ReplayGain);
+        assert_eq!(start_gain(&cache, "o", Prefer::Measured, None, nothing, -14.0, true), StartGain { gain: 1.0, known: true });
+    }
+
+    #[test]
+    fn a_figure_no_music_has_is_no_figure() {
+        let cache = cache::LoudnessCache::in_memory();
+        // R128_TRACK_GAIN written in hundredths instead of 1/256 dB steps.
+        let broken = Told::track(Loudness { lufs: -23.0 + 2283000.0 / 256.0, peak: None });
+        assert_eq!(start_gain(&cache, "p", Prefer::Track, Some(broken), nothing, -14.0, true), StartGain { gain: 1.0, known: false });
+        let silent = Told::track(Loudness::from_replaygain(500.0, None));
+        assert_eq!(start_gain(&cache, "q", Prefer::Track, Some(silent), nothing, -14.0, true), StartGain { gain: 1.0, known: false });
     }
 
     #[test]

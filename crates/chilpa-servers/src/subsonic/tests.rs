@@ -226,7 +226,11 @@ fn a_song_s_replaygain_is_what_its_tags_said_and_nothing_else() {
     let song = serde_json::json!({"id": "1", "title": "Song", "replayGain": {
         "trackGain": -7.5, "albumGain": -6.25, "trackPeak": 0.98, "albumPeak": 0, "baseGain": -3.0, "fallbackGain": -8.0}});
     let gain = replay_gain(&song);
-    assert_eq!(gain, crate::model::ReplayGain { track: Some(-7.5), track_peak: Some(0.98), album: Some(-6.25), album_peak: None }, "a peak of 0 is no peak, and the server's own gains are not the music's");
+    assert_eq!(gain, crate::model::ReplayGain { track: Some(-7.5), track_peak: Some(0.98), album: None, album_peak: None }, "a peak of 0 is no music, and the server's own gains are not the music's");
+    let zeros = serde_json::json!({"replayGain": {"trackGain": 0, "trackPeak": 0, "albumGain": 0, "albumPeak": 0}});
+    assert_eq!(replay_gain(&zeros), crate::model::ReplayGain::default(), "a server that fills in zeros said nothing");
+    let navidrome = serde_json::json!({"replayGain": {"trackGain": -6.5, "albumGain": -6.8}});
+    assert_eq!(replay_gain(&navidrome), crate::model::ReplayGain { track: Some(-6.5), album: Some(-6.8), ..Default::default() }, "gains without peaks are still gains");
     assert_eq!(replay_gain(&serde_json::json!({"replayGain": {}})), crate::model::ReplayGain::default(), "Navidrome sends an empty object for a song without tags");
     assert_eq!(replay_gain(&serde_json::json!({})), crate::model::ReplayGain::default());
 }

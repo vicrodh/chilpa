@@ -120,13 +120,17 @@ impl Tags {
 }
 
 /// Opus's gain is the one its decoder is written for, and a ReplayGain tag
-/// in the same file may have been worked out without its output gain. The
-/// peak is the samples', whichever reference the gain uses.
+/// in the same file may have been worked out without its output gain. Opus
+/// has no peak tag of its own, and a ReplayGain peak in the same file may
+/// have been read before that output gain: it is not lent to the Opus gain.
 fn gain(r128: Option<i32>, replaygain: Option<i32>, peak: Option<u32>) -> Option<Gain> {
-    let peak = peak.map(|p| p as f32 / 1_000_000.0).filter(|p| *p > 0.0);
     match (r128, replaygain) {
-        (Some(steps), _) => Some(Gain { db: steps as f32 / 256.0, reference: R128_REFERENCE, peak }),
-        (None, Some(hundredths)) => Some(Gain { db: hundredths as f32 / 100.0, reference: REPLAYGAIN_REFERENCE, peak }),
+        (Some(steps), _) => Some(Gain { db: steps as f32 / 256.0, reference: R128_REFERENCE, peak: None }),
+        (None, Some(hundredths)) => Some(Gain {
+            db: hundredths as f32 / 100.0,
+            reference: REPLAYGAIN_REFERENCE,
+            peak: peak.map(|p| p as f32 / 1_000_000.0).filter(|p| *p > 0.0),
+        }),
         (None, None) => None,
     }
 }
@@ -290,9 +294,9 @@ fn peak(text: &str) -> Option<u32> {
 }
 
 /// An Opus gain as its specification writes it: a whole number of 1/256
-/// dB steps, "-2283". Anything else is not that tag.
+/// dB steps that fits in 16 bits, "-2283". Anything else is not that tag.
 fn steps(text: &str) -> Option<i32> {
-    text.trim().parse().ok()
+    text.trim().parse::<i16>().ok().map(i32::from)
 }
 
 /// A ReplayGain value as tags write it: "-7.23 dB", "+1.5 dB", "0.987654".
@@ -535,6 +539,7 @@ mod tests {
         assert_eq!(steps(" 512 "), Some(512));
         assert_eq!(steps("-8.9 dB"), None);
         assert_eq!(steps(""), None);
+        assert_eq!(steps("-2283000"), None, "a gain written at another scale is not one");
     }
 
     #[test]
@@ -551,7 +556,7 @@ mod tests {
         let album = tags.album_gain().unwrap();
         assert_eq!((album.db, album.reference, album.peak), (-2283.0 / 256.0, R128_REFERENCE, None));
         let both = Tags { r128_track_gain: Some(0), ..tags };
-        assert_eq!(both.track_gain().map(|gain| gain.lufs()), Some(-23.0), "the Opus tag wins in the same file");
+        assert_eq!(both.track_gain().map(|gain| (gain.lufs(), gain.peak)), Some((-23.0, None)), "the Opus tag wins in the same file, without the ReplayGain peak");
         assert_eq!(Tags::default().track_gain(), None);
     }
 

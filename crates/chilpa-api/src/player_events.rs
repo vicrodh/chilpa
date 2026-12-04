@@ -271,7 +271,7 @@ impl Chilpa {
         // The player counts over what it was given; the view
         // counts over the whole queue.
         self.now.index = self.base + index;
-        // Automatic loudness follows where this track came from.
+        // Automatic loudness follows where the next track came from.
         self.apply_normalization();
         self.now.queue_len = if self.queue.is_empty() { queue_len } else { self.queue.len() };
         self.look_past_unavailable();

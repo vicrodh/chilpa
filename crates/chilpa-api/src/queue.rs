@@ -276,7 +276,8 @@ impl Chilpa {
         self.mix = false;
         let (repeat, total) = (self.repeat, self.queue.len());
         let (gapless, normalize, exclusive) = (self.gapless(), self.normalize(), self.exclusive());
-        let (target, prevent_clipping, prefer) = (self.normalize_target(), self.prevent_clipping(), self.normalize_prefer());
+        // The track starting is `from`, whatever played before.
+        let (target, prevent_clipping, prefer) = (self.normalize_target(), self.prevent_clipping(), self.normalize_prefer_at(from));
         let dsd_mode = self.dsd_mode();
         self.prepare_channel_output(device);
         let stereo_downmix = self.stereo_downmix_enabled();
