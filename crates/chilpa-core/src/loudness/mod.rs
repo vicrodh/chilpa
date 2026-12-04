@@ -202,7 +202,13 @@ pub enum Prefer {
 /// guard only limits a boost: a track that needs none keeps unity (or its
 /// cut) even when its own peaks already sit above the headroom.
 pub fn gain_for(lufs: f32, peak: Option<f32>, target: f32, prevent_clipping: bool) -> f32 {
-    let gain = db_to_linear((target - lufs).min(MAX_BOOST_DB));
+    // A figure that is no number moves nothing: `min` would turn it into
+    // the full boost.
+    let wanted = target - lufs;
+    if !wanted.is_finite() {
+        return 1.0;
+    }
+    let gain = db_to_linear(wanted.min(MAX_BOOST_DB));
     if !prevent_clipping || gain <= 1.0 {
         return gain;
     }
@@ -322,6 +328,10 @@ mod tests {
         assert!((gain_for(-30.0, Some(0.9), -14.0, false) - db_to_linear(6.0)).abs() < 0.001);
         // A cut is never capped.
         assert!((gain_for(-5.0, Some(1.0), -14.0, true) - db_to_linear(-9.0)).abs() < 0.001);
+        // A loudness or target that is no number leaves the track as it is.
+        assert_eq!(gain_for(f32::NAN, Some(0.1), -14.0, false), 1.0);
+        assert_eq!(gain_for(-20.0, Some(0.1), f32::NAN, true), 1.0);
+        assert_eq!(gain_for(f32::NEG_INFINITY, None, -14.0, false), 1.0);
         assert_eq!(lufs_from_replaygain(-4.0), -14.0);
     }
 
