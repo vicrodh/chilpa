@@ -169,7 +169,8 @@ impl GainNow {
         let held = self.0.lock().ok()?;
         let (origin, live) = held.as_ref()?;
         let mut origin = *origin;
-        if origin.from == GainFrom::Measuring && live.measured.load(std::sync::atomic::Ordering::Relaxed) {
+        // The flag first: once it is seen, so is the gain written before it.
+        if origin.from == GainFrom::Measuring && live.measured.load(std::sync::atomic::Ordering::Acquire) {
             origin.from = GainFrom::Live;
         }
         Some(Applied { origin, db: linear_to_db(f32::from_bits(live.gain.load(std::sync::atomic::Ordering::Relaxed))) })
