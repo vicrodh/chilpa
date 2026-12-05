@@ -18,14 +18,31 @@ impl crate::Chilpa {
             else if changed { ("processed", chilpa_i18n::t("Processing active")) }
             else if self.now.bit_perfect { ("unchanged", chilpa_i18n::t("Unchanged samples")) }
             else { ("unverified", chilpa_i18n::t("Path unverified")) };
-        let processing = match (cast, dsp, gain, changed) {
-            (true, _, _, _) => chilpa_i18n::t("Receiver"),
-            (_, true, true, _) => chilpa_i18n::t("DSP and gain"),
-            (_, true, _, _) => "DSP".into(),
-            (_, _, true, _) => chilpa_i18n::t("Gain"),
-            (_, _, _, true) => chilpa_i18n::t("Format conversion"),
+        // The gain on the samples is named for what puts it there: the
+        // normalization of a leveled track, Chilpa's volume under full, or
+        // both. "Gain" alone read as normalization with it turned off.
+        let leveled = if cast { None } else { self.normalization_said() };
+        let level = self.player.as_ref().map_or(1.0, |player| player.volume());
+        let (normalizing, lowered) = (gain && leveled.is_some(), gain && level != 1.0);
+        let processing = match (cast, dsp, normalizing, lowered) {
+            (true, ..) => chilpa_i18n::t("Receiver"),
+            (_, true, true, true) => chilpa_i18n::t("DSP, normalization and volume"),
+            (_, true, true, false) => chilpa_i18n::t("DSP and normalization"),
+            (_, true, false, true) => chilpa_i18n::t("DSP and volume"),
+            (_, true, false, false) if gain => chilpa_i18n::t("DSP and gain"),
+            (_, true, false, false) => "DSP".into(),
+            (_, false, true, true) => chilpa_i18n::t("Normalization and volume"),
+            (_, false, true, false) => chilpa_i18n::t("Normalization"),
+            (_, false, false, true) => chilpa_i18n::t("Volume"),
+            _ if gain => chilpa_i18n::t("Gain"),
+            _ if changed => chilpa_i18n::t("Format conversion"),
             _ => chilpa_i18n::t("Unchanged"),
         };
+        // Only when the volume is all that changes the samples does full
+        // volume leave them untouched.
+        let alone = lowered && !dsp && !normalizing && current["converted"] != true;
+        let volume = if lowered { self.volume_said(alone) } else { Vec::new() };
+        let said = leveled.into_iter().chain(volume).collect::<Vec<_>>().join(" · ");
         let route = self.audio_output.route.as_ref();
         let mode = if cast { chilpa_i18n::t("Physical output unreported") }
             else { match route.and_then(|r| r.observation.exclusive) {
@@ -35,10 +52,9 @@ impl crate::Chilpa {
             } };
         let destination = current["destination"].as_str().unwrap_or_default();
         let name = self.output_name(destination);
-        let leveled = if cast { None } else { self.normalization_said() };
         json!({"status":status,"summary":summary,"detail":current["summary"],"stages":[
             {"label":chilpa_i18n::t("Source"),"value":self.now.quality.long(),"detail":current["source"]},
-            {"label":chilpa_i18n::t("Processing"),"value":processing,"mode":leveled.unwrap_or_default(),"detail":current["processing"]},
+            {"label":chilpa_i18n::t("Processing"),"value":processing,"mode":said,"detail":current["processing"]},
             {"label":chilpa_i18n::t("Output"),"value":current["output"],"detail":current["readback"]},
             {"label":chilpa_i18n::t("Device"),"value":name,"mode":mode,"detail":current["readbackScope"]}
         ]}).to_string()

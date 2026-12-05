@@ -928,6 +928,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "Предполагаемый запасной вариант: {}"
 
+msgid "At 100%, Chilpa leaves the samples untouched."
+msgstr "На 100% Chilpa оставляет сэмплы нетронутыми."
+
 msgid "At least these figures; the listing was cut short"
 msgstr "Не меньше этих значений: список был усечён"
 
@@ -2488,6 +2491,12 @@ msgstr "DSP активен"
 msgid "DSP and gain"
 msgstr "DSP и усиление"
 
+msgid "DSP and normalization"
+msgstr "DSP и нормализация"
+
+msgid "DSP and volume"
+msgstr "DSP и громкость"
+
 msgid "DSP applied to consumed PCM blocks"
 msgstr "DSP применён к обрабатываемым блокам PCM"
 
@@ -2535,6 +2544,9 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Эквалайзер и пресеты"
+
+msgid "DSP, normalization and volume"
+msgstr "DSP, нормализация и громкость"
 
 msgid "Danger"
 msgstr "Опасность"
@@ -5707,6 +5719,9 @@ msgstr "Нет"
 msgid "Normalization"
 msgstr "Нормализация"
 
+msgid "Normalization and volume"
+msgstr "Нормализация и громкость"
+
 msgid "Normalization: {}"
 msgstr "Нормализация: {}"
 
@@ -6544,8 +6559,14 @@ msgstr "Панель плеера"
 msgid "Player bar position"
 msgstr "Положение панели плеера"
 
+msgid "Player muted"
+msgstr "Звук плеера выключен"
+
 msgid "Player over USB"
 msgstr "Плеер по USB"
+
+msgid "Player volume at {}%"
+msgstr "Громкость плеера {}%"
 
 msgid "Playing"
 msgstr "Воспроизводится"

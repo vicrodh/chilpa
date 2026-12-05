@@ -927,6 +927,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "Alternativa presumida: {}"
 
+msgid "At 100%, Chilpa leaves the samples untouched."
+msgstr "Em 100%, o Chilpa deixa as amostras intactas."
+
 msgid "At least these figures; the listing was cut short"
 msgstr "No mínimo estes valores; a listagem foi interrompida"
 
@@ -2486,6 +2489,12 @@ msgstr "DSP ativo"
 msgid "DSP and gain"
 msgstr "DSP e ganho"
 
+msgid "DSP and normalization"
+msgstr "DSP e normalização"
+
+msgid "DSP and volume"
+msgstr "DSP e volume"
+
 msgid "DSP applied to consumed PCM blocks"
 msgstr "DSP aplicado aos blocos PCM consumidos"
 
@@ -2533,6 +2542,9 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Equalizador e presets"
+
+msgid "DSP, normalization and volume"
+msgstr "DSP, normalização e volume"
 
 msgid "Danger"
 msgstr "Perigo"
@@ -5700,6 +5712,9 @@ msgstr "Nenhum"
 msgid "Normalization"
 msgstr "Normalização"
 
+msgid "Normalization and volume"
+msgstr "Normalização e volume"
+
 msgid "Normalization: {}"
 msgstr "Normalização: {}"
 
@@ -6537,8 +6552,14 @@ msgstr "Barra do player"
 msgid "Player bar position"
 msgstr "Posição da barra do player"
 
+msgid "Player muted"
+msgstr "Player sem som"
+
 msgid "Player over USB"
 msgstr "Player por USB"
+
+msgid "Player volume at {}%"
+msgstr "Volume do player em {}%"
 
 msgid "Playing"
 msgstr "Tocando"

@@ -927,6 +927,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "Solution de repli supposée : {}"
 
+msgid "At 100%, Chilpa leaves the samples untouched."
+msgstr "À 100 %, Chilpa laisse les échantillons intacts."
+
 msgid "At least these figures; the listing was cut short"
 msgstr "Au moins ces chiffres ; la liste a été tronquée"
 
@@ -2486,6 +2489,12 @@ msgstr "DSP actif"
 msgid "DSP and gain"
 msgstr "DSP et gain"
 
+msgid "DSP and normalization"
+msgstr "DSP et normalisation"
+
+msgid "DSP and volume"
+msgstr "DSP et volume"
+
 msgid "DSP applied to consumed PCM blocks"
 msgstr "DSP appliqué aux blocs PCM consommés"
 
@@ -2533,6 +2542,9 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Égaliseur et préréglages"
+
+msgid "DSP, normalization and volume"
+msgstr "DSP, normalisation et volume"
 
 msgid "Danger"
 msgstr "Danger"
@@ -5700,6 +5712,9 @@ msgstr "Aucun"
 msgid "Normalization"
 msgstr "Normalisation"
 
+msgid "Normalization and volume"
+msgstr "Normalisation et volume"
+
 msgid "Normalization: {}"
 msgstr "Normalisation : {}"
 
@@ -6537,8 +6552,14 @@ msgstr "Barre de lecture"
 msgid "Player bar position"
 msgstr "Position de la barre de lecture"
 
+msgid "Player muted"
+msgstr "Lecteur en sourdine"
+
 msgid "Player over USB"
 msgstr "Lecteur par USB"
+
+msgid "Player volume at {}%"
+msgstr "Volume du lecteur à {} %"
 
 msgid "Playing"
 msgstr "En lecture"

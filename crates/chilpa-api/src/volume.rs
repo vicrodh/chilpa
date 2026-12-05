@@ -185,9 +185,28 @@ impl Chilpa {
         }
     }
 
+    /// The player's volume in words, as its slider shows it: the slider's
+    /// place, not the factor it stands for. With `alone` nothing else
+    /// changes the samples, and it says how to leave them untouched.
+    pub(crate) fn volume_said(&self, alone: bool) -> Vec<String> {
+        volume_words(self.software_percent(), self.preference(MUTED).as_deref() == Some("true"), alone)
+    }
+
     fn software_percent(&self) -> u8 {
         self.pending_volume.or_else(|| self.preference(VOLUME).and_then(|v| v.parse().ok())).unwrap_or(100).min(100)
     }
+}
+
+/// "Player volume at 40%", and what full volume would do; or "Player muted".
+fn volume_words(percent: u8, muted: bool, alone: bool) -> Vec<String> {
+    if muted {
+        return vec![chilpa_i18n::t("Player muted")];
+    }
+    let mut words = vec![chilpa_i18n::t_args("Player volume at {}%", &[&percent.min(100).to_string()])];
+    if alone {
+        words.push(chilpa_i18n::t("At 100%, Chilpa leaves the samples untouched."));
+    }
+    words
 }
 
 /// The factor a slider position stands for. Cubed, because loudness is
@@ -200,6 +219,13 @@ pub fn gain_of(percent: u8) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_volume_is_said_where_the_slider_stands() {
+        assert_eq!(volume_words(40, false, false), ["Player volume at 40%"], "the slider, not its cube (0.064)");
+        assert_eq!(volume_words(40, false, true), ["Player volume at 40%", "At 100%, Chilpa leaves the samples untouched."]);
+        assert_eq!(volume_words(40, true, true), ["Player muted"], "full volume is no answer to a mute");
+    }
 
     #[test]
     fn pipewire_one_bit_volume_keeps_pcm_preferences_across_route_changes() {

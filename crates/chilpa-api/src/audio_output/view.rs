@@ -15,7 +15,10 @@ impl crate::Chilpa {
         self.audio_output.hardware_generation = generation;
         let dsp = self.now.playing && !self.casting.active() && self.player.as_ref().is_some_and(|p| p.dsp().active());
         let gain = self.now.playing && !self.casting.active() && self.player.as_ref().is_some_and(|p| p.gain_active());
-        let key = format!("{}:{}:{dsp}:{gain}:{}:{}:{}:{:?}:{}",self.audio_output.route.as_ref().map_or(0,|r| r.revision),
+        // What the processing lines say moves while a track plays: a gain
+        // measured halfway, the volume.
+        let processing = (self.normalization_said().unwrap_or_default(), self.player.as_ref().map_or(100, |p| (p.volume() * 100.0).round() as i32));
+        let key = format!("{}:{}:{dsp}:{gain}:{}:{}:{}:{:?}:{}:{processing:?}",self.audio_output.route.as_ref().map_or(0,|r| r.revision),
             self.now.playing,self.now.paused,self.cast_destination().unwrap_or_default(),chilpa_i18n::current_language(),
             self.casting.inspected_status().state,self.casting.inspected_error());
         if self.audio_output.key != key { self.audio_output.key = key; self.audio_output.revision += 1; }
@@ -78,8 +81,12 @@ impl crate::Chilpa {
             else { chilpa_i18n::t("No sample changes are reported in Chilpa; the downstream path is unverified.") };
         let mut processing = transforms;
         if dsp { processing.push(chilpa_i18n::t("DSP applied to consumed PCM blocks")); }
-        if let Some(leveled) = self.normalization_said() { processing.push(chilpa_i18n::t_args("Normalization: {}", &[&leveled])); }
-        if gain { processing.push(chilpa_i18n::t("Gain applied to consumed PCM blocks")); }
+        let leveled = self.normalization_said();
+        let level = self.player.as_ref().map_or(1.0, |player| player.volume());
+        if let Some(leveled) = &leveled { processing.push(chilpa_i18n::t_args("Normalization: {}", &[leveled])); }
+        if gain && level != 1.0 { processing.extend(self.volume_said(!dsp && leveled.is_none() && !converted)); }
+        // Samples scaled for neither: say only that they were.
+        if gain && level == 1.0 && leveled.is_none() { processing.push(chilpa_i18n::t("Gain applied to consumed PCM blocks")); }
         if processing.is_empty() { processing.push(chilpa_i18n::t("No sample processing reported in Chilpa")); }
         let readback: Vec<_> = route.observation.formats.iter().map(range_name).collect();
         let bits = self.now.quality.bits.map(|b|chilpa_i18n::t_args("{} musical bits",&[&b.to_string()]))
@@ -90,7 +97,7 @@ impl crate::Chilpa {
             chilpa_i18n::t_args("DoP carrier · {}",&[&format_name(route.delivery.opened)])
         } else { format_name(route.delivery.opened) };
         json!({"available":true,"summary":summary,"destination":route.device,"route":route,
-            "source":source,"samplesChanged":dsp || gain || converted,
+            "source":source,"samplesChanged":dsp || gain || converted,"converted":converted,
             "processing":processing.join("\n"),"output":output,
             "readback":if readback.is_empty() { chilpa_i18n::t("No physical readback is available for this route.") } else { readback.join("\n") },
             "readbackScope":if !route.observation.formats.is_empty() && !route.observation.complete {
