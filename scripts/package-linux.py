@@ -174,6 +174,12 @@ with tempfile.TemporaryDirectory(prefix="chilpa-package-", dir=args.output.paren
         for deployed in sorted(appdir.rglob("*")):
             check_glibc(deployed, args.glibc_max)
     native = package_native(appdir, root, args.tools / "nfpm", args.output, args.version, args.arch, args.glibc_max or "2.39")
+    # AppImage catalogs read the AppStream metainfo from inside the image; the
+    # AppImage lint looks for it under the legacy *.appdata.xml name.
+    metainfo = appdir / "usr/share/metainfo/app.chilpa.Chilpa.appdata.xml"
+    metainfo.parent.mkdir(parents=True)
+    shutil.copy2(root / "packaging/linux/app.chilpa.Chilpa.metainfo.xml", metainfo)
+    subprocess.run(["appstreamcli", "validate-tree", "--no-net", str(appdir)], check=True)
     # The image keeps its audio client libraries apart, for a system without
     # any; native packages were made from the tree before this and use the
     # system's (`appimage_audio_runtime.py`).
