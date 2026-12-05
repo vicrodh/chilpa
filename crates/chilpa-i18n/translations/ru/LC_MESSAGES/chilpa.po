@@ -505,9 +505,6 @@ msgstr "Исполнители альбома"
 msgid "Album contains"
 msgstr "Альбом содержит"
 
-msgid "Auto (default)"
-msgstr "Авто (по умолчанию)"
-
 msgid "Album gain from the file's tags"
 msgstr "Усиление альбома из тегов файла"
 
@@ -1002,6 +999,9 @@ msgstr "Авто"
 
 msgid "Auto (app language)"
 msgstr "Авто (язык приложения)"
+
+msgid "Auto (default)"
+msgstr "Авто (по умолчанию)"
 
 msgid "Auto (dynamic)"
 msgstr "Авто (динамический)"
@@ -9964,9 +9964,6 @@ msgstr "Разрядность трека"
 msgid "Track count"
 msgstr "Количество треков"
 
-msgid "Track credits"
-msgstr "Участники записи"
-
 msgid "Track details · {}"
 msgstr "Сведения о треке · {}"
 
@@ -9999,6 +9996,9 @@ msgstr "Меню трека"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
+
+msgid "Track rows"
+msgstr "Строки треков"
 
 msgid "Track sample rate"
 msgstr "Частота дискретизации трека"

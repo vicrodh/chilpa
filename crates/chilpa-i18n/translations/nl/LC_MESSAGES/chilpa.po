@@ -504,9 +504,6 @@ msgstr "Albumartiesten"
 msgid "Album contains"
 msgstr "Album bevat"
 
-msgid "Auto (default)"
-msgstr "Automatisch (standaard)"
-
 msgid "Album gain from the file's tags"
 msgstr "Album-gain uit de tags van het bestand"
 
@@ -1001,6 +998,9 @@ msgstr "Automatisch"
 
 msgid "Auto (app language)"
 msgstr "Automatisch (app-taal)"
+
+msgid "Auto (default)"
+msgstr "Automatisch (standaard)"
 
 msgid "Auto (dynamic)"
 msgstr "Automatisch (dynamisch)"
@@ -9949,9 +9949,6 @@ msgstr "Bitdiepte van nummer"
 msgid "Track count"
 msgstr "Aantal nummers"
 
-msgid "Track credits"
-msgstr "Credits van nummers"
-
 msgid "Track details · {}"
 msgstr "Nummerdetails · {}"
 
@@ -9984,6 +9981,9 @@ msgstr "Nummermenu"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
+
+msgid "Track rows"
+msgstr "Nummerrijen"
 
 msgid "Track sample rate"
 msgstr "Samplefrequentie van nummer"

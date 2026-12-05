@@ -35,7 +35,7 @@ TestCase {
     SettingsRow {
         id: credits
         y: 90; width: parent.width
-        rowKind: 1; key: "navigation.trackComposers"; title: "Show composers"
+        rowKind: 1; key: "appearance.trackComposers"; title: "Show composers"
         description: ""; control: "toggle"; action: ""; value: "false"
         options: []; optionValues: []; marks: []; page: actions
     }
@@ -88,11 +88,11 @@ TestCase {
         compare(writes.length, 0)
     }
     function test_composers_require_an_explicit_opt_in() {
-        const toggle = findChild(credits, "settingToggle.navigation.trackComposers")
+        const toggle = findChild(credits, "settingToggle.appearance.trackComposers")
         compare(toggle.checked, false)
         mouseClick(toggle)
         compare(writes.length, 1)
-        compare(writes[0], ["navigation.trackComposers", "true"])
+        compare(writes[0], ["appearance.trackComposers", "true"])
         compare(toggle.checked, true)
     }
     function test_a_text_row_keeps_what_is_typed_on_enter() {

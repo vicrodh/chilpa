@@ -511,9 +511,6 @@ msgstr "專輯演出者"
 msgid "Album contains"
 msgstr "專輯包含"
 
-msgid "Auto (default)"
-msgstr "自動（預設）"
-
 msgid "Album gain from the file's tags"
 msgstr "檔案標籤中的專輯增益"
 
@@ -1008,6 +1005,9 @@ msgstr "自動"
 
 msgid "Auto (app language)"
 msgstr "自動（應用程式語言）"
+
+msgid "Auto (default)"
+msgstr "自動（預設）"
 
 msgid "Auto (dynamic)"
 msgstr "自動（動態）"
@@ -9942,9 +9942,6 @@ msgstr "曲目位元深度"
 msgid "Track count"
 msgstr "曲目數量"
 
-msgid "Track credits"
-msgstr "曲目製作人員"
-
 msgid "Track details · {}"
 msgstr "曲目詳細資訊 · {}"
 
@@ -9977,6 +9974,9 @@ msgstr "曲目選單"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
+
+msgid "Track rows"
+msgstr "曲目列"
 
 msgid "Track sample rate"
 msgstr "曲目取樣率"

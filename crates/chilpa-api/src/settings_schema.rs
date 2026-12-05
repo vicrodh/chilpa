@@ -170,11 +170,16 @@ pub const SECTIONS: &[Section] = &[
                 setting("appearance.language", Chilpa::mark("Language"), Chilpa::mark("Use the system language or choose a language."), Control::Select),
                 setting("appearance.theme", Chilpa::mark("Theme"), "", Control::Theme),
                 setting("appearance.accent", Chilpa::mark("Accent"), Chilpa::mark("The first is the theme's own accent; the others replace it in every theme but Custom."), Control::Swatches),
-                setting("appearance.density", Chilpa::mark("Track lists"), Chilpa::mark("Compact rows like a spreadsheet, or rich rows with the cover."), Control::Segmented),
                 setting("appearance.font", Chilpa::mark("Font"), Chilpa::mark("Inter ships with Chilpa and has every weight the design uses. Takes effect the next time Chilpa starts."), Control::Segmented),
                 setting("appearance.albumHeader", Chilpa::mark("Album header"), Chilpa::mark("Full atmosphere, artwork colors only, or no derived background."), Control::Segmented),
                 setting(crate::play_indicator::ANIMATED, Chilpa::mark("Play indicator animation"), Chilpa::mark("Animate the playing track's mark with equalizer bars. Off by default: a still mark with an accent edge, lighter on the CPU."), Control::Toggle),
                 setting(crate::title_ticker::SLIDES, Chilpa::mark("Slide long titles"), Chilpa::mark("A track or album title too long for its place slides to show the rest while the pointer rests on it."), Control::Toggle),
+            ],
+        }, Group {
+            title: Chilpa::mark("Track rows"),
+            settings: &[
+                setting("appearance.density", Chilpa::mark("Track lists"), Chilpa::mark("Compact rows like a spreadsheet, or rich rows with the cover."), Control::Segmented),
+                setting(crate::credits::SHOW_COMPOSERS, Chilpa::mark("Show composers"), "", Control::Toggle),
             ],
         }, Group {
             title: Chilpa::mark("Background"),
@@ -236,9 +241,6 @@ pub const SECTIONS: &[Section] = &[
                 settings: &[setting(crate::search::SEARCH_PREVIEW, Chilpa::mark("Search preview"), Chilpa::mark("Shows results under the search box as you type. Off, typing opens the results page."), Control::Toggle)],
             },
             Group { title: Chilpa::mark("Records"), settings: &[setting("navigation.albumClick", Chilpa::mark("A click on a record opens"), Chilpa::mark("Its page, or its quick view under the row."), Control::Segmented)] },
-            Group { title: Chilpa::mark("Track credits"), settings: &[
-                setting(crate::credits::SHOW_COMPOSERS, Chilpa::mark("Show composers"), "", Control::Toggle),
-            ] },
             Group {
                 title: Chilpa::mark("Player bar"),
                 settings: &[

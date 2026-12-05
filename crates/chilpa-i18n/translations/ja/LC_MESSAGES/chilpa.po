@@ -503,9 +503,6 @@ msgstr "アルバムアーティスト"
 msgid "Album contains"
 msgstr "アルバム名に含む"
 
-msgid "Auto (default)"
-msgstr "自動（既定）"
-
 msgid "Album gain from the file's tags"
 msgstr "ファイルのタグのアルバムゲイン"
 
@@ -1000,6 +997,9 @@ msgstr "自動"
 
 msgid "Auto (app language)"
 msgstr "自動（アプリの言語）"
+
+msgid "Auto (default)"
+msgstr "自動（既定）"
 
 msgid "Auto (dynamic)"
 msgstr "自動（動的）"
@@ -9934,9 +9934,6 @@ msgstr "曲のビット深度"
 msgid "Track count"
 msgstr "トラック数"
 
-msgid "Track credits"
-msgstr "楽曲クレジット"
-
 msgid "Track details · {}"
 msgstr "トラックの詳細 · {}"
 
@@ -9969,6 +9966,9 @@ msgstr "トラックメニュー"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
+
+msgid "Track rows"
+msgstr "トラック行"
 
 msgid "Track sample rate"
 msgstr "曲のサンプルレート"
