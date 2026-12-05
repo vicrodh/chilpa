@@ -21,6 +21,7 @@ mod reading;
 mod media;
 mod setup;
 mod sync;
+mod offer;
 pub(crate) use sync::covers_dir;
 mod watch;
 pub(crate) mod writing;

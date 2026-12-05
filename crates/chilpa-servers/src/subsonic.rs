@@ -152,6 +152,13 @@ fn extensions(response: &Value) -> BTreeMap<String, Vec<u32>> {
     found
 }
 
+/// What the server announces now, asked with the account's key: each sync
+/// asks again, so a server added before the versions were kept, or one
+/// updated since, is known by its next.
+pub fn announcement(net: &dyn Net, server: &Server, key: &Credential) -> (ExtensionStatus, BTreeMap<String, Vec<u32>>) {
+    advertisement(net, &server.address, Some(key))
+}
+
 fn advertisement(net: &dyn Net, address: &str, key: Option<&Credential>) -> (ExtensionStatus,BTreeMap<String,Vec<u32>>) {
     let empty = |status| (status,BTreeMap::new());
     let request = Request::get(url(address,"getOpenSubsonicExtensions",key,""),Vec::new());

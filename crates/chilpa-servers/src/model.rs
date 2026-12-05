@@ -220,6 +220,49 @@ impl Details {
     pub fn supports_extension(&self, name: &str, version: u32) -> bool {
         self.extension_versions.get(name).is_some_and(|versions| versions.contains(&version))
     }
+
+    /// Takes in a new reading of what the server announces: one that was
+    /// read, or that says the server has none, replaces what was kept; a
+    /// reading that failed keeps it.
+    pub fn announced(&mut self, status: ExtensionStatus, versions: BTreeMap<String, Vec<u32>>) {
+        self.extension_status = status;
+        if matches!(status, ExtensionStatus::Known | ExtensionStatus::Unsupported) {
+            self.extensions = versions.keys().cloned().collect();
+            self.extension_versions = versions;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A server added before 2026-11-10, as its row in `servers.details` holds it.
+    const NAMES_ONLY: &str = r#"{"extensions":["transcodeOffset","formPost","songLyrics","indexBasedQueue","transcoding","playbackReport"],"user_id":"","connections":[],"machine":""}"#;
+
+    #[test]
+    fn a_new_reading_gives_a_record_of_names_its_versions() {
+        let mut details: Details = serde_json::from_str(NAMES_ONLY).unwrap();
+        assert!(!details.supports_extension("songLyrics", 1), "names alone offer nothing");
+        details.announced(ExtensionStatus::Known, BTreeMap::from([("songLyrics".into(), vec![1, 2]), ("formPost".into(), vec![1])]));
+        assert!(details.supports_extension("songLyrics", 1));
+        assert_eq!(details.extensions, ["formPost", "songLyrics"]);
+        assert_eq!(details.connections, Vec::<String>::new(), "the rest of the record stays");
+    }
+
+    #[test]
+    fn a_reading_that_failed_keeps_what_was_known_and_one_with_none_clears_it() {
+        let known = BTreeMap::from([("songLyrics".to_string(), vec![1])]);
+        let mut details = Details::default();
+        details.announced(ExtensionStatus::Known, known.clone());
+        for failed in [ExtensionStatus::Unavailable, ExtensionStatus::Refused, ExtensionStatus::Forbidden] {
+            details.announced(failed, BTreeMap::new());
+            assert_eq!((details.extension_status, &details.extension_versions), (failed, &known));
+            assert!(details.supports_extension("songLyrics", 1), "{failed:?}");
+        }
+        details.announced(ExtensionStatus::Unsupported, BTreeMap::new());
+        assert!(details.extensions.is_empty() && !details.supports_extension("songLyrics", 1));
+    }
 }
 
 /// A track as a server describes it.
