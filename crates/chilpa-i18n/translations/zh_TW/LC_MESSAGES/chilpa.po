@@ -511,9 +511,6 @@ msgstr "專輯演出者"
 msgid "Album contains"
 msgstr "專輯包含"
 
-msgid "Auto (default)"
-msgstr "自動（預設）"
-
 msgid "Album gain from the file's tags"
 msgstr "檔案標籤中的專輯增益"
 
@@ -937,6 +934,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "假設的備用方案：{}"
 
+msgid "At 100%, Chilpa leaves the samples untouched."
+msgstr "音量 100% 時，Chilpa 不會更動取樣。"
+
 msgid "At least these figures; the listing was cut short"
 msgstr "至少為這些數值；清單被截斷了"
 
@@ -1008,6 +1008,9 @@ msgstr "自動"
 
 msgid "Auto (app language)"
 msgstr "自動（應用程式語言）"
+
+msgid "Auto (default)"
+msgstr "自動（預設）"
 
 msgid "Auto (dynamic)"
 msgstr "自動（動態）"
@@ -2492,6 +2495,12 @@ msgstr "DSP 已啟用"
 msgid "DSP and gain"
 msgstr "DSP 與增益"
 
+msgid "DSP and normalization"
+msgstr "DSP 與響度標準化"
+
+msgid "DSP and volume"
+msgstr "DSP 與音量"
+
 msgid "DSP applied to consumed PCM blocks"
 msgstr "已套用 DSP 至已處理的 PCM 區塊"
 
@@ -2539,6 +2548,9 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · 等化器與預設值"
+
+msgid "DSP, normalization and volume"
+msgstr "DSP、響度標準化與音量"
 
 msgid "Danger"
 msgstr "危險"
@@ -5701,6 +5713,9 @@ msgstr "無"
 msgid "Normalization"
 msgstr "響度標準化"
 
+msgid "Normalization and volume"
+msgstr "響度標準化與音量"
+
 msgid "Normalization: {}"
 msgstr "響度標準化：{}"
 
@@ -6538,8 +6553,14 @@ msgstr "播放列"
 msgid "Player bar position"
 msgstr "播放列位置"
 
+msgid "Player muted"
+msgstr "播放器已靜音"
+
 msgid "Player over USB"
 msgstr "USB 播放器"
+
+msgid "Player volume at {}%"
+msgstr "播放器音量 {}%"
 
 msgid "Playing"
 msgstr "播放中"

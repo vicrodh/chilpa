@@ -504,9 +504,6 @@ msgstr "Albumartiesten"
 msgid "Album contains"
 msgstr "Album bevat"
 
-msgid "Auto (default)"
-msgstr "Automatisch (standaard)"
-
 msgid "Album gain from the file's tags"
 msgstr "Album-gain uit de tags van het bestand"
 
@@ -930,6 +927,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "Aangenomen alternatief: {}"
 
+msgid "At 100%, Chilpa leaves the samples untouched."
+msgstr "Op 100% laat Chilpa de samples ongemoeid."
+
 msgid "At least these figures; the listing was cut short"
 msgstr "Minstens deze aantallen; de lijst is afgekapt"
 
@@ -1001,6 +1001,9 @@ msgstr "Automatisch"
 
 msgid "Auto (app language)"
 msgstr "Automatisch (app-taal)"
+
+msgid "Auto (default)"
+msgstr "Automatisch (standaard)"
 
 msgid "Auto (dynamic)"
 msgstr "Automatisch (dynamisch)"
@@ -2486,6 +2489,12 @@ msgstr "DSP actief"
 msgid "DSP and gain"
 msgstr "DSP en versterking"
 
+msgid "DSP and normalization"
+msgstr "DSP en normalisatie"
+
+msgid "DSP and volume"
+msgstr "DSP en volume"
+
 msgid "DSP applied to consumed PCM blocks"
 msgstr "DSP toegepast op verwerkte PCM-blokken"
 
@@ -2533,6 +2542,9 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Equalizer en presets"
+
+msgid "DSP, normalization and volume"
+msgstr "DSP, normalisatie en volume"
 
 msgid "Danger"
 msgstr "Gevaar"
@@ -5700,6 +5712,9 @@ msgstr "Geen"
 msgid "Normalization"
 msgstr "Normalisatie"
 
+msgid "Normalization and volume"
+msgstr "Normalisatie en volume"
+
 msgid "Normalization: {}"
 msgstr "Normalisatie: {}"
 
@@ -6537,8 +6552,14 @@ msgstr "Afspeelbalk"
 msgid "Player bar position"
 msgstr "Positie van afspeelbalk"
 
+msgid "Player muted"
+msgstr "Speler gedempt"
+
 msgid "Player over USB"
 msgstr "Speler via USB"
+
+msgid "Player volume at {}%"
+msgstr "Spelervolume op {}%"
 
 msgid "Playing"
 msgstr "Wordt afgespeeld"

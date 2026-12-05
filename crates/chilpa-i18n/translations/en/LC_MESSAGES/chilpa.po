@@ -504,9 +504,6 @@ msgstr ""
 msgid "Album contains"
 msgstr ""
 
-msgid "Auto (default)"
-msgstr ""
-
 msgid "Album gain from the file's tags"
 msgstr ""
 
@@ -930,6 +927,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr ""
 
+msgid "At 100%, Chilpa leaves the samples untouched."
+msgstr ""
+
 msgid "At least these figures; the listing was cut short"
 msgstr ""
 
@@ -1000,6 +1000,9 @@ msgid "Auto"
 msgstr ""
 
 msgid "Auto (app language)"
+msgstr ""
+
+msgid "Auto (default)"
 msgstr ""
 
 msgid "Auto (dynamic)"
@@ -2486,6 +2489,12 @@ msgstr ""
 msgid "DSP and gain"
 msgstr "DSP and gain"
 
+msgid "DSP and normalization"
+msgstr ""
+
+msgid "DSP and volume"
+msgstr ""
+
 msgid "DSP applied to consumed PCM blocks"
 msgstr ""
 
@@ -2532,6 +2541,9 @@ msgid "DSP supports PCM up to 1536 kHz; higher rates bypass processing."
 msgstr ""
 
 msgid "DSP · Equalizer and presets"
+msgstr ""
+
+msgid "DSP, normalization and volume"
 msgstr ""
 
 msgid "Danger"
@@ -5700,6 +5712,9 @@ msgstr ""
 msgid "Normalization"
 msgstr "Normalization"
 
+msgid "Normalization and volume"
+msgstr ""
+
 msgid "Normalization: {}"
 msgstr ""
 
@@ -6537,7 +6552,13 @@ msgstr ""
 msgid "Player bar position"
 msgstr ""
 
+msgid "Player muted"
+msgstr ""
+
 msgid "Player over USB"
+msgstr ""
+
+msgid "Player volume at {}%"
 msgstr ""
 
 msgid "Playing"

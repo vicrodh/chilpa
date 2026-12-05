@@ -503,9 +503,6 @@ msgstr "アルバムアーティスト"
 msgid "Album contains"
 msgstr "アルバム名に含む"
 
-msgid "Auto (default)"
-msgstr "自動（既定）"
-
 msgid "Album gain from the file's tags"
 msgstr "ファイルのタグのアルバムゲイン"
 
@@ -929,6 +926,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "仮定した代替値：{}"
 
+msgid "At 100%, Chilpa leaves the samples untouched."
+msgstr "100% なら Chilpa はサンプルを変更しません。"
+
 msgid "At least these figures; the listing was cut short"
 msgstr "少なくともこの値です。一覧が途中で打ち切られました"
 
@@ -1000,6 +1000,9 @@ msgstr "自動"
 
 msgid "Auto (app language)"
 msgstr "自動（アプリの言語）"
+
+msgid "Auto (default)"
+msgstr "自動（既定）"
 
 msgid "Auto (dynamic)"
 msgstr "自動（動的）"
@@ -2484,6 +2487,12 @@ msgstr "DSP有効"
 msgid "DSP and gain"
 msgstr "DSPとゲイン"
 
+msgid "DSP and normalization"
+msgstr "DSPとノーマライズ"
+
+msgid "DSP and volume"
+msgstr "DSPと音量"
+
 msgid "DSP applied to consumed PCM blocks"
 msgstr "処理したPCMブロックにDSPを適用"
 
@@ -2531,6 +2540,9 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · イコライザーとプリセット"
+
+msgid "DSP, normalization and volume"
+msgstr "DSP、ノーマライズ、音量"
 
 msgid "Danger"
 msgstr "危険"
@@ -5693,6 +5705,9 @@ msgstr "なし"
 msgid "Normalization"
 msgstr "ノーマライズ"
 
+msgid "Normalization and volume"
+msgstr "ノーマライズと音量"
+
 msgid "Normalization: {}"
 msgstr "ノーマライズ: {}"
 
@@ -6530,8 +6545,14 @@ msgstr "プレーヤーバー"
 msgid "Player bar position"
 msgstr "プレーヤーバーの位置"
 
+msgid "Player muted"
+msgstr "プレーヤーはミュート中"
+
 msgid "Player over USB"
 msgstr "USB接続のプレーヤー"
+
+msgid "Player volume at {}%"
+msgstr "プレーヤー音量 {}%"
 
 msgid "Playing"
 msgstr "再生中"

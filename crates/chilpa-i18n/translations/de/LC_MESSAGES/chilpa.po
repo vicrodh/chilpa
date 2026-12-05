@@ -504,9 +504,6 @@ msgstr "Album-Interpreten"
 msgid "Album contains"
 msgstr "Album enthält"
 
-msgid "Auto (default)"
-msgstr "Automatisch (Standard)"
-
 msgid "Album gain from the file's tags"
 msgstr "Album-Gain aus den Tags der Datei"
 
@@ -930,6 +927,9 @@ msgstr ""
 msgid "Assumed fallback: {}"
 msgstr "Angenommener Ersatz: {}"
 
+msgid "At 100%, Chilpa leaves the samples untouched."
+msgstr "Bei 100 % lässt Chilpa die Samples unverändert."
+
 msgid "At least these figures; the listing was cut short"
 msgstr "Mindestens diese Werte; die Liste wurde gekürzt"
 
@@ -1001,6 +1001,9 @@ msgstr "Automatisch"
 
 msgid "Auto (app language)"
 msgstr "Auto (App-Sprache)"
+
+msgid "Auto (default)"
+msgstr "Automatisch (Standard)"
 
 msgid "Auto (dynamic)"
 msgstr "Auto (dynamisch)"
@@ -2486,6 +2489,12 @@ msgstr "DSP aktiv"
 msgid "DSP and gain"
 msgstr "DSP und Verstärkung"
 
+msgid "DSP and normalization"
+msgstr "DSP und Normalisierung"
+
+msgid "DSP and volume"
+msgstr "DSP und Lautstärke"
+
 msgid "DSP applied to consumed PCM blocks"
 msgstr "DSP auf verarbeitete PCM-Blöcke angewendet"
 
@@ -2533,6 +2542,9 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Equalizer und Presets"
+
+msgid "DSP, normalization and volume"
+msgstr "DSP, Normalisierung und Lautstärke"
 
 msgid "Danger"
 msgstr "Gefahr"
@@ -5700,6 +5712,9 @@ msgstr "Keine"
 msgid "Normalization"
 msgstr "Normalisierung"
 
+msgid "Normalization and volume"
+msgstr "Normalisierung und Lautstärke"
+
 msgid "Normalization: {}"
 msgstr "Normalisierung: {}"
 
@@ -6537,8 +6552,14 @@ msgstr "Player-Leiste"
 msgid "Player bar position"
 msgstr "Position der Player-Leiste"
 
+msgid "Player muted"
+msgstr "Player stummgeschaltet"
+
 msgid "Player over USB"
 msgstr "Player über USB"
+
+msgid "Player volume at {}%"
+msgstr "Player-Lautstärke bei {} %"
 
 msgid "Playing"
 msgstr "Läuft"
