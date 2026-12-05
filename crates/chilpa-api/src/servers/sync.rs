@@ -461,6 +461,9 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     owed.store(OWE_CATALOGUE, Ordering::Relaxed);
     say(Event::Started { source });
     let progress = |reading: Reading| say(Event::Progress { source, reading });
+    // What the server offers is asked first: lyrics and other operations
+    // follow what it announces now, not what it said when it was added.
+    super::offer::reread(&lib, net, &tools.keys, &tools.gate, source);
     let event = run(&lib, net, &tools.keys, &tools.gate, source, &progress, &asked_to_stop);
     // What came in has its covers fetched, whether the sync finished or
     // ended partial: a server read in part still shows its records whole.

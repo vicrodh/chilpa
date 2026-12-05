@@ -882,3 +882,20 @@ fn another_writer_waits_less_than_the_busy_timeout_while_a_sync_writes_a_large_p
     assert!(took > SPAN * 2, "the page took {took:?}: too short to show anything");
     assert!(longest < SPAN * 3, "another writer waited {longest:?} for a sync's page");
 }
+
+/// A server added before 2026-11-10, as its row in `servers.details` holds it.
+const NAMES_ONLY: &str = r#"{"extensions":["transcodeOffset","formPost","songLyrics","indexBasedQueue","transcoding","playbackReport"],"user_id":"","connections":[],"machine":""}"#;
+
+#[test]
+fn a_server_added_before_versions_were_kept_offers_its_lyrics_once_asked_again() {
+    let lab = lab("subsonic", NAMES_ONLY, chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into() });
+    let offered = |lab: &Lab| chilpa_servers::lyrics::offered(&net::server(&lab.lib.server(lab.source).unwrap().unwrap()).unwrap());
+    assert!(!offered(&lab), "a record of names never asked for lyrics");
+    let unreachable = Saved::default().silence();
+    crate::servers::offer::reread(&lab.lib, &unreachable, &lab.keys, &std::sync::Mutex::new(()), lab.source);
+    assert_eq!(lab.lib.server(lab.source).unwrap().unwrap().details, NAMES_ONLY, "a reading that failed writes nothing");
+    let net = Saved::default().file("navidrome/subsonic-extensions.json");
+    crate::servers::offer::reread(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source);
+    assert!(net.asked()[0].contains("/rest/getOpenSubsonicExtensions"), "{:?}", net.asked());
+    assert!(offered(&lab), "asked again, it offers them");
+}
