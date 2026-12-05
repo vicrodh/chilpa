@@ -4,7 +4,10 @@
 use crate::Chilpa;
 mod track;
 pub use track::TrackCredits;
-pub const SHOW_COMPOSERS: &str = "navigation.trackComposers";
+pub const SHOW_COMPOSERS: &str = "appearance.trackComposers";
+/// Where the choice was kept while it sat under Navigation: still read
+/// until the new key is written.
+const SHOWN_UNDER_NAVIGATION: &str = "navigation.trackComposers";
 
 /// Where each artist of a credit starts and ends inside it, in the units
 /// a window counts text in (UTF-16), one pair an artist. Empty when the
@@ -35,7 +38,9 @@ pub fn stops(credit: &str, names: &[String]) -> Vec<usize> {
 }
 
 impl Chilpa {
-    pub fn track_composers_shown(&self) -> bool { self.preference(SHOW_COMPOSERS).as_deref() == Some("true") }
+    pub fn track_composers_shown(&self) -> bool {
+        self.preference(SHOW_COMPOSERS).or_else(|| self.preference(SHOWN_UNDER_NAVIGATION)).as_deref() == Some("true")
+    }
     pub(crate) fn track_credits_setting(&mut self, key: &str, value: &str) -> bool {
         if key != SHOW_COMPOSERS || !matches!(value, "true" | "false") { return false; }
         self.remember_preference_checked(key, value).is_ok()
@@ -93,5 +98,24 @@ mod tests {
     fn one_artist_or_a_credit_that_does_not_carry_its_artists_is_one_place() {
         assert!(stops("AC/DC", &names(&["AC/DC"])).is_empty());
         assert!(stops("A, B", &names(&["A", "C"])).is_empty());
+    }
+
+    #[test]
+    fn the_composers_choice_made_under_navigation_counts_until_it_is_made_again() {
+        const CHILD: &str = "CHILPA_TEST_COMPOSERS_UNDER_NAVIGATION";
+        if std::env::var(CHILD).as_deref() != Ok("1") {
+            let profile = tempfile::tempdir().unwrap();
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "credits::tests::the_composers_choice_made_under_navigation_counts_until_it_is_made_again", "--nocapture"])
+                .env(CHILD, "1").envs(crate::test_support::profile_environment(profile.path())).output().unwrap();
+            assert!(result.status.success(), "{}\n{}", String::from_utf8_lossy(&result.stdout), String::from_utf8_lossy(&result.stderr));
+            return;
+        }
+        let mut api = crate::Chilpa::new();
+        assert!(!api.track_composers_shown(), "off until chosen");
+        api.remember_preference(super::SHOWN_UNDER_NAVIGATION, "true");
+        assert!(api.track_composers_shown(), "the choice made before the move still counts");
+        assert!(api.track_credits_setting(super::SHOW_COMPOSERS, "false"));
+        assert!(!api.track_composers_shown(), "once chosen under Appearance, that choice wins");
     }
 }

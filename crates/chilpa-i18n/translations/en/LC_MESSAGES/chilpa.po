@@ -504,9 +504,6 @@ msgstr ""
 msgid "Album contains"
 msgstr ""
 
-msgid "Auto (default)"
-msgstr ""
-
 msgid "Album gain from the file's tags"
 msgstr ""
 
@@ -1000,6 +997,9 @@ msgid "Auto"
 msgstr ""
 
 msgid "Auto (app language)"
+msgstr ""
+
+msgid "Auto (default)"
 msgstr ""
 
 msgid "Auto (dynamic)"
@@ -9949,9 +9949,6 @@ msgstr "Track bit depth"
 msgid "Track count"
 msgstr "Track count"
 
-msgid "Track credits"
-msgstr "Track credits"
-
 msgid "Track details · {}"
 msgstr ""
 
@@ -9983,6 +9980,9 @@ msgid "Track menu"
 msgstr ""
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
+msgstr ""
+
+msgid "Track rows"
 msgstr ""
 
 msgid "Track sample rate"

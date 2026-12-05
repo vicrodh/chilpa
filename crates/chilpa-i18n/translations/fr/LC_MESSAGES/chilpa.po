@@ -504,9 +504,6 @@ msgstr "Artistes de l'album"
 msgid "Album contains"
 msgstr "L’album contient"
 
-msgid "Auto (default)"
-msgstr "Auto (par défaut)"
-
 msgid "Album gain from the file's tags"
 msgstr "Gain d'album des étiquettes du fichier"
 
@@ -1001,6 +998,9 @@ msgstr "Auto"
 
 msgid "Auto (app language)"
 msgstr "Auto (langue de l'application)"
+
+msgid "Auto (default)"
+msgstr "Auto (par défaut)"
 
 msgid "Auto (dynamic)"
 msgstr "Auto (dynamique)"
@@ -9949,9 +9949,6 @@ msgstr "Profondeur de bits du morceau"
 msgid "Track count"
 msgstr "Nombre de pistes"
 
-msgid "Track credits"
-msgstr "Crédits des morceaux"
-
 msgid "Track details · {}"
 msgstr "Détails de la piste · {}"
 
@@ -9984,6 +9981,9 @@ msgstr "Menu de la piste"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
+
+msgid "Track rows"
+msgstr "Lignes de pistes"
 
 msgid "Track sample rate"
 msgstr "Fréquence d’échantillonnage du morceau"
