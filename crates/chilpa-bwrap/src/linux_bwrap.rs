@@ -11,10 +11,32 @@ use std::os::fd::AsRawFd;
 use std::os::unix::process::CommandExt;
 use std::{path::{Path, PathBuf}, process::{Command, Stdio}, sync::Arc};
 
-/// The sandbox program, from the host's `/usr`.
-const SANDBOX: &str = "/usr/bin/bwrap";
-/// Applies the resource limits inside the sandbox, from the same `/usr`.
+/// The sandbox program, in the host's system folder.
+const SANDBOX: &str = "bin/bwrap";
+/// Applies the resource limits inside the sandbox, from the system folder
+/// the guest sees as `/usr`.
 const LIMITS: &str = "/usr/bin/prlimit";
+/// Where Nix keeps what a distribution would put under `/usr`.
+const STORE: &str = "/nix/store";
+
+/// The folder the guest sees as `/usr`, which also holds the sandbox's own
+/// program. A distribution has it at `/usr`. NixOS keeps nothing there, so
+/// its package builds one and names it in `CHILPA_SANDBOX_SYSTEM`.
+pub(crate) fn system() -> PathBuf {
+    std::env::var_os("CHILPA_SANDBOX_SYSTEM").map(PathBuf::from).filter(|path| path.is_absolute()).unwrap_or_else(|| "/usr".into())
+}
+
+/// The sandbox program the host provides.
+pub(crate) fn sandbox() -> PathBuf { system().join(SANDBOX) }
+
+/// A system built in the store is links into the rest of it, so the guest
+/// sees the store too, read-only. Elsewhere it keeps seeing `/usr` alone.
+fn bind_store(command: &mut Command, system: &Path) -> bool {
+    let stored = system.starts_with(STORE);
+    if stored { command.args(["--ro-bind", STORE, STORE]); }
+    stored
+}
+
 /// Where a native plugin finds its writable folders inside its namespace.
 const GUEST_DATA: &str = "/data";
 const GUEST_CACHE: &str = "/cache";
@@ -34,7 +56,8 @@ impl RuntimePaths {
     /// directories. I refuse an incomplete installation before launching it.
     pub fn installed(root: &Path) -> Option<Self> {
         let root = crate::linux::compat_runtime(root);
-        let paths = Self { sandbox: SANDBOX.into(), system: "/usr".into(),
+        let system = system();
+        let paths = Self { sandbox: system.join(SANDBOX), system,
             libraries: root.join("libraries"), adapter: root.join("adapter") };
         (paths.sandbox.is_file() && paths.adapter.join("worker.pl").is_file()
             && paths.libraries.join("lib/perl5").is_dir()).then_some(paths)
@@ -65,7 +88,9 @@ pub fn launch(paths: &RuntimePaths, guest: &Path, memory_bytes: usize) -> Result
     let guest = canonical_directory(guest)?;
     let mut command = Command::new(&paths.sandbox);
     command.env_clear().args(["--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL"])
-        .arg("--ro-bind").arg(system).arg("/usr")
+        .arg("--ro-bind").arg(&system).arg("/usr");
+    bind_store(&mut command, &system);
+    command
         .args(["--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
             "--proc", "/proc", "--dev", "/dev", "--size", "16777216", "--tmpfs", "/tmp"])
         .arg("--ro-bind").arg(libraries).arg("/runtime")
@@ -99,8 +124,9 @@ pub struct Bwrap;
 impl NativeLauncher for Bwrap {
     fn availability(&self) -> Result<(), Unavailable> {
         if unsafe { libc::geteuid() } == 0 { return Err(Unavailable::Privileged); }
-        match [SANDBOX, LIMITS].into_iter().find(|program| !Path::new(program).is_file()) {
-            Some(missing) => Err(Unavailable::MissingProgram(missing.into())),
+        let system = system();
+        match [SANDBOX, "bin/prlimit"].into_iter().map(|program| system.join(program)).find(|program| !program.is_file()) {
+            Some(missing) => Err(Unavailable::MissingProgram(missing)),
             None => Ok(()),
         }
     }
@@ -135,17 +161,21 @@ fn launch_with(paths: &NativePaths, export: Option<Exposed>, name: &str, memory_
     if !folder.join("plugin").is_file() {
         return Err(BridgeError::Disconnected);
     }
-    let mut command = Command::new(SANDBOX);
+    let system = canonical_directory(&system())?;
+    let mut command = Command::new(system.join(SANDBOX));
     command.env_clear().arg("--unshare-all");
     if network { command.arg("--share-net"); }
     command.args(["--die-with-parent", "--new-session", "--cap-drop", "ALL"])
-        .args(["--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+        .arg("--ro-bind").arg(&system).arg("/usr")
+        .args(["--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
             "--symlink", "usr/bin", "/bin", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
+    let stored = bind_store(&mut command, &system);
     // The loader's cache and configuration too: a native binary links
     // libraries that live outside /usr/lib on some systems (libgcc_s under
     // the compiler's folder), found only through them.
+    // NixOS links the certificates and the resolver through /etc/static.
     for shared in ["/etc/ssl", "/etc/ca-certificates", "/etc/pki", "/etc/resolv.conf", "/etc/hosts", "/etc/nsswitch.conf",
-        "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d"] {
+        "/etc/ld.so.cache", "/etc/ld.so.conf", "/etc/ld.so.conf.d", "/etc/static"] {
         command.args(["--ro-bind-try", shared, shared]);
     }
     command.arg("--ro-bind").arg(&folder).arg("/plugin")
@@ -161,8 +191,10 @@ fn launch_with(paths: &NativePaths, export: Option<Exposed>, name: &str, memory_
     }
     command.args(["--chdir", GUEST_DATA, "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "HOME", GUEST_DATA,
             "--setenv", "XDG_CACHE_HOME", GUEST_CACHE, "--setenv", DATA_DIR_VARIABLE, GUEST_DATA,
-            "--setenv", CACHE_DIR_VARIABLE, GUEST_CACHE, "--setenv", "SSL_CERT_DIR", "/etc/ssl/certs", "--",
-            LIMITS])
+            "--setenv", CACHE_DIR_VARIABLE, GUEST_CACHE, "--setenv", "SSL_CERT_DIR", "/etc/ssl/certs"]);
+    // A stored system has no loader cache to say where its libraries are.
+    if stored { command.args(["--setenv", "LD_LIBRARY_PATH", "/usr/lib"]); }
+    command.args(["--", LIMITS])
         .arg(format!("--as={memory_bytes}"))
         .args(["--nofile=256", "--core=0", "--", "/plugin/plugin"])
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -189,7 +221,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         use crate::worker_conformance::{Expected, Root};
         crate::worker_conformance::an_isolated_worker_cannot_fork_or_use_network_and_timeout_revokes_it(root.path(),
-            Expected { root: Root::ReadOnly, temporary_bounded: true }, |runtime| Box::new(RuntimePaths { sandbox: "/usr/bin/bwrap".into(), system: "/usr".into(),
+            Expected { root: Root::ReadOnly, temporary_bounded: true }, |runtime| Box::new(RuntimePaths { sandbox: sandbox(), system: system(),
                 libraries: runtime.join("libraries"), adapter: runtime.join("adapter") }));
     }
 

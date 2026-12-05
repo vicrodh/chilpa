@@ -63,7 +63,7 @@ pub fn compatibility(root: &Path) -> Result<std::sync::Arc<dyn chilpa_plugin::br
     crate::RuntimePaths::installed(root).map(|paths| std::sync::Arc::new(paths) as std::sync::Arc<dyn chilpa_plugin::bridge::WorkerLauncher>)
         .ok_or_else(|| {
             let runtime = compat_runtime(root);
-            let missing = [PathBuf::from("/usr/bin/bwrap"), runtime.join("adapter/worker.pl"), runtime.join("libraries/lib/perl5")]
+            let missing = [crate::linux_bwrap::sandbox(), runtime.join("adapter/worker.pl"), runtime.join("libraries/lib/perl5")]
                 .into_iter().find(|path| !path.exists()).unwrap_or_else(|| runtime.join("adapter/worker.pl"));
             Unavailable::MissingProgram(missing)
         })
