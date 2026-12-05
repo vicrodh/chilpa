@@ -414,7 +414,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-alsa"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "alsa",
  "alsa-sys",
@@ -431,14 +431,14 @@ dependencies = [
 
 [[package]]
 name = "chilpa-analysis"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-audio",
 ]
 
 [[package]]
 name = "chilpa-api"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "async-channel",
  "base64 0.22.1",
@@ -489,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-appkit"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "cc",
  "objc2",
@@ -500,7 +500,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-asio"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-asio-host",
  "chilpa-audio",
@@ -511,14 +511,14 @@ dependencies = [
 
 [[package]]
 name = "chilpa-asio-host"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "chilpa-audio"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-i18n",
  "serde",
@@ -527,7 +527,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-auth"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "base64 0.22.1",
  "chilpa-i18n",
@@ -541,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-bwrap"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-dirs",
  "chilpa-plugin",
@@ -555,7 +555,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-cast"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-i18n",
  "futures-util",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-cd"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-audio",
  "chilpa-i18n",
@@ -583,7 +583,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-core"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-alsa",
  "chilpa-analysis",
@@ -613,7 +613,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-coreaudio"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-audio",
  "chilpa-i18n",
@@ -621,7 +621,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-decode"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-audio",
  "chilpa-i18n",
@@ -635,7 +635,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-devices"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "bytes",
  "chilpa-dirs",
@@ -654,11 +654,11 @@ dependencies = [
 
 [[package]]
 name = "chilpa-dirs"
-version = "0.1.3"
+version = "0.1.4"
 
 [[package]]
 name = "chilpa-dsd"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-audio",
  "chilpa-i18n",
@@ -666,11 +666,11 @@ dependencies = [
 
 [[package]]
 name = "chilpa-i18n"
-version = "0.1.3"
+version = "0.1.4"
 
 [[package]]
 name = "chilpa-jack"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-audio",
  "chilpa-dirs",
@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-library"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-dirs",
  "chilpa-i18n",
@@ -695,7 +695,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-lyrics"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "lofty",
  "roxmltree 0.21.1",
@@ -707,7 +707,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-meta"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "quick-xml 0.41.0",
  "rand 0.10.3",
@@ -718,14 +718,14 @@ dependencies = [
 
 [[package]]
 name = "chilpa-models"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "chilpa-mpris"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "async-channel",
  "chilpa-dirs",
@@ -741,7 +741,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-pipewire"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "cc",
  "chilpa-alsa",
@@ -755,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-plugin"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-auth",
  "chilpa-i18n",
@@ -777,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-plugin-runner"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-dirs",
  "libc",
@@ -786,7 +786,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-pulse"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-audio",
  "chilpa-i18n",
@@ -796,7 +796,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-about",
@@ -837,7 +837,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-about"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -849,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-ambient"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -861,7 +861,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-artwork"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -873,7 +873,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-controls"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -886,7 +886,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-devices"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-dirs",
@@ -900,7 +900,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-discovery"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -913,7 +913,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-dsp"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -926,7 +926,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-folders"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -938,7 +938,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-gallery"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "cxx",
  "cxx-qt",
@@ -948,7 +948,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-graphics"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "cc",
  "chilpa-api",
@@ -961,7 +961,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-immersive"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -973,7 +973,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-kit"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "cxx",
@@ -987,7 +987,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-link"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1000,7 +1000,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-lyrics"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "cxx",
@@ -1011,7 +1011,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-metadata"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-mini"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1036,7 +1036,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-offline"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1048,7 +1048,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-pages"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1061,7 +1061,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-playlists"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1074,7 +1074,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-query"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "cxx",
@@ -1087,7 +1087,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-server-playback"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1099,7 +1099,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-slop-lists"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1112,7 +1112,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-sources"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1125,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-stats"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-tags"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1150,7 +1150,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-themes"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1162,7 +1162,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-waveform"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1174,7 +1174,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-wizard"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-api",
  "chilpa-qt-kit",
@@ -1186,7 +1186,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-sacd"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-dsd",
  "chilpa-i18n",
@@ -1196,7 +1196,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-secrets"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
@@ -1214,7 +1214,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-servers"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-i18n",
  "md-5",
@@ -1226,7 +1226,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-stream"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "base64 0.22.1",
  "chilpa-i18n",
@@ -1238,7 +1238,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-sync"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "rand 0.10.3",
  "rusqlite",
@@ -1251,7 +1251,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-tags"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-i18n",
  "chilpa-models",
@@ -1260,7 +1260,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-theme"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-dirs",
  "image",
@@ -1270,7 +1270,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-wasapi"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chilpa-audio",
  "chilpa-i18n",
@@ -1279,7 +1279,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-web-sign-in"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "cc",
  "libc",
@@ -1288,7 +1288,7 @@ dependencies = [
 
 [[package]]
 name = "chilpa-winshell"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "image",
  "souvlaki",

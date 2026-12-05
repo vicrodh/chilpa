@@ -67,24 +67,38 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.3/assets/captures/04_artist_page_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.4/assets/captures/04_artist_page_light.png</image>
       <caption>An artist page with popular tracks, the latest release and similar artists</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.3/assets/captures/05_refine_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.4/assets/captures/05_refine_light.png</image>
       <caption>The library narrowed with Refine</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.3/assets/captures/02_bit-perfect_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.4/assets/captures/02_bit-perfect_light.png</image>
       <caption>A queue and the route of the current track to the output device</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.3/assets/captures/06_immersive_lyrics.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.4/assets/captures/06_immersive_lyrics.png</image>
       <caption>The immersive view with synchronized lyrics</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="0.1.4" date="2026-12-05">
+      <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.4</url>
+      <description>
+        <p>Chilpa on Windows, device sync rebuilt, and lists from your tags.</p>
+        <ul>
+          <li>A Windows build with WASAPI output, DSD over DoP and native DSD through ASIO drivers</li>
+          <li>Device sync keeps a record on the player, shows every file by origin and adds cover.jpg to albums without art</li>
+          <li>Tags on tracks and albums, a tag cloud and occasion lists that fill themselves</li>
+          <li>Normalization from ReplayGain tags and media servers, and lyrics from the server</li>
+          <li>Playlist export, a rebuilt importer, play reports to media servers and Stats rankings</li>
+          <li>Packages use the system's audio client libraries, so a fresh install plays out of the box</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.3" date="2026-11-22">
       <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.3</url>
       <description>
