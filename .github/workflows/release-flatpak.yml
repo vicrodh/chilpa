@@ -79,7 +79,11 @@ jobs:
           RELEASE_EVENT: ${{ github.event_name }}
         run: python3 scripts/release_version.py --github-env "$GITHUB_ENV"
       - name: Check the packaging scripts
-        run: python3 -m unittest scripts/tests/test_flatpak_descriptors.py scripts/tests/test_release_version.py scripts/tests/test_flatpak_repo_archive.py scripts/tests/test_flatpak_publish_site.py scripts/tests/test_flatpak_lint_exceptions.py
+        run: |
+          # patchelf rewrites the /app tree's search paths (flatpak-app-tree.py).
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends patchelf
+          python3 -m unittest scripts/tests/test_flatpak_descriptors.py scripts/tests/test_release_version.py scripts/tests/test_flatpak_repo_archive.py scripts/tests/test_flatpak_publish_site.py scripts/tests/test_flatpak_lint_exceptions.py scripts/tests/test_flatpak_app_tree.py
       - name: Make room for the SDK and the build tree
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
@@ -153,6 +157,22 @@ jobs:
           cat "$RUNNER_TEMP/flatpak-startup.log"
           grep -q 'main window constructed' "$RUNNER_TEMP/flatpak-startup.log"
           [[ "$result" -eq 124 ]]
+      # The same /app as one archive and the links that mount it, for a remote
+      # that installs it as extra-data (FlatPark). A layout that differs from
+      # the last release's is reported: that remote's copy needs a refresh.
+      - name: Pack the /app tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          previous=()
+          if gh release download --repo "$GITHUB_REPOSITORY" --pattern 'chilpa-app-tree-*-x86_64.layout' --dir "$RUNNER_TEMP/previous-layout"; then
+            previous=(--previous-layout "$(find "$RUNNER_TEMP/previous-layout" -name '*.layout' | head -n 1)")
+          else
+            echo "::notice::the latest release has no /app layout to compare with"
+          fi
+          python3 scripts/flatpak-app-tree.py --files "$RUNNER_TEMP/flatpak-state/build/files" \
+            --version "$RELEASE_VERSION" --arch x86_64 --output "$RUNNER_TEMP/flatpak" "${previous[@]}"
       - name: Pack the repository
         run: tar -C "$RUNNER_TEMP/flatpak" -cf "$RUNNER_TEMP/flatpak/repo-unsigned.tar" repo
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -161,6 +181,8 @@ jobs:
           path: |
             ${{ runner.temp }}/flatpak/repo-unsigned.tar
             ${{ runner.temp }}/flatpak/Chilpa-*-unsigned.flatpak
+            ${{ runner.temp }}/flatpak/chilpa-app-tree-*-x86_64.tar.xz
+            ${{ runner.temp }}/flatpak/chilpa-app-tree-*-x86_64.layout
           if-no-files-found: error
           retention-days: 14
 
@@ -265,6 +287,10 @@ jobs:
           python3 scripts/flatpak-descriptors.py --url "$FLATPAK_REPO_URL" --key dist/chilpa-flatpak.gpg \
             --branch "$FLATPAK_BRANCH" --output dist
           tar -C "$RUNNER_TEMP/unsigned" -cf "dist/chilpa-flatpak-repo-$RELEASE_VERSION.tar" repo
+          # Build data, attached as it came: its checksums go in SHA256SUMS-flatpak.
+          for suffix in tar.xz layout; do
+            cp -- "$RUNNER_TEMP/artifact/chilpa-app-tree-$RELEASE_VERSION-x86_64.$suffix" dist/
+          done
           cd dist
           sha256sum -- * > SHA256SUMS-flatpak
           cat SHA256SUMS-flatpak
@@ -314,6 +340,9 @@ jobs:
           rm -rf "$RUNNER_TEMP/gnupg"
           python3 scripts/flatpak-descriptors.py --url "$FLATPAK_REPO_URL" --key dist/chilpa-flatpak.gpg \
             --branch "$FLATPAK_BRANCH" --output dist
+          for suffix in tar.xz layout; do
+            cp -- "$RUNNER_TEMP/artifact/chilpa-app-tree-$RELEASE_VERSION-x86_64.$suffix" dist/
+          done
           cd dist
           sha256sum -- * > SHA256SUMS-flatpak
           cat SHA256SUMS-flatpak
