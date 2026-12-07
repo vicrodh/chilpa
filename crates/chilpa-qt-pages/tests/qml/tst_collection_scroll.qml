@@ -78,4 +78,17 @@ TestCase {
         verify(model.calls.length<10,"restoring a distant anchor must not fetch all earlier rows")
         verify(page.scrollView.contentY>1000000)
     }
+    function test_rows_arriving_below_keep_the_scrolled_position() {
+        Sources.pages[source]=JSON.stringify({layout:"collection",title:"Collection",knownCount:100,items:[]})
+        const page=createTemporaryObject(pageFactory,test)
+        tryVerify(()=>page.scrollView.count>0)
+        tryCompare(page,"restorePending",false)
+        const view=page.scrollView
+        view.contentY=view.originY-view.topMargin+1500
+        wait(50)
+        const model=findChild(page,"nativeCollectionModel")
+        model.count=200
+        wait(100)
+        verify(Math.abs(offset(page)-1500)<1,"the next page of rows must not send the view back to the top: "+offset(page))
+    }
 }
