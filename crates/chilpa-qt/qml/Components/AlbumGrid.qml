@@ -20,6 +20,7 @@ Item {
     property alias bottomMargin: view.bottomMargin
     // A bounded window can provide a count without allocating a row model.
     property int windowCount: -1
+    readonly property int windowRows: windowCount >= 0 ? Math.ceil(windowCount / Math.max(1, columns)) : -1
     property Component cardDelegate: null
     property int detailsRev: 0
     readonly property int modelRev: model ? model.rev : 0
@@ -87,7 +88,19 @@ Item {
         interactive: grid.shelf ? contentWidth > width : !grid.fitContent
         // Scrolled rows stay inside the grid, not over what sits above it.
         clip: grid.shelf || !grid.fitContent
-        model: grid.windowCount >= 0 ? Math.ceil(grid.windowCount / Math.max(1, grid.columns)) : grid.model
+        model: grid.windowRows >= 0 ? grid.windowRows : grid.model
+        // A new integer model resets the list to its start; keep the offset.
+        property real keptOffset: 0
+        property int keptRows: -1
+        onContentYChanged: if (grid.windowRows >= 0 && grid.windowRows === keptRows) keptOffset = contentY - originY
+        onModelChanged: {
+            if (grid.windowRows < 0) return
+            if (keptRows >= 0 && !grid.fitContent) {
+                forceLayout()
+                contentY = originY + keptOffset
+            }
+            keptRows = grid.windowRows
+        }
         leftMargin: grid.shelf ? Metrics.cardRing : 0
         rightMargin: grid.shelf ? Metrics.cardRing : 0
         spacing: grid.list ? Metrics.gap2 : Metrics.gridGap
