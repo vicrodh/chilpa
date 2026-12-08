@@ -6,6 +6,9 @@
 //! an undeclared prefix and a SOAP fault.
 
 use super::*;
+use super::didl::{declare_missing, duration_ms, is_disc};
+use crate::model::Track;
+use std::borrow::Cow;
 use crate::net::testing::Canned;
 
 const PLEX: &str = "http://192.168.0.69:32469/DeviceDescription.xml";
