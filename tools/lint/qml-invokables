@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""QML calls a bridge's invokable by the name QML sees.
+
+A bridge declared under `#[auto_cxx_name]` gives QML its invokables in
+camelCase: `fn diagnosis_requires_stop` is `diagnosisRequiresStop()` there.
+A call by the Rust name is no error until it runs, and then it is a
+TypeError that stops the handler: the Diagnose button of Settings did
+nothing from 2026-10-12 until this check, and no test noticed, because a
+test's fake answers to whatever name the test gives it.
+"""
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from qmllib import ROOT, TREES, code_only, rel  # noqa: E402
+
+BLOCK = re.compile(r"#\[auto_cxx_name\]\s*(?:unsafe\s+)?extern\s+\"RustQt\"\s*\{")
+FUNCTION = re.compile(r"((?:#\[[^\]]*\]\s*|///[^\n]*\n\s*)*)(?:unsafe\s+)?fn\s+([a-z][a-z0-9_]*)\s*\(")
+
+
+def camel(name: str) -> str:
+    head, *rest = name.split("_")
+    return head + "".join(part[:1].upper() + part[1:] for part in rest)
+
+
+def block_at(text: str, start: int) -> str:
+    """The body of the brace block whose opening brace ends at `start`."""
+    depth, i = 1, start
+    while i < len(text) and depth:
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+    return text[start:i]
+
+
+def invokables() -> dict:
+    """Every renamed invokable: its Rust name, the name QML sees, where."""
+    found = {}
+    for path in sorted((ROOT / "crates").glob("*/src/**/*.rs")):
+        text = path.read_text()
+        for block in BLOCK.finditer(text):
+            for f in FUNCTION.finditer(block_at(text, block.end())):
+                attributes, name = f.group(1), f.group(2)
+                if "#[qinvokable]" in attributes and "cxx_name" not in attributes and camel(name) != name:
+                    found.setdefault(name, (camel(name), rel(path)))
+    return found
+
+
+def sources():
+    return sorted(p for tree in TREES for pattern in ("*.qml", "*.js") for p in tree.rglob(pattern))
+
+
+def main():
+    names = invokables()
+    call = re.compile(r"\.\s*(" + "|".join(map(re.escape, sorted(names))) + r")\s*\(") if names else None
+    errors = []
+    for path in sources():
+        code = code_only(path.read_text())
+        for m in call.finditer(code) if call else ():
+            line = code[: m.start(1)].count("\n") + 1
+            seen, bridge = names[m.group(1)]
+            errors.append(f"{rel(path)}:{line}: `{m.group(1)}()` is `{seen}()` in QML ({bridge})")
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        print(f"qml-invokables: {len(errors)} error(s)", file=sys.stderr)
+        sys.exit(1)
+    print(f"qml-invokables: {len(names)} renamed invokables, none called by their Rust name in {len(sources())} files")
+
+
+if __name__ == "__main__":
+    main()

@@ -19,6 +19,6 @@ function press(actions, rows, manager, casting, adding, diagnosis, inventory, na
     }
     if (key === "devices.cast") return casting.show(actions)
     if (key === "sources.addServer") { servers.cancel(); actions.editingServerKey = ""; return adding.open() }
-    if (key === "audio.wizard" && rows.diagnosis_requires_stop()) return diagnosis.request()
+    if (key === "audio.wizard" && rows.diagnosisRequiresStop()) return diagnosis.request()
     rows.press(key)
 }
