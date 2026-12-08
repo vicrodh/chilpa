@@ -152,7 +152,8 @@ pub(super) fn listing(
     if didl.trim().is_empty() {
         return Ok(out);
     }
-    let text = declare_missing(didl);
+    let (didl, _) = super::soap::allowed_only(didl);
+    let text = declare_missing(&didl);
     let doc = parse(&text).ok_or_else(not_a_listing)?;
     for node in doc.root_element().children().filter(|n| n.is_element()) {
         if node.has_tag_name("container") {

@@ -263,7 +263,7 @@ pub fn ping(net: &dyn Net, server: &Server) -> Result<(), Failure> {
 /// The containers in a container, to choose which come in: the first page
 /// of them.
 pub fn folders(net: &dyn Net, server: &Server, id: &str) -> Result<Vec<Library>, Failure> {
-    let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0))?)?;
+    let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0, PAGE))?)?;
     Ok(listing(server, &answer.result, None, None)?
         .folders
         .into_iter()
@@ -324,7 +324,7 @@ pub struct Inside {
 /// The containers in a container, each with its `upnp:class`: the first
 /// page of them, as `folders` gives them.
 pub fn level(net: &dyn Net, server: &Server, id: &str) -> Result<Vec<(Library, String)>, Failure> {
-    let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0))?)?;
+    let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0, PAGE))?)?;
     Ok(listing(server, &answer.result, None, None)?
         .folders
         .into_iter()
@@ -364,7 +364,7 @@ pub fn view_roots(net: &dyn Net, server: &Server, found: &[Library]) -> Vec<Stri
 
 /// A container's first page, asked briefly.
 fn first_page(net: &dyn Net, server: &Server, id: &str) -> Result<Listing, Failure> {
-    call_within(net, &control(server), "Browse", &browse(id, 0), Some(PEEK))
+    call_within(net, &control(server), "Browse", &browse(id, 0, PAGE), Some(PEEK))
         .and_then(|text| answer(&text))
         .and_then(|answer| listing(server, &answer.result, None, None))
 }
@@ -457,6 +457,15 @@ struct Cursor {
     requests: u64,
     #[serde(default)]
     began: u64,
+    /// How many entries the next request asks for, when entries at
+    /// `offset` did not come and are asked for in smaller parts (`narrow`).
+    /// Zero is a whole page (`PAGE`).
+    #[serde(default)]
+    count: u64,
+    /// Entries left out in a row, each asked for alone, since the last
+    /// page that came.
+    #[serde(default)]
+    lost: u64,
 }
 
 impl Cursor {
@@ -465,11 +474,21 @@ impl Cursor {
         self.offset = 0;
         self.total = 0;
         self.last = 0;
+        self.count = 0;
+        self.lost = 0;
         self.current = self.waiting.pop();
         if self.current.is_none() && self.scope + 1 < self.scopes.len() {
             self.scope += 1;
             self.current = self.scopes.get(self.scope).map(|scope| top(scope));
         }
+    }
+
+    /// A search given up for a walk of its scope, from the top.
+    fn walk_from(&mut self, scope: &str) {
+        (self.offset, self.total, self.last, self.count, self.lost) = (0, 0, 0, 0, 0);
+        self.walk = true;
+        self.waiting.clear();
+        self.current = Some(top(scope));
     }
 
     fn onward(&self) -> Option<String> {
@@ -485,6 +504,11 @@ fn top(scope: &str) -> (String, u8, String, String) {
 /// How long a walk waits before asking again for a container that did not
 /// come: once, then once more.
 const RETRIES: [Duration; 2] = [Duration::from_millis(500), Duration::from_secs(2)];
+
+/// Entries in a row that do not come, each asked for alone, before the
+/// rest of a walked container is left out, or a search's scope is walked
+/// instead (`narrow`).
+const LOST: u64 = 3;
 
 /// What a whole walk may take: containers read, requests sent, and time.
 /// A server whose views list the same songs again and again can take a
@@ -560,10 +584,13 @@ pub fn past(server: &Server, cursor: Option<&str>) -> Result<Option<String>, Fai
 /// One page of the containers chosen. `None` starts at the first; nothing
 /// chosen is the whole server.
 ///
-/// A container that cannot be read is asked for again, twice. If it still
-/// does not come and the server answers otherwise, it is left out, the
-/// page says so (`Page::skipped`), and the walk goes on with the next one:
-/// one folder the server cannot give does not end the sync.
+/// A page of a walk that does not come is asked for again, twice. If the
+/// server still does not answer for it, but answers otherwise, the
+/// container is left out (`Page::skipped`) and the walk goes on. A page
+/// answered with what cannot be read, walked or searched, is asked for in
+/// smaller parts, down to one entry at a time, and an entry that does not
+/// come alone is left out (`narrow`): one entry the server cannot give
+/// costs that entry, not its page, its container or the sync.
 pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page, Failure> {
     let mut cursor = opened(server, cursor)?;
     if let Some(limit) = spent(&cursor) {
@@ -585,79 +612,81 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
         scope,
         ..Page::default()
     };
+    let count = if cursor.count == 0 { PAGE } else { cursor.count };
     let (action, args) = if cursor.walk {
-        ("Browse", browse(&container, cursor.offset))
+        ("Browse", browse(&container, cursor.offset, count))
     } else {
-        ("Search", search(&container, cursor.offset))
+        ("Search", search(&container, cursor.offset, count))
     };
     // A walk knows which container it reads; a search gives items from
     // anywhere below the scope.
     let regroup = cursor.walk.then_some((container.as_str(), group.as_str()));
-    let ask = || -> Result<(Answer, Listing), Failure> {
-        let answer = answer(&call(net, &control(server), action, &args)?)?;
-        let listing = listing(server, &answer.result, regroup, Some(art.as_str()))?;
+    // What did not come is told apart: a request the server refused or did
+    // not answer (`true`), or an answer that cannot be read.
+    let ask = || -> Result<(Answer, Listing), (Failure, bool)> {
+        let text = call(net, &control(server), action, &args).map_err(|failure| (failure, true))?;
+        let answer = answer(&text).map_err(|failure| (failure, false))?;
+        let listing =
+            listing(server, &answer.result, regroup, Some(art.as_str())).map_err(|failure| (failure, false))?;
         Ok((answer, listing))
     };
     let at = cursor.offset;
-    if at == 0 {
+    if at == 0 && cursor.count == 0 {
         cursor.containers += 1;
     }
-    let read = if cursor.walk {
-        let mut tries = 0;
-        loop {
-            cursor.requests += 1;
-            match ask() {
-                Ok(read) => break Some(read),
-                Err(failure) if tries < RETRIES.len() => {
-                    eprintln!(
-                        "chilpa-servers: media server container {container}: Browse at StartingIndex {at} failed ({failure}); asked again in {:?}",
-                        RETRIES[tries]
-                    );
-                    std::thread::sleep(RETRIES[tries]);
-                    tries += 1;
-                }
-                Err(failure) => {
-                    // A server that no longer answers ends the sync; one that
-                    // answers, and cannot give this container, leaves it out.
-                    if failure.is_unreachable() {
-                        cursor.requests += 1;
-                        if ping(net, server).is_err() {
-                            return Err(failure);
-                        }
-                    }
-                    eprintln!(
-                        "chilpa-servers: media server container {container} left out after {} tries at StartingIndex {at}: {failure}",
-                        tries + 1
-                    );
-                    break None;
-                }
-            }
-        }
-    } else {
+    // A whole page of a walk that does not come is asked for again; a
+    // narrower one is asked once.
+    let mut tries = 0;
+    let read = loop {
         cursor.requests += 1;
         match ask() {
-            Ok(read) => Some(read),
+            Ok(read) => break Ok(read),
             // A server that announced `Search` and then refuses it is
             // walked, from the top of the scope.
-            Err(Failure::Unexpected(_)) => {
-                cursor.walk = true;
-                cursor.offset = 0;
-                cursor.total = 0;
-                cursor.waiting.clear();
-                cursor.current = Some(top(&page.scope));
+            Err((Failure::Unexpected(_), true)) if !cursor.walk => {
+                cursor.walk_from(&page.scope);
                 page.next = cursor.onward();
                 return Ok(page);
             }
-            Err(failure) => return Err(failure),
+            Err((failure, _)) if !cursor.walk && failure.is_unreachable() => return Err(failure),
+            Err((failure, _)) if cursor.walk && count == PAGE && tries < RETRIES.len() => {
+                eprintln!(
+                    "chilpa-servers: media server container {container}: {action} at StartingIndex {at} failed ({failure}); asked again in {:?}",
+                    RETRIES[tries]
+                );
+                std::thread::sleep(RETRIES[tries]);
+                tries += 1;
+            }
+            Err((failure, _)) => break Err(failure),
         }
     };
-    let Some((answer, listing)) = read else {
-        page.partial = true;
-        page.skipped = 1;
-        cursor.advance();
-        page.next = cursor.onward();
-        return Ok(page);
+    let (answer, listing) = match read {
+        Ok(read) => read,
+        // A server that no longer answers ends the sync; one that answers,
+        // and not for this container, leaves it out.
+        Err(failure) if failure.is_unreachable() => {
+            cursor.requests += 1;
+            if ping(net, server).is_err() {
+                return Err(failure);
+            }
+            eprintln!(
+                "chilpa-servers: media server container {container} left out after {} tries at StartingIndex {at}: {failure}",
+                tries + 1
+            );
+            page.partial = true;
+            page.skipped = 1;
+            cursor.advance();
+            page.next = cursor.onward();
+            return Ok(page);
+        }
+        // One that answers with what cannot be read is asked for fewer
+        // entries at a time.
+        Err(failure) => return Ok(narrow(cursor, page, &container, count, &failure)),
     };
+    // A narrower request that came: the next asks for twice as many, back
+    // up to a whole page.
+    cursor.lost = 0;
+    cursor.count = if count * 2 >= PAGE { 0 } else { count * 2 };
     // What each odd answer was, for the log: a sync that ends short says
     // where.
     let said = |why: &str| {
@@ -675,8 +704,9 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
         page.partial = true;
     }
     // A count that changes between pages: the container changed while it
-    // was read.
-    if at > 0 && answer.total != cursor.total {
+    // was read. An entry left out before any page came (`narrow`) leaves
+    // no count to compare.
+    if at > 0 && cursor.total > 0 && answer.total != cursor.total {
         said("its count changed while it was read");
         page.partial = true;
     }
@@ -742,6 +772,41 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
     }
     page.next = cursor.onward();
     Ok(page)
+}
+
+/// Entries at the cursor's offset that did not come, asked for in smaller
+/// parts: half as many, down to one. One that does not come alone is left
+/// out, and the page is partial, so the sync takes nothing out. After
+/// `LOST` in a row the rest of a walked container is left out
+/// (`Page::skipped`), and a search's scope is walked instead.
+fn narrow(mut cursor: Cursor, mut page: Page, container: &str, count: u64, failure: &Failure) -> Page {
+    let at = cursor.offset;
+    if count > 1 {
+        cursor.count = count / 2;
+        eprintln!(
+            "chilpa-servers: media server container {container}: {count} entries at StartingIndex {at} did not come ({failure}); asked for {} at a time",
+            cursor.count
+        );
+        page.next = cursor.onward();
+        return page;
+    }
+    eprintln!("chilpa-servers: media server container {container}: the entry at StartingIndex {at} did not come alone and is left out: {failure}");
+    page.partial = true;
+    cursor.lost += 1;
+    if cursor.lost >= LOST && !cursor.walk {
+        eprintln!("chilpa-servers: media server container {container}: {LOST} entries in a row did not come; its scope is walked instead");
+        cursor.walk_from(&page.scope);
+    } else if cursor.lost >= LOST {
+        eprintln!("chilpa-servers: media server container {container} left out at StartingIndex {at}: {LOST} entries in a row did not come");
+        page.skipped = 1;
+        cursor.advance();
+    } else if cursor.total > 0 && at + 1 >= cursor.total {
+        cursor.advance();
+    } else {
+        cursor.offset = at + 1;
+    }
+    page.next = cursor.onward();
+    page
 }
 
 /// Where a track's bytes are: the `res` its revision keeps. Without one the
@@ -900,3 +965,5 @@ fn not_a_listing() -> Failure {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod malformed_tests;

@@ -792,16 +792,31 @@ fn a_container_the_server_cannot_give_is_left_out_and_the_walk_goes_on() {
         .unwrap_err()
         .is_unreachable());
 
-    // One that answers with something that is not a listing is left out
-    // without a ping.
-    let net = Canned::new()
-        .answer(200, listed(&top, 2, 2).as_bytes())
-        .answer(200, b"<html>Bad gateway</html>")
-        .answer(200, b"<html>Bad gateway</html>")
-        .answer(200, b"<html>Bad gateway</html>");
-    let first = page(&net, &server, None).unwrap();
-    assert_eq!(page(&net, &server, first.next.as_deref()).unwrap().skipped, 1);
-    assert_eq!(net.asked().len(), 4);
+    // One that answers with something that is not a listing is asked for
+    // in smaller parts, down to one entry, and left out after `LOST`
+    // entries in a row, without a ping: three tries of a whole page, seven
+    // narrower ones, then the next two entries alone.
+    let mut net = Canned::new().answer(200, listed(&top, 2, 2).as_bytes());
+    for _ in 0..12 {
+        net = net.answer(200, b"<html>Bad gateway</html>");
+    }
+    let mut next = page(&net, &server, None).unwrap().next;
+    let mut skipped = 0;
+    while skipped == 0 {
+        let read = page(&net, &server, next.as_deref()).unwrap();
+        assert!(read.tracks.is_empty());
+        skipped += read.skipped;
+        next = read.next;
+    }
+    assert_eq!(skipped, 1);
+    assert_eq!(net.asked().len(), 13);
+    assert!(net.asked().iter().all(|r| !body(r).contains("GetSystemUpdateID")));
+    let counts: Vec<String> = net.asked()[1..].iter().map(|r| {
+        let b = body(r);
+        let at = |tag: &str| b.split(&format!("<{tag}>")).nth(1).and_then(|r| r.split('<').next()).unwrap_or("").to_string();
+        format!("{}+{}", at("StartingIndex"), at("RequestedCount"))
+    }).collect();
+    assert_eq!(counts, ["0+200", "0+200", "0+200", "0+100", "0+50", "0+25", "0+12", "0+6", "0+3", "0+1", "1+1", "2+1"]);
 }
 
 #[test]
