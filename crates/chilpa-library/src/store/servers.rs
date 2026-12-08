@@ -461,6 +461,26 @@ impl Library {
         tx.finish()
     }
 
+    /// A cover read from a server's track itself, as its file's tag carries
+    /// it, for the track's record when the record has none: one the server
+    /// gave, or one chosen here (`overlay`), stays.
+    pub fn give_server_track_cover(&self, source_id: i64, external_id: &str, path: &str) -> rusqlite::Result<()> {
+        let album: Option<i64> = self
+            .db
+            .query_row(
+                "SELECT t.album_id FROM tracks t JOIN albums a ON a.id = t.album_id
+                 WHERE t.source_id = ?1 AND t.external_id = ?2 AND coalesce(a.artwork_path, '') = ''",
+                params![source_id, external_id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let Some(album) = album else { return Ok(()) };
+        if self.overlay_cover_of_album(album)?.is_none() {
+            self.db.execute("UPDATE albums SET artwork_path = ?2 WHERE id = ?1", params![album, path])?;
+        }
+        Ok(())
+    }
+
     /// The source with that provider and instance, without creating it.
     pub fn find_source(&self, provider: &str, instance: &str) -> rusqlite::Result<Option<i64>> {
         self.db

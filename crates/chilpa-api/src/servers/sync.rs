@@ -14,7 +14,9 @@
 use super::keys::Keys;
 use super::net::{self, Network};
 use super::reading;
+use super::untagged;
 use chilpa_servers::{Failure, Net};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -50,6 +52,10 @@ const ROOM: Duration = Duration::from_millis(150);
 /// server is listing the same tracks again and again: the sync stops there,
 /// keeps what it read and takes nothing out.
 const STALE_PAGES: u64 = 5_000;
+
+/// The most tracks a sync holds while they wait for their folder: past it,
+/// one goes in as it was listed.
+const HELD: usize = 5_000;
 
 /// How often a running sync says in the log where it is.
 const LOG_EVERY: Duration = Duration::from_secs(30);
@@ -563,6 +569,23 @@ fn catalogue(
     let (mut paced, mut pause) = (pace::Pace::new(), Duration::ZERO);
     let mut fell: (Option<String>, u32) = (None, 0);
     let unwritten = || Event::Failed { source, why: chilpa_i18n::t("the library could not be written"), unreachable: false };
+    // A media server lists a track in its views before the folder that
+    // holds it. One it names no record for waits for that folder, or for
+    // the end of the walk, and is completed then (`untagged`).
+    let mut held: std::collections::BTreeMap<String, chilpa_servers::Track> = std::collections::BTreeMap::new();
+    let mut tagging = untagged::Budget::new();
+    // Covers read from tracks' own files, laid on their records once the
+    // tracks are written.
+    let covers: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
+    let put = |keep: &mut Vec<String>, save: &mut Vec<chilpa_library::ServerTrack>| {
+        let written = write(lib, source, generation, keep, save);
+        if written {
+            for (entry, path) in covers.borrow_mut().drain(..) {
+                let _ = lib.give_server_track_cover(source, &entry, &path);
+            }
+        }
+        written
+    };
     eprintln!("chilpa-servers: sync of source {source} ({}) started", stored.provider);
     loop {
         // What a stopped sync read is not written: its server is going.
@@ -600,7 +623,7 @@ fn catalogue(
                     }
                 }
                 sealed += keep.len() + save.len();
-                if !write(lib, source, generation, &mut keep, &mut save) {
+                if !put(&mut keep, &mut save) {
                     return unwritten();
                 }
                 wrote = Instant::now();
@@ -627,10 +650,12 @@ fn catalogue(
                 eprintln!("chilpa-servers: sync of source {source}: the server came back; the walk goes on where it was");
                 progress(reading(false));
                 beat = Instant::now();
-                if ended {
-                    break;
+                if !ended {
+                    continue;
                 }
-                continue;
+                // The walk ended past what it left out: an empty last page,
+                // so what waited for its folder goes in.
+                chilpa_servers::Page::default()
             }
             Err(failure) => {
                 eprintln!(
@@ -639,7 +664,7 @@ fn catalogue(
                     started.elapsed().as_secs_f32(),
                     seen.len()
                 );
-                if !write(lib, source, generation, &mut keep, &mut save) {
+                if !put(&mut keep, &mut save) {
                     return unwritten();
                 }
                 return failed(failure);
@@ -660,17 +685,38 @@ fn catalogue(
         }
         partial |= page.partial;
         skipped += page.skipped;
-        let before = seen.len();
-        let mut ask = Vec::new();
+        let before = seen.len() + held.len();
+        let last = page.next.is_none();
+        let mut taken = Vec::new();
         for track in page.tracks {
             let entry = net::entry(&stored, &track.id);
-            if !seen.insert(entry.clone()) {
+            if seen.contains(&entry) {
                 continue;
             }
+            if media && track.album.is_empty() && track.folder.is_empty() && (held.contains_key(&entry) || held.len() < HELD) {
+                held.entry(entry).or_insert(track);
+                continue;
+            }
+            held.remove(&entry);
+            taken.push((entry, track));
+        }
+        if last {
+            taken.extend(std::mem::take(&mut held));
+        }
+        let mut ask = Vec::new();
+        for (entry, mut track) in taken {
+            seen.insert(entry.clone());
             let unchanged = track.revision.is_some() && known.get(&entry).is_some_and(|r| r == &track.revision);
             if unchanged {
                 keep.push(entry);
             } else if track.complete {
+                if media && track.album.is_empty() {
+                    let url = chilpa_servers::dlna::stream(&server, track.codec.as_deref(), track.revision.as_deref()).url;
+                    let cover = untagged::complete(&mut track, &url, &untagged::fetch, &mut tagging);
+                    if let Some(path) = cover.and_then(|cover| untagged::keep_cover(&covers_dir(&stored.instance), &cover)) {
+                        covers.borrow_mut().push((entry, path));
+                    }
+                }
                 save.push(net::track(&stored, track));
             } else {
                 ask.push(track.id);
@@ -688,19 +734,18 @@ fn catalogue(
                 }
                 Err(failure) => {
                     eprintln!("chilpa-servers: sync of source {source}: details failed at page {pages}: {failure}");
-                    if !write(lib, source, generation, &mut keep, &mut save) {
+                    if !put(&mut keep, &mut save) {
                         return unwritten();
                     }
                     return failed(failure);
                 }
             }
         }
-        stale = if seen.len() > before { 0 } else { stale + 1 };
-        let last = page.next.is_none();
+        stale = if seen.len() + held.len() > before { 0 } else { stale + 1 };
         let due = last || stale >= STALE_PAGES || keep.len() + save.len() >= WRITE_TRACKS || wrote.elapsed() >= WRITE_EVERY;
         if due && !(keep.is_empty() && save.is_empty()) {
             sealed += keep.len() + save.len();
-            if !write(lib, source, generation, &mut keep, &mut save) {
+            if !put(&mut keep, &mut save) {
                 return unwritten();
             }
             wrote = Instant::now();
