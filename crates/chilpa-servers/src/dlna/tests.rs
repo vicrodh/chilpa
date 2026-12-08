@@ -1070,3 +1070,40 @@ fn a_revision_reads_the_track_as_it_was_before_it_carried_a_loudness() {
     assert_eq!(track.described(), old);
     assert_eq!(fingerprint(&track.described()), fingerprint(old));
 }
+
+#[test]
+fn a_renderer_is_handed_the_original_as_the_server_names_it_now() {
+    let server = lab(MINI, "/ctl/ContentDir", true, &["1"]);
+    let flags = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000";
+    let item = |id: &str, at: &str| {
+        format!(
+            "<item id=\"{id}\" parentID=\"64$1\" restricted=\"1\"><dc:title>Lab</dc:title>\
+             <res protocolInfo=\"http-get:*:audio/L16;rate=44100;channels=2:DLNA.ORG_PN=LPCM;DLNA.ORG_CI=1\">http://192.168.0.20:8200/MediaItems/22.lpcm</res>\
+             <res size=\"10109\" protocolInfo=\"http-get:*:audio/x-flac:{flags}\">http://{at}/MediaItems/22.flac</res>\
+             <upnp:class>object.item.audioItem.musicTrack</upnp:class></item>"
+        )
+    };
+    let net = Canned::new().answer(200, listed(&item("64$1$0", "192.168.0.20:8200"), 1, 1).as_bytes());
+    let found = original_res(&net, &server, "64$1$0").unwrap();
+    assert_eq!(
+        found,
+        Some(Res {
+            url: "http://192.168.0.20:8200/MediaItems/22.flac".into(),
+            protocol_info: format!("http-get:*:audio/x-flac:{flags}"),
+        }),
+        "the original, not the converted PCM before it, with the server's own protocolInfo"
+    );
+    let asked = net.asked();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].url, "http://192.168.0.20:8200/ctl/ContentDir");
+    assert_eq!(asked[0].timeout, Duration::from_secs(4), "a renderer waits on it");
+    let sent = body(&asked[0]);
+    assert!(sent.contains("<ObjectID>64$1$0</ObjectID><BrowseFlag>BrowseMetadata</BrowseFlag>"), "{sent}");
+
+    let away = Canned::new().answer(200, listed(&item("64$1$0", "203.0.113.9:8200"), 1, 1).as_bytes());
+    assert_eq!(original_res(&away, &server, "64$1$0").unwrap(), None, "never a file on another host");
+    let other = Canned::new().answer(200, listed(&item("64$1$9", "192.168.0.20:8200"), 1, 1).as_bytes());
+    assert_eq!(original_res(&other, &server, "64$1$0").unwrap(), None, "never another item's file");
+    let gone = Canned::new().answer(500, b"<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>701</errorCode></UPnPError></detail></s:Fault></s:Body></s:Envelope>");
+    assert!(original_res(&gone, &server, "64$1$0").is_err(), "an item the server no longer has");
+}

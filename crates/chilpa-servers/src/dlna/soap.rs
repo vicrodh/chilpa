@@ -120,6 +120,15 @@ pub(super) fn browse(id: &str, start: u64, count: u64) -> String {
     )
 }
 
+/// One object itself, not what it holds.
+pub(super) fn metadata(id: &str) -> String {
+    format!(
+        "<ObjectID>{}</ObjectID><BrowseFlag>BrowseMetadata</BrowseFlag><Filter>*</Filter>\
+         <StartingIndex>0</StartingIndex><RequestedCount>0</RequestedCount><SortCriteria></SortCriteria>",
+        escape(id)
+    )
+}
+
 pub(super) fn search(id: &str, start: u64, count: u64) -> String {
     format!(
         "<ContainerID>{}</ContainerID><SearchCriteria>{}</SearchCriteria><Filter>*</Filter>\

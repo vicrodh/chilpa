@@ -823,6 +823,30 @@ pub fn stream(server: &Server, codec: Option<&str>, revision: Option<&str>) -> S
     }
 }
 
+/// A track's original as the server names it now, with the `protocolInfo`
+/// it gives it: what a renderer is handed to fetch the file from the server
+/// itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Res {
+    pub url: String,
+    pub protocol_info: String,
+}
+
+/// Asks the server for one track's original, briefly: a renderer waits on
+/// the answer. `None` when the item has no original Chilpa reads as it is,
+/// on the server's own host.
+pub fn original_res(net: &dyn Net, server: &Server, id: &str) -> Result<Option<Res>, Failure> {
+    let text = call_within(
+        net,
+        &control(server),
+        "Browse",
+        &soap::metadata(id),
+        Some(Duration::from_secs(4)),
+    )?;
+    let answer = answer(&text)?;
+    Ok(didl::original_of(server, &answer.result, id))
+}
+
 /// The request for a record's cover. The server has one size of it.
 pub fn cover(server: &Server, cover: &str) -> Request {
     image(absolute(&server.address, cover), Vec::new())

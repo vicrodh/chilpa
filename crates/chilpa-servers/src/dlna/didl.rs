@@ -352,6 +352,27 @@ fn performers(node: roxmltree::Node<'_, '_>) -> Vec<String> {
     names
 }
 
+/// The original of the item `id` in a `BrowseMetadata` answer: where it is,
+/// whole, and the `protocolInfo` the server gives it.
+pub(super) fn original_of(server: &Server, didl: &str, id: &str) -> Option<Res> {
+    let (didl, _) = super::soap::allowed_only(didl);
+    let text = declare_missing(&didl);
+    let doc = parse(&text)?;
+    let item = doc
+        .root_element()
+        .children()
+        .find(|n| n.has_tag_name("item") && n.attribute("id").map(str::trim) == Some(id))?;
+    item.children()
+        .filter(|n| n.has_tag_name("res"))
+        .find_map(|res| {
+            let found = original(server, res)?;
+            Some(Res {
+                url: absolute(&server.address, &found.url),
+                protocol_info: res.attribute("protocolInfo")?.trim().to_string(),
+            })
+        })
+}
+
 /// An original among an item's `res`.
 struct Original {
     /// As kept: a path on the server, or a whole address on its host.
