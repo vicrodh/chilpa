@@ -9275,6 +9275,9 @@ msgstr "此紀錄未在編輯器中開啟。"
 msgid "The record's cover"
 msgstr "紀錄的封面"
 
+msgid "The renderer could not reach this computer to fetch the track. Allow incoming TCP connections on port {} in this computer's firewall."
+msgstr "算繪器無法連到這台電腦來取得曲目。請在這台電腦的防火牆中允許連接埠 {} 的 TCP 連入連線。"
+
 msgid "The renderer description could not be read."
 msgstr "無法讀取算繪器描述。"
 

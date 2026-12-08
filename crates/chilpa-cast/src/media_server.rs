@@ -43,6 +43,8 @@ pub struct MediaServer {
     epoch: Arc<AtomicU64>,
     stopped: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
+    /// Requests that reached the server, whatever they asked for.
+    requests: Arc<AtomicU64>,
 }
 /// Ask the routing table without sending a UDP datagram.
 pub fn interface_to(renderer: SocketAddr) -> Result<IpAddr> { route(renderer).map(|address| address.ip()) }
@@ -67,12 +69,14 @@ impl MediaServer {
         address.set_port(server.server_addr().to_ip().ok_or(Error::Network)?.port());
         let current = Arc::new(Mutex::new(None));
         let stopped = Arc::new(AtomicBool::new(false));
-        let (entry, done, expected_token) = (current.clone(), stopped.clone(), token.clone());
+        let requests = Arc::new(AtomicU64::new(0));
+        let (entry, done, expected_token, arrived) = (current.clone(), stopped.clone(), token.clone(), requests.clone());
         let worker = thread::spawn(move || {
             crate::trace::event("cast.http", "started", format_args!("address={address}"));
             while !done.load(Ordering::Acquire) {
                 match server.recv_timeout(Duration::from_millis(250)) {
                     Ok(Some(request)) => {
+                        arrived.fetch_add(1, Ordering::AcqRel);
                         // A slow body must not block a HEAD probe or another seek.
                         // Match the reference server: one thread per request, no cap.
                         let (entry, token) = (entry.clone(), expected_token.clone());
@@ -96,7 +100,7 @@ impl MediaServer {
             }
             crate::trace::event("cast.http", "stopped", format_args!("address={address}"));
         });
-        Ok(Self { address, token, next_id: AtomicU64::new(1), generation, current, epoch: Arc::new(AtomicU64::new(0)), stopped, worker: Some(worker) })
+        Ok(Self { address, token, next_id: AtomicU64::new(1), generation, current, epoch: Arc::new(AtomicU64::new(0)), stopped, worker: Some(worker), requests })
     }
     pub fn publish(&self, asset: ExternalAsset) -> Result<String> {
         if asset.length == 0 || asset.mime.contains(['\r', '\n']) { return Err(Error::Asset); }
@@ -120,6 +124,10 @@ impl MediaServer {
         current.take();
     }
     pub fn address(&self) -> SocketAddr { self.address }
+    /// How many requests have reached the server since it started. A
+    /// renderer that fails a track with this unchanged since it was
+    /// published never reached the server.
+    pub fn requests(&self) -> u64 { self.requests.load(Ordering::Acquire) }
 }
 impl Drop for MediaServer {
     fn drop(&mut self) {

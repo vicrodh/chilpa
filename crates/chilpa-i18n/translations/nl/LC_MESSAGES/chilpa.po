@@ -9281,6 +9281,9 @@ msgstr "Het album is niet geopend in de editor."
 msgid "The record's cover"
 msgstr "De hoes van het album"
 
+msgid "The renderer could not reach this computer to fetch the track. Allow incoming TCP connections on port {} in this computer's firewall."
+msgstr "De renderer kon deze computer niet bereiken om het nummer op te halen. Sta inkomende TCP-verbindingen op poort {} toe in de firewall van deze computer."
+
 msgid "The renderer description could not be read."
 msgstr "De beschrijving van de renderer kon niet worden gelezen."
 

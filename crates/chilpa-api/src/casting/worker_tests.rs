@@ -19,3 +19,19 @@ fn a_new_control_discards_old_snapshots_but_keeps_completion_and_errors() {
     assert!(matches!(received[1], (2, Event::Failed(_))));
     assert!(matches!(received[2], (2, Event::Status(_))));
 }
+
+#[test]
+fn a_cast_receiver_that_never_asked_for_the_track_did_not_reach_this_computer() {
+    let server = MediaServer::start("127.0.0.1:9".parse().unwrap()).unwrap();
+    let (before, port) = (server.requests(), server.address().port());
+    let unsupported = chilpa_cast::Error::Unsupported;
+    assert_eq!(not_reached(unsupported.clone(), Kind::Chromecast, &server, before), chilpa_cast::Error::NotReached(port));
+    assert_eq!(not_reached(unsupported.clone(), Kind::Dlna, &server, before), unsupported, "a DLNA renderer fails before it fetches");
+    assert_eq!(not_reached(chilpa_cast::Error::Network, Kind::Chromecast, &server, before), chilpa_cast::Error::Network);
+    // A receiver that asked, for anything, reached it: the format stands.
+    let mut socket = std::net::TcpStream::connect(server.address()).unwrap();
+    std::io::Write::write_all(&mut socket, b"HEAD /audio/x/1 HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").unwrap();
+    std::io::Read::read_to_end(&mut socket, &mut Vec::new()).unwrap();
+    assert_eq!(server.requests(), before + 1);
+    assert_eq!(not_reached(unsupported.clone(), Kind::Chromecast, &server, before), unsupported);
+}

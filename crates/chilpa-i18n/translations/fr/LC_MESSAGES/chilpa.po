@@ -9281,6 +9281,9 @@ msgstr "Le disque n'est pas ouvert dans l'éditeur."
 msgid "The record's cover"
 msgstr "La pochette du disque"
 
+msgid "The renderer could not reach this computer to fetch the track. Allow incoming TCP connections on port {} in this computer's firewall."
+msgstr "Le renderer n'a pas pu joindre cet ordinateur pour récupérer la piste. Autorisez les connexions TCP entrantes sur le port {} dans le pare-feu de cet ordinateur."
+
 msgid "The renderer description could not be read."
 msgstr "La description du renderer n'a pas pu être lue."
 
