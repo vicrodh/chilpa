@@ -375,6 +375,7 @@ fn track(song: &Value, album: &Value) -> Option<Track> {
         added_at: string(song, "created").as_deref().and_then(unix_time),
         complete: true,
         gain: replay_gain(song),
+        folder: Vec::new(),
     })
 }
 

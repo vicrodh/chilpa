@@ -266,7 +266,7 @@ pub fn ping(net: &dyn Net, server: &Server) -> Result<(), Failure> {
 /// of them.
 pub fn folders(net: &dyn Net, server: &Server, id: &str) -> Result<Vec<Library>, Failure> {
     let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0, PAGE))?)?;
-    Ok(listing(server, &answer.result, None, None)?
+    Ok(listing(server, &answer.result, None, None, None)?
         .folders
         .into_iter()
         .map(|f| Library {
@@ -327,7 +327,7 @@ pub struct Inside {
 /// page of them, as `folders` gives them.
 pub fn level(net: &dyn Net, server: &Server, id: &str) -> Result<Vec<(Library, String)>, Failure> {
     let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0, PAGE))?)?;
-    Ok(listing(server, &answer.result, None, None)?
+    Ok(listing(server, &answer.result, None, None, None)?
         .folders
         .into_iter()
         .map(|f| (Library { id: f.id, name: f.title }, f.class))
@@ -368,7 +368,7 @@ pub fn view_roots(net: &dyn Net, server: &Server, found: &[Library]) -> Vec<Stri
 fn first_page(net: &dyn Net, server: &Server, id: &str) -> Result<Listing, Failure> {
     call_within(net, &control(server), "Browse", &browse(id, 0, PAGE), Some(PEEK))
         .and_then(|text| answer(&text))
-        .and_then(|answer| listing(server, &answer.result, None, None))
+        .and_then(|answer| listing(server, &answer.result, None, None, None))
 }
 
 /// One of a server's own settings, as its container shows it: its title as
@@ -432,14 +432,15 @@ struct Cursor {
     scopes: Vec<String>,
     scope: usize,
     /// The container being read, how deep it is below its scope, the
-    /// container its records are grouped under (`grouped_under`), and its
-    /// art, for the tracks in it that name none.
-    current: Option<(String, u8, String, String)>,
+    /// container its records are grouped under (`grouped_under`), its art,
+    /// for the tracks in it that name none, and the folders it is, outermost
+    /// first (`folders_of`).
+    current: Option<Reading>,
     /// Where its next page starts, and what its pages counted.
     offset: u64,
     total: u64,
     /// Containers met and not read yet, as `current`.
-    waiting: Vec<(String, u8, String, String)>,
+    waiting: Vec<Reading>,
     /// `Search` is not used: each scope is walked.
     walk: bool,
     /// A fingerprint of the last page of the container being read. A server
@@ -498,9 +499,31 @@ impl Cursor {
     }
 }
 
-/// A chosen container, as a walk starts reading it.
-fn top(scope: &str) -> (String, u8, String, String) {
-    (scope.to_string(), 0, scope.to_string(), String::new())
+/// A container a walk reads: `Cursor::current`.
+type Reading = (String, u8, String, String, Option<Vec<String>>);
+
+/// A chosen container, as a walk starts reading it: a folder whose name
+/// says nothing, as a library's root does.
+fn top(scope: &str) -> Reading {
+    (scope.to_string(), 0, scope.to_string(), String::new(), Some(Vec::new()))
+}
+
+/// The folders a container met in a walk is, outermost first, from the
+/// ones of the container it was met in (`above`). `None` is a container
+/// that is not a folder of the server's own, or sits in one that is not: a
+/// view the server made up ("All Music", "Artist"), what is in one, and a
+/// server's top sections, which name no record.
+fn folders_of(above: Option<&Vec<String>>, title: &str, at_top: bool, among_views: bool) -> Option<Vec<String>> {
+    let above = above?;
+    if among_views {
+        return None;
+    }
+    if at_top {
+        return Some(Vec::new());
+    }
+    let mut folders = above.clone();
+    folders.push(title.trim().to_string());
+    Some(folders)
 }
 
 /// How long a walk waits before asking again for a container that did not
@@ -602,7 +625,7 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
         );
         return Err(Failure::Unexpected(limit));
     }
-    let (Some(scope), Some((container, depth, group, art))) = (
+    let (Some(scope), Some((container, depth, group, art, folders))) = (
         cursor.scopes.get(cursor.scope).cloned(),
         cursor.current.clone(),
     ) else {
@@ -623,13 +646,14 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
     // A walk knows which container it reads; a search gives items from
     // anywhere below the scope.
     let regroup = cursor.walk.then_some((container.as_str(), group.as_str()));
+    let held_in = if cursor.walk { folders.as_deref() } else { None };
     // What did not come is told apart: a request the server refused or did
     // not answer (`true`), or an answer that cannot be read.
     let ask = || -> Result<(Answer, Listing), (Failure, bool)> {
         let text = call(net, &control(server), action, &args).map_err(|failure| (failure, true))?;
         let answer = answer(&text).map_err(|failure| (failure, false))?;
         let listing =
-            listing(server, &answer.result, regroup, Some(art.as_str())).map_err(|failure| (failure, false))?;
+            listing(server, &answer.result, regroup, Some(art.as_str()), held_in).map_err(|failure| (failure, false))?;
         Ok((answer, listing))
     };
     let at = cursor.offset;
@@ -722,6 +746,7 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
     }
     if cursor.walk && !repeated && holds.music() {
         let mut again = 0;
+        let among_views = views_among(listing.folders.iter().map(|f| f.title.as_str()));
         for folder in listing.folders {
             if depth >= DEPTH || cursor.waiting.len() >= WAITING {
                 said("containers below it were left out: too deep, or too many waiting");
@@ -733,9 +758,10 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
                 continue;
             }
             let under = grouped_under(&folder, &group);
+            let inside = folders_of(folders.as_ref(), &folder.title, container == ROOT, among_views);
             // A container without art of its own shows the one above it.
             let shown = if folder.art.is_empty() { art.clone() } else { folder.art };
-            cursor.waiting.push((folder.id, depth + 1, under, shown));
+            cursor.waiting.push((folder.id, depth + 1, under, shown, inside));
         }
         if again > 0 {
             said(&format!("{again} containers in it were met before and are not read again"));

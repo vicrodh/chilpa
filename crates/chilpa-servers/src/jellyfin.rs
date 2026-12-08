@@ -286,6 +286,7 @@ fn track(item: &Value) -> Option<Track> {
             track: item.get("NormalizationGain").and_then(Value::as_f64).map(|gain| gain as f32).filter(|gain| gain.is_finite()),
             ..Default::default()
         },
+        folder: Vec::new(),
     })
 }
 
