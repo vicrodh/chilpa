@@ -9281,6 +9281,9 @@ msgstr ""
 msgid "The record's cover"
 msgstr ""
 
+msgid "The renderer could not reach this computer to fetch the track. Allow incoming TCP connections on port {} in this computer's firewall."
+msgstr ""
+
 msgid "The renderer description could not be read."
 msgstr ""
 

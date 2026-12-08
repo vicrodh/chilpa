@@ -866,6 +866,8 @@ fn plain_and_outside(address: &str) -> bool {
 }
 
 #[cfg(test)]
+mod lab_tests;
+#[cfg(test)]
 mod tests {
     use super::*;
 

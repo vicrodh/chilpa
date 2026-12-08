@@ -46,6 +46,16 @@ impl Opener {
         chilpa_servers::lyrics::lyrics(&super::net::Network, &server, &key, &entry.external_id, timeout).map_err(|failure| failure.to_string())
     }
 
+    /// A media server's track as a renderer fetches it from the server
+    /// itself: its original, asked for now. `None` for a server of any other
+    /// kind, a disabled one, offline, or an item the server no longer has.
+    pub(crate) fn original(&self, entry: &RemoteEntry) -> Result<Option<chilpa_servers::dlna::Res>, String> {
+        if chilpa_core::network::current().offline { return Ok(None); }
+        let Some(stored) = self.stored(entry).filter(|stored| stored.enabled) else { return Ok(None) };
+        let Some(server) = super::net::server(&stored).filter(|server| server.kind == chilpa_servers::Kind::Dlna) else { return Ok(None) };
+        chilpa_servers::dlna::original_res(&super::net::Network, &server, &entry.external_id).map_err(|failure| failure.to_string())
+    }
+
     fn with_library<T>(&self, f: impl FnOnce(&chilpa_library::Library) -> Option<T>) -> Option<T> {
         let mut library = self.library.lock().unwrap_or_else(|e| e.into_inner());
         if library.is_none() {
@@ -53,6 +63,11 @@ impl Opener {
         }
         f(library.as_ref()?)
     }
+}
+
+impl crate::casting::Originals for Opener {
+    fn original(&self, entry: &RemoteEntry) -> Result<Option<chilpa_servers::dlna::Res>, String> { Opener::original(self, entry) }
+    fn describe(&self, entry: &RemoteEntry) -> Described { RemoteOpener::describe(self, entry) }
 }
 
 /// A server as the library keeps it, for one of its tracks.

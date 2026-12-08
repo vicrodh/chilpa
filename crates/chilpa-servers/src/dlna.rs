@@ -29,15 +29,20 @@
 //!   nothing out.
 
 use serde::{Deserialize, Serialize};
-use std::borrow::Cow;
 use std::collections::HashSet;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::model::{
-    extension_of, image, Client, Details, Failure, Kind, Library, Page, Server, Stream, Track,
+    extension_of, image, Client, Details, Failure, Kind, Library, Page, Server, Stream,
 };
 use crate::net::{Net, Request};
-use crate::text::artist_line;
+
+mod didl;
+mod soap;
+
+pub use didl::Holds;
+use didl::{class_holds, grouped_under, holds_of, listing, Listing};
+use soap::{answer, browse, call, call_within, escape, search, Answer};
 
 /// The device type a search on the network asks for.
 pub const DEVICE: &str = "urn:schemas-upnp-org:device:MediaServer:1";
@@ -72,17 +77,6 @@ const NODES: u32 = 200_000;
 
 /// What `Search` asks for: every audio item.
 const AUDIO: &str = "upnp:class derivedfrom \"object.item.audioItem\"";
-
-/// Prefixes some servers use without declaring them, which no XML reader
-/// accepts, and what they stand for.
-const PREFIXES: [(&str, &str); 6] = [
-    ("dc", "http://purl.org/dc/elements/1.1/"),
-    ("upnp", "urn:schemas-upnp-org:metadata-1-0/upnp/"),
-    ("dlna", "urn:schemas-dlna-org:metadata-1-0/"),
-    ("sec", "http://www.sec.co.kr/"),
-    ("pv", "http://www.pv.com/pvns/"),
-    ("av", "urn:schemas-sony-com:av"),
-];
 
 /// A media server, as its description says.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -269,7 +263,7 @@ pub fn ping(net: &dyn Net, server: &Server) -> Result<(), Failure> {
 /// The containers in a container, to choose which come in: the first page
 /// of them.
 pub fn folders(net: &dyn Net, server: &Server, id: &str) -> Result<Vec<Library>, Failure> {
-    let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0))?)?;
+    let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0, PAGE))?)?;
     Ok(listing(server, &answer.result, None, None)?
         .folders
         .into_iter()
@@ -330,7 +324,7 @@ pub struct Inside {
 /// The containers in a container, each with its `upnp:class`: the first
 /// page of them, as `folders` gives them.
 pub fn level(net: &dyn Net, server: &Server, id: &str) -> Result<Vec<(Library, String)>, Failure> {
-    let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0))?)?;
+    let answer = answer(&call(net, &control(server), "Browse", &browse(id, 0, PAGE))?)?;
     Ok(listing(server, &answer.result, None, None)?
         .folders
         .into_iter()
@@ -370,7 +364,7 @@ pub fn view_roots(net: &dyn Net, server: &Server, found: &[Library]) -> Vec<Stri
 
 /// A container's first page, asked briefly.
 fn first_page(net: &dyn Net, server: &Server, id: &str) -> Result<Listing, Failure> {
-    call_within(net, &control(server), "Browse", &browse(id, 0), Some(PEEK))
+    call_within(net, &control(server), "Browse", &browse(id, 0, PAGE), Some(PEEK))
         .and_then(|text| answer(&text))
         .and_then(|answer| listing(server, &answer.result, None, None))
 }
@@ -463,6 +457,15 @@ struct Cursor {
     requests: u64,
     #[serde(default)]
     began: u64,
+    /// How many entries the next request asks for, when entries at
+    /// `offset` did not come and are asked for in smaller parts (`narrow`).
+    /// Zero is a whole page (`PAGE`).
+    #[serde(default)]
+    count: u64,
+    /// Entries left out in a row, each asked for alone, since the last
+    /// page that came.
+    #[serde(default)]
+    lost: u64,
 }
 
 impl Cursor {
@@ -471,11 +474,21 @@ impl Cursor {
         self.offset = 0;
         self.total = 0;
         self.last = 0;
+        self.count = 0;
+        self.lost = 0;
         self.current = self.waiting.pop();
         if self.current.is_none() && self.scope + 1 < self.scopes.len() {
             self.scope += 1;
             self.current = self.scopes.get(self.scope).map(|scope| top(scope));
         }
+    }
+
+    /// A search given up for a walk of its scope, from the top.
+    fn walk_from(&mut self, scope: &str) {
+        (self.offset, self.total, self.last, self.count, self.lost) = (0, 0, 0, 0, 0);
+        self.walk = true;
+        self.waiting.clear();
+        self.current = Some(top(scope));
     }
 
     fn onward(&self) -> Option<String> {
@@ -491,6 +504,11 @@ fn top(scope: &str) -> (String, u8, String, String) {
 /// How long a walk waits before asking again for a container that did not
 /// come: once, then once more.
 const RETRIES: [Duration; 2] = [Duration::from_millis(500), Duration::from_secs(2)];
+
+/// Entries in a row that do not come, each asked for alone, before the
+/// rest of a walked container is left out, or a search's scope is walked
+/// instead (`narrow`).
+const LOST: u64 = 3;
 
 /// What a whole walk may take: containers read, requests sent, and time.
 /// A server whose views list the same songs again and again can take a
@@ -566,10 +584,13 @@ pub fn past(server: &Server, cursor: Option<&str>) -> Result<Option<String>, Fai
 /// One page of the containers chosen. `None` starts at the first; nothing
 /// chosen is the whole server.
 ///
-/// A container that cannot be read is asked for again, twice. If it still
-/// does not come and the server answers otherwise, it is left out, the
-/// page says so (`Page::skipped`), and the walk goes on with the next one:
-/// one folder the server cannot give does not end the sync.
+/// A page of a walk that does not come is asked for again, twice. If the
+/// server still does not answer for it, but answers otherwise, the
+/// container is left out (`Page::skipped`) and the walk goes on. A page
+/// answered with what cannot be read, walked or searched, is asked for in
+/// smaller parts, down to one entry at a time, and an entry that does not
+/// come alone is left out (`narrow`): one entry the server cannot give
+/// costs that entry, not its page, its container or the sync.
 pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page, Failure> {
     let mut cursor = opened(server, cursor)?;
     if let Some(limit) = spent(&cursor) {
@@ -591,79 +612,81 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
         scope,
         ..Page::default()
     };
+    let count = if cursor.count == 0 { PAGE } else { cursor.count };
     let (action, args) = if cursor.walk {
-        ("Browse", browse(&container, cursor.offset))
+        ("Browse", browse(&container, cursor.offset, count))
     } else {
-        ("Search", search(&container, cursor.offset))
+        ("Search", search(&container, cursor.offset, count))
     };
     // A walk knows which container it reads; a search gives items from
     // anywhere below the scope.
     let regroup = cursor.walk.then_some((container.as_str(), group.as_str()));
-    let ask = || -> Result<(Answer, Listing), Failure> {
-        let answer = answer(&call(net, &control(server), action, &args)?)?;
-        let listing = listing(server, &answer.result, regroup, Some(art.as_str()))?;
+    // What did not come is told apart: a request the server refused or did
+    // not answer (`true`), or an answer that cannot be read.
+    let ask = || -> Result<(Answer, Listing), (Failure, bool)> {
+        let text = call(net, &control(server), action, &args).map_err(|failure| (failure, true))?;
+        let answer = answer(&text).map_err(|failure| (failure, false))?;
+        let listing =
+            listing(server, &answer.result, regroup, Some(art.as_str())).map_err(|failure| (failure, false))?;
         Ok((answer, listing))
     };
     let at = cursor.offset;
-    if at == 0 {
+    if at == 0 && cursor.count == 0 {
         cursor.containers += 1;
     }
-    let read = if cursor.walk {
-        let mut tries = 0;
-        loop {
-            cursor.requests += 1;
-            match ask() {
-                Ok(read) => break Some(read),
-                Err(failure) if tries < RETRIES.len() => {
-                    eprintln!(
-                        "chilpa-servers: media server container {container}: Browse at StartingIndex {at} failed ({failure}); asked again in {:?}",
-                        RETRIES[tries]
-                    );
-                    std::thread::sleep(RETRIES[tries]);
-                    tries += 1;
-                }
-                Err(failure) => {
-                    // A server that no longer answers ends the sync; one that
-                    // answers, and cannot give this container, leaves it out.
-                    if failure.is_unreachable() {
-                        cursor.requests += 1;
-                        if ping(net, server).is_err() {
-                            return Err(failure);
-                        }
-                    }
-                    eprintln!(
-                        "chilpa-servers: media server container {container} left out after {} tries at StartingIndex {at}: {failure}",
-                        tries + 1
-                    );
-                    break None;
-                }
-            }
-        }
-    } else {
+    // A whole page of a walk that does not come is asked for again; a
+    // narrower one is asked once.
+    let mut tries = 0;
+    let read = loop {
         cursor.requests += 1;
         match ask() {
-            Ok(read) => Some(read),
+            Ok(read) => break Ok(read),
             // A server that announced `Search` and then refuses it is
             // walked, from the top of the scope.
-            Err(Failure::Unexpected(_)) => {
-                cursor.walk = true;
-                cursor.offset = 0;
-                cursor.total = 0;
-                cursor.waiting.clear();
-                cursor.current = Some(top(&page.scope));
+            Err((Failure::Unexpected(_), true)) if !cursor.walk => {
+                cursor.walk_from(&page.scope);
                 page.next = cursor.onward();
                 return Ok(page);
             }
-            Err(failure) => return Err(failure),
+            Err((failure, _)) if !cursor.walk && failure.is_unreachable() => return Err(failure),
+            Err((failure, _)) if cursor.walk && count == PAGE && tries < RETRIES.len() => {
+                eprintln!(
+                    "chilpa-servers: media server container {container}: {action} at StartingIndex {at} failed ({failure}); asked again in {:?}",
+                    RETRIES[tries]
+                );
+                std::thread::sleep(RETRIES[tries]);
+                tries += 1;
+            }
+            Err((failure, _)) => break Err(failure),
         }
     };
-    let Some((answer, listing)) = read else {
-        page.partial = true;
-        page.skipped = 1;
-        cursor.advance();
-        page.next = cursor.onward();
-        return Ok(page);
+    let (answer, listing) = match read {
+        Ok(read) => read,
+        // A server that no longer answers ends the sync; one that answers,
+        // and not for this container, leaves it out.
+        Err(failure) if failure.is_unreachable() => {
+            cursor.requests += 1;
+            if ping(net, server).is_err() {
+                return Err(failure);
+            }
+            eprintln!(
+                "chilpa-servers: media server container {container} left out after {} tries at StartingIndex {at}: {failure}",
+                tries + 1
+            );
+            page.partial = true;
+            page.skipped = 1;
+            cursor.advance();
+            page.next = cursor.onward();
+            return Ok(page);
+        }
+        // One that answers with what cannot be read is asked for fewer
+        // entries at a time.
+        Err(failure) => return Ok(narrow(cursor, page, &container, count, &failure)),
     };
+    // A narrower request that came: the next asks for twice as many, back
+    // up to a whole page.
+    cursor.lost = 0;
+    cursor.count = if count * 2 >= PAGE { 0 } else { count * 2 };
     // What each odd answer was, for the log: a sync that ends short says
     // where.
     let said = |why: &str| {
@@ -681,8 +704,9 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
         page.partial = true;
     }
     // A count that changes between pages: the container changed while it
-    // was read.
-    if at > 0 && answer.total != cursor.total {
+    // was read. An entry left out before any page came (`narrow`) leaves
+    // no count to compare.
+    if at > 0 && cursor.total > 0 && answer.total != cursor.total {
         said("its count changed while it was read");
         page.partial = true;
     }
@@ -750,6 +774,41 @@ pub fn page(net: &dyn Net, server: &Server, cursor: Option<&str>) -> Result<Page
     Ok(page)
 }
 
+/// Entries at the cursor's offset that did not come, asked for in smaller
+/// parts: half as many, down to one. One that does not come alone is left
+/// out, and the page is partial, so the sync takes nothing out. After
+/// `LOST` in a row the rest of a walked container is left out
+/// (`Page::skipped`), and a search's scope is walked instead.
+fn narrow(mut cursor: Cursor, mut page: Page, container: &str, count: u64, failure: &Failure) -> Page {
+    let at = cursor.offset;
+    if count > 1 {
+        cursor.count = count / 2;
+        eprintln!(
+            "chilpa-servers: media server container {container}: {count} entries at StartingIndex {at} did not come ({failure}); asked for {} at a time",
+            cursor.count
+        );
+        page.next = cursor.onward();
+        return page;
+    }
+    eprintln!("chilpa-servers: media server container {container}: the entry at StartingIndex {at} did not come alone and is left out: {failure}");
+    page.partial = true;
+    cursor.lost += 1;
+    if cursor.lost >= LOST && !cursor.walk {
+        eprintln!("chilpa-servers: media server container {container}: {LOST} entries in a row did not come; its scope is walked instead");
+        cursor.walk_from(&page.scope);
+    } else if cursor.lost >= LOST {
+        eprintln!("chilpa-servers: media server container {container} left out at StartingIndex {at}: {LOST} entries in a row did not come");
+        page.skipped = 1;
+        cursor.advance();
+    } else if cursor.total > 0 && at + 1 >= cursor.total {
+        cursor.advance();
+    } else {
+        cursor.offset = at + 1;
+    }
+    page.next = cursor.onward();
+    page
+}
+
 /// Where a track's bytes are: the `res` its revision keeps. Without one the
 /// description is named, and the reader refuses that as not audio.
 pub fn stream(server: &Server, codec: Option<&str>, revision: Option<&str>) -> Stream {
@@ -764,579 +823,33 @@ pub fn stream(server: &Server, codec: Option<&str>, revision: Option<&str>) -> S
     }
 }
 
+/// A track's original as the server names it now, with the `protocolInfo`
+/// it gives it: what a renderer is handed to fetch the file from the server
+/// itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Res {
+    pub url: String,
+    pub protocol_info: String,
+}
+
+/// Asks the server for one track's original, briefly: a renderer waits on
+/// the answer. `None` when the item has no original Chilpa reads as it is,
+/// on the server's own host.
+pub fn original_res(net: &dyn Net, server: &Server, id: &str) -> Result<Option<Res>, Failure> {
+    let text = call_within(
+        net,
+        &control(server),
+        "Browse",
+        &soap::metadata(id),
+        Some(Duration::from_secs(4)),
+    )?;
+    let answer = answer(&text)?;
+    Ok(didl::original_of(server, &answer.result, id))
+}
+
 /// The request for a record's cover. The server has one size of it.
 pub fn cover(server: &Server, cover: &str) -> Request {
     image(absolute(&server.address, cover), Vec::new())
-}
-
-/// Sends one action to the ContentDirectory and returns the answer's text.
-fn call(net: &dyn Net, control: &str, action: &str, args: &str) -> Result<String, Failure> {
-    call_within(net, control, action, args, None)
-}
-
-/// `call`, waiting at most `timeout` for the answer when one is given.
-fn call_within(
-    net: &dyn Net,
-    control: &str,
-    action: &str,
-    args: &str,
-    timeout: Option<Duration>,
-) -> Result<String, Failure> {
-    let body = format!(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" \
-         s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:{action} xmlns:u=\"{SERVICE}\">{args}\
-         </u:{action}></s:Body></s:Envelope>"
-    );
-    let headers = vec![("SOAPAction".to_string(), format!("\"{SERVICE}#{action}\""))];
-    let kind = "text/xml; charset=\"utf-8\"".to_string();
-    let mut request = Request::post(control.to_string(), headers, Some((kind, body.into_bytes())));
-    if let Some(timeout) = timeout {
-        request.timeout = timeout;
-    }
-    let reply = net.send(&request).map_err(Failure::Unreachable)?;
-    match reply.status {
-        200..=299 => String::from_utf8(reply.body).map_err(|_| not_a_listing()),
-        300..=399 => Err(Failure::moved(
-            reply
-                .headers
-                .get("location")
-                .map(String::as_str)
-                .unwrap_or(""),
-        )),
-        401 | 403 => Err(Failure::Unexpected(chilpa_i18n::t(
-            "the media server does not let this computer in; allow it in its own settings",
-        ))),
-        500 => Err(fault(&reply.body)),
-        status => Err(not_a_media_server_status(status)),
-    }
-}
-
-/// A SOAP fault, by the code UPnP gave it.
-fn fault(body: &[u8]) -> Failure {
-    let text = String::from_utf8_lossy(body);
-    let mut code = String::new();
-    if let Some(doc) = parse(&text) {
-        if let Some(found) = doc
-            .descendants()
-            .find(|n| n.has_tag_name("errorCode"))
-            .and_then(|n| n.text())
-        {
-            code = found.trim().to_string();
-        }
-    }
-    if code.is_empty() || code.len() > 8 || !code.bytes().all(|b| b.is_ascii_digit()) {
-        return not_a_media_server_status(500);
-    }
-    Failure::Unexpected(chilpa_i18n::t_args(
-        "the media server refused the request (UPnP error {})",
-        &[&code],
-    ))
-}
-
-/// What a `Browse` or a `Search` answered.
-struct Answer {
-    /// The DIDL-Lite document, as text.
-    result: String,
-    returned: u64,
-    /// What the container counts. Zero when it does not say.
-    total: u64,
-}
-
-fn answer(text: &str) -> Result<Answer, Failure> {
-    let doc = parse(text).ok_or_else(not_a_listing)?;
-    let value = |name: &str| {
-        doc.descendants()
-            .find(|n| n.has_tag_name(name))
-            .and_then(|n| n.text())
-            .map(|t| t.trim().to_string())
-    };
-    let result = doc
-        .descendants()
-        .find(|n| n.has_tag_name("Result"))
-        .ok_or_else(not_a_listing)?;
-    let result = result.text().unwrap_or("").to_string();
-    let returned = value("NumberReturned")
-        .and_then(|n| n.parse().ok())
-        .ok_or_else(not_a_listing)?;
-    let total = value("TotalMatches")
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(0);
-    Ok(Answer {
-        result,
-        returned,
-        total,
-    })
-}
-
-fn browse(id: &str, start: u64) -> String {
-    format!(
-        "<ObjectID>{}</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter>\
-         <StartingIndex>{start}</StartingIndex><RequestedCount>{PAGE}</RequestedCount><SortCriteria></SortCriteria>",
-        escape(id)
-    )
-}
-
-fn search(id: &str, start: u64) -> String {
-    format!(
-        "<ContainerID>{}</ContainerID><SearchCriteria>{}</SearchCriteria><Filter>*</Filter>\
-         <StartingIndex>{start}</StartingIndex><RequestedCount>{PAGE}</RequestedCount><SortCriteria></SortCriteria>",
-        escape(id),
-        escape(AUDIO)
-    )
-}
-
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&apos;")
-}
-
-/// A container a page listed.
-struct Folder {
-    id: String,
-    /// What it is: the container its `refID` names, or itself.
-    same: String,
-    title: String,
-    /// Its `upnp:albumArtURI`, as kept (`kept`); empty when it has none.
-    art: String,
-    /// Its `upnp:class`.
-    class: String,
-}
-
-/// What one page listed: containers, the tracks among its items, and how
-/// many of its items were songs (audio, read or not), video or pictures,
-/// or anything else; and the first of those others, by id and title, as a
-/// server's settings list their values.
-#[derive(Default)]
-struct Listing {
-    folders: Vec<Folder>,
-    tracks: Vec<Track>,
-    audio: usize,
-    pictures: usize,
-    others: Vec<(String, String)>,
-}
-
-/// What a container holds, as far as music goes: told by its class, or by
-/// a look at its first page (`holds_of`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Holds {
-    /// Songs, containers of music, or a class that is music's.
-    Music,
-    /// Containers that do not say what they hold: it may hold music.
-    Unknown,
-    /// Nothing at all.
-    Empty,
-    /// Only video or pictures.
-    Pictures,
-    /// Only items that are not songs, as a server's own settings are.
-    Others,
-}
-
-impl Holds {
-    /// Whether it may be chosen as music and walked.
-    pub fn music(self) -> bool {
-        matches!(self, Holds::Music | Holds::Unknown)
-    }
-}
-
-/// Classes of containers that hold music by what they are, and ones that
-/// hold none by what they are (UPnP AV ContentDirectory, appendix B).
-const MUSIC_CLASSES: [&str; 4] = [
-    "object.container.album.musicAlbum",
-    "object.container.person.musicArtist",
-    "object.container.genre.musicGenre",
-    "object.container.playlistContainer",
-];
-const PICTURE_CLASSES: [&str; 3] = [
-    "object.container.album.photoAlbum",
-    "object.container.genre.movieGenre",
-    "object.container.channelGroup.videoChannelGroup",
-];
-
-fn class_holds(class: &str) -> Option<Holds> {
-    let class = class.trim();
-    if MUSIC_CLASSES.iter().any(|c| class.starts_with(c)) {
-        Some(Holds::Music)
-    } else if PICTURE_CLASSES.iter().any(|c| class.starts_with(c)) {
-        Some(Holds::Pictures)
-    } else {
-        None
-    }
-}
-
-/// What a container holds, by what its first page lists.
-fn holds_of(listing: &Listing) -> Holds {
-    let classes: Vec<Option<Holds>> = listing.folders.iter().map(|f| class_holds(&f.class)).collect();
-    if listing.audio > 0 || classes.contains(&Some(Holds::Music)) {
-        Holds::Music
-    } else if classes.contains(&None) {
-        Holds::Unknown
-    } else if !listing.others.is_empty() {
-        Holds::Others
-    } else if listing.pictures > 0 || !classes.is_empty() {
-        Holds::Pictures
-    } else {
-        Holds::Empty
-    }
-}
-
-/// The container a walk groups the records of `folder` under: the folder
-/// itself, or, when it is one disc of a set ("CD1", "Disc 2 - Live"), the
-/// one its parent is grouped under. The scan of local files reads a disc's
-/// folder the same way (`chilpa_library::album_folder`), so the two discs
-/// of a record are one record here too.
-fn grouped_under(folder: &Folder, parent: &str) -> String {
-    if is_disc(&folder.title) {
-        parent.to_string()
-    } else {
-        folder.id.clone()
-    }
-}
-
-/// A container named for one disc: a disc word, its number, and at most a
-/// subtitle after a separator. "Now 75 - CD1" is a record, not a disc.
-fn is_disc(title: &str) -> bool {
-    let lower = title.trim().to_lowercase();
-    // Longest first, so "disco" is not read as "disc" and an "o".
-    let Some(rest) = ["disco", "disc", "disk", "cd"]
-        .into_iter()
-        .find_map(|word| lower.strip_prefix(word))
-    else {
-        return false;
-    };
-    let rest = rest.trim_start_matches([' ', '_', '-', '.']);
-    let digits = rest.chars().take_while(char::is_ascii_digit).count();
-    if digits == 0 || rest[..digits].parse::<u16>().map_or(true, |n| n == 0) {
-        return false;
-    }
-    let tail = rest[digits..].trim_start();
-    tail.is_empty() || tail.starts_with(['-', '\u{2013}', ':', '(', '['])
-}
-
-/// What a page lists. `regroup` is the container a walk reads and the one
-/// its records are grouped under, when they differ (`grouped_under`);
-/// `art` is the container's art, for a track that names none.
-fn listing(
-    server: &Server,
-    didl: &str,
-    regroup: Option<(&str, &str)>,
-    art: Option<&str>,
-) -> Result<Listing, Failure> {
-    let mut out = Listing::default();
-    if didl.trim().is_empty() {
-        return Ok(out);
-    }
-    let text = declare_missing(didl);
-    let doc = parse(&text).ok_or_else(not_a_listing)?;
-    for node in doc.root_element().children().filter(|n| n.is_element()) {
-        if node.has_tag_name("container") {
-            if let Some(id) = node
-                .attribute("id")
-                .map(str::trim)
-                .filter(|id| !id.is_empty())
-            {
-                let same = node
-                    .attribute("refID")
-                    .map(str::trim)
-                    .filter(|r| !r.is_empty())
-                    .unwrap_or(id);
-                out.folders.push(Folder {
-                    id: id.to_string(),
-                    same: same.to_string(),
-                    title: field(node, "title"),
-                    art: art_of(server, node).unwrap_or_default(),
-                    class: field(node, "class"),
-                });
-            }
-        } else if node.has_tag_name("item") {
-            let class = field(node, "class");
-            if class.starts_with("object.item.audioItem") {
-                out.audio += 1;
-            } else if class.starts_with("object.item.videoItem") || class.starts_with("object.item.imageItem") {
-                out.pictures += 1;
-            } else if out.others.len() < SETTINGS {
-                let id = node.attribute("id").map(str::trim).unwrap_or("");
-                if !id.is_empty() {
-                    out.others.push((id.to_string(), field(node, "title")));
-                }
-            }
-            out.tracks.extend(track(server, node, regroup, art));
-        }
-    }
-    Ok(out)
-}
-
-/// An item, when it is a track with an original Chilpa can read.
-fn track(
-    server: &Server,
-    node: roxmltree::Node<'_, '_>,
-    regroup: Option<(&str, &str)>,
-    art: Option<&str>,
-) -> Option<Track> {
-    let class = field(node, "class");
-    if !class.starts_with("object.item.audioItem")
-        || class.starts_with("object.item.audioItem.audioBroadcast")
-    {
-        return None;
-    }
-    let reference = node
-        .attribute("refID")
-        .map(str::trim)
-        .filter(|r| !r.is_empty());
-    let id = reference
-        .or_else(|| node.attribute("id").map(str::trim))
-        .filter(|id| !id.is_empty())?
-        .to_string();
-    let original = node
-        .children()
-        .filter(|n| n.has_tag_name("res"))
-        .find_map(|res| original(server, res))?;
-    let names = performers(node);
-    let artist = if names.is_empty() {
-        field(node, "creator")
-    } else {
-        artist_line(&names)
-    };
-    let album = field(node, "album");
-    let album_artist = node
-        .children()
-        .find(|n| {
-            n.has_tag_name("albumArtist")
-                || (n.has_tag_name("artist")
-                    && n.attribute("role")
-                        .is_some_and(|r| r.trim().eq_ignore_ascii_case("AlbumArtist")))
-        })
-        .and_then(|n| n.text())
-        .map(|t| t.trim().to_string())
-        .unwrap_or_default();
-    // A record is grouped the way the library groups local files: its
-    // title in the folder that holds it, the container here, and a disc's
-    // folder stands for the one above it (`grouped_under`). A reference sits
-    // in a view the server made up, not a folder, so there the record artist
-    // decides, when the server says it: an empty id is the library's own
-    // title and album artist.
-    let parent = node.attribute("parentID").unwrap_or("").trim();
-    let parent = match regroup {
-        Some((container, under)) if parent == container => under,
-        _ => parent,
-    };
-    let album_id = if album.is_empty() || (reference.is_some() && !album_artist.is_empty()) {
-        String::new()
-    } else {
-        format!("{parent}\u{1f}{album}")
-    };
-    let mut genres: Vec<String> = Vec::new();
-    for genre in node
-        .children()
-        .filter(|n| n.has_tag_name("genre"))
-        .filter_map(|n| n.text())
-        .map(str::trim)
-    {
-        // Plex Media Server writes "Unknown" for a track without one.
-        if !genre.is_empty()
-            && !genre.eq_ignore_ascii_case("Unknown")
-            && !genres.iter().any(|g| g == genre)
-        {
-            genres.push(genre.to_string());
-        }
-    }
-    // Its own art, or the container's when it names none.
-    let cover = art_of(server, node)
-        .or_else(|| art.filter(|a| !a.is_empty()).map(str::to_string));
-    let mut track = Track {
-        id,
-        title: field(node, "title"),
-        artist,
-        artists: if names.len() > 1 { names } else { Vec::new() },
-        album,
-        album_artist,
-        album_id,
-        cover,
-        disc: number(&field(node, "originalDiscNumber")),
-        discs: None,
-        number: number(&field(node, "originalTrackNumber")),
-        year: year(&field(node, "date")),
-        genres,
-        duration_ms: original.duration_ms,
-        codec: original.codec.clone(),
-        bits: original.bits,
-        rate: original.rate,
-        channels: original.channels,
-        isrc: None,
-        recording_mbid: None,
-        revision: None,
-        added_at: None,
-        complete: true,
-        gain: Default::default(),
-    };
-    let stamp = fingerprint(&format!(
-        "{}\u{1f}{:?}\u{1f}{}",
-        track.described(), original.size, original.url
-    ));
-    track.revision = Some(format!("{stamp:016x} {}", original.url));
-    Some(track)
-}
-
-/// The art an item or a container names, as kept (`kept`): its
-/// `upnp:albumArtURI`, or else a `res` that is an image, the way some
-/// servers give a cover. Only on the server's own host.
-fn art_of(server: &Server, node: roxmltree::Node<'_, '_>) -> Option<String> {
-    let on_host = |uri: &str| {
-        resolve(&server.address, uri)
-            .and_then(|url| kept_on(&server.address, &server.details.hosts, &url))
-    };
-    let named = node
-        .children()
-        .filter(|n| n.has_tag_name("albumArtURI"))
-        .filter_map(|n| n.text())
-        .find_map(&on_host);
-    named.or_else(|| {
-        node.children()
-            .filter(|n| n.has_tag_name("res"))
-            .filter(|res| {
-                res.attribute("protocolInfo")
-                    .and_then(|info| info.split(':').nth(2))
-                    .is_some_and(|mime| mime.trim().to_ascii_lowercase().starts_with("image/"))
-            })
-            .filter_map(|res| res.text())
-            .find_map(&on_host)
-    })
-}
-
-/// The performers an item names: its artists without a role, or with the
-/// role of one who plays. A composer or a record artist is not one.
-fn performers(node: roxmltree::Node<'_, '_>) -> Vec<String> {
-    let mut names: Vec<String> = Vec::new();
-    for artist in node.children().filter(|n| n.has_tag_name("artist")) {
-        let role = artist
-            .attribute("role")
-            .unwrap_or("")
-            .trim()
-            .to_ascii_lowercase();
-        if !matches!(role.as_str(), "" | "performer" | "artist") {
-            continue;
-        }
-        if let Some(name) = artist.text().map(str::trim).filter(|n| !n.is_empty()) {
-            if !names.iter().any(|known| known == name) {
-                names.push(name.to_string());
-            }
-        }
-    }
-    names
-}
-
-/// An original among an item's `res`.
-struct Original {
-    /// As kept: a path on the server, or a whole address on its host.
-    url: String,
-    codec: Option<String>,
-    duration_ms: u64,
-    rate: Option<u32>,
-    bits: Option<u8>,
-    channels: Option<u16>,
-    size: Option<u64>,
-}
-
-fn original(server: &Server, res: roxmltree::Node<'_, '_>) -> Option<Original> {
-    let info = res.attribute("protocolInfo")?;
-    let mut parts = info.splitn(4, ':');
-    let (protocol, _network, mime, flags) = (
-        parts.next()?,
-        parts.next()?,
-        parts.next()?,
-        parts.next().unwrap_or(""),
-    );
-    // Converted on the fly is never the original, whatever else it says.
-    if !protocol.trim().eq_ignore_ascii_case("http-get")
-        || flags
-            .split(';')
-            .any(|flag| flag.trim().eq_ignore_ascii_case("DLNA.ORG_CI=1"))
-    {
-        return None;
-    }
-    let codec = codec_of(mime)?;
-    let url = resolve(&server.address, res.text()?)
-        .and_then(|url| kept_on(&server.address, &server.details.hosts, &url))?;
-    let attribute = |name: &str| {
-        res.attribute(name)
-            .and_then(|v| v.trim().parse::<u64>().ok())
-            .filter(|n| *n > 0)
-    };
-    Some(Original {
-        url,
-        codec: codec.map(str::to_string),
-        duration_ms: res.attribute("duration").and_then(duration_ms).unwrap_or(0),
-        rate: attribute("sampleFrequency").and_then(|n| u32::try_from(n).ok()),
-        bits: attribute("bitsPerSample").and_then(|n| u8::try_from(n).ok()),
-        channels: attribute("nrAudioChannels").and_then(|n| u16::try_from(n).ok()),
-        size: attribute("size"),
-    })
-}
-
-/// What a `res` type says of its file. `None` when Chilpa does not read it
-/// as it is: not audio, raw PCM a renderer is fed, or DSD, which a server's
-/// track cannot play yet (ADR-017 §10). Otherwise its codec, when the type
-/// names one.
-fn codec_of(mime: &str) -> Option<Option<&'static str>> {
-    let mime = mime
-        .split(';')
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_ascii_lowercase();
-    Some(match mime.as_str() {
-        "audio/flac" | "audio/x-flac" | "application/flac" | "application/x-flac" => Some("flac"),
-        "audio/mpeg" | "audio/mp3" | "audio/x-mp3" | "audio/mpeg3" => Some("mp3"),
-        "audio/mp4" | "audio/x-m4a" | "audio/m4a" => Some("m4a"),
-        "audio/ogg" | "audio/x-ogg" | "application/ogg" | "audio/vorbis" => Some("ogg"),
-        "audio/opus" => Some("opus"),
-        "audio/wav" | "audio/x-wav" | "audio/wave" | "audio/vnd.wave" => Some("wav"),
-        "audio/aiff" | "audio/x-aiff" => Some("aiff"),
-        "audio/x-wavpack" | "audio/wavpack" => Some("wavpack"),
-        "audio/x-ape" | "audio/ape" | "audio/x-monkeys-audio" => Some("ape"),
-        "audio/l8" | "audio/l16" | "audio/l24" | "audio/lpcm" => return None,
-        "audio/x-dsf" | "audio/dsf" | "audio/x-dff" | "audio/dff" | "audio/x-dsd" | "audio/dsd" => {
-            return None
-        }
-        other if other.starts_with("audio/") => None,
-        _ => return None,
-    })
-}
-
-/// `H+:MM:SS[.F+]`, as `res@duration` writes it, in milliseconds.
-fn duration_ms(text: &str) -> Option<u64> {
-    let mut parts = text.trim().split(':');
-    let (hours, minutes, seconds) = (parts.next()?, parts.next()?, parts.next()?);
-    if parts.next().is_some() {
-        return None;
-    }
-    let (hours, minutes): (u64, u64) = (hours.parse().ok()?, minutes.parse().ok()?);
-    let (whole, fraction) = seconds.split_once('.').unwrap_or((seconds, ""));
-    let whole: u64 = whole.parse().ok()?;
-    if hours > 1_000 || minutes > 59 || whole > 59 {
-        return None;
-    }
-    // Decimal, or F0/F1: only its first three digits count.
-    let digits: String = fraction
-        .chars()
-        .take_while(char::is_ascii_digit)
-        .take(3)
-        .collect();
-    let millis = format!("{digits:0<3}").parse::<u64>().unwrap_or(0);
-    Some(((hours * 60 + minutes) * 60 + whole) * 1_000 + millis)
-}
-
-fn number(text: &str) -> Option<u16> {
-    text.parse::<u16>().ok().filter(|n| *n > 0)
-}
-
-/// The year of a `dc:date` ("2016-01-08", "2016").
-fn year(text: &str) -> Option<u32> {
-    text.get(..4)
-        .and_then(|y| y.parse::<u32>().ok())
-        .filter(|y| (1000..=9999).contains(y))
 }
 
 /// A child's text, trimmed; empty when it has none.
@@ -1355,27 +868,6 @@ fn parse(text: &str) -> Option<roxmltree::Document<'_>> {
         ..roxmltree::ParsingOptions::default()
     };
     roxmltree::Document::parse_with_options(text, options).ok()
-}
-
-/// The DIDL-Lite with the usual prefixes declared on its root, when it uses
-/// them and they are missing there.
-fn declare_missing(didl: &str) -> Cow<'_, str> {
-    let Some(start) = didl.find("<DIDL-Lite") else {
-        return Cow::Borrowed(didl);
-    };
-    let open = start + "<DIDL-Lite".len();
-    let root = didl[open..].split('>').next().unwrap_or("");
-    let missing: String = PREFIXES
-        .iter()
-        .filter(|(prefix, _)| {
-            !root.contains(&format!("xmlns:{prefix}=")) && didl.contains(&format!("{prefix}:"))
-        })
-        .map(|(prefix, uri)| format!(" xmlns:{prefix}=\"{uri}\""))
-        .collect();
-    if missing.is_empty() {
-        return Cow::Borrowed(didl);
-    }
-    Cow::Owned(format!("{}{missing}{}", &didl[..open], &didl[open..]))
 }
 
 /// FNV-1a: a revision only has to change when what it covers does.
@@ -1497,3 +989,5 @@ fn not_a_listing() -> Failure {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod malformed_tests;

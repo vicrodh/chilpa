@@ -12,7 +12,12 @@ use serde::Serialize;
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Error { Network, Description, Unsupported, Protocol, Fault(u16), Entropy, Asset }
+pub enum Error {
+    Network, Description, Unsupported, Protocol, Fault(u16), Entropy, Asset,
+    /// The renderer failed a track it never asked this computer for: it
+    /// could not reach the port the track is served on.
+    NotReached(u16),
+}
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -23,6 +28,10 @@ impl std::fmt::Display for Error {
             Self::Protocol | Self::Fault(_) => chilpa_i18n::t("The renderer refused the command."),
             Self::Entropy => chilpa_i18n::t("A secure cast URL could not be created."),
             Self::Asset => chilpa_i18n::t("Casting needs an original file with a known size and byte ranges."),
+            Self::NotReached(port) => chilpa_i18n::t_args(
+                "The renderer could not reach this computer to fetch the track. Allow incoming TCP connections on port {} in this computer's firewall.",
+                &[&port.to_string()],
+            ),
         };
         f.write_str(&text)
     }
@@ -55,6 +64,13 @@ pub struct Status {
 /// I exchange only a public URL with the renderer, never origin credentials.
 pub trait RemoteTransport {
     fn load(&mut self, url: &str, mime: &str, metadata: &Metadata) -> Result<()>;
+    /// Hands over a track at its own address, typed as the server that holds
+    /// it types it: the renderer fetches it from there, not from this
+    /// computer. A transport that cannot says `Unsupported`.
+    fn load_from(&mut self, url: &str, protocol_info: &str, metadata: &Metadata) -> Result<()> {
+        let _ = (url, protocol_info, metadata);
+        Err(Error::Unsupported)
+    }
     fn play(&mut self) -> Result<()>;
     fn pause(&mut self) -> Result<()>;
     fn stop(&mut self) -> Result<()>;

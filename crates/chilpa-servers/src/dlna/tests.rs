@@ -6,6 +6,9 @@
 //! an undeclared prefix and a SOAP fault.
 
 use super::*;
+use super::didl::{declare_missing, duration_ms, is_disc};
+use crate::model::Track;
+use std::borrow::Cow;
 use crate::net::testing::Canned;
 
 const PLEX: &str = "http://192.168.0.69:32469/DeviceDescription.xml";
@@ -789,16 +792,31 @@ fn a_container_the_server_cannot_give_is_left_out_and_the_walk_goes_on() {
         .unwrap_err()
         .is_unreachable());
 
-    // One that answers with something that is not a listing is left out
-    // without a ping.
-    let net = Canned::new()
-        .answer(200, listed(&top, 2, 2).as_bytes())
-        .answer(200, b"<html>Bad gateway</html>")
-        .answer(200, b"<html>Bad gateway</html>")
-        .answer(200, b"<html>Bad gateway</html>");
-    let first = page(&net, &server, None).unwrap();
-    assert_eq!(page(&net, &server, first.next.as_deref()).unwrap().skipped, 1);
-    assert_eq!(net.asked().len(), 4);
+    // One that answers with something that is not a listing is asked for
+    // in smaller parts, down to one entry, and left out after `LOST`
+    // entries in a row, without a ping: three tries of a whole page, seven
+    // narrower ones, then the next two entries alone.
+    let mut net = Canned::new().answer(200, listed(&top, 2, 2).as_bytes());
+    for _ in 0..12 {
+        net = net.answer(200, b"<html>Bad gateway</html>");
+    }
+    let mut next = page(&net, &server, None).unwrap().next;
+    let mut skipped = 0;
+    while skipped == 0 {
+        let read = page(&net, &server, next.as_deref()).unwrap();
+        assert!(read.tracks.is_empty());
+        skipped += read.skipped;
+        next = read.next;
+    }
+    assert_eq!(skipped, 1);
+    assert_eq!(net.asked().len(), 13);
+    assert!(net.asked().iter().all(|r| !body(r).contains("GetSystemUpdateID")));
+    let counts: Vec<String> = net.asked()[1..].iter().map(|r| {
+        let b = body(r);
+        let at = |tag: &str| b.split(&format!("<{tag}>")).nth(1).and_then(|r| r.split('<').next()).unwrap_or("").to_string();
+        format!("{}+{}", at("StartingIndex"), at("RequestedCount"))
+    }).collect();
+    assert_eq!(counts, ["0+200", "0+200", "0+200", "0+100", "0+50", "0+25", "0+12", "0+6", "0+3", "0+1", "1+1", "2+1"]);
 }
 
 #[test]
@@ -1051,4 +1069,41 @@ fn a_revision_reads_the_track_as_it_was_before_it_carried_a_loudness() {
     let old = r#"Track { id: "7", title: "Song \"Q\"", artist: "A, B", artists: ["A", "B"], album: "Rec", album_artist: "A", album_id: "al", cover: Some("c"), disc: Some(1), discs: None, number: Some(3), year: Some(1999), genres: ["Rock"], duration_ms: 1000, codec: Some("flac"), bits: Some(24), rate: Some(96000), channels: Some(2), isrc: None, recording_mbid: None, revision: None, added_at: None, complete: true }"#;
     assert_eq!(track.described(), old);
     assert_eq!(fingerprint(&track.described()), fingerprint(old));
+}
+
+#[test]
+fn a_renderer_is_handed_the_original_as_the_server_names_it_now() {
+    let server = lab(MINI, "/ctl/ContentDir", true, &["1"]);
+    let flags = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000";
+    let item = |id: &str, at: &str| {
+        format!(
+            "<item id=\"{id}\" parentID=\"64$1\" restricted=\"1\"><dc:title>Lab</dc:title>\
+             <res protocolInfo=\"http-get:*:audio/L16;rate=44100;channels=2:DLNA.ORG_PN=LPCM;DLNA.ORG_CI=1\">http://192.168.0.20:8200/MediaItems/22.lpcm</res>\
+             <res size=\"10109\" protocolInfo=\"http-get:*:audio/x-flac:{flags}\">http://{at}/MediaItems/22.flac</res>\
+             <upnp:class>object.item.audioItem.musicTrack</upnp:class></item>"
+        )
+    };
+    let net = Canned::new().answer(200, listed(&item("64$1$0", "192.168.0.20:8200"), 1, 1).as_bytes());
+    let found = original_res(&net, &server, "64$1$0").unwrap();
+    assert_eq!(
+        found,
+        Some(Res {
+            url: "http://192.168.0.20:8200/MediaItems/22.flac".into(),
+            protocol_info: format!("http-get:*:audio/x-flac:{flags}"),
+        }),
+        "the original, not the converted PCM before it, with the server's own protocolInfo"
+    );
+    let asked = net.asked();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].url, "http://192.168.0.20:8200/ctl/ContentDir");
+    assert_eq!(asked[0].timeout, Duration::from_secs(4), "a renderer waits on it");
+    let sent = body(&asked[0]);
+    assert!(sent.contains("<ObjectID>64$1$0</ObjectID><BrowseFlag>BrowseMetadata</BrowseFlag>"), "{sent}");
+
+    let away = Canned::new().answer(200, listed(&item("64$1$0", "203.0.113.9:8200"), 1, 1).as_bytes());
+    assert_eq!(original_res(&away, &server, "64$1$0").unwrap(), None, "never a file on another host");
+    let other = Canned::new().answer(200, listed(&item("64$1$9", "192.168.0.20:8200"), 1, 1).as_bytes());
+    assert_eq!(original_res(&other, &server, "64$1$0").unwrap(), None, "never another item's file");
+    let gone = Canned::new().answer(500, b"<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>701</errorCode></UPnPError></detail></s:Fault></s:Body></s:Envelope>");
+    assert!(original_res(&gone, &server, "64$1$0").is_err(), "an item the server no longer has");
 }

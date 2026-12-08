@@ -13,14 +13,14 @@ impl Renderer {
         let thread = std::thread::spawn(move || {
             while !stopped.load(Ordering::Acquire) {
                 let Some(mut request) = server.recv_timeout(Duration::from_millis(50)).unwrap() else { continue };
-                let content = if request.method() == &tiny_http::Method::Get {
-                    "<root><device><deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType><friendlyName>Silent renderer</friendlyName><UDN>uuid:silent</UDN><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:3</serviceType><controlURL>/transport</controlURL></service><service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/volume</controlURL></service><service><serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType><controlURL>/connection</controlURL></service></serviceList></device></root>".to_string()
+                let (status, xml) = if request.method() == &tiny_http::Method::Get {
+                    (200, "<root><device><deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType><friendlyName>Silent renderer</friendlyName><manufacturer>Test</manufacturer><modelName>Silent</modelName><UDN>uuid:silent</UDN><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:3</serviceType><serviceId>urn:upnp-org:serviceId:AVTransport</serviceId><SCPDURL>/transport.xml</SCPDURL><controlURL>/transport</controlURL><eventSubURL>/transport/events</eventSubURL></service><service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><serviceId>urn:upnp-org:serviceId:RenderingControl</serviceId><SCPDURL>/volume.xml</SCPDURL><controlURL>/volume</controlURL><eventSubURL>/volume/events</eventSubURL></service><service><serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType><serviceId>urn:upnp-org:serviceId:ConnectionManager</serviceId><SCPDURL>/connection.xml</SCPDURL><controlURL>/connection</controlURL><eventSubURL>/connection/events</eventSubURL></service></serviceList></device></root>".to_string())
                 } else {
                     let action = request.headers().iter().find(|h| h.field.equiv("SOAPAction")).unwrap().value.as_str().trim_matches('"').rsplit('#').next().unwrap().to_string();
                     let mut body = String::new(); request.as_reader().read_to_string(&mut body).unwrap();
                     let field = |name: &str| body.split(&format!("<{name}>")).nth(1).and_then(|s| s.split(&format!("</{name}>")).next()).unwrap_or("").to_string();
                     let mut state = shared.lock().unwrap();
-                    match action.as_str() {
+                    let answer: String = match action.as_str() {
                         "GetProtocolInfo" => "<Source/><Sink>http-get:*:audio/*:*</Sink>".into(),
                         "SetAVTransportURI" => { state.uri = field("CurrentURI"); state.loads += 1; state.finish = false; "".into() }
                         "Play" => {
@@ -39,13 +39,22 @@ impl Renderer {
                         "GetTransportInfo" if state.reject_transport => "<errorCode>501</errorCode>".into(),
                         "GetTransportInfo" => format!("<CurrentTransportState>{}</CurrentTransportState>", if state.finish || !state.playing { "STOPPED" } else if state.paused { "PAUSED_PLAYBACK" } else { "PLAYING" }),
                         _ => panic!("unexpected action: {action}"),
-                    }
+                    };
+                    envelope(&action, &answer)
                 };
-                let xml = if content.starts_with("<root>") { content } else { format!("<response>{content}</response>") };
-                let _ = request.respond(tiny_http::Response::from_string(xml));
+                let _ = request.respond(tiny_http::Response::from_string(xml).with_status_code(status));
             }
         });
         Self { device: CastDevice { id: "uuid:silent".into(), name: "Silent renderer".into(), model: "Test".into(), kind: CastKind::Dlna, address, description: format!("http://{address}/device.xml") }, state, done, thread: Some(thread) }
+    }
+}
+/// A SOAP answer as a renderer sends it: `<errorCode>` alone is a UPnP fault.
+fn envelope(action: &str, answer: &str) -> (u16, String) {
+    const OPEN: &str = "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body>";
+    const CLOSE: &str = "</s:Body></s:Envelope>";
+    match answer.strip_prefix("<errorCode>").and_then(|rest| rest.strip_suffix("</errorCode>")) {
+        Some(code) => (500, format!("{OPEN}<s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail><UPnPError xmlns=\"urn:schemas-upnp-org:control-1-0\"><errorCode>{code}</errorCode><errorDescription>Refused</errorDescription></UPnPError></detail></s:Fault>{CLOSE}")),
+        None => (200, format!("{OPEN}<u:{action}Response xmlns:u=\"urn:schemas-upnp-org:service:AVTransport:1\">{answer}</u:{action}Response>{CLOSE}")),
     }
 }
 impl Drop for Renderer { fn drop(&mut self) { self.done.store(true, Ordering::Release); self.thread.take().unwrap().join().unwrap(); } }
@@ -131,6 +140,9 @@ fn facade_casts_queue_controls_and_remote_originals_without_local_playback() {
     wait(&mut api, |n| n.playing && n.title == "second" && n.seconds > 0.0);
 
     // A receiver that cannot seek still owns a loaded, controllable track.
+    // A DLNA transfer resumes the position only past 5 s.
+    renderer.state.lock().unwrap().position = 7;
+    wait(&mut api, |n| n.seconds >= 7.0);
     let other = Renderer::new();
     let mut other_device = other.device.clone(); other_device.id = "uuid:other".into();
     other.state.lock().unwrap().reject_seek = true;
