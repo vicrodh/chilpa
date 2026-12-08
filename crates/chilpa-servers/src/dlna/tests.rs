@@ -510,10 +510,9 @@ fn a_server_that_searches_is_searched_and_one_that_refuses_is_walked() {
         "<ContainerID>1</ContainerID><SearchCriteria>upnp:class derivedfrom &quot;object.item.audioItem&quot;</SearchCriteria>"
     ));
     assert_eq!(
-        found.tracks.len(),
-        3,
-        "{:?}",
-        found.tracks.iter().map(|t| &t.title).collect::<Vec<_>>()
+        found.tracks.iter().map(|t| (t.title.as_str(), t.codec.as_deref())).collect::<Vec<_>>(),
+        [("Rock & Roll", Some("flac")), ("Lab Song B", Some("mp3")), ("Lab DSD", Some("dsf")), ("Rock & Roll", Some("flac"))],
+        "the DSD original is a track like any other"
     );
     assert!(!found.partial && found.next.is_none());
 
@@ -588,11 +587,17 @@ fn only_an_original_on_the_server_s_own_host_is_a_track() {
         song.album_id, "64$1\u{1f}Lab Live",
         "an original goes by its folder"
     );
+    let dsd = &tracks[2];
     assert_eq!(
-        tracks[2].id, rock.id,
+        (dsd.title.as_str(), dsd.codec.as_deref()),
+        ("Lab DSD", Some("dsf")),
+        "a DSD original is a track, read as it is"
+    );
+    assert_eq!(
+        tracks[3].id, rock.id,
         "the same reference from another view: the sync keeps it once"
     );
-    for left_out in ["Lab Radio", "Lab DSD", "Lab Elsewhere", "Lab Picture"] {
+    for left_out in ["Lab Radio", "Lab Elsewhere", "Lab Picture"] {
         assert!(tracks.iter().all(|t| t.title != left_out), "{left_out}");
     }
 }
@@ -1069,4 +1074,36 @@ fn a_revision_reads_the_track_as_it_was_before_it_carried_a_loudness() {
     let old = r#"Track { id: "7", title: "Song \"Q\"", artist: "A, B", artists: ["A", "B"], album: "Rec", album_artist: "A", album_id: "al", cover: Some("c"), disc: Some(1), discs: None, number: Some(3), year: Some(1999), genres: ["Rock"], duration_ms: 1000, codec: Some("flac"), bits: Some(24), rate: Some(96000), channels: Some(2), isrc: None, recording_mbid: None, revision: None, added_at: None, complete: true }"#;
     assert_eq!(track.described(), old);
     assert_eq!(fingerprint(&track.described()), fingerprint(old));
+}
+
+#[test]
+fn a_dsd_original_is_named_by_its_container_whatever_its_type_says() {
+    let server = lab(MINI, "/ctl/ContentDir", true, &["1"]);
+    let item = |id: &str, info: &str| {
+        format!(
+            "<item id=\"{id}\" parentID=\"64$1\" restricted=\"1\"><dc:title>Lab {id}</dc:title>\
+             <res size=\"90000000\" protocolInfo=\"{info}\">http://192.168.0.20:8200/MediaItems/{id}.dsd</res>\
+             <upnp:class>object.item.audioItem.musicTrack</upnp:class></item>"
+        )
+    };
+    let didl = [
+        item("34", "http-get:*:audio/x-dsd:DLNA.ORG_PN=DSF;DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"),
+        item("48", "http-get:*:audio/x-dsd:DLNA.ORG_PN=DFF;DLNA.ORG_OP=01;DLNA.ORG_CI=0"),
+        item("60", "http-get:*:audio/x-dsd:*"),
+        item("61", "http-get:*:audio/x-dff:*"),
+        item("62", "http-get:*:audio/x-dsd:DLNA.ORG_PN=DSF;DLNA.ORG_CI=1"),
+    ]
+    .concat();
+    let tracks = page(&Canned::new().answer(200, listed(&didl, 5, 5).as_bytes()), &server, None)
+        .unwrap()
+        .tracks;
+    let named: Vec<_> = tracks.iter().map(|t| (t.id.as_str(), t.codec.as_deref())).collect();
+    assert_eq!(
+        named,
+        [("34", Some("dsf")), ("48", Some("dff")), ("60", Some("dsd")), ("61", Some("dff"))],
+        "MiniDLNA names the container in its profile; a converted one is never the original"
+    );
+    let stream = stream(&server, tracks[0].codec.as_deref(), tracks[0].revision.as_deref());
+    assert_eq!(stream.extension.as_deref(), Some("dsf"));
+    assert_eq!(stream.url, "http://192.168.0.20:8200/MediaItems/34.dsd");
 }

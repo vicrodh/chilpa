@@ -381,7 +381,10 @@ fn original(server: &Server, res: roxmltree::Node<'_, '_>) -> Option<Original> {
     {
         return None;
     }
-    let codec = codec_of(mime)?;
+    let codec = match codec_of(mime)? {
+        Some("dsd") => Some(dsd_profile(flags).unwrap_or("dsd")),
+        codec => codec,
+    };
     let url = resolve(&server.address, res.text()?)
         .and_then(|url| kept_on(&server.address, &server.details.hosts, &url))?;
     let attribute = |name: &str| {
@@ -400,10 +403,25 @@ fn original(server: &Server, res: roxmltree::Node<'_, '_>) -> Option<Original> {
     })
 }
 
+/// The DSD container a `res` names in its DLNA profile, for a type that
+/// says only DSD (`audio/x-dsd`, as MiniDLNA gives it).
+fn dsd_profile(flags: &str) -> Option<&'static str> {
+    flags.split(';').find_map(|flag| {
+        let (name, value) = flag.split_once('=')?;
+        if !name.trim().eq_ignore_ascii_case("DLNA.ORG_PN") {
+            return None;
+        }
+        match value.trim().to_ascii_uppercase().as_str() {
+            "DSF" => Some("dsf"),
+            "DFF" | "DSDIFF" => Some("dff"),
+            _ => None,
+        }
+    })
+}
+
 /// What a `res` type says of its file. `None` when Chilpa does not read it
-/// as it is: not audio, raw PCM a renderer is fed, or DSD, which a server's
-/// track cannot play yet (ADR-017 §10). Otherwise its codec, when the type
-/// names one.
+/// as it is: not audio, or raw PCM a renderer is fed. Otherwise its codec,
+/// when the type names one; `dsd` when it says DSD and not which container.
 fn codec_of(mime: &str) -> Option<Option<&'static str>> {
     let mime = mime
         .split(';')
@@ -422,9 +440,9 @@ fn codec_of(mime: &str) -> Option<Option<&'static str>> {
         "audio/x-wavpack" | "audio/wavpack" => Some("wavpack"),
         "audio/x-ape" | "audio/ape" | "audio/x-monkeys-audio" => Some("ape"),
         "audio/l8" | "audio/l16" | "audio/l24" | "audio/lpcm" => return None,
-        "audio/x-dsf" | "audio/dsf" | "audio/x-dff" | "audio/dff" | "audio/x-dsd" | "audio/dsd" => {
-            return None
-        }
+        "audio/x-dsf" | "audio/dsf" => Some("dsf"),
+        "audio/x-dff" | "audio/dff" => Some("dff"),
+        "audio/x-dsd" | "audio/dsd" => Some("dsd"),
         other if other.starts_with("audio/") => None,
         _ => return None,
     })
