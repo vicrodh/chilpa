@@ -87,13 +87,9 @@ impl Dlna {
         } else { (None, None) };
         Ok(Self { runtime, connection, loaded: false, volume: volume.map(|v| f64::from(v.min(100)) / 100.0), muted, traced: None, failing: false })
     }
-    fn run<T>(&mut self, call: impl FnOnce(&mut DlnaConnection) -> std::pin::Pin<Box<dyn Future<Output = std::result::Result<T, DlnaError>> + '_>>) -> Result<T> {
-        let Self { runtime, connection, .. } = self;
-        runtime.block_on(call(connection)).map_err(error)
-    }
-}
-impl RemoteTransport for Dlna {
-    fn load(&mut self, url: &str, mime: &str, m: &Metadata) -> Result<()> {
+    /// `SetAVTransportURI` and `Play`, with the DIDL-Lite typed by
+    /// `protocol_info`.
+    fn hand_over(&mut self, url: &str, protocol_info: &str, m: &Metadata) -> Result<()> {
         // A loaded renderer is stopped first: some ignore SetAVTransportURI
         // while paused.
         if self.loaded { let _ = self.stop(); }
@@ -101,9 +97,9 @@ impl RemoteTransport for Dlna {
             title: m.title.clone(), artist: m.artist.clone(), album: m.album.clone(), artwork_url: None,
             duration_secs: (m.duration.is_finite() && m.duration > 0.0).then_some(m.duration as u64),
         };
-        let (url, mime) = (url.to_string(), mime.to_string());
+        let (url, protocol_info) = (url.to_string(), protocol_info.to_string());
         self.traced = None;
-        let result = self.run(|c| Box::pin(async move { c.load_media(&url, &metadata, &mime).await?; c.play().await }));
+        let result = self.run(|c| Box::pin(async move { c.load_as(&url, &metadata, &protocol_info).await?; c.play().await }));
         match result {
             Ok(()) => { self.loaded = true; Ok(()) }
             Err(e) => {
@@ -114,6 +110,18 @@ impl RemoteTransport for Dlna {
                 Err(e)
             }
         }
+    }
+    fn run<T>(&mut self, call: impl FnOnce(&mut DlnaConnection) -> std::pin::Pin<Box<dyn Future<Output = std::result::Result<T, DlnaError>> + '_>>) -> Result<T> {
+        let Self { runtime, connection, .. } = self;
+        runtime.block_on(call(connection)).map_err(error)
+    }
+}
+impl RemoteTransport for Dlna {
+    fn load(&mut self, url: &str, mime: &str, m: &Metadata) -> Result<()> {
+        self.hand_over(url, &format!("http-get:*:{mime}:{}", crate::CONTENT_FEATURES), m)
+    }
+    fn load_from(&mut self, url: &str, protocol_info: &str, m: &Metadata) -> Result<()> {
+        self.hand_over(url, protocol_info, m)
     }
     fn loaded(&self) -> bool { self.loaded }
     fn play(&mut self) -> Result<()> { self.run(|c| Box::pin(c.play())) }

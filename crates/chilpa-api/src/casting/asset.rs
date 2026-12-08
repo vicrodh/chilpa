@@ -93,19 +93,23 @@ fn remote_length(request: &chilpa_core::RangedRequest) -> Result<u64, Error> {
     if reply.status != 206 || end > 1 || end >= length || reply.body.len() as u64 != end + 1 { return Err(Error::Asset); }
     Ok(length)
 }
+/// What a renderer shows of a remote track, as its opener describes it.
+pub(super) fn presented(described: chilpa_core::remote::Described, playback: Option<Arc<dyn chilpa_core::playback_events::Observer>>) -> (Metadata, Presentation) {
+    let metadata = Metadata { title: described.tags.title.clone().unwrap_or_default(), artist: described.tags.artist_line(), album: described.tags.album.unwrap_or_default(), duration: described.duration.as_secs_f64() };
+    (metadata, Presentation { playback, artwork: described.artwork, bits: None, rate: None, repackaged: false })
+}
 pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentation), Error> {
     if let Some(entry) = chilpa_models::RemoteEntry::parse(path) {
         let (located, described) = chilpa_core::remote::external(&entry).map_err(|_| Error::Asset)?;
         let mime = mime(located.extension.as_deref().unwrap_or_default());
-        let metadata = Metadata { title: described.tags.title.clone().unwrap_or_default(), artist: described.tags.artist_line(), album: described.tags.album.unwrap_or_default(), duration: described.duration.as_secs_f64() };
+        let (metadata, presentation) = presented(described, located.playback);
         if let chilpa_core::remote::Media::File {file,lease}=located.media {
             let length=file.metadata().map_err(|_| Error::Asset)?.len();
-            return Ok((ExternalAsset {length,mime:mime.into(),source:Arc::new(OpenFile {file:Arc::new(std::sync::Mutex::new(file)),lease})},metadata,
-                Presentation {playback:located.playback,artwork:described.artwork,bits:None,rate:None,repackaged:false}));
+            return Ok((ExternalAsset {length,mime:mime.into(),source:Arc::new(OpenFile {file:Arc::new(std::sync::Mutex::new(file)),lease})},metadata,presentation));
         }
         let chilpa_core::remote::Media::Remote(request)=located.media else {return Err(Error::Asset)};
         let length = remote_length(&request)?;
-        return Ok((ExternalAsset { length, mime: mime.into(), source: Arc::new(ServerSource { request, length }) }, metadata, Presentation { playback: located.playback, artwork: described.artwork, bits: None, rate: None, repackaged: false }));
+        return Ok((ExternalAsset { length, mime: mime.into(), source: Arc::new(ServerSource { request, length }) }, metadata, presentation));
     }
     let path = Path::new(path);
     // A track inside a disc image is no file a renderer can fetch: it goes

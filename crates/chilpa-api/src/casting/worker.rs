@@ -1,4 +1,4 @@
-use super::{asset, end::End};
+use super::{asset, direct::{self, Originals}, end::End};
 use chilpa_cast::{Device, Kind, Metadata, RemoteTransport, Status, media_server::MediaServer};
 use std::{collections::VecDeque, sync::{Arc, atomic::{AtomicU64, Ordering}, mpsc::{self, Receiver, Sender}}, thread::JoinHandle, time::{Duration, Instant}};
 
@@ -13,14 +13,16 @@ pub(super) struct Worker {
     latest: Arc<AtomicU64>, connection: Arc<AtomicU64>, thread: Option<JoinHandle<()>>,
 }
 impl Worker {
-    pub fn new() -> Self {
+    /// `originals` names a media server's track at the server itself, for
+    /// a DLNA renderer to fetch from there.
+    pub fn new(originals: Option<Arc<dyn Originals>>) -> Self {
         chilpa_cast::trace::install(chilpa_core::trace_playback);
         let (tx, orders) = mpsc::channel();
         let (events, rx) = mpsc::channel();
         let latest = Arc::new(AtomicU64::new(0));
         let connection = Arc::new(AtomicU64::new(0));
         let (generation, session) = (latest.clone(), connection.clone());
-        let thread = std::thread::spawn(move || run(orders, events, generation, session));
+        let thread = std::thread::spawn(move || run(orders, events, generation, session, originals));
         Self { orders: tx, events: rx, sequence: AtomicU64::new(0), latest, connection, thread: Some(thread) }
     }
     pub fn send(&self, generation: u64, order: Order) {
@@ -49,7 +51,7 @@ impl Drop for Worker {
         if let Some(thread) = self.thread.take() { let _ = thread.join(); }
     }
 }
-fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest: Arc<AtomicU64>, session: Arc<AtomicU64>) {
+fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest: Arc<AtomicU64>, session: Arc<AtomicU64>, originals: Option<Arc<dyn Originals>>) {
     let mut remote: Option<Box<dyn RemoteTransport>> = None;
     let mut kind = Kind::Dlna;
     let mut server: Option<MediaServer> = None;
@@ -135,14 +137,30 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             // the error path.
                             server.revoke();
                             if kind != Kind::Dlna && transport.loaded() { let _ = transport.stop(); }
-                            let (asset, metadata, mut presentation) = asset::resolve(&path)?;
+                            // A media server's track goes to a DLNA renderer at the
+                            // server's own address; the relay serves it when the
+                            // server names no file or the renderer refuses it.
+                            let found = direct::find(kind, originals.as_deref(), &path);
                             if stamp != latest.load(Ordering::Acquire) { return Ok(()); }
-                            let mime = asset.mime.clone();
-                            chilpa_core::trace_playback("cast", "asset_ready", format_args!("generation={stamp} mime={mime} bytes={}", asset.length));
-                            let before = server.requests();
-                            let url = server.publish(asset)?;
-                            published = Some(before);
-                            transport.load(&url, &mime, &metadata).map_err(|error| not_reached(error, kind, server, before))?;
+                            let handed = found.and_then(|found| direct::hand_over(&mut **transport, found));
+                            let (metadata, mime, mut presentation) = match handed {
+                                Some(handed) => {
+                                    published = None;
+                                    chilpa_core::trace_playback("cast", "load_direct", format_args!("generation={stamp} mime={}", handed.1));
+                                    handed
+                                }
+                                None => {
+                                    let (asset, metadata, presentation) = asset::resolve(&path)?;
+                                    if stamp != latest.load(Ordering::Acquire) { return Ok(()); }
+                                    let mime = asset.mime.clone();
+                                    chilpa_core::trace_playback("cast", "asset_ready", format_args!("generation={stamp} mime={mime} bytes={}", asset.length));
+                                    let before = server.requests();
+                                    let url = server.publish(asset)?;
+                                    published = Some(before);
+                                    transport.load(&url, &mime, &metadata).map_err(|error| not_reached(error, kind, server, before))?;
+                                    (metadata, mime, presentation)
+                                }
+                            };
                             chilpa_core::trace_playback("cast", "load_accepted", format_args!("generation={stamp} mime={mime}"));
                             if stamp != latest.load(Ordering::Acquire) { server.revoke(); let _ = transport.stop(); return Ok(()); }
                             listening = presentation.playback.take().map(super::reporting::Listening::new);

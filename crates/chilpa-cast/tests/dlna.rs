@@ -153,6 +153,21 @@ fn a_rejected_uri_is_never_played_and_the_renderer_is_reset() {
     assert_eq!(actions(&calls), ["Stop", "GetVolume", "GetMute", "SetAVTransportURI", "Stop"]);
 }
 
+#[test]
+fn a_track_from_a_media_server_goes_over_at_its_own_address_and_type() {
+    let renderer = Renderer::new(1, false, false);
+    let mut remote = Dlna::connect(&renderer.device()).unwrap();
+    let info = "http-get:*:audio/x-flac:DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000";
+    remote.load_from("http://192.168.0.69:8202/MediaItems/22.flac", info, &Metadata::default()).unwrap();
+    assert!(remote.loaded());
+    remote.disconnect().unwrap();
+    let calls = renderer.finish();
+    assert_eq!(actions(&calls), ["Stop", "GetVolume", "GetMute", "SetAVTransportURI", "Play", "Stop"]);
+    let set = &calls[3].body;
+    assert!(set.contains("<CurrentURI>http://192.168.0.69:8202/MediaItems/22.flac</CurrentURI>"), "{set}");
+    assert!(set.contains(&format!("protocolInfo=&quot;{info}&quot;")), "the server's own type, as it gives it: {set}");
+}
+
 /// A description served once on loopback, as a renderer would.
 fn serve_once(body: String, status: u16) -> (String, std::thread::JoinHandle<()>) {
     let server = tiny_http::Server::http("127.0.0.1:0").unwrap();

@@ -1,10 +1,12 @@
 //! I own the renderer session here; the window only draws and dispatches.
 mod asset;
+mod direct;
 mod end;
 mod reporting;
 mod worker;
 mod picker;
 mod inventory;
+pub(crate) use direct::Originals;
 pub(crate) use inventory::Remote;
 use crate::{Chilpa, NowPlaying, Repeat, VolumeView};
 use chilpa_cast::{Device, State, Status};
@@ -52,7 +54,10 @@ impl Chilpa {
         self.cast_session_on(Some(&device));
         let transfer = self.now.playing && !self.now.paused;
         self.casting.advance();
-        if self.casting.worker.is_none() { self.casting.worker = Some(Worker::new()); }
+        if self.casting.worker.is_none() {
+            let originals = self.servers.opener.clone().map(|opener| opener as std::sync::Arc<dyn Originals>);
+            self.casting.worker = Some(Worker::new(originals));
+        }
         self.casting.order = self.player.as_ref().map(|_| {
             let order = self.local_order();
             if order.len() == self.queue.len() { order } else { (0..self.queue.len()).collect() }

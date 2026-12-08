@@ -64,6 +64,13 @@ pub struct Status {
 /// I exchange only a public URL with the renderer, never origin credentials.
 pub trait RemoteTransport {
     fn load(&mut self, url: &str, mime: &str, metadata: &Metadata) -> Result<()>;
+    /// Hands over a track at its own address, typed as the server that holds
+    /// it types it: the renderer fetches it from there, not from this
+    /// computer. A transport that cannot says `Unsupported`.
+    fn load_from(&mut self, url: &str, protocol_info: &str, metadata: &Metadata) -> Result<()> {
+        let _ = (url, protocol_info, metadata);
+        Err(Error::Unsupported)
+    }
     fn play(&mut self) -> Result<()>;
     fn pause(&mut self) -> Result<()>;
     fn stop(&mut self) -> Result<()>;

@@ -120,9 +120,15 @@ impl DlnaConnection {
 
     /// Sets the media URI with its DIDL-Lite. Play is a separate command.
     pub async fn load_media(&mut self, uri: &str, metadata: &DlnaMetadata, content_type: &str) -> Result<(), DlnaError> {
+        self.load_as(uri, metadata, &protocol_info(content_type)).await
+    }
+
+    /// `load_media` with the `protocolInfo` the DIDL-Lite carries as given:
+    /// a media server's own, for a track the renderer fetches from it.
+    pub async fn load_as(&mut self, uri: &str, metadata: &DlnaMetadata, protocol_info: &str) -> Result<(), DlnaError> {
         let transport = self.transport()?;
-        let didl_metadata = build_didl_metadata(uri, metadata, content_type);
-        event("cast.dlna", "load", format_args!("uri={} content_type={content_type}", redact(uri)));
+        let didl_metadata = build_didl(uri, metadata, protocol_info);
+        event("cast.dlna", "load", format_args!("uri={} protocol_info={protocol_info}", redact(uri)));
         let payload = format!(
             "<InstanceID>0</InstanceID><CurrentURI>{}</CurrentURI><CurrentURIMetaData>{}</CurrentURIMetaData>",
             xml_escape(uri), xml_escape(&didl_metadata)
@@ -343,17 +349,25 @@ pub fn parse_time_string(time: &str) -> u64 {
     hours * 3600 + minutes * 60 + seconds
 }
 
+/// The real content type, with the same content features the media server
+/// sends on GET and HEAD: strict renderers cross-check them.
+fn protocol_info(content_type: &str) -> String {
+    format!("http-get:*:{}:{}", content_type, crate::CONTENT_FEATURES)
+}
+
 /// DIDL-Lite for one track, byte for byte as the reference player builds it.
 pub fn build_didl_metadata(uri: &str, metadata: &DlnaMetadata, content_type: &str) -> String {
+    build_didl(uri, metadata, &protocol_info(content_type))
+}
+
+/// `build_didl_metadata` with the `protocolInfo` given whole.
+pub fn build_didl(uri: &str, metadata: &DlnaMetadata, protocol_info: &str) -> String {
     let duration = metadata.duration_secs
         .map(|d| format!("{:02}:{:02}:{:02}", d / 3600, (d % 3600) / 60, d % 60))
         .unwrap_or_else(|| "00:00:00".to_string());
     let artwork = metadata.artwork_url.as_ref()
         .map(|url| format!(r#"<upnp:albumArtURI>{}</upnp:albumArtURI>"#, xml_escape(url)))
         .unwrap_or_default();
-    // The real content type, with the same content features the media server
-    // sends on GET and HEAD: strict renderers cross-check them.
-    let protocol_info = format!("http-get:*:{}:{}", content_type, crate::CONTENT_FEATURES);
     format!(
         r#"<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">
   <item id="0" parentID="-1" restricted="1">
@@ -367,7 +381,7 @@ pub fn build_didl_metadata(uri: &str, metadata: &DlnaMetadata, content_type: &st
   </item>
 </DIDL-Lite>"#,
         xml_escape(&metadata.title), xml_escape(&metadata.artist), xml_escape(&metadata.album), xml_escape(&metadata.artist),
-        artwork, duration, protocol_info, xml_escape(uri)
+        artwork, duration, xml_escape(protocol_info), xml_escape(uri)
     )
 }
 
