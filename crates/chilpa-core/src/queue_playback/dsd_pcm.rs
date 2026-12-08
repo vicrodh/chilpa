@@ -25,6 +25,8 @@ pub(super) struct DsdPcmFrames<'a> {
     rewind_to: Option<u64>,
     /// A block the output could not take (`playback::output_fault`).
     pub(super) packing: Option<PackError>,
+    /// How far ahead of the device it is read: `dsd_playback::ahead`.
+    ahead: std::time::Duration,
 }
 
 impl<'a> DsdPcmFrames<'a> {
@@ -51,12 +53,21 @@ impl<'a> DsdPcmFrames<'a> {
             moved_at: 0,
             rewind_to: None,
             packing: None,
+            ahead: chilpa_audio::render::AHEAD,
         }
+    }
+
+    pub(super) fn reading_ahead(mut self, ahead: std::time::Duration) -> Self {
+        self.ahead = ahead;
+        self
     }
 }
 
 impl FrameSource for DsdPcmFrames<'_> {
     fn pcm_format(&self) -> Option<StreamFormat> { Some(self.opened) }
+    fn ahead(&self) -> std::time::Duration {
+        self.ahead
+    }
     fn ended_early(&self) -> bool {
         self.skipped
     }

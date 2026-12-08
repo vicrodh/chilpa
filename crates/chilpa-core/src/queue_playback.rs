@@ -65,6 +65,9 @@ pub(crate) struct Opened {
     pub source: Source,
     pub delivery: Delivery,
     pub about: TrackAbout,
+    /// Who hears how a one-bit track from a source plays. A PCM track
+    /// carries its own, in `Source::Pcm`.
+    pub one_bit_observer: Option<std::sync::Arc<dyn crate::playback_events::Observer>>,
 }
 
 /// Opens a track by what it is, and negotiates what it asks for.
@@ -92,22 +95,29 @@ pub(crate) fn open_track_with_channels(
     if let Some((image, number)) = crate::sacd_tracks::parse(path) {
         let reader = crate::sacd_tracks::open(&image, number).map_err(unreadable)?;
         let (source, delivery) = dsd_track(Box::new(reader), caps, dsd_mode, direct_dsd)?;
-        return Ok(Opened { source, delivery, about: TrackAbout::default() });
+        return Ok(Opened { source, delivery, about: TrackAbout::default(), one_bit_observer: None });
     }
-    if is_dsd_file(path) {
+    // A server's id may end in ".dsf" too: an entry on a server is never a file.
+    if crate::remote::entry(path).is_none() && is_dsd_file(path) {
         let reader = open_dsd_file(path).map_err(|e| unreadable(e.to_string()))?;
         let dsd = Some(reader.info().clone());
         let (tags, artwork) = said_by(path);
         let (source, delivery) = dsd_track(reader, caps, dsd_mode, direct_dsd)?;
-        return Ok(Opened { source, delivery, about: TrackAbout { tags, artwork, frames: None, dsd, bits: Some(1) } });
+        return Ok(Opened { source, delivery, about: TrackAbout { tags, artwork, frames: None, dsd, bits: Some(1) }, one_bit_observer: None });
     }
     // A track on a server: the original bytes, read by windows, decoded
     // here like a file on disk (ADR-017).
     let (mut decoded, observer, normalization, mut about) = match crate::remote::entry(path) {
-        Some(entry) => {
-            let (decoded, observer, normalization) = crate::remote::open(path, &entry).map_err(unreadable)?;
-            (decoded, observer, normalization, TrackAbout::default())
-        }
+        Some(entry) => match crate::remote::open(path, &entry).map_err(unreadable)? {
+            crate::remote::Opened::Pcm(decoded, observer, normalization) => (decoded, observer, normalization, TrackAbout::default()),
+            // DSD on a server goes where a DSD file goes: its tags and its
+            // cover are the library's, said as it starts.
+            crate::remote::Opened::Dsd(reader, observer) => {
+                let dsd = Some(reader.info().clone());
+                let (source, delivery) = dsd_track(reader, caps, dsd_mode, direct_dsd)?;
+                return Ok(Opened { source, delivery, about: TrackAbout { dsd, bits: Some(1), ..TrackAbout::default() }, one_bit_observer: observer });
+            }
+        },
         None => {
             let decoded = Decoded::open(path).map_err(PlayError::Decode)?;
             let (tags, artwork) = said_by(path);
@@ -118,7 +128,7 @@ pub(crate) fn open_track_with_channels(
     crate::playback::prepare_channels(&mut decoded,caps,stereo,fallback)?;
     let delivery = crate::playback::negotiate_decoded(&decoded, caps, policy).map_err(PlayError::Negotiation)?;
     about.bits = crate::playback::signal_bits(&decoded, &delivery);
-    Ok(Opened { source: Source::Pcm(decoded, observer, normalization), delivery, about })
+    Ok(Opened { source: Source::Pcm(decoded, observer, normalization), delivery, about, one_bit_observer: None })
 }
 
 /// The tags a file carries and its cover, with the time they take.
@@ -944,7 +954,7 @@ where
         let source_started = std::time::Instant::now();
         let ahead = prepared.is_some();
         let ready = prepared.unwrap_or_else(|| open_track_with_channels(path, caps, policy, controls.dsd_mode.get(), controls.dsd_direct(caps).as_ref(), controls.stereo_downmix.get(),controls.stereo_fallback.get())).map_err(|error|error.at_entry(path,index));
-        let Opened { mut source, mut delivery, about } = match ready {
+        let Opened { mut source, mut delivery, about, one_bit_observer } = match ready {
             Ok(opened) => opened,
             Err(error) if !error.is_track() => { output_error=Some(error);break; },
             Err(error) => {
@@ -1117,7 +1127,7 @@ where
         }
         let observer = match &source {
             Source::Pcm(_, observer, _) => observer.clone(),
-            _ => None,
+            _ => one_bit_observer,
         };
         if shape.is_none() { dsp = None; }
         else if dsp.is_none() || !keep_open { dsp = Some(chilpa_audio::dsp::Processor::new(controls.dsp.clone(), delivery.opened)); }
@@ -1132,7 +1142,8 @@ where
                 if let Some(path) = next_live(queue, order, repeat, &mut next, None, &passed) {
                     let length = match &source {
                         Source::Pcm(decoded, _, _) => decoded.frame_count().map(|frames| frames as f64 / f64::from(decoded.stream_format().sample_rate_hz.max(1))),
-                        _ => None,
+                        Source::Dop(reader) | Source::Native(reader) => Some(reader.info().seconds()),
+                        Source::DsdPcm(converter) => Some(converter.total_frames() as f64 / f64::from(converter.output_rate().max(1))),
                     };
                     let at = crate::preload::at(crate::remote::entry(&path).is_some(), delivery.opened.sample_rate_hz, length);
                     let (caps, dsd_mode, direct, stereo, fallback) = (caps.clone(), controls.dsd_mode.get(), controls.dsd_direct(caps), controls.stereo_downmix.get(), controls.stereo_fallback.get());
@@ -1234,7 +1245,8 @@ where
             }
             Source::Dop(reader) => {
                 let mut frames = DopFrames::new(reader.as_mut(), &mut packer, &delivery)
-                    .controlled(skip.clone(), seek.clone());
+                    .controlled(skip.clone(), seek.clone())
+                    .reading_ahead(crate::dsd_playback::ahead(crate::remote::entry(path).is_some(), delivery.opened));
                 let base = std::sync::Arc::clone(&frames.base);
                 let delivered = std::sync::Arc::clone(&frames.delivered);
                 let outcome = chilpa_audio::render::render_paused(&mut frames, sink, stop, pause, &mut |f| {
@@ -1246,7 +1258,8 @@ where
             }
             Source::Native(reader) => {
                 let mut frames = NativeFrames::new(reader.as_mut(), delivery.opened.sample_format)
-                    .controlled(skip.clone(), seek.clone());
+                    .controlled(skip.clone(), seek.clone())
+                    .reading_ahead(crate::dsd_playback::ahead(crate::remote::entry(path).is_some(), delivery.opened));
                 let base = std::sync::Arc::clone(&frames.base);
                 let delivered = std::sync::Arc::clone(&frames.delivered);
                 let outcome = chilpa_audio::render::render_paused(&mut frames, sink, stop, pause, &mut |f| {
@@ -1261,7 +1274,8 @@ where
                 if let Some(feed) = &feed {
                     feed.begin(path, converter.channels(), Some(converter.total_frames()));
                 }
-                let mut frames = DsdPcmFrames::new(converter, gain_format, skip.clone(), seek.clone(), level, feed.clone());
+                let mut frames = DsdPcmFrames::new(converter, gain_format, skip.clone(), seek.clone(), level, feed.clone())
+                    .reading_ahead(crate::dsd_playback::ahead(crate::remote::entry(path).is_some(), gain_format));
                 let base = std::sync::Arc::clone(&frames.base);
                 let delivered = std::sync::Arc::clone(&frames.delivered);
                 let outcome = chilpa_audio::render::render_with_volume(
