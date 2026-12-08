@@ -106,3 +106,40 @@ fn missing_audio_is_an_error_instead_of_the_end_of_the_track() {
     );
     std::fs::remove_file(path).unwrap();
 }
+
+/// Every block of a reader, and where a seek to the middle lands.
+fn read_whole(mut reader: Box<dyn DsdSource>) -> (chilpa_dsd::DsdInfo, Vec<Vec<Vec<u8>>>, Option<u64>) {
+    let info = reader.info().clone();
+    let mut blocks = Vec::new();
+    while let Some(block) = reader.next_block().unwrap() {
+        blocks.push(block);
+    }
+    let landed = reader.seek(info.samples / 2).unwrap();
+    (info, blocks, landed)
+}
+
+#[test]
+fn a_dsdiff_read_from_a_server_reads_as_the_file_does() {
+    let path = write_dff("media", 10_001, b"DSD ");
+    let bytes = std::fs::read(&path).unwrap();
+    let mut media = std::io::Cursor::new(bytes);
+    assert_eq!(chilpa_dsd::Container::of(&mut media).unwrap(), Some(chilpa_dsd::Container::Dff));
+    assert_eq!(media.position(), 0, "the first bytes are given back");
+    let read = chilpa_dsd::Container::Dff.read(Box::new(media)).unwrap();
+    assert_eq!(read_whole(read), read_whole(Box::new(DffReader::open(&path).unwrap())));
+}
+
+#[test]
+fn only_the_first_bytes_of_a_container_name_it() {
+    for (bytes, said) in [
+        (&b"FRM8...."[..], Some(chilpa_dsd::Container::Dff)),
+        (&b"DSD ...."[..], Some(chilpa_dsd::Container::Dsf)),
+        (&b"fLaC...."[..], None),
+        (&b"DSD"[..], None),
+        (&b""[..], None),
+    ] {
+        let mut media = std::io::Cursor::new(bytes.to_vec());
+        assert_eq!(chilpa_dsd::Container::of(&mut media).unwrap(), said, "{bytes:?}");
+        assert_eq!(media.position(), 0);
+    }
+}

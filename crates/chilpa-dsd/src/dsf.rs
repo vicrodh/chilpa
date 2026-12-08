@@ -10,13 +10,13 @@
 //! says the order inside the byte. 1 = the earliest one goes in the least
 //! significant bit, which is the usual case; 8 = the other way round.
 
-use crate::{is_supported_rate, reverse_bits, DsdError, DsdInfo, DsdSource};
+use crate::{is_supported_rate, reverse_bits, DsdError, DsdInfo, DsdSource, Media};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 pub struct DsfReader {
-    file: BufReader<File>,
+    file: BufReader<Box<dyn Media>>,
     info: DsdInfo,
     block_size: usize,
     /// Valid bytes left, per channel.
@@ -30,7 +30,12 @@ pub struct DsfReader {
 
 impl DsfReader {
     pub fn open(path: &Path) -> Result<Self, DsdError> {
-        let mut file = BufReader::new(File::open(path)?);
+        Self::read(Box::new(File::open(path)?))
+    }
+
+    /// Reads a DSF from `media`, from its start.
+    pub fn read(media: Box<dyn Media>) -> Result<Self, DsdError> {
+        let mut file = BufReader::new(media);
 
         if &read_id(&mut file)? != b"DSD " {
             return Err(DsdError::Corrupt(chilpa_i18n::mark("it does not start with the DSD chunk").into()));
