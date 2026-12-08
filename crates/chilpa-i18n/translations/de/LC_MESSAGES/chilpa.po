@@ -12069,6 +12069,9 @@ msgstr "der Server hat es nicht mehr"
 msgid "the server said: {}"
 msgstr "der Server sagte: {}"
 
+msgid "the server sent a different part of the file than the one asked for"
+msgstr "der Server hat einen anderen Teil der Datei gesendet als angefragt"
+
 msgid "the server sent more than was asked for"
 msgstr "der Server hat mehr gesendet, als angefragt wurde"
 

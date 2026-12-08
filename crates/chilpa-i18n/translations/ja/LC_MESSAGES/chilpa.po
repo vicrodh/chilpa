@@ -12050,6 +12050,9 @@ msgstr "サーバーにはもうありません"
 msgid "the server said: {}"
 msgstr "サーバーの応答: {}"
 
+msgid "the server sent a different part of the file than the one asked for"
+msgstr "サーバーが要求とは別のファイルの部分を送ってきました"
+
 msgid "the server sent more than was asked for"
 msgstr "サーバーが要求を超える量を送ってきました"
 

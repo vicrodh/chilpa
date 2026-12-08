@@ -92,7 +92,14 @@ impl Ranged {
     pub fn open(request: RangedRequest) -> Result<Self, RangedError> {
         let agent = server::agent(Duration::from_secs(20), PER_WINDOW);
         let trace = MemoryTrace::open();
-        let reply = get(&agent, &request, 0, FIRST, trace).map_err(|failed| RangedError::Refused(failed.why))?;
+        let reply = match get(&agent, &request, 0, Some(FIRST), trace) {
+            // A server that refuses a range running past the end, instead of
+            // cutting it short, refuses the first window of a file shorter
+            // than it: the file is asked for from byte 0, open-ended.
+            Ok(reply) if reply.status == 416 => get(&agent, &request, 0, None, trace),
+            other => other,
+        }
+        .map_err(|failed| RangedError::Refused(failed.why))?;
         let Reply { status, total, content_type, body, chunked } = reply;
         if !(200..300).contains(&status) {
             return Err(RangedError::Refused(chilpa_i18n::t_args("the server answered {}", &[&status.to_string()])));
@@ -137,7 +144,8 @@ impl Ranged {
         if next >= self.len || self.ahead.as_ref().is_some_and(|(at, _)| *at == next) {
             return;
         }
-        let size = (self.bytes.len() as u64 * 2).clamp(FIRST, WINDOW);
+        // Never past the end: some servers refuse such a range outright.
+        let size = (self.bytes.len() as u64 * 2).clamp(FIRST, WINDOW).min(self.len - next);
         let (tx, rx) = channel();
         let (agent, request) = (self.agent.clone(), self.request.clone());
         let trace = self.trace;
@@ -156,7 +164,8 @@ impl Ranged {
                 .recv()
                 .map_err(|_| chilpa_i18n::t("the connection failed: interrupted"))
                 .and_then(|w| w),
-            _ => window(&self.agent, &self.request, position, FIRST, self.trace),
+            // `read` asks only for a position before the end.
+            _ => window(&self.agent, &self.request, position, FIRST.min(self.len - position), self.trace),
         };
         let (start, bytes) = arrived.map_err(io::Error::other)?;
         if bytes.is_empty() {
@@ -235,7 +244,7 @@ fn window(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, t
     let mut size = size;
     let mut attempt = 0;
     loop {
-        let (status, passing, failure) = match get(agent, request, start, size, trace) {
+        let (status, passing, failure) = match get(agent, request, start, Some(size), trace) {
             Ok(reply) if reply.status == 206 => return Ok((start, reply.body)),
             Ok(reply) if reply.status == 200 => {
                 // The server sends the whole file instead of the window. It is the
@@ -287,14 +296,16 @@ impl Failed {
     }
 }
 
-fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trace: MemoryTrace) -> Result<Reply, Failed> {
+/// Asks for `size` bytes from `start`, or with `None` for the rest of the
+/// file, of which only the first [`FIRST`] bytes are kept.
+fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: Option<u64>, trace: MemoryTrace) -> Result<Reply, Failed> {
     crate::network::check(&request.url).map_err(Failed::last)?;
     let mut builder = agent.get(&request.url);
     for (name, value) in &request.headers {
         builder = builder.header(name.as_str(), value.as_str());
     }
     let reply = builder
-        .header("Range", format!("bytes={}-{}", start, start + size - 1))
+        .header("Range", size.map_or_else(|| format!("bytes={start}-"), |size| format!("bytes={}-{}", start, start + size - 1)))
         .header("Accept-Encoding", "identity")
         .call()
         .map_err(|e| Failed::of(&e))?;
@@ -302,6 +313,12 @@ fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trac
     let header = |name: &str| reply.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
     let content_type = header("content-type");
     let chunked = header("transfer-encoding").is_some_and(|v| v.eq_ignore_ascii_case("chunked"));
+    if status == 206 && header("content-range").as_deref().and_then(first_byte).is_some_and(|first| first != start) {
+        // Bytes from somewhere else are the wrong bytes. A decoder usually
+        // stumbles on them; one-bit audio has no frames to stumble on, and
+        // would play them.
+        return Err(Failed::last(chilpa_i18n::t("the server sent a different part of the file than the one asked for")));
+    }
     let total = match status {
         // "bytes 0-99/531579"
         206 => header("content-range").and_then(|v| v.rsplit('/').next().and_then(|n| n.trim().parse().ok())),
@@ -309,7 +326,7 @@ fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trac
         _ => None,
     };
     let limit = match (status, total) {
-        (206, _) => size,
+        (206, _) => size.unwrap_or(FIRST),
         // A server that cannot send part of a file sends all of it. It is
         // held whole, which is fine for a track and not for anything the
         // size of a disc image.
@@ -323,11 +340,23 @@ fn get(agent: &ureq::Agent, request: &RangedRequest, start: u64, size: u64, trac
         _ => 64 * 1024,
     };
     let mut body = reply.into_body();
-    // One past: ureq's limit fails the read that finds the end right after
-    // the last allowed byte.
-    let body = body.with_config().limit(limit + 1).read_to_vec().map_err(|e| Failed::of(&e))?;
-    trace.response(status, start, size, total, body.len(), body.capacity());
+    let body = if status == 206 && size.is_none() {
+        // An open-ended part can be the whole file: its first window is enough.
+        let mut first = Vec::new();
+        body.as_reader().take(FIRST).read_to_end(&mut first).map_err(|e| Failed::of(&ureq::Error::Io(e)))?;
+        first
+    } else {
+        // One past: ureq's limit fails the read that finds the end right
+        // after the last allowed byte.
+        body.with_config().limit(limit + 1).read_to_vec().map_err(|e| Failed::of(&e))?
+    };
+    trace.response(status, start, size.unwrap_or(FIRST), total, body.len(), body.capacity());
     Ok(Reply { status, total, content_type, body, chunked })
+}
+
+/// The first byte of a part, from its `Content-Range`: "bytes 100-199/531579".
+fn first_byte(range: &str) -> Option<u64> {
+    range.trim().strip_prefix("bytes")?.trim_start().split('-').next()?.trim().parse().ok()
 }
 
 /// What a server sends when it sends a message instead of the file.

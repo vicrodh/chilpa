@@ -12058,6 +12058,9 @@ msgstr "伺服器上已無此檔案"
 msgid "the server said: {}"
 msgstr "伺服器回應：{}"
 
+msgid "the server sent a different part of the file than the one asked for"
+msgstr "伺服器傳送的檔案片段與請求的不同"
+
 msgid "the server sent more than was asked for"
 msgstr "伺服器傳送了超過請求的資料量"
 
