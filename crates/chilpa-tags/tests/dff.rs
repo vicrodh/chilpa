@@ -104,3 +104,26 @@ fn a_dsdiff_file_without_id3_says_its_artist_and_title_the_formats_way() {
     assert_eq!(info.tags.album, None, "the format names no album");
     let _ = std::fs::remove_file(path);
 }
+
+#[test]
+fn a_tag_fetched_alone_reads_as_it_does_inside_its_file() {
+    use lofty::picture::{MimeType, Picture, PictureType};
+    let mut tag = Tag::new(TagType::Id3v2);
+    tag.set_title("Kaneda".into());
+    tag.set_artist("Geinoh Yamashirogumi".into());
+    tag.set_album("Symphonic Suite AKIRA".into());
+    tag.set_track(1);
+    let cover = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+    tag.push_picture(Picture::unchecked(cover.clone()).pic_type(PictureType::CoverFront).mime_type(MimeType::Jpeg).build());
+    let path = dff("loose", 1, Some(&tag));
+    let mut id3 = Vec::new();
+    tag.dump_to(&mut id3, WriteOptions::default()).unwrap();
+
+    let loose = chilpa_tags::read_id3(id3).expect("the tag on its own is read");
+    assert_eq!(loose.tags, read(&path).unwrap().tags, "the same tags as inside the file");
+    assert_eq!(loose.tags.album.as_deref(), Some("Symphonic Suite AKIRA"));
+    assert_eq!(loose.tags.track_number, Some(1));
+    assert_eq!(loose.cover, Some((cover, "jpg")));
+    assert!(chilpa_tags::read_id3(b"not a tag".to_vec()).is_none());
+    let _ = std::fs::remove_file(path);
+}

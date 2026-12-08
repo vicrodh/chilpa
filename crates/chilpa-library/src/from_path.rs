@@ -9,7 +9,7 @@
 //! not say; a tag always wins.
 
 use crate::album_folder::disc_folder;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// What a path says. Every field may be missing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -50,9 +50,49 @@ pub fn from_path(file: &Path, root: Option<&Path>) -> FromPath {
     named_file(file, out)
 }
 
+/// What a media server's folders say about a track it names no record for:
+/// `folders` hold it, outermost first, as the server names them, and
+/// `title` is what it calls the track, which a server that read no tags took
+/// from the file's name. Read as `from_path` reads a file's place below its
+/// library's root.
+pub fn from_folders(folders: &[String], title: &str) -> FromPath {
+    let names: Vec<String> = folders
+        .iter()
+        .map(|name| name.trim().replace(['/', '\\'], " "))
+        .filter(|name| !name.is_empty())
+        .collect();
+    let mut out = FromPath::default();
+    let mut record = names.len();
+    if record == 0 {
+        return named(title, out);
+    }
+    // A disc of a set: its number, and the record is the folder above.
+    let place: PathBuf = names.iter().collect();
+    if let Some(disc) = disc_folder(&place).filter(|disc| !disc.needs_confirmation) {
+        out.disc = Some(disc.number);
+        record -= 1;
+        if record == 0 {
+            return named(title, out);
+        }
+    }
+    let artist_dir = record.checked_sub(2).map(|at| names[at].clone()).filter(|name| !is_index(name));
+    let (album, artist, year) = album_name(&names[record - 1], artist_dir.as_deref());
+    out.album = album;
+    out.year = year;
+    out.album_artist = artist.or(artist_dir);
+    named(title, out)
+}
+
 /// The file name's number, artist and title.
-fn named_file(file: &Path, mut out: FromPath) -> FromPath {
-    let Some(stem) = file.file_stem().and_then(|s| s.to_str()) else { return out };
+fn named_file(file: &Path, out: FromPath) -> FromPath {
+    match file.file_stem().and_then(|s| s.to_str()) {
+        Some(stem) => named(stem, out),
+        None => out,
+    }
+}
+
+/// A name's number, artist and title, as a file is named.
+fn named(stem: &str, mut out: FromPath) -> FromPath {
     let (track, rest) = leading_number(stem);
     out.track = track;
     let rest = rest.trim();
@@ -208,6 +248,29 @@ mod tests {
 
     fn read(path: &str) -> FromPath {
         from_path(Path::new(path), Some(Path::new("/music/DSD")))
+    }
+
+    #[test]
+    fn a_media_server_folder_names_the_record_and_the_title_its_number() {
+        let folder = "[Hi-Res] Symphonic Suite AKIRA 2016 \u{30cf}\u{30a4}\u{30d1}\u{30fc} (diff DSD256 11.2MHz)".to_string();
+        let got = from_folders(&[folder], "01 Kaneda");
+        assert_eq!(got.album.as_deref(), Some("[Hi-Res] Symphonic Suite AKIRA 2016 \u{30cf}\u{30a4}\u{30d1}\u{30fc}"));
+        assert_eq!((got.album_artist, got.year, got.disc), (None, None, None));
+        assert_eq!((got.track, got.title.as_deref()), (Some(1), Some("Kaneda")));
+    }
+
+    #[test]
+    fn media_server_folders_read_as_a_path_does() {
+        let folders = ["Flac", "G", "George Harrison", "1970 - All Things Must Pass", "CD2"].map(String::from);
+        let got = from_folders(&folders, "02 - My Sweet Lord");
+        assert_eq!(got.album.as_deref(), Some("All Things Must Pass"));
+        assert_eq!(got.album_artist.as_deref(), Some("George Harrison"));
+        assert_eq!((got.year, got.disc), (Some(1970), Some(2)));
+        assert_eq!((got.track, got.title.as_deref()), (Some(2), Some("My Sweet Lord")));
+        let under_an_index = from_folders(&["G", "Rumours"].map(String::from), "Dreams");
+        assert_eq!((under_an_index.album.as_deref(), under_an_index.album_artist), (Some("Rumours"), None), "a letter is not an artist");
+        assert_eq!(from_folders(&[], "03 Song"), FromPath { track: Some(3), title: Some("Song".into()), ..FromPath::default() });
+        assert_eq!(from_folders(&["Disc 1".into()], "Song").album, None, "a disc alone names no record");
     }
 
     #[test]

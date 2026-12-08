@@ -1249,3 +1249,6 @@ noclobber
 # Taking a removal chosen in Device back out of Changes (unstage_device_removal).
 unstage
 unstaged
+# A test record named for its title, and the spelling ID3v2.4 uses for sizes.
+akira
+synchsafe

@@ -899,3 +899,102 @@ fn a_server_added_before_versions_were_kept_offers_its_lyrics_once_asked_again()
     assert!(net.asked()[0].contains("/rest/getOpenSubsonicExtensions"), "{:?}", net.asked());
     assert!(offered(&lab), "asked again, it offers them");
 }
+
+/// A media server laid out as the lab's lays out one record it read no tags
+/// of: its top sections, views of its library that list references, and
+/// the folder that holds the files.
+struct Untagged;
+
+impl Untagged {
+    fn entries(id: &str) -> Vec<String> {
+        let container = |id: &str, title: &str| {
+            format!("<container id=\"{id}\" parentID=\"x\" restricted=\"1\"><dc:title>{title}</dc:title><upnp:class>object.container.storageFolder</upnp:class></container>")
+        };
+        let item = |id: &str, parent: &str, of: Option<&str>, title: &str| {
+            let reference = of.map(|r| format!(" refID=\"{r}\"")).unwrap_or_default();
+            let file = of.unwrap_or(id).replace('$', "_");
+            format!(
+                "<item id=\"{id}\"{reference} parentID=\"{parent}\" restricted=\"1\"><dc:title>{title}</dc:title>\
+                 <res protocolInfo=\"http-get:*:audio/x-flac:*\">http://192.168.0.20:8200/MediaItems/{file}.flac</res>\
+                 <upnp:class>object.item.audioItem.musicTrack</upnp:class></item>"
+            )
+        };
+        match id {
+            "0" => vec![container("64", "Browse Folders"), container("1", "Music")],
+            "1" => vec![container("1$4", "All Music"), container("1$7", "Album"), container("1$6", "Artist")],
+            "1$4" => vec![item("1$4$0", "1$4", Some("64$2$0"), "01 Kaneda"), item("1$4$1", "1$4", Some("64$2$1"), "02 Tetsuo")],
+            "64" => vec![container("64$2", "[Hi-Res] Symphonic Suite AKIRA 2016 (diff DSD256)")],
+            "64$2" => vec![item("64$2$0", "64$2", None, "01 Kaneda"), item("64$2$1", "64$2", None, "02 Tetsuo")],
+            _ => Vec::new(),
+        }
+    }
+}
+
+impl Net for Untagged {
+    fn send(&self, request: &Request) -> Result<Reply, String> {
+        let body = String::from_utf8_lossy(&request.body.as_ref().expect("a SOAP request").1).into_owned();
+        let entries = Self::entries(between(&body, "<ObjectID>", "</ObjectID>"));
+        let didl = format!(
+            "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" \
+             xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">{}</DIDL-Lite>",
+            entries.concat()
+        );
+        let escaped = didl.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        let answer = format!(
+            "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body>\
+             <u:BrowseResponse xmlns:u=\"urn:schemas-upnp-org:service:ContentDirectory:1\"><Result>{escaped}</Result>\
+             <NumberReturned>{n}</NumberReturned><TotalMatches>{n}</TotalMatches><UpdateID>1</UpdateID>\
+             </u:BrowseResponse></s:Body></s:Envelope>",
+            n = entries.len()
+        );
+        Ok(Reply { status: 200, headers: Default::default(), body: answer.into_bytes() })
+    }
+}
+
+fn untagged_server(libraries: &str) -> Lab {
+    let lib = chilpa_library::Library::in_memory().unwrap();
+    let instance = super::super::keys::mint();
+    let root = std::env::temp_dir().join(format!("chilpa-sync-{instance}"));
+    let keys = Keys::derived(root.clone());
+    let source = lib
+        .add_server(&chilpa_library::NewServer {
+            provider: "dlna".into(),
+            instance,
+            label: "Lab".into(),
+            address: "http://192.168.0.20:8200/rootDesc.xml".into(),
+            libraries: libraries.into(),
+            details: r#"{"control":"/ctl/ContentDir","search":false}"#.into(),
+            ..Default::default()
+        })
+        .unwrap();
+    Lab { lib, keys, source, root }
+}
+
+fn filed(lab: &Lab) -> Vec<(String, Option<i64>, String, Option<i64>)> {
+    let mut stmt = lab.lib.connection().prepare(
+        "SELECT t.title, t.track_number, coalesce(a.title, ''), t.album_id FROM tracks t LEFT JOIN albums a ON a.id = t.album_id ORDER BY t.track_number, t.title").unwrap();
+    stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect()
+}
+
+#[test]
+fn a_track_without_a_record_waits_for_its_folder_and_is_filed_under_it() {
+    let lab = untagged_server("[]");
+    let event = run(&lab.lib, &Untagged, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert_eq!(event, Event::Finished { source: lab.source, gone: 0 });
+    let found = filed(&lab);
+    let record = "[Hi-Res] Symphonic Suite AKIRA 2016";
+    assert_eq!(found.iter().map(|(title, number, album, _)| (title.as_str(), *number, album.as_str())).collect::<Vec<_>>(),
+        [("Kaneda", Some(1), record), ("Tetsuo", Some(2), record)], "the views listed them first; their folder filed them");
+    assert!(found[0].3.is_some() && found[0].3 == found[1].3, "one record");
+
+    // Synced again, nothing changes.
+    assert_eq!(run(&lab.lib, &Untagged, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never), Event::Finished { source: lab.source, gone: 0 });
+    assert_eq!(filed(&lab), found);
+
+    // Only the views chosen: no folder comes, and the tracks still come in.
+    let views = untagged_server(r#"["1"]"#);
+    assert_eq!(run(&views.lib, &Untagged, &views.keys, &std::sync::Mutex::new(()), views.source, &|_| {}, &never), Event::Finished { source: views.source, gone: 0 });
+    let loose = filed(&views);
+    assert_eq!(loose.iter().map(|(title, _, album, id)| (title.as_str(), album.as_str(), *id)).collect::<Vec<_>>(),
+        [("01 Kaneda", "", None), ("02 Tetsuo", "", None)]);
+}

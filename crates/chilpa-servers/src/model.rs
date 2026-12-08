@@ -300,17 +300,27 @@ pub struct Track {
     pub complete: bool,
     /// What the server says about its loudness, when it says anything.
     pub gain: ReplayGain,
+    /// The folders that hold it, outermost first, when the server names no
+    /// record for it and it sits in a folder of the server's own: what the
+    /// library reads a record from (`chilpa_library::from_path::from_folders`).
+    /// Empty otherwise.
+    pub folder: Vec<String>,
 }
 
 impl Track {
     /// The track as a DLNA revision reads it: what it printed before it
-    /// carried a loudness, which DLNA never gives. Every revision written
-    /// then stays the same, and so do the offline copies checked against it.
+    /// carried a loudness, which DLNA never gives, and its folders when it
+    /// has any. Every revision written then stays the same, and so do the
+    /// offline copies checked against it.
     pub(crate) fn described(&self) -> String {
-        let whole = format!("{self:?}");
-        match whole.strip_suffix(&format!(", gain: {:?} }}", self.gain)) {
-            Some(before) => format!("{before} }}"),
-            None => whole,
+        let bare = Track { gain: ReplayGain::default(), folder: Vec::new(), ..self.clone() };
+        let whole = format!("{bare:?}");
+        let tail = format!(", gain: {:?}, folder: [] }}", ReplayGain::default());
+        let Some(before) = whole.strip_suffix(&tail) else { return whole };
+        if self.folder.is_empty() {
+            format!("{before} }}")
+        } else {
+            format!("{before}, folder: {:?} }}", self.folder)
         }
     }
 }

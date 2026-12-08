@@ -1070,6 +1070,7 @@ fn a_revision_reads_the_track_as_it_was_before_it_carried_a_loudness() {
         disc: Some(1), discs: None, number: Some(3), year: Some(1999), genres: vec!["Rock".into()], duration_ms: 1000,
         codec: Some("flac".into()), bits: Some(24), rate: Some(96000), channels: Some(2), isrc: None,
         recording_mbid: None, revision: None, added_at: None, complete: true, gain: Default::default(),
+        folder: Vec::new(),
     };
     let old = r#"Track { id: "7", title: "Song \"Q\"", artist: "A, B", artists: ["A", "B"], album: "Rec", album_artist: "A", album_id: "al", cover: Some("c"), disc: Some(1), discs: None, number: Some(3), year: Some(1999), genres: ["Rock"], duration_ms: 1000, codec: Some("flac"), bits: Some(24), rate: Some(96000), channels: Some(2), isrc: None, recording_mbid: None, revision: None, added_at: None, complete: true }"#;
     assert_eq!(track.described(), old);
@@ -1143,4 +1144,52 @@ fn a_dsd_original_is_named_by_its_container_whatever_its_type_says() {
     let stream = stream(&server, tracks[0].codec.as_deref(), tracks[0].revision.as_deref());
     assert_eq!(stream.extension.as_deref(), Some("dsf"));
     assert_eq!(stream.url, "http://192.168.0.20:8200/MediaItems/34.dsd");
+}
+
+/// An item as a server that read no tags lists it: its file's name for a
+/// title, no artist and no record; a reference when `of` names its original.
+fn untagged(id: &str, parent: &str, of: Option<&str>) -> String {
+    let reference = of.map(|r| format!(" refID=\"{r}\"")).unwrap_or_default();
+    let file = of.unwrap_or(id).replace('$', "_");
+    format!(
+        "<item id=\"{id}\"{reference} parentID=\"{parent}\" restricted=\"1\"><dc:title>01 Kaneda</dc:title>\
+         <res protocolInfo=\"http-get:*:audio/x-flac:*\">http://192.168.0.20:8200/MediaItems/{file}.flac</res>\
+         <upnp:class>object.item.audioItem.musicTrack</upnp:class></item>"
+    )
+}
+
+#[test]
+fn a_track_without_a_record_carries_the_folders_of_the_server_that_hold_it() {
+    // The server's top sections, its views of one library, and its folders,
+    // walked in the order the walk meets them: the last container met first.
+    let views = [container("1$4", "All Music"), container("1$7", "Album"), container("1$6", "Artist")].concat();
+    let tagged = untagged("64$2$1", "64$2", None).replace("</dc:title>", "</dc:title><upnp:album>Tagged</upnp:album>");
+    let akira = [untagged("64$2$0", "64$2", None), tagged].concat();
+    let net = Canned::new()
+        .answer(200, listed(&[container("64", "Browse Folders"), container("1", "Music")].concat(), 2, 2).as_bytes())
+        .answer(200, listed(&views, 3, 3).as_bytes())
+        .answer(200, listed("", 0, 0).as_bytes())
+        .answer(200, listed("", 0, 0).as_bytes())
+        .answer(200, listed(&untagged("1$4$0", "1$4", Some("64$2$0")), 1, 1).as_bytes())
+        .answer(200, listed(&[container("64$2", "Symphonic Suite AKIRA (DSD256)"), container("64$3", "Record [FLAC]")].concat(), 2, 2).as_bytes())
+        .answer(200, listed(&container("64$3$1", "CD2"), 1, 1).as_bytes())
+        .answer(200, listed(&untagged("64$3$1$0", "64$3$1", None), 1, 1).as_bytes())
+        .answer(200, listed(&akira, 2, 2).as_bytes());
+    let server = lab(MINI, "/ctl/ContentDir", false, &[]);
+    let (mut tracks, mut cursor) = (Vec::new(), None::<String>);
+    for _ in 0..9 {
+        let page = page(&net, &server, cursor.as_deref()).unwrap();
+        assert!(!page.partial, "{page:?}");
+        tracks.extend(page.tracks);
+        cursor = page.next;
+    }
+    assert_eq!(cursor, None, "the walk ended");
+    let seen: Vec<(&str, &[String], &str)> =
+        tracks.iter().map(|t| (t.id.as_str(), t.folder.as_slice(), t.album_id.as_str())).collect();
+    let folders = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    assert_eq!(seen[0], ("64$2$0", &[][..], ""), "a reference in a view names no folder");
+    assert_eq!(seen[1], ("64$3$1$0", &folders(&["Record [FLAC]", "CD2"])[..], "64$3\u{1f}"), "a disc's folder and its record's");
+    assert_eq!(seen[2], ("64$2$0", &folders(&["Symphonic Suite AKIRA (DSD256)"])[..], "64$2\u{1f}"), "the original, in its folder");
+    assert_eq!(seen[3], ("64$2$1", &[][..], "64$2\u{1f}Tagged"), "a track the server names a record for keeps it");
+    assert_ne!(tracks[0].revision, tracks[2].revision, "the folder is part of what the revision reads");
 }

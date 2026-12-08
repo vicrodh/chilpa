@@ -222,11 +222,18 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
     let explicit = if tag.tag_type() == lofty::tag::TagType::VorbisComments {
         edit::advisory::read(path).map_err(TagError::Unreadable)?
     } else { tag.get_string(ItemKey::ParentalAdvisory).and_then(advisory) };
+    info.tags = tags_of(tag, explicit);
+    Ok(info)
+}
+
+/// What a tag says, as `read` keeps it. `explicit` is its parental advisory,
+/// read apart: Vorbis comments keep it where lofty does not look.
+fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {
     let several = |key: ItemKey| -> Vec<String> {
         tag.get_strings(key).map(str::to_string).collect()
     };
 
-    info.tags = Tags {
+    Tags {
         title: tag.title().map(|t| t.to_string()),
         artists: {
             let all = several(ItemKey::TrackArtist);
@@ -275,8 +282,31 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
         replaygain_album_peak: tag.get_string(ItemKey::ReplayGainAlbumPeak).and_then(peak),
         r128_track_gain: tag.get_string(ItemKey::R128TrackGain).and_then(steps),
         r128_album_gain: tag.get_string(ItemKey::R128AlbumGain).and_then(steps),
-    };
-    Ok(info)
+    }
+}
+
+/// An ID3v2 tag read on its own, apart from its file.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct LooseTag {
+    pub tags: Tags,
+    /// Its first picture, and the extension it is kept with.
+    pub cover: Option<(Vec<u8>, &'static str)>,
+}
+
+/// Reads an ID3v2 tag given as bytes, as `read` reads the one in a DSF or a
+/// DSDIFF file: for a file whose tag is fetched alone, as a media server's
+/// DSD file is, from its end. `None` when the bytes are not a tag.
+pub fn read_id3(bytes: Vec<u8>) -> Option<LooseTag> {
+    let tag = dsf::id3(bytes)?;
+    let explicit = tag.get_string(ItemKey::ParentalAdvisory).and_then(advisory);
+    let cover = tag.pictures().first().map(|picture| {
+        let extension = match picture.mime_type().map(|m| m.as_str()) {
+            Some("image/png") => "png",
+            _ => "jpg",
+        };
+        (picture.data().to_vec(), extension)
+    });
+    Some(LooseTag { tags: tags_of(&tag, explicit), cover })
 }
 
 fn disc_index(value: u32) -> Option<u16> {

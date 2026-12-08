@@ -337,6 +337,7 @@ fn track(meta: &Value) -> Option<Track> {
         // Plex's loudness analysis is not read until it is seen on a
         // server that ran it.
         gain: Default::default(),
+        folder: Vec::new(),
     })
 }
 

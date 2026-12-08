@@ -141,12 +141,14 @@ pub(super) fn is_disc(title: &str) -> bool {
 
 /// What a page lists. `regroup` is the container a walk reads and the one
 /// its records are grouped under, when they differ (`grouped_under`);
-/// `art` is the container's art, for a track that names none.
+/// `art` is the container's art, for a track that names none; `folders`
+/// are the folders the container is, when it is one of the server's own.
 pub(super) fn listing(
     server: &Server,
     didl: &str,
     regroup: Option<(&str, &str)>,
     art: Option<&str>,
+    folders: Option<&[String]>,
 ) -> Result<Listing, Failure> {
     let mut out = Listing::default();
     if didl.trim().is_empty() {
@@ -187,7 +189,7 @@ pub(super) fn listing(
                     out.others.push((id.to_string(), field(node, "title")));
                 }
             }
-            out.tracks.extend(track(server, node, regroup, art));
+            out.tracks.extend(track(server, node, regroup, art, folders));
         }
     }
     Ok(out)
@@ -199,6 +201,7 @@ fn track(
     node: roxmltree::Node<'_, '_>,
     regroup: Option<(&str, &str)>,
     art: Option<&str>,
+    folders: Option<&[String]>,
 ) -> Option<Track> {
     let class = field(node, "class");
     if !class.starts_with("object.item.audioItem")
@@ -243,11 +246,24 @@ fn track(
     // decides, when the server says it: an empty id is the library's own
     // title and album artist.
     let parent = node.attribute("parentID").unwrap_or("").trim();
+    // A track the server names no record for, in the folder of the server's
+    // own that holds the file and not in a view: the library reads a record
+    // from that folder, grouped as any other is.
+    let folder = match (regroup, folders) {
+        (Some((container, _)), Some(folders))
+            if album.is_empty() && reference.is_none() && parent == container && !folders.is_empty() =>
+        {
+            folders.to_vec()
+        }
+        _ => Vec::new(),
+    };
     let parent = match regroup {
         Some((container, under)) if parent == container => under,
         _ => parent,
     };
-    let album_id = if album.is_empty() || (reference.is_some() && !album_artist.is_empty()) {
+    let album_id = if !folder.is_empty() {
+        format!("{parent}\u{1f}")
+    } else if album.is_empty() || (reference.is_some() && !album_artist.is_empty()) {
         String::new()
     } else {
         format!("{parent}\u{1f}{album}")
@@ -295,6 +311,7 @@ fn track(
         added_at: None,
         complete: true,
         gain: Default::default(),
+        folder,
     };
     let stamp = fingerprint(&format!(
         "{}\u{1f}{:?}\u{1f}{}",
