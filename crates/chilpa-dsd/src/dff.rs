@@ -11,7 +11,7 @@
 //! chunk). QBZ refused those, and none of the files this was written against
 //! are one; it is refused with the reason, not read as noise.
 
-use crate::{is_supported_rate, DsdError, DsdInfo, DsdSource};
+use crate::{is_supported_rate, DsdError, DsdInfo, DsdSource, Media};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -20,7 +20,7 @@ use std::path::Path;
 const BLOCK: usize = 4096;
 
 pub struct DffReader {
-    file: BufReader<File>,
+    file: BufReader<Box<dyn Media>>,
     info: DsdInfo,
     /// Where the samples start, and how many bytes of them there are, all
     /// channels together.
@@ -32,13 +32,19 @@ pub struct DffReader {
 
 impl DffReader {
     pub fn open(path: &Path) -> Result<Self, DsdError> {
-        let mut file = BufReader::new(File::open(path)?);
+        Self::read(Box::new(File::open(path)?))
+    }
+
+    /// Reads a DSDIFF from `media`, from its start.
+    pub fn read(media: Box<dyn Media>) -> Result<Self, DsdError> {
+        let mut file = BufReader::new(media);
         if &read_id(&mut file)? != b"FRM8" {
             return Err(DsdError::Corrupt(chilpa_i18n::mark("it does not start with the FRM8 chunk").into()));
         }
         let form_len = read_u64(&mut file)?;
         let form_end = 12u64.checked_add(form_len).filter(|_| form_len >= 4).ok_or_else(invalid_chunk)?;
-        let file_len = file.get_ref().metadata()?.len();
+        let file_len = file.seek(SeekFrom::End(0))?;
+        file.seek(SeekFrom::Start(12))?;
         if &read_id(&mut file)? != b"DSD " {
             return Err(DsdError::Corrupt(chilpa_i18n::mark("the FRM8 chunk does not hold DSD").into()));
         }
@@ -184,7 +190,7 @@ fn invalid_chunk() -> DsdError {
 }
 
 /// Read a complete header and bound its payload and padding to its container.
-fn next_chunk(file: &mut BufReader<std::fs::File>, limit: u64) -> Result<Option<Chunk>, DsdError> {
+fn next_chunk(file: &mut (impl Read + Seek), limit: u64) -> Result<Option<Chunk>, DsdError> {
     let position = file.stream_position()?;
     if position == limit {
         return Ok(None);

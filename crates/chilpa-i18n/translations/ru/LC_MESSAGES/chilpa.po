@@ -12091,6 +12091,9 @@ msgstr "на сервере этого больше нет"
 msgid "the server said: {}"
 msgstr "сервер сообщил: {}"
 
+msgid "the server sent a different part of the file than the one asked for"
+msgstr "сервер прислал не ту часть файла, которую просили"
+
 msgid "the server sent more than was asked for"
 msgstr "сервер прислал больше, чем просили"
 

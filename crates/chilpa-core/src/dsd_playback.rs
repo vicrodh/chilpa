@@ -103,6 +103,25 @@ pub(crate) fn native_request(info: &chilpa_dsd::DsdInfo, caps: &DeviceCaps) -> O
     caps.accepts(&request).then_some(request)
 }
 
+/// The most a one-bit track over the network keeps read ahead, in bytes of
+/// what the device takes. Ten seconds of 192 kHz 32-bit stereo over the
+/// network already hold 15 MB; this is about twice that, for DSD256.
+pub(crate) const NETWORK_AHEAD_BYTES: u64 = 32 << 20;
+
+/// How far ahead of the device a one-bit track is read, at the format the
+/// device was opened at. A file here gets [`chilpa_audio::render::AHEAD`].
+/// A track over the network gets [`chilpa_audio::render::NETWORK_AHEAD`] as
+/// long as it fits in [`NETWORK_AHEAD_BYTES`], and never less than a file
+/// here: one window late by more than two seconds ran the device dry.
+pub(crate) fn ahead(over_the_network: bool, opened: StreamFormat) -> std::time::Duration {
+    use chilpa_audio::render::{AHEAD, NETWORK_AHEAD};
+    if !over_the_network {
+        return AHEAD;
+    }
+    let per_second = (opened.frame_bytes() as u64 * u64::from(opened.sample_rate_hz)).max(1);
+    std::time::Duration::from_millis(NETWORK_AHEAD_BYTES * 1000 / per_second).clamp(AHEAD, NETWORK_AHEAD)
+}
+
 /// Packs normalized DSD bytes into ALSA's native DSD_U32 frames.
 pub(crate) struct NativeFrames<'a> {
     source: &'a mut dyn DsdSource,
@@ -117,6 +136,8 @@ pub(crate) struct NativeFrames<'a> {
     moved_at: u64,
     pub(crate) base: std::sync::Arc<std::sync::atomic::AtomicI64>,
     pub(crate) delivered: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    /// How far ahead of the device it is read: `dsd_playback::ahead`.
+    ahead: std::time::Duration,
 }
 
 impl<'a> NativeFrames<'a> {
@@ -135,12 +156,18 @@ impl<'a> NativeFrames<'a> {
             moved_at: 0,
             base: std::sync::Arc::new(std::sync::atomic::AtomicI64::new(0)),
             delivered: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            ahead: chilpa_audio::render::AHEAD,
         }
     }
 
     pub(crate) fn controlled(mut self, skip: SkipSignal, seek: SeekSignal) -> Self {
         self.skip = Some(skip);
         self.seek = Some(seek);
+        self
+    }
+
+    pub(crate) fn reading_ahead(mut self, ahead: std::time::Duration) -> Self {
+        self.ahead = ahead;
         self
     }
 
@@ -180,6 +207,9 @@ impl<'a> NativeFrames<'a> {
 impl FrameSource for NativeFrames<'_> {
     fn ended_early(&self) -> bool {
         self.skipped
+    }
+    fn ahead(&self) -> std::time::Duration {
+        self.ahead
     }
     fn heard_at_move(&self) -> Option<u64> {
         Some(self.moved_at)
@@ -275,6 +305,8 @@ pub(crate) struct DopFrames<'a> {
     /// DoP frames the device has taken of this track, as the renderer
     /// reports them.
     pub(crate) delivered: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    /// How far ahead of the device it is read: `dsd_playback::ahead`.
+    ahead: std::time::Duration,
 }
 
 impl<'a> DopFrames<'a> {
@@ -292,6 +324,7 @@ impl<'a> DopFrames<'a> {
             moved_at: 0,
             base: std::sync::Arc::new(std::sync::atomic::AtomicI64::new(0)),
             delivered: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            ahead: chilpa_audio::render::AHEAD,
         }
     }
 
@@ -302,11 +335,19 @@ impl<'a> DopFrames<'a> {
         self.seek = Some(seek);
         self
     }
+
+    pub(crate) fn reading_ahead(mut self, ahead: std::time::Duration) -> Self {
+        self.ahead = ahead;
+        self
+    }
 }
 
 impl FrameSource for DopFrames<'_> {
     fn ended_early(&self) -> bool {
         self.skipped
+    }
+    fn ahead(&self) -> std::time::Duration {
+        self.ahead
     }
     fn heard_at_move(&self) -> Option<u64> {
         Some(self.moved_at)
@@ -640,5 +681,38 @@ mod tests {
             other => panic!("it should have been refused: {other:?}"),
         }
         assert!(cap.bytes.is_empty(), "nothing was written to the device");
+    }
+
+    /// A window of a track over the network can come seconds late (a
+    /// retry, a disk spinning up), and the two seconds a file here gets
+    /// ran a device dry. Over the network it is ten, as long as they fit in
+    /// the byte bound, and never less than a file here gets.
+    #[test]
+    fn a_one_bit_track_over_the_network_is_read_further_ahead_within_a_bound() {
+        use chilpa_audio::render::{AHEAD, NETWORK_AHEAD};
+        let dop = |rate| StreamFormat::new(SampleFormat::S32, rate, 2);
+        let native = |rate| StreamFormat::new(SampleFormat::DsdU32Be, rate, 2);
+        assert_eq!(ahead(true, dop(176_400)), NETWORK_AHEAD, "DSD64 in DoP");
+        assert_eq!(ahead(true, native(352_800)), NETWORK_AHEAD, "DSD256 native");
+        let dsd256 = ahead(true, dop(705_600));
+        assert!(dsd256 > 2 * AHEAD && dsd256 < NETWORK_AHEAD, "DSD256 in DoP: {dsd256:?}");
+        for format in [dop(176_400), dop(352_800), dop(705_600), native(176_400), native(705_600), native(1_411_200)] {
+            let given = ahead(true, format);
+            let held = format.frame_bytes() as u128 * u128::from(format.sample_rate_hz) * given.as_millis() / 1000;
+            assert!(given >= AHEAD, "{format:?}: {given:?}");
+            assert!(held <= u128::from(NETWORK_AHEAD_BYTES), "{format:?}: {held} bytes held");
+            assert_eq!(ahead(false, format), AHEAD, "{format:?}: a file here keeps its cushion");
+        }
+
+        let mut played = source();
+        let frames = NativeFrames::new(&mut played, SampleFormat::DsdU32Be);
+        assert_eq!(frames.ahead(), AHEAD);
+        assert_eq!(frames.reading_ahead(NETWORK_AHEAD).ahead(), NETWORK_AHEAD);
+        let mut played = source();
+        let mut packer = DopPacker::new();
+        let delivery = negotiate(dop_request(&played.info), &caps(&[176_400]), Policy::BitPerfect).unwrap();
+        let frames = DopFrames::new(&mut played, &mut packer, &delivery);
+        assert_eq!(frames.ahead(), AHEAD);
+        assert_eq!(frames.reading_ahead(NETWORK_AHEAD).ahead(), NETWORK_AHEAD);
     }
 }

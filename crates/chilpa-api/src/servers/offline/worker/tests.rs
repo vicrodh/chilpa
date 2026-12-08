@@ -550,3 +550,10 @@ fn without_a_limit_nothing_is_refused_and_nothing_is_removed() {
     fetch(&lib, root.path(), &keys, &track, &Limit { quota: Some(512 * 1024 * 1024) }).unwrap();
     assert_eq!(lib.offline_bytes().unwrap(), 3 * 1024 * 1024 * 1024 + bytes.len() as u64);
 }
+
+#[test]
+fn a_one_bit_copy_is_named_by_its_container_whatever_the_server_called_it() {
+    assert_eq!(container(b"DSD \x1c\0\0\0\0\0\0\0", "dsf", Some("audio")), "dsf");
+    assert_eq!(container(b"FRM8\0\0\0\0\0\0\0\0DSD ", "dff", Some("audio")), "dff");
+    assert_eq!(container(b"fLaC", "flac", Some("audio")), "flac");
+}

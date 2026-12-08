@@ -162,3 +162,23 @@ fn missing_audio_is_an_error_instead_of_the_end_of_the_track() {
     );
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn a_dsf_read_from_a_server_reads_as_the_file_does() {
+    let path = temp_file("media");
+    write_dsf(&path, 3, 1, u64::from(BLOCK) * 8 * 2 + 1000);
+    let whole = |mut reader: Box<dyn DsdSource>| {
+        let info = reader.info().clone();
+        let mut blocks = Vec::new();
+        while let Some(block) = reader.next_block().unwrap() {
+            blocks.push(block);
+        }
+        let landed = reader.seek(info.samples / 2).unwrap();
+        let after = reader.next_block().unwrap();
+        (info, blocks, landed, after)
+    };
+    let mut media = std::io::Cursor::new(std::fs::read(&path).unwrap());
+    assert_eq!(chilpa_dsd::Container::of(&mut media).unwrap(), Some(chilpa_dsd::Container::Dsf));
+    let read = chilpa_dsd::Container::Dsf.read(Box::new(media)).unwrap();
+    assert_eq!(whole(read), whole(Box::new(DsfReader::open(&path).unwrap())));
+}

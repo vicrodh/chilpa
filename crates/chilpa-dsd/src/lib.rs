@@ -18,6 +18,52 @@ pub use convert::{DsdPcmConverter, DEFAULT_GAIN_DB, OUTPUT_RATE};
 pub use dff::DffReader;
 pub use dsf::DsfReader;
 
+use std::io::{Read, Seek, SeekFrom};
+
+/// What a container is read from: a file, or a track on a server read by
+/// ranges.
+pub trait Media: Read + Seek + Send {}
+impl<T: Read + Seek + Send> Media for T {}
+
+/// The two DSD containers.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Container {
+    Dsf,
+    Dff,
+}
+
+impl Container {
+    /// What the first bytes of `media` say it is, read and given back: the
+    /// media is left at its start, also when the read fails, as far as it
+    /// can still seek. `None` when they name neither container, or when
+    /// there are not four of them.
+    pub fn of(media: &mut (impl Read + Seek)) -> std::io::Result<Option<Self>> {
+        let mut id = [0u8; 4];
+        let read = match media.read_exact(&mut id) {
+            Ok(()) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => false,
+            Err(e) => {
+                let _ = media.seek(SeekFrom::Start(0));
+                return Err(e);
+            }
+        };
+        media.seek(SeekFrom::Start(0))?;
+        Ok(match (read, &id) {
+            (true, b"DSD ") => Some(Self::Dsf),
+            (true, b"FRM8") => Some(Self::Dff),
+            _ => None,
+        })
+    }
+
+    /// Opens `media` as this container, from its start.
+    pub fn read(self, media: Box<dyn Media>) -> Result<Box<dyn DsdSource>, DsdError> {
+        Ok(match self {
+            Self::Dsf => Box::new(DsfReader::read(media)?),
+            Self::Dff => Box::new(DffReader::read(media)?),
+        })
+    }
+}
+
 /// What can go wrong reading DSD.
 #[derive(Debug)]
 pub enum DsdError {

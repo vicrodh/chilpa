@@ -18,8 +18,10 @@
 //! - **A listing carries what there is.** Bit depth and size are often
 //!   missing, and nothing else asks for them: a track is complete as listed.
 //! - **Only the original is read.** A `res` marked as converted
-//!   (`DLNA.ORG_CI=1`), raw PCM, DSD or one on another host is never chosen,
-//!   and an item without another one is not a track here.
+//!   (`DLNA.ORG_CI=1`), raw PCM, or one on another host is never chosen,
+//!   and an item without another one is not a track here. DSD is read as
+//!   it is: its container comes from the type, `DLNA.ORG_PN` when the type
+//!   says only DSD, and in the end from the file's own first bytes.
 //! - **The `res` is where the bytes are.** The track's revision keeps it,
 //!   after a fingerprint of everything read of the item: what the server
 //!   changes is a new revision.

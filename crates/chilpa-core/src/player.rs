@@ -777,9 +777,14 @@ fn play(
             }
             if let Some(entry) = crate::remote::entry(path) {
                 // Its tags are on the server; the library's copy of them
-                // stands in, and the length comes from the decoder.
-                let bits = about.bits;
+                // stands in, and the length comes from the decoder. DSD
+                // counts what opened, as a file does.
+                let (bits, dsd) = (about.bits, about.dsd.clone());
                 let (about, frames) = crate::remote::describe(path, &entry);
+                let frames = match &dsd {
+                    Some(info) => Some(crate::dsd_playback::frames_opened(info.samples, info.dsd_rate_hz, delivery.opened.sample_rate_hz)),
+                    None => frames,
+                };
                 let _ = events.send(PlayerEvent::Started {
                     path: path.to_path_buf(),
                     opened: delivery.opened,
@@ -793,8 +798,9 @@ fn play(
                     attempt,
                     index,
                     queue_len: total,
-                    dsd_multiple: None,
-                    dsd_passthrough: false,
+                    dsd_multiple: dsd.as_ref().map(|info| info.multiple()),
+                    dsd_passthrough: dsd.is_some()
+                        && !delivery.transforms.contains(&chilpa_audio::negotiate::Transform::DsdToPcm),
                 });
                 return true;
             }

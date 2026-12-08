@@ -12072,6 +12072,9 @@ msgstr ""
 msgid "the server said: {}"
 msgstr ""
 
+msgid "the server sent a different part of the file than the one asked for"
+msgstr ""
+
 msgid "the server sent more than was asked for"
 msgstr ""
 

@@ -440,6 +440,8 @@ pub(crate) fn extension_of(codec: &str) -> Option<&'static str> {
         "aiff" | "aif" => "aiff",
         "wavpack" | "wv" => "wv",
         "ape" => "ape",
+        "dsf" => "dsf",
+        "dff" | "dsdiff" => "dff",
         _ => return None,
     })
 }

@@ -12072,6 +12072,9 @@ msgstr "le serveur ne l'a plus"
 msgid "the server said: {}"
 msgstr "le serveur a dit : {}"
 
+msgid "the server sent a different part of the file than the one asked for"
+msgstr "le serveur a envoyé une autre partie du fichier que celle demandée"
+
 msgid "the server sent more than was asked for"
 msgstr "le serveur a envoyé plus que demandé"
 

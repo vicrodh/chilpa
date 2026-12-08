@@ -579,6 +579,13 @@ fn container<'a>(header: &[u8], codec: &'a str, hint: Option<&'a str>) -> &'a st
     if header.starts_with(b"FORM") && matches!(header.get(8..12), Some(b"AIFF" | b"AIFC")) {
         return "aiff";
     }
+    // A server can list both one-bit containers as the same "dsd".
+    if header.starts_with(b"DSD ") {
+        return "dsf";
+    }
+    if header.starts_with(b"FRM8") {
+        return "dff";
+    }
     let mut offset = 0usize;
     while let Some(box_header) = header.get(offset..offset.saturating_add(8)) {
         if matches!(&box_header[4..8], b"ftyp" | b"moov" | b"mdat") {
