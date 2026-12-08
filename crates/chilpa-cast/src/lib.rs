@@ -12,7 +12,12 @@ use serde::Serialize;
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Error { Network, Description, Unsupported, Protocol, Fault(u16), Entropy, Asset }
+pub enum Error {
+    Network, Description, Unsupported, Protocol, Fault(u16), Entropy, Asset,
+    /// The renderer failed a track it never asked this computer for: it
+    /// could not reach the port the track is served on.
+    NotReached(u16),
+}
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -23,6 +28,10 @@ impl std::fmt::Display for Error {
             Self::Protocol | Self::Fault(_) => chilpa_i18n::t("The renderer refused the command."),
             Self::Entropy => chilpa_i18n::t("A secure cast URL could not be created."),
             Self::Asset => chilpa_i18n::t("Casting needs an original file with a known size and byte ranges."),
+            Self::NotReached(port) => chilpa_i18n::t_args(
+                "The renderer could not reach this computer to fetch the track. Allow incoming TCP connections on port {} in this computer's firewall.",
+                &[&port.to_string()],
+            ),
         };
         f.write_str(&text)
     }

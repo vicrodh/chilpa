@@ -9295,6 +9295,9 @@ msgstr "Запись не открыта в редакторе."
 msgid "The record's cover"
 msgstr "Обложка записи"
 
+msgid "The renderer could not reach this computer to fetch the track. Allow incoming TCP connections on port {} in this computer's firewall."
+msgstr "Рендерер не смог связаться с этим компьютером, чтобы получить трек. Разрешите входящие TCP-подключения на порт {} в брандмауэре этого компьютера."
+
 msgid "The renderer description could not be read."
 msgstr "Не удалось прочитать описание рендерера."
 

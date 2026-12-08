@@ -38,13 +38,18 @@ impl RangeSource for OpenFile {
 struct ServerSource { request: chilpa_core::RangedRequest, length: u64 }
 impl ServerSource {
     fn fetch(&self, start: u64, length: u64) -> io::Result<Vec<u8>> {
+        // Some media servers read `bytes=0-0` as "from 0 to the end" and send
+        // the whole file: the first byte alone is asked as the first two.
+        let asked = if start == 0 && length == 1 && self.length > 1 { 2 } else { length };
         let mut headers = self.request.headers.clone();
-        headers.push(("Range".into(), format!("bytes={start}-{}", start + length - 1)));
+        headers.push(("Range".into(), format!("bytes={start}-{}", start + asked - 1)));
         headers.push(("Accept-Encoding".into(), "identity".into()));
-        let reply = chilpa_core::call_server(&chilpa_core::Call { method: "GET", url: &self.request.url, headers: &headers, body: None, timeout: Duration::from_secs(20), max_bytes: length as usize }).map_err(|_| io::Error::other(Error::Asset))?;
-        let expected = format!("bytes {start}-{}/{}", start + length - 1, self.length);
-        if reply.status != 206 || reply.body.len() as u64 != length || !reply.headers.iter().any(|(k,v)| k.eq_ignore_ascii_case("content-range") && v == &expected) { return Err(io::Error::other(Error::Asset)); }
-        Ok(reply.body)
+        let reply = chilpa_core::call_server(&chilpa_core::Call { method: "GET", url: &self.request.url, headers: &headers, body: None, timeout: Duration::from_secs(20), max_bytes: asked as usize }).map_err(|_| io::Error::other(Error::Asset))?;
+        let expected = format!("bytes {start}-{}/{}", start + asked - 1, self.length);
+        if reply.status != 206 || reply.body.len() as u64 != asked || !reply.headers.iter().any(|(k,v)| k.eq_ignore_ascii_case("content-range") && v == &expected) { return Err(io::Error::other(Error::Asset)); }
+        let mut body = reply.body;
+        body.truncate(length as usize);
+        Ok(body)
     }
 }
 struct ServerReader { source: ServerSource, next: u64, left: u64, buffer: io::Cursor<Vec<u8>> }
@@ -77,6 +82,17 @@ fn mime(extension: &str) -> &'static str {
         _ => "application/octet-stream",
     }
 }
+/// The length of a file on a server, from a ranged request for its first
+/// two bytes: some media servers read `bytes=0-0` as the whole file. A file
+/// of one byte answers with that one.
+fn remote_length(request: &chilpa_core::RangedRequest) -> Result<u64, Error> {
+    let mut headers = request.headers.clone();
+    headers.push(("Range".into(), "bytes=0-1".into())); headers.push(("Accept-Encoding".into(), "identity".into()));
+    let reply = chilpa_core::call_server(&chilpa_core::Call { method: "GET", url: &request.url, headers: &headers, body: None, timeout: Duration::from_secs(20), max_bytes: 2 }).map_err(|_| Error::Asset)?;
+    let (end, length) = reply.headers.iter().find(|(k,_)| k.eq_ignore_ascii_case("content-range")).and_then(|(_,v)| v.strip_prefix("bytes 0-")).and_then(|v| v.split_once('/')).and_then(|(end, length)| Some((end.parse::<u64>().ok()?, length.parse::<u64>().ok()?))).ok_or(Error::Asset)?;
+    if reply.status != 206 || end > 1 || end >= length || reply.body.len() as u64 != end + 1 { return Err(Error::Asset); }
+    Ok(length)
+}
 pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentation), Error> {
     if let Some(entry) = chilpa_models::RemoteEntry::parse(path) {
         let (located, described) = chilpa_core::remote::external(&entry).map_err(|_| Error::Asset)?;
@@ -88,11 +104,7 @@ pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentati
                 Presentation {playback:located.playback,artwork:described.artwork,bits:None,rate:None,repackaged:false}));
         }
         let chilpa_core::remote::Media::Remote(request)=located.media else {return Err(Error::Asset)};
-        let mut headers = request.headers.clone();
-        headers.push(("Range".into(), "bytes=0-0".into())); headers.push(("Accept-Encoding".into(), "identity".into()));
-        let reply = chilpa_core::call_server(&chilpa_core::Call { method: "GET", url: &request.url, headers: &headers, body: None, timeout: Duration::from_secs(20), max_bytes: 1 }).map_err(|_| Error::Asset)?;
-        let length = reply.headers.iter().find(|(k,_)| k.eq_ignore_ascii_case("content-range")).and_then(|(_,v)| v.strip_prefix("bytes 0-0/")).and_then(|v| v.parse::<u64>().ok()).filter(|n| *n > 0).ok_or(Error::Asset)?;
-        if reply.status != 206 || reply.body.len() != 1 { return Err(Error::Asset); }
+        let length = remote_length(&request)?;
         return Ok((ExternalAsset { length, mime: mime.into(), source: Arc::new(ServerSource { request, length }) }, metadata, Presentation { playback: located.playback, artwork: described.artwork, bits: None, rate: None, repackaged: false }));
     }
     let path = Path::new(path);
@@ -242,6 +254,46 @@ mod tests {
         let didl = chilpa_cast::dlna::device::build_didl_metadata(&url, &chilpa_cast::dlna::device::DlnaMetadata::default(), &mime);
         assert!(didl.contains(&format!(r#"protocolInfo="http-get:*:{mime}:{}">{url}</res>"#, chilpa_cast::CONTENT_FEATURES)), "{didl}");
         body
+    }
+
+    /// A media server for one file, answering ranges. `whole_for_zero` reads
+    /// a range that ends at byte 0 as one that runs to the end of the file,
+    /// as MiniDLNA 1.3.3 does; otherwise it answers as RFC 9110 says.
+    fn ranged_server(file: Vec<u8>, whole_for_zero: bool) -> String {
+        use std::io::Write;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/MediaItems/876.flac", listener.local_addr().unwrap());
+        std::thread::spawn(move || for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { break };
+            let mut head = Vec::new();
+            let mut byte = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") { if stream.read(&mut byte).unwrap_or(0) == 0 { break; } head.push(byte[0]); }
+            let head = String::from_utf8_lossy(&head).to_ascii_lowercase();
+            let asked = head.lines().find_map(|l| l.strip_prefix("range: bytes=")).and_then(|r| r.trim().split_once('-'))
+                .and_then(|(a, b)| Some((a.parse::<u64>().ok()?, b.parse::<u64>().ok()?)));
+            let last = file.len() as u64 - 1;
+            let (start, end) = match asked { Some((a, 0)) if whole_for_zero => (a, last), Some((a, b)) => (a, b.min(last)), None => (0, last) };
+            let body = &file[start as usize..=end as usize];
+            let _ = write!(stream, "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {start}-{end}/{}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n", body.len(), file.len());
+            let _ = stream.write_all(body);
+        });
+        url
+    }
+
+    #[test]
+    fn a_media_server_that_sends_the_whole_file_for_byte_zero_is_still_read_by_ranges() {
+        let file: Vec<u8> = (0..5000u32).map(|i| (i % 251) as u8).collect();
+        for whole_for_zero in [true, false] {
+            let request = chilpa_core::RangedRequest { url: ranged_server(file.clone(), whole_for_zero), headers: Vec::new() };
+            assert!(remote_length(&request) == Ok(file.len() as u64), "the length is known (whole_for_zero={whole_for_zero})");
+            let source = ServerSource { request, length: file.len() as u64 };
+            let mut first = Vec::new();
+            source.open(0, 1).unwrap().read_to_end(&mut first).unwrap();
+            assert_eq!(first, &file[..1], "a renderer asking for byte 0 alone gets it (whole_for_zero={whole_for_zero})");
+            let mut tail = Vec::new();
+            source.open(4990, 10).unwrap().read_to_end(&mut tail).unwrap();
+            assert_eq!(tail, &file[4990..]);
+        }
     }
 
     #[test]
