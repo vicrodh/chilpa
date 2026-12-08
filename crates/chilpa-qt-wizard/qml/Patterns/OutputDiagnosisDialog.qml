@@ -15,7 +15,7 @@ Item {
         message: I18n.tr("The output is playing in exclusive mode. Diagnosis needs to open it directly, so playback must stop first.", I18n.rev)
         confirmText: I18n.tr("Stop and diagnose", I18n.rev)
         onConfirmed: {
-            guard.settingsPage.stop_for_diagnosis()
+            guard.settingsPage.stopForDiagnosis()
             waiting.attempts = 0
             waiting.start()
         }
@@ -28,7 +28,7 @@ Item {
         property int attempts: 0
         onTriggered: {
             attempts += 1
-            if (!guard.settingsPage.diagnosis_requires_stop()) {
+            if (!guard.settingsPage.diagnosisRequiresStop()) {
                 stop()
                 guard.settingsPage.press("audio.wizard")
             } else if (attempts >= 20) {
