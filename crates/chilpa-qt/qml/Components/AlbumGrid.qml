@@ -119,7 +119,7 @@ Item {
             required property int index
             required property var model
             owner: grid
-            onHeightChanged: if (grid.shelf) shelfSizing.restart()
+            onHeightChanged: if (grid.shelf) interaction.shelfSizing.restart()
             first: grid.windowCount >= 0 ? index * grid.columns : model.first
             span: grid.windowCount >= 0 ? Math.min(grid.columns, grid.windowCount - first) : model.span
             revision: grid.windowCount >= 0 ? grid.model.rev : model.revision
