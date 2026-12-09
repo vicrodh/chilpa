@@ -128,8 +128,9 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
         for (index, track) in tracks.into_iter().enumerate() {
             progress(chilpa_sync::ReviewProgress { stage:"selection_files", completed:index, total, current_path:track.title.clone(), selected_bytes:0 });
             cancel.check().map_err(UiError::from)?;
-            // A track with no file at hand stays off the device this time; the rest goes on.
-            let Some(path)=track.path.clone().filter(|path|track.available && Path::new(path).is_file()) else {
+            // A track with no file at hand stays off the device this time; the rest goes on. One
+            // inside a disc image goes as a DSF of its own, made as it is copied.
+            let Some(path)=track.path.clone().or_else(|| image_track(&track.key)).filter(|path|track.available && is_at_hand(path)) else {
                 left_out.push(LeftOut{key:track.key,title:track.title});
                 continue;
             };
@@ -148,6 +149,19 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
         let wants=wants.into_iter().map(|((artist, album), (_, first, artwork))| super::artwork::Want { artist, album, first, artwork }).collect();
         Ok(Resolved { inputs, playlists, wants, left_out })
     }).map_err(|e|failure(chilpa_i18n::mark("I could not read this Library selection. Try again."),e))?
+}
+
+/// The `sacd:<image>#<number>` of a Library track inside a disc image.
+fn image_track(key: &str) -> Option<String> {
+    let (provider, _, external): (String, String, String) = serde_json::from_str(key).ok()?;
+    (provider == "local" && chilpa_core::sacd_tracks::parse(Path::new(&external)).is_some()).then_some(external)
+}
+
+fn is_at_hand(path: &str) -> bool {
+    match chilpa_core::sacd_tracks::parse(Path::new(path)) {
+        Some((image, _)) => image.is_file(),
+        None => Path::new(path).is_file(),
+    }
 }
 
 #[cfg(all(test, unix))]

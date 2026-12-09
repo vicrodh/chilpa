@@ -293,7 +293,8 @@ pub(crate) fn prepare(
     let art = super::artwork::resolve(&wants, cancel, &mut report)?;
     let kept: Vec<String> = left_out.iter().map(|track| track.key.clone()).collect();
     let request = chilpa_sync::Request { instance: &instance, inputs: &inputs, playlists: &playlists, covers: &art.covers,
-        removals: &removals, kept: &kept, remove_unselected: profile.remove_unselected };
+        removals: &removals, kept: &kept, remove_unselected: profile.remove_unselected,
+        render: Some(std::sync::Arc::new(super::disc::Disc)) };
     let plan = chilpa_sync::review(&state, device.as_mut(), &request, cancel, &mut report).map_err(UiError::from)?;
     Ok(Ready {
         plan,
@@ -429,7 +430,7 @@ mod recovery_tests {
             picks: Vec::new(), remove_unselected: false, revision: 0 };
         let instance = super::super::instance::load(profiles.path()).unwrap();
         let removals = [Removal { path: RelativePath::new("Podcasts/old.mp3").unwrap(), storage: true, size: 7, from_chilpa: false }];
-        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false };
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let plan = chilpa_sync::review(&state, device.as_mut(), &request, &cancel, &mut |_| ()).unwrap();
         let (stop, foreign) = (Cancellation::default(), Approvals { foreign: true, ..Approvals::default() });
         let cut = chilpa_sync::synchronize_with_approvals(&mut state, device.as_mut(), &plan, plan.id(), foreign, false, &stop, &mut |_| stop.cancel());
@@ -480,7 +481,7 @@ mod hand_picked_tests {
         let staged: Vec<Removal> = view.checked().into_iter().map(|(removal, ..)| removal).collect();
         assert!(staged.iter().all(|removal| !removal.storage), "nothing outside the folder is staged");
         let outside = [Removal { path: RelativePath::new("Podcasts/old.mp3").unwrap(), storage: true, size: 7, from_chilpa: false }];
-        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &outside, kept: &[], remove_unselected: false };
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &outside, kept: &[], remove_unselected: false, render: None };
         assert!(chilpa_sync::review(&state, device.as_mut(), &request, &cancel, &mut |_| ()).is_err(), "a removal outside the folder is refused");
         let request = Request { removals: &staged, ..request };
         let plan = chilpa_sync::review(&state, device.as_mut(), &request, &cancel, &mut |_| ()).unwrap();

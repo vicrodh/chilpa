@@ -22,6 +22,8 @@ use std::time::Duration;
 mod dff;
 mod dsf;
 pub mod edit;
+mod id3_bytes;
+pub use id3_bytes::id3v2_bytes;
 
 #[derive(Debug)]
 pub enum TagError {

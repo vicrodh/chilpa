@@ -392,7 +392,7 @@ mod tests {
         chilpa_sync::pair(&mut state, &mut device, "Player", &cancel).unwrap();
         let instance = crate::device_sync::instance::load(directory.path()).unwrap();
         let removals = service.staged_removals();
-        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false };
+        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let plan = chilpa_sync::review(&state, &mut device, &request, &cancel, &mut |_| ()).unwrap();
         let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
             root: Root::Mounted { path: folder.clone() }, picks: vec![], remove_unselected: false, revision: 0 };
@@ -416,7 +416,7 @@ mod tests {
         chilpa_sync::pair(&mut state, &mut device, "Player", &cancel).unwrap();
         let instance = crate::device_sync::instance::load(directory).unwrap();
         let removals = service.staged_removals();
-        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false };
+        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let plan = chilpa_sync::review(&state, &mut device, &request, &cancel, &mut |_| ()).unwrap();
         let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
             root: Root::Mounted { path: folder }, picks: vec![], remove_unselected: false, revision: 0 };
