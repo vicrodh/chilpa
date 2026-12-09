@@ -19,15 +19,30 @@ fn tab_preference(plugin: &str, tab: &str) -> String {
 /// are. `kept` reads a preference.
 pub fn remembered(key: &str, kept: impl Fn(&str) -> Option<String>) -> String {
     let Some((plugin, tab)) = key.split_once(" native:discover:") else { return key.to_string() };
+    // A plugin may send a tab with its filter left empty: `discover:<tab>:`.
+    let tab = tab.strip_suffix(':').unwrap_or(tab);
     if plugin.is_empty() || tab.is_empty() || tab.contains([':', '|']) {
         return key.to_string();
     }
     let genres = kept(&preference(plugin)).or_else(|| kept(&tab_preference(plugin, tab))).unwrap_or_default();
     let valid = !genres.is_empty() && genres.split(',').all(|id| !id.is_empty() && id.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-')));
-    if valid { format!("{key}:{genres}") } else { key.to_string() }
+    if valid { format!("{plugin} native:discover:{tab}:{genres}") } else { key.to_string() }
+}
+
+/// The reference a plugin's Discover opens on: its home, with the genres
+/// it was last filtered by.
+pub fn root(plugin: &str, kept: impl Fn(&str) -> Option<String>) -> String {
+    let home = remembered(&format!("{plugin} native:discover:home"), kept);
+    home.strip_prefix(&format!("{plugin} native:")).unwrap_or("discover:home").to_string()
 }
 
 impl crate::Chilpa {
+    /// The reference this plugin's Discover opens on, read from the saved
+    /// preferences.
+    pub(crate) fn discover_root(&self, plugin: &str) -> String {
+        root(plugin, |name| self.preference(name))
+    }
+
     /// The key a route is made with: a Discover tab opened bare comes back
     /// with the genres it was last filtered by.
     pub fn route_key(&self, screen: crate::navigation::Screen, key: &str) -> String {
@@ -72,6 +87,21 @@ mod tests {
         for key in ["fixture native:discover:home:7", "fixture native:discover:home|recent", "fixture native:artist:42", "other native:discover:home"] {
             assert_eq!(remembered(key, kept), key);
         }
+    }
+
+    #[test]
+    fn a_tab_sent_with_an_empty_filter_gets_the_genres() {
+        assert_eq!(remembered("fixture native:discover:editors:", kept), "fixture native:discover:editors:12,40");
+        assert_eq!(remembered("fixture native:discover:editors:", |_| None), "fixture native:discover:editors:");
+    }
+
+    #[test]
+    fn the_root_carries_the_genres_the_plugin_was_left_with() {
+        assert_eq!(root("fixture", kept), "discover:home:12,40");
+        assert_eq!(root("fixture", |_| None), "discover:home");
+        assert_eq!(root("fixture", |_| Some(String::new())), "discover:home", "a cleared filter stays cleared");
+        assert_eq!(root("fixture", |_| Some("1,,2".into())), "discover:home");
+        assert_eq!(root("other", kept), "discover:home", "another plugin's genres are not this one's");
     }
 
     #[test]
