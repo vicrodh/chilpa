@@ -389,11 +389,13 @@ impl Catalog {
     /// may finish before or after the disk catalog, including a later attach.
     pub(crate) fn prefetch_homes(&self) {
         if let Some(natives) = self.natives() {
-            // Warm the page the sidebar will open: Discover with its kept genres.
+            // Warm the page the sidebar will open, Discover with its kept
+            // genres, and the plain home Chilpa's Home reads.
             let window = chilpa_core::settings::load().window;
             for plugin in natives.ids().into_iter().filter(|id| natives.has_pages(id)) {
-                let root = crate::discover_genres::root(&plugin, |name| window.get(name).cloned());
-                self.prefetch_shelf(&format!("{plugin} native:{root}"));
+                for key in crate::discover_genres::warm_keys(&plugin, |name| window.get(name).cloned()) {
+                    self.prefetch_shelf(&key);
+                }
             }
         }
     }
