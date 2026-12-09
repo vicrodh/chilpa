@@ -25,6 +25,7 @@ TitledFlow {
     SourceNavigationTree { width:Metrics.sidebarWidth; pluginId:"fixture"; controller:sampleNavigation; entries:[{id:"collection",title:"Collection",children:[{id:"all",title:"All"}]}] }
     CollectionControls { width:Metrics.settingsMaxWidth; source:""; about:({filters:{},filter_controls:[{key:"search",type:"search",label:"Search collection"},{key:"hidden",type:"toggle",label:"Hide purchases"}]}) }
     SourceEntityHeader { width:Metrics.settingsMaxWidth; currentPage:true; info:({kind:"award",title:"Award",image_fallback:"award"}) }
+    CollectionViewMode { plugin:"fixture"; base:"collection"; kinds:["album"] }
     NativeCollectionModel { id:collectionWindow; active:false }
     CollectionActions { window:collectionWindow; about:({}); activePage:false }
     AlbumGridRow {
