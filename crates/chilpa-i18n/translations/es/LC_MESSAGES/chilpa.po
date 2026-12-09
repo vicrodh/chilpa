@@ -13022,9 +13022,3 @@ msgstr "“{}” tiene cambios sin guardar. Si abres este disco se pierden."
 
 msgid "“{}” saved"
 msgstr "«{}» guardada"
-
-msgid "Show as grid"
-msgstr "Mostrar como cuadrícula"
-
-msgid "Show as list"
-msgstr "Mostrar como lista"

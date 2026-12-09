@@ -13022,9 +13022,3 @@ msgstr "„{}“ hat Änderungen, die nicht gespeichert wurden. Beim Öffnen die
 
 msgid "“{}” saved"
 msgstr "„{}“ gespeichert"
-
-msgid "Show as grid"
-msgstr "Als Raster anzeigen"
-
-msgid "Show as list"
-msgstr "Als Liste anzeigen"

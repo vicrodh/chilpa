@@ -199,20 +199,30 @@ TestCase {
         compare(Math.round(top-bottom),KitTheme.Metrics.gap12+KitTheme.Metrics.cardRing,"the first card must leave the same space under the controls as the albums grid")
     }
     function test_the_view_toggle_shows_only_where_both_fit() {
-        function toggleFor(kinds) {
-            Sources.pages={"fixture native:saved:all":document({knownCount:100,kinds:kinds})}
+        function toggleFor(header) {
+            Sources.pages={"fixture native:saved:all":document(header)}
             const page=createTemporaryObject(collectionFactory,test)
-            tryCompare(collection(page),"count",100)
+            tryCompare(collection(page),"count",header.knownCount)
             wait(40)
-            return findChild(page,"collectionViewToggle")
+            const toggle=findChild(page,"collectionViewToggle")
+            verify(toggle,"the toggle object must exist")
+            return toggle
         }
-        const albums=toggleFor(["album"])
-        verify(albums && albums.visible,"albums fit both shapes")
-        compare(albums.glyph,KitTheme.Icons.list,"the grid shows the icon of the list it would switch to")
-        const tracks=toggleFor(["track"])
-        verify(!tracks || !tracks.visible,"tracks only fit a list")
-        const artists=toggleFor(["artist"])
-        verify(!artists || !artists.visible,"artists only fit a grid")
+        const albums=toggleFor({knownCount:100,kinds:["album"]})
+        verify(albums.visible,"albums fit both shapes")
+        compare(albums.current,1,"the grid is the current view")
+        const refresh=findChild(albums.parent.parent,"collectionRefresh")
+        compare(albums.mapToItem(null,0,albums.height/2).y,refresh.mapToItem(null,0,refresh.height/2).y,"the toggle is centered on the other controls")
+        verify(!toggleFor({knownCount:100,kinds:["track"]}).visible,"tracks only fit a list")
+        verify(!toggleFor({knownCount:100,kinds:["artist"]}).visible,"artists only fit a grid")
+    }
+    function test_the_view_toggle_waits_for_a_resolved_header() {
+        Sources.pages={"fixture native:saved:all":JSON.stringify({layout:"collection",title:"Collection",knownCount:4,items:[]})}
+        const page=createTemporaryObject(collectionFactory,test)
+        wait(80)
+        const toggle=findChild(page,"collectionViewToggle")
+        verify(toggle,"the toggle object must exist")
+        verify(!toggle.visible,"a header with no plugin and no kinds must not show the toggle")
     }
     function test_a_saved_offset_in_the_first_row_survives_collection_activation() {
         Sources.pages={"fixture native:saved:all":document({knownCount:100})}

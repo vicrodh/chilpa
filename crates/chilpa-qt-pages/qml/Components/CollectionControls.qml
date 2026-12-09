@@ -107,12 +107,19 @@ Flow {
         options: (controls.about.order_options || []).map(option => ({value: option.value, text: option.label}))
         onPicked: value => controls.navigate({filters:controls.about.filters || {},order:value})
     }
-    IconButton {
-        objectName: "collectionViewToggle"
-        visible: !!controls.viewMode && controls.viewMode.shape === "both"
-        size: Metrics.button30
-        glyph: controls.viewMode?.mode === "list" ? Icons.layoutGrid : Icons.list
-        tip: controls.viewMode?.mode === "list" ? I18n.tr("Show as grid", I18n.rev) : I18n.tr("Show as list", I18n.rev)
-        onClicked: controls.viewMode.toggle()
+    Item {
+        visible: !!controls.viewMode && !controls.viewMode.needsSample && controls.viewMode.shape === "both"
+        width: views.width; height: Metrics.button30
+        SegmentedControl {
+            id: views
+            objectName: "collectionViewToggle"
+            anchors.verticalCenter: parent.verticalCenter
+            options: [
+                { glyph: Icons.list, tip: I18n.tr("List", I18n.rev) },
+                { glyph: Icons.layoutGrid, tip: I18n.tr("Grid", I18n.rev) }
+            ]
+            current: controls.viewMode?.mode === "list" ? 0 : 1
+            onActivated: index => { if (index !== current) controls.viewMode.toggle() }
+        }
     }
 }
