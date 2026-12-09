@@ -61,7 +61,9 @@ fn inside_root<'p>(prefix: Option<&str>, full: &'p RelativePath) -> Option<&'p s
     match prefix { Some(prefix) => full.as_str().strip_prefix(prefix), None => Some(full.as_str()) }
 }
 
-/// Registered files take their origin from their claims; Chilpa names without a row are another
+/// Registered files take their origin from their claims. A file this computer's history placed is
+/// its own while the storage's registry does not list it yet: before the first review, or after a
+/// sync cut before its end, which writes the registry. Other Chilpa names without a row are another
 /// computer's that has not reviewed yet; files under another Chilpa root are that root's. A row
 /// whose path the card spells otherwise follows the one listed file the engine would give it.
 pub(crate) fn classify(walk: &Walk, registry: Option<&Registry>, recorded: &[RecordedFile], me: &Instance) -> Vec<Item> {
@@ -103,7 +105,7 @@ pub(crate) fn classify(walk: &Walk, registry: Option<&Registry>, recorded: &[Rec
                 item.duplicate = duplicates.contains(key);
                 item.key = row.filter(|_| item.class == Class::This).map(|file| file.key.clone());
             }
-            (false, None, _, Some(file)) => {
+            (false, registry, None, Some(file)) if registry.is_none() || file.size == *size => {
                 item.class = Class::This;
                 item.kind = asset(file.kind);
                 if !file.title.is_empty() { item.title = file.title.clone(); }
@@ -253,6 +255,23 @@ mod tests {
         assert_eq!(class(&items, "Chilpa/Music/The Beatles/Help!/01 - mine.flac"), Some((Class::This, String::new(), Some("private".into()))));
         let items = classify(&walk, Some(&registry), &recorded, &me());
         assert_eq!(class(&items, "Chilpa/Music/The Beatles/Help!/01 - mine.flac"), Some((Class::This, String::new(), Some("private".into()))));
+    }
+
+    /// A sync cut before its end placed files the storage's registry does not list yet: this
+    /// computer's history still names them its own, at the size it copied.
+    #[test]
+    fn files_a_cut_sync_placed_stay_this_computer_s_before_the_registry_lists_them() {
+        let mut registry = Registry::default();
+        registry.instances.insert("a".repeat(32), "desk".into());
+        let (placed, replaced) = ("Music/A/B/01 - a--m123456789abcdef.flac", "Music/A/B/02 - b--m223456789abcdef.flac");
+        let walk = Walk { files: BTreeMap::from([(path(placed), 5), (path(replaced), 9)]), roots: vec![String::new()], prefix: None,
+            complete: true, skipped: 0, folders: Default::default() };
+        let recorded = [placed, replaced].map(|file| chilpa_sync::RecordedFile { path: path(file), kind: AssetKind::Media, size: 5,
+            title: "a".into(), artist: "A".into(), album: "B".into(), key: format!("key {file}") });
+        let items = classify(&walk, Some(&registry), &recorded, &me());
+        let class = |full: &str| items.iter().find(|item| item.full == full).map(|item| (item.class, item.key.clone()));
+        assert_eq!(class(placed), Some((Class::This, Some(format!("key {placed}")))));
+        assert_eq!(class(replaced), Some((Class::Other, None)), "another size at that path is not the copy this computer made");
     }
 
     #[test]
