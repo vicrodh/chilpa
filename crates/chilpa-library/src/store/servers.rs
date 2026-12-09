@@ -13,6 +13,10 @@ use super::{now_unix, Library, PlaylistEntry};
 use rusqlite::{params, OptionalExtension};
 use std::collections::HashMap;
 
+/// What the window shows of a server's track while it plays: title, artist,
+/// record, record artist, cover and duration in milliseconds.
+pub type ServerTrackCard = (String, String, String, String, Option<String>, u64);
+
 /// A server being added.
 #[derive(Clone, Debug, Default)]
 pub struct NewServer {
@@ -528,15 +532,15 @@ impl Library {
     }
 
     /// What the window shows for a server's track while it plays, from the
-    /// library: title, artist, record, record artist and cover.
-    pub fn server_track_card(&self, entry: &str) -> rusqlite::Result<Option<(String, String, String, String, Option<String>)>> {
+    /// library: title, artist, record, record artist, cover and duration.
+    pub fn server_track_card(&self, entry: &str) -> rusqlite::Result<Option<ServerTrackCard>> {
         self.db
             .query_row(
-                concat!("SELECT t.title, t.artist, coalesce(a.title, ''), coalesce(a.album_artist, ''), ", album_art!("a"), "
+                concat!("SELECT t.title, t.artist, coalesce(a.title, ''), coalesce(a.album_artist, ''), ", album_art!("a"), ", t.duration_ms
                  FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
                  WHERE t.external_id = ?1"),
                 params![entry],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get::<_, i64>(5)?.max(0) as u64)),
             )
             .optional()
     }
