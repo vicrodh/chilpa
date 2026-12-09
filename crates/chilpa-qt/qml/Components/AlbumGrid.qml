@@ -20,6 +20,7 @@ Item {
     property alias bottomMargin: view.bottomMargin
     // A bounded window can provide a count without allocating a row model.
     property int windowCount: -1
+    readonly property int windowRows: windowCount >= 0 ? Math.ceil(windowCount / Math.max(1, columns)) : -1
     property Component cardDelegate: null
     property int detailsRev: 0
     readonly property int modelRev: model ? model.rev : 0
@@ -67,13 +68,9 @@ Item {
 
     Tools.AlbumGridInteraction { id: interaction; objectName: "albumGridInteraction"; grid: grid }
 
-    // Measure after delegate layout: a shelf's height also participates in its
-    // rows' viewport and quick-view geometry, so it cannot read them in a binding.
-    property real measuredShelfHeight: 0
-    readonly property var shelfShape: shelf ? [rowHeight, view.contentItem.children] : []
-    onShelfShapeChanged: if (shelf) shelfSizing.restart()
-    Timer { id: shelfSizing; interval: 0; onTriggered: grid.measuredShelfHeight = interaction.shelfHeight(view, grid.rowHeight) }
-    implicitHeight: shelf ? Math.max(rowHeight, measuredShelfHeight) + Metrics.cardRing * 2 : view.contentHeight // derived: room for both selection rings
+    // The view's count model is read through it, so it has the new count first.
+    KeptOffset { id: kept; view: view; rows: grid.windowRows; active: !grid.fitContent }
+    implicitHeight: shelf ? Math.max(rowHeight, interaction.measuredShelfHeight) + Metrics.cardRing * 2 : view.contentHeight // derived: room for both selection rings
 
     Tools.MotionListView {
         id: view
@@ -87,7 +84,7 @@ Item {
         interactive: grid.shelf ? contentWidth > width : !grid.fitContent
         // Scrolled rows stay inside the grid, not over what sits above it.
         clip: grid.shelf || !grid.fitContent
-        model: grid.windowCount >= 0 ? Math.ceil(grid.windowCount / Math.max(1, grid.columns)) : grid.model
+        model: kept.rows >= 0 ? kept.rows : grid.model
         leftMargin: grid.shelf ? Metrics.cardRing : 0
         rightMargin: grid.shelf ? Metrics.cardRing : 0
         spacing: grid.list ? Metrics.gap2 : Metrics.gridGap
