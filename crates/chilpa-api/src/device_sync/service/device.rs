@@ -392,12 +392,12 @@ mod tests {
         chilpa_sync::pair(&mut state, &mut device, "Player", &cancel).unwrap();
         let instance = crate::device_sync::instance::load(directory.path()).unwrap();
         let removals = service.staged_removals();
-        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let plan = chilpa_sync::review(&state, &mut device, &request, &cancel, &mut |_| ()).unwrap();
         let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
             root: Root::Mounted { path: folder.clone() }, picks: vec![], remove_unselected: false, revision: 0 };
         *service.review_result.lock().unwrap() = (true, Some(crate::device_sync::work::Ready { plan, profile: profile.clone(),
-            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), _episode_files: None }));
+            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), left_out: Vec::new(), _episode_files: None }));
         finish(&mut service, Ok(Outcome::Prepared(profile)));
         assert_eq!(service.status.phase, "review");
         assert_eq!(counts(&service), (Some(1), Some(1)), "the removed file left Changes and its check");
@@ -416,12 +416,12 @@ mod tests {
         chilpa_sync::pair(&mut state, &mut device, "Player", &cancel).unwrap();
         let instance = crate::device_sync::instance::load(directory).unwrap();
         let removals = service.staged_removals();
-        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let request = chilpa_sync::Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let plan = chilpa_sync::review(&state, &mut device, &request, &cancel, &mut |_| ()).unwrap();
         let profile = crate::device_sync::Profile { id: "a".repeat(32), target_id: "b".repeat(32), name: "Player".into(),
             root: Root::Mounted { path: folder }, picks: vec![], remove_unselected: false, revision: 0 };
         *service.review_result.lock().unwrap() = (true, Some(crate::device_sync::work::Ready { plan, profile: profile.clone(),
-            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), _episode_files: None }));
+            destination: "mounted".into(), tracks: 0, covers_missing: Vec::new(), left_out: Vec::new(), _episode_files: None }));
         finish(service, Ok(Outcome::Prepared(profile)));
     }
 

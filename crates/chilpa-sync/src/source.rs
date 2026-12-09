@@ -63,6 +63,8 @@ impl Stamp {
         Ok(stamp)
     }
     pub fn read(path: &Path) -> Result<Self> { Self::file(&File::open(path)?) }
+    /// The same file, standing for bytes of another length made from it.
+    pub fn sized(&self, size: u64) -> Self { Self { size, ..self.clone() } }
     pub fn check(&self, path: &Path) -> Result<()> {
         if Self::read(path)? != *self { return Err(conflict("sync source changed after review")); }
         Ok(())

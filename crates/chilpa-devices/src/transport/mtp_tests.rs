@@ -159,7 +159,7 @@ impl Computer {
         chilpa_sync::Input { id: title.into(), source, artist: artist.into(), album: "Help!".into(), title: title.into(), track_number: 1 }
     }
     fn review(&self, device: &mut Mtp, inputs: &[chilpa_sync::Input]) -> chilpa_sync::Result<chilpa_sync::Plan> {
-        let request = chilpa_sync::Request { instance: &self.instance, inputs, playlists: &[], covers: &[], removals: &[], remove_unselected: false };
+        let request = chilpa_sync::Request { instance: &self.instance, inputs, playlists: &[], covers: &[], removals: &[], kept: &[], remove_unselected: false, render: None };
         chilpa_sync::review(&self.state, device, &request, &Cancellation::default(), &mut |_| ())
     }
     fn sync(&mut self, device: &mut Mtp, plan: &chilpa_sync::Plan, cancel: &Cancellation, progress: &mut (dyn FnMut(chilpa_sync::Progress) + Send)) -> chilpa_sync::Result<()> {

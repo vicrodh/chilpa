@@ -1,4 +1,6 @@
-//! Recovery after another computer wrote a path this computer's interrupted sync was going to fill.
+//! Syncs over several runs: recovery after another computer wrote a path this computer's
+//! interrupted sync was going to fill, music whose file is away for one run, and music the
+//! caller makes as it is copied.
 use crate::transport::memory::Memory;
 use crate::{recover, synchronize_with_approvals, Action, Approvals, AssetKind, Cancellation, Cover, Input, Instance, Plan, Request,
     State};
@@ -25,7 +27,7 @@ impl Computer {
         Cover { artist: "Artist".into(), album: "Album".into(), source }
     }
     fn review(&self, card: &mut Memory, inputs: &[Input], covers: &[Cover], remove: bool) -> Plan {
-        let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], remove_unselected: remove };
+        let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], kept: &[], remove_unselected: remove, render: None };
         crate::review(&self.state, card, &request, &Cancellation::default(), &mut |_| ()).unwrap()
     }
     fn sync(&mut self, card: &mut Memory, plan: &Plan) -> crate::Result<()> {
@@ -101,4 +103,67 @@ fn a_cover_step_cut_after_its_file_moved_aside_ends_when_another_computer_refill
         assert_eq!(card.files[COVER], b"mini's picture", "replace: {replace}");
         assert!(card.files.keys().any(|path| path.ends_with(".flac")), "the other computer still wants the music");
     }
+}
+
+/// A track whose file is not at hand keeps its copy on the storage, though unselected music
+/// leaves; without that word it leaves with the rest.
+#[test]
+fn a_track_whose_file_is_away_keeps_its_copy_when_unselected_music_leaves() {
+    let mut card = Memory::new("Chilpa");
+    let mut desk = Computer::new(&mut card, 'a', "desk");
+    let (one, two) = (desk.input("one", b"first audio"), desk.input("two", b"second audio"));
+    let plan = desk.review(&mut card, &[one.clone(), two.clone()], &[], true);
+    desk.sync(&mut card, &plan).unwrap();
+    let removed = |plan: &Plan| plan.actions().iter().filter(|action| matches!(action, Action::Remove { .. })).count();
+    let kept = [two.id.clone()];
+    let request = Request { instance: &desk.instance, inputs: std::slice::from_ref(&one), playlists: &[], covers: &[], removals: &[],
+        kept: &kept, remove_unselected: true, render: None };
+    let plan = crate::review(&desk.state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
+    assert_eq!(removed(&plan), 0, "the copy of a track whose file is away stays");
+    assert_eq!(removed(&desk.review(&mut card, &[one], &[], true)), 1, "an unselected track leaves");
+}
+
+/// Makes "<file bytes> as <title>" from the file a `made:` source names, and counts its opens.
+#[derive(Default)]
+struct Maker { opened: std::sync::atomic::AtomicUsize }
+impl crate::Render for Maker {
+    fn describe(&self, input: &Input) -> Option<std::io::Result<crate::Rendition>> {
+        let file = std::path::PathBuf::from(input.source.to_str()?.strip_prefix("made:")?);
+        Some(std::fs::metadata(&file).map(|meta| crate::Rendition { length: meta.len() + 4 + input.title.len() as u64,
+            recipe: format!("{}|{}", file.display(), input.title), file, extension: "DSF".into() }))
+    }
+    fn open(&self, recipe: &str) -> std::io::Result<Box<dyn std::io::Read + Send>> {
+        self.opened.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let (file, title) = recipe.rsplit_once('|').unwrap();
+        Ok(Box::new(std::io::Cursor::new([std::fs::read(file)?, b" as ".to_vec(), title.as_bytes().to_vec()].concat())))
+    }
+}
+
+/// A track the caller makes goes on with the extension and the bytes it makes, only the copy
+/// reads it, the next review leaves it be, and a change to its file copies it again.
+#[test]
+fn a_made_track_is_copied_as_made_and_again_when_its_file_changes() {
+    let mut card = Memory::new("Chilpa");
+    let mut desk = Computer::new(&mut card, 'a', "desk");
+    let image = desk.sources.path().join("disc.iso");
+    std::fs::write(&image, b"disc").unwrap();
+    let track = Input { id: "desk:made".into(), source: format!("made:{}", image.display()).into(), artist: "Artist".into(),
+        album: "Album".into(), title: "One".into(), track_number: 1 };
+    let maker = std::sync::Arc::new(Maker::default());
+    let review = |desk: &Computer, card: &mut Memory| {
+        let render = Some(maker.clone() as std::sync::Arc<dyn crate::Render>);
+        let request = Request { instance: &desk.instance, inputs: std::slice::from_ref(&track), playlists: &[], covers: &[], removals: &[],
+            kept: &[], remove_unselected: false, render };
+        crate::review(&desk.state, card, &request, &Cancellation::default(), &mut |_| ()).unwrap()
+    };
+    let made = |card: &Memory| card.files.iter().filter(|(path, _)| path.ends_with(".dsf")).map(|(_, bytes)| bytes.clone()).collect::<Vec<_>>();
+    let plan = review(&desk, &mut card);
+    assert_eq!(maker.opened.load(std::sync::atomic::Ordering::Relaxed), 0, "a review only measures");
+    desk.sync(&mut card, &plan).unwrap();
+    assert_eq!(made(&card), [b"disc as One".to_vec()]);
+    assert!(review(&desk, &mut card).actions().is_empty(), "an unchanged file leaves its copy be");
+    std::fs::write(&image, b"disc, again").unwrap();
+    let again = review(&desk, &mut card);
+    desk.sync(&mut card, &again).unwrap();
+    assert!(made(&card).contains(&b"disc, again as One".to_vec()), "{:?}", made(&card));
 }

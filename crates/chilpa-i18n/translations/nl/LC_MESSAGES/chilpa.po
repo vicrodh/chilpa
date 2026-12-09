@@ -187,9 +187,6 @@ msgstr ""
 msgid "A player for your own music"
 msgstr "Een speler voor je eigen muziek"
 
-msgid "A playlist member could not be resolved."
-msgstr "Een nummer uit een afspeellijst kon niet worden gevonden."
-
 msgid "A playlist of 20 covers of Juan Gabriel songs"
 msgstr "Een afspeellijst met 20 covers van nummers van Juan Gabriel"
 
@@ -219,9 +216,6 @@ msgstr ""
 
 msgid "A selected file is missing."
 msgstr ""
-
-msgid "A selected local file is unavailable. I kept the device unchanged."
-msgstr "Een geselecteerd lokaal bestand is niet beschikbaar. Ik heb het apparaat ongewijzigd gelaten."
 
 msgid "A selected playlist or one of its tracks is missing. I kept the device unchanged."
 msgstr "Een geselecteerde afspeellijst of een van de nummers ontbreekt. Ik heb het apparaat ongewijzigd gelaten."
@@ -9787,9 +9781,6 @@ msgstr "Deze sectie is nog niet gebouwd."
 msgid "This selection has no tracks."
 msgstr "Deze selectie bevat geen nummers."
 
-msgid "This selection includes music without an available local file. I kept the device unchanged."
-msgstr "Deze selectie bevat muziek zonder beschikbaar lokaal bestand. Ik heb het apparaat ongewijzigd gelaten."
-
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr "Deze server zet muziek om voor elk apparaat. Kies de gewenste kwaliteit uit wat hij aanbiedt. Een hogere bitrate klinkt beter; deze waarden en hun grenzen zijn die van de server zelf."
 
@@ -12920,6 +12911,11 @@ msgid "{} track is not a file on this computer and was left out; an XSPF or JSON
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
 msgstr[0] "{} nummer is geen bestand op deze computer en is weggelaten; een XSPF- of JSON-bestand bewaart het op naam."
 msgstr[1] "{} nummers zijn geen bestanden op deze computer en zijn weggelaten; een XSPF- of JSON-bestand bewaart ze op naam."
+
+msgid "{} track is not copied this time, its file is not at hand:"
+msgid_plural "{} tracks are not copied this time, their files are not at hand:"
+msgstr[0] "{} nummer wordt deze keer niet gekopieerd, het bestand is niet beschikbaar:"
+msgstr[1] "{} nummers worden deze keer niet gekopieerd, de bestanden zijn niet beschikbaar:"
 
 msgid "{} track of its playlists is not in your library and was left out."
 msgid_plural "{} tracks of its playlists are not in your library and were left out."

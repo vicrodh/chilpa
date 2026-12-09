@@ -1,4 +1,4 @@
-use crate::{invalid, Result, BUFFER_BYTES};
+use crate::{conflict, invalid, Result, BUFFER_BYTES};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
@@ -55,6 +55,25 @@ pub struct Input {
     pub title: String,
     pub track_number: u32,
 }
+/// Bytes the caller makes for a source that is not a file of its own, such as one track of a
+/// disc image. A review asks only for their length; the copy reads them as it goes.
+pub trait Render: Send + Sync {
+    /// How `input` goes to the storage, or None when its source is a file copied as it is.
+    fn describe(&self, input: &Input) -> Option<std::io::Result<Rendition>>;
+    /// The bytes `describe` measured, made again from its recipe.
+    fn open(&self, recipe: &str) -> std::io::Result<Box<dyn Read + Send>>;
+}
+#[derive(Clone, Debug)]
+pub struct Rendition {
+    /// The file the bytes come from: a change to it is a change to them.
+    pub file: PathBuf,
+    pub length: u64,
+    /// The extension the copy gets on the storage.
+    pub extension: String,
+    /// What `open` needs to make the same bytes; it is kept with the operation.
+    pub recipe: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Playlist {
@@ -84,13 +103,19 @@ pub struct ReviewProgress {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub(crate) enum Source { File(PathBuf), CheckedFile { path: PathBuf, stamp: crate::source::Stamp }, Bytes(Vec<u8>) }
+pub(crate) enum Source {
+    File(PathBuf),
+    CheckedFile { path: PathBuf, stamp: crate::source::Stamp },
+    Bytes(Vec<u8>),
+    /// Bytes a `Render` makes from `file`, whose stamp is the one it had at review.
+    Rendered { file: PathBuf, stamp: crate::source::Stamp, recipe: String },
+}
 impl Source {
     pub fn check(&self) -> Result<()> {
-        if let Self::CheckedFile { path, stamp } = self { stamp.check(path)?; }
+        if let Self::CheckedFile { path, stamp } | Self::Rendered { file:path, stamp, .. } = self { stamp.check(path)?; }
         Ok(())
     }
-    pub fn reader(&self) -> Result<SourceReader<'_>> {
+    pub fn reader(&self, render: Option<&dyn Render>) -> Result<SourceReader<'_>> {
         let (input, guard): (Box<dyn Read + Send + '_>, _) = match self {
             Self::File(path) => (Box::new(std::fs::File::open(path)?), None),
             Self::CheckedFile { path, stamp } => {
@@ -99,6 +124,11 @@ impl Source {
                 (Box::new(file.try_clone()?), Some((file, path.as_path(), stamp)))
             },
             Self::Bytes(bytes) => (Box::new(bytes.as_slice()), None),
+            Self::Rendered { file, stamp, recipe } => {
+                let render = render.ok_or_else(|| conflict("this sync source has no renderer"))?;
+                stamp.check(file)?;
+                (render.open(recipe)?, None)
+            },
         };
         Ok(SourceReader { input, guard })
     }

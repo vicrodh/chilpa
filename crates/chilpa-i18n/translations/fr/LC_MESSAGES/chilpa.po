@@ -187,9 +187,6 @@ msgstr ""
 msgid "A player for your own music"
 msgstr "Un lecteur pour votre propre musique"
 
-msgid "A playlist member could not be resolved."
-msgstr "Un morceau d’une playlist n’a pas pu être résolu."
-
 msgid "A playlist of 20 covers of Juan Gabriel songs"
 msgstr "Une playlist de 20 reprises de chansons de Juan Gabriel"
 
@@ -219,9 +216,6 @@ msgstr ""
 
 msgid "A selected file is missing."
 msgstr ""
-
-msgid "A selected local file is unavailable. I kept the device unchanged."
-msgstr "Un fichier local sélectionné est indisponible. J’ai laissé le périphérique inchangé."
 
 msgid "A selected playlist or one of its tracks is missing. I kept the device unchanged."
 msgstr "Une playlist sélectionnée ou l’une de ses pistes est introuvable. J’ai laissé le périphérique inchangé."
@@ -9787,9 +9781,6 @@ msgstr "Cette section n'est pas encore développée."
 msgid "This selection has no tracks."
 msgstr "Cette sélection ne contient aucune piste."
 
-msgid "This selection includes music without an available local file. I kept the device unchanged."
-msgstr "Cette sélection contient de la musique sans fichier local disponible. J’ai laissé le périphérique inchangé."
-
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr "Ce serveur convertit la musique pour chaque appareil. Choisissez la qualité voulue parmi ce qu'il propose. Un débit plus élevé sonne mieux ; ces valeurs et leurs limites sont celles du serveur."
 
@@ -12920,6 +12911,11 @@ msgid "{} track is not a file on this computer and was left out; an XSPF or JSON
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
 msgstr[0] "{} titre n’est pas un fichier de cet ordinateur et a été laissé de côté ; un fichier XSPF ou JSON le garde par son nom."
 msgstr[1] "{} titres ne sont pas des fichiers de cet ordinateur et ont été laissés de côté ; un fichier XSPF ou JSON les garde par leur nom."
+
+msgid "{} track is not copied this time, its file is not at hand:"
+msgid_plural "{} tracks are not copied this time, their files are not at hand:"
+msgstr[0] "{} piste n'est pas copiée cette fois, son fichier n'est pas disponible :"
+msgstr[1] "{} pistes ne sont pas copiées cette fois, leurs fichiers ne sont pas disponibles :"
 
 msgid "{} track of its playlists is not in your library and was left out."
 msgid_plural "{} tracks of its playlists are not in your library and were left out."

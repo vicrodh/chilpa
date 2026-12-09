@@ -52,6 +52,8 @@ pub struct Plan {
     source_bytes_hashed: u64,
     metadata_review: bool,
     pub(crate) source_guards: Vec<Source>,
+    /// What makes the bytes of a rendered source when the copy reads them.
+    pub(crate) render: Option<std::sync::Arc<dyn crate::Render>>,
     removals: Removals,
     adopted: usize,
     released: usize,
@@ -245,7 +247,7 @@ fn prepare_inner(state: &State, transport: &mut dyn Transport, inputs: &[Input],
     if !metadata_review { source_cache.save(state)?; }
     let removals = Removals { managed: operations.iter().filter(|op| op.desired.is_none()).count(), ..Removals::default() };
     Ok(Plan { id:crate::token(), target, revision:state.revision()?, operations, actions, required_bytes, unchanged,
-        source_bytes_hashed:source_cache.bytes_hashed, metadata_review, source_guards,
+        source_bytes_hashed:source_cache.bytes_hashed, metadata_review, source_guards, render:None,
         removals, adopted:0, released:0, kept_staged:0, already_removed:Vec::new(), kept_covers:0, available, instances:BTreeMap::new(), shared:None })
 }
 

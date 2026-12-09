@@ -747,9 +747,9 @@ fn device_preview_preserves_occurrences_and_confirms_only_managed_removals() {
 }
 
 #[test]
-fn device_missing_music_never_becomes_a_prune_or_a_silent_empty_selection() {
+fn device_missing_music_never_becomes_a_prune_and_the_review_names_it() {
     isolated(
-        "device_missing_music_never_becomes_a_prune_or_a_silent_empty_selection",
+        "device_missing_music_never_becomes_a_prune_and_the_review_names_it",
         || {
             let fixture = Fixture::new();
             let mut service = fixture.paired();
@@ -757,10 +757,14 @@ fn device_missing_music_never_becomes_a_prune_or_a_silent_empty_selection() {
             apply(&mut service, &token, false);
             service.set_removals(true).unwrap();
             std::fs::remove_file(&fixture.second).unwrap();
-            service.preview(false).unwrap();
-            failed(&mut service);
-            assert!(service.status().plan.is_empty());
+            // A file away for this run stays off the copy and is named; its copy on the card
+            // stays, though unselected music leaves, and the rest of the selection goes on.
+            let token = preview(&mut service);
+            assert_eq!((service.status().left_out_count, service.status().left_out.clone()), (1, vec!["Second".to_string()]));
+            assert_eq!(service.status().removals, 0);
+            apply(&mut service, &token, true);
             assert_eq!(find_files(&fixture.card.join("Music"), "flac").len(), 2);
+            // A playlist member the Library no longer knows still stops the review.
             fixture.library.connection().execute("UPDATE playlist_tracks SET track_id=NULL,source_id=NULL WHERE playlist_id=?1 AND position=1", [fixture.playlist]).unwrap();
             service.preview(false).unwrap();
             failed(&mut service);

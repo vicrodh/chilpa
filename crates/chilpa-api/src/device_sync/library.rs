@@ -132,6 +132,18 @@ pub(super) fn describe(tracks: &[ExportTrack]) -> (String, String) {
     )
 }
 
+/// One card per album, in the order the albums came: a Library selection of
+/// several albums shows each of them, not one card named for how many.
+pub(super) fn batches(tracks: Vec<ExportTrack>) -> Vec<OptionRow> {
+    let mut groups: Vec<Vec<ExportTrack>> = Vec::new();
+    let mut at: HashMap<(String, String), usize> = HashMap::new();
+    for track in tracks {
+        let index = *at.entry((track.artist.clone(), track.album.clone())).or_insert_with(|| { groups.push(Vec::new()); groups.len() - 1 });
+        groups[index].push(track);
+    }
+    groups.into_iter().map(batch).collect()
+}
+
 pub(super) fn batch(tracks: Vec<ExportTrack>) -> OptionRow {
     let (name, description) = describe(&tracks);
     let art = cover_url(&tracks);
@@ -223,5 +235,16 @@ mod tests {
         assert_eq!(row.art, "file:///covers/blue.jpg");
         assert_eq!(batch(vec![track(4, "Bare", None)]).art, "", "no cover leaves the card to its glyph");
         assert_eq!(cover_url(&[]), "");
+    }
+
+    #[test]
+    fn a_selection_of_several_albums_gives_one_card_each_in_their_order() {
+        let rows = batches(vec![track(1, "Blue", None), track(2, "Red", None), track(3, "Blue", None)]);
+        let cards: Vec<_> = rows.iter().map(|row| match &row.pick {
+            Pick::Tracks { name, keys, .. } => (name.as_str(), keys.clone()),
+            other => panic!("not a track pick: {other:?}"),
+        }).collect();
+        assert_eq!(cards, [("Blue", vec!["key-1".to_string(), "key-3".to_string()]), ("Red", vec!["key-2".to_string()])]);
+        assert_ne!(rows[0].id, rows[1].id);
     }
 }

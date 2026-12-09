@@ -20,7 +20,12 @@ pub struct Request<'a> {
     pub playlists: &'a [Playlist],
     pub covers: &'a [Cover],
     pub removals: &'a [Removal],
+    /// Keys of selected tracks whose file is not at hand this time: what this
+    /// computer placed for them stays, even when unselected music leaves.
+    pub kept: &'a [String],
     pub remove_unselected: bool,
+    /// Makes the bytes of inputs that are not files of their own; None copies files only.
+    pub render: Option<std::sync::Arc<dyn crate::Render>>,
 }
 /// What a finished sync records after its last operation.
 pub(crate) struct Shared {
@@ -74,8 +79,12 @@ fn planned(record: &Managed, origin: String, added: u64) -> Record {
 
 /// `Music/{artist}/{album}/{NN} - {title}--{content}.{ext}`: no library id, so the name does not
 /// depend on the computer. Without the content yet, the metadata version stands in (`--m…`).
-fn new_path(input: &Input, stamp: &crate::source::Stamp, digest: Option<&Fingerprint>) -> Result<RelativePath> {
-    let extension = super::extension(input)?;
+fn new_path(input: &Input, extension: Option<&str>, stamp: &crate::source::Stamp, digest: Option<&Fingerprint>) -> Result<RelativePath> {
+    let extension = match extension {
+        Some(extension) if !extension.is_empty() && extension.len() <= 16 && extension.bytes().all(|b| b.is_ascii_alphanumeric()) => extension.to_ascii_lowercase(),
+        Some(_) => return Err(invalid("rendered media needs a portable file extension")),
+        None => super::extension(input)?,
+    };
     let suffix = match digest { Some(digest) => digest.sha256[..16].to_owned(), None => format!("m{}", &stamp.version()[..15]) };
     RelativePath::new(format!("Music/{}/{}/{:02} - {}--{suffix}.{extension}", component(&input.artist), component(&input.album),
         input.track_number, component(&input.title)))
@@ -87,7 +96,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     cancel: &Cancellation, progress: &mut (dyn FnMut(ReviewProgress) + Send)) -> Result<Plan> {
     let me = request.instance.id.as_str();
     let target = state.target()?.ok_or_else(|| invalid("pair a storage before planning"))?;
-    if request.inputs.len() + request.playlists.len() + request.covers.len() + request.removals.len() > MAX_ASSETS {
+    if request.inputs.len() + request.playlists.len() + request.covers.len() + request.removals.len() + request.kept.len() > MAX_ASSETS {
         return Err(invalid("too many selected sync assets"));
     }
     let Registered { registry: base, walk, .. } = registered;
@@ -98,6 +107,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let known = state.files()?;
     let mut by_key: BTreeMap<&str, Vec<(&RelativePath, &Managed)>> = BTreeMap::new();
     for (path, record) in &known { if record.kind == AssetKind::Media { by_key.entry(record.key.as_str()).or_default().push((path, record)); } }
+    let kept: BTreeSet<&RelativePath> = request.kept.iter().filter_map(|key| by_key.get(key.as_str())).flatten().map(|(path, _)| *path).collect();
     let keepers = registry::keepers(&base);
     let holders = registry::holders(&base, &keepers);
     let sizes: BTreeSet<u64> = base.files.values().filter(|r| r.kind == AssetKind::Media).map(|r| r.size).collect();
@@ -118,22 +128,27 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
         if input.id.is_empty() || input.id.len() > 4096 || tracks.contains_key(input.id.as_str()) {
             return Err(invalid("sync track identities must be unique and nonempty"));
         }
-        metadata = metadata.saturating_add(input.id.len() + input.source.as_os_str().len() + input.artist.len() + input.album.len() + input.title.len() + 512);
+        let rendition = request.render.as_ref().and_then(|render| render.describe(input)).transpose()?;
+        metadata = metadata.saturating_add(input.id.len() + input.source.as_os_str().len() + input.artist.len() + input.album.len() + input.title.len()
+            + rendition.as_ref().map_or(0, |r| r.recipe.len() + r.file.as_os_str().len()) + 512);
         if metadata > MAX_METADATA_BYTES { return Err(invalid("sync selection exceeds its metadata budget")); }
-        let source = input.source.canonicalize()?;
+        let source = rendition.as_ref().map_or(input.source.as_path(), |r| r.file.as_path()).canonicalize()?;
         if !source.is_file() { return Err(invalid("selected sync source is not a regular file")); }
-        let stamp = crate::source::Stamp::read(&source)?;
+        let file_stamp = crate::source::Stamp::read(&source)?;
+        // A rendition is known by the file it comes from and its own length.
+        let stamp = rendition.as_ref().map_or_else(|| file_stamp.clone(), |r| file_stamp.sized(r.length));
         selected = selected.checked_add(stamp.size).ok_or_else(|| invalid("sync size overflow"))?;
         let previous = by_key.get(input.id.as_str()).and_then(|rows| rows.iter().copied().find(|(_, record)|
             record.source_stamp.as_ref() == Some(&stamp) && record.title == input.title && record.artist == input.artist && record.album == input.album));
         let mut digest = previous.and_then(|(_, record)| record.fingerprint.clone());
         // A size already on the storage is the one case where reading the source pays: the
         // content may be there, placed by another computer, and need no copy.
-        if digest.is_none() && (sizes.contains(&stamp.size) || named_sizes.contains(&stamp.size)) {
+        // Hashing a rendition would mean making all of it; it is compared by its stamp alone.
+        if digest.is_none() && rendition.is_none() && (sizes.contains(&stamp.size) || named_sizes.contains(&stamp.size)) {
             progress(ReviewProgress { stage:"matching", completed:index, total, current_path:shown, selected_bytes:selected });
             digest = Some(cache.fingerprint(&source, cancel, true)?);
         }
-        stamp.check(&source)?;
+        file_stamp.check(&source)?;
         // History keeps the spelling this computer planned; the storage may list the file in its own.
         let kept = previous.map(|(path, record)| (spelling.spell(path), record))
             .filter(|(path, record)| present.get(path) == Some(&record.size()) && !registry::non_keeper(&base, &keepers, path));
@@ -145,7 +160,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
                 claimed_by_name.insert(path.clone(), found.clone());
                 path
             }
-            _ => new_path(input, &stamp, digest.as_ref())?,
+            _ => new_path(input, rendition.as_ref().map(|r| r.extension.as_str()), &stamp, digest.as_ref())?,
         };
         let path = spelling.plan(&path);
         let record = Managed { fingerprint:digest, source_stamp:Some(stamp.clone()), kind:AssetKind::Media, key:input.id.clone(),
@@ -154,7 +169,13 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
             // One file serves two library tracks with identical bytes.
             Some((other, _)) if other.fingerprint.is_some() && other.fingerprint == record.fingerprint => (),
             Some(_) => return Err(conflict("two selected tracks produce the same device path")),
-            None => { desired.insert(path.clone(), (record, Source::CheckedFile { path:source, stamp })); }
+            None => {
+                let source = match rendition {
+                    Some(rendition) => Source::Rendered { file:source, stamp:file_stamp, recipe:rendition.recipe },
+                    None => Source::CheckedFile { path:source, stamp:file_stamp },
+                };
+                desired.insert(path.clone(), (record, source));
+            }
         }
         tracks.insert(input.id.as_str(), path);
     }
@@ -255,7 +276,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     for (path, stored) in &base.files {
         if !stored.claims.contains(me) || desired.contains_key(path) { continue; }
         let duplicate = registry::non_keeper(&base, &keepers, path);
-        if stored.kind == AssetKind::Media && !request.remove_unselected && !duplicate {
+        if stored.kind == AssetKind::Media && (!request.remove_unselected || kept.contains(path)) && !duplicate {
             if let Some(folder) = path.parent() { stays.insert(fold_case(folder.as_str())); }
             continue;
         }
@@ -355,7 +376,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     if cache.bytes_hashed > 0 { cache.save_merged(state)?; }
     let changed = !draft.operations.is_empty() || !adopt.is_empty() || !forget.is_empty() || next.files != base.files || next.instances != base.instances;
     Ok(Plan { id:crate::token(), target, revision:state.revision()?, operations:draft.operations, actions:draft.actions, required_bytes:required,
-        unchanged, source_bytes_hashed:cache.bytes_hashed, metadata_review:true, source_guards:guards, removals:draft.removals,
+        unchanged, source_bytes_hashed:cache.bytes_hashed, metadata_review:true, source_guards:guards, render:request.render.clone(), removals:draft.removals,
         adopted, released, kept_staged, already_removed, kept_covers, available, instances:base.instances.clone(),
         shared:Some(Shared { instance:request.instance.clone(), base_revision:base.revision, next, adopt, forget, copied, changed }) })
 }
@@ -394,7 +415,7 @@ mod tests {
             Removal { path: RelativePath::new("top.mp3").unwrap(), storage: true, size: 3, from_chilpa: true },
         ];
         let instance = Instance::new(&"a".repeat(32), "desk").unwrap();
-        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let plan = review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
         assert_eq!(plan.removals(), Removals { managed: 0, other: 1, foreign: 1 });
         let only_foreign = crate::Approvals { foreign: true, ..crate::Approvals::default() };
@@ -425,7 +446,7 @@ mod tests {
         let instance = Instance::new(&"a".repeat(32), "desk").unwrap();
         let mut outcome = |path: &str, storage: bool, size: u64| {
             let removals = [Removal { path: RelativePath::new(path).unwrap(), storage, size, from_chilpa: false }];
-            let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+            let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
             match review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()) { Ok(plan) => format!("{:?}", plan.removals()), Err(error) => error.to_string() }
         };
         let metadata = "sync metadata cannot be removed";
@@ -444,7 +465,7 @@ mod tests {
         crate::pair(&mut by_hand, &mut alone, "Folder", &Cancellation::default()).unwrap();
         alone.put("Podcasts/ep.mp3", b"episode");
         let removals = [Removal { path: RelativePath::new("Podcasts/ep.mp3").unwrap(), storage: true, size: 7, from_chilpa: false }];
-        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let refused = review(&by_hand, &mut alone, &request, &Cancellation::default(), &mut |_| ());
         assert!(matches!(refused, Err(crate::Error::Conflict(text)) if text.contains("cannot be reached outside")));
     }
@@ -462,7 +483,7 @@ mod tests {
         let removal = |path: &str, storage: bool, size: u64| Removal { path: RelativePath::new(path).unwrap(), storage, size, from_chilpa: false };
         let removals = [removal("Podcasts/old.mp3", true, 7), removal("Old/a.mp3", false, 6), removal("Podcasts/next.mp3", true, 4)];
         let instance = Instance::new(&"a".repeat(32), "desk").unwrap();
-        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false, render: None };
         let plan = review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
         let (stop, all) = (Cancellation::default(), crate::Approvals { managed: true, other: true, foreign: true });
         let cut = crate::synchronize_with_approvals(&mut state, &mut card, &plan, plan.id(), all, false, &stop,
@@ -478,7 +499,7 @@ mod tests {
         // A file that is still there with another size changed after it was listed, in either scope.
         for (path, storage) in [("Old/b.mp3", false), ("Podcasts/next.mp3", true)] {
             let changed = [removal(path, storage, 9)];
-            let request = Request { removals: &changed, ..request };
+            let request = Request { removals: &changed, render: None, ..request };
             let refused = review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ());
             assert!(matches!(refused, Err(crate::Error::Conflict(text)) if text == format!("{path} changed after it was listed")), "{path}");
         }
