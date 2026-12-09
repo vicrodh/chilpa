@@ -3,7 +3,7 @@ use chilpa_api::{CastDevice, CastKind, Chilpa};
 use std::{io::Write, sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}}, time::{Duration, Instant}};
 
 #[derive(Default)]
-struct State { uri: String, playing: bool, paused: bool, finish: bool, loads: usize, bytes: Vec<u8>, mime: String, seeks: usize, volume: u8, muted: bool, position: u32, duration: u32, reject_transport: bool, reject_seek: bool, stop_delay: bool }
+struct State { uri: String, playing: bool, paused: bool, finish: bool, loads: usize, bytes: Vec<u8>, mime: String, seeks: usize, volume: u8, muted: bool, position: u32, duration: u32, reject_transport: bool, reject_seek: bool, stop_delay: bool, playing_polls: usize }
 struct Renderer { device: CastDevice, state: Arc<Mutex<State>>, done: Arc<AtomicBool>, thread: Option<std::thread::JoinHandle<()>> }
 impl Renderer {
     fn new() -> Self {
@@ -37,7 +37,11 @@ impl Renderer {
                         "GetMute" => format!("<CurrentMute>{}</CurrentMute>", u8::from(state.muted)),
                         "GetPositionInfo" => format!("<RelTime>00:00:{:02}</RelTime><TrackDuration>00:00:{:02}</TrackDuration>", state.position, state.duration),
                         "GetTransportInfo" if state.reject_transport => "<errorCode>501</errorCode>".into(),
-                        "GetTransportInfo" => format!("<CurrentTransportState>{}</CurrentTransportState>", if state.finish || !state.playing { "STOPPED" } else if state.paused { "PAUSED_PLAYBACK" } else { "PLAYING" }),
+                        "GetTransportInfo" => {
+                            let word = if state.finish || !state.playing { "STOPPED" } else if state.paused { "PAUSED_PLAYBACK" } else { "PLAYING" };
+                            if word == "PLAYING" { state.playing_polls += 1; }
+                            format!("<CurrentTransportState>{word}</CurrentTransportState>")
+                        }
                         _ => panic!("unexpected action: {action}"),
                     };
                     envelope(&action, &answer)
@@ -108,7 +112,12 @@ fn facade_casts_queue_controls_and_remote_originals_without_local_playback() {
     wait(&mut api, |n| n.title == "second" && renderer.state.lock().unwrap().loads > loads);
     let loads = renderer.state.lock().unwrap().loads;
     assert!(api.listen_play(original, ""));
-    wait(&mut api, |n| n.title == "first" && n.total_seconds == 10.0 && n.seconds == 4.0 && renderer.state.lock().unwrap().loads > loads);
+    wait(&mut api, |n| n.title == "first" && n.total_seconds == 1.0 && n.seconds == 4.0 && renderer.state.lock().unwrap().loads > loads);
+    // Once the renderer has answered PLAYING for it, the file's own second
+    // still stands, though the renderer reports 10.
+    let polls = renderer.state.lock().unwrap().playing_polls;
+    wait(&mut api, |_| renderer.state.lock().unwrap().playing_polls > polls + 1);
+    assert_eq!(api.poll().total_seconds, 1.0);
     assert_eq!(api.queue_paths().len(), 2);
     renderer.state.lock().unwrap().finish = true;
     wait(&mut api, |n| n.index == 1 && n.title == "second");

@@ -27,6 +27,10 @@ pub(crate) struct Casting {
     /// the output by its name once the stacks have answered, not by its id.
     local_output_rev: u64,
     status: Status, error: String, pub(crate) order: Vec<usize>, loaded: bool, loading: bool,
+    /// The loaded track's duration as Chilpa knows it. A renderer can keep
+    /// reporting the previous track's for a while after a load, so its own
+    /// counts only when this is unknown.
+    own_duration: f64,
 }
 impl Casting {
     pub(crate) fn inspected_selection(&self) -> Option<&Device> { self.selected.as_ref() }
@@ -173,6 +177,7 @@ impl Chilpa {
                     self.name_from_source(&path);
                     self.name_from_heard();
                     self.catalog_context();
+                    self.casting.own_duration = self.now.total_seconds;
                     self.load_lyrics(&path, None);
                 }
                 Event::Status(status) => {
@@ -180,7 +185,7 @@ impl Chilpa {
                         self.now.playing = !matches!(status.state, State::Stopped | State::Finished);
                         self.now.paused = status.state == State::Paused;
                         if let Some(position) = status.position.filter(|p| p.is_finite()) { self.now.seconds = position.max(0.0); self.now.lyrics_line = self.line_at(self.now.seconds); }
-                        if let Some(duration) = status.duration.filter(|d| d.is_finite() && *d > 0.0) { self.now.total_seconds = duration; }
+                        if self.casting.own_duration <= 0.0 { if let Some(duration) = status.duration.filter(|d| d.is_finite() && *d > 0.0) { self.now.total_seconds = duration; } }
                     }
                     self.casting.status = status;
                     // The session's own answer is this renderer's evidence: nothing else probes it.
