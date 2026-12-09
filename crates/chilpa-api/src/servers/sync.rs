@@ -706,13 +706,18 @@ fn catalogue(
         let mut ask = Vec::new();
         for (entry, mut track) in taken {
             seen.insert(entry.clone());
-            let unchanged = track.revision.is_some() && known.get(&entry).is_some_and(|r| r == &track.revision);
+            // A track the server named no record for is kept as the reading
+            // of its file left it (`untagged`): unchanged only once read.
+            let read_file = media && untagged::applies(&track);
+            let revision = if read_file { untagged::revision_read(track.revision.as_deref()) } else { track.revision.clone() };
+            let unchanged = revision.is_some() && known.get(&entry).is_some_and(|r| r == &revision);
             if unchanged {
                 keep.push(entry);
             } else if track.complete {
-                if media && track.album.is_empty() {
+                if read_file {
                     let url = chilpa_servers::dlna::stream(&server, track.codec.as_deref(), track.revision.as_deref()).url;
-                    let cover = untagged::complete(&mut track, &url, &untagged::fetch, &mut tagging);
+                    let fetch = |url: &str, first, last| untagged::through(net, url, first, last);
+                    let cover = untagged::complete(&mut track, &url, &fetch, &mut tagging);
                     if let Some(path) = cover.and_then(|cover| untagged::keep_cover(&covers_dir(&stored.instance), &cover)) {
                         covers.borrow_mut().push((entry, path));
                     }
