@@ -253,8 +253,8 @@ impl RemoteOpener for Openers {
                 ..Default::default()
             }, artwork: Some(art).filter(|a| !a.is_empty()).map(std::path::PathBuf::from) };
         }
-        if let Some((title, artist, album, album_artist, artwork)) = self.with_library(|lib| lib.server_track_card(&entry.to_entry()).ok().flatten()) {
-            return Described { duration: Duration::ZERO, tags: chilpa_tags::Tags {
+        if let Some((title, artist, album, album_artist, artwork, duration_ms)) = self.with_library(|lib| lib.server_track_card(&entry.to_entry()).ok().flatten()) {
+            return Described { duration: Duration::from_millis(duration_ms), tags: chilpa_tags::Tags {
                 title: Some(title), artists: if artist.is_empty() { Vec::new() } else { vec![artist] },
                 album: Some(album).filter(|a| !a.is_empty()), album_artist: Some(album_artist).filter(|a| !a.is_empty()),
                 ..Default::default()

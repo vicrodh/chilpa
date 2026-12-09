@@ -480,7 +480,7 @@ fn a_queue_entry_leads_back_to_its_track_and_says_whether_it_can_play() {
     assert_eq!(source, server);
     assert_eq!(lib.server_track(server, &entry).unwrap(), Some((Some("flac".into()), Some(format!("r1-{entry}")))));
     let card = lib.server_track_card(&entry).unwrap().unwrap();
-    assert_eq!((card.0.as_str(), card.2.as_str()), ("Song remote:example-server/aaaa/1", "One"));
+    assert_eq!((card.0.as_str(), card.2.as_str(), card.5), ("Song remote:example-server/aaaa/1", "One", 180_000));
 
     let entries = vec![entry.clone(), "/not/in/the/library.flac".to_string()];
     assert!(lib.unplayable_entries(&entries).unwrap().is_empty());

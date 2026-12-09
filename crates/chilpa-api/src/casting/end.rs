@@ -15,6 +15,8 @@ const END_STALL_POLLS_MAX: u32 = 5;
 
 pub(super) struct End {
     started: Instant, seen_playing: bool, maximum: f64, previous: f64, stopped: u8, frozen: u8, duration: f64,
+    /// The last duration the renderer reported.
+    reported: f64,
     renderer: Renderer,
 }
 /// The reference player's DLNA end rule, judged on the transport state word.
@@ -52,27 +54,30 @@ impl Renderer {
     }
 }
 impl End {
-    pub fn new(duration: f64) -> Self { Self { started: Instant::now(), seen_playing: false, maximum: 0.0, previous: 0.0, stopped: 0, frozen: 0, duration, renderer: Renderer::default() } }
+    pub fn new(duration: f64) -> Self { Self { started: Instant::now(), seen_playing: false, maximum: 0.0, previous: 0.0, stopped: 0, frozen: 0, duration, reported: 0.0, renderer: Renderer::default() } }
     /// A seek restarts the Cast rule. The DLNA rule keeps its maximum across
     /// a seek, as the reference player does.
     pub fn seek(&mut self) {
-        let (seen_playing, renderer) = (self.seen_playing, std::mem::take(&mut self.renderer));
+        let (seen_playing, renderer, reported) = (self.seen_playing, std::mem::take(&mut self.renderer), self.reported);
         *self = Self::new(self.duration);
         self.seen_playing = seen_playing;
         self.renderer = renderer;
+        self.reported = reported;
     }
     pub fn tick(&mut self, status: &Status) -> bool {
+        if let Some(reported) = status.duration.filter(|d| d.is_finite() && *d > 0.0) { self.reported = reported; }
+        // The track's own duration when Chilpa knows it, else the renderer's:
+        // a renderer can keep reporting the previous track's for a while
+        // after a load, and a short one would put this track at its end.
+        let duration = if self.duration > 0.0 { self.duration } else { self.reported };
         if let Some(state) = status.transport.as_deref() {
-            // The renderer's duration when it reports one, else the catalog's.
-            let duration = status.duration.filter(|d| *d > 0.0).unwrap_or(self.duration);
             return self.renderer.tick(state, status.position.unwrap_or(0.0), duration);
         }
         if status.state == State::Finished { return true; }
-        if let Some(duration) = status.duration.filter(|d| *d > 0.0) { self.duration = duration; }
         if status.state == State::Playing { self.seen_playing = true; }
         let position = status.position.unwrap_or(0.0);
         self.maximum = self.maximum.max(position);
-        let near = self.duration > 0.0 && self.maximum >= (self.duration - 5.0).max(1.0);
+        let near = duration > 0.0 && self.maximum >= (duration - 5.0).max(1.0);
         if status.state == State::Paused || status.state == State::Buffering { self.frozen = 0; self.stopped = 0; return false; }
         self.stopped = if status.state == State::Stopped { self.stopped.saturating_add(1) } else { 0 };
         self.frozen = if near && (position - self.previous).abs() < 0.5 { self.frozen.saturating_add(1) } else { 0 };
@@ -122,6 +127,18 @@ mod tests {
         for _ in 0..10 { assert!(!end.tick(&dlna("PAUSED_PLAYBACK", 97.0))); }
         for _ in 0..4 { assert!(!end.tick(&dlna("UNKNOWN", 97.0))); }
         assert!(end.tick(&dlna("UNKNOWN", 97.0)));
+    }
+    #[test]
+    fn a_renderer_still_reporting_the_previous_track_s_duration_does_not_end_this_one() {
+        // Measured on a renderer that kept the 3 s of the track before for
+        // the first polls of a 190 s one.
+        let stale = |state: &str, position: f64| Status { position: Some(position), duration: Some(3.0), transport: Some(state.into()), ..Default::default() };
+        let mut end = End::new(190.0);
+        assert!(!end.tick(&stale("PLAYING", 2.0)));
+        assert!(!end.tick(&stale("STOPPED", 2.0)), "a stop 2 s into 190 s is premature");
+        let mut unknown = End::new(0.0);
+        assert!(!unknown.tick(&stale("PLAYING", 2.0)));
+        assert!(unknown.tick(&stale("STOPPED", 2.0)), "without its own duration the renderer's is the one there is");
     }
     #[test]
     fn without_a_position_signal_a_dlna_stop_is_taken_at_once() {

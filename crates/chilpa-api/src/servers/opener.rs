@@ -167,7 +167,7 @@ impl RemoteOpener for Opener {
 
     fn describe(&self, entry: &RemoteEntry) -> Described {
         let card = self.with_library(|lib| lib.server_track_card(&entry.to_entry()).ok().flatten());
-        let Some((title, artist, album, album_artist, artwork)) = card else { return Described::default() };
+        let Some((title, artist, album, album_artist, artwork, duration_ms)) = card else { return Described::default() };
         let tags = chilpa_tags::Tags {
             title: Some(title),
             artists: if artist.is_empty() { Vec::new() } else { vec![artist] },
@@ -175,7 +175,7 @@ impl RemoteOpener for Opener {
             album_artist: Some(album_artist).filter(|a| !a.is_empty()),
             ..Default::default()
         };
-        Described { tags, artwork: artwork.map(std::path::PathBuf::from), ..Default::default() }
+        Described { tags, artwork: artwork.map(std::path::PathBuf::from), duration: std::time::Duration::from_millis(duration_ms) }
     }
 
     fn failed(&self, entry: &RemoteEntry, _why: &str) {
