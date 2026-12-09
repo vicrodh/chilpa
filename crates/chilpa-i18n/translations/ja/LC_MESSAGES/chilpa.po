@@ -12934,3 +12934,9 @@ msgstr "「{}」には保存されていない変更があります。このア�
 
 msgid "“{}” saved"
 msgstr "「{}」を保存しました"
+
+msgid "Show as grid"
+msgstr "グリッドで表示"
+
+msgid "Show as list"
+msgstr "リストで表示"

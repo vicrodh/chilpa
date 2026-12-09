@@ -12942,3 +12942,9 @@ msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更�
 
 msgid "“{}” saved"
 msgstr "已儲存「{}」"
+
+msgid "Show as grid"
+msgstr "以格狀檢視"
+
+msgid "Show as list"
+msgstr "以清單檢視"

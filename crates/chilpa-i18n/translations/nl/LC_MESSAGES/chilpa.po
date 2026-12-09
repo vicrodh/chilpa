@@ -13022,3 +13022,9 @@ msgstr "‘{}' heeft niet-opgeslagen wijzigingen. Als je dit album opent, gaan z
 
 msgid "“{}” saved"
 msgstr "“{}” opgeslagen"
+
+msgid "Show as grid"
+msgstr "Weergeven als raster"
+
+msgid "Show as list"
+msgstr "Weergeven als lijst"
