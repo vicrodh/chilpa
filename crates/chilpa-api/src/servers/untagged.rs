@@ -19,7 +19,7 @@ const TAIL: u64 = 16 << 20;
 /// How long one part is waited for.
 const PART_TIME: Duration = Duration::from_secs(10);
 /// What one sync reads tags for. Past either, a track waits for the next
-/// sync (`unread`).
+/// sync (its revision marked `-unread`).
 const PER_SYNC: usize = 2_000;
 const SYNC_TIME: Duration = Duration::from_secs(10 * 60);
 
@@ -32,14 +32,32 @@ pub(crate) struct Part {
 /// Asks a server for the bytes `first` to `last` of a file, both included.
 pub(crate) type Fetch<'a> = dyn Fn(&str, u64, u64) -> Result<Part, String> + 'a;
 
-/// The bytes asked for, and no more: a server that ignores the range is
-/// cut off one byte past them.
-pub(crate) fn fetch(url: &str, first: u64, last: u64) -> Result<Part, String> {
-    let headers = [("Range".to_string(), format!("bytes={first}-{last}"))];
-    let wanted = usize::try_from(last - first + 1).map_err(|e| e.to_string())?;
-    let call = chilpa_core::Call { method: "GET", url, headers: &headers, body: None, timeout: PART_TIME, max_bytes: wanted };
-    let reply = chilpa_core::call_server(&call).map_err(|e| e.to_string())?;
+/// The bytes `first` to `last` of a file, through the network the sync
+/// reads the server with, and within its limit for one answer.
+pub(crate) fn through(net: &dyn chilpa_servers::Net, url: &str, first: u64, last: u64) -> Result<Part, String> {
+    let mut request = chilpa_servers::Request::get(url.to_string(), vec![("Range".into(), format!("bytes={first}-{last}"))]);
+    request.timeout = PART_TIME;
+    let reply = net.send(&request)?;
     Ok(Part { status: reply.status, bytes: reply.body })
+}
+
+/// The mark a revision carries once this reading went over the track: one
+/// the server lists again unchanged is not read again. A track kept before
+/// this reading existed has no mark and goes through it once; a reading
+/// that learns more takes a new mark, and every track goes through it again.
+const READ: &str = "-tag1";
+
+/// Whether this reading goes over a track the server lists: one without a
+/// record that is a DSD file, whose tag the server may not read, or that
+/// sits in a folder.
+pub(crate) fn applies(t: &chilpa_servers::Track) -> bool {
+    t.album.is_empty() && (is_dsd(t.codec.as_deref()) || !t.folder.is_empty())
+}
+
+/// The revision a track keeps once this reading went over it, to compare
+/// with the one it keeps.
+pub(crate) fn revision_read(revision: Option<&str>) -> Option<String> {
+    marked(revision.map(str::to_string), READ)
 }
 
 /// What the file on the server said.
@@ -182,10 +200,11 @@ pub(crate) fn complete(
     fetch: &Fetch,
     budget: &mut Budget,
 ) -> Option<(Vec<u8>, &'static str)> {
-    if !t.album.is_empty() {
+    if !applies(t) {
         return None;
     }
     let mut cover = None;
+    let mut missed = false;
     if is_dsd(t.codec.as_deref()) {
         let read = if budget.take() { tag_of(fetch, url) } else { Read::Missed };
         match read {
@@ -194,12 +213,14 @@ pub(crate) fn complete(
                 cover = tag.cover;
             }
             Read::Nothing => {}
-            Read::Missed => t.revision = unread(t.revision.take()),
+            Read::Missed => missed = true,
         }
     }
     if t.album.is_empty() && !t.folder.is_empty() {
         from_folders(t);
     }
+    // One not read now matches no revision, so the next sync asks again.
+    t.revision = marked(t.revision.take(), if missed { "-unread" } else { READ });
     cover
 }
 
@@ -217,12 +238,12 @@ pub(crate) fn keep_cover(dir: &std::path::Path, cover: &(Vec<u8>, &'static str))
     Some(path.display().to_string())
 }
 
-/// A revision that does not match the one the track has on the server, so
-/// the next sync takes the track again: its stamp marked, its `res` kept
-/// where the stream reads it (`chilpa_servers::dlna::stream`).
-fn unread(revision: Option<String>) -> Option<String> {
+/// The revision with its stamp marked, so it no longer matches the one the
+/// server lists: its `res` stays where the stream reads it
+/// (`chilpa_servers::dlna::stream`).
+fn marked(revision: Option<String>, mark: &str) -> Option<String> {
     revision.map(|r| match r.split_once(' ') {
-        Some((stamp, kept)) => format!("{stamp}-unread {kept}"),
+        Some((stamp, kept)) => format!("{stamp}{mark} {kept}"),
         None => r,
     })
 }
@@ -294,4 +315,4 @@ fn from_folders(t: &mut chilpa_servers::Track) {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

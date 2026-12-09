@@ -115,47 +115,52 @@ fn a_renderer_fetches_a_media_server_s_track_from_the_server() {
 
 /// A whole sync of the facade against the lab: a DSD file the server read
 /// no tags of comes in by its own tag, read from the file on the server,
-/// its cover included.
+/// its cover included, with the whole server chosen and with only the view
+/// of all its music (`1$4`), where every track is a reference.
 #[test]
 #[ignore = "needs a media server on the LAN named by CHILPA_DLNA_LAB"]
 fn a_dsd_file_the_server_read_no_tags_of_comes_in_by_its_own_tag() {
     let Ok(location) = std::env::var("CHILPA_DLNA_LAB") else { return };
     let found = chilpa_servers::dlna::describe(&Network, &location).expect("its description");
-    let lib = chilpa_library::Library::in_memory().unwrap();
-    let instance = super::keys::mint();
-    let keys = super::keys::Keys::derived(std::env::temp_dir().join(format!("chilpa-lab-{instance}")));
-    let source = lib
-        .add_server(&chilpa_library::NewServer {
-            provider: "dlna".into(),
-            instance: instance.clone(),
-            label: "Lab".into(),
-            address: location.clone(),
-            libraries: "[]".into(),
-            details: serde_json::to_string(&found.details()).unwrap(),
-            ..Default::default()
-        })
-        .unwrap();
-    let started = Instant::now();
-    let event = super::sync::run(&lib, &Network, &keys, &std::sync::Mutex::new(()), source, &|_| {}, &|| false);
-    println!("{event:?} in {:.1}s", started.elapsed().as_secs_f32());
-    let mut stmt = lib
-        .connection()
-        .prepare(
-            "SELECT t.track_number, t.title, t.artist, coalesce(a.title, ''), coalesce(a.album_artist, ''), coalesce(a.artwork_path, '')
-             FROM tracks t LEFT JOIN albums a ON a.id = t.album_id WHERE t.codec = 'dff' ORDER BY a.title, t.track_number",
-        )
-        .unwrap();
-    let rows: Vec<(Option<i64>, String, String, String, String, String)> = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))
-        .unwrap()
-        .map(Result::unwrap)
-        .collect();
-    for row in &rows {
-        println!("{row:?}");
+    for libraries in ["[]", r#"["1$4"]"#] {
+        let lib = chilpa_library::Library::in_memory().unwrap();
+        let instance = super::keys::mint();
+        let keys = super::keys::Keys::derived(std::env::temp_dir().join(format!("chilpa-lab-{instance}")));
+        let source = lib
+            .add_server(&chilpa_library::NewServer {
+                provider: "dlna".into(),
+                instance: instance.clone(),
+                label: "Lab".into(),
+                address: location.clone(),
+                libraries: libraries.into(),
+                details: serde_json::to_string(&found.details()).unwrap(),
+                ..Default::default()
+            })
+            .unwrap();
+        let started = Instant::now();
+        let event = super::sync::run(&lib, &Network, &keys, &std::sync::Mutex::new(()), source, &|_| {}, &|| false);
+        println!("{libraries}: {event:?} in {:.1}s", started.elapsed().as_secs_f32());
+        let mut stmt = lib
+            .connection()
+            .prepare(
+                "SELECT t.track_number, t.title, t.artist, coalesce(a.title, ''), coalesce(a.album_artist, ''), coalesce(a.artwork_path, '')
+                 FROM tracks t LEFT JOIN albums a ON a.id = t.album_id WHERE t.codec = 'dff' ORDER BY a.title, t.track_number",
+            )
+            .unwrap();
+        let rows: Vec<(Option<i64>, String, String, String, String, String)> = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        for row in &rows {
+            println!("{row:?}");
+        }
+        let _ = std::fs::remove_dir_all(super::sync::covers_dir(&instance));
+        assert!(matches!(event, super::sync::Event::Finished { .. }), "{event:?}");
+        assert!(!rows.is_empty(), "the lab serves DSDIFF files");
+        assert!(
+            rows.iter().all(|(number, _, artist, album, _, cover)| number.is_some() && !artist.is_empty() && !album.is_empty() && !cover.is_empty()),
+            "every DSDIFF file has its number, artist, record and cover ({libraries})"
+        );
     }
-    let _ = std::fs::remove_dir_all(super::sync::covers_dir(&instance));
-    assert!(matches!(event, super::sync::Event::Finished { .. }), "{event:?}");
-    assert!(!rows.is_empty(), "the lab serves DSDIFF files");
-    assert!(rows.iter().all(|(number, _, artist, album, _, cover)| number.is_some() && !artist.is_empty() && !album.is_empty() && !cover.is_empty()),
-        "every DSDIFF file has its number, artist, record and cover");
 }

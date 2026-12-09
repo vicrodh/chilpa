@@ -48,10 +48,10 @@ fn text(id: &[u8; 4], value: &str) -> Vec<u8> {
     frame(id, &body)
 }
 
-const COVER: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 9, 8, 7];
+pub(crate) const COVER: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 9, 8, 7];
 
 /// An ID3v2.4 tag as a tagger writes one for a record of the lab.
-fn id3() -> Vec<u8> {
+pub(crate) fn id3() -> Vec<u8> {
     let mut picture = vec![0];
     picture.extend(b"image/jpeg\0");
     picture.extend([3, 0]);
@@ -84,7 +84,7 @@ fn chunk(id: &[u8; 4], payload: &[u8]) -> Vec<u8> {
 
 /// A DSDIFF file with `samples` bytes of DSD and its tag after them, where
 /// taggers put it.
-fn dff(samples: usize, tag: Option<Vec<u8>>) -> Vec<u8> {
+pub(crate) fn dff(samples: usize, tag: Option<Vec<u8>>) -> Vec<u8> {
     let mut prop = b"SND ".to_vec();
     prop.extend(chunk(b"FS  ", &2_822_400u32.to_be_bytes()));
     prop.extend(chunk(b"CHNL", b"\x00\x02SLFTSRGT"));
@@ -116,7 +116,7 @@ fn dsf(samples: usize, tag: Option<Vec<u8>>) -> Vec<u8> {
     file
 }
 
-const SAMPLES: usize = 1 << 20;
+pub(crate) const SAMPLES: usize = 1 << 20;
 
 #[test]
 fn a_dsdiff_tag_after_the_samples_is_read_without_reading_them() {
@@ -175,7 +175,8 @@ fn a_dsd_track_without_a_record_takes_its_file_s_tag_and_cover() {
     assert_eq!((t.title.as_str(), t.artist.as_str(), t.album.as_str()), ("Kaneda", "Geinoh Yamashirogumi", "Symphonic Suite AKIRA 2016"));
     assert_eq!((t.album_artist.as_str(), t.number, t.year), ("Geinoh Yamashirogumi", Some(1), Some(2016)));
     assert_eq!(t.album_id, "64$2\u{1f}Symphonic Suite AKIRA 2016", "grouped as the server's own records are");
-    assert_eq!(t.revision.as_deref(), Some("00ff00ff00ff00ff http://lab/MediaItems/48.dsd"));
+    assert_eq!(t.revision.as_deref(), Some("00ff00ff00ff00ff-tag1 http://lab/MediaItems/48.dsd"), "read: the next sync keeps it");
+    assert_eq!(revision_read(Some("00ff00ff00ff00ff http://lab/MediaItems/48.dsd")).as_deref(), t.revision.as_deref());
 }
 
 #[test]

@@ -902,11 +902,24 @@ fn a_server_added_before_versions_were_kept_offers_its_lyrics_once_asked_again()
 
 /// A media server laid out as the lab's lays out one record it read no tags
 /// of: its top sections, views of its library that list references, and
-/// the folder that holds the files.
-struct Untagged;
+/// the folder that holds the files, of `codec`. It serves `file` for every
+/// one of them by ranges, as the lab does, or nothing when it has none.
+struct Untagged {
+    codec: &'static str,
+    file: Option<Vec<u8>>,
+    ranges: Mutex<Vec<String>>,
+}
 
 impl Untagged {
-    fn entries(id: &str) -> Vec<String> {
+    fn flac() -> Self {
+        Self { codec: "flac", file: None, ranges: Mutex::default() }
+    }
+
+    fn dff(file: Option<Vec<u8>>) -> Self {
+        Self { codec: "dff", file, ranges: Mutex::default() }
+    }
+
+    fn entries(&self, id: &str) -> Vec<String> {
         let container = |id: &str, title: &str| {
             format!("<container id=\"{id}\" parentID=\"x\" restricted=\"1\"><dc:title>{title}</dc:title><upnp:class>object.container.storageFolder</upnp:class></container>")
         };
@@ -915,8 +928,9 @@ impl Untagged {
             let file = of.unwrap_or(id).replace('$', "_");
             format!(
                 "<item id=\"{id}\"{reference} parentID=\"{parent}\" restricted=\"1\"><dc:title>{title}</dc:title>\
-                 <res protocolInfo=\"http-get:*:audio/x-flac:*\">http://192.168.0.20:8200/MediaItems/{file}.flac</res>\
-                 <upnp:class>object.item.audioItem.musicTrack</upnp:class></item>"
+                 <res protocolInfo=\"http-get:*:audio/x-{codec}:*\">http://192.168.0.20:8200/MediaItems/{file}.{codec}</res>\
+                 <upnp:class>object.item.audioItem.musicTrack</upnp:class></item>",
+                codec = self.codec
             )
         };
         match id {
@@ -928,12 +942,29 @@ impl Untagged {
             _ => Vec::new(),
         }
     }
+
+    fn part(&self, request: &Request) -> Result<Reply, String> {
+        let range = request.headers.iter().find(|(name, _)| name == "Range").map(|(_, value)| value.clone()).expect("a range");
+        self.ranges.lock().unwrap().push(range.clone());
+        let file = self.file.as_ref().ok_or_else(|| "the server could not be reached".to_string())?;
+        let (first, last) = range.trim_start_matches("bytes=").split_once('-').expect("first-last");
+        let (first, last): (usize, usize) = (first.parse().unwrap(), last.parse().unwrap());
+        let (status, body) = if last >= file.len() { (416, Vec::new()) } else { (206, file[first..=last].to_vec()) };
+        Ok(Reply { status, headers: Default::default(), body })
+    }
+
+    fn asked_for_parts(&self) -> usize {
+        self.ranges.lock().unwrap().len()
+    }
 }
 
 impl Net for Untagged {
     fn send(&self, request: &Request) -> Result<Reply, String> {
+        if request.method == "GET" {
+            return self.part(request);
+        }
         let body = String::from_utf8_lossy(&request.body.as_ref().expect("a SOAP request").1).into_owned();
-        let entries = Self::entries(between(&body, "<ObjectID>", "</ObjectID>"));
+        let entries = self.entries(between(&body, "<ObjectID>", "</ObjectID>"));
         let didl = format!(
             "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" \
              xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">{}</DIDL-Lite>",
@@ -979,7 +1010,7 @@ fn filed(lab: &Lab) -> Vec<(String, Option<i64>, String, Option<i64>)> {
 #[test]
 fn a_track_without_a_record_waits_for_its_folder_and_is_filed_under_it() {
     let lab = untagged_server("[]");
-    let event = run(&lab.lib, &Untagged, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    let event = run(&lab.lib, &Untagged::flac(), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
     assert_eq!(event, Event::Finished { source: lab.source, gone: 0 });
     let found = filed(&lab);
     let record = "[Hi-Res] Symphonic Suite AKIRA 2016";
@@ -988,13 +1019,58 @@ fn a_track_without_a_record_waits_for_its_folder_and_is_filed_under_it() {
     assert!(found[0].3.is_some() && found[0].3 == found[1].3, "one record");
 
     // Synced again, nothing changes.
-    assert_eq!(run(&lab.lib, &Untagged, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never), Event::Finished { source: lab.source, gone: 0 });
+    assert_eq!(run(&lab.lib, &Untagged::flac(), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never), Event::Finished { source: lab.source, gone: 0 });
     assert_eq!(filed(&lab), found);
 
     // Only the views chosen: no folder comes, and the tracks still come in.
     let views = untagged_server(r#"["1"]"#);
-    assert_eq!(run(&views.lib, &Untagged, &views.keys, &std::sync::Mutex::new(()), views.source, &|_| {}, &never), Event::Finished { source: views.source, gone: 0 });
+    assert_eq!(run(&views.lib, &Untagged::flac(), &views.keys, &std::sync::Mutex::new(()), views.source, &|_| {}, &never), Event::Finished { source: views.source, gone: 0 });
     let loose = filed(&views);
     assert_eq!(loose.iter().map(|(title, _, album, id)| (title.as_str(), album.as_str(), *id)).collect::<Vec<_>>(),
         [("01 Kaneda", "", None), ("02 Tetsuo", "", None)]);
+}
+
+/// Each DSD file's record, artist and cover, as the library keeps them.
+fn read_back(lab: &Lab) -> Vec<(String, Option<i64>, String, String, bool)> {
+    let mut stmt = lab.lib.connection().prepare(
+        "SELECT t.title, t.track_number, t.artist, coalesce(a.title, ''), coalesce(a.artwork_path, '') FROM tracks t
+         LEFT JOIN albums a ON a.id = t.album_id ORDER BY t.external_id").unwrap();
+    stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get::<_, String>(4)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .map(|(title, number, artist, album, cover)| (title, number, artist, album, !cover.is_empty() && std::path::Path::new(&cover).exists()))
+        .collect()
+}
+
+/// A DSDIFF file with its tag after the samples.
+fn tagged_dsdiff() -> Vec<u8> {
+    use super::super::untagged::tests::{dff, id3, SAMPLES};
+    dff(SAMPLES, Some(id3()))
+}
+
+#[test]
+fn a_dsd_file_a_library_already_kept_without_a_record_is_read_once() {
+    // Only the view of all the music chosen, as a listener may: references
+    // without a folder. A library that kept them before files were read
+    // has the server's own revision for each.
+    let lab = untagged_server(r#"["1$4"]"#);
+    let sync = |server: &Untagged| run(&lab.lib, server, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert_eq!(sync(&Untagged::dff(None)), Event::Finished { source: lab.source, gone: 0 });
+    lab.lib.connection().execute("UPDATE tracks SET revision = replace(revision, '-unread ', ' ')", []).unwrap();
+    let before = read_back(&lab);
+    assert!(before.iter().all(|(_, _, _, album, _)| album.is_empty()), "{before:?}");
+
+    let server = Untagged::dff(Some(tagged_dsdiff()));
+    assert_eq!(sync(&server), Event::Finished { source: lab.source, gone: 0 });
+    let read = read_back(&lab);
+    let akira = ("Kaneda".to_string(), Some(1), "Geinoh Yamashirogumi".to_string(), "Symphonic Suite AKIRA 2016".to_string(), true);
+    assert_eq!(read, [akira.clone(), akira], "each file's tag, cover included");
+    assert!(server.asked_for_parts() >= 4, "two parts of each file");
+
+    // Synced again, nothing is read and nothing changes.
+    let again = Untagged::dff(Some(tagged_dsdiff()));
+    assert_eq!(sync(&again), Event::Finished { source: lab.source, gone: 0 });
+    assert_eq!(again.asked_for_parts(), 0);
+    assert_eq!(read_back(&lab), read);
+    let _ = std::fs::remove_dir_all(covers_dir(&lab.lib.server(lab.source).unwrap().unwrap().instance));
 }
