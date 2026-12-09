@@ -25,8 +25,6 @@ Item {
     readonly property var about: state.header || ({})
     property bool restorePending: true
     property double seenGeneration: 0
-    // The grid starts its first card one selection ring under the controls, as the albums grid does.
-    readonly property real headerBelow: Metrics.gap12 + Metrics.cardRing
     function decode(text) { try { return JSON.parse(text || "{}") } catch (_) { return {} } }
     function activate() {
         if (activePage) openCollection()
@@ -80,7 +78,7 @@ Item {
     Component {
         id:collectionHeader
         Column {
-            property real below:page.headerBelow
+            property real below:Metrics.gap12
             bottomPadding:below
             width:grid.width
             spacing:Metrics.gap16
@@ -152,7 +150,13 @@ Item {
                 onFavoriteRequested:on=>actions.requestAction(entryData,"favorite",0,0,on,at)
             }
         }
-        header:collectionHeader
+        // The first card starts one selection ring under the controls, as in the albums grid.
+        header:Component {
+            Loader {
+                sourceComponent:collectionHeader
+                onLoaded:item.below=Metrics.gap12 + Metrics.cardRing
+            }
+        }
         footer:Column {
             width:grid.width
             spacing:Metrics.gap16

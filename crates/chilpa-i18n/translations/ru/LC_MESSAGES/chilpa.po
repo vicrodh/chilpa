@@ -13110,9 +13110,3 @@ msgstr "В «{}» есть несохранённые изменения. При
 
 msgid "“{}” saved"
 msgstr "«{}» сохранён"
-
-msgid "Show as grid"
-msgstr "Показать сеткой"
-
-msgid "Show as list"
-msgstr "Показать списком"
