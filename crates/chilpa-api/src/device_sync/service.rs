@@ -77,7 +77,7 @@ enum Outcome {
     Inventory(Result<crate::device_sync::inventory::Inventory, UiError>),
     PlaylistRead(Option<UiError>),
     Saved(Profile),
-    Selected(OptionRow),
+    Selected(Vec<OptionRow>),
     Prepared(Profile),
     Applied,
     Pictured(Status, Option<UiError>),
@@ -533,8 +533,22 @@ impl Service {
                     e,
                 )
             })?;
-            Ok(Outcome::Selected(library::batch(tracks)))
+            Ok(Outcome::Selected(library::batches(tracks)))
         })
+    }
+    /// A card from the Library takes the place of the one with the same tracks.
+    fn take_selected(&mut self, mut row: OptionRow) -> Result<(), UiError> {
+        let same = |saved: &OptionRow| matches!((&saved.pick, &row.pick), (Pick::Tracks { keys: a, .. }, Pick::Tracks { keys: b, .. }) if a == b);
+        if let Some(existing) = self.options.iter().find(|saved| same(saved)) {
+            row.id = existing.id.clone();
+            if let Pick::Tracks { id, .. } = &mut row.pick { *id = row.id.clone(); }
+        }
+        self.drafts.put(&self.status.profile, row.clone())?;
+        if self.view_loaded {
+            self.options.retain(|o| o.id != row.id);
+            self.options.insert(0, row);
+        }
+        Ok(())
     }
     pub fn stage_episode(&mut self, episode: super::Episode) -> Result<(), UiError> {
         self.idle()?;
@@ -838,31 +852,11 @@ impl Service {
                     self.replace_profile(profile);
                     self.status.phase = "idle".into();
                 }
-                Ok(Outcome::Selected(mut row)) => {
-                    if let Some(existing) =
-                        self.options
-                            .iter()
-                            .find(|saved| match (&saved.pick, &row.pick) {
-                                (Pick::Tracks { keys: a, .. }, Pick::Tracks { keys: b, .. }) => {
-                                    a == b
-                                }
-                                _ => false,
-                            })
-                    {
-                        row.id = existing.id.clone();
-                        if let Pick::Tracks { id, .. } = &mut row.pick {
-                            *id = row.id.clone();
-                        }
-                    }
-                    match self.drafts.put(&self.status.profile, row.clone()) {
+                Ok(Outcome::Selected(rows)) => {
+                    // The last card goes in first, so the selection reads in its own order on top.
+                    match rows.into_iter().rev().try_for_each(|row| self.take_selected(row)) {
                         Err(error) => { self.status.phase = "error".into(); self.status.error = Some(error); }
-                        Ok(()) => {
-                            if self.view_loaded {
-                                self.options.retain(|o| o.id != row.id);
-                                self.options.insert(0, row);
-                            }
-                            self.status.phase = "idle".into();
-                        }
+                        Ok(()) => self.status.phase = "idle".into(),
                     }
                 }
                 Ok(Outcome::PlaylistRead(error)) => {
