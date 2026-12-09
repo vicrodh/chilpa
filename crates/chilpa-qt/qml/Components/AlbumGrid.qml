@@ -68,13 +68,9 @@ Item {
 
     Tools.AlbumGridInteraction { id: interaction; objectName: "albumGridInteraction"; grid: grid }
 
-    // Measure after delegate layout: a shelf's height also participates in its
-    // rows' viewport and quick-view geometry, so it cannot read them in a binding.
-    property real measuredShelfHeight: 0
-    readonly property var shelfShape: shelf ? [rowHeight, view.contentItem.children] : []
-    onShelfShapeChanged: if (shelf) shelfSizing.restart()
-    Timer { id: shelfSizing; interval: 0; onTriggered: grid.measuredShelfHeight = interaction.shelfHeight(view, grid.rowHeight) }
-    implicitHeight: shelf ? Math.max(rowHeight, measuredShelfHeight) + Metrics.cardRing * 2 : view.contentHeight // derived: room for both selection rings
+    // The view's count model is read through it, so it has the new count first.
+    KeptOffset { id: kept; view: view; rows: grid.windowRows; active: !grid.fitContent }
+    implicitHeight: shelf ? Math.max(rowHeight, interaction.measuredShelfHeight) + Metrics.cardRing * 2 : view.contentHeight // derived: room for both selection rings
 
     Tools.MotionListView {
         id: view
@@ -88,19 +84,7 @@ Item {
         interactive: grid.shelf ? contentWidth > width : !grid.fitContent
         // Scrolled rows stay inside the grid, not over what sits above it.
         clip: grid.shelf || !grid.fitContent
-        model: grid.windowRows >= 0 ? grid.windowRows : grid.model
-        // A new integer model resets the list to its start; keep the offset.
-        property real keptOffset: 0
-        property int keptRows: -1
-        onContentYChanged: if (grid.windowRows >= 0 && grid.windowRows === keptRows) keptOffset = contentY - originY
-        onModelChanged: {
-            if (grid.windowRows < 0) return
-            if (keptRows >= 0 && !grid.fitContent) {
-                forceLayout()
-                contentY = originY + keptOffset
-            }
-            keptRows = grid.windowRows
-        }
+        model: kept.rows >= 0 ? kept.rows : grid.model
         leftMargin: grid.shelf ? Metrics.cardRing : 0
         rightMargin: grid.shelf ? Metrics.cardRing : 0
         spacing: grid.list ? Metrics.gap2 : Metrics.gridGap

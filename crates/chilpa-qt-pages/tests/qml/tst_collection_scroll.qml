@@ -91,4 +91,23 @@ TestCase {
         wait(100)
         verify(Math.abs(offset(page)-1500)<1,"the next page of rows must not send the view back to the top: "+offset(page))
     }
+    function test_fewer_rows_keep_the_view_on_what_is_there_data() {
+        // A page that fails to load publishes no rows at all.
+        return [{tag:"emptied", count:0}, {tag:"fewer", count:5}]
+    }
+    function test_fewer_rows_keep_the_view_on_what_is_there(data) {
+        Sources.pages[source]=JSON.stringify({layout:"collection",title:"Collection",knownCount:100,items:[]})
+        const page=createTemporaryObject(pageFactory,test)
+        tryVerify(()=>page.scrollView.count>0)
+        tryCompare(page,"restorePending",false)
+        const view=page.scrollView
+        view.contentY=view.originY-view.topMargin+1500
+        wait(50)
+        findChild(page,"nativeCollectionModel").count=data.count
+        wait(100)
+        const start=view.originY-view.topMargin
+        const end=Math.max(start,view.originY+view.contentHeight+view.bottomMargin-view.height)
+        verify(view.contentY>=start-1 && view.contentY<=end+1,"the view went past the rows there are: "+view.contentY+" of "+start+".."+end)
+        if (data.count===0) verify(Math.abs(offset(page))<1,"an emptied collection shows its start, where its header says why: "+offset(page))
+    }
 }
