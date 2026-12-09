@@ -140,6 +140,24 @@ mod tests {
     }
 
     #[test]
+    fn a_plugin_opened_bare_shows_the_genres_it_was_left_with() {
+        let mut app = crate::Chilpa::new();
+        let manifest: chilpa_plugin::Manifest = serde_json::from_value(json!({
+            "id":"fixture","name":"Fixture","version":"1.0.0","api_version":1,
+            "kind":"source","runtime":"process"})).unwrap();
+        crate::natives::tests::remember_source(&app.natives, manifest, json!({"pages":true}));
+        app.catalog.lock().loaded = true;
+        super::super::pages::ingest_document(&app.catalog, "fixture", "discover:home", &json!({"title":"Plain","shelves":[]}));
+        super::super::pages::ingest_document(&app.catalog, "fixture", "discover:home:12,40", &json!({"title":"Filtered","shelves":[]}));
+        app.remember_preference("ui.source.fixture.discover.genres", "12,40");
+        let page: serde_json::Value = serde_json::from_str(&app.source_page("fixture")).unwrap();
+        assert_eq!(page["title"], "Filtered", "the sidebar's bare entry opens the genres it was left with");
+        app.remember_preference("ui.source.fixture.discover.genres", "");
+        let page: serde_json::Value = serde_json::from_str(&app.source_page("fixture")).unwrap();
+        assert_eq!(page["title"], "Plain", "a cleared filter opens the plain root");
+    }
+
+    #[test]
     fn declared_tabs_keep_their_presentation_before_items_arrive() {
         let mut app = crate::Chilpa::new();
         app.catalog.lock().loaded = true;
@@ -402,8 +420,8 @@ impl Chilpa {
         let layout = self.sources.layouts.get(plugin).cloned();
         let name = self.source_name(plugin);
         if self.natives.has_pages(plugin) && (address.is_empty() || matches!(address, "home" | "root" | "section:discover") || address.starts_with("native:")) {
-            let reference = address.strip_prefix("native:").unwrap_or("discover:home");
-            return self.native_page_view(plugin, reference);
+            let reference = address.strip_prefix("native:").map(str::to_owned).unwrap_or_else(|| self.discover_root(plugin));
+            return self.native_page_view(plugin, &reference);
         }
         if address.is_empty() && self.natives.is_native(plugin) {
             // A process plugin's home is read whole, in one call; each of its

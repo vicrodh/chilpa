@@ -14,9 +14,39 @@ pub(crate) struct Preferences {
     pub composers_from_musicbrainz: bool,
 }
 
+/// Whether a window preference is one of a source's own.
+fn belongs_to_source(key: &str, id: &str) -> bool {
+    let prefix = format!("ui.source.{id}");
+    // A collection's saved route is kept under its base key, which starts
+    // with the source's id and a space.
+    key.starts_with(&format!("{prefix} ")) || key.starts_with(&format!("{prefix}.")) || key.starts_with(&format!("ui.source.collection.{id} "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_removed_source_takes_its_collection_routes_along() {
+        assert!(belongs_to_source("ui.source.fixture.discover.genres", "fixture"));
+        assert!(belongs_to_source("ui.source.collection.fixture native:_host:v1:abc", "fixture"));
+        assert!(!belongs_to_source("ui.source.collection.fixture2 native:_host:v1:abc", "fixture"));
+        assert!(!belongs_to_source("ui.source.fixture2.discover.genres", "fixture"));
+        assert!(!belongs_to_source("ui.tracks.columns", "fixture"));
+    }
+    #[test]
+    fn forgetting_a_source_blanks_its_saved_preferences() {
+        let mut app = crate::Chilpa::new();
+        let route = "ui.source.collection.forgotten native:_host:v1:abc";
+        app.remember_preference("ui.source.forgotten.discover.genres", "12");
+        app.remember_preference(route, "forgotten native:_host:v1:def");
+        app.remember_preference("ui.source.kept.discover.genres", "7");
+        app.forget_source_preferences("forgotten");
+        let gone = |value: Option<String>| value.is_none_or(|value| value.is_empty());
+        assert!(gone(app.preference("ui.source.forgotten.discover.genres")), "the removed source's genres are forgotten on disk");
+        assert!(gone(app.preference(route)), "the removed source's collection route is forgotten on disk");
+        assert_eq!(app.preference("ui.source.kept.discover.genres").as_deref(), Some("7"), "another source keeps its own");
+        app.remember_preference("ui.source.kept.discover.genres", "");
+    }
     #[test]
     fn missing_genres_are_opt_in_and_the_choice_survives_other_switches() {
         let directory = tempfile::tempdir().unwrap();
@@ -183,10 +213,16 @@ impl Chilpa {
         }
     }
     pub(crate) fn forget_source_preferences(&mut self, id: &str) {
-        let mut settings = chilpa_core::settings::load();
-        let prefix = format!("ui.source.{id}");
-        settings.window.retain(|key, _| !key.starts_with(&format!("{prefix} ")) && !key.starts_with(&format!("{prefix}.")));
-        let _ = chilpa_core::settings::save(&settings);
+        // Saving the settings rewrites only the keys they still hold, so a
+        // dropped key would stay on disk. Each one is blanked instead, which
+        // every reader takes as never chosen.
+        let keys: Vec<String> = chilpa_core::settings::load().window.into_iter()
+            .filter(|(key, value)| belongs_to_source(key, id) && !value.is_empty()).map(|(key, _)| key).collect();
+        for key in keys {
+            if let Err(error) = chilpa_core::settings::update_value(&key, |_| Ok((String::new(), ()))) {
+                eprintln!("preference reset failed: {error}");
+            }
+        }
     }
 
     /// Opted-in favorite albums share the global grid without importing track lists.
