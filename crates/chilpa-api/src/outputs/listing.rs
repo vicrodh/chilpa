@@ -17,7 +17,7 @@
 //! somebody is looking at the list -- the audio settings while shown, the
 //! cast picker while open. With nothing looking there is no periodic work.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -95,9 +95,14 @@ struct Shared {
     /// How many snapshots have been published, changed or not. Moved after
     /// the snapshot and its revision are in place.
     published: AtomicU64,
-    /// Whether a listing is being made right now. A snapshot that one
-    /// publishes may come from before whoever asks next.
-    listing: AtomicBool,
+    /// How many listings have begun to read the stacks, each numbered by
+    /// this count as it begins. A listing numbered past what this said when
+    /// somebody asked read the stacks after the asking.
+    begun: AtomicU64,
+    /// The number of the listing whose snapshot stands. Not the count of
+    /// publications: a listing a panic cut short is numbered and never
+    /// published.
+    standing: AtomicU64,
     wanted: Mutex<Wanted>,
     wake: Condvar,
 }
@@ -111,7 +116,7 @@ impl Shared {
     /// Hands the window the new snapshot. The lock covers a pointer clone
     /// and a pointer swap and nothing else: the comparison runs between
     /// them with no lock held, and the old snapshot is dropped after.
-    fn publish(&self, found: Arc<Found>) {
+    fn publish(&self, found: Arc<Found>, number: u64) {
         let previous = Arc::clone(&lock(&self.found));
         let changed = *previous != *found;
         drop(previous);
@@ -119,6 +124,7 @@ impl Shared {
         if changed {
             self.revision.fetch_add(1, Ordering::AcqRel);
         }
+        self.standing.store(number, Ordering::Release);
         self.published.fetch_add(1, Ordering::AcqRel);
         self.answered.notify_all();
         drop(old);
@@ -158,7 +164,8 @@ impl Listing {
             answered: Condvar::new(),
             revision: AtomicU64::new(0),
             published: AtomicU64::new(0),
-            listing: AtomicBool::new(false),
+            begun: AtomicU64::new(0),
+            standing: AtomicU64::new(0),
             wanted: Mutex::new(Wanted::default()),
             wake: Condvar::new(),
         });
@@ -276,35 +283,30 @@ impl Listing {
         self.shared.published.load(Ordering::Acquire)
     }
 
-    /// What was found by a listing published after `seen` publications, or
-    /// what stands once `patience` runs out. Asked after `ask`, this is the
-    /// listing that request made. A publication is checked in short slices,
-    /// so one that lands between the check and the wait costs a slice, not
-    /// the whole patience.
-    pub(crate) fn answer_after(&self, seen: u64, patience: Duration) -> Arc<Found> {
+    /// A listing made entirely after this call, or `None` if it has not
+    /// landed within `patience`. One already under way when this is asked
+    /// may have read the stacks before whatever changed, so it is waited
+    /// past: what comes back says what is there now. The first listing
+    /// numbered past those begun so far began after this call, under way or
+    /// not, and the ask has one begin. Read as a count of publications and
+    /// a flag, the two could be caught between a listing's publishing and
+    /// its flag, and one listing more was waited for than the ask made.
+    /// A publication is checked in short slices, so one that lands between
+    /// the check and the wait costs a slice, not the whole patience.
+    pub(crate) fn fresh(&self, patience: Duration) -> Option<Arc<Found>> {
+        let wanted = self.shared.begun.load(Ordering::Acquire) + 1;
+        self.ask();
         let deadline = Instant::now() + patience;
         let mut found = lock(&self.shared.found);
-        while self.published() <= seen {
+        while self.shared.standing.load(Ordering::Acquire) < wanted {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
-                break;
+                return None;
             }
             let slice = left.min(Duration::from_millis(25));
             found = self.shared.answered.wait_timeout(found, slice).unwrap_or_else(|e| e.into_inner()).0;
         }
-        Arc::clone(&found)
-    }
-
-    /// A listing made entirely after this call, or `None` if it has not
-    /// landed within `patience`. One already under way when this is asked
-    /// may have read the stacks before whatever changed, so it is waited
-    /// past: what comes back says what is there now.
-    pub(crate) fn fresh(&self, patience: Duration) -> Option<Arc<Found>> {
-        let under_way = self.shared.listing.load(Ordering::Acquire);
-        let wanted = self.published() + 1 + u64::from(under_way);
-        self.ask();
-        let found = self.answer_after(wanted - 1, patience);
-        (self.published() >= wanted).then_some(found)
+        Some(Arc::clone(&found))
     }
 
     #[cfg(test)]
@@ -334,7 +336,6 @@ struct Leaving<'a>(&'a Shared);
 
 impl Drop for Leaving<'_> {
     fn drop(&mut self) {
-        self.0.listing.store(false, Ordering::Release);
         let mut wanted = lock(&self.0.wanted);
         wanted.alive = false;
         if std::thread::panicking() {
@@ -346,9 +347,8 @@ impl Drop for Leaving<'_> {
 fn run(shared: &Shared, list: &Survey, every: Duration) {
     let _leaving = Leaving(shared);
     while !lock(&shared.wanted).stop {
-        shared.listing.store(true, Ordering::Release);
-        shared.publish(Arc::new(list()));
-        shared.listing.store(false, Ordering::Release);
+        let number = shared.begun.fetch_add(1, Ordering::AcqRel) + 1;
+        shared.publish(Arc::new(list()), number);
         let deadline = Instant::now() + every;
         let mut wanted = lock(&shared.wanted);
         while !wanted.stop && !wanted.asked {
@@ -630,5 +630,41 @@ pub(crate) mod tests {
             assert_eq!(found.outputs.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), ["new"]);
         });
         assert_eq!(listing.published(), 2, "the stale listing and the asked one");
+    }
+
+    #[test]
+    fn a_fresh_listing_comes_after_one_a_panic_cut_short() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let listing = Listing::with(Arc::new(move || {
+            if counted.fetch_add(1, Ordering::SeqCst) == 0 {
+                panic!("a stack could not be asked");
+            }
+            answered(vec![output("alsa:hw:1,0", "Card")])
+        }));
+        assert!(wait_until(|| listing.failure().is_some(), Duration::from_secs(5)), "the thread's end went unsaid");
+        // The cut listing was numbered and never published; the one the ask
+        // starts is the one waited for.
+        let found = listing.fresh(Duration::from_secs(5)).expect("the listing asked after the panic");
+        assert!(found.listed);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_listing_asked_for_as_another_ends_always_comes() {
+        // Asked while a listing was between publishing and saying it was
+        // done, `fresh` waited for one listing more than its ask made and
+        // came back empty after its patience (Checks on ARM, 2026-12-09).
+        // Asked over and over around the end of a listing, each ask is
+        // answered.
+        let listing = Listing::with(Arc::new(|| answered(Vec::new())));
+        assert!(wait_until(|| listing.published() == 1, Duration::from_secs(5)));
+        for round in 0..20_000_u32 {
+            listing.ask();
+            for _ in 0..round % 64 {
+                std::hint::spin_loop();
+            }
+            assert!(listing.fresh(Duration::from_secs(2)).is_some(), "round {round}: the asked listing never came");
+        }
     }
 }
