@@ -14,9 +14,25 @@ pub(crate) struct Preferences {
     pub composers_from_musicbrainz: bool,
 }
 
+/// Whether a window preference is one of a source's own.
+fn belongs_to_source(key: &str, id: &str) -> bool {
+    let prefix = format!("ui.source.{id}");
+    // A collection's saved route is kept under its base key, which starts
+    // with the source's id and a space.
+    key.starts_with(&format!("{prefix} ")) || key.starts_with(&format!("{prefix}.")) || key.starts_with(&format!("ui.source.collection.{id} "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_removed_source_takes_its_collection_routes_along() {
+        assert!(belongs_to_source("ui.source.fixture.discover.genres", "fixture"));
+        assert!(belongs_to_source("ui.source.collection.fixture native:_host:v1:abc", "fixture"));
+        assert!(!belongs_to_source("ui.source.collection.fixture2 native:_host:v1:abc", "fixture"));
+        assert!(!belongs_to_source("ui.source.fixture2.discover.genres", "fixture"));
+        assert!(!belongs_to_source("ui.tracks.columns", "fixture"));
+    }
     #[test]
     fn missing_genres_are_opt_in_and_the_choice_survives_other_switches() {
         let directory = tempfile::tempdir().unwrap();
@@ -184,8 +200,7 @@ impl Chilpa {
     }
     pub(crate) fn forget_source_preferences(&mut self, id: &str) {
         let mut settings = chilpa_core::settings::load();
-        let prefix = format!("ui.source.{id}");
-        settings.window.retain(|key, _| !key.starts_with(&format!("{prefix} ")) && !key.starts_with(&format!("{prefix}.")));
+        settings.window.retain(|key, _| !belongs_to_source(key, id));
         let _ = chilpa_core::settings::save(&settings);
     }
 
