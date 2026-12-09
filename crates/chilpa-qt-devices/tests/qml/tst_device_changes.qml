@@ -31,7 +31,7 @@ TestCase {
     readonly property var reviewed: ({ phase: "review", label: "Ready to sync", plan: "first", can_sync: true, summary: "2 to copy · 0 to update · 3 to remove · 12 unchanged", required: "2.4 GiB",
         copies: 2, updates: 0, removals: 3, removals_managed: 1, removals_other: 1, removals_foreign: 1,
         approval_labels: { managed: "I approve removing 1 managed file", other: "I approve removing 1 file from another Chilpa", foreign: "I approve removing 1 file not from Chilpa" },
-        covers: 4, covers_missing: ["Bare album"], duplicates: 6, adopted_text: "12 files already on the player", kept_staged: 1, kept_covers: 3,
+        covers: 4, covers_missing: ["Bare album"], left_out: ["The Width Of A Circle", "All The Madmen"], left_out_count: 2, duplicates: 6, adopted_text: "12 files already on the player", kept_staged: 1, kept_covers: 3,
         copy_bytes: 300, removal_bytes: 100, copy_bytes_text: "300 B", available_after: 200, available_after_text: "200 B free after sync", review_note: "" })
     readonly property var stagedDevice: ({ staged_count: 2, staged_bytes: "158 MiB", staged: [{ path: "Old/fratres.mp3", storage: true, title: "Fratres", origin: "foreign", origin_label: "Not from Chilpa", size: "118 MiB" },
         { path: "Music/x.flac", storage: false, title: "Part I", origin: "other", origin_label: "Other Chilpa · mini", size: "40 MiB" }] })
@@ -338,7 +338,7 @@ TestCase {
 
     function test_ready_says_what_the_review_adds_and_the_space_it_leaves() {
         const ready = make(readyComponent, { status: test.reviewed, rows: test.changes, document: { page_count: 1 }, device: { loaded: true, space: test.space } })
-        const lines = ["deviceReadyCovers", "deviceReadyCoversMissing", "deviceReadyDuplicates", "deviceReadyAdopted", "deviceReadyKept", "deviceReadyKeptCovers"]
+        const lines = ["deviceReadyCovers", "deviceReadyCoversMissing", "deviceReadyLeftOut", "deviceReadyDuplicates", "deviceReadyAdopted", "deviceReadyKept", "deviceReadyKeptCovers"]
         for (const name of lines) verify(findChild(ready, name).visible, name)
         compare(findChild(ready, "deviceReadyCovers").text, "4 albums get a cover.jpg: their cover is not inside the files.")
         // The pictures already on the player stay, and the review says so.
@@ -347,13 +347,18 @@ TestCase {
         compare(findChild(ready, "deviceReadyKeptCovers").text, "1 album keeps the picture already on the player")
         ready.status = test.reviewed
         compare(findChild(ready, "deviceReadyCoversMissing").text, "No cover to copy for: Bare album")
+        // Music with no file at hand is named, and the review goes on without it.
+        compare(findChild(ready, "deviceReadyLeftOut").text, "2 tracks are not copied this time, their files are not at hand: The Width Of A Circle, All The Madmen")
+        ready.status = Object.assign({}, test.reviewed, { left_out: ["The Width Of A Circle"], left_out_count: 21 })
+        compare(findChild(ready, "deviceReadyLeftOut").text, "21 tracks are not copied this time, their files are not at hand: The Width Of A Circle, …")
+        ready.status = test.reviewed
         compare(findChild(ready, "deviceReadySummary").text, "2 to copy · 0 to update · 3 to remove · 12 unchanged · 2.4 GiB required")
         const capacity = findChild(ready, "deviceReadyCapacity")
         verify(capacity.visible)
         compare(capacity.freeText, "200 B free after sync")
         compare(capacity.adding, 200)
         tryCompare(findChild(ready, "deviceChangeList"), "count", 4)
-        ready.status = Object.assign({}, test.reviewed, { covers: 0, covers_missing: [], duplicates: 0, adopted_text: "", kept_staged: 0, kept_covers: 0 })
+        ready.status = Object.assign({}, test.reviewed, { covers: 0, covers_missing: [], left_out: [], left_out_count: 0, duplicates: 0, adopted_text: "", kept_staged: 0, kept_covers: 0 })
         for (const name of lines) verify(!findChild(ready, name).visible, name)
     }
     function test_copy_verification_defaults_off_and_resets_for_a_new_review() {

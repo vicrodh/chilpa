@@ -28,11 +28,11 @@ impl Computer {
         Input { artist: artist.into(), album: album.into(), ..self.input(id, bytes) }
     }
     fn plan(&self, card: &Path, inputs: &[Input], playlists: &[Playlist], removals: &[Removal], remove: bool) -> Plan {
-        let request = Request { instance: &self.instance, inputs, playlists, covers: &[], removals, remove_unselected: remove };
+        let request = Request { instance: &self.instance, inputs, playlists, covers: &[], removals, kept: &[], remove_unselected: remove };
         review(&self.state, self.open(card).as_mut(), &request, &Cancellation::default(), &mut |_| ()).unwrap()
     }
     fn plan_with(&self, card: &Path, inputs: &[Input], covers: &[Cover], remove: bool) -> Plan {
-        let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], remove_unselected: remove };
+        let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], kept: &[], remove_unselected: remove };
         review(&self.state, self.open(card).as_mut(), &request, &Cancellation::default(), &mut |_| ()).unwrap()
     }
     fn sync(&mut self, card: &Path, plan: &Plan, approvals: Approvals) -> Result<()> {
@@ -300,7 +300,7 @@ fn files_chosen_in_device_leave_only_with_their_own_approval() {
         Removal { path: RelativePath::new("Music/Old/stray.mp3").unwrap(), storage: false, size: 6, from_chilpa: false },
         Removal { path: RelativePath::new(owned).unwrap(), storage: false, size: 4, from_chilpa: false },
     ];
-    let request = Request { instance: &desk.instance, inputs: &[mine], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+    let request = Request { instance: &desk.instance, inputs: &[mine], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false };
     let plan = review(&desk.state, &mut open(), &request, &Cancellation::default(), &mut |_| ()).unwrap();
     assert_eq!((plan.removals(), plan.kept_staged()), (Removals { managed: 0, other: 0, foreign: 2 }, 1), "this computer's music leaves by deselecting it");
     let managed = Approvals { managed: true, ..Approvals::default() };
@@ -320,7 +320,7 @@ fn a_file_chosen_at_the_top_of_the_sync_folder_is_removed_by_an_approved_sync() 
     let mut desk = Computer::new(&root, 'a', "desk");
     let open = || Mounted::open_in(&root, Some(card.path())).unwrap();
     let removals = [Removal { path: RelativePath::new("notes.txt").unwrap(), storage: false, size: 3, from_chilpa: false }];
-    let request = Request { instance: &desk.instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+    let request = Request { instance: &desk.instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false };
     let plan = review(&desk.state, &mut open(), &request, &Cancellation::default(), &mut |_| ()).unwrap();
     assert_eq!(plan.removals(), Removals { managed: 0, other: 0, foreign: 1 });
     synchronize_with_approvals(&mut desk.state, &mut open(), &plan, plan.id(), ALL, false, &Cancellation::default(), &mut |_| ()).unwrap();

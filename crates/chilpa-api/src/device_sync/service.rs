@@ -50,6 +50,9 @@ pub struct Status {
     pub covers: usize,
     pub kept_covers: usize,
     pub covers_missing: Vec<String>,
+    /// Up to 20 titles of selected tracks that stay off the device, and how many there are.
+    pub left_out: Vec<String>,
+    pub left_out_count: usize,
     pub duplicates: usize,
     pub removals_managed: usize,
     pub removals_other: usize,

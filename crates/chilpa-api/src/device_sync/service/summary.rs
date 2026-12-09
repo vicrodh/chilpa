@@ -10,6 +10,8 @@ impl Status {
         (self.removals_managed, self.removals_other, self.removals_foreign) = (0, 0, 0);
         (self.copy_bytes, self.removal_bytes, self.available_after) = (0, 0, 0);
         self.covers_missing.clear();
+        self.left_out.clear();
+        self.left_out_count = 0;
     }
 }
 
@@ -31,5 +33,7 @@ impl Service {
         (status.covers, status.duplicates, status.copy_bytes, status.removal_bytes) = (covers, duplicates, copy, removal);
         status.available_after = plan.available_bytes().saturating_sub(copy).saturating_add(removal);
         status.covers_missing = ready.covers_missing.iter().take(20).cloned().collect();
+        status.left_out = ready.left_out.iter().take(20).cloned().collect();
+        status.left_out_count = ready.left_out.len();
     }
 }

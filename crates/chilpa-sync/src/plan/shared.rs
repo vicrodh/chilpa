@@ -20,6 +20,9 @@ pub struct Request<'a> {
     pub playlists: &'a [Playlist],
     pub covers: &'a [Cover],
     pub removals: &'a [Removal],
+    /// Keys of selected tracks whose file is not at hand this time: what this
+    /// computer placed for them stays, even when unselected music leaves.
+    pub kept: &'a [String],
     pub remove_unselected: bool,
 }
 /// What a finished sync records after its last operation.
@@ -87,7 +90,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     cancel: &Cancellation, progress: &mut (dyn FnMut(ReviewProgress) + Send)) -> Result<Plan> {
     let me = request.instance.id.as_str();
     let target = state.target()?.ok_or_else(|| invalid("pair a storage before planning"))?;
-    if request.inputs.len() + request.playlists.len() + request.covers.len() + request.removals.len() > MAX_ASSETS {
+    if request.inputs.len() + request.playlists.len() + request.covers.len() + request.removals.len() + request.kept.len() > MAX_ASSETS {
         return Err(invalid("too many selected sync assets"));
     }
     let Registered { registry: base, walk, .. } = registered;
@@ -98,6 +101,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let known = state.files()?;
     let mut by_key: BTreeMap<&str, Vec<(&RelativePath, &Managed)>> = BTreeMap::new();
     for (path, record) in &known { if record.kind == AssetKind::Media { by_key.entry(record.key.as_str()).or_default().push((path, record)); } }
+    let kept: BTreeSet<&RelativePath> = request.kept.iter().filter_map(|key| by_key.get(key.as_str())).flatten().map(|(path, _)| *path).collect();
     let keepers = registry::keepers(&base);
     let holders = registry::holders(&base, &keepers);
     let sizes: BTreeSet<u64> = base.files.values().filter(|r| r.kind == AssetKind::Media).map(|r| r.size).collect();
@@ -255,7 +259,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     for (path, stored) in &base.files {
         if !stored.claims.contains(me) || desired.contains_key(path) { continue; }
         let duplicate = registry::non_keeper(&base, &keepers, path);
-        if stored.kind == AssetKind::Media && !request.remove_unselected && !duplicate {
+        if stored.kind == AssetKind::Media && (!request.remove_unselected || kept.contains(path)) && !duplicate {
             if let Some(folder) = path.parent() { stays.insert(fold_case(folder.as_str())); }
             continue;
         }
@@ -394,7 +398,7 @@ mod tests {
             Removal { path: RelativePath::new("top.mp3").unwrap(), storage: true, size: 3, from_chilpa: true },
         ];
         let instance = Instance::new(&"a".repeat(32), "desk").unwrap();
-        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false };
         let plan = review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
         assert_eq!(plan.removals(), Removals { managed: 0, other: 1, foreign: 1 });
         let only_foreign = crate::Approvals { foreign: true, ..crate::Approvals::default() };
@@ -425,7 +429,7 @@ mod tests {
         let instance = Instance::new(&"a".repeat(32), "desk").unwrap();
         let mut outcome = |path: &str, storage: bool, size: u64| {
             let removals = [Removal { path: RelativePath::new(path).unwrap(), storage, size, from_chilpa: false }];
-            let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+            let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false };
             match review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()) { Ok(plan) => format!("{:?}", plan.removals()), Err(error) => error.to_string() }
         };
         let metadata = "sync metadata cannot be removed";
@@ -444,7 +448,7 @@ mod tests {
         crate::pair(&mut by_hand, &mut alone, "Folder", &Cancellation::default()).unwrap();
         alone.put("Podcasts/ep.mp3", b"episode");
         let removals = [Removal { path: RelativePath::new("Podcasts/ep.mp3").unwrap(), storage: true, size: 7, from_chilpa: false }];
-        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false };
         let refused = review(&by_hand, &mut alone, &request, &Cancellation::default(), &mut |_| ());
         assert!(matches!(refused, Err(crate::Error::Conflict(text)) if text.contains("cannot be reached outside")));
     }
@@ -462,7 +466,7 @@ mod tests {
         let removal = |path: &str, storage: bool, size: u64| Removal { path: RelativePath::new(path).unwrap(), storage, size, from_chilpa: false };
         let removals = [removal("Podcasts/old.mp3", true, 7), removal("Old/a.mp3", false, 6), removal("Podcasts/next.mp3", true, 4)];
         let instance = Instance::new(&"a".repeat(32), "desk").unwrap();
-        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, remove_unselected: false };
+        let request = Request { instance: &instance, inputs: &[], playlists: &[], covers: &[], removals: &removals, kept: &[], remove_unselected: false };
         let plan = review(&state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
         let (stop, all) = (Cancellation::default(), crate::Approvals { managed: true, other: true, foreign: true });
         let cut = crate::synchronize_with_approvals(&mut state, &mut card, &plan, plan.id(), all, false, &stop,

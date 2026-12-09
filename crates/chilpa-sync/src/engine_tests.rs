@@ -1,4 +1,5 @@
-//! Recovery after another computer wrote a path this computer's interrupted sync was going to fill.
+//! Syncs over several runs: recovery after another computer wrote a path this computer's
+//! interrupted sync was going to fill, and music whose file is away for one run.
 use crate::transport::memory::Memory;
 use crate::{recover, synchronize_with_approvals, Action, Approvals, AssetKind, Cancellation, Cover, Input, Instance, Plan, Request,
     State};
@@ -25,7 +26,7 @@ impl Computer {
         Cover { artist: "Artist".into(), album: "Album".into(), source }
     }
     fn review(&self, card: &mut Memory, inputs: &[Input], covers: &[Cover], remove: bool) -> Plan {
-        let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], remove_unselected: remove };
+        let request = Request { instance: &self.instance, inputs, playlists: &[], covers, removals: &[], kept: &[], remove_unselected: remove };
         crate::review(&self.state, card, &request, &Cancellation::default(), &mut |_| ()).unwrap()
     }
     fn sync(&mut self, card: &mut Memory, plan: &Plan) -> crate::Result<()> {
@@ -101,4 +102,22 @@ fn a_cover_step_cut_after_its_file_moved_aside_ends_when_another_computer_refill
         assert_eq!(card.files[COVER], b"mini's picture", "replace: {replace}");
         assert!(card.files.keys().any(|path| path.ends_with(".flac")), "the other computer still wants the music");
     }
+}
+
+/// A track whose file is not at hand keeps its copy on the storage, though unselected music
+/// leaves; without that word it leaves with the rest.
+#[test]
+fn a_track_whose_file_is_away_keeps_its_copy_when_unselected_music_leaves() {
+    let mut card = Memory::new("Chilpa");
+    let mut desk = Computer::new(&mut card, 'a', "desk");
+    let (one, two) = (desk.input("one", b"first audio"), desk.input("two", b"second audio"));
+    let plan = desk.review(&mut card, &[one.clone(), two.clone()], &[], true);
+    desk.sync(&mut card, &plan).unwrap();
+    let removed = |plan: &Plan| plan.actions().iter().filter(|action| matches!(action, Action::Remove { .. })).count();
+    let kept = [two.id.clone()];
+    let request = Request { instance: &desk.instance, inputs: std::slice::from_ref(&one), playlists: &[], covers: &[], removals: &[],
+        kept: &kept, remove_unselected: true };
+    let plan = crate::review(&desk.state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
+    assert_eq!(removed(&plan), 0, "the copy of a track whose file is away stays");
+    assert_eq!(removed(&desk.review(&mut card, &[one], &[], true)), 1, "an unselected track leaves");
 }

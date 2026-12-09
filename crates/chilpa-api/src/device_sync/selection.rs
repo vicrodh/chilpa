@@ -8,6 +8,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// A selection read for a sync: what goes to the device, and the selected
+/// tracks that stay off it this time because their file is not at hand.
+pub(crate) struct Resolved {
+    pub inputs: Vec<Input>,
+    pub playlists: Vec<Playlist>,
+    pub wants: Vec<super::artwork::Want>,
+    pub left_out: Vec<LeftOut>,
+}
+pub(crate) struct LeftOut { pub key: String, pub title: String }
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OptionRow {
     pub id: String,
@@ -79,9 +89,9 @@ pub fn options(library: &Path) -> Result<Vec<OptionRow>, UiError> {
     Ok(rows)
 }
 pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
-    progress: &mut (dyn FnMut(chilpa_sync::ReviewProgress) + Send)) -> Result<(Vec<Input>, Vec<Playlist>, Vec<super::artwork::Want>), UiError> {
+    progress: &mut (dyn FnMut(chilpa_sync::ReviewProgress) + Send)) -> Result<Resolved, UiError> {
     if picks.iter().all(|pick| matches!(pick, Pick::Episode { .. })) {
-        return Ok((Vec::new(), Vec::new(), Vec::new()));
+        return Ok(Resolved { inputs: Vec::new(), playlists: Vec::new(), wants: Vec::new(), left_out: Vec::new() });
     }
     let library = Library::open_read_only(path).map_err(|e| {
         failure(
@@ -111,15 +121,18 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
         }
         let ids:Vec<_>=selected.into_iter().collect();
         let tracks=library.export_tracks(&ids).map_err(|e|failure(chilpa_i18n::mark("Some selected Library tracks are missing. I kept the device unchanged."),e))?;
-        let mut inputs=Vec::with_capacity(tracks.len());let mut keys=BTreeMap::new();
+        let mut inputs=Vec::with_capacity(tracks.len());let mut keys=BTreeMap::new();let mut left_out=Vec::new();
         let total = tracks.len();
         // The lowest-numbered file of each album folder decides whether it needs a cover.
         let mut wants: BTreeMap<(String, String), (u32, PathBuf, Option<PathBuf>)> = BTreeMap::new();
         for (index, track) in tracks.into_iter().enumerate() {
             progress(chilpa_sync::ReviewProgress { stage:"selection_files", completed:index, total, current_path:track.title.clone(), selected_bytes:0 });
             cancel.check().map_err(UiError::from)?;
-            let path=track.path.filter(|_|track.available).ok_or_else(||failure(chilpa_i18n::mark("This selection includes music without an available local file. I kept the device unchanged."),&track.title))?;
-            if !Path::new(&path).is_file() {return Err(failure(chilpa_i18n::mark("A selected local file is unavailable. I kept the device unchanged."),&track.title));}
+            // A track with no file at hand stays off the device this time; the rest goes on.
+            let Some(path)=track.path.clone().filter(|path|track.available && Path::new(path).is_file()) else {
+                left_out.push(LeftOut{key:track.key,title:track.title});
+                continue;
+            };
             keys.insert(track.id,track.key.clone());
             let album = if track.disc>1 {format!("{} - Disc {}",track.album,track.disc)} else {track.album};
             let first = wants.entry((track.artist.clone(), album.clone())).or_insert((u32::MAX, PathBuf::new(), None));
@@ -128,9 +141,35 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
         }
         let mut playlists=Vec::with_capacity(lists.len());
         for(id,name,ids) in lists {
-            let tracks=ids.iter().map(|id|keys.get(id).cloned().ok_or_else(||failure(chilpa_i18n::mark("A playlist member could not be resolved."),""))).collect::<Result<_,_>>()?;
+            // A member left out this time is not in the list the device gets.
+            let tracks=ids.iter().filter_map(|id|keys.get(id).cloned()).collect();
             playlists.push(Playlist{id,name,tracks});
         }
-        Ok((inputs, playlists, wants.into_iter().map(|((artist, album), (_, first, artwork))| super::artwork::Want { artist, album, first, artwork }).collect()))
+        let wants=wants.into_iter().map(|((artist, album), (_, first, artwork))| super::artwork::Want { artist, album, first, artwork }).collect();
+        Ok(Resolved { inputs, playlists, wants, left_out })
     }).map_err(|e|failure(chilpa_i18n::mark("I could not read this Library selection. Try again."),e))?
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_track_with_no_file_at_hand_is_left_out_and_the_rest_goes_on() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("library.sqlite3");
+        let library = Library::open(&path).unwrap();
+        let source = library.source_id("local", "default").unwrap();
+        let (here, gone) = (directory.path().join("here.flac"), directory.path().join("gone.flac"));
+        std::fs::write(&here, b"audio").unwrap();
+        library.connection().execute_batch("INSERT INTO albums(id,title) VALUES (7,'Album')").unwrap();
+        library.connection().execute("INSERT INTO tracks(id,source_id,external_id,title,album_id,disc_number,track_number,present,added_at) VALUES (1,?1,?2,'Here',7,1,1,1,1),(2,?1,?3,'Gone',7,1,2,1,1)",
+            rusqlite::params![source, here.to_str().unwrap(), gone.to_str().unwrap()]).unwrap();
+        drop(library);
+        let key = |file: &Path| serde_json::to_string(&("local", "default", file.to_str().unwrap())).unwrap();
+        let picks = [Pick::Tracks { id: "tracks:x".into(), name: "Album".into(), keys: vec![key(&here), key(&gone)] }];
+        let resolved = resolve_with_progress(&path, &picks, &Cancellation::default(), &mut |_| ()).unwrap();
+        assert_eq!(resolved.inputs.iter().map(|input| input.title.as_str()).collect::<Vec<_>>(), ["Here"]);
+        assert_eq!(resolved.left_out.iter().map(|track| (track.key.as_str(), track.title.as_str())).collect::<Vec<_>>(), [(key(&gone).as_str(), "Gone")]);
+    }
 }

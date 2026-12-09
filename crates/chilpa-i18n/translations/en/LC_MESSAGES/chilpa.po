@@ -187,9 +187,6 @@ msgstr ""
 msgid "A player for your own music"
 msgstr "A player for your own music"
 
-msgid "A playlist member could not be resolved."
-msgstr "A playlist member could not be resolved."
-
 msgid "A playlist of 20 covers of Juan Gabriel songs"
 msgstr ""
 
@@ -219,9 +216,6 @@ msgstr ""
 
 msgid "A selected file is missing."
 msgstr ""
-
-msgid "A selected local file is unavailable. I kept the device unchanged."
-msgstr "A selected local file is unavailable. I kept the device unchanged."
 
 msgid "A selected playlist or one of its tracks is missing. I kept the device unchanged."
 msgstr "A selected playlist or one of its tracks is missing. I kept the device unchanged."
@@ -9787,9 +9781,6 @@ msgstr ""
 msgid "This selection has no tracks."
 msgstr "This selection has no tracks."
 
-msgid "This selection includes music without an available local file. I kept the device unchanged."
-msgstr "This selection includes music without an available local file. I kept the device unchanged."
-
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr ""
 
@@ -12918,6 +12909,11 @@ msgstr[1] ""
 
 msgid "{} track is not a file on this computer and was left out; an XSPF or JSON file keeps it by name."
 msgid_plural "{} tracks are not files on this computer and were left out; an XSPF or JSON file keeps them by name."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} track is not copied this time, its file is not at hand:"
+msgid_plural "{} tracks are not copied this time, their files are not at hand:"
 msgstr[0] ""
 msgstr[1] ""
 
