@@ -36,6 +36,14 @@ pub fn root(plugin: &str, kept: impl Fn(&str) -> Option<String>) -> String {
     home.strip_prefix(&format!("{plugin} native:")).unwrap_or("discover:home").to_string()
 }
 
+/// The pages to warm or retry for a plugin: the root its Discover opens on
+/// and, when that carries genres, the plain home Chilpa's Home reads.
+pub fn warm_keys(plugin: &str, kept: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let home = format!("{plugin} native:discover:home");
+    let root = format!("{plugin} native:{}", root(plugin, kept));
+    if root == home { vec![home] } else { vec![root, home] }
+}
+
 impl crate::Chilpa {
     /// The reference this plugin's Discover opens on, read from the saved
     /// preferences.
@@ -102,6 +110,13 @@ mod tests {
         assert_eq!(root("fixture", |_| Some(String::new())), "discover:home", "a cleared filter stays cleared");
         assert_eq!(root("fixture", |_| Some("1,,2".into())), "discover:home");
         assert_eq!(root("other", kept), "discover:home", "another plugin's genres are not this one's");
+    }
+
+    #[test]
+    fn warming_keeps_the_plain_home_chilpa_reads_too() {
+        assert_eq!(warm_keys("fixture", kept), vec!["fixture native:discover:home:12,40".to_string(), "fixture native:discover:home".to_string()],
+            "the root with genres and the plain home Chilpa's own Home reads");
+        assert_eq!(warm_keys("other", kept), vec!["other native:discover:home".to_string()], "without genres the root is the plain home");
     }
 
     #[test]
