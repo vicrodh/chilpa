@@ -3,7 +3,17 @@ import app.chilpa
 
 // I share the album grid's pointer actions and source badge presentation.
 QtObject {
+    id: interaction
     property Item grid
+    // Measured after delegate layout: a shelf's height also takes part in its
+    // rows' viewport and quick-view geometry, so a binding cannot read them.
+    property real measuredShelfHeight: 0
+    readonly property var shelfShape: grid && grid.shelf ? [grid.rowHeight, grid.scrollView.contentItem.children] : []
+    onShelfShapeChanged: if (grid && grid.shelf) shelfSizing.restart()
+    readonly property Timer shelfSizing: Timer {
+        interval: 0
+        onTriggered: interaction.measuredShelfHeight = interaction.shelfHeight(interaction.grid.scrollView, interaction.grid.rowHeight)
+    }
     function shelfHeight(view, rowHeight) {
         // Internal ListView items can follow the viewport's height. Only
         // album delegates contribute, including their open quick view.

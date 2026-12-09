@@ -124,6 +124,14 @@ TitledFlow {
         }
         SourceIcon { sourceInfo: ({ local: true }) }
         Item { width: Metrics.button32; height: Metrics.button32; Hold {} }
+        ListView {
+            id: keptRows
+            width: Metrics.button32; height: Metrics.button32
+            clip: true
+            model: keptCount.rows
+            delegate: Item {}
+            KeptOffset { id: keptCount; view: keptRows; rows: 3 }
+        }
         Repeater {
             model: ["opensubsonic", "navidrome", "jellyfin", "plex", "collection", "cassette", "cast-audio", "dlna", "musicbrainz", "discogs", "gandalf"]
             SourceIcon {
