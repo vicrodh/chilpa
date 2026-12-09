@@ -299,7 +299,7 @@ impl Chilpa {
         let refreshed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.refreshed.lock().unwrap())).unwrap_or_default();
         for id in refreshed { if self.natives.is_native(&id) {
             for kind in self.natives.library_kinds(&id) { self.catalog.retry(&format!("{id} section:{kind}")); }
-            if self.natives.has_pages(&id) { self.catalog.retry(&format!("{id} native:discover:home")); }
+            if self.natives.has_pages(&id) { self.catalog.retry(&format!("{id} native:{}", self.discover_root(&id))); }
             self.mark_library_changed();
         } }
         let removed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.removed.lock().unwrap())).unwrap_or_default();
