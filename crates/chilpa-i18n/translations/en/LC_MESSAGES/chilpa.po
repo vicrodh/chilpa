@@ -13022,3 +13022,9 @@ msgstr "“{}” has changes that were not saved. They will get lost if you open
 
 msgid "“{}” saved"
 msgstr ""
+
+msgid "Show as grid"
+msgstr ""
+
+msgid "Show as list"
+msgstr ""

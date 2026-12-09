@@ -13022,3 +13022,9 @@ msgstr "« {} » contient des modifications non enregistrées. Si vous ouvre
 
 msgid "“{}” saved"
 msgstr "« {} » enregistrée"
+
+msgid "Show as grid"
+msgstr "Afficher en grille"
+
+msgid "Show as list"
+msgstr "Afficher en liste"

@@ -10,6 +10,7 @@ import "../../qml" as PageHosts
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components" as KitUi
 import "qrc:/qt/qml/app/chilpa/kit/qml/Patterns" as KitPatterns
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives" as KitPrimitives
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme" as KitTheme
 
 TestCase {
     id: test
@@ -181,6 +182,37 @@ TestCase {
         compare(Math.round(header.mapToItem(view,0,0).y),view.topMargin,"the header starts under the page's top margin")
         view.contentY+=header.height+view.topMargin+200
         tryVerify(()=>header.mapToItem(view,0,header.height).y<=0,1000,"the header must leave with the rows instead of staying over them")
+    }
+    function controlsOf(page) { return findItem(page,item=>typeof item.applyField === "function") }
+    function firstCard(page) { return findItem(page,item=>item.entry !== undefined && item.expandable !== undefined && item.at === 0 && item.visible) }
+    function test_the_first_card_sits_below_the_controls() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:100,kinds:["album"]})}
+        const page=createTemporaryObject(collectionFactory,test)
+        tryCompare(collection(page),"count",100)
+        tryCompare(page,"restorePending",false)
+        tryVerify(()=>firstCard(page) !== null)
+        wait(80)
+        const controls=controlsOf(page),card=firstCard(page)
+        verify(controls)
+        const bottom=controls.mapToItem(page,0,controls.height).y
+        const top=card.mapToItem(page,0,0).y
+        compare(Math.round(top-bottom),KitTheme.Metrics.gap12+KitTheme.Metrics.cardRing,"the first card must leave the same space under the controls as the albums grid")
+    }
+    function test_the_view_toggle_shows_only_where_both_fit() {
+        function toggleFor(kinds) {
+            Sources.pages={"fixture native:saved:all":document({knownCount:100,kinds:kinds})}
+            const page=createTemporaryObject(collectionFactory,test)
+            tryCompare(collection(page),"count",100)
+            wait(40)
+            return findChild(page,"collectionViewToggle")
+        }
+        const albums=toggleFor(["album"])
+        verify(albums && albums.visible,"albums fit both shapes")
+        compare(albums.glyph,KitTheme.Icons.list,"the grid shows the icon of the list it would switch to")
+        const tracks=toggleFor(["track"])
+        verify(!tracks || !tracks.visible,"tracks only fit a list")
+        const artists=toggleFor(["artist"])
+        verify(!artists || !artists.visible,"artists only fit a grid")
     }
     function test_a_saved_offset_in_the_first_row_survives_collection_activation() {
         Sources.pages={"fixture native:saved:all":document({knownCount:100})}

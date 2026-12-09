@@ -13022,3 +13022,9 @@ msgstr "“{}” tem alterações não salvas. Se você abrir este disco, elas s
 
 msgid "“{}” saved"
 msgstr "“{}” salva"
+
+msgid "Show as grid"
+msgstr "Mostrar em grade"
+
+msgid "Show as list"
+msgstr "Mostrar como lista"

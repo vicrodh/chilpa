@@ -14,6 +14,8 @@ Flow {
     property bool busy: false
     property bool silentWork: false
     property bool active: true
+    // CollectionViewMode, or null where the page has no list to switch to.
+    property var viewMode: null
     signal refreshRequested()
     signal createPlaylistRequested()
     spacing: Metrics.gap8
@@ -104,5 +106,13 @@ Flow {
         value: controls.about.order || "added"
         options: (controls.about.order_options || []).map(option => ({value: option.value, text: option.label}))
         onPicked: value => controls.navigate({filters:controls.about.filters || {},order:value})
+    }
+    IconButton {
+        objectName: "collectionViewToggle"
+        visible: !!controls.viewMode && controls.viewMode.shape === "both"
+        size: Metrics.button30
+        glyph: controls.viewMode?.mode === "list" ? Icons.layoutGrid : Icons.list
+        tip: controls.viewMode?.mode === "list" ? I18n.tr("Show as grid", I18n.rev) : I18n.tr("Show as list", I18n.rev)
+        onClicked: controls.viewMode.toggle()
     }
 }

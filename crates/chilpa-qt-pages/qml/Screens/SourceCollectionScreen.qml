@@ -25,6 +25,8 @@ Item {
     readonly property var about: state.header || ({})
     property bool restorePending: true
     property double seenGeneration: 0
+    // The grid starts its first card one selection ring under the controls, as the albums grid does.
+    readonly property real headerBelow: Metrics.gap12 + Metrics.cardRing
     function decode(text) { try { return JSON.parse(text || "{}") } catch (_) { return {} } }
     function activate() {
         if (activePage) openCollection()
@@ -43,6 +45,20 @@ Item {
     Component.onCompleted: { completed=true; activate() }
     Component.onDestruction: collection.close()
     NativeCollectionModel { id:collection; objectName:"nativeCollectionModel"; active:page.activePage }
+    CollectionViewMode {
+        id:collectionMode
+        plugin:page.about.plugin || ""
+        base:page.about.base_key || page.source
+        kinds:page.about.kinds
+        onNeedsSampleChanged:page.readSample()
+    }
+    // Kinds of the first rows, read only while the view still has to decide its shape.
+    function readSample() {
+        if (!collectionMode.needsSample) return
+        const kinds=[]
+        for (let i=0;i<Math.min(collection.count,20);++i) kinds.push(decode(collection.entry(i,collection.revision)).kind)
+        collectionMode.sample=kinds.filter(kind=>!!kind)
+    }
     CollectionActions { id:actions; window:collection; about:page.about; activePage:page.activePage }
     PulseClock { slow:true; minimumInterval:100; running:page.activePage && collection.busy; onTriggered:collection.poll() }
     Timer {
@@ -59,6 +75,50 @@ Item {
         readonly property int rev: collection.revision
         property alias expanded: actions.quickIndex
         function albumId(at,rev) { return at === actions.quickIndex ? actions.quickAction.cardId || 0 : 0 }
+    }
+    // Shared by every view of a collection; `below` is the space left under its last visible child.
+    Component {
+        id:collectionHeader
+        Column {
+            property real below:page.headerBelow
+            bottomPadding:below
+            width:grid.width
+            spacing:Metrics.gap16
+            SourceEntityHeader {
+                width:parent.width
+                currentPage:page.activePage
+                info:page.about.entity ? Object.assign({}, page.about.entity, {chosen_art:NativePages.referenceCoverOverride(page.about.plugin || "",page.about.entity.ref || "",Library.remoteArtRev)}) : ({})
+            }
+            Text { visible:!page.about.entity; text:page.about.title || I18n.tr("Library",I18n.rev); textFormat:Text.PlainText; font.pointSize:Type.title; font.weight:Type.bold; color:Theme.color.textPrimary }
+            Flickable {
+                width:parent.width
+                visible:tabs.model.length > 0
+                height:visible ? tabs.implicitHeight : 0
+                contentWidth:tabs.implicitWidth
+                contentHeight:height
+                clip:true
+                interactive:contentWidth > width
+                flickableDirection:Flickable.HorizontalFlick
+                boundsBehavior:Flickable.StopAtBounds
+                SourceTabs {
+                    id:tabs
+                    objectName:"collectionTabs"
+                    model:page.about.show_tabs === true ? page.about.tabs || [] : []
+                    navigate:key=>{
+                        const saved=SettingsModel.kept("ui.source.collection."+key)
+                        Navigation.goKey("source",saved && NativePages.sameNavigation(saved,key,Sources.revision) ? saved : key)
+                    }
+                }
+            }
+            CollectionControls {
+                width:parent.width; source:page.source; about:page.about
+                viewMode:collectionMode; busy:collection.busy; silentWork:actions.silentWork; active:page.activePage
+                onRefreshRequested:actions.refreshCollection()
+                onCreatePlaylistRequested:actions.createPlaylist()
+            }
+            Text { width:parent.width; visible:!!page.state.error || !!actions.actionError; text:actions.actionError || page.state.error || ""; textFormat:Text.PlainText; wrapMode:Text.Wrap; color:Theme.color.textSecondary }
+            PillButton { visible:page.state.stale === true; text:I18n.tr("Reload",I18n.rev); enabled:!collection.busy; onClicked:actions.refreshCollection() }
+        }
     }
     AlbumGrid {
         id: grid
@@ -92,44 +152,7 @@ Item {
                 onFavoriteRequested:on=>actions.requestAction(entryData,"favorite",0,0,on,at)
             }
         }
-        header:Column {
-            width:grid.width
-            spacing:Metrics.gap16
-            SourceEntityHeader {
-                width:parent.width
-                currentPage:page.activePage
-                info:page.about.entity ? Object.assign({}, page.about.entity, {chosen_art:NativePages.referenceCoverOverride(page.about.plugin || "",page.about.entity.ref || "",Library.remoteArtRev)}) : ({})
-            }
-            Text { visible:!page.about.entity; text:page.about.title || I18n.tr("Library",I18n.rev); textFormat:Text.PlainText; font.pointSize:Type.title; font.weight:Type.bold; color:Theme.color.textPrimary }
-            Flickable {
-                width:parent.width
-                visible:tabs.model.length > 0
-                height:visible ? tabs.implicitHeight : 0
-                contentWidth:tabs.implicitWidth
-                contentHeight:height
-                clip:true
-                interactive:contentWidth > width
-                flickableDirection:Flickable.HorizontalFlick
-                boundsBehavior:Flickable.StopAtBounds
-                SourceTabs {
-                    id:tabs
-                    objectName:"collectionTabs"
-                    model:page.about.show_tabs === true ? page.about.tabs || [] : []
-                    navigate:key=>{
-                        const saved=SettingsModel.kept("ui.source.collection."+key)
-                        Navigation.goKey("source",saved && NativePages.sameNavigation(saved,key,Sources.revision) ? saved : key)
-                    }
-                }
-            }
-            CollectionControls {
-                width:parent.width; source:page.source; about:page.about
-                busy:collection.busy; silentWork:actions.silentWork; active:page.activePage
-                onRefreshRequested:actions.refreshCollection()
-                onCreatePlaylistRequested:actions.createPlaylist()
-            }
-            Text { width:parent.width; visible:!!page.state.error || !!actions.actionError; text:actions.actionError || page.state.error || ""; textFormat:Text.PlainText; wrapMode:Text.Wrap; color:Theme.color.textSecondary }
-            PillButton { visible:page.state.stale === true; text:I18n.tr("Reload",I18n.rev); enabled:!collection.busy; onClicked:actions.refreshCollection() }
-        }
+        header:collectionHeader
         footer:Column {
             width:grid.width
             spacing:Metrics.gap16
@@ -152,6 +175,7 @@ Item {
     Connections {
         target:collection
         function onCountChanged() { Qt.callLater(page.seekViewport) }
+        function onRevisionChanged() { page.readSample() }
         function onDocumentChanged() { Qt.callLater(page.restorePosition) }
     }
     function restorePosition() {
