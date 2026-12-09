@@ -25,7 +25,7 @@ mod fetch;
 mod shared_map;
 mod revisions;
 mod revalidation;
-mod native;
+pub(crate) mod native;
 mod library_index;
 mod genre_anchor;
 pub(crate) mod genre_discovery;

@@ -73,6 +73,9 @@ pub(super) fn header(value: &Value, query: &Query) -> Result<Value, String> {
         projected["plugin"] = json!(query.plugin);
         header["entity"] = projected;
     }
+    if let Some(kinds) = value.get("kinds").and_then(Value::as_array).filter(|kinds| kinds.len() <= 16 && kinds.iter().all(|kind| kind.as_str().is_some_and(|kind| kind.len() <= 64))) {
+        header["kinds"] = json!(kinds);
+    }
     header["tabs"] = tabs(value, &query.plugin)?;
     header["show_tabs"] = json!(value.get("show_tabs").is_none_or(|value| value == true));
     // Unknown provider metadata never crosses the display boundary.
@@ -140,10 +143,30 @@ pub(super) fn row(item: &Value, token: String) -> Value {
         "tracks",
         "disc_number",
         "track_number",
+        "added_at",
     ] {
         if item[field].is_number() {
             row[field] = item[field].clone();
         }
+    }
+    for field in ["album", "genre", "release_date"] {
+        if let Some(text) = item[field].as_str().filter(|text| text.len() <= 256) {
+            row[field] = json!(text);
+        }
+    }
+    for field in ["album_ref", "artist_ref", "label_ref"] {
+        if let Some(reference) = item[field].as_str().filter(|reference| crate::native_page_request::valid_reference(reference)) {
+            row[field] = json!(reference);
+        }
+    }
+    for field in ["explicit", "hires", "purchased"] {
+        if let Some(flag) = item[field].as_bool() {
+            row[field] = json!(flag);
+        }
+    }
+    if let Some(quality) = crate::source_catalog::native::format(item).map(|format| format.quality()) {
+        row["quality_tier"] = json!(quality.tier.rank());
+        row["quality_label"] = json!(quality.short());
     }
     row
 }
