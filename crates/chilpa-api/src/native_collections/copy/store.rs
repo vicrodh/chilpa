@@ -38,6 +38,9 @@ pub(super) struct CopyMeta {
     pub boot: String,
     pub generation: u64,
     pub epoch: u64,
+    /// Marks set since the copy was walked: a change made here that the
+    /// plugin's revision may not show. Zero means none.
+    pub stale: u64,
     pub complete: bool,
     pub limited: bool,
     pub skipped: usize,
@@ -178,7 +181,7 @@ impl CopyStore {
             CREATE TABLE IF NOT EXISTS copies(id INTEGER PRIMARY KEY AUTOINCREMENT, plugin TEXT NOT NULL, route TEXT UNIQUE NOT NULL,
                 revision TEXT, boot TEXT NOT NULL, generation INTEGER NOT NULL, epoch INTEGER NOT NULL,
                 rows INTEGER NOT NULL DEFAULT 0, complete INTEGER NOT NULL DEFAULT 0, limited INTEGER NOT NULL DEFAULT 0,
-                skipped INTEGER NOT NULL DEFAULT 0, touched INTEGER NOT NULL);
+                skipped INTEGER NOT NULL DEFAULT 0, touched INTEGER NOT NULL, stale INTEGER NOT NULL DEFAULT 0);
             CREATE INDEX IF NOT EXISTS copy_lru ON copies(touched);
             CREATE INDEX IF NOT EXISTS copy_plugin ON copies(plugin);
             CREATE TABLE IF NOT EXISTS copy_rows(copy_id INTEGER NOT NULL REFERENCES copies(id) ON DELETE CASCADE,
@@ -187,6 +190,12 @@ impl CopyStore {
                 favorite INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY(copy_id, position));"
         ))
         .map_err(fatal)?;
+        // A file made before the mark existed gets its column.
+        let marked: i64 =
+            db.query_row("SELECT COUNT(*) FROM pragma_table_info('copies') WHERE name='stale'", [], |row| row.get(0)).map_err(fatal)?;
+        if marked == 0 {
+            db.execute_batch("ALTER TABLE copies ADD COLUMN stale INTEGER NOT NULL DEFAULT 0").map_err(fatal)?;
+        }
         let max: i64 = db.query_row("PRAGMA max_page_count", [], |row| row.get(0)).map_err(fatal)?;
         let size: i64 = db.query_row("PRAGMA page_size", [], |row| row.get(0)).map_err(fatal)?;
         if max > i64::from(MAX_PAGES) || size != 4096 {
@@ -230,7 +239,7 @@ impl CopyStore {
         let found = self
             .db
             .query_row(
-                "SELECT id,plugin,route,revision,boot,generation,epoch,complete,limited,skipped FROM copies WHERE route=?1",
+                "SELECT id,plugin,route,revision,boot,generation,epoch,complete,limited,skipped,stale FROM copies WHERE route=?1",
                 [route],
                 |row| {
                     Ok(CopyMeta {
@@ -244,6 +253,7 @@ impl CopyStore {
                         complete: row.get::<_, i64>(7)? != 0,
                         limited: row.get::<_, i64>(8)? != 0,
                         skipped: row.get::<_, i64>(9)? as usize,
+                        stale: row.get::<_, i64>(10)? as u64,
                     })
                 },
             )
@@ -436,6 +446,19 @@ impl CopyStore {
             .collect();
         let next = if more { (start + CHOICES).to_string() } else { String::new() };
         Ok(answer(items, next, more, ""))
+    }
+
+    /// Marks every copy of a plugin as changed since it was walked.
+    pub fn mark_stale(&self, plugin: &str) -> Result<(), String> {
+        self.db.execute("UPDATE copies SET stale=stale+1 WHERE plugin=?1", [plugin]).map_err(error)?;
+        Ok(())
+    }
+
+    /// Clears the marks a finished walk answers for: those already set when
+    /// it started (`seen`). A mark set while it ran stays.
+    pub fn clear_stale(&self, copy: i64, seen: u64) -> Result<(), String> {
+        self.db.execute("UPDATE copies SET stale=0 WHERE id=?1 AND stale<=?2", params![copy, seen as i64]).map_err(error)?;
+        Ok(())
     }
 
     /// Drops every copy of a plugin.

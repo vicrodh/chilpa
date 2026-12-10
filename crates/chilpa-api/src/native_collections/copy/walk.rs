@@ -100,6 +100,8 @@ fn read(
     // leaves an older stamp on the copy, and the next walk reads it again.
     let generation = source.generation(&walk.plugin);
     let epoch = catalog.collection_epochs(&walk.plugin).0;
+    // The marks this walk answers for; one set after this stays for the next.
+    let marks = store.meta(&walk.route).map_err(Ended::Failed)?.map_or(0, |old| old.stale);
     let mut params = walk.params.clone();
     params["refresh"] = json!(false);
     // Hashes of every cursor asked for, so a source that loops is caught.
@@ -114,9 +116,10 @@ fn read(
     let revision = projection::revision(&wire);
     if let Some(old) = store.meta(&walk.route).map_err(Ended::Failed)? {
         let same = old.revision == revision && (revision.is_some() || (old.boot == boot && old.generation == generation));
-        // Epochs count up from 1 in each process: one stored by another boot
-        // says nothing about this one.
-        if old.complete && old.boot == boot && old.epoch == epoch && same {
+        // Epochs count up from 1 in each process, so another boot's epoch
+        // says nothing here; a change it made survives as a stale mark.
+        let unchanged = old.stale == 0 && (old.boot != boot || old.epoch == epoch);
+        if old.complete && unchanged && same {
             return Ok(if old.limited { Ended::Limited } else { Ended::Complete });
         }
     }
@@ -129,6 +132,7 @@ fn read(
             boot: boot.to_string(),
             generation,
             epoch,
+            stale: 0,
             complete: false,
             limited: false,
             skipped: 0,
@@ -136,6 +140,7 @@ fn read(
         .map_err(Ended::Failed)?;
     let finish = |rows: usize, limited: bool, skipped: usize| {
         store.finish(copy, rows, limited, skipped).map_err(Ended::Failed)?;
+        store.clear_stale(copy, marks).map_err(Ended::Failed)?;
         Ok(if limited { Ended::Limited } else { Ended::Complete })
     };
     let (mut position, mut stored, mut skipped) = (0, 0, 0);

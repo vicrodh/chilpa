@@ -56,6 +56,8 @@ pub(super) enum Read {
     /// Counts again for the pages on this route, after the walk stored rows.
     Recount(String),
     Forget(String),
+    /// Marks a plugin's copies as changed here.
+    Stale(String),
     /// Reclaims what a released lease adopted.
     Reap,
 }
@@ -68,7 +70,7 @@ impl Read {
             | Read::Column { session, .. }
             | Read::Action { session, .. }
             | Read::Play { session, .. } => *session,
-            Read::Recount(_) | Read::Forget(_) | Read::Reap => 0,
+            Read::Recount(_) | Read::Forget(_) | Read::Stale(_) | Read::Reap => 0,
         }
     }
     pub(super) fn request(&self) -> u64 {
@@ -78,7 +80,7 @@ impl Read {
             | Read::Column { request, .. }
             | Read::Action { request, .. }
             | Read::Play { request, .. } => *request,
-            Read::Recount(_) | Read::Forget(_) | Read::Reap => 0,
+            Read::Recount(_) | Read::Forget(_) | Read::Stale(_) | Read::Reap => 0,
         }
     }
     /// A newer request of the same class replaces one still waiting; `rows`
@@ -90,12 +92,12 @@ impl Read {
             Read::Column { .. } => (2, 0),
             Read::Action { .. } => (3, 0),
             Read::Play { .. } => (4, 0),
-            Read::Recount(_) | Read::Forget(_) | Read::Reap => (5, 0),
+            Read::Recount(_) | Read::Forget(_) | Read::Stale(_) | Read::Reap => (5, 0),
         }
     }
     fn same(&self, other: &Read) -> bool {
         match (self, other) {
-            (Read::Recount(a), Read::Recount(b)) | (Read::Forget(a), Read::Forget(b)) => a == b,
+            (Read::Recount(a), Read::Recount(b)) | (Read::Forget(a), Read::Forget(b)) | (Read::Stale(a), Read::Stale(b)) => a == b,
             (Read::Reap, Read::Reap) => true,
             _ => self.session() != 0 && self.session() == other.session() && self.class() == other.class(),
         }
@@ -345,6 +347,13 @@ impl CopyBroker {
             open.walked = None;
             self.walk(&mut state, session, &route);
         }
+    }
+
+    /// Marks a plugin's copies on disk as changed, on the reader thread;
+    /// a mark already waiting takes the new one's place.
+    pub(crate) fn stale(&self, plugin: &str) {
+        let mut state = self.shared.lock();
+        self.queue(&mut state, Read::Stale(plugin.to_string()));
     }
 
     /// Drops every copy of a plugin, after cancelling its walks.

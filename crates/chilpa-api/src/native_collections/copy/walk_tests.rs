@@ -267,13 +267,47 @@ fn a_full_file_with_nothing_to_evict_keeps_a_limited_copy() {
 }
 
 #[test]
-fn an_epoch_from_another_boot_never_matches() {
+fn a_copy_with_the_same_revision_is_reused_after_a_restart() {
     let (_dir, store, source, catalog, plan) = setup(3);
     assert!(matches!(run(&plan, &store, &source, &catalog), Ended::Complete));
+    // Another process: its own epochs, counted from scratch.
+    let restarted = ready_test_catalog();
+    for _ in 0..3 {
+        restarted.collection_epochs("other");
+    }
     let before = calls(&source);
-    let ended = walk(&plan, &store, &*source, &catalog, "restarted", &|| true, &mut |_| {});
+    let ended = walk(&plan, &store, &*source, &restarted, "restarted", &|| true, &mut |_| {});
     assert!(matches!(ended, Ended::Complete), "{ended:?}");
-    assert_eq!(calls(&source) - before, 3, "a copy from another boot is walked again");
+    assert_eq!(calls(&source) - before, 1, "the revision still matches: one page call");
+}
+
+#[test]
+fn a_stale_mark_walks_again_and_the_walk_after_it_clears_it() {
+    let (_dir, store, source, catalog, plan) = setup(3);
+    assert!(matches!(run(&plan, &store, &source, &catalog), Ended::Complete));
+    store.mark_stale("fixture").unwrap();
+    let before = calls(&source);
+    assert!(matches!(run(&plan, &store, &source, &catalog), Ended::Complete));
+    assert_eq!(calls(&source) - before, 3, "a marked copy is walked again");
+    let before = calls(&source);
+    assert!(matches!(run(&plan, &store, &source, &catalog), Ended::Complete));
+    assert_eq!(calls(&source) - before, 1, "the walk after the mark cleared it");
+}
+
+#[test]
+fn a_mark_set_during_a_walk_survives_that_walk() {
+    let (_dir, store, source, catalog, plan) = setup(3);
+    let mut marked = false;
+    let ended = walk(&plan, &store, &*source, &catalog, "boot", &|| true, &mut |_| {
+        if !marked {
+            store.mark_stale("fixture").unwrap();
+            marked = true;
+        }
+    });
+    assert!(matches!(ended, Ended::Complete), "{ended:?}");
+    let before = calls(&source);
+    assert!(matches!(run(&plan, &store, &source, &catalog), Ended::Complete));
+    assert_eq!(calls(&source) - before, 3, "the mark set while the walk ran outlives it");
 }
 
 #[test]

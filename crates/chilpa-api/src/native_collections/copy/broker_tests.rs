@@ -745,3 +745,39 @@ fn a_recount_for_filters_changed_meanwhile_is_not_sent() {
     let counts: Vec<&Value> = view.seen[from..].iter().filter(|reply| reply["kind"] == "select" && reply["request"] == 0).collect();
     assert!(counts.is_empty(), "a count for the old filters reached the page: {counts:?}");
 }
+
+#[test]
+fn a_favorite_toggled_while_no_page_fills_walks_again_after_a_restart() {
+    let setup = setup(tracks(&["A"; 250]), 100);
+    let view = setup.walked();
+    drop(view);
+    setup.idle();
+    setup.broker.stale("fixture");
+    setup.idle();
+    let Setup { dir, source, broker, .. } = setup;
+    drop(broker);
+    let calls = source.calls();
+    // A matching revision alone is reused after a restart.
+    let restarted = open(dir.path(), &source, &ready_test_catalog(), "restarted");
+    let mut view = View { copy: NativeCollectionCopy::new(restarted.clone()), seen: Vec::new(), read: 0 };
+    view.copy.fill(ROUTE, true);
+    view.complete();
+    assert_eq!(source.calls() - calls, 3, "the copy marked stale is walked again");
+    drop(view);
+    drop(restarted);
+    let calls = source.calls();
+    let again = open(dir.path(), &source, &ready_test_catalog(), "again");
+    let mut view = View { copy: NativeCollectionCopy::new(again), seen: Vec::new(), read: 0 };
+    view.copy.fill(ROUTE, true);
+    view.complete();
+    assert_eq!(source.calls() - calls, 1, "after that walk the copy is reused again");
+}
+
+#[test]
+fn a_stale_mark_never_makes_a_copy_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut api = crate::Chilpa::new();
+    api.stale_collection_copies_at("fixture", &dir.path().join("copies.sqlite"));
+    assert!(api.native_copies.is_none());
+    assert!(!dir.path().join("copies.sqlite").exists());
+}
