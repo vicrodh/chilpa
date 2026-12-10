@@ -50,7 +50,7 @@ fn web(item: &Value) -> String {
     Some(text(item, "image")).filter(|a| a.starts_with("https://") || a.starts_with("http://")).unwrap_or_default()
 }
 
-pub(super) fn format(item: &Value) -> Option<Format> {
+pub(crate) fn format(item: &Value) -> Option<Format> {
     let quality = item.get("quality")?;
     let bits = quality.get("bits").and_then(Value::as_u64).and_then(|b| u8::try_from(b).ok()).filter(|b| *b > 0);
     let rate = quality.get("rate").and_then(Value::as_u64).and_then(|r| u32::try_from(r).ok()).filter(|r| *r > 0);

@@ -4370,6 +4370,9 @@ msgstr "理解した内容: {}"
 msgid "Italian"
 msgstr "イタリア語"
 
+msgid "Item"
+msgstr "項目"
+
 msgid "Its connection"
 msgstr "接続"
 

@@ -365,6 +365,18 @@ QtObject {
     readonly property int artRecord: 56
     // The cover a disc's divider carries when its box gives each its own.
     readonly property int artGroup: 28
+    // A plugin collection's list rows, as QBZ's Library lists draw them.
+    readonly property int rowFeed: 50 // QBZ views/library/FeedListRow.qml:31
+    readonly property int rowRelease: 64 // QBZ views/AlbumListRow.qml:91
+    readonly property int rowPlaylist: 60 // QBZ views/PlaylistListRow.qml:52
+    readonly property int artFeed: 36 // QBZ views/library/FeedListRow.qml:163
+    readonly property int artRelease: 44 // QBZ views/AlbumListRow.qml:242, views/PlaylistListRow.qml:116
+    readonly property int colKind: 116 // QBZ views/library/FeedListRow.qml:329
+    readonly property int colQualityWide: 150 // QBZ views/library/FeedListRow.qml:396, views/AlbumListRow.qml:82
+    readonly property int colLabel: 150 // QBZ views/AlbumListRow.qml:81
+    readonly property int colYear: 64 // QBZ views/AlbumListRow.qml:83
+    readonly property int feedHeart: 18 // QBZ views/library/FeedListRow.qml:423
+    readonly property real kindTracking: 1.2 // QBZ views/library/FeedListRow.qml:354
     // The Home's compact grid, as QBZ's (SlimCarousel and TrackSlimRow):
     // rows of a small cover and two lines, four across and three down, a
     // page of twelve, two pages at most.

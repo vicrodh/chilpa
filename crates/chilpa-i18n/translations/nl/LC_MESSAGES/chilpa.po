@@ -4377,6 +4377,9 @@ msgstr "Begrepen: {}"
 msgid "Italian"
 msgstr "Italiaans"
 
+msgid "Item"
+msgstr "Item"
+
 msgid "Its connection"
 msgstr "Zijn verbinding"
 
