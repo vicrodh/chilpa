@@ -18,7 +18,7 @@ const ROUTE: &str = "fixture native:base";
 
 /// A collection of fixed items served in pages; one page can be held back.
 struct Fixture {
-    items: Vec<Value>,
+    items: Mutex<Vec<Value>>,
     size: usize,
     revision: Mutex<Option<u64>>,
     generation: AtomicU64,
@@ -31,7 +31,7 @@ struct Fixture {
 impl Fixture {
     fn new(items: Vec<Value>, size: usize) -> Arc<Self> {
         Arc::new(Self {
-            items,
+            items: Mutex::new(items),
             size,
             revision: Mutex::new(Some(1)),
             generation: AtomicU64::new(1),
@@ -71,10 +71,11 @@ impl PageSource for Fixture {
         }
         self.waiting.store(false, Ordering::SeqCst);
         drop(hold);
+        let items = self.items.lock().unwrap();
         let first = page * self.size;
-        let last = (first + self.size).min(self.items.len());
-        let more = last < self.items.len();
-        Ok(json!({"layout":"collection","title":"Fixture","items":self.items[first..last],
+        let last = (first + self.size).min(items.len());
+        let more = last < items.len();
+        Ok(json!({"layout":"collection","title":"Fixture","items":items[first..last],
             "revision":*self.revision.lock().unwrap(),"next":more.then(|| format!("page:{}", page + 1)),
             "updating":false,"request_pending":false}))
     }
@@ -379,7 +380,7 @@ fn walking_again_keeps_the_old_rows_until_each_is_replaced() {
     view.skip();
     setup.catalog.expire_native_pages("fixture");
     setup.source.hold(1);
-    view.copy.fill(ROUTE, true);
+    assert!(view.copy.walking(), "the page's poll path walks the changed collection again");
     until(|| setup.source.waiting.load(Ordering::SeqCst));
     assert_eq!(setup.source.calls(), 3 + 2);
     assert!(view.count(json!({"artist":["B"]}), 2) >= 300);
@@ -433,9 +434,11 @@ fn removing_a_plugin_forgets_its_copies() {
 
 #[test]
 fn removing_a_plugin_never_opens_copies_that_were_never_made() {
+    let dir = tempfile::tempdir().unwrap();
     let mut api = crate::Chilpa::new();
-    api.forget_collection_copies("fixture");
+    api.forget_collection_copies_at("fixture", &dir.path().join("copies.sqlite"));
     assert!(api.native_copies.is_none());
+    assert!(!dir.path().join("copies.sqlite").exists(), "no copy file is made for it");
 }
 
 #[test]
@@ -523,8 +526,7 @@ fn a_list_play_stopped_half_way_leaves_no_tracks() {
     let setup = setup(tracks(&["A", "B", "A", "B", "B", "B"]), 100);
     let mut view = setup.walked();
     assert_eq!(view.count(json!({"artist":["B"]}), 1), 4);
-    // Position 0 is a track but not in the filtered list: the play adopts
-    // the list, then answers stale.
+    // Position 0 is a track but not in the filtered list: the play answers stale.
     view.copy.list_play(0, "track:0", 5, 2);
     assert_eq!(view.answer(2)["message"], "stale");
     assert!(setup.catalog.stored_shelf("fixture _collection-action:5").is_none());
@@ -657,8 +659,89 @@ fn walking_again_counts_again_with_the_same_count() {
     assert_eq!(first["count"], 150);
     view.skip();
     setup.catalog.expire_native_pages("fixture");
-    view.copy.fill(ROUTE, true);
+    assert!(view.copy.walking());
     let again = view.wait(|reply| reply["kind"] == "select" && reply["request"] == 0);
     assert_eq!(again["count"], 150, "same count, rows written again: {again}");
     assert!(again["revision"].as_u64() > first["revision"].as_u64());
+}
+
+#[test]
+fn a_changed_collection_is_walked_again_while_the_page_fills() {
+    let setup = setup(tracks(&["A"; 6]), 100);
+    let mut view = setup.walked();
+    assert_eq!(view.count(json!({"favorite":true}), 1), 2);
+    view.skip();
+    let calls = setup.source.calls();
+    assert!(!view.copy.walking(), "an unchanged collection is not walked again");
+    assert_eq!(setup.source.calls(), calls);
+    setup.source.items.lock().unwrap()[3]["favorite"] = json!(false);
+    setup.catalog.mark_native_favorite("fixture", "track:3", false);
+    assert!(view.copy.walking(), "the page's poll path walks the changed collection again");
+    let again = view.wait(|reply| reply["kind"] == "select" && reply["request"] == 0 && reply["count"] == 1);
+    assert_eq!(again["count"], 1, "the un-hearted row leaves the filtered count");
+    until(|| !view.copy.walking());
+    let calls = setup.source.calls();
+    assert!(!view.copy.walking(), "one walk per change");
+    assert_eq!(setup.source.calls(), calls);
+    view.copy.fill(ROUTE, false);
+    setup.catalog.expire_native_pages("fixture");
+    assert!(!view.copy.walking(), "a page that left the walk is not walked again");
+}
+
+#[test]
+fn a_select_carries_the_first_window_of_its_rows() {
+    let setup = setup(tracks(&["A", "B", "A", "B", "B", "B"]), 100);
+    let mut view = setup.walked();
+    view.copy.select_at(ROUTE, &json!({"artist":["B"]}), 0, 1);
+    let reply = view.answer(1);
+    assert_eq!((reply["kind"].as_str(), reply["count"].as_u64(), reply["first"].as_u64()), (Some("select"), Some(4), Some(0)), "{reply}");
+    let tokens: Vec<&str> = reply["rows"].as_array().unwrap().iter().map(|row| row["rowToken"].as_str().unwrap()).collect();
+    assert_eq!(tokens, ["copy:1", "copy:3", "copy:4", "copy:5"]);
+    // A window past the new count reads the last window there is.
+    view.copy.select_at(ROUTE, &json!({"artist":["A"]}), 300, 2);
+    let reply = view.answer(2);
+    assert_eq!((reply["count"].as_u64(), reply["first"].as_u64()), (Some(2), Some(0)), "{reply}");
+    assert_eq!(reply["rows"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn exactly_twenty_thousand_rows_are_not_limited() {
+    let setup = setup((0..20_000).map(|n| track(n, "A")).collect(), 100);
+    let mut view = setup.view();
+    view.copy.fill(ROUTE, true);
+    let done = view.complete();
+    assert_eq!((done["loaded"].as_u64(), done["limited"].as_bool()), (Some(20_000), Some(false)), "{done}");
+}
+
+#[test]
+fn a_list_play_of_a_row_outside_the_filters_adopts_nothing() {
+    let setup = setup(tracks(&["A", "B", "A", "B", "B", "B"]), 100);
+    let mut view = setup.walked();
+    assert_eq!(view.count(json!({"artist":["B"]}), 1), 4);
+    view.copy.list_play(0, "track:0", 5, 2);
+    assert_eq!(view.answer(2)["message"], "stale");
+    assert_eq!(setup.broker.shared.lists.load(Ordering::SeqCst), 0, "no list was started for a row the filters leave out");
+    view.copy.list_play(1, "track:1", 6, 3);
+    assert_eq!(view.answer(3)["kind"], "play");
+    assert_eq!(setup.broker.shared.lists.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_recount_for_filters_changed_meanwhile_is_not_sent() {
+    let setup = setup(tracks(&["A", "B", "A", "B"]), 100);
+    let mut view = setup.walked();
+    assert_eq!(view.count(json!({"artist":["A"]}), 1), 2);
+    setup.idle();
+    view.skip();
+    let from = view.seen.len();
+    *setup.broker.shared.recount_hook.lock().unwrap() = Some(Arc::new(|shared: &Shared| {
+        for open in shared.lock().sessions.values_mut() {
+            open.filters = normalize(&json!({"artist":["Z"]}));
+        }
+    }));
+    setup.broker.queue(&mut setup.broker.shared.lock(), super::broker::Read::Recount(ROUTE.into()));
+    setup.idle();
+    view.skip();
+    let counts: Vec<&Value> = view.seen[from..].iter().filter(|reply| reply["kind"] == "select" && reply["request"] == 0).collect();
+    assert!(counts.is_empty(), "a count for the old filters reached the page: {counts:?}");
 }

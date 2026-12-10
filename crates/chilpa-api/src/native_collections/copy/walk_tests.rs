@@ -47,7 +47,7 @@ fn a_walk_follows_next_to_the_end() {
     assert_eq!(seen, vec![37, 137, 237]);
     let meta = store.meta(ROUTE).unwrap().unwrap();
     assert!(meta.complete && !meta.limited);
-    assert_eq!(meta.rows, 237);
+    assert_eq!(store.stored_rows(ROUTE), 237);
     assert_eq!(store.count(meta.id, &Default::default()).unwrap(), 237);
     assert_eq!(store.item(meta.id, 137).unwrap().unwrap()["ref"], "track:2:0");
     let sent = source.calls.lock().unwrap().clone();
@@ -65,7 +65,7 @@ fn a_walk_reuses_a_complete_copy_with_the_same_revision() {
     let before = calls(&source);
     assert!(matches!(run(&plan, &store, &source, &catalog), Ended::Complete));
     assert_eq!(calls(&source) - before, 1);
-    assert_eq!(store.meta(ROUTE).unwrap().unwrap().rows, 237);
+    assert_eq!(store.stored_rows(ROUTE), 237);
 }
 
 #[test]
@@ -80,7 +80,7 @@ fn a_new_revision_walks_again() {
     let new = store.meta(ROUTE).unwrap().unwrap();
     assert_ne!(new.revision, old.revision);
     assert!(new.complete);
-    assert_eq!(new.rows, 237);
+    assert_eq!(store.stored_rows(ROUTE), 237);
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn a_walk_past_its_time_limit_ends_limited() {
     assert_eq!(calls(&source), 1);
     let meta = store.meta(ROUTE).unwrap().unwrap();
     assert!(meta.complete && meta.limited);
-    assert_eq!(meta.rows, 37);
+    assert_eq!(store.stored_rows(ROUTE), 37);
 }
 
 #[test]
@@ -149,7 +149,7 @@ fn a_walk_stops_at_the_row_limit() {
     assert_eq!(calls(&source), 201);
     let meta = store.meta(ROUTE).unwrap().unwrap();
     assert!(meta.complete && meta.limited);
-    assert_eq!(meta.rows, 20_000);
+    assert_eq!(store.stored_rows(ROUTE), 20_000);
     assert_eq!(store.count(meta.id, &Default::default()).unwrap(), 20_000);
 }
 
@@ -248,4 +248,38 @@ fn a_later_page_that_is_updating_ends_the_walk_unfinished() {
     let meta = store.meta(ROUTE).unwrap().unwrap();
     assert!(!meta.complete);
     assert_eq!(store.count(meta.id, &Default::default()).unwrap(), 37);
+}
+
+#[test]
+fn a_full_file_with_nothing_to_evict_keeps_a_limited_copy() {
+    let (dir, _store, source, catalog, plan) = setup(250);
+    let store = CopyStore::open_with_pages(&dir.path().join("small.sqlite"), 64).unwrap();
+    let ended = run(&plan, &store, &source, &catalog);
+    assert!(matches!(ended, Ended::Limited), "{ended:?}");
+    let meta = store.meta(ROUTE).unwrap().unwrap();
+    assert!(meta.complete && meta.limited);
+    let kept = store.count(meta.id, &Default::default()).unwrap();
+    assert!(kept > 0 && kept < 20_000, "{kept} rows kept");
+    assert_eq!(store.stored_rows(ROUTE), kept);
+    let before = calls(&source);
+    assert!(matches!(run(&plan, &store, &source, &catalog), Ended::Limited));
+    assert_eq!(calls(&source) - before, 1, "the limited copy is reused, not walked again");
+}
+
+#[test]
+fn an_epoch_from_another_boot_never_matches() {
+    let (_dir, store, source, catalog, plan) = setup(3);
+    assert!(matches!(run(&plan, &store, &source, &catalog), Ended::Complete));
+    let before = calls(&source);
+    let ended = walk(&plan, &store, &*source, &catalog, "restarted", &|| true, &mut |_| {});
+    assert!(matches!(ended, Ended::Complete), "{ended:?}");
+    assert_eq!(calls(&source) - before, 3, "a copy from another boot is walked again");
+}
+
+#[test]
+fn a_last_page_that_ends_on_the_row_limit_with_more_to_come_is_limited() {
+    // 37 + 199 pages of 100 ends at 19,937; the 201st page passes 20,000.
+    let (_dir, store, source, catalog, plan) = setup(201);
+    assert!(matches!(run(&plan, &store, &source, &catalog), Ended::Limited));
+    assert!(store.meta(ROUTE).unwrap().unwrap().limited);
 }

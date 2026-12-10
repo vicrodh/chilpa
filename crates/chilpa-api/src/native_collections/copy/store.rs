@@ -19,6 +19,8 @@ pub(super) const MAX_ROWS: usize = 20_000;
 const MAX_ITEM: usize = 64 * 1024;
 /// Said when a walk's copy was evicted or forgotten before it finished.
 pub(super) const REMOVED: &str = "The collection copy was removed while it was being read.";
+/// Said when the file is full and no other copy is left to evict.
+pub(super) const FULL: &str = "The collection copies are full.";
 /// Choices returned per column page.
 const CHOICES: usize = 100;
 pub(super) const FIELDS: [&str; 7] = ["title", "artist", "album", "label", "year", "quality", "kind"];
@@ -36,9 +38,6 @@ pub(super) struct CopyMeta {
     pub boot: String,
     pub generation: u64,
     pub epoch: u64,
-    // Kept by `finish`; the broker counts rows instead, so only the tests read it.
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub rows: usize,
     pub complete: bool,
     pub limited: bool,
     pub skipped: usize,
@@ -215,7 +214,8 @@ impl CopyStore {
                         .optional()
                         .map_err(error)?;
                     let Some(oldest) = oldest else {
-                        return Err(rusqlite::Error::SqliteFailure(code, message).to_string());
+                        eprintln!("collection copy: {}", rusqlite::Error::SqliteFailure(code, message));
+                        return Err(FULL.into());
                     };
                     // The failed transaction has rolled back; freed pages are reused.
                     self.db.execute("DELETE FROM copies WHERE id=?1", [oldest]).map_err(error)?;
@@ -230,7 +230,7 @@ impl CopyStore {
         let found = self
             .db
             .query_row(
-                "SELECT id,plugin,route,revision,boot,generation,epoch,rows,complete,limited,skipped FROM copies WHERE route=?1",
+                "SELECT id,plugin,route,revision,boot,generation,epoch,complete,limited,skipped FROM copies WHERE route=?1",
                 [route],
                 |row| {
                     Ok(CopyMeta {
@@ -241,10 +241,9 @@ impl CopyStore {
                         boot: row.get(4)?,
                         generation: row.get::<_, i64>(5)? as u64,
                         epoch: row.get::<_, i64>(6)? as u64,
-                        rows: row.get::<_, i64>(7)? as usize,
-                        complete: row.get::<_, i64>(8)? != 0,
-                        limited: row.get::<_, i64>(9)? != 0,
-                        skipped: row.get::<_, i64>(10)? as usize,
+                        complete: row.get::<_, i64>(7)? != 0,
+                        limited: row.get::<_, i64>(8)? != 0,
+                        skipped: row.get::<_, i64>(9)? as usize,
                     })
                 },
             )
@@ -378,6 +377,11 @@ impl CopyStore {
         self.select(copy, filters, &extra, 0, limit as i64)
     }
 
+    /// The item at `position`, if it passes `filters`.
+    pub fn passing(&self, copy: i64, filters: &Filters, position: usize) -> Result<Option<Value>, String> {
+        Ok(self.select(copy, filters, &format!(" AND position={position}"), 0, 1)?.pop().map(|(_, item)| item))
+    }
+
     pub fn item(&self, copy: i64, position: usize) -> Result<Option<Value>, String> {
         let body: Option<String> = self
             .db
@@ -454,6 +458,11 @@ impl CopyStore {
 
     pub fn release_write(&self) {
         self.db.execute_batch("ROLLBACK").unwrap();
+    }
+
+    /// The rows `finish` recorded for a route's copy.
+    pub fn stored_rows(&self, route: &str) -> usize {
+        self.db.query_row("SELECT rows FROM copies WHERE route=?1", [route], |row| row.get::<_, i64>(0)).unwrap() as usize
     }
 
     pub fn journal_limit(&self) -> i64 {

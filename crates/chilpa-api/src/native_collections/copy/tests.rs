@@ -16,7 +16,6 @@ fn meta(plugin: &str, route: &str) -> CopyMeta {
         boot: "boot".into(),
         generation: 1,
         epoch: 1,
-        rows: 0,
         complete: false,
         limited: false,
         skipped: 0,
@@ -51,7 +50,7 @@ fn a_page_is_stored_by_position_and_read_back_in_order() {
     assert!(store.item(copy, 4).unwrap().is_none());
     let stored = store.meta("route").unwrap().unwrap();
     assert!(stored.complete);
-    assert_eq!(stored.rows, 4);
+    assert_eq!(store.stored_rows("route"), 4);
     assert_eq!(stored.id, copy);
 }
 
@@ -243,7 +242,7 @@ fn a_second_walk_overwrites_rows_in_place_and_finish_drops_the_tail() {
     assert_eq!(rows[0].1["title"], "new0");
     let stored = store.meta("route").unwrap().unwrap();
     assert!(stored.complete && stored.limited);
-    assert_eq!((stored.rows, stored.skipped), (3, 1));
+    assert_eq!((store.stored_rows("route"), stored.skipped), (3, 1));
 }
 
 #[test]
@@ -355,7 +354,7 @@ fn a_healthy_file_survives_a_reopen() {
         store.finish(copy, 1, false, 0).unwrap();
     }
     let store = CopyStore::open(&path).unwrap();
-    assert_eq!(store.meta("route").unwrap().unwrap().rows, 1);
+    assert_eq!(store.stored_rows("route"), 1);
 }
 
 #[test]

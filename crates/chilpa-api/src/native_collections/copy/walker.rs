@@ -59,10 +59,13 @@ pub(super) fn run(shared: Arc<Shared>, source: Arc<dyn PageSource>, catalog: Arc
                 Err(error) => eprintln!("collection copy: {error}"),
             }
         }
+        // The epoch this walk starts from; its pages call again once it moves.
+        let mut epoch = None;
         let last = match (&store, worker::route(&route)) {
             (None, _) => super::broker::progress(&route, None, 0, false, OPEN),
             (Some(_), Err(_)) => super::broker::progress(&route, None, 0, false, ADDRESS),
             (Some(store), Ok((plugin, params))) => {
+                epoch = Some(catalog.collection_epochs(&plugin).0);
                 let plan = Walk { route: route.clone(), plugin, params };
                 let alive = || {
                     let state = shared.lock();
@@ -81,9 +84,15 @@ pub(super) fn run(shared: Arc<Shared>, source: Arc<dyn PageSource>, catalog: Arc
         // page that sees it no longer walking already holds that progress.
         let mut state = shared.lock();
         state.running = None;
+        let owners = state.walks.iter().find(|task| task.ticket == ticket).map(|task| task.owners.clone()).unwrap_or_default();
         state.walks.retain(|task| task.ticket != ticket);
         if state.shutdown {
             return;
+        }
+        for session in owners {
+            if let Some(open) = state.sessions.get_mut(&session) {
+                open.walked = epoch;
+            }
         }
         deliver_locked(&shared, &mut state, &route, last);
     }
