@@ -34,7 +34,12 @@ ListModel {
     function isTrack(row) { return row >= 0 && row < count && get(row).rowKind === 0 && !get(row).missing }
     function queue(row) { lastAction = "queue"; lastRow = row }
     function favoriteChosen(row, favorite) { lastAction = favorite ? "favorite" : "unfavorite"; lastRow = row }
-    function play(row) { lastAction = "play"; lastRow = row }
+    function play(row) { lastAction = "play"; lastRow = row; playedKey = key }
+    // The key the list had when it played, and every key it loaded, in order.
+    property string playedKey: ""
+    property var keysLoaded: []
+    // The rows a test gives a collection's action shelf ("… _collection-action:<lease>").
+    property int actionRows: 0
     function go(row, kind) { lastAction = kind; lastRow = row }
     function moveInPlaylistTo(row, to) { lastAction = "move"; lastRow = row; movedTo = to }
     function moveInPlaylist(row, by) { lastAction = by < 0 ? "up" : "down"; lastRow = row; ++steps }
@@ -86,7 +91,8 @@ ListModel {
     property var initialTrackRequest: null
     function fill() {
         if (kind === "tracks" && initialTrackRequest === null) initialTrackRequest = {key:key, filterRev:filterRev}
-        const wanted = key.endsWith("|tracks") ? 8 : key.endsWith("|latest-tracks") ? 6 : kind === "mostPlayed" ? 30 : 0
+        if (key !== "" && filledKey !== key) keysLoaded = keysLoaded.concat([key])
+        const wanted = key.indexOf("_collection-action:") >= 0 ? actionRows : key.endsWith("|tracks") ? 8 : key.endsWith("|latest-tracks") ? 6 : kind === "mostPlayed" ? 30 : 0
         const count = limit > 0 ? Math.min(limit, wanted) : wanted
         if (filledKey !== key) { clear(); filledKey = key }
         while (this.count > count) remove(this.count - 1)

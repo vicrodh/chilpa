@@ -32,7 +32,8 @@ Item {
     function reset() {
         pendingAction=null; actionError=""; refreshPending=false; favoriteAction=null
         silentWork=false; manualRefreshPending=false; quickIndex=-1; quickAction={}
-        albumsMenu.close(); tracksMenu.close(); listPlay=null
+        albumsMenu.close(); tracksMenu.close()
+        listPlay=null
     }
     onActivePageChanged: if (!activePage) reset()
     // An action asked of the other window would never be answered here, and the
@@ -41,7 +42,10 @@ Item {
     Component.onCompleted: heldWindow=window
     onWindowChanged: {
         if (heldWindow && heldWindow !== window) heldWindow.releaseAction()
-        heldWindow=window; pendingAction=null; actionError=""; listPlay=null
+        heldWindow=window
+        pendingAction=null
+        actionError=""
+        listPlay=null
     }
     onQuickIndexChanged: if (quickIndex < 0) {
         quickAction={}
@@ -62,24 +66,42 @@ Item {
     function playList(item,at) {
         if (!activePage || !item.rowToken || pendingAction || listPlay || albumsMenu.visible || tracksMenu.visible || item.available === false) return
         const filtered=window === copy && item.position !== undefined
-        if (copy && (filtered || at < copy.loaded) && copy.prepareListPlay(filtered ? item.position : at,item.ref || "")) listPlay={token:item.rowToken,item:item,at:at}
-        else requestAction(item,"play",0,0,false,at)
+        const position=filtered ? item.position : at
+        const prepared=!!copy && (filtered || at < copy.loaded) && copy.prepareListPlay(position,item.ref || "")
+        if (prepared)
+            listPlay={token:item.rowToken,item:item,at:at}
+        else
+            requestAction(item,"play",0,0,false,at)
     }
     function performListPlay() {
-        if (!activePage || !listPlay) return
         const action=listed, request=listPlay
-        if (action.stale || action.failed || action.error) { listPlay=null; requestAction(request.item,"play",0,0,false,request.at); return }
+        // A listed answer nobody waits for (the page left, or the window changed) gives its lease back unread.
+        if (!activePage || !request) {
+            if (action.listed === true)
+                copy.releaseAction()
+            return
+        }
+        if (action.stale || action.failed || action.error) {
+            listPlay=null
+            requestAction(request.item,"play",0,0,false,request.at)
+            return
+        }
         if (action.listed !== true || !action.lease || !listedTracks.ready || listedTracks.key !== action.key) return
-        listPlay=null
+        // Played before the wait ends: the listed model drops its shelf once nothing waits for it.
         if (action.available !== false && action.trackRow >= 0 && action.trackRow < listedTracks.count) listedTracks.play(action.trackRow)
-        Qt.callLater(()=>{ if (!listPlay && actions.copy) actions.copy.releaseAction() })
+        listPlay=null
+        Qt.callLater(releaseListed)
+    }
+    function releaseListed() {
+        if (!listPlay && copy) copy.releaseAction()
     }
     Connections { target:actions.copy; function onActionChanged() { Qt.callLater(actions.performListPlay) } }
     TrackListModel {
         id: listedTracks
         objectName: "collectionListedTracks"
         kind: key ? "source" : ""
-        key: actions.activePage && actions.listed.listed === true ? actions.listed.key || "" : ""
+        // Read only for the list play awaited: a late answer never loads its shelf.
+        key: actions.activePage && !!actions.listPlay && actions.listed.listed === true ? actions.listed.key || "" : ""
         limit: 0
         playingPath: Player.path
         onReadyChanged: Qt.callLater(actions.performListPlay)
@@ -120,7 +142,8 @@ Item {
         id: tracks
         objectName: "collectionTracks"
         kind: key ? "source" : ""
-        key: actions.activePage && actions.prepared.kind === "track" ? actions.prepared.key || "" : ""
+        // A listed shelf is the listed model's alone; this one would read it again, 100 rows at a time.
+        key: actions.activePage && actions.prepared.kind === "track" && actions.prepared.listed !== true ? actions.prepared.key || "" : ""
         limit: 100
         playingPath: Player.path
         onReadyChanged: Qt.callLater(actions.performAction)

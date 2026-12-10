@@ -95,7 +95,28 @@ TestCase {
         Sources.revision++
         I18n.choose("en")
     }
-    function cleanup() { I18n.choose("en") }
+    function cleanup() {
+        I18n.choose("en")
+        answers.target = null
+        answers.keys = []
+    }
+    // The key of each listed shelf the copy answers with, at the moment it answers.
+    Connections {
+        id: answers
+        target: null
+        property var keys: []
+        function onActionChanged() {
+            const answer = JSON.parse(target.action || "{}")
+            if (answer.listed === true) keys = keys.concat([answer.key])
+        }
+    }
+    // Watches the copy's listed answers and gives the listed shelf its rows.
+    function listing(page, rows) {
+        answers.target = copyOf(page)
+        listedOf(page).actionRows = rows
+        return copyOf(page)
+    }
+    function tracksOf(page) { return findChild(page, "collectionTracks") }
     // The copy's route and filters each time its route changes.
     Connections {
         id: routeWatch
@@ -319,10 +340,13 @@ TestCase {
         laidOut(page)
         function check(where) {
             for (const name of ["item", "label", "quality", "year"]) onWholePixels(chevronOf(findChild(page, "collectionColumn-" + name)), where + " " + name + " icon")
-            // The trail and its first tag. The kit's TrackFilterTag and CompactButton take the width of
-            // their text, so the tags after the first and the buttons may fall between pixels, as in Tracks.
+            // The trail, each tag and "Clear filters": their widths come from text, rounded up by the kit.
             onWholePixels(trailOf(page), where + " trail")
-            onWholePixels(findChild(trailOf(page), "tracksActive-label"), where + " first tag")
+            for (const name of ["tracksActive-label", "tracksActive-year", "tracksClearFilters"]) {
+                const part = findChild(trailOf(page), name)
+                onWholePixels(part, where + " " + name)
+                verify(part.width % 1 === 0, where + " " + name + " width " + part.width)
+            }
             onWholePixels(statusOf(page), where + " status")
             const strip = findChild(page, "collectionColumnNames")
             verify(trailOf(page).mapToItem(strip, 0, 0).y >= KitTheme.Metrics.gap10, where + ": the trail keeps its top padding inside the strip")
@@ -330,9 +354,11 @@ TestCase {
             verify(names.mapToItem(strip, 0, 0).y + names.height <= strip.height, where + ": the names stay inside the strip")
             const status = statusOf(page), trail = trailOf(page)
             verify(status.mapToItem(strip, 0, status.height).y <= trail.mapToItem(strip, 0, 0).y + KitTheme.Metrics.hitMin, where + ": the status stays on the trail's first line")
-            verify(status.mapToItem(strip, 0, 0).x >= trail.mapToItem(strip, trail.width, 0).x, where + ": the status does not cover the trail")
-            verify(status.mapToItem(strip, status.width, 0).x <= strip.width, where + ": the status stays inside the strip")
+            clearOfTheTrail(page, where)
         }
+        check("with the status")
+        copyOf(page).complete = true
+        tryVerify(() => !statusOf(page).visible)
         check("at rest")
         const controls = findItem(page, item => typeof item.applyField === "function")
         compare(Math.round(trailOf(page).mapToItem(page, 0, 0).y - controls.mapToItem(page, 0, controls.height).y), KitTheme.Metrics.gap10,
@@ -501,7 +527,7 @@ TestCase {
 
     function test_a_double_click_plays_the_filtered_list_from_that_track() {
         const page = open("track")
-        const copy = copyOf(page)
+        const copy = listing(page, 3)
         filteringOf(page).columns.apply("artist", ["A"], null)
         tryCompare(listOf(page).scrollView, "count", 3)
         laidOut(page)
@@ -510,18 +536,20 @@ TestCase {
         const listed = listedOf(page)
         tryCompare(listed, "lastAction", "play")
         compare(listed.lastRow, 1, "the row among the filtered tracks")
-        compare(listed.key, JSON.parse(copy.action).key || listed.key)
-        verify(listed.key.indexOf("_collection-list:") >= 0, "the listed shelf: " + listed.key)
+        compare(answers.keys.length, 1, "one listed answer")
+        compare(listed.playedKey, answers.keys[0], "the list played the shelf the copy's answer named")
+        verify(/^fixture _collection-action:\d+$/.test(listed.playedKey), "the facade's action key: " + listed.playedKey)
     }
 
     function test_an_unfiltered_double_click_plays_the_whole_list() {
         const page = open("track")
-        const copy = copyOf(page)
+        const copy = listing(page, 6)
         laidOut(page)
         doubleClickRow(page, 3)
         compare(listPlays(copy), [["listPlay", 3, "track:3"]], "unfiltered, the row's index is its place in the plugin's order")
         tryCompare(listedOf(page), "lastAction", "play")
         compare(listedOf(page).lastRow, 3, "every row is a track: the fourth row is the fourth track")
+        compare(listedOf(page).playedKey, answers.keys[0])
     }
 
     function test_a_double_click_before_the_walk_plays_the_page() {
@@ -549,7 +577,7 @@ TestCase {
 
     function test_a_second_double_click_while_preparing_is_ignored() {
         const page = open("track")
-        const copy = copyOf(page)
+        const copy = listing(page, 6)
         laidOut(page)
         copy.answerLater = true
         const row = doubleClickRow(page, 2)
@@ -560,5 +588,145 @@ TestCase {
         copy.settle()
         tryCompare(listedOf(page), "lastAction", "play")
         tryVerify(() => row.working === false)
+    }
+
+    // Fix round 1 of Task 7.
+    function test_a_late_list_answer_after_a_window_switch_is_released() {
+        const page = open("track")
+        const copy = listing(page, 6)
+        laidOut(page)
+        copy.answerLater = true
+        doubleClickRow(page, 3)
+        compare(listPlays(copy).length, 1)
+        filteringOf(page).columns.apply("artist", ["A"], null)
+        const released = copy.released
+        copy.settle()
+        tryVerify(() => copy.released > released, 1000, "the late answer's lease is given back")
+        wait(50)
+        compare(answers.keys.length, 1, "the copy did answer")
+        compare(listedOf(page).keysLoaded, [], "nothing awaited it: the listed shelf is never read")
+        compare(tracksOf(page).keysLoaded.filter(key => key === answers.keys[0]), [], "nor read by the page's tracks")
+        verify(listedOf(page).lastAction !== "play", "nothing plays")
+    }
+
+    function test_the_listed_shelf_is_loaded_once() {
+        const page = open("track")
+        const copy = listing(page, 3)
+        filteringOf(page).columns.apply("artist", ["A"], null)
+        tryCompare(listOf(page).scrollView, "count", 3)
+        laidOut(page)
+        doubleClickRow(page, 1)
+        tryCompare(listedOf(page), "lastAction", "play")
+        wait(50)
+        const key = answers.keys[0]
+        compare(listedOf(page).keysLoaded.filter(seen => seen === key).length, 1, "the listed model reads it")
+        compare(tracksOf(page).keysLoaded.filter(seen => seen === key), [], "the page's 100-row tracks never read it")
+    }
+
+    // `count` column tags (five by default), on a page `width` wide.
+    function wrapped(width, count) {
+        serve("track")
+        SettingsModel.keep("ui.source.fixture.collection.view " + source, "list")
+        const page = createTemporaryObject(pageFactory, test, {width: width})
+        tryVerify(() => listOf(page) !== null)
+        const copy = copyOf(page)
+        copy.originals = six("track")
+        tryCompare(page, "restorePending", false)
+        const columns = filteringOf(page).columns
+        const all = [["artist", ["A"]], ["album", ["X"]], ["label", ["Imprint A"]], ["year", ["1990"]], ["quality", ["lossless"]]]
+        for (const [field, values] of all.slice(0, count || all.length))
+            columns.apply(field, values, null)
+        tryVerify(() => listOf(page).scrollView.count > 0)
+        return page
+    }
+    // At 560 px three tags took two lines only beside the status; five take two at 400 either way.
+    function test_a_wrapped_trail_keeps_its_height_when_the_status_goes_data() {
+        return [{tag: "three tags", width: 560, count: 3}, {tag: "five tags", width: 400, count: 5}]
+    }
+    function test_a_wrapped_trail_keeps_its_height_when_the_status_goes(data) {
+        const page = wrapped(data.width, data.count)
+        const copy = copyOf(page), trail = trailOf(page)
+        copy.loaded = 2; copy.complete = false
+        laidOut(page)
+        wait(50)
+        verify(trail.parent.status !== "", "the status is there before")
+        const bar = trail.parent, row = listOf(page).scrollView.itemAtIndex(0)
+        const height = bar.height, trailHeight = trail.height, y = row.mapToItem(page, 0, 0).y
+        copy.complete = true
+        tryCompare(bar, "status", "")
+        wait(50)
+        compare(trail.height, trailHeight, "the trail wraps the same without the status")
+        compare(bar.height, height, "the bar keeps its height")
+        compare(row.mapToItem(page, 0, 0).y, y, "the first row stays put")
+    }
+
+    // Nothing of the status overlaps a tag or the clear button, or leaves the bar.
+    function clearOfTheTrail(page, where) {
+        const bar = trailOf(page).parent
+        const shown = [statusOf(page), findChild(bar, "collectionCopyStatusMark")].filter(item => item && item.visible && item.width > 0)
+        const parts = [findChild(trailOf(page), "tracksClearFilters")]
+        for (const field of ["artist", "album", "label", "year", "quality"]) parts.push(findChild(trailOf(page), "tracksActive-" + field))
+        for (const item of shown) {
+            const at = item.mapToItem(bar, 0, 0)
+            verify(at.x >= 0 && at.x + item.width <= bar.width, where + ": " + item.objectName + " stays in the bar at " + at.x)
+            onWholePixels(item, where + " " + item.objectName)
+            for (const part of parts.filter(part => part && part.visible)) {
+                const p = part.mapToItem(bar, 0, 0)
+                const apart = at.x + item.width <= p.x || p.x + part.width <= at.x || at.y + item.height <= p.y || p.y + part.height <= at.y
+                verify(apart, where + ": " + item.objectName + " overlaps " + part.objectName)
+            }
+        }
+    }
+    function test_narrow_widths_keep_the_status_off_the_trail_data() {
+        return [{tag: "smallest page", width: 168}, {tag: "narrow", width: 400}, {tag: "wide", width: 1000}]
+    }
+    function test_narrow_widths_keep_the_status_off_the_trail(data) {
+        const page = wrapped(data.width)
+        const copy = copyOf(page)
+        copy.loaded = 2; copy.complete = false
+        wait(80)
+        clearOfTheTrail(page, data.tag)
+        copy.error = "The collection could not be read."
+        wait(50)
+        clearOfTheTrail(page, data.tag + " with an error")
+    }
+
+    function test_a_filtered_grid_with_nothing_left_says_no_results() {
+        const page = openGrid()
+        filteringOf(page).columns.apply("artist", ["Nobody"], null)
+        tryCompare(gridOf(page), "windowCount", 0)
+        const empty = findChild(page, "collectionEmpty")
+        tryVerify(() => empty && empty.visible, 1000, "the grid says nothing is left")
+        compare(empty.text, "No results")
+        verify(trailOf(page) && trailOf(page).visible, "the trail stays, so the filter can be removed")
+        verify(trailOf(page).mapToItem(page, 0, 0).y < empty.mapToItem(page, 0, 0).y, "the trail is above it")
+    }
+
+    // Placed as Tracks places "No tracks match your search.": centred in the list's room under
+    // the column names, on whole pixels.
+    function emptyPlacement(page, below, where) {
+        const empty = findChild(page, "collectionEmpty"), view = page.scrollView
+        tryVerify(() => empty.visible, 1000, where + ": the empty state shows")
+        wait(50)
+        onWholePixels(empty, where + " empty state")
+        const at = empty.mapToItem(view, 0, 0), top = below.mapToItem(view, 0, below.height).y
+        const room = view.height - view.bottomMargin - top
+        verify(Math.abs(at.x + empty.width / 2 - view.width / 2) <= 1, where + ": centred across at " + at.x)
+        verify(Math.abs(at.y + empty.topPadding + empty.contentHeight / 2 - (top + room / 2)) <= 1, where + ": centred in the room under " + below.objectName + ", at " + at.y + " under " + top)
+    }
+    function test_a_filtered_list_with_no_match_places_no_results_as_tracks() {
+        const page = open("track")
+        filteringOf(page).columns.apply("artist", ["Nobody"], null)
+        tryCompare(listOf(page).scrollView, "count", 0)
+        laidOut(page)
+        emptyPlacement(page, findChild(page, "collectionColumnNames"), "filtered")
+    }
+    function test_an_empty_collection_places_no_results_the_same() {
+        SettingsModel.keep("ui.source.fixture.collection.view " + source, "list")
+        Sources.pages[source] = JSON.stringify({layout: "collection", plugin: "fixture", title: "Collection", kinds: ["track"], knownCount: 0, items: []})
+        Sources.revision++
+        const page = createTemporaryObject(pageFactory, test)
+        tryVerify(() => listOf(page) !== null)
+        emptyPlacement(page, findChild(page, "collectionColumnNames"), "unfiltered")
     }
 }

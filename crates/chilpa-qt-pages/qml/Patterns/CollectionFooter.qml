@@ -21,6 +21,9 @@ Column {
     property real rowHeight: 0
     property real viewHeight: 0
     readonly property bool fromCopy: !!filtering && filtering.window !== collection
+    // The height the view shows under this footer's top, above its bottom margin.
+    readonly property var view: page.scrollView ?? null
+    readonly property real room: view ? view.height - view.bottomMargin - (y - view.contentY) : 0
 
     spacing: Metrics.gap16
     // A grid's skeleton draws its own selection ring, which the header already left.
@@ -39,11 +42,16 @@ Column {
             count: tracks ? Math.min(Metrics.trackSkeletonMaxRows, Math.ceil(footer.viewHeight / pitch)) : Math.max(1, columns) * Math.ceil(footer.viewHeight / pitch)
         }
     }
+    // As Tracks says it has no match (TracksScreen.qml:249): centred in the room the list leaves.
     Text {
         objectName: "collectionEmpty"
         visible: footer.fromCopy ? footer.filtering.copyEmpty
             : !footer.collection.busy && !footer.page.about.updating && footer.collection.count === 0 && !footer.page.state.error
+        x: Math.round((footer.width - width) / 2) // derived: centred across
+        width: Math.ceil(implicitWidth)
+        topPadding: Math.max(0, Math.round((footer.room - Math.ceil(contentHeight)) / 2)) // derived: centred in the room
         text: I18n.tr("No results", I18n.rev)
+        font.pointSize: Type.body
         color: Theme.color.textSecondary
     }
     BusyIndicator {

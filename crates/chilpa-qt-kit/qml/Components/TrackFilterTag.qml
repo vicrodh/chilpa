@@ -14,8 +14,8 @@ Rectangle {
     signal removed()
     signal focused()
     height: Metrics.hitMin
-    implicitWidth: title.implicitWidth + close.width + total.width + Metrics.gap6 + Metrics.gap10 * 2 // derived: text insets
-    width: Math.min(implicitWidth, maximumWidth)
+    implicitWidth: Math.ceil(title.implicitWidth) + close.width + total.width + Metrics.gap6 + Metrics.gap10 * 2 // derived: text insets, whole pixels
+    width: Math.floor(Math.min(implicitWidth, maximumWidth))
     radius: Metrics.radiusRow
     color: hover.hovered ? Theme.color.stateHover : Theme.color.fillField
     Item {
@@ -54,7 +54,7 @@ Rectangle {
         id: total
         anchors.right: close.left
         anchors.verticalCenter: parent.verticalCenter
-        width: tag.count > 1 ? implicitWidth + Metrics.gap6 : 0
+        width: tag.count > 1 ? Math.ceil(implicitWidth) + Metrics.gap6 : 0
         text: tag.count > 1 ? "(" + tag.count + ")" : ""
         font.pointSize: Type.label
         color: Theme.color.textTertiary

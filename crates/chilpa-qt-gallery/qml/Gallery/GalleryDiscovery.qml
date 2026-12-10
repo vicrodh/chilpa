@@ -37,10 +37,20 @@ TitledFlow {
     }
     // Kept in memory only (no plugin, no base), with one filter so the bar shows its trail and status.
     CollectionFiltering {
-        id:sampleFiltering; route:""; plugin:""; base:""; collection:collectionWindow; viewMode:sampleMode
+        id:sampleFiltering; source:""; plugin:""; base:""; collection:collectionWindow; viewMode:sampleMode
         Component.onCompleted:columns.apply("artist",["Artist"],null)
     }
     CollectionFilterBar { width:Metrics.settingsMaxWidth; filtering:sampleFiltering; viewport:section }
+    // A grid's heading, with the filter trail it carries over the cards.
+    CollectionHeading {
+        width:Metrics.settingsMaxWidth
+        about:({title:"Collection",kinds:["album"]})
+        shownMode:"grid"
+        viewMode:sampleMode
+        actions:sampleActions
+        filtering:sampleFiltering
+        viewport:section
+    }
     CollectionColumnHeader {
         width:Metrics.settingsMaxWidth
         cells:[{field:"title",label:"Item",x:0,width:Metrics.discoveryEntryWidth},{field:"year",label:"Year",x:Metrics.discoveryEntryWidth,width:Metrics.colYear,center:true}]
