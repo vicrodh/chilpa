@@ -4377,6 +4377,9 @@ msgstr "Il a compris : {}"
 msgid "Italian"
 msgstr "Italien"
 
+msgid "Item"
+msgstr "Élément"
+
 msgid "Its connection"
 msgstr "Sa connexion"
 
