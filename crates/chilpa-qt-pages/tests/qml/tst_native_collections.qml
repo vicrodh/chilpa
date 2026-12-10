@@ -51,6 +51,7 @@ TestCase {
     Component { id: treeFactory; SourceNavigationTree { width:240; pluginId:"fixture"; controller:treeController; entries:[{id:"view:library",title:"Collection",route:"fixture native:saved:all",children:[{id:"view:library/artists",title:"Artists",route:"fixture native:saved:artists"}]}] } }
     QtObject { id:treeController; property var expandedSources:({}); property var sourceView:({}) }
     SignalSpy { id: menus; signalName:"menuRequested" }
+    Component { id: spyFactory; SignalSpy {} }
     SignalSpy { id: reads; target: Sources; signalName: "pageRequested" }
     SignalSpy { id: scrollPointers; signalName:"scrollViewChanged" }
     function document(extra) {
@@ -729,5 +730,58 @@ TestCase {
         view.contentY=start+headerHeight+pitch*9
         wait(80)
         compare(place(),pinned,"scrolling more rows leaves the column names where they are")
+    }
+    function test_the_pinned_column_names_take_the_clicks_over_the_rows_data() {
+        return [{tag:"release",kinds:["album"],cell:"collectionColumn-item"},{tag:"track",kinds:["track"],cell:"tracksColumn-index"}]
+    }
+    function test_the_pinned_column_names_take_the_clicks_over_the_rows(data) {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:200,kinds:data.kinds,items:[]})
+        tryVerify(()=>listRow(page,0) !== null)
+        const view=page.scrollView,list=listOf(page)
+        view.contentY=view.originY-view.topMargin+view.headerItem.height+list.rowHeight*5
+        wait(80)
+        const names=findChild(page,"collectionColumnNames")
+        compare(Math.round(names.mapToItem(view,0,0).y),0,"the column names are pinned")
+        const before=list.selectedIndex
+        // The strip's right end, past every cell, and a cell that filters nothing.
+        mouseClick(names,names.width-KitTheme.Metrics.gap4,names.height/2)
+        const cell=findChild(page,data.cell),inside=cell.mapToItem(names,cell.width/2,cell.height/2)
+        mouseDoubleClickSequence(names,inside.x,inside.y)
+        wait(80)
+        compare(collection(page).calls.filter(call=>call[0] === "action"),[],"no row under the strip answers")
+        compare(list.selectedIndex,before,"no row under the strip is selected")
+        const scrolled=view.contentY
+        mouseWheel(names,names.width/2,names.height/2,0,-120)
+        tryVerify(()=>view.contentY > scrolled,1000,"the wheel over the strip still scrolls the list")
+    }
+    function test_a_pinned_filter_cell_still_takes_its_tap() {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:200,kinds:["track"],items:[]})
+        tryVerify(()=>listRow(page,0) !== null)
+        const view=page.scrollView
+        view.contentY=view.originY-view.topMargin+view.headerItem.height+listOf(page).rowHeight*5
+        wait(80)
+        const head=findItem(page,item=>item.cols !== undefined && typeof item.requested === "function" && item.filters !== undefined)
+        const asked=createTemporaryObject(spyFactory,test,{target:head,signalName:"requested"})
+        const title=findChild(page,"tracksColumn-title")
+        mouseClick(title,title.width/2,title.height/2)
+        tryCompare(asked,"count",1)
+    }
+    function test_a_first_visit_shows_its_skeleton_before_any_view() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:20,kinds:["track"],items:[]})}
+        const page=createTemporaryObject(watchedFactory,test,{visible:false})
+        const model=collection(page)
+        model.headerLater=true
+        page.visible=true
+        tryCompare(model,"busy",true)
+        tryVerify(()=>findChild(page,"collectionSkeleton")?.item?.visible === true,1000,"the page shows its skeleton while the header is on its way")
+        verify(controlsOf(page) !== null,"and its controls")
+        compare(page.scrollView,null,"no view is built before the header says what the collection holds")
+        compare(page.built,[])
+        model.answer(model.key)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        compare(page.built,["CollectionList"],"the header builds only the view it decides")
     }
 }
