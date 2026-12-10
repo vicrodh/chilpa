@@ -187,7 +187,7 @@ fn open(
     let stamp = source.article_stamp(plugin);
     live(shared, source, job, plugin, stamp)?;
     let _permit = catalog
-        .collection_permit(plugin, || shared.alive(job))
+        .collection_permit(plugin, "rpc", || shared.alive(job))
         .ok_or(Failure::Cancelled)?;
     let answer = source.page(plugin, request.params);
     live(shared, source, job, plugin, stamp)?;
