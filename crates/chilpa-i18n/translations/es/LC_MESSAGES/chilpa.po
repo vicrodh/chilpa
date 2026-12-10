@@ -4377,6 +4377,9 @@ msgstr "Entendió: {}"
 msgid "Italian"
 msgstr "Italiano"
 
+msgid "Item"
+msgstr "Elemento"
+
 msgid "Its connection"
 msgstr "Su conexión"
 

@@ -19,12 +19,15 @@ Item {
     property bool leaving: false
     property var scrollMemory: null
     property bool completed: false
-    readonly property alias scrollView: grid.scrollView
+    readonly property var scrollView: views.item ? views.item.scrollView : null
     readonly property bool activePage: visible && !leaving
     readonly property var state: decode(collection.document)
     readonly property var about: state.header || ({})
     property bool restorePending: true
     property double seenGeneration: 0
+    // The view on screen, "grid" or "list"; it follows the mode only through switchView().
+    property string shownMode: ""
+    readonly property bool loading: collection.count === 0 && (collection.busy || about.updating === true) && !state.error
     function decode(text) { try { return JSON.parse(text || "{}") } catch (_) { return {} } }
     function activate() {
         if (activePage) openCollection()
@@ -35,12 +38,14 @@ Item {
     }
     function openCollection() {
         restorePending=true; seenGeneration=0; actions.reset()
+        // Another collection's kinds must not decide this one's shape.
+        collectionMode.sample=[]
         collection.open(source)
     }
     onSourceChanged: if (completed && activePage) openCollection()
     onActivePageChanged: if (completed) { activePage ? Qt.callLater(activate) : activate() }
     onVisibleChanged: if (completed && !visible) collection.close()
-    Component.onCompleted: { completed=true; activate() }
+    Component.onCompleted: { shownMode=collectionMode.mode; completed=true; activate() }
     Component.onDestruction: collection.close()
     NativeCollectionModel { id:collection; objectName:"nativeCollectionModel"; active:page.activePage }
     CollectionViewMode {
@@ -48,14 +53,42 @@ Item {
         plugin:page.about.plugin || ""
         base:page.about.base_key || page.source
         kinds:page.about.kinds
-        onNeedsSampleChanged:page.readSample()
+        // Read after the header that changed it is in: reading inside its bindings loops on them.
+        onNeedsSampleChanged:Qt.callLater(page.readSample)
+        onModeChanged:page.switchView()
+    }
+    // A switch keeps the entry at the top in view, or the start while the header shows,
+    // and reads nothing again.
+    function switchView() {
+        if (!completed || shownMode === collectionMode.mode) return
+        const carry=!restorePending && !!scrollView, at=carry ? topEntry() : -1
+        actions.quickIndex=-1
+        shownMode=collectionMode.mode
+        if (carry) Qt.callLater(placeAt,at)
+    }
+    function topEntry() {
+        const view=scrollView, header=view.headerItem
+        if (header && header.y+header.height > view.contentY) return -1
+        let index=view.indexAt(0,view.contentY)
+        if (index < 0) index=view.indexAt(0,view.contentY+view.spacing)
+        return index < 0 ? -1 : index*Math.max(1,views.item.columns)
+    }
+    function placeAt(at) {
+        if (!scrollView) return
+        scrollView.forceLayout()
+        if (at < 0) scrollView.contentY=scrollView.originY-scrollView.topMargin
+        else scrollView.positionViewAtIndex(Math.floor(at/Math.max(1,views.item.columns)),ListView.Beginning)
+        // The router's memory keeps this place, not the pixels of the other view.
+        if (scrollMemory) scrollMemory.cancel()
+        seekViewport()
     }
     // Kinds of the first rows, read only while the view still has to decide its shape.
     function readSample() {
         if (!collectionMode.needsSample) return
         const kinds=[]
         for (let i=0;i<Math.min(collection.count,20);++i) kinds.push(decode(collection.entry(i,collection.revision)).kind)
-        collectionMode.sample=kinds.filter(kind=>!!kind)
+        // Rows the window no longer holds say nothing: the kinds last read stand, so the view does not flip.
+        if (kinds.some(kind=>!!kind)) collectionMode.sample=kinds.filter(kind=>!!kind)
     }
     CollectionActions { id:actions; window:collection; about:page.about; activePage:page.activePage }
     PulseClock { slow:true; minimumInterval:100; running:page.activePage && collection.busy; onTriggered:collection.poll() }
@@ -80,7 +113,7 @@ Item {
         Column {
             property real below:Metrics.gap12
             bottomPadding:below
-            width:grid.width
+            width:views.width
             spacing:Metrics.gap16
             SourceEntityHeader {
                 width:parent.width
@@ -118,61 +151,71 @@ Item {
             PillButton { visible:page.state.stale === true; text:I18n.tr("Reload",I18n.rev); enabled:!collection.busy; onClicked:actions.refreshCollection() }
         }
     }
-    AlbumGrid {
-        id: grid
+    Loader {
+        id:views
         anchors.fill:parent
         anchors.leftMargin:Metrics.contentX; anchors.rightMargin:Metrics.contentX
-        model:rows
-        windowCount:collection.count
-        topMargin:Metrics.contentTop; bottomMargin:Metrics.contentBottom
-        cardDelegate: Component {
-            CollectionTile {
-                required property int index
-                readonly property int at: (parent?.first || 0) + index
-                x: Metrics.cardRing + index * (grid.cardWidth + Metrics.gridGap)
-                y: parent?.lead || 0
-                visible: !!parent && index < parent.span
-                readonly property var entryData: parent && collection ? page.decode(collection.entry(at,collection.revision)) : ({})
-                width:grid.cardWidth
-                entry:entryData
-                plugin:page.about.plugin || ""
-                active:page.activePage && parent?.onScreen === true
-                enabled:!!entryData.rowToken
-                favorites:page.about.actions?.favorite === true
-                favoriteBusy:!!entryData.rowToken && actions.favoriteAction?.token === entryData.rowToken
-                playable:["track","album","playlist"].includes(entryData.kind)
-                expanded:actions.quickIndex === at
-                cardId:expanded ? actions.quickAction.cardId || 0 : actions.prepared.ref === entryData.ref ? actions.prepared.cardId || 0 : 0
-                onOpened:actions.openItem(entryData,at)
-                onQuickRequested:actions.requestQuick(entryData,at)
-                onPlayRequested:actions.requestAction(entryData,"play",0,0,false,at)
-                onMenuRequested:(x,y)=>{ const point=mapToItem(page,x,y); actions.showMenu(entryData,point.x,point.y,at) }
-                onFavoriteRequested:on=>actions.requestAction(entryData,"favorite",0,0,on,at)
-            }
+        sourceComponent:page.shownMode === "list" ? listView : page.shownMode === "grid" ? gridView : null
+        // The screen's pieces under names the views' own properties do not hide.
+        readonly property Item screen: page
+        readonly property var window: collection
+        readonly property var rowActions: actions
+    }
+    Component {
+        id:listView
+        CollectionList {
+            page:views.screen; collection:views.window; actions:views.rowActions; viewMode:collectionMode
+            topMargin:Metrics.contentTop; bottomMargin:Metrics.contentBottom
+            header:collectionHeader
+            footer:collectionFooter
         }
-        // The first card starts one selection ring under the controls, as in the albums grid.
-        header:Component {
-            Loader {
-                sourceComponent:collectionHeader
-                onLoaded:item.below=Metrics.gap12 + Metrics.cardRing
-            }
+    }
+    Component {
+        id:gridView
+        CollectionGrid {
+            page:views.screen; collection:views.window; actions:views.rowActions; model:rows
+            topMargin:Metrics.contentTop; bottomMargin:Metrics.contentBottom
+            pageHeader:collectionHeader
+            footer:collectionFooter
         }
-        footer:Column {
-            width:grid.width
+    }
+    // Under the last row: the skeleton while the first rows load, "No results", or the next page coming.
+    Component {
+        id:collectionFooter
+        Column {
+            width:views.width
             spacing:Metrics.gap16
-            Text { visible:!collection.busy && !page.about.updating && collection.count === 0 && !page.state.error; text:I18n.tr("No results",I18n.rev); color:Theme.color.textSecondary }
+            // A grid's skeleton draws its own selection ring, which the header already left.
+            topPadding:page.loading && page.shownMode === "grid" ? -Metrics.cardRing : 0
+            Loader {
+                objectName:"collectionSkeleton"
+                width:parent.width
+                active:page.loading
+                visible:active
+                sourceComponent:ShelfSkeleton {
+                    readonly property real pitch:views.item ? views.item.rowHeight : Metrics.rowRich
+                    tracks:page.shownMode === "list"
+                    oneRow:false
+                    headerHeight:0
+                    trackRowHeight:pitch
+                    count:tracks ? Math.min(Metrics.trackSkeletonMaxRows,Math.ceil(views.height/pitch)) : Math.max(1,views.item?.columns || 0)*Math.ceil(views.height/pitch)
+                }
+            }
+            Text { objectName:"collectionEmpty"; visible:!collection.busy && !page.about.updating && collection.count === 0 && !page.state.error; text:I18n.tr("No results",I18n.rev); color:Theme.color.textSecondary }
             BusyIndicator { objectName:"collectionPagingFeedback";visible:collection.busy && !actions.silentWork && collection.count > 0; width:Metrics.button32; height:width; running:visible && page.activePage }
         }
-        onColumnsChanged:Qt.callLater(page.seekViewport)
     }
     function seekViewport() {
-        if (!activePage || restorePending) return
+        const shown=views.item
+        if (!activePage || restorePending || !shown) return
         let first=collection.count
-        for (const row of scrollView.contentItem.children)
-            if (row.first !== undefined && row.y+row.height > scrollView.contentY && row.y < scrollView.contentY+scrollView.height)
-                first=Math.min(first,row.first)
+        for (const row of scrollView.contentItem.children) {
+            const at=row.first ?? row.rowIndex
+            if (at !== undefined && row.y+row.height > scrollView.contentY && row.y < scrollView.contentY+scrollView.height)
+                first=Math.min(first,at)
+        }
         if (first === collection.count) first=0
-        collection.seek(first,first+(Math.ceil(height/grid.rowHeight)+2)*grid.columns-1)
+        collection.seek(first,first+(Math.ceil(height/shown.rowHeight)+2)*Math.max(1,shown.columns)-1)
     }
     Connections { target:page.scrollView; function onContentYChanged() { Qt.callLater(page.seekViewport) } }
     onHeightChanged:Qt.callLater(seekViewport)
@@ -191,7 +234,7 @@ Item {
         restorePending=false
         const anchor=Math.max(0,Math.min(state.anchorIndex || 0,collection.count-1))
         if (scrollMemory) scrollMemory.restore()
-        else if (anchor > 0) scrollView.positionViewAtIndex(Math.floor(anchor/grid.columns),ListView.Beginning)
+        else if (anchor > 0) scrollView.positionViewAtIndex(Math.floor(anchor/Math.max(1,views.item.columns)),ListView.Beginning)
         Qt.callLater(seekViewport)
     }
 }

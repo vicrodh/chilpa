@@ -25,9 +25,16 @@ TitledFlow {
     SourceNavigationTree { width:Metrics.sidebarWidth; pluginId:"fixture"; controller:sampleNavigation; entries:[{id:"collection",title:"Collection",children:[{id:"all",title:"All"}]}] }
     CollectionControls { width:Metrics.settingsMaxWidth; source:""; about:({filters:{},filter_controls:[{key:"search",type:"search",label:"Search collection"},{key:"hidden",type:"toggle",label:"Hide purchases"}]}) }
     SourceEntityHeader { width:Metrics.settingsMaxWidth; currentPage:true; info:({kind:"award",title:"Award",image_fallback:"award"}) }
-    CollectionViewMode { plugin:"fixture"; base:"collection"; kinds:["album"] }
+    CollectionViewMode { id:sampleMode; plugin:"fixture"; base:"collection"; kinds:["album"] }
     NativeCollectionModel { id:collectionWindow; active:false }
-    CollectionActions { window:collectionWindow; about:({}); activePage:false }
+    CollectionActions { id:sampleActions; window:collectionWindow; about:({}); activePage:false }
+    Item { id:samplePage; readonly property var about:({}); readonly property bool activePage:false; function decode(text) { return ({}) } function seekViewport() {} }
+    CollectionColumnHeader {
+        width:Metrics.settingsMaxWidth
+        cells:[{field:"title",label:"Item",x:0,width:Metrics.discoveryEntryWidth},{field:"year",label:"Year",x:Metrics.discoveryEntryWidth,width:Metrics.colYear,center:true}]
+    }
+    CollectionList { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; page:samplePage; collection:collectionWindow; actions:sampleActions; viewMode:sampleMode }
+    CollectionGrid { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; page:samplePage; collection:collectionWindow; actions:sampleActions }
     AlbumGridRow {
         first:0; span:3; revision:0; group:""
         owner:({visible:true,width:Metrics.settingsMaxWidth,cardWidth:CardLayout.cardWidth,
