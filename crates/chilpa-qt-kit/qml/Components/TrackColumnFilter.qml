@@ -169,7 +169,7 @@ Controls.Popup {
             id: status
             width: parent.width
             visible: optionsWindow.error !== "" || optionsWindow.count === 0
-            text: optionsWindow.error || (optionsWindow.loading ? I18n.tr("Loading…", I18n.rev) : I18n.tr("No matches", I18n.rev))
+            text: I18n.tr(optionsWindow.error, I18n.rev) || (optionsWindow.loading ? I18n.tr("Loading…", I18n.rev) : I18n.tr("No matches", I18n.rev))
             wrapMode: Text.WordWrap
             font.pointSize: Type.small
             color: Theme.color.textSecondary

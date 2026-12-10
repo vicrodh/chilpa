@@ -164,6 +164,24 @@ pub(super) fn run(
     }
 }
 
+/// The plugin and the page params of a collection key, with 100 rows per
+/// page unless the key asks for another limit.
+pub(super) fn route(key: &str) -> std::result::Result<(String, Value), String> {
+    let (plugin, reference) = crate::source_catalog::split(key);
+    if plugin.is_empty() || plugin.len() > 128 {
+        return Err("The collection source is invalid.".into());
+    }
+    let reference = reference
+        .strip_prefix("native:")
+        .ok_or("The collection address is invalid.")?;
+    let request = crate::native_page_request::decode(reference)?;
+    let mut params = request.params;
+    if params.get("limit").is_none() {
+        params["limit"] = json!(100);
+    }
+    Ok((plugin.to_string(), params))
+}
+
 impl Engine {
     fn stamp(&self, plugin: &str, personal: bool) -> String {
         let (all, history) = self.catalog.collection_epochs(plugin);
@@ -198,7 +216,7 @@ impl Engine {
         let personal_stamp = self.stamp(&query.plugin, true);
         let _permit = self
             .catalog
-            .collection_permit(&query.plugin, || self.shared.alive(job))
+            .collection_permit(&query.plugin, "rpc", || self.shared.alive(job))
             .ok_or(Failure::Cancelled)?;
         let mut params = if query.params["ref"] == reference {
             query.params.clone()
@@ -250,18 +268,8 @@ impl Engine {
     fn open(&mut self, key: &str, job: &Job) -> Result<Value> {
         self.query = None;
         self.stale = false;
-        let (plugin, reference) = crate::source_catalog::split(key);
-        if plugin.is_empty() || plugin.len() > 128 {
-            return Err("The collection source is invalid.".into());
-        }
-        let reference = reference
-            .strip_prefix("native:")
-            .ok_or("The collection address is invalid.")?;
-        let request = crate::native_page_request::decode(reference)?;
-        let mut params = request.params;
-        if params.get("limit").is_none() {
-            params["limit"] = json!(100);
-        }
+        let (plugin, params) = route(key)?;
+        let plugin = plugin.as_str();
         let key = projection::hash(format!("{plugin}\0{params}").as_bytes());
         let query = Query {
             id: 0,

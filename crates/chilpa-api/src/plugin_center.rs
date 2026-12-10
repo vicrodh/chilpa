@@ -305,7 +305,7 @@ impl Chilpa {
             self.mark_library_changed();
         } }
         let removed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.removed.lock().unwrap())).unwrap_or_default();
-        for id in removed { self.sources.native_actions.remove(&id); self.forget_source_preferences(&id); self.purge_queue(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| plugin == id)); self.catalog.forget_plugin(&id); self.invalidate_source_menus(); }
+        for id in removed { self.sources.native_actions.remove(&id); self.forget_source_preferences(&id); self.forget_collection_copies(&id); self.purge_queue(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| plugin == id)); self.catalog.forget_plugin(&id); self.invalidate_source_menus(); }
         if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); }
     }
     pub fn plugin_center_command(&mut self, action: &str, input: &str) {

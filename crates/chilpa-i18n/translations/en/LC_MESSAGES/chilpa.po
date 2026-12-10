@@ -3338,6 +3338,14 @@ msgstr "Filter tracks"
 msgid "Filter, Enter to search, or a stream URL"
 msgstr ""
 
+msgid "Filtering the first {} rows"
+msgstr ""
+
+msgid "Filtering {} loaded row; the rest are still loading"
+msgid_plural "Filtering {} loaded rows; the rest are still loading"
+msgstr[0] "Filtering {} loaded row; the rest are still loading"
+msgstr[1] "Filtering {} loaded rows; the rest are still loading"
+
 msgid "Find"
 msgstr ""
 
@@ -8874,6 +8882,27 @@ msgstr ""
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr ""
 
+msgid "The collection address is invalid."
+msgstr ""
+
+msgid "The collection changed while it was being read."
+msgstr ""
+
+msgid "The collection copy could not be opened."
+msgstr ""
+
+msgid "The collection copy could not be read."
+msgstr ""
+
+msgid "The collection copy was removed while it was being read."
+msgstr ""
+
+msgid "The collection could not be read."
+msgstr ""
+
+msgid "The collection keeps returning the same pages."
+msgstr ""
+
 msgid "The connection is not encrypted."
 msgstr ""
 
@@ -9377,6 +9406,9 @@ msgstr ""
 msgid "The selected hardware volume control is gone."
 msgstr ""
 
+msgid "The selected item is no longer available."
+msgstr ""
+
 msgid "The selected lookup exceeds the 1 MiB input limit."
 msgstr ""
 
@@ -9436,6 +9468,9 @@ msgstr "The settings could not be saved."
 
 msgid "The source disconnected. Check the playlist before retrying."
 msgstr "The source disconnected. Check the playlist before retrying."
+
+msgid "The source library is still loading. Please try again."
+msgstr ""
 
 msgid "The sung line lights up whole. Saves CPU."
 msgstr ""
@@ -9554,6 +9589,9 @@ msgid "This choice could not be kept: {}"
 msgstr ""
 
 msgid "This collection exceeds the current page limit."
+msgstr ""
+
+msgid "This column cannot be filtered."
 msgstr ""
 
 msgid "This computer"

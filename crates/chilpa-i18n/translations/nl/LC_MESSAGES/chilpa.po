@@ -3338,6 +3338,14 @@ msgstr "Nummers filteren"
 msgid "Filter, Enter to search, or a stream URL"
 msgstr "Filter, Enter om te zoeken, of een stream-URL"
 
+msgid "Filtering the first {} rows"
+msgstr "De eerste {} rijen worden gefilterd"
+
+msgid "Filtering {} loaded row; the rest are still loading"
+msgid_plural "Filtering {} loaded rows; the rest are still loading"
+msgstr[0] "{} geladen rij wordt gefilterd; de rest laadt nog"
+msgstr[1] "{} geladen rijen worden gefilterd; de rest laadt nog"
+
 msgid "Find"
 msgstr "Zoeken"
 
@@ -8874,6 +8882,27 @@ msgstr "De controle is voltooid, maar het vorige fysieke formaat kon niet worden
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr "De controle is voltooid, maar de vorige samplefrequentie kon niet worden hersteld."
 
+msgid "The collection address is invalid."
+msgstr "Het adres van de collectie is ongeldig."
+
+msgid "The collection changed while it was being read."
+msgstr "De collectie veranderde terwijl ze werd gelezen."
+
+msgid "The collection copy could not be opened."
+msgstr "De kopie van de collectie kon niet worden geopend."
+
+msgid "The collection copy could not be read."
+msgstr "De kopie van de collectie kon niet worden gelezen."
+
+msgid "The collection copy was removed while it was being read."
+msgstr "De kopie van de collectie werd verwijderd terwijl ze werd gelezen."
+
+msgid "The collection could not be read."
+msgstr "De collectie kon niet worden gelezen."
+
+msgid "The collection keeps returning the same pages."
+msgstr "De collectie blijft dezelfde pagina’s teruggeven."
+
 msgid "The connection is not encrypted."
 msgstr "De verbinding is niet versleuteld."
 
@@ -9377,6 +9406,9 @@ msgstr ""
 msgid "The selected hardware volume control is gone."
 msgstr "De geselecteerde hardwarevolumeregeling bestaat niet meer."
 
+msgid "The selected item is no longer available."
+msgstr "Het geselecteerde item is niet meer beschikbaar."
+
 msgid "The selected lookup exceeds the 1 MiB input limit."
 msgstr ""
 
@@ -9436,6 +9468,9 @@ msgstr "De instellingen konden niet worden opgeslagen."
 
 msgid "The source disconnected. Check the playlist before retrying."
 msgstr "De bron is losgekoppeld. Controleer de afspeellijst voordat je het opnieuw probeert."
+
+msgid "The source library is still loading. Please try again."
+msgstr "De bibliotheek van de bron laadt nog. Probeer het opnieuw."
 
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "De gezongen regel licht in zijn geheel op. Bespaart CPU."
@@ -9555,6 +9590,9 @@ msgstr "Deze keuze kon niet worden bewaard: {}"
 
 msgid "This collection exceeds the current page limit."
 msgstr "Deze collectie overschrijdt de huidige paginalimiet."
+
+msgid "This column cannot be filtered."
+msgstr "Deze kolom kan niet worden gefilterd."
 
 msgid "This computer"
 msgstr "Deze computer"

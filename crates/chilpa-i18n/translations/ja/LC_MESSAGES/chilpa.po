@@ -3336,6 +3336,13 @@ msgstr "トラックを絞り込む"
 msgid "Filter, Enter to search, or a stream URL"
 msgstr "絞り込み、Enterで検索、またはストリームURL"
 
+msgid "Filtering the first {} rows"
+msgstr "最初の{}行を絞り込んでいます"
+
+msgid "Filtering {} loaded row; the rest are still loading"
+msgid_plural "Filtering {} loaded rows; the rest are still loading"
+msgstr[0] "読み込み済みの{}行を絞り込んでいます。残りはまだ読み込み中です"
+
 msgid "Find"
 msgstr "検索"
 
@@ -8861,6 +8868,27 @@ msgstr "チェックは完了しましたが、以前の物理フォーマット
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr "チェックは完了しましたが、以前のサンプルレートを復元できませんでした。"
 
+msgid "The collection address is invalid."
+msgstr "コレクションのアドレスが無効です。"
+
+msgid "The collection changed while it was being read."
+msgstr "読み込み中にコレクションが変更されました。"
+
+msgid "The collection copy could not be opened."
+msgstr "コレクションのコピーを開けませんでした。"
+
+msgid "The collection copy could not be read."
+msgstr "コレクションのコピーを読み込めませんでした。"
+
+msgid "The collection copy was removed while it was being read."
+msgstr "読み込み中にコレクションのコピーが削除されました。"
+
+msgid "The collection could not be read."
+msgstr "コレクションを読み込めませんでした。"
+
+msgid "The collection keeps returning the same pages."
+msgstr "コレクションが同じページを返し続けています。"
+
 msgid "The connection is not encrypted."
 msgstr "接続は暗号化されていません。"
 
@@ -9363,6 +9391,9 @@ msgstr ""
 msgid "The selected hardware volume control is gone."
 msgstr "選択したハードウェア音量コントロールがなくなりました。"
 
+msgid "The selected item is no longer available."
+msgstr "選択した項目はもう利用できません。"
+
 msgid "The selected lookup exceeds the 1 MiB input limit."
 msgstr ""
 
@@ -9422,6 +9453,9 @@ msgstr "設定を保存できませんでした。"
 
 msgid "The source disconnected. Check the playlist before retrying."
 msgstr "ソースの接続が切れました。再試行する前にプレイリストを確認してください。"
+
+msgid "The source library is still loading. Please try again."
+msgstr "ソースのライブラリはまだ読み込み中です。もう一度お試しください。"
 
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "歌っている行が丸ごと点灯します。CPUを節約できます。"
@@ -9540,6 +9574,9 @@ msgstr "この選択を保存できませんでした: {}"
 
 msgid "This collection exceeds the current page limit."
 msgstr "このコレクションは現在のページ上限を超えています。"
+
+msgid "This column cannot be filtered."
+msgstr "この列は絞り込めません。"
 
 msgid "This computer"
 msgstr "このコンピューター"

@@ -17,6 +17,7 @@ TestCase {
     height: 800
     Component { id: screenMaker; Screens.TracksScreen {} }
     Component { id: viewportMaker; Item {} }
+    Component { id: trailMaker; TrackFilterTrail { width: 800 } }
     Component {
         id: playerCoverMaker
         Rectangle {
@@ -387,6 +388,23 @@ TestCase {
         compare(page.typed, "")
         compare(trail.visible, false)
     }
+    function test_the_trail_names_label_year_and_type() {
+        const trail = createTemporaryObject(trailMaker, test)
+        trail.filters = {label: ["Blue Note"], year: ["1999", "2001"], kind: ["album"]}
+        compare(trail.entries.length, 3)
+        const byField = ({})
+        for (const entry of trail.entries) byField[entry.field] = entry
+        compare(byField.label.label, "Label")
+        compare(byField.label.value, "Blue Note")
+        compare(byField.year.label, "Year")
+        compare(byField.year.value, "1999, 2001")
+        compare(byField.kind.label, "Type")
+        compare(byField.kind.value, "Album")
+        const names = createTemporaryObject(namesMaker, test)
+        for (const key of ["track", "album", "artist", "playlist", "label"]) verify(names.value("kind", key) !== "")
+        compare(names.value("kind", "mix"), "mix")
+    }
+    Component { id: namesMaker; TrackFilterNames {} }
     function test_popup_uses_anchor_room_and_compact_actions() {
         anchor.y = 30
         popup.show("title", "Title", [], anchor)
@@ -665,5 +683,52 @@ TestCase {
         verify(last.mapToItem(page, 0, last.height).y <= (data.space > 0 ? cover.y : page.height),
             "last row bottom " + last.mapToItem(page, 0, last.height).y + " exceeds player top " + cover.y + "; bottomMargin=" + rows.bottomMargin + ", contentY=" + rows.contentY)
         verify(last.mapToItem(page, 0, 0).y >= sheet.y)
+    }
+
+    // Text widths are fractional; the tags and the clear button still land on whole pixels.
+    function test_the_trail_sits_on_whole_pixels() {
+        const trail = createTemporaryObject(trailMaker, test)
+        trail.filters = {artist: ["Band"], album: ["A longer record title"], year: ["1999", "2001"]}
+        tryCompare(trail, "visible", true)
+        wait(20)
+        const parts = ["artist", "album", "year"].map(field => findChild(trail, "tracksActive-" + field)).concat([findChild(trail, "tracksClearFilters")])
+        for (const part of parts) {
+            const at = part.mapToItem(trail, 0, 0)
+            verify(at.x % 1 === 0, part.objectName + " x " + at.x)
+            verify(part.width % 1 === 0, part.objectName + " width " + part.width)
+        }
+    }
+
+    // The right edge of the trail's first line of tags, for what sits beside it.
+    function test_the_trail_knows_where_its_first_line_ends() {
+        const trail = createTemporaryObject(trailMaker, test)
+        compare(trail.firstLineEnd, 0, "no tags")
+        trail.filters = {artist: ["Band"], year: ["1999"]}
+        tryCompare(trail, "visible", true)
+        wait(20)
+        const year = findChild(trail, "tracksActive-year")
+        compare(trail.firstLineEnd, year.mapToItem(trail, year.width, 0).x, "one line: the last tag's right edge")
+        trail.width = 360
+        trail.filters = {artist: ["Band"], album: ["A longer record title"], label: ["Imprint"], year: ["1999"]}
+        wait(20)
+        let end = 0, wrapped = false
+        for (const field of ["artist", "album", "label", "year"]) {
+            const tag = findChild(trail, "tracksActive-" + field), at = tag.mapToItem(trail, 0, 0)
+            if (at.y < Metrics.hitMin) end = Math.max(end, at.x + tag.width)
+            else wrapped = true
+        }
+        verify(wrapped, "the tags take two lines")
+        compare(trail.firstLineEnd, end, "two lines: the first line's last tag")
+        verify(trail.firstLineEnd % 1 === 0)
+    }
+    // Room the trail keeps free before "Clear filters", for something placed there.
+    function test_the_trail_keeps_its_reserved_room() {
+        const trail = createTemporaryObject(trailMaker, test, {reserve: 40})
+        trail.width = 360
+        trail.filters = {artist: ["Band"], album: ["A longer record title"], label: ["Imprint"], year: ["1999"]}
+        tryCompare(trail, "visible", true)
+        wait(20)
+        const clear = findChild(trail, "tracksClearFilters")
+        verify(trail.firstLineEnd <= clear.x - Metrics.gap8 - 40, "the first line stops before the reserved room")
     }
 }

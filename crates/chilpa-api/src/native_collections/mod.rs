@@ -1,6 +1,7 @@
 //! One profile broker, one RPC, two pending requests, and a bounded disk window.
 mod article;
-mod projection;
+pub(crate) mod copy;
+pub(crate) mod projection;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,7 @@ use std::{
 };
 
 pub use article::NativeArticleWindow;
+pub use copy::{COPY_UNREAD, NativeCollectionCopy};
 
 const CHUNK_BYTES: usize = 512 * 1024;
 const CACHE_BYTES: usize = 4 * 1024 * 1024;
