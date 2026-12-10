@@ -33,7 +33,7 @@ TestCase {
     function six(kind) {
         return [["One", "A", "X", "lossless", true], ["Two", "B", "X", "hires", false], ["Three", "A", "Y", "lossless", false],
                 ["Four", "C", "Z", "lossy", false], ["Five", "B", "Y", "lossless", true], ["Six", "A", "Z", "hires", false]]
-            .map((row, at) => ({kind: kind, ref: kind + ":" + at, title: row[0], artist: row[1], album: row[2], label: "Imprint " + row[1],
+            .map((row, at) => ({kind: kind, ref: kind + ":" + at, _host: {card_id: at + 1}, title: row[0], artist: row[1], album: row[2], label: "Imprint " + row[1],
                                 year: 1990 + at, quality: row[3], favorite: row[4]}))
     }
     function serve(kind, extra) {
@@ -224,8 +224,8 @@ TestCase {
         const page = open("track")
         const copy = copyOf(page)
         copy.walked = false
-        copy.answerLater = true
         filteringOf(page).columns.apply("artist", ["B"], null)
+        copy.answerLater = true
         copy.requestColumn("album", "", "")
         verify(copy.busy, "an answer is pending")
         tryCompare(listOf(page).scrollView, "count", 2)
@@ -720,6 +720,7 @@ TestCase {
         tryCompare(listOf(page).scrollView, "count", 0)
         laidOut(page)
         emptyPlacement(page, findChild(page, "collectionColumnNames"), "filtered")
+        compare(findChild(page, "collectionEmpty").text, "No results", "a filter that matches nothing")
     }
     function test_an_empty_collection_places_no_results_the_same() {
         SettingsModel.keep("ui.source.fixture.collection.view " + source, "list")
@@ -728,5 +729,177 @@ TestCase {
         const page = createTemporaryObject(pageFactory, test)
         tryVerify(() => listOf(page) !== null)
         emptyPlacement(page, findChild(page, "collectionColumnNames"), "unfiltered")
+        compare(findChild(page, "collectionEmpty").text, "No results", "the wording before column filters (dba6adb0 SourceCollectionScreen.qml:233)")
+    }
+
+    // Final fix wave.
+    function tileOf(page, token) { return findItem(page, item => item.entry?.rowToken === token && item.expandable === true && item.visible) }
+    function openQuick(page, token) {
+        tryVerify(() => tileOf(page, token) !== null, 1000, "the card " + token + " is shown")
+        tileOf(page, token).quickRequested()
+        tryCompare(actionsOf(page), "quickIndex", 0)
+        verify(copyOf(page).preview !== "{}" || findChild(page, "nativeCollectionModel").preview !== "{}", "a preview is pinned")
+    }
+    function test_a_filter_change_closes_the_quick_view_and_releases_its_preview() {
+        const page = openGrid()
+        const copy = copyOf(page)
+        filteringOf(page).columns.apply("artist", ["B"], null)
+        tryCompare(gridOf(page), "windowCount", 2)
+        openQuick(page, "copy:1")
+        filteringOf(page).columns.apply("year", ["1991"], null)
+        tryCompare(actionsOf(page), "quickIndex", -1)
+        compare(copy.previewsReleased, 1, "the copy's preview is given back")
+    }
+    function test_removing_the_last_filter_closes_the_quick_view_on_the_copy() {
+        const page = openGrid()
+        const copy = copyOf(page), collection = findChild(page, "nativeCollectionModel")
+        filteringOf(page).columns.apply("artist", ["B"], null)
+        tryCompare(gridOf(page), "windowCount", 2)
+        openQuick(page, "copy:1")
+        filteringOf(page).columns.clear()
+        tryCompare(gridOf(page), "windowCount", 6)
+        compare(actionsOf(page).quickIndex, -1)
+        compare(copy.previewsReleased, 1, "released on the window that pinned it")
+        compare(collection.previewsReleased, 0, "nothing to release on the collection")
+    }
+    function test_the_first_filter_closes_a_quick_view_of_the_collection() {
+        const page = openGrid()
+        const collection = findChild(page, "nativeCollectionModel")
+        openQuick(page, "row:0")
+        filteringOf(page).columns.apply("artist", ["B"], null)
+        tryCompare(actionsOf(page), "quickIndex", -1)
+        compare(collection.previewsReleased, 1)
+    }
+
+    function polls(copy) { return copy.calls.filter(call => call[0] === "poll").length }
+    function test_a_catalog_change_polls_an_idle_filling_copy() {
+        const page = open("track")
+        const copy = copyOf(page)
+        verify(copy.filling && copy.active)
+        const before = polls(copy)
+        Sources.revision++
+        Sources.revision++
+        compare(polls(copy) - before, 2, "one poll per revision change")
+        copy.walkOnPoll = true
+        Sources.revision++
+        verify(copy.busy, "the poll found the collection moved")
+        tryVerify(() => polls(copy) - before > 3, 1000, "the clock keeps polling the walk")
+        copy.busy = false
+        page.leaving = true
+        tryCompare(copy, "active", false)
+        const idle = polls(copy)
+        Sources.revision++
+        compare(polls(copy), idle, "an inactive page does not poll")
+    }
+    function test_a_copy_that_does_not_fill_is_not_polled() {
+        const page = open("playlist")
+        const copy = copyOf(page)
+        compare(copy.filling, false)
+        const before = polls(copy)
+        Sources.revision++
+        compare(polls(copy), before)
+    }
+
+    function test_a_list_of_playlists_does_not_walk() {
+        const page = open("playlist")
+        compare(listOf(page).rowKind, "playlist")
+        compare(copyOf(page).filling, false, "no column names and no list play: nothing to walk")
+        const tracks = open("track")
+        compare(copyOf(tracks).filling, true, "a list of tracks walks")
+    }
+
+    function test_no_filters_before_the_route_is_ready() {
+        serve("track", {plugin: ""})
+        SettingsModel.keep("ui.source..collection.view " + source, "list")
+        const page = createTemporaryObject(pageFactory, test)
+        tryVerify(() => listOf(page) !== null)
+        wait(50)
+        compare(filteringOf(page).ready, false)
+        const cell = findChild(page, "collectionColumn-artist")
+        verify(cell !== null)
+        compare(cell.filter, false, "no plugin: the column is not a filter")
+        mouseClick(cell, cell.width / 2, cell.height / 2)
+        wait(50)
+        verify(!pickerOf(page).visible, "nothing opens")
+    }
+
+    // The status: whole text, or the mark in its kept room, or nothing only without a status.
+    function markOf(page) { return findChild(page, "collectionCopyStatusMark") }
+    function test_the_status_shows_whole_text_or_its_mark() {
+        const wide = wrapped(1000, 1)
+        copyOf(wide).loaded = 400; copyOf(wide).complete = false
+        tryVerify(() => statusOf(wide).visible)
+        compare(statusOf(wide).truncated, false, "never cut")
+        verify(!markOf(wide).visible)
+        clearOfTheTrail(wide, "text")
+        // Across widths the text is whole or gone, and the mark stands in for it.
+        for (let width = 1000; width >= 560; width -= 20) {
+            wide.width = width
+            wait(20)
+            verify(statusOf(wide).visible !== markOf(wide).visible, width + ": the text or the mark")
+            if (statusOf(wide).visible) compare(statusOf(wide).width, Math.ceil(statusOf(wide).implicitWidth), width + ": the whole text")
+        }
+
+        const full = wrapped(400, 5)
+        copyOf(full).loaded = 400; copyOf(full).complete = false
+        wait(50)
+        verify(!statusOf(full).visible, "the text does not fit")
+        verify(markOf(full).visible, "the mark keeps its room even with a full first line")
+        compare(markOf(full).glyph, KitTheme.Icons.infoCircle)
+        compare(markOf(full).color, KitTheme.Theme.color.textSecondary)
+        clearOfTheTrail(full, "mark")
+        const clear = findChild(trailOf(full), "tracksClearFilters")
+        compare(clear.mapToItem(trailOf(full), clear.width, 0).x, trailOf(full).width, "Clear filters keeps the right edge")
+
+        copyOf(full).complete = true
+        wait(50)
+        verify(!statusOf(full).visible && !markOf(full).visible, "nothing only when there is no status")
+    }
+    function test_a_failed_copy_is_shown_as_a_failure() {
+        const full = wrapped(400, 5)
+        copyOf(full).error = "The collection could not be read."
+        wait(50)
+        verify(markOf(full).visible)
+        compare(markOf(full).glyph, KitTheme.Icons.alertTriangle)
+        compare(markOf(full).color, KitTheme.Theme.color.statusNegative)
+        clearOfTheTrail(full, "failed mark")
+        const wide = wrapped(1000, 1)
+        copyOf(wide).error = "The collection could not be read."
+        tryVerify(() => statusOf(wide).visible)
+        compare(statusOf(wide).color, KitTheme.Theme.color.statusNegative)
+        compare(statusOf(wide).truncated, false)
+    }
+
+    // A filter keeps the old rows on screen until the copy answers, then shows the new set from the top.
+    function test_applying_a_filter_keeps_the_rows_until_the_answer() {
+        const many = []
+        for (let at = 0; at < 60; ++at) many.push({kind: "track", ref: "track:" + at, title: "Song " + at, artist: at % 2 ? "A" : "B", album: "X", year: 1990, quality: "lossless"})
+        Sources.pages[source] = JSON.stringify({layout: "collection", plugin: "fixture", title: "Collection", kinds: ["track"], knownCount: 60, items: many, actions: {}})
+        Sources.revision++
+        SettingsModel.keep("ui.source.fixture.collection.view " + source, "list")
+        const page = createTemporaryObject(pageFactory, test)
+        tryVerify(() => listOf(page) !== null)
+        const copy = copyOf(page)
+        copy.originals = many
+        tryCompare(page, "restorePending", false)
+        const view = listOf(page).scrollView
+        tryCompare(view, "count", 60)
+        view.contentY += 400
+        wait(50)
+        const y = view.contentY
+        copy.answerLater = true
+        filteringOf(page).columns.apply("artist", ["A"], null)
+        wait(80)
+        compare(view.contentY, y, "the place holds while the copy answers")
+        for (const row of view.contentItem.children)
+            if (row.entry !== undefined && row.visible && row.y + row.height > view.contentY && row.y < view.contentY + view.height)
+                verify(!!row.entry.title, "an old row is still drawn at " + row.y)
+        copy.answerLater = false
+        copy.settle()
+        tryCompare(view, "count", 30)
+        wait(50)
+        compare(view.contentY, view.originY - view.topMargin, "a new filter set starts at the top, as Tracks")
+        const first = view.itemAtIndex(0)
+        compare(first.entry.title, "Song 1")
     }
 }

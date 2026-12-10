@@ -56,30 +56,19 @@ Item {
         if (columns) picker.show(field, names.fields[field] || field, columns.filters[field], anchor)
     }
 
-    // The trail keeps the bar's whole width, so the status never changes how its tags wrap.
-    // The status takes the room the trail's first line leaves before "Clear filters": its text
-    // where the text fits, else a mark that says it on hover, else nothing.
-    readonly property Item tagFlow: {
-        for (const part of trail.children)
-            if (part.contentItem) return part.contentItem.children[0] ?? null
-        return null
-    }
-    readonly property Item clearButton: {
-        for (const part of trail.children)
-            if (part.objectName === "tracksClearFilters") return part
-        return null
-    }
-    readonly property int firstLineEnd: {
-        let end = 0
-        for (const tag of tagFlow ? tagFlow.children : [])
-            if (tag.visible && tag.width > 0 && tag.y < Metrics.hitMin) end = Math.max(end, tag.x + tag.width)
-        return Math.ceil(end)
-    }
-    readonly property int statusEnd: clearButton ? Math.floor(clearButton.x) - Metrics.gap12 : 0
-    readonly property int room: statusEnd - firstLineEnd - Metrics.gap12
+    // The trail keeps the bar's whole width, so the status never changes how its tags wrap, and
+    // keeps the mark's room before "Clear filters". The status shows its whole text where the
+    // first line leaves room for it, else the mark, which says it on hover; never cut text.
+    readonly property int markRoom: Metrics.iconSm + Metrics.gap8
+    readonly property int room: trail.reserveEnd - trail.firstLineEnd - Metrics.gap12
+    // The mark's room is lost only when a single tag is wider than the trail leaves it (the kit's
+    // smallest tag on a page under about 200 px): then nothing shows rather than overlap.
     readonly property string fit: status === "" ? ""
-        : room >= Math.min(Math.ceil(statusText.implicitWidth), Metrics.trackFilterTagWidth) ? "text"
-        : room >= Metrics.iconSm ? "mark" : ""
+        : Math.ceil(statusText.implicitWidth) <= room ? "text"
+        : trail.firstLineEnd + Metrics.gap8 <= trail.reserveEnd - Metrics.iconSm ? "mark" : ""
+    // A failed copy reads as a failure, as the kit marks one (alertTriangle, statusNegative).
+    readonly property bool failed: !!copy && copy.error !== ""
+    readonly property color statusColor: failed ? Theme.color.statusNegative : Theme.color.textSecondary
 
     visible: shown
     // Tracks leaves 10 px over its trail and 12 px under it (TracksScreen.qml:112, :127).
@@ -92,39 +81,38 @@ Item {
         objectName: "collectionFilterTrail"
         y: bar.lead
         width: bar.width
+        reserve: bar.markRoom
         filters: bar.columns ? bar.columns.filters : ({})
         onEdited: (field, label, anchor) => bar.show(field, anchor)
         onRemoved: field => bar.columns.remove(field)
         onCleared: { picker.close(); bar.columns.clear() }
     }
-    // On the trail's first line, before "Clear filters", centred on the tags; cut text shows whole on hover.
+    // On the trail's first line, before "Clear filters", centred on the tags.
     Text {
         id: statusText
         objectName: "collectionCopyStatus"
-        x: bar.statusEnd - width
+        x: trail.reserveEnd - width
         y: trail.y + Math.round((Metrics.hitMin - height) / 2)
-        width: Math.max(0, Math.min(Math.ceil(implicitWidth), Metrics.trackFilterWidth, bar.room))
+        width: Math.ceil(implicitWidth)
         height: Math.ceil(implicitHeight)
         visible: bar.fit === "text"
         text: bar.status
         textFormat: Text.PlainText
-        elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
         font.pointSize: Type.meta
-        color: Theme.color.textSecondary
-        HoverHandler { onHoveredChanged: hovered && statusText.truncated ? TipState.show(statusText.text, statusText) : TipState.hide(statusText) }
+        color: bar.statusColor
     }
     Icon {
         id: statusMark
         objectName: "collectionCopyStatusMark"
-        x: bar.statusEnd - width
+        x: trail.reserveEnd - width
         y: trail.y + Math.round((Metrics.hitMin - height) / 2)
         width: Metrics.iconSm
         height: Metrics.iconSm
         size: Metrics.iconSm
         visible: bar.fit === "mark"
-        glyph: Icons.infoCircle
-        color: Theme.color.textSecondary
+        glyph: bar.failed ? Icons.alertTriangle : Icons.infoCircle
+        color: bar.statusColor
         HoverHandler { onHoveredChanged: hovered ? TipState.show(bar.status, statusMark) : TipState.hide(statusMark) }
     }
     TrackColumnFilter {

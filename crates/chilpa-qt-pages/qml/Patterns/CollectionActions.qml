@@ -37,19 +37,22 @@ Item {
     }
     onActivePageChanged: if (!activePage) reset()
     // An action asked of the other window would never be answered here, and the
-    // lease that window holds is given back before the switch.
+    // lease and the quick view that window holds are given back before the switch.
     property var heldWindow: null
     Component.onCompleted: heldWindow=window
     onWindowChanged: {
+        quickIndex=-1
         if (heldWindow && heldWindow !== window) heldWindow.releaseAction()
         heldWindow=window
         pendingAction=null
         actionError=""
         listPlay=null
     }
+    // The preview is the window's that pinned it, which a switch has not replaced yet.
     onQuickIndexChanged: if (quickIndex < 0) {
         quickAction={}
-        window.releasePreview()
+        const held=heldWindow || window
+        held.releasePreview()
         Qt.callLater(refreshIfNeeded)
     }
     // The copy, for plays of the whole list shown; null where the page has none.
@@ -95,7 +98,12 @@ Item {
     function releaseListed() {
         if (!listPlay && copy) copy.releaseAction()
     }
-    Connections { target:actions.copy; function onActionChanged() { Qt.callLater(actions.performListPlay) } }
+    Connections {
+        target:actions.copy
+        function onActionChanged() { Qt.callLater(actions.performListPlay) }
+        // Other filters show other cards: an open quick view would list another card's tracks.
+        function onFiltersChanged() { actions.quickIndex=-1 }
+    }
     TrackListModel {
         id: listedTracks
         objectName: "collectionListedTracks"
