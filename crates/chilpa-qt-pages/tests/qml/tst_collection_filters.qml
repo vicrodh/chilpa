@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.kit
 import app.chilpa.sources
 import app.chilpa.pages
 import "../../qml/Screens"
@@ -92,7 +93,20 @@ TestCase {
         Navigation.went = []; Navigation.page = ""; Navigation.selectedId = 0
         Sources.pages = ({})
         Sources.revision++
+        I18n.choose("en")
     }
+    function cleanup() { I18n.choose("en") }
+    // The copy's route and filters each time its route changes.
+    Connections {
+        id: routeWatch
+        target: null
+        property var seen: []
+        function onRouteChanged() { seen = seen.concat([[target.route, target.filters]]) }
+    }
+    Component { id: spyFactory; SignalSpy {} }
+    function barOf(page) { return findItem(page, item => typeof item.show === "function" && item.filtering !== undefined) }
+    function actionsOf(page) { return findItem(page, item => typeof item.requestAction === "function") }
+    function textIn(item, value) { return findItem(item, child => child.visible && child.text === value) }
 
     function test_a_column_filter_narrows_the_list_in_plugin_order() {
         const page = open("track")
@@ -314,7 +328,10 @@ TestCase {
             verify(trailOf(page).mapToItem(strip, 0, 0).y >= KitTheme.Metrics.gap10, where + ": the trail keeps its top padding inside the strip")
             const names = findChild(page, "collectionColumn-item").parent
             verify(names.mapToItem(strip, 0, 0).y + names.height <= strip.height, where + ": the names stay inside the strip")
-            verify(statusOf(page).mapToItem(strip, 0, statusOf(page).height).y <= names.mapToItem(strip, 0, 0).y, where + ": the status ends above the names")
+            const status = statusOf(page), trail = trailOf(page)
+            verify(status.mapToItem(strip, 0, status.height).y <= trail.mapToItem(strip, 0, 0).y + KitTheme.Metrics.hitMin, where + ": the status stays on the trail's first line")
+            verify(status.mapToItem(strip, 0, 0).x >= trail.mapToItem(strip, trail.width, 0).x, where + ": the status does not cover the trail")
+            verify(status.mapToItem(strip, status.width, 0).x <= strip.width, where + ": the status stays inside the strip")
         }
         check("at rest")
         const controls = findItem(page, item => typeof item.applyField === "function")
@@ -329,5 +346,91 @@ TestCase {
         tryVerify(() => strip.rest < 0, 1000, "the strip pins over the rows")
         compare(strip.y, 0)
         check("pinned")
+    }
+
+    // Fix round 1.
+    function test_a_column_error_shows_translated() {
+        I18n.choose("es")
+        const page = open("track")
+        const cell = findChild(page, "collectionColumn-title")
+        barOf(page).show("bits", cell)
+        const picker = pickerOf(page)
+        tryVerify(() => picker.opened)
+        tryVerify(() => textIn(picker.contentItem, "Esta columna no se puede filtrar.") !== null, 1000,
+            "the checklist shows the copy's error in the reader's language")
+        picker.close()
+    }
+
+    function test_a_new_route_never_carries_the_old_filters() {
+        // Each view names its own base, as plugins do: the column state follows the header, not the route.
+        Sources.pages["fixture native:saved:other"] = JSON.stringify({layout: "collection", plugin: "fixture", title: "Other", kinds: ["track"],
+            base_key: "other", knownCount: 6, items: six("track")})
+        const page = open("track", {base_key: "all"})
+        const filtering = filteringOf(page)
+        filtering.columns.apply("artist", ["A"], null)
+        tryCompare(listOf(page).scrollView, "count", 3)
+        routeWatch.seen = []
+        routeWatch.target = copyOf(page)
+        const switches = createTemporaryObject(spyFactory, test, {target: filtering, signalName: "windowChanged"})
+        // The page is reused: it leaves, its route changes, and it comes back.
+        page.leaving = true
+        page.source = "fixture native:saved:other"
+        page.leaving = false
+        tryVerify(() => listOf(page) && listOf(page).scrollView.count === 6)
+        wait(50)
+        routeWatch.target = null
+        verify(routeWatch.seen.some(step => step[0] === "fixture native:saved:other"), "the copy opens the new route")
+        for (const step of routeWatch.seen)
+            verify(step[0] !== "fixture native:saved:other" || JSON.parse(step[1]).artist === undefined, "route B opened with view A's filters: " + step[1])
+        compare(filtering.columns.filters, {})
+        compare(switches.count, 1, "the list changes window once")
+    }
+
+    function test_a_window_switch_releases_the_old_lease() {
+        const page = open("album")
+        const copy = copyOf(page)
+        filteringOf(page).columns.apply("artist", ["B"], null)
+        tryCompare(listOf(page).scrollView, "count", 2)
+        copy.answerLater = true
+        actionsOf(page).requestAction(JSON.parse(copy.entry(0, copy.revision)), "menu", 0, 0, false, 0)
+        copy.settle()
+        verify(JSON.parse(copy.action).lease > 0, "the copy holds a lease")
+        filteringOf(page).columns.clear()
+        compare(copy.released, 1, "the lease of the window left is released")
+        compare(actionsOf(page).pendingAction, null)
+    }
+
+    function test_the_rows_stay_put_when_the_copy_completes() {
+        const page = open("track")
+        const copy = copyOf(page)
+        filteringOf(page).columns.apply("artist", ["A"], null)
+        copy.loaded = 2; copy.complete = false
+        laidOut(page)
+        tryVerify(() => statusOf(page).visible)
+        wait(50)
+        const row = listOf(page).scrollView.itemAtIndex(0), before = row.mapToItem(page, 0, 0).y
+        copy.complete = true
+        tryVerify(() => !statusOf(page).visible)
+        wait(50)
+        compare(row.mapToItem(page, 0, 0).y, before, "the status line takes no height of its own")
+    }
+
+    function test_a_filtered_restore_waits_for_the_copy_rows() {
+        const route = "fixture\u001fsource\u001f0\u001ffiltered-restore"
+        SettingsModel.keep("ui.source.fixture.collection.columns " + source, JSON.stringify({year: ["1991"]}))
+        serve("track", {knownCount: 60})
+        KitPrimitives.Visit.keep(route, 300)
+        const router = createTemporaryObject(routedHostFactory, test, {route: route})
+        tryCompare(router, "phase", "content")
+        tryVerify(() => router.item?.item && listOf(router.item.item) !== null)
+        const page = router.item.item
+        wait(80)
+        compare(page.restorePending, true, "nothing is restored before the filtered rows exist")
+        copyOf(page).originals = Array.from({length: 60}, (_, at) => ({kind: "track", ref: "track:" + at, title: "Song " + at, year: 1991}))
+        tryCompare(page, "restorePending", false)
+        wait(80)
+        const view = page.scrollView
+        verify(Math.abs(view.contentY - view.originY + view.topMargin - 300) < 1, "the saved place is restored over the filtered rows: "
+            + (view.contentY - view.originY + view.topMargin))
     }
 }
