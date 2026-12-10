@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 
 // The column filters over a collection list, as Tracks shows its own
@@ -55,31 +56,36 @@ Item {
 
     visible: shown
     // Tracks leaves 10 px over its trail and 12 px under it (TracksScreen.qml:112, :127).
-    // Whole pixels, so the column names under it stay sharp.
-    height: shown ? Math.ceil(status.y + (status.text !== "" ? status.height : 0)) + Metrics.gap12 : 0
+    // The status takes no height of its own, so the rows never move when it goes.
+    height: shown ? trail.y + Math.max(trail.height, Metrics.hitMin + Metrics.gap8) + Metrics.gap12 : 0 // derived: the trail's own first line and gap
 
     TrackFilterNames { id: names }
     TrackFilterTrail {
         id: trail
         objectName: "collectionFilterTrail"
         y: Metrics.gap10
-        width: bar.width
+        width: bar.width - (status.visible ? status.width + Metrics.gap12 : 0)
         filters: bar.columns ? bar.columns.filters : ({})
         onEdited: (field, label, anchor) => bar.show(field, anchor)
         onRemoved: field => bar.columns.remove(field)
         onCleared: { picker.close(); bar.columns.clear() }
     }
+    // On the trail's first line, at its right, centred on the tags; cut text shows whole on hover.
     Text {
         id: status
         objectName: "collectionCopyStatus"
-        y: trail.y + trail.height
-        width: bar.width
+        x: bar.width - width
+        y: trail.y + Math.round((Metrics.hitMin - height) / 2)
+        width: Math.min(Math.ceil(implicitWidth), Metrics.trackFilterWidth)
+        height: Math.ceil(implicitHeight)
         visible: text !== ""
         text: bar.status
         textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        elide: Text.ElideRight
+        verticalAlignment: Text.AlignVCenter
         font.pointSize: Type.meta
         color: Theme.color.textSecondary
+        HoverHandler { onHoveredChanged: hovered && status.truncated ? TipState.show(status.text, status) : TipState.hide(status) }
     }
     TrackColumnFilter {
         id: picker

@@ -25,6 +25,8 @@ Item {
     readonly property var about: state.header || ({})
     property bool restorePending: true
     property double seenGeneration: 0
+    // The route the shown header belongs to: the header of another route keys no column filters.
+    property string openedRoute: ""
     // The view on screen, "grid" or "list". None is built until the header, or an error,
     // says what the collection holds; then it follows the mode only through switchView().
     property string shownMode: ""
@@ -44,6 +46,7 @@ Item {
         // Another collection's kinds must not decide this one's shape.
         collectionMode.sample=[]
         collection.open(source)
+        openedRoute=source
     }
     onSourceChanged: if (completed && activePage) openCollection()
     onActivePageChanged: if (completed) { activePage ? Qt.callLater(activate) : activate() }
@@ -111,7 +114,8 @@ Item {
     // Column filters over the collection's copy; the list reads the copy while they narrow it.
     CollectionFiltering {
         id:columnFiltering
-        route:page.source; plugin:page.about.plugin || ""; base:page.about.base_key || page.source; collection:collection; viewMode:collectionMode
+        // No route until the header shown is this route's: one view's filters never run on another's.
+        route:page.openedRoute === page.source && !!page.about.plugin ? page.source : ""; plugin:page.about.plugin || ""; base:page.about.base_key || page.source; collection:collection; viewMode:collectionMode
         active:page.activePage; list:page.shownMode === "list"; updating:page.about.updating === true
     }
     CollectionActions { id:actions; window:columnFiltering.window; collection:collection; about:page.about; activePage:page.activePage }
@@ -239,20 +243,22 @@ Item {
     }
     Connections { target:page.scrollView; function onContentYChanged() { Qt.callLater(page.seekViewport) } }
     onHeightChanged:Qt.callLater(seekViewport)
-    Connections { target:columnFiltering.window; function onCountChanged() { Qt.callLater(page.seekViewport) } }
+    Connections { target:columnFiltering.window; function onCountChanged() { Qt.callLater(page.seekViewport); Qt.callLater(page.restorePosition) } }
     Connections {
         target:collection
         function onRevisionChanged() { page.readSample() }
         function onDocumentChanged() { Qt.callLater(page.restorePosition) }
     }
     function restorePosition() {
-        if (!activePage || !collection.count || !scrollView) return
+        // Against the rows shown: a filtered list waits for its copy's rows, as the collection's wait for theirs.
+        const window=columnFiltering.window
+        if (!activePage || !window.count || !scrollView) return
         const generation=state.generation || 0
         if (seenGeneration && generation !== seenGeneration) { restorePending=true; actions.quickIndex=-1 }
         seenGeneration=generation
         if (!restorePending) return
         restorePending=false
-        const anchor=Math.max(0,Math.min(state.anchorIndex || 0,collection.count-1))
+        const anchor=window === collection ? Math.max(0,Math.min(state.anchorIndex || 0,collection.count-1)) : 0
         if (scrollMemory) scrollMemory.restore()
         else if (anchor > 0) showEntry(anchor)
         Qt.callLater(seekViewport)

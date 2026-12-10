@@ -35,8 +35,14 @@ Item {
         albumsMenu.close(); tracksMenu.close()
     }
     onActivePageChanged: if (!activePage) reset()
-    // An action asked of the other window would never be answered here.
-    onWindowChanged: { pendingAction=null; actionError="" }
+    // An action asked of the other window would never be answered here, and the
+    // lease that window holds is given back before the switch.
+    property var heldWindow: null
+    Component.onCompleted: heldWindow=window
+    onWindowChanged: {
+        if (heldWindow && heldWindow !== window) heldWindow.releaseAction()
+        heldWindow=window; pendingAction=null; actionError=""
+    }
     onQuickIndexChanged: if (quickIndex < 0) {
         quickAction={}
         window.releasePreview()

@@ -21,6 +21,9 @@ Item {
     property bool list: false
     // The collection header says the plugin is refreshing it.
     property bool updating: false
+    // `route` is empty until the header shown belongs to it. Until then no filters are
+    // read and no copy opens, so a reused page never runs one view's filters on another's route.
+    readonly property bool ready: route !== ""
 
     readonly property alias columns: columnState
     readonly property alias copy: copyModel
@@ -29,7 +32,7 @@ Item {
     // A filtered copy is empty only once it was read whole and nothing is waiting.
     readonly property bool copyEmpty: !copyModel.busy && copyModel.complete && !copyModel.updating && copyModel.count === 0 && copyModel.error === ""
 
-    CollectionColumnState { id: columnState; plugin: filtering.plugin; base: filtering.base }
+    CollectionColumnState { id: columnState; plugin: filtering.ready ? filtering.plugin : ""; base: filtering.ready ? filtering.base : "" }
     CollectionCopyModel {
         id: copyModel
         objectName: "collectionCopyModel"
