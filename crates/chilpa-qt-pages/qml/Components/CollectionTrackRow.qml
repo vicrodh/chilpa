@@ -25,6 +25,8 @@ Item {
     property bool favorites: true
     // A favorite write on its way: the heart waits, as the grid's does.
     property bool favoriteBusy: false
+    // Its list is being prepared to play from it: the row waits, as a pending heart does.
+    property bool working: false
 
     readonly property bool rich: cols.rich
     readonly property bool favorite: entry.favorite === true
@@ -67,9 +69,9 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        cursorShape: Qt.ArrowCursor
+        cursorShape: track.working ? Qt.BusyCursor : Qt.ArrowCursor
         onClicked: (mouse) => mouse.button === Qt.RightButton ? track.menuRequested(mouse.x, mouse.y) : track.activated()
-        onDoubleClicked: (mouse) => { if (mouse.button === Qt.LeftButton) track.played() }
+        onDoubleClicked: (mouse) => { if (mouse.button === Qt.LeftButton && !track.working) track.played() }
     }
 
     TrackRowLead {
@@ -79,10 +81,18 @@ Item {
         gutter: track.cols.move
         stacked: track.rich
         number: track.rowIndex + 1
-        showNumber: track.cols.showIndex
+        showNumber: track.cols.showIndex && !track.working
         columns: track.cols
         playing: track.playing
         selected: track.selected
+    }
+
+    // In the number's place while the list is prepared; built only then.
+    Loader {
+        active: track.working
+        x: Math.round(track.cols.indexX + (track.cols.index - Metrics.iconSm) / 2) // derived: centred in the number's cell
+        y: Math.round((track.height - Metrics.iconSm) / 2) // derived: centred in the row
+        sourceComponent: BusyMark { objectName: "collectionPreparing"; clock: Pulse; size: Metrics.iconSm; color: Theme.color.textSecondary }
     }
 
     // Only a rich row with covers builds one, as in Tracks.

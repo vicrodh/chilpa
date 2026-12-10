@@ -154,7 +154,8 @@ QtObject {
             if (stale()) return
             if (!item || item.ref !== reference || item.kind !== "track") { markStale(); return }
             const tracks = rows.filter(at => at < loaded && originals[at].kind === "track")
-            respond(position, {trackRow: tracks.indexOf(position), cardId: 0, listed: true})
+            // The listed shelf: the window test fake fills a key ending in "|tracks".
+            respond(position, {trackRow: tracks.indexOf(position), cardId: 0, listed: true, key: "fixture _collection-list:" + (lease + 1) + "|tracks"})
         })
         return true
     }

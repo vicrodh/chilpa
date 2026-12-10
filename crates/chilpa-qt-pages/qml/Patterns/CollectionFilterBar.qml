@@ -18,6 +18,8 @@ Item {
     property var filtering: null
     // What the checklist measures its height against, as Tracks passes its page.
     property Item viewport: null
+    // The gap over the trail, as Tracks leaves it under its tools.
+    property real lead: Metrics.gap10
     readonly property var columns: filtering ? filtering.columns : null
     readonly property var copy: filtering ? filtering.copy : null
     readonly property bool shown: !!columns && columns.filtered
@@ -63,7 +65,7 @@ Item {
     TrackFilterTrail {
         id: trail
         objectName: "collectionFilterTrail"
-        y: Metrics.gap10
+        y: bar.lead
         width: bar.width - (status.visible ? status.width + Metrics.gap12 : 0)
         filters: bar.columns ? bar.columns.filters : ({})
         onEdited: (field, label, anchor) => bar.show(field, anchor)
