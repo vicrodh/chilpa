@@ -42,6 +42,9 @@ Item {
     readonly property double generation: page.state?.generation || 0
     onGenerationChanged: selectedIndex = -1
 
+    // The row is the one playing when its queue entry is the player's.
+    function isPlaying(entry) { return entry.kind === "track" && !!entry.path && entry.path === Player.path }
+
     function decode(text) { try { return JSON.parse(text || "{}") } catch (_) { return {} } }
     function entryAt(at, revision) { return decode(collection.entry(at, revision)) }
     function activate(entry, at) {
@@ -160,6 +163,7 @@ Item {
             plugin: list.plugin
             cols: trackColumns
             favorites: list.favorites
+            playing: list.isPlaying(entry)
             enabled: !!entry.rowToken
             selected: list.selectedIndex === index
             onActivated: list.activate(entry, index)
@@ -208,6 +212,7 @@ Item {
             entry: list.entryAt(index, list.collection.revision)
             rowIndex: index
             plugin: list.plugin
+            playing: list.isPlaying(entry)
             enabled: !!entry.rowToken
             selected: list.selectedIndex === index
             onActivated: list.activate(entry, index)

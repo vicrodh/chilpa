@@ -711,6 +711,25 @@ TestCase {
         wait(80)
         compare(page.built,["CollectionList"],"the view waits for the header that says what it holds")
     }
+    function test_the_playing_track_is_marked_data() {
+        return [{tag:"track list",kinds:["track"],kind:"track"},{tag:"feed list",kinds:["album","track"],kind:"track"}]
+    }
+    function test_the_playing_track_is_marked(data) {
+        SettingsModel.keep(viewKey,"list")
+        const items=[0,1,2].map(at=>({kind:at === 1 ? "track" : data.kinds[0],ref:"item:"+at,title:"Item "+at,path:"p:"+(at+1)}))
+        const page=openList({knownCount:3,kinds:data.kinds,items:items})
+        tryVerify(()=>listRow(page,2) !== null)
+        const marks=()=>[0,1,2].map(at=>listRow(page,at).playing)
+        Player.path="p:2"
+        tryCompare(listRow(page,1),"playing",true)
+        compare(marks().filter(on=>on).length,1,"only the playing track is marked")
+        Player.path="p:3"
+        if (data.tag === "track list") { tryCompare(listRow(page,2),"playing",true); compare(marks(),[false,false,true]) }
+        else compare(marks(),[false,false,false],"a row of another kind is never playing")
+        Player.path=""
+        tryCompare(listRow(page,1),"playing",false)
+        compare(marks(),[false,false,false])
+    }
     function test_the_column_names_stay_in_view_while_the_rows_scroll_data() {
         return [{tag:"track",kinds:["track"],cell:"tracksColumn-title"},{tag:"release",kinds:["album"],cell:"collectionColumn-item"},
                 {tag:"feed",kinds:["album","track"],cell:"collectionColumn-item"}]
