@@ -25,8 +25,11 @@ Item {
     readonly property var about: state.header || ({})
     property bool restorePending: true
     property double seenGeneration: 0
-    // The view on screen, "grid" or "list"; it follows the mode only through switchView().
+    // The view on screen, "grid" or "list". None is built until the header, or an error,
+    // says what the collection holds; then it follows the mode only through switchView().
     property string shownMode: ""
+    readonly property bool known: !!state.header || !!state.error
+    onKnownChanged: Qt.callLater(showView)
     readonly property bool loading: collection.count === 0 && (collection.busy || about.updating === true) && !state.error
     function decode(text) { try { return JSON.parse(text || "{}") } catch (_) { return {} } }
     function activate() {
@@ -45,7 +48,7 @@ Item {
     onSourceChanged: if (completed && activePage) openCollection()
     onActivePageChanged: if (completed) { activePage ? Qt.callLater(activate) : activate() }
     onVisibleChanged: if (completed && !visible) collection.close()
-    Component.onCompleted: { shownMode=collectionMode.mode; completed=true; activate() }
+    Component.onCompleted: { completed=true; activate(); showView() }
     Component.onDestruction: collection.close()
     NativeCollectionModel { id:collection; objectName:"nativeCollectionModel"; active:page.activePage }
     CollectionViewMode {
@@ -57,27 +60,38 @@ Item {
         onNeedsSampleChanged:Qt.callLater(page.readSample)
         onModeChanged:page.switchView()
     }
+    // Built once the header is in and its bindings settled, so a list never builds a grid first.
+    function showView() {
+        if (!completed || !known || shownMode !== "") return
+        shownMode=collectionMode.mode
+        Qt.callLater(restorePosition)
+    }
     // A switch keeps the entry at the top in view, or the start while the header shows,
     // and reads nothing again.
     function switchView() {
-        if (!completed || shownMode === collectionMode.mode) return
+        if (!completed || shownMode === "" || shownMode === collectionMode.mode) return
         const carry=!restorePending && !!scrollView, at=carry ? topEntry() : -1
         actions.quickIndex=-1
         shownMode=collectionMode.mode
         if (carry) Qt.callLater(placeAt,at)
     }
+    // The entry at the top, the first clear of the list's column names once they stay in view.
     function topEntry() {
-        const view=scrollView, header=view.headerItem
+        const view=scrollView, header=view.headerItem, top=view.contentY+(views.item.overlap || 0)
         if (header && header.y+header.height > view.contentY) return -1
-        let index=view.indexAt(0,view.contentY)
-        if (index < 0) index=view.indexAt(0,view.contentY+view.spacing)
+        let index=view.indexAt(0,top)
+        if (index < 0) index=view.indexAt(0,top+view.spacing)
         return index < 0 ? -1 : index*Math.max(1,views.item.columns)
+    }
+    function showEntry(at) {
+        scrollView.positionViewAtIndex(Math.floor(at/Math.max(1,views.item.columns)),ListView.Beginning)
+        scrollView.contentY-=views.item.overlap || 0
     }
     function placeAt(at) {
         if (!scrollView) return
         scrollView.forceLayout()
         if (at < 0) scrollView.contentY=scrollView.originY-scrollView.topMargin
-        else scrollView.positionViewAtIndex(Math.floor(at/Math.max(1,views.item.columns)),ListView.Beginning)
+        else showEntry(at)
         // The router's memory keeps this place, not the pixels of the other view.
         if (scrollMemory) scrollMemory.cancel()
         seekViewport()
@@ -111,7 +125,9 @@ Item {
     Component {
         id:collectionHeader
         Column {
-            property real below:Metrics.gap12
+            // A grid's first card starts one selection ring lower, as in the albums grid. Known
+            // from the start: a header that grows after the view placed itself moves it.
+            property real below:page.shownMode === "grid" ? Metrics.gap12 + Metrics.cardRing : Metrics.gap12
             bottomPadding:below
             width:views.width
             spacing:Metrics.gap16
@@ -175,7 +191,7 @@ Item {
         CollectionGrid {
             page:views.screen; collection:views.window; actions:views.rowActions; model:rows
             topMargin:Metrics.contentTop; bottomMargin:Metrics.contentBottom
-            pageHeader:collectionHeader
+            header:collectionHeader
             footer:collectionFooter
         }
     }
@@ -226,7 +242,7 @@ Item {
         function onDocumentChanged() { Qt.callLater(page.restorePosition) }
     }
     function restorePosition() {
-        if (!activePage || !collection.count) return
+        if (!activePage || !collection.count || !views.item) return
         const generation=state.generation || 0
         if (seenGeneration && generation !== seenGeneration) { restorePending=true; actions.quickIndex=-1 }
         seenGeneration=generation
@@ -234,7 +250,7 @@ Item {
         restorePending=false
         const anchor=Math.max(0,Math.min(state.anchorIndex || 0,collection.count-1))
         if (scrollMemory) scrollMemory.restore()
-        else if (anchor > 0) scrollView.positionViewAtIndex(Math.floor(anchor/Math.max(1,views.item.columns)),ListView.Beginning)
+        else if (anchor > 0) showEntry(anchor)
         Qt.callLater(seekViewport)
     }
 }

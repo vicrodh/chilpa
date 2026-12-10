@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
 
 // A plugin collection as cards. Only the row count is virtualized; each card
@@ -14,7 +15,6 @@ AlbumGrid {
     required property var page
     required property var collection
     required property var actions
-    property Component pageHeader: null
 
     windowCount: collection.count
     cardDelegate: Component {
@@ -42,12 +42,12 @@ AlbumGrid {
             onFavoriteRequested: on => grid.actions.requestAction(entryData, "favorite", 0, 0, on, at)
         }
     }
-    // The first card starts one selection ring under the controls, as in the albums grid.
-    header: Component {
-        Loader {
-            sourceComponent: grid.pageHeader
-            onLoaded: item.below = Metrics.gap12 + Metrics.cardRing
-        }
-    }
     onColumnsChanged: Qt.callLater(page.seekViewport)
+    // Built by the screen's Loader, the grid has its count before its keeper
+    // watches it, so the keeper never arms and the next page of rows sends the
+    // grid to the top. It is armed here, at the place the view starts.
+    Component.onCompleted: {
+        for (const part of grid.resources)
+            if (part instanceof KeptOffset && part.view === grid.scrollView) { part.seen = part.rows; part.offset = scrollView.contentY - scrollView.originY }
+    }
 }

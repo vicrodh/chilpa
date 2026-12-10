@@ -25,6 +25,8 @@ Item {
     property alias topMargin: view.topMargin
     property alias bottomMargin: view.bottomMargin
     readonly property alias scrollView: view
+    // How much of the viewport's top the column names cover once they stay in view.
+    readonly property real overlap: names.height
     // The row a click picked; a track waits for a double click to play.
     property int selectedIndex: -1
 
@@ -90,8 +92,9 @@ Item {
 
     // The view's count model is read through it, so it has the new count first.
     KeptOffset { id: kept; view: view; rows: list.collection.count }
-    // The view takes its first count at creation, which the keeper never sees change.
-    Component.onCompleted: kept.seen = kept.rows
+    // The view takes its first count at creation, which the keeper never sees
+    // change: it is armed here, at the place the view starts.
+    Component.onCompleted: { kept.seen = kept.rows; kept.offset = view.contentY - view.originY }
 
     ListView {
         id: view
@@ -104,14 +107,11 @@ Item {
         cacheBuffer: list.rowHeight * 4 // derived: four rows ready on each side
         boundsBehavior: Flickable.StopAtBounds
         header: Column {
+            // Where the column names sit at rest, under the page header.
+            readonly property real namesTop: pageHead.height
             width: view.width
-            Loader { width: parent.width; sourceComponent: list.header }
-            Loader {
-                width: parent.width
-                // An unloaded Loader keeps the size of what it held.
-                height: item ? item.height : 0
-                sourceComponent: list.rowKind === "track" ? trackNames : list.rowKind === "playlist" ? null : columnNames
-            }
+            Loader { id: pageHead; width: parent.width; sourceComponent: list.header }
+            Item { width: parent.width; height: names.height }
         }
         delegate: list.rowKind === "track" ? trackRow : list.rowKind === "release" ? releaseRow
             : list.rowKind === "playlist" ? playlistRow : feedRow
@@ -124,6 +124,25 @@ Item {
         HoverHandler { id: viewHover; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad }
     }
 
+    // The column names, drawn over the rows: in place under the page header,
+    // then kept at the top of the viewport once it scrolls past, as Tracks keeps
+    // its sheet header over its rows. Pinned, it takes the strip color the artist
+    // page's jump bar takes.
+    Rectangle {
+        id: names
+        objectName: "collectionColumnNames"
+        readonly property real rest: view.headerItem ? view.headerItem.y + view.headerItem.namesTop - view.contentY : 0
+        width: view.width
+        // An unloaded Loader keeps the size of what it held.
+        height: namesLoader.item ? namesLoader.item.height : 0
+        y: Math.max(0, rest)
+        color: rest < 0 ? (Theme.ambient ? Theme.color.ambientBar : Theme.color.surfaceWindow) : "transparent"
+        Loader {
+            id: namesLoader
+            width: parent.width
+            sourceComponent: list.rowKind === "track" ? trackNames : list.rowKind === "playlist" ? null : columnNames
+        }
+    }
     Component { id: trackNames; TrackSheetHeader { cols: trackColumns } }
     Component { id: columnNames; CollectionColumnHeader { cells: list.rowKind === "release" ? list.releaseCells : list.feedCells } }
 
