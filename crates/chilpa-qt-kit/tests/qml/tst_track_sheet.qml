@@ -405,6 +405,27 @@ TestCase {
         compare(names.value("kind", "mix"), "mix")
     }
     Component { id: namesMaker; TrackFilterNames {} }
+    // A trail made with its filters already set, read by a sibling built after it: that binding
+    // runs before the trail's own during creation, so the trail answers on demand.
+    Component {
+        id: earlyReader
+        Item {
+            property alias trail: early
+            property var seen: early.entries.map(entry => entry.label)
+            TrackFilterTrail { id: early; width: 800; filters: ({artist: ["A"], album: ["X"]}) }
+            Item { property var labels: early.entries.map(entry => entry.label) }
+        }
+    }
+    function test_the_trail_names_its_tags_from_its_first_evaluation() {
+        const names = createTemporaryObject(namesMaker, test)
+        for (const key of ["title", "artist", "album", "source", "rating", "format", "quality", "bits", "rate", "favorite", "label", "year", "kind", "search"])
+            verify(typeof names.label(key) === "string" && names.label(key) !== "", key + " has a name")
+        const made = createTemporaryObject(earlyReader, test)
+        compare(made.seen, ["Artist", "Album"])
+        I18n.choose("es")
+        compare(made.trail.entries.map(entry => entry.label), ["Artista", "Álbum"], "the names follow the language")
+        I18n.choose("en")
+    }
     function test_popup_uses_anchor_room_and_compact_actions() {
         anchor.y = 30
         popup.show("title", "Title", [], anchor)
