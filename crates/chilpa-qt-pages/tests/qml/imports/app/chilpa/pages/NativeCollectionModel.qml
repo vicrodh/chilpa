@@ -21,16 +21,25 @@ QtObject {
     property string preview:"{}"
     property int previewsReleased:0
     property int syntheticCount:0
+    // As the real bridge does, open() only asks: the header comes with answer().
+    property bool headerLater:false
     function open(route) {
         if (!active) return false
         if (key === route) return true
         key=route;calls=calls.concat([["open",route]])
+        // As the real bridge does, open() closes the window first: the header is gone until the answer.
+        held={};count=0;document="{}"
+        if (headerLater) { busy=true;return true }
+        answer(route);return true
+    }
+    function answer(route) {
+        busy=false
         const value=JSON.parse(Sources.page(route,0) || "{}")
         originals=value.items || []
         const header=Object.assign({},value);delete header.items
         count=value.knownCount || originals.length
         document=JSON.stringify({header:header,knownCount:count,hasMore:!!value.next_key,generation:1,anchorIndex:value.anchorIndex || 0})
-        held={};seek(0,Math.min(99,count-1));return true
+        held={};seek(0,Math.min(99,count-1))
     }
     function seek(first,last) {
         if (!active || first < 0 || first >= count) return

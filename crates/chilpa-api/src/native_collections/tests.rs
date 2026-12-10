@@ -644,7 +644,7 @@ fn collection_tabs_use_validated_host_routes_and_keep_queries_opaque() {
 fn fallback_metadata_is_finite_and_preserves_real_image_addresses() {
     for glyph in [json!("user-star"), json!("disc"), json!("award"), json!("http://invalid"), json!({"name":"disc"}), json!(null)] {
         let item = json!({"kind":"label","ref":"label:one","image":"https://images.invalid/real.jpg","image_fallback":glyph});
-        let row = projection::row(&item,"token".into());
+        let row = projection::row(&item,"token".into(),"");
         assert_eq!(row["image"], item["image"]);
         assert_eq!(row["ref"], item["ref"]);
         let expected = glyph.as_str().filter(|glyph| ["user-star","disc","award"].contains(glyph)).unwrap_or_default();
@@ -689,4 +689,40 @@ fn collection_entity_headers_keep_fallback_and_images_with_no_private_payload() 
     assert!(projection::header(&empty,&query()).unwrap().get("entity").is_none());
     page["header"]["ref"]=json!("bad ref");
     assert!(projection::header(&page,&query()).is_err());
+}
+
+#[test]
+fn a_list_row_keeps_the_fields_a_list_shows() {
+    let item = json!({"kind":"track","ref":"track:1","title":"Song","album":"Record","album_ref":"album:9",
+        "genre":"Jazz","release_date":"1999-01-01","explicit":true,"hires":true,"added_at":1700000000,
+        "quality":{"codec":"flac","bits":24,"rate":96000}});
+    let row = projection::row(&item, "token".into(), "demo");
+    for field in ["album", "album_ref", "genre", "release_date", "explicit", "hires", "added_at"] {
+        assert_eq!(row[field], item[field], "{field}");
+    }
+    let quality = crate::quality::Quality::of_codec("flac", Some(24), Some(96000));
+    assert_eq!(row["quality_tier"], 3);
+    assert_eq!(row["quality_label"], quality.short());
+    let bad = json!({"kind":"track","ref":"track:1","album_ref":"not a ref with spaces"});
+    assert!(projection::row(&bad, "token".into(), "demo").get("album_ref").is_none());
+    assert!(projection::row(&bad, "token".into(), "demo").get("quality_tier").is_none());
+}
+
+#[test]
+fn a_track_row_carries_its_queue_entry() {
+    let track = json!({"kind":"track","ref":"track:1","title":"Song"});
+    assert_eq!(projection::row(&track, "token".into(), "demo")["path"], crate::source_opener::entry_of("demo", "track:1"));
+    let album = json!({"kind":"album","ref":"album:1","title":"Record"});
+    assert!(projection::row(&album, "token".into(), "demo").get("path").is_none());
+    let bad = json!({"kind":"track","ref":"not a ref with spaces","title":"Song"});
+    assert!(projection::row(&bad, "token".into(), "demo").get("path").is_none());
+    assert!(projection::row(&track, "token".into(), "").get("path").is_none());
+}
+
+#[test]
+fn a_header_keeps_its_kinds_and_drops_bad_ones() {
+    let header = |kinds: Value| projection::header(&json!({"title":"T","kinds":kinds}), &query()).unwrap();
+    assert_eq!(header(json!(["track"]))["kinds"], json!(["track"]));
+    assert!(header(json!("track")).get("kinds").is_none());
+    assert!(header(json!(vec!["track"; 17])).get("kinds").is_none());
 }

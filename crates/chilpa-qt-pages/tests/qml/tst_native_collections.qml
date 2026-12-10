@@ -10,6 +10,7 @@ import "../../qml" as PageHosts
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components" as KitUi
 import "qrc:/qt/qml/app/chilpa/kit/qml/Patterns" as KitPatterns
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives" as KitPrimitives
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme" as KitTheme
 
 TestCase {
     id: test
@@ -18,6 +19,18 @@ TestCase {
     width: 1000; height: 800
     visible: true
     Component { id: collectionFactory; SourceCollectionScreen { width: test.width; height: test.height; source: "fixture native:saved:all" } }
+    Component {
+        id: watchedFactory
+        SourceCollectionScreen {
+            width: test.width; height: test.height; source: "fixture native:saved:all"
+            // Each view the screen builds, by its type.
+            property var built: []
+            onScrollViewChanged: if (scrollView) built=built.concat([String(scrollView.parent).split("_QMLTYPE")[0]])
+            // Each mode the screen shows, in order.
+            property var modes: []
+            onShownModeChanged: modes=modes.concat([shownMode])
+        }
+    }
     Component { id: controlsFactory; CollectionControls { width: test.width; source: "fixture native:saved:all" } }
     Component { id: hostFactory; PageHosts.NativeSourceHost { width:test.width; height:test.height; source:"fixture native:saved:all" } }
     Component { id: tileFactory; CollectionTile { width:200; height:250; plugin:"fixture"; entry:({rowToken:"row:1",kind:"track",ref:"track:1",title:"Song"}) } }
@@ -41,6 +54,7 @@ TestCase {
     Component { id: treeFactory; SourceNavigationTree { width:240; pluginId:"fixture"; controller:treeController; entries:[{id:"view:library",title:"Collection",route:"fixture native:saved:all",children:[{id:"view:library/artists",title:"Artists",route:"fixture native:saved:artists"}]}] } }
     QtObject { id:treeController; property var expandedSources:({}); property var sourceView:({}) }
     SignalSpy { id: menus; signalName:"menuRequested" }
+    Component { id: spyFactory; SignalSpy {} }
     SignalSpy { id: reads; target: Sources; signalName: "pageRequested" }
     SignalSpy { id: scrollPointers; signalName:"scrollViewChanged" }
     function document(extra) {
@@ -70,7 +84,7 @@ TestCase {
         Sources.pages = {"fixture native:saved:all":document()}
         Sources.revision++
         NativePages.requests=[]; NativePages.revalidations=[]
-        Navigation.went=[]; SettingsModel.preferences={};treeController.expandedSources={};Sources.asked=[]
+        Navigation.went=[]; Navigation.selectedId=0; SettingsModel.preferences={};treeController.expandedSources={};Sources.asked=[]
     }
     function test_hidden_dispatcher_uses_the_initial_snapshot_and_keeps_outgoing_layout() {
         const host=createTemporaryObject(hostFactory,test,{visible:false,presentation:{layout:"collection"}})
@@ -181,6 +195,47 @@ TestCase {
         compare(Math.round(header.mapToItem(view,0,0).y),view.topMargin,"the header starts under the page's top margin")
         view.contentY+=header.height+view.topMargin+200
         tryVerify(()=>header.mapToItem(view,0,header.height).y<=0,1000,"the header must leave with the rows instead of staying over them")
+    }
+    function controlsOf(page) { return findItem(page,item=>typeof item.applyField === "function") }
+    function firstCard(page) { return findItem(page,item=>item.entry !== undefined && item.expandable !== undefined && item.at === 0 && item.visible) }
+    function test_the_first_card_sits_below_the_controls() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:100,kinds:["album"]})}
+        const page=createTemporaryObject(collectionFactory,test)
+        tryCompare(collection(page),"count",100)
+        tryCompare(page,"restorePending",false)
+        tryVerify(()=>firstCard(page) !== null)
+        wait(80)
+        const controls=controlsOf(page),card=firstCard(page)
+        verify(controls)
+        const bottom=controls.mapToItem(page,0,controls.height).y
+        const top=card.mapToItem(page,0,0).y
+        compare(Math.round(top-bottom),KitTheme.Metrics.gap12+KitTheme.Metrics.cardRing,"the first card must leave the same space under the controls as the albums grid")
+    }
+    function test_the_view_toggle_shows_only_where_both_fit() {
+        function toggleFor(header) {
+            Sources.pages={"fixture native:saved:all":document(header)}
+            const page=createTemporaryObject(collectionFactory,test)
+            tryCompare(collection(page),"count",header.knownCount)
+            wait(40)
+            const toggle=findChild(page,"collectionViewToggle")
+            verify(toggle,"the toggle object must exist")
+            return toggle
+        }
+        const albums=toggleFor({knownCount:100,kinds:["album"]})
+        verify(albums.visible,"albums fit both shapes")
+        compare(albums.current,1,"the grid is the current view")
+        const refresh=findChild(albums.parent.parent,"collectionRefresh")
+        compare(albums.mapToItem(null,0,albums.height/2).y,refresh.mapToItem(null,0,refresh.height/2).y,"the toggle is centered on the other controls")
+        verify(!toggleFor({knownCount:100,kinds:["track"]}).visible,"tracks only fit a list")
+        verify(!toggleFor({knownCount:100,kinds:["artist"]}).visible,"artists only fit a grid")
+    }
+    function test_the_view_toggle_waits_for_a_resolved_header() {
+        Sources.pages={"fixture native:saved:all":JSON.stringify({layout:"collection",title:"Collection",knownCount:4,items:[]})}
+        const page=createTemporaryObject(collectionFactory,test)
+        wait(80)
+        const toggle=findChild(page,"collectionViewToggle")
+        verify(toggle,"the toggle object must exist")
+        verify(!toggle.visible,"a header with no plugin and no kinds must not show the toggle")
     }
     function test_a_saved_offset_in_the_first_row_survives_collection_activation() {
         Sources.pages={"fixture native:saved:all":document({knownCount:100})}
@@ -411,4 +466,446 @@ TestCase {
         compare(control.quickIndex,-1);compare(window.preview,"{}");compare(window.previewsReleased,2)
     }
 
+    readonly property string viewKey: "ui.source.fixture.collection.view fixture native:saved:all"
+    function listOf(page) { return findItem(page,item=>item.selectedIndex !== undefined && item.viewMode !== undefined) }
+    // Every visible item of a QML type, by the name Qt gives its instances.
+    function rowsOf(page,type) {
+        const found=[]
+        function walk(item) {
+            if (item.visible && String(item).indexOf(type+"_QMLTYPE") === 0) found.push(item)
+            for (const child of item.children || []) walk(child)
+        }
+        walk(page)
+        return found
+    }
+    function listRow(page,at) { const list=listOf(page);return list ? list.scrollView.itemAtIndex(at) : null }
+    function labelOf(cell) { return findItem(cell,item=>typeof item.text === "string" && item.text !== "").text }
+    function openList(header) {
+        Sources.pages={"fixture native:saved:all":document(header)}
+        const page=createTemporaryObject(collectionFactory,test)
+        tryCompare(collection(page),"count",header.knownCount)
+        tryVerify(()=>listOf(page) !== null,1000,"the collection must show as a list")
+        if (header.knownCount > 0) tryCompare(page,"restorePending",false)
+        return page
+    }
+    function opens(page) { return collection(page).calls.filter(call=>call[0] === "open").length }
+    function test_a_track_collection_opens_as_a_list() {
+        const page=openList({knownCount:100,kinds:["track"],items:[],actions:{favorite:true}})
+        compare(grid(page),null,"a collection of tracks is never a grid")
+        compare(page.scrollView,listOf(page).scrollView)
+        tryVerify(()=>rowsOf(page,"CollectionTrackRow").length > 0)
+        for (const field of ["index","title","artist","album","time","quality","favorite"]) {
+            const cell=findChild(page,"tracksColumn-"+field)
+            verify(cell && cell.visible,"the Tracks sheet header shows its "+field+" column")
+        }
+        const row=listRow(page,0),title=findChild(page,"tracksColumn-title")
+        compare(row.width,title.parent.width,"rows and their header share the columns")
+        verify(!findChild(page,"collectionViewToggle").visible,"a list of tracks has no view toggle")
+    }
+    function test_a_list_starts_its_rows_where_tracks_does_data() {
+        return [{tag:"track",kinds:["track"],cell:"tracksColumn-title"},{tag:"release",kinds:["album"],cell:"collectionColumn-item"},
+                {tag:"feed",kinds:["album","track"],cell:"collectionColumn-item"},{tag:"playlist",kinds:["playlist"],cell:""}]
+    }
+    function test_a_list_starts_its_rows_where_tracks_does(data) {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:100,kinds:data.kinds,items:[]})
+        tryVerify(()=>listRow(page,0) !== null)
+        wait(80)
+        const controls=controlsOf(page),bottom=controls.mapToItem(page,0,controls.height).y
+        const first=listRow(page,0).mapToItem(page,0,0).y
+        if (!data.cell) {
+            compare(Math.round(first-bottom),KitTheme.Metrics.gap12,"without column names the first row sits one gap under the controls")
+            return
+        }
+        // Tracks: 12 px from its last control to its sheet header, and 48 px to its first row.
+        const head=findChild(page,data.cell).parent
+        compare(Math.round(head.mapToItem(page,0,0).y-bottom),KitTheme.Metrics.gap12,"the column names sit where Tracks puts its own")
+        compare(Math.round(first-bottom),KitTheme.Metrics.gap12+KitTheme.Metrics.rowHeader+KitTheme.Metrics.gap12,"the first row sits where Tracks puts its first row")
+    }
+    function test_the_toggle_switches_and_is_kept() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:100,kinds:["album"],items:[]})}
+        const page=createTemporaryObject(collectionFactory,test)
+        tryCompare(collection(page),"count",100)
+        tryCompare(page,"restorePending",false)
+        verify(grid(page) !== null,"records open as a grid")
+        compare(opens(page),1)
+        const toggle=findChild(page,"collectionViewToggle")
+        tryVerify(()=>toggle.visible)
+        mouseClick(toggle,toggle.width/4,toggle.height/2)
+        tryVerify(()=>listOf(page) !== null,1000,"the list segment shows the records as a list")
+        tryVerify(()=>rowsOf(page,"CollectionReleaseRow").length > 0)
+        compare(["item","label","quality","year"].map(field=>labelOf(findChild(page,"collectionColumn-"+field))),["Item","Label","Quality","Year"])
+        wait(80)
+        compare(Math.round(page.scrollView.headerItem.mapToItem(page,0,0).y),KitTheme.Metrics.contentTop,"switched at the top, the list starts at its header")
+        compare(SettingsModel.kept(viewKey),"list")
+        compare(opens(page),1,"switching the view does not open the collection again")
+        const again=createTemporaryObject(collectionFactory,test)
+        tryCompare(collection(again),"count",100)
+        tryVerify(()=>listOf(again) !== null,1000,"the page opens as the list it was left as")
+        compare(grid(again),null)
+    }
+    function test_switching_the_view_keeps_the_row_at_the_top() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:1000,kinds:["album"],items:[]})}
+        const router=createTemporaryObject(routedHostFactory,test,{route:"fixture\u001fsource\u001f0\u001fswitch-keeps-row"})
+        tryCompare(router,"phase","content")
+        tryVerify(()=>collection(router.item?.item)?.count === 1000)
+        const page=router.item.item
+        tryCompare(page,"restorePending",false)
+        wait(80)
+        const columns=grid(page).columns
+        page.scrollView.positionViewAtIndex(20,ListView.Beginning)
+        wait(80)
+        // The first entry clear of the list's column names, when they stay in view.
+        function topIndex() { const view=page.scrollView,under=listOf(page)?.overlap || 0;return view.indexAt(0,view.contentY+under+view.spacing+1) }
+        compare(topIndex(),20)
+        // The toggle scrolled away with the header; its mode is what it switches.
+        controlsOf(page).viewMode.toggle()
+        tryVerify(()=>listOf(page) !== null)
+        wait(150)
+        verify(topIndex() >= 20*columns && topIndex() < 21*columns,"the list starts at a record the grid showed at its top: "+topIndex())
+        const names=findChild(page,"collectionColumnNames"),shown=listRow(page,topIndex())
+        verify(shown.mapToItem(page,0,0).y >= names.mapToItem(page,0,names.height).y-1,"that record is not under the column names")
+        page.scrollView.positionViewAtIndex(20*columns+columns+1,ListView.Beginning)
+        wait(80)
+        controlsOf(page).viewMode.toggle()
+        tryVerify(()=>grid(page) !== null)
+        wait(150)
+        compare(topIndex(),21,"the grid comes back to the row that holds the list's top record")
+        compare(opens(page),1,"switching the view does not open the collection again")
+    }
+    function test_a_double_clicked_track_row_plays_it() {
+        const page=openList({knownCount:20,kinds:["track"],items:[]})
+        tryVerify(()=>listRow(page,2) !== null)
+        const row=listRow(page,2)
+        mouseDoubleClickSequence(row,row.width/2,row.height/2)
+        tryVerify(()=>collection(page).calls.some(call=>call[0] === "action" && call[1] === "row:2"),1000,"the double click asks for that row's action")
+        const tracks=findChild(page,"collectionTracks")
+        tryCompare(tracks,"lastAction","play")
+        compare(tracks.lastRow,2)
+    }
+    function test_a_single_click_on_a_track_only_selects_it() {
+        const page=openList({knownCount:20,kinds:["track"],items:[]})
+        tryVerify(()=>listRow(page,2) !== null)
+        const row=listRow(page,2)
+        mouseClick(row,row.width/2,row.height/2)
+        wait(50)
+        compare(collection(page).calls.filter(call=>call[0] === "action").length,0,"a click on a track asks for nothing")
+        compare(findChild(page,"collectionTracks").lastAction,"")
+        compare(listOf(page).selectedIndex,2)
+        verify(row.selected,"the clicked row shows it is selected")
+        verify(!listRow(page,1).selected)
+    }
+    function test_a_record_row_opens_on_a_click_even_with_quick_view_on() {
+        SettingsModel.quickViewClick=true
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:4,kinds:["album"]})
+        tryVerify(()=>listRow(page,0) !== null)
+        const row=listRow(page,0)
+        mouseClick(row,row.width/2,row.height/2)
+        tryCompare(Navigation,"selectedId",-1)
+        compare(actions(page).quickIndex,-1,"a list has no quick view to pin")
+        compare(listOf(page).selectedIndex,0)
+    }
+    function test_an_empty_list_says_so() {
+        const page=openList({knownCount:0,kinds:["track"],items:[]})
+        compare(collection(page).busy,false)
+        verify(findChild(page,"collectionEmpty").visible,"an empty list says there are no results")
+        verify(!findChild(page,"collectionSkeleton").active,"nothing is loading")
+    }
+    function test_an_error_shows_in_the_list_too() {
+        const page=openList({knownCount:0,kinds:["track"],items:[]})
+        const model=collection(page),state=JSON.parse(model.document)
+        state.error="The source could not be read.";state.stale=true
+        model.document=JSON.stringify(state)
+        const error=findItem(page,item=>item.text === "The source could not be read.")
+        verify(error && error.visible,"the list shows the error")
+        const reload=findItem(page,item=>item.text === "Reload" && typeof item.clicked === "function")
+        verify(reload && reload.visible,"a stale list offers to reload")
+        verify(!findChild(page,"collectionEmpty").visible,"an error is not an empty result")
+    }
+    function test_a_loading_collection_shows_its_skeleton_where_rows_go_data() {
+        return [{tag:"list",kinds:["track"],tracks:true},{tag:"grid",kinds:["album"],tracks:false}]
+    }
+    function test_a_loading_collection_shows_its_skeleton_where_rows_go(data) {
+        Sources.pages={"fixture native:saved:all":document({knownCount:0,kinds:data.kinds,items:[],updating:true,request_pending:true})}
+        const page=createTemporaryObject(collectionFactory,test)
+        tryVerify(()=>findChild(page,"collectionSkeleton")?.item !== null)
+        wait(80)
+        const loader=findChild(page,"collectionSkeleton"),skeleton=loader.item
+        compare(skeleton.tracks,data.tracks)
+        if (data.tracks) compare(skeleton.trackRowHeight,KitTheme.Metrics.rowCompact,"the skeleton rows are as tall as the rows")
+        verify(!findChild(page,"collectionEmpty").visible,"a loading list is not empty")
+        const controls=controlsOf(page),bottom=controls.mapToItem(page,0,controls.height).y
+        const top=skeleton.mapToItem(page,0,0).y-bottom
+        if (data.tracks) compare(Math.round(top),KitTheme.Metrics.gap12+KitTheme.Metrics.rowHeader+KitTheme.Metrics.gap12,"skeleton rows start where rows start")
+        else compare(Math.round(top+KitTheme.Metrics.cardRing),KitTheme.Metrics.gap12+KitTheme.Metrics.cardRing,"skeleton cards start where cards start")
+        const state=JSON.parse(collection(page).document)
+        state.header.updating=false;collection(page).document=JSON.stringify(state)
+        tryCompare(loader,"active",false)
+    }
+    function test_another_collection_decides_its_own_shape() {
+        const tracks="fixture native:saved:tracks",records="fixture native:saved:albums"
+        const album=at=>({rowToken:"row:"+at,kind:"album",ref:"album:"+at,title:"Record "+at})
+        Sources.pages={}
+        Sources.pages[tracks]=document({base_key:tracks,knownCount:4,items:[]})
+        // The records' header arrives before any of their rows.
+        Sources.pages[records]=document({base_key:records,knownCount:0,items:[]})
+        const page=createTemporaryObject(collectionFactory,test,{source:tracks})
+        tryVerify(()=>listOf(page) !== null,1000,"rows of tracks make a list")
+        compare(SettingsModel.kept("ui.source.fixture.collection.shape "+tracks),"track")
+        page.source=records
+        wait(50)
+        compare(page.shownMode,"grid","the tracks read before must not shape the records before their rows arrive")
+        compare(SettingsModel.kept("ui.source.fixture.collection.shape "+records),"","the tracks read before must not decide the records' shape")
+        const model=collection(page)
+        model.originals=[album(0),album(1),album(2),album(3)];model.count=4;model.seek(0,3)
+        tryVerify(()=>grid(page) !== null,1000,"rows of records make a grid")
+        compare(SettingsModel.kept("ui.source.fixture.collection.shape "+records),"album","the records' own rows decide their shape")
+    }
+    function test_the_list_keeps_its_place_when_rows_arrive() {
+        const page=openList({knownCount:100,kinds:["track"],items:[]})
+        tryVerify(()=>page.scrollView.count>0)
+        const view=page.scrollView
+        view.contentY=view.originY-view.topMargin+1500
+        wait(50)
+        collection(page).count=200
+        wait(100)
+        const offset=view.contentY-view.originY+view.topMargin
+        verify(Math.abs(offset-1500)<1,"the next page of rows must not send the list back to the top: "+offset)
+    }
+    function test_an_untouched_view_keeps_its_top_margin_when_rows_arrive_data() {
+        return [{tag:"list-header-first",kinds:["track"],from:0},{tag:"list-more-rows",kinds:["track"],from:100},
+                {tag:"grid-header-first",kinds:["album"],from:0},{tag:"grid-more-rows",kinds:["album"],from:100}]
+    }
+    function test_an_untouched_view_keeps_its_top_margin_when_rows_arrive(data) {
+        // A first visit: the header comes with no rows, and the skeleton stands where they go.
+        Sources.pages={"fixture native:saved:all":document({knownCount:data.from,kinds:data.kinds,items:[],updating:data.from === 0})}
+        const page=createTemporaryObject(collectionFactory,test)
+        tryVerify(()=>page.scrollView !== null && page.scrollView.headerItem !== null)
+        wait(80)
+        compare(findChild(page,"collectionSkeleton").active,data.from === 0)
+        const view=page.scrollView
+        compare(Math.round(view.headerItem.mapToItem(page,0,0).y),KitTheme.Metrics.contentTop)
+        collection(page).count=data.from+100
+        wait(80)
+        collection(page).count=data.from+200
+        wait(80)
+        compare(Math.round(view.contentY-view.originY+view.topMargin),0,"nobody scrolled: the view stays at its start")
+        compare(Math.round(view.headerItem.mapToItem(page,0,0).y),KitTheme.Metrics.contentTop,"the header keeps the page's top margin")
+    }
+    function test_a_grid_made_by_a_switch_keeps_its_place_when_rows_arrive() {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:100,kinds:["album"],items:[]})
+        controlsOf(page).viewMode.toggle()
+        tryVerify(()=>grid(page) !== null)
+        wait(150)
+        const view=page.scrollView
+        view.contentY=view.originY-view.topMargin+900
+        wait(50)
+        collection(page).count=200
+        wait(100)
+        const offset=view.contentY-view.originY+view.topMargin
+        verify(Math.abs(offset-900)<1,"the next page of rows must not send the grid back to the top: "+offset)
+    }
+    function test_a_list_collection_never_builds_a_grid() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:20,kinds:["track"],items:[]})}
+        const page=createTemporaryObject(watchedFactory,test)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        compare(page.built,["CollectionList"],"the view waits for the header that says what it holds")
+    }
+    function test_the_playing_track_is_marked_data() {
+        return [{tag:"track list",kinds:["track"],kind:"track"},{tag:"feed list",kinds:["album","track"],kind:"track"}]
+    }
+    function test_the_playing_track_is_marked(data) {
+        SettingsModel.keep(viewKey,"list")
+        const items=[0,1,2].map(at=>({kind:at === 1 ? "track" : data.kinds[0],ref:"item:"+at,title:"Item "+at,path:"p:"+(at+1)}))
+        const page=openList({knownCount:3,kinds:data.kinds,items:items})
+        tryVerify(()=>listRow(page,2) !== null)
+        const marks=()=>[0,1,2].map(at=>listRow(page,at).playing)
+        Player.path="p:2"
+        tryCompare(listRow(page,1),"playing",true)
+        compare(marks().filter(on=>on).length,1,"only the playing track is marked")
+        Player.path="p:3"
+        if (data.tag === "track list") { tryCompare(listRow(page,2),"playing",true); compare(marks(),[false,false,true]) }
+        else compare(marks(),[false,false,false],"a row of another kind is never playing")
+        Player.path=""
+        tryCompare(listRow(page,1),"playing",false)
+        compare(marks(),[false,false,false])
+    }
+    function test_the_column_names_stay_in_view_while_the_rows_scroll_data() {
+        return [{tag:"track",kinds:["track"],cell:"tracksColumn-title"},{tag:"release",kinds:["album"],cell:"collectionColumn-item"},
+                {tag:"feed",kinds:["album","track"],cell:"collectionColumn-item"}]
+    }
+    function test_the_column_names_stay_in_view_while_the_rows_scroll(data) {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:200,kinds:data.kinds,items:[]})
+        tryVerify(()=>listRow(page,0) !== null)
+        const view=page.scrollView,top=view.mapToItem(page,0,0).y
+        const start=view.originY-view.topMargin,headerHeight=view.headerItem.height,pitch=listOf(page).rowHeight
+        view.contentY=start+headerHeight+pitch*5
+        wait(80)
+        const cell=()=>findChild(page,data.cell),place=()=>Math.round(cell().mapToItem(page,0,0).y)
+        const pinned=place()
+        verify(cell().visible && pinned >= Math.round(top),"the column names stay in the list's viewport: "+pinned+" under "+top)
+        verify(pinned < top+KitTheme.Metrics.rowHeader+KitTheme.Metrics.gap12,"the column names sit at the viewport's top: "+pinned)
+        view.contentY=start+headerHeight+pitch*9
+        wait(80)
+        compare(place(),pinned,"scrolling more rows leaves the column names where they are")
+    }
+    function test_the_pinned_column_names_take_the_clicks_over_the_rows_data() {
+        return [{tag:"release",kinds:["album"],cell:"collectionColumn-item"},{tag:"track",kinds:["track"],cell:"tracksColumn-index"}]
+    }
+    function test_the_pinned_column_names_take_the_clicks_over_the_rows(data) {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:200,kinds:data.kinds,items:[]})
+        tryVerify(()=>listRow(page,0) !== null)
+        const view=page.scrollView,list=listOf(page)
+        view.contentY=view.originY-view.topMargin+view.headerItem.height+list.rowHeight*5
+        wait(80)
+        const names=findChild(page,"collectionColumnNames")
+        compare(Math.round(names.mapToItem(view,0,0).y),0,"the column names are pinned")
+        const before=list.selectedIndex
+        // The strip's right end, past every cell, and a cell that filters nothing.
+        mouseClick(names,names.width-KitTheme.Metrics.gap4,names.height/2)
+        const cell=findChild(page,data.cell),inside=cell.mapToItem(names,cell.width/2,cell.height/2)
+        mouseDoubleClickSequence(names,inside.x,inside.y)
+        wait(80)
+        compare(collection(page).calls.filter(call=>call[0] === "action"),[],"no row under the strip answers")
+        compare(list.selectedIndex,before,"no row under the strip is selected")
+        const scrolled=view.contentY
+        mouseWheel(names,names.width/2,names.height/2,0,-120)
+        tryVerify(()=>view.contentY > scrolled,1000,"the wheel over the strip still scrolls the list")
+    }
+    function test_a_pinned_filter_cell_still_takes_its_tap() {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:200,kinds:["track"],items:[]})
+        tryVerify(()=>listRow(page,0) !== null)
+        const view=page.scrollView
+        view.contentY=view.originY-view.topMargin+view.headerItem.height+listOf(page).rowHeight*5
+        wait(80)
+        const head=findItem(page,item=>item.cols !== undefined && typeof item.requested === "function" && item.filters !== undefined)
+        const asked=createTemporaryObject(spyFactory,test,{target:head,signalName:"requested"})
+        const title=findChild(page,"tracksColumn-title")
+        mouseClick(title,title.width/2,title.height/2)
+        tryCompare(asked,"count",1)
+    }
+    function test_a_first_visit_shows_its_skeleton_before_any_view() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:20,kinds:["track"],items:[]})}
+        const page=createTemporaryObject(watchedFactory,test,{visible:false})
+        const model=collection(page)
+        model.headerLater=true
+        page.visible=true
+        tryCompare(model,"busy",true)
+        tryVerify(()=>findChild(page,"collectionSkeleton")?.item?.visible === true,1000,"the page shows its skeleton while the header is on its way")
+        verify(controlsOf(page) !== null,"and its controls")
+        compare(page.scrollView,null,"no view is built before the header says what the collection holds")
+        compare(page.built,[])
+        model.answer(model.key)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        compare(page.built,["CollectionList"],"the header builds only the view it decides")
+    }
+    function test_a_hidden_list_comes_back_without_building_a_grid() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:20,kinds:["track"],items:[]})}
+        const page=createTemporaryObject(watchedFactory,test)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        page.visible=false
+        wait(80)
+        compare(page.shownMode,"list","a hidden list keeps its mode while its header is gone")
+        page.visible=true
+        tryCompare(collection(page),"count",20)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        compare(page.built,["CollectionList"],"showing the list again builds no grid")
+        compare(page.modes,["list"],"the list is the only mode shown")
+    }
+    function test_a_new_query_on_a_list_never_builds_a_grid() {
+        const base="fixture native:saved:all",filtered=base+":filtered"
+        Sources.pages={}
+        Sources.pages[base]=document({base_key:base,knownCount:20,kinds:["track"],items:[]})
+        Sources.pages[filtered]=document({base_key:base,knownCount:10,kinds:["track"],items:[]})
+        const page=createTemporaryObject(watchedFactory,test)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        page.source=filtered
+        tryCompare(collection(page),"count",10)
+        wait(80)
+        compare(page.built,["CollectionList"],"a new query on a list builds no grid")
+        compare(page.modes,["list"],"the list is the only mode shown")
+    }
+    readonly property string shapeKey: "ui.source.fixture.collection.shape fixture native:saved:all"
+    function songs(count) { const out=[];for (let at=0;at<count;++at) out.push({rowToken:"row:"+at,kind:"track",ref:"track:"+at,title:"Song "+at});return out }
+    function test_an_active_filter_leaves_the_shape_undecided_data() {
+        return [{tag:"toggle on",filters:{favorites:true,text:""}},{tag:"text",filters:{favorites:false,text:"song"}},{tag:"choice",filters:{membership:"saved"}}]
+    }
+    function test_an_active_filter_leaves_the_shape_undecided(data) {
+        const base="fixture native:saved:all",filtered=base+":active"
+        Sources.pages={}
+        Sources.pages[filtered]=document({base_key:base,filters:data.filters,order:"added",knownCount:4,items:songs(4)})
+        Sources.pages[base]=document({base_key:base,knownCount:4})
+        const page=createTemporaryObject(collectionFactory,test,{source:filtered})
+        tryCompare(collection(page),"count",4)
+        wait(80)
+        compare(SettingsModel.kept(shapeKey),"","an active filter does not decide the shape")
+        compare(page.shownMode,"grid","an undecided filtered page stays on the default, never on track columns")
+        verify(findChild(page,"collectionViewToggle").visible,"the toggle is still offered")
+        page.source=base
+        tryCompare(collection(page),"count",4)
+        tryVerify(()=>SettingsModel.kept(shapeKey) === "album,track,artist",1000,"the page without filters decides: "+SettingsModel.kept(shapeKey))
+        verify(findChild(page,"collectionViewToggle").visible,"mixed rows keep the toggle")
+    }
+    function test_a_kept_route_with_its_filters_cleared_decides_the_shape() {
+        // The form CollectionControls.navigate() keeps: every filter cleared, and an order.
+        const base="fixture native:saved:all",kept=base+":filtered"
+        Sources.pages={}
+        Sources.pages[kept]=document({base_key:base,filters:{favorites:false,text:""},order:"title",knownCount:4,items:songs(4)})
+        const page=createTemporaryObject(collectionFactory,test,{source:kept})
+        tryCompare(collection(page),"count",4)
+        tryVerify(()=>SettingsModel.kept(shapeKey) === "track",1000,"cleared filters decide, whatever the order: "+SettingsModel.kept(shapeKey))
+        tryVerify(()=>listOf(page) !== null,1000,"a collection of tracks shows as a list")
+        verify(!findChild(page,"collectionViewToggle").visible,"and offers no toggle")
+    }
+    function test_clearing_the_filter_in_the_same_visit_decides_the_shape() {
+        const base="fixture native:saved:all",active=base+":active"
+        Sources.pages={}
+        Sources.pages[active]=document({base_key:base,filters:{favorites:true},order:"added",knownCount:4,items:songs(4),
+            filter_controls:[{key:"favorites",type:"toggle",label:"Favorites"}]})
+        Sources.pages[base+":filtered"]=document({base_key:base,filters:{favorites:false},order:"added",knownCount:4,items:songs(4)})
+        const page=createTemporaryObject(collectionFactory,test,{source:active})
+        tryCompare(collection(page),"count",4)
+        wait(80)
+        compare(SettingsModel.kept(shapeKey),"")
+        controlsOf(page).applyField("favorites",false,[])
+        compare(NativePages.requests[NativePages.requests.length-1][1].filters,{favorites:false})
+        // The router opens the route the controls went to.
+        page.source=Navigation.went[1]
+        tryCompare(collection(page),"count",4)
+        tryVerify(()=>SettingsModel.kept(shapeKey) === "track",1000,"clearing the filter lets the rows decide: "+SettingsModel.kept(shapeKey))
+    }
+    function test_a_pending_favorite_shows_on_its_list_row() {
+        const page=openList({knownCount:20,kinds:["track"],items:[],actions:{favorite:true}})
+        tryVerify(()=>listRow(page,2) !== null)
+        const rowActions=actions(page)
+        compare(listRow(page,2).favoriteBusy,false)
+        rowActions.pendingAction={purpose:"favorite",token:"row:1",x:0,y:0,on:true,at:1}
+        tryCompare(listRow(page,1),"favoriteBusy",true)
+        compare(listRow(page,2).favoriteBusy,false,"only the asked row waits")
+        rowActions.pendingAction=null
+        rowActions.favoriteAction={token:"row:2",ref:"track:2"}
+        tryCompare(listRow(page,2),"favoriteBusy",true)
+        compare(listRow(page,1).favoriteBusy,false)
+        rowActions.favoriteAction=null
+        tryCompare(listRow(page,2),"favoriteBusy",false)
+    }
+    function test_the_feed_rows_know_whether_favorites_exist_data() {
+        return [{tag:"with favorites",actions:{favorite:true},on:true},{tag:"without",actions:{},on:false}]
+    }
+    function test_the_feed_rows_know_whether_favorites_exist(data) {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:4,kinds:["album","track"],actions:data.actions})
+        tryVerify(()=>listRow(page,1) !== null)
+        compare(listRow(page,1).favorites,data.on)
+    }
 }

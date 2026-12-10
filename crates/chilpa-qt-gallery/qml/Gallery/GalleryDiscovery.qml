@@ -25,8 +25,16 @@ TitledFlow {
     SourceNavigationTree { width:Metrics.sidebarWidth; pluginId:"fixture"; controller:sampleNavigation; entries:[{id:"collection",title:"Collection",children:[{id:"all",title:"All"}]}] }
     CollectionControls { width:Metrics.settingsMaxWidth; source:""; about:({filters:{},filter_controls:[{key:"search",type:"search",label:"Search collection"},{key:"hidden",type:"toggle",label:"Hide purchases"}]}) }
     SourceEntityHeader { width:Metrics.settingsMaxWidth; currentPage:true; info:({kind:"award",title:"Award",image_fallback:"award"}) }
+    CollectionViewMode { id:sampleMode; plugin:"fixture"; base:"collection"; kinds:["album"] }
     NativeCollectionModel { id:collectionWindow; active:false }
-    CollectionActions { window:collectionWindow; about:({}); activePage:false }
+    CollectionActions { id:sampleActions; window:collectionWindow; about:({}); activePage:false }
+    Item { id:samplePage; readonly property var about:({}); readonly property bool activePage:false; function decode(text) { return ({}) } function seekViewport() {} }
+    CollectionColumnHeader {
+        width:Metrics.settingsMaxWidth
+        cells:[{field:"title",label:"Item",x:0,width:Metrics.discoveryEntryWidth},{field:"year",label:"Year",x:Metrics.discoveryEntryWidth,width:Metrics.colYear,center:true}]
+    }
+    CollectionList { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; page:samplePage; collection:collectionWindow; actions:sampleActions; viewMode:sampleMode }
+    CollectionGrid { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; page:samplePage; collection:collectionWindow; actions:sampleActions }
     AlbumGridRow {
         first:0; span:3; revision:0; group:""
         owner:({visible:true,width:Metrics.settingsMaxWidth,cardWidth:CardLayout.cardWidth,
@@ -44,6 +52,21 @@ TitledFlow {
                     title:["Artist","Label","Award"][index],image_fallback:["user-star","disc","award"][index]})
             }
         }
+    }
+    Column {
+        width: Metrics.settingsMaxWidth
+        CollectionFeedRow { width: parent.width; rowIndex: 0; plugin: "fixture"; entry: ({kind:"album",title:"Record",artist:"Artist",ref:"album:1",quality_tier:3,favorite:true}) }
+        CollectionFeedRow { width: parent.width; rowIndex: 1; plugin: "fixture"; entry: ({kind:"artist",title:"Artist",ref:"artist:1",image_fallback:"user-star"}) }
+        CollectionFeedRow { width: parent.width; rowIndex: 0; plugin: "fixture"; entry: ({kind:"track",title:"Track",artist:"Artist",album:"Record",ref:"track:1",duration_ms:225000}) }
+        CollectionFeedRow { width: parent.width; rowIndex: 1; plugin: "fixture"; entry: ({kind:"playlist",title:"Playlist",artist:"Curator",tracks:12,ref:"playlist:1"}) }
+        CollectionFeedRow { width: parent.width; rowIndex: 0; plugin: "fixture"; entry: ({kind:"label",title:"Label",ref:"label:1",image_fallback:"disc"}) }
+        CollectionFeedRow { width: parent.width; rowIndex: 1; plugin: "fixture"; entry: ({kind:"album",title:"Unavailable record",artist:"Artist",ref:"album:2",available:false}) }
+        CollectionReleaseRow { width: parent.width; rowIndex: 0; plugin: "fixture"; entry: ({kind:"album",title:"Record",artist:"Artist",label:"Label",year:1999,ref:"album:1",quality_tier:2,quality_label:"FLAC 16/44.1"}) }
+        CollectionPlaylistRow { width: parent.width; rowIndex: 1; plugin: "fixture"; entry: ({kind:"playlist",title:"Playlist",artist:"Curator",tracks:12,ref:"playlist:1"}) }
+        TrackColumns { id: collectionColumns; width: parent.width; showPlays: false; showRating: false; showSource: false }
+        CollectionTrackRow { rowIndex: 0; plugin: "fixture"; cols: collectionColumns; entry: ({kind:"track",title:"Track",artist:"Artist",album:"Record",ref:"track:1",duration_ms:225000,quality_tier:3,quality_label:"FLAC 24/96",explicit:true}) }
+        CollectionTrackRow { rowIndex: 1; playing: true; plugin: "fixture"; cols: collectionColumns; entry: ({kind:"track",title:"Track",artist:"Artist",album:"Record",ref:"track:2",duration_ms:225000,quality_tier:3,quality_label:"FLAC 24/96"}) }
+        CollectionTrackRow { rowIndex: 0; selected: true; plugin: "fixture"; cols: collectionColumns; entry: ({kind:"track",title:"Track",artist:"Artist",album:"Record",ref:"track:3",duration_ms:225000,quality_tier:3,quality_label:"FLAC 24/96"}) }
     }
     Column {
         width: Metrics.confirmWidth

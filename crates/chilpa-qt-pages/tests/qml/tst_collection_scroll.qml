@@ -28,7 +28,12 @@ TestCase {
         failOnWarning(/Binding loop detected|Cannot assign|is not a function|ReferenceError|TypeError/)
         KitPrimitives.Visit.kept = ({})
         Sources.pages = ({})
-        Sources.pages[source] = JSON.stringify({layout:"collection", title:"Collection", knownCount:1000, anchorIndex:200, items:[]})
+        Sources.revision++
+    }
+    // Every scroll rule holds for the grid and for the list.
+    readonly property var shapes: [{tag:"grid", kinds:["album"]}, {tag:"list", kinds:["track"]}]
+    function serve(kinds, extra) {
+        Sources.pages[source] = JSON.stringify(Object.assign({layout:"collection", title:"Collection", kinds:kinds, knownCount:1000, anchorIndex:200, items:[]}, extra || {}))
         Sources.revision++
     }
     function offset(page) {
@@ -36,9 +41,14 @@ TestCase {
         return view.contentY-view.originY+view.topMargin
     }
     function test_pixel_memory_wins_over_a_stale_collection_anchor_data() {
-        return [{tag:"first-row", saved:40}, {tag:"scrolled", saved:400}, {tag:"top", saved:0}]
+        const rows=[]
+        for (const shape of shapes)
+            for (const place of [{tag:"first-row", saved:40}, {tag:"scrolled", saved:400}, {tag:"top", saved:0}])
+                rows.push({tag:shape.tag+"-"+place.tag, kinds:shape.kinds, saved:place.saved})
+        return rows
     }
     function test_pixel_memory_wins_over_a_stale_collection_anchor(data) {
+        serve(data.kinds)
         const route="fixture\u001fsource\u001f0\u001fscroll-"+data.tag
         KitPrimitives.Visit.keep(route,data.saved)
         const router=createTemporaryObject(routerFactory,test,{route:route})
@@ -51,7 +61,9 @@ TestCase {
         const model=findChild(page,"nativeCollectionModel")
         verify(!model.calls.some(call=>call[0]==="seek" && call[1]>=200),"restoration must not fetch the stale distant window")
     }
-    function test_back_restores_pixels_after_the_distant_window_was_cached() {
+    function test_back_restores_pixels_after_the_distant_window_was_cached_data() { return shapes }
+    function test_back_restores_pixels_after_the_distant_window_was_cached(data) {
+        serve(data.kinds)
         const route="fixture\u001fsource\u001f0\u001fscroll-return"
         const away="fixture\u001fhome\u001f0\u001f"
         const router=createTemporaryObject(routerFactory,test,{route:route})
@@ -70,16 +82,18 @@ TestCase {
         wait(100)
         verify(Math.abs(offset(router.item.item)-400)<1,"returning must retain pixels after recreating the collection")
     }
-    function test_unmanaged_collection_keeps_its_bounded_anchor_fallback() {
-        Sources.pages[source]=JSON.stringify({layout:"collection",title:"Collection",knownCount:1000000,anchorIndex:800000,items:[]})
+    function test_unmanaged_collection_keeps_its_bounded_anchor_fallback_data() { return shapes }
+    function test_unmanaged_collection_keeps_its_bounded_anchor_fallback(data) {
+        serve(data.kinds,{knownCount:1000000,anchorIndex:800000})
         const page=createTemporaryObject(pageFactory,test)
         const model=findChild(page,"nativeCollectionModel")
         tryVerify(()=>model.calls.some(call=>call[0]==="seek" && call[1]>=799990))
         verify(model.calls.length<10,"restoring a distant anchor must not fetch all earlier rows")
         verify(page.scrollView.contentY>1000000)
     }
-    function test_rows_arriving_below_keep_the_scrolled_position() {
-        Sources.pages[source]=JSON.stringify({layout:"collection",title:"Collection",knownCount:100,items:[]})
+    function test_rows_arriving_below_keep_the_scrolled_position_data() { return shapes }
+    function test_rows_arriving_below_keep_the_scrolled_position(data) {
+        serve(data.kinds,{knownCount:100,anchorIndex:0})
         const page=createTemporaryObject(pageFactory,test)
         tryVerify(()=>page.scrollView.count>0)
         tryCompare(page,"restorePending",false)
@@ -93,10 +107,14 @@ TestCase {
     }
     function test_fewer_rows_keep_the_view_on_what_is_there_data() {
         // A page that fails to load publishes no rows at all.
-        return [{tag:"emptied", count:0}, {tag:"fewer", count:5}]
+        const rows=[]
+        for (const shape of shapes)
+            for (const fewer of [{tag:"emptied", count:0}, {tag:"fewer", count:5}])
+                rows.push({tag:shape.tag+"-"+fewer.tag, kinds:shape.kinds, count:fewer.count})
+        return rows
     }
     function test_fewer_rows_keep_the_view_on_what_is_there(data) {
-        Sources.pages[source]=JSON.stringify({layout:"collection",title:"Collection",knownCount:100,items:[]})
+        serve(data.kinds,{knownCount:100,anchorIndex:0})
         const page=createTemporaryObject(pageFactory,test)
         tryVerify(()=>page.scrollView.count>0)
         tryCompare(page,"restorePending",false)

@@ -4378,6 +4378,9 @@ msgstr "理解為：{}"
 msgid "Italian"
 msgstr "義大利文"
 
+msgid "Item"
+msgstr "項目"
+
 msgid "Its connection"
 msgstr "連線"
 

@@ -4384,6 +4384,9 @@ msgstr "Модель поняла: {}"
 msgid "Italian"
 msgstr "Итальянский"
 
+msgid "Item"
+msgstr "Элемент"
+
 msgid "Its connection"
 msgstr "Подключение"
 
