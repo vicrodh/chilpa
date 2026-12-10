@@ -137,6 +137,10 @@ Item {
         height: namesLoader.item ? namesLoader.item.height : 0
         y: Math.max(0, rest)
         color: rest < 0 ? (Theme.ambient ? Theme.color.ambientBar : Theme.color.surfaceWindow) : "transparent"
+        // Pinned over the rows, the strip keeps a press from the row under it.
+        // The wheel still scrolls the list, and the filter cells over it take their taps.
+        // no cursor: it only keeps clicks off the rows beneath
+        MouseArea { anchors.fill: parent; enabled: names.rest < 0; acceptedButtons: Qt.AllButtons }
         Loader {
             id: namesLoader
             width: parent.width

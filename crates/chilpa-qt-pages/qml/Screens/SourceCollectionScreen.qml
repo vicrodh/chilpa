@@ -19,7 +19,7 @@ Item {
     property bool leaving: false
     property var scrollMemory: null
     property bool completed: false
-    readonly property var scrollView: views.item ? views.item.scrollView : null
+    readonly property var scrollView: views.item?.scrollView ?? null
     readonly property bool activePage: visible && !leaving
     readonly property var state: decode(collection.document)
     readonly property var about: state.header || ({})
@@ -171,11 +171,20 @@ Item {
         id:views
         anchors.fill:parent
         anchors.leftMargin:Metrics.contentX; anchors.rightMargin:Metrics.contentX
-        sourceComponent:page.shownMode === "list" ? listView : page.shownMode === "grid" ? gridView : null
+        sourceComponent:page.shownMode === "list" ? listView : page.shownMode === "grid" ? gridView : page.loading ? waitingView : null
         // The screen's pieces under names the views' own properties do not hide.
         readonly property Item screen: page
         readonly property var window: collection
         readonly property var rowActions: actions
+    }
+    // While the header is on its way: the title, the controls and the skeleton, and no view yet.
+    Component {
+        id:waitingView
+        Column {
+            topPadding:Metrics.contentTop
+            Loader { width:parent.width; sourceComponent:collectionHeader }
+            Loader { width:parent.width; sourceComponent:collectionFooter }
+        }
     }
     Component {
         id:listView
@@ -209,12 +218,12 @@ Item {
                 active:page.loading
                 visible:active
                 sourceComponent:ShelfSkeleton {
-                    readonly property real pitch:views.item ? views.item.rowHeight : Metrics.rowRich
+                    readonly property real pitch:tracks ? views.item?.rowHeight || Metrics.rowRich : cardWidth + Metrics.cardTextGap + Metrics.cardTextHeight
                     tracks:page.shownMode === "list"
                     oneRow:false
                     headerHeight:0
                     trackRowHeight:pitch
-                    count:tracks ? Math.min(Metrics.trackSkeletonMaxRows,Math.ceil(views.height/pitch)) : Math.max(1,views.item?.columns || 0)*Math.ceil(views.height/pitch)
+                    count:tracks ? Math.min(Metrics.trackSkeletonMaxRows,Math.ceil(views.height/pitch)) : Math.max(1,columns)*Math.ceil(views.height/pitch)
                 }
             }
             Text { objectName:"collectionEmpty"; visible:!collection.busy && !page.about.updating && collection.count === 0 && !page.state.error; text:I18n.tr("No results",I18n.rev); color:Theme.color.textSecondary }
@@ -223,7 +232,7 @@ Item {
     }
     function seekViewport() {
         const shown=views.item
-        if (!activePage || restorePending || !shown) return
+        if (!activePage || restorePending || !scrollView) return
         let first=collection.count
         for (const row of scrollView.contentItem.children) {
             const at=row.first ?? row.rowIndex
@@ -242,7 +251,7 @@ Item {
         function onDocumentChanged() { Qt.callLater(page.restorePosition) }
     }
     function restorePosition() {
-        if (!activePage || !collection.count || !views.item) return
+        if (!activePage || !collection.count || !scrollView) return
         const generation=state.generation || 0
         if (seenGeneration && generation !== seenGeneration) { restorePending=true; actions.quickIndex=-1 }
         seenGeneration=generation
