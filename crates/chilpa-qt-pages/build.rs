@@ -22,6 +22,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/native_pages.rs");
     println!("cargo:rerun-if-changed=src/collection_model.rs");
     println!("cargo:rerun-if-changed=src/article_model.rs");
+    println!("cargo:rerun-if-changed=src/copy_model.rs");
     CxxQtBuilder::library(Interface::default())
         .cc_builder(|cc| {
             cc.file("cxx/pages.cpp");
@@ -35,6 +36,7 @@ fn main() {
                 "src/native_pages.rs",
                 "src/collection_model.rs",
                 "src/article_model.rs",
+                "src/copy_model.rs",
             ],
             qml_files: &qml,
             ..Default::default()

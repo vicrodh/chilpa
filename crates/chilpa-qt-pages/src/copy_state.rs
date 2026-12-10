@@ -1,0 +1,419 @@
+//! What one page knows of its collection copy, built from the facade's
+//! replies. No Qt here: `copy_model.rs` copies it to its properties.
+use crate::collection_cache::CollectionCache;
+use serde_json::{Value, json};
+
+/// `rows` windows waiting at once, as many as the broker keeps per page.
+const WINDOWS: usize = 4;
+/// Rows per `rows` request; windows start at multiples of it.
+pub(crate) const ROWS: usize = 100;
+/// Error codes of the facade that are not messages.
+const REPLACED: &str = "replaced";
+const STALE: &str = "stale";
+/// Shown when the window asks a column of a page that has no copy open.
+pub(crate) const UNREAD: &str = "The collection copy could not be read.";
+
+#[derive(Default)]
+pub(crate) struct CopyState {
+    pub count: i32,
+    pub loaded: i32,
+    pub complete: bool,
+    pub limited: bool,
+    pub updating: bool,
+    pub action: String,
+    pub column_result: String,
+    /// The held action's lease, and the one pinned for a preview.
+    pub lease: u64,
+    pub preview: u64,
+    /// The rows `entry` gives changed since `take_rows_changed`.
+    rows_changed: bool,
+    /// Rows read for the current count; `older` holds those of the count
+    /// before it, with the same filters, shown until each is read again.
+    pages: CollectionCache,
+    older: CollectionCache,
+    /// Bumped with each count; a `rows` answer asked under another is dropped.
+    data: u64,
+    window: (usize, usize),
+    select: Option<u64>,
+    /// Waiting `rows` requests: id, first row, and the `data` they were asked under.
+    rows: Vec<(u64, usize, u64)>,
+    /// The waiting column request and its echo (`field`, `search`, `cursor`).
+    column: Option<(u64, Value)>,
+    action_request: Option<u64>,
+    walking: bool,
+    walk_error: String,
+    read_error: String,
+}
+
+impl CopyState {
+    pub fn reset(&mut self) {
+        *self = Self::default();
+        self.action = "{}".into();
+        self.rows_changed = true;
+    }
+
+    /// True while a request is unanswered or a walk this page asked for runs.
+    pub fn busy(&self) -> bool {
+        self.walking || self.select.is_some() || !self.rows.is_empty() || self.column.is_some() || self.action_request.is_some()
+    }
+
+    /// A walk's error first, then a read's.
+    pub fn error(&self) -> &str {
+        if self.walk_error.is_empty() { &self.read_error } else { &self.walk_error }
+    }
+
+    pub fn take_rows_changed(&mut self) -> bool {
+        std::mem::take(&mut self.rows_changed)
+    }
+
+    pub fn entry(&self, index: usize) -> &str {
+        if index >= self.count.max(0) as usize {
+            return "{}";
+        }
+        self.pages.get(index).or_else(|| self.older.get(index)).unwrap_or("{}")
+    }
+
+    pub fn seek(&mut self, first: usize, last: usize) {
+        self.window = (first, last.max(first).min(first.saturating_add(8 * ROWS - 1)));
+    }
+
+    /// New filters: nothing read so far applies to them.
+    pub fn filters_changed(&mut self) {
+        self.pages.clear();
+        self.older.clear();
+        self.rows.clear();
+        self.data += 1;
+        self.read_error.clear();
+        self.rows_changed = true;
+    }
+
+    pub fn asked_select(&mut self, request: u64) {
+        self.select = Some(request);
+    }
+
+    pub fn asked_column(&mut self, request: u64, field: &str, search: &str, cursor: &str) {
+        self.column = Some((request, json!({"field":field,"search":search,"cursor":cursor})));
+        self.column_result.clear();
+    }
+
+    pub fn close_column(&mut self) {
+        self.column = None;
+        self.column_result.clear();
+    }
+
+    pub fn asked_action(&mut self, request: u64) {
+        self.lease = 0;
+        self.action = "{}".into();
+        self.action_request = Some(request);
+    }
+
+    pub fn action_waiting(&self) -> bool {
+        self.action_request.is_some()
+    }
+
+    /// A walk was asked for (`true`) or left.
+    pub fn filling(&mut self, on: bool) {
+        self.walking = on;
+        if on {
+            self.walk_error.clear();
+        }
+    }
+
+    /// The walk's state as the facade sees it now. `true` when the walk just
+    /// ended: a last count is due, since the copy's recount may come after
+    /// polling stops.
+    pub fn walking(&mut self, now: bool) -> bool {
+        let ended = self.walking && !now;
+        self.walking = now;
+        ended
+    }
+
+    /// The first window to read: one the visible rows lack and not already
+    /// asked for. `None` while the count for these filters is unknown.
+    pub fn next_rows(&self) -> Option<usize> {
+        let count = self.count.max(0) as usize;
+        let (first, last) = self.window;
+        if self.select.is_some() || self.rows.len() >= WINDOWS || first >= count {
+            return None;
+        }
+        let last = last.min(count - 1);
+        let mut start = first / ROWS * ROWS;
+        while start <= last {
+            let span = (start.max(first), (start + ROWS - 1).min(last));
+            let asked = self.rows.iter().any(|(_, at, _)| *at == start);
+            if !asked && self.pages.first_missing(span.0, span.1).is_some() {
+                return Some(start);
+            }
+            start += ROWS;
+        }
+        None
+    }
+
+    pub fn asked_rows(&mut self, request: u64, first: usize) {
+        self.rows.push((request, first, self.data));
+    }
+
+    /// Takes one reply of the facade. Replies for a route other than
+    /// `route`, or for a request no longer awaited, change nothing.
+    pub fn apply(&mut self, mut reply: Value, route: &str) {
+        let request = reply["request"].as_u64().unwrap_or(0);
+        match reply["kind"].as_str().unwrap_or_default() {
+            "progress" if reply["route"] == route => {
+                let number = |key: &str| reply[key].as_u64().unwrap_or(0).min(i32::MAX as u64) as i32;
+                self.loaded = number("loaded");
+                self.complete = reply["complete"] == true;
+                self.limited = reply["limited"] == true;
+                self.updating = reply["updating"] == true;
+                if let Some(error) = reply["error"].as_str().filter(|error| !error.is_empty()) {
+                    self.walk_error = error.to_string();
+                }
+            }
+            "select" if request == 0 || self.select == Some(request) => {
+                if request != 0 {
+                    self.select = None;
+                    self.read_error.clear();
+                }
+                self.count = reply["count"].as_u64().unwrap_or(0).min(i32::MAX as u64) as i32;
+                self.older = std::mem::take(&mut self.pages);
+                self.data += 1;
+                self.rows_changed = true;
+            }
+            "rows" => {
+                let Some(at) = self.rows.iter().position(|(id, _, _)| *id == request) else { return };
+                let (_, first, data) = self.rows.remove(at);
+                if data != self.data {
+                    return;
+                }
+                let rows = reply.get_mut("rows").and_then(Value::as_array_mut).map(std::mem::take).unwrap_or_default();
+                self.pages.insert(first, rows.into_iter().map(|row| row.to_string()).collect(), self.window);
+                self.read_error.clear();
+                self.rows_changed = true;
+            }
+            "column" if self.column.as_ref().is_some_and(|(id, _)| *id == request) => {
+                self.column = None;
+                self.column_result = reply.to_string();
+            }
+            "action" | "play" if self.action_request == Some(request) => {
+                self.action_request = None;
+                self.lease = reply["lease"].as_u64().unwrap_or(0);
+                self.action = reply.to_string();
+            }
+            "error" if request != 0 => self.failed(request, reply["message"].as_str().unwrap_or_default()),
+            _ => {}
+        }
+    }
+
+    /// An error for `request`. "replaced" only ends the wait: a newer
+    /// request of the same kind answers in its place.
+    fn failed(&mut self, request: u64, message: &str) {
+        let replaced = message == REPLACED;
+        if self.select == Some(request) {
+            self.select = None;
+            if !replaced {
+                self.read_error = message.to_string();
+            }
+        } else if let Some(at) = self.rows.iter().position(|(id, _, _)| *id == request) {
+            self.rows.remove(at);
+            if !replaced {
+                self.read_error = message.to_string();
+            }
+        } else if self.column.as_ref().is_some_and(|(id, _)| *id == request) {
+            let (_, mut echo) = self.column.take().expect("a waiting column");
+            if !replaced {
+                echo["items"] = json!([]);
+                echo["next"] = json!("");
+                echo["more"] = json!(false);
+                echo["error"] = json!(message);
+                self.column_result = echo.to_string();
+            }
+        } else if self.action_request == Some(request) {
+            self.action_request = None;
+            self.action = match message {
+                REPLACED => "{}".into(),
+                STALE => json!({"stale":true}).to_string(),
+                _ => json!({"error":message,"failed":true}).to_string(),
+            };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ROUTE: &str = "fixture native:base";
+
+    fn counted(count: u64) -> CopyState {
+        let mut state = CopyState::default();
+        state.asked_select(1);
+        state.apply(json!({"request":1,"kind":"select","count":count,"revision":1}), ROUTE);
+        state
+    }
+
+    fn rows(first: usize, titles: &[&str]) -> Vec<Value> {
+        titles.iter().enumerate().map(|(at, title)| json!({"title":title,"rowToken":format!("copy:{}", first + at)})).collect()
+    }
+
+    #[test]
+    fn a_replaced_request_ends_the_wait_without_an_error() {
+        let mut state = counted(10);
+        state.asked_select(2);
+        state.asked_column(3, "artist", "", "");
+        state.asked_action(4);
+        for request in [2, 3, 4] {
+            state.apply(json!({"request":request,"kind":"error","message":"replaced"}), ROUTE);
+        }
+        assert!(!state.busy(), "nothing is awaited after the replies");
+        assert_eq!(state.error(), "");
+        assert_eq!(state.column_result, "", "a replaced column leaves the newer answer to come");
+        assert_eq!(state.action, "{}");
+        assert_eq!(state.count, 10);
+    }
+
+    #[test]
+    fn a_stale_list_play_asks_for_the_page_play() {
+        let mut state = counted(10);
+        state.asked_action(5);
+        state.apply(json!({"request":5,"kind":"error","message":"stale"}), ROUTE);
+        assert_eq!(state.action, r#"{"stale":true}"#);
+        assert!(!state.busy());
+        assert_eq!(state.error(), "", "stale is not shown");
+    }
+
+    #[test]
+    fn a_failed_action_fails_and_a_failed_read_shows_until_a_read_works() {
+        let mut state = counted(10);
+        state.asked_action(2);
+        state.apply(json!({"request":2,"kind":"error","message":"The selected item is no longer available."}), ROUTE);
+        let action: Value = serde_json::from_str(&state.action).unwrap();
+        assert_eq!(action["failed"], true);
+        assert_eq!(action["error"], "The selected item is no longer available.");
+        assert_eq!(state.error(), "", "an action's error goes with the action");
+        state.asked_select(3);
+        state.apply(json!({"request":3,"kind":"error","message":"The collection copy could not be read."}), ROUTE);
+        assert_eq!(state.error(), "The collection copy could not be read.");
+        assert!(!state.busy(), "an error ends the wait");
+        state.asked_select(4);
+        state.apply(json!({"request":4,"kind":"select","count":3,"revision":2}), ROUTE);
+        assert_eq!(state.error(), "");
+    }
+
+    #[test]
+    fn a_play_or_action_answer_holds_its_lease() {
+        let mut state = counted(10);
+        state.asked_action(2);
+        state.apply(json!({"request":2,"kind":"play","lease":9,"key":"fixture _collection-action:9","trackRow":1,"listed":true}), ROUTE);
+        assert_eq!(state.lease, 9);
+        let action: Value = serde_json::from_str(&state.action).unwrap();
+        assert_eq!((action["trackRow"].clone(), action["listed"].clone()), (json!(1), json!(true)));
+        assert!(!state.busy());
+    }
+
+    #[test]
+    fn replies_nobody_waits_for_change_nothing() {
+        let mut state = counted(10);
+        state.apply(json!({"request":7,"kind":"select","count":99,"revision":5}), ROUTE);
+        state.apply(json!({"request":8,"kind":"column","items":[]}), ROUTE);
+        state.apply(json!({"request":9,"kind":"action","lease":3}), ROUTE);
+        state.apply(json!({"request":0,"kind":"progress","route":"other native:x","loaded":5,"complete":true}), ROUTE);
+        assert_eq!((state.count, state.column_result.as_str(), state.lease, state.loaded), (10, "", 0, 0));
+    }
+
+    #[test]
+    fn the_visible_rows_are_asked_in_windows_of_a_hundred_four_at_a_time() {
+        let mut state = counted(1000);
+        state.seek(150, 950);
+        let mut asked = Vec::new();
+        while let Some(first) = state.next_rows() {
+            state.asked_rows(asked.len() as u64 + 10, first);
+            asked.push(first);
+        }
+        assert_eq!(asked, [100, 200, 300, 400]);
+        assert!(state.busy());
+        state.apply(json!({"request":10,"kind":"rows","first":100,"rows":rows(100, &["a"; 100])}), ROUTE);
+        assert_eq!(state.next_rows(), Some(500));
+        assert!(state.entry(120).contains("copy:120"));
+        assert_eq!(state.entry(1000), "{}", "past the count there is no row");
+    }
+
+    #[test]
+    fn no_rows_are_asked_until_the_filters_are_counted() {
+        let mut state = counted(50);
+        state.seek(0, 20);
+        state.filters_changed();
+        state.asked_select(2);
+        assert_eq!(state.next_rows(), None);
+        state.apply(json!({"request":2,"kind":"select","count":5,"revision":2}), ROUTE);
+        assert_eq!(state.next_rows(), Some(0));
+    }
+
+    #[test]
+    fn rows_of_the_last_count_show_until_read_again_and_late_rows_are_dropped() {
+        let mut state = counted(3);
+        state.seek(0, 10);
+        state.asked_rows(2, 0);
+        state.apply(json!({"request":2,"kind":"rows","first":0,"rows":rows(0, &["old", "old", "old"])}), ROUTE);
+        assert!(state.take_rows_changed());
+        state.asked_rows(3, 0);
+        // The walk stored more rows: the copy counts again.
+        state.apply(json!({"request":0,"kind":"select","count":5,"revision":2}), ROUTE);
+        assert!(state.entry(1).contains("old"), "the rows read before stay until replaced");
+        assert_eq!(state.entry(4), "{}");
+        state.apply(json!({"request":3,"kind":"rows","first":0,"rows":rows(0, &["late"])}), ROUTE);
+        assert!(!state.entry(0).contains("late"), "rows asked under the last count are not kept");
+        assert_eq!(state.next_rows(), Some(0));
+        state.filters_changed();
+        assert_eq!(state.entry(1), "{}", "other filters show nothing read for the old ones");
+    }
+
+    #[test]
+    fn a_walk_keeps_the_page_busy_and_asks_a_last_count_when_it_ends() {
+        let mut state = counted(0);
+        state.filling(true);
+        assert!(state.busy());
+        assert!(!state.walking(true));
+        state.apply(json!({"request":0,"kind":"progress","route":ROUTE,"loaded":40,"complete":false,"limited":false,"updating":false,"error":""}), ROUTE);
+        assert_eq!(state.loaded, 40);
+        assert!(state.walking(false), "the walk ended");
+        assert!(!state.busy());
+        assert!(!state.walking(false), "it ends once");
+        state.filling(true);
+        state.filling(false);
+        assert!(!state.busy(), "leaving the walk stops waiting for it");
+    }
+
+    #[test]
+    fn a_walk_error_stays_until_the_next_walk() {
+        let mut state = counted(0);
+        state.filling(true);
+        state.apply(json!({"request":0,"kind":"progress","route":ROUTE,"loaded":0,"complete":false,"error":"The collection could not be read."}), ROUTE);
+        state.asked_select(2);
+        state.apply(json!({"request":2,"kind":"select","count":0,"revision":2}), ROUTE);
+        state.apply(json!({"request":0,"kind":"progress","route":ROUTE,"loaded":0,"complete":false,"error":""}), ROUTE);
+        assert_eq!(state.error(), "The collection could not be read.");
+        state.filling(true);
+        assert_eq!(state.error(), "");
+    }
+
+    #[test]
+    fn a_failed_column_answers_in_the_column_shape() {
+        let mut state = counted(4);
+        state.asked_column(2, "artist", "be", "100");
+        assert!(state.busy());
+        state.apply(json!({"request":2,"kind":"error","message":"The collection copy could not be read."}), ROUTE);
+        let result: Value = serde_json::from_str(&state.column_result).unwrap();
+        assert_eq!(result, json!({"field":"artist","search":"be","cursor":"100","items":[],"next":"","more":false,"error":"The collection copy could not be read."}));
+        assert!(!state.busy());
+    }
+
+    #[test]
+    fn a_reset_forgets_everything() {
+        let mut state = counted(4);
+        state.asked_action(2);
+        state.filling(true);
+        state.reset();
+        assert!(!state.busy());
+        assert_eq!((state.count, state.lease, state.action.as_str()), (0, 0, "{}"));
+        assert!(state.take_rows_changed());
+    }
+}
