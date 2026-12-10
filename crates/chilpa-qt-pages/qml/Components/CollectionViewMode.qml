@@ -12,10 +12,12 @@ QtObject {
     property var kinds
     // Kinds of the rows loaded so far (at most the first 20).
     property var sample: []
-    // True when the rows come from the view with no filters and its default
-    // order. Only those may decide the shape; a filtered sample is ignored, so
-    // an undecided view stays on the default "both" and its rows on the feed.
-    property bool unfiltered: true
+    // The filter values the header reports, as the controls draw them.
+    property var filters
+    // True while every filter is empty or off; the order does not count. Only
+    // such rows may decide the shape; a filtered sample is ignored, so an
+    // undecided view stays on the default "both" and its rows on the feed.
+    readonly property bool unfiltered: self._isEmpty(self.filters)
 
     readonly property string shape: self._shapeOf(self._kinds)
     readonly property string mode: self.shape === "both"
@@ -40,6 +42,12 @@ QtObject {
 
     // A list handed over from C++ is a sequence wrapper, not a JS Array.
     function _isList(value) { return value !== null && typeof value === "object" && typeof value.length === "number" }
+
+    function _isEmpty(filters) {
+        if (filters === null || typeof filters !== "object") return true
+        return Object.values(filters).every(value => value === false || value === "" || value === null || value === undefined
+            || (self._isList(value) && value.length === 0))
+    }
 
     function _read(key) { return self.plugin === "" ? "" : (SettingsModel.kept(key) || "") }
 

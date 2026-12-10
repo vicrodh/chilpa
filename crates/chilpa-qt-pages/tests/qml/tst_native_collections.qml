@@ -835,22 +835,54 @@ TestCase {
         compare(page.built,["CollectionList"],"a new query on a list builds no grid")
         compare(page.modes,["list"],"the list is the only mode shown")
     }
-    function test_a_filtered_first_page_leaves_the_shape_undecided() {
-        const base="fixture native:saved:all",filtered=base+":filtered",shape="ui.source.fixture.collection.shape "+base
-        const song=at=>({rowToken:"row:"+at,kind:"track",ref:"track:"+at,title:"Song "+at})
+    readonly property string shapeKey: "ui.source.fixture.collection.shape fixture native:saved:all"
+    function songs(count) { const out=[];for (let at=0;at<count;++at) out.push({rowToken:"row:"+at,kind:"track",ref:"track:"+at,title:"Song "+at});return out }
+    function test_an_active_filter_leaves_the_shape_undecided_data() {
+        return [{tag:"toggle on",filters:{favorites:true,text:""}},{tag:"text",filters:{favorites:false,text:"song"}},{tag:"choice",filters:{membership:"saved"}}]
+    }
+    function test_an_active_filter_leaves_the_shape_undecided(data) {
+        const base="fixture native:saved:all",filtered=base+":active"
         Sources.pages={}
-        Sources.pages[filtered]=document({base_key:base,knownCount:4,items:[song(0),song(1),song(2),song(3)]})
+        Sources.pages[filtered]=document({base_key:base,filters:data.filters,order:"added",knownCount:4,items:songs(4)})
         Sources.pages[base]=document({base_key:base,knownCount:4})
         const page=createTemporaryObject(collectionFactory,test,{source:filtered})
         tryCompare(collection(page),"count",4)
         wait(80)
-        compare(SettingsModel.kept(shape),"","a filtered page does not decide the shape")
+        compare(SettingsModel.kept(shapeKey),"","an active filter does not decide the shape")
         compare(page.shownMode,"grid","an undecided filtered page stays on the default, never on track columns")
         verify(findChild(page,"collectionViewToggle").visible,"the toggle is still offered")
         page.source=base
         tryCompare(collection(page),"count",4)
-        tryVerify(()=>SettingsModel.kept(shape) === "album,track,artist",1000,"the unfiltered page decides: "+SettingsModel.kept(shape))
+        tryVerify(()=>SettingsModel.kept(shapeKey) === "album,track,artist",1000,"the page without filters decides: "+SettingsModel.kept(shapeKey))
         verify(findChild(page,"collectionViewToggle").visible,"mixed rows keep the toggle")
+    }
+    function test_a_kept_route_with_its_filters_cleared_decides_the_shape() {
+        // The form CollectionControls.navigate() keeps: every filter cleared, and an order.
+        const base="fixture native:saved:all",kept=base+":filtered"
+        Sources.pages={}
+        Sources.pages[kept]=document({base_key:base,filters:{favorites:false,text:""},order:"title",knownCount:4,items:songs(4)})
+        const page=createTemporaryObject(collectionFactory,test,{source:kept})
+        tryCompare(collection(page),"count",4)
+        tryVerify(()=>SettingsModel.kept(shapeKey) === "track",1000,"cleared filters decide, whatever the order: "+SettingsModel.kept(shapeKey))
+        tryVerify(()=>listOf(page) !== null,1000,"a collection of tracks shows as a list")
+        verify(!findChild(page,"collectionViewToggle").visible,"and offers no toggle")
+    }
+    function test_clearing_the_filter_in_the_same_visit_decides_the_shape() {
+        const base="fixture native:saved:all",active=base+":active"
+        Sources.pages={}
+        Sources.pages[active]=document({base_key:base,filters:{favorites:true},order:"added",knownCount:4,items:songs(4),
+            filter_controls:[{key:"favorites",type:"toggle",label:"Favorites"}]})
+        Sources.pages[base+":filtered"]=document({base_key:base,filters:{favorites:false},order:"added",knownCount:4,items:songs(4)})
+        const page=createTemporaryObject(collectionFactory,test,{source:active})
+        tryCompare(collection(page),"count",4)
+        wait(80)
+        compare(SettingsModel.kept(shapeKey),"")
+        controlsOf(page).applyField("favorites",false,[])
+        compare(NativePages.requests[NativePages.requests.length-1][1].filters,{favorites:false})
+        // The router opens the route the controls went to.
+        page.source=Navigation.went[1]
+        tryCompare(collection(page),"count",4)
+        tryVerify(()=>SettingsModel.kept(shapeKey) === "track",1000,"clearing the filter lets the rows decide: "+SettingsModel.kept(shapeKey))
     }
     function test_a_pending_favorite_shows_on_its_list_row() {
         const page=openList({knownCount:20,kinds:["track"],items:[],actions:{favorite:true}})

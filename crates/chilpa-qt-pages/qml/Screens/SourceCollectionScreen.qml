@@ -55,8 +55,7 @@ Item {
         id:collectionMode
         plugin:page.about.plugin || ""
         base:page.about.base_key || page.source
-        // base_key is the route with no filters and no order: only that page may decide the shape.
-        unfiltered:!page.about.base_key || page.source === page.about.base_key
+        filters:page.about.filters
         kinds:page.about.kinds
         // Read after the header that changed it is in: reading inside its bindings loops on them.
         onNeedsSampleChanged:Qt.callLater(page.readSample)
