@@ -93,8 +93,12 @@ impl Reader<'_> {
             Read::Recount(route) => self.recount(&route),
             Read::Forget(plugin) => self.forget(&plugin),
             Read::Stale(plugin) => {
-                if let Err(failure) = self.store.mark_stale(&plugin) {
-                    eprintln!("collection copy: {failure}");
+                // A walk of the plugin may have written it first.
+                let waiting = self.shared.lock().marks.remove(&plugin);
+                if waiting {
+                    if let Err(failure) = self.store.mark_stale(&plugin) {
+                        eprintln!("collection copy: {failure}");
+                    }
                 }
                 Ok(())
             }

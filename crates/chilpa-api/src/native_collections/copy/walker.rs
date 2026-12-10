@@ -66,6 +66,14 @@ pub(super) fn run(shared: Arc<Shared>, source: Arc<dyn PageSource>, catalog: Arc
             (Some(_), Err(_)) => super::broker::progress(&route, None, 0, false, ADDRESS),
             (Some(store), Ok((plugin, params))) => {
                 epoch = Some(catalog.collection_epochs(&plugin).0);
+                // A mark still waiting is written now, before the walk counts
+                // the marks it answers for: the change that made it is older
+                // than this walk. One queued later is the reader's, and stays.
+                if shared.lock().marks.remove(&plugin) {
+                    if let Err(failure) = store.mark_stale(&plugin) {
+                        eprintln!("collection copy: {failure}");
+                    }
+                }
                 let plan = Walk { route: route.clone(), plugin, params };
                 let alive = || {
                     let state = shared.lock();

@@ -24,6 +24,7 @@ pub mod qobject {
         #[qproperty(QString, column_result)]
         #[qproperty(QString, action)]
         #[qproperty(bool, busy)]
+        #[qproperty(bool, filters_pending)]
         #[qproperty(QString, error)]
         type CollectionCopyModel = super::CopyRust;
 
@@ -83,7 +84,7 @@ const ROUTE: usize = 32768;
 pub struct CopyRust {
     route: QString, active: bool, filling: bool, filters: QString,
     count: i32, revision: i32, loaded: i32, complete: bool, limited: bool, updating: bool,
-    column_result: QString, action: QString, busy: bool, error: QString,
+    column_result: QString, action: QString, busy: bool, filters_pending: bool, error: QString,
     copy: Option<NativeCollectionCopy>, opened: String, wanted: Value, request: u64, state: CopyState,
 }
 
@@ -275,8 +276,8 @@ impl qobject::CollectionCopyModel {
             }
         }
         let state = &self.rust().state;
-        let (count, loaded, complete, limited, updating, busy) =
-            (state.count, state.loaded, state.complete, state.limited, state.updating, state.busy());
+        let (count, loaded, complete, limited, updating, busy, pending) =
+            (state.count, state.loaded, state.complete, state.limited, state.updating, state.busy(), state.filters_pending());
         let (column, action, error) = (QString::from(state.column_result.as_str()), QString::from(state.action()), QString::from(state.error()));
         self.as_mut().set_count(count);
         self.as_mut().set_loaded(loaded);
@@ -290,6 +291,8 @@ impl qobject::CollectionCopyModel {
             let next = self.revision().wrapping_add(1);
             self.as_mut().set_revision(next);
         }
+        // After the revision: the list waits for the new set's rows until this drops.
+        self.as_mut().set_filters_pending(pending);
         self.set_busy(busy);
     }
 }

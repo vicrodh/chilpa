@@ -23,6 +23,13 @@ QtObject {
     property string columnResult: ""
     property string action: "{}"
     property bool busy: false
+    // True from a filter change until its answer, as the real model says it.
+    property bool filtersPending: false
+    // Test switch: rows are served only from the windows of 100 that were sought and polled,
+    // as the real model reads them; a new filter set comes with its first window, the top one.
+    property bool windowed: false
+    property var windows: [0]
+    property var sought: []
     property string error: ""
     property var originals: []
     property var calls: []
@@ -78,17 +85,30 @@ QtObject {
     onRouteChanged: { if (route) log(["route", route]); reset(); update() }
     onActiveChanged: { if (!active) { log(["close"]); reset() } update() }
     // A select answers later too, when answers wait: until then the old rows stay.
-    onFiltersChanged: { log(["select", filters]); later(update) }
+    onFiltersChanged: {
+        log(["select", filters])
+        filtersPending = true
+        later(() => { windows = [0]; sought = []; update(); filtersPending = false })
+    }
     onOriginalsChanged: update()
     onFillingChanged: log(["fill", filling])
     function reset() { columnResult = ""; action = "{}"; pinnable = 0; error = ""; held = []; busy = false }
     function poll() {
         log(["poll"])
         if (walkOnPoll) { walkOnPoll = false; busy = true }
+        if (sought.length) { windows = windows.concat(sought); sought = []; busy = held.length > 0; revision++ }
     }
-    function seek(first, last) { log(["seek", first, last]) }
+    function seek(first, last) {
+        log(["seek", first, last])
+        if (!windowed) return
+        const wanted = []
+        for (let at = Math.floor(first / 100) * 100; at <= last; at += 100)
+            if (!windows.includes(at) && !sought.includes(at)) wanted.push(at)
+        if (wanted.length) { sought = sought.concat(wanted); busy = true }
+    }
     function entry(index, rev) {
         if (index < 0 || index >= rows.length) return "{}"
+        if (windowed && !windows.includes(Math.floor(index / 100) * 100)) return "{}"
         const position = rows[index]
         return JSON.stringify(Object.assign({}, originals[position], {rowToken: "copy:" + position, position: position}))
     }
