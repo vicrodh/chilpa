@@ -95,10 +95,35 @@ TestCase {
     }
 
     function test_a_list_play_before_the_walk_asks_for_the_page() {
-        const copy = make()
-        copy.loaded = 0
+        const copy = createTemporaryObject(factory, test, {route:"fixture native:base", originals:fixture, walked:false, active:true})
+        compare(copy.loaded, 0)
+        compare(copy.complete, false)
         verify(!copy.prepareListPlay(1, "track:1"))
         compare(copy.action, "{}")
+    }
+
+    function test_answers_can_wait_for_the_test() {
+        const copy = createTemporaryObject(factory, test, {route:"fixture native:base", originals:fixture, answerLater:true, active:true})
+        verify(copy.prepareAction("copy:1"))
+        compare(copy.busy, true)
+        compare(copy.action, "{}")
+        copy.settle()
+        compare(copy.busy, false)
+        compare(JSON.parse(copy.action).ref, "track:1")
+        copy.requestColumn("artist", "", "")
+        compare(copy.columnResult, "")
+        copy.settle()
+        compare(JSON.parse(copy.columnResult).items.length, 3)
+    }
+
+    function test_the_next_action_can_be_stale() {
+        const copy = make()
+        copy.staleNext = true
+        verify(copy.prepareAction("copy:1"))
+        compare(JSON.parse(copy.action), {stale:true})
+        compare(copy.staleNext, false, "only the next one")
+        verify(copy.prepareListPlay(1, "track:1"))
+        compare(JSON.parse(copy.action).listed, true)
     }
 
     function test_an_action_and_its_preview() {
@@ -108,6 +133,7 @@ TestCase {
         compare(action.kind, "album")
         compare(action.ref, "album:3")
         verify(copy.pinAction())
+        verify(!copy.pinAction(), "a pinned action is not pinned twice")
         copy.releasePreview()
         compare(copy.previewsReleased, 1)
         verify(!copy.prepareAction("row:3"), "only copy tokens")

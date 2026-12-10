@@ -10,8 +10,14 @@ QtObject {
     property string filters: "{}"
     property int count: 0
     property int revision: 0
-    property int loaded: originals.length
-    property bool complete: true
+    // Test switches: a copy not walked yet; answers held until settle();
+    // the next action or list play answered "stale".
+    property bool walked: true
+    property bool answerLater: false
+    property bool staleNext: false
+    property var held: []
+    property int loaded: walked ? originals.length : 0
+    property bool complete: walked
     property bool limited: false
     property bool updating: false
     property string columnResult: ""
@@ -24,6 +30,7 @@ QtObject {
     property int previewsReleased: 0
     property int released: 0
     property int lease: 0
+    property int pinnable: 0
     property var rows: []
 
     readonly property var fields: ["title", "artist", "album", "label", "year", "quality", "kind"]
@@ -69,18 +76,30 @@ QtObject {
     onFiltersChanged: { log(["select", filters]); update() }
     onOriginalsChanged: update()
     onFillingChanged: log(["fill", filling])
-    function reset() { columnResult = ""; action = "{}"; lease = 0; error = "" }
+    function reset() { columnResult = ""; action = "{}"; pinnable = 0; error = ""; held = []; busy = false }
     function poll() {}
     function seek(first, last) { log(["seek", first, last]) }
-    function refresh(manual) { log(["refresh", manual]); update() }
     function entry(index, rev) {
         if (index < 0 || index >= rows.length) return "{}"
         const position = rows[index]
         return JSON.stringify(Object.assign({}, originals[position], {rowToken: "copy:" + position, position: position}))
     }
+    // Runs `work` now, or on settle() when answers wait for the test.
+    function later(work) {
+        if (!answerLater) { work(); return }
+        held = held.concat([work]); busy = true
+    }
+    function settle() {
+        const works = held
+        held = []; busy = false
+        for (const work of works) work()
+    }
     function requestColumn(field, search, cursor) {
         log(["column", field, search, cursor, filters])
         columnResult = ""
+        later(() => column(field, search, cursor))
+    }
+    function column(field, search, cursor) {
         const echo = {field: field, search: search, cursor: cursor}
         if (!active) { columnResult = JSON.stringify(Object.assign(echo, {items: [], next: "", more: false, error: "The collection copy could not be read."})); return }
         if (field !== "favorite" && !fields.includes(field)) { columnResult = JSON.stringify(Object.assign(echo, {items: [], next: "", more: false, error: "This column cannot be filtered."})); return }
@@ -95,36 +114,55 @@ QtObject {
         columnResult = JSON.stringify(Object.assign(echo, {items: items, next: more ? String(start + choicesPerPage) : "", more: more, error: ""}))
     }
     function closeColumn() { log(["closeColumn"]); columnResult = "" }
-    function answer(position, extra) {
+    // The window model's action keys, as Catalog::collection_action gives them.
+    function respond(position, extra) {
         const item = originals[position]
         lease++
+        pinnable = lease
         const key = "fixture _collection-action:" + lease
         action = JSON.stringify(Object.assign({lease: lease, key: key, kind: item.kind, ref: item.ref, trackRow: item.kind === "track" ? 0 : -1,
-            cardId: item.kind === "track" ? 0 : position + 1, navigationKey: "fixture native:" + item.ref}, extra))
+            cardId: item.kind === "track" ? 0 : position + 1, navigationKey: "fixture native:" + item.ref,
+            title: item.title ?? "", artist: item.artist ?? "", available: item.available !== false}, extra))
+    }
+    function stale() {
+        if (!staleNext) return false
+        staleNext = false
+        action = JSON.stringify({stale: true})
+        return true
     }
     function prepareAction(token) {
         const match = /^copy:(\d+)$/.exec(String(token))
         if (!active || !match) return false
         log(["action", token])
         const position = Number(match[1])
-        if (position >= originals.length) action = JSON.stringify({error: "The selected item is no longer available.", failed: true})
-        else answer(position, {})
+        action = "{}"
+        later(() => {
+            if (stale()) return
+            if (position >= originals.length) action = JSON.stringify({stale: true})
+            else respond(position, {})
+        })
         return true
     }
     function prepareListPlay(position, reference) {
         if (!active || loaded === 0 || position < 0 || !reference) return false
         log(["listPlay", position, reference])
-        const item = originals[position]
-        if (!item || item.ref !== reference || item.kind !== "track") { action = JSON.stringify({stale: true}); return true }
-        const tracks = rows.filter(at => at < loaded && originals[at].kind === "track")
-        answer(position, {trackRow: tracks.indexOf(position), listed: true, title: item.title})
+        action = "{}"
+        later(() => {
+            const item = originals[position]
+            if (stale()) return
+            if (!item || item.ref !== reference || item.kind !== "track") { action = JSON.stringify({stale: true}); return }
+            const tracks = rows.filter(at => at < loaded && originals[at].kind === "track")
+            respond(position, {trackRow: tracks.indexOf(position), cardId: 0, listed: true})
+        })
         return true
     }
     function pinAction() {
-        if (!active || !JSON.parse(action).lease) return false
+        const lease = JSON.parse(action).lease
+        if (!active || !lease || pinnable !== lease) return false
+        pinnable = 0
         log(["pin", JSON.parse(action).ref])
         return true
     }
-    function releaseAction() { if (action !== "{}") released++; action = "{}" }
+    function releaseAction() { if (action !== "{}") released++; action = "{}"; pinnable = 0 }
     function releasePreview() { previewsReleased++ }
 }

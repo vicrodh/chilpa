@@ -88,7 +88,7 @@ impl Reader<'_> {
             Read::Select { session, request } => self.select(session, request),
             Read::Rows { session, request, first, limit } => self.rows(session, request, first, limit),
             Read::Column { session, request, field, search, cursor } => self.column(session, request, &field, &search, &cursor),
-            Read::Action { session, request, position, lease } => self.action(session, request, position, lease),
+            Read::Action { session, request, position, reference, lease } => self.action(session, request, position, &reference, lease),
             Read::Play { session, request, position, reference, lease } => self.play(session, request, position, &reference, lease),
             Read::Recount(route) => self.recount(&route),
             Read::Forget(plugin) => self.forget(&plugin),
@@ -227,16 +227,20 @@ impl Reader<'_> {
         }
     }
 
-    fn action(&self, session: u64, request: u64, position: usize, lease: u64) -> Result<(), String> {
+    fn action(&self, session: u64, request: u64, position: usize, reference: &str, lease: u64) -> Result<(), String> {
         self.release(session);
         let Some((route, _)) = self.view(session) else { return Ok(()) };
         let meta = self.copy(&route)?.ok_or(GONE)?;
-        let item = self.store.item(meta.id, position).map_err(|_| READ.to_string())?.ok_or(GONE)?;
+        // A walk run again may have put another item at this position.
+        let item = self.store.item(meta.id, position).map_err(|_| READ.to_string())?;
+        let Some(item) = item.filter(|item| item["ref"] == reference) else { return Err(STALE.into()) };
         let page = json!({"layout":"collection","items":[item]});
-        let (lease, mut reply) = self.catalog.collection_action(&meta.plugin, &page, 0, lease).map_err(stable)?;
-        reply["request"] = json!(request);
-        reply["kind"] = json!("action");
-        self.keep(session, lease, reply);
+        let (lease, mut response) = self.catalog.collection_action(&meta.plugin, &page, 0, lease).map_err(stable)?;
+        // The keys the collection window adds to its own actions.
+        response["title"] = json!(projection::label(&page["items"][0]["title"], 256));
+        response["artist"] = json!(projection::label(&page["items"][0]["artist"], 256));
+        response["available"] = json!(page["items"][0]["available"] != false);
+        self.keep(session, lease, json!({"request":request,"kind":"action","action":response}));
         Ok(())
     }
 
@@ -278,16 +282,16 @@ impl Reader<'_> {
         if !found {
             return Err(STALE.into());
         }
-        let (lease, mut reply) = list.finish().map_err(stable)?;
-        reply["request"] = json!(request);
-        reply["kind"] = json!("play");
-        reply["listed"] = json!(true);
-        self.keep(session, lease, reply);
+        let (lease, mut response) = list.finish().map_err(stable)?;
+        response["listed"] = json!(true);
+        self.keep(session, lease, json!({"request":request,"kind":"play","action":response}));
         Ok(())
     }
 
-    /// After the walk stored rows: each page on the route that asked for a
-    /// count gets it again when it changed.
+    /// After the walk stored a page: each page on the route that asked for a
+    /// count gets it again, with a new revision, even when it is the same,
+    /// since a walk run again writes over rows in place. At most one per
+    /// walked page and selected page.
     fn recount(&self, route: &str) -> Result<(), String> {
         let pages: Vec<(u64, Filters)> = {
             let state = self.shared.lock();
@@ -305,7 +309,7 @@ impl Reader<'_> {
         for (session, filters) in pages {
             let count = self.count(meta.as_ref(), &filters)?;
             let mut state = self.shared.lock();
-            if let Some(open) = state.sessions.get_mut(&session).filter(|open| open.route == route && open.count != Some(count)) {
+            if let Some(open) = state.sessions.get_mut(&session).filter(|open| open.route == route) {
                 open.recount(0, count);
             }
         }

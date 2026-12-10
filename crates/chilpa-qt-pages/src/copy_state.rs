@@ -10,8 +10,6 @@ pub(crate) const ROWS: usize = 100;
 /// Error codes of the facade that are not messages.
 const REPLACED: &str = "replaced";
 const STALE: &str = "stale";
-/// Shown when the window asks a column of a page that has no copy open.
-pub(crate) const UNREAD: &str = "The collection copy could not be read.";
 
 #[derive(Default)]
 pub(crate) struct CopyState {
@@ -20,7 +18,8 @@ pub(crate) struct CopyState {
     pub complete: bool,
     pub limited: bool,
     pub updating: bool,
-    pub action: String,
+    /// The action as `Catalog::collection_action` gives it; empty means `{}`.
+    action: String,
     pub column_result: String,
     /// The held action's lease, and the one pinned for a preview.
     pub lease: u64,
@@ -48,7 +47,6 @@ pub(crate) struct CopyState {
 impl CopyState {
     pub fn reset(&mut self) {
         *self = Self::default();
-        self.action = "{}".into();
         self.rows_changed = true;
     }
 
@@ -60,6 +58,32 @@ impl CopyState {
     /// A walk's error first, then a read's.
     pub fn error(&self) -> &str {
         if self.walk_error.is_empty() { &self.read_error } else { &self.walk_error }
+    }
+
+    pub fn action(&self) -> &str {
+        if self.action.is_empty() { "{}" } else { &self.action }
+    }
+
+    pub fn clear_action(&mut self) {
+        self.lease = 0;
+        self.action.clear();
+    }
+
+    /// The `ref` of the row read at copy `position`, to tell the facade which
+    /// item an action means.
+    pub fn reference(&self, position: usize) -> Option<String> {
+        self.pages.rows().chain(self.older.rows()).find_map(|row| {
+            let row: Value = serde_json::from_str(row).ok()?;
+            (row["position"].as_u64() == Some(position as u64)).then(|| row["ref"].as_str().map(str::to_string)).flatten()
+        })
+    }
+
+    /// The rows read may hold moved items: each is read again, and shown
+    /// until then.
+    fn read_again(&mut self) {
+        self.older = std::mem::take(&mut self.pages);
+        self.data += 1;
+        self.rows_changed = true;
     }
 
     pub fn take_rows_changed(&mut self) -> bool {
@@ -102,8 +126,7 @@ impl CopyState {
     }
 
     pub fn asked_action(&mut self, request: u64) {
-        self.lease = 0;
-        self.action = "{}".into();
+        self.clear_action();
         self.action_request = Some(request);
     }
 
@@ -174,9 +197,7 @@ impl CopyState {
                     self.read_error.clear();
                 }
                 self.count = reply["count"].as_u64().unwrap_or(0).min(i32::MAX as u64) as i32;
-                self.older = std::mem::take(&mut self.pages);
-                self.data += 1;
-                self.rows_changed = true;
+                self.read_again();
             }
             "rows" => {
                 let Some(at) = self.rows.iter().position(|(id, _, _)| *id == request) else { return };
@@ -190,13 +211,18 @@ impl CopyState {
                 self.rows_changed = true;
             }
             "column" if self.column.as_ref().is_some_and(|(id, _)| *id == request) => {
-                self.column = None;
+                // The echo is what was asked: the facade cuts a long search.
+                let (_, echo) = self.column.take().expect("a waiting column");
+                for key in ["field", "search", "cursor"] {
+                    reply[key] = echo[key].clone();
+                }
                 self.column_result = reply.to_string();
             }
             "action" | "play" if self.action_request == Some(request) => {
                 self.action_request = None;
-                self.lease = reply["lease"].as_u64().unwrap_or(0);
-                self.action = reply.to_string();
+                let action = reply.get_mut("action").map(Value::take).filter(Value::is_object).unwrap_or_else(|| json!({}));
+                self.lease = action["lease"].as_u64().unwrap_or(0);
+                self.action = action.to_string();
             }
             "error" if request != 0 => self.failed(request, reply["message"].as_str().unwrap_or_default()),
             _ => {}
@@ -233,6 +259,9 @@ impl CopyState {
                 STALE => json!({"stale":true}).to_string(),
                 _ => json!({"error":message,"failed":true}).to_string(),
             };
+            if message == STALE {
+                self.read_again();
+            }
         }
     }
 }
@@ -266,7 +295,7 @@ mod tests {
         assert!(!state.busy(), "nothing is awaited after the replies");
         assert_eq!(state.error(), "");
         assert_eq!(state.column_result, "", "a replaced column leaves the newer answer to come");
-        assert_eq!(state.action, "{}");
+        assert_eq!(state.action(), "{}");
         assert_eq!(state.count, 10);
     }
 
@@ -275,7 +304,7 @@ mod tests {
         let mut state = counted(10);
         state.asked_action(5);
         state.apply(json!({"request":5,"kind":"error","message":"stale"}), ROUTE);
-        assert_eq!(state.action, r#"{"stale":true}"#);
+        assert_eq!(state.action(), r#"{"stale":true}"#);
         assert!(!state.busy());
         assert_eq!(state.error(), "", "stale is not shown");
     }
@@ -285,7 +314,7 @@ mod tests {
         let mut state = counted(10);
         state.asked_action(2);
         state.apply(json!({"request":2,"kind":"error","message":"The selected item is no longer available."}), ROUTE);
-        let action: Value = serde_json::from_str(&state.action).unwrap();
+        let action: Value = serde_json::from_str(state.action()).unwrap();
         assert_eq!(action["failed"], true);
         assert_eq!(action["error"], "The selected item is no longer available.");
         assert_eq!(state.error(), "", "an action's error goes with the action");
@@ -302,9 +331,9 @@ mod tests {
     fn a_play_or_action_answer_holds_its_lease() {
         let mut state = counted(10);
         state.asked_action(2);
-        state.apply(json!({"request":2,"kind":"play","lease":9,"key":"fixture _collection-action:9","trackRow":1,"listed":true}), ROUTE);
+        state.apply(json!({"request":2,"kind":"play","action":{"lease":9,"key":"fixture _collection-action:9","kind":"track","trackRow":1,"listed":true}}), ROUTE);
         assert_eq!(state.lease, 9);
-        let action: Value = serde_json::from_str(&state.action).unwrap();
+        let action: Value = serde_json::from_str(state.action()).unwrap();
         assert_eq!((action["trackRow"].clone(), action["listed"].clone()), (json!(1), json!(true)));
         assert!(!state.busy());
     }
@@ -314,7 +343,7 @@ mod tests {
         let mut state = counted(10);
         state.apply(json!({"request":7,"kind":"select","count":99,"revision":5}), ROUTE);
         state.apply(json!({"request":8,"kind":"column","items":[]}), ROUTE);
-        state.apply(json!({"request":9,"kind":"action","lease":3}), ROUTE);
+        state.apply(json!({"request":9,"kind":"action","action":{"lease":3}}), ROUTE);
         state.apply(json!({"request":0,"kind":"progress","route":"other native:x","loaded":5,"complete":true}), ROUTE);
         assert_eq!((state.count, state.column_result.as_str(), state.lease, state.loaded), (10, "", 0, 0));
     }
@@ -413,7 +442,73 @@ mod tests {
         state.filling(true);
         state.reset();
         assert!(!state.busy());
-        assert_eq!((state.count, state.lease, state.action.as_str()), (0, 0, "{}"));
+        assert_eq!((state.count, state.lease, state.action()), (0, 0, "{}"));
         assert!(state.take_rows_changed());
+    }
+
+    #[test]
+    fn an_action_publishes_the_catalog_response_with_the_item_kind() {
+        let mut state = counted(10);
+        state.asked_action(2);
+        let response = json!({"lease":9,"key":"fixture _collection-action:9","kind":"album","ref":"album:3","trackRow":-1,
+            "cardId":4,"navigationKey":"fixture native:album:3","title":"Four","artist":"C","available":true});
+        state.apply(json!({"request":2,"kind":"action","action":response.clone()}), ROUTE);
+        assert_eq!(serde_json::from_str::<Value>(state.action()).unwrap(), response, "exactly what the window model publishes");
+        assert_eq!(state.lease, 9);
+    }
+
+    #[test]
+    fn the_action_starts_as_an_empty_object() {
+        assert_eq!(CopyState::default().action(), "{}");
+    }
+
+    #[test]
+    fn a_stale_action_reads_the_rows_again() {
+        let mut state = counted(3);
+        state.seek(0, 2);
+        state.asked_rows(2, 0);
+        state.apply(json!({"request":2,"kind":"rows","first":0,"rows":rows(0, &["a", "b", "c"])}), ROUTE);
+        assert_eq!(state.next_rows(), None);
+        state.asked_action(3);
+        state.apply(json!({"request":3,"kind":"error","message":"stale"}), ROUTE);
+        assert_eq!(state.action(), r#"{"stale":true}"#);
+        assert_eq!(state.next_rows(), Some(0), "the rows that held the moved token are read again");
+        assert!(state.entry(1).contains("copy:1"), "and shown until then");
+    }
+
+    #[test]
+    fn the_same_count_with_other_rows_reads_them_again() {
+        let mut state = counted(3);
+        state.seek(0, 2);
+        state.asked_rows(2, 0);
+        state.apply(json!({"request":2,"kind":"rows","first":0,"rows":rows(0, &["old", "old", "old"])}), ROUTE);
+        state.apply(json!({"request":0,"kind":"select","count":3,"revision":5}), ROUTE);
+        assert_eq!(state.next_rows(), Some(0));
+        state.asked_rows(3, 0);
+        state.apply(json!({"request":3,"kind":"rows","first":0,"rows":rows(0, &["new", "new", "new"])}), ROUTE);
+        assert!(state.entry(2).contains("new"));
+    }
+
+    #[test]
+    fn a_column_answer_echoes_what_was_asked() {
+        let mut state = counted(3);
+        let search = "x".repeat(300);
+        state.asked_column(2, "artist", &search, "");
+        let cut: String = search.chars().take(256).collect();
+        state.apply(json!({"request":2,"kind":"column","field":"artist","search":cut,"cursor":"","items":[],"next":"","more":false,"error":""}), ROUTE);
+        let result: Value = serde_json::from_str(&state.column_result).unwrap();
+        assert_eq!(result["search"], search.as_str());
+        assert_eq!((result["field"].as_str(), result["cursor"].as_str()), (Some("artist"), Some("")));
+    }
+
+    #[test]
+    fn a_row_reference_comes_from_the_rows_read() {
+        let mut state = counted(3);
+        state.seek(0, 2);
+        state.asked_rows(2, 0);
+        let read: Vec<Value> = (0..3).map(|at| json!({"ref":format!("track:{}", at + 5),"position":at + 5})).collect();
+        state.apply(json!({"request":2,"kind":"rows","first":0,"rows":read}), ROUTE);
+        assert_eq!(state.reference(6).as_deref(), Some("track:6"));
+        assert_eq!(state.reference(1), None);
     }
 }

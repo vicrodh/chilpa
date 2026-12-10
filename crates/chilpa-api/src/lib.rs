@@ -68,7 +68,7 @@ mod metadata;
 mod metadata_batch;
 pub use metadata_batch::{MetadataBatchPhase, MetadataBatchProgress};
 mod native_collections;
-pub use native_collections::{NativeArticleWindow, NativeCollectionCopy, NativeCollectionWindow};
+pub use native_collections::{COPY_UNREAD, NativeArticleWindow, NativeCollectionCopy, NativeCollectionWindow};
 mod beets_runtime;
 pub mod navigation;
 pub mod discover_genres;

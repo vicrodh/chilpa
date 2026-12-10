@@ -59,7 +59,6 @@ pub mod qobject {
         #[qinvokable] fn poll(self: Pin<&mut CollectionCopyModel>);
         #[qinvokable] fn seek(self: Pin<&mut CollectionCopyModel>, first: i32, last: i32);
         #[qinvokable] fn entry(self: &CollectionCopyModel, index: i32, revision: i32) -> QString;
-        #[qinvokable] fn refresh(self: Pin<&mut CollectionCopyModel>, manual: bool);
         #[qinvokable] fn request_column(self: Pin<&mut CollectionCopyModel>, field: &QString, search: &QString, cursor: &QString);
         #[qinvokable] fn close_column(self: Pin<&mut CollectionCopyModel>);
         #[qinvokable] fn prepare_action(self: Pin<&mut CollectionCopyModel>, token: &QString) -> bool;
@@ -68,9 +67,10 @@ pub mod qobject {
         #[qinvokable] fn release_preview(self: Pin<&mut CollectionCopyModel>);
         #[qinvokable] fn prepare_list_play(self: Pin<&mut CollectionCopyModel>, position: i32, reference: &QString) -> bool;
     }
+    impl cxx_qt::Initialize for CollectionCopyModel {}
 }
-use crate::copy_state::{CopyState, ROWS, UNREAD};
-use chilpa_api::NativeCollectionCopy;
+use crate::copy_state::{CopyState, ROWS};
+use chilpa_api::{COPY_UNREAD, NativeCollectionCopy};
 use cxx_qt::CxxQtType as _;
 use cxx_qt_lib::QString;
 use serde_json::{Value, json};
@@ -193,13 +193,6 @@ impl qobject::CollectionCopyModel {
         QString::from(self.rust().state.entry(index as usize))
     }
 
-    /// Counts again and reads the visible rows again; the walk is not redone.
-    pub fn refresh(mut self: Pin<&mut Self>, _manual: bool) {
-        if self.rust().copy.is_none() { return; }
-        self.as_mut().select();
-        self.publish();
-    }
-
     pub fn request_column(mut self: Pin<&mut Self>, field: &QString, search: &QString, cursor: &QString) {
         let (field, search, cursor) = (field.to_string(), search.to_string(), cursor.to_string());
         let request = self.as_mut().next_request();
@@ -207,7 +200,7 @@ impl qobject::CollectionCopyModel {
         this.state.asked_column(request, &field, &search, &cursor);
         match this.copy.as_mut() {
             Some(copy) => copy.column(&field, &search, &cursor, request),
-            None => this.state.apply(json!({"request":request,"kind":"error","message":UNREAD}), ""),
+            None => this.state.apply(json!({"request":request,"kind":"error","message":COPY_UNREAD}), ""),
         }
         self.publish();
     }
@@ -217,9 +210,12 @@ impl qobject::CollectionCopyModel {
         self.publish();
     }
 
+    /// Acts on the row read at `copy:<position>`; the facade answers
+    /// "stale" when another item took that position since.
     pub fn prepare_action(self: Pin<&mut Self>, token: &QString) -> bool {
         let Some(position) = token.to_string().strip_prefix("copy:").and_then(|at| at.parse::<usize>().ok()) else { return false };
-        self.ask(|copy, request| copy.action(position, NativeCollectionCopy::lease_id(), request))
+        let Some(reference) = self.rust().state.reference(position) else { return false };
+        self.ask(|copy, request| copy.action(position, &reference, NativeCollectionCopy::lease_id(), request))
     }
 
     /// Plays the filtered tracks from `position`; false while nothing of
@@ -254,8 +250,7 @@ impl qobject::CollectionCopyModel {
     pub fn release_action(mut self: Pin<&mut Self>) {
         let this = self.as_mut().rust_mut().get_mut();
         if let Some(copy) = this.copy.as_mut() { copy.release_action(); }
-        this.state.lease = 0;
-        this.state.action = "{}".into();
+        this.state.clear_action();
         self.publish();
     }
 
@@ -280,7 +275,7 @@ impl qobject::CollectionCopyModel {
         let state = &self.rust().state;
         let (count, loaded, complete, limited, updating, busy) =
             (state.count, state.loaded, state.complete, state.limited, state.updating, state.busy());
-        let (column, action, error) = (QString::from(state.column_result.as_str()), QString::from(state.action.as_str()), QString::from(state.error()));
+        let (column, action, error) = (QString::from(state.column_result.as_str()), QString::from(state.action()), QString::from(state.error()));
         self.as_mut().set_count(count);
         self.as_mut().set_loaded(loaded);
         self.as_mut().set_complete(complete);
@@ -294,5 +289,12 @@ impl qobject::CollectionCopyModel {
             self.as_mut().set_revision(next);
         }
         self.set_busy(busy);
+    }
+}
+
+impl cxx_qt::Initialize for qobject::CollectionCopyModel {
+    /// `action` starts as `{}`, so QML can parse it before any route.
+    fn initialize(self: Pin<&mut Self>) {
+        self.publish();
     }
 }

@@ -22,7 +22,7 @@ use std::{
 };
 
 pub(super) const OPEN: &str = "The collection copy could not be opened.";
-pub(super) const READ: &str = "The collection copy could not be read.";
+pub const READ: &str = "The collection copy could not be read.";
 pub(super) const FAILED: &str = "The collection could not be read.";
 pub(super) const ADDRESS: &str = "The collection address is invalid.";
 pub(super) const GONE: &str = "The selected item is no longer available.";
@@ -49,7 +49,7 @@ pub(super) enum Read {
     Select { session: u64, request: u64 },
     Rows { session: u64, request: u64, first: usize, limit: usize },
     Column { session: u64, request: u64, field: String, search: String, cursor: String },
-    Action { session: u64, request: u64, position: usize, lease: u64 },
+    Action { session: u64, request: u64, position: usize, reference: String, lease: u64 },
     Play { session: u64, request: u64, position: usize, reference: String, lease: u64 },
     /// Counts again for the pages on this route, after the walk stored rows.
     Recount(String),

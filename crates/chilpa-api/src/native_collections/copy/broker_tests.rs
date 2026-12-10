@@ -268,15 +268,16 @@ fn an_action_on_a_copy_row_adopts_that_item() {
     items[2] = json!({"kind":"album","ref":"album:2","title":"Album 2","artist":"A"});
     let setup = setup(items, 100);
     let mut view = setup.walked();
-    view.copy.action(2, 7, 1);
+    view.copy.action(2, "album:2", 7, 1);
     let reply = view.answer(1);
     assert_eq!(reply["kind"], "action", "{reply}");
+    let reply = &reply["action"];
     assert_eq!(reply["key"], "fixture _collection-action:7");
     assert_eq!(reply["ref"], "album:2");
     assert_ne!(reply["cardId"], 0);
     assert!(setup.catalog.stored_shelf("fixture _collection-action:7").is_some());
-    view.copy.action(1, 8, 2);
-    let track = view.answer(2);
+    view.copy.action(1, "track:1", 8, 2);
+    let track = view.answer(2)["action"].clone();
     assert_eq!(track["trackRow"], 0);
     assert_eq!(track["ref"], "track:1");
     assert!(setup.catalog.stored_shelf("fixture _collection-action:7").is_none(), "the next action ends the last lease");
@@ -292,6 +293,7 @@ fn a_list_play_queues_the_filtered_tracks_from_the_chosen_one() {
     view.copy.list_play(4, "track:4", 9, 2);
     let reply = view.answer(2);
     assert_eq!(reply["kind"], "play", "{reply}");
+    let reply = &reply["action"];
     assert_eq!(reply["listed"], true);
     assert_eq!(reply["trackRow"], 2);
     assert_eq!(reply["ref"], "track:4");
@@ -315,7 +317,7 @@ fn a_list_play_with_a_half_walked_copy_queues_what_is_loaded() {
     view.copy.list_play(50, "track:50", 3, 2);
     let reply = view.answer(2);
     assert_eq!(reply["kind"], "play", "{reply}");
-    assert_eq!(reply["trackRow"], 50);
+    assert_eq!(reply["action"]["trackRow"], 50);
     assert_eq!(paths(&setup.catalog, "fixture _collection-action:3").len(), 100);
     setup.source.release();
 }
@@ -478,9 +480,9 @@ fn a_replaced_request_is_answered_replaced() {
     let gate = Gate::shut(&setup.broker);
     view.copy.select(ROUTE, &json!({}), 1);
     until(|| gate.entered.load(Ordering::SeqCst));
-    view.copy.action(1, 21, 2);
+    view.copy.action(1, "track:1", 21, 2);
     view.copy.list_play(3, "track:3", 22, 3);
-    view.copy.action(4, 23, 4);
+    view.copy.action(4, "track:4", 23, 4);
     view.copy.rows(0, 1, 5);
     view.copy.rows(10, 1, 6);
     view.copy.rows(0, 1, 7);
@@ -556,11 +558,11 @@ fn a_pinned_action_survives_the_next_action_until_its_preview_is_released() {
     items[2] = json!({"kind":"album","ref":"album:2","title":"Album 2","artist":"A"});
     let setup = setup(items, 100);
     let mut view = setup.walked();
-    view.copy.action(2, 7, 1);
+    view.copy.action(2, "album:2", 7, 1);
     view.answer(1);
     assert!(!view.copy.pin_action(8), "only the lease the page holds is pinned");
     assert!(view.copy.pin_action(7));
-    view.copy.action(1, 8, 2);
+    view.copy.action(1, "track:1", 8, 2);
     view.answer(2);
     let pinned = "fixture _collection-action:7";
     assert!(setup.catalog.stored_shelf(pinned).is_some(), "the next action leaves the pinned lease alone");
@@ -569,7 +571,7 @@ fn a_pinned_action_survives_the_next_action_until_its_preview_is_released() {
     view.copy.release_preview();
     setup.idle();
     assert!(setup.catalog.stored_shelf(pinned).is_none(), "releasing the preview ends it");
-    view.copy.action(1, 9, 3);
+    view.copy.action(1, "track:1", 9, 3);
     view.answer(3);
     assert!(view.copy.pin_action(9));
     view.copy.close();
@@ -603,4 +605,60 @@ fn copy_leases_never_meet_the_window_leases() {
     let second = NativeCollectionCopy::lease_id();
     assert!(first >= 1 << 62, "window leases count up from 1 in their own broker");
     assert!(second > first);
+}
+
+#[test]
+fn an_action_reply_keeps_the_item_kind_apart_from_the_reply_kind() {
+    let mut items = tracks(&["A", "B"]);
+    items[0] = json!({"kind":"album","ref":"album:0","title":"Album 0","artist":"A"});
+    let setup = setup(items, 100);
+    let mut view = setup.walked();
+    view.copy.action(0, "album:0", 31, 1);
+    let album = view.answer(1);
+    assert_eq!(album["kind"], "action", "{album}");
+    let fields = |reply: &Value| ["lease", "key", "kind", "ref", "trackRow", "cardId", "navigationKey", "title", "artist", "available"]
+        .iter()
+        .all(|key| reply.get(*key).is_some());
+    assert_eq!(album["action"]["kind"], "album");
+    assert_eq!(album["action"]["title"], "Album 0");
+    assert!(fields(&album["action"]), "the window model's action keys: {album}");
+    view.copy.action(1, "track:1", 32, 2);
+    let track = view.answer(2);
+    assert_eq!(track["action"]["kind"], "track", "{track}");
+    assert_eq!(track["action"]["available"], true);
+    assert!(fields(&track["action"]), "{track}");
+    view.copy.select(ROUTE, &json!({}), 3);
+    view.answer(3);
+    view.copy.list_play(1, "track:1", 33, 4);
+    let play = view.answer(4);
+    assert_eq!((play["kind"].as_str(), play["action"]["kind"].as_str()), (Some("play"), Some("track")), "{play}");
+    assert!(fields(&play["action"]), "{play}");
+}
+
+#[test]
+fn an_action_on_a_row_that_moved_answers_stale() {
+    let setup = setup(tracks(&["A", "B"]), 100);
+    let mut view = setup.walked();
+    view.copy.action(1, "track:9", 41, 1);
+    let moved = view.answer(1);
+    assert_eq!((moved["kind"].as_str(), moved["message"].as_str()), (Some("error"), Some("stale")), "{moved}");
+    view.copy.action(7, "track:7", 42, 2);
+    let missing = view.answer(2);
+    assert_eq!((missing["kind"].as_str(), missing["message"].as_str()), (Some("error"), Some("stale")), "{missing}");
+    assert!(setup.catalog.stored_shelf("fixture _collection-action:41").is_none(), "nothing is adopted for a stale row");
+}
+
+#[test]
+fn walking_again_counts_again_with_the_same_count() {
+    let setup = setup(tracks(&["B"; 150]), 100);
+    let mut view = setup.walked();
+    view.copy.select(ROUTE, &json!({}), 1);
+    let first = view.answer(1);
+    assert_eq!(first["count"], 150);
+    view.skip();
+    setup.catalog.expire_native_pages("fixture");
+    view.copy.fill(ROUTE, true);
+    let again = view.wait(|reply| reply["kind"] == "select" && reply["request"] == 0);
+    assert_eq!(again["count"], 150, "same count, rows written again: {again}");
+    assert!(again["revision"].as_u64() > first["revision"].as_u64());
 }
