@@ -598,7 +598,10 @@ TestCase {
         copy.answerLater = true
         doubleClickRow(page, 3)
         compare(listPlays(copy).length, 1)
+        // The count answers at once: the view swaps to the copy while the play still waits.
+        copy.answerLater = false
         filteringOf(page).columns.apply("artist", ["A"], null)
+        compare(listOf(page).collection, copy)
         const released = copy.released
         copy.settle()
         tryVerify(() => copy.released > released, 1000, "the late answer's lease is given back")
@@ -924,25 +927,43 @@ TestCase {
     }
 
     // Second pass, item 1: far down a long list, a new filter set shows its own top rows at once.
-    function test_a_new_filter_set_from_far_down_shows_its_top_rows() {
-        const page = openLong(600)
-        const copy = copyOf(page)
-        copy.windowed = true
-        filteringOf(page).columns.apply("album", ["X"], null)
-        const view = listOf(page).scrollView
-        tryCompare(view, "count", 400)
+    // From the apply until the copy answers, the rows far down stay as they were, where they were;
+    // the answer brings the new set's top rows and the list goes there.
+    function applyFromFarDown(page, field, values) {
+        const copy = copyOf(page), view = listOf(page).scrollView
         view.contentY += 160 * listOf(page).rowHeight
-        tryVerify(() => visibleTitles(view).length > 0 && visibleTitles(view).every(title => title !== ""), 2000, "the rows sought far down are read")
+        tryVerify(() => visibleTitles(view).length > 0 && visibleTitles(view).every(title => title !== ""), 2000, "the rows far down are read")
+        const y = view.contentY
         copy.answerLater = true
-        filteringOf(page).columns.apply("artist", ["A"], null)
+        filteringOf(page).columns.apply(field, values, null)
         copy.answerLater = false
+        for (let frame = 0; frame < 6; ++frame) {
+            wait(16)
+            compare(view.contentY, y, "the list stays where it was until the answer")
+            const shown = visibleTitles(view)
+            verify(shown.length > 0 && shown.every(title => title !== ""), "no row is blank before the answer: " + JSON.stringify(shown))
+        }
         copy.settle()
-        tryCompare(view, "count", 200)
+        tryCompare(view, "contentY", view.originY - view.topMargin, 1000, "the new set starts at the top")
         wait(50)
-        compare(view.contentY, view.originY - view.topMargin, "the new set starts at the top")
         const shown = visibleTitles(view)
         verify(shown.length > 0)
         verify(shown.every(title => title !== ""), "every row at the top came with the answer: " + JSON.stringify(shown))
+        return view
+    }
+    function test_a_new_filter_set_from_far_down_shows_its_top_rows() {
+        const page = openLong(600)
+        copyOf(page).windowed = true
+        filteringOf(page).columns.apply("album", ["X"], null)
+        tryCompare(listOf(page).scrollView, "count", 400)
+        compare(applyFromFarDown(page, "artist", ["A"]).count, 200)
+    }
+    function test_a_first_filter_from_far_down_keeps_the_rows_until_the_copy_answers() {
+        const page = openLong(600)
+        copyOf(page).windowed = true
+        compare(listOf(page).collection, filteringOf(page).collection, "unfiltered, the list reads the collection")
+        compare(applyFromFarDown(page, "artist", ["A"]).count, 300)
+        compare(listOf(page).collection, copyOf(page), "the answer swaps in the copy")
     }
 
     // Second pass, item 3: a filter change that sends the copy no select leaves nothing waiting,
