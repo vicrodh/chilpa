@@ -902,4 +902,66 @@ TestCase {
         const first = view.itemAtIndex(0)
         compare(first.entry.title, "Song 1")
     }
+
+    // A list of `count` tracks, every other one by artist "A".
+    function openLong(count) {
+        const many = []
+        for (let at = 0; at < count; ++at) many.push({kind: "track", ref: "track:" + at, title: "Song " + at, artist: at % 2 ? "A" : "B", album: at % 3 ? "X" : "Y", year: 1990, quality: "lossless"})
+        Sources.pages[source] = JSON.stringify({layout: "collection", plugin: "fixture", title: "Collection", kinds: ["track"], knownCount: count, items: many, actions: {}})
+        Sources.revision++
+        SettingsModel.keep("ui.source.fixture.collection.view " + source, "list")
+        const page = createTemporaryObject(pageFactory, test)
+        tryVerify(() => listOf(page) !== null)
+        copyOf(page).originals = many
+        tryCompare(page, "restorePending", false)
+        return page
+    }
+    function visibleTitles(view) {
+        const out = []
+        for (const row of view.contentItem.children)
+            if (row.entry !== undefined && row.visible && row.y + row.height > view.contentY && row.y < view.contentY + view.height) out.push(row.entry.title || "")
+        return out
+    }
+
+    // Second pass, item 1: far down a long list, a new filter set shows its own top rows at once.
+    function test_a_new_filter_set_from_far_down_shows_its_top_rows() {
+        const page = openLong(600)
+        const copy = copyOf(page)
+        copy.windowed = true
+        filteringOf(page).columns.apply("album", ["X"], null)
+        const view = listOf(page).scrollView
+        tryCompare(view, "count", 400)
+        view.contentY += 160 * listOf(page).rowHeight
+        tryVerify(() => visibleTitles(view).length > 0 && visibleTitles(view).every(title => title !== ""), 2000, "the rows sought far down are read")
+        copy.answerLater = true
+        filteringOf(page).columns.apply("artist", ["A"], null)
+        copy.answerLater = false
+        copy.settle()
+        tryCompare(view, "count", 200)
+        wait(50)
+        compare(view.contentY, view.originY - view.topMargin, "the new set starts at the top")
+        const shown = visibleTitles(view)
+        verify(shown.length > 0)
+        verify(shown.every(title => title !== ""), "every row at the top came with the answer: " + JSON.stringify(shown))
+    }
+
+    // Second pass, item 3: a filter change that sends the copy no select leaves nothing waiting,
+    // so a later revision (a heart's walk) does not move the list.
+    function test_a_filter_change_without_a_select_keeps_the_place() {
+        const page = openLong(120)
+        const copy = copyOf(page)
+        filteringOf(page).columns.apply("artist", ["A"], null)
+        const view = listOf(page).scrollView
+        tryCompare(view, "count", 60)
+        view.contentY += 600
+        wait(50)
+        const y = view.contentY
+        // The copy keeps its filters: it sends no select for the next change.
+        copy.filters = copy.filters
+        filteringOf(page).columns.apply("album", ["X"], null)
+        wait(50)
+        copy.revision++
+        wait(50)
+        compare(view.contentY, y, "nothing waited for an answer, so nothing moved")
+    }
 }

@@ -165,6 +165,10 @@ pub(super) struct State {
     pub walks: VecDeque<Task>,
     pub running: Option<u64>,
     pub reads: VecDeque<Read>,
+    /// Plugins whose copies are to be marked stale, until a thread writes it:
+    /// the reader for its `Stale`, or the walker before a walk of that plugin,
+    /// so a walk started by the change answers for its mark.
+    pub marks: BTreeSet<String>,
     pub reading: bool,
     pub walker: bool,
     pub reader: bool,
@@ -353,6 +357,7 @@ impl CopyBroker {
     /// a mark already waiting takes the new one's place.
     pub(crate) fn stale(&self, plugin: &str) {
         let mut state = self.shared.lock();
+        state.marks.insert(plugin.to_string());
         self.queue(&mut state, Read::Stale(plugin.to_string()));
     }
 

@@ -136,6 +136,11 @@ impl CopyState {
         self.pages.get(index).or_else(|| self.older.get(index)).unwrap_or("{}")
     }
 
+    /// A count for new filters is on its way.
+    pub fn filters_pending(&self) -> bool {
+        self.filters_pending
+    }
+
     /// The first visible row: a count asks for its window with it.
     pub fn window_first(&self) -> usize {
         self.window.0
@@ -149,6 +154,8 @@ impl CopyState {
     /// screen until their count and first window arrive together; rows
     /// still on their way for the old filters are dropped.
     pub fn filters_changed(&mut self) {
+        // The list goes to the top for a new set: its first window is read there.
+        self.window = (0, self.window.1 - self.window.0);
         self.rows.clear();
         self.data += 1;
         self.read_error.clear();
@@ -699,5 +706,21 @@ mod tests {
         assert!(state.entry(150).contains("old"), "the other window stays until read again");
         assert_eq!(state.next_rows(), Some(100));
         assert_eq!(state.window_first(), 0);
+    }
+
+    #[test]
+    fn new_filters_ask_their_first_window_from_the_top() {
+        let mut state = counted(300);
+        state.seek(150, 180);
+        state.asked_rows(2, 100);
+        state.apply(json!({"request":2,"kind":"rows","first":100,"rows":rows(100, &["old"; 100])}), ROUTE);
+        state.filters_changed();
+        assert_eq!(state.window_first(), 0, "a new filter set is read from the top, where the list goes");
+        assert!(state.filters_pending());
+        state.asked_select(3);
+        state.apply(json!({"request":3,"kind":"select","count":150,"revision":3,"first":0,"rows":rows(0, &["new"; 100])}), ROUTE);
+        assert!(!state.filters_pending());
+        assert!(state.entry(0).contains("new"));
+        assert_eq!(state.next_rows(), None, "the rows at the top came with the count");
     }
 }

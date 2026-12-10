@@ -52,12 +52,20 @@ Item {
     readonly property string columnFilters: filtering ? JSON.stringify(filtering.columns.filters) : ""
     // Another filter set starts at the top, as Tracks' list does when its model resets. The rows
     // shown stay where they are until the copy answers with the new set in one revision; back on
-    // the collection, its rows are already the set.
+    // the collection, its rows are already the set. Only a count the copy really asked for is
+    // waited for, so a later revision never moves the list.
     property bool topPending: false
     onColumnFiltersChanged: {
         selectedIndex = -1
-        topPending = true
         if (collection !== filtering?.copy) showTop()
+    }
+    Connections {
+        target: list.filtering?.copy ?? null
+        function onFiltersPendingChanged() {
+            if (!list.filtering.copy.filtersPending) return
+            if (list.collection === list.filtering.copy) list.topPending = true
+            else list.showTop()
+        }
     }
     Connections {
         target: list.topPending ? list.collection : null

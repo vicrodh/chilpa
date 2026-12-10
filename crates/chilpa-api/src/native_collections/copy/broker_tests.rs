@@ -2,6 +2,7 @@
 //! whole-list play, leaving a page, and the life of its two threads.
 use super::super::worker::{Failure, PageSource};
 use super::broker::{FAILED, Shared};
+use super::store::CopyStore;
 use super::{CopyBroker, NativeCollectionCopy, normalize};
 use crate::source_catalog::{Catalog, collection_window::ready_test_catalog};
 use serde_json::{Value, json};
@@ -780,4 +781,56 @@ fn a_stale_mark_never_makes_a_copy_file() {
     api.stale_collection_copies_at("fixture", &dir.path().join("copies.sqlite"));
     assert!(api.native_copies.is_none());
     assert!(!dir.path().join("copies.sqlite").exists());
+}
+
+fn marks(dir: &Path) -> u64 {
+    CopyStore::open(&dir.join("copies.sqlite")).unwrap().meta(ROUTE).unwrap().map_or(0, |meta| meta.stale)
+}
+
+#[test]
+fn a_re_walk_for_a_heart_answers_for_the_mark_the_heart_made() {
+    let setup = setup(tracks(&["A"; 250]), 100);
+    let mut view = setup.walked();
+    // The reader is kept busy, so the mark is still waiting when the walk starts.
+    let gate = Gate::shut(&setup.broker);
+    view.copy.select(ROUTE, &json!({}), 1);
+    until(|| gate.entered.load(Ordering::SeqCst));
+    // As a heart's answer does it: the epoch moves, then the copies are marked.
+    setup.catalog.mark_native_favorite("fixture", "track:3", false);
+    setup.broker.stale("fixture");
+    assert!(view.copy.walking());
+    until(|| !view.copy.walking());
+    gate.open();
+    setup.idle();
+    assert_eq!(marks(setup.dir.path()), 0, "the walk the heart started answers for its mark");
+    view.skip();
+    let calls = setup.source.calls();
+    view.copy.fill(ROUTE, false);
+    view.copy.fill(ROUTE, true);
+    view.complete();
+    assert_eq!(setup.source.calls() - calls, 1, "the next visit reuses the copy");
+    drop(view);
+    let Setup { dir, source, broker, .. } = setup;
+    drop(broker);
+    let calls = source.calls();
+    let restarted = open(dir.path(), &source, &ready_test_catalog(), "restarted");
+    let mut view = View { copy: NativeCollectionCopy::new(restarted), seen: Vec::new(), read: 0 };
+    view.copy.fill(ROUTE, true);
+    view.complete();
+    assert_eq!(source.calls() - calls, 1, "and so does the next process");
+}
+
+#[test]
+fn a_mark_from_a_later_change_outlives_the_walk_in_flight() {
+    let setup = setup(tracks(&["A"; 250]), 100);
+    let mut view = setup.view();
+    setup.source.hold(1);
+    view.copy.fill(ROUTE, true);
+    until(|| setup.source.waiting.load(Ordering::SeqCst));
+    setup.broker.stale("fixture");
+    until(|| marks(setup.dir.path()) > 0);
+    setup.source.release();
+    view.complete();
+    setup.idle();
+    assert!(marks(setup.dir.path()) > 0, "a change made while the walk ran is still marked");
 }
