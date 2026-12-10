@@ -40,7 +40,7 @@ fn a_page_is_stored_by_position_and_read_back_in_order() {
     let (_dir, store) = store();
     let copy = store.begin(&meta("p", "route")).unwrap();
     let items: Vec<Value> = (0..4).map(|n| row("track", &format!("T{n}"), "A", "L")).collect();
-    assert_eq!(store.put(copy, 0, &items).unwrap(), 4);
+    assert_eq!(store.put(copy, 0, &items).unwrap(), (4, 0));
     store.finish(copy, 4, false, 0).unwrap();
     let rows = store.rows(copy, &Filters::new(), 0, 100).unwrap();
     assert_eq!(positions(rows.clone()), vec![0, 1, 2, 3]);
@@ -178,9 +178,9 @@ fn a_copy_stops_at_twenty_thousand_rows() {
     let (_dir, store) = store();
     let copy = store.begin(&meta("p", "route")).unwrap();
     let items: Vec<Value> = (0..100).map(|n| row("track", &format!("T{n}"), "A", "L")).collect();
-    assert_eq!(store.put(copy, 19_950, &items).unwrap(), 50);
+    assert_eq!(store.put(copy, 19_950, &items).unwrap(), (50, 0), "rows past the cap count in neither");
     assert_eq!(store.count(copy, &Filters::new()).unwrap(), 50);
-    assert_eq!(store.put(copy, 20_000, &items).unwrap(), 0);
+    assert_eq!(store.put(copy, 20_000, &items).unwrap(), (0, 0));
 }
 
 #[test]
@@ -195,9 +195,7 @@ fn an_oversized_item_loses_its_image_and_description_or_is_left_out() {
     hopeless["image"] = json!("i");
     let fine = row("track", "fine", "A", "L");
     let items = [trimmed, hopeless, fine];
-    let stored = store.put(copy, 0, &items).unwrap();
-    assert_eq!(stored, 2);
-    assert_eq!(items.len() - stored, 1, "the caller learns the skipped count as given minus stored");
+    assert_eq!(store.put(copy, 0, &items).unwrap(), (2, 1));
     let kept = store.item(copy, 0).unwrap().unwrap();
     assert_eq!(kept["title"], "trimmed");
     assert!(kept.get("image").is_none() && kept.get("description").is_none());
@@ -212,10 +210,10 @@ fn a_full_file_evicts_the_oldest_other_copy() {
     let old = store.begin(&meta("p", "old")).unwrap();
     let big = "t".repeat(3000);
     let items: Vec<Value> = (0..20).map(|n| row("track", &format!("{n}{big}"), "A", "L")).collect();
-    assert_eq!(store.put(old, 0, &items).unwrap(), 20);
+    assert_eq!(store.put(old, 0, &items).unwrap(), (20, 0));
     store.finish(old, 20, false, 0).unwrap();
     let fresh = store.begin(&meta("p", "fresh")).unwrap();
-    assert_eq!(store.put(fresh, 0, &items).unwrap(), 20);
+    assert_eq!(store.put(fresh, 0, &items).unwrap(), (20, 0));
     store.finish(fresh, 20, false, 0).unwrap();
     assert!(store.meta("old").unwrap().is_none(), "the oldest copy is evicted");
     assert!(store.meta("fresh").unwrap().is_some());
@@ -262,4 +260,100 @@ fn forget_removes_every_copy_of_a_plugin() {
     assert_eq!(store.count(a, &Filters::new()).unwrap(), 0, "its rows go with it");
     assert!(store.meta("c").unwrap().is_some());
     assert_eq!(store.count(c, &Filters::new()).unwrap(), 1);
+}
+
+fn big_items(count: usize) -> Vec<Value> {
+    let big = "t".repeat(3000);
+    (0..count).map(|n| row("track", &format!("{n}{big}"), "A", "L")).collect()
+}
+
+#[test]
+fn a_forgotten_copy_does_not_hand_its_id_to_the_next_one() {
+    let (_dir, store) = store();
+    let old = store.begin(&meta("p", "a")).unwrap();
+    store.put(old, 0, &[row("track", "old", "A", "L")]).unwrap();
+    store.forget("p").unwrap();
+    let next = store.begin(&meta("q", "b")).unwrap();
+    assert_ne!(old, next);
+    store.put(next, 0, &[row("track", "new", "A", "L")]).unwrap();
+    assert_eq!(store.count(old, &Filters::new()).unwrap(), 0);
+    assert!(store.rows(old, &Filters::new(), 0, 10).unwrap().is_empty());
+    assert!(store.item(old, 0).unwrap().is_none());
+    assert!(store.tracks(old, &Filters::new(), 10).unwrap().is_empty());
+}
+
+#[test]
+fn an_evicted_copy_does_not_hand_its_id_to_the_next_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = CopyStore::open_with_pages(&dir.path().join("copies.sqlite"), 64).unwrap();
+    let keep = store.begin(&meta("p", "keep")).unwrap();
+    let newest = store.begin(&meta("p", "newest")).unwrap();
+    store.set_touched("newest", 0);
+    store.put(newest, 0, &big_items(20)).unwrap();
+    assert_eq!(store.put(keep, 0, &big_items(20)).unwrap(), (20, 0));
+    assert!(store.meta("newest").unwrap().is_none(), "the newest copy was the least recently used");
+    let next = store.begin(&meta("p", "next")).unwrap();
+    assert_ne!(newest, next);
+    store.put(next, 0, &big_items(1)).unwrap();
+    assert_eq!(store.count(newest, &Filters::new()).unwrap(), 0);
+    assert!(store.item(newest, 0).unwrap().is_none());
+}
+
+#[test]
+fn writing_to_a_deleted_copy_fails_cleanly_and_begin_makes_a_new_one() {
+    let (_dir, store) = store();
+    let old = store.begin(&meta("p", "route")).unwrap();
+    store.forget("p").unwrap();
+    assert!(store.put(old, 0, &[row("track", "T", "A", "L")]).is_err());
+    assert_eq!(store.count(old, &Filters::new()).unwrap(), 0);
+    store.finish(old, 0, false, 0).unwrap();
+    assert!(store.meta("route").unwrap().is_none());
+    let again = store.begin(&meta("p", "route")).unwrap();
+    assert_ne!(old, again);
+    assert_eq!(store.put(again, 0, &[row("track", "T", "A", "L")]).unwrap(), (1, 0));
+}
+
+#[test]
+fn the_journal_is_kept_to_four_mebibytes() {
+    let (_dir, store) = store();
+    assert_eq!(store.journal_limit(), 4 * 1024 * 1024);
+}
+
+#[test]
+fn an_unreadable_file_is_replaced_by_an_empty_cache() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("copies.sqlite");
+    std::fs::write(&path, vec![0x5a_u8; 10_000]).unwrap();
+    std::fs::write(dir.path().join("copies.sqlite-wal"), b"stale").unwrap();
+    let store = CopyStore::open(&path).unwrap();
+    assert!(store.meta("route").unwrap().is_none());
+    let copy = store.begin(&meta("p", "route")).unwrap();
+    assert_eq!(store.put(copy, 0, &[row("track", "T", "A", "L")]).unwrap(), (1, 0));
+}
+
+#[test]
+fn a_file_with_another_page_size_is_replaced() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("copies.sqlite");
+    {
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch("PRAGMA page_size=8192; CREATE TABLE other(x); INSERT INTO other VALUES(1);").unwrap();
+    }
+    let store = CopyStore::open(&path).unwrap();
+    let copy = store.begin(&meta("p", "route")).unwrap();
+    assert_eq!(store.put(copy, 0, &[row("track", "T", "A", "L")]).unwrap(), (1, 0));
+}
+
+#[test]
+fn a_healthy_file_survives_a_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("copies.sqlite");
+    {
+        let store = CopyStore::open(&path).unwrap();
+        let copy = store.begin(&meta("p", "route")).unwrap();
+        store.put(copy, 0, &[row("track", "T", "A", "L")]).unwrap();
+        store.finish(copy, 1, false, 0).unwrap();
+    }
+    let store = CopyStore::open(&path).unwrap();
+    assert_eq!(store.meta("route").unwrap().unwrap().rows, 1);
 }

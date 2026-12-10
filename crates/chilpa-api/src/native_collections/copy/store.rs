@@ -10,6 +10,9 @@ use std::path::Path;
 
 /// Pages of 4 KiB: 16384 of them make the 64 MiB file.
 const MAX_PAGES: u32 = 16384;
+/// The write-ahead log lives outside `max_page_count`; once checkpointed it
+/// is truncated to this size, so the file plus its log stays near 68 MiB.
+const JOURNAL_LIMIT: u64 = 4 * 1024 * 1024;
 /// Rows kept per copy.
 pub(super) const MAX_ROWS: usize = 20_000;
 /// Largest stored item, in bytes of JSON.
@@ -128,17 +131,42 @@ impl CopyStore {
         Self::open_pages(path, pages)
     }
 
+    /// A copy file is a cache: one that cannot be read, or that was made with
+    /// other limits, is deleted with its log and created again, once.
     fn open_pages(path: &Path, pages: u32) -> Result<Self, String> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(error)?;
+        match Self::try_open(path, pages) {
+            Ok(store) => Ok(store),
+            Err((_, true)) => {
+                for suffix in ["", "-wal", "-shm"] {
+                    let mut name = path.as_os_str().to_owned();
+                    name.push(suffix);
+                    let _ = std::fs::remove_file(name);
+                }
+                Self::try_open(path, pages).map_err(|(failure, _)| failure)
+            }
+            Err((failure, false)) => Err(failure),
         }
-        let db = Connection::open(path).map_err(error)?;
-        db.busy_timeout(std::time::Duration::from_secs(2)).map_err(error)?;
+    }
+
+    /// The error says whether recreating the file could help.
+    fn try_open(path: &Path, pages: u32) -> Result<Self, (String, bool)> {
+        let fatal = |failure: rusqlite::Error| {
+            let recoverable = matches!(
+                failure.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt)
+            );
+            (failure.to_string(), recoverable)
+        };
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| (e.to_string(), false))?;
+        }
+        let db = Connection::open(path).map_err(fatal)?;
+        db.busy_timeout(std::time::Duration::from_secs(2)).map_err(fatal)?;
         db.execute_batch(&format!(
             "PRAGMA page_size=4096; PRAGMA max_page_count={pages}; PRAGMA cache_size=-512;
-            PRAGMA mmap_size=0; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
+            PRAGMA mmap_size=0; PRAGMA journal_mode=WAL; PRAGMA journal_size_limit={JOURNAL_LIMIT}; PRAGMA synchronous=NORMAL;
             PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;
-            CREATE TABLE IF NOT EXISTS copies(id INTEGER PRIMARY KEY, plugin TEXT NOT NULL, route TEXT UNIQUE NOT NULL,
+            CREATE TABLE IF NOT EXISTS copies(id INTEGER PRIMARY KEY AUTOINCREMENT, plugin TEXT NOT NULL, route TEXT UNIQUE NOT NULL,
                 revision TEXT, boot TEXT NOT NULL, generation INTEGER NOT NULL, epoch INTEGER NOT NULL,
                 rows INTEGER NOT NULL DEFAULT 0, complete INTEGER NOT NULL DEFAULT 0, limited INTEGER NOT NULL DEFAULT 0,
                 skipped INTEGER NOT NULL DEFAULT 0, touched INTEGER NOT NULL);
@@ -149,13 +177,19 @@ impl CopyStore {
                 album TEXT NOT NULL, label TEXT NOT NULL, year TEXT NOT NULL, quality TEXT NOT NULL,
                 favorite INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY(copy_id, position));"
         ))
-        .map_err(error)?;
-        let max: i64 = db.query_row("PRAGMA max_page_count", [], |row| row.get(0)).map_err(error)?;
-        let size: i64 = db.query_row("PRAGMA page_size", [], |row| row.get(0)).map_err(error)?;
+        .map_err(fatal)?;
+        let max: i64 = db.query_row("PRAGMA max_page_count", [], |row| row.get(0)).map_err(fatal)?;
+        let size: i64 = db.query_row("PRAGMA page_size", [], |row| row.get(0)).map_err(fatal)?;
         if max > i64::from(MAX_PAGES) || size != 4096 {
-            return Err("The collection copies exceed their storage limit.".into());
+            return Err(("The collection copies exceed their storage limit.".into(), true));
         }
         Ok(Self { db })
+    }
+
+    /// A write transaction that takes the write lock at once, so a second
+    /// thread touching `touched` cannot fail it half way.
+    fn write(&self) -> rusqlite::Result<rusqlite::Transaction<'_>> {
+        rusqlite::Transaction::new_unchecked(&self.db, rusqlite::TransactionBehavior::Immediate)
     }
 
     /// Runs a write; when the file is full, deletes the least recently used
@@ -227,10 +261,11 @@ impl CopyStore {
         })
     }
 
-    /// Stores `items` from position `first`. Returns how many it stored: the
-    /// caller's skipped count is `items.len()` minus this, once the walk is
-    /// under 20,000 rows (an item that is too large, or past the cap, is not stored).
-    pub fn put(&self, copy: i64, first: usize, items: &[Value]) -> Result<usize, String> {
+    /// Stores `items` from position `first`. Returns `(stored, skipped)`: an item
+    /// that is too large is skipped; rows past the 20,000 cap count in neither,
+    /// the caller reports `limited` for them.
+    pub fn put(&self, copy: i64, first: usize, items: &[Value]) -> Result<(usize, usize), String> {
+        // Items too large to keep are counted apart from rows past the cap.
         let wanted = items.len().min(MAX_ROWS.saturating_sub(first));
         let rows: Vec<(usize, Option<(Columns, String)>)> = items[..wanted]
             .iter()
@@ -239,7 +274,7 @@ impl CopyStore {
             .collect();
         let stored = rows.iter().filter(|(_, row)| row.is_some()).count();
         self.room(copy, || {
-            let tx = self.db.unchecked_transaction()?;
+            let tx = self.write()?;
             {
                 let mut write = tx.prepare_cached(
                     "INSERT OR REPLACE INTO copy_rows(copy_id,position,kind,title,artist,album,label,year,quality,favorite,item)
@@ -260,13 +295,13 @@ impl CopyStore {
             }
             tx.commit()
         })?;
-        Ok(stored)
+        Ok((stored, wanted - stored))
     }
 
     /// Ends a walk: the copy is complete with `rows` positions; the old tail goes.
     pub fn finish(&self, copy: i64, rows: usize, limited: bool, skipped: usize) -> Result<(), String> {
         self.room(copy, || {
-            let tx = self.db.unchecked_transaction()?;
+            let tx = self.write()?;
             tx.execute("DELETE FROM copy_rows WHERE copy_id=?1 AND position>=?2", params![copy, rows as i64])?;
             tx.execute(
                 "UPDATE copies SET rows=?2,limited=?3,skipped=?4,complete=1,touched=?5 WHERE id=?1",
@@ -349,6 +384,7 @@ impl CopyStore {
             })
             .map_err(error)?;
         let needle = fold(search);
+        // `favorite` lists "true" and "false"; the caller turns the choice into a JSON boolean.
         let mut keys = Vec::new();
         for group in grouped {
             let (key, count) = group.map_err(error)?;
@@ -373,5 +409,16 @@ impl CopyStore {
     pub fn forget(&self, plugin: &str) -> Result<(), String> {
         self.db.execute("DELETE FROM copies WHERE plugin=?1", [plugin]).map_err(error)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+impl CopyStore {
+    pub fn set_touched(&self, route: &str, touched: i64) {
+        self.db.execute("UPDATE copies SET touched=?2 WHERE route=?1", params![route, touched]).unwrap();
+    }
+
+    pub fn journal_limit(&self) -> i64 {
+        self.db.query_row("PRAGMA journal_size_limit", [], |row| row.get(0)).unwrap()
     }
 }
