@@ -147,21 +147,42 @@ Item {
     // Quality and time where Tracks puts them, from the kit's own cells.
     TrackRowFacts { row: track.facts }
 
-    // The heart and the menu as Tracks draws them: a 24 px button in the middle
-    // of each cell, so neither stands out of a compact row.
-    IconButton {
+    // The heart as Tracks draws it (TrackRowEnd): the whole cell, as tall as
+    // the row, a hover square no taller than a compact row and no square
+    // behind a favorite.
+    Item {
         objectName: "collectionFavorite"
-        x: track.cols.moreX + (track.cols.favorite - width) / 2 // derived: centred in the heart's cell
-        anchors.verticalCenter: parent.verticalCenter
-        visible: track.favorites && track.cols.favorite > 0
-        size: Metrics.button24
-        heart: true
-        checked: track.favorite
-        filled: track.favorite
-        glyph: track.favorite ? Icons.heartFilled : Icons.heart
-        tip: track.favorite ? I18n.tr("Remove from favorites", I18n.rev) : I18n.tr("Add to favorites", I18n.rev)
-        onClicked: track.favoriteRequested(!track.favorite)
+        x: track.cols.moreX
+        width: track.cols.favorite
+        height: parent.height
+        visible: track.favorites && width > 0
+        Rectangle {
+            anchors.centerIn: parent
+            width: Metrics.button24
+            height: Math.min(width, parent.height)
+            radius: Metrics.radiusItem
+            visible: heart.containsMouse
+            color: Theme.color.stateHover
+        }
+        Icon {
+            anchors.centerIn: parent
+            glyph: track.favorite ? Icons.heartFilled : Icons.heart
+            filled: track.favorite
+            size: Metrics.iconSm
+            color: track.favorite ? Theme.color.favorite : heart.containsMouse ? Theme.color.textPrimary : Theme.color.textTertiary
+        }
+        MouseArea {
+            id: heart
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            readonly property string tip: track.favorite ? I18n.tr("Remove from favorites", I18n.rev) : I18n.tr("Add to favorites", I18n.rev)
+            onContainsMouseChanged: containsMouse ? TipState.show(tip, heart) : TipState.hide(heart)
+            onTipChanged: if (containsMouse) TipState.show(tip, heart)
+            onClicked: track.favoriteRequested(!track.favorite)
+        }
     }
+    // The menu as Tracks draws it: a 24 px button in the middle of its cell.
     IconButton {
         objectName: "collectionMore"
         x: track.cols.moreX + track.cols.favorite + track.cols.remove + (Metrics.rowAction - width) / 2 // derived: centred in the menu's cell

@@ -9,8 +9,8 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // A playlist of a collection, laid out as QBZ's playlists list
 // (views/PlaylistListRow.qml): the picture, the name over who made it and how
-// many tracks it holds, the play button and the menu. A click activates the
-// row, a double click or the play button plays it.
+// many tracks it holds, the play button and the menu. A click anywhere on it
+// activates the row; only the play button plays it.
 Item {
     id: row
 
@@ -44,7 +44,8 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: (mouse) => mouse.button === Qt.RightButton ? row.menuRequested(mouse.x, mouse.y) : row.activated()
-        onDoubleClicked: (mouse) => { if (mouse.button === Qt.LeftButton) row.played() }
+        // Opened once, as QBZ opens it: the second click of a double click is not another.
+        onDoubleClicked: {}
     }
 
     Row {
