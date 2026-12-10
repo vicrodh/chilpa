@@ -2,7 +2,7 @@
 //! play, read from the copy. Every read looks the route's copy up again, so a
 //! copy evicted or forgotten meanwhile reads as empty, never as another copy.
 use super::super::projection;
-use super::broker::{GONE, OPEN, READ, Read, Shared, report, stable};
+use super::broker::{FAILED, GONE, OPEN, READ, REPLACED, Read, Shared, report, stable};
 use super::store::{CopyMeta, CopyStore, Filters, MAX_ROWS};
 use crate::source_catalog::{Catalog, collection_list::CHUNK, collection_window::Lease};
 use serde_json::{Value, json};
@@ -12,8 +12,28 @@ use std::{path::PathBuf, sync::Arc};
 const ROWS: usize = 100;
 const STALE: &str = "stale";
 
+/// Clears the reader's flags however its thread ends, so the next request
+/// starts a new one; a panic answers the request it was handling.
+struct Watch<'a> {
+    shared: &'a Shared,
+    job: (u64, u64),
+}
+
+impl Drop for Watch<'_> {
+    fn drop(&mut self) {
+        let mut state = self.shared.lock();
+        state.reader = false;
+        state.reading = false;
+        if std::thread::panicking() {
+            let (session, request) = self.job;
+            state.answer(session, json!({"request":request,"kind":"error","message":FAILED}));
+        }
+    }
+}
+
 pub(super) fn run(shared: Arc<Shared>, catalog: Arc<Catalog>, path: PathBuf) {
     let mut store: Option<CopyStore> = None;
+    let mut watch = Watch { shared: &shared, job: (0, 0) };
     loop {
         let read = {
             let mut state = shared.lock();
@@ -28,6 +48,11 @@ pub(super) fn run(shared: Arc<Shared>, catalog: Arc<Catalog>, path: PathBuf) {
                 state = shared.wait(&shared.read, state);
             }
         };
+        watch.job = (read.session(), read.request());
+        #[cfg(test)]
+        if shared.panic_read.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            panic!("a read panicked on purpose");
+        }
         if matches!(read, Read::Reap) {
             catalog.reap_collection_actions();
         } else {
@@ -106,10 +131,20 @@ impl Reader<'_> {
         let meta = self.copy(&route)?;
         let count = self.count(meta.as_ref(), &filters)?;
         let progress = report(self.store, &route, false, "");
+        #[cfg(test)]
+        if let Some(hook) = self.shared.hook.lock().unwrap_or_else(|error| error.into_inner()).clone() {
+            hook(self.shared);
+        }
         let mut state = self.shared.lock();
         if let Some(open) = state.sessions.get_mut(&session) {
-            open.recount(request, count);
-            open.reply(progress);
+            // A page that moved to another route or filters meanwhile has a
+            // newer count coming; this one would be wrong for it.
+            if open.route == route && open.filters == filters {
+                open.recount(request, count);
+                open.reply(progress);
+            } else {
+                open.reply(json!({"request":request,"kind":"error","message":REPLACED}));
+            }
         }
         Ok(())
     }

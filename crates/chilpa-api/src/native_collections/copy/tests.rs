@@ -379,3 +379,15 @@ fn two_threads_open_a_new_file_at_once() {
         });
     }
 }
+
+#[test]
+fn a_read_never_waits_for_a_write_to_touch() {
+    let (dir, writer) = store();
+    writer.begin(&meta("fixture", "fixture native:a")).unwrap();
+    let reader = CopyStore::open(&dir.path().join("copies.sqlite")).unwrap();
+    writer.hold_write();
+    let started = std::time::Instant::now();
+    assert!(reader.meta("fixture native:a").unwrap().is_some());
+    assert!(started.elapsed() < std::time::Duration::from_millis(500), "the read waited {:?}", started.elapsed());
+    writer.release_write();
+}

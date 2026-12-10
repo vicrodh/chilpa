@@ -27,6 +27,10 @@ pub(super) const FAILED: &str = "The collection could not be read.";
 pub(super) const ADDRESS: &str = "The collection address is invalid.";
 pub(super) const GONE: &str = "The selected item is no longer available.";
 const LOADING: &str = "The source library is still loading. Please try again.";
+/// A code, not a message: a newer request took this one's place.
+pub(super) const REPLACED: &str = "replaced";
+/// `rows` windows a page may have waiting; past it the oldest is replaced.
+const WINDOWS: usize = 4;
 
 /// A message the window may show: one of a fixed set of sentences, so each
 /// can be translated. Anything else (a plugin's own text, a database error)
@@ -75,15 +79,16 @@ impl Read {
             Read::Recount(_) | Read::Forget(_) | Read::Reap => 0,
         }
     }
-    /// A newer request of the same class replaces one still waiting, so each
-    /// page has at most four reads queued.
-    fn class(&self) -> u8 {
+    /// A newer request of the same class replaces one still waiting; `rows`
+    /// requests are told apart by their window.
+    fn class(&self) -> (u8, usize) {
         match self {
-            Read::Select { .. } => 0,
-            Read::Rows { .. } => 1,
-            Read::Column { .. } => 2,
-            Read::Action { .. } | Read::Play { .. } => 3,
-            Read::Recount(_) | Read::Forget(_) | Read::Reap => 4,
+            Read::Select { .. } => (0, 0),
+            Read::Rows { first, .. } => (1, *first),
+            Read::Column { .. } => (2, 0),
+            Read::Action { .. } => (3, 0),
+            Read::Play { .. } => (4, 0),
+            Read::Recount(_) | Read::Forget(_) | Read::Reap => (5, 0),
         }
     }
     fn same(&self, other: &Read) -> bool {
@@ -180,6 +185,14 @@ pub(super) struct Shared {
     pub read: Condvar,
     /// Threads alive, for the tests that see them end.
     pub live: Arc<AtomicUsize>,
+    /// Runs inside a `select`, between its count and its reply.
+    #[cfg(test)]
+    pub hook: Mutex<Option<Arc<dyn Fn(&Shared) + Send + Sync>>>,
+    /// The next read, or the next walk, panics.
+    #[cfg(test)]
+    pub panic_read: std::sync::atomic::AtomicBool,
+    #[cfg(test)]
+    pub panic_walk: std::sync::atomic::AtomicBool,
 }
 
 impl Shared {
@@ -239,8 +252,31 @@ impl CopyBroker {
                 return;
             }
         }
-        state.reads.retain(|old| !old.same(&read));
+        // Every request is answered: one that loses its place says so.
+        let session = read.session();
+        let mut replaced = Vec::new();
+        state.reads.retain(|old| {
+            let same = old.same(&read);
+            if same {
+                replaced.push(old.request());
+            }
+            !same
+        });
+        let window = matches!(read, Read::Rows { .. });
         state.reads.push_back(read);
+        if window {
+            let waiting = |read: &Read| read.session() == session && matches!(read, Read::Rows { .. });
+            if state.reads.iter().filter(|read| waiting(read)).count() > WINDOWS {
+                if let Some(at) = state.reads.iter().position(waiting) {
+                    replaced.extend(state.reads.remove(at).map(|old| old.request()));
+                }
+            }
+        }
+        if session != 0 {
+            for request in replaced {
+                state.answer(session, json!({"request":request,"kind":"error","message":REPLACED}));
+            }
+        }
         self.shared.read.notify_all();
     }
 

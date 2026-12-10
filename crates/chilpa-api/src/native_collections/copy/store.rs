@@ -11,6 +11,8 @@ const MAX_PAGES: u32 = 16384;
 /// The write-ahead log lives outside `max_page_count`; once checkpointed it
 /// is truncated to this size, so the file plus its log stays near 68 MiB.
 const JOURNAL_LIMIT: u64 = 4 * 1024 * 1024;
+/// How long a write waits for the other thread's.
+const BUSY: std::time::Duration = std::time::Duration::from_secs(2);
 /// Rows kept per copy.
 pub(super) const MAX_ROWS: usize = 20_000;
 /// Largest stored item, in bytes of JSON.
@@ -169,7 +171,7 @@ impl CopyStore {
             std::fs::create_dir_all(parent).map_err(|e| (e.to_string(), false))?;
         }
         let db = Connection::open(path).map_err(fatal)?;
-        db.busy_timeout(std::time::Duration::from_secs(2)).map_err(fatal)?;
+        db.busy_timeout(BUSY).map_err(fatal)?;
         db.execute_batch(&format!(
             "PRAGMA page_size=4096; PRAGMA max_page_count={pages}; PRAGMA cache_size=-512;
             PRAGMA mmap_size=0; PRAGMA journal_mode=WAL; PRAGMA journal_size_limit={JOURNAL_LIMIT}; PRAGMA synchronous=NORMAL;
@@ -249,9 +251,11 @@ impl CopyStore {
             .optional()
             .map_err(error)?;
         if let Some(meta) = &found {
-            // Touching is only the eviction order: a write that waits out the
-            // busy timeout behind the other thread's write is skipped, not an error.
+            // Touching is only the eviction order, so it never waits: with no
+            // busy timeout a write held by the other thread skips it at once.
+            let _ = self.db.busy_timeout(std::time::Duration::ZERO);
             let _ = self.db.execute("UPDATE copies SET touched=?2 WHERE id=?1", params![meta.id, crate::now_unix()]);
+            let _ = self.db.busy_timeout(BUSY);
         }
         Ok(found)
     }
@@ -441,6 +445,15 @@ impl CopyStore {
 impl CopyStore {
     pub fn set_touched(&self, route: &str, touched: i64) {
         self.db.execute("UPDATE copies SET touched=?2 WHERE route=?1", params![route, touched]).unwrap();
+    }
+
+    /// Takes the write lock and keeps it until `release_write`.
+    pub fn hold_write(&self) {
+        self.db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    }
+
+    pub fn release_write(&self) {
+        self.db.execute_batch("ROLLBACK").unwrap();
     }
 
     pub fn journal_limit(&self) -> i64 {

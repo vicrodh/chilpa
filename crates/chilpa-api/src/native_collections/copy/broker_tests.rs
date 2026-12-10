@@ -1,6 +1,7 @@
 //! The broker and its facade against a fake source: filters, rows, actions,
 //! whole-list play, leaving a page, and the life of its two threads.
 use super::super::worker::{Failure, PageSource};
+use super::broker::{FAILED, Shared};
 use super::{CopyBroker, NativeCollectionCopy, normalize};
 use crate::source_catalog::{Catalog, collection_window::ready_test_catalog};
 use serde_json::{Value, json};
@@ -172,6 +173,34 @@ impl Setup {
     }
 }
 
+/// Holds the reader inside a `select`, between its count and its reply,
+/// until opened.
+#[derive(Default)]
+struct Gate {
+    open: Mutex<bool>,
+    wake: Condvar,
+    entered: AtomicBool,
+}
+
+impl Gate {
+    fn shut(broker: &CopyBroker) -> Arc<Self> {
+        let gate = Arc::new(Self::default());
+        let held = gate.clone();
+        *broker.shared.hook.lock().unwrap() = Some(Arc::new(move |_: &Shared| {
+            held.entered.store(true, Ordering::SeqCst);
+            let mut open = held.open.lock().unwrap();
+            while !*open {
+                open = held.wake.wait(open).unwrap();
+            }
+        }));
+        gate
+    }
+    fn open(&self) {
+        *self.open.lock().unwrap() = true;
+        self.wake.notify_all();
+    }
+}
+
 fn paths(catalog: &Catalog, key: &str) -> Vec<String> {
     catalog.shelf_tracks(key).into_iter().map(|(track, _)| track.path).collect()
 }
@@ -192,7 +221,7 @@ fn select_counts_the_filtered_rows_and_recounts_as_the_walk_adds() {
     let partial = view.wait(|reply| reply["kind"] == "select" && reply["request"] == 0);
     assert_eq!(partial["count"], 50);
     setup.source.release();
-    view.complete();
+    // The last count may come before or after the last progress.
     let full = view.wait(|reply| reply["kind"] == "select" && reply["count"] == 125);
     assert!(full["revision"].as_u64() > partial["revision"].as_u64());
 }
@@ -440,4 +469,83 @@ fn dropping_the_broker_ends_both_threads() {
     source.release();
     until(|| live.load(Ordering::SeqCst) == 0);
     assert_eq!(source.calls(), 2);
+}
+
+#[test]
+fn a_replaced_request_is_answered_replaced() {
+    let setup = setup(tracks(&["A", "B", "A", "B", "B", "B"]), 100);
+    let mut view = setup.walked();
+    let gate = Gate::shut(&setup.broker);
+    view.copy.select(ROUTE, &json!({}), 1);
+    until(|| gate.entered.load(Ordering::SeqCst));
+    view.copy.action(1, 21, 2);
+    view.copy.list_play(3, "track:3", 22, 3);
+    view.copy.action(4, 23, 4);
+    view.copy.rows(0, 1, 5);
+    view.copy.rows(10, 1, 6);
+    view.copy.rows(0, 1, 7);
+    for (request, first) in [(8, 20), (9, 30), (10, 40)] {
+        view.copy.rows(first, 1, request);
+    }
+    for request in [2, 5, 6] {
+        let reply = view.answer(request);
+        assert_eq!((reply["kind"].as_str(), reply["message"].as_str()), (Some("error"), Some("replaced")), "{reply}");
+    }
+    gate.open();
+    assert_eq!(view.answer(1)["kind"], "select");
+    assert_eq!(view.answer(3)["kind"], "play", "a play does not replace an action");
+    assert_eq!(view.answer(4)["kind"], "action");
+    for (request, first) in [(7, 0), (8, 20), (9, 30), (10, 40)] {
+        let reply = view.answer(request);
+        assert_eq!((reply["kind"].as_str(), reply["first"].as_u64()), (Some("rows"), Some(first)), "{reply}");
+    }
+}
+
+#[test]
+fn a_count_for_a_route_left_meanwhile_is_not_sent() {
+    let setup = setup(tracks(&["A", "B"]), 100);
+    let mut view = setup.walked();
+    *setup.broker.shared.hook.lock().unwrap() = Some(Arc::new(|shared: &Shared| {
+        for open in shared.lock().sessions.values_mut() {
+            open.route = "fixture native:other".into();
+        }
+    }));
+    view.copy.select(ROUTE, &json!({}), 1);
+    let reply = view.answer(1);
+    assert_eq!((reply["kind"].as_str(), reply["message"].as_str()), (Some("error"), Some("replaced")), "{reply}");
+    assert!(setup.broker.shared.lock().sessions.values().all(|open| open.count.is_none()));
+}
+
+#[test]
+fn a_list_play_stopped_half_way_leaves_no_tracks() {
+    let setup = setup(tracks(&["A", "B", "A", "B", "B", "B"]), 100);
+    let mut view = setup.walked();
+    assert_eq!(view.count(json!({"artist":["B"]}), 1), 4);
+    // Position 0 is a track but not in the filtered list: the play adopts
+    // the list, then answers stale.
+    view.copy.list_play(0, "track:0", 5, 2);
+    assert_eq!(view.answer(2)["message"], "stale");
+    assert!(setup.catalog.stored_shelf("fixture _collection-action:5").is_none());
+    for path in entries(&[1, 3, 4, 5]) {
+        assert!(setup.catalog.track_by_path(&path).is_none(), "{path} was reclaimed");
+    }
+}
+
+#[test]
+fn a_panicked_thread_is_started_again() {
+    let setup = setup(tracks(&["A", "B"]), 100);
+    let mut view = setup.view();
+    setup.broker.shared.panic_read.store(true, Ordering::SeqCst);
+    view.copy.select(ROUTE, &json!({}), 1);
+    let reply = view.answer(1);
+    assert_eq!((reply["kind"].as_str(), reply["message"].as_str()), (Some("error"), Some(FAILED)), "{reply}");
+    until(|| setup.broker.threads() == 0);
+    assert_eq!(view.count(json!({}), 2), 0, "the next request starts a new reader");
+    setup.broker.shared.panic_walk.store(true, Ordering::SeqCst);
+    view.copy.fill(ROUTE, true);
+    let failed = view.wait(|reply| reply["kind"] == "progress" && reply["error"] != "");
+    assert_eq!(failed["error"], FAILED);
+    until(|| setup.broker.threads() == 1);
+    view.copy.fill(ROUTE, true);
+    assert_eq!(view.complete()["loaded"], 2, "the next fill starts a new walker");
 }

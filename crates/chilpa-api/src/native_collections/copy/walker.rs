@@ -1,15 +1,38 @@
 //! The walker thread: runs the walks the pages asked for, one at a time, so
 //! one plugin never has two walks sharing its `walk` permit.
 use super::super::worker::{self, PageSource};
-use super::broker::{ADDRESS, OPEN, Read, Shared, report, stable};
+use super::broker::{ADDRESS, FAILED, OPEN, Read, Shared, report, stable};
 use super::store::CopyStore;
 use super::walk::{self, Ended, Walk};
 use crate::source_catalog::Catalog;
 use serde_json::Value;
 use std::{path::PathBuf, sync::Arc};
 
+/// Clears the walker's flags however its thread ends, so the next `fill`
+/// starts a new one. A panic drops the walk it was running and says so.
+struct Watch<'a> {
+    shared: &'a Shared,
+    job: Option<(String, u64)>,
+}
+
+impl Drop for Watch<'_> {
+    fn drop(&mut self) {
+        let mut state = self.shared.lock();
+        state.walker = false;
+        state.running = None;
+        if let Some((route, ticket)) = self.job.take().filter(|_| std::thread::panicking()) {
+            state.walks.retain(|task| task.ticket != ticket);
+            let failed = super::broker::progress(&route, None, 0, false, FAILED);
+            for open in state.sessions.values_mut().filter(|open| open.route == route) {
+                open.reply(failed.clone());
+            }
+        }
+    }
+}
+
 pub(super) fn run(shared: Arc<Shared>, source: Arc<dyn PageSource>, catalog: Arc<Catalog>, path: PathBuf, boot: String) {
     let mut store: Option<CopyStore> = None;
+    let mut watch = Watch { shared: &shared, job: None };
     loop {
         let (route, ticket) = {
             let mut state = shared.lock();
@@ -25,6 +48,11 @@ pub(super) fn run(shared: Arc<Shared>, source: Arc<dyn PageSource>, catalog: Arc
                 state = shared.wait(&shared.walk, state);
             }
         };
+        watch.job = Some((route.clone(), ticket));
+        #[cfg(test)]
+        if shared.panic_walk.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            panic!("a walk panicked on purpose");
+        }
         if store.is_none() {
             match CopyStore::open(&path) {
                 Ok(opened) => store = Some(opened),
