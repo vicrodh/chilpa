@@ -47,6 +47,15 @@ TitledFlow {
         }
     }
     Column {
+        width: Metrics.settingsMaxWidth
+        CollectionFeedRow { width: parent.width; rowIndex: 0; plugin: "fixture"; entry: ({kind:"album",title:"Record",artist:"Artist",ref:"album:1",quality_tier:3,favorite:true}) }
+        CollectionFeedRow { width: parent.width; rowIndex: 1; plugin: "fixture"; entry: ({kind:"artist",title:"Artist",ref:"artist:1",image_fallback:"user-star"}) }
+        CollectionReleaseRow { width: parent.width; rowIndex: 0; plugin: "fixture"; entry: ({kind:"album",title:"Record",artist:"Artist",label:"Label",year:1999,ref:"album:1",quality_tier:2,quality_label:"FLAC 16/44.1"}) }
+        CollectionPlaylistRow { width: parent.width; rowIndex: 1; plugin: "fixture"; entry: ({kind:"playlist",title:"Playlist",artist:"Curator",tracks:12,ref:"playlist:1"}) }
+        TrackColumns { id: collectionColumns; width: parent.width; showPlays: false; showRating: false; showSource: false }
+        CollectionTrackRow { rowIndex: 0; plugin: "fixture"; cols: collectionColumns; entry: ({kind:"track",title:"Track",artist:"Artist",album:"Record",ref:"track:1",duration_ms:225000,quality_tier:3,quality_label:"FLAC 24/96",explicit:true}) }
+    }
+    Column {
         width: Metrics.confirmWidth
         PillButton { text: "Resize preceding section"; onClicked: sectionPreview.expanded = !sectionPreview.expanded }
         Flickable {
