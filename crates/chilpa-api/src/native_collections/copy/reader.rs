@@ -92,6 +92,12 @@ impl Reader<'_> {
             Read::Play { session, request, position, reference, lease } => self.play(session, request, position, &reference, lease),
             Read::Recount(route) => self.recount(&route),
             Read::Forget(plugin) => self.forget(&plugin),
+            Read::Stale(plugin) => {
+                if let Err(failure) = self.store.mark_stale(&plugin) {
+                    eprintln!("collection copy: {failure}");
+                }
+                Ok(())
+            }
             Read::Reap => Ok(()),
         };
         if let Err(failure) = result {

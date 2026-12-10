@@ -1175,6 +1175,7 @@ impl Chilpa {
                                     if let Some(refs) = value["changed_refs"].as_array() { self.catalog.invalidate_native_cards(&source, refs); }
                                     self.catalog.expire_native_pages(&source);
                                 }
+                                self.stale_collection_copies(&source);
                                 for kind in self.natives.library_kinds(&source) { self.catalog.retry(&format!("{source} section:{kind}")); }
                                 self.mark_library_changed();
                             }

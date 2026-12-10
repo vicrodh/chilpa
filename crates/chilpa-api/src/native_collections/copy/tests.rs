@@ -16,6 +16,7 @@ fn meta(plugin: &str, route: &str) -> CopyMeta {
         boot: "boot".into(),
         generation: 1,
         epoch: 1,
+        stale: 0,
         complete: false,
         limited: false,
         skipped: 0,
@@ -389,4 +390,24 @@ fn a_read_never_waits_for_a_write_to_touch() {
     assert!(reader.meta("fixture native:a").unwrap().is_some());
     assert!(started.elapsed() < std::time::Duration::from_millis(500), "the read waited {:?}", started.elapsed());
     writer.release_write();
+}
+
+#[test]
+fn a_file_from_before_the_stale_mark_keeps_its_copies() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("copies.sqlite");
+    {
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch(
+            "PRAGMA page_size=4096; CREATE TABLE copies(id INTEGER PRIMARY KEY AUTOINCREMENT, plugin TEXT NOT NULL, route TEXT UNIQUE NOT NULL,
+             revision TEXT, boot TEXT NOT NULL, generation INTEGER NOT NULL, epoch INTEGER NOT NULL, rows INTEGER NOT NULL DEFAULT 0,
+             complete INTEGER NOT NULL DEFAULT 0, limited INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0, touched INTEGER NOT NULL);
+             INSERT INTO copies(plugin,route,revision,boot,generation,epoch,complete,touched) VALUES('p','route','r1','boot',1,1,1,0);",
+        )
+        .unwrap();
+    }
+    let store = CopyStore::open(&path).unwrap();
+    assert_eq!(store.meta("route").unwrap().unwrap().stale, 0);
+    store.mark_stale("p").unwrap();
+    assert_eq!(store.meta("route").unwrap().unwrap().stale, 1);
 }

@@ -102,6 +102,20 @@ impl crate::Chilpa {
         self.forget_collection_copies_at(plugin, &copies_path());
     }
 
+    /// A plugin's collection changed here (a heart, expired pages): its
+    /// copies on disk are walked again on their next visit, in any process.
+    pub(crate) fn stale_collection_copies(&mut self, plugin: &str) {
+        self.stale_collection_copies_at(plugin, &copies_path());
+    }
+
+    /// `stale_collection_copies` with the copy file at `path`.
+    fn stale_collection_copies_at(&mut self, plugin: &str, path: &std::path::Path) {
+        if self.native_copies.is_none() && !path.exists() {
+            return;
+        }
+        self.copy_broker().stale(plugin);
+    }
+
     /// `forget_collection_copies` with the copy file at `path`.
     fn forget_collection_copies_at(&mut self, plugin: &str, path: &std::path::Path) {
         if self.native_copies.is_none() && !path.exists() {
