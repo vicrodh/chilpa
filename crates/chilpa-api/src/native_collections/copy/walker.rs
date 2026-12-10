@@ -77,14 +77,15 @@ pub(super) fn run(shared: Arc<Shared>, source: Arc<dyn PageSource>, catalog: Arc
                 }
             }
         };
+        // The last progress is queued under the lock that ends the walk, so a
+        // page that sees it no longer walking already holds that progress.
         let mut state = shared.lock();
         state.running = None;
         state.walks.retain(|task| task.ticket != ticket);
         if state.shutdown {
             return;
         }
-        drop(state);
-        deliver(&shared, &route, last);
+        deliver_locked(&shared, &mut state, &route, last);
     }
 }
 
@@ -94,6 +95,10 @@ fn deliver(shared: &Shared, route: &str, progress: Value) {
     if state.shutdown {
         return;
     }
+    deliver_locked(shared, &mut state, route, progress);
+}
+
+fn deliver_locked(shared: &Shared, state: &mut super::broker::State, route: &str, progress: Value) {
     for open in state.sessions.values_mut().filter(|open| open.route == route) {
         open.reply(progress.clone());
     }

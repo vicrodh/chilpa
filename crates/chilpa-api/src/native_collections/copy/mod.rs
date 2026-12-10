@@ -15,12 +15,22 @@ mod walker;
 use broker::{ADDRESS, Read, Session};
 pub(crate) use broker::CopyBroker;
 use serde_json::{Value, json};
-use std::{path::PathBuf, sync::Arc, time::SystemTime};
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::SystemTime,
+};
 
 /// Keys accepted per filtered column.
 const KEYS: usize = 500;
 /// Longest route, as the collection window allows.
 const ROUTE: usize = 32768;
+/// Lease ids name catalog shelves (`<plugin> _collection-action:<id>`), and
+/// the collection window numbers its own from 1; copy leases start far above.
+static LEASES: AtomicU64 = AtomicU64::new(1 << 62);
 
 fn copies_path() -> PathBuf {
     chilpa_dirs::cache().join("collection-copies.sqlite")
@@ -163,17 +173,51 @@ impl NativeCollectionCopy {
         self.ask(|session| Read::Play { session, request, position, reference, lease });
     }
 
-    pub fn release_action(&mut self) {
+    /// A lease id no other page or window uses, for `action` and `list_play`.
+    pub fn lease_id() -> u64 {
+        LEASES.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// Whether a walk this page asked for is waiting or running. Once it is
+    /// false, the walk's last progress is already waiting in `poll`.
+    pub fn walking(&self) -> bool {
+        self.session != 0 && self.broker.shared.lock().walks.iter().any(|task| task.owners.contains(&self.session))
+    }
+
+    /// Ends the lease taken from the page's state by `take`, outside the lock.
+    fn end(&mut self, take: impl FnOnce(&mut Session) -> Option<crate::source_catalog::collection_window::Lease>) {
         if self.session == 0 {
             return;
         }
         let session = self.session;
         let broker = self.broker.clone();
-        let lease = broker.shared.lock().sessions.get_mut(&session).and_then(|open| open.action.take());
+        let lease = broker.shared.lock().sessions.get_mut(&session).and_then(take);
         if lease.is_some() {
             drop(lease);
             broker.queue(&mut broker.shared.lock(), Read::Reap);
         }
+    }
+
+    pub fn release_action(&mut self) {
+        self.end(|open| open.action.take());
+    }
+
+    /// Keeps the action's lease `lease` for an open preview: the next action
+    /// leaves it, and the preview it replaces ends.
+    pub fn pin_action(&mut self, lease: u64) -> bool {
+        let mut pinned = false;
+        self.end(|open| {
+            if !open.action.as_ref().is_some_and(|action| action.id == lease) {
+                return None;
+            }
+            pinned = true;
+            std::mem::replace(&mut open.preview, open.action.take())
+        });
+        pinned
+    }
+
+    pub fn release_preview(&mut self) {
+        self.end(|open| open.preview.take());
     }
 
     pub fn poll(&mut self) -> Vec<Value> {
@@ -192,9 +236,9 @@ impl NativeCollectionCopy {
         }
         let session = std::mem::take(&mut self.session);
         let broker = self.broker.clone();
-        let lease = broker.shared.lock().remove(session);
-        if lease.is_some() {
-            drop(lease);
+        let leases = broker.shared.lock().remove(session);
+        if !leases.is_empty() {
+            drop(leases);
             broker.queue(&mut broker.shared.lock(), Read::Reap);
         }
     }

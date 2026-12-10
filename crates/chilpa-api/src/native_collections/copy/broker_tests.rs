@@ -549,3 +549,58 @@ fn a_panicked_thread_is_started_again() {
     view.copy.fill(ROUTE, true);
     assert_eq!(view.complete()["loaded"], 2, "the next fill starts a new walker");
 }
+
+#[test]
+fn a_pinned_action_survives_the_next_action_until_its_preview_is_released() {
+    let mut items = tracks(&["A", "B", "A", "B"]);
+    items[2] = json!({"kind":"album","ref":"album:2","title":"Album 2","artist":"A"});
+    let setup = setup(items, 100);
+    let mut view = setup.walked();
+    view.copy.action(2, 7, 1);
+    view.answer(1);
+    assert!(!view.copy.pin_action(8), "only the lease the page holds is pinned");
+    assert!(view.copy.pin_action(7));
+    view.copy.action(1, 8, 2);
+    view.answer(2);
+    let pinned = "fixture _collection-action:7";
+    assert!(setup.catalog.stored_shelf(pinned).is_some(), "the next action leaves the pinned lease alone");
+    view.copy.release_action();
+    assert!(setup.catalog.stored_shelf(pinned).is_some(), "releasing the action leaves the preview");
+    view.copy.release_preview();
+    setup.idle();
+    assert!(setup.catalog.stored_shelf(pinned).is_none(), "releasing the preview ends it");
+    view.copy.action(1, 9, 3);
+    view.answer(3);
+    assert!(view.copy.pin_action(9));
+    view.copy.close();
+    assert!(setup.catalog.stored_shelf("fixture _collection-action:9").is_none(), "closing the page ends its preview");
+}
+
+#[test]
+fn a_page_that_stops_walking_already_holds_the_last_progress() {
+    let setup = setup(tracks(&["A"; 250]), 100);
+    let mut view = setup.view();
+    assert!(!view.copy.walking());
+    setup.source.hold(1);
+    view.copy.fill(ROUTE, true);
+    until(|| setup.source.waiting.load(Ordering::SeqCst));
+    assert!(view.copy.walking());
+    setup.source.release();
+    until(|| !view.copy.walking());
+    let replies = view.copy.poll();
+    assert!(
+        replies.iter().any(|reply| reply["kind"] == "progress" && reply["complete"] == true),
+        "the last progress is queued before the walk stops counting as running: {replies:?}"
+    );
+    view.copy.fill(ROUTE, true);
+    view.copy.fill(ROUTE, false);
+    assert!(!view.copy.walking(), "leaving the walk stops it for this page at once");
+}
+
+#[test]
+fn copy_leases_never_meet_the_window_leases() {
+    let first = NativeCollectionCopy::lease_id();
+    let second = NativeCollectionCopy::lease_id();
+    assert!(first >= 1 << 62, "window leases count up from 1 in their own broker");
+    assert!(second > first);
+}

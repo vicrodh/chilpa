@@ -111,6 +111,8 @@ pub(super) struct Session {
     pub revision: u64,
     pub replies: VecDeque<Value>,
     pub action: Option<Lease>,
+    /// A lease the page pinned for an open preview; the next action leaves it.
+    pub preview: Option<Lease>,
 }
 
 impl Session {
@@ -155,13 +157,12 @@ pub(super) struct State {
 }
 
 impl State {
-    /// Takes a page out; its lease is returned to be dropped outside the lock.
-    pub(super) fn remove(&mut self, session: u64) -> Option<Lease> {
-        let lease = self.sessions.get_mut(&session).and_then(|open| open.action.take());
-        self.sessions.remove(&session);
+    /// Takes a page out; its leases are returned to be dropped outside the lock.
+    pub(super) fn remove(&mut self, session: u64) -> Vec<Lease> {
+        let leases = self.sessions.remove(&session).map(|open| open.action.into_iter().chain(open.preview).collect()).unwrap_or_default();
         self.reads.retain(|read| read.session() != session);
         self.leave(session, |_| true);
-        lease
+        leases
     }
     /// Takes `session` off the walks whose route passes `which`; a walk left
     /// without owners is dropped, which cancels it if it runs.
@@ -331,7 +332,7 @@ impl Drop for CopyBroker {
             state.shutdown = true;
             state.walks.clear();
             state.reads.clear();
-            let leases = state.sessions.values_mut().filter_map(|open| open.action.take()).collect();
+            let leases = state.sessions.values_mut().flat_map(|open| open.action.take().into_iter().chain(open.preview.take())).collect();
             state.sessions.clear();
             leases
         };
