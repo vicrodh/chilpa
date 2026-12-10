@@ -59,7 +59,7 @@ Column {
     Row {
         spacing: Metrics.gap8
         CompactButton { text: "Apply"; primary: true }
-        TrackFilterTag { label: filterNames.fields.artist; value: "The Quartet" }
+        TrackFilterTag { label: filterNames.label("artist"); value: "The Quartet" }
     }
     TrackFilterTrail {
         width: section.width
