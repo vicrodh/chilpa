@@ -13,6 +13,9 @@ impl CollectionCache {
     pub fn get(&self, index: usize) -> Option<&str> {
         self.chunks.iter().rev().find_map(|chunk| index.checked_sub(chunk.first).and_then(|local| chunk.rows.get(local)).map(String::as_str))
     }
+    pub fn rows(&self) -> impl Iterator<Item = &str> {
+        self.chunks.iter().flat_map(|chunk| chunk.rows.iter().map(String::as_str))
+    }
     pub fn first_missing(&self, first: usize, last: usize) -> Option<usize> {
         (first..=last).find(|index| self.get(*index).is_none())
     }

@@ -14,6 +14,8 @@ mod walker;
 
 use broker::{ADDRESS, Read, Session};
 pub(crate) use broker::CopyBroker;
+/// The sentence shown when the copy cannot be read.
+pub use broker::READ as COPY_UNREAD;
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -164,8 +166,11 @@ impl NativeCollectionCopy {
         self.ask(|session| Read::Column { session, request, field, search, cursor });
     }
 
-    pub fn action(&mut self, position: usize, lease: u64, request: u64) {
-        self.ask(|session| Read::Action { session, request, position, lease });
+    /// Adopts the item at `position`, if it is still `reference`; else
+    /// the answer is the code "stale".
+    pub fn action(&mut self, position: usize, reference: &str, lease: u64, request: u64) {
+        let reference = reference.chars().take(4096).collect();
+        self.ask(|session| Read::Action { session, request, position, reference, lease });
     }
 
     pub fn list_play(&mut self, position: usize, reference: &str, lease: u64, request: u64) {
