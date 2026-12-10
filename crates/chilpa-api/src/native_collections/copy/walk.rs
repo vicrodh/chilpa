@@ -1,7 +1,5 @@
 //! The walk: reads a plugin collection page by page into its copy, holding
 //! one of the plugin's native jobs (slot `walk`) only while a page is asked for.
-// Task 3 runs the walk from the broker; until then only the tests call it.
-#![allow(dead_code)]
 use super::super::{
     projection,
     worker::{Failure, PageSource},
@@ -17,8 +15,8 @@ use std::{
 
 /// Longest walk; what was read by then is kept as a limited copy.
 const TIME_LIMIT: Duration = Duration::from_secs(10 * 60);
-const CHANGED: &str = "The collection changed while it was being read.";
-const STUCK: &str = "The collection keeps returning the same pages.";
+pub(super) const CHANGED: &str = "The collection changed while it was being read.";
+pub(super) const STUCK: &str = "The collection keeps returning the same pages.";
 
 pub(super) struct Walk {
     pub route: String,

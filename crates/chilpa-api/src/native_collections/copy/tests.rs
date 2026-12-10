@@ -357,3 +357,25 @@ fn a_healthy_file_survives_a_reopen() {
     let store = CopyStore::open(&path).unwrap();
     assert_eq!(store.meta("route").unwrap().unwrap().rows, 1);
 }
+
+#[test]
+fn two_threads_open_a_new_file_at_once() {
+    for _ in 0..40 {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("copies.sqlite");
+        let barrier = std::sync::Barrier::new(2);
+        std::thread::scope(|scope| {
+            let opens: Vec<_> = (0..2)
+                .map(|_| {
+                    scope.spawn(|| {
+                        barrier.wait();
+                        CopyStore::open(&path).map(|_| ())
+                    })
+                })
+                .collect();
+            for open in opens {
+                assert_eq!(open.join().unwrap(), Ok(()), "the walker and the reader both open the file");
+            }
+        });
+    }
+}

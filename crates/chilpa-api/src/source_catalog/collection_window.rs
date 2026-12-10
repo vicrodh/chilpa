@@ -14,9 +14,9 @@ pub(crate) fn validate(value: &Value) -> Result<(), String> {
 
 pub(crate) struct Lease {
     pub id: u64,
-    catalog: Arc<Catalog>,
-    key: String,
-    hold: Option<SelectionHold>,
+    pub(super) catalog: Arc<Catalog>,
+    pub(super) key: String,
+    pub(super) hold: Option<SelectionHold>,
 }
 
 impl Drop for Lease {
