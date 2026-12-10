@@ -684,4 +684,18 @@ TestCase {
             "last row bottom " + last.mapToItem(page, 0, last.height).y + " exceeds player top " + cover.y + "; bottomMargin=" + rows.bottomMargin + ", contentY=" + rows.contentY)
         verify(last.mapToItem(page, 0, 0).y >= sheet.y)
     }
+
+    // Text widths are fractional; the tags and the clear button still land on whole pixels.
+    function test_the_trail_sits_on_whole_pixels() {
+        const trail = createTemporaryObject(trailMaker, test)
+        trail.filters = {artist: ["Band"], album: ["A longer record title"], year: ["1999", "2001"]}
+        tryCompare(trail, "visible", true)
+        wait(20)
+        const parts = ["artist", "album", "year"].map(field => findChild(trail, "tracksActive-" + field)).concat([findChild(trail, "tracksClearFilters")])
+        for (const part of parts) {
+            const at = part.mapToItem(trail, 0, 0)
+            verify(at.x % 1 === 0, part.objectName + " x " + at.x)
+            verify(part.width % 1 === 0, part.objectName + " width " + part.width)
+        }
+    }
 }

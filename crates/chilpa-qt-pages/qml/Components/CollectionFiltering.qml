@@ -11,7 +11,11 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 Item {
     id: filtering
 
-    required property string route
+    // The route shown, and the route whose header is in (`opened`): until they agree no
+    // filters are read and no copy opens, so a reused page never runs one view's filters on
+    // another's route.
+    required property string source
+    property string opened: ""
     required property string plugin
     required property string base
     required property var collection
@@ -19,8 +23,7 @@ Item {
     property bool active: false
     // The collection header says the plugin is refreshing it.
     property bool updating: false
-    // `route` is empty until the header shown belongs to it. Until then no filters are
-    // read and no copy opens, so a reused page never runs one view's filters on another's route.
+    readonly property string route: opened === source && plugin !== "" ? source : ""
     readonly property bool ready: route !== ""
 
     readonly property alias columns: columnState

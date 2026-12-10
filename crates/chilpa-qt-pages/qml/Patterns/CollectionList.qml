@@ -169,7 +169,12 @@ Item {
         // The wheel still scrolls the list, and the filter cells over it take their taps.
         // The arrow, not the hand of the row beneath: a click here does nothing.
         MouseArea { anchors.fill: parent; enabled: names.rest < 0; acceptedButtons: Qt.AllButtons; cursorShape: Qt.ArrowCursor }
-        CollectionFilterBar { id: filterBar; width: parent.width; filtering: list.filtering; viewport: list.page }
+        CollectionFilterBar {
+            id: filterBar
+            width: parent.width
+            filtering: list.filtering
+            viewport: list.page
+        }
         // An unloaded Loader keeps the size of what it held: the strip reads its item's.
         Loader {
             id: namesLoader

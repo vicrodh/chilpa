@@ -8,7 +8,6 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
-import "qrc:/qt/qml/app/chilpa/sources/qml/Components"
 import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
 import "../Components"
 import "../Patterns"
@@ -114,11 +113,23 @@ Item {
     // Column filters over the collection's copy; the list reads the copy while they narrow it.
     CollectionFiltering {
         id:columnFiltering
-        // No route until the header shown is this route's: one view's filters never run on another's.
-        route:page.openedRoute === page.source && !!page.about.plugin ? page.source : ""; plugin:page.about.plugin || ""; base:page.about.base_key || page.source; collection:collection; viewMode:collectionMode
-        active:page.activePage; updating:page.about.updating === true
+        source:page.source
+        opened:page.openedRoute
+        plugin:page.about.plugin || ""
+        base:page.about.base_key || page.source
+        collection:collection
+        viewMode:collectionMode
+        active:page.activePage
+        updating:page.about.updating === true
     }
-    CollectionActions { id:actions; window:columnFiltering.window; collection:collection; copy:columnFiltering.copy; about:page.about; activePage:page.activePage }
+    CollectionActions {
+        id:actions
+        window:columnFiltering.window
+        collection:collection
+        copy:columnFiltering.copy
+        about:page.about
+        activePage:page.activePage
+    }
     PulseClock { slow:true; minimumInterval:100; running:page.activePage && collection.busy; onTriggered:collection.poll() }
     Timer {
         interval:Math.max(250,Math.min(60000,page.about.refresh_after_ms || page.about.retry_after_ms || 1000))
@@ -135,16 +146,10 @@ Item {
         property alias expanded: actions.quickIndex
         function albumId(at,rev) { return at === actions.quickIndex ? actions.quickAction.cardId || 0 : 0 }
     }
-    // Shared by every view of a collection; `below` is the space left under its last visible child.
+    // Shared by every view of a collection: the entity it shows, then the collection's heading.
     Component {
         id:collectionHeader
         Column {
-            // A grid's first card starts one selection ring lower, as in the albums grid. Known
-            // from the start: a header that grows after the view placed itself moves it.
-            // The filter trail under it brings its own gap, as Tracks spaces its trail.
-            // The filter trail brings its own gap, as Tracks spaces its trail: a grid keeps only its ring.
-            property real below:(columnFiltering.filtered && page.shownMode !== "" ? 0 : Metrics.gap12) + (page.shownMode === "grid" ? Metrics.cardRing : 0)
-            bottomPadding:below
             width:views.width
             spacing:Metrics.gap16
             SourceEntityHeader {
@@ -152,42 +157,18 @@ Item {
                 currentPage:page.activePage
                 info:page.about.entity ? Object.assign({}, page.about.entity, {chosen_art:NativePages.referenceCoverOverride(page.about.plugin || "",page.about.entity.ref || "",Library.remoteArtRev)}) : ({})
             }
-            Text { visible:!page.about.entity; text:page.about.title || I18n.tr("Library",I18n.rev); textFormat:Text.PlainText; font.pointSize:Type.title; font.weight:Type.bold; color:Theme.color.textPrimary }
-            Flickable {
+            CollectionHeading {
                 width:parent.width
-                visible:tabs.model.length > 0
-                height:visible ? tabs.implicitHeight : 0
-                contentWidth:tabs.implicitWidth
-                contentHeight:height
-                clip:true
-                interactive:contentWidth > width
-                flickableDirection:Flickable.HorizontalFlick
-                boundsBehavior:Flickable.StopAtBounds
-                SourceTabs {
-                    id:tabs
-                    objectName:"collectionTabs"
-                    model:page.about.show_tabs === true ? page.about.tabs || [] : []
-                    navigate:key=>{
-                        const saved=SettingsModel.kept("ui.source.collection."+key)
-                        Navigation.goKey("source",saved && NativePages.sameNavigation(saved,key,Sources.revision) ? saved : key)
-                    }
-                }
-            }
-            CollectionControls {
-                width:parent.width; source:page.source; about:page.about
-                viewMode:collectionMode; busy:collection.busy; silentWork:actions.silentWork; active:page.activePage
-                onRefreshRequested:actions.refreshCollection()
-                onCreatePlaylistRequested:actions.createPlaylist()
-            }
-            Text { width:parent.width; visible:!!page.state.error || !!actions.actionError; text:actions.actionError ? I18n.tr(actions.actionError,I18n.rev) : page.state.error || ""; textFormat:Text.PlainText; wrapMode:Text.Wrap; color:Theme.color.textSecondary }
-            PillButton { visible:page.state.stale === true; text:I18n.tr("Reload",I18n.rev); enabled:!collection.busy; onClicked:actions.refreshCollection() }
-            // A grid has no pinned strip: its trail sits here, 10 px under the controls as in the list.
-            Loader {
-                width:parent.width; active:page.shownMode === "grid" && columnFiltering.filtered; visible:active
-                sourceComponent:CollectionFilterBar {
-                    filtering:columnFiltering; viewport:page
-                    lead:Metrics.gap10 - Metrics.gap16 // derived: 10 px under the controls, the column already spaces 16
-                }
+                about:page.about
+                state:page.state
+                source:page.source
+                active:page.activePage
+                shownMode:page.shownMode
+                viewMode:collectionMode
+                actions:views.rowActions
+                filtering:views.filters
+                busy:views.whole.busy
+                viewport:views.screen
             }
         }
     }
@@ -215,7 +196,11 @@ Item {
     Component {
         id:listView
         CollectionList {
-            page:views.screen; collection:views.window; actions:views.rowActions; viewMode:collectionMode; filtering:views.filters
+            page:views.screen
+            collection:views.window
+            actions:views.rowActions
+            viewMode:collectionMode
+            filtering:views.filters
             topMargin:Metrics.contentTop; bottomMargin:Metrics.contentBottom
             header:collectionHeader
             footer:collectionFooter
@@ -233,8 +218,13 @@ Item {
     Component {
         id:collectionFooter
         CollectionFooter {
-            width:views.width; page:views.screen; collection:views.whole; filtering:views.filters
-            silentWork:actions.silentWork; rowHeight:views.item?.rowHeight || 0; viewHeight:views.height
+            width:views.width
+            page:views.screen
+            collection:views.whole
+            filtering:views.filters
+            silentWork:actions.silentWork
+            rowHeight:views.item?.rowHeight || 0
+            viewHeight:views.height
         }
     }
     function seekViewport() {
@@ -252,7 +242,13 @@ Item {
     }
     Connections { target:page.scrollView; function onContentYChanged() { Qt.callLater(page.seekViewport) } }
     onHeightChanged:Qt.callLater(seekViewport)
-    Connections { target:columnFiltering.window; function onCountChanged() { Qt.callLater(page.seekViewport); Qt.callLater(page.restorePosition) } }
+    Connections {
+        target:columnFiltering.window
+        function onCountChanged() {
+            Qt.callLater(page.seekViewport)
+            Qt.callLater(page.restorePosition)
+        }
+    }
     Connections {
         target:collection
         function onRevisionChanged() { page.readSample() }

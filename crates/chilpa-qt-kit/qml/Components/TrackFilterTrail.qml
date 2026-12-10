@@ -61,6 +61,7 @@ Item {
         id: clear
         objectName: "tracksClearFilters"
         anchors.right: parent.right
+        width: Math.ceil(implicitWidth) // whole pixels, as the tags beside it
         text: I18n.tr("Clear filters", I18n.rev)
         quiet: true
         onClicked: trail.cleared()
