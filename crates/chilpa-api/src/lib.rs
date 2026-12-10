@@ -68,7 +68,7 @@ mod metadata;
 mod metadata_batch;
 pub use metadata_batch::{MetadataBatchPhase, MetadataBatchProgress};
 mod native_collections;
-pub use native_collections::{NativeArticleWindow, NativeCollectionWindow};
+pub use native_collections::{NativeArticleWindow, NativeCollectionCopy, NativeCollectionWindow};
 mod beets_runtime;
 pub mod navigation;
 pub mod discover_genres;
@@ -760,6 +760,8 @@ pub struct Chilpa {
     metadata: metadata::Editor,
     metadata_batch: metadata_batch::BatchEditor,
     native_collections: Option<std::sync::Arc<native_collections::Broker>>,
+    /// The copies of plugin collections that column filters read (ADR-018).
+    native_copies: Option<std::sync::Arc<native_collections::copy::CopyBroker>>,
     beets_runtime: Option<beets_runtime::Managed>,
     /// My servers: adding, syncing, watching and removing them (ADR-017).
     servers: servers::Servers,
@@ -892,6 +894,7 @@ impl Chilpa {
             metadata: metadata::Editor::default(),
             metadata_batch: metadata_batch::BatchEditor::default(),
             native_collections: None,
+            native_copies: None,
             beets_runtime: None,
             servers: servers::Servers::default(),
             casting: casting::Casting::default(),

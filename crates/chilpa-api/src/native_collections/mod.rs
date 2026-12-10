@@ -19,6 +19,7 @@ use std::{
 };
 
 pub use article::NativeArticleWindow;
+pub use copy::NativeCollectionCopy;
 
 const CHUNK_BYTES: usize = 512 * 1024;
 const CACHE_BYTES: usize = 4 * 1024 * 1024;

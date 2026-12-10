@@ -1,8 +1,6 @@
 //! One SQLite file holds a copy of each walked collection: the filter columns
 //! next to the wire item, so a filter is a WHERE clause and never a scan of JSON.
 //! The file is bounded (64 MiB) and evicts the least recently used copy.
-// Task 3 wires the broker to this store; until then only the tests call it.
-#![allow(dead_code)]
 use chilpa_library::store::query::fold;
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter, types::Value as Sql};
 use serde_json::{Value, json};
@@ -17,9 +15,11 @@ const JOURNAL_LIMIT: u64 = 4 * 1024 * 1024;
 pub(super) const MAX_ROWS: usize = 20_000;
 /// Largest stored item, in bytes of JSON.
 const MAX_ITEM: usize = 64 * 1024;
+/// Said when a walk's copy was evicted or forgotten before it finished.
+pub(super) const REMOVED: &str = "The collection copy was removed while it was being read.";
 /// Choices returned per column page.
 const CHOICES: usize = 100;
-const FIELDS: [&str; 7] = ["title", "artist", "album", "label", "year", "quality", "kind"];
+pub(super) const FIELDS: [&str; 7] = ["title", "artist", "album", "label", "year", "quality", "kind"];
 
 fn error(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -34,6 +34,8 @@ pub(super) struct CopyMeta {
     pub boot: String,
     pub generation: u64,
     pub epoch: u64,
+    // Kept by `finish`; the broker counts rows instead, so only the tests read it.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub rows: usize,
     pub complete: bool,
     pub limited: bool,
@@ -134,6 +136,12 @@ impl CopyStore {
     /// A copy file is a cache: one that cannot be read, or that was made with
     /// other limits, is deleted with its log and created again, once.
     fn open_pages(path: &Path, pages: u32) -> Result<Self, String> {
+        // The walker and the reader open the file on their first job, often
+        // at once. Switching a new file to WAL and creating its tables fails
+        // with "database is locked" (the busy timeout does not cover it), so
+        // opens in this process take turns.
+        static OPENING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _turn = OPENING.lock().unwrap_or_else(|error| error.into_inner());
         match Self::try_open(path, pages) {
             Ok(store) => Ok(store),
             Err((_, true)) => {
@@ -241,9 +249,9 @@ impl CopyStore {
             .optional()
             .map_err(error)?;
         if let Some(meta) = &found {
-            self.db
-                .execute("UPDATE copies SET touched=?2 WHERE id=?1", params![meta.id, crate::now_unix()])
-                .map_err(error)?;
+            // Touching is only the eviction order: a write that waits out the
+            // busy timeout behind the other thread's write is skipped, not an error.
+            let _ = self.db.execute("UPDATE copies SET touched=?2 WHERE id=?1", params![meta.id, crate::now_unix()]);
         }
         Ok(found)
     }
@@ -312,7 +320,7 @@ impl CopyStore {
             Ok(updated)
         })?;
         if updated == 0 {
-            return Err("The collection copy was removed while it was being read.".into());
+            return Err(REMOVED.into());
         }
         Ok(())
     }
@@ -351,8 +359,19 @@ impl CopyStore {
         self.select(copy, filters, "", first as i64, limit as i64)
     }
 
+    #[cfg(test)]
     pub fn tracks(&self, copy: i64, filters: &Filters, limit: usize) -> Result<Vec<(usize, Value)>, String> {
-        self.select(copy, filters, " AND kind='track'", 0, limit as i64)
+        self.tracks_after(copy, filters, None, limit)
+    }
+
+    /// Tracks past position `after`, in order: a list read in chunks stays
+    /// in step even while a walk rewrites rows behind it.
+    pub fn tracks_after(&self, copy: i64, filters: &Filters, after: Option<usize>, limit: usize) -> Result<Vec<(usize, Value)>, String> {
+        let extra = match after {
+            Some(position) => format!(" AND kind='track' AND position>{position}"),
+            None => " AND kind='track'".to_string(),
+        };
+        self.select(copy, filters, &extra, 0, limit as i64)
     }
 
     pub fn item(&self, copy: i64, position: usize) -> Result<Option<Value>, String> {
