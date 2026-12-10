@@ -26,7 +26,8 @@ pub(crate) fn sections() -> usize {
 pub(crate) struct ListAdoption {
     catalog: Arc<Catalog>,
     plugin: String,
-    lease: Lease,
+    /// Taken by `finish`; still here when the list stops half way.
+    lease: Option<Lease>,
     stamp: u64,
     /// The chosen track: its row in the shelf and its item.
     chosen: Option<(i64, Value)>,
@@ -51,7 +52,7 @@ impl Catalog {
         Ok(ListAdoption {
             catalog: self.clone(),
             plugin: plugin.to_string(),
-            lease: Lease { id: lease, catalog: self.clone(), key, hold: Some(hold) },
+            lease: Some(Lease { id: lease, catalog: self.clone(), key, hold: Some(hold) }),
             stamp,
             chosen: None,
         })
@@ -78,7 +79,22 @@ impl Catalog {
     }
 }
 
+impl Drop for ListAdoption {
+    /// A list stopped half way (its page closed, a read failed, it went stale)
+    /// ends its lease and reclaims what it adopted now, not at the next action.
+    fn drop(&mut self) {
+        if let Some(lease) = self.lease.take() {
+            drop(lease);
+            self.catalog.reap_collection_actions();
+        }
+    }
+}
+
 impl ListAdoption {
+    fn lease(&self) -> &Lease {
+        self.lease.as_ref().expect("an unfinished list keeps its lease")
+    }
+
     /// Adopts up to `CHUNK` items under one lock section. `chosen` is the
     /// index, inside `items`, of the track the list plays from.
     pub(crate) fn add(&mut self, items: &[Value], chosen: Option<usize>) -> Result<(), String> {
@@ -88,8 +104,9 @@ impl ListAdoption {
         #[cfg(test)]
         SECTIONS.with(|sections| sections.set(sections.get() + 1));
         // A store replaced by a late bootstrap no longer holds the shelf.
-        let shelf = inner.store.shelves.shared(&self.lease.key).ok_or(GONE)?;
-        inner.store.shelves.remove(&self.lease.key);
+        let key = self.lease().key.clone();
+        let shelf = inner.store.shelves.shared(&key).ok_or(GONE)?;
+        inner.store.shelves.remove(&key);
         let mut shelf = Arc::unwrap_or_clone(shelf);
         let before = inner.store.allocation_watermarks();
         let first = shelf.tracks.len();
@@ -109,27 +126,28 @@ impl ListAdoption {
             .filter_map(|id| inner.store.tracks.get(id))
             .map(|track| track.path.clone())
             .collect();
-        if let Some(roots) = self.lease.hold.as_ref().and_then(|hold| inner.selections.get_mut(&hold.id)) {
+        if let Some(roots) = self.lease().hold.as_ref().and_then(|hold| inner.selections.get_mut(&hold.id)) {
             roots.tracks.extend(paths);
         }
-        inner.store.shelves.insert(self.lease.key.clone(), shelf);
+        inner.store.shelves.insert(key, shelf);
         inner.dirty = true;
         Ok(())
     }
 
     /// Ends the list: it is published, and the reply says which track plays.
-    pub(crate) fn finish(self) -> Result<(Lease, Value), String> {
-        let (row, item) = self.chosen.ok_or(GONE)?;
-        if !self.catalog.lock().store.shelves.contains_key(&self.lease.key) {
+    pub(crate) fn finish(mut self) -> Result<(Lease, Value), String> {
+        let (row, item) = self.chosen.take().ok_or(GONE)?;
+        if !self.catalog.lock().store.shelves.contains_key(&self.lease().key) {
             return Err(GONE.into());
         }
         self.catalog.publish(false);
+        let lease = self.lease.take().expect("an unfinished list keeps its lease");
         let plugin = &self.plugin;
         let reference = item["ref"].as_str().unwrap_or_default();
-        let response = json!({"lease":self.lease.id,"key":self.lease.key,"trackRow":row,"cardId":0,"kind":"track",
+        let response = json!({"lease":lease.id,"key":lease.key,"trackRow":row,"cardId":0,"kind":"track",
             "ref":reference,"navigationKey":format!("{plugin} native:{reference}"),
             "title":item["title"],"artist":item["artist"],"available":item["available"] != false});
-        Ok((self.lease, response))
+        Ok((lease, response))
     }
 }
 
@@ -157,5 +175,17 @@ mod tests {
         catalog.reap_collection_actions();
         assert!(catalog.stored_shelf("fixture _collection-action:1").is_none());
         assert!(catalog.lock().store.tracks.is_empty(), "a released list leaves no tracks behind");
+    }
+
+    #[test]
+    fn a_list_stopped_half_way_leaves_nothing_behind() {
+        let catalog = ready_test_catalog();
+        let items: Vec<_> = (0..500).map(|n| json!({"kind":"track","ref":format!("track:{n}"),"title":"Song"})).collect();
+        let mut list = catalog.collection_list("fixture", 4).unwrap();
+        list.add(&items, Some(0)).unwrap();
+        assert_eq!(catalog.lock().store.tracks.len(), 500);
+        drop(list);
+        assert!(catalog.stored_shelf("fixture _collection-action:4").is_none());
+        assert!(catalog.lock().store.tracks.is_empty(), "the adopted tracks are reclaimed");
     }
 }
