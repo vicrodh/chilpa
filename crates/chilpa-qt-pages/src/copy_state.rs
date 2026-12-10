@@ -43,6 +43,9 @@ pub(crate) struct CopyState {
     column: Option<(u64, Value)>,
     action_request: Option<u64>,
     walking: bool,
+    /// The filters changed: the rows and count shown stay until the count
+    /// asked for the new ones answers, with its first window.
+    filters_pending: bool,
     walk_error: String,
     read_error: String,
 }
@@ -133,18 +136,31 @@ impl CopyState {
         self.pages.get(index).or_else(|| self.older.get(index)).unwrap_or("{}")
     }
 
+    /// The first visible row: a count asks for its window with it.
+    pub fn window_first(&self) -> usize {
+        self.window.0
+    }
+
     pub fn seek(&mut self, first: usize, last: usize) {
         self.window = (first, last.max(first).min(first.saturating_add(8 * ROWS - 1)));
     }
 
-    /// New filters: nothing read so far applies to them.
+    /// New filters: nothing read so far applies to them, but it stays on
+    /// screen until their count and first window arrive together; rows
+    /// still on their way for the old filters are dropped.
     pub fn filters_changed(&mut self) {
-        self.pages.clear();
-        self.older.clear();
-        self.refs.clear();
         self.rows.clear();
         self.data += 1;
         self.read_error.clear();
+        self.filters_pending = true;
+    }
+
+    /// Drops every row read: they belong to other filters.
+    fn forget_rows(&mut self) {
+        self.pages.clear();
+        self.older.clear();
+        self.refs.clear();
+        self.data += 1;
         self.rows_changed = true;
     }
 
@@ -183,6 +199,10 @@ impl CopyState {
     /// ended: a last count is due, since the copy's recount may come after
     /// polling stops.
     pub fn walking(&mut self, now: bool) -> bool {
+        // A walk the facade started again clears the last one's error.
+        if now && !self.walking {
+            self.walk_error.clear();
+        }
         let ended = self.walking && !now;
         self.walking = now;
         ended
@@ -229,12 +249,26 @@ impl CopyState {
                 }
             }
             "select" if request == 0 || self.select == Some(request) => {
+                // Unasked counts wait while the asked one for new filters is due.
+                if request == 0 && self.filters_pending {
+                    return;
+                }
                 if request != 0 {
                     self.select = None;
                     self.read_error.clear();
                 }
                 self.count = reply["count"].as_u64().unwrap_or(0).min(i32::MAX as u64) as i32;
-                self.read_again(self.count as usize);
+                if std::mem::take(&mut self.filters_pending) {
+                    self.forget_rows();
+                } else {
+                    self.read_again(self.count as usize);
+                }
+                if let (Some(first), Some(rows)) = (reply["first"].as_u64(), reply.get_mut("rows").and_then(Value::as_array_mut)) {
+                    let rows = std::mem::take(rows);
+                    if !rows.is_empty() {
+                        self.store(first as usize, rows, true);
+                    }
+                }
             }
             "rows" => {
                 let Some(at) = self.rows.iter().position(|(id, _, _)| *id == request) else { return };
@@ -270,6 +304,11 @@ impl CopyState {
             self.select = None;
             if !replaced {
                 self.read_error = message.to_string();
+                // The old filters' rows must not pass for the new ones'.
+                if std::mem::take(&mut self.filters_pending) {
+                    self.count = 0;
+                    self.forget_rows();
+                }
             }
         } else if let Some(at) = self.rows.iter().position(|(id, _, _)| *id == request) {
             self.rows.remove(at);
@@ -425,7 +464,7 @@ mod tests {
         assert!(!state.entry(0).contains("late"), "rows asked under the last count are not kept");
         assert_eq!(state.next_rows(), Some(0));
         state.filters_changed();
-        assert_eq!(state.entry(1), "{}", "other filters show nothing read for the old ones");
+        assert!(state.entry(1).contains("old"), "other filters keep the old rows until their count comes");
     }
 
     #[test]
@@ -606,5 +645,59 @@ mod tests {
         assert_eq!(state.reference(398).as_deref(), Some("track:199"));
         assert_eq!(state.reference(399), None);
         assert_eq!(state.references(), 200, "one ref per row read, kept with it");
+    }
+
+    #[test]
+    fn new_filters_keep_the_rows_and_count_until_their_first_window_comes() {
+        let mut state = counted(3);
+        state.seek(0, 2);
+        state.asked_rows(2, 0);
+        state.asked_rows(3, 100);
+        state.apply(json!({"request":2,"kind":"rows","first":0,"rows":rows(0, &["a", "b", "c"])}), ROUTE);
+        assert!(state.take_rows_changed());
+        state.filters_changed();
+        state.asked_select(4);
+        assert!(!state.take_rows_changed(), "nothing on screen changes while the new count is asked");
+        assert_eq!((state.count, shown(&state, 2)), (3, vec!["a".to_string(), "b".into(), "c".into()]));
+        state.apply(json!({"request":3,"kind":"rows","first":100,"rows":rows(100, &["late"])}), ROUTE);
+        state.apply(json!({"request":0,"kind":"select","count":9,"revision":3}), ROUTE);
+        assert_eq!(state.count, 3, "a count nobody asked for waits for the answer");
+        assert!(!state.take_rows_changed());
+        state.apply(json!({"request":4,"kind":"select","count":2,"revision":4,"first":0,"rows":rows(0, &["x", "y"])}), ROUTE);
+        assert_eq!(state.count, 2);
+        assert_eq!(shown(&state, 1), ["x", "y"]);
+        assert_eq!(state.entry(2), "{}");
+        assert!(state.take_rows_changed(), "count and rows change together, once");
+        assert_eq!(state.next_rows(), None, "the first window came with the count");
+        assert!(!state.busy());
+    }
+
+    #[test]
+    fn new_filters_whose_count_fails_show_nothing_of_the_old_ones() {
+        let mut state = counted(3);
+        state.seek(0, 2);
+        state.asked_rows(2, 0);
+        state.apply(json!({"request":2,"kind":"rows","first":0,"rows":rows(0, &["a", "b", "c"])}), ROUTE);
+        state.filters_changed();
+        state.asked_select(3);
+        state.apply(json!({"request":3,"kind":"error","message":"The collection copy could not be read."}), ROUTE);
+        assert_eq!((state.count, state.entry(0)), (0, "{}"));
+        assert_eq!(state.error(), "The collection copy could not be read.");
+    }
+
+    #[test]
+    fn a_count_with_its_first_window_keeps_the_other_windows_until_read_again() {
+        let mut state = counted(200);
+        state.seek(0, 199);
+        for (request, first) in [(2, 0), (3, 100)] {
+            state.asked_rows(request, first);
+            state.apply(json!({"request":request,"kind":"rows","first":first,"rows":rows(first, &["old"; 100])}), ROUTE);
+        }
+        state.asked_select(4);
+        state.apply(json!({"request":4,"kind":"select","count":200,"revision":2,"first":0,"rows":rows(0, &["new"; 100])}), ROUTE);
+        assert!(state.entry(0).contains("new"));
+        assert!(state.entry(150).contains("old"), "the other window stays until read again");
+        assert_eq!(state.next_rows(), Some(100));
+        assert_eq!(state.window_first(), 0);
     }
 }

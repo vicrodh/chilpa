@@ -159,7 +159,9 @@ impl qobject::CollectionCopyModel {
         let request = self.as_mut().next_request();
         let this = self.as_mut().rust_mut().get_mut();
         let Some(copy) = this.copy.as_mut() else { return };
-        copy.select(&this.opened, &this.wanted, request);
+        // The answer brings the first visible window, so a filter change
+        // swaps count and rows in one poll.
+        copy.select_at(&this.opened, &this.wanted, this.state.window_first(), request);
         this.state.asked_select(request);
     }
 

@@ -46,7 +46,9 @@ pub(super) fn stable(message: String) -> String {
 }
 
 pub(super) enum Read {
-    Select { session: u64, request: u64 },
+    /// A count; with `window`, its answer carries the rows of the window
+    /// that holds that row.
+    Select { session: u64, request: u64, window: Option<usize> },
     Rows { session: u64, request: u64, first: usize, limit: usize },
     Column { session: u64, request: u64, field: String, search: String, cursor: String },
     Action { session: u64, request: u64, position: usize, reference: String, lease: u64 },
@@ -109,6 +111,11 @@ pub(super) struct Session {
     pub selected: bool,
     pub count: Option<usize>,
     pub revision: u64,
+    /// The page wants its route walked: a walk run again when the
+    /// collection changes after the last one it saw end.
+    pub fill: bool,
+    /// The collection epoch read when that walk started.
+    pub walked: Option<u64>,
     pub replies: VecDeque<Value>,
     pub action: Option<Lease>,
     /// A lease the page pinned for an open preview; the next action leaves it.
@@ -125,12 +132,18 @@ impl Session {
         }
         self.replies.push_back(value);
     }
-    /// The count changed: a new revision, and a reply that says so.
-    pub(super) fn recount(&mut self, request: u64, count: usize) {
+    /// The count changed: a new revision, and a reply that says so, with
+    /// the rows of one window (`first`, rows) when there is one.
+    pub(super) fn recount(&mut self, request: u64, count: usize, window: Option<(usize, Vec<Value>)>) {
         self.count = Some(count);
         self.revision += 1;
         let revision = self.revision;
-        self.reply(json!({"request":request,"kind":"select","count":count,"revision":revision}));
+        let mut reply = json!({"request":request,"kind":"select","count":count,"revision":revision});
+        if let Some((first, rows)) = window {
+            reply["first"] = json!(first);
+            reply["rows"] = Value::Array(rows);
+        }
+        self.reply(reply);
     }
 }
 
@@ -194,6 +207,12 @@ pub(super) struct Shared {
     pub panic_read: std::sync::atomic::AtomicBool,
     #[cfg(test)]
     pub panic_walk: std::sync::atomic::AtomicBool,
+    /// Runs inside a recount, between its counts and its replies.
+    #[cfg(test)]
+    pub recount_hook: Mutex<Option<Arc<dyn Fn(&Shared) + Send + Sync>>>,
+    /// Whole lists started for a list play.
+    #[cfg(test)]
+    pub lists: AtomicUsize,
 }
 
 impl Shared {
@@ -301,6 +320,31 @@ impl CopyBroker {
             state.walks.push_back(Task { route: route.to_string(), owners: BTreeSet::from([session]), ticket });
         }
         self.shared.walk.notify_all();
+    }
+
+    /// Walks `session`'s route again when its collection changed after the
+    /// walk it last saw end. Memory only: the catalog lock is taken alone,
+    /// never under the state lock.
+    pub(super) fn refill(&self, session: u64) {
+        let (route, walked) = {
+            let state = self.shared.lock();
+            let Some(open) = state.sessions.get(&session) else { return };
+            let Some(walked) = open.walked.filter(|_| open.fill) else { return };
+            if state.walks.iter().any(|task| task.owners.contains(&session)) {
+                return;
+            }
+            (open.route.clone(), walked)
+        };
+        let plugin = crate::source_catalog::split(&route).0;
+        if self.catalog.collection_epochs(plugin).0 == walked {
+            return;
+        }
+        let mut state = self.shared.lock();
+        let Some(open) = state.sessions.get_mut(&session) else { return };
+        if open.fill && open.route == route && open.walked == Some(walked) {
+            open.walked = None;
+            self.walk(&mut state, session, &route);
+        }
     }
 
     /// Drops every copy of a plugin, after cancelling its walks.

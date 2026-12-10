@@ -62,7 +62,7 @@ impl Catalog {
     /// plays from `items[start]`.
     // The copy reader streams its chunks through `collection_list` instead, so
     // it never holds the whole list; only the tests call this slice form.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn collection_list_action(
         self: &Arc<Self>,
         plugin: &str,

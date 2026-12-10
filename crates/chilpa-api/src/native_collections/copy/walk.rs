@@ -4,7 +4,7 @@ use super::super::{
     projection,
     worker::{Failure, PageSource},
 };
-use super::store::{CopyMeta, CopyStore, MAX_ROWS};
+use super::store::{CopyMeta, CopyStore, FULL, MAX_ROWS};
 use crate::source_catalog::{Catalog, collection_window};
 use serde_json::{Value, json};
 use std::{
@@ -114,7 +114,9 @@ fn read(
     let revision = projection::revision(&wire);
     if let Some(old) = store.meta(&walk.route).map_err(Ended::Failed)? {
         let same = old.revision == revision && (revision.is_some() || (old.boot == boot && old.generation == generation));
-        if old.complete && old.epoch == epoch && same {
+        // Epochs count up from 1 in each process: one stored by another boot
+        // says nothing about this one.
+        if old.complete && old.boot == boot && old.epoch == epoch && same {
             return Ok(if old.limited { Ended::Limited } else { Ended::Complete });
         }
     }
@@ -127,7 +129,6 @@ fn read(
             boot: boot.to_string(),
             generation,
             epoch,
-            rows: 0,
             complete: false,
             limited: false,
             skipped: 0,
@@ -140,14 +141,21 @@ fn read(
     let (mut position, mut stored, mut skipped) = (0, 0, 0);
     loop {
         let items = wire["items"].as_array().map(Vec::as_slice).unwrap_or_default();
-        // A copy evicted or forgotten meanwhile makes `put` fail.
-        let (kept, left) = store.put(copy, position, items).map_err(Ended::Failed)?;
+        // A copy evicted or forgotten meanwhile makes `put` fail. A file
+        // full of this copy alone keeps what it holds, as a limited copy.
+        let (kept, left) = match store.put(copy, position, items) {
+            Ok(counts) => counts,
+            Err(failure) if failure == FULL => return finish(position, true, skipped),
+            Err(failure) => return Err(Ended::Failed(failure)),
+        };
         stored += kept;
         skipped += left;
         position += items.len();
         progress(stored);
         if position >= MAX_ROWS {
-            return finish(MAX_ROWS, true, skipped);
+            // Limited only when rows past the cap exist.
+            let more = position > MAX_ROWS || projection::next(&wire).map_err(Ended::Failed)?.is_some();
+            return finish(MAX_ROWS, more, skipped);
         }
         let Some(next) = projection::next(&wire).map_err(Ended::Failed)? else {
             return finish(position, false, skipped);

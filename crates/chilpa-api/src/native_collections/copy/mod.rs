@@ -99,7 +99,12 @@ impl crate::Chilpa {
     /// A removed plugin's copies go with it. With no broker and no file there
     /// is nothing to forget, and no thread is started for it.
     pub(crate) fn forget_collection_copies(&mut self, plugin: &str) {
-        if self.native_copies.is_none() && !copies_path().exists() {
+        self.forget_collection_copies_at(plugin, &copies_path());
+    }
+
+    /// `forget_collection_copies` with the copy file at `path`.
+    fn forget_collection_copies_at(&mut self, plugin: &str, path: &std::path::Path) {
+        if self.native_copies.is_none() && !path.exists() {
             return;
         }
         self.copy_broker().forget(plugin);
@@ -136,9 +141,13 @@ impl NativeCollectionCopy {
             } else if on {
                 if let Some(open) = state.sessions.get_mut(&session) {
                     open.route = route.to_string();
+                    open.fill = true;
                 }
                 broker.walk(state, session, route);
             } else {
+                if let Some(open) = state.sessions.get_mut(&session) {
+                    open.fill = false;
+                }
                 state.leave(session, |other| other == route);
             }
         });
@@ -146,6 +155,17 @@ impl NativeCollectionCopy {
 
     /// Filters the copy of `route` and counts what passes.
     pub fn select(&mut self, route: &str, filters: &Value, request: u64) {
+        self.ask_select(route, filters, None, request);
+    }
+
+    /// `select`, whose answer also carries the rows of the window that
+    /// holds row `first` (the last window when the count ends before it), so
+    /// a page can show the new count and its rows together.
+    pub fn select_at(&mut self, route: &str, filters: &Value, first: usize, request: u64) {
+        self.ask_select(route, filters, Some(first), request);
+    }
+
+    fn ask_select(&mut self, route: &str, filters: &Value, window: Option<usize>, request: u64) {
         let filters = normalize(filters);
         self.with(|broker, state, session| {
             if let Some(open) = state.sessions.get_mut(&session) {
@@ -153,7 +173,7 @@ impl NativeCollectionCopy {
                 open.filters = filters;
                 open.selected = true;
             }
-            broker.queue(state, Read::Select { session, request });
+            broker.queue(state, Read::Select { session, request, window });
         });
     }
 
@@ -184,9 +204,15 @@ impl NativeCollectionCopy {
     }
 
     /// Whether a walk this page asked for is waiting or running. Once it is
-    /// false, the walk's last progress is already waiting in `poll`.
+    /// false, the walk's last progress is already waiting in `poll`. A page
+    /// that fills, and whose collection changed (a heart, an expired page)
+    /// since its last walk ended, starts the walk again here.
     pub fn walking(&self) -> bool {
-        self.session != 0 && self.broker.shared.lock().walks.iter().any(|task| task.owners.contains(&self.session))
+        if self.session == 0 {
+            return false;
+        }
+        self.broker.refill(self.session);
+        self.broker.shared.lock().walks.iter().any(|task| task.owners.contains(&self.session))
     }
 
     /// Ends the lease taken from the page's state by `take`, outside the lock.

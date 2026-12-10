@@ -85,7 +85,7 @@ impl Reader<'_> {
     fn handle(&self, read: Read) {
         let (session, request) = (read.session(), read.request());
         let result = match read {
-            Read::Select { session, request } => self.select(session, request),
+            Read::Select { session, request, window } => self.select(session, request, window),
             Read::Rows { session, request, first, limit } => self.rows(session, request, first, limit),
             Read::Column { session, request, field, search, cursor } => self.column(session, request, &field, &search, &cursor),
             Read::Action { session, request, position, reference, lease } => self.action(session, request, position, &reference, lease),
@@ -126,10 +126,19 @@ impl Reader<'_> {
         }
     }
 
-    fn select(&self, session: u64, request: u64) -> Result<(), String> {
+    fn select(&self, session: u64, request: u64, window: Option<usize>) -> Result<(), String> {
         let Some((route, filters)) = self.view(session) else { return Ok(()) };
         let meta = self.copy(&route)?;
         let count = self.count(meta.as_ref(), &filters)?;
+        // Windows start at multiples of `ROWS`, as the page asks for them.
+        let window = match (window, &meta) {
+            (Some(first), Some(meta)) if count > 0 => {
+                let first = first.min(count - 1) / ROWS * ROWS;
+                Some((first, self.window(meta, &filters, first, ROWS)?))
+            }
+            (Some(_), _) => Some((0, Vec::new())),
+            (None, _) => None,
+        };
         let progress = report(self.store, &route, false, "");
         #[cfg(test)]
         if let Some(hook) = self.shared.hook.lock().unwrap_or_else(|error| error.into_inner()).clone() {
@@ -140,7 +149,7 @@ impl Reader<'_> {
             // A page that moved to another route or filters meanwhile has a
             // newer count coming; this one would be wrong for it.
             if open.route == route && open.filters == filters {
-                open.recount(request, count);
+                open.recount(request, count, window);
                 open.reply(progress);
             } else {
                 open.reply(json!({"request":request,"kind":"error","message":REPLACED}));
@@ -154,28 +163,31 @@ impl Reader<'_> {
         let progress = report(self.store, route, false, "");
         let mut state = self.shared.lock();
         if let Some(open) = state.sessions.get_mut(&session).filter(|open| open.count.is_some_and(|count| count > 0)) {
-            open.recount(0, 0);
+            open.recount(0, 0, None);
             open.reply(progress);
         }
+    }
+
+    /// Up to `limit` filtered rows from `first`, as the page shows them.
+    fn window(&self, meta: &CopyMeta, filters: &Filters, first: usize, limit: usize) -> Result<Vec<Value>, String> {
+        let rows = self.store.rows(meta.id, filters, first, limit.min(ROWS)).map_err(|failure| {
+            eprintln!("collection copy: {failure}");
+            READ.to_string()
+        })?;
+        Ok(rows
+            .into_iter()
+            .map(|(position, item)| {
+                let mut row = projection::row(&item, format!("copy:{position}"), &meta.plugin);
+                row["position"] = json!(position);
+                row
+            })
+            .collect())
     }
 
     fn rows(&self, session: u64, request: u64, first: usize, limit: usize) -> Result<(), String> {
         let Some((route, filters)) = self.view(session) else { return Ok(()) };
         let rows = match self.copy(&route)? {
-            Some(meta) => self
-                .store
-                .rows(meta.id, &filters, first, limit.min(ROWS))
-                .map_err(|failure| {
-                    eprintln!("collection copy: {failure}");
-                    READ.to_string()
-                })?
-                .into_iter()
-                .map(|(position, item)| {
-                    let mut row = projection::row(&item, format!("copy:{position}"), &meta.plugin);
-                    row["position"] = json!(position);
-                    row
-                })
-                .collect(),
+            Some(meta) => self.window(&meta, &filters, first, limit)?,
             None => {
                 self.gone(session, &route);
                 Vec::new()
@@ -251,11 +263,14 @@ impl Reader<'_> {
         self.release(session);
         let Some((route, filters)) = self.view(session) else { return Ok(()) };
         let Some(meta) = self.copy(&route)? else { return Err(STALE.into()) };
-        let chosen = self.store.item(meta.id, position).map_err(|_| READ.to_string())?;
+        // The chosen row must be in the filtered list before any of it is adopted.
+        let chosen = self.store.passing(meta.id, &filters, position).map_err(|_| READ.to_string())?;
         if !chosen.is_some_and(|item| item["kind"] == "track" && item["ref"] == reference) {
             return Err(STALE.into());
         }
         let mut list = self.catalog.collection_list(&meta.plugin, lease).map_err(stable)?;
+        #[cfg(test)]
+        self.shared.lists.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let (mut after, mut taken, mut found) = (None, 0, false);
         while taken < MAX_ROWS {
             if self.view(session).is_none() {
@@ -308,9 +323,14 @@ impl Reader<'_> {
         let meta = self.copy(route)?;
         for (session, filters) in pages {
             let count = self.count(meta.as_ref(), &filters)?;
+            #[cfg(test)]
+            if let Some(hook) = self.shared.recount_hook.lock().unwrap_or_else(|error| error.into_inner()).clone() {
+                hook(self.shared);
+            }
             let mut state = self.shared.lock();
-            if let Some(open) = state.sessions.get_mut(&session).filter(|open| open.route == route) {
-                open.recount(0, count);
+            // A page that changed filters meanwhile has its own count coming.
+            if let Some(open) = state.sessions.get_mut(&session).filter(|open| open.route == route && open.filters == filters) {
+                open.recount(0, count, None);
             }
         }
         Ok(())
