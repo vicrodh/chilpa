@@ -80,16 +80,32 @@ TestCase {
     }
 
     function test_a_filtered_page_never_decides_the_shape() {
-        const view = make({ plugin: "fixture", base: "saved", unfiltered: false })
+        const view = make({ plugin: "fixture", base: "saved", filters: { favorites: true, text: "" } })
         view.sample = ["track", "track"]
+        compare(view.unfiltered, false)
         compare(view.shape, "both", "a filtered sample does not make a fixed list")
         compare(view.rowKind, "feed", "nor draws its rows on track columns")
         compare(view.needsSample, false, "a filtered page asks for no sample")
         compare(SettingsModel.kept("ui.source.fixture.collection.shape saved"), "")
-        view.unfiltered = true
-        compare(view.needsSample, true, "the unfiltered page asks for its own rows")
+        view.filters = { favorites: false, text: "" }
+        compare(view.needsSample, true, "cleared filters ask for their own rows")
         view.sample = ["album", "track"]
         compare(view.shape, "both")
         compare(SettingsModel.kept("ui.source.fixture.collection.shape saved"), "album,track")
+    }
+
+    function test_what_counts_as_unfiltered_data() {
+        return [
+            { tag: "none", filters: undefined, unfiltered: true },
+            { tag: "empty", filters: {}, unfiltered: true },
+            { tag: "cleared", filters: { favorites: false, text: "", tags: [], kind: null }, unfiltered: true },
+            { tag: "toggle on", filters: { favorites: true }, unfiltered: false },
+            { tag: "text", filters: { text: "a" }, unfiltered: false },
+            { tag: "choice", filters: { membership: "saved" }, unfiltered: false },
+            { tag: "list", filters: { tags: ["rock"] }, unfiltered: false }
+        ]
+    }
+    function test_what_counts_as_unfiltered(data) {
+        compare(make({ plugin: "fixture", base: "saved", filters: data.filters }).unfiltered, data.unfiltered)
     }
 }
