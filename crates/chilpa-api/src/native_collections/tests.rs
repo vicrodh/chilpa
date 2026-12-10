@@ -12,6 +12,8 @@ pub(super) struct Source {
     pub(super) updating: AtomicBool,
     pub(super) personal: AtomicBool,
     pub(super) repeat: AtomicBool,
+    /// Pages after the first carry no items but still a `next`.
+    pub(super) empty: AtomicBool,
     pub(super) blocked: Mutex<bool>,
     pub(super) wake: Condvar,
     pub(super) active: AtomicUsize,
@@ -28,6 +30,7 @@ impl Source {
             updating: AtomicBool::new(false),
             personal: AtomicBool::new(false),
             repeat: AtomicBool::new(false),
+            empty: AtomicBool::new(false),
             blocked: Mutex::new(false),
             wake: Condvar::new(),
             active: AtomicUsize::new(0),
@@ -73,7 +76,7 @@ impl worker::PageSource for Source {
                 "opaque continuations keep their own query"
             );
         }
-        let count = if page == 0 { 37 } else { 100 };
+        let count = if page == 0 { 37 } else if self.empty.load(Ordering::SeqCst) { 0 } else { 100 };
         let rows = (0..count)
             .map(|row| {
                 json!({"kind":"track","ref":format!("track:{page}:{row}"),"title":"Same title",

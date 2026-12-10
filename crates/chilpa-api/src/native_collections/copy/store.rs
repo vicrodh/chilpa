@@ -299,16 +299,22 @@ impl CopyStore {
     }
 
     /// Ends a walk: the copy is complete with `rows` positions; the old tail goes.
+    /// A copy evicted or forgotten during the walk is an error, not a success.
     pub fn finish(&self, copy: i64, rows: usize, limited: bool, skipped: usize) -> Result<(), String> {
-        self.room(copy, || {
+        let updated = self.room(copy, || {
             let tx = self.write()?;
             tx.execute("DELETE FROM copy_rows WHERE copy_id=?1 AND position>=?2", params![copy, rows as i64])?;
-            tx.execute(
+            let updated = tx.execute(
                 "UPDATE copies SET rows=?2,limited=?3,skipped=?4,complete=1,touched=?5 WHERE id=?1",
                 params![copy, rows as i64, i64::from(limited), skipped as i64, crate::now_unix()],
             )?;
-            tx.commit()
-        })
+            tx.commit()?;
+            Ok(updated)
+        })?;
+        if updated == 0 {
+            return Err("The collection copy was removed while it was being read.".into());
+        }
+        Ok(())
     }
 
     pub fn count(&self, copy: i64, filters: &Filters) -> Result<usize, String> {
