@@ -10,6 +10,18 @@ Item {
     property var filters: ({})
     property string search: ""
     property var sourceNames: ({})
+    // Room kept free before "Clear filters" for something placed there; Tracks keeps none.
+    property int reserve: 0
+    // Where that room ends, a gap before "Clear filters", on a whole pixel.
+    readonly property int reserveEnd: Math.floor(clear.x) - Metrics.gap8
+    // The right edge of the first line of tags, on a whole pixel: what sits beside it starts after.
+    readonly property int firstLineEnd: {
+        let end = 0
+        for (const tag of flow.children)
+            if (tag.visible && tag.width > 0 && tag.y < Metrics.hitMin)
+                end = Math.max(end, tag.x + tag.width)
+        return Math.ceil(end)
+    }
     signal edited(string field, string label, Item anchor)
     signal removed(string field)
     signal cleared()
@@ -29,7 +41,7 @@ Item {
         id: tags
         anchors.left: parent.left
         anchors.right: clear.left
-        anchors.rightMargin: Metrics.gap8
+        anchors.rightMargin: Metrics.gap8 + trail.reserve
         height: Math.min(flow.implicitHeight, Metrics.hitMin * 2 + Metrics.gap6) // derived: two tag lines
         contentWidth: width
         contentHeight: flow.implicitHeight

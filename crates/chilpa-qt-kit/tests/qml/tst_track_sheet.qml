@@ -698,4 +698,37 @@ TestCase {
             verify(part.width % 1 === 0, part.objectName + " width " + part.width)
         }
     }
+
+    // The right edge of the trail's first line of tags, for what sits beside it.
+    function test_the_trail_knows_where_its_first_line_ends() {
+        const trail = createTemporaryObject(trailMaker, test)
+        compare(trail.firstLineEnd, 0, "no tags")
+        trail.filters = {artist: ["Band"], year: ["1999"]}
+        tryCompare(trail, "visible", true)
+        wait(20)
+        const year = findChild(trail, "tracksActive-year")
+        compare(trail.firstLineEnd, year.mapToItem(trail, year.width, 0).x, "one line: the last tag's right edge")
+        trail.width = 360
+        trail.filters = {artist: ["Band"], album: ["A longer record title"], label: ["Imprint"], year: ["1999"]}
+        wait(20)
+        let end = 0, wrapped = false
+        for (const field of ["artist", "album", "label", "year"]) {
+            const tag = findChild(trail, "tracksActive-" + field), at = tag.mapToItem(trail, 0, 0)
+            if (at.y < Metrics.hitMin) end = Math.max(end, at.x + tag.width)
+            else wrapped = true
+        }
+        verify(wrapped, "the tags take two lines")
+        compare(trail.firstLineEnd, end, "two lines: the first line's last tag")
+        verify(trail.firstLineEnd % 1 === 0)
+    }
+    // Room the trail keeps free before "Clear filters", for something placed there.
+    function test_the_trail_keeps_its_reserved_room() {
+        const trail = createTemporaryObject(trailMaker, test, {reserve: 40})
+        trail.width = 360
+        trail.filters = {artist: ["Band"], album: ["A longer record title"], label: ["Imprint"], year: ["1999"]}
+        tryCompare(trail, "visible", true)
+        wait(20)
+        const clear = findChild(trail, "tracksClearFilters")
+        verify(trail.firstLineEnd <= clear.x - Metrics.gap8 - 40, "the first line stops before the reserved room")
+    }
 }

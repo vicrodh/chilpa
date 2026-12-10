@@ -28,6 +28,10 @@ QtObject {
     property var calls: []
     property int choicesPerPage: 100
     property int previewsReleased: 0
+    // The pinned preview, as the window model keeps it until released.
+    property string preview: "{}"
+    // Test switch: the next poll finds the collection moved and walks it again.
+    property bool walkOnPoll: false
     property int released: 0
     property int lease: 0
     property int pinnable: 0
@@ -73,11 +77,15 @@ QtObject {
     }
     onRouteChanged: { if (route) log(["route", route]); reset(); update() }
     onActiveChanged: { if (!active) { log(["close"]); reset() } update() }
-    onFiltersChanged: { log(["select", filters]); update() }
+    // A select answers later too, when answers wait: until then the old rows stay.
+    onFiltersChanged: { log(["select", filters]); later(update) }
     onOriginalsChanged: update()
     onFillingChanged: log(["fill", filling])
     function reset() { columnResult = ""; action = "{}"; pinnable = 0; error = ""; held = []; busy = false }
-    function poll() {}
+    function poll() {
+        log(["poll"])
+        if (walkOnPoll) { walkOnPoll = false; busy = true }
+    }
     function seek(first, last) { log(["seek", first, last]) }
     function entry(index, rev) {
         if (index < 0 || index >= rows.length) return "{}"
@@ -164,8 +172,9 @@ QtObject {
         if (!active || !lease || pinnable !== lease) return false
         pinnable = 0
         log(["pin", JSON.parse(action).ref])
+        preview = action
         return true
     }
     function releaseAction() { if (action !== "{}") released++; action = "{}"; pinnable = 0 }
-    function releasePreview() { previewsReleased++ }
+    function releasePreview() { if (preview !== "{}") previewsReleased++; preview = "{}" }
 }

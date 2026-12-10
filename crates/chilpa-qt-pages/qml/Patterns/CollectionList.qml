@@ -45,11 +45,32 @@ Item {
     readonly property double generation: page.state?.generation || 0
     onGenerationChanged: selectedIndex = -1
     // Rows from the copy, or narrowed again, are other rows.
-    onCollectionChanged: selectedIndex = -1
+    onCollectionChanged: {
+        selectedIndex = -1
+        if (topPending && collection !== filtering?.copy) showTop()
+    }
     readonly property string columnFilters: filtering ? JSON.stringify(filtering.columns.filters) : ""
-    onColumnFiltersChanged: selectedIndex = -1
+    // Another filter set starts at the top, as Tracks' list does when its model resets. The rows
+    // shown stay where they are until the copy answers with the new set in one revision; back on
+    // the collection, its rows are already the set.
+    property bool topPending: false
+    onColumnFiltersChanged: {
+        selectedIndex = -1
+        topPending = true
+        if (collection !== filtering?.copy) showTop()
+    }
+    Connections {
+        target: list.topPending ? list.collection : null
+        function onRevisionChanged() { list.showTop() }
+    }
+    function showTop() {
+        topPending = false
+        view.contentY = view.originY - view.topMargin
+        kept.offset = view.contentY - view.originY
+    }
     // The field a column filters, where the copy can filter it.
-    function filterOf(field) { return filtering ? field : "" }
+    // Only once the route is ready: before, the copy has nothing to filter.
+    function filterOf(field) { return filtering && filtering.ready ? field : "" }
 
     // The row is the one playing when its queue entry is the player's.
     function isPlaying(entry) { return entry.kind === "track" && !!entry.path && entry.path === Player.path }
