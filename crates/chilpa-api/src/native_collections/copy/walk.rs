@@ -10,6 +10,7 @@ use super::store::{CopyMeta, CopyStore, MAX_ROWS};
 use crate::source_catalog::{Catalog, collection_window};
 use serde_json::{Value, json};
 use std::{
+    collections::HashSet,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -17,6 +18,7 @@ use std::{
 /// Longest walk; what was read by then is kept as a limited copy.
 const TIME_LIMIT: Duration = Duration::from_secs(10 * 60);
 const CHANGED: &str = "The collection changed while it was being read.";
+const STUCK: &str = "The collection keeps returning the same pages.";
 
 pub(super) struct Walk {
     pub route: String,
@@ -102,6 +104,11 @@ fn read(
     let epoch = catalog.collection_epochs(&walk.plugin).0;
     let mut params = walk.params.clone();
     params["refresh"] = json!(false);
+    // Hashes of every cursor asked for, so a source that loops is caught.
+    let mut seen = HashSet::new();
+    if let Some(reference) = params["ref"].as_str() {
+        seen.insert(projection::hash(reference.as_bytes()));
+    }
     let mut wire = page(walk, source, catalog, alive, params)?;
     if wire["updating"] == true {
         return Ok(Ended::Updating);
@@ -147,6 +154,11 @@ fn read(
         let Some(next) = projection::next(&wire).map_err(Ended::Failed)? else {
             return finish(position, false, skipped);
         };
+        // An empty page that points further, or a cursor already asked for,
+        // would keep the walk asking until its time limit.
+        if items.is_empty() || !seen.insert(projection::hash(next.as_bytes())) {
+            return Ok(Ended::Failed(STUCK.into()));
+        }
         if !alive() {
             return Ok(Ended::Cancelled);
         }
@@ -156,6 +168,9 @@ fn read(
         wire = page(walk, source, catalog, alive, json!({"ref": next, "refresh": false}))?;
         if projection::revision(&wire) != revision {
             return Ok(Ended::Failed(CHANGED.into()));
+        }
+        if wire["updating"] == true {
+            return Ok(Ended::Updating);
         }
     }
 }
