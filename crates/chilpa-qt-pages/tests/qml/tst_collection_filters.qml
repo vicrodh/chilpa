@@ -964,4 +964,46 @@ TestCase {
         wait(50)
         compare(view.contentY, y, "nothing waited for an answer, so nothing moved")
     }
+
+    // The text-or-mark choice holds for a walk: it is made against the widest count, not the current one.
+    TextMetrics { id: meter; font.pointSize: KitTheme.Type.meta }
+    function loadingText(count) { meter.text = "Filtering " + count + " loaded rows; the rest are still loading"; return Math.ceil(meter.advanceWidth) }
+    function statusShape(page) { return statusOf(page).visible ? "text" : markOf(page).visible ? "mark" : "" }
+    function test_the_status_shape_holds_while_a_walk_loads() {
+        const page = wrapped(1000, 1)
+        const copy = copyOf(page), bar = trailOf(page).parent
+        copy.loaded = 100; copy.complete = false
+        wait(50)
+        const short = loadingText(100), widest = loadingText(20000)
+        verify(widest - short >= 4, "the widest count is wider: " + short + " " + widest)
+        // A width where 100 rows would fit as text but 20,000 would not.
+        page.width = 1000 - (bar.room - (short + Math.floor((widest - short) / 2)))
+        wait(50)
+        verify(bar.room >= short && bar.room < widest, "room " + bar.room + " between " + short + " and " + widest)
+        for (const count of [100, 900, 1000, 12000]) {
+            copy.loaded = count
+            wait(20)
+            compare(statusShape(page), "mark", count + " loaded: the mark, for the whole walk")
+        }
+        page.width = 1000
+        for (const count of [100, 900, 1000, 12000]) {
+            copy.loaded = count
+            wait(20)
+            compare(statusShape(page), "text", count + " loaded: the text, for the whole walk")
+        }
+    }
+    // The status sits the trail's own gap before "Clear filters", as the tags do.
+    function test_the_status_keeps_the_trails_gap_before_clear_filters() {
+        const page = wrapped(1000, 1)
+        copyOf(page).loaded = 100; copyOf(page).complete = false
+        tryVerify(() => statusOf(page).visible)
+        const trail = trailOf(page), clear = findChild(trail, "tracksClearFilters")
+        const gap = item => clear.mapToItem(trail, 0, 0).x - item.mapToItem(trail, item.width, 0).x
+        compare(gap(statusOf(page)), KitTheme.Metrics.gap8, "the text")
+        const full = wrapped(400, 5)
+        copyOf(full).loaded = 100; copyOf(full).complete = false
+        tryVerify(() => markOf(full).visible)
+        const fullTrail = trailOf(full), fullClear = findChild(fullTrail, "tracksClearFilters")
+        compare(fullClear.mapToItem(fullTrail, 0, 0).x - markOf(full).mapToItem(fullTrail, markOf(full).width, 0).x, KitTheme.Metrics.gap8, "the mark")
+    }
 }

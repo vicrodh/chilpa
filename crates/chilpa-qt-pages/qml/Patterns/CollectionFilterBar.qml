@@ -23,13 +23,18 @@ Item {
     readonly property var columns: filtering ? filtering.columns : null
     readonly property var copy: filtering ? filtering.copy : null
     readonly property bool shown: !!columns && columns.filtered
-    readonly property string status: {
+    readonly property string status: statusAt(copy ? copy.loaded : 0)
+    // The same message with the most rows a copy holds: text or mark is chosen against it, so the
+    // choice does not flip as the count gains a digit during a walk.
+    readonly property int widestCount: 20000
+    readonly property string widest: statusAt(widestCount)
+    function statusAt(count) {
         if (!copy || !shown) return ""
         if (copy.error !== "") return said(copy.error)
         if (copy.updating) return I18n.tr("Updating the library…", I18n.rev)
-        if (copy.limited) return I18n.tr("Filtering the first {} rows", I18n.rev).replace("{}", String(copy.loaded))
+        if (copy.limited) return I18n.tr("Filtering the first {} rows", I18n.rev).replace("{}", String(count))
         if (!copy.complete) return I18n.trCount("Filtering {} loaded row; the rest are still loading",
-            "Filtering {} loaded rows; the rest are still loading", copy.loaded, I18n.rev)
+            "Filtering {} loaded rows; the rest are still loading", count, I18n.rev)
         return ""
     }
 
@@ -64,7 +69,7 @@ Item {
     // The mark's room is lost only when a single tag is wider than the trail leaves it (the kit's
     // smallest tag on a page under about 200 px): then nothing shows rather than overlap.
     readonly property string fit: status === "" ? ""
-        : Math.ceil(statusText.implicitWidth) <= room ? "text"
+        : Math.ceil(widestMeter.advanceWidth) <= room ? "text"
         : trail.firstLineEnd + Metrics.gap8 <= trail.reserveEnd - Metrics.iconSm ? "mark" : ""
     // A failed copy reads as a failure, as the kit marks one (alertTriangle, statusNegative).
     readonly property bool failed: !!copy && copy.error !== ""
@@ -87,7 +92,8 @@ Item {
         onRemoved: field => bar.columns.remove(field)
         onCleared: { picker.close(); bar.columns.clear() }
     }
-    // On the trail's first line, before "Clear filters", centred on the tags.
+    TextMetrics { id: widestMeter; font: statusText.font; text: bar.widest }
+    // On the trail's first line, the trail's own gap before "Clear filters", centred on the tags.
     Text {
         id: statusText
         objectName: "collectionCopyStatus"
