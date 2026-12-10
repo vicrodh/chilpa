@@ -17,6 +17,7 @@ TestCase {
     height: 800
     Component { id: screenMaker; Screens.TracksScreen {} }
     Component { id: viewportMaker; Item {} }
+    Component { id: trailMaker; TrackFilterTrail { width: 800 } }
     Component {
         id: playerCoverMaker
         Rectangle {
@@ -387,6 +388,23 @@ TestCase {
         compare(page.typed, "")
         compare(trail.visible, false)
     }
+    function test_the_trail_names_label_year_and_type() {
+        const trail = createTemporaryObject(trailMaker, test)
+        trail.filters = {label: ["Blue Note"], year: ["1999", "2001"], kind: ["album"]}
+        compare(trail.entries.length, 3)
+        const byField = ({})
+        for (const entry of trail.entries) byField[entry.field] = entry
+        compare(byField.label.label, "Label")
+        compare(byField.label.value, "Blue Note")
+        compare(byField.year.label, "Year")
+        compare(byField.year.value, "1999, 2001")
+        compare(byField.kind.label, "Type")
+        compare(byField.kind.value, "Album")
+        const names = createTemporaryObject(namesMaker, test)
+        for (const key of ["track", "album", "artist", "playlist", "label"]) verify(names.value("kind", key) !== "")
+        compare(names.value("kind", "mix"), "mix")
+    }
+    Component { id: namesMaker; TrackFilterNames {} }
     function test_popup_uses_anchor_room_and_compact_actions() {
         anchor.y = 30
         popup.show("title", "Title", [], anchor)

@@ -26,6 +26,7 @@ TitledFlow {
     CollectionControls { width:Metrics.settingsMaxWidth; source:""; about:({filters:{},filter_controls:[{key:"search",type:"search",label:"Search collection"},{key:"hidden",type:"toggle",label:"Hide purchases"}]}) }
     SourceEntityHeader { width:Metrics.settingsMaxWidth; currentPage:true; info:({kind:"award",title:"Award",image_fallback:"award"}) }
     CollectionViewMode { id:sampleMode; plugin:"fixture"; base:"collection"; kinds:["album"] }
+    CollectionColumnState { id:sampleColumns; plugin:"fixture"; base:"collection" }
     NativeCollectionModel { id:collectionWindow; active:false }
     CollectionActions { id:sampleActions; window:collectionWindow; about:({}); activePage:false }
     Item { id:samplePage; readonly property var about:({}); readonly property bool activePage:false; function decode(text) { return ({}) } function seekViewport() {} }
