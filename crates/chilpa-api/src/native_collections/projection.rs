@@ -68,7 +68,7 @@ pub(super) fn header(value: &Value, query: &Query) -> Result<Value, String> {
         if entity.get("ref").is_some_and(|reference| !reference.as_str().is_some_and(crate::native_page_request::valid_reference)) {
             return Err("The collection header reference is invalid.".into());
         }
-        let mut projected = row(entity, String::new());
+        let mut projected = row(entity, String::new(), "");
         projected.as_object_mut().expect("projected header").remove("rowToken");
         projected["plugin"] = json!(query.plugin);
         header["entity"] = projected;
@@ -130,7 +130,9 @@ fn image_fallback(value: &Value) -> &str {
         _ => "",
     }
 }
-pub(super) fn row(item: &Value, token: String) -> Value {
+/// A track row also carries `path`, the queue entry playing it would have, so
+/// a list can mark the row that is playing. It is display-only.
+pub(super) fn row(item: &Value, token: String, plugin: &str) -> Value {
     let mut row = json!({"rowToken":token,"kind":label(&item["kind"],64),"title":label(&item["title"],256),
         "artist":label(&item["artist"],256),"subtitle":label(&item["subtitle"],256),"label":label(&item["label"],256),
         "ref":item["ref"].as_str().filter(|reference|crate::native_page_request::valid_reference(reference)).unwrap_or_default(),
@@ -162,6 +164,11 @@ pub(super) fn row(item: &Value, token: String) -> Value {
     for field in ["explicit", "hires", "purchased"] {
         if let Some(flag) = item[field].as_bool() {
             row[field] = json!(flag);
+        }
+    }
+    if row["kind"] == "track" && !plugin.is_empty() {
+        if let Some(reference) = row["ref"].as_str().filter(|reference| !reference.is_empty()) {
+            row["path"] = json!(crate::source_opener::entry_of(plugin, reference));
         }
     }
     if let Some(quality) = crate::source_catalog::native::format(item).map(|format| format.quality()) {
@@ -197,7 +204,7 @@ pub(super) fn chunk(
         .enumerate()
         .skip(local)
         .take(limit)
-        .map(|(at, item)| row(item, token(query, page, at)));
+        .map(|(at, item)| row(item, token(query, page, at), &query.plugin));
     fit(
         document(query, job),
         format!(
