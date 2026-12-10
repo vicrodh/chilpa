@@ -3344,6 +3344,13 @@ msgstr "篩選曲目"
 msgid "Filter, Enter to search, or a stream URL"
 msgstr "輸入條件篩選、按 Enter 搜尋，或輸入串流網址"
 
+msgid "Filtering the first {} rows"
+msgstr "正在篩選前 {} 列"
+
+msgid "Filtering {} loaded row; the rest are still loading"
+msgid_plural "Filtering {} loaded rows; the rest are still loading"
+msgstr[0] "正在篩選已載入的 {} 列，其餘仍在載入"
+
 msgid "Find"
 msgstr "尋找"
 
@@ -8869,6 +8876,27 @@ msgstr "檢查已完成，但無法還原先前的實體格式。"
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr "檢查已完成，但無法還原先前的取樣率。"
 
+msgid "The collection address is invalid."
+msgstr "收藏的位址無效。"
+
+msgid "The collection changed while it was being read."
+msgstr "讀取時收藏已變更。"
+
+msgid "The collection copy could not be opened."
+msgstr "無法開啟收藏的副本。"
+
+msgid "The collection copy could not be read."
+msgstr "無法讀取收藏的副本。"
+
+msgid "The collection copy was removed while it was being read."
+msgstr "讀取時收藏的副本已被移除。"
+
+msgid "The collection could not be read."
+msgstr "無法讀取收藏。"
+
+msgid "The collection keeps returning the same pages."
+msgstr "收藏一直傳回相同的頁面。"
+
 msgid "The connection is not encrypted."
 msgstr "此連線未加密。"
 
@@ -9371,6 +9399,9 @@ msgstr ""
 msgid "The selected hardware volume control is gone."
 msgstr "選取的硬體音量控制項已不存在。"
 
+msgid "The selected item is no longer available."
+msgstr "所選項目已無法使用。"
+
 msgid "The selected lookup exceeds the 1 MiB input limit."
 msgstr ""
 
@@ -9430,6 +9461,9 @@ msgstr ""
 
 msgid "The source disconnected. Check the playlist before retrying."
 msgstr "來源已斷開連線。重試前請檢查播放清單。"
+
+msgid "The source library is still loading. Please try again."
+msgstr "來源的資料庫仍在載入中，請再試一次。"
 
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "演唱的歌詞整行亮起。可節省 CPU。"
@@ -9548,6 +9582,9 @@ msgstr ""
 
 msgid "This collection exceeds the current page limit."
 msgstr "此合輯超過目前頁面限制。"
+
+msgid "This column cannot be filtered."
+msgstr "此欄無法篩選。"
 
 msgid "This computer"
 msgstr "此電腦"

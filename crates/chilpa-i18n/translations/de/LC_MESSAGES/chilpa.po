@@ -3338,6 +3338,14 @@ msgstr "Titel filtern"
 msgid "Filter, Enter to search, or a stream URL"
 msgstr "Filtern, mit Enter suchen oder eine Stream-URL eingeben"
 
+msgid "Filtering the first {} rows"
+msgstr "Gefiltert werden die ersten {} Zeilen"
+
+msgid "Filtering {} loaded row; the rest are still loading"
+msgid_plural "Filtering {} loaded rows; the rest are still loading"
+msgstr[0] "{} geladene Zeile wird gefiltert; der Rest lädt noch"
+msgstr[1] "{} geladene Zeilen werden gefiltert; der Rest lädt noch"
+
 msgid "Find"
 msgstr "Suchen"
 
@@ -8874,6 +8882,27 @@ msgstr "Die Prüfung ist beendet, aber das vorherige physische Format konnte nic
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr "Die Prüfung ist beendet, aber die vorherige Abtastrate konnte nicht wiederhergestellt werden."
 
+msgid "The collection address is invalid."
+msgstr "Die Adresse der Sammlung ist ungültig."
+
+msgid "The collection changed while it was being read."
+msgstr "Die Sammlung hat sich beim Lesen geändert."
+
+msgid "The collection copy could not be opened."
+msgstr "Die Kopie der Sammlung konnte nicht geöffnet werden."
+
+msgid "The collection copy could not be read."
+msgstr "Die Kopie der Sammlung konnte nicht gelesen werden."
+
+msgid "The collection copy was removed while it was being read."
+msgstr "Die Kopie der Sammlung wurde beim Lesen entfernt."
+
+msgid "The collection could not be read."
+msgstr "Die Sammlung konnte nicht gelesen werden."
+
+msgid "The collection keeps returning the same pages."
+msgstr "Die Sammlung liefert immer wieder dieselben Seiten."
+
 msgid "The connection is not encrypted."
 msgstr "Die Verbindung ist nicht verschlüsselt."
 
@@ -9377,6 +9406,9 @@ msgstr ""
 msgid "The selected hardware volume control is gone."
 msgstr "Der ausgewählte Hardware-Lautstärkeregler ist nicht mehr vorhanden."
 
+msgid "The selected item is no longer available."
+msgstr "Das ausgewählte Element ist nicht mehr verfügbar."
+
 msgid "The selected lookup exceeds the 1 MiB input limit."
 msgstr ""
 
@@ -9436,6 +9468,9 @@ msgstr "Die Einstellungen konnten nicht gespeichert werden."
 
 msgid "The source disconnected. Check the playlist before retrying."
 msgstr "Die Quelle hat die Verbindung getrennt. Prüfe die Playlist, bevor du es erneut versuchst."
+
+msgid "The source library is still loading. Please try again."
+msgstr "Die Bibliothek der Quelle lädt noch. Bitte versuche es erneut."
 
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "Die gesungene Zeile leuchtet als Ganzes auf. Spart CPU."
@@ -9555,6 +9590,9 @@ msgstr "Diese Auswahl konnte nicht gespeichert werden: {}"
 
 msgid "This collection exceeds the current page limit."
 msgstr "Diese Sammlung überschreitet das aktuelle Seitenlimit."
+
+msgid "This column cannot be filtered."
+msgstr "Diese Spalte kann nicht gefiltert werden."
 
 msgid "This computer"
 msgstr "Dieser Computer"

@@ -29,12 +29,24 @@ TitledFlow {
     CollectionColumnState { id:sampleColumns; plugin:"fixture"; base:"collection" }
     NativeCollectionModel { id:collectionWindow; active:false }
     CollectionActions { id:sampleActions; window:collectionWindow; about:({}); activePage:false }
-    Item { id:samplePage; readonly property var about:({}); readonly property bool activePage:false; function decode(text) { return ({}) } function seekViewport() {} }
+    Item {
+        id:samplePage
+        readonly property var about:({}); readonly property var state:({}); readonly property bool activePage:false
+        readonly property bool loading:false; readonly property string shownMode:"list"
+        function decode(text) { return ({}) } function seekViewport() {}
+    }
+    // Kept in memory only (no plugin, no base), with one filter so the bar shows its trail and status.
+    CollectionFiltering {
+        id:sampleFiltering; route:""; plugin:""; base:""; collection:collectionWindow; viewMode:sampleMode
+        Component.onCompleted:columns.apply("artist",["Artist"],null)
+    }
+    CollectionFilterBar { width:Metrics.settingsMaxWidth; filtering:sampleFiltering; viewport:section }
     CollectionColumnHeader {
         width:Metrics.settingsMaxWidth
         cells:[{field:"title",label:"Item",x:0,width:Metrics.discoveryEntryWidth},{field:"year",label:"Year",x:Metrics.discoveryEntryWidth,width:Metrics.colYear,center:true}]
     }
-    CollectionList { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; page:samplePage; collection:collectionWindow; actions:sampleActions; viewMode:sampleMode }
+    CollectionList { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; page:samplePage; collection:collectionWindow; actions:sampleActions; viewMode:sampleMode; filtering:sampleFiltering }
+    CollectionFooter { width:Metrics.settingsMaxWidth; page:samplePage; collection:collectionWindow; filtering:sampleFiltering }
     CollectionGrid { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; page:samplePage; collection:collectionWindow; actions:sampleActions }
     AlbumGridRow {
         first:0; span:3; revision:0; group:""

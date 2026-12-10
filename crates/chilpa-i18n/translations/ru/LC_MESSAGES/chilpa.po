@@ -3340,6 +3340,15 @@ msgstr "Фильтр треков"
 msgid "Filter, Enter to search, or a stream URL"
 msgstr "Фильтр, Enter для поиска или URL потока"
 
+msgid "Filtering the first {} rows"
+msgstr "Фильтруются первые {} строк"
+
+msgid "Filtering {} loaded row; the rest are still loading"
+msgid_plural "Filtering {} loaded rows; the rest are still loading"
+msgstr[0] "Фильтруется {} загруженная строка; остальное ещё загружается"
+msgstr[1] "Фильтруются {} загруженные строки; остальное ещё загружается"
+msgstr[2] "Фильтруются {} загруженных строк; остальное ещё загружается"
+
 msgid "Find"
 msgstr "Найти"
 
@@ -8887,6 +8896,27 @@ msgstr "Проверка завершена, но восстановить пр�
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr "Проверка завершена, но восстановить прежнюю частоту дискретизации не удалось."
 
+msgid "The collection address is invalid."
+msgstr "Недопустимый адрес коллекции."
+
+msgid "The collection changed while it was being read."
+msgstr "Коллекция изменилась во время чтения."
+
+msgid "The collection copy could not be opened."
+msgstr "Не удалось открыть копию коллекции."
+
+msgid "The collection copy could not be read."
+msgstr "Не удалось прочитать копию коллекции."
+
+msgid "The collection copy was removed while it was being read."
+msgstr "Копия коллекции была удалена во время чтения."
+
+msgid "The collection could not be read."
+msgstr "Не удалось прочитать коллекцию."
+
+msgid "The collection keeps returning the same pages."
+msgstr "Коллекция снова и снова возвращает одни и те же страницы."
+
 msgid "The connection is not encrypted."
 msgstr "Соединение не зашифровано."
 
@@ -9391,6 +9421,9 @@ msgstr ""
 msgid "The selected hardware volume control is gone."
 msgstr "Выбранный регулятор аппаратной громкости исчез."
 
+msgid "The selected item is no longer available."
+msgstr "Выбранный элемент больше недоступен."
+
 msgid "The selected lookup exceeds the 1 MiB input limit."
 msgstr ""
 
@@ -9450,6 +9483,9 @@ msgstr "Не удалось сохранить настройки."
 
 msgid "The source disconnected. Check the playlist before retrying."
 msgstr "Источник отключился. Проверьте плейлист, прежде чем повторять попытку."
+
+msgid "The source library is still loading. Please try again."
+msgstr "Библиотека источника ещё загружается. Повторите попытку."
 
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "Текущая строка подсвечивается целиком. Экономит CPU."
@@ -9570,6 +9606,9 @@ msgstr "Не удалось сохранить этот выбор: {}"
 
 msgid "This collection exceeds the current page limit."
 msgstr "Эта коллекция превышает текущий лимит страниц."
+
+msgid "This column cannot be filtered."
+msgstr "Этот столбец нельзя отфильтровать."
 
 msgid "This computer"
 msgstr "Этот компьютер"

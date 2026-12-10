@@ -311,8 +311,8 @@ TestCase {
     function test_the_column_names_glyphs_sit_on_whole_pixels() {
         const head = createTemporaryObject(headerFactory, test, { cells: [
             { field: "item", label: "Item", x: 48, width: 301 },
-            { field: "type", label: "Type", x: 361, width: 120, filter: true },
-            { field: "year", label: "Year", x: 493, width: 75, center: true, filter: true }] })
+            { field: "type", label: "Type", x: 361, width: 120, filter: "kind" },
+            { field: "year", label: "Year", x: 493, width: 75, center: true, filter: "year" }] })
         waitForRendering(head)
         wholePixels(head, "column names")
     }

@@ -10,10 +10,11 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 Item {
     id: head
 
-    // [{field, label, x, width}]; `filter: true` where the column can be
-    // filtered, `center: true` where the rows centre its values.
+    // [{field, label, x, width}]; `filter` names the field of the rows the
+    // column filters, where it can be filtered; `center: true` where the rows
+    // centre its values.
     required property var cells
-    // Field to selection, as TrackSheetHeader reads it.
+    // Filtered field to selection, as TrackSheetHeader reads it.
     property var filters: ({})
     signal requested(string field, string label, Item anchor)
 
@@ -24,22 +25,26 @@ Item {
         Item {
             id: cell
             required property var modelData
-            readonly property bool filter: modelData.filter === true
-            readonly property var selection: head.filters[modelData.field]
+            readonly property string key: typeof modelData.filter === "string" ? modelData.filter : ""
+            readonly property bool filter: key !== ""
+            readonly property var selection: head.filters[key]
             readonly property bool filtered: selection !== undefined && selection !== null && (typeof selection === "boolean" || selection.length > 0)
             objectName: "collectionColumn-" + modelData.field
-            x: modelData.x - (filter ? Metrics.gap8 : 0)
+            // Edges on whole pixels, so the name and the icon stay sharp where the columns split a fraction.
+            readonly property real leftEdge: Math.round(modelData.x)
+            readonly property real rightEdge: Math.round(modelData.x + modelData.width)
+            x: leftEdge - (filter ? Metrics.gap8 : 0)
             // A centred name keeps the whole column, so it sits over the centred values.
-            width: Math.max(0, modelData.width - (modelData.center ? 0 : Metrics.gap2))
+            width: Math.max(0, rightEdge - leftEdge - (modelData.center ? 0 : Metrics.gap2))
             height: head.height
             visible: modelData.width > 0
             activeFocusOnTab: filter
             Accessible.role: Accessible.Button
             Accessible.name: modelData.label
-            Accessible.onPressAction: if (cell.filter) head.requested(modelData.field, modelData.label, cell)
-            Keys.onReturnPressed: if (cell.filter) head.requested(modelData.field, modelData.label, cell)
-            Keys.onEnterPressed: if (cell.filter) head.requested(modelData.field, modelData.label, cell)
-            Keys.onSpacePressed: if (cell.filter) head.requested(modelData.field, modelData.label, cell)
+            Accessible.onPressAction: if (cell.filter) head.requested(cell.key, modelData.label, cell)
+            Keys.onReturnPressed: if (cell.filter) head.requested(cell.key, modelData.label, cell)
+            Keys.onEnterPressed: if (cell.filter) head.requested(cell.key, modelData.label, cell)
+            Keys.onSpacePressed: if (cell.filter) head.requested(cell.key, modelData.label, cell)
             Rectangle {
                 anchors.fill: parent
                 color: (cell.filtered || hover.hovered || cell.activeFocus) && cell.filter ? Theme.color.stateHover : "transparent"
@@ -77,7 +82,7 @@ Item {
                 color: cell.filtered ? Theme.color.accent : Theme.color.textTertiary
             }
             HoverHandler { id: hover; cursorShape: cell.filter ? Qt.PointingHandCursor : Qt.ArrowCursor }
-            TapHandler { enabled: cell.filter; onTapped: head.requested(cell.modelData.field, cell.modelData.label, cell) }
+            TapHandler { enabled: cell.filter; onTapped: head.requested(cell.key, cell.modelData.label, cell) }
         }
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: Metrics.hairline; color: Theme.color.strokeHairline }

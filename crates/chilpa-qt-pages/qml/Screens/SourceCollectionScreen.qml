@@ -108,7 +108,13 @@ Item {
         // Rows the window no longer holds say nothing: the kinds last read stand, so the view does not flip.
         if (kinds.some(kind=>!!kind)) collectionMode.sample=kinds.filter(kind=>!!kind)
     }
-    CollectionActions { id:actions; window:collection; about:page.about; activePage:page.activePage }
+    // Column filters over the collection's copy; the list reads the copy while they narrow it.
+    CollectionFiltering {
+        id:columnFiltering
+        route:page.source; plugin:page.about.plugin || ""; base:page.about.base_key || page.source; collection:collection; viewMode:collectionMode
+        active:page.activePage; list:page.shownMode === "list"; updating:page.about.updating === true
+    }
+    CollectionActions { id:actions; window:columnFiltering.window; collection:collection; about:page.about; activePage:page.activePage }
     PulseClock { slow:true; minimumInterval:100; running:page.activePage && collection.busy; onTriggered:collection.poll() }
     Timer {
         interval:Math.max(250,Math.min(60000,page.about.refresh_after_ms || page.about.retry_after_ms || 1000))
@@ -131,7 +137,8 @@ Item {
         Column {
             // A grid's first card starts one selection ring lower, as in the albums grid. Known
             // from the start: a header that grows after the view placed itself moves it.
-            property real below:page.shownMode === "grid" ? Metrics.gap12 + Metrics.cardRing : Metrics.gap12
+            // The filter trail under it brings its own gap, as Tracks spaces its trail.
+            property real below:page.shownMode === "grid" ? Metrics.gap12 + Metrics.cardRing : page.shownMode === "list" && columnFiltering.filtered ? 0 : Metrics.gap12
             bottomPadding:below
             width:views.width
             spacing:Metrics.gap16
@@ -167,7 +174,7 @@ Item {
                 onRefreshRequested:actions.refreshCollection()
                 onCreatePlaylistRequested:actions.createPlaylist()
             }
-            Text { width:parent.width; visible:!!page.state.error || !!actions.actionError; text:actions.actionError || page.state.error || ""; textFormat:Text.PlainText; wrapMode:Text.Wrap; color:Theme.color.textSecondary }
+            Text { width:parent.width; visible:!!page.state.error || !!actions.actionError; text:actions.actionError ? I18n.tr(actions.actionError,I18n.rev) : page.state.error || ""; textFormat:Text.PlainText; wrapMode:Text.Wrap; color:Theme.color.textSecondary }
             PillButton { visible:page.state.stale === true; text:I18n.tr("Reload",I18n.rev); enabled:!collection.busy; onClicked:actions.refreshCollection() }
         }
     }
@@ -178,7 +185,9 @@ Item {
         sourceComponent:page.shownMode === "list" ? listView : page.shownMode === "grid" ? gridView : page.loading ? waitingView : null
         // The screen's pieces under names the views' own properties do not hide.
         readonly property Item screen: page
-        readonly property var window: collection
+        readonly property var window: columnFiltering.window
+        readonly property var whole: collection
+        readonly property var filters: columnFiltering
         readonly property var rowActions: actions
     }
     // While the header is on its way: the title, the controls and the skeleton, and no view yet.
@@ -193,7 +202,7 @@ Item {
     Component {
         id:listView
         CollectionList {
-            page:views.screen; collection:views.window; actions:views.rowActions; viewMode:collectionMode
+            page:views.screen; collection:views.window; actions:views.rowActions; viewMode:collectionMode; filtering:views.filters
             topMargin:Metrics.contentTop; bottomMargin:Metrics.contentBottom
             header:collectionHeader
             footer:collectionFooter
@@ -208,49 +217,31 @@ Item {
             footer:collectionFooter
         }
     }
-    // Under the last row: the skeleton while the first rows load, "No results", or the next page coming.
     Component {
         id:collectionFooter
-        Column {
-            width:views.width
-            spacing:Metrics.gap16
-            // A grid's skeleton draws its own selection ring, which the header already left.
-            topPadding:page.loading && page.shownMode === "grid" ? -Metrics.cardRing : 0
-            Loader {
-                objectName:"collectionSkeleton"
-                width:parent.width
-                active:page.loading
-                visible:active
-                sourceComponent:ShelfSkeleton {
-                    readonly property real pitch:tracks ? views.item?.rowHeight || Metrics.rowRich : cardWidth + Metrics.cardTextGap + Metrics.cardTextHeight
-                    tracks:page.shownMode === "list"
-                    oneRow:false
-                    headerHeight:0
-                    trackRowHeight:pitch
-                    count:tracks ? Math.min(Metrics.trackSkeletonMaxRows,Math.ceil(views.height/pitch)) : Math.max(1,columns)*Math.ceil(views.height/pitch)
-                }
-            }
-            Text { objectName:"collectionEmpty"; visible:!collection.busy && !page.about.updating && collection.count === 0 && !page.state.error; text:I18n.tr("No results",I18n.rev); color:Theme.color.textSecondary }
-            BusyIndicator { objectName:"collectionPagingFeedback";visible:collection.busy && !actions.silentWork && collection.count > 0; width:Metrics.button32; height:width; running:visible && page.activePage }
+        CollectionFooter {
+            width:views.width; page:views.screen; collection:views.whole; filtering:views.filters
+            silentWork:actions.silentWork; rowHeight:views.item?.rowHeight || 0; viewHeight:views.height
         }
     }
     function seekViewport() {
         const shown=views.item
         if (!activePage || restorePending || !scrollView) return
-        let first=collection.count
+        const window=columnFiltering.window
+        let first=window.count
         for (const row of scrollView.contentItem.children) {
             const at=row.first ?? row.rowIndex
             if (at !== undefined && row.y+row.height > scrollView.contentY && row.y < scrollView.contentY+scrollView.height)
                 first=Math.min(first,at)
         }
-        if (first === collection.count) first=0
-        collection.seek(first,first+(Math.ceil(height/shown.rowHeight)+2)*Math.max(1,shown.columns)-1)
+        if (first === window.count) first=0
+        window.seek(first,first+(Math.ceil(height/shown.rowHeight)+2)*Math.max(1,shown.columns)-1)
     }
     Connections { target:page.scrollView; function onContentYChanged() { Qt.callLater(page.seekViewport) } }
     onHeightChanged:Qt.callLater(seekViewport)
+    Connections { target:columnFiltering.window; function onCountChanged() { Qt.callLater(page.seekViewport) } }
     Connections {
         target:collection
-        function onCountChanged() { Qt.callLater(page.seekViewport) }
         function onRevisionChanged() { page.readSample() }
         function onDocumentChanged() { Qt.callLater(page.restorePosition) }
     }
