@@ -495,15 +495,15 @@ TestCase {
         compare(page.scrollView,listOf(page).scrollView)
         tryVerify(()=>rowsOf(page,"CollectionTrackRow").length > 0)
         for (const field of ["index","title","artist","album","time","quality","favorite"]) {
-            const cell=findChild(page,"tracksColumn-"+field)
+            const cell=findChild(page,"collectionColumn-"+field)
             verify(cell && cell.visible,"the Tracks sheet header shows its "+field+" column")
         }
-        const row=listRow(page,0),title=findChild(page,"tracksColumn-title")
+        const row=listRow(page,0),title=findChild(page,"collectionColumn-title")
         compare(row.width,title.parent.width,"rows and their header share the columns")
         verify(!findChild(page,"collectionViewToggle").visible,"a list of tracks has no view toggle")
     }
     function test_a_list_starts_its_rows_where_tracks_does_data() {
-        return [{tag:"track",kinds:["track"],cell:"tracksColumn-title"},{tag:"release",kinds:["album"],cell:"collectionColumn-item"},
+        return [{tag:"track",kinds:["track"],cell:"collectionColumn-title"},{tag:"release",kinds:["album"],cell:"collectionColumn-item"},
                 {tag:"feed",kinds:["album","track"],cell:"collectionColumn-item"},{tag:"playlist",kinds:["playlist"],cell:""}]
     }
     function test_a_list_starts_its_rows_where_tracks_does(data) {
@@ -734,7 +734,7 @@ TestCase {
         compare(marks(),[false,false,false])
     }
     function test_the_column_names_stay_in_view_while_the_rows_scroll_data() {
-        return [{tag:"track",kinds:["track"],cell:"tracksColumn-title"},{tag:"release",kinds:["album"],cell:"collectionColumn-item"},
+        return [{tag:"track",kinds:["track"],cell:"collectionColumn-title"},{tag:"release",kinds:["album"],cell:"collectionColumn-item"},
                 {tag:"feed",kinds:["album","track"],cell:"collectionColumn-item"}]
     }
     function test_the_column_names_stay_in_view_while_the_rows_scroll(data) {
@@ -754,7 +754,7 @@ TestCase {
         compare(place(),pinned,"scrolling more rows leaves the column names where they are")
     }
     function test_the_pinned_column_names_take_the_clicks_over_the_rows_data() {
-        return [{tag:"release",kinds:["album"],cell:"collectionColumn-item"},{tag:"track",kinds:["track"],cell:"tracksColumn-index"}]
+        return [{tag:"release",kinds:["album"],cell:"collectionColumn-item"},{tag:"track",kinds:["track"],cell:"collectionColumn-index"}]
     }
     function test_the_pinned_column_names_take_the_clicks_over_the_rows(data) {
         SettingsModel.keep(viewKey,"list")
@@ -784,9 +784,9 @@ TestCase {
         const view=page.scrollView
         view.contentY=view.originY-view.topMargin+view.headerItem.height+listOf(page).rowHeight*5
         wait(80)
-        const head=findItem(page,item=>item.cols !== undefined && typeof item.requested === "function" && item.filters !== undefined)
+        const head=findItem(page,item=>item.cells !== undefined && typeof item.requested === "function" && item.filters !== undefined)
         const asked=createTemporaryObject(spyFactory,test,{target:head,signalName:"requested"})
-        const title=findChild(page,"tracksColumn-title")
+        const title=findChild(page,"collectionColumn-title")
         mouseClick(title,title.width/2,title.height/2)
         tryCompare(asked,"count",1)
     }

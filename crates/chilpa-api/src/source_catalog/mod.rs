@@ -37,6 +37,7 @@ mod pages;
 mod collection_page;
 pub(crate) mod collection_window;
 mod collection_cleanup;
+pub(crate) mod collection_list;
 pub(crate) mod store;
 pub(crate) mod view;
 mod sorting;

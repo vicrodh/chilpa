@@ -4,22 +4,24 @@ use std::{
     time::{Duration, Instant},
 };
 
-struct Source {
-    calls: Mutex<Vec<Value>>,
-    revision: AtomicU64,
-    generation: AtomicU64,
-    offline: AtomicBool,
-    updating: AtomicBool,
-    personal: AtomicBool,
-    repeat: AtomicBool,
-    blocked: Mutex<bool>,
-    wake: Condvar,
-    active: AtomicUsize,
-    maximum: AtomicUsize,
-    pages: usize,
+pub(super) struct Source {
+    pub(super) calls: Mutex<Vec<Value>>,
+    pub(super) revision: AtomicU64,
+    pub(super) generation: AtomicU64,
+    pub(super) offline: AtomicBool,
+    pub(super) updating: AtomicBool,
+    pub(super) personal: AtomicBool,
+    pub(super) repeat: AtomicBool,
+    /// Pages after the first carry no items but still a `next`.
+    pub(super) empty: AtomicBool,
+    pub(super) blocked: Mutex<bool>,
+    pub(super) wake: Condvar,
+    pub(super) active: AtomicUsize,
+    pub(super) maximum: AtomicUsize,
+    pub(super) pages: usize,
 }
 impl Source {
-    fn new(pages: usize) -> Arc<Self> {
+    pub(super) fn new(pages: usize) -> Arc<Self> {
         Arc::new(Self {
             calls: Mutex::new(Vec::new()),
             revision: AtomicU64::new(1),
@@ -28,6 +30,7 @@ impl Source {
             updating: AtomicBool::new(false),
             personal: AtomicBool::new(false),
             repeat: AtomicBool::new(false),
+            empty: AtomicBool::new(false),
             blocked: Mutex::new(false),
             wake: Condvar::new(),
             active: AtomicUsize::new(0),
@@ -35,7 +38,7 @@ impl Source {
             pages,
         })
     }
-    fn release(&self) {
+    pub(super) fn release(&self) {
         *self.blocked.lock().unwrap() = false;
         self.wake.notify_all();
     }
@@ -73,7 +76,7 @@ impl worker::PageSource for Source {
                 "opaque continuations keep their own query"
             );
         }
-        let count = if page == 0 { 37 } else { 100 };
+        let count = if page == 0 { 37 } else if self.empty.load(Ordering::SeqCst) { 0 } else { 100 };
         let rows = (0..count)
             .map(|row| {
                 json!({"kind":"track","ref":format!("track:{page}:{row}"),"title":"Same title",
