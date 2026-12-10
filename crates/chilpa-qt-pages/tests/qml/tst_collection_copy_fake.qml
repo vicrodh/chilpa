@@ -119,8 +119,10 @@ TestCase {
     function test_the_next_action_can_be_stale() {
         const copy = make()
         copy.staleNext = true
+        const before = copy.revision
         verify(copy.prepareAction("copy:1"))
         compare(JSON.parse(copy.action), {stale:true})
+        verify(copy.revision > before, "a stale action reads the rows again")
         compare(copy.staleNext, false, "only the next one")
         verify(copy.prepareListPlay(1, "track:1"))
         compare(JSON.parse(copy.action).listed, true)

@@ -28,7 +28,7 @@ pub(super) fn next(value: &Value) -> Result<Option<String>, String> {
         _ => Err("The collection cursor is invalid.".into()),
     }
 }
-pub(super) fn label(value: &Value, limit: usize) -> String {
+pub(crate) fn label(value: &Value, limit: usize) -> String {
     let name = value.as_str().unwrap_or_default();
     if name.chars().count() <= limit {
         return name.to_string();
