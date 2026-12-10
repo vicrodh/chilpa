@@ -32,7 +32,7 @@ Item {
     function reset() {
         pendingAction=null; actionError=""; refreshPending=false; favoriteAction=null
         silentWork=false; manualRefreshPending=false; quickIndex=-1; quickAction={}
-        albumsMenu.close(); tracksMenu.close()
+        albumsMenu.close(); tracksMenu.close(); listPlay=null
     }
     onActivePageChanged: if (!activePage) reset()
     // An action asked of the other window would never be answered here, and the
@@ -41,12 +41,49 @@ Item {
     Component.onCompleted: heldWindow=window
     onWindowChanged: {
         if (heldWindow && heldWindow !== window) heldWindow.releaseAction()
-        heldWindow=window; pendingAction=null; actionError=""
+        heldWindow=window; pendingAction=null; actionError=""; listPlay=null
     }
     onQuickIndexChanged: if (quickIndex < 0) {
         quickAction={}
         window.releasePreview()
         Qt.callLater(refreshIfNeeded)
+    }
+    // The copy, for plays of the whole list shown; null where the page has none.
+    property var copy: null
+    // A play of the whole list shown, from a track, while the copy prepares it.
+    property var listPlay: null
+    readonly property var listed: copy ? decode(copy.action) : ({})
+    function preparing(token) { return !!token && listPlay?.token === token }
+    // Plays the list shown from a track. The copy lists the tracks in the plugin's
+    // order, filtered as shown: a filtered row names its place in it (`position`), and
+    // an unfiltered row's index is that place. While the copy has not stored the row,
+    // or when it answers that the row moved or failed, the row plays as it always did,
+    // with its page: once, never a second list play.
+    function playList(item,at) {
+        if (!activePage || !item.rowToken || pendingAction || listPlay || albumsMenu.visible || tracksMenu.visible || item.available === false) return
+        const filtered=window === copy && item.position !== undefined
+        if (copy && (filtered || at < copy.loaded) && copy.prepareListPlay(filtered ? item.position : at,item.ref || "")) listPlay={token:item.rowToken,item:item,at:at}
+        else requestAction(item,"play",0,0,false,at)
+    }
+    function performListPlay() {
+        if (!activePage || !listPlay) return
+        const action=listed, request=listPlay
+        if (action.stale || action.failed || action.error) { listPlay=null; requestAction(request.item,"play",0,0,false,request.at); return }
+        if (action.listed !== true || !action.lease || !listedTracks.ready || listedTracks.key !== action.key) return
+        listPlay=null
+        if (action.available !== false && action.trackRow >= 0 && action.trackRow < listedTracks.count) listedTracks.play(action.trackRow)
+        Qt.callLater(()=>{ if (!listPlay && actions.copy) actions.copy.releaseAction() })
+    }
+    Connections { target:actions.copy; function onActionChanged() { Qt.callLater(actions.performListPlay) } }
+    TrackListModel {
+        id: listedTracks
+        objectName: "collectionListedTracks"
+        kind: key ? "source" : ""
+        key: actions.activePage && actions.listed.listed === true ? actions.listed.key || "" : ""
+        limit: 0
+        playingPath: Player.path
+        onReadyChanged: Qt.callLater(actions.performListPlay)
+        onCountChanged: Qt.callLater(actions.performListPlay)
     }
     function createPlaylist() { playlistEditor.begin({plugin:about.plugin},"create") }
     Connections { target:Sources; function onRevisionChanged() { actions.catalogChanged() } }
@@ -97,7 +134,7 @@ Item {
         collection.refresh(true)
     }
     function requestAction(item,purpose,x,y,on,at) {
-        if (!activePage || !item.rowToken || pendingAction || albumsMenu.visible || tracksMenu.visible) return
+        if (!activePage || !item.rowToken || pendingAction || listPlay || albumsMenu.visible || tracksMenu.visible) return
         if (item.available === false && purpose === "play") return
         silentWork=false
         pendingAction={purpose:purpose,token:item.rowToken,x:x || 0,y:y || 0,on:on === true,at:at ?? -1}

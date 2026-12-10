@@ -17,8 +17,6 @@ Item {
     required property var collection
     required property var viewMode
     property bool active: false
-    // The list is on screen; only the list filters its rows.
-    property bool list: false
     // The collection header says the plugin is refreshing it.
     property bool updating: false
     // `route` is empty until the header shown belongs to it. Until then no filters are
@@ -28,7 +26,9 @@ Item {
     readonly property alias columns: columnState
     readonly property alias copy: copyModel
     readonly property bool filtered: columnState.filtered
-    readonly property var window: filtered && list ? copyModel : collection
+    // The list and the grid read the copy while filters narrow it; a view of cards only
+    // (artists, labels) has no copy walked and no columns to filter.
+    readonly property var window: filtered && viewMode.shape !== "grid" ? copyModel : collection
     // A filtered copy is empty only once it was read whole and nothing is waiting.
     readonly property bool copyEmpty: !copyModel.busy && copyModel.complete && !copyModel.updating && copyModel.count === 0 && copyModel.error === ""
 

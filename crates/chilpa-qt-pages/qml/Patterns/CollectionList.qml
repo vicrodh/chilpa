@@ -198,11 +198,13 @@ Item {
             cols: trackColumns
             favorites: list.favorites
             favoriteBusy: list.actions.favoriteBusy(entry.rowToken)
+            working: list.actions.preparing(entry.rowToken)
             playing: list.isPlaying(entry)
             enabled: !!entry.rowToken
             selected: list.selectedIndex === index
             onActivated: list.activate(entry, index)
-            onPlayed: list.actions.requestAction(entry, "play", 0, 0, false, index)
+            // The whole list shown plays from it, filtered or not.
+            onPlayed: list.actions.playList(entry, index)
             onMenuRequested: (x, y) => list.menu(row, entry, x, y, index)
             onFavoriteRequested: on => list.actions.requestAction(entry, "favorite", 0, 0, on, index)
         }

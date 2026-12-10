@@ -116,9 +116,9 @@ Item {
         id:columnFiltering
         // No route until the header shown is this route's: one view's filters never run on another's.
         route:page.openedRoute === page.source && !!page.about.plugin ? page.source : ""; plugin:page.about.plugin || ""; base:page.about.base_key || page.source; collection:collection; viewMode:collectionMode
-        active:page.activePage; list:page.shownMode === "list"; updating:page.about.updating === true
+        active:page.activePage; updating:page.about.updating === true
     }
-    CollectionActions { id:actions; window:columnFiltering.window; collection:collection; about:page.about; activePage:page.activePage }
+    CollectionActions { id:actions; window:columnFiltering.window; collection:collection; copy:columnFiltering.copy; about:page.about; activePage:page.activePage }
     PulseClock { slow:true; minimumInterval:100; running:page.activePage && collection.busy; onTriggered:collection.poll() }
     Timer {
         interval:Math.max(250,Math.min(60000,page.about.refresh_after_ms || page.about.retry_after_ms || 1000))
@@ -131,7 +131,7 @@ Item {
         id: rows
         readonly property int maxRows: 0
         readonly property bool mixed: false
-        readonly property int rev: collection.revision
+        readonly property int rev: columnFiltering.window.revision
         property alias expanded: actions.quickIndex
         function albumId(at,rev) { return at === actions.quickIndex ? actions.quickAction.cardId || 0 : 0 }
     }
@@ -142,7 +142,8 @@ Item {
             // A grid's first card starts one selection ring lower, as in the albums grid. Known
             // from the start: a header that grows after the view placed itself moves it.
             // The filter trail under it brings its own gap, as Tracks spaces its trail.
-            property real below:page.shownMode === "grid" ? Metrics.gap12 + Metrics.cardRing : page.shownMode === "list" && columnFiltering.filtered ? 0 : Metrics.gap12
+            // The filter trail brings its own gap, as Tracks spaces its trail: a grid keeps only its ring.
+            property real below:(columnFiltering.filtered && page.shownMode !== "" ? 0 : Metrics.gap12) + (page.shownMode === "grid" ? Metrics.cardRing : 0)
             bottomPadding:below
             width:views.width
             spacing:Metrics.gap16
@@ -180,6 +181,14 @@ Item {
             }
             Text { width:parent.width; visible:!!page.state.error || !!actions.actionError; text:actions.actionError ? I18n.tr(actions.actionError,I18n.rev) : page.state.error || ""; textFormat:Text.PlainText; wrapMode:Text.Wrap; color:Theme.color.textSecondary }
             PillButton { visible:page.state.stale === true; text:I18n.tr("Reload",I18n.rev); enabled:!collection.busy; onClicked:actions.refreshCollection() }
+            // A grid has no pinned strip: its trail sits here, 10 px under the controls as in the list.
+            Loader {
+                width:parent.width; active:page.shownMode === "grid" && columnFiltering.filtered; visible:active
+                sourceComponent:CollectionFilterBar {
+                    filtering:columnFiltering; viewport:page
+                    lead:Metrics.gap10 - Metrics.gap16 // derived: 10 px under the controls, the column already spaces 16
+                }
+            }
         }
     }
     Loader {

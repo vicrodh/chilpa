@@ -433,4 +433,132 @@ TestCase {
         verify(Math.abs(view.contentY - view.originY + view.topMargin - 300) < 1, "the saved place is restored over the filtered rows: "
             + (view.contentY - view.originY + view.topMargin))
     }
+
+    // Task 7: the grid with filters, and the whole-list double click.
+    function gridOf(page) { return findItem(page, item => item.scrollView === page.scrollView && item.windowCount !== undefined) }
+    function openGrid() {
+        SettingsModel.keep("ui.source.fixture.collection.view " + source, "grid")
+        serve("album")
+        const page = createTemporaryObject(pageFactory, test)
+        tryVerify(() => gridOf(page) !== null, 1000, "records open as a grid")
+        copyOf(page).originals = six("album")
+        tryCompare(page, "restorePending", false)
+        return page
+    }
+    function tileTitles(page) {
+        const grid = gridOf(page), copy = grid.collection, out = []
+        for (let at = 0; at < grid.windowCount; ++at) out.push(JSON.parse(copy.entry(at, copy.revision)).title)
+        return out
+    }
+    function listedOf(page) { return findChild(page, "collectionListedTracks") }
+    function doubleClickRow(page, at) {
+        const row = listOf(page).scrollView.itemAtIndex(at)
+        mouseDoubleClickSequence(row, row.width / 2, row.height / 2)
+        return row
+    }
+    function listPlays(copy) { return copy.calls.filter(call => call[0] === "listPlay") }
+
+    function test_the_grid_shows_the_filtered_set_and_its_trail() {
+        const page = openGrid()
+        filteringOf(page).columns.apply("artist", ["B"], null)
+        tryCompare(gridOf(page), "windowCount", 2)
+        compare(gridOf(page).collection, copyOf(page), "a filtered grid reads the copy")
+        compare(tileTitles(page), ["Two", "Five"])
+        tryVerify(() => trailOf(page) && trailOf(page).visible, 1000, "the grid's header shows the trail")
+        laidOut(page)
+        onWholePixels(trailOf(page), "grid trail")
+        const tile = findItem(page, item => String(item).indexOf("CollectionTile_QMLTYPE") === 0 && item.visible)
+        const trail = trailOf(page)
+        compare(Math.round(tile.mapToItem(page, 0, 0).y - trail.mapToItem(page, 0, trail.height).y),
+            KitTheme.Metrics.gap12 + KitTheme.Metrics.cardRing, "the first card keeps its gap under the trail")
+    }
+
+    function test_the_grid_trail_removes_a_filter() {
+        const page = openGrid()
+        filteringOf(page).columns.apply("artist", ["B"], null)
+        tryCompare(gridOf(page), "windowCount", 2)
+        tryVerify(() => trailOf(page) && trailOf(page).visible)
+        laidOut(page)
+        const remove = findChild(findChild(trailOf(page), "tracksActive-artist"), "tracksRemoveFilter")
+        mouseClick(remove, remove.width / 2, remove.height / 2)
+        compare(filteringOf(page).columns.filters, {})
+        tryCompare(gridOf(page), "windowCount", 6)
+    }
+
+    function test_switching_views_keeps_the_filtered_set() {
+        const page = open("album")
+        filteringOf(page).columns.apply("artist", ["B"], null)
+        tryCompare(listOf(page).scrollView, "count", 2)
+        { const toggle = findChild(page, "collectionViewToggle"); mouseClick(toggle, toggle.width * 3 / 4, toggle.height / 2) }
+        tryVerify(() => gridOf(page) !== null, 1000, "the toggle shows the grid")
+        tryCompare(gridOf(page), "windowCount", 2)
+        compare(tileTitles(page), ["Two", "Five"])
+        { const toggle = findChild(page, "collectionViewToggle"); mouseClick(toggle, toggle.width / 4, toggle.height / 2) }
+        tryVerify(() => listOf(page) !== null)
+        tryCompare(listOf(page).scrollView, "count", 2)
+        compare(titles(page), ["Two", "Five"])
+    }
+
+    function test_a_double_click_plays_the_filtered_list_from_that_track() {
+        const page = open("track")
+        const copy = copyOf(page)
+        filteringOf(page).columns.apply("artist", ["A"], null)
+        tryCompare(listOf(page).scrollView, "count", 3)
+        laidOut(page)
+        doubleClickRow(page, 1)
+        compare(listPlays(copy), [["listPlay", 2, "track:2"]], "the copy plays from the row's place in the plugin's order")
+        const listed = listedOf(page)
+        tryCompare(listed, "lastAction", "play")
+        compare(listed.lastRow, 1, "the row among the filtered tracks")
+        compare(listed.key, JSON.parse(copy.action).key || listed.key)
+        verify(listed.key.indexOf("_collection-list:") >= 0, "the listed shelf: " + listed.key)
+    }
+
+    function test_an_unfiltered_double_click_plays_the_whole_list() {
+        const page = open("track")
+        const copy = copyOf(page)
+        laidOut(page)
+        doubleClickRow(page, 3)
+        compare(listPlays(copy), [["listPlay", 3, "track:3"]], "unfiltered, the row's index is its place in the plugin's order")
+        tryCompare(listedOf(page), "lastAction", "play")
+        compare(listedOf(page).lastRow, 3, "every row is a track: the fourth row is the fourth track")
+    }
+
+    function test_a_double_click_before_the_walk_plays_the_page() {
+        const page = open("track")
+        const copy = copyOf(page)
+        copy.walked = false
+        doubleClickRow(page, 1)
+        compare(listPlays(copy), [], "nothing walked yet: no list play")
+        verify(findChild(page, "nativeCollectionModel").calls.some(call => call[0] === "action" && call[1] === "row:1"), "the page plays the row as today")
+    }
+
+    function test_a_stale_list_play_falls_back_once() {
+        const page = open("track")
+        const copy = copyOf(page)
+        filteringOf(page).columns.apply("artist", ["A"], null)
+        tryCompare(listOf(page).scrollView, "count", 3)
+        laidOut(page)
+        copy.staleNext = true
+        doubleClickRow(page, 1)
+        tryVerify(() => copy.calls.some(call => call[0] === "action"), 1000, "a moved row falls back to the page's play")
+        wait(50)
+        compare(listPlays(copy).length, 1, "no second list play")
+        compare(copy.calls.filter(call => call[0] === "action"), [["action", "copy:2"]], "one fallback")
+    }
+
+    function test_a_second_double_click_while_preparing_is_ignored() {
+        const page = open("track")
+        const copy = copyOf(page)
+        laidOut(page)
+        copy.answerLater = true
+        const row = doubleClickRow(page, 2)
+        tryVerify(() => row.working === true, 1000, "the row shows its list is being prepared")
+        doubleClickRow(page, 2)
+        doubleClickRow(page, 4)
+        compare(listPlays(copy).length, 1, "one list play at a time")
+        copy.settle()
+        tryCompare(listedOf(page), "lastAction", "play")
+        tryVerify(() => row.working === false)
+    }
 }
