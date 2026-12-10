@@ -47,28 +47,24 @@ Item {
     // Rows from the copy, or narrowed again, are other rows.
     onCollectionChanged: {
         selectedIndex = -1
-        if (topPending && collection !== filtering?.copy) showTop()
+        if (topPending || collection !== filtering?.copy) showTop()
     }
     readonly property string columnFilters: filtering ? JSON.stringify(filtering.columns.filters) : ""
     // Another filter set starts at the top, as Tracks' list does when its model resets. The rows
-    // shown stay where they are until the copy answers with the new set in one revision; back on
-    // the collection, its rows are already the set. Only a count the copy really asked for is
-    // waited for, so a later revision never moves the list.
+    // shown stay where they are until the copy answers with the new set in one revision, or until
+    // the view swaps to the copy (a first filter) or back to the collection. Only a count the copy
+    // really asked for is waited for, so a later revision never moves the list.
     property bool topPending: false
-    onColumnFiltersChanged: {
-        selectedIndex = -1
-        if (collection !== filtering?.copy) showTop()
-    }
+    onColumnFiltersChanged: selectedIndex = -1
     Connections {
         target: list.filtering?.copy ?? null
         function onFiltersPendingChanged() {
-            if (!list.filtering.copy.filtersPending) return
-            if (list.collection === list.filtering.copy) list.topPending = true
-            else list.showTop()
+            // Back on the collection, the swap itself goes to the top.
+            if (list.filtering.copy.filtersPending) list.topPending = Object.keys(list.filtering.columns.filters).length > 0
         }
     }
     Connections {
-        target: list.topPending ? list.collection : null
+        target: list.topPending && list.collection === list.filtering?.copy ? list.collection : null
         function onRevisionChanged() { list.showTop() }
     }
     function showTop() {

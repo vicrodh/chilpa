@@ -100,7 +100,8 @@ QtObject {
     }
     function seek(first, last) {
         log(["seek", first, last])
-        if (!windowed) return
+        // Rows are not asked while a count for new filters is due, as the real model waits.
+        if (!windowed || filtersPending) return
         const wanted = []
         for (let at = Math.floor(first / 100) * 100; at <= last; at += 100)
             if (!windows.includes(at) && !sought.includes(at)) wanted.push(at)
