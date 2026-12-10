@@ -87,12 +87,15 @@ impl Catalog {
         self.lock().collection_epochs.read(plugin)
     }
 
+    /// One of the plugin's native jobs. Each `slot` is its own job key, so
+    /// the collection reads (`rpc`) and the copy walk (`walk`) can run side by side.
     pub(crate) fn collection_permit(
         self: &Arc<Self>,
         plugin: &str,
+        slot: &str,
         alive: impl Fn() -> bool,
     ) -> Option<Permit> {
-        let job = Job::Shelf(format!("{plugin} _collection-rpc"));
+        let job = Job::Shelf(format!("{plugin} _collection-{slot}"));
         let mut inner = self.lock();
         while alive() {
             if inner.native_running.len() < super::fetch::NATIVE_JOBS
@@ -191,6 +194,21 @@ impl Catalog {
             },
             response,
         ))
+    }
+}
+
+#[cfg(test)]
+impl Catalog {
+    /// The keys of the native jobs holding a permit.
+    pub(crate) fn native_jobs(&self) -> Vec<String> {
+        self.lock()
+            .native_running
+            .keys()
+            .map(|job| match job {
+                Job::Shelf(key) => key.clone(),
+                other => format!("{other:?}"),
+            })
+            .collect()
     }
 }
 

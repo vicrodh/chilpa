@@ -1,0 +1,161 @@
+//! The walk: reads a plugin collection page by page into its copy, holding
+//! one of the plugin's native jobs (slot `walk`) only while a page is asked for.
+// Task 3 runs the walk from the broker; until then only the tests call it.
+#![allow(dead_code)]
+use super::super::{
+    projection,
+    worker::{Failure, PageSource},
+};
+use super::store::{CopyMeta, CopyStore, MAX_ROWS};
+use crate::source_catalog::{Catalog, collection_window};
+use serde_json::{Value, json};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+/// Longest walk; what was read by then is kept as a limited copy.
+const TIME_LIMIT: Duration = Duration::from_secs(10 * 60);
+const CHANGED: &str = "The collection changed while it was being read.";
+
+pub(super) struct Walk {
+    pub route: String,
+    pub plugin: String,
+    pub params: Value,
+}
+
+#[derive(Debug)]
+pub(super) enum Ended {
+    Complete,
+    Limited,
+    Cancelled,
+    Updating,
+    Failed(String),
+}
+
+pub(super) fn walk(
+    walk: &Walk,
+    store: &CopyStore,
+    source: &dyn PageSource,
+    catalog: &Arc<Catalog>,
+    boot: &str,
+    alive: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(usize),
+) -> Ended {
+    walk_within(walk, store, source, catalog, boot, alive, progress, TIME_LIMIT)
+}
+
+/// The walk with its time limit given, so a test need not wait for it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn walk_within(
+    walk: &Walk,
+    store: &CopyStore,
+    source: &dyn PageSource,
+    catalog: &Arc<Catalog>,
+    boot: &str,
+    alive: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(usize),
+    limit: Duration,
+) -> Ended {
+    match read(walk, store, source, catalog, boot, alive, progress, Instant::now() + limit) {
+        Ok(ended) | Err(ended) => ended,
+    }
+}
+
+/// One page, under the walk's permit. The permit goes as soon as the page
+/// arrives; a walk waiting for one gives up when `alive` turns false.
+fn page(walk: &Walk, source: &dyn PageSource, catalog: &Arc<Catalog>, alive: &dyn Fn() -> bool, params: Value) -> Result<Value, Ended> {
+    let permit = catalog.collection_permit(&walk.plugin, "walk", alive).ok_or(Ended::Cancelled)?;
+    let answer = source.page(&walk.plugin, params);
+    drop(permit);
+    if !alive() {
+        return Err(Ended::Cancelled);
+    }
+    let value = answer.map_err(|failure| match failure {
+        Failure::Cancelled => Ended::Cancelled,
+        Failure::Other(message) | Failure::Offline(message) | Failure::Stale(message, _) => Ended::Failed(message),
+    })?;
+    collection_window::validate(&value).map_err(Ended::Failed)?;
+    if value["stale_cursor"] == true {
+        return Err(Ended::Failed(CHANGED.into()));
+    }
+    if let Some(message) = value["error"].as_str().filter(|message| !message.is_empty()) {
+        return Err(Ended::Failed(message.to_string()));
+    }
+    Ok(value)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn read(
+    walk: &Walk,
+    store: &CopyStore,
+    source: &dyn PageSource,
+    catalog: &Arc<Catalog>,
+    boot: &str,
+    alive: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(usize),
+    deadline: Instant,
+) -> Result<Ended, Ended> {
+    // Stamps are taken before the first page: a change during the walk
+    // leaves an older stamp on the copy, and the next walk reads it again.
+    let generation = source.generation(&walk.plugin);
+    let epoch = catalog.collection_epochs(&walk.plugin).0;
+    let mut params = walk.params.clone();
+    params["refresh"] = json!(false);
+    let mut wire = page(walk, source, catalog, alive, params)?;
+    if wire["updating"] == true {
+        return Ok(Ended::Updating);
+    }
+    let revision = projection::revision(&wire);
+    if let Some(old) = store.meta(&walk.route).map_err(Ended::Failed)? {
+        let same = old.revision == revision && (revision.is_some() || (old.boot == boot && old.generation == generation));
+        if old.complete && old.epoch == epoch && same {
+            return Ok(if old.limited { Ended::Limited } else { Ended::Complete });
+        }
+    }
+    let copy = store
+        .begin(&CopyMeta {
+            id: 0,
+            plugin: walk.plugin.clone(),
+            route: walk.route.clone(),
+            revision: revision.clone(),
+            boot: boot.to_string(),
+            generation,
+            epoch,
+            rows: 0,
+            complete: false,
+            limited: false,
+            skipped: 0,
+        })
+        .map_err(Ended::Failed)?;
+    let finish = |rows: usize, limited: bool, skipped: usize| {
+        store.finish(copy, rows, limited, skipped).map_err(Ended::Failed)?;
+        Ok(if limited { Ended::Limited } else { Ended::Complete })
+    };
+    let (mut position, mut stored, mut skipped) = (0, 0, 0);
+    loop {
+        let items = wire["items"].as_array().map(Vec::as_slice).unwrap_or_default();
+        // A copy evicted or forgotten meanwhile makes `put` fail.
+        let (kept, left) = store.put(copy, position, items).map_err(Ended::Failed)?;
+        stored += kept;
+        skipped += left;
+        position += items.len();
+        progress(stored);
+        if position >= MAX_ROWS {
+            return finish(MAX_ROWS, true, skipped);
+        }
+        let Some(next) = projection::next(&wire).map_err(Ended::Failed)? else {
+            return finish(position, false, skipped);
+        };
+        if !alive() {
+            return Ok(Ended::Cancelled);
+        }
+        if Instant::now() >= deadline {
+            return finish(position, true, skipped);
+        }
+        wire = page(walk, source, catalog, alive, json!({"ref": next, "refresh": false}))?;
+        if projection::revision(&wire) != revision {
+            return Ok(Ended::Failed(CHANGED.into()));
+        }
+    }
+}
