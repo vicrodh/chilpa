@@ -3338,6 +3338,14 @@ msgstr "Filtrar pistas"
 msgid "Filter, Enter to search, or a stream URL"
 msgstr "Filtra, Enter para buscar, o la URL de un stream"
 
+msgid "Filtering the first {} rows"
+msgstr "Se filtran las primeras {} filas"
+
+msgid "Filtering {} loaded row; the rest are still loading"
+msgid_plural "Filtering {} loaded rows; the rest are still loading"
+msgstr[0] "Se filtra {} fila cargada; el resto sigue cargando"
+msgstr[1] "Se filtran {} filas cargadas; el resto sigue cargando"
+
 msgid "Find"
 msgstr "Buscar"
 
@@ -8874,6 +8882,27 @@ msgstr "La comprobación terminó, pero no se pudo restaurar el formato físico 
 msgid "The check finished, but the previous sample rate could not be restored."
 msgstr "La comprobación terminó, pero no se pudo restaurar la tasa de muestreo anterior."
 
+msgid "The collection address is invalid."
+msgstr "La dirección de la colección no es válida."
+
+msgid "The collection changed while it was being read."
+msgstr "La colección cambió mientras se leía."
+
+msgid "The collection copy could not be opened."
+msgstr "No se pudo abrir la copia de la colección."
+
+msgid "The collection copy could not be read."
+msgstr "No se pudo leer la copia de la colección."
+
+msgid "The collection copy was removed while it was being read."
+msgstr "La copia de la colección se borró mientras se leía."
+
+msgid "The collection could not be read."
+msgstr "No se pudo leer la colección."
+
+msgid "The collection keeps returning the same pages."
+msgstr "La colección sigue devolviendo las mismas páginas."
+
 msgid "The connection is not encrypted."
 msgstr "La conexión no está cifrada."
 
@@ -9377,6 +9406,9 @@ msgstr "Los archivos seleccionados indican totales de pistas diferentes para est
 msgid "The selected hardware volume control is gone."
 msgstr "El control de volumen de hardware elegido ya no está disponible."
 
+msgid "The selected item is no longer available."
+msgstr "El elemento seleccionado ya no está disponible."
+
 msgid "The selected lookup exceeds the 1 MiB input limit."
 msgstr "Los datos de la búsqueda seleccionada superan el límite de 1 MiB."
 
@@ -9436,6 +9468,9 @@ msgstr "No se pudieron guardar los ajustes."
 
 msgid "The source disconnected. Check the playlist before retrying."
 msgstr "La fuente se desconectó. Revisa la playlist antes de reintentarlo."
+
+msgid "The source library is still loading. Please try again."
+msgstr "La biblioteca de la fuente todavía está cargando. Inténtalo de nuevo."
 
 msgid "The sung line lights up whole. Saves CPU."
 msgstr "La línea cantada se ilumina completa. Ahorra CPU."
@@ -9555,6 +9590,9 @@ msgstr "No se pudo guardar esta elección: {}"
 
 msgid "This collection exceeds the current page limit."
 msgstr "Esta colección excede el límite actual de la página."
+
+msgid "This column cannot be filtered."
+msgstr "Esta columna no se puede filtrar."
 
 msgid "This computer"
 msgstr "Este equipo"

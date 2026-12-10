@@ -9,7 +9,10 @@ import "qrc:/qt/qml/app/chilpa/playlists/qml/Components"
 // Explicit row actions own at most one transient page and one open preview.
 Item {
     id: actions
+    // Where rows are acted on: the collection, or its copy while column filters narrow it.
     required property var window
+    // What a refresh reads again: always the collection, which the copy follows.
+    property var collection: window
     required property var about
     property bool activePage: false
     property var pendingAction: null
@@ -32,6 +35,8 @@ Item {
         albumsMenu.close(); tracksMenu.close()
     }
     onActivePageChanged: if (!activePage) reset()
+    // An action asked of the other window would never be answered here.
+    onWindowChanged: { pendingAction=null; actionError="" }
     onQuickIndexChanged: if (quickIndex < 0) {
         quickAction={}
         window.releasePreview()
@@ -43,8 +48,8 @@ Item {
     Connections {
         target:actions.window
         function onActionChanged() { Qt.callLater(actions.performAction) }
-        function onBusyChanged() { Qt.callLater(actions.finishWork) }
     }
+    Connections { target:actions.collection; function onBusyChanged() { Qt.callLater(actions.finishWork) } }
     function catalogChanged() {
         if (!activePage) return
         refreshPending=true
@@ -52,20 +57,20 @@ Item {
         Qt.callLater(refreshIfNeeded)
     }
     function refreshIfNeeded() {
-        if (!activePage || window.busy || pendingAction || manualRefreshPending || quickIndex >= 0 || albumsMenu.visible || tracksMenu.visible || !refreshPending) return
+        if (!activePage || collection.busy || pendingAction || manualRefreshPending || quickIndex >= 0 || albumsMenu.visible || tracksMenu.visible || !refreshPending) return
         refreshPending=false
         refreshQuietly()
     }
     function refreshQuietly() {
-        if (!activePage || window.busy || manualRefreshPending || quickIndex >= 0) return
+        if (!activePage || collection.busy || manualRefreshPending || quickIndex >= 0) return
         silentWork=true
-        window.refresh(false)
-        if (!window.busy) silentWork=false
+        collection.refresh(false)
+        if (!collection.busy) silentWork=false
     }
     function finishWork() {
-        if (!activePage || window.busy) return
+        if (!activePage || collection.busy) return
         silentWork=false
-        if (manualRefreshPending) { manualRefreshPending=false;window.refresh(true) }
+        if (manualRefreshPending) { manualRefreshPending=false;collection.refresh(true) }
         else refreshIfNeeded()
     }
     TrackListModel {
@@ -82,8 +87,8 @@ Item {
     SourcePlaylistEditor { id:playlistEditor }
     function refreshCollection() {
         silentWork=false
-        if (window.busy) { manualRefreshPending=true;return }
-        window.refresh(true)
+        if (collection.busy) { manualRefreshPending=true;return }
+        collection.refresh(true)
     }
     function requestAction(item,purpose,x,y,on,at) {
         if (!activePage || !item.rowToken || pendingAction || albumsMenu.visible || tracksMenu.visible) return
@@ -114,6 +119,8 @@ Item {
         if (!activePage || !pendingAction) return
         const action=prepared
         if (action.failed || action.error) { actionError=action.error || "";pendingAction=null;releaseAction();return }
+        // The row moved since it was read: the copy reads its rows again, and a new click acts.
+        if (action.stale) { pendingAction=null;return }
         if (action.kind === "article" && action.navigationKey) {
             const purpose=pendingAction.purpose
             pendingAction=null
