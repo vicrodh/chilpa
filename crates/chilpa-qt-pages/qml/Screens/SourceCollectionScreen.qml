@@ -55,21 +55,26 @@ Item {
         id:collectionMode
         plugin:page.about.plugin || ""
         base:page.about.base_key || page.source
+        // base_key is the route with no filters and no order: only that page may decide the shape.
+        unfiltered:!page.about.base_key || page.source === page.about.base_key
         kinds:page.about.kinds
         // Read after the header that changed it is in: reading inside its bindings loops on them.
         onNeedsSampleChanged:Qt.callLater(page.readSample)
         onModeChanged:page.switchView()
     }
     // Built once the header is in and its bindings settled, so a list never builds a grid first.
+    // A header that comes back after a close, or with a new query, may switch the view.
     function showView() {
-        if (!completed || !known || shownMode !== "") return
+        if (!completed || !known) return
+        if (shownMode !== "") return switchView()
         shownMode=collectionMode.mode
         Qt.callLater(restorePosition)
     }
     // A switch keeps the entry at the top in view, or the start while the header shows,
-    // and reads nothing again.
+    // and reads nothing again. Without a header (closed, or a query on its way) the mode is
+    // only a default, and the view keeps what it shows.
     function switchView() {
-        if (!completed || shownMode === "" || shownMode === collectionMode.mode) return
+        if (!completed || shownMode === "" || !about.plugin || shownMode === collectionMode.mode) return
         const carry=!restorePending && !!scrollView, at=carry ? topEntry() : -1
         actions.quickIndex=-1
         shownMode=collectionMode.mode

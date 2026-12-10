@@ -27,7 +27,9 @@ QtObject {
         if (!active) return false
         if (key === route) return true
         key=route;calls=calls.concat([["open",route]])
-        if (headerLater) { held={};count=0;document="{}";busy=true;return true }
+        // As the real bridge does, open() closes the window first: the header is gone until the answer.
+        held={};count=0;document="{}"
+        if (headerLater) { busy=true;return true }
         answer(route);return true
     }
     function answer(route) {

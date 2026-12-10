@@ -22,6 +22,10 @@ Item {
     property var quickAction: ({})
     readonly property var prepared: decode(window.action)
     function decode(text) { try { return JSON.parse(text || "{}") } catch (_) { return {} } }
+    // A favorite asked for this row and not settled yet: resolving its row, or sent and awaited.
+    function favoriteBusy(token) {
+        return !!token && (favoriteAction?.token === token || (pendingAction?.purpose === "favorite" && pendingAction.token === token))
+    }
     function reset() {
         pendingAction=null; actionError=""; refreshPending=false; favoriteAction=null
         silentWork=false; manualRefreshPending=false; quickIndex=-1; quickAction={}

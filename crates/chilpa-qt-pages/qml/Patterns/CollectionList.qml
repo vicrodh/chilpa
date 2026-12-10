@@ -142,8 +142,8 @@ Item {
         color: rest < 0 ? (Theme.ambient ? Theme.color.ambientBar : Theme.color.surfaceWindow) : "transparent"
         // Pinned over the rows, the strip keeps a press from the row under it.
         // The wheel still scrolls the list, and the filter cells over it take their taps.
-        // no cursor: it only keeps clicks off the rows beneath
-        MouseArea { anchors.fill: parent; enabled: names.rest < 0; acceptedButtons: Qt.AllButtons }
+        // The arrow, not the hand of the row beneath: a click here does nothing.
+        MouseArea { anchors.fill: parent; enabled: names.rest < 0; acceptedButtons: Qt.AllButtons; cursorShape: Qt.ArrowCursor }
         Loader {
             id: namesLoader
             width: parent.width
@@ -163,6 +163,7 @@ Item {
             plugin: list.plugin
             cols: trackColumns
             favorites: list.favorites
+            favoriteBusy: list.actions.favoriteBusy(entry.rowToken)
             playing: list.isPlaying(entry)
             enabled: !!entry.rowToken
             selected: list.selectedIndex === index
@@ -212,6 +213,7 @@ Item {
             entry: list.entryAt(index, list.collection.revision)
             rowIndex: index
             plugin: list.plugin
+            favorites: list.favorites
             playing: list.isPlaying(entry)
             enabled: !!entry.rowToken
             selected: list.selectedIndex === index
