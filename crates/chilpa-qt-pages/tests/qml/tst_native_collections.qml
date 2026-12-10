@@ -19,6 +19,15 @@ TestCase {
     width: 1000; height: 800
     visible: true
     Component { id: collectionFactory; SourceCollectionScreen { width: test.width; height: test.height; source: "fixture native:saved:all" } }
+    Component {
+        id: watchedFactory
+        SourceCollectionScreen {
+            width: test.width; height: test.height; source: "fixture native:saved:all"
+            // Each view the screen builds, by its type.
+            property var built: []
+            onScrollViewChanged: if (scrollView) built=built.concat([String(scrollView.parent).split("_QMLTYPE")[0]])
+        }
+    }
     Component { id: controlsFactory; CollectionControls { width: test.width; source: "fixture native:saved:all" } }
     Component { id: hostFactory; PageHosts.NativeSourceHost { width:test.width; height:test.height; source:"fixture native:saved:all" } }
     Component { id: tileFactory; CollectionTile { width:200; height:250; plugin:"fixture"; entry:({rowToken:"row:1",kind:"track",ref:"track:1",title:"Song"}) } }
@@ -542,13 +551,16 @@ TestCase {
         const columns=grid(page).columns
         page.scrollView.positionViewAtIndex(20,ListView.Beginning)
         wait(80)
-        function topIndex() { const view=page.scrollView;return view.indexAt(0,view.contentY+view.spacing+1) }
+        // The first entry clear of the list's column names, when they stay in view.
+        function topIndex() { const view=page.scrollView,under=listOf(page)?.overlap || 0;return view.indexAt(0,view.contentY+under+view.spacing+1) }
         compare(topIndex(),20)
         // The toggle scrolled away with the header; its mode is what it switches.
         controlsOf(page).viewMode.toggle()
         tryVerify(()=>listOf(page) !== null)
         wait(150)
         verify(topIndex() >= 20*columns && topIndex() < 21*columns,"the list starts at a record the grid showed at its top: "+topIndex())
+        const names=findChild(page,"collectionColumnNames"),shown=listRow(page,topIndex())
+        verify(shown.mapToItem(page,0,0).y >= names.mapToItem(page,0,names.height).y-1,"that record is not under the column names")
         page.scrollView.positionViewAtIndex(20*columns+columns+1,ListView.Beginning)
         wait(80)
         controlsOf(page).viewMode.toggle()
@@ -656,5 +668,66 @@ TestCase {
         wait(100)
         const offset=view.contentY-view.originY+view.topMargin
         verify(Math.abs(offset-1500)<1,"the next page of rows must not send the list back to the top: "+offset)
+    }
+    function test_an_untouched_view_keeps_its_top_margin_when_rows_arrive_data() {
+        return [{tag:"list-header-first",kinds:["track"],from:0},{tag:"list-more-rows",kinds:["track"],from:100},
+                {tag:"grid-header-first",kinds:["album"],from:0},{tag:"grid-more-rows",kinds:["album"],from:100}]
+    }
+    function test_an_untouched_view_keeps_its_top_margin_when_rows_arrive(data) {
+        // A first visit: the header comes with no rows, and the skeleton stands where they go.
+        Sources.pages={"fixture native:saved:all":document({knownCount:data.from,kinds:data.kinds,items:[],updating:data.from === 0})}
+        const page=createTemporaryObject(collectionFactory,test)
+        tryVerify(()=>page.scrollView !== null && page.scrollView.headerItem !== null)
+        wait(80)
+        compare(findChild(page,"collectionSkeleton").active,data.from === 0)
+        const view=page.scrollView
+        compare(Math.round(view.headerItem.mapToItem(page,0,0).y),KitTheme.Metrics.contentTop)
+        collection(page).count=data.from+100
+        wait(80)
+        collection(page).count=data.from+200
+        wait(80)
+        compare(Math.round(view.contentY-view.originY+view.topMargin),0,"nobody scrolled: the view stays at its start")
+        compare(Math.round(view.headerItem.mapToItem(page,0,0).y),KitTheme.Metrics.contentTop,"the header keeps the page's top margin")
+    }
+    function test_a_grid_made_by_a_switch_keeps_its_place_when_rows_arrive() {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:100,kinds:["album"],items:[]})
+        controlsOf(page).viewMode.toggle()
+        tryVerify(()=>grid(page) !== null)
+        wait(150)
+        const view=page.scrollView
+        view.contentY=view.originY-view.topMargin+900
+        wait(50)
+        collection(page).count=200
+        wait(100)
+        const offset=view.contentY-view.originY+view.topMargin
+        verify(Math.abs(offset-900)<1,"the next page of rows must not send the grid back to the top: "+offset)
+    }
+    function test_a_list_collection_never_builds_a_grid() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:20,kinds:["track"],items:[]})}
+        const page=createTemporaryObject(watchedFactory,test)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        compare(page.built,["CollectionList"],"the view waits for the header that says what it holds")
+    }
+    function test_the_column_names_stay_in_view_while_the_rows_scroll_data() {
+        return [{tag:"track",kinds:["track"],cell:"tracksColumn-title"},{tag:"release",kinds:["album"],cell:"collectionColumn-item"},
+                {tag:"feed",kinds:["album","track"],cell:"collectionColumn-item"}]
+    }
+    function test_the_column_names_stay_in_view_while_the_rows_scroll(data) {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:200,kinds:data.kinds,items:[]})
+        tryVerify(()=>listRow(page,0) !== null)
+        const view=page.scrollView,top=view.mapToItem(page,0,0).y
+        const start=view.originY-view.topMargin,headerHeight=view.headerItem.height,pitch=listOf(page).rowHeight
+        view.contentY=start+headerHeight+pitch*5
+        wait(80)
+        const cell=()=>findChild(page,data.cell),place=()=>Math.round(cell().mapToItem(page,0,0).y)
+        const pinned=place()
+        verify(cell().visible && pinned >= Math.round(top),"the column names stay in the list's viewport: "+pinned+" under "+top)
+        verify(pinned < top+KitTheme.Metrics.rowHeader+KitTheme.Metrics.gap12,"the column names sit at the viewport's top: "+pinned)
+        view.contentY=start+headerHeight+pitch*9
+        wait(80)
+        compare(place(),pinned,"scrolling more rows leaves the column names where they are")
     }
 }
