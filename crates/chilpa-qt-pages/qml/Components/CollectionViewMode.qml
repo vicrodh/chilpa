@@ -10,15 +10,19 @@ QtObject {
     property string base: ""
     // Kinds the plugin declared for the view; undefined when it did not.
     property var kinds
-    // Kinds of the rows loaded so far (at most the first 100).
+    // Kinds of the rows loaded so far (at most the first 20).
     property var sample: []
+    // True when the rows come from the view with no filters and its default
+    // order. Only those may decide the shape; a filtered sample is ignored, so
+    // an undecided view stays on the default "both" and its rows on the feed.
+    property bool unfiltered: true
 
     readonly property string shape: self._shapeOf(self._kinds)
     readonly property string mode: self.shape === "both"
         ? (self._view === "list" ? "list" : "grid") : self.shape
     readonly property string rowKind: self._rowKindOf(self._kinds)
     // True until kinds, a kept shape or a sample say what the view holds.
-    readonly property bool needsSample: !self._declared && self._kept === ""
+    readonly property bool needsSample: !self._declared && self._kept === "" && self.unfiltered
 
     readonly property string _viewKey: "ui.source." + self.plugin + ".collection.view " + self.base
     readonly property string _shapeKey: "ui.source." + self.plugin + ".collection.shape " + self.base
@@ -31,7 +35,7 @@ QtObject {
     readonly property var _kinds: {
         if (self._declared) return Array.from(self.kinds)
         if (self._kept !== "") return self._kept.split(",")
-        return self._unique(self.sample)
+        return self.unfiltered ? self._unique(self.sample) : []
     }
 
     // A list handed over from C++ is a sequence wrapper, not a JS Array.
@@ -62,9 +66,10 @@ QtObject {
         return "feed"
     }
 
-    // The first rows decide a view that declared no kinds, and the decision is kept.
+    // The first rows of the unfiltered view decide a view that declared no kinds,
+    // and the decision is kept.
     function _decide() {
-        if (self.plugin === "" || self._declared || self._kept !== "") return
+        if (self.plugin === "" || !self.unfiltered || self._declared || self._kept !== "") return
         const found = self._unique(self.sample)
         if (!found.length) return
         SettingsModel.keep(self._shapeKey, found.join(","))
@@ -81,5 +86,7 @@ QtObject {
     onPluginChanged: _decide()
     onBaseChanged: _decide()
     onKindsChanged: _decide()
+    // A sample read under the other condition says nothing about this one.
+    onUnfilteredChanged: self.sample = []
     Component.onCompleted: _decide()
 }

@@ -26,6 +26,9 @@ TestCase {
             // Each view the screen builds, by its type.
             property var built: []
             onScrollViewChanged: if (scrollView) built=built.concat([String(scrollView.parent).split("_QMLTYPE")[0]])
+            // Each mode the screen shows, in order.
+            property var modes: []
+            onShownModeChanged: modes=modes.concat([shownMode])
         }
     }
     Component { id: controlsFactory; CollectionControls { width: test.width; source: "fixture native:saved:all" } }
@@ -802,5 +805,75 @@ TestCase {
         tryVerify(()=>listOf(page) !== null)
         wait(80)
         compare(page.built,["CollectionList"],"the header builds only the view it decides")
+    }
+    function test_a_hidden_list_comes_back_without_building_a_grid() {
+        Sources.pages={"fixture native:saved:all":document({knownCount:20,kinds:["track"],items:[]})}
+        const page=createTemporaryObject(watchedFactory,test)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        page.visible=false
+        wait(80)
+        compare(page.shownMode,"list","a hidden list keeps its mode while its header is gone")
+        page.visible=true
+        tryCompare(collection(page),"count",20)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        compare(page.built,["CollectionList"],"showing the list again builds no grid")
+        compare(page.modes,["list"],"the list is the only mode shown")
+    }
+    function test_a_new_query_on_a_list_never_builds_a_grid() {
+        const base="fixture native:saved:all",filtered=base+":filtered"
+        Sources.pages={}
+        Sources.pages[base]=document({base_key:base,knownCount:20,kinds:["track"],items:[]})
+        Sources.pages[filtered]=document({base_key:base,knownCount:10,kinds:["track"],items:[]})
+        const page=createTemporaryObject(watchedFactory,test)
+        tryVerify(()=>listOf(page) !== null)
+        wait(80)
+        page.source=filtered
+        tryCompare(collection(page),"count",10)
+        wait(80)
+        compare(page.built,["CollectionList"],"a new query on a list builds no grid")
+        compare(page.modes,["list"],"the list is the only mode shown")
+    }
+    function test_a_filtered_first_page_leaves_the_shape_undecided() {
+        const base="fixture native:saved:all",filtered=base+":filtered",shape="ui.source.fixture.collection.shape "+base
+        const song=at=>({rowToken:"row:"+at,kind:"track",ref:"track:"+at,title:"Song "+at})
+        Sources.pages={}
+        Sources.pages[filtered]=document({base_key:base,knownCount:4,items:[song(0),song(1),song(2),song(3)]})
+        Sources.pages[base]=document({base_key:base,knownCount:4})
+        const page=createTemporaryObject(collectionFactory,test,{source:filtered})
+        tryCompare(collection(page),"count",4)
+        wait(80)
+        compare(SettingsModel.kept(shape),"","a filtered page does not decide the shape")
+        compare(page.shownMode,"grid","an undecided filtered page stays on the default, never on track columns")
+        verify(findChild(page,"collectionViewToggle").visible,"the toggle is still offered")
+        page.source=base
+        tryCompare(collection(page),"count",4)
+        tryVerify(()=>SettingsModel.kept(shape) === "album,track,artist",1000,"the unfiltered page decides: "+SettingsModel.kept(shape))
+        verify(findChild(page,"collectionViewToggle").visible,"mixed rows keep the toggle")
+    }
+    function test_a_pending_favorite_shows_on_its_list_row() {
+        const page=openList({knownCount:20,kinds:["track"],items:[],actions:{favorite:true}})
+        tryVerify(()=>listRow(page,2) !== null)
+        const rowActions=actions(page)
+        compare(listRow(page,2).favoriteBusy,false)
+        rowActions.pendingAction={purpose:"favorite",token:"row:1",x:0,y:0,on:true,at:1}
+        tryCompare(listRow(page,1),"favoriteBusy",true)
+        compare(listRow(page,2).favoriteBusy,false,"only the asked row waits")
+        rowActions.pendingAction=null
+        rowActions.favoriteAction={token:"row:2",ref:"track:2"}
+        tryCompare(listRow(page,2),"favoriteBusy",true)
+        compare(listRow(page,1).favoriteBusy,false)
+        rowActions.favoriteAction=null
+        tryCompare(listRow(page,2),"favoriteBusy",false)
+    }
+    function test_the_feed_rows_know_whether_favorites_exist_data() {
+        return [{tag:"with favorites",actions:{favorite:true},on:true},{tag:"without",actions:{},on:false}]
+    }
+    function test_the_feed_rows_know_whether_favorites_exist(data) {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:4,kinds:["album","track"],actions:data.actions})
+        tryVerify(()=>listRow(page,1) !== null)
+        compare(listRow(page,1).favorites,data.on)
     }
 }

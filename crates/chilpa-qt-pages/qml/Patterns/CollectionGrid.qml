@@ -31,7 +31,7 @@ AlbumGrid {
             active: grid.page.activePage && parent?.onScreen === true
             enabled: !!entryData.rowToken
             favorites: grid.page.about.actions?.favorite === true
-            favoriteBusy: !!entryData.rowToken && grid.actions.favoriteAction?.token === entryData.rowToken
+            favoriteBusy: grid.actions.favoriteBusy(entryData.rowToken)
             playable: ["track", "album", "playlist"].includes(entryData.kind)
             expanded: grid.actions.quickIndex === at
             cardId: expanded ? grid.actions.quickAction.cardId || 0 : grid.actions.prepared.ref === entryData.ref ? grid.actions.prepared.cardId || 0 : 0

@@ -267,4 +267,83 @@ TestCase {
         }
         check(row)
     }
+
+    Component { id: headerFactory; CollectionColumnHeader { width: 900 } }
+    // Every glyph, and every button that holds one, under an item.
+    function glyphs(item, out) {
+        out = out || []
+        for (const child of item.children) {
+            if (!child.visible)
+                continue
+            if ((typeof child.glyph === "string" && child.glyph !== "") || child.tier !== undefined)
+                out.push(child)
+            glyphs(child, out)
+        }
+        return out
+    }
+    function wholePixels(item, what) {
+        const found = glyphs(item)
+        verify(found.length > 0, what + " has no glyph to check")
+        for (const glyph of found) {
+            const at = glyph.mapToItem(null, 0, 0)
+            verify(at.x === Math.round(at.x) && at.y === Math.round(at.y), what + ": " + glyph + " sits at " + at.x + "," + at.y)
+        }
+    }
+    function test_every_glyph_sits_on_a_whole_pixel_data() {
+        return [
+            { tag: "feed track", row: "feed", entry: "track" },
+            { tag: "feed album", row: "feed", entry: "album" },
+            { tag: "feed artist", row: "feed", entry: "artist" },
+            { tag: "release", row: "release", entry: "album" },
+            { tag: "playlist", row: "playlist", entry: "playlist" },
+            { tag: "track", row: "track", entry: "track" },
+            { tag: "track rich", row: "track", entry: "track", rich: true }
+        ]
+    }
+    function test_every_glyph_sits_on_a_whole_pixel(data) {
+        columns.rich = data.rich === true
+        const row = make(data.row, test.full[data.entry])
+        if (row.favorites !== undefined)
+            row.favorites = true
+        waitForRendering(row)
+        wholePixels(row, data.tag)
+    }
+    function test_the_column_names_glyphs_sit_on_whole_pixels() {
+        const head = createTemporaryObject(headerFactory, test, { cells: [
+            { field: "item", label: "Item", x: 48, width: 301 },
+            { field: "type", label: "Type", x: 361, width: 120, filter: true },
+            { field: "year", label: "Year", x: 493, width: 75, center: true, filter: true }] })
+        waitForRendering(head)
+        wholePixels(head, "column names")
+    }
+    function test_a_pending_track_heart_waits() {
+        const row = make("track", test.full.track)
+        const heart = find(row, "collectionFavorite"), favorite = spy(row, "favoriteRequested")
+        const mark = () => glyphs(heart).length
+        compare(mark(), 1, "the heart shows")
+        row.favoriteBusy = true
+        compare(mark(), 0, "a pending heart hides its mark, as the grid's does")
+        mouseClick(heart, heart.width / 2, heart.height / 2)
+        compare(favorite.count, 0, "a pending heart takes no second click")
+        row.favoriteBusy = false
+        mouseClick(heart, heart.width / 2, heart.height / 2)
+        compare(favorite.count, 1)
+    }
+    function test_the_feed_heart_shows_only_a_favorite_where_favorites_exist_data() {
+        return [
+            { tag: "favorite, with favorites", favorites: true, favorite: true, shown: true },
+            { tag: "favorite, without favorites", favorites: false, favorite: true, shown: false },
+            { tag: "not favorite, with favorites", favorites: true, favorite: false, shown: false }
+        ]
+    }
+    function test_the_feed_heart_shows_only_a_favorite_where_favorites_exist(data) {
+        const row = make("feed", Object.assign({}, test.full.track, { favorite: data.favorite }))
+        row.favorites = data.favorites
+        const hearts = glyphs(row).filter(item => item.glyph === KitTheme.Icons.heartFilled || item.glyph === KitTheme.Icons.heart)
+        compare(hearts.length, data.shown ? 1 : 0)
+        const more = find(row, "collectionMore")
+        waitForRendering(row)
+        const end = () => Math.round(more.mapToItem(row, 0, 0).x + more.width)
+        tryVerify(() => end() === row.width - 2 * KitTheme.Metrics.gap12, 1000, "the menu keeps its place, a gap early as QBZ ends it, either way: " + end())
+    }
 }

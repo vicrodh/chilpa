@@ -78,4 +78,18 @@ TestCase {
         compare(make({ plugin: "fixture", base: "fresh", kinds: ["album"] }).needsSample, false)
         compare(make({ plugin: "fixture", base: "fresh2", kinds: [] }).needsSample, true)
     }
+
+    function test_a_filtered_page_never_decides_the_shape() {
+        const view = make({ plugin: "fixture", base: "saved", unfiltered: false })
+        view.sample = ["track", "track"]
+        compare(view.shape, "both", "a filtered sample does not make a fixed list")
+        compare(view.rowKind, "feed", "nor draws its rows on track columns")
+        compare(view.needsSample, false, "a filtered page asks for no sample")
+        compare(SettingsModel.kept("ui.source.fixture.collection.shape saved"), "")
+        view.unfiltered = true
+        compare(view.needsSample, true, "the unfiltered page asks for its own rows")
+        view.sample = ["album", "track"]
+        compare(view.shape, "both")
+        compare(SettingsModel.kept("ui.source.fixture.collection.shape saved"), "album,track")
+    }
 }

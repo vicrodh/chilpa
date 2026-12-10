@@ -23,6 +23,8 @@ Item {
     property bool selected: false
     // Off where the plugin keeps no favorites: the heart's cell stays empty.
     property bool favorites: true
+    // A favorite write on its way: the heart waits, as the grid's does.
+    property bool favoriteBusy: false
 
     readonly property bool rich: cols.rich
     readonly property bool favorite: entry.favorite === true
@@ -166,6 +168,7 @@ Item {
         }
         Icon {
             anchors.centerIn: parent
+            visible: !track.favoriteBusy
             glyph: track.favorite ? Icons.heartFilled : Icons.heart
             filled: track.favorite
             size: Metrics.iconSm
@@ -175,11 +178,11 @@ Item {
             id: heart
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+            cursorShape: track.favoriteBusy ? Qt.BusyCursor : Qt.PointingHandCursor
             readonly property string tip: track.favorite ? I18n.tr("Remove from favorites", I18n.rev) : I18n.tr("Add to favorites", I18n.rev)
             onContainsMouseChanged: containsMouse ? TipState.show(tip, heart) : TipState.hide(heart)
             onTipChanged: if (containsMouse) TipState.show(tip, heart)
-            onClicked: track.favoriteRequested(!track.favorite)
+            onClicked: if (!track.favoriteBusy) track.favoriteRequested(!track.favorite)
         }
     }
     // The menu as Tracks draws it: a 24 px button in the middle of its cell.

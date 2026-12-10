@@ -21,6 +21,8 @@ Item {
     required property string plugin
     property bool playing: false
     property bool selected: false
+    // On where the plugin keeps favorites; off, the heart's cell stays empty.
+    property bool favorites: false
 
     readonly property string kind: entry.kind || ""
     readonly property bool track: kind === "track"
@@ -150,16 +152,23 @@ Item {
             width: Metrics.colQualityWide
             height: parent.height
             // On the axis QBZ centres its 30 px quality mark on.
-            QualityIcon { x: (Metrics.button30 - width) / 2; anchors.verticalCenter: parent.verticalCenter; tier: row.entry.quality_tier || 0 } // derived: centred on a 30 px axis
+            QualityIcon { x: Math.round((Metrics.button30 - width) / 2); anchors.verticalCenter: parent.verticalCenter; tier: row.entry.quality_tier || 0 } // derived: centred on a 30 px axis, on a whole pixel
         }
 
-        // The favorite mark only says; QBZ draws it in the accent either way.
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            glyph: row.favorite ? Icons.heartFilled : Icons.heart
-            filled: row.favorite
-            size: Metrics.feedHeart
-            color: Theme.color.accent
+        // The favorite mark only says, and only where the plugin keeps favorites:
+        // a favorite's filled heart in the accent, as QBZ draws it. The cell
+        // keeps its width either way, so the menu stays in its column.
+        Item {
+            width: Metrics.feedHeart
+            height: parent.height
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: row.favorites && row.favorite
+                glyph: Icons.heartFilled
+                filled: true
+                size: Metrics.feedHeart
+                color: Theme.color.accent
+            }
         }
 
         IconButton {
