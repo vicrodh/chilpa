@@ -124,10 +124,12 @@ QtObject {
             cardId: item.kind === "track" ? 0 : position + 1, navigationKey: "fixture native:" + item.ref,
             title: item.title ?? "", artist: item.artist ?? "", available: item.available !== false}, extra))
     }
+    // As the real model, a stale answer reads the rows again.
+    function markStale() { action = JSON.stringify({stale: true}); log(["reread"]); update() }
     function stale() {
         if (!staleNext) return false
         staleNext = false
-        action = JSON.stringify({stale: true})
+        markStale()
         return true
     }
     function prepareAction(token) {
@@ -138,7 +140,7 @@ QtObject {
         action = "{}"
         later(() => {
             if (stale()) return
-            if (position >= originals.length) action = JSON.stringify({stale: true})
+            if (position >= originals.length) markStale()
             else respond(position, {})
         })
         return true
@@ -150,7 +152,7 @@ QtObject {
         later(() => {
             const item = originals[position]
             if (stale()) return
-            if (!item || item.ref !== reference || item.kind !== "track") { action = JSON.stringify({stale: true}); return }
+            if (!item || item.ref !== reference || item.kind !== "track") { markStale(); return }
             const tracks = rows.filter(at => at < loaded && originals[at].kind === "track")
             respond(position, {trackRow: tracks.indexOf(position), cardId: 0, listed: true})
         })

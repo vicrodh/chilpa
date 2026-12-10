@@ -13,8 +13,20 @@ impl CollectionCache {
     pub fn get(&self, index: usize) -> Option<&str> {
         self.chunks.iter().rev().find_map(|chunk| index.checked_sub(chunk.first).and_then(|local| chunk.rows.get(local)).map(String::as_str))
     }
-    pub fn rows(&self) -> impl Iterator<Item = &str> {
-        self.chunks.iter().flat_map(|chunk| chunk.rows.iter().map(String::as_str))
+    /// Takes every chunk out, oldest first, as `(first, rows)`.
+    pub fn drain(&mut self) -> Vec<(usize, Vec<String>)> {
+        self.bytes = 0;
+        self.chunks.drain(..).map(|chunk| (chunk.first, chunk.rows)).collect()
+    }
+    /// Drops the rows at `len` and past it.
+    pub fn truncate(&mut self, len: usize) {
+        for chunk in &mut self.chunks {
+            let keep = len.saturating_sub(chunk.first).min(chunk.rows.len());
+            let gone: usize = chunk.rows.drain(keep..).map(|row| row.len()).sum();
+            chunk.bytes -= gone;
+            self.bytes -= gone;
+        }
+        self.chunks.retain(|chunk| !chunk.rows.is_empty());
     }
     pub fn first_missing(&self, first: usize, last: usize) -> Option<usize> {
         (first..=last).find(|index| self.get(*index).is_none())
@@ -61,6 +73,18 @@ mod tests {
         assert_eq!((cache.bytes, cache.chunks.len()), (0, 0));
     }
     #[test]
+    fn truncating_keeps_the_rows_before_the_length_and_draining_empties() {
+        let mut cache = CollectionCache::default();
+        cache.insert(0, vec!["a".into(), "b".into()], (0, 4));
+        cache.insert(2, vec!["c".into(), "d".into()], (0, 4));
+        cache.truncate(3);
+        assert_eq!((cache.get(2), cache.get(3), cache.bytes), (Some("c"), None, 3));
+        cache.truncate(1);
+        assert_eq!((cache.get(0), cache.get(1), cache.chunks.len()), (Some("a"), None, 1));
+        assert_eq!(cache.drain(), vec![(0, vec!["a".to_string()])]);
+        assert_eq!((cache.bytes, cache.chunks.len()), (0, 0));
+    }
+        #[test]
     fn oversized_projection_does_not_displace_visible_rows() {
         let mut cache = CollectionCache::default();
         cache.insert(0, vec!["kept".into()], (0, 1));

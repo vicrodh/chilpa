@@ -1,7 +1,7 @@
 //! One profile broker, one RPC, two pending requests, and a bounded disk window.
 mod article;
 pub(crate) mod copy;
-mod projection;
+pub(crate) mod projection;
 mod store;
 #[cfg(test)]
 mod tests;

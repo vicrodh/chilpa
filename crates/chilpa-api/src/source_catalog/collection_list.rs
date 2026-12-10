@@ -136,6 +136,8 @@ impl ListAdoption {
 
     /// Ends the list: it is published, and the reply says which track plays.
     pub(crate) fn finish(mut self) -> Result<(Lease, Value), String> {
+        // Capped as the collection window caps a page action's names.
+        use crate::native_collections::projection::label;
         let (row, item) = self.chosen.take().ok_or(GONE)?;
         if !self.catalog.lock().store.shelves.contains_key(&self.lease().key) {
             return Err(GONE.into());
@@ -146,7 +148,7 @@ impl ListAdoption {
         let reference = item["ref"].as_str().unwrap_or_default();
         let response = json!({"lease":lease.id,"key":lease.key,"trackRow":row,"cardId":0,"kind":"track",
             "ref":reference,"navigationKey":format!("{plugin} native:{reference}"),
-            "title":item["title"],"artist":item["artist"],"available":item["available"] != false});
+            "title":label(&item["title"], 256),"artist":label(&item["artist"], 256),"available":item["available"] != false});
         Ok((lease, response))
     }
 }
@@ -175,6 +177,19 @@ mod tests {
         catalog.reap_collection_actions();
         assert!(catalog.stored_shelf("fixture _collection-action:1").is_none());
         assert!(catalog.lock().store.tracks.is_empty(), "a released list leaves no tracks behind");
+    }
+
+    #[test]
+    fn a_list_play_caps_its_title_and_artist_like_a_page_action() {
+        let catalog = ready_test_catalog();
+        let long = "x".repeat(300);
+        let items = vec![json!({"kind":"track","ref":"track:0","title":long,"artist":long,"available":true})];
+        let (_lease, reply) = catalog.collection_list_action("fixture", &items, 0, 5).unwrap();
+        for key in ["title", "artist"] {
+            let text = reply[key].as_str().unwrap();
+            assert_eq!(text.chars().count(), 256, "{key}");
+            assert!(text.ends_with('…'), "{key}");
+        }
     }
 
     #[test]

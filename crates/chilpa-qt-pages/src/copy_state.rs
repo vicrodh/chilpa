@@ -2,6 +2,7 @@
 //! replies. No Qt here: `copy_model.rs` copies it to its properties.
 use crate::collection_cache::CollectionCache;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 /// `rows` windows waiting at once, as many as the broker keeps per page.
 const WINDOWS: usize = 4;
@@ -30,6 +31,8 @@ pub(crate) struct CopyState {
     /// before it, with the same filters, shown until each is read again.
     pages: CollectionCache,
     older: CollectionCache,
+    /// The copy position and `ref` of each stored row, by window.
+    refs: HashMap<usize, Vec<(usize, String)>>,
     /// Bumped with each count; a `rows` answer asked under another is dropped.
     data: u64,
     window: (usize, usize),
@@ -72,18 +75,51 @@ impl CopyState {
     /// The `ref` of the row read at copy `position`, to tell the facade which
     /// item an action means.
     pub fn reference(&self, position: usize) -> Option<String> {
-        self.pages.rows().chain(self.older.rows()).find_map(|row| {
-            let row: Value = serde_json::from_str(row).ok()?;
-            (row["position"].as_u64() == Some(position as u64)).then(|| row["ref"].as_str().map(str::to_string)).flatten()
-        })
+        self.refs.values().flatten().find(|(at, _)| *at == position).map(|(_, reference)| reference.clone())
     }
 
-    /// The rows read may hold moved items: each is read again, and shown
-    /// until then.
-    fn read_again(&mut self) {
-        self.older = std::mem::take(&mut self.pages);
+    /// The rows read may hold moved items: each window is read again, and
+    /// its rows stay on screen until then. Rows past a smaller count go.
+    fn read_again(&mut self, count: usize) {
+        for (first, rows) in self.pages.drain() {
+            self.older.insert(first, rows, self.window);
+        }
+        self.older.truncate(count);
+        self.prune();
         self.data += 1;
         self.rows_changed = true;
+    }
+
+    /// Stores a window of rows with their positions' refs. Rows asked under
+    /// an older count only fill a window that shows nothing.
+    fn store(&mut self, first: usize, rows: Vec<Value>, current: bool) {
+        if !current && self.older.get(first).is_some() {
+            return;
+        }
+        let refs = rows
+            .iter()
+            .filter_map(|row| Some((row["position"].as_u64()? as usize, row["ref"].as_str()?.to_string())))
+            .collect();
+        let rows = rows.into_iter().map(|row| row.to_string()).collect();
+        if current {
+            self.pages.insert(first, rows, self.window);
+        } else {
+            self.older.insert(first, rows, self.window);
+        }
+        self.refs.insert(first, refs);
+        self.prune();
+        self.rows_changed = true;
+    }
+
+    /// Refs live only as long as a window of rows that holds them.
+    fn prune(&mut self) {
+        let (pages, older) = (&self.pages, &self.older);
+        self.refs.retain(|first, _| pages.get(*first).is_some() || older.get(*first).is_some());
+    }
+
+    #[cfg(test)]
+    pub fn references(&self) -> usize {
+        self.refs.values().map(Vec::len).sum()
     }
 
     pub fn take_rows_changed(&mut self) -> bool {
@@ -105,6 +141,7 @@ impl CopyState {
     pub fn filters_changed(&mut self) {
         self.pages.clear();
         self.older.clear();
+        self.refs.clear();
         self.rows.clear();
         self.data += 1;
         self.read_error.clear();
@@ -197,18 +234,14 @@ impl CopyState {
                     self.read_error.clear();
                 }
                 self.count = reply["count"].as_u64().unwrap_or(0).min(i32::MAX as u64) as i32;
-                self.read_again();
+                self.read_again(self.count as usize);
             }
             "rows" => {
                 let Some(at) = self.rows.iter().position(|(id, _, _)| *id == request) else { return };
                 let (_, first, data) = self.rows.remove(at);
-                if data != self.data {
-                    return;
-                }
                 let rows = reply.get_mut("rows").and_then(Value::as_array_mut).map(std::mem::take).unwrap_or_default();
-                self.pages.insert(first, rows.into_iter().map(|row| row.to_string()).collect(), self.window);
+                self.store(first, rows, data == self.data);
                 self.read_error.clear();
-                self.rows_changed = true;
             }
             "column" if self.column.as_ref().is_some_and(|(id, _)| *id == request) => {
                 // The echo is what was asked: the facade cuts a long search.
@@ -260,7 +293,7 @@ impl CopyState {
                 _ => json!({"error":message,"failed":true}).to_string(),
             };
             if message == STALE {
-                self.read_again();
+                self.read_again(self.count.max(0) as usize);
             }
         }
     }
@@ -510,5 +543,68 @@ mod tests {
         state.apply(json!({"request":2,"kind":"rows","first":0,"rows":read}), ROUTE);
         assert_eq!(state.reference(6).as_deref(), Some("track:6"));
         assert_eq!(state.reference(1), None);
+    }
+
+    fn shown(state: &CopyState, last: usize) -> Vec<String> {
+        (0..=last).map(|at| serde_json::from_str::<Value>(state.entry(at)).unwrap()["title"].as_str().unwrap_or("").to_string()).collect()
+    }
+
+    #[test]
+    fn two_counts_in_a_row_keep_every_row_on_screen() {
+        let mut state = counted(3);
+        state.seek(0, 2);
+        state.asked_rows(2, 0);
+        state.apply(json!({"request":2,"kind":"rows","first":0,"rows":rows(0, &["a", "b", "c"])}), ROUTE);
+        state.asked_rows(3, 0);
+        state.apply(json!({"request":0,"kind":"select","count":3,"revision":2}), ROUTE);
+        state.apply(json!({"request":0,"kind":"select","count":3,"revision":3}), ROUTE);
+        assert_eq!(shown(&state, 2), ["a", "b", "c"], "no row goes blank between two counts");
+        // Rows asked before the last count do not replace the rows shown;
+        // the window is asked again.
+        state.apply(json!({"request":3,"kind":"rows","first":0,"rows":rows(0, &["d"])}), ROUTE);
+        assert_eq!(shown(&state, 2), ["a", "b", "c"]);
+        assert_eq!(state.next_rows(), Some(0));
+        state.asked_rows(4, 0);
+        state.apply(json!({"request":0,"kind":"select","count":3,"revision":4}), ROUTE);
+        assert_eq!(shown(&state, 2), ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn rows_of_the_latest_count_replace_the_old_ones() {
+        let mut state = counted(3);
+        state.seek(0, 2);
+        state.asked_rows(2, 0);
+        state.apply(json!({"request":2,"kind":"rows","first":0,"rows":rows(0, &["a", "b", "c"])}), ROUTE);
+        state.apply(json!({"request":0,"kind":"select","count":3,"revision":2}), ROUTE);
+        state.asked_rows(3, 0);
+        state.apply(json!({"request":3,"kind":"rows","first":0,"rows":rows(0, &["x", "y", "z"])}), ROUTE);
+        assert_eq!(shown(&state, 2), ["x", "y", "z"]);
+        assert_eq!(state.next_rows(), None, "nothing is asked again");
+    }
+
+    #[test]
+    fn a_count_that_shrinks_drops_the_tail() {
+        let mut state = counted(3);
+        state.seek(0, 2);
+        state.asked_rows(2, 0);
+        state.apply(json!({"request":2,"kind":"rows","first":0,"rows":rows(0, &["a", "b", "c"])}), ROUTE);
+        state.apply(json!({"request":0,"kind":"select","count":1,"revision":2}), ROUTE);
+        assert_eq!(state.entry(1), "{}");
+        state.apply(json!({"request":0,"kind":"select","count":3,"revision":3}), ROUTE);
+        assert_eq!(shown(&state, 2), ["a", "", ""], "rows past a smaller count do not come back");
+    }
+
+    #[test]
+    fn a_reference_is_found_without_reading_the_rows_again() {
+        let mut state = counted(200);
+        state.seek(0, 199);
+        for (request, first) in [(2, 0), (3, 100)] {
+            state.asked_rows(request, first);
+            let read: Vec<Value> = (first..first + 100).map(|at| json!({"ref":format!("track:{at}"),"position":at * 2})).collect();
+            state.apply(json!({"request":request,"kind":"rows","first":first,"rows":read}), ROUTE);
+        }
+        assert_eq!(state.reference(398).as_deref(), Some("track:199"));
+        assert_eq!(state.reference(399), None);
+        assert_eq!(state.references(), 200, "one ref per row read, kept with it");
     }
 }
