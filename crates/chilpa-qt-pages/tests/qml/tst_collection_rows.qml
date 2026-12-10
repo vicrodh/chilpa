@@ -155,6 +155,18 @@ TestCase {
         compare(opened.count, 1)
     }
 
+    function test_a_release_or_playlist_row_opens_once_on_a_double_click_and_plays_nothing_data() {
+        return [{ tag: "release", entry: "album" }, { tag: "playlist", entry: "playlist" }]
+    }
+    function test_a_release_or_playlist_row_opens_once_on_a_double_click_and_plays_nothing(data) {
+        const row = make(data.tag, test.full[data.entry])
+        const played = spy(row, "played")
+        const activated = spy(row, "activated")
+        mouseDoubleClickSequence(row, row.width / 3, row.height / 2)
+        compare(played.count, 0)
+        compare(activated.count, 1)
+    }
+
     function test_the_feed_row_names_its_kind() {
         verify(texts(make("feed", test.full.album)).indexOf(I18n.tr("Album", I18n.rev)) >= 0)
         verify(texts(make("feed", test.full.label)).indexOf(I18n.tr("Label", I18n.rev)) >= 0)
@@ -225,6 +237,8 @@ TestCase {
         verify(texts(row).indexOf("FLAC 24/96") >= 0)
         const favorite = spy(row, "favoriteRequested")
         const heart = find(row, "collectionFavorite")
+        mouseMove(test, 0, test.height - 1)
+        verify(!heart.children.some(child => child instanceof Rectangle && child.visible), "a favorite's heart has no square behind it")
         mouseClick(heart, heart.width / 2, heart.height / 2)
         compare(favorite.count, 1)
         compare(favorite.signalArguments[0][0], false)

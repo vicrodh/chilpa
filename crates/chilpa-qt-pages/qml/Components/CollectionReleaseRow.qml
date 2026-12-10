@@ -11,7 +11,8 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 // A record of a collection, laid out as QBZ's Library releases list
 // (views/AlbumListRow.qml, under views/AlbumListHeader.qml): the cover, the
 // title over its artist, then LABEL, QUALITY and YEAR, and the menu. A click
-// activates the row, a double click plays it, a right click asks for the menu.
+// anywhere on it activates the row, a right click asks for the menu; nothing
+// in it plays.
 Item {
     id: row
 
@@ -25,6 +26,7 @@ Item {
     readonly property int overflow: Metrics.button32 + Metrics.gap4
 
     signal activated()
+    // Shared by the four rows; this one never plays: QBZ plays a record from its menu.
     signal played()
     signal menuRequested(real x, real y)
     signal favoriteRequested(bool on)
@@ -48,7 +50,8 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: (mouse) => mouse.button === Qt.RightButton ? row.menuRequested(mouse.x, mouse.y) : row.activated()
-        onDoubleClicked: (mouse) => { if (mouse.button === Qt.LeftButton) row.played() }
+        // Opened once, as QBZ opens it: the second click of a double click is not another.
+        onDoubleClicked: {}
     }
 
     Row {
