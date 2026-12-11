@@ -30,6 +30,12 @@ Item {
         resume()
     }
     function cancel() { pending = -1; remember() }
+    // A place opened anew drops what was kept for it, and starts at its top.
+    function forget() {
+        pending = -1
+        userMoved = false
+        if (key) Visit.keep(key, 0)
+    }
     function rebase() {
         // Virtualized fractional strides can change origin by floating-point noise
         // before contentY observers remember the user's new position.

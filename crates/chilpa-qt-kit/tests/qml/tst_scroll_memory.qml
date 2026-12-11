@@ -23,6 +23,21 @@ TestCase {
     }
     function init() { memory.enabled = true; memory.viewport = view; memory.key = "first"; view.contentHeight = 1800; memory.pending = -1 }
 
+    function test_a_place_opened_anew_starts_at_its_top() {
+        memory.key = "anew"
+        view.contentY = 420
+        compare(Visit.recall("anew", -1), 420)
+        // A restore was already on its way when the place was opened anew.
+        memory.enabled = false
+        view.contentY = 0
+        memory.pending = 420
+        memory.forget()
+        compare(Visit.recall("anew", -1), 0, "nothing of the old place is kept")
+        memory.enabled = true
+        memory.restore()
+        wait(20)
+        compare(view.contentY, 0, "the place opens at its top")
+    }
     function test_teardown_cannot_replace_the_saved_scroll_with_a_clamped_position() {
         memory.key = "teardown"
         view.contentY = 420
