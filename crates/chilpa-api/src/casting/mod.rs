@@ -2,6 +2,7 @@
 mod asset;
 mod direct;
 mod end;
+mod heard;
 mod reporting;
 mod worker;
 mod picker;
@@ -31,6 +32,9 @@ pub(crate) struct Casting {
     /// reporting the previous track's for a while after a load, so its own
     /// counts only when this is unknown.
     own_duration: f64,
+    /// The listen of the track on the receiver, from its load until it ends
+    /// or is left.
+    listen: Option<crate::InProgress>,
 }
 impl Casting {
     pub(crate) fn inspected_selection(&self) -> Option<&Device> { self.selected.as_ref() }
@@ -44,17 +48,19 @@ impl Chilpa {
     pub(crate) fn cast_offline(&mut self) {
         self.cast_picker(false);
         if self.casting.active() { self.cast_disconnect(); }
+        self.close_cast_listen(false);
         if let Some(worker) = self.casting.worker.take() { std::thread::spawn(move || drop(worker)); }
         self.casting.inventory.set_online(false);
     }
 
-    pub(crate) fn shutdown_cast(&mut self) { self.casting.worker.take(); }
+    pub(crate) fn shutdown_cast(&mut self) { self.close_cast_listen(false); self.casting.worker.take(); }
 
     /// I also accept an explicitly addressed renderer for protocol tests.
     pub fn cast_connect_device(&mut self, device: Device) {
         if self.offline() { self.casting.error = chilpa_core::network::blocked(); return; }
         if self.casting.selected.as_ref().is_some_and(|selected| selected.id == device.id && selected.kind == device.kind) && self.casting.error.is_empty() { return; }
         self.casting.disconnecting = false; self.casting.local_start = None;
+        self.close_cast_listen(false);
         self.cast_session_on(Some(&device));
         let transfer = self.now.playing && !self.now.paused;
         self.casting.advance();
@@ -79,6 +85,7 @@ impl Chilpa {
         } else { self.now.playing = false; }
     }
     pub fn cast_disconnect(&mut self) {
+        self.close_cast_listen(false);
         self.casting.disconnecting = self.casting.worker.is_some();
         self.casting.local_start = None;
         self.cast_session_on(None);
@@ -90,6 +97,7 @@ impl Chilpa {
     pub fn cast_destination(&self) -> Option<String> { self.casting.selected.as_ref().map(|d| d.name.clone()) }
     pub(crate) fn cast_load(&mut self, index: usize, position: f64, paused: bool) {
         let Some(path) = self.queue.get(index).cloned() else { return };
+        self.close_cast_listen(false);
         self.casting.advance(); self.casting.error.clear(); self.casting.loaded = false;
         self.casting.loading = true;
         if self.casting.order.len() != self.queue.len() { self.cast_order(); }
@@ -112,6 +120,7 @@ impl Chilpa {
         if self.casting.loaded || self.casting.loading { self.casting.send(Order::Action(Action::Seek(self.now.seconds))); }
     }
     pub(crate) fn cast_stop(&mut self) {
+        self.close_cast_listen(false);
         self.casting.advance(); self.casting.loaded = false; self.casting.loading = false; self.now.playing = false; self.now.paused = false; self.now.seconds = 0.0;
         self.casting.send(Order::Action(Action::Stop));
     }
@@ -123,6 +132,8 @@ impl Chilpa {
         self.casting.order.iter().skip(at).copied().filter(|i| !self.removed.get(*i).copied().unwrap_or(false)).collect()
     }
     pub(crate) fn cast_next(&mut self, natural: bool) {
+        // Next leaves a track heard, not skipped, as it does on this computer.
+        self.close_cast_listen(true);
         if natural && self.stop_after == Some(self.now.index) { self.stop_after = None; self.cast_stop(); return; }
         if natural && self.repeat == Repeat::One { self.cast_load(self.now.index, 0.0, false); return; }
         if self.casting.order.len() != self.queue.len() { self.cast_order(); }
@@ -178,9 +189,10 @@ impl Chilpa {
                     self.name_from_heard();
                     self.catalog_context();
                     self.casting.own_duration = self.now.total_seconds;
+                    self.open_cast_listen();
                     self.load_lyrics(&path, None);
                 }
-                Event::Status(status) => {
+                Event::Status(status, heard_ms) => {
                     if self.casting.loaded {
                         self.now.playing = !matches!(status.state, State::Stopped | State::Finished);
                         self.now.paused = status.state == State::Paused;
@@ -190,11 +202,13 @@ impl Chilpa {
                     self.casting.status = status;
                     // The session's own answer is this renderer's evidence: nothing else probes it.
                     if let Some(device) = &self.casting.selected { self.casting.inventory.session_alive(&EndpointKey::of(device), Instant::now()); }
+                    self.cast_heard(heard_ms);
                 }
-                Event::Ended => self.cast_next(true),
-                Event::Failed(error) => { self.casting.error = error.clone(); self.now.error = error; self.now.playing = false; self.now.paused = false; self.casting.loaded = false; self.casting.loading = false; }
+                Event::Ended => { self.close_cast_listen(true); self.cast_next(true); }
+                Event::Failed(error) => { self.close_cast_listen(false); self.casting.error = error.clone(); self.now.error = error; self.now.playing = false; self.now.paused = false; self.casting.loaded = false; self.casting.loading = false; }
                 Event::ControlFailed(error) => { self.casting.error = error.clone(); self.now.error = error; },
                 Event::Disconnected => {
+                    self.close_cast_listen(false);
                     self.casting.connected = false; self.casting.selected = None;
                     self.casting.inventory.set_active(None);
                     self.casting.loading = false; self.casting.loaded = false; self.casting.disconnecting = false;

@@ -307,7 +307,7 @@ pub(crate) fn listen_of(tags: Option<&chilpa_tags::Tags>, title: &str, artist: &
 /// under when it started, and not when it ends -- a crash or a closed
 /// window after the mark would lose it otherwise.
 pub(crate) fn if_heard(scrobbler: Option<&Scrobbler>, current: &mut crate::InProgress) {
-    if current.scrobbled || current.sample_rate_hz == 0 {
+    if current.scrobbled || current.heard_ms() == 0 {
         return;
     }
     let played_ms = current.heard_ms();
@@ -338,5 +338,20 @@ mod tests {
         assert!(!counts(239_000, 1_200_000));
         assert!(!counts(30_000, 30_000), "half a minute is not enough to count");
         assert!(!counts(500_000, 0), "a length nobody knows never counts");
+    }
+
+    #[test]
+    fn a_listen_at_a_rate_nobody_knows_counts_what_was_carried_in() {
+        let mut listen = crate::InProgress {
+            context: Default::default(), path: "x".into(), carried_ms: 89_000, started_at: 1_764_000_000,
+            sample_rate_hz: 0, bit_depth: None, bit_perfect: false, duration_ms: 180_000,
+            played_frames: 5_000_000, listen: None, scrobbled: false, server_mark: None, server_counted: false,
+        };
+        assert_eq!(listen.heard_ms(), 89_000, "frames at an unknown rate are no time");
+        if_heard(None, &mut listen);
+        assert!(!listen.scrobbled, "not yet half");
+        listen.carried_ms = 90_000;
+        if_heard(None, &mut listen);
+        assert!(listen.scrobbled, "half of three minutes, as the receiver counted it");
     }
 }
