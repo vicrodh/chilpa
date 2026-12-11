@@ -251,7 +251,7 @@ pub(super) fn run(
         Err(Failure::Cancelled) => {}
         Err(failure) => {
             let error = match failure {
-                Failure::Other(error) | Failure::Offline(error) | Failure::Stale(error, _) => error,
+                Failure::Other(error) | Failure::Offline(error) | Failure::Stale(error, _) | Failure::Moved(error) => error,
                 Failure::Cancelled => unreachable!(),
             };
             let generation = shared

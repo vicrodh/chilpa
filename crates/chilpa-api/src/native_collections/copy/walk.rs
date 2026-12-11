@@ -73,7 +73,7 @@ fn page(walk: &Walk, source: &dyn PageSource, catalog: &Arc<Catalog>, alive: &dy
     }
     let value = answer.map_err(|failure| match failure {
         Failure::Cancelled => Ended::Cancelled,
-        Failure::Other(message) | Failure::Offline(message) | Failure::Stale(message, _) => Ended::Failed(message),
+        Failure::Other(message) | Failure::Offline(message) | Failure::Stale(message, _) | Failure::Moved(message) => Ended::Failed(message),
     })?;
     collection_window::validate(&value).map_err(Ended::Failed)?;
     if value["stale_cursor"] == true {
