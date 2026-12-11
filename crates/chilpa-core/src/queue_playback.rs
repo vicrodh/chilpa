@@ -949,7 +949,19 @@ where
                 controls.direct_dsd.get()
             ),
         );
-        let prepared = preload.take(path, stop);
+        // A track that could not be opened ahead is opened again now: what
+        // refused it then, a source still busy with the track before it, may
+        // have cleared. It is passed over only if this open fails too. The
+        // open goes through the preload's thread, so a Stop does not wait on it.
+        let prepared = match preload.take(path, stop) {
+            Some(Err(error)) => {
+                chilpa_audio::diagnostics::trace("queue", "preload_retried", format_args!("path={path:?} error={error}"));
+                let (caps, dsd_mode, direct, stereo, fallback) = (caps.clone(), controls.dsd_mode.get(), controls.dsd_direct(caps), controls.stereo_downmix.get(), controls.stereo_fallback.get());
+                preload.request(path.to_path_buf(), move |path| open_track_with_channels(path, &caps, policy, dsd_mode, direct.as_ref(), stereo, fallback));
+                preload.take(path, stop)
+            }
+            prepared => prepared,
+        };
         if stop.is_stopped() { break; }
         let source_started = std::time::Instant::now();
         let ahead = prepared.is_some();
