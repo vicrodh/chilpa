@@ -5,10 +5,10 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // How a server is reached, before it is tested: its address and, for the
-// kinds that sign in, who signs in. A media server on this network is
-// chosen from what a search found, or typed. Plex has nothing to type: its
-// code comes on the next step. Editing keeps the saved sign-in unless it is
-// changed.
+// kinds that sign in, who signs in (with an API key, optional: it names the
+// account when the server cannot). A media server on this network is chosen
+// from what a search found, or typed. Plex has nothing to type: its code
+// comes on the next step. Editing keeps the saved sign-in unless changed.
 Column {
     id: form
     property string kind: ""
@@ -167,9 +167,9 @@ Column {
     TextField {
         id: userField
         objectName: "serverUser"
-        visible: form.asksSignIn && !form.useKey && !form.quick
+        visible: form.asksSignIn && !form.quick
         width: parent.width
-        placeholder: I18n.tr("User", I18n.rev)
+        placeholder: form.useKey ? I18n.tr("User (optional)", I18n.rev) : I18n.tr("User", I18n.rev)
         onAccepted: form.submitted()
     }
     TextField {

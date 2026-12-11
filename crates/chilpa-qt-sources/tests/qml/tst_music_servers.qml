@@ -181,6 +181,14 @@ TestCase {
         compare(Servers.calls.length, before, "nothing sent")
         verify(field("serverResult").text.indexOf("does not take an API key") > 0)
     }
+    // #79: with an API key the user is optional, and goes out with the key.
+    function test_an_api_key_goes_with_the_user_typed_beside_it() {
+        open(); choose("subsonic"); field("serverUseKey").clicked(); waitForRendering(dialog.contentItem)
+        verify(field("serverUser").visible && field("serverUser").placeholder === "User (optional)", "the user stays, optional")
+        field("serverAddress").text="http://koel.lan"; field("serverSecret").text="k3y"; verify(field("serverContinue").enabled, "a key alone is enough")
+        field("serverUser").text="me"; press("serverContinue"); Servers.show({step:"signin",kind:"subsonic",busy:false,apiKey:true})
+        tryVerify(() => JSON.stringify(last()) === JSON.stringify(["signIn","me","k3y",true]),1000,"the key goes with the user typed, once")
+    }
 
     // A media server is chosen from a search or typed, then its folders are
     // opened level by level and the ones that hold the music chosen.
