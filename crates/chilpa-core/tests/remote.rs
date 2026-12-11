@@ -107,6 +107,12 @@ impl RemoteOpener for Fake {
         if entry.external_id == "gone" {
             return Err("the server does not answer".into());
         }
+        // Busy the first time it is asked for, as a source still preparing
+        // the track before it.
+        if entry.external_id.starts_with("busy-once-")
+            && self.located.lock().unwrap().iter().filter(|id| **id == entry.external_id).count() == 1 {
+            return Err("the server took too long to answer".into());
+        }
         // Nothing listens on port 1: the server went away after the queue
         // was built.
         let url = if entry.external_id == "closed" { "http://127.0.0.1:1/audio/file".to_string() } else { self.url.clone() };
@@ -362,4 +368,33 @@ fn remote_seeks_during_render_skip_or_repeat_only_the_requested_frames() {
         assert!(results[0].outcome.may_advance_queue());
         assert_eq!(written.load(Ordering::Relaxed), first.load(Ordering::Relaxed) + 30_000 - chilpa_audio::seek::frames_at(target, 44_100));
     }
+}
+
+/// A track its source could not open ahead, busy with the one before it, is
+/// asked for again when its turn comes instead of being passed over.
+#[test]
+fn a_track_that_failed_to_open_ahead_is_opened_again_at_its_turn() {
+    use chilpa_core::queue_playback::{play_queue_with, SharedQueue, Controls};
+    let (fake, _) = fake();
+    let written = Arc::new(AtomicU64::new(0));
+    let caps = DeviceCaps { sample_rates: vec![44_100], formats: vec![SampleFormat::S16], channels: vec![2], probed: true };
+    let asked = |fake: &Fake| fake.located.lock().unwrap().iter().filter(|id| *id == "busy-once-next").count();
+    let mut started = Vec::new();
+    play_queue_with(
+        &SharedQueue::new(vec![entry("busy-first"), entry("busy-once-next")]),
+        &caps, chilpa_audio::negotiate::Policy::BitPerfect, &Controls::default(),
+        |stream| Ok(NullSink { stream, written: written.clone() }),
+        &mut |index, _, _| started.push(index),
+        &mut |index, progress| {
+            if index == 0 && progress.delivered >= 15_000 {
+                let limit = Instant::now() + Duration::from_secs(3);
+                while asked(fake) == 0 && Instant::now() < limit {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+        },
+    ).unwrap();
+    assert_eq!(asked(fake), 2, "opened ahead, refused, and asked again at its turn");
+    assert_eq!(started, vec![0, 1], "the second track plays instead of being passed over");
+    assert_eq!(written.load(Ordering::Relaxed), 60_000);
 }
