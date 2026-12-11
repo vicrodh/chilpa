@@ -18,6 +18,9 @@ Item {
     property var pendingAction: null
     property string actionError: ""
     property bool refreshPending: false
+    // A heart this page gave settled: the next read starts the collection over, as a page
+    // change does, so its rows show the new mark. Other reads of an open page are quiet.
+    property bool favoriteSettled: false
     property bool silentWork: false
     property bool manualRefreshPending: false
     property var favoriteAction: null
@@ -30,7 +33,7 @@ Item {
         return !!token && (favoriteAction?.token === token || (pendingAction?.purpose === "favorite" && pendingAction.token === token))
     }
     function reset() {
-        pendingAction=null; actionError=""; refreshPending=false; favoriteAction=null
+        pendingAction=null; actionError=""; refreshPending=false; favoriteSettled=false; favoriteAction=null
         silentWork=false; manualRefreshPending=false; quickIndex=-1; quickAction={}
         albumsMenu.close(); tracksMenu.close()
         listPlay=null
@@ -126,18 +129,24 @@ Item {
     function catalogChanged() {
         if (!activePage) return
         refreshPending=true
-        if (favoriteAction && !Sources.favoritePending(about.plugin || "",favoriteAction.ref,Sources.revision)) favoriteAction=null
+        if (favoriteAction && !Sources.favoritePending(about.plugin || "",favoriteAction.ref,Sources.revision)) { favoriteAction=null; favoriteSettled=true }
         Qt.callLater(refreshIfNeeded)
     }
     function refreshIfNeeded() {
         if (!activePage || collection.busy || pendingAction || manualRefreshPending || quickIndex >= 0 || albumsMenu.visible || tracksMenu.visible || !refreshPending) return
         refreshPending=false
-        refreshQuietly()
+        const restart=favoriteSettled
+        favoriteSettled=false
+        refreshQuietly(restart)
     }
-    function refreshQuietly() {
-        if (!activePage || collection.busy || manualRefreshPending || quickIndex >= 0) return
+    // Reads the collection again in the background. A quiet read (revalidate) never starts
+    // the rows shown over; `restart` reads it as a page change does. It waits, as a catalog
+    // change does, for an action asked of a row and for an open menu.
+    function refreshQuietly(restart) {
+        if (!activePage || collection.busy || manualRefreshPending || quickIndex >= 0 || pendingAction || albumsMenu.visible || tracksMenu.visible) return
         silentWork=true
-        collection.refresh(false)
+        if (restart === true) collection.refresh(false)
+        else collection.revalidate()
         if (!collection.busy) silentWork=false
     }
     function finishWork() {

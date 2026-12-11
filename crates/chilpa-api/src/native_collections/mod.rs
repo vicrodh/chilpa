@@ -28,7 +28,9 @@ const CACHE_CHUNKS: usize = 8;
 enum Command {
     Open(String),
     Seek(usize, usize),
-    Refresh(bool),
+    /// Reads the first page again. `manual` asks the source for fresh data; a `quiet` read
+    /// never starts the collection over under rows already shown.
+    Refresh { manual: bool, quiet: bool },
     Action(String),
     Article(String),
     Image(String, u64),
@@ -236,8 +238,15 @@ impl NativeCollectionWindow {
         }
         self.ask(session, request_id, Command::Seek(first, limit))
     }
+    /// Reads the collection again as a page change does: a changed first page starts it over.
     pub fn refresh(&self, session: u64, manual: bool, request_id: u64) -> bool {
-        self.ask(session, request_id, Command::Refresh(manual))
+        self.ask(session, request_id, Command::Refresh { manual, quiet: false })
+    }
+    /// Reads the collection again while its page stays open: the header and the stamp follow
+    /// the source, and the rows already shown are never started over (a changed collection
+    /// says so instead).
+    pub fn revalidate(&self, session: u64, request_id: u64) -> bool {
+        self.ask(session, request_id, Command::Refresh { manual: false, quiet: true })
     }
     pub fn prepare_action(&self, session: u64, row_token: &str, request_id: u64) -> bool {
         if row_token.len() > 512 {

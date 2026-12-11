@@ -100,6 +100,20 @@ TestCase {
         I18n.choose("en")
         answers.target = null
         answers.keys = []
+        facade.target = null
+    }
+    // What the facade answers a quiet read (native_collections/worker.rs): the header the
+    // source sends now, over the rows as they are.
+    Connections {
+        id: facade
+        target: null
+        function onCallsChanged() {
+            const model = facade.target, call = model.calls[model.calls.length - 1]
+            if (call[0] !== "revalidate") return
+            const header = JSON.parse(Sources.pages[test.source])
+            delete header.items
+            model.document = JSON.stringify(Object.assign(JSON.parse(model.document), {header: header}))
+        }
     }
     // The key of each listed shelf the copy answers with, at the moment it answers.
     Connections {
@@ -480,6 +494,26 @@ TestCase {
         const before = titles(page)
         verify(!before.includes("Two") && !before.includes("Four"), "no row the filters leave out is shown: " + JSON.stringify(before))
         copy.settle()
+        copy.originals = six("track")
+        tryCompare(listOf(page).scrollView, "count", 3)
+        compare(titles(page), ["One", "Three", "Six"])
+    }
+    // Opened from kept filters while the source updates, the list reads the copy, which waits
+    // for the sync. The collection has rows the page does not draw: the page still reads its
+    // source again until the sync ends, and the copy then fills.
+    function test_kept_filters_fill_the_copy_once_the_source_stops_updating() {
+        SettingsModel.keep("ui.source.fixture.collection.view " + source, "list")
+        SettingsModel.keep("ui.source.fixture.collection.columns " + source, JSON.stringify({artist: ["A"]}))
+        serve("track", {updating: true, refresh_after_ms: 250})
+        const page = createTemporaryObject(pageFactory, test)
+        tryVerify(() => listOf(page) !== null, 1000, "the collection must show as a list")
+        const copy = copyOf(page)
+        facade.target = findChild(page, "nativeCollectionModel")
+        compare(listOf(page).collection, copy, "the kept filters are read from the copy")
+        compare(copy.filling, false, "the copy waits while the source updates")
+        Sources.pages[source] = JSON.stringify(Object.assign(JSON.parse(Sources.pages[source]), {updating: false}))
+        tryVerify(() => page.about.updating === false, 1000, "the header says the sync ended")
+        tryCompare(copy, "filling", true, 1000, "the copy fills once the source stops updating")
         copy.originals = six("track")
         tryCompare(listOf(page).scrollView, "count", 3)
         compare(titles(page), ["One", "Three", "Six"])

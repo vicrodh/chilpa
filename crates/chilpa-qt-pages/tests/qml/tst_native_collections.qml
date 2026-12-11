@@ -361,6 +361,22 @@ TestCase {
         compare(window.calls.filter(call=>call[0] === "refresh" && call[1] === true).length,1)
         compare(actions(page).silentWork,false);compare(findChild(page,"collectionLoadingFeedback").visible,true)
     }
+    // While the source updates, the page's quiet reads wait for an action asked of a row,
+    // as a catalog change does.
+    function test_the_heartbeat_waits_for_an_action_on_a_row() {
+        Sources.pages={"fixture native:saved:all":document({updating:true,refresh_after_ms:250})}
+        const page=createTemporaryObject(collectionFactory,test)
+        const window=collection(page)
+        tryVerify(()=>page.scrollView.count>0)
+        const quiet=()=>window.calls.filter(call=>call[0] === "revalidate").length
+        tryVerify(()=>quiet()>0,1000,"the page reads its updating source again")
+        actions(page).pendingAction={token:"row:1",purpose:"open"}
+        const asked=quiet()
+        wait(700)
+        compare(quiet(),asked,"no quiet read while an action on a row waits")
+        actions(page).pendingAction=null
+        tryVerify(()=>quiet()>asked,1000,"the quiet reads resume once the action is done")
+    }
     function test_collection_scroll_survives_the_router_scroll_memory() {
         Sources.pages={"fixture native:saved:all":document({knownCount:1000})}
         const wrapper=createTemporaryObject(scrollHostFactory,test)
