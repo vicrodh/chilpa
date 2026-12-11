@@ -24,8 +24,22 @@ TestCase {
         }
     }
     Component { id: pageFactory; SourceCollectionScreen { width:test.width; height:test.height; source:test.source } }
+    // What the facade answers a re-read whose first page changed (native_collections/worker.rs):
+    // a new generation that knows only that first page, anchored at its start.
+    Connections {
+        id: facadeRestart
+        target: null
+        function onCallsChanged() {
+            const model=facadeRestart.target, call=model.calls[model.calls.length-1]
+            if (call[0] !== "refresh") return
+            const state=JSON.parse(model.document)
+            model.count=100
+            model.document=JSON.stringify(Object.assign(state,{knownCount:100,anchorIndex:0,generation:(state.generation || 1)+1}))
+        }
+    }
     function init() {
         failOnWarning(/Binding loop detected|Cannot assign|is not a function|ReferenceError|TypeError/)
+        facadeRestart.target = null
         KitPrimitives.Visit.kept = ({})
         Sources.pages = ({})
         Sources.revision++
@@ -191,5 +205,44 @@ TestCase {
         const end=Math.max(start,view.originY+view.contentHeight+view.bottomMargin-view.height)
         verify(view.contentY>=start-1 && view.contentY<=end+1,"the view went past the rows there are: "+view.contentY+" of "+start+".."+end)
         if (data.count===0) verify(Math.abs(offset(page))<1,"an emptied collection shows its start, where its header says why: "+offset(page))
+    }
+    // An open page that shows rows is not read again: a changed first page would restart the
+    // collection under the reader. Fresh rows come with the next page change or with Refresh.
+    function scrolledAway(kinds,extra) {
+        serve(kinds,Object.assign({anchorIndex:0},extra))
+        const page=createTemporaryObject(pageFactory,test)
+        tryVerify(()=>page.scrollView?.count>0)
+        tryCompare(page,"restorePending",false)
+        facadeRestart.target=findChild(page,"nativeCollectionModel")
+        const view=page.scrollView
+        view.contentY=view.originY-view.topMargin+9000
+        return page
+    }
+    function stayed(page,why) {
+        verify(Math.abs(offset(page)-9000)<1,"the view stays where the reader left it "+why+": "+offset(page))
+        verify(!facadeRestart.target.calls.some(call=>call[0]==="refresh"),"an open page that shows rows is not read again "+why)
+    }
+    function test_a_syncing_collection_keeps_the_place_it_shows_data() { return shapes }
+    function test_a_syncing_collection_keeps_the_place_it_shows(data) {
+        const page=scrolledAway(data.kinds,{updating:true,refresh_after_ms:250})
+        wait(1000)
+        stayed(page,"while its source syncs")
+    }
+    function test_a_catalog_change_keeps_the_place_it_shows_data() { return shapes }
+    function test_a_catalog_change_keeps_the_place_it_shows(data) {
+        const page=scrolledAway(data.kinds)
+        Sources.revision++
+        Library.remoteRev++
+        wait(350)
+        stayed(page,"when the catalog changes")
+    }
+    // A page that draws nothing yet still reads again, or the first rows of a sync would never show.
+    function test_an_empty_collection_reads_again_on_a_catalog_change() {
+        serve(["track"],{knownCount:0,anchorIndex:0,updating:true,request_pending:true})
+        const page=createTemporaryObject(pageFactory,test)
+        const model=findChild(page,"nativeCollectionModel")
+        tryVerify(()=>model.calls.some(call=>call[0]==="open"))
+        Sources.revision++
+        tryVerify(()=>model.calls.some(call=>call[0]==="refresh"),1000,"an empty page reads again when the catalog changes")
     }
 }
