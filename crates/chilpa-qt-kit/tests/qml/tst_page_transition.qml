@@ -53,6 +53,7 @@ TestCase {
             contentWidth: width; contentHeight: 1800
         }
     }
+    Component { id: visiting; Flickable { readonly property bool placePerVisit: parent.pageRoute.split("\u001f")[1] === "collection"; contentWidth: width; contentHeight: 1800 } }
 
     property bool sawAcknowledgement: false
     property bool mountedAfterAcknowledgement: false
@@ -375,6 +376,22 @@ TestCase {
         tryCompare(pages, "committedRoute", pages.route)
         compare(pages.item.contentY, 420)
         compare(Visit.recall("second-scrolling-page", -1), 210)
+    }
+
+    // The last part of a route is its visit: only a page that asks keeps one place per visit.
+    function test_only_a_page_that_asks_keeps_a_place_per_visit() {
+        pages.sourceComponent = visiting
+        const goTo = (route, y) => { pages.route = route; tryCompare(pages, "committedRoute", route); if (y !== undefined) tryCompare(pages.item, "contentY", y) }
+        goTo("0\u001fpage\u001f0\u001fk\u001f1", 0)
+        pages.item.contentY = 420
+        goTo("0\u001faway\u001f0\u001f")
+        goTo("0\u001fpage\u001f0\u001fk\u001f3", 420)
+        goTo("0\u001fcollection\u001f0\u001fk\u001f5", 0)
+        pages.item.contentY = 300
+        goTo("0\u001faway\u001f0\u001f")
+        goTo("0\u001fcollection\u001f0\u001fk\u001f7", 0)
+        goTo("0\u001faway\u001f0\u001f")
+        goTo("2\u001fcollection\u001f0\u001fk\u001f5", 300)
     }
 
     function test_a_slow_module_does_not_delay_its_destination_shell() {

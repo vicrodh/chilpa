@@ -49,8 +49,9 @@ TestCase {
     }
     function test_pixel_memory_wins_over_a_stale_collection_anchor(data) {
         serve(data.kinds)
-        const route="fixture\u001fsource\u001f0\u001fscroll-"+data.tag
-        KitPrimitives.Visit.keep(route,data.saved)
+        const route="fixture\u001fsource\u001f0\u001fscroll-"+data.tag+"\u001f1"
+        // A collection keeps its place per visit, under its route without the tab.
+        KitPrimitives.Visit.keep(route.split("\u001f").slice(1).join("\u001f"),data.saved)
         const router=createTemporaryObject(routerFactory,test,{route:route})
         tryCompare(router,"phase","content")
         tryVerify(()=>router.item?.item?.scrollView.count > 0)
@@ -84,22 +85,25 @@ TestCase {
     }
     // A plugin's page keeps its place per visit, the last part of its route: as QBZ's library
     // tabs, a new visit starts at the top, and Back returns each visit to where it was left.
-    function at(page) { return router => { tryCompare(router,"phase","content"); tryVerify(()=>router.item?.item?.scrollView.count > 0)
-        tryCompare(router.item.item,"restorePending",false); wait(100); return offset(router.item.item) } }
-    function go(router,route) { router.route=route; tryCompare(router,"committedRoute",route); return at()(router) }
+    function at(router) { tryCompare(router,"phase","content"); tryVerify(()=>router.item?.item?.scrollView.count > 0)
+        tryCompare(router.item.item,"restorePending",false); wait(100); return offset(router.item.item) }
+    function go(router,route) { router.route=route; tryCompare(router,"committedRoute",route); return at(router) }
     function leave(router,route) { router.route=route; tryCompare(router,"committedRoute",route); tryCompare(router,"phase","content") }
     function scrollTo(router,y) { const view=router.item.item.scrollView; view.contentY=view.originY-view.topMargin+y; wait(50) }
     function test_a_new_visit_starts_at_the_top_data() { return shapes }
     function test_a_new_visit_starts_at_the_top(data) {
         serve(data.kinds)
         const place="fixture\u001fsource\u001f0\u001fscroll-anew\u001f", away="fixture\u001fhome\u001f0\u001f"
-        KitPrimitives.Visit.keep(place+"1",400)
+        KitPrimitives.Visit.keep((place+"1").split("\u001f").slice(1).join("\u001f"),400)
         const router=createTemporaryObject(routerFactory,test,{route:place+"2"})
-        verify(Math.abs(at()(router))<1,"a new visit opens at the top, not where another visit was left")
+        verify(Math.abs(at(router))<1,"a new visit opens at the top, not where another visit was left")
         scrollTo(router,300)
         leave(router,away)
         verify(Math.abs(go(router,place+"4"))<1,"opened anew, it is at the top again")
         verify(Math.abs(go(router,place+"2")-300)<1,"Back returns the visit to where it was left")
+        verify(router.item.placePerVisit, "a collection asks for one place per visit")
+        leave(router,away)
+        verify(Math.abs(go(router,place.replace("fixture","moved")+"2")-300)<1,"a tab opened to its left keeps the visit's place")
     }
     // Back over two visits of the same page returns each to its own place.
     function test_back_returns_each_visit_to_its_own_place_data() { return shapes }
@@ -107,7 +111,7 @@ TestCase {
         serve(data.kinds)
         const place="fixture\u001fsource\u001f0\u001fscroll-twice\u001f", away="fixture\u001falbum\u001f7\u001f"
         const router=createTemporaryObject(routerFactory,test,{route:place+"1"})
-        at()(router)
+        at(router)
         scrollTo(router,400)
         leave(router,away)
         go(router,place+"3")
