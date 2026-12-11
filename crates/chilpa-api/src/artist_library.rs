@@ -78,11 +78,11 @@ pub(crate) fn releases(lib: &chilpa_library::Library, name: &str, appearances: b
 
 /// An artist's records as a shelf of the library asks for them. `order` is
 /// "<order>:asc" or "<order>:desc": "default" is the reader's order, newest
-/// first, and its other direction reads oldest first; "title", "artist"
-/// and "release-date" sort by what they name. A record without a year
-/// stays last both ways, as a source's shelf keeps a missing date. An order
-/// the library has no data for keeps the reader's. Only the records whose
-/// title holds every word of `filter` stay.
+/// first, and its other direction reads oldest first; "title" and
+/// "release-date" sort by what they name. A record without a year stays
+/// last both ways, as a source's shelf keeps a missing date. Any other
+/// order is one the shelf does not offer and keeps the reader's. Only the
+/// records whose title holds every word of `filter` stay.
 pub fn ordered_artist_records(mut records: Vec<Album>, order: &str, filter: &str) -> Vec<Album> {
     let words: Vec<String> = crate::settings_schema::folded(filter).split_whitespace().map(String::from).collect();
     records.retain(|album| { let title = crate::settings_schema::folded(&album.title); words.iter().all(|word| title.contains(word.as_str())) });
@@ -96,7 +96,6 @@ pub fn ordered_artist_records(mut records: Vec<Album>, order: &str, filter: &str
     match order.split(':').next().unwrap_or_default() {
         "default" | "" if descending => { records.reverse(); records.sort_by_key(|album| album.year.is_none()); }
         "title" => records.sort_by(by_title),
-        "artist" => records.sort_by(|a, b| directed(a.artist.to_lowercase().cmp(&b.artist.to_lowercase())).then_with(|| by_year(a, b)).then_with(|| by_title(a, b))),
         "release-date" => records.sort_by(by_year),
         _ => {}
     }
@@ -186,6 +185,14 @@ mod tests {
         assert_eq!(ids(ordered_artist_records(records.clone(), "release-date:desc", "")), [2020, 2010, 1999]);
         assert_eq!(ids(ordered_artist_records(records.clone(), "title:asc", "")), [2010, 1999, 2020], "alphabetical, whatever the case");
         assert_eq!(ids(ordered_artist_records(records, "title:desc", "")), [2020, 1999, 2010]);
+    }
+    #[test]
+    fn an_order_the_shelf_does_not_offer_keeps_the_reader_s() {
+        let mut records = vec![record(2020, "Crest", Some(2020)), record(2010, "Arrival", Some(2010)), record(1999, "bloom", Some(1999))];
+        records[0].artist = "Zed".into();
+        for order in ["added:desc", "artist:asc", "label:desc", "duration:asc"] {
+            assert_eq!(ids(ordered_artist_records(records.clone(), order, "")), [2020, 2010, 1999], "{order}");
+        }
     }
     #[test]
     fn a_record_without_a_year_stays_last_in_both_directions() {
