@@ -50,6 +50,8 @@ QtObject {
     }
     function entry(index,rev) { return JSON.stringify(held[index] || {}) }
     function refresh(manual) { calls=calls.concat([["refresh",manual]]);NativePages.revalidate(key,manual);if(simulateAsync)busy=true }
+    // The quiet read: a test that needs the facade's answer simulates it on this call.
+    function revalidate() { calls=calls.concat([["revalidate"]]);NativePages.revalidate(key,false);if(simulateAsync)busy=true }
     function prepareAction(token) {
         releaseAction()
         calls=calls.concat([["action",token]])

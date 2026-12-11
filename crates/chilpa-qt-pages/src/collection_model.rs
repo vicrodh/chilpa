@@ -21,6 +21,7 @@ pub mod qobject {
         #[qinvokable] fn retire(self: Pin<&mut NativeCollectionModel>);
         #[qinvokable] fn seek(self: Pin<&mut NativeCollectionModel>, first: i32, last: i32);
         #[qinvokable] fn refresh(self: Pin<&mut NativeCollectionModel>, manual: bool);
+        #[qinvokable] fn revalidate(self: Pin<&mut NativeCollectionModel>);
         #[qinvokable] fn prepare_action(self: Pin<&mut NativeCollectionModel>, token: &QString) -> bool;
         #[qinvokable] fn pin_action(self: Pin<&mut NativeCollectionModel>) -> bool;
         #[qinvokable] fn release_preview(self: Pin<&mut NativeCollectionModel>);
@@ -99,10 +100,15 @@ impl qobject::NativeCollectionModel {
         self.as_mut().rust_mut().window = (first, last);
         self.pump();
     }
-    pub fn refresh(mut self: Pin<&mut Self>, manual: bool) {
+    /// Reads the collection again as a page change does: a changed first page starts it over.
+    pub fn refresh(self: Pin<&mut Self>, manual: bool) { self.read_again(manual, false); }
+    /// Reads it again while the page stays open: the rows shown are never started over.
+    pub fn revalidate(self: Pin<&mut Self>) { self.read_again(false, true); }
+    fn read_again(mut self: Pin<&mut Self>, manual: bool, quiet: bool) {
         if !*self.active() || self.rust().session == 0 || self.rust().pending.is_some() || self.rust().pending_action.is_some() { return; }
         let request = self.as_mut().next_request();
-        let accepted = self.rust().handle.as_ref().is_some_and(|handle| handle.refresh(self.rust().session, manual, request));
+        let session = self.rust().session;
+        let accepted = self.rust().handle.as_ref().is_some_and(|handle| if quiet { handle.revalidate(session, request) } else { handle.refresh(session, manual, request) });
         if accepted {
             self.as_mut().rust_mut().pending = Some(request);
             self.as_mut().rust_mut().failed = false;
