@@ -6,7 +6,8 @@
 //! listens to write, each with whether it was cut short. A listen that is
 //! moving to another output is neither: it is parked, handed to the play
 //! that takes over when this one ends, and picked up there by the same track
-//! starting, or written as interrupted.
+//! starting, or written as interrupted. One whose player was handed to a
+//! receiver is parked and handed the same way, to the receiver.
 
 use std::collections::VecDeque;
 use std::path::Path;
@@ -35,9 +36,9 @@ pub(crate) fn verdict(how: How, fate: Fate) -> Verdict {
     match (how, fate) {
         (How::Completed | How::Advanced, _) => Verdict::Write { skipped: false },
         (How::Broken | How::Failed, _) => Verdict::Write { skipped: true },
-        (How::Stopped, Fate::Replaced(Replaced::Output { .. })) => Verdict::Park,
-        // The music went on somewhere else: nobody left the track.
-        (How::Stopped, Fate::Abandoned) => Verdict::Write { skipped: false },
+        // It goes on at another output, or at the receiver its player was
+        // handed to: nobody left the track.
+        (How::Stopped, Fate::Replaced(Replaced::Output { .. }) | Fate::Abandoned) => Verdict::Park,
         (How::Stopped, _) => Verdict::Write { skipped: true },
     }
 }
@@ -161,20 +162,22 @@ impl<L: Heard> Ledger<L> {
 
     /// The play ended. A listen still open is closed with what is known of
     /// it, or as stopped, with its last count; what was carried in and never
-    /// picked up, or parked, goes to the play that took the output over when
-    /// `heir` says it is still there, and is written otherwise.
+    /// picked up, or parked, goes to the play that took the output over, or
+    /// to the receiver the player was handed to, when `heir` says it is
+    /// there, and is written otherwise. Left behind by a handed player, the
+    /// music went on: it was not cut short.
     pub fn terminal(&mut self, fate: Fate, heir: bool) -> Settled<L> {
         let mut written = Vec::new();
         while let Some(open) = self.open.pop_front() {
             let how = open.known.unwrap_or(How::Stopped);
             written.extend(self.settle_one(open.listen, how, fate));
         }
-        let moving = matches!(fate, Fate::Replaced(Replaced::Output { .. })) && heir;
+        let moving = matches!(fate, Fate::Replaced(Replaced::Output { .. }) | Fate::Abandoned) && heir;
         let skipped = fate != Fate::Abandoned;
         let (carried, parked) = (self.carried.take(), self.parked.take());
         let handed = match (parked, carried) {
             (Some(parked), carried) if moving => {
-                written.extend(carried.map(|listen| Written { listen, skipped: true }));
+                written.extend(carried.map(|listen| Written { listen, skipped }));
                 Some(parked)
             }
             (None, Some(carried)) if moving => Some(carried),
@@ -189,8 +192,12 @@ impl<L: Heard> Ledger<L> {
     fn settle_one(&mut self, listen: L, how: How, fate: Fate) -> Vec<Written<L>> {
         match verdict(how, fate) {
             Verdict::Write { skipped } => vec![Written { listen, skipped }],
-            // One already parked was left behind by the one that follows it.
-            Verdict::Park => self.parked.replace(listen).map(|listen| Written { listen, skipped: true }).into_iter().collect(),
+            // One already parked was left behind by the one that follows it;
+            // behind a handed player, the music went on.
+            Verdict::Park => {
+                let skipped = fate != Fate::Abandoned;
+                self.parked.replace(listen).map(|listen| Written { listen, skipped }).into_iter().collect()
+            }
         }
     }
 }
@@ -256,7 +263,7 @@ mod tests {
     #[test]
     fn a_stopped_track_is_judged_by_what_became_of_its_play() {
         assert_eq!(verdict(How::Stopped, MOVED), Verdict::Park, "it goes on at another output");
-        assert_eq!(verdict(How::Stopped, Fate::Abandoned), Verdict::Write { skipped: false }, "it goes on where the player went");
+        assert_eq!(verdict(How::Stopped, Fate::Abandoned), Verdict::Park, "it goes on at the receiver the player went to");
         for fate in [Fate::Current, LEFT, Fate::Stopped] {
             assert_eq!(verdict(How::Stopped, fate), Verdict::Write { skipped: true }, "{fate:?}");
         }
@@ -332,6 +339,27 @@ mod tests {
         second.progress(200);
         // The listen is one: what it carries from the first output is its own to add up.
         assert_eq!(second.closed(1, 250, How::Completed, Fate::Current), [row("/a", 250, false)]);
+    }
+
+    #[test]
+    fn a_listen_whose_player_went_to_a_receiver_is_handed_to_it_not_written() {
+        // Stopped as the player left, the close read in the cut.
+        let mut closed = playing("/a");
+        assert_eq!(closed.closed(1, 300, How::Stopped, Fate::Abandoned), [], "kept, not written");
+        assert_eq!(closed.terminal(Fate::Abandoned, true), Settled { written: vec![], handed: Some(Listen { path: "/a".into(), frames: 300 }) });
+        // Its close never read: the last count goes.
+        let mut unclosed = playing("/a");
+        unclosed.progress(200);
+        assert_eq!(unclosed.terminal(Fate::Abandoned, true), Settled { written: vec![], handed: Some(Listen { path: "/a".into(), frames: 200 }) });
+        // A track that ended before it, the next one already started, went on.
+        let mut passed = playing("/a");
+        passed.progress(100);
+        passed.started(2, Path::new("/b"));
+        passed.open(2, listen("/b"));
+        passed.progress(40);
+        let settled = passed.terminal(Fate::Abandoned, true);
+        assert_eq!(settled.written, [row("/a", 100, false)], "not cut short: the music went on");
+        assert_eq!(settled.handed, Some(Listen { path: "/b".into(), frames: 40 }), "the last one goes to the receiver");
     }
 
     #[test]

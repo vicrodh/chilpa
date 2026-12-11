@@ -393,8 +393,15 @@ fn a_purge_reads_the_last_of_the_play_it_ends() {
 }
 
 /// Leaves the player as a hand-over to a renderer does, with `last` being
-/// what the player had said and nobody had read.
+/// what the player had said and nobody had read, and a renderer that never
+/// takes the track: what was carried to it is written as it was left.
 fn abandon(api: &mut Chilpa, last: Vec<(u64, PlayerEvent)>) {
+    hand_to_a_receiver(api, last);
+    api.end_cast_listens();
+}
+
+/// Leaves the player as a hand-over to a renderer does.
+fn hand_to_a_receiver(api: &mut Chilpa, last: Vec<(u64, PlayerEvent)>) {
     api.plays.retire(Fate::Abandoned);
     api.leave_plays(last);
     assert!(api.plays.is_empty(), "every play is settled as the player leaves");
@@ -480,6 +487,108 @@ fn a_listen_on_its_way_to_another_output_as_the_player_leaves_is_a_transfer() {
     abandon(&mut api, Vec::new());
     let logged = logged(&mut api, at);
     assert_eq!((logged.events, logged.skips, logged.listened_ms), (1, 0, 3_000), "{logged:?}");
+}
+
+#[test]
+fn a_track_handed_to_a_receiver_is_one_listen_with_the_time_heard_on_both_sides() {
+    let (a, at) = (231, 1_000_000_231);
+    let path = "/music/handed-to-a-receiver.flac";
+    let mut api = playing(a, path, at);
+    say(&mut api, a, PlayerEvent::Progress { frames: seconds(60), played: seconds(60) });
+    hand_to_a_receiver(&mut api, Vec::new());
+    assert_eq!(logged(&mut api, at).events, 0, "nothing is written as the track moves");
+    // The receiver takes the same track and plays two minutes of it, to its end.
+    api.queue = vec![path.into()];
+    api.cast_hand_over(0, 60.0);
+    api.open_cast_listen();
+    api.cast_heard(120_000, None);
+    api.close_cast_listen(true);
+    let logged = logged(&mut api, at);
+    assert_eq!((logged.events, logged.skips, logged.listened_ms), (1, 0, 180_000), "one listen, heard here and there: {logged:?}");
+}
+
+#[test]
+fn a_listen_handed_to_a_receiver_that_takes_another_track_is_written_as_a_transfer() {
+    let (a, at) = (241, 1_000_000_241);
+    let mut api = playing(a, "/music/handed-but-not-taken.flac", at);
+    say(&mut api, a, PlayerEvent::Progress { frames: seconds(60), played: seconds(60) });
+    hand_to_a_receiver(&mut api, Vec::new());
+    // The window was on another track by then, and that one goes.
+    api.queue = vec!["/music/handed-but-not-taken.flac".into(), "/music/taken-instead.flac".into()];
+    api.cast_hand_over(1, 0.0);
+    api.open_cast_listen();
+    let logged = logged(&mut api, at);
+    assert_eq!((logged.events, logged.skips, logged.listened_ms), (1, 0, 60_000), "{logged:?}");
+}
+
+#[test]
+fn a_track_moved_from_one_receiver_to_another_is_one_listen_not_cut_short() {
+    let at = 1_000_000_251;
+    let path = "/music/receiver-to-receiver.flac";
+    let mut api = facade();
+    api.queue = vec![path.into()];
+    api.cast_load(0, 0.0, false);
+    api.open_cast_listen();
+    api.cast_listen_mut().unwrap().started_at = at;
+    api.cast_heard(30_000, None);
+    // Another receiver is chosen with the track playing, and takes it.
+    api.carry_cast_listen();
+    api.cast_hand_over(0, 30.0);
+    api.open_cast_listen();
+    api.cast_heard(20_000, None);
+    assert_eq!(logged(&mut api, at).events, 0, "nothing is written as the track moves");
+    // Next, with the track playing there.
+    api.close_cast_listen(true);
+    let logged = logged(&mut api, at);
+    assert_eq!((logged.events, logged.skips, logged.listened_ms), (1, 0, 50_000), "{logged:?}");
+}
+
+#[test]
+fn a_listen_carried_to_a_receiver_is_picked_up_only_by_the_load_that_took_it_there() {
+    let (a, at) = (261, 1_000_000_261);
+    let path = "/music/handed-then-played-again.flac";
+    let mut api = playing(a, path, at);
+    say(&mut api, a, PlayerEvent::Progress { frames: seconds(60), played: seconds(60) });
+    hand_to_a_receiver(&mut api, Vec::new());
+    api.queue = vec![path.into(), "/music/the-next-one.flac".into()];
+    api.cast_hand_over(0, 60.0);
+    // Next and Previous before the receiver took it: the track starts over.
+    api.cast_load(1, 0.0, false);
+    api.cast_load(0, 0.0, false);
+    api.open_cast_listen();
+    let logged = logged(&mut api, at);
+    assert_eq!((logged.events, logged.skips, logged.listened_ms), (1, 0, 60_000), "the carried listen is written as it was left: {logged:?}");
+    api.cast_heard(5_000, None);
+    let again = api.cast_listen_mut().unwrap();
+    assert_ne!(again.started_at, at, "the track played again is a listen of its own");
+    assert_eq!(again.heard_ms(), 5_000, "with only what was heard of it");
+}
+
+#[test]
+fn a_length_the_receiver_still_says_of_the_track_before_does_not_count_a_handed_listen() {
+    let (a, at) = (271, 1_000_000_271);
+    let path = "/music/handed-with-no-length.flac";
+    let mut api = playing(a, path, at);
+    // Its length was not known here, and its server counts it at 90%.
+    let here = api.plays.get_mut(a).unwrap().ledger.listen_mut(1).unwrap();
+    here.duration_ms = 0;
+    here.server_mark = Some(90);
+    say(&mut api, a, PlayerEvent::Progress { frames: seconds(200), played: seconds(200) });
+    hand_to_a_receiver(&mut api, Vec::new());
+    api.queue = vec![path.into()];
+    api.cast_hand_over(0, 200.0);
+    api.open_cast_listen();
+    // The first status after the load: nothing of it played yet, and the
+    // length of the minute-long track the receiver played before.
+    api.cast_heard(0, Some(60.0));
+    let there = api.cast_listen_mut().unwrap();
+    assert_eq!(there.duration_ms, 0, "a length the receiver may still have from before is not taken");
+    assert!(!there.scrobbled, "nothing is scrobbled by it");
+    assert!(!there.server_counted, "nor counted on its server");
+    // Playing this track, the receiver says its own length twice.
+    api.cast_heard(1_000, Some(600.0));
+    api.cast_heard(2_000, Some(600.0));
+    assert_eq!(api.cast_listen_mut().unwrap().duration_ms, 600_000, "and that one is taken");
 }
 
 /// The player is taken out of the facade in one place.

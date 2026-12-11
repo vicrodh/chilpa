@@ -7,10 +7,15 @@ pub use chilpa_library::store::listening::{
 };
 
 impl crate::InProgress {
+    /// What was heard of it: what was carried in, and the frames that went
+    /// out here. Frames at a rate nobody knows are no time; a receiver's own
+    /// count of what it played arrives carried, in milliseconds.
     pub(super) fn heard_ms(&self) -> u64 {
-        self.carried_ms.saturating_add(
-            self.played_frames.saturating_mul(1000) / u64::from(self.sample_rate_hz.max(1)),
-        )
+        let here = match self.sample_rate_hz {
+            0 => 0,
+            rate => self.played_frames.saturating_mul(1000) / u64::from(rate),
+        };
+        self.carried_ms.saturating_add(here)
     }
 }
 
@@ -124,7 +129,7 @@ impl Chilpa {
     /// Writes a listen to the history. One nothing was heard of is none.
     /// A failure to save is said in the window only when `shown`.
     pub(super) fn record_listen(&mut self, current: crate::InProgress, skipped: bool, shown: bool) {
-        if current.sample_rate_hz == 0 || current.heard_ms() == 0 {
+        if current.heard_ms() == 0 {
             return;
         }
         let played_ms = current.heard_ms();
@@ -134,7 +139,7 @@ impl Chilpa {
             played_ms,
             duration_ms: current.duration_ms,
             skipped,
-            sample_rate_hz: Some(current.sample_rate_hz),
+            sample_rate_hz: (current.sample_rate_hz > 0).then_some(current.sample_rate_hz),
             bit_depth: current.bit_depth,
             bit_perfect: current.bit_perfect,
         };

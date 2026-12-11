@@ -3,33 +3,57 @@ use chilpa_cast::{State, Status};
 use chilpa_core::playback_events::Observer;
 use std::{sync::Arc, time::Instant};
 
+/// How far ahead of the time between two reads a receiver's position can
+/// be and still have been played: a DLNA renderer says where it is in
+/// whole seconds, so two reads a little over a second apart can be two
+/// seconds apart. All told, what was heard is never more than the time
+/// spent playing by this clock, plus this.
+const GRANULARITY: f64 = 1.5;
+
+/// What the receiver played of one loaded track, from its own reports. The
+/// facade logs it; a source that asked to hear how its track plays is told
+/// too.
 pub(super) struct Listening {
-    observer: Arc<dyn Observer>,
+    observer: Option<Arc<dyn Observer>>,
     previous: Option<(Instant, f64, bool)>,
     seconds: f64,
+    /// How long the receiver said it was playing, by this clock.
+    playing_for: f64,
     ended: bool,
 }
 impl Listening {
-    pub fn new(observer: Arc<dyn Observer>) -> Self { Self { observer, previous: None, seconds: 0.0, ended: false } }
+    pub fn new(observer: Option<Arc<dyn Observer>>) -> Self { Self { observer, previous: None, seconds: 0.0, playing_for: 0.0, ended: false } }
     pub fn seek(&mut self) { self.previous = None; }
+    /// What was heard so far. Never the position: a seek to the end adds
+    /// nothing.
+    pub fn heard_ms(&self) -> u64 { (self.seconds * 1000.0) as u64 }
     pub fn tick(&mut self, status: &Status, now: Instant) {
         let Some(position) = status.position.filter(|p| p.is_finite() && *p >= 0.0) else { self.previous = None; return; };
         if let Some((at, before, playing)) = self.previous {
             let delta = position - before;
             let elapsed = now.duration_since(at).as_secs_f64();
-            if playing && delta > 0.0 && delta <= elapsed + 2.0 {
-                self.seconds += delta.min(elapsed);
+            if playing {
+                self.playing_for += elapsed;
+                if delta > 0.0 && delta <= elapsed + GRANULARITY {
+                    // Counted whole, the steps add up to how far the track went.
+                    self.seconds += delta;
+                } else if delta > 0.0 && delta <= elapsed + 2.0 {
+                    // Moved there: at most the time between the reads was played.
+                    self.seconds += delta.min(elapsed);
+                }
+                // A position that runs ahead of time was not all heard.
+                self.seconds = self.seconds.min(self.playing_for + GRANULARITY);
             }
         }
         self.previous = Some((now, position, status.state == State::Playing));
-        if self.seconds > 0.0 {
-            self.observer.update_at((self.seconds * 1000.0) as u64, 1000,
+        if let (true, Some(observer)) = (self.seconds > 0.0, &self.observer) {
+            observer.update_at(self.heard_ms(), 1000,
                 if status.state == State::Paused { "paused" } else { "playing" }, None, Some((position * 1000.0) as u64));
         }
     }
     pub fn finish(&mut self, reason: &'static str) {
-        if !self.ended && self.seconds > 0.0 {
-            self.observer.update_at((self.seconds * 1000.0) as u64, 1000, "playing", Some(reason), self.previous.map(|(_, p, _)| (p * 1000.0) as u64));
+        if let (false, true, Some(observer)) = (self.ended, self.seconds > 0.0, &self.observer) {
+            observer.update_at(self.heard_ms(), 1000, "playing", Some(reason), self.previous.map(|(_, p, _)| (p * 1000.0) as u64));
         }
         self.ended = true;
     }
@@ -51,7 +75,7 @@ mod tests {
     #[test]
     fn receiver_reports_exclude_loads_seeks_pauses_and_buffering() {
         let recorded = Arc::new(Recorded::default());
-        let mut listening = Listening::new(recorded.clone());
+        let mut listening = Listening::new(Some(recorded.clone()));
         let start = Instant::now();
         let status = |state, position| Status { state, position: Some(position), ..Default::default() };
         listening.tick(&status(State::Playing, 0.0), start);
@@ -64,10 +88,70 @@ mod tests {
         listening.tick(&status(State::Buffering, 51.0), start + Duration::from_secs(11));
         listening.tick(&status(State::Playing, 51.0), start + Duration::from_secs(12));
         listening.tick(&status(State::Finished, 52.0), start + Duration::from_secs(13));
+        assert_eq!(listening.heard_ms(), 3000);
         listening.finish("finished");
         drop(listening);
         let events = recorded.0.lock().unwrap();
         assert_eq!(events.last(), Some(&(3000, Some("finished"))));
         assert_eq!(events.iter().filter(|(_, end)| end.is_some()).count(), 1);
+    }
+    #[test]
+    fn what_a_receiver_played_is_measured_with_nobody_observing() {
+        let mut listening = Listening::new(None);
+        let start = Instant::now();
+        let playing = |position| Status { state: State::Playing, position: Some(position), ..Default::default() };
+        for second in 0..=3u32 {
+            listening.tick(&playing(f64::from(second)), start + Duration::from_secs(u64::from(second)));
+        }
+        // A position that moved far past the time between two reports was
+        // not played: the receiver was moved there.
+        listening.tick(&playing(50.0), start + Duration::from_secs(4));
+        listening.tick(&playing(50.0), start + Duration::from_secs(5));
+        assert_eq!(listening.heard_ms(), 3000);
+        listening.finish("stopped");
+    }
+    #[test]
+    fn whole_second_positions_read_a_little_over_a_second_apart_add_up_to_what_was_played() {
+        // A DLNA renderer says where it is in whole seconds, and each read
+        // comes a little over a second after the one before: now and then
+        // two seconds tick over between two reads, and both were played.
+        let mut listening = Listening::new(None);
+        let start = Instant::now();
+        let playing = |position| Status { state: State::Playing, position: Some(position), ..Default::default() };
+        let mut at = 0u64;
+        while at < 240_000 {
+            listening.tick(&playing((at / 1000) as f64), start + Duration::from_millis(at));
+            at += 1_100;
+        }
+        assert!(listening.heard_ms() >= 237_600, "a 240 s track played to its end is at least 99% heard: {} ms", listening.heard_ms());
+        listening.finish("finished");
+    }
+    #[test]
+    fn a_jump_forward_past_what_whole_seconds_explain_counts_at_most_the_time_between_reads() {
+        let mut listening = Listening::new(None);
+        let start = Instant::now();
+        let playing = |position| Status { state: State::Playing, position: Some(position), ..Default::default() };
+        listening.tick(&playing(10.0), start);
+        // 2.8 s further on, 1.1 s later: more than rounding to whole seconds
+        // can make of 1.1 s, so it was moved, and only the time between the
+        // two reads can have been played.
+        listening.tick(&playing(12.8), start + Duration::from_millis(1_100));
+        assert_eq!(listening.heard_ms(), 1_100);
+        // Far ahead: moved there, nothing of it played.
+        listening.tick(&playing(52.8), start + Duration::from_millis(2_200));
+        assert_eq!(listening.heard_ms(), 1_100);
+        listening.finish("stopped");
+    }
+    #[test]
+    fn a_position_that_runs_ahead_of_time_counts_no_more_than_the_time_spent_playing() {
+        let mut listening = Listening::new(None);
+        let start = Instant::now();
+        let playing = |position| Status { state: State::Playing, position: Some(position), ..Default::default() };
+        // Twice as fast as time: 2.2 s further on every 1.1 s, for 110 s.
+        for step in 0..=100u64 {
+            listening.tick(&playing((2_200 * step) as f64 / 1000.0), start + Duration::from_millis(1_100 * step));
+        }
+        assert!(listening.heard_ms() <= 110_000 + 1_500, "110 s spent playing: {} ms", listening.heard_ms());
+        listening.finish("stopped");
     }
 }
