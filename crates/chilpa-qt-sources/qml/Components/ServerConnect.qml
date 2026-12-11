@@ -153,7 +153,7 @@ Column {
         checkable: false
         checked: form.useKey
         text: I18n.tr("Sign in with an API key instead (OpenSubsonic servers that offer one)", I18n.rev)
-        onClicked: form.useKey = !form.useKey
+        onClicked: { form.useKey = !form.useKey; secretField.text = "" } // a secret never goes out as the other kind
     }
     CircleCheck {
         objectName: "serverQuick"

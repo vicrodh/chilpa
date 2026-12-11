@@ -12048,6 +12048,9 @@ msgstr "サーバーがセッションを受け付けませんでした。もう
 msgid "the server did not accept the user or the password"
 msgstr "サーバーがユーザーまたはパスワードを受け付けませんでした"
 
+msgid "the server did not accept this API key"
+msgstr "サーバーがこのAPIキーを受け付けませんでした"
+
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr "サーバーが、一覧したトラックの一部について情報を返しませんでした。何も削除されていません。もう一度同期してください"
 

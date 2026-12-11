@@ -181,12 +181,12 @@ TestCase {
         compare(Servers.calls.length, before, "nothing sent")
         verify(field("serverResult").text.indexOf("does not take an API key") > 0)
     }
-    // #79: with an API key the user is optional, and goes out with the key.
+    // #79: with an API key the user is optional and goes with the key; a password typed before never goes as one.
     function test_an_api_key_goes_with_the_user_typed_beside_it() {
-        open(); choose("subsonic"); field("serverUseKey").clicked(); waitForRendering(dialog.contentItem)
-        verify(field("serverUser").visible && field("serverUser").placeholder === "User (optional)", "the user stays, optional")
-        field("serverAddress").text="http://koel.lan"; field("serverSecret").text="k3y"; verify(field("serverContinue").enabled, "a key alone is enough")
-        field("serverUser").text="me"; press("serverContinue"); Servers.show({step:"signin",kind:"subsonic",busy:false,apiKey:true})
+        open(); choose("subsonic"); field("serverAddress").text="http://koel.lan"; field("serverUser").text="me"; field("serverSecret").text="password"
+        field("serverUseKey").clicked(); waitForRendering(dialog.contentItem); compare(field("serverSecret").text, "", "a password typed before is not a key")
+        verify(field("serverUser").visible && field("serverUser").placeholder === "User (optional)" && !field("serverContinue").enabled, "the user stays, optional; the key is asked")
+        field("serverSecret").text="k3y"; press("serverContinue"); Servers.show({step:"signin",kind:"subsonic",busy:false,apiKey:true})
         tryVerify(() => JSON.stringify(last()) === JSON.stringify(["signIn","me","k3y",true]),1000,"the key goes with the user typed, once")
     }
 

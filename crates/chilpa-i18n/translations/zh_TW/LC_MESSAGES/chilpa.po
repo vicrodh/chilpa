@@ -12056,6 +12056,9 @@ msgstr "伺服器未接受此工作階段；請重新登入"
 msgid "the server did not accept the user or the password"
 msgstr "伺服器未接受使用者名稱或密碼"
 
+msgid "the server did not accept this API key"
+msgstr "伺服器未接受此 API 金鑰"
+
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr "伺服器未提供其所列每首曲目的詳細描述；未取出任何內容，請重新同步"
 
