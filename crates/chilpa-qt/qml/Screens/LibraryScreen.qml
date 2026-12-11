@@ -17,6 +17,8 @@ import "qrc:/qt/qml/app/chilpa/query/qml/Patterns/ColumnChoices.js" as ColumnCho
 Item {
     id: page
     readonly property alias scrollView: result.scrollView
+    // Back returns to the card left; a new visit, as Show in Library with a new query, starts at the top.
+    readonly property bool placePerVisit: true
 
     // The filter columns turned on in the sources popover, kept.
     property var panes: ColumnChoices.initial(SettingsModel)
