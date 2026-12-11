@@ -15,7 +15,9 @@ Row {
     property string order: SettingsModel.kept(prefix + "order") || "default"
     property string grouping: SettingsModel.kept(prefix + "group")
     property bool descending: SettingsModel.kept(prefix + "descending") === "true"
-    readonly property string sort: order + (descending ? ":desc" : ":asc")
+    // On a library shelf, an order kept from when it offered more reads as Default, in its own direction.
+    readonly property bool offered: !library || orders.some(o => o.value === order)
+    readonly property string sort: offered ? order + (descending ? ":desc" : ":asc") : "default:asc"
     spacing: Metrics.gap8
     readonly property var orders: {
         const result = [{value: "default", text: I18n.tr("Default", I18n.rev)}, {value: "added", text: I18n.tr("Date added", I18n.rev)}, {value: "title", text: I18n.tr("Alphabetical", I18n.rev)}]
@@ -39,7 +41,7 @@ Row {
     }
     SortButton {
         objectName: "sourceOrder"
-        value: controls.order + (controls.descending ? "-desc" : "")
+        value: controls.offered ? controls.order + (controls.descending ? "-desc" : "") : "default"
         options: controls.orders
         onPicked: value => {
             controls.order = baseOf(value)
