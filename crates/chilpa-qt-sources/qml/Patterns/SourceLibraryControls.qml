@@ -10,6 +10,7 @@ Row {
     required property string source
     property string entity: "album"
     property bool allowGrouping: true
+    property bool library: false // a shelf of the library: only the orders its records carry, no grouping
     readonly property string prefix: "ui.source." + source + "."
     property string order: SettingsModel.kept(prefix + "order") || "default"
     property string grouping: SettingsModel.kept(prefix + "group")
@@ -22,7 +23,7 @@ Row {
         if (entity === "track") result.push({value: "release", text: I18n.tr("Release", I18n.rev)})
         if (entity === "album" || entity === "track") result.push({value: "artist", text: I18n.tr("Artist", I18n.rev)}, {value: "label", text: I18n.tr("Label", I18n.rev)}, {value: "genre", text: I18n.tr("Genre", I18n.rev)}, {value: "release-date", text: I18n.tr("Release date", I18n.rev)})
         if (entity !== "artist") result.push({value: "duration", text: I18n.tr("Duration", I18n.rev)})
-        return result
+        return library ? result.filter(o => ["default", "title", "release-date"].includes(o.value)) : result
     }
     readonly property var groups: {
         const result = [{value: "", text: I18n.tr("No grouping", I18n.rev)}]
@@ -47,5 +48,5 @@ Row {
             SettingsModel.keep(controls.prefix + "descending", String(controls.descending))
         }
     }
-    SortButton { visible: controls.allowGrouping && controls.groups.length > 1; directed: false; glyph: Icons.stack2; value: controls.grouping; options: controls.groups; onPicked: value => { controls.grouping = value; SettingsModel.keep(controls.prefix + "group", value) } }
+    SortButton { objectName: "sourceGrouping"; visible: controls.allowGrouping && !controls.library && controls.groups.length > 1; directed: false; glyph: Icons.stack2; value: controls.grouping; options: controls.groups; onPicked: value => { controls.grouping = value; SettingsModel.keep(controls.prefix + "group", value) } }
 }
