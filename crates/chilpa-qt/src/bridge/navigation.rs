@@ -32,6 +32,8 @@ pub mod qobject {
         /// The route's text: the folder, for Folders; the section, for
         /// Settings.
         #[qproperty(QString, route_key)]
+        /// The visit the active tab is on, the same when Back, Forward or a tab return to it.
+        #[qproperty(i64, visit)]
         #[qproperty(bool, pending)]
         #[qproperty(i32, pending_revision)]
         type Navigation = super::NavigationRust;
@@ -125,6 +127,7 @@ pub struct NavigationRust {
     can_forward: bool,
     section: QString,
     route_key: QString,
+    visit: i64,
     pending: bool,
     pending_revision: i32,
     labels: Vec<(Route, String, String)>,
@@ -231,12 +234,7 @@ impl qobject::Navigation {
     }
 
     pub fn close(mut self: Pin<&mut Self>, index: i32) {
-        let routes = self.rust().tabs.routes();
-        if routes.get(index.max(0) as usize).is_some_and(|r| r.screen == Screen::OpenMedia)
-            && routes.iter().filter(|r| r.screen == Screen::OpenMedia).count() == 1 {
-            app::with(|api| api.close_media());
-        }
-        self.as_mut().rust_mut().tabs.close(index.max(0) as usize);
+        app::with(|api| api.close_tab(&mut self.as_mut().rust_mut().tabs, index.max(0) as usize));
         self.publish();
     }
 
@@ -259,6 +257,7 @@ impl qobject::Navigation {
         self.as_mut().rust_mut().planned = None;
         let tabs = self.rust().tabs.clone();
         let now = tabs.current();
+        self.as_mut().set_visit(tabs.visit() as i64);
         app::with(|api| { api.protect_tabs(&tabs); api.set_browse_route(&now); });
         let (mut titles, mut icons) = (QList::<QString>::default(), QList::<QString>::default());
         for r in tabs.routes() {

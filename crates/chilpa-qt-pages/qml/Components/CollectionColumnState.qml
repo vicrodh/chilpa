@@ -45,7 +45,11 @@ QtObject {
         return value !== null && typeof value === "object" && typeof value.length === "number" ? Array.from(value) : value
     }
 
+    // Filters changed by hand, about to be set; kept ones being read are not announced.
+    signal applying()
+
     function _commit(next, names) {
+        self.applying()
         const kept = ({})
         let count = 0
         for (const field of Object.keys(next)) {

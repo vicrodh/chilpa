@@ -88,6 +88,7 @@ TestCase {
     function init() {
         failOnWarning(/Binding loop detected|Cannot assign|is not a function|ReferenceError|TypeError/)
         KitPrimitives.Visit.kept = ({})
+        NativePages.copiesAnswerLater = false
         SettingsModel.preferences = ({})
         SettingsModel.quickViewClick = false
         Navigation.went = []; Navigation.page = ""; Navigation.selectedId = 0
@@ -446,18 +447,41 @@ TestCase {
         SettingsModel.keep("ui.source.fixture.collection.columns " + source, JSON.stringify({year: ["1991"]}))
         serve("track", {knownCount: 60})
         KitPrimitives.Visit.keep(route, 300)
+        // The copy answers after a poll, as the real one does.
+        NativePages.copiesAnswerLater = true
         const router = createTemporaryObject(routedHostFactory, test, {route: route})
         tryCompare(router, "phase", "content")
         tryVerify(() => router.item?.item && listOf(router.item.item) !== null)
-        const page = router.item.item
+        const page = router.item.item, copy = copyOf(page)
         wait(80)
+        compare(listOf(page).collection, copy, "the kept filters are read from the copy before it answers")
         compare(page.restorePending, true, "nothing is restored before the filtered rows exist")
-        copyOf(page).originals = Array.from({length: 60}, (_, at) => ({kind: "track", ref: "track:" + at, title: "Song " + at, year: 1991}))
+        copy.settle()
+        copy.originals = Array.from({length: 60}, (_, at) => ({kind: "track", ref: "track:" + at, title: "Song " + at, year: 1991}))
         tryCompare(page, "restorePending", false)
         wait(80)
         const view = page.scrollView
         verify(Math.abs(view.contentY - view.originY + view.topMargin - 300) < 1, "the saved place is restored over the filtered rows: "
             + (view.contentY - view.originY + view.topMargin))
+    }
+    // Filters kept for the page are read from the copy at once, before it answers: the
+    // collection's own rows are not what the trail says, and no action may reach one of them.
+    function test_kept_filters_are_read_from_the_copy_at_once() {
+        SettingsModel.keep("ui.source.fixture.collection.view " + source, "list")
+        SettingsModel.keep("ui.source.fixture.collection.columns " + source, JSON.stringify({artist: ["A"]}))
+        serve("track")
+        NativePages.copiesAnswerLater = true
+        const page = createTemporaryObject(pageFactory, test)
+        tryVerify(() => listOf(page) !== null, 1000, "the collection must show as a list")
+        const copy = copyOf(page)
+        wait(80)
+        compare(listOf(page).collection, copy, "the kept filters are read from the copy before it answers")
+        const before = titles(page)
+        verify(!before.includes("Two") && !before.includes("Four"), "no row the filters leave out is shown: " + JSON.stringify(before))
+        copy.settle()
+        copy.originals = six("track")
+        tryCompare(listOf(page).scrollView, "count", 3)
+        compare(titles(page), ["One", "Three", "Six"])
     }
 
     // Task 7: the grid with filters, and the whole-list double click.
@@ -598,7 +622,10 @@ TestCase {
         copy.answerLater = true
         doubleClickRow(page, 3)
         compare(listPlays(copy).length, 1)
+        // The count answers at once: the view swaps to the copy while the play still waits.
+        copy.answerLater = false
         filteringOf(page).columns.apply("artist", ["A"], null)
+        compare(listOf(page).collection, copy)
         const released = copy.released
         copy.settle()
         tryVerify(() => copy.released > released, 1000, "the late answer's lease is given back")
@@ -924,25 +951,43 @@ TestCase {
     }
 
     // Second pass, item 1: far down a long list, a new filter set shows its own top rows at once.
-    function test_a_new_filter_set_from_far_down_shows_its_top_rows() {
-        const page = openLong(600)
-        const copy = copyOf(page)
-        copy.windowed = true
-        filteringOf(page).columns.apply("album", ["X"], null)
-        const view = listOf(page).scrollView
-        tryCompare(view, "count", 400)
+    // From the apply until the copy answers, the rows far down stay as they were, where they were;
+    // the answer brings the new set's top rows and the list goes there.
+    function applyFromFarDown(page, field, values) {
+        const copy = copyOf(page), view = listOf(page).scrollView
         view.contentY += 160 * listOf(page).rowHeight
-        tryVerify(() => visibleTitles(view).length > 0 && visibleTitles(view).every(title => title !== ""), 2000, "the rows sought far down are read")
+        tryVerify(() => visibleTitles(view).length > 0 && visibleTitles(view).every(title => title !== ""), 2000, "the rows far down are read")
+        const y = view.contentY
         copy.answerLater = true
-        filteringOf(page).columns.apply("artist", ["A"], null)
+        filteringOf(page).columns.apply(field, values, null)
         copy.answerLater = false
+        for (let frame = 0; frame < 6; ++frame) {
+            wait(16)
+            compare(view.contentY, y, "the list stays where it was until the answer")
+            const shown = visibleTitles(view)
+            verify(shown.length > 0 && shown.every(title => title !== ""), "no row is blank before the answer: " + JSON.stringify(shown))
+        }
         copy.settle()
-        tryCompare(view, "count", 200)
+        tryCompare(view, "contentY", view.originY - view.topMargin, 1000, "the new set starts at the top")
         wait(50)
-        compare(view.contentY, view.originY - view.topMargin, "the new set starts at the top")
         const shown = visibleTitles(view)
         verify(shown.length > 0)
         verify(shown.every(title => title !== ""), "every row at the top came with the answer: " + JSON.stringify(shown))
+        return view
+    }
+    function test_a_new_filter_set_from_far_down_shows_its_top_rows() {
+        const page = openLong(600)
+        copyOf(page).windowed = true
+        filteringOf(page).columns.apply("album", ["X"], null)
+        tryCompare(listOf(page).scrollView, "count", 400)
+        compare(applyFromFarDown(page, "artist", ["A"]).count, 200)
+    }
+    function test_a_first_filter_from_far_down_keeps_the_rows_until_the_copy_answers() {
+        const page = openLong(600)
+        copyOf(page).windowed = true
+        compare(listOf(page).collection, filteringOf(page).collection, "unfiltered, the list reads the collection")
+        compare(applyFromFarDown(page, "artist", ["A"]).count, 300)
+        compare(listOf(page).collection, copyOf(page), "the answer swaps in the copy")
     }
 
     // Second pass, item 3: a filter change that sends the copy no select leaves nothing waiting,

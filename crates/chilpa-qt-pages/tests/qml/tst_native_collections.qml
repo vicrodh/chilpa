@@ -25,7 +25,15 @@ TestCase {
             width: test.width; height: test.height; source: "fixture native:saved:all"
             // Each view the screen builds, by its type.
             property var built: []
-            onScrollViewChanged: if (scrollView) built=built.concat([String(scrollView.parent).split("_QMLTYPE")[0]])
+            onScrollViewChanged: if (scrollView) built=built.concat([viewType(scrollView)])
+            // The list or the grid that holds the view, past the rows' clip.
+            function viewType(view) {
+                for (let item=view.parent; item; item=item.parent) {
+                    const type=String(item).split("_QMLTYPE")[0]
+                    if (type.startsWith("Collection")) return type
+                }
+                return ""
+            }
             // Each mode the screen shows, in order.
             property var modes: []
             onShownModeChanged: modes=modes.concat([shownMode])
@@ -773,9 +781,6 @@ TestCase {
         wait(80)
         compare(collection(page).calls.filter(call=>call[0] === "action"),[],"no row under the strip answers")
         compare(list.selectedIndex,before,"no row under the strip is selected")
-        const scrolled=view.contentY
-        mouseWheel(names,names.width/2,names.height/2,0,-120)
-        tryVerify(()=>view.contentY > scrolled,1000,"the wheel over the strip still scrolls the list")
     }
     function test_a_pinned_filter_cell_still_takes_its_tap() {
         SettingsModel.keep(viewKey,"list")

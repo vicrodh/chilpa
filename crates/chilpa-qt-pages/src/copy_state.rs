@@ -723,4 +723,24 @@ mod tests {
         assert!(state.entry(0).contains("new"));
         assert_eq!(state.next_rows(), None, "the rows at the top came with the count");
     }
+
+    #[test]
+    fn far_down_the_old_rows_answer_until_the_new_count_arrives() {
+        let mut state = counted(1200);
+        state.seek(433, 462);
+        state.asked_rows(2, 400);
+        state.apply(json!({"request":2,"kind":"rows","first":400,"rows":rows(400, &["old"; 100])}), ROUTE);
+        state.filters_changed();
+        // The list still reads where it is: it seeks the same rows again.
+        state.seek(433, 462);
+        assert_eq!(state.next_rows(), None, "the old rows are there: nothing is read again");
+        assert_eq!(state.count, 1200, "the old count stays");
+        assert!((433..=462).all(|at| state.entry(at).contains("old")), "the old rows stay where the list is");
+        state.asked_select(3);
+        state.apply(json!({"request":3,"kind":"select","count":30,"revision":3,"first":0,"rows":rows(0, &["new"; 30])}), ROUTE);
+        assert!(!state.filters_pending());
+        assert_eq!(state.count, 30);
+        assert!((0..30).all(|at| state.entry(at).contains("new")), "the new set's top rows answer at once");
+        assert_eq!(state.entry(433), "{}", "nothing of the old set is kept");
+    }
 }

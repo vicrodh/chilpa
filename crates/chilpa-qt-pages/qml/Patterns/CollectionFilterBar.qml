@@ -58,7 +58,7 @@ Item {
 
     // Opens the checklist of `field` under `anchor`, titled as the trail names it.
     function show(field, anchor) {
-        if (columns) picker.show(field, names.fields[field] || field, columns.filters[field], anchor)
+        if (columns) picker.show(field, names.label(field) || field, columns.filters[field], anchor)
     }
 
     // The trail keeps the bar's whole width, so the status never changes how its tags wrap, and
