@@ -150,16 +150,27 @@ impl Route {
     }
 }
 
+/// A place in a tab's history and the visit it is: each place gone to is a
+/// new visit, and coming back to it is the same one.
+type Visit = (Route, u64);
+
 #[derive(Clone, Debug)]
 struct Tab {
     route: Route,
-    back: Vec<Route>,
-    forward: Vec<Route>,
+    visit: u64,
+    back: Vec<Visit>,
+    forward: Vec<Visit>,
 }
 
 impl Tab {
-    fn at(route: Route) -> Tab {
-        Tab { route, back: Vec::new(), forward: Vec::new() }
+    fn at(route: Route, visit: u64) -> Tab {
+        Tab { route, visit, back: Vec::new(), forward: Vec::new() }
+    }
+
+    /// Moves to `to` and gives back the place it was on.
+    fn swap(&mut self, to: Visit) -> Visit {
+        let (route, visit) = to;
+        (std::mem::replace(&mut self.route, route), std::mem::replace(&mut self.visit, visit))
     }
 }
 
@@ -167,8 +178,8 @@ impl Tab {
 pub struct Tabs {
     tabs: Vec<Tab>,
     active: usize,
-    /// Whether the last move went back to a place, rather than to a new visit.
-    returning: bool,
+    /// The number the next visit takes.
+    visits: u64,
 }
 
 impl Default for Tabs {
@@ -180,7 +191,7 @@ impl Default for Tabs {
 impl Tabs {
     /// One tab, on `route`.
     pub fn at(route: Route) -> Tabs {
-        Tabs { tabs: vec![Tab::at(route)], active: 0, returning: false }
+        Tabs { tabs: vec![Tab::at(route, 1)], active: 0, visits: 2 }
     }
 
     pub fn routes(&self) -> Vec<Route> {
@@ -192,7 +203,6 @@ impl Tabs {
     }
 
     pub fn step(&mut self, by: i32) {
-        self.returning = true;
         self.active = (self.active as i64 + i64::from(by)).rem_euclid(self.tabs.len() as i64) as usize;
     }
 
@@ -208,59 +218,61 @@ impl Tabs {
         !self.tabs[self.active].forward.is_empty()
     }
 
-    /// Whether the last move went back to a place: Back, Forward, another tab,
-    /// or a closed or forgotten one. A new visit starts at the place's top; a
-    /// return finds it as it was left, as QBZ's library tabs.
-    pub fn returning(&self) -> bool {
-        self.returning
+    /// The visit the active tab is on: a new one for each place gone to or
+    /// opened, the same one when Back, Forward or another tab return to it.
+    /// A place's scroll is kept per visit, so a new visit starts at the top.
+    pub fn visit(&self) -> u64 {
+        self.tabs[self.active].visit
+    }
+
+    fn next_visit(&mut self) -> u64 {
+        self.visits += 1;
+        self.visits - 1
     }
 
     /// Navigates inside the active tab. Going where it already is does not
     /// grow the history.
     pub fn go(&mut self, to: Route) {
-        self.returning = false;
-        let tab = &mut self.tabs[self.active];
-        if tab.route == to {
+        if self.tabs[self.active].route == to {
             return;
         }
+        let visit = self.next_visit();
+        let tab = &mut self.tabs[self.active];
         // A new search on the results page takes the page's place, as QBZ:
         // going back leaves the page, not each search typed on it.
         if tab.route.screen == Screen::Search && to.screen == Screen::Search {
-            tab.route = to;
+            tab.swap((to, visit));
             return;
         }
-        let was = std::mem::replace(&mut tab.route, to);
+        let was = tab.swap((to, visit));
         tab.back.push(was);
         tab.forward.clear();
     }
 
     pub fn back(&mut self) {
-        self.returning = true;
         let tab = &mut self.tabs[self.active];
         if let Some(to) = tab.back.pop() {
-            let was = std::mem::replace(&mut tab.route, to);
+            let was = tab.swap(to);
             tab.forward.push(was);
         }
     }
 
     pub fn forward(&mut self) {
-        self.returning = true;
         let tab = &mut self.tabs[self.active];
         if let Some(to) = tab.forward.pop() {
-            let was = std::mem::replace(&mut tab.route, to);
+            let was = tab.swap(to);
             tab.back.push(was);
         }
     }
 
     /// Opens a tab right after the active one and activates it.
     pub fn open(&mut self, at: Route) {
-        self.returning = false;
-        self.tabs.insert(self.active + 1, Tab::at(at));
+        let visit = self.next_visit();
+        self.tabs.insert(self.active + 1, Tab::at(at, visit));
         self.active += 1;
     }
 
     pub fn activate(&mut self, index: usize) {
-        self.returning = true;
         if index < self.tabs.len() {
             self.active = index;
         }
@@ -278,24 +290,28 @@ impl Tabs {
     pub fn restore(saved: &str) -> Tabs {
         let mut lines = saved.lines();
         let active = lines.next().and_then(|l| l.parse::<usize>().ok()).unwrap_or(0);
-        let tabs: Vec<Tab> = lines.filter_map(Route::from_line).map(Tab::at).collect();
+        let tabs: Vec<Tab> = lines.filter_map(Route::from_line).zip(1..).map(|(route, visit)| Tab::at(route, visit)).collect();
         if tabs.is_empty() {
             return Tabs::default();
         }
         let active = active.min(tabs.len() - 1);
-        Tabs { tabs, active, returning: true }
+        Tabs { visits: tabs.len() as u64 + 1, tabs, active }
     }
 
     /// Forgets a place that no longer exists -- a deleted playlist -- from
     /// every tab and every history. A tab that was on it goes back to where
     /// it came from, or Home.
     pub fn forget(&mut self, gone: &Route) {
-        self.returning = true;
-        for tab in &mut self.tabs {
-            tab.back.retain(|r| r != gone);
-            tab.forward.retain(|r| r != gone);
+        for at in 0..self.tabs.len() {
+            let tab = &mut self.tabs[at];
+            tab.back.retain(|(r, _)| r != gone);
+            tab.forward.retain(|(r, _)| r != gone);
             if tab.route == *gone {
-                tab.route = tab.back.pop().unwrap_or_else(|| Route::of(Screen::Home));
+                let to = match self.tabs[at].back.pop() {
+                    Some(to) => to,
+                    None => (Route::of(Screen::Home), self.next_visit()),
+                };
+                self.tabs[at].swap(to);
             }
         }
     }
@@ -303,7 +319,6 @@ impl Tabs {
     /// Closes a tab. The last one stays open; closing the active one
     /// activates the one to its left.
     pub fn close(&mut self, index: usize) {
-        self.returning = true;
         if self.tabs.len() == 1 || index >= self.tabs.len() {
             return;
         }
@@ -487,20 +502,28 @@ mod tests {
     }
 
     #[test]
-    fn only_a_move_back_to_a_place_is_a_return() {
+    fn a_return_is_the_same_visit_and_a_new_visit_another() {
         let mut tabs = Tabs::default();
-        assert!(!tabs.returning(), "the first place is a new visit");
-        let moves: [(&str, fn(&mut Tabs), bool); 8] = [
-            ("go", |t| t.go(album(7)), false), ("back", |t| t.back(), true),
-            ("forward", |t| t.forward(), true), ("open", |t| t.open(album(8)), false),
-            ("step", |t| t.step(1), true), ("activate", |t| t.activate(1), true),
-            ("forget", |t| t.forget(&album(8)), true), ("close", |t| t.close(0), true),
-        ];
-        for (name, step, returning) in moves {
-            step(&mut tabs);
-            assert_eq!(tabs.returning(), returning, "{name}");
-        }
-        assert!(Tabs::restore(&tabs.save()).returning(), "tabs kept come back to their places");
+        let home = tabs.visit();
+        tabs.go(album(7)); let first = tabs.visit();
+        tabs.go(album(8)); let between = tabs.visit();
+        tabs.go(album(7)); let again = tabs.visit();
+        assert!(again != first && again != between && first != home, "each place gone to is a new visit");
+        tabs.back(); tabs.back();
+        assert_eq!(tabs.visit(), first, "Back returns to the first visit, not the last one of the place");
+        tabs.forward(); tabs.forward();
+        assert_eq!(tabs.visit(), again);
+        tabs.go(album(7));
+        assert_eq!(tabs.visit(), again, "going where it already is is no visit");
+        tabs.open(album(7));
+        assert!(![home, first, between, again].contains(&tabs.visit()), "a new tab is a new visit");
+        tabs.step(1);
+        assert_eq!(tabs.visit(), again, "another tab returns to its visit");
+        tabs.forget(&album(7));
+        assert_eq!((tabs.current(), tabs.visit()), (album(8), between), "a forgotten place leaves for the visit before it");
+        tabs.activate(1);
+        assert_eq!(tabs.current(), Route::of(Screen::Home));
+        assert!(![home, first, between, again].contains(&tabs.visit()), "Home after a forgotten place is a new visit");
     }
 
     #[test]

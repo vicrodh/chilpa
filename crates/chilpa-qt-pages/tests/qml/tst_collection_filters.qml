@@ -88,7 +88,6 @@ TestCase {
     function init() {
         failOnWarning(/Binding loop detected|Cannot assign|is not a function|ReferenceError|TypeError/)
         KitPrimitives.Visit.kept = ({})
-        Navigation.returning = false
         NativePages.copiesAnswerLater = false
         SettingsModel.preferences = ({})
         SettingsModel.quickViewClick = false
@@ -450,8 +449,6 @@ TestCase {
         KitPrimitives.Visit.keep(route, 300)
         // The copy answers after a poll, as the real one does.
         NativePages.copiesAnswerLater = true
-        // Back to the page: a new visit would start at the top.
-        Navigation.returning = true
         const router = createTemporaryObject(routedHostFactory, test, {route: route})
         tryCompare(router, "phase", "content")
         tryVerify(() => router.item?.item && listOf(router.item.item) !== null)
