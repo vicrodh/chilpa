@@ -660,7 +660,10 @@ TestCase {
         const copy = copyOf(page)
         copy.originals = six("track")
         tryCompare(page, "restorePending", false)
+        // Filters are kept per plugin and view, so a page made after another starts with its filters:
+        // clear them, so `count` is the number of tags.
         const columns = filteringOf(page).columns
+        columns.clear()
         const all = [["artist", ["A"]], ["album", ["X"]], ["label", ["Imprint A"]], ["year", ["1990"]], ["quality", ["lossless"]]]
         for (const [field, values] of all.slice(0, count || all.length))
             columns.apply(field, values, null)
@@ -892,6 +895,7 @@ TestCase {
         compare(markOf(full).color, KitTheme.Theme.color.statusNegative)
         clearOfTheTrail(full, "failed mark")
         const wide = wrapped(1000, 1)
+        compare(Object.keys(filteringOf(wide).columns.filters), ["artist"], "one tag, not the first page's five")
         copyOf(wide).error = "The collection could not be read."
         tryVerify(() => statusOf(wide).visible)
         compare(statusOf(wide).color, KitTheme.Theme.color.statusNegative)
