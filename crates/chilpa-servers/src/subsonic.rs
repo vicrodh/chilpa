@@ -115,12 +115,24 @@ pub fn probe(net: &dyn Net, address: &str) -> Result<Probe, Failure> {
     let body: Value = serde_json::from_slice(&reply.body).map_err(|_| not_subsonic(reply.status))?;
     let response = body.get("subsonic-response").ok_or_else(|| not_subsonic(reply.status))?;
     let mut probe = Probe { product: product(response), ..Probe::default() };
-    // Public by the spec; gonic and Ampache still ask for credentials, and
-    // then it is read again after signing in.
+    // Public by the spec; gonic, Ampache and koel still ask for credentials,
+    // and then it is read again after signing in.
     (probe.extension_status,probe.extension_versions) = advertisement(net,address,None);
     probe.extensions = probe.extension_versions.keys().cloned().collect();
-    probe.api_key = probe.extension_versions.get("apiKeyAuthentication").is_some_and(|versions| versions.contains(&1));
+    probe.api_key = takes_key(probe.extension_status, &probe.extension_versions);
     Ok(probe)
+}
+
+/// Whether an API key may be tried, from what the extensions read before
+/// signing in say. A list read decides. A server without the list takes
+/// none. A list kept for signed-in users says nothing yet: the key is
+/// offered, and the ping with it decides at sign-in.
+fn takes_key(status: ExtensionStatus, versions: &BTreeMap<String, Vec<u32>>) -> bool {
+    match status {
+        ExtensionStatus::Known => versions.get("apiKeyAuthentication").is_some_and(|versions| versions.contains(&1)),
+        ExtensionStatus::Refused | ExtensionStatus::Forbidden | ExtensionStatus::Unavailable => true,
+        ExtensionStatus::Unsupported | ExtensionStatus::Unknown => false,
+    }
 }
 
 fn product(response: &Value) -> String {
@@ -199,7 +211,8 @@ pub struct SignedIn {
 }
 
 /// Signs in with a password, or with an API key when `api_key` says the
-/// secret is one.
+/// secret is one. With a key, `user` names the account only when the server
+/// cannot (`key_owner`); it is never sent.
 pub fn sign_in(net: &dyn Net, address: &str, user: &str, secret: &str, api_key: bool) -> Result<SignedIn, Failure> {
     let key = if api_key {
         Credential::ApiKey { key: secret.to_string() }
@@ -207,20 +220,40 @@ pub fn sign_in(net: &dyn Net, address: &str, user: &str, secret: &str, api_key: 
         Credential::Password { user: user.trim().to_string(), password: secret.to_string() }
     };
     let pong = ask(net, url(address, "ping", Some(&key), ""))?;
-    let account = if api_key {
-        // An API key does not say whose it is; `tokenInfo` does.
-        let info = ask(net, url(address, "tokenInfo", Some(&key), ""))?;
-        info.get("tokenInfo").and_then(|t| string(t, "username"))
-            .filter(|name| !name.trim().is_empty() && name.len() <= 1024)
-            .ok_or_else(|| Failure::Unexpected(chilpa_i18n::t("The server did not identify the account for this API key.")))?
-    } else {
-        user.trim().to_string()
-    };
+    let account = if api_key { key_owner(net, address, &key, user)? } else { user.trim().to_string() };
     let (extension_status,extension_versions) = advertisement(net,address,Some(&key));
     let extensions = extension_versions.keys().cloned().collect();
     // No server id in the protocol: the address and the user stand for it.
     let identity = format!("{}|{}", address.to_lowercase(), account.to_lowercase());
     Ok(SignedIn { key, account, identity, product: product(&pong), extensions, extension_versions, extension_status })
+}
+
+/// Whose an API key is. A key does not say; `tokenInfo` does, and its name
+/// wins. A server without it (error 70, or no such endpoint) takes the user
+/// typed with the key. Without either, the account would be empty, and it
+/// is what keeps two servers and their offline copies apart.
+fn key_owner(net: &dyn Net, address: &str, key: &Credential, typed: &str) -> Result<String, Failure> {
+    let typed = typed.trim();
+    let info = match send(net, Request::get(url(address, "tokenInfo", Some(key), ""), Vec::new()), token_error) {
+        Ok(info) => info,
+        Err(Failure::Gone(_) | Failure::Unexpected(_)) if !typed.is_empty() => return Ok(typed.to_string()),
+        Err(Failure::Gone(_) | Failure::Unexpected(_)) => {
+            return Err(Failure::Unexpected(chilpa_i18n::t("This server cannot tell whose API key this is. Go back and type your user name with the key.")));
+        }
+        Err(other) => return Err(other),
+    };
+    info.get("tokenInfo").and_then(|t| string(t, "username"))
+        .filter(|name| !name.trim().is_empty() && name.len() <= 1024)
+        .ok_or_else(|| Failure::Unexpected(chilpa_i18n::t("The server did not identify the account for this API key.")))
+}
+
+/// What an error code means for `tokenInfo`: 70 is a server that keeps no
+/// such record of its keys.
+fn token_error(error: &Value) -> Failure {
+    match error.get("code").and_then(Value::as_i64) {
+        Some(70) => Failure::Gone(chilpa_i18n::t("the server no longer has it")),
+        _ => error_of(error),
+    }
 }
 
 pub fn ping(net: &dyn Net, server: &Server, key: &Credential) -> Result<(), Failure> {

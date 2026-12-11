@@ -1,5 +1,10 @@
 //! Against Navidrome 0.64.2's own answers, saved on 2026-09-28 from a lab
 //! server with a synthetic library (CHD-0060 §4).
+//!
+//! The `koel/` answers were not captured: they are rebuilt from issue #79,
+//! where koel v10.0.0 refused its API key. The anonymous extensions answer
+//! is the reporter's body, byte for byte; the others take its shape with the
+//! codes the report describes (10 without credentials, 70 for `tokenInfo`).
 
 use super::*;
 use crate::net::testing::Canned;
@@ -118,6 +123,44 @@ fn an_api_key_without_a_verified_account_cannot_share_an_empty_identity() {
             .answer(200,&serde_json::to_vec(&reply).unwrap());
         assert!(matches!(sign_in(&net,AT,"","fixture-key",true),Err(Failure::Unexpected(_))));
     }
+}
+
+#[test]
+fn a_server_that_lists_its_extensions_only_to_a_signed_in_user_may_take_a_key() {
+    let net = Canned::new().file("koel/subsonic-ping-anonymous.json").file("koel/subsonic-extensions-anonymous.json");
+    let found = probe(&net, AT).unwrap();
+    assert_eq!(found.product, "Koel v10.0.0");
+    assert!(found.api_key, "an unread list does not say the key is refused: the ping with it decides");
+    assert!(net.asked().iter().all(|r| query(&r.url, "u").is_none() && query(&r.url, "apiKey").is_none()), "nothing of mine went out");
+    // A server that has no list at all takes no key.
+    let net = Canned::new().file("koel/subsonic-ping-anonymous.json").answer(404, b"404 page not found");
+    assert!(!probe(&net, AT).unwrap().api_key, "no extensions, no API key");
+}
+
+#[test]
+fn an_api_key_on_a_server_without_token_info_belongs_to_the_user_typed() {
+    let net = Canned::new()
+        .file("koel/subsonic-ping.json")
+        .file("koel/subsonic-tokeninfo-missing.json")
+        .answer(200, br#"{"subsonic-response":{"status":"ok","type":"koel","serverVersion":"v10.0.0","openSubsonic":true,"openSubsonicExtensions":[]}}"#);
+    let signed = sign_in(&net, AT, " me ", "k3y", true).unwrap();
+    assert_eq!(signed.account, "me");
+    assert_eq!(signed.identity, "http://music.lan:4533|me");
+    assert_eq!(signed.product, "Koel v10.0.0");
+    let asked = net.asked();
+    assert_eq!(asked.len(), 3, "ping, tokenInfo, extensions");
+    for request in &asked {
+        assert_eq!(query(&request.url, "apiKey").as_deref(), Some("k3y"), "{}", request.url);
+        assert!(query(&request.url, "u").is_none(), "with a key the user must not be sent (error 43): {}", request.url);
+    }
+}
+
+#[test]
+fn an_api_key_nobody_can_name_asks_for_the_user() {
+    let net = Canned::new().file("koel/subsonic-ping.json").file("koel/subsonic-tokeninfo-missing.json");
+    let said = sign_in(&net, AT, "  ", "k3y", true).err();
+    assert_eq!(said, Some(Failure::Unexpected(chilpa_i18n::t("This server cannot tell whose API key this is. Go back and type your user name with the key."))));
+    assert!(net.asked().iter().all(|r| query(&r.url, "u").is_none()), "the empty user is not sent either");
 }
 
 #[test]

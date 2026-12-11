@@ -9806,6 +9806,9 @@ msgstr "このセクションはまだ作成されていません。"
 msgid "This selection has no tracks."
 msgstr "この選択には曲がありません。"
 
+msgid "This server cannot tell whose API key this is. Go back and type your user name with the key."
+msgstr "このサーバーはこの API キーが誰のものか判別できません。戻って、キーと一緒にユーザー名を入力してください。"
+
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr "このサーバーはデバイスごとに音楽を変換します。提供されている中から希望の品質を選んでください。ビットレートが高いほど音質が良くなります。これらの値と上限はサーバー自身のものです。"
 
@@ -10396,6 +10399,9 @@ msgstr "このストレージを使う"
 
 msgid "User"
 msgstr "ユーザー"
+
+msgid "User (optional)"
+msgstr "ユーザー（任意）"
 
 msgid "Valid"
 msgstr "検査合格"
