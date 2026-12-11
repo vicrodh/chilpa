@@ -16,6 +16,7 @@ import "qrc:/qt/qml/app/chilpa/query/qml/Patterns/ColumnChoices.js" as ColumnCho
 // its own: only the columns and the result scroll.
 Item {
     id: page
+    readonly property alias scrollView: result.scrollView
 
     // The filter columns turned on in the sources popover, kept.
     property var panes: ColumnChoices.initial(SettingsModel)
