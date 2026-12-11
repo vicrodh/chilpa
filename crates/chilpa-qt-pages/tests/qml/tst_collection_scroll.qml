@@ -24,22 +24,27 @@ TestCase {
         }
     }
     Component { id: pageFactory; SourceCollectionScreen { width:test.width; height:test.height; source:test.source } }
-    // What the facade answers a re-read whose first page changed (native_collections/worker.rs):
-    // a new generation that knows only that first page, anchored at its start.
+    // What the facade answers (native_collections/worker.rs). A read that is not quiet, whose
+    // first page changed, starts the collection over with that page alone, at its start. A
+    // quiet read brings the header the source sends now and leaves the rows as they are.
     Connections {
-        id: facadeRestart
+        id: facade
         target: null
         function onCallsChanged() {
-            const model=facadeRestart.target, call=model.calls[model.calls.length-1]
-            if (call[0] !== "refresh") return
-            const state=JSON.parse(model.document)
-            model.count=100
-            model.document=JSON.stringify(Object.assign(state,{knownCount:100,anchorIndex:0,generation:(state.generation || 1)+1}))
+            const model=facade.target, call=model.calls[model.calls.length-1], state=JSON.parse(model.document)
+            if (call[0] === "refresh") {
+                model.count=100
+                model.document=JSON.stringify(Object.assign(state,{knownCount:100,anchorIndex:0,generation:(state.generation || 1)+1}))
+            } else if (call[0] === "revalidate") {
+                const header=JSON.parse(Sources.pages[test.source])
+                delete header.items
+                model.document=JSON.stringify(Object.assign(state,{header:header}))
+            }
         }
     }
     function init() {
         failOnWarning(/Binding loop detected|Cannot assign|is not a function|ReferenceError|TypeError/)
-        facadeRestart.target = null
+        facade.target = null
         KitPrimitives.Visit.kept = ({})
         Sources.pages = ({})
         Sources.revision++
@@ -206,21 +211,23 @@ TestCase {
         verify(view.contentY>=start-1 && view.contentY<=end+1,"the view went past the rows there are: "+view.contentY+" of "+start+".."+end)
         if (data.count===0) verify(Math.abs(offset(page))<1,"an emptied collection shows its start, where its header says why: "+offset(page))
     }
-    // An open page that shows rows is not read again: a changed first page would restart the
-    // collection under the reader. Fresh rows come with the next page change or with Refresh.
+    // An open page that shows rows is read again only quietly: a read that may start the
+    // collection over would move the reader (issue #72). Only Refresh and Reload start it over.
     function scrolledAway(kinds,extra) {
         serve(kinds,Object.assign({anchorIndex:0},extra))
         const page=createTemporaryObject(pageFactory,test)
         tryVerify(()=>page.scrollView?.count>0)
         tryCompare(page,"restorePending",false)
-        facadeRestart.target=findChild(page,"nativeCollectionModel")
+        facade.target=findChild(page,"nativeCollectionModel")
         const view=page.scrollView
         view.contentY=view.originY-view.topMargin+9000
         return page
     }
+    function reads(kind) { return facade.target.calls.filter(call=>call[0]===kind).length }
     function stayed(page,why) {
         verify(Math.abs(offset(page)-9000)<1,"the view stays where the reader left it "+why+": "+offset(page))
-        verify(!facadeRestart.target.calls.some(call=>call[0]==="refresh"),"an open page that shows rows is not read again "+why)
+        compare(reads("refresh"),0,"no read that starts the collection over "+why)
+        verify(reads("revalidate")>0,"the page reads its source again, quietly, "+why)
     }
     function test_a_syncing_collection_keeps_the_place_it_shows_data() { return shapes }
     function test_a_syncing_collection_keeps_the_place_it_shows(data) {
@@ -236,13 +243,17 @@ TestCase {
         wait(350)
         stayed(page,"when the catalog changes")
     }
-    // A page that draws nothing yet still reads again, or the first rows of a sync would never show.
-    function test_an_empty_collection_reads_again_on_a_catalog_change() {
-        serve(["track"],{knownCount:0,anchorIndex:0,updating:true,request_pending:true})
-        const page=createTemporaryObject(pageFactory,test)
-        const model=findChild(page,"nativeCollectionModel")
-        tryVerify(()=>model.calls.some(call=>call[0]==="open"))
-        Sources.revision++
-        tryVerify(()=>model.calls.some(call=>call[0]==="refresh"),1000,"an empty page reads again when the catalog changes")
+    // With rows shown, the header follows the source to the end of its sync, and the page
+    // stops asking then. No catalog revision says the sync ended: the heartbeat finds it.
+    function test_the_header_follows_the_source_with_rows_shown_data() { return shapes }
+    function test_the_header_follows_the_source_with_rows_shown(data) {
+        const page=scrolledAway(data.kinds,{updating:true,refresh_after_ms:250})
+        tryVerify(()=>reads("revalidate")>0,1000,"the page asks while its source updates")
+        Sources.pages[source]=JSON.stringify(Object.assign(JSON.parse(Sources.pages[source]),{updating:false}))
+        tryVerify(()=>page.about.updating===false,1000,"the header says the sync ended")
+        const asked=reads("revalidate")
+        wait(600)
+        compare(reads("revalidate"),asked,"the page stops asking once its source stops updating")
+        stayed(page,"after the sync")
     }
 }

@@ -131,12 +131,11 @@ Item {
         activePage:page.activePage
     }
     PulseClock { slow:true; minimumInterval:100; running:page.activePage && collection.busy; onTriggered:collection.poll() }
-    // While the source syncs, asks for the first rows until some are drawn. A page that shows
-    // rows is not read again while it stays open: a changed first page would restart the
-    // collection under the reader. Fresh rows come with the next page change or with Refresh.
+    // While the source updates, the page reads it again quietly, so the header and its count
+    // follow the source and stop with it. A quiet read never starts the rows shown over.
     Timer {
         interval:Math.max(250,Math.min(60000,page.about.refresh_after_ms || page.about.retry_after_ms || 1000))
-        running:page.activePage && collection.count === 0 && actions.quickIndex < 0 && !collection.busy && page.about.updating === true && page.about.request_pending !== true
+        running:page.activePage && actions.quickIndex < 0 && !collection.busy && page.about.updating === true && page.about.request_pending !== true
         repeat:true
         onTriggered:actions.refreshQuietly()
     }

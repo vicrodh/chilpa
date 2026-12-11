@@ -18,8 +18,8 @@ Item {
     property var pendingAction: null
     property string actionError: ""
     property bool refreshPending: false
-    // A heart this page gave settled: the source's stamp moved, so the page is read again even
-    // with rows on screen, or the next action on them is refused as stale.
+    // A heart this page gave settled: the next read starts the collection over, as a page
+    // change does, so its rows show the new mark. Other reads of an open page are quiet.
     property bool favoriteSettled: false
     property bool silentWork: false
     property bool manualRefreshPending: false
@@ -135,16 +135,17 @@ Item {
     function refreshIfNeeded() {
         if (!activePage || collection.busy || pendingAction || manualRefreshPending || quickIndex >= 0 || albumsMenu.visible || tracksMenu.visible || !refreshPending) return
         refreshPending=false
-        // Rows on screen stay as read while the page is open; fresh ones come with the next page
-        // change or with Refresh. A page that draws nothing yet reads again.
-        if (collection.count > 0 && !favoriteSettled) return
+        const restart=favoriteSettled
         favoriteSettled=false
-        refreshQuietly()
+        refreshQuietly(restart)
     }
-    function refreshQuietly() {
+    // Reads the collection again in the background. A quiet read (revalidate) never starts
+    // the rows shown over; `restart` reads it as a page change does.
+    function refreshQuietly(restart) {
         if (!activePage || collection.busy || manualRefreshPending || quickIndex >= 0) return
         silentWork=true
-        collection.refresh(false)
+        if (restart === true) collection.refresh(false)
+        else collection.revalidate()
         if (!collection.busy) silentWork=false
     }
     function finishWork() {

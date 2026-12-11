@@ -14,6 +14,8 @@ pub(super) struct Source {
     pub(super) repeat: AtomicBool,
     /// Pages after the first carry no items but still a `next`.
     pub(super) empty: AtomicBool,
+    /// The page at this position reads with other titles; `usize::MAX` leaves every page as it was.
+    pub(super) edited: AtomicUsize,
     pub(super) blocked: Mutex<bool>,
     pub(super) wake: Condvar,
     pub(super) active: AtomicUsize,
@@ -31,6 +33,7 @@ impl Source {
             personal: AtomicBool::new(false),
             repeat: AtomicBool::new(false),
             empty: AtomicBool::new(false),
+            edited: AtomicUsize::new(usize::MAX),
             blocked: Mutex::new(false),
             wake: Condvar::new(),
             active: AtomicUsize::new(0),
@@ -77,9 +80,10 @@ impl worker::PageSource for Source {
             );
         }
         let count = if page == 0 { 37 } else if self.empty.load(Ordering::SeqCst) { 0 } else { 100 };
+        let title = if page == self.edited.load(Ordering::SeqCst) { "Edited title" } else { "Same title" };
         let rows = (0..count)
             .map(|row| {
-                json!({"kind":"track","ref":format!("track:{page}:{row}"),"title":"Same title",
+                json!({"kind":"track","ref":format!("track:{page}:{row}"),"title":title,
             "artist":"Fixture","duration_ms":1000,"favorite":false,"available":true})
             })
             .collect::<Vec<_>>();
@@ -276,6 +280,134 @@ fn reopen_offline_and_heartbeat_keep_rows_but_changed_revisions_retire_tokens() 
             .unwrap()
             .contains("earlier")
     );
+}
+
+/// A quiet read (the page's heartbeat, a catalog change) never starts the collection over
+/// under the rows it shows. With the first page as it was, a new revision and a moved stamp
+/// are adopted, and the rows past the loaded ones are read on.
+#[test]
+fn a_quiet_read_under_shown_rows_adopts_the_new_revision_and_stamp() {
+    let source = Source::new(4);
+    let (_directory, mut window, catalog) = window(source.clone());
+    let session = window.open("fixture native:base", 1);
+    let initial = answer(&mut window, 1);
+    assert!(window.seek(session, 37, 100, 2));
+    assert_eq!(answer(&mut window, 2)["knownCount"], 137);
+    source.revision.store(2, Ordering::SeqCst);
+    source.updating.store(true, Ordering::SeqCst);
+    catalog.expire_native_pages("fixture");
+    assert!(window.revalidate(session, 3));
+    let quiet = answer(&mut window, 3);
+    for field in ["generation", "dataRevision"] {
+        assert_eq!(quiet[field], initial[field], "a quiet read keeps {field}");
+    }
+    assert_eq!(quiet["knownCount"], 137);
+    assert_eq!(quiet["anchorIndex"], 37);
+    assert_eq!(quiet["header"]["updating"], true);
+    assert_eq!(quiet["stale"], false);
+    assert!(window.seek(session, 137, 100, 4));
+    let next = answer(&mut window, 4);
+    assert_eq!(next["error"], "");
+    assert_eq!(next["page"]["first"], 137);
+    assert_eq!(next["knownCount"], 237);
+    assert_eq!(next["generation"], initial["generation"]);
+    let token = initial["page"]["rows"][0]["rowToken"].as_str().unwrap();
+    assert!(window.prepare_action(session, token, 5));
+    assert_eq!(answer(&mut window, 5)["action"]["ref"], "track:0:0");
+}
+
+/// A quiet read whose first page changed keeps the rows shown and says the collection
+/// changed: the rows read stay readable, the next ones are refused, and a reload starts over.
+#[test]
+fn a_quiet_read_of_a_changed_first_page_keeps_the_rows_and_says_so() {
+    let source = Source::new(4);
+    let (_directory, mut window, _) = window(source.clone());
+    let session = window.open("fixture native:base", 1);
+    let initial = answer(&mut window, 1);
+    assert!(window.seek(session, 37, 100, 2));
+    answer(&mut window, 2);
+    source.edited.store(0, Ordering::SeqCst);
+    source.updating.store(true, Ordering::SeqCst);
+    assert!(window.revalidate(session, 3));
+    let quiet = answer(&mut window, 3);
+    assert_eq!(quiet["generation"], initial["generation"]);
+    assert_eq!(quiet["knownCount"], 137);
+    assert_eq!(quiet["header"]["updating"], true);
+    assert_eq!(quiet["stale"], true);
+    assert!(window.seek(session, 37, 100, 4));
+    let read = answer(&mut window, 4);
+    assert_eq!(read["page"]["first"], 37);
+    assert_eq!(read["page"]["rows"][0]["title"], "Same title");
+    assert_eq!(read["stale"], true);
+    assert!(window.seek(session, 137, 100, 5));
+    let refused = answer(&mut window, 5);
+    assert!(refused["error"].as_str().unwrap().contains("Reload"));
+    assert!(refused.get("page").is_none());
+    assert_eq!(refused["knownCount"], 137);
+    assert_eq!(refused["stale"], true);
+    assert!(window.refresh(session, true, 6));
+    let reloaded = answer(&mut window, 6);
+    assert_ne!(reloaded["generation"], initial["generation"]);
+    assert_eq!(reloaded["knownCount"], 37);
+    assert_eq!(reloaded["page"]["rows"][0]["title"], "Edited title");
+    assert_eq!(reloaded["stale"], false);
+}
+
+/// The rows past the loaded ones follow the cursor of the last loaded page: under a new
+/// revision that page must still read the same, or the collection says it changed.
+#[test]
+fn a_new_revision_that_moved_the_last_loaded_page_reads_no_further() {
+    let source = Source::new(4);
+    let (_directory, mut window, _) = window(source.clone());
+    let session = window.open("fixture native:base", 1);
+    let initial = answer(&mut window, 1);
+    assert!(window.seek(session, 37, 100, 2));
+    answer(&mut window, 2);
+    source.revision.store(2, Ordering::SeqCst);
+    source.edited.store(1, Ordering::SeqCst);
+    assert!(window.revalidate(session, 3));
+    let quiet = answer(&mut window, 3);
+    assert_eq!(quiet["generation"], initial["generation"]);
+    assert_eq!(quiet["knownCount"], 137);
+    assert_eq!(quiet["stale"], true);
+    assert!(window.seek(session, 137, 100, 4));
+    assert!(answer(&mut window, 4)["error"].as_str().unwrap().contains("Reload"));
+}
+
+/// A read that is not quiet starts the collection over as before: a page change, Refresh or
+/// Reload, and the read after a heart given from the page.
+#[test]
+fn a_read_that_is_not_quiet_still_starts_over() {
+    let source = Source::new(3);
+    let (_directory, mut window, catalog) = window(source.clone());
+    let session = window.open("fixture native:base", 1);
+    let initial = answer(&mut window, 1);
+    assert!(window.seek(session, 37, 100, 2));
+    answer(&mut window, 2);
+    catalog.mark_native_favorite("fixture", "track:0:0", true);
+    assert!(window.refresh(session, false, 3));
+    let restarted = answer(&mut window, 3);
+    assert_ne!(restarted["generation"], initial["generation"]);
+    assert_eq!(restarted["knownCount"], 37);
+    assert_eq!(restarted["anchorIndex"], 0);
+}
+
+/// With no rows shown yet, a quiet read starts the collection as an open does.
+#[test]
+fn a_quiet_read_with_no_rows_shown_starts_the_collection() {
+    let source = Source::new(2);
+    source.personal.store(true, Ordering::SeqCst);
+    *source.blocked.lock().unwrap() = true;
+    let (_directory, mut window, catalog) = window(source.clone());
+    let session = window.open("fixture native:base", 1);
+    until(|| source.active.load(Ordering::SeqCst) == 1);
+    catalog.expire_personal_pages("fixture");
+    source.release();
+    assert_eq!(answer(&mut window, 1)["knownCount"], 0);
+    assert!(window.revalidate(session, 2));
+    let first = answer(&mut window, 2);
+    assert_eq!(first["knownCount"], 37);
+    assert_eq!(first["stale"], false);
 }
 
 #[test]

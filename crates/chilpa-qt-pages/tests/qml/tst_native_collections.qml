@@ -164,8 +164,7 @@ TestCase {
         compare(SettingsModel.kept("ui.source.collection.fixture native:saved:all"),Navigation.went[1])
     }
     function test_initial_sync_polls_but_hidden_pages_do_no_work() {
-        // The first sync has no rows yet: only a page that draws nothing polls.
-        Sources.pages={"fixture native:saved:all":document({loading:true,updating:true,refresh_after_ms:250,items:[]})}
+        Sources.pages={"fixture native:saved:all":document({loading:true,updating:true,refresh_after_ms:250})}
         const page=createTemporaryObject(collectionFactory,test)
         tryVerify(()=>NativePages.revalidations.length>0)
         page.visible=false;wait(30)
