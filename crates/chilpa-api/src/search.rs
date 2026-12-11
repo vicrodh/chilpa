@@ -251,6 +251,10 @@ impl SearchJob {
                     if !searches_source(&source, &id) { continue; }
                     let natives = plugins.lock().ok().map(|p| p.natives.clone());
                     if let Some(natives) = natives.filter(|n| n.is_native(&id)) {
+                        // A native source is asked only if its `initialize`
+                        // said it searches: a playlist importer is a source
+                        // too, but has no `search` and would answer an error.
+                        if !natives.searches(&id) { continue; }
                         let (tx, text, stopped) = (tx.clone(), text_asked.clone(), stopped.clone());
                         let quality = quality.clone();
                         workers.spawn(move || {
