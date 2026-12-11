@@ -247,8 +247,9 @@ TestCase {
     }
     function test_a_saved_offset_in_the_first_row_survives_collection_activation() {
         Sources.pages={"fixture native:saved:all":document({knownCount:100})}
-        const route="fixture\u001fsource\u001f0\u001ffirst-row-saved-offset"
-        KitPrimitives.Visit.keep(route,40)
+        const route="fixture\u001fsource\u001f0\u001ffirst-row-saved-offset\u001f1"
+        // A collection keeps its place per visit, under its route without the tab.
+        KitPrimitives.Visit.keep(route.split("\u001f").slice(1).join("\u001f"),40)
         const router=createTemporaryObject(routedHostFactory,test,{route:route})
         tryCompare(router,"phase","content")
         tryVerify(()=>collection(router.item?.item)?.count === 100)

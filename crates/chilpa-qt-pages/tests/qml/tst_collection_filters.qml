@@ -443,10 +443,11 @@ TestCase {
     }
 
     function test_a_filtered_restore_waits_for_the_copy_rows() {
-        const route = "fixture\u001fsource\u001f0\u001ffiltered-restore"
+        const route = "fixture\u001fsource\u001f0\u001ffiltered-restore\u001f1"
         SettingsModel.keep("ui.source.fixture.collection.columns " + source, JSON.stringify({year: ["1991"]}))
         serve("track", {knownCount: 60})
-        KitPrimitives.Visit.keep(route, 300)
+        // A collection keeps its place per visit, under its route without the tab.
+        KitPrimitives.Visit.keep(route.split("\u001f").slice(1).join("\u001f"), 300)
         // The copy answers after a poll, as the real one does.
         NativePages.copiesAnswerLater = true
         const router = createTemporaryObject(routedHostFactory, test, {route: route})
