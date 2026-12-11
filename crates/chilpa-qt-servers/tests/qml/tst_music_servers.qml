@@ -1,9 +1,10 @@
 import QtQuick
 import QtTest
 import app.chilpa
+import app.chilpa.servers
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
-import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
-import "qrc:/qt/qml/app/chilpa/sources/qml/Components"
+import "qrc:/qt/qml/app/chilpa/servers/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/servers/qml/Components"
 
 // The servers' table, and the wizard that adds and edits one: its kind,
 // its connection, the test, its music and a last look. The facade is the
