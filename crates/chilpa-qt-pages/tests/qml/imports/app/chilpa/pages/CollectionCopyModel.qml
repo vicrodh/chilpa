@@ -13,7 +13,7 @@ QtObject {
     // Test switches: a copy not walked yet; answers held until settle();
     // the next action or list play answered "stale".
     property bool walked: true
-    property bool answerLater: false
+    property bool answerLater: NativePages.copiesAnswerLater
     property bool staleNext: false
     property var held: []
     property int loaded: walked ? originals.length : 0
