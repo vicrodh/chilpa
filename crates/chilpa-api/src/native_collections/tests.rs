@@ -18,6 +18,8 @@ pub(super) struct Source {
     pub(super) edited: AtomicUsize,
     /// The source's generation moves during this call, counted from 1; 0 never.
     pub(super) moved_at: AtomicUsize,
+    /// The source's revision moves during this call, counted from 1; 0 never.
+    pub(super) revised_at: AtomicUsize,
     pub(super) blocked: Mutex<bool>,
     pub(super) wake: Condvar,
     pub(super) active: AtomicUsize,
@@ -37,6 +39,7 @@ impl Source {
             empty: AtomicBool::new(false),
             edited: AtomicUsize::new(usize::MAX),
             moved_at: AtomicUsize::new(0),
+            revised_at: AtomicUsize::new(0),
             blocked: Mutex::new(false),
             wake: Condvar::new(),
             active: AtomicUsize::new(0),
@@ -63,6 +66,9 @@ impl worker::PageSource for Source {
         };
         if call == self.moved_at.load(Ordering::SeqCst) {
             self.generation.fetch_add(1, Ordering::SeqCst);
+        }
+        if call == self.revised_at.load(Ordering::SeqCst) {
+            self.revision.fetch_add(1, Ordering::SeqCst);
         }
         let mut blocked = self.blocked.lock().unwrap();
         while *blocked {
@@ -425,20 +431,19 @@ fn a_new_revision_that_moved_the_last_loaded_page_reads_no_further() {
 
 /// A read that is not quiet starts the collection over as before: a page change, Refresh or
 /// Reload, and the read after a heart given from the page. A quiet read that adopted the
-/// heart's stamp first does not make it skip that.
+/// heart's stamp first, without reading every loaded page again, does not make it skip that.
 #[test]
 fn a_read_that_is_not_quiet_still_starts_over() {
-    let source = Source::new(3);
+    let source = Source::new(12);
     let (_directory, mut window, catalog) = window(source.clone());
     let session = window.open("fixture native:base", 1);
     let initial = answer(&mut window, 1);
-    assert!(window.seek(session, 37, 100, 2));
-    answer(&mut window, 2);
+    read_on(&mut window, session, 10, 2);
     catalog.mark_native_favorite("fixture", "track:0:0", true);
-    assert!(window.revalidate(session, 3));
-    assert_eq!(answer(&mut window, 3)["generation"], initial["generation"]);
-    assert!(window.refresh(session, false, 4));
-    let restarted = answer(&mut window, 4);
+    assert!(window.revalidate(session, 20));
+    assert_eq!(answer(&mut window, 20)["generation"], initial["generation"]);
+    assert!(window.refresh(session, false, 21));
+    let restarted = answer(&mut window, 21);
     assert_ne!(restarted["generation"], initial["generation"]);
     assert_eq!(restarted["knownCount"], 37);
     assert_eq!(restarted["anchorIndex"], 0);
@@ -489,10 +494,10 @@ fn reopening_after_a_quiet_adoption_reads_the_collection_anew() {
     assert_eq!(edited["page"]["rows"][0]["title"], "Edited title");
 }
 
-/// The source moving while a quiet read checks the loaded pages is not a change: nothing is
-/// adopted, and the next quiet read checks again.
-#[test]
-fn a_source_that_moves_while_a_quiet_read_checks_it_is_checked_again() {
+/// The source moving while a quiet read checks the loaded pages is not a change: nothing says
+/// so, and nothing is adopted. The rows read stay readable as read; paging past them waits,
+/// asking the source nothing, until the next quiet read adopts where the source went.
+fn a_move_during_the_check_pauses_paging_until_adopted(moving: fn(&Source) -> &AtomicUsize) {
     let source = Source::new(4);
     let (_directory, mut window, _) = window(source.clone());
     let session = window.open("fixture native:base", 1);
@@ -502,21 +507,99 @@ fn a_source_that_moves_while_a_quiet_read_checks_it_is_checked_again() {
     source.revision.store(2, Ordering::SeqCst);
     // The quiet read's first page is the next call; its check of the loaded pages follows.
     let calls = source.calls.lock().unwrap().len();
-    source.moved_at.store(calls + 2, Ordering::SeqCst);
+    moving(&source).store(calls + 2, Ordering::SeqCst);
     assert!(window.revalidate(session, 3));
     let moved = answer(&mut window, 3);
     assert_eq!(moved["generation"], initial["generation"]);
+    assert_eq!(moved["stale"], false, "a move is no change");
     assert_eq!(moved["error"], "");
-    assert_eq!(moved["hasMore"], true);
-    assert!(window.revalidate(session, 4));
-    let checked = answer(&mut window, 4);
-    assert_eq!(checked["generation"], initial["generation"]);
-    assert_eq!(checked["stale"], false);
-    assert_eq!(checked["hasMore"], true);
+    assert_eq!(moved["hasMore"], false);
+    assert_eq!(moved["paused"], true);
+    assert!(window.seek(session, 37, 100, 4));
+    let read = answer(&mut window, 4);
+    assert_eq!(read["page"]["first"], 37);
+    assert_eq!(read["error"], "");
+    assert_eq!(read["stale"], false);
+    let calls = source.calls.lock().unwrap().len();
     assert!(window.seek(session, 137, 100, 5));
-    let next = answer(&mut window, 5);
+    let waiting = answer(&mut window, 5);
+    assert_eq!(source.calls.lock().unwrap().len(), calls, "paging waits for the quiet read");
+    assert_eq!(waiting["error"], "");
+    assert_eq!(waiting["stale"], false);
+    assert_eq!(waiting["knownCount"], 137);
+    assert!(waiting.get("page").is_none());
+    assert!(window.revalidate(session, 6));
+    let adopted = answer(&mut window, 6);
+    assert_eq!(adopted["generation"], initial["generation"]);
+    assert_eq!(adopted["stale"], false);
+    assert_eq!(adopted["hasMore"], true);
+    assert!(adopted.get("paused").is_none());
+    assert!(window.seek(session, 137, 100, 7));
+    let next = answer(&mut window, 7);
     assert_eq!(next["error"], "");
     assert_eq!(next["knownCount"], 237);
+}
+#[test]
+fn a_source_that_moves_while_a_quiet_read_checks_it_is_checked_again() {
+    a_move_during_the_check_pauses_paging_until_adopted(|source| &source.moved_at);
+}
+#[test]
+fn a_revision_that_moves_while_a_quiet_read_checks_it_is_checked_again() {
+    a_move_during_the_check_pauses_paging_until_adopted(|source| &source.revised_at);
+}
+
+/// While the collection is changed, a loaded row read again after the source moved waits,
+/// saying nothing, for the next quiet read, and is read once that read adopted the move.
+#[test]
+fn a_changed_collection_reads_its_rows_again_once_a_move_is_adopted() {
+    let source = Source::new(12);
+    let (_directory, mut window, _) = window(source.clone());
+    let session = window.open("fixture native:base", 1);
+    answer(&mut window, 1);
+    // Ten chunks: the first two leave the cache.
+    read_on(&mut window, session, 10, 2);
+    source.revision.store(2, Ordering::SeqCst);
+    source.edited.store(9, Ordering::SeqCst);
+    assert!(window.revalidate(session, 20));
+    assert_eq!(answer(&mut window, 20)["stale"], true);
+    source.revision.store(3, Ordering::SeqCst);
+    assert!(window.seek(session, 37, 100, 21));
+    let moved = answer(&mut window, 21);
+    assert_eq!(moved["error"], "");
+    assert_eq!(moved["paused"], true);
+    let calls = source.calls.lock().unwrap().len();
+    assert!(window.seek(session, 37, 100, 22));
+    let waiting = answer(&mut window, 22);
+    assert_eq!(source.calls.lock().unwrap().len(), calls, "a waiting collection reads nothing again");
+    assert_eq!(waiting["error"], "");
+    assert!(window.revalidate(session, 23));
+    let adopted = answer(&mut window, 23);
+    assert_eq!(adopted["stale"], true);
+    assert!(adopted.get("paused").is_none());
+    assert!(window.seek(session, 37, 100, 24));
+    let read = answer(&mut window, 24);
+    assert_eq!(read["error"], "");
+    assert_eq!(read["page"]["first"], 37);
+}
+
+/// A quiet adoption that read every loaded page again is as sure as a full read: a reopen
+/// keeps the collection and the reader's place.
+#[test]
+fn a_quiet_adoption_that_checked_every_loaded_page_survives_a_reopen() {
+    let source = Source::new(4);
+    let (_directory, mut window, _) = window(source.clone());
+    let session = window.open("fixture native:base", 1);
+    let initial = answer(&mut window, 1);
+    assert_eq!(read_on(&mut window, session, 3, 2)["knownCount"], 237);
+    source.revision.store(2, Ordering::SeqCst);
+    assert!(window.revalidate(session, 10));
+    assert_eq!(answer(&mut window, 10)["stale"], false);
+    window.close(session);
+    window.open("fixture native:base", 11);
+    let reopened = answer(&mut window, 11);
+    assert_eq!(reopened["generation"], initial["generation"]);
+    assert_eq!(reopened["knownCount"], 237);
+    assert_eq!(reopened["anchorIndex"], 137);
 }
 
 /// A mismatch an action found stands: a quiet read neither erases it nor checks the loaded
@@ -662,15 +745,25 @@ fn personal_history_and_same_source_mutations_retire_their_own_tokens() {
         assert_eq!(refreshed["knownCount"], 37);
         current = refreshed;
     }
-    // The persisted query still scopes history after reopening its window.
+    // The persisted query still scopes history after reopening its window: its rows are
+    // shown as read, paging waits, a row's action is refused, and a full read starts over.
     window.close(session);
     let reopened = window.open("fixture native:base", 40);
     current = answer(&mut window, 40);
     catalog.expire_personal_pages("fixture");
     assert!(window.seek(reopened, 0, 100, 41));
-    assert_eq!(answer(&mut window, 41)["stale"], true);
-    assert!(window.refresh(reopened, false, 42));
-    assert_ne!(answer(&mut window, 42)["generation"], current["generation"]);
+    let shown = answer(&mut window, 41);
+    assert_eq!(shown["page"]["first"], 0);
+    assert_eq!(shown["paused"], true);
+    assert_eq!(shown["error"], "");
+    assert!(window.prepare_action(
+        reopened,
+        current["page"]["rows"][0]["rowToken"].as_str().unwrap(),
+        42
+    ));
+    assert_eq!(answer(&mut window, 42)["stale"], true);
+    assert!(window.refresh(reopened, false, 43));
+    assert_ne!(answer(&mut window, 43)["generation"], current["generation"]);
 }
 
 #[test]
@@ -723,7 +816,12 @@ fn runtime_changes_during_rpc_and_old_handles_cannot_publish_into_new_sessions()
     until(|| source.active.load(Ordering::SeqCst) == 1);
     source.generation.store(2, Ordering::SeqCst);
     source.release();
-    assert_eq!(answer(&mut old, 2)["stale"], true);
+    // A move is no change: nothing is appended, and paging waits for a quiet read.
+    let moved = answer(&mut old, 2);
+    assert_eq!(moved["stale"], false);
+    assert_eq!(moved["error"], "");
+    assert_eq!(moved["paused"], true);
+    assert_eq!(moved["knownCount"], 37);
     let mut next = NativeCollectionWindow {
         broker: old.broker.clone(),
         session: 0,
