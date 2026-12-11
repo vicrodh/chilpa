@@ -1,6 +1,6 @@
 use super::{
     Command, Job, Shared, article, projection,
-    store::{Page, Query, Store},
+    store::{CHECKPOINT, Page, Query, Store},
 };
 use crate::{
     natives::Natives,
@@ -89,6 +89,10 @@ struct Engine {
     /// read, every answer says the collection is stale, and no row past them is read until
     /// a read that is not quiet starts it over.
     changed: bool,
+    /// The source moved (its stamp or its revision) under the rows read. That is no change:
+    /// the rows read stay readable as read, and reading on waits for a quiet read to adopt
+    /// where the source went.
+    moved: bool,
     boot: String,
     source: Arc<dyn PageSource>,
     catalog: Arc<Catalog>,
@@ -122,6 +126,7 @@ pub(super) fn run(
                         engine.query = None;
                         engine.stale = false;
                         engine.changed = false;
+                        engine.moved = false;
                     }
                 }
                 state = shared
@@ -153,7 +158,7 @@ pub(super) fn run(
         }
         if engine.is_none() {
             match Store::open(&path) {
-                Ok(store) => engine=Some(Engine { store,query:None,stale:false,changed:false,boot:boot.clone(),source:source.clone(),catalog:catalog.clone(),shared:shared.clone() }),
+                Ok(store) => engine=Some(Engine { store,query:None,stale:false,changed:false,moved:false,boot:boot.clone(),source:source.clone(),catalog:catalog.clone(),shared:shared.clone() }),
                 Err(error) => shared.publish(&job,json!({"sessionId":job.session,"requestId":job.request,"knownCount":0,"busy":false,"error":projection::label(&json!(error),512)})),
             }
         }
@@ -261,28 +266,50 @@ impl Engine {
     }
     fn handle(&mut self, job: &Job) -> Result<Value> {
         self.live(job)?;
-        let mut value = match &job.command {
+        let result = match &job.command {
             Command::Open(key) => self.open(key, job),
             Command::Refresh { manual, quiet } => self.refresh(*manual, *quiet, job),
             Command::Seek(first, limit) => self.seek(*first, *limit, job),
             Command::Action(token) => self.action(token, job),
             Command::Article(_) | Command::Image(_, _) => unreachable!("article jobs have no disk window"),
-        }?;
+        };
+        let shown = matches!(job.command, Command::Seek(..) | Command::Refresh { quiet: true, .. })
+            && self.query.as_ref().is_some_and(|query| query.known > 0);
+        let mut value = match result {
+            // A move under rows already shown is no change: they stay, and reading on waits.
+            Err(Failure::Moved(_)) if shown => {
+                self.moved = true;
+                let query = self.current()?;
+                projection::document(&query, job)
+            }
+            result => result?,
+        };
         self.mark(&mut value);
         Ok(value)
     }
     /// A changed collection says so in every answer, so the page keeps its Reload pill, and
     /// offers no rows past those read, so the page never asks for one and is never refused.
+    /// A collection the source moved under offers none either and says it waits (`paused`),
+    /// with no error: the page stops asking until a quiet read adopts the move.
     fn mark(&self, document: &mut Value) {
         if self.changed {
             document["stale"] = json!(true);
             document["hasMore"] = json!(false);
         }
+        if self.query.as_ref().is_some_and(|query| self.waiting(query)) {
+            document["hasMore"] = json!(false);
+            document["paused"] = json!(true);
+        }
+    }
+    /// Whether the source moved under the rows read, and no quiet read adopted it yet.
+    fn waiting(&self, query: &Query) -> bool {
+        self.moved || query.host != self.stamp(&query.plugin, query.personal)
     }
     fn open(&mut self, key: &str, job: &Job) -> Result<Value> {
         self.query = None;
         self.stale = false;
         self.changed = false;
+        self.moved = false;
         let (plugin, params) = route(key)?;
         let plugin = plugin.as_str();
         let key = projection::hash(format!("{plugin}\0{params}").as_bytes());
@@ -345,6 +372,7 @@ impl Engine {
         query.total = wire["total"].as_u64();
         if same {
             query.restart = None;
+            self.moved = false;
             self.store.save(&query)?;
             self.query = Some(query.clone());
             return self.seek(query.anchor.min(query.known.saturating_sub(1)), 100, job);
@@ -382,6 +410,7 @@ impl Engine {
         self.store.append(&query, &reference, &page)?;
         self.stale = false;
         self.changed = false;
+        self.moved = false;
         self.query = Some(query.clone());
         self.project(&query, &page, &wire, 0, 100, job)
     }
@@ -389,9 +418,9 @@ impl Engine {
     /// A quiet read of a collection whose rows are shown never starts it over under the
     /// reader; the header follows the source. With the first page as it was, and the last
     /// loaded page too, the new revision and stamp are adopted and the rows past them stay
-    /// readable. The pages between are not checked, so the adoption is provisional: the next
-    /// full read starts over. Otherwise the rows stay as read and the collection says it
-    /// changed.
+    /// readable. The check replays from the last checkpoint, so past it the pages between are
+    /// not read again and the adoption is provisional: the next full read starts over.
+    /// Otherwise the rows stay as read and the collection says it changed.
     fn revalidate(
         &mut self,
         mut query: Query,
@@ -414,7 +443,6 @@ impl Engine {
         query.revision = revision;
         query.personal = personal;
         query.host = self.stamp(&query.plugin, query.personal);
-        query.provisional = true;
         // The next rows follow the cursor of the last loaded page, so that page must still
         // read the same, its cursor included.
         let kept = if !first || self.changed || query.restart.is_some() {
@@ -426,18 +454,21 @@ impl Engine {
                 Ok(_) => true,
                 Err(Failure::Stale(..)) => false,
                 // The source moved while this read checked it: that is no change. Nothing
-                // is adopted, and the next quiet read checks again.
+                // is adopted, reading on waits, and the next quiet read checks again.
                 Err(Failure::Moved(_)) => {
+                    self.moved = true;
                     self.store.save(&held)?;
                     self.query = Some(held.clone());
-                    let mut document = projection::document(&held, job);
-                    document["stale"] = json!(held.host != self.stamp(&held.plugin, held.personal));
-                    return Ok(document);
+                    return Ok(projection::document(&held, job));
                 }
                 Err(failure) => return Err(failure),
             }
         };
+        // Past the first checkpoint the check did not read every loaded page again; a
+        // changed collection is not trusted either. Either way the next full read starts over.
+        query.provisional = query.provisional || !kept || query.pages > CHECKPOINT;
         self.changed = !kept;
+        self.moved = false;
         self.store.save(&query)?;
         self.query = Some(query.clone());
         if kept {
@@ -493,16 +524,26 @@ impl Engine {
 
     fn seek(&mut self, first: usize, limit: usize, job: &Job) -> Result<Value> {
         let mut query = self.current()?;
-        self.check(&query)?;
+        // A mismatch a read found refuses every row until the collection is read anew.
+        if self.stale {
+            return Err(Failure::Stale(CHANGED.into(), None));
+        }
         if first > query.known {
             return Err("This collection position has not been loaded yet.".into());
         }
         query.anchor = first.min(query.known.saturating_sub(1));
         self.store.save(&query)?;
         self.query = Some(query.clone());
+        // Where the source moved, nothing is read from it until a quiet read adopts the move.
+        let waiting = self.waiting(&query);
         if first < query.known {
+            // Rows already read are served as they were read, even when the source moved
+            // since: the generation is the same, and only a change retires them.
             if let Some(chunk) = self.store.cached(&query, first)? {
                 return Ok(projection::cached(&query, job, &chunk, first, limit)?);
+            }
+            if waiting {
+                return Ok(projection::document(&query, job));
             }
             let page = self
                 .store
@@ -520,6 +561,9 @@ impl Engine {
             let mut document = projection::document(&query, job);
             document["error"] = json!(CHANGED);
             return Ok(document);
+        }
+        if waiting {
+            return Ok(projection::document(&query, job));
         }
         let wire = self.rpc(&query, &reference, false, job)?;
         if projection::revision(&wire) != query.revision {
