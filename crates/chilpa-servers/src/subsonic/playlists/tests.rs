@@ -13,7 +13,7 @@ const OK: &[u8] = br#"{"subsonic-response":{"status":"ok","version":"1.16.1"}}"#
 fn lab(extensions: &[&str]) -> (Server, Credential) {
     let client = Client { version: "0.0.0".into(), platform: "Linux".into(), device: "desk".into(), id: "c0ffee".into() };
     let extensions = extensions.iter().map(|e| e.to_string()).collect();
-    (crate::subsonic::server(AT, client, Vec::new(), extensions), Credential::Password { user: "lab".into(), password: "lab-password".into() })
+    (crate::subsonic::server(AT, client, Vec::new(), extensions), Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
 }
 
 /// Every value of one parameter, in order.
@@ -42,6 +42,17 @@ fn its_playlists_say_whose_they_are_and_their_songs_keep_their_order() {
     let asked = net.asked();
     assert!(asked[0].url.starts_with(&format!("{AT}/rest/getPlaylists.view?")), "{}", asked[0].url);
     assert!(asked.iter().all(|r| r.method == "GET"));
+}
+
+/// koel names a playlist's owner by the account's email
+/// (`koel/handmade-playlists.json`, see `subsonic/tests.rs`).
+#[test]
+fn a_playlist_is_the_account_s_whatever_case_or_spaces_it_is_named_with() {
+    let (server, key) = lab(&[]);
+    let net = Canned::new().file("koel/handmade-playlists.json");
+    let listing = playlists(&net, &server, &key, "  ÅSA@Example.org ").unwrap();
+    let editable: Vec<(&str, Option<bool>)> = listing.found.iter().map(|p| (p.name.as_str(), p.editable)).collect();
+    assert_eq!(editable, [("Mine", Some(true)), ("Shared with me", Some(false))]);
 }
 
 #[test]

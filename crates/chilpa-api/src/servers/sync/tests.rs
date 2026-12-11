@@ -76,7 +76,7 @@ fn lab(provider: &str, details: &str, key: chilpa_servers::Credential) -> Lab {
 }
 
 fn subsonic() -> Lab {
-    lab("subsonic", "{}", chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into() })
+    lab("subsonic", "{}", chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
 }
 
 fn navidrome(net: Saved) -> Saved {
@@ -187,6 +187,23 @@ fn a_record_listed_and_then_not_read_takes_nothing_out() {
     let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
     assert!(matches!(&event, Event::Failed { .. }), "{event:?}");
     assert_eq!(lab.lib.track_count(false).unwrap(), 12, "nothing taken out");
+}
+
+#[test]
+fn a_record_gone_between_its_listing_and_its_reading_does_not_stop_the_others() {
+    let lab = subsonic();
+    let net = census(
+        Saved::default()
+            .file("navidrome/subsonic-scan.json")
+            .file("navidrome/subsonic-albums.json")
+            .file("navidrome/subsonic-album-0.json")
+            .file("navidrome/subsonic-album-1.json")
+            .file("navidrome/subsonic-album-missing.json")
+            .file("navidrome/subsonic-album-3.json"),
+    );
+    let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert!(matches!(&event, Event::Failed { why, unreachable: false, .. } if why.contains("describe")), "partial, not failed: {event:?}");
+    assert_eq!(lab.lib.track_count(false).unwrap(), 9, "the records around it came in");
 }
 
 fn jellyfin() -> Lab {
@@ -888,7 +905,7 @@ const NAMES_ONLY: &str = r#"{"extensions":["transcodeOffset","formPost","songLyr
 
 #[test]
 fn a_server_added_before_versions_were_kept_offers_its_lyrics_once_asked_again() {
-    let lab = lab("subsonic", NAMES_ONLY, chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into() });
+    let lab = lab("subsonic", NAMES_ONLY, chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false });
     let offered = |lab: &Lab| chilpa_servers::lyrics::offered(&net::server(&lab.lib.server(lab.source).unwrap().unwrap()).unwrap());
     assert!(!offered(&lab), "a record of names never asked for lyrics");
     let unreachable = Saved::default().silence();

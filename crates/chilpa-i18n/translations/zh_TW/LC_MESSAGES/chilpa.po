@@ -8396,6 +8396,9 @@ msgstr "部分已選檔案在此候選項目中沒有對應曲目。套用前請
 msgid "Some selected files were outside this lookup. Look up the selected group again."
 msgstr "部分已選檔案不在此查詢範圍內，請重新查詢所選群組。"
 
+msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
+msgstr "有些伺服器在此需要應用程式密碼或 API 金鑰，而非您的帳號密碼，並以您的電子郵件作為使用者。"
+
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "部分來源只接受其中一部分字元，名稱可能會被截短。"
 
@@ -9172,6 +9175,9 @@ msgstr "模型建議了這些，但沒有找到。它們不會加入播放清單
 
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "模型的回答不是 AI Lists 可以讀取的清單。"
+
+msgid "The name or email the server knows your account by."
+msgstr "伺服器用來識別您帳號的名稱或電子郵件。"
 
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "網路已關閉；請至「設定 › 整合」開啟"

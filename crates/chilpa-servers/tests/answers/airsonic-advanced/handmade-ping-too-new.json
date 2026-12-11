@@ -1,0 +1,1 @@
+{"subsonic-response":{"status":"failed","version":"1.15.0","error":{"code":30,"message":"Incompatible Subsonic REST protocol version. Server must upgrade."}}}

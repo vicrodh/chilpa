@@ -190,6 +190,22 @@ TestCase {
         field("serverSecret").text="k3y"; press("serverContinue"); Servers.show({step:"signin",kind:"subsonic",busy:false,apiKey:true})
         tryVerify(() => JSON.stringify(last()) === JSON.stringify(["signIn","me","k3y",true]),1000,"the key goes with the user typed, once")
     }
+    // #79: some Subsonic servers check an app password and find the account
+    // by its email; the fields say so, each in its own mode.
+    function test_a_subsonic_sign_in_says_what_its_fields_may_want() {
+        open(); choose("subsonic")
+        const secretHelp = field("serverSecretHelp"), userHelp = field("serverUserHelp")
+        verify(secretHelp.visible && !userHelp.visible, "a password: its help, under it")
+        compare(secretHelp.text, "Some servers want an app password or API key here instead of your account password, and your email as the user.")
+        verify(secretHelp.mapToItem(null, 0, 0).y > field("serverSecret").mapToItem(null, 0, 0).y, "under the password")
+        field("serverUseKey").clicked(); waitForRendering(dialog.contentItem)
+        verify(userHelp.visible && !secretHelp.visible, "a key: the note is the user's")
+        compare(userHelp.text, "The name or email the server knows your account by.")
+        verify(userHelp.mapToItem(null, 0, 0).y > field("serverUser").mapToItem(null, 0, 0).y
+            && userHelp.mapToItem(null, 0, 0).y < field("serverSecret").mapToItem(null, 0, 0).y, "between the user and the key")
+        press("serverBack"); choose("jellyfin")
+        verify(!field("serverSecretHelp").visible && !field("serverUserHelp").visible, "Jellyfin takes the account's own password")
+    }
 
     // A media server is chosen from a search or typed, then its folders are
     // opened level by level and the ones that hold the music chosen.

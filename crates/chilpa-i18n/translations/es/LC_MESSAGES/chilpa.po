@@ -8399,6 +8399,9 @@ msgstr "Este resultado no incluye una correspondencia para algunos archivos sele
 msgid "Some selected files were outside this lookup. Look up the selected group again."
 msgstr "Algunos archivos seleccionados no estaban incluidos en esta búsqueda. Vuelve a buscar la metadata del álbum seleccionado."
 
+msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
+msgstr "Algunos servidores piden aquí una contraseña de aplicación o una API key en lugar de la contraseña de tu cuenta, y tu correo como usuario."
+
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Algunas fuentes aceptan solo una parte de estos caracteres y pueden recortar el nombre."
 
@@ -9178,6 +9181,9 @@ msgstr "El modelo sugirió estas y no se encontraron. Se quedan fuera de la play
 
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "La respuesta del modelo no fue una lista que AI Lists pueda leer."
+
+msgid "The name or email the server knows your account by."
+msgstr "El nombre o el correo con el que el servidor conoce tu cuenta."
 
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "La red está apagada; enciéndela en Ajustes › Integraciones"

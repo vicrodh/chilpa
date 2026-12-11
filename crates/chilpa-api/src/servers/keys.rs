@@ -215,7 +215,7 @@ mod tests {
     fn a_credential_is_kept_sealed_and_read_back_after_a_restart() {
         let root = std::env::temp_dir().join(format!("chilpa-keys-{}", mint()));
         let instance = mint();
-        let key = Credential::Password { user: "me".into(), password: "hunter2".into() };
+        let key = Credential::Password { user: "me".into(), password: "hunter2".into(), legacy: false };
         {
             let keys = Keys::derived(root.clone());
             assert!(keys.put(&instance, &key));

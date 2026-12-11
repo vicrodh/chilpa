@@ -12,7 +12,7 @@ fn client() -> Client {
 }
 
 fn subsonic() -> (Server, Credential) {
-    (subsonic::server("http://music.lan:4533", client(), Vec::new(), Vec::new()), Credential::Password { user: "lab".into(), password: "lab-password".into() })
+    (subsonic::server("http://music.lan:4533", client(), Vec::new(), Vec::new()), Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
 }
 
 fn jellyfin() -> (Server, Credential) {
