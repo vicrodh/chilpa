@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic as Controls
 import app.chilpa.kit
 import "../Theme"
 import "../Primitives"
+import "../Theme/FilterNames.js" as FilterNames
 
 // At most thirteen column tags and one search tag; two visible lines at most.
 Item {
@@ -25,18 +26,21 @@ Item {
     signal edited(string field, string label, Item anchor)
     signal removed(string field)
     signal cleared()
+    // Named through FilterNames.js, with no names object of its own: on the first filter of a
+    // session that object has answered undefined for its members, and the trail kept its room
+    // with no tags.
     readonly property var entries: {
         const keys = ["title", "artist", "album", "source", "rating", "format", "quality", "bits", "rate", "favorite", "label", "year", "kind"]
         const result = keys.filter(key => {
             const value = filters[key]
             return typeof value === "boolean" || Array.isArray(value) && value.length > 0
-        }).map(key => ({field:key, label:names.label(key), value:names.summary(key, filters[key]), count:Array.isArray(filters[key]) ? filters[key].length : 0}))
-        if (search) result.unshift({field:"search", label:names.label("search"), value:search})
+        }).map(key => ({field:key, label:FilterNames.label(key, I18n), value:FilterNames.summary(key, filters[key], sourceNames, I18n),
+            count:Array.isArray(filters[key]) ? filters[key].length : 0}))
+        if (search) result.unshift({field:"search", label:FilterNames.label("search", I18n), value:search})
         return result
     }
     visible: entries.length > 0
     height: visible ? Math.max(Metrics.hitMin, tags.height) + Metrics.gap8 : 0
-    TrackFilterNames { id: names; sourceNames: trail.sourceNames }
     Flickable {
         id: tags
         anchors.left: parent.left

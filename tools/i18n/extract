@@ -52,7 +52,7 @@ TWO = [
 def found():
     """Every msgid in the code, as {msgid: plural or None}, in order."""
     out = {}
-    files = sorted(ROOT.glob("crates/**/*.rs")) + sorted(ROOT.glob("crates/**/*.qml"))
+    files = sorted(ROOT.glob("crates/**/*.rs")) + sorted(ROOT.glob("crates/**/*.qml")) + sorted(ROOT.glob("crates/**/*.js"))
     for f in files:
         if "/target/" in f.as_posix():
             continue

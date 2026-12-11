@@ -426,6 +426,15 @@ TestCase {
         compare(made.trail.entries.map(entry => entry.label), ["Artista", "Álbum"], "the names follow the language")
         I18n.choose("en")
     }
+    // The trail names its tags with no names object of its own: on the first filter of a session
+    // that object answered undefined for its members in the real window, and the trail drew no tags.
+    function test_the_trail_holds_no_names_object() {
+        const trail = createTemporaryObject(trailMaker, test, {filters: ({favorite: true}), sourceNames: ({a: "Disk"})})
+        verify(!(trail.data || []).some(child => String(child).startsWith("TrackFilterNames")), "no names object inside the trail")
+        compare(trail.entries.map(entry => entry.label + ": " + entry.value), ["Favorite: Yes"])
+        trail.filters = ({source: ["a"]})
+        compare(trail.entries.map(entry => entry.label + ": " + entry.value), ["Source: Disk"])
+    }
     function test_popup_uses_anchor_room_and_compact_actions() {
         anchor.y = 30
         popup.show("title", "Title", [], anchor)
