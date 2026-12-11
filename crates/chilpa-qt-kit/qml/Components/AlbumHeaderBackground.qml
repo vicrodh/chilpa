@@ -31,44 +31,54 @@ Item {
     enabled: false
     clip: true
 
-    Rectangle { anchors.fill: parent; color: Theme.color.albumHeaderBase }
-
-    Image {
+    // Every layer fills a box one pixel past each edge, so the clip alone ends the
+    // field. Shades drawn only to the edge left a row of raw cover under the header
+    // where the edge fell on half a pixel: the clip kept that row and the GPU's
+    // rasterizer left it out of the shades (Intel Arc, measured 2026-12-10).
+    Item {
+        id: box
         anchors.fill: parent
-        visible: root.mode === "colors"
-        source: root.field
-        asynchronous: true
-        fillMode: Image.PreserveAspectCrop
-    }
-    Repeater {
-        model: root.mode === "full" ? root.layers : []
+        anchors.margins: -1
+
+        Rectangle { anchors.fill: parent; color: Theme.color.albumHeaderBase }
+
         Image {
-            required property var modelData
+            anchors.fill: parent
+            visible: root.mode === "colors"
             source: root.field
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
-            width: root.width + modelData.growW
-            height: root.height + modelData.growH
-            x: modelData.baseX + modelData.offX
-            y: modelData.baseY + modelData.offY
-            opacity: modelData.opacity
         }
-    }
+        Repeater {
+            model: root.mode === "full" ? root.layers : []
+            Image {
+                required property var modelData
+                source: root.field
+                asynchronous: true
+                fillMode: Image.PreserveAspectCrop
+                width: box.width + modelData.growW
+                height: box.height + modelData.growH
+                x: modelData.baseX + modelData.offX
+                y: modelData.baseY + modelData.offY
+                opacity: modelData.opacity
+            }
+        }
 
-    Rectangle { anchors.fill: parent; color: Theme.color.albumHeaderDim }
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.color.albumHeaderTop }
-            GradientStop { position: 0.35; color: "transparent" }
-            GradientStop { position: 1.0; color: Theme.color.albumHeaderBottom }
+        Rectangle { anchors.fill: parent; color: Theme.color.albumHeaderDim }
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Theme.color.albumHeaderTop }
+                GradientStop { position: 0.35; color: "transparent" }
+                GradientStop { position: 1.0; color: Theme.color.albumHeaderBottom }
+            }
         }
-    }
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.55; color: "transparent" }
-            GradientStop { position: 1.0; color: Theme.color.surfaceWindow }
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.55; color: "transparent" }
+                GradientStop { position: 1.0; color: Theme.color.surfaceWindow }
+            }
         }
     }
 }
