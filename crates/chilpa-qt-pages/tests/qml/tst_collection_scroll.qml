@@ -54,7 +54,7 @@ TestCase {
         KitPrimitives.Visit.keep(route.split("\u001f").slice(1).join("\u001f"),data.saved)
         const router=createTemporaryObject(routerFactory,test,{route:route})
         tryCompare(router,"phase","content")
-        tryVerify(()=>router.item?.item?.scrollView.count > 0)
+        tryVerify(()=>router.item?.item?.scrollView?.count > 0)
         const page=router.item.item
         tryCompare(page,"restorePending",false)
         wait(100)
@@ -69,7 +69,7 @@ TestCase {
         const away="fixture\u001fhome\u001f0\u001f"
         const router=createTemporaryObject(routerFactory,test,{route:route})
         tryCompare(router,"phase","content")
-        tryVerify(()=>router.item?.item?.scrollView.count > 0)
+        tryVerify(()=>router.item?.item?.scrollView?.count > 0)
         const view=router.item.item.scrollView
         view.contentY=view.originY-view.topMargin+400
         wait(50)
@@ -79,13 +79,13 @@ TestCase {
         router.route=route
         tryCompare(router,"committedRoute",route)
         tryCompare(router,"phase","content")
-        tryVerify(()=>router.item?.item?.scrollView.count > 0)
+        tryVerify(()=>router.item?.item?.scrollView?.count > 0)
         wait(100)
         verify(Math.abs(offset(router.item.item)-400)<1,"returning must retain pixels after recreating the collection")
     }
     // A plugin's page keeps its place per visit, the last part of its route: as QBZ's library
     // tabs, a new visit starts at the top, and Back returns each visit to where it was left.
-    function at(router) { tryCompare(router,"phase","content"); tryVerify(()=>router.item?.item?.scrollView.count > 0)
+    function at(router) { tryCompare(router,"phase","content"); tryVerify(()=>router.item?.item?.scrollView?.count > 0)
         tryCompare(router.item.item,"restorePending",false); wait(100); return offset(router.item.item) }
     function go(router,route) { router.route=route; tryCompare(router,"committedRoute",route); return at(router) }
     function leave(router,route) { router.route=route; tryCompare(router,"committedRoute",route); tryCompare(router,"phase","content") }
