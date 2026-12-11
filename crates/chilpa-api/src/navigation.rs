@@ -423,6 +423,16 @@ impl crate::Chilpa {
         }
     }
 
+    /// Closes a tab. Closing the last tab on Open media closes the media it shows.
+    pub fn close_tab(&mut self, tabs: &mut Tabs, index: usize) {
+        let routes = tabs.routes();
+        if routes.get(index).is_some_and(|r| r.screen == Screen::OpenMedia)
+            && routes.iter().filter(|r| r.screen == Screen::OpenMedia).count() == 1 {
+            self.close_media();
+        }
+        tabs.close(index);
+    }
+
     /// I protect live routes before optionally saving the open tabs for the next run.
     pub fn keep_tabs(&mut self, tabs: &Tabs) {
         self.protect_tabs(tabs);
