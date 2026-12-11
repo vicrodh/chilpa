@@ -34,7 +34,8 @@ PageTransition {
         if (Navigation.prepare()) Sources.refresh()
         panelAside = Navigation.screen === "metadata" || Navigation.screen === "folderMetadata"
     }
-    route: [Navigation.active, Navigation.screen, Navigation.routeId, Navigation.routeKey].join("\u001f")
+    // A plugin's page keeps its place per visit (QBZ's library tabs): a new one starts at the top.
+    route: [Navigation.active, Navigation.screen, Navigation.routeId, Navigation.routeKey].concat(Navigation.screen === "source" ? [Navigation.visit] : []).join("\u001f")
     Driving.WindowRequests {}
     readonly property var sourceDocument: JSON.parse(Sources.snapshot || "{}")
     readonly property bool medium: ["radio", "podcasts"].indexOf(sourceDocument.medium) >= 0

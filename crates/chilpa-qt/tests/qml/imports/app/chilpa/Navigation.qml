@@ -9,7 +9,7 @@ QtObject {
     property string screen: "source"
     property string section: ""
     property int active: 0
-    property bool returning: false
+    property double visit: 0
     property var tabTitles: []
     property var tabIcons: []
     property int closedIndex: -1
