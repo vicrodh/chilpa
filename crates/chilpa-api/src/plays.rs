@@ -37,8 +37,8 @@ pub(crate) enum Fate {
     Replaced(Replaced),
     /// The listener stopped it, or nothing was left to play.
     Stopped,
-    /// Its player was handed away with it still playing: the music goes on
-    /// somewhere the facade does not hear from.
+    /// Its player was handed away with it still playing, to a receiver
+    /// that goes on with the track: the listen of the track goes with it.
     Abandoned,
 }
 
@@ -181,22 +181,30 @@ impl Chilpa {
     }
 
     /// The play said its last: what it still holds is written, or handed to
-    /// the play that took its output over, and it is forgotten.
+    /// the play that took its output over, or to the receiver its player
+    /// was handed to, and it is forgotten.
     pub(crate) fn settle_play(&mut self, id: u64, shown: bool) {
         let Some(mut play) = self.plays.take(id) else { return };
         let heir = match play.fate {
             Fate::Replaced(Replaced::Output { by }) => self.plays.get(by).map(|_| by),
             _ => None,
         };
-        let settled = play.ledger.terminal(play.fate, heir.is_some());
+        let receiver = play.fate == Fate::Abandoned;
+        let settled = play.ledger.terminal(play.fate, heir.is_some() || receiver);
         for written in settled.written {
             self.record(written, shown);
         }
-        if let (Some(listen), Some(by)) = (settled.handed, heir) {
-            let left = self.plays.get_mut(by).and_then(|heir| heir.ledger.carry(listen));
-            if let Some(left) = left {
-                self.record(left, false);
+        match (settled.handed, heir) {
+            (Some(listen), Some(by)) => {
+                let left = self.plays.get_mut(by).and_then(|heir| heir.ledger.carry(listen));
+                if let Some(left) = left {
+                    self.record(left, false);
+                }
             }
+            // Picked up if the receiver takes the same track, and written
+            // otherwise as a transfer, the music having gone on there.
+            (Some(listen), None) => self.carry_to_receiver(Written { listen, skipped: false }),
+            (None, _) => {}
         }
     }
 
@@ -216,11 +224,13 @@ impl Chilpa {
     /// whoever takes it: the play in front of the window leaves as abandoned,
     /// the player is told to stop, and what it has said so far is read once
     /// more. That read is the cut. What a play still holds after it is
-    /// written with what is known: a track nobody closed as a transfer, with
-    /// the count of its last progress, unless it was already known to have
-    /// broken. Whatever the player says after the cut is lost: a track that
-    /// breaks or a device that fails in that last moment is written as a
-    /// transfer too.
+    /// settled with what is known: the listen of a track stopped there, or
+    /// nobody closed, goes to the receiver with the count of its last
+    /// progress, unless it was already known to have broken. The receiver
+    /// picks it up if it takes the same track, and writes it as a transfer
+    /// otherwise. Whatever the player says after the cut is lost: a track
+    /// that breaks or a device that fails in that last moment is a transfer
+    /// too.
     pub(crate) fn retire_player(&mut self, how: Leaving) -> Option<chilpa_core::player::Player> {
         let mut player = self.player.take()?;
         match how {
