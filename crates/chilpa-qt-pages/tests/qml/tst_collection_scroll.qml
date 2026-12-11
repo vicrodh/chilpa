@@ -82,6 +82,66 @@ TestCase {
         wait(100)
         verify(Math.abs(offset(router.item.item)-400)<1,"returning must retain pixels after recreating the collection")
     }
+    // A plugin's page keeps its place per visit, the last part of its route: as QBZ's library
+    // tabs, a new visit starts at the top, and Back returns each visit to where it was left.
+    function at(page) { return router => { tryCompare(router,"phase","content"); tryVerify(()=>router.item?.item?.scrollView.count > 0)
+        tryCompare(router.item.item,"restorePending",false); wait(100); return offset(router.item.item) } }
+    function go(router,route) { router.route=route; tryCompare(router,"committedRoute",route); return at()(router) }
+    function leave(router,route) { router.route=route; tryCompare(router,"committedRoute",route); tryCompare(router,"phase","content") }
+    function scrollTo(router,y) { const view=router.item.item.scrollView; view.contentY=view.originY-view.topMargin+y; wait(50) }
+    function test_a_new_visit_starts_at_the_top_data() { return shapes }
+    function test_a_new_visit_starts_at_the_top(data) {
+        serve(data.kinds)
+        const place="fixture\u001fsource\u001f0\u001fscroll-anew\u001f", away="fixture\u001fhome\u001f0\u001f"
+        KitPrimitives.Visit.keep(place+"1",400)
+        const router=createTemporaryObject(routerFactory,test,{route:place+"2"})
+        verify(Math.abs(at()(router))<1,"a new visit opens at the top, not where another visit was left")
+        scrollTo(router,300)
+        leave(router,away)
+        verify(Math.abs(go(router,place+"4"))<1,"opened anew, it is at the top again")
+        verify(Math.abs(go(router,place+"2")-300)<1,"Back returns the visit to where it was left")
+    }
+    // Back over two visits of the same page returns each to its own place.
+    function test_back_returns_each_visit_to_its_own_place_data() { return shapes }
+    function test_back_returns_each_visit_to_its_own_place(data) {
+        serve(data.kinds)
+        const place="fixture\u001fsource\u001f0\u001fscroll-twice\u001f", away="fixture\u001falbum\u001f7\u001f"
+        const router=createTemporaryObject(routerFactory,test,{route:place+"1"})
+        at()(router)
+        scrollTo(router,400)
+        leave(router,away)
+        go(router,place+"3")
+        scrollTo(router,100)
+        leave(router,away)
+        verify(Math.abs(go(router,place+"3")-100)<1,"Back to the second visit finds its place")
+        leave(router,away)
+        verify(Math.abs(go(router,place+"1")-400)<1,"Back to the first visit finds its own place: "+offset(router.item.item))
+    }
+    // Pinned at the top, the column names are the rows' edge: no row draws under them.
+    function test_the_rows_end_at_the_pinned_column_names() {
+        serve(["track"],{knownCount:100,anchorIndex:0})
+        const page=createTemporaryObject(pageFactory,test)
+        tryVerify(()=>page.scrollView.count>0)
+        tryCompare(page,"restorePending",false)
+        const names=findChild(page,"collectionColumnNames"), view=page.scrollView
+        verify(names && names.height>0,"the list shows its column names")
+        const clip=findChild(page,"collectionRowsClip")
+        verify(clip && clip.clip,"the rows are clipped")
+        view.contentY=view.originY-view.topMargin
+        wait(50)
+        const viewTop=view.mapToItem(page,0,0).y
+        compare(clip.mapToItem(page,0,0).y,viewTop,"at rest nothing above the rows is cut")
+        view.contentY=view.originY-view.topMargin+1500
+        wait(50)
+        compare(names.y,0,"scrolled past the header, the names stay at the top")
+        const namesBottom=names.mapToItem(page,0,names.height).y
+        verify(Math.abs(clip.mapToItem(page,0,0).y-namesBottom)<0.5,"the rows end at the names' bottom edge: "+clip.mapToItem(page,0,0).y+" vs "+namesBottom)
+        compare(view.mapToItem(page,0,0).y,viewTop,"pinning moves the rows' edge, not the rows")
+        verify(names.color===undefined || names.color.a===0,"the names lay no fill over the page")
+        view.contentY=view.originY-view.topMargin
+        wait(50)
+        compare(clip.mapToItem(page,0,0).y,viewTop,"back at the top, nothing is cut")
+    }
     function test_unmanaged_collection_keeps_its_bounded_anchor_fallback_data() { return shapes }
     function test_unmanaged_collection_keeps_its_bounded_anchor_fallback(data) {
         serve(data.kinds,{knownCount:1000000,anchorIndex:800000})

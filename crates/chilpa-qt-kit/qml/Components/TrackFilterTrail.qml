@@ -30,8 +30,8 @@ Item {
         const result = keys.filter(key => {
             const value = filters[key]
             return typeof value === "boolean" || Array.isArray(value) && value.length > 0
-        }).map(key => ({field:key, label:names.fields[key], value:names.summary(key, filters[key]), count:Array.isArray(filters[key]) ? filters[key].length : 0}))
-        if (search) result.unshift({field:"search", label:names.fields.search, value:search})
+        }).map(key => ({field:key, label:names.label(key), value:names.summary(key, filters[key]), count:Array.isArray(filters[key]) ? filters[key].length : 0}))
+        if (search) result.unshift({field:"search", label:names.label("search"), value:search})
         return result
     }
     visible: entries.length > 0

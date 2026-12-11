@@ -1,6 +1,7 @@
 //! Temporary media never imports tracks and closing it releases its queue.
 #[path = "support/sacd.rs"]
 mod sacd;
+use chilpa_api::navigation::{Route, Screen, Tabs};
 use chilpa_api::{open_media, Chilpa, TrackEntry};
 use std::time::{Duration, Instant};
 
@@ -52,4 +53,12 @@ fn temporary_media_owns_its_queue_and_does_not_survive_closing() {
     let state: serde_json::Value = serde_json::from_str(&api.listen_json()).unwrap();
     assert!(state["tabs"].as_array().unwrap().iter().any(|t| t["id"] == other.to_string()));
     assert_eq!(state["tabs"].as_array().unwrap().len(), 2, "playing over the media's queue goes to the queue in view, not a new one");
+    api.open_media(open_media::read("sacd", image.to_str().unwrap()).unwrap());
+    let mut tabs = Tabs::at(Route::of(Screen::OpenMedia));
+    tabs.open(Route::of(Screen::OpenMedia));
+    api.close_tab(&mut tabs, 1);
+    assert_ne!(api.media_json(), "{}", "another tab still shows the media");
+    tabs.open(Route::of(Screen::Home));
+    api.close_tab(&mut tabs, 0);
+    assert_eq!(api.media_json(), "{}", "closing the last tab on the media closes it");
 }

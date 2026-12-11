@@ -47,28 +47,24 @@ Item {
     // Rows from the copy, or narrowed again, are other rows.
     onCollectionChanged: {
         selectedIndex = -1
-        if (topPending && collection !== filtering?.copy) showTop()
+        if (topPending || collection !== filtering?.copy) showTop()
     }
     readonly property string columnFilters: filtering ? JSON.stringify(filtering.columns.filters) : ""
     // Another filter set starts at the top, as Tracks' list does when its model resets. The rows
-    // shown stay where they are until the copy answers with the new set in one revision; back on
-    // the collection, its rows are already the set. Only a count the copy really asked for is
-    // waited for, so a later revision never moves the list.
+    // shown stay where they are until the copy answers with the new set in one revision, or until
+    // the view swaps to the copy (a first filter) or back to the collection. Only a count the copy
+    // really asked for is waited for, so a later revision never moves the list.
     property bool topPending: false
-    onColumnFiltersChanged: {
-        selectedIndex = -1
-        if (collection !== filtering?.copy) showTop()
-    }
+    onColumnFiltersChanged: selectedIndex = -1
     Connections {
         target: list.filtering?.copy ?? null
         function onFiltersPendingChanged() {
-            if (!list.filtering.copy.filtersPending) return
-            if (list.collection === list.filtering.copy) list.topPending = true
-            else list.showTop()
+            // Back on the collection, the swap itself goes to the top.
+            if (list.filtering.copy.filtersPending) list.topPending = Object.keys(list.filtering.columns.filters).length > 0
         }
     }
     Connections {
-        target: list.topPending ? list.collection : null
+        target: list.topPending && list.collection === list.filtering?.copy ? list.collection : null
         function onRevisionChanged() { list.showTop() }
     }
     function showTop() {
@@ -154,49 +150,65 @@ Item {
     // change: it is armed here, at the place the view starts.
     Component.onCompleted: { kept.seen = kept.rows; kept.offset = view.contentY - view.originY }
 
-    ListView {
-        id: view
+    // Rows end at the column names once those stay at the top, as Tracks' rows end at
+    // its sheet header and QBZ's at its list header: nothing scrolls under them. The
+    // view stays put; only the edge its rows are cut at moves.
+    Item {
+        id: rowsClip
+        objectName: "collectionRowsClip"
         anchors.fill: parent
+        anchors.topMargin: names.rest < 0 ? names.height : 0
         clip: true
-        model: kept.rows
-        // QBZ's own gaps between rows: none for tracks, 4 for records, 2 otherwise.
-        spacing: list.rowKind === "track" ? 0 : list.rowKind === "release" ? Metrics.gap4 : Metrics.gap2
-        reuseItems: true
-        cacheBuffer: list.rowHeight * 4 // derived: four rows ready on each side
-        boundsBehavior: Flickable.StopAtBounds
-        header: Column {
-            // Where the column names sit at rest, under the page header.
-            readonly property real namesTop: pageHead.height
-            width: view.width
-            Loader { id: pageHead; width: parent.width; sourceComponent: list.header }
-            Item { width: parent.width; height: names.height }
+
+        ListView {
+            id: view
+            // Sized by the list, not the clip: the clip may take its size after the view
+            // completes, and a header laid out at no width placed the view at its rows.
+            y: -rowsClip.anchors.topMargin
+            width: list.width
+            height: list.height
+            clip: true
+            model: kept.rows
+            // QBZ's own gaps between rows: none for tracks, 4 for records, 2 otherwise.
+            spacing: list.rowKind === "track" ? 0 : list.rowKind === "release" ? Metrics.gap4 : Metrics.gap2
+            reuseItems: true
+            cacheBuffer: list.rowHeight * 4 // derived: four rows ready on each side
+            boundsBehavior: Flickable.StopAtBounds
+            header: Column {
+                // Where the column names sit at rest, under the page header.
+                readonly property real namesTop: pageHead.height
+                width: view.width
+                Loader { id: pageHead; width: parent.width; sourceComponent: list.header }
+                Item { width: parent.width; height: names.height }
+            }
+            delegate: list.rowKind === "track" ? trackRow : list.rowKind === "release" ? releaseRow
+                : list.rowKind === "playlist" ? playlistRow : feedRow
+            ScrollBar.vertical: ViewportScrollBar {
+                objectName: "collectionListScrollBar"
+                policy: ScrollBar.AsNeeded
+                gutter: Metrics.pageGutter
+                // Beside the view, outside the rows' clip.
+                overlayParent: list
+                viewportHovered: viewHover.hovered
+            }
+            HoverHandler { id: viewHover; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad }
         }
-        delegate: list.rowKind === "track" ? trackRow : list.rowKind === "release" ? releaseRow
-            : list.rowKind === "playlist" ? playlistRow : feedRow
-        ScrollBar.vertical: ViewportScrollBar {
-            objectName: "collectionListScrollBar"
-            policy: ScrollBar.AsNeeded
-            gutter: Metrics.pageGutter
-            viewportHovered: viewHover.hovered
-        }
-        HoverHandler { id: viewHover; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad }
     }
 
-    // The filter trail and the column names, drawn over the rows: in place under
-    // the page header, then kept at the top of the viewport once it scrolls past,
-    // as Tracks keeps its trail and sheet header over its rows. Pinned, it takes
-    // the strip color the artist page's jump bar takes.
-    Rectangle {
+    // The filter trail and the column names: in place under the page header, then
+    // kept at the top of the viewport once it scrolls past, as Tracks keeps its trail
+    // and sheet header over its rows. The rows end at its bottom edge, so it needs no
+    // fill of its own and the page's background shows through it.
+    Item {
         id: names
         objectName: "collectionColumnNames"
         readonly property real rest: view.headerItem ? view.headerItem.y + view.headerItem.namesTop - view.contentY : 0
         width: view.width
         height: filterBar.height + (namesLoader.item ? namesLoader.item.height : 0)
         y: Math.max(0, rest)
-        color: rest < 0 ? (Theme.ambient ? Theme.color.ambientBar : Theme.color.surfaceWindow) : "transparent"
-        // Pinned over the rows, the strip keeps a press from the row under it.
-        // The wheel still scrolls the list, and the filter cells over it take their taps.
-        // The arrow, not the hand of the row beneath: a click here does nothing.
+        // Pinned, the strip sits past the rows' clip, where no row takes a press and the
+        // wheel moves nothing, as over Tracks' sheet header. The filter cells take their
+        // taps, and the arrow shows a click here does nothing.
         MouseArea { anchors.fill: parent; enabled: names.rest < 0; acceptedButtons: Qt.AllButtons; cursorShape: Qt.ArrowCursor }
         CollectionFilterBar {
             id: filterBar
