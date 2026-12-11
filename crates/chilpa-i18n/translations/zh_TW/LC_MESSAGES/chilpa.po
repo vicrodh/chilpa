@@ -2,9 +2,9 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Chilpa\n"
 "POT-Creation-Date: \n"
-"PO-Revision-Date: 2026-11-13 16:55+0800\n"
-"Last-Translator: Lushih Hsieh <bruce@mail.kh.edu.tw>\n"
-"Language-Team: bruce at mail.kh.edu.tw\n"
+"PO-Revision-Date: 2026-12-11 19:31+0800\n"
+"Last-Translator: Lushih Hsieh <bruce (at) mail.kh.edu.tw>\n"
+"Language-Team: zh_TW\n"
 "Language: zh_TW\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -31,10 +31,10 @@ msgid "\"{}\" would not be given to Chilpa alone; turn exclusive mode off to sha
 msgstr "「{}」不會只給 Chilpa 獨佔使用；請關閉獨佔模式以共享之"
 
 msgid "\"{}\" would not open ({} {})"
-msgstr "「{}」無法開啟 ({} {})"
+msgstr "「{}」無法開啟（{} {}）"
 
 msgid "\"{}\" would not start ({})"
-msgstr "「{}」無法啟動 ({})"
+msgstr "「{}」無法啟動（{}）"
 
 msgid "# Tracks"
 msgstr "# 曲目"
@@ -52,22 +52,22 @@ msgid "+{} more"
 msgstr "+更多 {}"
 
 msgid "-11 LUFS · Loud"
-msgstr "-11 響度(LUFS) · 大聲"
+msgstr "-11 響度（LUFS） · 大聲"
 
 msgid "-14 LUFS · Streaming (default)"
-msgstr "-14 響度(LUFS) · 串流（預設）"
+msgstr "-14 響度（LUFS） · 串流（預設）"
 
 msgid "-16 LUFS"
-msgstr "-16 響度(LUFS)"
+msgstr "-16 響度（LUFS）"
 
 msgid "-18 LUFS · ReplayGain"
-msgstr "-18 響度(LUFS) · 回放增益"
+msgstr "-18 響度（LUFS） · 回放增益"
 
 msgid "-23 LUFS · Broadcast (EBU R128)"
-msgstr "-23 響度(LUFS) · 廣播（EBU R128）"
+msgstr "-23 響度（LUFS） · 廣播（EBU R128）"
 
 msgid "1 hour"
-msgstr ""
+msgstr "1 小時"
 
 msgid "1 hr"
 msgstr "1 小時"
@@ -82,7 +82,7 @@ msgid "1. Find your DAC under 'Audio > Sinks' and note its number"
 msgstr "1. 在「音訊 > 接收端」中找到你的 DAC，並記下其編號"
 
 msgid "12 hours"
-msgstr ""
+msgstr "12 小時"
 
 msgid "16 bit"
 msgstr "16 位元"
@@ -103,7 +103,7 @@ msgid "24 bit in 32"
 msgstr "24 位元（包裝在 32 位元中）"
 
 msgid "24 hours"
-msgstr ""
+msgstr "24 小時"
 
 msgid "3 hr"
 msgstr "3 小時"
@@ -124,16 +124,16 @@ msgid "5 hr"
 msgstr "5 小時"
 
 msgid "72 hours"
-msgstr ""
+msgstr "72 小時"
 
 msgid "A JACK graph runs at one rate and every program in it runs at that rate -- this one is at {} Hz. A track recorded at any other rate is resampled before Chilpa has any say, and no setting here changes it. JACK is for routing audio between programs; for a file delivered to a DAC untouched, choose the card itself."
-msgstr "JACK 連線圖以單一取樣率運作，所有程式都必須使用該取樣率——目前為 {} Hz。以其他取樣率錄製的曲目會在 Chilpa 播放前被重新取樣，此處的設定無法改變此種行為。JACK 用於在程式間路由音訊；若要將檔案原樣傳送至 DAC，請直接選擇音效卡本身。"
+msgstr "JACK 音訊圖以單一取樣率運作，其中所有程式皆須使用該取樣率（目前為 {} Hz）。以其他取樣率錄製的曲目在進入 Chilpa 處理前就會被重新取樣，此處的任何設定都無法改變。JACK 主要用於在程式之間路由音訊；若要將檔案原封不動傳送至 DAC，請直接選擇音效卡本身。"
 
 msgid "A PCM carrier does not verify DoP. No tone or library track will play."
 msgstr "PCM 載體不會驗證 DoP。任何測試音或音樂庫曲目都不會播放。"
 
 msgid "A Plex Media Server. You sign in with your Plex account, with a code at plex.tv/link."
-msgstr "Plex 媒體伺服器。你可在 plex.tv/link 輸入代碼，並使用 Plex 帳號登入。"
+msgstr "Plex 媒體伺服器。您可在 plex.tv/link 輸入代碼，並使用 Plex 帳號登入。"
 
 msgid "A bar or OR: either is enough"
 msgstr "使用 | 或 OR：符合其中一項即可"
@@ -145,10 +145,10 @@ msgid "A chosen folder holds no songs"
 msgstr "此資料夾沒有曲目"
 
 msgid "A click on a record opens"
-msgstr "點擊一筆錄音即可開啟"
+msgstr "點選專輯／項目時開啟"
 
 msgid "A device assignment takes priority over its class, then the general default. Classify devices explicitly; Chilpa cannot identify headphones connected to a DAC."
-msgstr ""
+msgstr "裝置指派的優先順序高於裝置類別，再來才是全域預設值。請明確指定裝置類別；Chilpa 無法自動辨識接在 DAC 上的耳機。"
 
 msgid "A device operation is still running."
 msgstr "裝置操作仍在進行中。"
@@ -157,22 +157,22 @@ msgid "A device selection can contain at most 50,000 files and playlists."
 msgstr "裝置選取內容最多可包含 50,000 個檔案與播放清單。"
 
 msgid "A disc assignment has no selected files."
-msgstr ""
+msgstr "此碟片指派尚未選取任何檔案。"
 
 msgid "A disc has too many track positions for this plan."
-msgstr ""
+msgstr "此碟片的曲目位置數量超過編排上限。"
 
 msgid "A file appears in more than one disc assignment."
-msgstr ""
+msgstr "同一個檔案出現在多個碟片指派中。"
 
 msgid "A folder chosen before"
 msgstr "先前被選定的資料夾"
 
 msgid "A folder you choose, on this computer or on a drive"
-msgstr "你選擇的資料夾，位於這台電腦或磁碟機上"
+msgstr "您選擇的資料夾，位於這台電腦或磁碟機上"
 
 msgid "A lookup file is no longer in the current selection."
-msgstr ""
+msgstr "查詢用的檔案已不在目前的選取範圍內。"
 
 msgid "A media server on this network, such as MiniDLNA, Gerbera or the DLNA side of Plex. There is nothing to sign in to."
 msgstr "此網路上的媒體伺服器，例如 MiniDLNA、Gerbera 或 Plex 的 DLNA 功能。無需登入。"
@@ -181,7 +181,7 @@ msgid "A media server you run yourself. You sign in with its user and password, 
 msgstr "你自行架設的媒體伺服器。你可以使用其使用者名稱和密碼登入，或使用快速連線登入。"
 
 msgid "A metadata lookup field exceeds the 4096-byte input limit."
-msgstr ""
+msgstr "中繼資料查詢欄位超過 4096 位元組的輸入上限。"
 
 msgid "A name for this memory"
 msgstr "此記憶的名稱"
@@ -190,7 +190,7 @@ msgid "A new version of Chilpa is available."
 msgstr "Chilpa 有新版本可用。"
 
 msgid "A newer Chilpa wrote this sidecar."
-msgstr ""
+msgstr "此附屬檔案是由較新版本的 Chilpa 寫入的。"
 
 msgid "A player for your own music"
 msgstr "專為你自己的音樂打造的播放器"
@@ -220,10 +220,10 @@ msgid "A secure cast URL could not be created."
 msgstr "無法建立安全的投射播放網址。"
 
 msgid "A selected file cannot store one of the proposed fields."
-msgstr ""
+msgstr "所選檔案無法儲存其中一個建議的欄位。"
 
 msgid "A selected file is missing."
-msgstr ""
+msgstr "找不到所選的檔案。"
 
 msgid "A selected playlist or one of its tracks is missing. I kept the device unchanged."
 msgstr "所選的播放清單或其曲目遺失。已保持裝置不變。"
@@ -232,16 +232,16 @@ msgid "A selected queue is no longer available."
 msgstr "所選的播放佇列已無法使用。"
 
 msgid "A server deletion is still in progress."
-msgstr ""
+msgstr "伺服器刪除作業仍在進行中。"
 
 msgid "A sidecar sets this, not the file. Click to use the file's value."
-msgstr ""
+msgstr "此值由附屬檔案設定，而非檔案本身。點一下即可改用檔案中的值。"
 
 msgid "A small icon on the status says whether the track plays or is paused."
-msgstr ""
+msgstr "狀態列上的小圖示會顯示目前曲目是播放中或已暫停。"
 
 msgid "A source's own cover, or the front cover the Cover Art Archive has of a local album, found by the file's MusicBrainz IDs or by the album's name. Local albums need MusicBrainz on."
-msgstr ""
+msgstr "來源本身的封面，或 Cover Art Archive 中本機專輯的正面封面（透過檔案的 MusicBrainz ID 或專輯名稱搜尋）。本機專輯需先啟用 MusicBrainz。"
 
 msgid "A sync operation still uses this profile."
 msgstr "仍有同步操作正在使用此設定檔。"
@@ -283,22 +283,22 @@ msgid "API key"
 msgstr "API 金鑰"
 
 msgid "ASIO driver"
-msgstr ""
+msgstr "ASIO 驅動程式"
 
 msgid "ASIO driver, 32-bit"
-msgstr ""
+msgstr "ASIO 驅動程式（32 位元）"
 
 msgid "About"
 msgstr "關於"
 
 msgid "About & connections"
-msgstr ""
+msgstr "關於與連線"
 
 msgid "About Chilpa"
 msgstr "關於 Chilpa"
 
 msgid "About this composer"
-msgstr ""
+msgstr "關於這位作曲者"
 
 msgid "Accent"
 msgstr "聲調"
@@ -340,7 +340,7 @@ msgid "Active"
 msgstr "啟用中"
 
 msgid "Active assignment"
-msgstr ""
+msgstr "目前作用中的指派"
 
 msgid "Active modules"
 msgstr "使用中模組"
@@ -382,7 +382,7 @@ msgid "Add all tracks"
 msgstr "加入所有曲目"
 
 msgid "Add an album or artist proposal before looking up files with empty tags."
-msgstr ""
+msgstr "在搜尋標籤空白的檔案之前，請先新增專輯或藝人提案。"
 
 msgid "Add as storage"
 msgstr "新增為儲存空間"
@@ -397,7 +397,7 @@ msgid "Add folder to library"
 msgstr "將資料夾加入音樂庫"
 
 msgid "Add genres to existing values"
-msgstr ""
+msgstr "將類型加入現有值"
 
 msgid "Add image"
 msgstr "新增圖片"
@@ -406,7 +406,7 @@ msgid "Add only new tracks"
 msgstr "只加入新曲目"
 
 msgid "Add reviewed proposal to pending changes"
-msgstr ""
+msgstr "將已檢視的建議加入待處理變更"
 
 msgid "Add server"
 msgstr "新增伺服器"
@@ -482,10 +482,10 @@ msgid "Add…"
 msgstr "新增…"
 
 msgid "Adjust overall gain. Automatic headroom can reduce the requested gain to preserve EQ headroom."
-msgstr ""
+msgstr "調整整體增益。自動動態餘裕（Automatic Headroom）功能可降低所需的增益，以保留等化器（EQ）的動態餘裕。"
 
 msgid "After"
-msgstr ""
+msgstr "之後"
 
 msgid "Album"
 msgstr "專輯"
@@ -518,7 +518,7 @@ msgid "Album gain from {}"
 msgstr "來自 {} 的專輯增益"
 
 msgid "Album grouping"
-msgstr ""
+msgstr "專輯分組"
 
 msgid "Album header"
 msgstr "專輯標題"
@@ -530,10 +530,10 @@ msgid "Album radio"
 msgstr "專輯電台"
 
 msgid "Album review"
-msgstr ""
+msgstr "專輯檢視"
 
 msgid "Album title"
-msgstr ""
+msgstr "專輯名稱"
 
 msgid "Albums"
 msgstr "專輯"
@@ -542,7 +542,7 @@ msgid "Albums & tracks"
 msgstr "專輯與曲目"
 
 msgid "Albums ({})"
-msgstr "專輯 ({})"
+msgstr "專輯（{}）"
 
 msgid "Albums appear as they are read"
 msgstr "專輯會在被讀取時顯示"
@@ -551,7 +551,7 @@ msgid "Albums from streaming services will not be synced."
 msgstr "來自串流服務的專輯不會被同步。"
 
 msgid "Albums in your library"
-msgstr ""
+msgstr "音樂庫中的專輯"
 
 msgid "Albums like Blackwater Park, heavier and newer"
 msgstr "類似 Blackwater Park 的專輯，更重也更新"
@@ -563,7 +563,7 @@ msgid "All"
 msgstr "全部"
 
 msgid "All ({})"
-msgstr "全部 ({})"
+msgstr "全部（{}）"
 
 msgid "All artists"
 msgstr "所有演出者"
@@ -587,10 +587,10 @@ msgid "All episode types"
 msgstr "所有曲集類型"
 
 msgid "All families"
-msgstr ""
+msgstr "所有系列"
 
 msgid "All files"
-msgstr ""
+msgstr "所有檔案"
 
 msgid "All groups"
 msgstr "所有群組"
@@ -605,13 +605,13 @@ msgid "All of these"
 msgstr "這些全部"
 
 msgid "All outputs"
-msgstr ""
+msgstr "所有輸出"
 
 msgid "All qualities"
 msgstr "所有音質"
 
 msgid "All recordings"
-msgstr ""
+msgstr "所有錄音項目"
 
 msgid "All results"
 msgstr "所有結果"
@@ -623,10 +623,10 @@ msgid "All seasons"
 msgstr "所有季節"
 
 msgid "All selected files with pending changes will be saved, including files outside the current view. Only reviewed fields will change. Completed writes cannot be undone from Chilpa. Files are not moved or renamed."
-msgstr ""
+msgstr "所有含有待處理變更的已選檔案都會被儲存，包含目前檢視範圍外的檔案。僅會變更已檢視的欄位。寫入完成後無法從 Chilpa 復原。檔案不會被移動或重新命名。"
 
 msgid "All servers"
-msgstr ""
+msgstr "所有伺服器"
 
 msgid "All set"
 msgstr "全部就緒"
@@ -635,7 +635,7 @@ msgid "All sources"
 msgstr "所有來源"
 
 msgid "All subgenres"
-msgstr ""
+msgstr "所有子類型"
 
 msgid "All themes"
 msgstr "所有主題"
@@ -644,7 +644,7 @@ msgid "All time"
 msgstr "所有時間"
 
 msgid "All tracks"
-msgstr ""
+msgstr "所有曲目"
 
 msgid "Allow Chilpa on Discogs, then paste the code below."
 msgstr "在 Discogs 允許 Chilpa，然後貼上下方的代碼。"
@@ -698,7 +698,7 @@ msgid "Also write the other tag layers"
 msgstr "同時寫入其他標籤層"
 
 msgid "Always go to the previous track"
-msgstr ""
+msgstr "一律跳至上一首"
 
 msgid "Ambient"
 msgstr "氛圍"
@@ -761,7 +761,7 @@ msgid "Another Chilpa is updating this library. Waiting for it…"
 msgstr "另一個 Chilpa 正在更新這個音樂庫。正在等待…"
 
 msgid "Another Chilpa process is updating this library. Try opening it again shortly."
-msgstr ""
+msgstr "另一個 Chilpa 處理程序正在更新此音樂庫，請稍後再試著開啟。"
 
 msgid "Another device profile update is still running."
 msgstr "另一個裝置設定檔更新仍在進行中。"
@@ -788,7 +788,7 @@ msgid "Any time"
 msgstr "任何時間"
 
 msgid "App data folder"
-msgstr ""
+msgstr "應用程式資料夾"
 
 msgid "Appearance"
 msgstr "外觀"
@@ -800,7 +800,7 @@ msgid "Application"
 msgstr "應用程式"
 
 msgid "Application logs"
-msgstr "應用程式日誌"
+msgstr "應用程式記錄"
 
 msgid "Apply"
 msgstr "套用"
@@ -809,7 +809,7 @@ msgid "Apply import"
 msgstr "套用匯入"
 
 msgid "Apply selected fields"
-msgstr ""
+msgstr "套用所選欄位"
 
 msgid "Apply system tint to the icon"
 msgstr "將系統色調套用至圖示"
@@ -848,13 +848,13 @@ msgid "Artist"
 msgstr "演出者"
 
 msgid "Artist discovery"
-msgstr ""
+msgstr "探索演出者"
 
 msgid "Artist mix"
 msgstr "演出者混音"
 
 msgid "Artist names, one per line"
-msgstr ""
+msgstr "演出者名稱，每行一筆"
 
 msgid "Artist radio"
 msgstr "演出者電台"
@@ -866,13 +866,13 @@ msgid "Artists from this scene"
 msgstr "此場景的演出者"
 
 msgid "Artists in your library"
-msgstr ""
+msgstr "音樂庫中的演出者"
 
 msgid "Artwork"
 msgstr "封面圖"
 
 msgid "Artwork source"
-msgstr ""
+msgstr "封面圖片來源"
 
 msgid "Artwork view"
 msgstr "封面檢視"
@@ -899,7 +899,7 @@ msgid "Asked {} for {}"
 msgstr "已向 {} 請求 {} 項"
 
 msgid "Asking Plex for a code…"
-msgstr "向 Plex 詢問代號..."
+msgstr "向 Plex 索取代碼…"
 
 msgid "Asking for replacements, round {}"
 msgstr "正在請求替代建議，第 {} 輪"
@@ -911,19 +911,19 @@ msgid "Asks PipeWire or PulseAudio to let go of the card while Chilpa plays on i
 msgstr "當 Chilpa 在音效卡上播放時，請 PipeWire 或 PulseAudio 啟用音效卡；當 Chilpa 停止或長時間暫停時，請 PipeWire 或 PulseAudio 釋放音效卡。"
 
 msgid "Assign a distinct target disc number to each joined disc."
-msgstr ""
+msgstr "為每張合併的碟片指定不重複的目標碟片編號。"
 
 msgid "Assign current preset"
-msgstr ""
+msgstr "指派目前預設"
 
 msgid "Assign each disc using its group and source disc, or explicit files."
-msgstr ""
+msgstr "使用群組與來源碟片，或明確指定檔案來指派每張碟片。"
 
 msgid "Assign every selected file to one resulting disc."
-msgstr ""
+msgstr "將所有已選檔案指派到同一張目標碟片。"
 
 msgid "Assign to this device"
-msgstr ""
+msgstr "指派至此裝置"
 
 msgid "Assumed fallback: {}"
 msgstr "假設的備用方案：{}"
@@ -935,7 +935,7 @@ msgid "At least these figures; the listing was cut short"
 msgstr "至少為這些數值；清單被截斷了"
 
 msgid "Attack"
-msgstr ""
+msgstr "起始時間"
 
 msgid "Audio"
 msgstr "音訊"
@@ -971,7 +971,7 @@ msgid "Audio path"
 msgstr "音訊路徑"
 
 msgid "Audio processing"
-msgstr ""
+msgstr "音訊處理"
 
 msgid "Audio stack"
 msgstr "音訊堆疊"
@@ -992,7 +992,7 @@ msgid "Aurora"
 msgstr "極光"
 
 msgid "Author"
-msgstr ""
+msgstr "作者"
 
 msgid "Author: {}"
 msgstr "作者：{}"
@@ -1019,10 +1019,10 @@ msgid "Auto picks the best renderer for your graphics hardware. Only change this
 msgstr "自動為你的顯示硬體選擇最佳算繪器。僅在應用程式感覺緩慢或顯示異常時才需更改（需重新啟動）"
 
 msgid "Auto save personal presets after adjustment. Factory presets keep a separate draft."
-msgstr ""
+msgstr "調整後自動儲存個人預設。出廠預設會另外保留草稿。"
 
 msgid "Auto-detect your DACs and set up bit-perfect playback, step by step."
-msgstr "自動偵測你的 DAC，並逐步設定位元完美播放。"
+msgstr "自動偵測您的 DAC，並逐步設定位元完美播放。"
 
 msgid "Auto-follow"
 msgstr "自動跟隨"
@@ -1031,13 +1031,13 @@ msgid "Auto-tail"
 msgstr "自動追蹤"
 
 msgid "Automatic beets installation is not available on this platform."
-msgstr ""
+msgstr "此平台不支援自動安裝 beets。"
 
 msgid "Automatic checks are paused until you continue or dismiss this scan. Dismissing keeps the files already added."
 msgstr "自動檢查已暫停，直到你繼續或關閉此掃描。關閉後會保留已新增的檔案。"
 
 msgid "Automatic headroom"
-msgstr ""
+msgstr "自動動態餘量"
 
 msgid "Automatic headroom lowers gain to leave room for EQ boosts."
 msgstr "自動動態餘裕會降低增益，為 EQ 提升預留空間。"
@@ -1055,10 +1055,10 @@ msgid "Available GPUs"
 msgstr "可用的 GPU"
 
 msgid "Available offline"
-msgstr ""
+msgstr "可離線使用"
 
 msgid "Available parts, grouped by album and performer. Work tags do not confirm a complete recording."
-msgstr ""
+msgstr "可用的樂章／部分，依專輯與演奏者分組。作品標籤並不代表這是完整錄音。"
 
 msgid "Available version"
 msgstr "可用版本"
@@ -1085,7 +1085,7 @@ msgid "Back 10 seconds"
 msgstr "倒退 10 秒"
 
 msgid "Back button"
-msgstr ""
+msgstr "上一首按鈕"
 
 msgid "Back to plugins"
 msgstr "返回外掛"
@@ -1109,7 +1109,7 @@ msgid "Ballet"
 msgstr "芭蕾舞劇"
 
 msgid "Band pass"
-msgstr ""
+msgstr "帶通（Band Pass）"
 
 msgid "Barcode"
 msgstr "條碼"
@@ -1127,10 +1127,10 @@ msgid "Bass"
 msgstr "低音"
 
 msgid "Bass and treble work alongside your headphone correction. Zero dB is neutral; EQ filters stay intact."
-msgstr ""
+msgstr "低音與高音調整會與耳機修正同時生效。0 dB 為中性；EQ 濾波器維持不變。"
 
 msgid "Before"
-msgstr ""
+msgstr "之前"
 
 msgid "Being removed…"
 msgstr "正在移除…"
@@ -1142,7 +1142,7 @@ msgid "Between tracks"
 msgstr "曲目之間"
 
 msgid "Bit depth"
-msgstr ""
+msgstr "位元深度"
 
 msgid "Bit depth not stated"
 msgstr "未標示位元深度"
@@ -1172,7 +1172,7 @@ msgid "Border"
 msgstr "邊框"
 
 msgid "Both"
-msgstr ""
+msgstr "兩者皆可"
 
 msgid "Bring back"
 msgstr "找回"
@@ -1254,7 +1254,7 @@ msgid "By year"
 msgstr "依年份"
 
 msgid "Bypass"
-msgstr ""
+msgstr "略過"
 
 msgid "Bypass · original samples"
 msgstr "略過 · 原始取樣"
@@ -1281,7 +1281,7 @@ msgid "Calm"
 msgstr "平靜"
 
 msgid "Can't see your DAC?"
-msgstr "看不到你的 DAC？"
+msgstr "看不到您的 DAC？"
 
 msgid "Cancel"
 msgstr "取消"
@@ -1290,13 +1290,13 @@ msgid "Cancel Timer"
 msgstr "取消計時器"
 
 msgid "Cancel check"
-msgstr ""
+msgstr "取消檢查"
 
 msgid "Cancel download"
 msgstr "取消下載"
 
 msgid "Cancel lookup"
-msgstr ""
+msgstr "取消查詢"
 
 msgid "Cancel stop after this track"
 msgstr "取消「此曲目後停止」"
@@ -1305,7 +1305,7 @@ msgid "Cancelled"
 msgstr "已取消"
 
 msgid "Cancelling the beets task…"
-msgstr ""
+msgstr "正在取消 beets 任務…"
 
 msgid "Cancelling update…"
 msgstr "正在取消更新…"
@@ -1329,7 +1329,7 @@ msgid "Capriccio"
 msgstr "隨想曲"
 
 msgid "Card image"
-msgstr ""
+msgstr "卡片圖片"
 
 msgid "Cards"
 msgstr "卡片"
@@ -1356,7 +1356,7 @@ msgid "Categories"
 msgstr "分類"
 
 msgid "Ceiling"
-msgstr ""
+msgstr "上限值"
 
 msgid "Chaconne"
 msgstr "夏康舞曲"
@@ -1368,7 +1368,7 @@ msgid "Change image"
 msgstr "變更圖片"
 
 msgid "Change only the selected field"
-msgstr ""
+msgstr "僅變更所選欄位"
 
 msgid "Change picture"
 msgstr "更換圖片"
@@ -1380,7 +1380,7 @@ msgid "Change source"
 msgstr "變更來源"
 
 msgid "Change spectrum style ({})"
-msgstr "變更頻譜樣式 ({})"
+msgstr "變更頻譜樣式（{}）"
 
 msgid "Change the address if the server moved."
 msgstr "如果伺服器遷移，請更改位址。"
@@ -1395,10 +1395,10 @@ msgid "Changes"
 msgstr "變更"
 
 msgid "Changing the positions of an identified release requires a real release match."
-msgstr ""
+msgstr "要變更已辨識發行版本的曲目位置，需要有效的發行版本比對結果。"
 
 msgid "Channel"
-msgstr ""
+msgstr "聲道"
 
 msgid "Channels"
 msgstr "聲道"
@@ -1416,13 +1416,13 @@ msgid "Check a format…"
 msgstr "檢查格式…"
 
 msgid "Check again, and download again if needed"
-msgstr ""
+msgstr "重新檢查，必要時重新下載"
 
 msgid "Check all folders"
 msgstr "檢查所有資料夾"
 
 msgid "Check beets"
-msgstr ""
+msgstr "檢查 beets"
 
 msgid "Check for a newer version of Chilpa."
 msgstr "檢查是否有新版 Chilpa。"
@@ -1443,28 +1443,28 @@ msgid "Check for updates now"
 msgstr "立即檢查更新"
 
 msgid "Check its name and what comes in."
-msgstr "查看它的名稱和內容物。"
+msgstr "請檢查其名稱與匯入的內容。"
 
 msgid "Check one format"
 msgstr "檢查單一格式"
 
 msgid "Check or install beets in Settings."
-msgstr ""
+msgstr "請在「設定」中檢查或安裝 beets。"
 
 msgid "Check the address and its port, and that the server is on and reachable from this computer, then try again."
-msgstr "檢查位址及其端口，並確認伺服器已開啟且可從此計算機訪問，然後重試。"
+msgstr "請檢查位址與連接埠，並確認伺服器已開啟且可從這台電腦連線，然後再試一次。"
 
 msgid "Check the address, that DLNA is on in the server's settings and that it lets this computer in, then try again."
 msgstr "檢查位址，確認伺服器設定中已啟用 DLNA，並允許此電腦連接，然後重試。"
 
 msgid "Check the beets environment in Settings before looking up metadata."
-msgstr ""
+msgstr "查詢中繼資料前，請先在「設定」中檢查 beets 環境。"
 
 msgid "Check the selected item and the changes described above. This action cannot be undone from Chilpa."
-msgstr ""
+msgstr "請確認所選項目及上方描述的變更內容。此操作無法從 Chilpa 復原。"
 
 msgid "Check the selected runtime and its beets version without looking up music."
-msgstr ""
+msgstr "檢查所選的執行環境及其 beets 版本，不進行音樂查詢。"
 
 msgid "Check the user and the password or the API key, then go back and try again."
 msgstr "請檢查使用者名稱和密碼或 API 金鑰，然後返回重試。"
@@ -1473,13 +1473,13 @@ msgid "Checking available space"
 msgstr "正在檢查可用空間"
 
 msgid "Checking beets…"
-msgstr ""
+msgstr "正在檢查 beets…"
 
 msgid "Checking destination files"
 msgstr "正在檢查目的地檔案"
 
 msgid "Checking downloaded audio…"
-msgstr ""
+msgstr "正在檢查已下載的音訊…"
 
 msgid "Checking for updates…"
 msgstr "正在檢查更新…"
@@ -1518,7 +1518,7 @@ msgid "Chilpa"
 msgstr "Chilpa"
 
 msgid "Chilpa DSP"
-msgstr ""
+msgstr "Chilpa DSP"
 
 msgid "Chilpa already pins rate, sink and exclusive mode at runtime. These files only change system-wide behavior — copy and run them yourself if you want them. Back up first."
 msgstr "Chilpa 在執行時已固定取樣率、接收端與獨佔模式。這些檔案只會改變系統層級行為——如需使用請自行複製並執行。請先備份。"
@@ -1536,10 +1536,10 @@ msgid "Chilpa can run some plugins made for other platforms. Add a plugin catalo
 msgstr "Chilpa 可執行部分為其他平台製作的外掛。請新增你使用的外掛目錄。相容性不保證；Chilpa 不對這些外掛的行為負責。"
 
 msgid "Chilpa cannot change this server's metadata"
-msgstr ""
+msgstr "Chilpa 無法變更此伺服器的中繼資料"
 
 msgid "Chilpa cannot keep a plugin inside a folder chosen this way: this system's kernel has no Landlock. To use the folder without it, give Chilpa direct access to it with flatpak override --user --filesystem=/path/to/folder app.chilpa.Chilpa, then restart Chilpa and choose the folder again."
-msgstr ""
+msgstr "Chilpa 無法將外掛保存在以此方式選取的資料夾中：此系統核心未啟用 Landlock。若要在沒有 Landlock 的情況下使用該資料夾，請執行 flatpak override --user --filesystem=/path/to/folder app.chilpa.Chilpa 授與直接存取權限，然後重新啟動 Chilpa 並再次選取該資料夾。"
 
 msgid "Chilpa cannot read this link"
 msgstr "Chilpa 無法讀取此連結"
@@ -1557,10 +1557,10 @@ msgid "Chilpa could not release the player."
 msgstr "Chilpa 無法釋放播放器。"
 
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
-msgstr ""
+msgstr "Chilpa 無法將 PipeWire 音訊圖設為 {} Hz：沙盒環境中的程式只能讀取設定而無法修改。目前音訊圖僅以 {} Hz 運作，因此這首曲目會被重新取樣；請將其取樣率加入 default.clock.allowed-rates，或直接選取音效卡本身"
 
 msgid "Chilpa does not send {} requests to a server"
-msgstr "Chilpa 不能送 {} 到伺服器"
+msgstr "Chilpa 不會向伺服器傳送 {} 請求"
 
 msgid "Chilpa has not read the player yet."
 msgstr "Chilpa 尚未讀取播放器。"
@@ -1628,8 +1628,12 @@ msgstr "Chilpa 標籤"
 msgid "Chilpa will make smaller covers and backgrounds again when needed."
 msgstr "需要時 Chilpa 會重新產生較小的封面與背景。"
 
-msgid "Chilpa will stop checking this repository for plugins and updates.\n{}"
+msgid ""
+"Chilpa will stop checking this repository for plugins and updates.\n"
+"{}"
 msgstr ""
+"Chilpa 將停止檢查此套件庫的外掛與更新。\n"
+"{}"
 
 msgid "Chilpa {} is available"
 msgstr "Chilpa {} 已可更新"
@@ -1641,7 +1645,7 @@ msgid "Chilpa's icon on the panel: a click shows or hides the window, the middle
 msgstr "面板上的 Chilpa 圖示：點擊可顯示或隱藏視窗，中鍵可播放或暫停，滾輪可調整音量。"
 
 msgid "Chilpa's sandbox hides memory cards and USB drives. Choose a folder on one, or allow Chilpa to read {}."
-msgstr ""
+msgstr "Chilpa 的沙盒環境會隱藏記憶卡與 USB 隨身碟。請在其中選取一個資料夾，或允許 Chilpa 讀取 {}。"
 
 msgid "Chilpatl is Nahuatl for hornet. Chilpa is a music player for the desktop, where local files, self-hosted servers and plugins are all just sources."
 msgstr "Chilpatl 在納瓦特語中意為黃蜂。Chilpa 是一款桌面音樂播放器，本機檔案、自架伺服器與外掛都只是音樂來源。"
@@ -1656,25 +1660,25 @@ msgid "Choose DSP on or bypass."
 msgstr "選擇啟用 DSP 或略過。"
 
 msgid "Choose DSP presets."
-msgstr ""
+msgstr "選擇 DSP 預設。"
 
 msgid "Choose Unknown, Clean or Explicit"
 msgstr "選擇「未知」、「乾淨」或「明確內容」"
 
 msgid "Choose a DSP band."
-msgstr ""
+msgstr "選擇 DSP 頻段。"
 
 msgid "Choose a DSP favorite."
 msgstr "選擇 DSP 最愛。"
 
 msgid "Choose a DSP filter parameter."
-msgstr ""
+msgstr "選擇 DSP 濾波器參數。"
 
 msgid "Choose a DSP filter position."
-msgstr ""
+msgstr "選擇 DSP 濾波器位置。"
 
 msgid "Choose a DSP filter."
-msgstr ""
+msgstr "選擇 DSP 濾波器。"
 
 msgid "Choose a DSP plugin."
 msgstr "選擇 DSP 外掛。"
@@ -1716,13 +1720,13 @@ msgid "Choose a picture file."
 msgstr "請選擇圖片檔案。"
 
 msgid "Choose a picture of your player"
-msgstr "選擇你的播放器圖片"
+msgstr "選擇您的播放器圖片"
 
 msgid "Choose a playback control"
 msgstr "選擇播放控制"
 
 msgid "Choose a preset"
-msgstr ""
+msgstr "選擇預設"
 
 msgid "Choose a preset."
 msgstr "選擇預設。"
@@ -1731,40 +1735,40 @@ msgid "Choose a profile"
 msgstr "選擇設定檔"
 
 msgid "Choose a readable group with at most 1024 files."
-msgstr ""
+msgstr "請選擇一個可讀取且檔案數不超過 1024 個的群組。"
 
 msgid "Choose a resulting album title for each disc."
-msgstr ""
+msgstr "為每張碟片選擇目標專輯名稱。"
 
 msgid "Choose a saved device profile."
 msgstr "選擇已儲存的裝置設定檔。"
 
 msgid "Choose a smaller selection, up to 32 discs for one plan."
-msgstr ""
+msgstr "請縮小選取範圍，單一編排最多支援 32 張碟片。"
 
 msgid "Choose a value"
 msgstr "選擇數值"
 
 msgid "Choose a visible DSP preset."
-msgstr ""
+msgstr "選擇一個可見的 DSP 預設。"
 
 msgid "Choose albums with Use in disc plan. Only selected files participate."
-msgstr ""
+msgstr "使用「納入碟片編排」選取專輯。只有已選取的檔案會參與處理。"
 
 msgid "Choose albums, disc assignments and a resulting album title."
-msgstr ""
+msgstr "選擇專輯、碟片指派與目標專輯名稱。"
 
 msgid "Choose an album and look it up. Choosing a match prepares a proposal without writing files."
-msgstr ""
+msgstr "選擇一張專輯並進行查詢。選取比對結果只會建立變更建議，不會立即寫入檔案。"
 
 msgid "Choose an assignment scope."
-msgstr ""
+msgstr "選擇指派範圍。"
 
 msgid "Choose an audio output before remembering stereo conversion."
-msgstr ""
+msgstr "記住立體聲轉換設定前，請先選擇音訊輸出裝置。"
 
 msgid "Choose an autosave policy."
-msgstr ""
+msgstr "選擇自動儲存原則。"
 
 msgid "Choose an available writable storage."
 msgstr "選擇可用的可寫入儲存空間。"
@@ -1776,13 +1780,13 @@ msgid "Choose an image"
 msgstr "選擇圖片"
 
 msgid "Choose an output class."
-msgstr ""
+msgstr "選擇輸出類別。"
 
 msgid "Choose at least two different queues."
 msgstr "請至少選擇兩個不同的佇列。"
 
 msgid "Choose at most 1024 files for one metadata lookup."
-msgstr ""
+msgstr "單次中繼資料查詢最多只能選取 1024 個檔案。"
 
 msgid "Choose at most 50,000 files to remove at once."
 msgstr "一次最多可選擇 50,000 個要移除的檔案。"
@@ -1791,10 +1795,10 @@ msgid "Choose at most 512 playlists or queries for one storage."
 msgstr "單一儲存空間最多可選擇 512 個播放清單或查詢。"
 
 msgid "Choose between 1 and 10,000 server tracks for an offline download."
-msgstr ""
+msgstr "離線下載請選取 1 至 10,000 首伺服器曲目。"
 
 msgid "Choose between 1 and 256 folders or files."
-msgstr ""
+msgstr "請選取 1 至 256 個資料夾或檔案。"
 
 msgid "Choose between 1 and 50,000 Library tracks."
 msgstr "請選擇 1 到 50,000 首音樂庫曲目。"
@@ -1806,13 +1810,13 @@ msgid "Choose download folder…"
 msgstr "選擇下載資料夾…"
 
 msgid "Choose executable…"
-msgstr ""
+msgstr "選擇執行檔…"
 
 msgid "Choose fewer offline files for this action."
-msgstr ""
+msgstr "此操作請選取較少的離線檔案。"
 
 msgid "Choose files from the current metadata selection."
-msgstr ""
+msgstr "從目前的中繼資料選取範圍中選擇檔案。"
 
 msgid "Choose file…"
 msgstr "選擇檔案…"
@@ -1827,7 +1831,7 @@ msgid "Choose music for this storage"
 msgstr "為此儲存空間選擇音樂"
 
 msgid "Choose personal presets to delete."
-msgstr ""
+msgstr "選擇要刪除的個人預設。"
 
 msgid "Choose picture…"
 msgstr "選擇圖片…"
@@ -1848,25 +1852,25 @@ msgid "Choose queues and arrange their order. Repeated tracks are kept."
 msgstr "選擇佇列並調整順序。重複曲目會被保留。"
 
 msgid "Choose readable files for the disc plan."
-msgstr ""
+msgstr "為碟片編排選取可讀取的檔案。"
 
 msgid "Choose readable files for this metadata lookup."
-msgstr ""
+msgstr "為此中繼資料查詢選取可讀取的檔案。"
 
 msgid "Choose supported fields and a genre operation."
-msgstr ""
+msgstr "選擇支援的欄位與類型操作方式。"
 
 msgid "Choose the Python environment containing beets."
-msgstr ""
+msgstr "選擇包含 beets 的 Python 環境。"
 
 msgid "Choose the Python executable for beets"
-msgstr ""
+msgstr "選擇 beets 使用的 Python 執行檔"
 
 msgid "Choose the connected player and its storage first."
 msgstr "請先選擇已連線的播放器與其儲存空間。"
 
 msgid "Choose the engine used by the metadata editor."
-msgstr ""
+msgstr "選擇中繼資料編輯器使用的引擎。"
 
 msgid "Choose the playback mixer element that belongs to this output. Chilpa verifies it before saving the choice."
 msgstr "選擇屬於此輸出的播放混音器元件。Chilpa 會在儲存前進行驗證。"
@@ -1878,19 +1882,19 @@ msgid "Choose the storage paired with this profile."
 msgstr "選擇與此設定檔配對的儲存空間。"
 
 msgid "Choose up to 32 discs for one plan."
-msgstr ""
+msgstr "單一編排最多可選取 32 張碟片。"
 
 msgid "Choose valid absolute file paths."
-msgstr ""
+msgstr "請選擇有效的絕對檔案路徑。"
 
 msgid "Choose where to open this music"
 msgstr "選擇要在何處開啟此音樂"
 
 msgid "Choose “Make available offline” in the menu of a server's album, playlist or tracks."
-msgstr ""
+msgstr "請在伺服器專輯、播放清單或曲目的選單中選擇「設為離線可用」。"
 
 msgid "Choose…"
-msgstr ""
+msgstr "選擇…"
 
 msgid "Chorale"
 msgstr "聖詠"
@@ -1917,13 +1921,13 @@ msgid "Clear all"
 msgstr "全部清除"
 
 msgid "Clear field"
-msgstr ""
+msgstr "清除欄位"
 
 msgid "Clear filter"
 msgstr "清除篩選"
 
 msgid "Clear filters"
-msgstr ""
+msgstr "清除篩選條件"
 
 msgid "Clear generated images"
 msgstr "清除產生的圖片"
@@ -1935,7 +1939,7 @@ msgid "Clear history"
 msgstr "清除記錄"
 
 msgid "Clear logs?"
-msgstr ""
+msgstr "確定要清除記錄嗎？"
 
 msgid "Clear loop"
 msgstr "清除循環"
@@ -1947,13 +1951,13 @@ msgid "Clear lyrics cache?"
 msgstr "要清除歌詞快取嗎？"
 
 msgid "Clear on pause"
-msgstr ""
+msgstr "暫停時清除"
 
 msgid "Clear queue"
 msgstr "清除佇列"
 
 msgid "Clear selection"
-msgstr ""
+msgstr "清除選取"
 
 msgid "Clear temporary remote artwork"
 msgstr "清除暫存的遠端封面"
@@ -1971,7 +1975,7 @@ msgid "Clear the selection"
 msgstr "清除選取項目"
 
 msgid "Clear the status while playback is paused."
-msgstr ""
+msgstr "播放暫停時清除狀態列顯示。"
 
 msgid "Cleared: {} lyrics forgotten. They are looked up again as tracks play."
 msgstr "已清除：忘記 {} 首歌詞。播放曲目時會重新查詢。"
@@ -1986,7 +1990,7 @@ msgid "Click a value to include it, − to exclude it. Counts already apply ever
 msgstr "點擊數值以包含，− 以排除。計數已套用其他所有條件。"
 
 msgid "Click tracks to select them; Shift selects a range."
-msgstr "點擊曲目以選取；按住 Shift 可選取範圍。"
+msgstr "點選曲目以選取；按住 Shift 鍵可選取連續範圍。"
 
 msgid "Clipped samples"
 msgstr "削波取樣"
@@ -2001,7 +2005,7 @@ msgid "Close Tab"
 msgstr "關閉分頁"
 
 msgid "Close folder metadata?"
-msgstr ""
+msgstr "確定要關閉資料夾中繼資料嗎？"
 
 msgid "Close media"
 msgstr "關閉媒體"
@@ -2013,13 +2017,13 @@ msgid "Close tab"
 msgstr "關閉分頁"
 
 msgid "Close the current metadata selection before opening another."
-msgstr ""
+msgstr "開啟另一個中繼資料選取範圍前，請先關閉目前的選取。"
 
 msgid "Close the quotation marks."
 msgstr "請關閉引號。"
 
 msgid "Close to tray"
-msgstr "關閉至系統匣"
+msgstr "關閉至系統列"
 
 msgid "Closing stops a scan. Saved progress can be continued here after reopening."
 msgstr "關閉會停止掃描。重新開啟後可從此處繼續已儲存的進度。"
@@ -2052,7 +2056,7 @@ msgid "Color by group"
 msgstr "依群組上色"
 
 msgid "Color group"
-msgstr ""
+msgstr "色彩群組"
 
 msgid "Colors"
 msgstr "顏色"
@@ -2100,13 +2104,13 @@ msgid "Compatible plugins"
 msgstr "相容外掛"
 
 msgid "Compatible plugins do not run while Chilpa runs as root."
-msgstr ""
+msgstr "Chilpa 以 root 身分執行時，無法執行相容外掛。"
 
 msgid "Compatible plugins need the Flatpak portal, which is not available."
-msgstr ""
+msgstr "相容外掛需要 Flatpak portal，但目前無法使用。"
 
 msgid "Compatible plugins need {}, which is not installed."
-msgstr ""
+msgstr "相容外掛需要 {}，但系統尚未安裝。"
 
 msgid "Compilation"
 msgstr "合輯"
@@ -2127,22 +2131,22 @@ msgid "Composer"
 msgstr "作曲者"
 
 msgid "Composer not tagged"
-msgstr ""
+msgstr "未標記作曲者"
 
 msgid "Composers"
 msgstr "作曲者"
 
 msgid "Composition"
-msgstr ""
+msgstr "作品"
 
 msgid "Compositions"
-msgstr ""
+msgstr "作品"
 
 msgid "Compression reduction"
-msgstr ""
+msgstr "壓縮衰減量"
 
 msgid "Compressor and expander"
-msgstr ""
+msgstr "壓縮器與擴展器"
 
 msgid "Compressor ratio · 1–6"
 msgstr "壓縮器比率 · 1–6"
@@ -2154,7 +2158,7 @@ msgid "Concerto"
 msgstr "協奏曲"
 
 msgid "Config files you can create:"
-msgstr "你可以建立的設定檔："
+msgstr "您可以建立的設定檔："
 
 msgid "Configure"
 msgstr "設定"
@@ -2166,10 +2170,10 @@ msgid "Confirm this preview and its removals before syncing."
 msgstr "同步前請確認此預覽與其移除項目。"
 
 msgid "Confirm “{}” for {}?"
-msgstr ""
+msgstr "確定要對 {} 執行「{}」嗎？"
 
 msgid "Confirmation {} of {}"
-msgstr ""
+msgstr "確認第 {} 項（共 {} 項）"
 
 msgid "Connect"
 msgstr "連線"
@@ -2235,13 +2239,13 @@ msgid "Continue or dismiss the interrupted scan before starting another."
 msgstr "開始另一個掃描前，請先繼續或關閉中斷的掃描。"
 
 msgid "Contributors"
-msgstr ""
+msgstr "貢獻者"
 
 msgid "Convert to PCM"
 msgstr "轉換為 PCM"
 
 msgid "Convert to stereo"
-msgstr ""
+msgstr "轉換為立體聲"
 
 msgid "Convertible system input; physical DAC capabilities are unknown"
 msgstr "可轉換的系統輸入；實體 DAC 能力未知"
@@ -2280,7 +2284,7 @@ msgid "Copy report"
 msgstr "複製報告"
 
 msgid "Copy selected JSON"
-msgstr ""
+msgstr "複製所選 JSON"
 
 msgid "Copy the colors of the currently applied theme into the editor as a starting point."
 msgstr "將目前套用的主題顏色複製到編輯器作為起點。"
@@ -2289,7 +2293,7 @@ msgid "Copy the redacted logs to help diagnose the issue. You can review them be
 msgstr "複製已遮罩的日誌以協助診斷問題。分享前可先檢視。"
 
 msgid "Copy track, album and artist"
-msgstr ""
+msgstr "複製曲目、專輯與演出者"
 
 msgid "Copyright"
 msgstr "版權"
@@ -2313,16 +2317,16 @@ msgid "Could not move the playlist."
 msgstr "無法移動播放清單。"
 
 msgid "Could not read genres"
-msgstr ""
+msgstr "無法讀取類型"
 
 msgid "Could not read the analysis inventory."
 msgstr "無法讀取分析清單。"
 
 msgid "Could not read the library"
-msgstr ""
+msgstr "無法讀取音樂庫"
 
 msgid "Could not read track durations from the library."
-msgstr ""
+msgstr "無法從音樂庫讀取曲目長度。"
 
 msgid "Could not remove the saved profile."
 msgstr "無法移除儲存的設定檔。"
@@ -2388,7 +2392,7 @@ msgid "Crossfeed · 0–50%"
 msgstr "交叉饋送（Crossfeed）· 0–50%"
 
 msgid "Current"
-msgstr ""
+msgstr "目前"
 
 msgid "Current signal path"
 msgstr "目前訊號路徑"
@@ -2412,7 +2416,7 @@ msgid "Custom Image"
 msgstr "自訂圖片"
 
 msgid "Custom Python executable"
-msgstr ""
+msgstr "自訂 Python 執行檔"
 
 msgid "Custom image"
 msgstr "自訂圖片"
@@ -2457,7 +2461,7 @@ msgid "DSD output mode"
 msgstr "DSD 輸出模式"
 
 msgid "DSD over PCM (DoP)"
-msgstr "DSD over PCM (DoP)"
+msgstr "DSD over PCM（DoP）"
 
 msgid "DSD playback"
 msgstr "DSD 播放"
@@ -2505,7 +2509,7 @@ msgid "DSP catalog is too large."
 msgstr "DSP 目錄過大。"
 
 msgid "DSP catalog page is too large."
-msgstr ""
+msgstr "DSP 目錄頁面過大。"
 
 msgid "DSP changes the signal and breaks strict bit-perfect playback."
 msgstr "DSP 會改變訊號，無法維持嚴格的位元完美播放。"
@@ -2514,10 +2518,10 @@ msgid "DSP control is unavailable."
 msgstr "DSP 控制無法使用。"
 
 msgid "DSP enabled"
-msgstr ""
+msgstr "已啟用 DSP"
 
 msgid "DSP export selection is too large."
-msgstr ""
+msgstr "DSP 匯出選取範圍過大。"
 
 msgid "DSP filters need 10–24000 Hz, −24–18 dB and Q 0.1–12."
 msgstr "DSP 濾波器需要 10–24000 Hz、−24–18 dB 與 Q 值 0.1–12。"
@@ -2526,22 +2530,22 @@ msgid "DSP host is unavailable."
 msgstr "DSP 主機無法使用。"
 
 msgid "DSP import is too large."
-msgstr ""
+msgstr "DSP 匯入資料過大。"
 
 msgid "DSP input is too large."
 msgstr "DSP 輸入過大。"
 
 msgid "DSP preferences exceed the storage limit."
-msgstr ""
+msgstr "DSP 偏好設定超出儲存空間上限。"
 
 msgid "DSP preset is unavailable."
-msgstr "DSP 預設值無法使用。"
+msgstr "DSP 預設無法使用。"
 
 msgid "DSP supports PCM up to 1536 kHz; higher rates bypass processing."
-msgstr ""
+msgstr "DSP 最高支援 1536 kHz 的 PCM；更高的取樣率將略過處理。"
 
 msgid "DSP · Equalizer and presets"
-msgstr "DSP · 等化器與預設值"
+msgstr "DSP · 等化器與預設"
 
 msgid "DSP, normalization and volume"
 msgstr "DSP、響度標準化與音量"
@@ -2601,37 +2605,37 @@ msgid "Delete"
 msgstr "刪除"
 
 msgid "Delete album from server?"
-msgstr ""
+msgstr "確定要從伺服器刪除此專輯嗎？"
 
 msgid "Delete folder…"
 msgstr "刪除資料夾…"
 
 msgid "Delete from server"
-msgstr ""
+msgstr "從伺服器刪除"
 
 msgid "Delete from server…"
-msgstr ""
+msgstr "從伺服器刪除…"
 
 msgid "Delete playlist"
 msgstr "刪除播放清單"
 
 msgid "Delete playlist?"
-msgstr ""
+msgstr "確定要刪除此播放清單嗎？"
 
 msgid "Delete preset"
-msgstr "刪除預設值"
+msgstr "刪除預設"
 
 msgid "Delete preset?"
-msgstr ""
+msgstr "確定要刪除此預設嗎？"
 
 msgid "Delete saved query"
 msgstr "刪除已儲存的查詢"
 
 msgid "Delete selected"
-msgstr ""
+msgstr "刪除所選項目"
 
 msgid "Delete selected presets?"
-msgstr ""
+msgstr "確定要刪除所選的預設嗎？"
 
 msgid "Delete sidecar"
 msgstr "刪除附屬檔案"
@@ -2643,7 +2647,7 @@ msgid "Delete the sidecar?"
 msgstr "要刪除附屬檔案嗎？"
 
 msgid "Delete track from server?"
-msgstr ""
+msgstr "確定要從伺服器刪除此曲目嗎？"
 
 msgid "Delete “{}” on {}? It leaves the server too."
 msgstr "要刪除位於 {} 上的「{}」嗎？這也會將其從伺服器上移除。"
@@ -2652,13 +2656,13 @@ msgid "Delete “{}”?"
 msgstr "要刪除「{}」嗎？"
 
 msgid "Deleted from server."
-msgstr ""
+msgstr "已從伺服器刪除。"
 
 msgid "Delete…"
 msgstr "刪除…"
 
 msgid "Deleting…"
-msgstr ""
+msgstr "正在刪除…"
 
 msgid "Describe the playlist"
 msgstr "描述播放清單"
@@ -2688,7 +2692,7 @@ msgid "Detected: "
 msgstr "偵測到："
 
 msgid "Detecting your DACs…"
-msgstr "正在偵測你的 DAC…"
+msgstr "正在偵測您的 DAC…"
 
 msgid "Developers"
 msgstr "開發者"
@@ -2697,7 +2701,7 @@ msgid "Device"
 msgstr "裝置"
 
 msgid "Device class"
-msgstr ""
+msgstr "裝置類別"
 
 msgid "Device profiles exceed 1 MiB."
 msgstr "裝置設定檔超過 1 MiB。"
@@ -2751,16 +2755,16 @@ msgid "Disc"
 msgstr "光碟/碟片"
 
 msgid "Disc number"
-msgstr ""
+msgstr "碟片編號"
 
 msgid "Disc plan"
-msgstr ""
+msgstr "碟片編排"
 
 msgid "Disc subtitle"
 msgstr "碟片副標題"
 
 msgid "Disc total"
-msgstr ""
+msgstr "碟片總數"
 
 msgid "Disc {}"
 msgstr "光碟 {}"
@@ -2805,7 +2809,7 @@ msgid "Discogs limits how many requests one connection can make. To keep searchi
 msgstr "Discogs 限制每個連線可發送的請求數量。若要繼續搜尋，請使用個人權杖或登入帳號。"
 
 msgid "Discogs release"
-msgstr "Discogs 發行項目"
+msgstr "Discogs 發行版本"
 
 msgid "Discogs sign-in expired. Connect again."
 msgstr "Discogs 登入已過期。請重新連線。"
@@ -2868,10 +2872,10 @@ msgid "Dock back into the Library"
 msgstr "停靠回音樂庫"
 
 msgid "Documentation"
-msgstr "說明文件"
+msgstr "說明手冊"
 
 msgid "Does not answer. Its records stay in the library."
-msgstr ""
+msgstr "沒有回應。其記錄仍保留在音樂庫中。"
 
 msgid "Don't ask again"
 msgstr "不再詢問"
@@ -2886,16 +2890,16 @@ msgid "Done"
 msgstr "完成"
 
 msgid "Done. You can close this tab and go back to Chilpa."
-msgstr "完成。你可以關閉此分頁並返回 Chilpa。"
+msgstr "完成。您可以關閉此分頁並返回 Chilpa。"
 
 msgid "Download"
 msgstr "下載"
 
 msgid "Download a private Python environment with beets. A successful installation becomes the default runtime."
-msgstr ""
+msgstr "下載內含 beets 的獨立 Python 環境。安裝成功後將設為預設執行環境。"
 
 msgid "Download a private copy managed by Chilpa."
-msgstr ""
+msgstr "下載由 Chilpa 管理的獨立複本。"
 
 msgid "Download again"
 msgstr "重新下載"
@@ -2904,10 +2908,10 @@ msgid "Download album"
 msgstr "下載專輯"
 
 msgid "Download and install"
-msgstr ""
+msgstr "下載並安裝"
 
 msgid "Download cancelled."
-msgstr ""
+msgstr "已取消下載。"
 
 msgid "Download track"
 msgstr "下載曲目"
@@ -2919,10 +2923,10 @@ msgid "Downloading episodes…"
 msgstr "正在下載單集…"
 
 msgid "Downloading for offline listening"
-msgstr ""
+msgstr "正在下載以供離線聆聽"
 
 msgid "Downloading the verified installer…"
-msgstr ""
+msgstr "正在下載已驗證的安裝程式…"
 
 msgid "Downloading update…"
 msgstr "正在下載更新…"
@@ -2934,10 +2938,10 @@ msgid "Downloads"
 msgstr "下載項目"
 
 msgid "Downloads are grouped by server type. Each account has its own subfolder."
-msgstr ""
+msgstr "下載內容會依伺服器類型分組，每個帳號都有各自的專屬子資料夾。"
 
 msgid "Downloads stop when offline music reaches this size, and nothing is deleted to make room. Each file can be up to 512 MiB. Unlimited lets offline music use all the free space on the disk, with no size limit per file."
-msgstr ""
+msgstr "當離線音樂達到此容量上限時將停止下載，且不會刪除任何檔案來騰出空間。單一檔案上限為 512 MiB。「無限制」則允許離線音樂使用磁碟上的所有可用空間，且不限制單檔大小。"
 
 msgid "Drag or use ↑↓ to keep a custom order."
 msgstr "拖曳或使用 ↑↓ 來維持自訂順序。"
@@ -2952,7 +2956,7 @@ msgid "Duplicate"
 msgstr "重複"
 
 msgid "Duplicate DSP preset ID."
-msgstr "重複的 DSP 預設值 ID。"
+msgstr "重複的 DSP 預設 ID。"
 
 msgid "Duration"
 msgstr "時長"
@@ -2964,7 +2968,7 @@ msgid "Dynamic background"
 msgstr "動態背景"
 
 msgid "Dynamics"
-msgstr ""
+msgstr "動態處理"
 
 msgid "EPs"
 msgstr "EP"
@@ -2973,10 +2977,10 @@ msgid "EPs & Singles"
 msgstr "EP 與單曲"
 
 msgid "EQ and tone · upper channel response · 20 Hz–20 kHz · before preamp"
-msgstr ""
+msgstr "EQ 與音調 · 上方聲道響應 · 20 Hz–20 kHz · 前級放大前"
 
 msgid "EQ enabled"
-msgstr ""
+msgstr "已啓用 EQ"
 
 msgid "Each file is copied, the copy is written and read back, and only then does it replace the original. It needs as much free space as the record takes. What is written cannot be undone."
 msgstr "每個檔案都會先複製、寫入並驗證讀回，確認無誤後才會替換原始檔案。所需剩餘空間需與紀錄容量相同。寫入後將無法復原。"
@@ -2985,7 +2989,7 @@ msgid "Each request is billed to your account by the provider. AI Lists shows th
 msgstr "每次請求都由提供者向你的帳號計費。AI Lists 會顯示每次執行的 token。本機模型不需費用。"
 
 msgid "Each selected hard-link path is replaced independently. Other hard-link paths keep their previous contents."
-msgstr ""
+msgstr "每個已選取的硬連結路徑都會獨立替換，其他硬連結路徑仍保留原有內容。"
 
 msgid "Each value of each file has the text replaced. A value left empty goes."
 msgstr "每個檔案的每個值都會替換文字。變成空白的值會被移除。"
@@ -3036,7 +3040,7 @@ msgid "Either genre: a comma means or"
 msgstr "任一類型：逗號表示「或」"
 
 msgid "Eject"
-msgstr "Eject"
+msgstr "退出光碟"
 
 msgid "Elevated"
 msgstr "高音質"
@@ -3045,16 +3049,16 @@ msgid "Embedded tags only"
 msgstr "僅使用內嵌標籤"
 
 msgid "Empty"
-msgstr ""
+msgstr "空白"
 
 msgid "Empty folders"
 msgstr "空資料夾"
 
 msgid "Empty group. Conditions you add now go here."
-msgstr "空白群組。你現在新增的條件會出現在這裡。"
+msgstr "空白群組。您現在新增的條件會出現在這裡。"
 
 msgid "Empty. Add tracks from any list with a right click."
-msgstr "空白。在任何列表中按右鍵即可新增曲目。"
+msgstr "目前為空。在任何清單上按右鍵即可新增曲目。"
 
 msgid "Enable"
 msgstr "啟用"
@@ -3078,7 +3082,7 @@ msgid "Enable the optional Mood plugin and manage its model download."
 msgstr "啟用選用的「心情」外掛並管理其模型下載。"
 
 msgid "Enable {} in Settings › Music servers to play this record."
-msgstr "請在「設定 › 音訊伺服器」中啟用 {} 以播放此紀錄。"
+msgstr "請在「設定 › 音樂伺服器」中啟用 {} 以播放此項目。"
 
 msgid "Endpoint readback"
 msgstr "端點讀回"
@@ -3138,7 +3142,7 @@ msgid "Every request in Recent goes, with the lists it kept. Saved playlists sta
 msgstr "「近期」中的所有請求及其清單都會刪除。已儲存的播放清單會保留。"
 
 msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
-msgstr ""
+msgstr "無論來源為何，所有曲目都會透過此輸出裝置播放，即使系統預設輸出變更也不受影響。若裝置已拔除，Chilpa 會改用系統預設輸出並顯示提示。"
 
 msgid "Every week"
 msgstr "每週"
@@ -3159,28 +3163,28 @@ msgid "Exclusive mode was requested."
 msgstr "已請求獨佔模式。"
 
 msgid "Existing genres are unselected by default."
-msgstr ""
+msgstr "現有類型預設為取消選取狀態。"
 
 msgid "Existing values stay on each file. Equivalent values are not added twice."
-msgstr ""
+msgstr "現有值會保留在每個檔案中，相同的值不會重複加入。"
 
 msgid "Exit Immersive"
-msgstr "退出沉浸模式"
+msgstr "離開沉浸模式"
 
 msgid "Expand"
 msgstr "展開"
 
 msgid "Expander ratio"
-msgstr ""
+msgstr "擴展器比率"
 
 msgid "Experimental: theme may not match your system exactly."
-msgstr "實驗性功能：主題可能無法完全符合你的系統設定。"
+msgstr "實驗性功能：主題可能無法完全符合您的系統設定。"
 
 msgid "Explicit"
 msgstr "明確內容（Explicit）"
 
 msgid "Explicit track numbers must belong to this disc's selected files."
-msgstr ""
+msgstr "明確指定的曲目編號必須屬於此碟片的已選檔案。"
 
 msgid "Explore"
 msgstr "探索"
@@ -3189,7 +3193,7 @@ msgid "Export"
 msgstr "匯出"
 
 msgid "Export at most 64 presets at once."
-msgstr ""
+msgstr "單次最多只能匯出 64 組預設。"
 
 msgid "Export diagnostics"
 msgstr "匯出診斷資訊"
@@ -3213,7 +3217,7 @@ msgid "Export…"
 msgstr "匯出…"
 
 msgid "External JSON supports peak and shelf EQ bands. Pass-filter gain semantics are not transferable."
-msgstr ""
+msgstr "外部 JSON 支援峰值（Peak）與高架（Shelf）EQ 頻段。通帶／高通／低通濾波器的增益語意無法轉換。"
 
 msgid "Extra controls"
 msgstr "額外控制項"
@@ -3246,7 +3250,7 @@ msgid "Failed in this run"
 msgstr "本次執行失敗"
 
 msgid "Failed only"
-msgstr ""
+msgstr "僅顯示失敗項目"
 
 msgid "Failed to load albums"
 msgstr "無法載入專輯"
@@ -3258,13 +3262,13 @@ msgid "Favorite"
 msgstr "最愛"
 
 msgid "Favorite preset"
-msgstr "最愛預設值"
+msgstr "最愛預設"
 
 msgid "Favorites"
 msgstr "我的最愛"
 
 msgid "Favorites are not synced with it."
-msgstr ""
+msgstr "最愛項目未與其同步。"
 
 msgid "Feb"
 msgstr "2 月"
@@ -3294,13 +3298,13 @@ msgid "Files"
 msgstr "檔案"
 
 msgid "Files to change"
-msgstr ""
+msgstr "待變更檔案"
 
 msgid "Files waiting to be removed"
 msgstr "等待移除的檔案"
 
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
-msgstr ""
+msgstr "此工作階段停止前已有部分檔案變更，已完成儲存 {} 個檔案。請重新開啟選取範圍以檢視剩餘項目。"
 
 msgid "Fill missing composers from MusicBrainz"
 msgstr "從 MusicBrainz 補全缺少的作曲者"
@@ -3333,7 +3337,7 @@ msgid "Filter playlists"
 msgstr "篩選播放清單"
 
 msgid "Filter recordings"
-msgstr ""
+msgstr "篩選錄音項目"
 
 msgid "Filter the library"
 msgstr "篩選音樂庫"
@@ -3355,7 +3359,7 @@ msgid "Find"
 msgstr "尋找"
 
 msgid "Find a preset or device"
-msgstr "尋找預設值或裝置"
+msgstr "尋找預設或裝置"
 
 msgid "Find a tag"
 msgstr "尋找標籤"
@@ -3382,13 +3386,13 @@ msgid "Find playlists"
 msgstr "尋找播放清單"
 
 msgid "Find profiles for this device"
-msgstr ""
+msgstr "尋找此裝置的設定檔"
 
 msgid "Find this music in your library and connected sources."
-msgstr "在你的音樂庫與已連線來源中尋找此音樂。"
+msgstr "在您的音樂庫與已連線來源中尋找此音樂。"
 
 msgid "Find your DAC's PipeWire node name and paste it here:"
-msgstr "找到你 DAC 的 PipeWire 節點名稱並貼在下方："
+msgstr "找到您 DAC 的 PipeWire 節點名稱並貼在下方："
 
 msgid "Finding albums"
 msgstr "正在尋找專輯"
@@ -3406,16 +3410,16 @@ msgid "Finish or cancel the current analysis first."
 msgstr "請先完成或取消目前的分析。"
 
 msgid "Finish pending saves before preparing a disc plan."
-msgstr ""
+msgstr "準備碟片編排前，請先完成待處理的儲存作業。"
 
 msgid "Finish selecting"
 msgstr "完成選取"
 
 msgid "Finish the pending save before applying this proposal."
-msgstr ""
+msgstr "套用此建議前，請先完成待處理的儲存作業。"
 
 msgid "Finish the pending save before changing this file's proposal."
-msgstr ""
+msgstr "變更此檔案的建議前，請先完成待處理的儲存作業。"
 
 msgid "Finished"
 msgstr "已完成"
@@ -3424,7 +3428,7 @@ msgid "First day"
 msgstr "起始日"
 
 msgid "First line of the status. Fields: %title%, %artist%, %album%, %albumartist%, %date%, %year%, %genre%, %track%, %disc%, %codec%, %samplerate%, %bitdepth%, %duration%, %source%. Text in [ ] shows only when a field in it has a value. Functions: $if, $if2, $if3, $and, $or, $not, $xor, $ifequal, $ifgreater, $iflonger, $upper, $lower, $caps, $trim, $left, $right, $num, $replace, $len, $abbr. Empty brings back the default."
-msgstr ""
+msgstr "狀態列第一行格式。可用欄位：%title%、%artist%、%album%、%albumartist%、%date%、%year%、%genre%、%track%、%disc%、%codec%、%samplerate%、%bitdepth%、%duration%、%source%。方括號 [ ] 內的文字僅在其中欄位有值時顯示。可用函式：$if、$if2、$if3、$and、$or、$not、$xor、$ifequal、$ifgreater、$iflonger、$upper、$lower、$caps、$trim、$left、$right、$num、$replace、$len、$abbr。留空則恢復預設值。"
 
 msgid "First track"
 msgstr "第一首曲目"
@@ -3457,7 +3461,7 @@ msgid "Folder colors in the sidebar"
 msgstr "側邊欄資料夾顏色"
 
 msgid "Folder metadata"
-msgstr ""
+msgstr "資料夾中繼資料"
 
 msgid "Folder name"
 msgstr "資料夾名稱"
@@ -3472,7 +3476,7 @@ msgid "Folder path"
 msgstr "資料夾路徑"
 
 msgid "Folder reading was cancelled. Only the files already captured are shown."
-msgstr ""
+msgstr "已取消讀取資料夾，僅顯示目前已擷取的檔案。"
 
 msgid "Folders"
 msgstr "資料夾"
@@ -3484,10 +3488,10 @@ msgid "Follow"
 msgstr "關注"
 
 msgid "Follow a style into its subgenres, or search for one directly."
-msgstr ""
+msgstr "點選曲風以瀏覽其子類型，或直接搜尋。"
 
 msgid "Follow lyrics"
-msgstr "滾動追蹤歌詞"
+msgstr "捲動追蹤歌詞"
 
 msgid "Font"
 msgstr "字型"
@@ -3535,7 +3539,7 @@ msgid "French"
 msgstr "法文"
 
 msgid "Frequency"
-msgstr ""
+msgstr "頻率"
 
 msgid "Fri"
 msgstr "週五"
@@ -3601,13 +3605,13 @@ msgid "Full width, top"
 msgstr "全寬，頂部"
 
 msgid "Fullscreen"
-msgstr "Fullscreen"
+msgstr "全螢幕"
 
 msgid "GNOME's MTP service (used by Files) is holding the player."
-msgstr "GNOME 的 MTP 服務（「檔案」使用）正在佔用播放器。"
+msgstr "GNOME 的 MTP 服務（「檔案」管理員所使用）正在佔用播放器。"
 
 msgid "GNOME's MTP service (used by Files) is holding {}."
-msgstr "GNOME 的 MTP 服務（「檔案」使用）正在佔用 {}。"
+msgstr "GNOME 的 MTP 服務（「檔案」管理員所使用）正在佔用 {}。"
 
 msgid "GNU FM API key"
 msgstr "GNU FM API 金鑰"
@@ -3640,10 +3644,10 @@ msgid "Gapless playback"
 msgstr "無縫播放"
 
 msgid "Gate / expander threshold"
-msgstr ""
+msgstr "噪聲門／擴展器臨界值"
 
 msgid "Gate below threshold"
-msgstr ""
+msgstr "低於臨界值時啟用噪聲門"
 
 msgid "Generate"
 msgstr "產生"
@@ -3652,7 +3656,7 @@ msgid "Generate Mood playlists"
 msgstr "產生心情播放清單"
 
 msgid "Generate a color theme from your system wallpaper or a custom image"
-msgstr "從你的系統桌布或自訂圖片產生色彩主題"
+msgstr "從您的系統桌布或自訂圖片產生色彩主題"
 
 msgid "Generated images"
 msgstr "產生的圖片"
@@ -3664,7 +3668,7 @@ msgid "Genre"
 msgstr "類型"
 
 msgid "Genre images"
-msgstr ""
+msgstr "類型圖片"
 
 msgid "Genres"
 msgstr "類型"
@@ -3688,7 +3692,7 @@ msgid "Give the list a name."
 msgstr "請為清單取個名稱。"
 
 msgid "Global offline folder"
-msgstr ""
+msgstr "全域離線資料夾"
 
 msgid "Go Back"
 msgstr "返回"
@@ -3709,13 +3713,13 @@ msgid "Go to artist"
 msgstr "前往演出者"
 
 msgid "Go to logs"
-msgstr "前往日誌"
+msgstr "前往記錄"
 
 msgid "Go to podcast"
 msgstr "前往 Podcast"
 
 msgid "Go to release"
-msgstr ""
+msgstr "前往發行版本"
 
 msgid "Go to source"
 msgstr "前往來源"
@@ -3733,10 +3737,10 @@ msgid "Graphic EQ"
 msgstr "圖形等化器"
 
 msgid "Graphic EQ gain needs −12–12 dB."
-msgstr ""
+msgstr "圖形等化器增益需介於 −12 至 12 dB 之間。"
 
 msgid "Graphic EQ needs 5–32 bands and a valid frequency range."
-msgstr ""
+msgstr "圖形等化器需要 5 至 32 個頻段以及有效的頻率範圍。"
 
 msgid "Graphic equalizer"
 msgstr "圖形等化器"
@@ -3796,13 +3800,13 @@ msgid "Hardware volume control"
 msgstr "硬體音量控制"
 
 msgid "Header image"
-msgstr ""
+msgstr "頂部橫幅圖片"
 
 msgid "Headphones"
-msgstr ""
+msgstr "耳機"
 
 msgid "Headroom"
-msgstr ""
+msgstr "動態餘量"
 
 msgid "Heard"
 msgstr "已聽過"
@@ -3811,7 +3815,7 @@ msgid "Heard {} of {}"
 msgstr "已聽過 {} / {}"
 
 msgid "Hearts on the tracks and records of your servers go both ways. Turned off, they stay in Chilpa."
-msgstr ""
+msgstr "伺服器曲目與專輯上的愛心標記會雙向同步。關閉後，僅保留在 Chilpa 本機。"
 
 msgid "Held by another program"
 msgstr "被其他程式佔用"
@@ -3829,7 +3833,7 @@ msgid "HiFi Wizard"
 msgstr "HiFi 精靈"
 
 msgid "HiFi Wizard — DAC Setup"
-msgstr "HiFi 精靈 — DAC 設定"
+msgstr "HiFi 精靈——DAC 設定"
 
 msgid "Hide"
 msgstr "隱藏"
@@ -3901,7 +3905,7 @@ msgid "High shelf"
 msgstr "高音高架（High Shelf）"
 
 msgid "Highest frequency"
-msgstr ""
+msgstr "最高頻率"
 
 msgid "Historical result; the current device or configuration is not verified."
 msgstr "歷史結果；目前的裝置或設定未經驗證。"
@@ -3913,16 +3917,16 @@ msgid "Home"
 msgstr "首頁"
 
 msgid "How long Litterbox keeps an uploaded cover. While the album still plays, it is uploaded again before then."
-msgstr ""
+msgstr "Litterbox 保留已上傳封面的時間。若到期時專輯仍在播放，系統會提前重新上傳。"
 
 msgid "How many"
 msgstr "數量"
 
 msgid "How many tracks should be added to the queue?"
-msgstr ""
+msgstr "要將多少首曲目加入播放佇列？"
 
 msgid "How many tracks should be shuffled from the whole collection?"
-msgstr ""
+msgstr "要從整個音樂收藏中隨機選取多少首曲目？"
 
 msgid "How much of a track has to be heard before the server counts it. Your own history keeps its rule."
 msgstr "曲目要聽多少，伺服器才會計入。你自己的記錄維持原本的規則。"
@@ -4003,10 +4007,10 @@ msgid "I do not have permission to access this USB device."
 msgstr "沒有存取此 USB 裝置的權限。"
 
 msgid "I do not know the list \"{}\""
-msgstr "我不認識列表「{}」"
+msgstr "找不到清單「{}」"
 
 msgid "I have reviewed the changes and want to continue."
-msgstr ""
+msgstr "我已檢視變更內容並確定要繼續。"
 
 msgid "I keep this filter applied; edit its text to change it."
 msgstr "保持套用此篩選；編輯文字以進行變更。"
@@ -4066,10 +4070,10 @@ msgid "Import another"
 msgstr "匯入另一個"
 
 msgid "Import at most 64 presets at once."
-msgstr ""
+msgstr "單次最多只能匯入 64 組預設。"
 
 msgid "Import between 1 and 64 presets."
-msgstr ""
+msgstr "請匯入 1 至 64 組預設。"
 
 msgid "Import complete"
 msgstr "匯入完成"
@@ -4084,7 +4088,7 @@ msgid "Import tags…"
 msgstr "匯入標籤…"
 
 msgid "Import to library"
-msgstr ""
+msgstr "匯入至音樂庫"
 
 msgid "Imported"
 msgstr "已匯入"
@@ -4102,7 +4106,7 @@ msgid "In library"
 msgstr "在音樂庫中"
 
 msgid "In my library"
-msgstr ""
+msgstr "在我的音樂庫中"
 
 msgid "In progress"
 msgstr "進行中"
@@ -4144,19 +4148,19 @@ msgid "Information could not be retrieved. Try again shortly."
 msgstr "無法取得資訊。請稍後再試。"
 
 msgid "Inherit class / default"
-msgstr ""
+msgstr "繼承裝置類別／預設值"
 
 msgid "Init system (service commands)"
 msgstr "Init 系統（服務指令）"
 
 msgid "Input"
-msgstr ""
+msgstr "輸入"
 
 msgid "Input channels"
 msgstr "輸入聲道數"
 
 msgid "Input rates (Hz)"
-msgstr "輸入取樣率 (Hz)"
+msgstr "輸入取樣率（Hz）"
 
 msgid "Input sample formats"
 msgstr "輸入取樣格式"
@@ -4201,10 +4205,10 @@ msgid "Install and enable the Mood plugin first."
 msgstr "請先安裝並啟用「心情」外掛。"
 
 msgid "Install beets"
-msgstr ""
+msgstr "安裝 beets"
 
 msgid "Install beets {} in the selected Python environment."
-msgstr ""
+msgstr "在所選的 Python 環境中安裝 beets {}。"
 
 msgid "Install from ZIP…"
 msgstr "從 ZIP 安裝…"
@@ -4213,7 +4217,7 @@ msgid "Install method"
 msgstr "安裝方式"
 
 msgid "Install or check beets in Settings > Library to use folder metadata."
-msgstr ""
+msgstr "請在「設定 > 音樂庫」中安裝或檢查 beets 以使用資料夾中繼資料功能。"
 
 msgid "Install plugin from ZIP"
 msgstr "從 ZIP 安裝外掛"
@@ -4231,7 +4235,7 @@ msgid "Install the PipeWire audio stack"
 msgstr "安裝 PipeWire 音訊堆疊"
 
 msgid "Install the PipeWire tools (pw-dump)"
-msgstr "安裝 PipeWire 工具 (pw-dump)"
+msgstr "安裝 PipeWire 工具（pw-dump）"
 
 msgid "Install the Pulse compatibility tools (optional fallback)"
 msgstr "安裝 Pulse 相容工具（選用後備方案）"
@@ -4243,13 +4247,13 @@ msgid "Installed"
 msgstr "已安裝"
 
 msgid "Installing beets and its pinned packages…"
-msgstr ""
+msgstr "正在安裝 beets 及其鎖定版本的套件…"
 
 msgid "Installing plugin…"
 msgstr "正在安裝外掛…"
 
 msgid "Installing private Python…"
-msgstr ""
+msgstr "正在安裝獨立 Python 環境…"
 
 msgid "Instrument"
 msgstr "樂器"
@@ -4282,25 +4286,25 @@ msgid "Interrupted"
 msgstr "已中斷"
 
 msgid "Invalid DSP catalog page."
-msgstr ""
+msgstr "無效的 DSP 目錄頁面。"
 
 msgid "Invalid DSP catalog query."
-msgstr ""
+msgstr "無效的 DSP 目錄查詢。"
 
 msgid "Invalid DSP catalog."
 msgstr "無效的 DSP 目錄。"
 
 msgid "Invalid DSP export selection."
-msgstr ""
+msgstr "無效的 DSP 匯出選取範圍。"
 
 msgid "Invalid DSP filter frequency."
-msgstr ""
+msgstr "無效的 DSP 濾波器頻率。"
 
 msgid "Invalid DSP filter gain."
-msgstr ""
+msgstr "無效的 DSP 濾波器增益。"
 
 msgid "Invalid DSP filter parameter."
-msgstr ""
+msgstr "無效的 DSP 濾波器參數。"
 
 msgid "Invalid DSP gain, stereo, delay or dynamics settings."
 msgstr "無效的 DSP 增益、立體聲、延遲或動態設定。"
@@ -4315,7 +4319,7 @@ msgid "Invalid DSP preset JSON."
 msgstr "無效的 DSP 預設 JSON。"
 
 msgid "Invalid DSP preset bundle."
-msgstr ""
+msgstr "無效的 DSP 預設組合包。"
 
 msgid "Invalid DSP preset identity."
 msgstr "無效的 DSP 預設識別。"
@@ -4324,34 +4328,34 @@ msgid "Invalid EQ preamp line."
 msgstr "無效的 EQ 前級增益設定行。"
 
 msgid "Invalid arguments; :help shows the syntax."
-msgstr "無效的引數；輸入 :help 查看語法。"
+msgstr "無效的引數；輸入 :help 檢視語法。"
 
 msgid "Invalid audio check request."
 msgstr "無效的音訊檢查請求。"
 
 msgid "Invalid discovery options."
-msgstr ""
+msgstr "無效的探索選項。"
 
 msgid "Invalid discovery selection."
-msgstr ""
+msgstr "無效的探索選取範圍。"
 
 msgid "Invalid external EQ JSON."
-msgstr ""
+msgstr "無效的外部 EQ JSON 格式。"
 
 msgid "Invalid external EQ gain."
-msgstr ""
+msgstr "無效的外部 EQ 增益值。"
 
 msgid "Invalid graphic EQ layout."
-msgstr ""
+msgstr "無效的圖形等化器配置。"
 
 msgid "Invalid output identity."
 msgstr "無效的輸出識別。"
 
 msgid "Invalid preference value; check its choices in Settings."
-msgstr "無效的偏好設定值；請在「設定」中查看選項。"
+msgstr "無效的偏好設定值；請在「設定」中檢視選項。"
 
 msgid "Invalid — should contain alsa_output or alsa_input"
-msgstr "無效 — 應包含 alsa_output 或 alsa_input"
+msgstr "無效——應包含 alsa_output 或 alsa_input"
 
 msgid "Invention"
 msgstr "創意曲"
@@ -4434,7 +4438,7 @@ msgid "Japanese"
 msgstr "日文"
 
 msgid "Join as a multidisc album"
-msgstr ""
+msgstr "合併為多碟片專輯"
 
 msgid "Jul"
 msgstr "7 月"
@@ -4458,16 +4462,16 @@ msgid "Keep all on the player"
 msgstr "全部保留在播放器上"
 
 msgid "Keep at most 64 DSP output assignments."
-msgstr ""
+msgstr "最多保留 64 組 DSP 輸出指派。"
 
 msgid "Keep at most 64 personal presets."
-msgstr "最多保留 64 個個人預設值。"
+msgstr "最多保留 64 個個人預設。"
 
 msgid "Keep classical works together when shuffling"
 msgstr "隨機播放時保持古典作品完整"
 
 msgid "Keep current values"
-msgstr ""
+msgstr "保留目前值"
 
 msgid "Keep original queues"
 msgstr "保留原始佇列"
@@ -4476,19 +4480,19 @@ msgid "Keep the current one"
 msgstr "保留目前的設定"
 
 msgid "Keep the original channels for multichannel output, or mix decoded audio to stereo. DSD passthrough keeps its original channels."
-msgstr ""
+msgstr "多聲道輸出時保留原始聲道，或將解碼後的音訊混音為立體聲。DSD 直通會保留其原始聲道。"
 
 msgid "Keep the queue between sessions"
-msgstr "在不同作業階段間保留播放佇列"
+msgstr "在不同工作階段間保留播放佇列"
 
 msgid "Keep this file on the player"
 msgstr "將此檔案保留在播放器上"
 
 msgid "Keep track numbers"
-msgstr ""
+msgstr "保留曲目編號"
 
 msgid "Keep uploads for"
-msgstr ""
+msgstr "上傳保留時間"
 
 msgid "Keep words literal and match a genre without expanding it"
 msgstr "保持字面精確，不展開比對音樂類型"
@@ -4497,7 +4501,7 @@ msgid "Keep {}"
 msgstr "保留 {} 首"
 
 msgid "Kept in Chilpa until you add its first tracks, then sent to {}"
-msgstr "保留於 Chilpa 中，直到你加入第一首曲目後才會傳送至 {}"
+msgstr "保留於 Chilpa 中，直到您加入第一首曲目後才會傳送至 {}"
 
 msgid "Kept in Chilpa; tracks from any source mix in it"
 msgstr "保留於 Chilpa 中；來自任何來源的曲目皆可混入其中"
@@ -4506,7 +4510,7 @@ msgid "Kept on this computer"
 msgstr "保存在這台電腦上"
 
 msgid "Kept on this device, over what the server says, until you take it off."
-msgstr ""
+msgstr "優先保留於此裝置上（覆蓋伺服器設定），直到您手動移除為止。"
 
 msgid "Kernel"
 msgstr "核心"
@@ -4524,7 +4528,7 @@ msgid "Kind"
 msgstr "種類"
 
 msgid "Knee"
-msgstr ""
+msgstr "拐點"
 
 msgid "Koito account"
 msgstr "Koito 帳號"
@@ -4548,7 +4552,7 @@ msgid "Large"
 msgstr "大"
 
 msgid "Largest"
-msgstr ""
+msgstr "最大"
 
 msgid "Last 12 months"
 msgstr "最近 12 個月"
@@ -4563,7 +4567,7 @@ msgid "Last day"
 msgstr "結束日"
 
 msgid "Last file changed: {}"
-msgstr ""
+msgstr "最後變更的檔案：{}"
 
 msgid "Last playlist"
 msgstr "上次播放清單"
@@ -4614,13 +4618,13 @@ msgid "Leaving this screen does not stop it."
 msgstr "離開此畫面不會中止執行。"
 
 msgid "Left"
-msgstr ""
+msgstr "左聲道"
 
 msgid "Left delay · 0–30 ms"
 msgstr "左聲道延遲 · 0–30 ms"
 
 msgid "Legal data"
-msgstr ""
+msgstr "法律資訊"
 
 msgid "Length"
 msgstr "長度"
@@ -4650,7 +4654,7 @@ msgid "Library check interrupted"
 msgstr "音樂庫檢查已中斷"
 
 msgid "Library counts"
-msgstr ""
+msgstr "音樂庫統計"
 
 msgid "Library folders"
 msgstr "音樂庫資料夾"
@@ -4683,10 +4687,10 @@ msgid "Like cursor track"
 msgstr "喜愛游標所在曲目"
 
 msgid "Limiter"
-msgstr ""
+msgstr "限制器"
 
 msgid "Limiter reduction"
-msgstr ""
+msgstr "限制器衰減量"
 
 msgid "Limits and cleanup"
 msgstr "限制與清理"
@@ -4695,13 +4699,13 @@ msgid "Line Bed"
 msgstr "線條床（Line Bed）"
 
 msgid "Linked peak compression keeps stereo balance. The sidechain high-pass changes detection only. The separate limiter controls sample peaks, including makeup gain; it is not a true-peak limiter."
-msgstr ""
+msgstr "連動峰值壓縮可維持立體聲平衡。側鏈高通濾波器僅影響偵測訊號。獨立限制器則控制取樣峰值（包含補償增益），但並非真峰值（True-peak）限制器。"
 
 msgid "Linux audio diagnostics…"
 msgstr "Linux 音訊診斷…"
 
 msgid "List"
-msgstr "列表"
+msgstr "清單"
 
 msgid "Listen live"
 msgstr "線上收聽"
@@ -4716,7 +4720,7 @@ msgid "Listening history"
 msgstr "聆聽歷史"
 
 msgid "Listening history (CSV)"
-msgstr "聆聽歷史 (CSV)"
+msgstr "聆聽歷史（CSV）"
 
 msgid "Listening stats"
 msgstr "聆聽統計"
@@ -4752,7 +4756,7 @@ msgid "Loading purchases…"
 msgstr "正在載入購買項目…"
 
 msgid "Loading the release…"
-msgstr "正在載入發行項目…"
+msgstr "正在載入發行版本…"
 
 msgid "Loading…"
 msgstr "載入中…"
@@ -4779,22 +4783,22 @@ msgid "Local tracks"
 msgstr "本機曲目"
 
 msgid "Local — Chilpa"
-msgstr "本機 — Chilpa"
+msgstr "本機——Chilpa"
 
 msgid "Local — No folder"
-msgstr "本機 — 無資料夾"
+msgstr "本機——無資料夾"
 
 msgid "Local — {}"
-msgstr "本機 — {}"
+msgstr "本機——{}"
 
 msgid "Lock filter"
-msgstr ""
+msgstr "鎖定濾波器"
 
 msgid "Lock output device"
-msgstr ""
+msgstr "鎖定輸出裝置"
 
 msgid "Logs"
-msgstr "日誌"
+msgstr "記錄"
 
 msgid "Look"
 msgstr "外觀"
@@ -4812,16 +4816,16 @@ msgid "Look up lyrics through Chilpa's lyrics service when the file and its sour
 msgstr "當檔案與其來源均無歌詞時，透過 Chilpa 歌詞服務查詢歌詞。"
 
 msgid "Look up this group again to choose a current candidate."
-msgstr ""
+msgstr "請重新查詢此群組以選取目前的候選項目。"
 
 msgid "Look up with beets"
-msgstr ""
+msgstr "使用 beets 查詢"
 
 msgid "Looked them up in your library"
-msgstr "已在你的音樂庫中尋找"
+msgstr "已在您的音樂庫中尋找"
 
 msgid "Looked them up in your sources"
-msgstr "已在你的來源中尋找"
+msgstr "已在您的來源中尋找"
 
 msgid "Looking for files…"
 msgstr "正在尋找檔案…"
@@ -4836,16 +4840,16 @@ msgid "Looking for players…"
 msgstr "正在尋找播放器…"
 
 msgid "Looking them up in your library"
-msgstr "正在你的音樂庫中尋找"
+msgstr "正在您的音樂庫中尋找"
 
 msgid "Looking them up in your sources"
-msgstr "正在你的來源中尋找"
+msgstr "正在您的來源中尋找"
 
 msgid "Looking up metadata is turned off in Settings."
-msgstr ""
+msgstr "中繼資料查詢功能已在「設定」中關閉。"
 
 msgid "Lookup cancelled."
-msgstr ""
+msgstr "已取消查詢。"
 
 msgid "Lossless"
 msgstr "無損"
@@ -4872,7 +4876,7 @@ msgid "Lower the count"
 msgstr "減少數量"
 
 msgid "Lowest frequency"
-msgstr ""
+msgstr "最低頻率"
 
 msgid "Lyricist"
 msgstr "填詞者"
@@ -4899,7 +4903,7 @@ msgid "Lyrics view"
 msgstr "歌詞檢視"
 
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
-msgstr "未包含翻譯的歌詞會發送至 Chilpa 歌詞 API。"
+msgstr "未包含翻譯的歌詞會傳送至 Chilpa 歌詞 API。"
 
 msgid "M3U8 playlist"
 msgstr "M3U8 播放清單"
@@ -4914,10 +4918,10 @@ msgid "Maintenance"
 msgstr "維護"
 
 msgid "Make available offline"
-msgstr ""
+msgstr "設為離線可用"
 
 msgid "Make it yours"
-msgstr "打造你的專屬風格"
+msgstr "打造您的專屬風格"
 
 msgid "Make me a playlist of the 100 metal hits of the 80s"
 msgstr "幫我做一份 80 年代 100 首金屬樂熱門曲的播放清單"
@@ -4926,7 +4930,7 @@ msgid "Make the playlist"
 msgstr "建立播放清單"
 
 msgid "Makeup gain"
-msgstr ""
+msgstr "補償增益"
 
 msgid "Making the playlist"
 msgstr "正在建立播放清單"
@@ -4977,7 +4981,7 @@ msgid "Match case"
 msgstr "區分大小寫"
 
 msgid "Match score: {}"
-msgstr ""
+msgstr "比對分數：{}"
 
 msgid "Match {} exactly"
 msgstr "精確符合 {}"
@@ -5013,7 +5017,7 @@ msgid "Measured by Chilpa over part of the track"
 msgstr "由 Chilpa 測量曲目的一部分"
 
 msgid "Media info"
-msgstr ""
+msgstr "媒體資訊"
 
 msgid "Medieval"
 msgstr "中世紀"
@@ -5040,10 +5044,10 @@ msgid "Metadata"
 msgstr "中繼資料"
 
 msgid "Metadata changed after lookup. Look up this group again."
-msgstr ""
+msgstr "查詢後中繼資料已發生變更，請重新查詢此群組。"
 
 msgid "Metadata search engine"
-msgstr ""
+msgstr "中繼資料搜尋引擎"
 
 msgid "Micro"
 msgstr "微型"
@@ -5058,10 +5062,10 @@ msgid "Mine"
 msgstr "我的"
 
 msgid "Mini player"
-msgstr "迷你播放器"
+msgstr "迷您播放器"
 
 msgid "Mini player default view"
-msgstr "迷你播放器預設檢視"
+msgstr "迷您播放器預設檢視"
 
 msgid "Minimize"
 msgstr "最小化"
@@ -5076,13 +5080,13 @@ msgid "Missing"
 msgstr "遺失"
 
 msgid "Mix to stereo only when this output cannot keep the original channels. Turn this off to ask again."
-msgstr ""
+msgstr "僅在此輸出裝置無法保留原始聲道時才混音為立體聲。關閉此選項則每次詢問。"
 
 msgid "Mixed"
 msgstr "混合"
 
 msgid "Mixed from {} to {} channels"
-msgstr ""
+msgstr "已從 {} 聲道混音為 {} 聲道"
 
 msgid "Mixed output"
 msgstr "混合輸出"
@@ -5157,22 +5161,22 @@ msgid "More actions"
 msgstr "更多動作"
 
 msgid "More genres"
-msgstr ""
+msgstr "更多類型"
 
 msgid "More options"
 msgstr "更多選項"
 
 msgid "More than 16 bits"
-msgstr ""
+msgstr "高於 16 位元"
 
 msgid "More than 48 kHz"
-msgstr ""
+msgstr "高於 48 kHz"
 
 msgid "Mosaic"
 msgstr "馬賽克"
 
 msgid "Most albums"
-msgstr ""
+msgstr "最多專輯"
 
 msgid "Most at {}:00"
 msgstr "最高峰於 {}:00"
@@ -5219,11 +5223,15 @@ msgstr "音樂"
 msgid "Music folder"
 msgstr "音樂資料夾"
 
-msgid "Music player\nNothing playing"
-msgstr "音樂播放器\n未播放任何內容"
+msgid ""
+"Music player\n"
+"Nothing playing"
+msgstr ""
+"音樂播放器\n"
+"未播放任何內容"
 
 msgid "Music servers"
-msgstr "音訊伺服器"
+msgstr "音樂伺服器"
 
 msgid "Music services"
 msgstr "音樂服務"
@@ -5244,7 +5252,7 @@ msgid "MusicBrainz recording"
 msgstr "MusicBrainz 錄音項目"
 
 msgid "MusicBrainz release"
-msgstr "MusicBrainz 發行項目"
+msgstr "MusicBrainz 發行版本"
 
 msgid "MusicBrainz release group"
 msgstr "MusicBrainz 發行群組"
@@ -5268,7 +5276,7 @@ msgid "My Playlist"
 msgstr "我的播放清單"
 
 msgid "My genre tags"
-msgstr ""
+msgstr "我的類型標籤"
 
 msgid "My library"
 msgstr "我的音樂庫"
@@ -5286,13 +5294,13 @@ msgid "Name"
 msgstr "名稱"
 
 msgid "Name a personal preset"
-msgstr "命名個人預設值"
+msgstr "命名個人預設"
 
 msgid "Name in Chilpa"
 msgstr "在 Chilpa 中顯示的名稱"
 
 msgid "Name this preset."
-msgstr "為此預設值命名。"
+msgstr "為此預設命名。"
 
 msgid "Native DSD"
 msgstr "原生 DSD（Native DSD）"
@@ -5313,13 +5321,13 @@ msgid "Native uses ALSA's DSD_U32 format. DoP carries the same one-bit stream in
 msgstr "原生使用 ALSA 的 DSD_U32 格式。DoP 在標記的 PCM 字元中傳輸相同的單位元串流。PCM 則轉換 DSD 以使所有輸出均可播放。"
 
 msgid "Native — {}"
-msgstr "原生 — {}"
+msgstr "原生——{}"
 
 msgid "Native — {} — No folder"
-msgstr "原生 — {} — 無資料夾"
+msgstr "原生——{}——無資料夾"
 
 msgid "Native — {} — {}"
-msgstr "原生 — {} — {}"
+msgstr "原生——{}——{}"
 
 msgid "Navidrome, gonic or another server that speaks Subsonic. You sign in with its user and password, or an API key."
 msgstr "Navidrome、gonic 或其他支援 Subsonic 協定的伺服器。你可以使用其使用者名稱與密碼，或 API 金鑰進行登入。"
@@ -5337,7 +5345,7 @@ msgid "Nerdy"
 msgstr "專業資訊（Nerdy）"
 
 msgid "Nested directory links and links outside this folder are skipped. Select their target explicitly to edit it."
-msgstr ""
+msgstr "已略過巢狀目錄連結及指向此資料夾外部的連結。若要編輯，請明確選取其目標位置。"
 
 msgid "Network"
 msgstr "網路"
@@ -5346,7 +5354,7 @@ msgid "Network access is disabled in Settings > Integrations."
 msgstr "已在「設定 > 整合」中停用網路存取。"
 
 msgid "Network access, including authentication, artwork and audio servers discovered by the plugin"
-msgstr "網路存取，包含外掛發掘的身份驗證、封面圖與音訊伺服器"
+msgstr "網路存取，包含外掛探索到的身分驗證、封面圖與音樂伺服器"
 
 msgid "Never played"
 msgstr "從未播放"
@@ -5391,7 +5399,7 @@ msgid "New queue"
 msgstr "新佇列"
 
 msgid "New releases from your plugins"
-msgstr ""
+msgstr "來自您外掛的新發行版本"
 
 msgid "New request"
 msgstr "新請求"
@@ -5406,7 +5414,7 @@ msgid "New tracks"
 msgstr "新曲目"
 
 msgid "New, saved with the next save"
-msgstr "新建，將於下次儲存時存檔"
+msgstr "新增項目，將於下次儲存時一併存檔"
 
 msgid "Newest first"
 msgstr "最新優先"
@@ -5436,7 +5444,7 @@ msgid "No"
 msgstr "否"
 
 msgid "No ASIO driver is installed. A DAC's maker publishes its own; with it, one-bit audio can reach the DAC natively."
-msgstr ""
+msgstr "尚未安裝 ASIO 驅動程式。DAC 製造商通常會提供專屬驅動程式；透過該驅動程式，1-bit 音訊便能以原生方式傳送至 DAC。"
 
 msgid "No Home modules are available for this source."
 msgstr "此來源無可用的首頁模組。"
@@ -5454,40 +5462,40 @@ msgid "No albums found"
 msgstr "未找到專輯"
 
 msgid "No albums in this selection"
-msgstr ""
+msgstr "此選取範圍內沒有專輯"
 
 msgid "No artists from this scene were found."
 msgstr "未找到此場景的演出者。"
 
 msgid "No artists from your selected plugins were found in this scene."
-msgstr "在此場景中未找到來自你選取外掛的演出者。"
+msgstr "在此場景中未找到來自您選取外掛的演出者。"
 
 msgid "No artists in this selection"
-msgstr ""
+msgstr "此選取範圍內沒有演出者"
 
 msgid "No audio output is known yet; try again in a moment."
 msgstr "尚未知曉音訊輸出；請稍後再試。"
 
 msgid "No changes to apply."
-msgstr ""
+msgstr "沒有可套用的變更。"
 
 msgid "No classical composers yet. Choose All composers to see every composer credit."
-msgstr "尚無古典作曲者。選擇「所有作曲者」以查看所有作曲者標示。"
+msgstr "尚無古典作曲者。選擇「所有作曲者」以檢視所有作曲者標示。"
 
 msgid "No classical compositions yet. Choose All compositions to see every work."
-msgstr "尚無古典作品。選擇「所有作品」以查看所有作品。"
+msgstr "尚無古典作品。選擇「所有作品」以檢視所有作品。"
 
 msgid "No composer"
 msgstr "無作曲者"
 
 msgid "No composer credits yet. Add composers in the metadata editor."
-msgstr ""
+msgstr "尚無作曲者資訊。請在中繼資料編輯器中新增作曲者。"
 
 msgid "No conditions yet. Add one below, or click values in Columns."
-msgstr "尚無條件。請在下方新增，或點擊欄位中的數值。"
+msgstr "尚無條件。請在下方新增，或點選欄位中的數值。"
 
 msgid "No connected profiles"
-msgstr "無連線的設定档"
+msgstr "無已連線的設定檔"
 
 msgid "No cover"
 msgstr "無封面"
@@ -5508,7 +5516,7 @@ msgid "No download folder selected"
 msgstr "未選擇下載資料夾"
 
 msgid "No downloaded files were found in this selection."
-msgstr ""
+msgstr "此選取範圍內找不到已下載的檔案。"
 
 msgid "No file chosen"
 msgstr "未選擇檔案"
@@ -5532,7 +5540,7 @@ msgid "No genres in this period."
 msgstr "此期間無音樂類型。"
 
 msgid "No genres with albums in this selection"
-msgstr ""
+msgstr "此選取範圍內沒有包含專輯的類型"
 
 msgid "No grouping"
 msgstr "不分組"
@@ -5550,7 +5558,7 @@ msgid "No listens match."
 msgstr "沒有符合的聆聽紀錄。"
 
 msgid "No log entries."
-msgstr "無日誌條目。"
+msgstr "無記錄條目。"
 
 msgid "No longer selected"
 msgstr "已不再選取"
@@ -5565,7 +5573,7 @@ msgid "No matches"
 msgstr "無符合項目"
 
 msgid "No matches. Try another search."
-msgstr ""
+msgstr "找不到符合的項目，請嘗試其他搜尋條件。"
 
 msgid "No matching music."
 msgstr "沒有符合的音樂。"
@@ -5583,7 +5591,7 @@ msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "尚未有音樂透過 Chilpa 同步至此儲存空間。"
 
 msgid "No offline music yet"
-msgstr ""
+msgstr "尚無離線音樂"
 
 msgid "No opening was confirmed"
 msgstr "未確認開啟"
@@ -5613,13 +5621,13 @@ msgid "No plugins installed"
 msgstr "未安裝外掛"
 
 msgid "No presets match this search."
-msgstr "沒有符合此搜尋的預設值。"
+msgstr "沒有符合此搜尋的預設。"
 
 msgid "No purchases match the current view."
 msgstr "沒有符合目前檢視的購買項目。"
 
 msgid "No results"
-msgstr ""
+msgstr "沒有結果"
 
 msgid "No results for"
 msgstr "無結果的"
@@ -5649,7 +5657,7 @@ msgid "No setting says that"
 msgstr "沒有設定項指定該內容"
 
 msgid "No sinks detected — reinstall the ALSA UCM profiles, then reboot"
-msgstr "未偵測到接收端 — 請重新安裝 ALSA UCM 設定檔並重新開機"
+msgstr "未偵測到接收端——請重新安裝 ALSA UCM 設定檔並重新開機"
 
 msgid "No songs in it: it holds other things, such as the server's own settings"
 msgstr "內無歌曲：其存放的是其他內容，例如伺服器自身的設定"
@@ -5685,7 +5693,7 @@ msgid "No tracks in the selected libraries yet."
 msgstr "選取的音樂庫中尚無曲目。"
 
 msgid "No tracks in this selection"
-msgstr ""
+msgstr "此選取範圍內沒有曲目"
 
 msgid "No tracks match all of these"
 msgstr "沒有曲目符合所有這些條件"
@@ -5694,13 +5702,13 @@ msgid "No tracks match this filter."
 msgstr "沒有曲目符合此篩選條件。"
 
 msgid "No tracks match your search."
-msgstr "沒有曲目符合你的搜尋。"
+msgstr "沒有曲目符合您的搜尋。"
 
 msgid "No tracks without an album match these filters."
 msgstr "沒有無專輯的曲目符合這些篩選條件。"
 
 msgid "No work tags in this selection. Composer credits are still available under Albums and Tracks."
-msgstr ""
+msgstr "此選取範圍內沒有作品標籤。您仍可在「專輯」與「曲目」中檢視作曲者資訊。"
 
 msgid "No year"
 msgstr "無年份"
@@ -5730,7 +5738,7 @@ msgid "Not answering"
 msgstr "未回應"
 
 msgid "Not checked"
-msgstr ""
+msgstr "尚未檢查"
 
 msgid "Not checked yet"
 msgstr "尚未檢查"
@@ -5757,7 +5765,7 @@ msgid "Not found ({})"
 msgstr "無符合項目（{}）"
 
 msgid "Not found on disk"
-msgstr ""
+msgstr "磁碟上找不到檔案"
 
 msgid "Not from Chilpa"
 msgstr "非 Chilpa"
@@ -5766,19 +5774,19 @@ msgid "Not heard first"
 msgstr "非首次聆聽"
 
 msgid "Not in the library"
-msgstr ""
+msgstr "不在音樂庫中"
 
 msgid "Not in the library: this is the folder as it is on disk."
 msgstr "不在音樂庫中：此為磁碟上的原始資料夾。"
 
 msgid "Not in your library or in your sources"
-msgstr "不在你的音樂庫或來源中"
+msgstr "不在您的音樂庫或來源中"
 
 msgid "Not inspected"
 msgstr "未檢查"
 
 msgid "Not installed"
-msgstr ""
+msgstr "尚未安裝"
 
 msgid "Not known yet: measuring"
 msgstr "尚未得知：測量中"
@@ -5913,7 +5921,7 @@ msgid "Number of tracks"
 msgstr "曲目數量"
 
 msgid "Number tracks in order"
-msgstr ""
+msgstr "依序為曲目編號"
 
 msgid "OR needs a condition on each side"
 msgstr "OR 的兩側均需要條件"
@@ -5943,19 +5951,19 @@ msgid "Offline"
 msgstr "離線"
 
 msgid "Offline download failed"
-msgstr ""
+msgstr "離線下載失敗"
 
 msgid "Offline folder"
-msgstr ""
+msgstr "離線資料夾"
 
 msgid "Offline folder for this server"
-msgstr ""
+msgstr "此伺服器的離線資料夾"
 
 msgid "Offline mode"
 msgstr "離線模式"
 
 msgid "Offline music"
-msgstr ""
+msgstr "離線音樂"
 
 msgid "Older temporary images are removed in the background. Artwork referenced by your library is kept."
 msgstr "較舊的暫存圖片會在背景被移除。音樂庫參照的封面會保留。"
@@ -5997,16 +6005,16 @@ msgid "One track straight into the next. Off, the device plays out and opens aga
 msgstr "一首曲目接續下一首。關閉時，裝置會播放完畢並重新開啟。"
 
 msgid "One value per line"
-msgstr ""
+msgstr "每行一筆值"
 
 msgid "One-bit DSD"
 msgstr "單位元 DSD"
 
 msgid "Only personal presets can be changed."
-msgstr ""
+msgstr "僅能修改個人預設。"
 
 msgid "Only personal presets can be deleted."
-msgstr "僅能刪除個人預設值。"
+msgstr "僅能刪除個人預設。"
 
 msgid "Only songs already in your library"
 msgstr "只包含音樂庫中已有的歌曲"
@@ -6018,10 +6026,10 @@ msgid "Only the whole value"
 msgstr "僅限整個值"
 
 msgid "Only tracks from this server go in its playlists"
-msgstr "只有來自此伺服器的曲目才會進入其播放清單。"
+msgstr "只有來自此伺服器的曲目才會進入其播放清單"
 
 msgid "Only tracks from this source go in its playlists"
-msgstr "只有來自此伺服器的曲目才會進入其播放清單。"
+msgstr "只有來自此伺服器的曲目才會進入其播放清單"
 
 msgid "Only what I don't have yet"
 msgstr "只要我還沒有的"
@@ -6108,7 +6116,7 @@ msgid "Open its page"
 msgstr "開啟其頁面"
 
 msgid "Open log file"
-msgstr "開啟日誌檔案"
+msgstr "開啟記錄檔案"
 
 msgid "Open media"
 msgstr "開啟媒體"
@@ -6147,7 +6155,7 @@ msgid "Open the folder used for disposable files."
 msgstr "開啟用於一次性檔案的資料夾。"
 
 msgid "Open the offline folder"
-msgstr ""
+msgstr "開啟離線資料夾"
 
 msgid "Open the page"
 msgstr "開啟頁面"
@@ -6156,10 +6164,10 @@ msgid "Open the playlist"
 msgstr "開啟播放清單"
 
 msgid "Open the selection again"
-msgstr ""
+msgstr "重新開啟選取範圍"
 
 msgid "Open view"
-msgstr "開闊視野"
+msgstr "開啟檢視"
 
 msgid "OpenSubsonic (Navidrome, gonic…), Jellyfin, Plex or DLNA / UPnP. Its music joins the library."
 msgstr "OpenSubsonic（Navidrome、gonic…）、Jellyfin、Plex 或 DLNA / UPnP。其音樂會加入音樂庫。"
@@ -6195,7 +6203,7 @@ msgid "Operation cancelled"
 msgstr "操作已取消"
 
 msgid "Operation complete"
-msgstr ""
+msgstr "操作完成"
 
 msgid "Operation stopped with errors"
 msgstr "操作因錯誤而停止"
@@ -6228,7 +6236,7 @@ msgid "Original bytes · no transcoding by Chilpa · receiver processing unknown
 msgstr "原始位元組 · Chilpa 未轉碼 · 接收端處理未知"
 
 msgid "Original channels"
-msgstr ""
+msgstr "原始聲道"
 
 msgid "Original music files"
 msgstr "原始音樂檔案"
@@ -6252,7 +6260,7 @@ msgid "Other cache"
 msgstr "其他快取"
 
 msgid "Other fields stay unchanged."
-msgstr ""
+msgstr "其他欄位保持不變。"
 
 msgid "Out of date"
 msgstr "已過期"
@@ -6261,7 +6269,7 @@ msgid "Output"
 msgstr "輸出"
 
 msgid "Output assignments"
-msgstr ""
+msgstr "輸出指派"
 
 msgid "Output details…"
 msgstr "輸出詳細資訊…"
@@ -6279,10 +6287,10 @@ msgid "Overture"
 msgstr "序曲"
 
 msgid "Overview"
-msgstr ""
+msgstr "概覽"
 
 msgid "PCM channels"
-msgstr ""
+msgstr "PCM 聲道"
 
 msgid "PCM samples cannot be written to a native DSD stream"
 msgstr "無法將 PCM 取樣寫入原生 DSD 串流"
@@ -6294,10 +6302,10 @@ msgid "Page {} of {}"
 msgstr "第 {} 頁，共 {} 頁"
 
 msgid "Parametric EQ"
-msgstr ""
+msgstr "參數等化器"
 
 msgid "Parametric filters"
-msgstr ""
+msgstr "參數濾波器"
 
 msgid "Parentheses group; NOT works like the minus"
 msgstr "括號分組；NOT 作用類似減號"
@@ -6306,7 +6314,7 @@ msgid "Partita"
 msgstr "帕蒂塔"
 
 msgid "Parts"
-msgstr ""
+msgstr "樂章／部分"
 
 msgid "Party"
 msgstr "派對"
@@ -6321,16 +6329,16 @@ msgid "Password"
 msgstr "密碼"
 
 msgid "Paste AutoEq text, Chilpa JSON or a preset bundle. Poweramp parametric JSON transfers tone, peak and shelf bands. Unsupported settings reject the whole import."
-msgstr ""
+msgstr "貼上 AutoEq 文字、Chilpa JSON 或預設組合包。Poweramp 參數 JSON 會轉換音調、峰值（Peak）與高架（Shelf）頻段。若包含不支援的設定，整份匯入將會被拒絕。"
 
 msgid "Paste DSP presets."
-msgstr ""
+msgstr "貼上 DSP 預設。"
 
 msgid "Paste EQ filter settings here"
 msgstr "在此貼上 EQ 濾波器設定"
 
 msgid "Paste a link from one of your sources or from another service"
-msgstr "貼上來自你來源之一或另一服務的連結"
+msgstr "貼上來自您來源之一或另一服務的連結"
 
 msgid "Paste a parametric EQ profile."
 msgstr "貼上參數化 EQ 設定檔。"
@@ -6369,25 +6377,25 @@ msgid "Peak"
 msgstr "峰值"
 
 msgid "Peak hold · reset to measure a new passage"
-msgstr ""
+msgstr "峰值保持 · 重設以測量新的樂段"
 
 msgid "Pending"
 msgstr "待處理"
 
 msgid "Pending changes will be discarded. Files already saved keep their changes."
-msgstr ""
+msgstr "待處理的變更將會被捨棄；已儲存的檔案則會保留其變更。"
 
 msgid "Pending work was cancelled."
-msgstr ""
+msgstr "待處理的工作已取消。"
 
 msgid "Pending: it will be sent to {} with its first tracks."
 msgstr "待處理：將連同第一批曲目一同傳送至 {}。"
 
 msgid "Pending: sent with these tracks"
-msgstr "待處理：連同這些曲目一同發送"
+msgstr "待處理：連同這些曲目一同傳送"
 
 msgid "Per-app bit-perfect (PipeWire client)"
-msgstr "獨立應用程式位元完美（PipeWire 用戶端）"
+msgstr "獨立應用程式位元完美（PipeWire 使用者端）"
 
 msgid "Performer"
 msgstr "演出者"
@@ -6405,10 +6413,10 @@ msgid "Permission review required"
 msgstr "需要權限審核"
 
 msgid "Personal"
-msgstr ""
+msgstr "個人"
 
 msgid "Personal presets"
-msgstr ""
+msgstr "個人預設"
 
 msgid "Physical format combinations"
 msgstr "實體格式組合"
@@ -6426,13 +6434,13 @@ msgid "Pick at least one tag for the list."
 msgstr "請至少為清單選擇一個標籤。"
 
 msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "每首下一首歌都挑選與上一首相近的：相同的類型、相近的年份、相似的速度與響度，且不會連續兩次是同一位演出者。資料庫第一次讀取完成後才會開始。播放專輯或播放清單時會保留原本的順序。"
+msgstr "每首下一首歌都會挑選與上一首相近的曲目：相同的類型、相近的年份、相似的速度與響度，且不會連續播放同一位演出者。音樂庫初次讀取完成後即會啟用。播放專輯或播放清單時則維持原有順序。"
 
 msgid "Pictures"
 msgstr "圖片"
 
 msgid "Pin the DAC + rates (WirePlumber)"
-msgstr "固定 DAC + 取樣率 (WirePlumber)"
+msgstr "固定 DAC + 取樣率（WirePlumber）"
 
 msgid "PipeWire has no output called \"{}\" any more"
 msgstr "PipeWire 已無名為「{}」的輸出"
@@ -6444,10 +6452,10 @@ msgid "PipeWire's graph only runs at {} Hz, so {} Hz would be resampled; add it 
 msgstr "PipeWire 的架構圖僅以 {} Hz 運行，因此 {} Hz 會被重新取樣；請將其加入 default.clock.allowed-rates，或直接選擇音效卡本身"
 
 msgid "PipeWire's own socket, which Chilpa plays through, cannot be reached from here; inside a Flatpak, allow it with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
-msgstr ""
+msgstr "目前無法存取 Chilpa 播放所需的 PipeWire socket；若在 Flatpak 環境中，請執行以下指令允許存取：flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 
 msgid "Plain seek bar"
-msgstr "簡約進度條"
+msgstr "簡約進度列"
 
 msgid "Plasma"
 msgstr "等離子（Plasma）"
@@ -6486,10 +6494,10 @@ msgid "Play from the servers you run, and add sources and features with plugins 
 msgstr "播放自架伺服器上的內容，並可透過官方或第三方目錄的外掛新增來源與功能。"
 
 msgid "Play in stereo"
-msgstr ""
+msgstr "以立體聲播放"
 
 msgid "Play in stereo?"
-msgstr ""
+msgstr "要以立體聲播放嗎？"
 
 msgid "Play indicator animation"
 msgstr "播放指示器動畫"
@@ -6609,7 +6617,7 @@ msgid "Playlists and picks from a model you choose. Your library stays on this c
 msgstr "由你選擇的模型提供播放清單與推薦。你的音樂庫會留在這台電腦上。"
 
 msgid "Playlists in this folder move to the root."
-msgstr ""
+msgstr "此資料夾中的播放清單將移至根目錄。"
 
 msgid "Plays"
 msgstr "播放數"
@@ -6621,10 +6629,10 @@ msgid "Plays four tracks at different bit-depths and sample rates through the se
 msgstr "透過選取的 DAC 播放四首不同位元深度與取樣率的曲目。觀察你 DAC 螢幕上的取樣率切換 — 並於下方確認。"
 
 msgid "Plex did not accept the session; sign in again"
-msgstr "Plex 未接受此作業階段；請重新登入"
+msgstr "Plex 未接受此工作階段；請重新登入"
 
 msgid "Plugin"
-msgstr ""
+msgstr "外掛"
 
 msgid "Plugin Settings"
 msgstr "外掛設定"
@@ -6636,7 +6644,7 @@ msgid "Plugin integration"
 msgstr "外掛整合"
 
 msgid "Plugin repository URL"
-msgstr "外掛儲存庫網址"
+msgstr "外掛套件庫網址"
 
 msgid "Plugin results were not included for this scene"
 msgstr "此場景未包含外掛結果"
@@ -6654,7 +6662,7 @@ msgid "Podcasts"
 msgstr "Podcast"
 
 msgid "Points show individual filter gains. Drag to adjust frequency and gain; scroll over a point to adjust Q. Locked filters stay fixed."
-msgstr ""
+msgstr "控制點代表各別濾波器的增益。拖曳可調整頻率與增益；在控制點上捲動滑鼠滾輪可調整 Q 值。已鎖定的濾波器會保持固定。"
 
 msgid "Polonaise"
 msgstr "波蘭舞曲"
@@ -6672,7 +6680,7 @@ msgid "Position in Streaming"
 msgstr "串流中的位置"
 
 msgid "Pre-gain"
-msgstr ""
+msgstr "前級增益"
 
 msgid "Preamp"
 msgstr "前級增益"
@@ -6699,16 +6707,16 @@ msgid "Preparing analysis…"
 msgstr "正在準備分析…"
 
 msgid "Preparing beets…"
-msgstr ""
+msgstr "正在準備 beets…"
 
 msgid "Preparing metadata changes…"
-msgstr ""
+msgstr "正在準備中繼資料變更…"
 
 msgid "Preparing playlists"
 msgstr "正在準備播放清單"
 
 msgid "Preparing queue"
-msgstr ""
+msgstr "正在準備播放佇列"
 
 msgid "Preparing results…"
 msgstr "正在準備結果…"
@@ -6717,10 +6725,10 @@ msgid "Preparing the updated AppImage…"
 msgstr "正在準備更新的 AppImage…"
 
 msgid "Preset name"
-msgstr ""
+msgstr "預設名稱"
 
 msgid "Presets"
-msgstr ""
+msgstr "預設"
 
 msgid "Press keys…"
 msgstr "請按下按鍵…"
@@ -6729,13 +6737,13 @@ msgid "Prevent clipping"
 msgstr "防止削波（Clipping）"
 
 msgid "Preview changes"
-msgstr ""
+msgstr "預覽變更"
 
 msgid "Preview disc plan"
-msgstr ""
+msgstr "預覽碟片編排"
 
 msgid "Preview selected fields"
-msgstr ""
+msgstr "預覽所選欄位"
 
 msgid "Previous"
 msgstr "上一步"
@@ -6765,19 +6773,19 @@ msgid "Privacy & network"
 msgstr "隱私與網路"
 
 msgid "Process plugins cannot run on this system yet."
-msgstr ""
+msgstr "處理程序外掛尚無法在此系統上執行。"
 
 msgid "Process plugins do not run while Chilpa runs as administrator."
-msgstr ""
+msgstr "Chilpa 以系統管理員身分執行時，無法執行處理程序外掛。"
 
 msgid "Process plugins do not run while Chilpa runs as root."
-msgstr ""
+msgstr "Chilpa 以 root 身分執行時，無法執行處理程序外掛。"
 
 msgid "Process plugins need the Flatpak portal, which is not available."
-msgstr ""
+msgstr "處理程序外掛需要 Flatpak portal，但目前無法使用。"
 
 msgid "Process plugins need {}, which is not installed."
-msgstr ""
+msgstr "處理程序外掛需要 {}，但系統尚未安裝。"
 
 msgid "Processed"
 msgstr "已處理"
@@ -6801,13 +6809,13 @@ msgid "Profile removed. Some local sync history could not be cleared."
 msgstr "設定檔已移除。部分本機同步歷史紀錄無法清除。"
 
 msgid "Pronunciation"
-msgstr ""
+msgstr "發音標注"
 
 msgid "Proposal"
-msgstr ""
+msgstr "變更建議"
 
 msgid "Proposed"
-msgstr ""
+msgstr "建議值"
 
 msgid "Protect my library"
 msgstr "保護我的音樂庫"
@@ -6846,7 +6854,7 @@ msgid "Putting the copy back…"
 msgstr "正在還原副本…"
 
 msgid "Q"
-msgstr ""
+msgstr "Q 值"
 
 msgid "Qt version"
 msgstr "Qt 版本"
@@ -6933,7 +6941,7 @@ msgid "Quit Chilpa?"
 msgstr "要結束 Chilpa 嗎？"
 
 msgid "Quitting from the window, its menu, Ctrl+Q or the tray asks first."
-msgstr "從視窗、選單、Ctrl+Q 或系統匣結束時會先進行詢問。"
+msgstr "從視窗、選單、Ctrl+Q 或系統列結束時會先進行詢問。"
 
 msgid "Quotes keep a name with spaces or commas whole"
 msgstr "使用引號可保持包含空格或逗號的名稱完整"
@@ -6957,28 +6965,28 @@ msgid "Raise the count"
 msgstr "增加數量"
 
 msgid "Random album"
-msgstr ""
+msgstr "隨機專輯"
 
 msgid "Rate"
 msgstr "取樣率"
 
 msgid "Rate tracks, albums and playlists with one to five stars. Off, stars leave every list, page and filter; the ratings already given are kept."
-msgstr ""
+msgstr "為曲目、專輯與播放清單評分（1 至 5 顆星）。關閉後，星號會從所有清單、頁面與篩選器中隱藏，但已給予的評分仍會保留。"
 
 msgid "Rating"
 msgstr "評分"
 
 msgid "Ratings"
-msgstr ""
+msgstr "評分"
 
 msgid "Ratings are not synced with it."
-msgstr ""
+msgstr "評分未與其同步。"
 
 msgid "Ratio"
-msgstr ""
+msgstr "比率"
 
 msgid "Re-download"
-msgstr ""
+msgstr "重新下載"
 
 msgid "Re-fetch album information"
 msgstr "重新取得專輯資訊"
@@ -7029,7 +7037,7 @@ msgid "Reading file sizes"
 msgstr "正在讀取檔案大小"
 
 msgid "Reading folder metadata…"
-msgstr ""
+msgstr "正在讀取資料夾中繼資料…"
 
 msgid "Reading it from {}…"
 msgstr "正在從 {} 讀取…"
@@ -7044,7 +7052,7 @@ msgid "Reading the files…"
 msgstr "正在讀取檔案…"
 
 msgid "Reading the library…"
-msgstr ""
+msgstr "正在讀取音樂庫…"
 
 msgid "Reading the media server's description and its folders…"
 msgstr "正在讀取媒體伺服器的描述與其資料夾…"
@@ -7080,10 +7088,10 @@ msgid "Ready to sync"
 msgstr "準備進行同步"
 
 msgid "Rebuild bands"
-msgstr ""
+msgstr "重建頻段"
 
 msgid "Rebuilding the graphic layout starts flat and keeps the previous EQ available for restoration. Tone and stereo settings stay in place."
-msgstr ""
+msgstr "重建圖形配置會從平坦（Flat）曲線開始，並保留先前的 EQ 設定以供還原。音調與立體聲設定會維持不變。"
 
 msgid "Rebuilds the counts and the search index from the tracks and the play log. Nothing is lost."
 msgstr "從曲目與播放紀錄重建計數與搜尋索引。不會遺失任何資料。"
@@ -7143,7 +7151,7 @@ msgid "Recording engineer"
 msgstr "錄音工程師"
 
 msgid "Recordings"
-msgstr ""
+msgstr "錄音項目"
 
 msgid "Records"
 msgstr "紀錄"
@@ -7185,13 +7193,13 @@ msgid "Regenerate"
 msgstr "重新產生"
 
 msgid "Reinstall"
-msgstr ""
+msgstr "重新安裝"
 
 msgid "Relaxed"
 msgstr "放鬆"
 
 msgid "Release"
-msgstr "發行項目"
+msgstr "發行版本"
 
 msgid "Release date"
 msgstr "發行日期"
@@ -7209,13 +7217,13 @@ msgid "Release type"
 msgstr "發行類型"
 
 msgid "Releases"
-msgstr "發行項目"
+msgstr "發行版本"
 
 msgid "Releasing it closes kiod6. KDE starts it again when Dolphin needs it and asks again for any password it remembered this session."
 msgstr "釋放後會關閉 kiod6。Dolphin 需要時 KDE 會再次啟動它，並再次要求輸入此作業階段中曾記住的密碼。"
 
 msgid "Releasing it unmounts the player in Files."
-msgstr "釋放後會在「檔案」中卸載播放器。"
+msgstr "釋放後會在「檔案」管理員中卸載播放器。"
 
 msgid "Releasing the player…"
 msgstr "正在釋放播放器…"
@@ -7227,13 +7235,13 @@ msgid "Remember"
 msgstr "記住設定"
 
 msgid "Remember for this output"
-msgstr ""
+msgstr "記住此輸出裝置的設定"
 
 msgid "Remember position in playlists and albums"
 msgstr "記住播放清單與專輯的位置"
 
 msgid "Remember stereo conversion for this output"
-msgstr ""
+msgstr "記住此輸出裝置的立體聲轉換設定"
 
 msgid "Remote artwork"
 msgstr "遠端封面"
@@ -7242,16 +7250,16 @@ msgid "Remote image limit"
 msgstr "遠端圖片限制"
 
 msgid "Removals need your approval"
-msgstr "移除項目需要你的核准"
+msgstr "移除項目需要您的核准"
 
 msgid "Remove"
 msgstr "移除"
 
 msgid "Remove a chosen genre image before adding another."
-msgstr ""
+msgstr "新增另一張類型圖片前，請先移除目前已選取的圖片。"
 
 msgid "Remove assignment"
-msgstr ""
+msgstr "移除指派"
 
 msgid "Remove condition"
 msgstr "移除條件"
@@ -7260,10 +7268,10 @@ msgid "Remove cover"
 msgstr "移除封面"
 
 msgid "Remove downloaded audio?"
-msgstr ""
+msgstr "確定要移除已下載的音訊嗎？"
 
 msgid "Remove downloaded files…"
-msgstr ""
+msgstr "移除已下載的檔案…"
 
 msgid "Remove filter"
 msgstr "移除篩選"
@@ -7272,7 +7280,7 @@ msgid "Remove from device"
 msgstr "從裝置移除"
 
 msgid "Remove from disc plan"
-msgstr ""
+msgstr "從碟片編排中移除"
 
 msgid "Remove from favorites"
 msgstr "從我的最愛移除"
@@ -7303,7 +7311,7 @@ msgstr "移除圖片"
 
 msgid "Remove offline copy"
 msgid_plural "Remove offline copies"
-msgstr[0] ""
+msgstr[0] "移除離線複本"
 
 msgid "Remove one condition to get results:"
 msgstr "移除一個條件以取得結果："
@@ -7312,7 +7320,7 @@ msgid "Remove original queues"
 msgstr "移除原始佇列"
 
 msgid "Remove plugin repository?"
-msgstr ""
+msgstr "確定要移除此外掛套件庫嗎？"
 
 msgid "Remove saved profile"
 msgstr "移除儲存的設定檔"
@@ -7321,16 +7329,16 @@ msgid "Remove smaller covers and backgrounds. Chilpa makes them again as needed.
 msgstr "移除較小的封面與背景。Chilpa 會在需要時重新產生。"
 
 msgid "Remove this playlist from your library?"
-msgstr ""
+msgstr "確定要從音樂庫中移除此播放清單嗎？"
 
 msgid "Remove this plugin, its account, settings and cached library from Chilpa? This does not delete your account or playlists at the source."
-msgstr "要從 Chilpa 移除此外掛及其帳號、設定與快取的音樂庫嗎？這不會刪除你在來源端的帳號或播放清單。"
+msgstr "要從 Chilpa 移除此外掛及其帳號、設定與快取的音樂庫嗎？這不會刪除您在來源端的帳號或播放清單。"
 
 msgid "Remove unreferenced images from sources and plugins. Needed images download again."
 msgstr "移除來自來源與外掛且未被參照的圖片。需要的圖片會再次下載。"
 
 msgid "Remove values"
-msgstr ""
+msgstr "移除值"
 
 msgid "Remove {}?"
 msgstr "移除 {}"
@@ -7348,7 +7356,7 @@ msgid "Removing a profile forgets it on this computer. The music and the mark on
 msgstr "移除設定檔只會在這台電腦上忘記它。音樂與儲存空間上的標記會保留。"
 
 msgid "Removing offline copy"
-msgstr ""
+msgstr "正在移除離線複本"
 
 msgid "Removing saved profile…"
 msgstr "正在移除儲存的設定檔…"
@@ -7372,16 +7380,16 @@ msgid "Renderer"
 msgstr "算繪器"
 
 msgid "Renderer switched automatically — the previous renderer failed to start"
-msgstr "已自動切換算繪器 — 上一個算繪器啟動失敗"
+msgstr "已自動切換算繪器——上一個算繪器啟動失敗"
 
 msgid "Rendering backend"
 msgstr "算繪後端"
 
 msgid "Renumber resulting discs"
-msgstr ""
+msgstr "重新編號目標碟片"
 
 msgid "Reopens the upcoming queue paused, at the place where you left it."
-msgstr "以暫停狀態重新開啟即將播放的佇列，停在你離開時的位置。"
+msgstr "以暫停狀態重新開啟即將播放的佇列，停在您離開時的位置。"
 
 msgid "Repair"
 msgstr "修復"
@@ -7402,10 +7410,10 @@ msgid "Replace current queue"
 msgstr "取代目前佇列"
 
 msgid "Replace genres"
-msgstr ""
+msgstr "取代類型"
 
 msgid "Replace personal preset"
-msgstr ""
+msgstr "取代個人預設"
 
 msgid "Replace queue {}"
 msgstr "取代佇列 {}"
@@ -7417,7 +7425,7 @@ msgid "Replace text in a field"
 msgstr "取代欄位中的文字"
 
 msgid "Replace values"
-msgstr ""
+msgstr "取代值"
 
 msgid "Replace with"
 msgstr "取代為"
@@ -7432,7 +7440,7 @@ msgid "Report playback to the server"
 msgstr "向伺服器回報播放"
 
 msgid "Report plugin errors in the corresponding plugin's repository."
-msgstr "請在對應外掛的儲存庫中回報外掛錯誤。"
+msgstr "請在對應外掛的套件庫中回報外掛錯誤。"
 
 msgid "Report saved"
 msgstr "報告已儲存"
@@ -7444,7 +7452,7 @@ msgid "Reported property"
 msgstr "回報的屬性"
 
 msgid "Repositories"
-msgstr "儲存庫"
+msgstr "套件庫"
 
 msgid "Requested and opened"
 msgstr "已請求並開啟"
@@ -7474,7 +7482,7 @@ msgid "Reset counter"
 msgstr "重設計數器"
 
 msgid "Reset meters"
-msgstr ""
+msgstr "重設音量錶"
 
 msgid "Resolution reduced from {} to {} bits"
 msgstr "解析度已從 {} 位元降低至 {} 位元"
@@ -7489,7 +7497,7 @@ msgid "Restart plugin"
 msgstr "重新啟動外掛"
 
 msgid "Restart the track, then go back"
-msgstr ""
+msgstr "先重新播放目前曲目，再跳至上一首"
 
 msgid "Restore"
 msgstr "還原"
@@ -7510,7 +7518,7 @@ msgid "Result saved on this computer."
 msgstr "結果已儲存於此電腦。"
 
 msgid "Resulting album title"
-msgstr ""
+msgstr "目標專輯名稱"
 
 msgid "Results are saved after every track. Run Analyze again to continue the pending tracks."
 msgstr "每首曲目處理完畢後都會儲存結果。再次執行「分析」可繼續處理待處理的曲目。"
@@ -7522,10 +7530,10 @@ msgid "Retry"
 msgstr "重試"
 
 msgid "Retry download"
-msgstr ""
+msgstr "重試下載"
 
 msgid "Retry pending files"
-msgstr ""
+msgstr "重試待處理檔案"
 
 msgid "Revert"
 msgstr "復原"
@@ -7540,7 +7548,7 @@ msgid "Review again"
 msgstr "重新檢視"
 
 msgid "Review and copy logs…"
-msgstr "檢視並複製日誌…"
+msgstr "檢視並複製記錄…"
 
 msgid "Review and export…"
 msgstr "檢視並匯出…"
@@ -7555,13 +7563,13 @@ msgid "Review diagnostics"
 msgstr "檢視診斷資訊"
 
 msgid "Review proposal"
-msgstr ""
+msgstr "檢視建議"
 
 msgid "Review suggestions"
 msgstr "檢視建議"
 
 msgid "Review the current proposal before applying it."
-msgstr ""
+msgstr "套用前請先檢視目前的變更建議。"
 
 msgid "Review the device changes before syncing."
 msgstr "同步前請先檢視裝置變更。"
@@ -7588,7 +7596,7 @@ msgid "Rich rows"
 msgstr "豐富列"
 
 msgid "Right"
-msgstr ""
+msgstr "右聲道"
 
 msgid "Right delay · 0–30 ms"
 msgstr "右聲道延遲 · 0–30 ms"
@@ -7645,13 +7653,13 @@ msgid "Sample rate"
 msgstr "取樣率"
 
 msgid "Sample-rate switching (PipeWire)"
-msgstr "取樣率切換 (PipeWire)"
+msgstr "取樣率切換（PipeWire）"
 
 msgid "Samples converted to floating point"
 msgstr "取樣已轉換為浮點數"
 
 msgid "Sandboxed — host check unavailable"
-msgstr "已沙盒化 — 主機檢查無法使用"
+msgstr "已沙盒化——主機檢查無法使用"
 
 msgid "Sat"
 msgstr "週六"
@@ -7660,7 +7668,7 @@ msgid "Save"
 msgstr "儲存"
 
 msgid "Save a copy of the current sound, or rename and replace a personal preset. Factory corrections remain available."
-msgstr ""
+msgstr "儲存目前音效設定的複本，或重新命名並取代個人預設。出廠修正檔仍會保留。"
 
 msgid "Save as"
 msgstr "儲存為"
@@ -7684,7 +7692,7 @@ msgid "Save changes"
 msgstr "儲存變更"
 
 msgid "Save copy"
-msgstr ""
+msgstr "儲存複本"
 
 msgid "Save profile"
 msgstr "儲存設定檔"
@@ -7723,7 +7731,7 @@ msgid "Saved for the displayed inspection. Refresh after changing equipment or c
 msgstr "已為顯示的檢查進行儲存。更換設備或設定後請重新整理。"
 
 msgid "Saved in your account there; only its own tracks"
-msgstr "已儲存至你在該處的帳號；僅限其本身的曲目"
+msgstr "已儲存至您在該處的帳號；僅限其本身的曲目"
 
 msgid "Saved in {}."
 msgstr "已儲存於 {}。"
@@ -7741,10 +7749,10 @@ msgid "Saved queries"
 msgstr "已儲存的查詢"
 
 msgid "Saved results remain available between sessions."
-msgstr "已儲存的結果在不同作業階段間仍可使用。"
+msgstr "已儲存的結果在不同工作階段間仍可使用。"
 
 msgid "Saved to {} and read back from it."
-msgstr ""
+msgstr "已儲存至 {} 並重新讀回確認。"
 
 msgid "Saving a copy of the library first…"
 msgstr "正在先儲存音樂庫的副本…"
@@ -7765,7 +7773,7 @@ msgid "Saving… {} of {} files"
 msgstr "正在儲存第 {} 個檔案，共 {} 個"
 
 msgid "Scales the whole interface, like browser zoom. Small fits more content on screen, Large and Extra large improve readability (requires restart)"
-msgstr "縮放整個介面，類似瀏覽器縮放。「小」可以在螢幕上顯示更多內容，「大」與「特大」可提高可讀性（需要重新啟動）"
+msgstr "縮放整個介面，類似瀏覽器縮放功能。「小」可在螢幕上顯示更多內容，「大」與「特大」可提升可讀性（需重新啟動）"
 
 msgid "Scan for cast devices…"
 msgstr "正在掃描投射裝置…"
@@ -7789,13 +7797,13 @@ msgid "Scrobbling"
 msgstr "Scrobbling (紀錄播放)"
 
 msgid "Scroll to adjust volume"
-msgstr "滾動以調整音量"
+msgstr "捲動以調整音量"
 
 msgid "Search"
 msgstr "搜尋"
 
 msgid "Search MusicBrainz, or upload if not found"
-msgstr ""
+msgstr "搜尋 MusicBrainz，若找不到則上傳"
 
 msgid "Search again"
 msgstr "重新搜尋"
@@ -7804,7 +7812,7 @@ msgid "Search artists"
 msgstr "搜尋演出者"
 
 msgid "Search engine"
-msgstr ""
+msgstr "搜尋引擎"
 
 msgid "Search folders"
 msgstr "搜尋資料夾"
@@ -7813,13 +7821,13 @@ msgid "Search for devices"
 msgstr "搜尋裝置"
 
 msgid "Search genres"
-msgstr ""
+msgstr "搜尋類型"
 
 msgid "Search listens"
 msgstr "搜尋聆聽紀錄"
 
 msgid "Search logs"
-msgstr "搜尋日誌"
+msgstr "搜尋記錄"
 
 msgid "Search my plugins"
 msgstr "搜尋我的外掛"
@@ -7873,10 +7881,10 @@ msgid "Search title, artist or album"
 msgstr "搜尋標題、演出者或專輯"
 
 msgid "Search your library"
-msgstr ""
+msgstr "搜尋您的音樂庫"
 
 msgid "Searched your plugins"
-msgstr "已搜尋你的外掛"
+msgstr "已搜尋您的外掛"
 
 msgid "Searched {} and the model picked from what they had"
 msgstr "已搜尋 {}，模型從結果中挑選"
@@ -7891,13 +7899,13 @@ msgid "Searching for devices…"
 msgstr "正在搜尋裝置…"
 
 msgid "Searching presets…"
-msgstr ""
+msgstr "正在搜尋預設…"
 
 msgid "Searching this network…"
 msgstr "正在搜尋此網路…"
 
 msgid "Searching your plugins"
-msgstr "正在搜尋你的外掛"
+msgstr "正在搜尋您的外掛"
 
 msgid "Searching {}"
 msgstr "正在搜尋 {}"
@@ -7909,19 +7917,19 @@ msgid "Search…"
 msgstr "搜尋…"
 
 msgid "Second line of the status, written like the title."
-msgstr ""
+msgstr "狀態列第二行文字，撰寫語法與標題列相同。"
 
 msgid "Secondary text"
 msgstr "次要文字"
 
 msgid "See all"
-msgstr "查看全部"
+msgstr "檢視全部"
 
 msgid "See what is on the player"
-msgstr "查看播放器上有什麼"
+msgstr "檢視播放器上有什麼"
 
 msgid "See which local tracks have analysis results and which are pending."
-msgstr "查看哪些本機曲目已有分析結果，哪些仍在待處理狀態。"
+msgstr "檢視哪些本機曲目已有分析結果，哪些仍在待處理狀態。"
 
 msgid "See {} more"
 msgid_plural "See {} more"
@@ -7955,52 +7963,52 @@ msgid "Select Image..."
 msgstr "選取圖片..."
 
 msgid "Select a folder to see its contents."
-msgstr "選取資料夾以查看其內容。"
+msgstr "選取資料夾以檢視其內容。"
 
 msgid "Select album files"
-msgstr ""
+msgstr "選取專輯檔案"
 
 msgid "Select all"
-msgstr ""
+msgstr "全選"
 
 msgid "Select an artist to see their albums"
-msgstr "選取演出者以查看其專輯"
+msgstr "選取演出者以檢視其專輯"
 
 msgid "Select at most 64 presets."
-msgstr ""
+msgstr "最多只能選取 64 組預設。"
 
 msgid "Select files for the disc plan."
-msgstr ""
+msgstr "為碟片編排選取檔案。"
 
 msgid "Select files from the captured lookup before preparing this candidate."
-msgstr ""
+msgstr "準備此候選項目之前，請先從已擷取的查詢結果中選取檔案。"
 
 msgid "Select files from this group before looking up metadata."
-msgstr ""
+msgstr "查詢中繼資料前，請先從此群組中選取檔案。"
 
 msgid "Select files with consistent album and release tags for one lookup."
-msgstr ""
+msgstr "單次查詢請選取專輯與發行標籤一致的檔案。"
 
 msgid "Select folders"
 msgstr "選取資料夾"
 
 msgid "Select one album or prepare a consistent album proposal before looking up this group."
-msgstr ""
+msgstr "查詢此群組前，請先選取一張專輯或準備一致的專輯建議。"
 
 msgid "Select preset"
-msgstr ""
+msgstr "選取預設"
 
 msgid "Select the required release identity fields together."
-msgstr ""
+msgstr "請一併選取必要的發行版本識別欄位。"
 
 msgid "Select these artists"
-msgstr ""
+msgstr "選取這些演出者"
 
 msgid "Select tracks"
 msgstr "選取曲目"
 
 msgid "Selected GPU is unavailable in this display session — using Auto"
-msgstr "選取的 GPU 在此顯示作業階段中無法使用 — 改用「自動」"
+msgstr "選取的 GPU 在此顯示工作階段中無法使用——改用「自動」"
 
 msgid "Selected music"
 msgstr "選取的音樂"
@@ -8009,10 +8017,10 @@ msgid "Selected output"
 msgstr "選取的輸出"
 
 msgid "Self-hosted ({})"
-msgstr ""
+msgstr "自架伺服器（{}）"
 
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
-msgstr ""
+msgstr "將此電腦上的專輯封面傳送至公開檔案空間 litterbox.catbox.moe，以便在 Discord 上顯示。在連結過期前，任何擁有該連結的人都能檢視圖片。僅會上傳圖片本身，不包含名稱或檔案路徑。"
 
 msgid "Send to GNU FM"
 msgstr "傳送至 GNU FM"
@@ -8033,16 +8041,16 @@ msgid "Sending the change to {}…"
 msgstr "正在將變更傳送至 {}…"
 
 msgid "Sending your request to {}"
-msgstr "正在將你的請求傳送給 {}"
+msgstr "正在將您的請求傳送給 {}"
 
 msgid "Sep"
 msgstr "9 月"
 
 msgid "Separate by disc"
-msgstr ""
+msgstr "依碟片分開"
 
 msgid "Separate input limits do not establish every combination of rate, word width and channels."
-msgstr "獨立的輸入限制無法涵蓋取樣率、字元寬度與聲道數的所有可能組合。"
+msgstr "個別的輸入限制無法涵蓋取樣率、位元寬度與聲道數的所有組合。"
 
 msgid "September"
 msgstr "九月"
@@ -8051,7 +8059,7 @@ msgid "Serenade"
 msgstr "小夜曲"
 
 msgid "Server"
-msgstr ""
+msgstr "伺服器"
 
 msgid "Server added"
 msgstr "已新增伺服器"
@@ -8060,7 +8068,7 @@ msgid "Server address"
 msgstr "伺服器位址"
 
 msgid "Server item"
-msgstr ""
+msgstr "伺服器項目"
 
 msgid "Server name"
 msgstr "伺服器名稱"
@@ -8081,13 +8089,13 @@ msgid "Set Timer"
 msgstr "設定計時器"
 
 msgid "Set loop end (B)"
-msgstr "設定循環終點 (B)"
+msgstr "設定循環終點（B）"
 
 msgid "Set loop start (A)"
-msgstr "設定循環起點 (A)"
+msgstr "設定循環起點（A）"
 
 msgid "Set on this device, over what the server says. Click to use the server's value."
-msgstr ""
+msgstr "此值設定於本機裝置上，優先於伺服器設定。點一下即可改用伺服器的值。"
 
 msgid "Set preference"
 msgstr "設定偏好設定"
@@ -8099,10 +8107,10 @@ msgid "Set up Mood"
 msgstr "設定 Mood"
 
 msgid "Set up beets in Settings to look up metadata."
-msgstr ""
+msgstr "請在「設定」中完成 beets 設定以查詢中繼資料。"
 
 msgid "Sets PipeWire's graph to each track's rate while Chilpa has the output alone, so the DAC receives the rate the file holds. The rate goes back when Chilpa stops."
-msgstr "當 Chilpa 獨佔輸出時，將 PipeWire 架構圖設定為每首曲目的取樣率，以使 DAC 能收到檔案原本的取樣率。Chilpa 停止時會恢復原取樣率。"
+msgstr "當 Chilpa 獨佔輸出時，將 PipeWire 音訊圖設定為每首曲目的取樣率，以使 DAC 能收到檔案原本的取樣率。Chilpa 停止時會恢復原取樣率。"
 
 msgid "Setting"
 msgstr "設定"
@@ -8141,19 +8149,19 @@ msgid "Show Shortcuts"
 msgstr "顯示捷徑"
 
 msgid "Show artwork"
-msgstr ""
+msgstr "顯示封面圖"
 
 msgid "Show as a grid"
 msgstr "以網格顯示"
 
 msgid "Show as a list"
-msgstr "以列表顯示"
+msgstr "以清單顯示"
 
 msgid "Show audio path"
 msgstr "顯示音訊路徑"
 
 msgid "Show changelog for current version"
-msgstr "顯示目前版本的變更日誌"
+msgstr "顯示目前版本的變更記錄"
 
 msgid "Show composers"
 msgstr "顯示作曲者"
@@ -8165,7 +8173,7 @@ msgid "Show imported albums and tracks"
 msgstr "顯示匯入的專輯與曲目"
 
 msgid "Show in Library"
-msgstr "在資料庫中顯示"
+msgstr "在音樂庫中顯示"
 
 msgid "Show in folder"
 msgstr "在資料夾中顯示"
@@ -8186,16 +8194,16 @@ msgid "Show older versions"
 msgstr "顯示較舊版本"
 
 msgid "Show play state"
-msgstr ""
+msgstr "顯示播放狀態"
 
 msgid "Show playlist only from the same source as the track"
 msgstr "僅顯示與曲目來自相同來源的播放清單"
 
 msgid "Show pronunciation in Latin script. Missing readings are generated by Chilpa's lyrics API."
-msgstr ""
+msgstr "以拉丁字母顯示發音標注。缺少的讀音將由 Chilpa 的歌詞 API 自動產生。"
 
 msgid "Show pronunciation in Latin script. When it is missing, send the lyrics to Chilpa's lyrics API to generate it. Off by default."
-msgstr ""
+msgstr "以拉丁字母顯示發音標注。當缺少讀音時，將歌詞傳送至 Chilpa 的歌詞 API 以自動產生。預設為關閉。"
 
 msgid "Show saved tracks in Tracks"
 msgstr "在「曲目」中顯示已儲存的曲目"
@@ -8237,16 +8245,16 @@ msgid "Showing"
 msgstr "正在顯示"
 
 msgid "Showing {}"
-msgstr ""
+msgstr "顯示 {}"
 
 msgid "Showing {} of {} tracks. Choose an artist or a server to see the rest."
-msgstr ""
+msgstr "顯示 {} 首曲目（共 {} 首）。請選擇演出者或伺服器以檢視其餘曲目。"
 
 msgid "Showing {}–{} of {}"
 msgstr "第 {}–{} 項，共 {} 項"
 
 msgid "Shown when pointing at the cover, written like the title."
-msgstr ""
+msgstr "滑鼠游標停留在封面上時顯示，撰寫語法與標題列相同。"
 
 msgid "Shows results under the search box as you type. Off, typing opens the results page."
 msgstr "打字時在搜尋框下方即時顯示結果。關閉時，打字完成後才會開啟結果頁面。"
@@ -8276,13 +8284,13 @@ msgid "Sidecar"
 msgstr "附屬檔案（Sidecar）"
 
 msgid "Sidechain high-pass"
-msgstr ""
+msgstr "側鏈高通濾波"
 
 msgid "Sign in from Account to see your purchases."
-msgstr "請從「帳號」登入以查看你的購買項目。"
+msgstr "請從「帳號」登入以檢視您的購買項目。"
 
 msgid "Sign in on Discogs to search with your account."
-msgstr "登入 Discogs 以使用你的帳號進行搜尋。"
+msgstr "登入 Discogs 以使用您的帳號進行搜尋。"
 
 msgid "Sign in to Plex again"
 msgstr "重新登入 Plex"
@@ -8294,22 +8302,22 @@ msgid "Sign in with Plex"
 msgstr "使用 Plex 登入"
 
 msgid "Sign in with Quick Connect: approve a code in a Jellyfin app where you are signed in"
-msgstr "使用快速連線登入：在你已登入的 Jellyfin 應用程式中核准代碼"
+msgstr "使用快速連線登入：在您已登入的 Jellyfin 應用程式中核准代碼"
 
 msgid "Sign in with an API key instead (OpenSubsonic servers that offer one)"
 msgstr "請改用 API 金鑰登入（OpenSubsonic 伺服器提供此功能）。"
 
 msgid "Sign in with your Plex account"
-msgstr "使用你的 Plex 帳戶登入"
+msgstr "使用您的 Plex 帳戶登入"
 
 msgid "Sign-in was refused. Its records stay in the library."
-msgstr ""
+msgstr "登入遭拒。其記錄仍保留在音樂庫中。"
 
 msgid "Signed out"
 msgstr "已登出"
 
 msgid "Signing in and reading its libraries…"
-msgstr "登入並讀取其資料庫…"
+msgstr "正在登入並讀取其音樂庫…"
 
 msgid "Silent opening checks accept PCM only. Opening a PCM carrier does not check DoP."
 msgstr "靜音開啟檢查僅接受 PCM。開啟 PCM 載體不會檢查 DoP。"
@@ -8340,7 +8348,7 @@ msgstr "已略過"
 
 msgid "Skipped {} unavailable track"
 msgid_plural "Skipped {} unavailable tracks"
-msgstr[0] ""
+msgstr[0] "已略過 {} 首無法使用的曲目"
 
 msgid "Skips"
 msgstr "跳過次數"
@@ -8358,7 +8366,7 @@ msgid "Smaller covers and background images; Chilpa can make these again."
 msgstr "較小的封面與背景圖片；Chilpa 可以重新產生這些圖片。"
 
 msgid "Smallest"
-msgstr ""
+msgstr "最小"
 
 msgid "Smooth shuffle"
 msgstr "平順隨機播放"
@@ -8376,7 +8384,7 @@ msgid "Some endpoint streams could not be read."
 msgstr "無法讀取部分端點串流。"
 
 msgid "Some explicit files are outside the selected disc plan."
-msgstr ""
+msgstr "部分明確指定的檔案不在所選的碟片編排中。"
 
 msgid "Some of these tracks were already added"
 msgstr "其中部分曲目先前已新增過"
@@ -8385,22 +8393,22 @@ msgid "Some packages are missing"
 msgstr "缺少部分套件"
 
 msgid "Some ratings or favorites could not reach their source. Chilpa will try again."
-msgstr ""
+msgstr "部分評分或最愛標記無法同步至來源伺服器，Chilpa 將稍後重試。"
 
 msgid "Some selected Library tracks are missing. I kept the device unchanged."
 msgstr "選取的音樂庫曲目有部分遺失。已保持裝置不變。"
 
 msgid "Some selected files have no mapping in this candidate. Adjust the selection before applying it."
-msgstr ""
+msgstr "部分已選檔案在此候選項目中沒有對應曲目。套用前請先調整選取範圍。"
 
 msgid "Some selected files were outside this lookup. Look up the selected group again."
-msgstr ""
+msgstr "部分已選檔案不在此查詢範圍內，請重新查詢所選群組。"
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "部分來源只接受其中一部分字元，名稱可能會被截短。"
 
 msgid "Some tracks come from your sources"
-msgstr "部分曲目來自你的來源"
+msgstr "部分曲目來自您的來源"
 
 msgid "Sonata"
 msgstr "奏鳴曲"
@@ -8409,7 +8417,7 @@ msgid "Song"
 msgstr "歌曲"
 
 msgid "Song counts include the tracks loaded into your library. Albums can appear before their track lists are loaded."
-msgstr ""
+msgstr "歌曲數量包含已載入音樂庫中的曲目。專輯可能會在曲目清單載入完成前先顯示。"
 
 msgid "Song cycle"
 msgstr "聯篇歌曲"
@@ -8424,7 +8432,7 @@ msgid "Sounds like the tracks you gave it"
 msgstr "聽起來像已有此標籤的曲目"
 
 msgid "Sounds like your {}"
-msgstr "聽起來像你的「{}」"
+msgstr "聽起來像您的「{}」"
 
 msgid "Soundtracks"
 msgstr "原聲帶"
@@ -8448,7 +8456,7 @@ msgid "Spanish"
 msgstr "西班牙文"
 
 msgid "Speakers"
-msgstr ""
+msgstr "喇叭"
 
 msgid "Spectral Ribbon"
 msgstr "光譜絲帶（Spectral Ribbon）"
@@ -8478,7 +8486,7 @@ msgid "Standard processed"
 msgstr "標準分析已處理"
 
 msgid "Star ratings"
-msgstr ""
+msgstr "星級評分"
 
 msgid "Start"
 msgstr "開始"
@@ -8526,13 +8534,13 @@ msgid "Step {} of {}: {}"
 msgstr "第 {} 步，共 {} 步：{}"
 
 msgid "Stereo and crossfeed"
-msgstr ""
+msgstr "立體聲與交叉饋送"
 
 msgid "Stereo controls apply to two-channel PCM. EQ and linked compression apply to all channels."
 msgstr "立體聲控制項套用於雙聲道 PCM。EQ 與連動壓縮套用於所有聲道。"
 
 msgid "Stereo conversion is not available for this output."
-msgstr ""
+msgstr "此輸出裝置不支援立體聲轉換。"
 
 msgid "Stereo width · 0–100%"
 msgstr "立體聲寬度 · 0–100%"
@@ -8562,10 +8570,10 @@ msgid "Stop scan"
 msgstr "停止掃描"
 
 msgid "Stop syncing favorites"
-msgstr ""
+msgstr "停止同步最愛"
 
 msgid "Stop syncing ratings"
-msgstr ""
+msgstr "停止同步評分"
 
 msgid "Stopped"
 msgstr "已停止"
@@ -8583,10 +8591,10 @@ msgid "Storage"
 msgstr "儲存空間"
 
 msgid "Storage limit"
-msgstr ""
+msgstr "儲存空間上限"
 
 msgid "Stored stereo conversion choices could not be read."
-msgstr ""
+msgstr "無法讀取已儲存的立體聲轉換選項。"
 
 msgid "Stream address"
 msgstr "串流網址"
@@ -8607,7 +8615,7 @@ msgid "Style"
 msgstr "風格"
 
 msgid "Subgenres"
-msgstr ""
+msgstr "子類型"
 
 msgid "Subscribe"
 msgstr "訂閱"
@@ -8658,10 +8666,10 @@ msgid "Sync complete"
 msgstr "同步完成"
 
 msgid "Sync favorites"
-msgstr ""
+msgstr "同步最愛"
 
 msgid "Sync favorites with sources"
-msgstr ""
+msgstr "與來源同步最愛"
 
 msgid "Sync needs attention"
 msgstr "同步需要注意"
@@ -8670,7 +8678,7 @@ msgid "Sync now"
 msgstr "立即同步"
 
 msgid "Sync ratings"
-msgstr ""
+msgstr "同步評分"
 
 msgid "Sync to device…"
 msgstr "同步至裝置…"
@@ -8718,7 +8726,7 @@ msgstr "標籤"
 
 msgid "Tag {} checked"
 msgid_plural "Tag {} checked"
-msgstr[0] ""
+msgstr[0] "已勾選 {} 個標籤"
 
 msgid "Tags"
 msgstr "標籤"
@@ -8751,7 +8759,7 @@ msgid "Target loudness"
 msgstr "目標響度"
 
 msgid "Technical data"
-msgstr ""
+msgstr "技術資訊"
 
 msgid "Tells the server what plays and where, without counting it."
 msgstr "告訴伺服器正在播放什麼、播到哪裡，但不計入播放次數。"
@@ -8781,7 +8789,7 @@ msgid "That answer does not belong to this window."
 msgstr "該回應不屬於此視窗。"
 
 msgid "That change is not a playlist edit."
-msgstr ""
+msgstr "該變更不屬於播放清單編輯。"
 
 msgid "That file is not a JPEG, PNG or WebP image"
 msgstr "該檔案不是 JPEG、PNG 或 WebP 圖片"
@@ -8799,7 +8807,7 @@ msgid "The API key the server knows Chilpa by."
 msgstr "伺服器用來識別 Chilpa 的 API 金鑰。"
 
 msgid "The DAC maker's own driver, holding the device for Chilpa alone. With exclusive mode on and DSD set to native, one-bit audio reaches the DAC as it is."
-msgstr ""
+msgstr "DAC 製造商提供的專屬驅動程式，可讓 Chilpa 獨佔存取該裝置。開啟獨佔模式並將 DSD 設為原生輸出時，1-bit 音訊將原封不動地傳送至 DAC。"
 
 msgid "The Discogs account changed. Search again."
 msgstr "Discogs 帳號已變更。請重新搜尋。"
@@ -8829,7 +8837,7 @@ msgid "The USB connection changed. Refresh the device list."
 msgstr "USB 連線已變更。請重新整理裝置清單。"
 
 msgid "The account did not connect. You can close this tab."
-msgstr "帳號未連線。你可以關閉此分頁。"
+msgstr "帳號未連線。您可以關閉此分頁。"
 
 msgid "The account expired; connect it again."
 msgstr "帳號已過期；請重新連線。"
@@ -8844,31 +8852,31 @@ msgid "The address you open the server at in a browser, with its port, and the u
 msgstr "你在瀏覽器中開啟伺服器的位址（包括連接埠）以及 Chilpa 登入的使用者名稱。"
 
 msgid "The beets installer could not be downloaded. Try again."
-msgstr ""
+msgstr "無法下載 beets 安裝程式，請再試一次。"
 
 msgid "The beets lookup exceeded its metadata size limit."
-msgstr ""
+msgstr "beets 查詢超出中繼資料大小上限。"
 
 msgid "The beets lookup timed out. Try again."
-msgstr ""
+msgstr "beets 查詢逾時，請再試一次。"
 
 msgid "The beets setting could not be changed while a task is running."
-msgstr ""
+msgstr "任務執行期間無法變更 beets 設定。"
 
 msgid "The beets task reached its time limit."
-msgstr ""
+msgstr "beets 任務已達時間上限。"
 
 msgid "The beets task was cancelled."
-msgstr ""
+msgstr "beets 任務已取消。"
 
 msgid "The built-in test plays four tracks spanning different bit-depths and sample rates (16/44.1, 24/44.1, 24/96, 24/192) so you can see your DAC switch. Each is the most played track of your library in that format, or a generated test signal when you have none. If you'd rather use your own queue, add one track of each kind first so every rate is exercised."
-msgstr "內建測試會播放四首涵蓋不同位元深度與取樣率（16/44.1、24/44.1、24/96、24/192）的曲目，讓你能看到 DAC 的切換過程。每首均為音樂庫中該格式最多播放的曲目，若無對應檔案則使用產生的測試訊號。若你希望使用自己的佇列，請先新增每種格式各一首曲目以測試所有取樣率。"
+msgstr "內建測試會播放四首涵蓋不同位元深度與取樣率（16/44.1、24/44.1、24/96、24/192）的曲目，方便你觀察 DAC 的切換狀態。每首皆為音樂庫中該格式最常播放的曲目，若無對應檔案則改用產生的測試訊號。若您想使用自己的佇列測試，請先加入每種格式各一首曲目，以確保測試所有取樣率。"
 
 msgid "The candidate belongs to another metadata group."
-msgstr ""
+msgstr "此候選項目屬於另一個中繼資料群組。"
 
 msgid "The candidate includes an unsupported metadata field."
-msgstr ""
+msgstr "此候選項目包含不支援的中繼資料欄位。"
 
 msgid "The check finished, but the previous physical format could not be restored."
 msgstr "檢查已完成，但無法還原先前的實體格式。"
@@ -8940,22 +8948,22 @@ msgid "The device task was cancelled."
 msgstr "裝置任務已取消。"
 
 msgid "The disc proposal was cancelled."
-msgstr ""
+msgstr "碟片編排建議已取消。"
 
 msgid "The download is incomplete. Try again."
-msgstr ""
+msgstr "下載不完整，請再試一次。"
 
 msgid "The download view is unavailable."
 msgstr "下載檢視無法使用。"
 
 msgid "The download was interrupted. Try again."
-msgstr ""
+msgstr "下載已中斷，請再試一次。"
 
 msgid "The download worker could not be started."
-msgstr ""
+msgstr "無法啟動下載背景處理程序。"
 
 msgid "The downloaded file could not be verified as complete audio."
-msgstr ""
+msgstr "無法驗證下載的檔案為完整的音訊檔。"
 
 msgid "The engine reports unchanged samples on this route."
 msgstr "引擎回報此路徑上的取樣未經變更。"
@@ -8976,28 +8984,28 @@ msgid "The episode exceeds the download limit."
 msgstr "單集超過下載限制。"
 
 msgid "The file changed while its metadata was being read."
-msgstr ""
+msgstr "讀取中繼資料期間，檔案內容已發生變更。"
 
 msgid "The file is no longer in the current selection."
-msgstr ""
+msgstr "該檔案已不在目前的選取範圍內。"
 
 msgid "The file or its sidecar changed after preview. Reopen the selection before saving it."
-msgstr ""
+msgstr "預覽後檔案或其附屬檔案已發生變更。儲存前請重新開啟選取範圍。"
 
 msgid "The file save progressed, but its session record could not be stored. Retry to record the completed phases: {}"
-msgstr ""
+msgstr "檔案儲存已有進度，但無法寫入工作階段記錄。請重試以記錄已完成的階段：{}"
 
 msgid "The file selection belongs to another metadata session."
-msgstr ""
+msgstr "所選檔案屬於另一個中繼資料工作階段。"
 
 msgid "The file tags have been written."
-msgstr ""
+msgstr "檔案標籤已寫入完成。"
 
 msgid "The files downloaded from your self-hosted servers: what is kept, its limit and each server's folder."
 msgstr "從自架伺服器下載的檔案：保留哪些、上限，以及每台伺服器的資料夾。"
 
 msgid "The filter cannot be read."
-msgstr ""
+msgstr "無法讀取此濾波器設定。"
 
 msgid "The filter cannot be read: {}"
 msgstr "無法讀取篩選器：{}"
@@ -9015,19 +9023,19 @@ msgid "The folder is no longer in the library."
 msgstr "資料夾已不在音樂庫中。"
 
 msgid "The folder metadata has been saved."
-msgstr ""
+msgstr "資料夾中繼資料已儲存。"
 
 msgid "The folder scan policy is invalid."
 msgstr "資料夾掃描原則無效。"
 
 msgid "The genre image preferences are invalid."
-msgstr ""
+msgstr "類型圖片偏好設定無效。"
 
 msgid "The genre image preferences are too large."
-msgstr ""
+msgstr "類型圖片偏好設定資料過大。"
 
 msgid "The group belongs to another metadata session."
-msgstr ""
+msgstr "此群組屬於另一個中繼資料工作階段。"
 
 msgid "The image could not be kept"
 msgstr "無法保留圖片"
@@ -9045,13 +9053,13 @@ msgid "The incorrect lyrics could not be excluded. Try again."
 msgstr "無法排除不正確的歌詞。請再試一次。"
 
 msgid "The installer archive could not be opened safely."
-msgstr ""
+msgstr "無法安全地開啟安裝程式封存檔。"
 
 msgid "The installer did not match its pinned checksum."
-msgstr ""
+msgstr "安裝程式與其鎖定的總和檢查碼（Checksum）不符。"
 
 msgid "The installer exceeded its output limit."
-msgstr ""
+msgstr "安裝程式超出輸出上限。"
 
 msgid "The last track that played here was “{}”, {} of {}."
 msgstr "這裡最後播放的是「{}」，第 {} 首，共 {} 首。"
@@ -9063,16 +9071,16 @@ msgid "The library could not be opened."
 msgstr "無法開啟音樂庫。"
 
 msgid "The library could not be read."
-msgstr ""
+msgstr "無法讀取音樂庫。"
 
 msgid "The library could not be updated"
 msgstr "無法更新音樂庫"
 
 msgid "The library entry changed while metadata was being edited."
-msgstr ""
+msgstr "編輯中繼資料期間，音樂庫項目已發生變更。"
 
 msgid "The library stayed busy with another task, so this choice was not kept. Try again in a moment."
-msgstr ""
+msgstr "音樂庫正忙於處理另一項任務，因此未保留此選項，請稍後再試。"
 
 msgid "The library stayed busy with another task. Nothing more was taken out; try again in a moment."
 msgstr "音樂庫正忙於執行其他任務。未移除任何額外內容；請稍後再試。"
@@ -9081,7 +9089,7 @@ msgid "The library update stopped unexpectedly."
 msgstr "音樂庫更新意外停止。"
 
 msgid "The library update stopped while preparing its backup at {}: {}"
-msgstr ""
+msgstr "音樂庫更新在 {} 準備備份時停止：{}"
 
 msgid "The library was not changed, and the copy from before the update is still at {}."
 msgstr "音樂庫沒有變更，更新前的副本仍位於 {}。"
@@ -9090,7 +9098,7 @@ msgid "The library was updated, but the check after it failed"
 msgstr "音樂庫已更新，但之後的檢查失敗"
 
 msgid "The limiter adds no delay. Automatic EQ headroom does not cancel compressor pre-gain or makeup gain."
-msgstr ""
+msgstr "限制器不會增加任何延遲。自動 EQ 動態餘量不會抵銷壓縮器的前級增益或補償增益。"
 
 msgid "The line being sung stays in view."
 msgstr "正在演唱的歌詞行會保持在畫面中。"
@@ -9099,16 +9107,16 @@ msgid "The listening history could not be saved"
 msgstr "無法儲存聆聽歷史"
 
 msgid "The local album proposal is invalid."
-msgstr ""
+msgstr "本機專輯建議無效。"
 
 msgid "The locked output is not connected; playing on {}."
-msgstr ""
+msgstr "鎖定的輸出裝置未連接；改由 {} 播放。"
 
 msgid "The log file could not be opened. Session logs remain available here."
-msgstr "無法開啟日誌檔案。作業階段日誌仍可在在此檢視。"
+msgstr "無法開啟記錄檔。目前工作階段的記錄仍可在此檢視。"
 
 msgid "The log file could not be written. Session logs remain available here."
-msgstr "無法寫入日誌檔案。作業階段日誌仍可在在此檢視。"
+msgstr "無法寫入記錄檔。目前工作階段的記錄仍可在此檢視。"
 
 msgid "The loop cannot be marked here; its end needs at least two seconds."
 msgstr "無法在此處標記循環；循環終點至少需要兩秒。"
@@ -9126,46 +9134,46 @@ msgid "The lyrics cache could not be opened."
 msgstr "無法開啟歌詞快取。"
 
 msgid "The metadata group is no longer in the current selection."
-msgstr ""
+msgstr "此中繼資料群組已不在目前的選取範圍內。"
 
 msgid "The metadata lookup has no saved selection."
-msgstr ""
+msgstr "此中繼資料查詢沒有已儲存的選取範圍。"
 
 msgid "The metadata lookup was cancelled."
-msgstr ""
+msgstr "已取消中繼資料查詢。"
 
 msgid "The metadata operation is invalid."
-msgstr ""
+msgstr "無效的中繼資料操作。"
 
 msgid "The metadata proposal summary exceeds the page budget."
-msgstr ""
+msgstr "中繼資料建議摘要超出頁面容量上限。"
 
 msgid "The metadata selection changed. Prepare this proposal again."
-msgstr ""
+msgstr "中繼資料選取範圍已變更，請重新準備此建議。"
 
 msgid "The metadata selection is invalid or belongs to another session."
-msgstr ""
+msgstr "中繼資料選取範圍無效，或屬於另一個工作階段。"
 
 msgid "The metadata session stopped. Reopen the selection to review the files."
-msgstr ""
+msgstr "中繼資料工作階段已停止。請重新開啟選取範圍以檢視檔案。"
 
 msgid "The metadata value has the wrong type."
-msgstr ""
+msgstr "中繼資料值的資料類型不正確。"
 
 msgid "The metadata worker is not available."
-msgstr ""
+msgstr "中繼資料背景處理程序目前無法使用。"
 
 msgid "The model is picking from your library"
-msgstr "模型正在從你的音樂庫中挑選"
+msgstr "模型正在從您的音樂庫中挑選"
 
 msgid "The model only changes the list."
 msgstr "模型只會修改清單。"
 
 msgid "The model picked from your library"
-msgstr "模型已從你的音樂庫中挑選"
+msgstr "模型已從您的音樂庫中挑選"
 
 msgid "The model runs on this computer: your request does not leave it."
-msgstr "模型在這台電腦上執行：你的請求不會傳出。"
+msgstr "模型在這台電腦上執行：您的請求不會傳出。"
 
 msgid "The model suggested these and they were not found. They stay out of the playlist; the list is only so you know what it had in mind."
 msgstr "模型建議了這些，但沒有找到。它們不會加入播放清單；這份清單只是讓你知道它原本的想法。"
@@ -9177,22 +9185,22 @@ msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "網路已關閉；請至「設定 › 整合」開啟"
 
 msgid "The offline copy is damaged. Remove the offline copy before downloading it again."
-msgstr ""
+msgstr "離線複本已損毀。請先移除離線複本再重新下載。"
 
 msgid "The offline file could not be removed. Check playback and folder permissions."
-msgstr ""
+msgstr "無法移除離線檔案。請檢查是否正在播放中，並確認資料夾權限。"
 
 msgid "The offline file could not be written."
-msgstr ""
+msgstr "無法寫入離線檔案。"
 
 msgid "The offline folder cannot be represented as a local path."
-msgstr ""
+msgstr "離線資料夾無法表示為本機路徑。"
 
 msgid "The offline folder must be an absolute local folder."
-msgstr ""
+msgstr "離線資料夾必須是本機的絕對路徑資料夾。"
 
 msgid "The offline storage limit has been reached."
-msgstr ""
+msgstr "已達到離線儲存空間上限。"
 
 msgid "The output changed during the check. Its new configuration was kept."
 msgstr "檢查期間輸出已變更。已保留其新設定。"
@@ -9207,7 +9215,7 @@ msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "該輸出僅播放 Chilpa 的音訊。其他程式需等待其釋放控制權。"
 
 msgid "The people behind the music in your library."
-msgstr ""
+msgstr "音樂庫作品背後的創作者與演出人員。"
 
 msgid "The player holds more files than Chilpa lists at once."
 msgstr "播放器上的檔案數量超過 Chilpa 一次可列出的上限。"
@@ -9243,28 +9251,28 @@ msgid "The plugin interface could not be opened."
 msgstr "無法開啟外掛介面。"
 
 msgid "The previous EQ is no longer available."
-msgstr ""
+msgstr "先前的 EQ 設定已無法使用。"
 
 msgid "The previous EQ parameters are invalid."
-msgstr ""
+msgstr "先前的 EQ 參數無效。"
 
 msgid "The previous beets lookup is still stopping."
-msgstr ""
+msgstr "先前的 beets 查詢仍在停止中。"
 
 msgid "The previous beets task is still stopping."
-msgstr ""
+msgstr "先前的 beets 任務仍在停止中。"
 
 msgid "The previous sample rate did not settle after the check."
 msgstr "檢查後先前的取樣率未穩定下來。"
 
 msgid "The private beets environment could not be installed. The previous runtime is unchanged."
-msgstr ""
+msgstr "無法安裝獨立 beets 環境，先前的執行環境維持不變。"
 
 msgid "The private beets environment could not be saved."
-msgstr ""
+msgstr "無法儲存獨立 beets 環境。"
 
 msgid "The private beets environment exceeded its size limit."
-msgstr ""
+msgstr "獨立 beets 環境超出大小上限。"
 
 msgid "The provider answered with an error ({})."
 msgstr "提供者回應了錯誤（{}）。"
@@ -9280,16 +9288,16 @@ msgid "The provider could not be reached."
 msgstr "無法連線到提供者。"
 
 msgid "The provider for Chilpa's lookup engine. Embedded tags only disables online lookup for both engines."
-msgstr ""
+msgstr "Chilpa 查詢引擎的資料來源。「僅使用內嵌標籤」會停用兩個引擎的線上查詢功能。"
 
 msgid "The publisher did not return an audio file."
-msgstr "發布者未回傳音訊檔案。"
+msgstr "發佈者未回傳音訊檔案。"
 
 msgid "The publisher did not return the episode audio."
-msgstr "發布者未回傳單集音訊。"
+msgstr "發佈者未回傳單集音訊。"
 
 msgid "The queues exceed the session limit of 100,000 tracks."
-msgstr "佇列超過作業階段 100,000 首曲目的限制。"
+msgstr "佇列超過工作階段 100,000 首曲目的限制。"
 
 msgid "The receiver does not report its physical DAC format."
 msgstr "接收端未回報其實體 DAC 格式。"
@@ -9379,22 +9387,22 @@ msgid "The search for devices failed."
 msgstr "搜尋裝置失敗。"
 
 msgid "The selected Python environment could not start beets."
-msgstr ""
+msgstr "所選的 Python 環境無法啟動 beets。"
 
 msgid "The selected environment does not provide beets 2.14.1."
-msgstr ""
+msgstr "所選的環境未提供 beets 2.14.1。"
 
 msgid "The selected file belongs to another metadata group."
-msgstr ""
+msgstr "所選檔案屬於另一個中繼資料群組。"
 
 msgid "The selected file cannot store this field: {}"
-msgstr ""
+msgstr "所選檔案無法儲存此欄位：{}"
 
 msgid "The selected file is no longer in the current selection."
-msgstr ""
+msgstr "所選檔案已不在目前的選取範圍內。"
 
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
-msgstr ""
+msgstr "所選檔案對此碟片的曲目總數不一致。請設定一致的曲目總數，或改用連續編號。"
 
 msgid "The selected hardware volume control is gone."
 msgstr "選取的硬體音量控制項已不存在。"
@@ -9403,10 +9411,10 @@ msgid "The selected item is no longer available."
 msgstr "所選項目已無法使用。"
 
 msgid "The selected lookup exceeds the 1 MiB input limit."
-msgstr ""
+msgstr "所選查詢超出 1 MiB 的輸入上限。"
 
 msgid "The selected music changed. Open its menu and confirm again."
-msgstr ""
+msgstr "所選音樂項目已變更，請重新開啟選單並再次確認。"
 
 msgid "The selected queues are empty."
 msgstr "選取的佇列為空。"
@@ -9418,34 +9426,34 @@ msgid "The selected tracks could not be read."
 msgstr "無法讀取選取的曲目。"
 
 msgid "The selected tracks will be removed from this playlist and its saved order."
-msgstr ""
+msgstr "所選曲目將從此播放清單及其儲存的排序中移除。"
 
 msgid "The selection changed. Preview the proposal again before applying it."
-msgstr ""
+msgstr "選取範圍已變更，套用前請重新預覽建議。"
 
 msgid "The selection changed. Review the current metadata before preparing this proposal."
-msgstr ""
+msgstr "選取範圍已變更，準備此建議前請先檢視目前的中繼資料。"
 
 msgid "The server answered, and Chilpa can read its music."
 msgstr "伺服器已回應，Chilpa 可以讀取其音樂。"
 
 msgid "The server cannot take the changes: {}. Choose Sidecar to keep them on this device."
-msgstr ""
+msgstr "伺服器無法接受這些變更：{}。請選擇「附屬檔案」以將變更保留在此裝置上。"
 
 msgid "The server connection or account changed. Review the action and try again."
-msgstr ""
+msgstr "伺服器連線或帳號已變更，請檢視操作後再試一次。"
 
 msgid "The server deleted the music, but the local catalogue could not be updated. Sync the server again."
-msgstr ""
+msgstr "伺服器已刪除該音樂，但無法更新本機目錄。請重新同步伺服器。"
 
 msgid "The server did not identify the account for this API key."
-msgstr ""
+msgstr "伺服器無法辨識此 API 金鑰所屬的帳號。"
 
 msgid "The server did not take it: {}"
 msgstr "伺服器未接受：{}"
 
 msgid "The server does not keep this. Choose Sidecar to change it here."
-msgstr ""
+msgstr "伺服器不會保存此項目。請選擇「附屬檔案」以在本機變更。"
 
 msgid "The server took it. It applies to what it sends this computer from now on."
 msgstr "伺服器已接受設定。該設定將套用於從今以後傳送至此電腦的內容。"
@@ -9457,7 +9465,7 @@ msgid "The service's answer is missing."
 msgstr "缺少服務的回應。"
 
 msgid "The settings could not be saved."
-msgstr ""
+msgstr "無法儲存設定。"
 
 msgid "The source disconnected. Check the playlist before retrying."
 msgstr "來源已斷開連線。重試前請檢查播放清單。"
@@ -9476,10 +9484,10 @@ msgid "The system default output would not open; playing through {}."
 msgstr "無法開啟系統預設輸出；改用 {} 播放。"
 
 msgid "The system wallpaper. Choose an image of your own instead."
-msgstr "系統桌布。亦可選擇你自己的圖片。"
+msgstr "系統桌布。亦可選擇您自己的圖片。"
 
 msgid "The target changed. Cancel and review the action again."
-msgstr ""
+msgstr "目標項目已變更，請取消並重新檢視操作。"
 
 msgid "The temporary media queue cannot be combined."
 msgstr "無法合併暫存媒體佇列。"
@@ -9509,28 +9517,28 @@ msgid "There are no folders inside this one. Choose it from the level above, or 
 msgstr "此資料夾內無其他資料夾。請從上層進行選擇，或返回上一層。"
 
 msgid "There are no selected changes to save."
-msgstr ""
+msgstr "沒有已選取的變更可儲存。"
 
 msgid "There is no previous EQ to restore."
 msgstr "沒有可還原的先前 EQ。"
 
 msgid "There is not enough free space on the disk for this file."
-msgstr ""
+msgstr "磁碟可用空間不足，無法儲存此檔案。"
 
 msgid "There is not enough space for this selection and its temporary files."
 msgstr "沒有足夠的空間存放此選取內容及其暫存檔案。"
 
 msgid "These answered a search of this network. Choose yours, or type its address."
-msgstr "這些是在此網路搜尋中獲得回應的項目。請選擇你的伺服器，或直接輸入其位址。"
+msgstr "這些是在此網路搜尋中獲得回應的項目。請選擇您的伺服器，或直接輸入其位址。"
 
 msgid "These files identify different releases. Choose a real release match before joining them."
-msgstr ""
+msgstr "這些檔案指向不同的發行版本。合併前請先選擇有效的發行版本比對結果。"
 
 msgid "These records' barcodes are sent to MusicBrainz."
-msgstr "這些紀錄的條碼會發送至 MusicBrainz。"
+msgstr "這些紀錄的條碼會傳送至 MusicBrainz。"
 
 msgid "These tracks' ISRCs are sent to MusicBrainz."
-msgstr "這些曲目的 ISRC 會發送至 MusicBrainz。"
+msgstr "這些曲目的 ISRC 會傳送至 MusicBrainz。"
 
 msgid "Third-party"
 msgstr "第三方"
@@ -9551,7 +9559,7 @@ msgid "This address belongs to a different server."
 msgstr "此位址屬於不同的伺服器。"
 
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
-msgstr ""
+msgstr "這會將變更加入檔案預覽中，點選「寫入已檢視的變更」即可儲存。"
 
 msgid "This album is no longer in the current view."
 msgstr "此專輯已不在目前檢視中。"
@@ -9563,22 +9571,22 @@ msgid "This can take a few minutes when MusicBrainz is busy."
 msgstr "當 MusicBrainz 忙碌時，這可能需要幾分鐘。"
 
 msgid "This candidate contains inconsistent disc or track positions."
-msgstr ""
+msgstr "此候選項目包含不一致的碟片或曲目位置。"
 
 msgid "This candidate does not contain a complete release identity and disc mapping."
-msgstr ""
+msgstr "此候選項目未包含完整的發行版本識別資訊與碟片對應。"
 
 msgid "This candidate has no matching track for this file."
-msgstr ""
+msgstr "此候選項目中沒有與此檔案相符的曲目。"
 
 msgid "This candidate proposal is invalid."
-msgstr ""
+msgstr "此候選建議無效。"
 
 msgid "This chapter format is not supported."
 msgstr "不支援此章節格式。"
 
 msgid "This choice could not be kept: {}"
-msgstr ""
+msgstr "無法保留此選項：{}"
 
 msgid "This collection exceeds the current page limit."
 msgstr "此合輯超過目前頁面限制。"
@@ -9593,22 +9601,22 @@ msgid "This computer's device sync identity is damaged. I kept its original data
 msgstr "這台電腦的裝置同步識別已損壞。已保留其原始資料。"
 
 msgid "This deletion request is no longer active."
-msgstr ""
+msgstr "此刪除請求已失效。"
 
 msgid "This device"
-msgstr ""
+msgstr "此裝置"
 
 msgid "This direct output has no hardware volume control. Use the DAC or amplifier."
 msgstr "此直接輸出沒有硬體音量控制。請使用 DAC 或擴大機。"
 
 msgid "This disc assignment contains invalid titles or positions."
-msgstr ""
+msgstr "此碟片指派包含無效的名稱或位置。"
 
 msgid "This disc plan is invalid."
-msgstr ""
+msgstr "此碟片編排無效。"
 
 msgid "This edition requires these identity fields together:"
-msgstr ""
+msgstr "此版本需要同時提供以下識別欄位："
 
 msgid "This entry is no longer at hand. Open it again from its source."
 msgstr "此條目已無法使用。請從其來源重新開啟。"
@@ -9620,16 +9628,16 @@ msgid "This episode material could not be loaded."
 msgstr "無法載入此單集素材。"
 
 msgid "This field cannot be written to every selected file."
-msgstr ""
+msgstr "無法將此欄位寫入所有已選檔案。"
 
 msgid "This file cannot be tagged."
-msgstr ""
+msgstr "此檔案無法寫入標籤。"
 
 msgid "This file path cannot be represented in the metadata editor."
-msgstr ""
+msgstr "此檔案路徑無法在中繼資料編輯器中顯示。"
 
 msgid "This file's metadata exceeds the batch editor limit."
-msgstr ""
+msgstr "此檔案的中繼資料超出批次編輯器上限。"
 
 msgid "This folder has no tracks."
 msgstr "此資料夾沒有曲目。"
@@ -9638,16 +9646,16 @@ msgid "This folder repeats the same songs under several views. Pick one view (we
 msgstr "此資料夾在多種視圖下重複顯示相同的歌曲。請選擇一種檢視（建議選擇「按資料夾」），以確保每首歌曲僅被讀取一次。"
 
 msgid "This folder tree exceeds the batch traversal limit. Select a smaller part."
-msgstr ""
+msgstr "此資料夾樹狀結構超出批次遍歷上限，請選取較小的範圍。"
 
 msgid "This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title."
-msgstr ""
+msgstr "從第 {} 個字元起無法解析此格式，因此 Discord 將顯示空白行。請確保所有 %、[、( 與引號皆已成對閉合，且僅使用「標題」下方列出的函式。"
 
 msgid "This genre is no longer available."
-msgstr ""
+msgstr "此類型已無法使用。"
 
 msgid "This genre is no longer present on the album."
-msgstr ""
+msgstr "此專輯已不再包含此類型。"
 
 msgid "This happens once after an update and can take a few minutes with a large library. Chilpa opens by itself when it is done."
 msgstr "這只會在更新後發生一次，音樂庫較大時可能需要幾分鐘。完成後 Chilpa 會自動開啟。"
@@ -9656,28 +9664,28 @@ msgid "This is taking longer than usual. MusicBrainz may be busy. Try again in a
 msgstr "耗時比平時更久。MusicBrainz 可能忙碌中。請稍後再試。"
 
 msgid "This is wherever the machine is already sending sound, so what happens to the samples is whatever that is set up to do -- usually mixing them with everything else and resampling the result. It always works. For samples that arrive as they left, choose the card itself."
-msgstr "這是電腦目前傳送聲音的目的地，因此取樣的處理方式取決於該系統設定 — 通常會與其他聲音混合並對結果進行重新取樣。這方式總是能正常運作。若要使取樣原樣到達，請選擇音效卡本身。"
+msgstr "這是電腦目前預設輸出聲音的位置，因此取樣的處理方式取決於系統設定——通常會與其他音訊混合並重新取樣。此方式相容性最高；若要讓取樣原封不動傳送，請直接選擇音效卡本身。"
 
 msgid "This item is no longer available from the server."
-msgstr ""
+msgstr "伺服器上已無法取得此項目。"
 
 msgid "This looks like a playlist."
 msgstr "這看起來像是播放清單。"
 
 msgid "This metadata field cannot be written."
-msgstr ""
+msgstr "無法寫入此中繼資料欄位。"
 
 msgid "This metadata field is not supported."
-msgstr ""
+msgstr "不支援此中繼資料欄位。"
 
 msgid "This metadata group is invalid."
-msgstr ""
+msgstr "此中繼資料群組無效。"
 
 msgid "This metadata page is not supported."
-msgstr ""
+msgstr "不支援此中繼資料頁面。"
 
 msgid "This metadata proposal is invalid."
-msgstr ""
+msgstr "此中繼資料建議無效。"
 
 msgid "This month"
 msgstr "本月"
@@ -9689,16 +9697,16 @@ msgid "This music view exceeds 50,000 files or 16 MiB of metadata."
 msgstr "此音樂檢視超過 50,000 個檔案或 16 MiB 的中繼資料。"
 
 msgid "This offline file is in use. Stop playback before removing it."
-msgstr ""
+msgstr "此離線檔案正在使用中，移除前請先停止播放。"
 
 msgid "This one makes no sound. It writes what would have gone to the device, so the file can be compared against the track it came from -- which is the only way to prove bit-perfect rather than claim it."
-msgstr "此項目不會發出聲音。它會寫入原本要傳送至裝置的內容，因此可將檔案與來源曲目進行比對 — 這是唯一能證明（而非口頭宣稱）位元完美的方式。"
+msgstr "此測試不會發出聲音，而是將原本要傳送至裝置的資料寫入檔案，以便與來源曲目進行比對——這是唯一能實際驗證（而非僅口頭宣稱）位元完美的方式。"
 
 msgid "This opens and closes the selected output without writing audio. Stop playback first. The queue, volume and desktop default stay as they are."
 msgstr "這會開啟並關閉選取的輸出而不寫入音訊。請先停止播放。佇列、音量與桌面預設值將保持原樣。"
 
 msgid "This operation is not supported for that field."
-msgstr ""
+msgstr "該欄位不支援此操作。"
 
 msgid "This output has no hardware mute switch."
 msgstr "此輸出沒有硬體靜音開關。"
@@ -9716,43 +9724,43 @@ msgid "This output takes DSD converted to PCM. DoP needs exclusive mode, and a D
 msgstr "此輸出接受轉換為 PCM 的 DSD。DoP 需要獨佔模式以及能解碼的 DAC。"
 
 msgid "This output takes DSD converted to PCM. Native DSD through the driver needs exclusive mode."
-msgstr ""
+msgstr "此輸出裝置會將 DSD 轉換為 PCM 播放。若要透過驅動程式輸出原生 DSD，請開啟獨佔模式。"
 
 msgid "This output takes DSD converted to PCM. Only a card on hw takes it untouched; what is chosen for the card is kept."
 msgstr "此輸出接受轉換為 PCM 的 DSD。僅有 hw 上的音效卡能原樣接收；為該音效卡選擇的設定會被保留。"
 
 msgid "This permanently clears cached plugin data. Content may need to be downloaded again."
-msgstr ""
+msgstr "這將永久清除外掛的快取資料，部分內容之後可能需要重新下載。"
 
 msgid "This permanently clears the saved diagnostic log. Copy any entries you need first."
-msgstr ""
+msgstr "這將永久清除已儲存的診斷記錄。請先複製任何您需要保留的項目。"
 
 msgid "This permanently deletes files managed by the plugin. Review the affected files in the plugin's description."
-msgstr ""
+msgstr "這將永久刪除外掛管理的檔案。請在外掛說明中檢視受影響的檔案。"
 
 msgid "This permanently deletes the album and all its tracks from the server's filesystem. It cannot be undone from Chilpa."
-msgstr ""
+msgstr "這將從伺服器的檔案系統中永久刪除此專輯及其所有曲目，且無法從 Chilpa 復原。"
 
 msgid "This permanently deletes the playlist at the source."
-msgstr ""
+msgstr "這將從來源端永久刪除此播放清單。"
 
 msgid "This permanently deletes the selected personal audio preset and its saved settings."
-msgstr ""
+msgstr "這將永久刪除所選的個人音效預設及其儲存的設定。"
 
 msgid "This permanently deletes the selected personal presets and clears their assignments."
-msgstr ""
+msgstr "這將永久刪除所選的個人預設並清除其指派設定。"
 
 msgid "This permanently deletes the track from the server's filesystem. It cannot be undone from Chilpa."
-msgstr ""
+msgstr "這將從伺服器的檔案系統中永久刪除此曲目，且無法從 Chilpa 復原。"
 
 msgid "This permanently deletes {} downloaded audio files from this device."
-msgstr ""
+msgstr "這將從此裝置中永久刪除 {} 個已下載的音訊檔案。"
 
 msgid "This permanently removes the playlist and its saved order."
-msgstr ""
+msgstr "這將永久移除此播放清單及其儲存的排序。"
 
 msgid "This playlist already contains {} of the {} tracks you're adding. Add only the new ones, or add everything including duplicates."
-msgstr "此播放清單已包含你要新增的 {} 首曲目（共 {} 首）。僅新增新曲目，或新增包含重複項目的所有曲目。"
+msgstr "此播放清單已包含您要新增的 {} 首曲目（共 {} 首）。僅新增新曲目，或新增包含重複項目的所有曲目。"
 
 msgid "This playlist is no longer available."
 msgstr "此播放清單已無法使用。"
@@ -9764,25 +9772,25 @@ msgid "This playlist references music outside the recorded selection. Sync it ag
 msgstr "此播放清單參照了錄製選取範圍之外的音樂。請重新同步以更新其內容。"
 
 msgid "This plugin action permanently removes or replaces data. Review the action and its description before proceeding."
-msgstr ""
+msgstr "此外掛操作將永久移除或取代資料。繼續前請先檢視該操作及其說明。"
 
 msgid "This plugin needs the library {}, which this system does not have."
-msgstr ""
+msgstr "此外掛需要函式庫 {}，但此系統尚未安裝。"
 
 msgid "This plugin needs the program {}, which this system does not have."
-msgstr ""
+msgstr "此外掛需要程式 {}，但此系統尚未安裝。"
 
 msgid "This plugin needs {} from {}, and this system has {} at most."
-msgstr ""
+msgstr "此外掛需要來自 {} 的 {}，但此系統最高僅提供 {}。"
 
 msgid "This plugin needs {} from {}, which this system does not have."
-msgstr ""
+msgstr "此外掛需要來自 {} 的 {}，但此系統尚未安裝。"
 
 msgid "This plugin's program is not built for this system."
-msgstr ""
+msgstr "此外掛的執行程式並非為此系統架構編譯建置。"
 
 msgid "This preset uses precise filters; each band shows its level. To move the bands, create a separate graphic EQ. You can restore your previous EQ."
-msgstr "此預設值使用精確濾波器；每個頻段顯示其音量。若要移動頻段，請建立獨立的圖形 EQ。你可以還原先前的 EQ。"
+msgstr "此預設使用精確濾波器；每個頻段顯示其音量。若要移動頻段，請建立獨立的圖形 EQ。您可以還原先前的 EQ。"
 
 msgid "This proposal summary exceeds the metadata page limit. Choose fewer groups or fields."
 msgstr "此提案摘要超過中繼資料頁面上限。請選擇較少的群組或欄位。"
@@ -9791,16 +9799,16 @@ msgid "This purchase is unavailable for download."
 msgstr "此購買項目無法下載。"
 
 msgid "This query nests groups three levels deep. Rows show two, so it stays as text here. It still applies."
-msgstr "此查詢的群組嵌套達三層。列表僅顯示兩層，因此在此處保持為文字格式。但依然會套用。"
+msgstr "此查詢的群組巢狀層級達三層。列表僅顯示兩層，因此在此維持純文字顯示，但仍會正常套用。"
 
 msgid "This record cannot be played now."
 msgstr "目前無法播放此錄音。"
 
 msgid "This removes the plugin's saved account session and account-related data from this device. You will need to sign in again."
-msgstr ""
+msgstr "這將從此裝置移除該外掛已儲存的帳號工作階段及相關資料，之後需要重新登入。"
 
 msgid "This replaces the plugin's saved settings. Review the affected settings before proceeding."
-msgstr ""
+msgstr "這將取代該外掛已儲存的設定。繼續前請先檢視受影響的設定。"
 
 msgid "This saved query catalog uses an unsupported version; I kept its original data."
 msgstr "此儲存的查詢目錄使用了不支援的版本；已保留其原始資料。"
@@ -9824,7 +9832,7 @@ msgid "This server is no longer available."
 msgstr "此伺服器已無法使用。"
 
 msgid "This sidecar exceeds the batch editor limit."
-msgstr ""
+msgstr "此附屬檔案超出批次編輯器上限。"
 
 msgid "This source cannot accept these tracks right now."
 msgstr "此來源目前無法接受這些曲目。"
@@ -9854,10 +9862,10 @@ msgid "This track has no album to open"
 msgstr "此曲目沒有可開啟的專輯"
 
 msgid "This track has no verified offline copy. Download it while connected."
-msgstr ""
+msgstr "此曲目沒有經過驗證的離線複本，請在連線時下載。"
 
 msgid "This track has {} channels. Play it in stereo on {}?"
-msgstr ""
+msgstr "此曲目有 {} 個聲道。要在 {} 上以立體聲播放嗎？"
 
 msgid "This transcript format is not supported."
 msgstr "不支援此逐字稿格式。"
@@ -9866,7 +9874,7 @@ msgid "This update asks for additional access."
 msgstr "此更新要求額外的存取權限。"
 
 msgid "This view as an image (PNG)"
-msgstr "將此檢視另存為圖片 (PNG)"
+msgstr "將此檢視另存為圖片（PNG）"
 
 msgid "This week"
 msgstr "本週"
@@ -9875,7 +9883,7 @@ msgid "This week vs Last week"
 msgstr "本週與上週對比"
 
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
-msgstr "此精靈協助你在 Linux 上設定 DAC 以進行位元完美播放。Chilpa 絕不會自動變更你的系統 — 它會自動偵測你的 DAC，顯示確切指令與可供複製的設定，並讓你在此直接測試播放。"
+msgstr "此精靈協助您在 Linux 上設定 DAC 以實現位元完美播放。Chilpa 絕不會自動變更您的系統設定——它會自動偵測您的 DAC、顯示確切指令與可供複製的設定，並讓您在此直接測試播放。"
 
 msgid "This wizard tests PCM rates. Chilpa currently converts DSD to PCM on PipeWire; exclusive mode and rate switching alone cannot verify an untouched DoP stream. For a DAC that supports DSD, use ALSA direct (hw) and choose a supported DSD mode in Audio settings."
 msgstr "此精靈測試 PCM 取樣率。Chilpa 目前在 PipeWire 上將 DSD 轉換為 PCM；僅靠獨佔模式與取樣率切換無法驗證未變更的 DoP 串流。對於支援 DSD 的 DAC，請使用 ALSA 直接模式 (hw) 並在音訊設定中選擇支援的 DSD 模式。"
@@ -9887,7 +9895,7 @@ msgid "This year vs Last year"
 msgstr "今年與去年對比"
 
 msgid "Threshold"
-msgstr ""
+msgstr "臨界值"
 
 msgid "Thu"
 msgstr "週四"
@@ -9911,7 +9919,7 @@ msgid "To move to"
 msgstr "移動至"
 
 msgid "To use a different account, add it as a separate server."
-msgstr ""
+msgstr "若要使用其他帳號，請將其新增為獨立的伺服器。"
 
 msgid "Toccata"
 msgstr "觸技曲"
@@ -9926,7 +9934,7 @@ msgid "Toggle Immersive View"
 msgstr "切換沉浸式檢視"
 
 msgid "Toggle Mini Player"
-msgstr "切換迷你播放器"
+msgstr "切換迷您播放器"
 
 msgid "Toggle Shuffle"
 msgstr "切換隨機播放"
@@ -9938,10 +9946,10 @@ msgid "Token"
 msgstr "權杖"
 
 msgid "Tone"
-msgstr ""
+msgstr "音調"
 
 msgid "Tone enabled"
-msgstr ""
+msgstr "已啟用音調"
 
 msgid "Tone poem"
 msgstr "交響詩"
@@ -9950,7 +9958,7 @@ msgid "Too many device storage locations were reported."
 msgstr "回報了過多的裝置儲存位置。"
 
 msgid "Too many outputs have remembered stereo conversion. Forget one in Audio settings."
-msgstr ""
+msgstr "已記住立體聲轉換設定的輸出裝置過多，請在「音訊設定」中清除其中一項。"
 
 msgid "Tools"
 msgstr "工具"
@@ -10019,16 +10027,16 @@ msgid "Track gain kept from an earlier play"
 msgstr "先前播放時保存的曲目增益"
 
 msgid "Track info"
-msgstr ""
+msgstr "曲目資訊"
 
 msgid "Track lists"
-msgstr "曲目列表"
+msgstr "曲目清單"
 
 msgid "Track menu"
 msgstr "曲目選單"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
-msgstr ""
+msgstr "曲目位置缺失或重複。請選擇連續編號或明確指定曲目位置。"
 
 msgid "Track rows"
 msgstr "曲目列"
@@ -10040,7 +10048,7 @@ msgid "Track title"
 msgstr "曲目標題"
 
 msgid "Track total"
-msgstr ""
+msgstr "曲目總數"
 
 msgid "Track {}"
 msgstr "曲目 {}"
@@ -10049,13 +10057,13 @@ msgid "Tracks"
 msgstr "曲目"
 
 msgid "Tracks ({})"
-msgstr "曲目 ({})"
+msgstr "曲目（{}）"
 
 msgid "Tracks with"
 msgstr "含有以下標籤的曲目"
 
 msgid "Tracks you play will appear here"
-msgstr "你播放的曲目將顯示於此"
+msgstr "您播放的曲目將顯示於此"
 
 msgid "Trailers"
 msgstr "預告片"
@@ -10070,10 +10078,10 @@ msgid "Translation"
 msgstr "翻譯"
 
 msgid "Tray icon"
-msgstr "系統匣圖示"
+msgstr "系統列圖示"
 
 msgid "Tray icon style"
-msgstr "系統匣圖示樣式"
+msgstr "系統列圖示樣式"
 
 msgid "Treble"
 msgstr "高音"
@@ -10115,10 +10123,10 @@ msgid "Turn the network on to change a server's playlist."
 msgstr "請啟用網路以變更伺服器上的播放清單。"
 
 msgid "Turn the network on to change the server's metadata."
-msgstr ""
+msgstr "請開啟網路連線以變更伺服器的中繼資料。"
 
 msgid "Turn the network on to delete music from the server."
-msgstr ""
+msgstr "請開啟網路連線以從伺服器刪除音樂。"
 
 msgid "Type"
 msgstr "類型"
@@ -10214,22 +10222,22 @@ msgid "Unknown target; use Tab to complete the source."
 msgstr "未知目標；使用 Tab 鍵可自動補全來源。"
 
 msgid "Unknown title"
-msgstr ""
+msgstr "未知標題"
 
 msgid "Unknown year"
 msgstr "未知年份"
 
 msgid "Unlimited"
-msgstr ""
+msgstr "無限制"
 
 msgid "Unlock filter"
-msgstr ""
+msgstr "解鎖濾波器"
 
 msgid "Unlock the filter before editing it."
-msgstr ""
+msgstr "編輯濾波器前請先將其解鎖。"
 
 msgid "Unmatched file"
-msgstr ""
+msgstr "未比對到的檔案"
 
 msgid "Unmute"
 msgstr "取消靜音"
@@ -10241,7 +10249,7 @@ msgid "Unrated"
 msgstr "未評分"
 
 msgid "Unselected files remain in their current albums."
-msgstr ""
+msgstr "未選取的檔案將保留在原本的專輯中。"
 
 msgid "Unselected playlists are removed after approval. Enable this option to remove unselected music too."
 msgstr "未選取的播放清單會在核准後移除。啟用此選項可同時移除未選取的音樂。"
@@ -10250,7 +10258,7 @@ msgid "Unsupported"
 msgstr "不支援"
 
 msgid "Unsupported DSP preset bundle."
-msgstr ""
+msgstr "不支援的 DSP 預設組合包。"
 
 msgid "Unsupported EQ directive. Paste parametric filters without channel routing or other commands."
 msgstr "不支援的 EQ 指令。請貼上不包含聲道路由或其他指令的參數化濾波器。"
@@ -10259,13 +10267,13 @@ msgid "Unsupported EQ filter syntax or frequency unit."
 msgstr "不支援的 EQ 濾波器語法或頻率單位。"
 
 msgid "Unsupported active EQ filter. Use PK, LS, HS, LP, HP, BP or NO."
-msgstr ""
+msgstr "不支援的作用中 EQ 濾波器。請使用 PK、LS、HS、LP、HP、BP 或 NO。"
 
 msgid "Unsupported external EQ channel."
-msgstr ""
+msgstr "不支援的外部 EQ 聲道。"
 
 msgid "Unsupported external tone routing or type."
-msgstr ""
+msgstr "不支援的外部音調路由或類型。"
 
 msgid "Unsupported or empty DSP preset catalog."
 msgstr "不支援或空白的 DSP 預設目錄。"
@@ -10313,7 +10321,7 @@ msgid "Updates"
 msgstr "更新"
 
 msgid "Updates itself from your tags."
-msgstr "會依你的標籤自動更新。"
+msgstr "會依您的標籤自動更新。"
 
 msgid "Updates keep your library, settings and plugins. One previous version is kept beside the new one."
 msgstr "更新會保留你的音樂庫、設定與外掛。在新版本旁會保留一個前一版本。"
@@ -10331,16 +10339,16 @@ msgid "Upload (public)"
 msgstr "上傳（公開）"
 
 msgid "Upload covers to Litterbox"
-msgstr ""
+msgstr "上傳封面至 Litterbox"
 
 msgid "Upload failed."
 msgstr "上傳失敗。"
 
 msgid "Upload only"
-msgstr ""
+msgstr "僅上傳"
 
 msgid "Upload, or search MusicBrainz if it fails"
-msgstr ""
+msgstr "上傳，若失敗則搜尋 MusicBrainz"
 
 msgid "Uploading…"
 msgstr "正在上傳…"
@@ -10352,7 +10360,7 @@ msgid "Usage"
 msgstr "使用量"
 
 msgid "Use Import to library for a preset bundle."
-msgstr ""
+msgstr "預設組合包請使用「匯入至音樂庫」功能。"
 
 msgid "Use MusicBrainz"
 msgstr "使用 MusicBrainz"
@@ -10361,19 +10369,19 @@ msgid "Use a name of 1 to 80 characters, without line breaks."
 msgstr "請使用 1 到 80 個字元的名稱，且不可換行。"
 
 msgid "Use a parametric export with two tone bands and at most 64 EQ bands."
-msgstr ""
+msgstr "請使用包含兩個音調頻段且最多 64 個 EQ 頻段的參數匯出格式。"
 
 msgid "Use a token"
 msgstr "使用權杖"
 
 msgid "Use at most 64 DSP filters."
-msgstr ""
+msgstr "最多只能使用 64 個 DSP 濾波器。"
 
 msgid "Use current colors"
 msgstr "使用目前色彩"
 
 msgid "Use in disc plan"
-msgstr ""
+msgstr "納入碟片編排"
 
 msgid "Use my current queue"
 msgstr "使用我目前的佇列"
@@ -10385,10 +10393,10 @@ msgid "Use the generic drawing"
 msgstr "使用通用插圖"
 
 msgid "Use the global offline folder or choose a separate destination."
-msgstr ""
+msgstr "使用全域離線資料夾，或另外選擇獨立的儲存位置。"
 
 msgid "Use the lyrics in the file's tags, in a .lrc beside it, in an offline copy or on your music server. Turn off to use only lyrics found online."
-msgstr "使用檔案標籤、旁邊的 .lrc、離線副本或音訊伺服器上的歌詞。關閉後只使用線上找到的歌詞。"
+msgstr "使用檔案標籤、同目錄下的 .lrc、離線複本或音樂伺服器上的歌詞。關閉後僅使用線上查詢到的歌詞。"
 
 msgid "Use the playlist icon or a cover collage."
 msgstr "使用播放清單圖示或封面拼貼。"
@@ -10412,7 +10420,7 @@ msgid "Valid node name"
 msgstr "有效的節點名稱"
 
 msgid "Value"
-msgstr ""
+msgstr "數值"
 
 msgid "Variations"
 msgstr "變奏曲"
@@ -10424,7 +10432,7 @@ msgid "Verifying copied files…"
 msgstr "正在驗證已複製的檔案…"
 
 msgid "Verifying downloaded audio…"
-msgstr ""
+msgstr "正在驗證已下載的音訊…"
 
 msgid "Version"
 msgstr "版本"
@@ -10454,7 +10462,7 @@ msgid "View less"
 msgstr "收合"
 
 msgid "View logs"
-msgstr "檢視日誌"
+msgstr "檢視記錄"
 
 msgid "View precise filters"
 msgstr "檢視精確濾波器"
@@ -10484,13 +10492,13 @@ msgid "Wait for the audio check to finish."
 msgstr "請等待音訊檢查完成。"
 
 msgid "Wait for the beets installation or check to finish in Settings."
-msgstr ""
+msgstr "請等待「設定」中的 beets 安裝或檢查作業完成。"
 
 msgid "Wait for the current beets operation to finish."
-msgstr ""
+msgstr "請等待目前的 beets 操作完成。"
 
 msgid "Wait for the current metadata operation to finish."
-msgstr ""
+msgstr "請等待目前的中繼資料操作完成。"
 
 msgid "Wait for the queue to finish switching."
 msgstr "請等待佇列完成切換。"
@@ -10512,7 +10520,7 @@ msgid_plural "Waiting for {} to come back… ({} tracks read)"
 msgstr[0] "正在等待 {} 恢復連線…（已讀取 {} 首曲目）"
 
 msgid "Waiting in the offline queue"
-msgstr ""
+msgstr "正在離線下載佇列中等候"
 
 msgid "Wallpaper"
 msgstr "桌布"
@@ -10563,7 +10571,7 @@ msgid "What a server's member list shows under your name: the first line, the se
 msgstr "伺服器成員清單在你的名稱下方顯示的內容：第一行、第二行或 Chilpa。你的個人檔案與訊息一律顯示兩行。"
 
 msgid "What is tried first for a local album's cover."
-msgstr ""
+msgstr "本機專輯封面優先嘗試的圖片來源。"
 
 msgid "What it is"
 msgstr "這是什麼"
@@ -10578,7 +10586,7 @@ msgid "What leaves this computer"
 msgstr "哪些內容會離開這台電腦"
 
 msgid "What one press does. A second press right after goes to the previous track."
-msgstr ""
+msgstr "單次按下的動作。緊接著按第二下會跳至上一首曲目。"
 
 msgid "What should happen to the original queues?"
 msgstr "原始佇列該如何處理？"
@@ -10596,10 +10604,10 @@ msgid "What to test with"
 msgstr "測試內容選擇"
 
 msgid "What you play is not reported to it."
-msgstr "不會向它回報你播放的內容。"
+msgstr "不會向它回報您播放的內容。"
 
 msgid "What you play most"
-msgstr "你最常播放的內容"
+msgstr "您最常播放的內容"
 
 msgid "What's new"
 msgstr "最新功能"
@@ -10617,7 +10625,7 @@ msgid "Where is the playlist?"
 msgstr "播放清單來自哪裡？"
 
 msgid "Where is your music?"
-msgstr "你的音樂在哪裡？"
+msgstr "您的音樂在哪裡？"
 
 msgid "Where should it go?"
 msgstr "要存到哪裡？"
@@ -10629,10 +10637,10 @@ msgid "Wherever the system is sending sound"
 msgstr "系統目前傳送聲音的任何位置"
 
 msgid "Which DACs do you want to configure?"
-msgstr "你想設定哪些 DAC？"
+msgstr "您想設定那些 DAC？"
 
 msgid "Which GPU renders the app. Only the GPUs actually present are listed. Choosing one other than the default also switches the renderer to Vulkan — the only backend Qt can select a GPU on (requires restart)"
-msgstr "由哪個 GPU 算繪應用程式。僅列出實際存在的 GPU。選擇預設值以外的 GPU 也會將算繪器切換為 Vulkan — 這是 Qt 唯一能選擇 GPU 的後端（需要重新啟動）"
+msgstr "選擇用於算繪應用程式的 GPU（僅列出實際偵測到的 GPU）。選擇預設以外的 GPU 也會將算繪器切換為 Vulkan——這是 Qt 唯一支援指定 GPU 的後端（需重新啟動）"
 
 msgid "Which libraries come in?"
 msgstr "有哪些音樂庫包含在內？"
@@ -10656,25 +10664,25 @@ msgid "Window system"
 msgstr "視窗系統"
 
 msgid "Windows audio failed at {} ({})"
-msgstr ""
+msgstr "Windows 音訊在 {} 失敗（{}）"
 
 msgid "Windows audio would not answer ({})"
-msgstr "Windows 音訊沒有回應 ({})"
+msgstr "Windows 音訊沒有回應（{}）"
 
 msgid "Windows reports no playback device"
 msgstr "Windows 回報沒有播放裝置"
 
 msgid "Windows would not say what \"{}\" accepts ({})"
-msgstr "Windows 未說明「{}」接受的格式 ({})"
+msgstr "Windows 未說明「{}」接受的格式（{}）"
 
 msgid "Windows would not take this format on this output"
-msgstr ""
+msgstr "Windows 無法在此輸出裝置上接受此音訊格式"
 
 msgid "Windows' outputs take PCM, not native DSD"
-msgstr ""
+msgstr "Windows 輸出裝置僅接受 PCM，不支援原生 DSD"
 
 msgid "With exclusive mode on, the device is Chilpa's alone while a track plays and nothing else on the machine can use it. With it off, Windows mixes Chilpa with everything else and converts it to the rate its mixer runs at."
-msgstr ""
+msgstr "開啟獨佔模式時，曲目播放期間該裝置將由 Chilpa 獨佔，電腦上的其他程式皆無法使用。關閉時，Windows 會將 Chilpa 與其他程式的聲音混音，並轉換為系統混音器運作的取樣率。"
 
 msgid "With options"
 msgstr "有其他選項"
@@ -10689,7 +10697,7 @@ msgid "Without {}"
 msgstr "不包含 {}"
 
 msgid "Word widened from {} to {} bits without sample loss"
-msgstr "字元長度已從 {} 位元擴展至 {} 位元（無取樣損失）"
+msgstr "字組寬度已從 {} 位元擴展至 {} 位元（無取樣損失）"
 
 msgid "Words"
 msgstr "字詞"
@@ -10716,10 +10724,10 @@ msgid "Write into the files"
 msgstr "寫入檔案"
 
 msgid "Write reviewed changes"
-msgstr ""
+msgstr "寫入已檢視的變更"
 
 msgid "Write reviewed changes?"
-msgstr ""
+msgstr "確定要寫入已檢視的變更嗎？"
 
 msgid "Write the external SACD XML?"
 msgstr "要寫入外部 SACD XML 嗎？"
@@ -10740,7 +10748,7 @@ msgid "Writer"
 msgstr "創作者/詞曲作者"
 
 msgid "Writing reviewed changes…"
-msgstr ""
+msgstr "正在寫入已檢視的變更…"
 
 msgid "Wrong lyric"
 msgstr "錯誤歌詞"
@@ -10752,7 +10760,7 @@ msgid "XSPF playlist"
 msgstr "XSPF 播放清單"
 
 msgid "YOU MAY ALSO LIKE"
-msgstr "你可能也會喜歡"
+msgstr "您可能也會喜歡"
 
 msgid "Year"
 msgstr "年份"
@@ -10767,10 +10775,10 @@ msgid "Yesterday"
 msgstr "昨天"
 
 msgid "You are responsible for your own backups. This is a helper, not a system recovery tool."
-msgstr "你需自行負責備份。此為輔助工具，而非系統復原工具。"
+msgstr "您需自行負責備份。此為輔助工具，而非系統復原工具。"
 
 msgid "You can leave this screen: the transfer finishes on its own. Cancelling keeps what is already copied and can be recovered."
-msgstr "你可以離開此畫面：傳輸會自行完成。取消後會保留已複製的內容，並可復原。"
+msgstr "您可以離開此畫面：傳輸會自行完成。取消後會保留已複製的內容，並可復原。"
 
 msgid "You can save at most 64 device storage profiles."
 msgstr "最多可儲存 64 個裝置儲存設定檔。"
@@ -10779,52 +10787,52 @@ msgid "You can save up to 64 queries."
 msgstr "最多可儲存 64 個查詢。"
 
 msgid "You said: {}"
-msgstr "你說過：{}"
+msgstr "您說過：{}"
 
 msgid "Your DAC"
-msgstr "你的 DAC"
+msgstr "您的 DAC"
 
 msgid "Your DAC is ready for bit-perfect playback. If you applied the config files, restart the audio services (or log out and back in) for them to take effect."
-msgstr "你的 DAC 已就緒可進行位元完美播放。若你套用了設定檔，請重新啟動音訊服務（或登出並重新登入）以使其生效。"
+msgstr "您的 DAC 已就緒可進行位元完美播放。若您套用了設定檔，請重新啟動音訊服務（或登出並重新登入）以使其生效。"
 
 msgid "Your Plex account reaches more than one server."
-msgstr "你的 Plex 帳戶可以連接到多台伺服器。"
+msgstr "您的 Plex 帳戶可以連接到多台伺服器。"
 
 msgid "Your account hit its rate limit or its credit. AI Lists does not retry on its own."
-msgstr "你的帳號已達速率上限或用完額度。AI Lists 不會自行重試。"
+msgstr "您的帳號已達速率上限或用完額度。AI Lists 不會自行重試。"
 
 msgid "Your account with the provider has no credit left."
-msgstr "你在提供者的帳號已沒有額度。"
+msgstr "您在提供者的帳號已沒有額度。"
 
 msgid "Your audio stack is ready for bit-perfect playback."
-msgstr "你的音訊堆疊已就緒可進行位元完美播放。"
+msgstr "您的音訊堆疊已就緒可進行位元完美播放。"
 
 msgid "Your distribution"
-msgstr "你的發行版"
+msgstr "您的發行版本"
 
 msgid "Your genre tags"
-msgstr ""
+msgstr "您的類型標籤"
 
 msgid "Your library"
-msgstr "你的音樂庫"
+msgstr "您的音樂庫"
 
 msgid "Your music"
-msgstr "你的音樂"
+msgstr "您的音樂"
 
 msgid "Your music files on the server are not touched."
 msgstr "伺服器上的音樂檔案不會被更動。"
 
 msgid "Your music is up to date"
-msgstr "你的音樂已是最新狀態"
+msgstr "您的音樂已是最新狀態"
 
 msgid "Your music on the player stays as it is while Chilpa reviews."
 msgstr "Chilpa 檢視期間，播放器上的音樂會維持原樣。"
 
 msgid "Your queue is empty"
-msgstr "你的佇列為空"
+msgstr "您的佇列為空"
 
 msgid "Your queue is empty — add some tracks first, or press Play test."
-msgstr "你的佇列為空 — 請先新增一些曲目，或按「播放測試音」。"
+msgstr "您的佇列為空——請先新增一些曲目，或按「播放測試音」。"
 
 msgid "Your recent lists still open. A new one needs the network, a local model too: offline mode starts the plugin without any."
 msgstr "你近期的清單仍可開啟。建立新清單需要網路，使用本機模型也一樣：離線模式會在沒有網路的情況下啟動外掛程式。"
@@ -10857,25 +10865,25 @@ msgid "a DLNA / UPnP server keeps no playlists"
 msgstr "DLNA / UPnP 伺服器不保留播放清單"
 
 msgid "a DST frame decoded to {} bytes and not 9408"
-msgstr "DST 畫格解碼為 {} 位元組而非 9408"
+msgstr "DST 訊框解碼為 {} 位元組而非 9408"
 
 msgid "a DST frame does not decode: {}"
-msgstr "DST 畫格無法解碼：{}"
+msgstr "DST 訊框無法解碼：{}"
 
 msgid "a DST frame ends before all its packets came"
-msgstr "DST 畫格在其所有封包到達前即結束"
+msgstr "DST 訊框在其所有封包到達前即結束"
 
 msgid "a DST frame has no timecode"
-msgstr "DST 畫格無時間碼"
+msgstr "DST 訊框無時間碼"
 
 msgid "a DST frame is larger than 64 KiB"
-msgstr "DST 畫格大於 64 KiB"
+msgstr "DST 訊框大於 64 KiB"
 
 msgid "a DST frame says it spans no packets"
-msgstr "DST 畫格表示其未跨越任何封包"
+msgstr "DST 訊框表示其未跨越任何封包"
 
 msgid "a DST packet belongs to no frame"
-msgstr "DST 封包不屬於任何畫格"
+msgstr "DST 封包不屬於任何訊框"
 
 msgid "a Mac's outputs take PCM, not native DSD"
 msgstr "Mac 的輸出接受 PCM，而非原生 DSD"
@@ -10896,13 +10904,13 @@ msgid "a field needs a value"
 msgstr "欄位需要填入數值"
 
 msgid "a frame of the stereo area is not stereo"
-msgstr "立體聲區域的畫格不是立體聲"
+msgstr "立體聲區域的訊框不是立體聲"
 
 msgid "a list needs a name"
-msgstr "列表需要一個名稱"
+msgstr "清單需要名稱"
 
 msgid "a media server (DLNA) takes no changes"
-msgstr ""
+msgstr "媒體伺服器（DLNA）不接受任何變更"
 
 msgid "a newer Chilpa wrote this sidecar; update Chilpa to change it"
 msgstr "此附屬檔案由更新版的 Chilpa 寫入；請更新 Chilpa 以進行修改"
@@ -10911,13 +10919,13 @@ msgid "a number from 1 to 9999, or nothing"
 msgstr "1 到 9999 的數字，或留空"
 
 msgid "a parenthesis is not closed"
-msgstr "括號未未封閉"
+msgstr "括號尚未閉合"
 
 msgid "a playlist is made there only with tracks in it"
 msgstr "僅在包含曲目時才會於該處建立播放清單"
 
 msgid "a quote is not closed"
-msgstr "引號未未封閉"
+msgstr "引號尚未閉合"
 
 msgid "a rating goes from 0 to 5"
 msgstr "評分範圍為 0 到 5"
@@ -10926,7 +10934,7 @@ msgid "a rating must be between 0 and 5 stars"
 msgstr "評分必須介於 0 到 5 星之間"
 
 msgid "a record on a server has no files here to write to"
-msgstr ""
+msgstr "伺服器上的項目在本機沒有可寫入的檔案"
 
 msgid "a scan is already running"
 msgstr "掃描已在進行中"
@@ -10993,10 +11001,10 @@ msgid "another program has \"{}\" to itself; close it, or turn exclusive mode of
 msgstr "另一個程式正在獨佔「{}」；請關閉該程式，或關閉獨佔模式以進行共享"
 
 msgid "another program has this output to itself"
-msgstr ""
+msgstr "另一個程式正在獨佔使用此輸出裝置"
 
 msgid "another program is using \"{}\"; close it, or turn bit-perfect and exclusive mode off to share it ({})"
-msgstr "另一個程式正在使用「{}」；請關閉該程式，或關閉位元完美與獨佔模式以進行共享 ({})"
+msgstr "另一個程式正在使用「{}」；請關閉該程式，或關閉位元完美與獨佔模式以進行共享（{}）"
 
 msgid "any"
 msgstr "任何"
@@ -11020,34 +11028,34 @@ msgid "be a plugin of another kind: {}"
 msgstr "為另一種類型的外掛：{}"
 
 msgid "beets 2.14.1 is ready."
-msgstr ""
+msgstr "beets 2.14.1 已就緒。"
 
 msgid "beets accepts up to {} tracks per lookup."
-msgstr ""
+msgstr "beets 單次查詢最多支援 {} 首曲目。"
 
 msgid "beets availability"
-msgstr ""
+msgstr "beets 可用狀態"
 
 msgid "beets could not return a valid metadata proposal."
-msgstr ""
+msgstr "beets 無法傳回有效的中繼資料建議。"
 
 msgid "beets matches"
-msgstr ""
+msgstr "beets 比對結果"
 
 msgid "beets settings"
-msgstr ""
+msgstr "beets 設定"
 
 msgid "beets {} is ready, but Chilpa was tested with beets {}; lookups may not work."
 msgstr "beets {} 已就緒，但 Chilpa 是以 beets {} 測試的；查詢可能無法運作。"
 
 msgid "beets {} is ready."
-msgstr ""
+msgstr "beets {} 已就緒。"
 
 msgid "between"
 msgstr "介於"
 
 msgid "bits takes whole numbers like 16 or 24, or a range with the lower bound first"
-msgstr ""
+msgstr "bits 接受如 16 或 24 的整數，或下限在前的範圍（例如 16..24）"
 
 msgid "bring catalogue: search for and fetch music"
 msgstr "整合目錄：搜尋並取得音樂"
@@ -11083,7 +11091,7 @@ msgid "choose at least one library"
 msgstr "請至少選擇一個音樂庫"
 
 msgid "choose where to save the changes: the server cannot take them, the sidecar keeps them on this device"
-msgstr ""
+msgstr "選擇變更儲存位置：伺服器無法接受變更，附屬檔案則可將變更保留在此裝置上"
 
 msgid "contains"
 msgstr "包含"
@@ -11101,7 +11109,7 @@ msgid "could not: {}"
 msgstr "無法：{}"
 
 msgid "create playlists in destinations you select for an import"
-msgstr "在你選擇的匯入目標位置建立播放清單"
+msgstr "在您選擇的匯入目標位置建立播放清單"
 
 msgid "damaged DSD file: {}"
 msgstr "損壞的 DSD 檔案：{}"
@@ -11131,7 +11139,7 @@ msgid "encrypted and tied to this machine (there is no system keyring)"
 msgstr "已加密並綁定至此電腦（無系統金鑰圈）"
 
 msgid "encrypted with a key the system keyring keeps for Chilpa"
-msgstr ""
+msgstr "使用系統金鑰圈為 Chilpa 保存的金鑰加密"
 
 msgid "exactly"
 msgstr "精確符合"
@@ -11164,10 +11172,10 @@ msgid "giving every track a number that is never used again"
 msgstr "正在為每首曲目指定不會再重複使用的編號"
 
 msgid "handle your account itself, outside Chilpa: it says it keeps your credential in the system keyring, under its own name. Chilpa does not see it, cannot delete it and cannot check any of this"
-msgstr "在 Chilpa 之外自行處理你的帳號：該外掛表示會在系統金鑰圈中以其自身名稱保存你的憑證。Chilpa 無法看見、無法刪除亦無法檢查該過程"
+msgstr "在 Chilpa 之外自行處理您的帳號：該外掛表示會在系統金鑰圈中以其自身名稱保存您的憑證。Chilpa 無法看見、無法刪除亦無法檢查該過程"
 
 msgid "handle your account itself, outside Chilpa: your credential ends up wherever it decides, which may be a plaintext file. Chilpa does not see it, cannot delete it and cannot check any of this"
-msgstr "在 Chilpa 之外自行處理你的帳號：你的憑證會儲存在其指定的任何位置（可能為明文檔案）。Chilpa 無法看見、無法刪除亦無法檢查該過程"
+msgstr "在 Chilpa 之外自行處理您的帳號：您的憑證會儲存在其指定的任何位置（可能為明文件案）。Chilpa 無法看見、無法刪除亦無法檢查該過程"
 
 msgid "handset"
 msgstr "手持裝置"
@@ -11215,13 +11223,13 @@ msgid "internal"
 msgstr "內部"
 
 msgid "invalid DSDIFF chunk bounds"
-msgstr ""
+msgstr "無效的 DSDIFF 區塊邊界"
 
 msgid "invalid table of contents: {}"
-msgstr "無效的目錄表格 (TOC)：{}"
+msgstr "無效的目錄表格（TOC）：{}"
 
 msgid "invalid timecode in frame-info"
-msgstr "畫格資訊中包含無效的時間碼"
+msgstr "訊框資訊中包含無效的時間碼"
 
 msgid "is"
 msgstr "是"
@@ -11314,7 +11322,7 @@ msgid "it went over the compute it was allowed and was stopped"
 msgstr "超過了允許的運算量並已停止"
 
 msgid "keep a credential of yours"
-msgstr "保存你的憑證"
+msgstr "保存您的憑證"
 
 msgid "keep things of its own on disk"
 msgstr "在磁碟上記錄其專屬資料"
@@ -11348,19 +11356,19 @@ msgid "network"
 msgstr "網路"
 
 msgid "no JACK graph answered, and PipeWire's own socket, through which PipeWire answers for JACK, cannot be reached from here; start a JACK graph, or inside a Flatpak allow the socket with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
-msgstr ""
+msgstr "沒有任何 JACK 音訊圖回應，且目前也無法存取 PipeWire 用於回應 JACK 請求的 socket；請啟動 JACK 音訊圖，或在 Flatpak 中執行以下指令允許存取：flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 
 msgid "no JACK graph is running"
-msgstr "沒有正在運行的 JACK 架構圖"
+msgstr "沒有正在運行的 JACK 音訊圖"
 
 msgid "no JACK graph is running; start one, or install pipewire-jack to have PipeWire answer for it"
-msgstr "沒有正在運行的 JACK 架構圖；請啟動一個，或安裝 pipewire-jack 讓 PipeWire 提供支援"
+msgstr "沒有正在運行的 JACK 音訊圖；請啟動一個，或安裝 pipewire-jack 讓 PipeWire 提供支援"
 
 msgid "no covers were found"
 msgstr "未找到封面"
 
 msgid "no pulse"
-msgstr "無脈衝"
+msgstr "無節拍"
 
 msgid "no server is answering the PulseAudio protocol"
 msgstr "沒有伺服器回應 PulseAudio 協定"
@@ -11393,7 +11401,7 @@ msgid "nothing was found"
 msgstr "未找到任何內容"
 
 msgid "nothing was saved to the server: {}"
-msgstr ""
+msgstr "未儲存任何變更至伺服器：{}"
 
 msgid "now at {}"
 msgstr "目前於 {}"
@@ -11411,7 +11419,7 @@ msgid "one or more files cannot take tags"
 msgstr "一個或多個檔案無法寫入標籤"
 
 msgid "only an administrator of this server can change its metadata"
-msgstr ""
+msgstr "只有此伺服器的管理員才能變更其中繼資料"
 
 msgid "open it again from where it is listed"
 msgstr "請從其列出的位置重新開啟"
@@ -11426,10 +11434,10 @@ msgid "pcm: shared, as ALSA sets it up"
 msgstr "pcm：共用模式，依 ALSA 設定"
 
 msgid "plays takes non-negative whole numbers or a range with the lower bound first"
-msgstr "播放 只接受非負整數，或接受一個範圍（需先指定下界）"
+msgstr "plays 僅接受非負整數，或下限在前的數值範圍"
 
 msgid "plughw converts whatever the card does not take -- the rate, the sample format, the channels -- without saying so. It plays what the card alone would refuse, and for the same reason it cannot promise the samples arrive as they left."
-msgstr "plughw 會自動轉換音效卡無法接受的格式（包含取樣率、取樣格式與聲道數）。它能播放單純音效卡會拒絕的內容，但也因此無法保證取樣能以原樣傳送。"
+msgstr "plughw 會在背景自動轉換音效卡不支援的格式（包含取樣率、取樣格式與聲道數）。它能播放音效卡本身無法直接支援的音訊，但也因此無法保證取樣能原封不動傳送。"
 
 msgid "plughw: converts what it refuses"
 msgstr "plughw：自動轉換音效卡拒絕的格式"
@@ -11438,7 +11446,7 @@ msgid "present"
 msgstr "存在"
 
 msgid "presets"
-msgstr ""
+msgstr "預設"
 
 msgid "process PCM audio with equalization and stereo controls"
 msgstr "使用等化與立體聲控制項處理 PCM 音訊"
@@ -11447,34 +11455,34 @@ msgid "put a panel of its own in the window"
 msgstr "在視窗中放置其專屬面板"
 
 msgid "quality takes lossy, cd, hires or dsd"
-msgstr "音質方面，支援有損格式、CD、高解析度音訊或 DSD。"
+msgstr "quality 接受 lossy、cd、hires 或 dsd"
 
 msgid "quarantined"
 msgstr "已隔離"
 
 msgid "rate takes hertz or kilohertz like 44100 or 44.1k, or a range with the lower bound first"
-msgstr ""
+msgstr "rate 接受赫茲或千赫茲數值（如 44100 或 44.1k），或下限在前的範圍"
 
 msgid "ratings could not be loaded: {}"
 msgstr "無法載入評分：{}"
 
 msgid "reach any address on the internet: it names {}, but a process plugin is not held to that list"
-msgstr ""
+msgstr "存取網際網路上的任何位址：其宣告了 {}，但處理程序外掛並不受限於該清單"
 
 msgid "reach the internet, only {}"
 msgstr "存取網際網路，僅限 {}"
 
 msgid "read catalogs from other enabled plugins, without accessing their credentials"
-msgstr "讀取其他已啟用插件的目錄，且無需存取其憑證"
+msgstr "讀取其他已啟用外掛的目錄，且不存取其憑證"
 
 msgid "read your library, without being able to change it"
-msgstr "讀取你的音樂庫（無修改權限）"
+msgstr "讀取您的音樂庫（無修改權限）"
 
 msgid "results"
 msgstr "結果"
 
 msgid "run a desktop helper outside the plugin sandbox, with access to your files, browser and network"
-msgstr ""
+msgstr "在外掛沙盒之外執行桌面輔助程式，可存取您的檔案、瀏覽器與網路"
 
 msgid "run a trusted interface inside Chilpa, outside the plugin sandbox, with full access to the application, player, files and network"
 msgstr "在 Chilpa 內部、外掛沙盒外部執行可信介面，擁有對應用程式、播放器、檔案與網路的完全存取權"
@@ -11484,7 +11492,7 @@ msgstr "透過不同的外掛執行階段執行"
 
 msgid "saved; the server keeps {} change differently, and what it keeps is shown"
 msgid_plural "saved; the server keeps {} changes differently, and what it keeps is shown"
-msgstr[0] ""
+msgstr[0] "已儲存；伺服器以不同方式保留了 {} 項變更，畫面已顯示伺服器實際保留的內容"
 
 msgid "sector {} could not be read: {}"
 msgstr "磁區 {} 無法讀取：{}"
@@ -11493,7 +11501,7 @@ msgid "sector {} is invalid: {}"
 msgstr "磁區 {} 無效：{}"
 
 msgid "send you to grant permission at {}"
-msgstr "引導你至 {} 授予權限"
+msgstr "引導您至 {} 授予權限"
 
 msgid "servers are not started"
 msgstr "伺服器未啟動"
@@ -11505,13 +11513,13 @@ msgid "shared at {}"
 msgstr "於 {} 共用"
 
 msgid "shared with you"
-msgstr "與你共享"
+msgstr "與您共享"
 
 msgid "sign in to {} again"
 msgstr "重新登入 {}"
 
 msgid "some from your sources"
-msgstr "部分來自你的來源"
+msgstr "部分來自您的來源"
 
 msgid "songs"
 msgstr "歌曲"
@@ -11538,13 +11546,13 @@ msgid "that address does not answer like a DLNA media server (HTTP {})"
 msgstr "該位址的回應不符合 DLNA 媒體伺服器（HTTP {}）"
 
 msgid "that address does not answer like a Jellyfin server (HTTP {})"
-msgstr "該位址的回應不符合 Jellyfin 伺服器 (HTTP {})"
+msgstr "該位址的回應不符合 Jellyfin 伺服器（HTTP {}）"
 
 msgid "that address does not answer like a Plex server (HTTP {})"
-msgstr "該位址的回應不符合 Plex 伺服器 (HTTP {})"
+msgstr "該位址的回應不符合 Plex 伺服器（HTTP {}）"
 
 msgid "that address does not answer like a Subsonic server (HTTP {})"
-msgstr "該位址的回應不符合 Subsonic 伺服器 (HTTP {})"
+msgstr "該位址的回應不符合 Subsonic 伺服器（HTTP {}）"
 
 msgid "that address does not describe a DLNA media server"
 msgstr "該位址無法辨識為 DLNA 媒體伺服器"
@@ -11574,7 +11582,7 @@ msgid "that id does not work as a folder"
 msgstr "該 ID 無法作為資料夾使用"
 
 msgid "that image cannot be sent"
-msgstr ""
+msgstr "無法傳送該圖片"
 
 msgid "that is an Emby server, and Chilpa does not speak Emby"
 msgstr "這是 Emby 伺服器，Chilpa 目前不支援 Emby"
@@ -11598,13 +11606,13 @@ msgid "that is not something {} can be asked for"
 msgstr "這不是可向 {} 請求的項目"
 
 msgid "that list is empty"
-msgstr "該列表為空"
+msgstr "該清單為空"
 
 msgid "that list is gone"
 msgstr "該清單已不存在"
 
 msgid "that music item is no longer available from this server"
-msgstr ""
+msgstr "伺服器上已無法取得該音樂項目"
 
 msgid "that server has no music library"
 msgstr "該伺服器沒有音樂庫"
@@ -11613,13 +11621,13 @@ msgid "that server is already in the library"
 msgstr "該伺服器已在音樂庫中"
 
 msgid "that server is being removed"
-msgstr ""
+msgstr "該伺服器正在移除中"
 
 msgid "that server is disabled"
 msgstr "該伺服器已停用"
 
 msgid "that server is disabled or no longer in the library"
-msgstr ""
+msgstr "該伺服器已停用或已不在音樂庫中"
 
 msgid "that server is no longer in the library"
 msgstr "該伺服器已不在音樂庫中"
@@ -11634,22 +11642,22 @@ msgid "that track is no longer in the library"
 msgstr "該曲目已不在音樂庫中"
 
 msgid "the ASIO driver \"{}\" would not answer: {}"
-msgstr ""
+msgstr "ASIO 驅動程式「{}」沒有回應：{}"
 
 msgid "the ASIO host program is missing beside Chilpa"
-msgstr ""
+msgstr "Chilpa 程式目錄旁找不到 ASIO 主程式"
 
 msgid "the ASIO host stopped"
-msgstr ""
+msgstr "ASIO 主程式已停止"
 
 msgid "the ASIO host stopped before it answered"
-msgstr ""
+msgstr "ASIO 主程式在回應前已停止"
 
 msgid "the ASIO host stopped before the stream opened"
-msgstr ""
+msgstr "ASIO 主程式在串流開啟前已停止"
 
 msgid "the ASIO host would not start: {}"
-msgstr ""
+msgstr "ASIO 主程式無法啟動：{}"
 
 msgid "the CHNL chunk is missing"
 msgstr "缺少 CHNL 區塊"
@@ -11661,7 +11669,7 @@ msgid "the DSD chunk is missing"
 msgstr "缺少 DSD 區塊"
 
 msgid "the DST frames jump from {} to {}"
-msgstr "DST 畫格從 {} 跳躍至 {}"
+msgstr "DST 訊框從 {} 跳躍至 {}"
 
 msgid "the FRM8 chunk does not hold DSD"
 msgstr "FRM8 區塊未包含 DSD"
@@ -11670,10 +11678,10 @@ msgid "the FS chunk is missing"
 msgstr "缺少 FS 區塊"
 
 msgid "the JACK graph did not answer in time"
-msgstr "JACK 架構圖未及時回應"
+msgstr "JACK 音訊圖未及時回應"
 
 msgid "the JACK graph runs at {} Hz and this track is {} Hz; JACK cannot play it untouched"
-msgstr "JACK 架構圖以 {} Hz 運行，而此曲目為 {} Hz；JACK 無法原樣播放"
+msgstr "JACK 音訊圖以 {} Hz 運行，而此曲目為 {} Hz；JACK 無法原樣播放"
 
 msgid "the PROP chunk is not of sound"
 msgstr "PROP 區塊不屬於音訊"
@@ -11724,7 +11732,7 @@ msgid "the audio area falls outside the image"
 msgstr "音訊區域位於映像檔之外"
 
 msgid "the change could not be written down"
-msgstr ""
+msgstr "無法寫入此變更"
 
 msgid "the changes could not be kept in the library: {}"
 msgstr "變更無法保留於音樂庫中：{}"
@@ -11733,10 +11741,10 @@ msgid "the changes were saved"
 msgstr "變更已儲存"
 
 msgid "the changes were saved to the server"
-msgstr ""
+msgstr "變更已儲存至伺服器"
 
 msgid "the changes were saved to the server, but it could not be read back: {}; sync it to see them"
-msgstr ""
+msgstr "變更已儲存至伺服器，但無法重新讀回：{}；請手動同步以檢視更新"
 
 msgid "the client_id came in empty"
 msgstr "client_id 傳入為空"
@@ -11796,7 +11804,7 @@ msgid "the device does not play {} Hz (it plays {}), and Chilpa does not convert
 msgstr "裝置不支援播放 {} Hz（支援播放 {}），且 Chilpa 不進行取樣率轉換"
 
 msgid "the device failed after {} frames: {}"
-msgstr "裝置於 {} 畫格後發生故障：{}"
+msgstr "裝置於 {} 訊框後發生故障：{}"
 
 msgid "the device is gone: unplugged, turned off or taken by another program"
 msgstr "裝置已不存在：已被拔出、關閉或被其他程式接管"
@@ -11844,16 +11852,16 @@ msgid "the folder could not be forgotten: {}"
 msgstr "無法移除資料夾紀錄：{}"
 
 msgid "the frame-info records do not match the frames that start"
-msgstr "畫格資訊紀錄與開始的畫格不符"
+msgstr "訊框資訊紀錄與開始的訊框不符"
 
 msgid "the frame-info table is cut off"
-msgstr "畫格資訊表格已截斷"
+msgstr "訊框資訊表格已截斷"
 
 msgid "the graph runs at {} Hz"
-msgstr "架構圖以 {} Hz 運行"
+msgstr "音訊圖以 {} Hz 運行"
 
 msgid "the groups go too deep"
-msgstr "群組嵌套層級過深"
+msgstr "群組巢狀層級過深"
 
 msgid "the host could not serve it"
 msgstr "主機無法提供該服務"
@@ -11862,7 +11870,7 @@ msgid "the image could not be read: {}"
 msgstr "無法讀取圖片：{}"
 
 msgid "the image ends {} frames before the track does"
-msgstr "映像檔在曲目結束前 {} 畫格即終止"
+msgstr "映像檔在曲目結束前 {} 訊框即終止"
 
 msgid "the image has no track {}"
 msgstr "映像檔不包含曲目 {}"
@@ -11898,13 +11906,13 @@ msgid "the link it gave has already expired"
 msgstr "提供的連結已過期"
 
 msgid "the list carries no tracks"
-msgstr "列表未包含曲目"
+msgstr "該清單未包含任何曲目"
 
 msgid "the list could not be read: {}"
-msgstr "無法讀取列表：{}"
+msgstr "無法讀取清單：{}"
 
 msgid "the list could not be saved: {}"
-msgstr "無法儲存列表：{}"
+msgstr "無法儲存清單：{}"
 
 msgid "the listen could not be saved: {}"
 msgstr "無法儲存聆聽紀錄：{}"
@@ -11916,7 +11924,7 @@ msgid "the manifest says API {} and the module answers {}; it does not load"
 msgstr "清單檔標示 API {}，而模組回應 {}; 無法載入"
 
 msgid "the media server answered with something that is not a listing"
-msgstr "媒體伺服器回傳的內容不是有效的列表"
+msgstr "媒體伺服器回傳的內容不是有效的清單"
 
 msgid "the media server does not let this computer in; allow it in its own settings"
 msgstr "媒體伺服器不允許此電腦連線；請在伺服器設定中允許"
@@ -11937,7 +11945,7 @@ msgid "the module could not be loaded: {}"
 msgstr "無法載入模組：{}"
 
 msgid "the mute would not move ({})"
-msgstr "無法變更靜音狀態 ({})"
+msgstr "無法變更靜音狀態（{}）"
 
 msgid "the name"
 msgstr "名稱"
@@ -11973,7 +11981,7 @@ msgid "the queue is empty"
 msgstr "佇列為空"
 
 msgid "the rates PipeWire's graph may run at could not be read, so nothing can be promised untouched"
-msgstr "無法讀取 PipeWire 架構圖可運行的取樣率，無法保證原始取樣傳輸"
+msgstr "無法讀取 PipeWire 音訊圖可運行的取樣率，無法保證原始取樣傳輸"
 
 msgid "the rating could not be saved: {}"
 msgstr "無法儲存評分：{}"
@@ -12015,7 +12023,7 @@ msgid "the sector is not encoded the way its area says"
 msgstr "磁區的編碼方式與其區域宣告不符"
 
 msgid "the selected item is not the music item that was confirmed"
-msgstr ""
+msgstr "所選項目與先前確認的音樂項目不符"
 
 msgid "the server answered with a message instead of the file"
 msgstr "伺服器回傳了訊息而非檔案"
@@ -12024,10 +12032,10 @@ msgid "the server answered with something that is not HTTP"
 msgstr "伺服器回應了非 HTTP 的內容"
 
 msgid "the server answered without the item"
-msgstr ""
+msgstr "伺服器的回應中未包含該項目"
 
 msgid "the server answered without the item's library"
-msgstr ""
+msgstr "伺服器的回應中未包含該項目的音樂庫"
 
 msgid "the server answered {}"
 msgstr "伺服器回應了 {}"
@@ -12036,16 +12044,16 @@ msgid "the server answering is {}, not PipeWire"
 msgstr "回應的伺服器為 {}，而非 PipeWire"
 
 msgid "the server cannot send part of a file, and this one is too big to take whole"
-msgstr "伺服器無法發送檔案的一部分，且此檔案過大無法完整傳送"
+msgstr "伺服器無法傳送檔案的一部分，且此檔案過大無法完整傳送"
 
 msgid "the server could not be reached"
 msgstr "無法連線至伺服器"
 
 msgid "the server could not be read: {}"
-msgstr ""
+msgstr "無法讀取伺服器：{}"
 
 msgid "the server did not accept the session; sign in again"
-msgstr "伺服器未接受此作業階段；請重新登入"
+msgstr "伺服器未接受此工作階段；請重新登入"
 
 msgid "the server did not accept the user or the password"
 msgstr "伺服器未接受使用者名稱或密碼"
@@ -12054,22 +12062,22 @@ msgid "the server did not describe every track it listed; nothing was taken out,
 msgstr "伺服器未提供其所列每首曲目的詳細描述；未取出任何內容，請重新同步"
 
 msgid "the server did not describe the selected music item"
-msgstr ""
+msgstr "伺服器未提供所選音樂項目的描述資訊"
 
 msgid "the server did not say how long the file is"
 msgstr "伺服器未提供檔案長度"
 
 msgid "the server did not take the change (HTTP {})"
-msgstr ""
+msgstr "伺服器未接受此變更（HTTP {}）"
 
 msgid "the server does not accept this way of signing in"
 msgstr "伺服器不接受此登入方式"
 
 msgid "the server does not take \"{}\""
-msgstr ""
+msgstr "伺服器不接受「{}」"
 
 msgid "the server is converting the file instead of sending it as it is"
-msgstr "伺服器正在轉換檔案而非原樣發送"
+msgstr "伺服器正在轉換檔案而非原樣傳送"
 
 msgid "the server is reading its own library; sync again when it finishes"
 msgstr "伺服器正在讀取其本身的音樂庫；請在完成後重新同步"
@@ -12078,7 +12086,7 @@ msgid "the server is starting; try again in a moment"
 msgstr "伺服器正在啟動中；請稍後再試"
 
 msgid "the server kept listing tracks already read; the sync stopped at {} tracks and took nothing out"
-msgstr "伺服器不斷列出已讀取過的曲目；同步在 {} 首曲目處停止，未提取任何內容。"
+msgstr "伺服器不斷列出已讀取過的曲目；同步在 {} 首曲目處停止，未提取任何內容"
 
 msgid "the server listed {} of its {} tracks; nothing was taken out, sync again"
 msgstr "伺服器列出了其 {} 首曲目中的 {} 首；未取出任何內容，請重新同步"
@@ -12105,10 +12113,10 @@ msgid "the server stopped sending the file"
 msgstr "伺服器已停止傳送檔案"
 
 msgid "the server takes no image for it"
-msgstr ""
+msgstr "伺服器不接受此項目的圖片"
 
 msgid "the server takes no list this long in one request"
-msgstr "伺服器一次請求不接受這麼長的列表"
+msgstr "伺服器單次請求不接受這麼長的清單"
 
 msgid "the server took too long to answer"
 msgstr "伺服器回應時間過長"
@@ -12129,7 +12137,7 @@ msgid "the sidecar was deleted, and the library could not read the files again: 
 msgstr "附屬檔案已刪除，但音樂庫無法重新讀取檔案：{}；請重新掃描以檢視"
 
 msgid "the sound cards are listed in /proc/asound, but their devices in /dev/snd cannot be opened from here; inside a Flatpak, allow them with: flatpak override --user --device=all app.chilpa.Chilpa"
-msgstr ""
+msgstr "音效卡已列於 /proc/asound 中，但目前無法開啟 /dev/snd 下的裝置；若在 Flatpak 環境中，請執行以下指令允許存取：flatpak override --user --device=all app.chilpa.Chilpa"
 
 msgid "the sound server"
 msgstr "音訊伺服器"
@@ -12147,7 +12155,7 @@ msgid "the source no longer lists it"
 msgstr "來源已不再列出此項目"
 
 msgid "the stereo area (TWOCHTOC) was not found"
-msgstr "未找到立體聲區域 (TWOCHTOC)"
+msgstr "未找到立體聲區域（TWOCHTOC）"
 
 msgid "the stream needs a network domain that this plugin was not granted"
 msgstr "串流需要此外掛未獲授權的網路網域"
@@ -12180,7 +12188,7 @@ msgid "the version"
 msgstr "版本"
 
 msgid "the volume would not move ({})"
-msgstr "無法調整音量 ({})"
+msgstr "無法調整音量（{}）"
 
 msgid "the wait ran out"
 msgstr "等待逾時"
@@ -12225,16 +12233,16 @@ msgid "there is nowhere to keep a secret on this machine"
 msgstr "此電腦無可安全保存機密資訊的位置"
 
 msgid "this ASIO driver is not installed any more"
-msgstr ""
+msgstr "此 ASIO 驅動程式已不再安裝於系統中"
 
 msgid "this ASIO output takes one-bit audio with the earliest sample first in memory"
-msgstr ""
+msgstr "此 ASIO 輸出裝置接收記憶體中最早取樣在前的 1-bit 音訊"
 
 msgid "this Mac has no output called \"{}\" any more"
 msgstr "此 Mac 已無名為「{}」的輸出裝置"
 
 msgid "this account may not change that server's metadata"
-msgstr ""
+msgstr "此帳號沒有權限變更該伺服器的中繼資料"
 
 msgid "this cannot be played"
 msgstr "此內容無法播放"
@@ -12261,7 +12269,7 @@ msgid "this output is not there any more"
 msgstr "此輸出已不存在"
 
 msgid "this output would not take DSD untouched, so none was sent; choose Convert to PCM for DSD playback"
-msgstr "此輸出無法原樣接收 DSD，因此未發送任何音訊；請選擇「轉換為 PCM」以進行 DSD 播放"
+msgstr "此輸出無法原樣接收 DSD，因此未傳送任何音訊；請選擇「轉換為 PCM」以進行 DSD 播放"
 
 msgid "this part of the source is not there now"
 msgstr "來源的此部分目前不存在"
@@ -12279,34 +12287,34 @@ msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "此伺服器無法移動在播放清單中出現超過一次的曲目"
 
 msgid "this server does not keep this field; save it to the sidecar on this device, or put it back"
-msgstr ""
+msgstr "此伺服器不會保存此欄位；請將其儲存至此裝置上的附屬檔案，或還原變更"
 
 msgid "this server does not support deleting music from Chilpa"
-msgstr ""
+msgstr "此伺服器不支援從 Chilpa 刪除音樂"
 
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr "此伺服器不接受來自 Chilpa 的播放清單說明"
 
 msgid "this server keeps no favorites Chilpa can change"
-msgstr ""
+msgstr "此伺服器沒有可供 Chilpa 變更的最愛項目"
 
 msgid "this server keeps no ratings Chilpa can change"
-msgstr ""
+msgstr "此伺服器沒有可供 Chilpa 變更的評分項目"
 
 msgid "this server reads tags and covers from its files and offers no way to change them"
-msgstr ""
+msgstr "此伺服器直接從其檔案讀取標籤與封面，且未提供修改方式"
 
 msgid "this server takes every copy of a track out of a playlist at once; take them all out, or change it on the server"
 msgstr "此伺服器會一次性將播放清單中曲目的所有副本全數移除；請將其全部移除，或在伺服器上進行修改"
 
 msgid "this server takes no cover from Chilpa; save the cover to the sidecar on this device"
-msgstr ""
+msgstr "此伺服器不接受來自 Chilpa 的封面；請將封面儲存至此裝置上的附屬檔案"
 
 msgid "this track is on a server, and servers are not connected"
 msgstr "此曲目位於伺服器上，而伺服器未連線"
 
 msgid "this user may not delete that music on the server"
-msgstr ""
+msgstr "此使用者沒有權限刪除伺服器上的該音樂項目"
 
 msgid "this user may not do that on the server"
 msgstr "此使用者無權在伺服器上執行該操作"
@@ -12330,7 +12338,7 @@ msgid "type takes album, single, ep, compilation, live or soundtrack"
 msgstr "Type 可取值為 album、single、ep、compilation、live 或 soundtrack"
 
 msgid "unavailable"
-msgstr ""
+msgstr "無法使用"
 
 msgid "unrated"
 msgstr "未評分"
@@ -12351,22 +12359,22 @@ msgid "waits to be removed"
 msgstr "等待移除"
 
 msgid "what the server says now could not be written down in the library: {}; sync it to see it"
-msgstr ""
+msgstr "無法將伺服器目前的狀態寫入音樂庫：{}；請手動同步以檢視更新"
 
 msgid "what was saved could not be written down in the library: {}; rescan to see it"
 msgstr "儲存的內容無法寫入音樂庫：{}; 請重新掃描以進行檢視"
 
 msgid "write downloaded files into the folder you select for this plugin"
-msgstr "將下載的檔案寫入你為此外掛程式所選的資料夾中"
+msgstr "將下載的檔案寫入您為此外掛程式所選的資料夾中"
 
 msgid "write the address alone: no user, password or query in it"
 msgstr "僅填寫網址本身：請勿包含使用者、密碼或查詢參數"
 
 msgid "your library"
-msgstr "你的音樂庫"
+msgstr "您的音樂庫"
 
 msgid "your sources"
-msgstr "你的來源"
+msgstr "您的來源"
 
 msgid "{1} {2}"
 msgstr "{1} {2}"
@@ -12407,7 +12415,7 @@ msgstr[0] "{} 張專輯在播放器上沒有封面"
 
 msgid "{} album in your library"
 msgid_plural "{} albums in your library"
-msgstr[0] ""
+msgstr[0] "音樂庫中有 {} 張專輯"
 
 msgid "{} album keeps the picture already on the player"
 msgid_plural "{} albums keep the picture already on the player"
@@ -12415,16 +12423,16 @@ msgstr[0] "{} 張專輯保留播放器上已有的封面"
 
 msgid "{} albumless track"
 msgid_plural "{} albumless tracks"
-msgstr[0] ""
+msgstr[0] "{} 首無所屬專輯的曲目"
 
 msgid "{} already manages this folder."
 msgstr "{} 已在管理此資料夾。"
 
 msgid "{} analyzed, {} without pulse, {} unreadable"
-msgstr "已分析 {}，{} 無脈衝，{} 無法讀取"
+msgstr "已分析 {} 首，{} 首無節拍，{} 首無法讀取"
 
 msgid "{} and {} leave your library."
-msgstr "{} 與 {} 將從你的音樂庫中移除。"
+msgstr "{} 與 {} 將從您的音樂庫中移除。"
 
 msgid "{} answered something Chilpa did not expect: {}"
 msgstr "{} 回應了 Chilpa 未預期的內容：{}"
@@ -12446,7 +12454,7 @@ msgid "{} bit at {} Hz, {}"
 msgstr "{} 位元 於 {} Hz，{}"
 
 msgid "{} bits"
-msgstr ""
+msgstr "{} 位元"
 
 msgid "{} came out with different audio; nothing was replaced"
 msgstr "{} 輸出了不同的音訊；未替換任何內容"
@@ -12457,7 +12465,7 @@ msgstr[0] "{} 聲道"
 
 msgid "{} composition"
 msgid_plural "{} compositions"
-msgstr[0] ""
+msgstr[0] "{} 首作品"
 
 msgid "{} condition"
 msgid_plural "{} conditions"
@@ -12527,7 +12535,7 @@ msgstr[0] "{} 個項目"
 
 msgid "{} favorite waits to reach it: {}"
 msgid_plural "{} favorites wait to reach it: {}"
-msgstr[0] ""
+msgstr[0] "有 {} 個最愛標記正等待同步至伺服器：{}"
 
 msgid "{} file already on the player"
 msgid_plural "{} files already on the player"
@@ -12543,7 +12551,7 @@ msgstr[0] "在「裝置」中選取的 {} 個檔案會保留：這台電腦仍�
 
 msgid "{} file has pending changes"
 msgid_plural "{} files have pending changes"
-msgstr[0] ""
+msgstr[0] "{} 個檔案有待處理的變更"
 
 msgid "{} file is a duplicate with the same content. One of each stays."
 msgid_plural "{} files are duplicates with the same content. One of each stays."
@@ -12551,11 +12559,11 @@ msgstr[0] "{} 個檔案內容相同，屬於重複檔案。每組會保留一個
 
 msgid "{} file read"
 msgid_plural "{} files read"
-msgstr[0] ""
+msgstr[0] "已讀取 {} 個檔案"
 
 msgid "{} file saved"
 msgid_plural "{} files saved"
-msgstr[0] ""
+msgstr[0] "已儲存 {} 個檔案"
 
 msgid "{} file waits to be removed"
 msgid_plural "{} files wait to be removed"
@@ -12593,11 +12601,11 @@ msgid "{} has no place for \"{}\""
 msgstr "{} 沒有放置「{}」的位置"
 
 msgid "{} has to be https (or a loopback): sending someone to grant permission over http leaves their session on the road"
-msgstr "{} 必須為 https（或迴路位址）：透過 http 進行授權會暴露使用者作業階段風險"
+msgstr "{} 必須為 https（或迴路位址）：透過 http 進行授權會暴露使用者工作階段風險"
 
 msgid "{} hour"
 msgid_plural "{} hours"
-msgstr[0] ""
+msgstr[0] "{} 小時"
 
 msgid "{} hr"
 msgid_plural "{} hrs"
@@ -12607,7 +12615,7 @@ msgid "{} is busy; try again in {} seconds"
 msgstr "{} 忙碌中；請於 {} 秒後再試"
 
 msgid "{} is in your library now. Its music appears as it is read."
-msgstr "{} 現已加入你的音樂庫中。其音樂將在讀取時陸續顯示。"
+msgstr "{} 現已加入您的音樂庫中。其音樂將在讀取時陸續顯示。"
 
 msgid "{} is missing"
 msgstr "缺少 {}"
@@ -12639,7 +12647,7 @@ msgstr "{} 正在使用 {}。請關閉該程式後重新整理清單。"
 
 msgid "{} item"
 msgid_plural "{} items"
-msgstr[0] ""
+msgstr[0] "{} 個項目"
 
 msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
@@ -12649,7 +12657,7 @@ msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} 不保留播放清單；請在 Chilpa 中建立此播放清單。"
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
-msgstr ""
+msgstr "此 Chilpa 複本由 {} 負責更新。請透過您的軟體中心進行更新。"
 
 msgid "{} label"
 msgid_plural "{} labels"
@@ -12701,17 +12709,17 @@ msgid "{} no longer accepts the account; connect again"
 msgstr "{} 不再接受該帳號；請重新連線"
 
 msgid "{} no longer has this playlist; it left your playlists here too."
-msgstr "{} 已不再擁有此播放清單；該清單也已從你在此處的播放清單中移除。"
+msgstr "{} 已不再擁有此播放清單；該清單也已從您在此處的播放清單中移除。"
 
 msgid "{} not found"
 msgid_plural "{} not found"
 msgstr[0] "{} 首無符合項目"
 
 msgid "{} of its tracks leave {} of your playlists."
-msgstr "其 {} 首曲目將從你的 {} 個播放清單中移除。"
+msgstr "其 {} 首曲目將從您的 {} 個播放清單中移除。"
 
 msgid "{} of the list's tracks are gone"
-msgstr "列表中有 {} 首曲目已遺失"
+msgstr "清單中有 {} 首曲目已遺失"
 
 msgid "{} of the {} tracks it was sent"
 msgstr "{} 首，選自傳送給模型的 {} 首曲目"
@@ -12720,22 +12728,22 @@ msgid "{} of {}"
 msgstr "{} / {}"
 
 msgid "{} of {} changes reached the server before it failed: {}"
-msgstr ""
+msgstr "在發生錯誤前，已有 {} 項變更（共 {} 項）送達伺服器：{}"
 
 msgid "{} of {} chosen"
 msgstr "已選擇 {} / {}"
 
 msgid "{} of {} downloaded. {} failed."
-msgstr ""
+msgstr "已下載 {} 個（共 {} 個），{} 個失敗。"
 
 msgid "{} of {} files processed"
-msgstr ""
+msgstr "已處理 {} 個檔案（共 {} 個）"
 
 msgid "{} of {} files removed. {} failed."
-msgstr ""
+msgstr "已移除 {} 個檔案（共 {} 個），{} 個失敗。"
 
 msgid "{} of {} files selected"
-msgstr ""
+msgstr "已選取 {} 個檔案（共 {} 個）"
 
 msgid "{} of {} files were changed before it failed: {}"
 msgstr "失敗前已變更 {} / {} 個檔案：{}"
@@ -12750,18 +12758,18 @@ msgid "{} of {} found"
 msgstr "已找到 {} / {}"
 
 msgid "{} of {} tracks match this release"
-msgstr "{} / {} 首曲目符合此發行項目"
+msgstr "{} / {} 首曲目符合此發行版本"
 
 msgid "{} of {} tracks were paired by their order: the release numbers them differently. Check the titles before applying."
-msgstr "{} / {} 首曲目依順序配對：此發行項目的編號不同。套用前請先確認曲名。"
+msgstr "{} / {} 首曲目依順序配對：此發行版本的編號不同。套用前請先確認曲名。"
 
 msgid "{} part"
 msgid_plural "{} parts"
-msgstr[0] ""
+msgstr[0] "{} 個樂章／部分"
 
 msgid "{} per artist"
 msgid_plural "{} per artist"
-msgstr[0] ""
+msgstr[0] "每位演出者 {} 首"
 
 msgid "{} play"
 msgid_plural "{} plays"
@@ -12779,16 +12787,16 @@ msgstr "{} 個佇列 · {} 首曲目"
 
 msgid "{} rating waits to reach it: {}"
 msgid_plural "{} ratings wait to reach it: {}"
-msgstr[0] ""
+msgstr[0] "有 {} 項評分正等待同步至伺服器：{}"
 
 msgid "{} read, {} unchanged, {} missing"
 msgstr "已讀取 {}，未變更 {}，遺失 {}"
 
 msgid "{} receives your request and nothing from your library."
-msgstr "{} 只會收到你的請求，不會收到你音樂庫中的任何內容。"
+msgstr "{} 只會收到您的請求，不會收到您音樂庫中的任何內容。"
 
 msgid "{} receives your request. If your library falls short, you choose how to go on."
-msgstr "{} 會收到你的請求。若你的音樂庫不足，由你決定如何繼續。"
+msgstr "{} 會收到您的請求。若您的音樂庫不足，由您決定如何繼續。"
 
 msgid "{} record"
 msgid_plural "{} records"
@@ -12796,11 +12804,11 @@ msgstr[0] "{} 筆紀錄"
 
 msgid "{} record or track edited here is one the server no longer lists; its edits are kept."
 msgid_plural "{} records or tracks edited here are ones the server no longer lists; their edits are kept."
-msgstr[0] "在此處編輯的 {} 筆紀錄或曲目已不在伺服器的列表中；其編輯內容將予以保留。"
+msgstr[0] "在此編輯的 {} 筆專輯或曲目已不在伺服器的清單中；其編輯內容仍會保留。"
 
 msgid "{} recording"
 msgid_plural "{} recordings"
-msgstr[0] ""
+msgstr[0] "{} 個錄音項目"
 
 msgid "{} required"
 msgstr "需要 {}"
@@ -12809,7 +12817,7 @@ msgid "{} s"
 msgstr "{} 秒"
 
 msgid "{} saved · {} failed"
-msgstr ""
+msgstr "已儲存 {} 個 · 失敗 {} 個"
 
 msgid "{} search failed"
 msgid_plural "{} searches failed"
@@ -12823,7 +12831,7 @@ msgstr "已選取 {}"
 
 msgid "{} selected file"
 msgid_plural "{} selected files"
-msgstr[0] ""
+msgstr[0] "已選取 {} 個檔案"
 
 msgid "{} selection"
 msgid_plural "{} selections"
@@ -12849,7 +12857,7 @@ msgstr "{} 仍載入中 · 計數可能會增加"
 
 msgid "{} suggestion is not in your library or sources"
 msgid_plural "{} suggestions are not in your library or sources"
-msgstr[0] "{} 項建議不在你的音樂庫或來源中"
+msgstr[0] "{} 項建議不在您的音樂庫或來源中"
 
 msgid "{} suggestion was not found, so the model was asked for another."
 msgid_plural "{} suggestions were not found, so the model was asked for others."
@@ -12887,15 +12895,15 @@ msgstr[0] "這次有 {} 首曲目不會複製，其檔案目前無法取得："
 
 msgid "{} track of its playlists is not in your library and was left out."
 msgid_plural "{} tracks of its playlists are not in your library and were left out."
-msgstr[0] "其播放清單中有 {} 首曲目不在你的音樂庫中，已予以排除。"
+msgstr[0] "其播放清單中有 {} 首曲目不在您的音樂庫中，已予以排除。"
 
 msgid "{} track on the server is not in your library"
 msgid_plural "{} tracks on the server are not in your library"
-msgstr[0] "伺服器上有 {} 首曲目不在你的音樂庫中"
+msgstr[0] "伺服器上有 {} 首曲目不在您的音樂庫中"
 
 msgid "{} track selected"
 msgid_plural "{} tracks selected"
-msgstr[0] ""
+msgstr[0] "已選取 {} 首曲目"
 
 msgid "{} track was written."
 msgid_plural "{} tracks were written."
@@ -12948,7 +12956,7 @@ msgid "{} {}, {}"
 msgstr "{} {}, {}"
 
 msgid "{} · disc {}"
-msgstr ""
+msgstr "{} · 第 {} 碟"
 
 msgid "{} · {}"
 msgstr "{} · {}"
