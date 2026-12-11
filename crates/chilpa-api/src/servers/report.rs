@@ -122,7 +122,7 @@ pub(crate) struct Shown {
 /// Counts a listen on its server once enough of it was heard, once.
 pub(crate) fn if_heard(reporter: Option<&Reporter>, listen: &mut crate::InProgress) {
     let Some(mark) = listen.server_mark else { return };
-    if listen.server_counted || listen.duration_ms == 0 || listen.sample_rate_hz == 0 {
+    if listen.server_counted || listen.duration_ms == 0 || listen.heard_ms() == 0 {
         return;
     }
     if listen.heard_ms() * 100 >= listen.duration_ms * u64::from(mark) {
@@ -282,6 +282,17 @@ mod tests {
         let mut uncounted = listening(None, 200_000);
         if_heard(Some(&reporter), &mut uncounted);
         assert!(sent.try_recv().is_err(), "a server told not to count hears nothing");
+    }
+
+    #[test]
+    fn a_listen_at_a_rate_nobody_knows_is_counted_by_what_was_carried_in() {
+        let (orders, sent) = sync_channel(8);
+        let reporter = Reporter(orders);
+        let mut cast = listening(Some(50), 0);
+        (cast.sample_rate_hz, cast.carried_ms) = (0, 100_000);
+        if_heard(Some(&reporter), &mut cast);
+        assert!(cast.server_counted, "half of it, as the receiver counted it");
+        assert!(matches!(sent.try_recv(), Ok(Order::Count { .. })));
     }
 
     /// Runs `name` again in a child with a profile of its own: it writes a

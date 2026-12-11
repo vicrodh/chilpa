@@ -6,7 +6,14 @@ pub(super) enum Action { Pause(bool), Seek(f64), Volume(f64), Mute(bool), Stop }
 pub(super) enum Order {
     Connect(Device, Option<chilpa_core::player::Player>), Load(String, f64, bool), Action(Action), Disconnect,
 }
-pub(super) enum Event { Connected, Loaded(Metadata, String, asset::Presentation), Status(Status), Ended, Failed(String), ControlFailed(String), Disconnected }
+pub(super) enum Event {
+    Connected, Loaded(Metadata, String, asset::Presentation),
+    /// A snapshot of the receiver, and how many milliseconds of the loaded
+    /// track it has played so far. A total, not a step: a stale snapshot is
+    /// dropped without losing any of it.
+    Status(Status, u64),
+    Ended, Failed(String), ControlFailed(String), Disconnected,
+}
 struct Request { generation: u64, sequence: u64, connection: u64, order: Order }
 pub(super) struct Worker {
     orders: Sender<Request>, events: Receiver<(u64, u64, u64, Event)>, sequence: AtomicU64,
@@ -38,7 +45,7 @@ impl Worker {
         // a load failure or the one-shot event that advances the queue.
         let connection = self.connection.load(Ordering::Acquire);
         self.events.try_iter()
-            .filter(|(session, _, stamp, event)| *session == connection && (*stamp == serial || !matches!(event, Event::Status(_))))
+            .filter(|(session, _, stamp, event)| *session == connection && (*stamp == serial || !matches!(event, Event::Status(..))))
             .map(|(_, generation, _, event)| (generation, event)).collect()
     }
 }
@@ -163,7 +170,8 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             };
                             chilpa_core::trace_playback("cast", "load_accepted", format_args!("generation={stamp} mime={mime}"));
                             if stamp != latest.load(Ordering::Acquire) { server.revoke(); let _ = transport.stop(); return Ok(()); }
-                            listening = presentation.playback.take().map(super::reporting::Listening::new);
+                            // Every load is measured: the facade logs it, observed or not.
+                            listening = Some(super::reporting::Listening::new(presentation.playback.take()));
                             end = Some(End::new(metadata.duration));
                             let _ = events.send((connection, stamp, serial, Event::Loaded(metadata, mime, presentation)));
                             // Like the reference player, I let the renderer open the
@@ -249,8 +257,9 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                 Ok(status) => {
                     failures = 0;
                     if let Some(report) = &mut listening { report.tick(&status, Instant::now()); }
+                    let heard = listening.as_ref().map_or(0, |report| report.heard_ms());
                     let finished = end.as_mut().is_some_and(|end| end.tick(&status));
-                    let _ = events.send((active_connection, generation, sequence, Event::Status(status)));
+                    let _ = events.send((active_connection, generation, sequence, Event::Status(status, heard)));
                     if finished {
                         if let Some(mut report) = listening.take() { report.finish("finished"); }
                         end = None;
