@@ -80,7 +80,7 @@ Column {
     Item {
         visible: !shelf.plain && (shelf.section.sortable === true || shelf.wrap)
         width: parent.width; height: Math.max(sorting.height, plays.height)
-        SourceLibraryControls { id: sorting; anchors.verticalCenter: parent.verticalCenter; source: shelf.activeKey; entity: shelf.section.kind || "album"; allowGrouping: !shelf.oneRow }
+        SourceLibraryControls { id: sorting; anchors.verticalCenter: parent.verticalCenter; source: shelf.activeKey; entity: shelf.section.kind || "album"; library: shelf.modelKind !== "source"; allowGrouping: !shelf.oneRow }
         // Every record of the section, in its order, or one at random: two
         // round buttons at the row's end (the owner, 2026-10-09).
         Row {

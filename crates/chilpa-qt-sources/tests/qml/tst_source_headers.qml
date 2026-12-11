@@ -140,6 +140,14 @@ TestCase {
         button.clicked()
         compare(Sources.asked[Sources.asked.length-1],["section_more",shelf.activeKey,""])
     }
+    function test_library_shelves_offer_only_the_orders_they_sort_by() {
+        const order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping")
+        shelf.modelKind = "artist"
+        const offered = [order.options.map(o => o.value), grouping?.visible]
+        shelf.modelKind = "source"
+        compare(offered, [["default", "title", "release-date"], false])
+        compare([grouping.visible, order.options.length], [true, 8], "a source shelf keeps every order and its grouping")
+    }
     // While more is on its way the button says so and takes no click.
     function test_more_on_its_way_says_so() {
         const was = shelf.section

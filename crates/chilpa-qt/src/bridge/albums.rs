@@ -340,7 +340,7 @@ impl qobject::AlbumGridModel {
             "artist" | "appearsOn" | "artistLatest" => {
                 let name = self.rust().key.to_string();
                 let mut records = app::with(|api| api.cached_artist_releases(&name, kind == "appearsOn"));
-                if kind == "artistLatest" { records.truncate(1); }
+                if kind == "artistLatest" { records.truncate(1); } else { records = chilpa_api::ordered_artist_records(records, &self.rust().order.to_string(), &self.rust().filter.to_string()); }
                 records
             }
             "source" => {
@@ -510,7 +510,7 @@ impl cxx_qt::Initialize for qobject::AlbumGridModel {
             .on_filter_changed(|m| match m.kind().to_string().as_str() {
                 "artists" | "discoveryArtists" if *m.ready() && m.error().is_empty() => m.show_artists(),
                 "artists" | "discoveryArtists" => m.schedule(),
-                "all" | "source" | "discovery" => m.schedule(),
+                "all" | "source" | "discovery" | "artist" | "appearsOn" => m.schedule(),
                 _ => {}
             })
             .release();
