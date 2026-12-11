@@ -9822,6 +9822,9 @@ msgstr ""
 msgid "This selection has no tracks."
 msgstr "This selection has no tracks."
 
+msgid "This server cannot tell whose API key this is. Go back and type your user name with the key."
+msgstr ""
+
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr ""
 
@@ -10411,6 +10414,9 @@ msgid "Use this storage"
 msgstr ""
 
 msgid "User"
+msgstr ""
+
+msgid "User (optional)"
 msgstr ""
 
 msgid "Valid"
@@ -12060,6 +12066,9 @@ msgid "the server did not accept the session; sign in again"
 msgstr ""
 
 msgid "the server did not accept the user or the password"
+msgstr ""
+
+msgid "the server did not accept this API key"
 msgstr ""
 
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"

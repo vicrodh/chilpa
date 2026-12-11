@@ -4,6 +4,7 @@ import app.chilpa.controls
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/sources/qml/Components"
 import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/servers/qml/Patterns"
 import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns" as Driving
 import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as Controls
 import "qrc:/qt/qml/app/chilpa/ambient/qml/Patterns" as Backdrop

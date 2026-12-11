@@ -1,0 +1,11 @@
+ServerCheck 1.0 ServerCheck.qml
+ServerChosen 1.0 ServerChosen.qml
+ServerConnect 1.0 ServerConnect.qml
+ServerFolders 1.0 ServerFolders.qml
+ServerKindChoice 1.0 ServerKindChoice.qml
+ServerLibraries 1.0 ServerLibraries.qml
+ServerQuality 1.0 ServerQuality.qml
+ServerSummary 1.0 ServerSummary.qml
+ServerTableRow 1.0 ServerTableRow.qml
+ServerWizardFooter 1.0 ServerWizardFooter.qml
+ServerWizardWords 1.0 ServerWizardWords.qml

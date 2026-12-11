@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.kit
 import "../../qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/servers/qml/Patterns"
 
 // With ratings off the filters of the Library and Tracks screens offer no
 // stars: no rating column to turn on, no stars to keep, and the filter

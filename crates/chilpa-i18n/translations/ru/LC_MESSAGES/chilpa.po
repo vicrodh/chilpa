@@ -9838,6 +9838,9 @@ msgstr "Этот раздел ещё не создан."
 msgid "This selection has no tracks."
 msgstr "В этой подборке нет треков."
 
+msgid "This server cannot tell whose API key this is. Go back and type your user name with the key."
+msgstr "Этот сервер не может определить, чей это ключ API. Вернитесь и введите имя пользователя вместе с ключом."
+
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr "Этот сервер преобразует музыку для каждого устройства. Выберите нужное качество из предложенного. Более высокий битрейт звучит лучше; эти значения и пределы задаёт сам сервер."
 
@@ -10428,6 +10431,9 @@ msgstr "Использовать этот накопитель"
 
 msgid "User"
 msgstr "Пользователь"
+
+msgid "User (optional)"
+msgstr "Пользователь (необязательно)"
 
 msgid "Valid"
 msgstr "Корректен"
@@ -12081,6 +12087,9 @@ msgstr "сервер не принял сеанс; войдите снова"
 
 msgid "the server did not accept the user or the password"
 msgstr "сервер не принял пользователя или пароль"
+
+msgid "the server did not accept this API key"
+msgstr "сервер не принял этот ключ API"
 
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr "сервер описал не все треки из своего списка; ничего не удалено, синхронизируйте снова"

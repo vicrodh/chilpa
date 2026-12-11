@@ -9822,6 +9822,9 @@ msgstr "Deze sectie is nog niet gebouwd."
 msgid "This selection has no tracks."
 msgstr "Deze selectie bevat geen nummers."
 
+msgid "This server cannot tell whose API key this is. Go back and type your user name with the key."
+msgstr "Deze server kan niet zeggen van wie deze API-sleutel is. Ga terug en typ je gebruikersnaam bij de sleutel."
+
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr "Deze server zet muziek om voor elk apparaat. Kies de gewenste kwaliteit uit wat hij aanbiedt. Een hogere bitrate klinkt beter; deze waarden en hun grenzen zijn die van de server zelf."
 
@@ -10412,6 +10415,9 @@ msgstr "Deze opslag gebruiken"
 
 msgid "User"
 msgstr "Gebruiker"
+
+msgid "User (optional)"
+msgstr "Gebruiker (optioneel)"
 
 msgid "Valid"
 msgstr "Geldig"
@@ -12061,6 +12067,9 @@ msgstr "de server heeft de sessie niet geaccepteerd; log opnieuw in"
 
 msgid "the server did not accept the user or the password"
 msgstr "de server heeft de gebruiker of het wachtwoord niet geaccepteerd"
+
+msgid "the server did not accept this API key"
+msgstr "de server heeft deze API-sleutel niet geaccepteerd"
 
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr "de server heeft niet elk nummer beschreven dat het vermeldde; er is niets verwijderd, synchroniseer opnieuw"

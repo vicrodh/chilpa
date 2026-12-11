@@ -9814,6 +9814,9 @@ msgstr "此區塊尚未建置。"
 msgid "This selection has no tracks."
 msgstr "此選取內容沒有曲目。"
 
+msgid "This server cannot tell whose API key this is. Go back and type your user name with the key."
+msgstr "此伺服器無法判斷這個 API 金鑰屬於誰。請返回並連同金鑰輸入使用者名稱。"
+
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr "此伺服器會針對各個裝置進行音樂轉碼。請從其提供的選項中選擇所需的音質。位元率越高音質越好；這些數值與限制取決於伺服器本身。"
 
@@ -10404,6 +10407,9 @@ msgstr "使用此儲存空間"
 
 msgid "User"
 msgstr "使用者"
+
+msgid "User (optional)"
+msgstr "使用者（選用）"
 
 msgid "Valid"
 msgstr "有效"
@@ -12049,6 +12055,9 @@ msgstr "伺服器未接受此工作階段；請重新登入"
 
 msgid "the server did not accept the user or the password"
 msgstr "伺服器未接受使用者名稱或密碼"
+
+msgid "the server did not accept this API key"
+msgstr "伺服器未接受此 API 金鑰"
 
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr "伺服器未提供其所列每首曲目的詳細描述；未取出任何內容，請重新同步"

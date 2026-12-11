@@ -3,7 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.sources
 import app.chilpa.offline
-import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/servers/qml/Patterns"
 import "../../qml/Screens"
 
 // The Offline music page: Music servers opens it as a page, it says what is

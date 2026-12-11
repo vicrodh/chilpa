@@ -39,7 +39,10 @@ pub struct ServerSetup {
     pub selected_libraries: Vec<String>,
     /// What the server said it is.
     pub product: String,
-    /// OpenSubsonic: it takes an API key instead of a password.
+    /// OpenSubsonic: an API key may be tried instead of a password
+    /// (`Probe::api_key`). An OpenSubsonic server that lists its extensions
+    /// only after signing in is offered it, and the sign-in says whether it
+    /// took it.
     pub api_key: bool,
     /// Jellyfin: Quick Connect is on.
     pub quick_connect: bool,
@@ -134,6 +137,9 @@ pub(crate) struct Setup {
     label: String,
     probe: Probe,
     signed: Option<Signed>,
+    /// When editing, the account saved with the server. It outlives a new
+    /// sign-in, which drops `signed` (`user_for`).
+    edited_account: String,
     quick_secret: String,
     pin: u64,
     account_token: String,
@@ -224,6 +230,7 @@ impl Setup {
         self.kind = Some(kind);
         self.edit_id = Some(stored.source_id);
         self.instance = stored.instance.clone();
+        self.edited_account = stored.account.clone();
         self.label = stored.label.clone();
         self.view.offline_folder = stored.offline_folder.clone();
         self.signed = Some(Signed {
@@ -313,10 +320,17 @@ impl Setup {
         });
     }
 
+    /// The user a sign-in names. An API key with no user typed, on a server
+    /// being edited, is the saved account's: a server that cannot say whose
+    /// the key is keeps the account it was added with.
+    fn user_for(&self, typed: &str, as_key: bool) -> String {
+        if as_key && typed.trim().is_empty() { self.edited_account.clone() } else { typed.to_string() }
+    }
+
     /// Signs in with a password, or with an API key when `as_key`.
     pub(crate) fn sign_in(&mut self, user: &str, secret: &str, as_key: bool) {
         let (Some(kind), false) = (self.kind, self.view.busy) else { return };
-        let (address, user, secret, who) = (self.view.address.clone(), user.to_string(), secret.to_string(), client(&self.instance));
+        let (address, user, secret, who) = (self.view.address.clone(), self.user_for(user, as_key), secret.to_string(), client(&self.instance));
         self.run(move || {
             Outcome::Signed(match kind {
                 Kind::Subsonic => subsonic::sign_in(&Network, &address, &user, &secret, as_key).map(|s| Signed {
@@ -918,6 +932,39 @@ mod tests {
         let ready = setup.finish(&["deep".into()]).unwrap();
         assert_eq!((ready.libraries.clone(), ready.details.folders[0].name.as_str()), (vec!["deep".to_string()], "Music › Lab › By Folder"));
         assert_eq!(ready.details.control, "/ctl", "what the server said of itself stays");
+    }
+
+    #[test]
+    fn a_key_typed_without_a_user_while_editing_names_the_saved_account() {
+        let stored = chilpa_library::StoredServer {
+            source_id: 9,
+            session_revision: 0,
+            offline_folder: String::new(),
+            provider: "subsonic".into(),
+            instance: "0123456789abcdef".into(),
+            label: "Lab".into(),
+            reachable: true,
+            enabled: true,
+            address: "http://music.lan:4533".into(),
+            account: "lab".into(),
+            identity: "http://music.lan:4533|lab".into(),
+            product: "Koel v10.0.0".into(),
+            libraries: "[]".into(),
+            details: "{}".into(),
+            added_at: 0,
+            synced_at: None,
+            tracks: 0,
+            albums: 0,
+        };
+        let mut setup = Setup::default();
+        setup.begin_edit(&stored, Credential::ApiKey { key: "k".into() });
+        setup.reauthenticate();
+        assert!(setup.signed.is_none(), "a new sign-in drops the saved one");
+        assert_eq!(setup.user_for("  ", true), "lab", "the saved account outlives it");
+        assert_eq!(setup.user_for("other", true), "other", "a user typed wins");
+        assert_eq!(setup.user_for("", false), "", "a password always comes with its user");
+        setup.begin("subsonic");
+        assert_eq!(setup.user_for("", true), "", "a new server has no saved account");
     }
 
     #[test]

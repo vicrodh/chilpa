@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import app.chilpa
+import app.chilpa.servers
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
