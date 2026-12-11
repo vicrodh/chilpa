@@ -89,6 +89,7 @@ TestCase {
         failOnWarning(/Binding loop detected|Cannot assign|is not a function|ReferenceError|TypeError/)
         KitPrimitives.Visit.kept = ({})
         Navigation.returning = false
+        NativePages.copiesAnswerLater = false
         SettingsModel.preferences = ({})
         SettingsModel.quickViewClick = false
         Navigation.went = []; Navigation.page = ""; Navigation.selectedId = 0
@@ -447,20 +448,43 @@ TestCase {
         SettingsModel.keep("ui.source.fixture.collection.columns " + source, JSON.stringify({year: ["1991"]}))
         serve("track", {knownCount: 60})
         KitPrimitives.Visit.keep(route, 300)
+        // The copy answers after a poll, as the real one does.
+        NativePages.copiesAnswerLater = true
         // Back to the page: a new visit would start at the top.
         Navigation.returning = true
         const router = createTemporaryObject(routedHostFactory, test, {route: route})
         tryCompare(router, "phase", "content")
         tryVerify(() => router.item?.item && listOf(router.item.item) !== null)
-        const page = router.item.item
+        const page = router.item.item, copy = copyOf(page)
         wait(80)
+        compare(listOf(page).collection, copy, "the kept filters are read from the copy before it answers")
         compare(page.restorePending, true, "nothing is restored before the filtered rows exist")
-        copyOf(page).originals = Array.from({length: 60}, (_, at) => ({kind: "track", ref: "track:" + at, title: "Song " + at, year: 1991}))
+        copy.settle()
+        copy.originals = Array.from({length: 60}, (_, at) => ({kind: "track", ref: "track:" + at, title: "Song " + at, year: 1991}))
         tryCompare(page, "restorePending", false)
         wait(80)
         const view = page.scrollView
         verify(Math.abs(view.contentY - view.originY + view.topMargin - 300) < 1, "the saved place is restored over the filtered rows: "
             + (view.contentY - view.originY + view.topMargin))
+    }
+    // Filters kept for the page are read from the copy at once, before it answers: the
+    // collection's own rows are not what the trail says, and no action may reach one of them.
+    function test_kept_filters_are_read_from_the_copy_at_once() {
+        SettingsModel.keep("ui.source.fixture.collection.view " + source, "list")
+        SettingsModel.keep("ui.source.fixture.collection.columns " + source, JSON.stringify({artist: ["A"]}))
+        serve("track")
+        NativePages.copiesAnswerLater = true
+        const page = createTemporaryObject(pageFactory, test)
+        tryVerify(() => listOf(page) !== null, 1000, "the collection must show as a list")
+        const copy = copyOf(page)
+        wait(80)
+        compare(listOf(page).collection, copy, "the kept filters are read from the copy before it answers")
+        const before = titles(page)
+        verify(!before.includes("Two") && !before.includes("Four"), "no row the filters leave out is shown: " + JSON.stringify(before))
+        copy.settle()
+        copy.originals = six("track")
+        tryCompare(listOf(page).scrollView, "count", 3)
+        compare(titles(page), ["One", "Three", "Six"])
     }
 
     // Task 7: the grid with filters, and the whole-list double click.
