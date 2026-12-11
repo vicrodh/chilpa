@@ -8388,6 +8388,9 @@ msgstr ""
 msgid "Some selected files were outside this lookup. Look up the selected group again."
 msgstr ""
 
+msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
+msgstr "サーバーによっては、ここにアカウントのパスワードではなくアプリパスワードまたは API キーを、ユーザーにはメールアドレスを入力します。"
+
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "一部のソースはこれらの文字の一部しか受け付けず、名前が途中で切れることがあります。"
 
@@ -9164,6 +9167,9 @@ msgstr "モデルが提案したものの、見つかりませんでした。プ
 
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "モデルの回答は、AI Lists が読み取れるリストではありませんでした。"
+
+msgid "The name or email the server knows your account by."
+msgstr "サーバー上でアカウントを示す名前またはメールアドレス。"
 
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "ネットワークがオフです。設定 › 連携 でオンにしてください"

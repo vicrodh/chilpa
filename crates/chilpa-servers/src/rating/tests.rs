@@ -17,7 +17,7 @@ fn plex() -> (Server, Credential) {
 }
 
 fn subsonic() -> (Server, Credential) {
-    (subsonic::server("http://music.lan:4533", client(), Vec::new(), Vec::new()), Credential::Password { user: "lab".into(), password: "lab-password".into() })
+    (subsonic::server("http://music.lan:4533", client(), Vec::new(), Vec::new()), Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
 }
 
 fn query(url: &str, name: &str) -> Option<String> {

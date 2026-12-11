@@ -42,7 +42,7 @@ fn takes_forms(server: &Server) -> bool {
 /// A request to an endpoint with its parameters (`&name=value...`): in the
 /// body when the server takes a form, in the address otherwise.
 fn request(server: &Server, key: &Credential, endpoint: &str, params: &str) -> Result<Request, Failure> {
-    let base = url(&server.address, endpoint, Some(key), "");
+    let base = url(server, endpoint, Some(key), "");
     if takes_forms(server) {
         let form = params.trim_start_matches('&').as_bytes().to_vec();
         return Ok(Request::post(base, Vec::new(), Some(("application/x-www-form-urlencoded".into(), form))));
@@ -63,10 +63,13 @@ fn each(name: &str, values: &[String]) -> String {
 /// `account`'s own may be changed; without an account to tell, the server
 /// is left to say.
 pub fn playlists(net: &dyn Net, server: &Server, key: &Credential, account: &str) -> Result<PlaylistListing, Failure> {
-    let found = send(net, Request::get(url(&server.address, "getPlaylists", Some(key), ""), Vec::new()), playlist_error)?;
+    let found = send(net, Request::get(url(server, "getPlaylists", Some(key), ""), Vec::new()), playlist_error)?;
     let Some(list) = found.get("playlists") else { return Err(not_subsonic(200)) };
     let all = list.get("playlist").and_then(Value::as_array).cloned().unwrap_or_default();
-    let mine = |p: &Value| account.is_empty() || string(p, "owner").is_none_or(|owner| owner.eq_ignore_ascii_case(account));
+    // Some servers name the owner by the account's email (koel), typed in
+    // whatever case the user signed in with, and not only in ASCII.
+    let account = account.trim().to_lowercase();
+    let mine = |p: &Value| account.is_empty() || string(p, "owner").is_none_or(|owner| owner.trim().to_lowercase() == account);
     let found: Vec<Playlist> = all
         .iter()
         .filter_map(|p| Some(Playlist { id: id(p, "id")?, name: string(p, "name").unwrap_or_default(), description: string(p, "comment").unwrap_or_default(), editable: Some(mine(p)) }))
@@ -79,7 +82,7 @@ pub fn playlists(net: &dyn Net, server: &Server, key: &Credential, account: &str
 /// The entries of one playlist, in its order. A video, an episode or an
 /// audiobook in it keeps its place and is not a track.
 pub fn playlist_tracks(net: &dyn Net, server: &Server, key: &Credential, playlist: &str) -> Result<PlaylistTracks, Failure> {
-    let asked = url(&server.address, "getPlaylist", Some(key), &format!("&id={}", encode(playlist)));
+    let asked = url(server, "getPlaylist", Some(key), &format!("&id={}", encode(playlist)));
     let found = send(net, Request::get(asked, Vec::new()), playlist_error)?;
     // An answer without its playlist is not an empty one.
     let Some(list) = found.get("playlist") else { return Err(not_subsonic(200)) };

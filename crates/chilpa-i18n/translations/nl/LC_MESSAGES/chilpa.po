@@ -8399,6 +8399,9 @@ msgstr ""
 msgid "Some selected files were outside this lookup. Look up the selected group again."
 msgstr ""
 
+msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
+msgstr "Sommige servers willen hier een app-wachtwoord of API-sleutel in plaats van je accountwachtwoord, en je e-mailadres als gebruiker."
+
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Sommige bronnen accepteren maar een deel van deze tekens en kunnen de naam inkorten."
 
@@ -9178,6 +9181,9 @@ msgstr "Het model stelde deze voor, maar ze zijn niet gevonden. Ze blijven buite
 
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "Het antwoord van het model was geen lijst die AI Lists kan lezen."
+
+msgid "The name or email the server knows your account by."
+msgstr "De naam of het e-mailadres waaronder de server je account kent."
 
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "Het netwerk staat uit; zet het aan in Instellingen › Integraties"

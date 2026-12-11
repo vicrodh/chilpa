@@ -120,6 +120,11 @@ pub struct Details {
     /// Announced versions, kept separately so old name-only records still load.
     pub extension_versions: BTreeMap<String, Vec<u32>>,
     pub extension_status: ExtensionStatus,
+    /// Subsonic: the protocol version the server said it speaks when it was
+    /// signed in to ("1.15.0"). Requests never ask for more than it. Empty
+    /// for a server kept before it was read, which keeps being asked in
+    /// Chilpa's own version: that already worked.
+    pub protocol_version: String,
     /// Jellyfin: the user id the token belongs to.
     pub user_id: String,
     /// Plex: every address the server can be reached at, best first. The
@@ -162,8 +167,17 @@ pub struct Server {
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Credential {
-    /// Subsonic's own: every request carries md5(password + salt).
-    Password { user: String, password: String },
+    /// Subsonic's own: every request carries md5(password + salt), or, when
+    /// `legacy`, the password itself, hex-encoded (`p=enc:`).
+    Password {
+        user: String,
+        password: String,
+        /// The server does not read the salted token: an account it checks
+        /// elsewhere (LDAP answers 41), or a server that only reads `p`.
+        /// Found at sign-in; a credential sealed before it was asked is not.
+        #[serde(default)]
+        legacy: bool,
+    },
     /// OpenSubsonic's `apiKeyAuthentication`.
     ApiKey { key: String },
     /// Jellyfin's access token. The password never reaches here.

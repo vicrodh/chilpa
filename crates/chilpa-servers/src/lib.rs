@@ -84,11 +84,12 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
 /// The whole description of tracks whose listing came without their
 /// quality. At most `DETAIL_BATCH` at a time.
 /// How many tracks the server says the chosen libraries have, for a
-/// protocol whose pages do not say it (Subsonic). `None` for the others:
-/// their pages carry their totals.
+/// protocol whose pages do not say it (Subsonic). `None` for the others,
+/// whose pages carry their totals, and for a Subsonic server that cannot
+/// say whether it is reading its own library.
 pub fn census(net: &dyn Net, server: &Server, key: &Credential) -> Result<Option<u64>, Failure> {
     match server.kind {
-        Kind::Subsonic => subsonic::census(net, server, key).map(Some),
+        Kind::Subsonic => subsonic::census(net, server, key),
         Kind::Jellyfin | Kind::Plex | Kind::Dlna => Ok(None),
     }
 }

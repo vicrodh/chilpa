@@ -70,7 +70,7 @@ pub fn count(net: &dyn Net, server: &Server, key: &Credential, id: &str, started
     match server.kind {
         Kind::Subsonic => {
             let extra = format!("&id={}&submission=true&time={started_ms}", encode(id));
-            subsonic::send(net, Request::get(subsonic::url(&server.address, "scrobble", Some(key), &extra), Vec::new()), subsonic::error_of).map(|_| ())
+            subsonic::send(net, Request::get(subsonic::url(server, "scrobble", Some(key), &extra), Vec::new()), subsonic::error_of).map(|_| ())
         }
         Kind::Plex => {
             let url = format!("{}/:/scrobble?key={}&identifier=com.plexapp.plugins.library", server.address, encode(id));
@@ -96,7 +96,7 @@ fn subsonic_report(net: &dyn Net, server: &Server, key: &Credential, report: &Re
         return Ok(());
     };
     let endpoint = if extra.starts_with("&mediaId=") { "reportPlayback" } else { "scrobble" };
-    subsonic::send(net, Request::get(subsonic::url(&server.address, endpoint, Some(key), &extra), Vec::new()), subsonic::error_of).map(|_| ())
+    subsonic::send(net, Request::get(subsonic::url(server, endpoint, Some(key), &extra), Vec::new()), subsonic::error_of).map(|_| ())
 }
 
 /// Jellyfin counts time in ticks of 100 ns.
@@ -151,7 +151,7 @@ mod tests {
 
     fn subsonic_server(extensions: &[&str]) -> (Server, Credential) {
         (subsonic::server("http://nd.lan:4533", client(), Vec::new(), extensions.iter().map(|e| e.to_string()).collect()),
-            Credential::Password { user: "lab".into(), password: "pw".into() })
+            Credential::Password { user: "lab".into(), password: "pw".into(), legacy: false })
     }
 
     fn report_of(state: PlayState) -> Report<'static> {

@@ -317,7 +317,7 @@ mod tests {
         let keys = Keys::derived(chilpa_dirs::data().join("servers"));
         let ready = super::super::setup::Ready { kind: Kind::Subsonic, instance: super::super::keys::mint(), label: "Lab".into(), offline_folder: String::new(),
             address: "http://fixture.invalid".into(), account: "lab".into(), identity: "lab-server".into(), product: "Fixture".into(), libraries: vec![],
-            details: Default::default(), key: chilpa_servers::Credential::Password { user: "lab".into(), password: "pw".into() } };
+            details: Default::default(), key: chilpa_servers::Credential::Password { user: "lab".into(), password: "pw".into(), legacy: false } };
         let path = chilpa_library::Library::default_path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let _library = chilpa_library::Library::open(&path).unwrap();

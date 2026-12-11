@@ -938,7 +938,7 @@ mod tests {
             product:"Fixture".into(), libraries:vec![], details:chilpa_servers::Details {
                 extensions:vec!["songLyrics".into()],extension_versions:std::collections::BTreeMap::from([("songLyrics".into(),vec![1,2])]),
                 extension_status:chilpa_servers::ExtensionStatus::Known,..Default::default() },
-            key:chilpa_servers::Credential::Password {user:"fixture-user".into(),password:"fixture-password".into()} };
+            key:chilpa_servers::Credential::Password {user:"fixture-user".into(),password:"fixture-password".into(),legacy:false} };
         let source = write_server(&path,&keys,None,&ready).unwrap();
         ready.details = chilpa_servers::Details {extension_status:chilpa_servers::ExtensionStatus::Unavailable,..Default::default()};
         write_server(&path,&keys,Some(source),&ready).unwrap();

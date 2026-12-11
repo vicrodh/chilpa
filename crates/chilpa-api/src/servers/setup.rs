@@ -338,7 +338,13 @@ impl Setup {
                     account: s.account,
                     identity: s.identity,
                     product: s.product,
-                    details: Details { extensions: s.extensions, extension_versions: s.extension_versions, extension_status:s.extension_status, ..Details::default() },
+                    details: Details {
+                        extensions: s.extensions,
+                        extension_versions: s.extension_versions,
+                        extension_status: s.extension_status,
+                        protocol_version: s.protocol_version,
+                        ..Details::default()
+                    },
                 }),
                 _ => jellyfin::sign_in(&Network, &address, &who, &user, &secret).map(|s| Signed {
                     key: s.key,

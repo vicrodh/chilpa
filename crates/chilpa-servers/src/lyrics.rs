@@ -52,7 +52,7 @@ pub fn lyrics(net: &dyn Net, server: &Server, key: &Credential, id: &str, timeou
     }
     match server.kind {
         Kind::Subsonic => {
-            let mut request = Request::get(subsonic::url(&server.address, "getLyricsBySongId", Some(key), &format!("&id={}", encode(id))), Vec::new());
+            let mut request = Request::get(subsonic::url(server, "getLyricsBySongId", Some(key), &format!("&id={}", encode(id))), Vec::new());
             request.timeout = timeout;
             match subsonic::send(net, request, not_found) {
                 Ok(response) => Ok(from_subsonic(&response)),

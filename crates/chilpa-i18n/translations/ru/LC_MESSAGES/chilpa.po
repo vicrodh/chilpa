@@ -8410,6 +8410,9 @@ msgstr ""
 msgid "Some selected files were outside this lookup. Look up the selected group again."
 msgstr ""
 
+msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
+msgstr "Некоторые серверы ждут здесь пароль приложения или ключ API вместо пароля учётной записи, а в поле пользователя — ваш адрес электронной почты."
+
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Некоторые источники принимают лишь часть этих символов и могут обрезать название."
 
@@ -9192,6 +9195,9 @@ msgstr "Модель предложила эти треки, но их не на
 
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "Ответ модели — не список, который AI Lists может прочитать."
+
+msgid "The name or email the server knows your account by."
+msgstr "Имя или адрес электронной почты вашей учётной записи на сервере."
 
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "Сеть выключена; включите её в Настройки › Интеграции"
