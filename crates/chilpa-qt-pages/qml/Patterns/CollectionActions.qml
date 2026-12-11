@@ -140,9 +140,10 @@ Item {
         refreshQuietly(restart)
     }
     // Reads the collection again in the background. A quiet read (revalidate) never starts
-    // the rows shown over; `restart` reads it as a page change does.
+    // the rows shown over; `restart` reads it as a page change does. It waits, as a catalog
+    // change does, for an action asked of a row and for an open menu.
     function refreshQuietly(restart) {
-        if (!activePage || collection.busy || manualRefreshPending || quickIndex >= 0) return
+        if (!activePage || collection.busy || manualRefreshPending || quickIndex >= 0 || pendingAction || albumsMenu.visible || tracksMenu.visible) return
         silentWork=true
         if (restart === true) collection.refresh(false)
         else collection.revalidate()
