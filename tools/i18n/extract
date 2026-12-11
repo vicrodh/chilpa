@@ -84,19 +84,30 @@ def escape(s):
 def read_po(path):
     """{msgid: [msgstr, ...]} plus the header, kept as written."""
     header, entries, msgid, plural, strings = [], {}, None, None, []
+    field = None
     lines = path.read_text().split("\n") if path.exists() else []
     for line in lines:
         line = line.strip()
         if line.startswith("msgid_plural "):
-            plural = unescape(line[14:-1])
+            plural, field = unescape(line[14:-1]), "plural"
         elif line.startswith("msgid "):
             if msgid is not None:
                 entries[msgid] = (plural, strings)
-            msgid, plural, strings = unescape(line[7:-1]), None, []
+            msgid, plural, strings, field = unescape(line[7:-1]), None, [], "msgid"
         elif line.startswith("msgstr"):
             strings.append(unescape(line[line.index('"') + 1 : -1]))
-        elif line.startswith('"') and strings:
-            strings[-1] += unescape(line[1:-1])
+            field = "msgstr"
+        elif line.startswith('"'):
+            # Gettext tools split a long or multi-line string across lines,
+            # and any of the three may be split.
+            if field == "msgid":
+                msgid += unescape(line[1:-1])
+            elif field == "plural":
+                plural += unescape(line[1:-1])
+            elif field == "msgstr":
+                strings[-1] += unescape(line[1:-1])
+        else:
+            field = None
     if msgid is not None:
         entries[msgid] = (plural, strings)
     if "" in entries:
