@@ -132,10 +132,11 @@ Item {
     }
     PulseClock { slow:true; minimumInterval:100; running:page.activePage && collection.busy; onTriggered:collection.poll() }
     // While the source updates, the page reads it again quietly, so the header and its count
-    // follow the source and stop with it. A quiet read never starts the rows shown over.
+    // follow the source and stop with it. A quiet read never starts the rows shown over. A
+    // collection the source moved under waits (paused) for such a read to page on.
     Timer {
         interval:Math.max(250,Math.min(60000,page.about.refresh_after_ms || page.about.retry_after_ms || 1000))
-        running:page.activePage && actions.quickIndex < 0 && !collection.busy && page.about.updating === true && page.about.request_pending !== true
+        running:page.activePage && actions.quickIndex < 0 && !collection.busy && (page.about.updating === true || page.state.paused === true) && page.about.request_pending !== true
         repeat:true
         onTriggered:actions.refreshQuietly()
     }

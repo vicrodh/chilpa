@@ -176,7 +176,8 @@ impl qobject::NativeCollectionModel {
                 }
                 if let Some(object) = value.as_object_mut() { object.remove("page"); }
                 self.as_mut().rust_mut().has_more = value["hasMore"].as_bool().unwrap_or(false);
-                self.as_mut().rust_mut().failed = value["error"].as_str().is_some_and(|error| !error.is_empty());
+                // A paused collection waits, as a failed one does, for the next read to page on.
+                self.as_mut().rust_mut().failed = value["error"].as_str().is_some_and(|error| !error.is_empty()) || value["paused"] == true;
                 self.as_mut().set_count(value["knownCount"].as_u64().unwrap_or(0).min(i32::MAX as u64) as i32);
                 self.as_mut().set_document(QString::from(value.to_string()));
                 self.as_mut().bump();

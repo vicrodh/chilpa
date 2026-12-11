@@ -26,7 +26,8 @@ TestCase {
     Component { id: pageFactory; SourceCollectionScreen { width:test.width; height:test.height; source:test.source } }
     // What the facade answers (native_collections/worker.rs). A read that is not quiet, whose
     // first page changed, starts the collection over with that page alone, at its start. A
-    // quiet read brings the header the source sends now and leaves the rows as they are.
+    // quiet read brings the header the source sends now and leaves the rows as they are; it
+    // adopts a move, so the collection no longer waits (paused).
     Connections {
         id: facade
         target: null
@@ -38,6 +39,7 @@ TestCase {
             } else if (call[0] === "revalidate") {
                 const header=JSON.parse(Sources.pages[test.source])
                 delete header.items
+                delete state.paused
                 model.document=JSON.stringify(Object.assign(state,{header:header}))
             }
         }
@@ -255,5 +257,20 @@ TestCase {
         wait(600)
         compare(reads("revalidate"),asked,"the page stops asking once its source stops updating")
         stayed(page,"after the sync")
+    }
+    // A collection the source moved under waits (paused) for a quiet read to adopt the move,
+    // even when the source no longer says it updates: the page reads it again, and stops
+    // once the collection pages on.
+    function test_a_paused_collection_reads_its_source_again_until_it_pages_on_data() { return shapes }
+    function test_a_paused_collection_reads_its_source_again_until_it_pages_on(data) {
+        const page=scrolledAway(data.kinds)
+        const model=facade.target
+        model.document=JSON.stringify(Object.assign(JSON.parse(model.document),{paused:true,hasMore:false}))
+        tryVerify(()=>reads("revalidate")>0,2000,"a paused collection reads its source again")
+        tryVerify(()=>page.state.paused !== true,1000,"the quiet read adopted the move")
+        const asked=reads("revalidate")
+        wait(1300)
+        compare(reads("revalidate"),asked,"the page stops asking once the collection pages on")
+        stayed(page,"while it waited")
     }
 }
