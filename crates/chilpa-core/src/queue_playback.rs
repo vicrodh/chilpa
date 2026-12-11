@@ -949,7 +949,16 @@ where
                 controls.direct_dsd.get()
             ),
         );
-        let prepared = preload.take(path, stop);
+        // A track that could not be opened ahead is opened again now: what
+        // refused it then, a source still busy with the track before it, may
+        // have cleared. It is passed over only if this open fails too.
+        let prepared = match preload.take(path, stop) {
+            Some(Err(error)) => {
+                chilpa_audio::diagnostics::trace("queue", "preload_retried", format_args!("path={path:?} error={error}"));
+                None
+            }
+            prepared => prepared,
+        };
         if stop.is_stopped() { break; }
         let source_started = std::time::Instant::now();
         let ahead = prepared.is_some();
