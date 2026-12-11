@@ -820,6 +820,7 @@ dependencies = [
  "chilpa-qt-playlists",
  "chilpa-qt-query",
  "chilpa-qt-server-playback",
+ "chilpa-qt-servers",
  "chilpa-qt-slop-lists",
  "chilpa-qt-sources",
  "chilpa-qt-stats",
@@ -1087,6 +1088,18 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-server-playback"
+version = "0.1.4"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+]
+
+[[package]]
+name = "chilpa-qt-servers"
 version = "0.1.4"
 dependencies = [
  "chilpa-api",

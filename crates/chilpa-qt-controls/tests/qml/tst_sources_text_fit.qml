@@ -3,6 +3,7 @@ import QtTest
 import app.chilpa
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/servers/qml/Patterns"
 
 // Settings > Plugins and Settings > Sources say their headings, buttons
 // and column titles in each language without running into each other, at
