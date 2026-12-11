@@ -6,8 +6,9 @@
 //! or from one receiver to another -- is still one hearing. Its listen is
 //! carried to the receiver, as one moving to another output on this
 //! computer is parked for the play that takes over, and goes on there if
-//! the same track loads. If another track loads, or none does, it is
-//! written as it would have been had it not been carried.
+//! the load that took the track there brings it. If another load comes
+//! first, or none does, it is written as it would have been had it not
+//! been carried.
 use crate::plays::ledger::Written;
 use crate::{Chilpa, InProgress};
 use std::path::PathBuf;
@@ -16,9 +17,16 @@ use std::path::PathBuf;
 #[derive(Default)]
 pub(crate) struct CastListen {
     open: Option<Open>,
-    /// Handed over with its track, with how it is written if the receiver
-    /// does not take that track.
-    carried: Option<Written<InProgress>>,
+    carried: Option<Carried>,
+}
+
+/// A listen handed over with its track.
+struct Carried {
+    /// With how it is written if the receiver does not take the track.
+    written: Written<InProgress>,
+    /// The generation of the load that takes the track to the receiver:
+    /// only that load picks the listen up.
+    load: Option<u64>,
 }
 
 /// The listen of the track the receiver took.
@@ -27,11 +35,19 @@ struct Open {
     /// What was heard of it before this receiver took it.
     before_ms: u64,
     /// Nobody knew how long the track is when it loaded: the receiver's
-    /// length is the listen's.
+    /// length is the listen's, once it can be trusted.
     length_from_receiver: bool,
+    /// The length the receiver said in its last status, if it had played
+    /// some of this load by then.
+    said: Option<u64>,
 }
 
 impl Open {
+    fn new(listen: InProgress, before_ms: u64) -> Self {
+        let length_from_receiver = listen.duration_ms == 0;
+        Self { listen, before_ms, length_from_receiver, said: None }
+    }
+
     /// The receiver has played `heard_ms` of the track since it took it, and
     /// says the track is `length` seconds long, when it says so.
     fn heard(&mut self, heard_ms: u64, length: Option<f64>) {
@@ -39,10 +55,17 @@ impl Open {
         if !self.length_from_receiver {
             return;
         }
-        // Followed, not taken once: a receiver can say the previous track's
-        // length for a while after a load.
-        let Some(seconds) = length.filter(|seconds| seconds.is_finite() && *seconds > 0.0) else { return };
-        lasts(&mut self.listen, (seconds * 1000.0) as u64);
+        // Right after a load a receiver can still say the previous track's
+        // length. A length is taken once the receiver has played some of
+        // this load and says the same twice in a row, and followed after.
+        let said = length
+            .filter(|seconds| heard_ms > 0 && seconds.is_finite() && *seconds > 0.0)
+            .map(|seconds| (seconds * 1000.0) as u64);
+        let again = said.is_some() && said == self.said;
+        self.said = said;
+        if let (true, Some(duration_ms)) = (again, said) {
+            lasts(&mut self.listen, duration_ms);
+        }
     }
 }
 
@@ -65,16 +88,16 @@ impl Chilpa {
         let path = PathBuf::from(&self.now.path);
         let seconds = self.now.total_seconds;
         let duration_ms = if seconds.is_finite() && seconds > 0.0 { (seconds * 1000.0) as u64 } else { 0 };
-        if let Some(carried) = self.casting.listen.carried.take() {
-            if carried.listen.path == path {
+        if let Some(Carried { written: carried, load }) = self.casting.listen.carried.take() {
+            if load == Some(self.casting.generation) && carried.listen.path == path {
                 let mut listen = carried.listen;
                 // What the receiver does with the bytes is unknown.
                 listen.picked_up(self.now.quality.rate_hz.unwrap_or(0), self.now.quality.bits, false);
                 if listen.duration_ms == 0 && duration_ms > 0 {
                     lasts(&mut listen, duration_ms);
                 }
-                let (before_ms, length_from_receiver) = (listen.carried_ms, listen.duration_ms == 0);
-                self.casting.listen.open = Some(Open { listen, before_ms, length_from_receiver });
+                let before_ms = listen.carried_ms;
+                self.casting.listen.open = Some(Open::new(listen, before_ms));
                 return;
             }
             self.record(carried, true);
@@ -125,7 +148,18 @@ impl Chilpa {
             server_mark,
             server_counted: false,
         };
-        self.casting.listen.open = Some(Open { listen, before_ms: 0, length_from_receiver: duration_ms == 0 });
+        self.casting.listen.open = Some(Open::new(listen, 0));
+    }
+
+    /// The track in front of the window goes on at the receiver from
+    /// `position`: this load, and no other, picks up the listen carried
+    /// with it.
+    pub(crate) fn cast_hand_over(&mut self, index: usize, position: f64) {
+        self.cast_load(index, position, false);
+        let generation = self.casting.generation;
+        if let Some(carried) = &mut self.casting.listen.carried {
+            carried.load = Some(generation);
+        }
     }
 
     /// The receiver has played `heard_ms` of the track since it took it, and
@@ -152,12 +186,12 @@ impl Chilpa {
         self.carry_to_receiver(Written { listen: open.listen, skipped: true });
     }
 
-    /// A listen handed to the receiver with its track, written as `carried`
-    /// says if the receiver takes another track or none. Two cannot wait at
+    /// A listen handed to the receiver with its track, written as `written`
+    /// says if the receiver does not take the track. Two cannot wait at
     /// once; the older one is written.
-    pub(crate) fn carry_to_receiver(&mut self, carried: Written<InProgress>) {
-        if let Some(older) = self.casting.listen.carried.replace(carried) {
-            self.record(older, false);
+    pub(crate) fn carry_to_receiver(&mut self, written: Written<InProgress>) {
+        if let Some(older) = self.casting.listen.carried.replace(Carried { written, load: None }) {
+            self.record(older.written, false);
         }
     }
 
@@ -166,7 +200,7 @@ impl Chilpa {
     pub(crate) fn end_cast_listens(&mut self) {
         self.close_cast_listen(false);
         if let Some(carried) = self.casting.listen.carried.take() {
-            self.record(carried, true);
+            self.record(carried.written, true);
         }
     }
 
@@ -199,23 +233,33 @@ mod tests {
             server_mark: None,
             server_counted: false,
         };
-        Open { listen, before_ms: 0, length_from_receiver: duration_ms == 0 }
+        Open::new(listen, 0)
     }
 
     #[test]
-    fn a_length_only_the_receiver_knows_is_the_listens() {
+    fn a_length_only_the_receiver_knows_is_the_listens_once_it_plays_this_track_and_says_it_twice() {
         let mut unknown = open(0);
-        unknown.heard(1_000, None);
+        unknown.heard(0, None);
         assert_eq!(unknown.listen.duration_ms, 0, "nothing said, nothing known");
-        // A receiver that still says the previous track's length, and then
-        // this one's.
-        unknown.heard(2_000, Some(95.0));
-        unknown.heard(3_000, Some(240.5));
-        assert_eq!(unknown.listen.duration_ms, 240_500, "the listen follows the receiver");
+        // Right after the load, nothing of it played yet: what the receiver
+        // says may be the previous track's, however often it says it.
+        unknown.heard(0, Some(95.0));
+        unknown.heard(0, Some(95.0));
+        assert_eq!(unknown.listen.duration_ms, 0, "said before anything of this load played");
+        // Playing it, the receiver says its length: once is not enough.
+        unknown.heard(1_000, Some(240.5));
+        assert_eq!(unknown.listen.duration_ms, 0, "said once");
+        unknown.heard(2_000, Some(240.5));
+        assert_eq!(unknown.listen.duration_ms, 240_500, "said twice while it plays");
         assert_eq!(unknown.listen.listen.as_ref().map(|listen| listen.duration_ms), Some(240_500), "and so does what the services are sent");
-        assert_eq!(unknown.listen.carried_ms, 3_000);
+        // A length that moves at every status is never taken.
+        unknown.heard(3_000, Some(300.0));
+        unknown.heard(4_000, Some(301.0));
+        assert_eq!(unknown.listen.duration_ms, 240_500);
+        assert_eq!(unknown.listen.carried_ms, 4_000);
         let mut known = open(200_000);
         known.heard(1_000, Some(240.0));
+        known.heard(2_000, Some(240.0));
         assert_eq!(known.listen.duration_ms, 200_000, "a length Chilpa knew stands");
     }
 }
