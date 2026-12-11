@@ -44,7 +44,10 @@ Item {
 
     function routeKeyOf(loader) { return ((loader?.pageRoute || "").split("\u001f")[3]) || "" }
     function routeIdOf(loader) { return Number((loader?.pageRoute || "").split("\u001f")[2]) || 0 }
-    function scrollKeyOf(loader) { const parts = loader.pageRoute.split("\u001f"); return parts[1] === retainedScreen ? parts.slice(0, 3).join("\u001f") : loader.pageRoute }
+    // A route may end in the visit it is. A page that asks for placePerVisit keeps one place
+    // per visit, whichever tab holds it; any other keeps one per place, as before visits.
+    function scrollKeyOf(loader) { const parts = loader.pageRoute.split("\u001f")
+        return (parts[1] === retainedScreen ? parts.slice(0, 3) : loader.item?.placePerVisit === true ? parts.slice(1) : parts.slice(0, 4)).join("\u001f") }
 
     function request(force) {
         if (!force && phase === "content" && route === committedRoute

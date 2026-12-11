@@ -18,6 +18,8 @@ Loader {
     onLeavingChanged: acceptPresentation()
     Component.onCompleted: acceptPresentation()
     onLoaded: { if (item.leaving !== undefined) item.leaving = Qt.binding(() => page.leaving) }
+    // A plugin's collection keeps its place per visit, as QBZ's library tabs: a new one starts at the top.
+    readonly property bool placePerVisit: sourceComponent === collection
     sourceComponent: {
         if (about.layout === "article") return article
         if (["collection","mixed"].includes(about.layout)) return collection
