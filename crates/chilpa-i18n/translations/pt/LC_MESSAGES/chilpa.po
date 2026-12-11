@@ -9822,6 +9822,9 @@ msgstr "Esta seção ainda não foi construída."
 msgid "This selection has no tracks."
 msgstr "Esta seleção não contém faixas."
 
+msgid "This server cannot tell whose API key this is. Go back and type your user name with the key."
+msgstr "Este servidor não consegue dizer de quem é esta chave de API. Volte e digite seu nome de usuário junto com a chave."
+
 msgid "This server converts music for each device. Choose the quality you want from what it offers. A higher bitrate sounds better; these values and their limits are the server's own."
 msgstr "Este servidor converte a música para cada dispositivo. Escolha a qualidade que quiser entre as que ele oferece. Uma taxa de bits maior soa melhor; esses valores e limites são do próprio servidor."
 
@@ -10412,6 +10415,9 @@ msgstr "Usar este armazenamento"
 
 msgid "User"
 msgstr "Usuário"
+
+msgid "User (optional)"
+msgstr "Usuário (opcional)"
 
 msgid "Valid"
 msgstr "Válidos"
@@ -12061,6 +12067,9 @@ msgstr "o servidor não aceitou a sessão; entre novamente"
 
 msgid "the server did not accept the user or the password"
 msgstr "o servidor não aceitou o usuário ou a senha"
+
+msgid "the server did not accept this API key"
+msgstr "o servidor não aceitou esta chave de API"
 
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr "o servidor não descreveu todas as faixas que listou; nada foi removido, sincronize novamente"

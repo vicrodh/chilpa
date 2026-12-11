@@ -140,6 +140,26 @@ TestCase {
         button.clicked()
         compare(Sources.asked[Sources.asked.length-1],["section_more",shelf.activeKey,""])
     }
+    function test_library_shelves_offer_only_the_orders_they_sort_by() {
+        const order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping")
+        shelf.modelKind = "artist"
+        const offered = [order.options.map(o => o.value), grouping?.visible]
+        shelf.modelKind = "source"
+        compare(offered, [["default", "title", "release-date"], false])
+        compare([grouping.visible, order.options.length], [true, 8], "a source shelf keeps every order and its grouping")
+    }
+    // An order kept from when the shelf offered more reads as Default, in its own direction.
+    function test_a_library_shelf_reads_an_order_it_no_longer_offers_as_default() {
+        const was = shelf.section, order = findChild(shelf, "sourceOrder"), key = "local artist:Band|album"
+        SettingsModel.keep("ui.source." + key + ".order", "added")
+        SettingsModel.keep("ui.source." + key + ".descending", "true")
+        shelf.modelKind = "artist"
+        shelf.section = Object.assign({}, was, {key: key})
+        const shown = [order.base, order.current, order.descending, order.parent.sort]
+        shelf.modelKind = "source"
+        shelf.section = was
+        compare(shown, ["default", 0, false, "default:asc"])
+    }
     // While more is on its way the button says so and takes no click.
     function test_more_on_its_way_says_so() {
         const was = shelf.section

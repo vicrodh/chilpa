@@ -7,6 +7,7 @@ import QtQuick.Controls.Basic
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
+import app.chilpa.servers
 import app.chilpa.controls
 import app.chilpa.about
 import "qrc:/qt/qml/app/chilpa/about/qml/Patterns" as AboutPatterns
@@ -16,6 +17,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Patterns"
 import "../Components"
 import "../Patterns"
 import "qrc:/qt/qml/app/chilpa/sources/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/servers/qml/Patterns"
 import "qrc:/qt/qml/app/chilpa/sources/qml/Components/SettingsActions.js" as SettingsActions
 import "qrc:/qt/qml/app/chilpa/wizard/qml/Patterns" as WizardPatterns
 import "qrc:/qt/qml/app/chilpa/stats/qml/Patterns" as AnalysisUi

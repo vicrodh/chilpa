@@ -19,6 +19,7 @@ TestCase {
         "../../../chilpa-qt-controls/qml/Gallery/GalleryControls.qml",
         "../../../chilpa-qt-lyrics/qml/Gallery/GalleryLyrics.qml",
         "../../../chilpa-qt-server-playback/qml/Gallery/GalleryServerPlayback.qml",
+        "../../../chilpa-qt-servers/qml/Gallery/GalleryServers.qml",
         "../../../chilpa-qt-tags/qml/Gallery/GalleryTags.qml"
     ]
 

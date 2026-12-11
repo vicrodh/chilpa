@@ -206,7 +206,11 @@ pub struct Probe {
     pub name: String,
     /// Its own id, to refuse adding it twice. Empty when it has none.
     pub identity: String,
-    /// Subsonic: it takes an API key instead of a password.
+    /// Subsonic: an API key may be tried instead of a password. True when
+    /// the extensions it lists include `apiKeyAuthentication`, or when it
+    /// says it is OpenSubsonic and lists them only after signing in: then
+    /// the ping with the key decides. False when its list leaves the key
+    /// out, when it has no list, or when it does not say it is OpenSubsonic.
     pub api_key: bool,
     /// Jellyfin: Quick Connect is on.
     pub quick_connect: bool,
