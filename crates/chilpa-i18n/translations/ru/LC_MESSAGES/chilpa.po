@@ -12088,6 +12088,9 @@ msgstr "сервер не принял сеанс; войдите снова"
 msgid "the server did not accept the user or the password"
 msgstr "сервер не принял пользователя или пароль"
 
+msgid "the server did not accept this API key"
+msgstr "сервер не принял этот ключ API"
+
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr "сервер описал не все треки из своего списка; ничего не удалено, синхронизируйте снова"
 

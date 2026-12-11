@@ -164,6 +164,36 @@ fn an_api_key_nobody_can_name_asks_for_the_user() {
 }
 
 #[test]
+fn a_server_that_does_not_say_it_is_open_subsonic_keeps_the_key_refused() {
+    let refused = br#"{"subsonic-response":{"status":"failed","version":"1.15.0","error":{"code":10,"message":"Required parameter is missing."}}}"#;
+    let net = Canned::new().answer(200, refused).answer(200, refused);
+    assert!(!probe(&net, AT).unwrap().api_key, "an unread list is no reason to offer a key to a classic server");
+}
+
+#[test]
+fn a_refused_key_is_said_as_a_key_not_as_a_password() {
+    let refusal = |code: u32| format!(r#"{{"subsonic-response":{{"status":"failed","openSubsonic":true,"error":{{"code":{code},"message":"Refused."}}}}}}"#);
+    let no_key = "This server does not take an API key. Go back and sign in with your user and password.";
+    for (code, said) in [(10, no_key), (41, no_key), (42, no_key), (40, "the server did not accept this API key"), (44, "the server did not accept this API key")] {
+        let net = Canned::new().answer(200, refusal(code).as_bytes());
+        assert_eq!(sign_in(&net, AT, "me", "k3y", true).err(), Some(Failure::Refused(chilpa_i18n::t(said))), "error {code}");
+    }
+    let net = Canned::new().answer(200, refusal(40).as_bytes());
+    let password = Some(Failure::Refused(chilpa_i18n::t("the server did not accept the user or the password")));
+    assert_eq!(sign_in(&net, AT, "me", "secret", false).err(), password, "a password is still refused as one");
+}
+
+#[test]
+fn only_a_server_without_token_info_lets_the_typed_user_name_the_key() {
+    let net = Canned::new().file("koel/subsonic-ping.json").answer(404, b"404 page not found");
+    assert_eq!(sign_in(&net, AT, "me", "k3y", true).unwrap().account, "me", "no such endpoint");
+    let net = Canned::new().file("koel/subsonic-ping.json")
+        .answer(200, br#"{"subsonic-response":{"status":"failed","openSubsonic":true,"error":{"code":10,"message":"Required parameter is missing."}}}"#);
+    let no_key = Some(Failure::Refused(chilpa_i18n::t("This server does not take an API key. Go back and sign in with your user and password.")));
+    assert_eq!(sign_in(&net, AT, "me", "k3y", true).err(), no_key, "a ping that ignored the key signs nobody in");
+}
+
+#[test]
 fn the_catalogue_is_read_record_by_record_with_what_each_song_carries() {
     let (server, key) = lab();
     let net = Canned::new()

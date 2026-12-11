@@ -12068,6 +12068,9 @@ msgstr ""
 msgid "the server did not accept the user or the password"
 msgstr ""
 
+msgid "the server did not accept this API key"
+msgstr ""
+
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr ""
 

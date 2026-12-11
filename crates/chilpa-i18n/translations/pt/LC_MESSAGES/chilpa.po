@@ -12068,6 +12068,9 @@ msgstr "o servidor não aceitou a sessão; entre novamente"
 msgid "the server did not accept the user or the password"
 msgstr "o servidor não aceitou o usuário ou a senha"
 
+msgid "the server did not accept this API key"
+msgstr "o servidor não aceitou esta chave de API"
+
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr "o servidor não descreveu todas as faixas que listou; nada foi removido, sincronize novamente"
 

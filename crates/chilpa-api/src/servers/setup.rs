@@ -40,8 +40,9 @@ pub struct ServerSetup {
     /// What the server said it is.
     pub product: String,
     /// OpenSubsonic: an API key may be tried instead of a password
-    /// (`Probe::api_key`). A server that lists its extensions only after
-    /// signing in is offered it, and the sign-in says whether it took it.
+    /// (`Probe::api_key`). An OpenSubsonic server that lists its extensions
+    /// only after signing in is offered it, and the sign-in says whether it
+    /// took it.
     pub api_key: bool,
     /// Jellyfin: Quick Connect is on.
     pub quick_connect: bool,

@@ -12068,6 +12068,9 @@ msgstr "de server heeft de sessie niet geaccepteerd; log opnieuw in"
 msgid "the server did not accept the user or the password"
 msgstr "de server heeft de gebruiker of het wachtwoord niet geaccepteerd"
 
+msgid "the server did not accept this API key"
+msgstr "de server heeft deze API-sleutel niet geaccepteerd"
+
 msgid "the server did not describe every track it listed; nothing was taken out, sync again"
 msgstr "de server heeft niet elk nummer beschreven dat het vermeldde; er is niets verwijderd, synchroniseer opnieuw"
 
