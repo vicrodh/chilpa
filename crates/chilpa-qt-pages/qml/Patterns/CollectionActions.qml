@@ -18,6 +18,9 @@ Item {
     property var pendingAction: null
     property string actionError: ""
     property bool refreshPending: false
+    // A heart this page gave settled: the source's stamp moved, so the page is read again even
+    // with rows on screen, or the next action on them is refused as stale.
+    property bool favoriteSettled: false
     property bool silentWork: false
     property bool manualRefreshPending: false
     property var favoriteAction: null
@@ -30,7 +33,7 @@ Item {
         return !!token && (favoriteAction?.token === token || (pendingAction?.purpose === "favorite" && pendingAction.token === token))
     }
     function reset() {
-        pendingAction=null; actionError=""; refreshPending=false; favoriteAction=null
+        pendingAction=null; actionError=""; refreshPending=false; favoriteSettled=false; favoriteAction=null
         silentWork=false; manualRefreshPending=false; quickIndex=-1; quickAction={}
         albumsMenu.close(); tracksMenu.close()
         listPlay=null
@@ -126,12 +129,16 @@ Item {
     function catalogChanged() {
         if (!activePage) return
         refreshPending=true
-        if (favoriteAction && !Sources.favoritePending(about.plugin || "",favoriteAction.ref,Sources.revision)) favoriteAction=null
+        if (favoriteAction && !Sources.favoritePending(about.plugin || "",favoriteAction.ref,Sources.revision)) { favoriteAction=null; favoriteSettled=true }
         Qt.callLater(refreshIfNeeded)
     }
     function refreshIfNeeded() {
         if (!activePage || collection.busy || pendingAction || manualRefreshPending || quickIndex >= 0 || albumsMenu.visible || tracksMenu.visible || !refreshPending) return
         refreshPending=false
+        // Rows on screen stay as read while the page is open; fresh ones come with the next page
+        // change or with Refresh. A page that draws nothing yet reads again.
+        if (collection.count > 0 && !favoriteSettled) return
+        favoriteSettled=false
         refreshQuietly()
     }
     function refreshQuietly() {
