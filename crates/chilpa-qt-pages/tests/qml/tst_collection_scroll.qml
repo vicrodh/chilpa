@@ -27,6 +27,7 @@ TestCase {
     function init() {
         failOnWarning(/Binding loop detected|Cannot assign|is not a function|ReferenceError|TypeError/)
         KitPrimitives.Visit.kept = ({})
+        Navigation.returning = false
         Sources.pages = ({})
         Sources.revision++
     }
@@ -51,6 +52,7 @@ TestCase {
         serve(data.kinds)
         const route="fixture\u001fsource\u001f0\u001fscroll-"+data.tag
         KitPrimitives.Visit.keep(route,data.saved)
+        Navigation.returning = true
         const router=createTemporaryObject(routerFactory,test,{route:route})
         tryCompare(router,"phase","content")
         tryVerify(()=>router.item?.item?.scrollView.count > 0)
@@ -75,12 +77,42 @@ TestCase {
         router.route=away
         tryCompare(router,"committedRoute",away)
         tryCompare(router,"phase","content")
+        Navigation.returning = true
         router.route=route
         tryCompare(router,"committedRoute",route)
         tryCompare(router,"phase","content")
         tryVerify(()=>router.item?.item?.scrollView.count > 0)
         wait(100)
         verify(Math.abs(offset(router.item.item)-400)<1,"returning must retain pixels after recreating the collection")
+    }
+    // As QBZ's library tabs: opened anew (the sidebar, a link) a collection starts at
+    // its top; only Back, Forward or another tab return to where it was left.
+    function test_a_new_visit_starts_at_the_top_data() { return shapes }
+    function test_a_new_visit_starts_at_the_top(data) {
+        serve(data.kinds)
+        const route="fixture\u001fsource\u001f0\u001fscroll-anew"
+        const away="fixture\u001fhome\u001f0\u001f"
+        KitPrimitives.Visit.keep(route,400)
+        const router=createTemporaryObject(routerFactory,test,{route:route})
+        tryCompare(router,"phase","content")
+        tryVerify(()=>router.item?.item?.scrollView.count > 0)
+        tryCompare(router.item.item,"restorePending",false)
+        wait(100)
+        verify(Math.abs(offset(router.item.item))<1,"a new visit must open at the top: "+offset(router.item.item))
+        // Scrolled, left and opened anew: the top again.
+        const view=router.item.item.scrollView
+        view.contentY=view.originY-view.topMargin+400
+        wait(50)
+        router.route=away
+        tryCompare(router,"committedRoute",away)
+        tryCompare(router,"phase","content")
+        router.route=route
+        tryCompare(router,"committedRoute",route)
+        tryCompare(router,"phase","content")
+        tryVerify(()=>router.item?.item?.scrollView.count > 0)
+        tryCompare(router.item.item,"restorePending",false)
+        wait(100)
+        verify(Math.abs(offset(router.item.item))<1,"opening the collection anew must not return to the old place: "+offset(router.item.item))
     }
     // Pinned at the top, the column names are the rows' edge: no row draws under them.
     function test_the_rows_end_at_the_pinned_column_names() {

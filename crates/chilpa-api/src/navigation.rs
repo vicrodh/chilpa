@@ -167,6 +167,8 @@ impl Tab {
 pub struct Tabs {
     tabs: Vec<Tab>,
     active: usize,
+    /// Whether the last move went back to a place, rather than to a new visit.
+    returning: bool,
 }
 
 impl Default for Tabs {
@@ -178,7 +180,7 @@ impl Default for Tabs {
 impl Tabs {
     /// One tab, on `route`.
     pub fn at(route: Route) -> Tabs {
-        Tabs { tabs: vec![Tab::at(route)], active: 0 }
+        Tabs { tabs: vec![Tab::at(route)], active: 0, returning: false }
     }
 
     pub fn routes(&self) -> Vec<Route> {
@@ -190,6 +192,7 @@ impl Tabs {
     }
 
     pub fn step(&mut self, by: i32) {
+        self.returning = true;
         self.active = (self.active as i64 + i64::from(by)).rem_euclid(self.tabs.len() as i64) as usize;
     }
 
@@ -205,9 +208,17 @@ impl Tabs {
         !self.tabs[self.active].forward.is_empty()
     }
 
+    /// Whether the last move went back to a place: Back, Forward, another tab,
+    /// or a closed or forgotten one. A new visit starts at the place's top; a
+    /// return finds it as it was left, as QBZ's library tabs.
+    pub fn returning(&self) -> bool {
+        self.returning
+    }
+
     /// Navigates inside the active tab. Going where it already is does not
     /// grow the history.
     pub fn go(&mut self, to: Route) {
+        self.returning = false;
         let tab = &mut self.tabs[self.active];
         if tab.route == to {
             return;
@@ -224,6 +235,7 @@ impl Tabs {
     }
 
     pub fn back(&mut self) {
+        self.returning = true;
         let tab = &mut self.tabs[self.active];
         if let Some(to) = tab.back.pop() {
             let was = std::mem::replace(&mut tab.route, to);
@@ -232,6 +244,7 @@ impl Tabs {
     }
 
     pub fn forward(&mut self) {
+        self.returning = true;
         let tab = &mut self.tabs[self.active];
         if let Some(to) = tab.forward.pop() {
             let was = std::mem::replace(&mut tab.route, to);
@@ -241,11 +254,13 @@ impl Tabs {
 
     /// Opens a tab right after the active one and activates it.
     pub fn open(&mut self, at: Route) {
+        self.returning = false;
         self.tabs.insert(self.active + 1, Tab::at(at));
         self.active += 1;
     }
 
     pub fn activate(&mut self, index: usize) {
+        self.returning = true;
         if index < self.tabs.len() {
             self.active = index;
         }
@@ -268,13 +283,14 @@ impl Tabs {
             return Tabs::default();
         }
         let active = active.min(tabs.len() - 1);
-        Tabs { tabs, active }
+        Tabs { tabs, active, returning: true }
     }
 
     /// Forgets a place that no longer exists -- a deleted playlist -- from
     /// every tab and every history. A tab that was on it goes back to where
     /// it came from, or Home.
     pub fn forget(&mut self, gone: &Route) {
+        self.returning = true;
         for tab in &mut self.tabs {
             tab.back.retain(|r| r != gone);
             tab.forward.retain(|r| r != gone);
@@ -287,6 +303,7 @@ impl Tabs {
     /// Closes a tab. The last one stays open; closing the active one
     /// activates the one to its left.
     pub fn close(&mut self, index: usize) {
+        self.returning = true;
         if self.tabs.len() == 1 || index >= self.tabs.len() {
             return;
         }
@@ -467,6 +484,23 @@ mod tests {
         tabs.back(); assert_eq!(tabs.current(), album(8));
         tabs.step(i32::MIN); assert!(tabs.active() < 2);
         let mut only = Tabs::default(); only.step(-1); assert_eq!(only.active(), 0);
+    }
+
+    #[test]
+    fn only_a_move_back_to_a_place_is_a_return() {
+        let mut tabs = Tabs::default();
+        assert!(!tabs.returning(), "the first place is a new visit");
+        let moves: [(&str, fn(&mut Tabs), bool); 8] = [
+            ("go", |t| t.go(album(7)), false), ("back", |t| t.back(), true),
+            ("forward", |t| t.forward(), true), ("open", |t| t.open(album(8)), false),
+            ("step", |t| t.step(1), true), ("activate", |t| t.activate(1), true),
+            ("forget", |t| t.forget(&album(8)), true), ("close", |t| t.close(0), true),
+        ];
+        for (name, step, returning) in moves {
+            step(&mut tabs);
+            assert_eq!(tabs.returning(), returning, "{name}");
+        }
+        assert!(Tabs::restore(&tabs.save()).returning(), "tabs kept come back to their places");
     }
 
     #[test]

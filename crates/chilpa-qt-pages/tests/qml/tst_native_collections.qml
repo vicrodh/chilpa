@@ -88,7 +88,7 @@ TestCase {
     function grid(page) { return findItem(page,item=>item.scrollView === page.scrollView && item.windowCount !== undefined) }
     function init() {
         failOnWarning(/Binding loop detected|Cannot assign|is not a function|ReferenceError|TypeError/)
-        KitPrimitives.Visit.kept={};SettingsModel.quickViewClick=false;Navigation.routeKey=""
+        KitPrimitives.Visit.kept={};SettingsModel.quickViewClick=false;Navigation.routeKey="";Navigation.returning=false
         Sources.pages = {"fixture native:saved:all":document()}
         Sources.revision++
         NativePages.requests=[]; NativePages.revalidations=[]
@@ -249,6 +249,8 @@ TestCase {
         Sources.pages={"fixture native:saved:all":document({knownCount:100})}
         const route="fixture\u001fsource\u001f0\u001ffirst-row-saved-offset"
         KitPrimitives.Visit.keep(route,40)
+        // Back to the page: a new visit would start at the top.
+        Navigation.returning=true
         const router=createTemporaryObject(routedHostFactory,test,{route:route})
         tryCompare(router,"phase","content")
         tryVerify(()=>collection(router.item?.item)?.count === 100)

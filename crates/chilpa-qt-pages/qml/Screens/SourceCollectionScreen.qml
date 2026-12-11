@@ -50,7 +50,8 @@ Item {
     onSourceChanged: if (completed && activePage) openCollection()
     onActivePageChanged: if (completed) { activePage ? Qt.callLater(activate) : activate() }
     onVisibleChanged: if (completed && !visible) collection.close()
-    Component.onCompleted: { completed=true; activate(); showView() }
+    // Opened anew it starts at its top, as QBZ's library tabs; Back, Forward and another tab return.
+    Component.onCompleted: { completed=true; if (scrollMemory && !Navigation.returning) scrollMemory.forget(); activate(); showView() }
     Component.onDestruction: collection.close()
     NativeCollectionModel { id:collection; objectName:"nativeCollectionModel"; active:page.activePage }
     CollectionViewMode {
