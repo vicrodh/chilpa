@@ -82,6 +82,31 @@ TestCase {
         wait(100)
         verify(Math.abs(offset(router.item.item)-400)<1,"returning must retain pixels after recreating the collection")
     }
+    // Pinned at the top, the column names are the rows' edge: no row draws under them.
+    function test_the_rows_end_at_the_pinned_column_names() {
+        serve(["track"],{knownCount:100,anchorIndex:0})
+        const page=createTemporaryObject(pageFactory,test)
+        tryVerify(()=>page.scrollView.count>0)
+        tryCompare(page,"restorePending",false)
+        const names=findChild(page,"collectionColumnNames"), view=page.scrollView
+        verify(names && names.height>0,"the list shows its column names")
+        const clip=findChild(page,"collectionRowsClip")
+        verify(clip && clip.clip,"the rows are clipped")
+        view.contentY=view.originY-view.topMargin
+        wait(50)
+        const viewTop=view.mapToItem(page,0,0).y
+        compare(clip.mapToItem(page,0,0).y,viewTop,"at rest nothing above the rows is cut")
+        view.contentY=view.originY-view.topMargin+1500
+        wait(50)
+        compare(names.y,0,"scrolled past the header, the names stay at the top")
+        const namesBottom=names.mapToItem(page,0,names.height).y
+        verify(Math.abs(clip.mapToItem(page,0,0).y-namesBottom)<0.5,"the rows end at the names' bottom edge: "+clip.mapToItem(page,0,0).y+" vs "+namesBottom)
+        compare(view.mapToItem(page,0,0).y,viewTop,"pinning moves the rows' edge, not the rows")
+        verify(names.color===undefined || names.color.a===0,"the names lay no fill over the page")
+        view.contentY=view.originY-view.topMargin
+        wait(50)
+        compare(clip.mapToItem(page,0,0).y,viewTop,"back at the top, nothing is cut")
+    }
     function test_unmanaged_collection_keeps_its_bounded_anchor_fallback_data() { return shapes }
     function test_unmanaged_collection_keeps_its_bounded_anchor_fallback(data) {
         serve(data.kinds,{knownCount:1000000,anchorIndex:800000})
