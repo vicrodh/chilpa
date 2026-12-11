@@ -16,9 +16,14 @@ use std::{
 pub(super) enum Failure {
     Other(String),
     Offline(String),
+    /// The rows read differ from what the source has now: only a new read shows them.
     Stale(String, Option<String>),
+    /// The source moved (its stamp or its revision) since the rows were read, or while they
+    /// were. Read again under the new stamp, they may still be the same.
+    Moved(String),
     Cancelled,
 }
+const CHANGED: &str = "The collection changed. Reload it to continue.";
 impl From<String> for Failure {
     fn from(error: String) -> Self {
         Self::Other(error)
@@ -206,11 +211,10 @@ impl Engine {
         }
     }
     fn check(&self, query: &Query) -> Result<()> {
-        if self.stale || query.host != self.stamp(&query.plugin, query.personal) {
-            Err(Failure::Stale(
-                "The collection changed. Reload it to continue.".into(),
-                None,
-            ))
+        if self.stale {
+            Err(Failure::Stale(CHANGED.into(), None))
+        } else if query.host != self.stamp(&query.plugin, query.personal) {
+            Err(Failure::Moved(CHANGED.into()))
         } else {
             Ok(())
         }
@@ -233,24 +237,19 @@ impl Engine {
         let answer = self.source.page(&query.plugin, params);
         self.live(job)?;
         if stamp != self.stamp(&query.plugin, query.personal) {
-            return Err(Failure::Stale(
+            return Err(Failure::Moved(
                 "The source changed while reading this collection.".into(),
-                None,
             ));
         }
         let value = answer?;
         if value["personal"] == true && personal_stamp != self.stamp(&query.plugin, true) {
-            return Err(Failure::Stale(
+            return Err(Failure::Moved(
                 "The source changed while reading this collection.".into(),
-                None,
             ));
         }
         collection_window::validate(&value)?;
         if value["stale_cursor"] == true {
-            return Err(Failure::Stale(
-                "The collection changed. Reload it to continue.".into(),
-                restart(&value),
-            ));
+            return Err(Failure::Stale(CHANGED.into(), restart(&value)));
         }
         if let Some(message) = value["error"]
             .as_str()
@@ -269,11 +268,16 @@ impl Engine {
             Command::Action(token) => self.action(token, job),
             Command::Article(_) | Command::Image(_, _) => unreachable!("article jobs have no disk window"),
         }?;
-        // A changed collection says so in every answer, so the page keeps its Reload pill.
-        if self.changed {
-            value["stale"] = json!(true);
-        }
+        self.mark(&mut value);
         Ok(value)
+    }
+    /// A changed collection says so in every answer, so the page keeps its Reload pill, and
+    /// offers no rows past those read, so the page never asks for one and is never refused.
+    fn mark(&self, document: &mut Value) {
+        if self.changed {
+            document["stale"] = json!(true);
+            document["hasMore"] = json!(false);
+        }
     }
     fn open(&mut self, key: &str, job: &Job) -> Result<Value> {
         self.query = None;
@@ -297,6 +301,7 @@ impl Engine {
             total: None,
             anchor: 0,
             restart: None,
+            provisional: false,
         };
         self.query = Some(self.store.open_query(&key, query)?);
         // Freshness is judged at the page change: an open reads anew, never quietly.
@@ -328,12 +333,14 @@ impl Engine {
             page.hash == hash
                 && page.next_hash == next.as_ref().map(|next| projection::hash(next.as_bytes()))
         });
+        // A full read does not trust a revision and a stamp a quiet read adopted.
         let same = first
             && query.revision == revision
             && query.personal == personal
             && query.host == self.stamp(&query.plugin, query.personal)
             && !self.stale
-            && !self.changed;
+            && !self.changed
+            && (quiet || !query.provisional);
         query.header = header;
         query.total = wire["total"].as_u64();
         if same {
@@ -347,6 +354,7 @@ impl Engine {
             return self.revalidate(query, first, revision, personal, job);
         }
         query.restart = None;
+        query.provisional = false;
         if query.pages > 0 {
             query.generation = query
                 .generation
@@ -379,9 +387,11 @@ impl Engine {
     }
 
     /// A quiet read of a collection whose rows are shown never starts it over under the
-    /// reader. The header and the stamp follow the source. With the first page as it was,
-    /// and the last loaded page too, the rows past them stay readable; otherwise the rows stay
-    /// as read and the collection says it changed.
+    /// reader; the header follows the source. With the first page as it was, and the last
+    /// loaded page too, the new revision and stamp are adopted and the rows past them stay
+    /// readable. The pages between are not checked, so the adoption is provisional: the next
+    /// full read starts over. Otherwise the rows stay as read and the collection says it
+    /// changed.
     fn revalidate(
         &mut self,
         mut query: Query,
@@ -390,17 +400,43 @@ impl Engine {
         personal: bool,
         job: &Job,
     ) -> Result<Value> {
+        // A mismatch a seek or an action found stands until a full read. The answer keeps
+        // saying so, so the page asks for nothing it would be refused.
+        if self.stale {
+            self.changed = true;
+            self.store.save(&query)?;
+            self.query = Some(query.clone());
+            let mut document = projection::document(&query, job);
+            document["error"] = json!(CHANGED);
+            return Ok(document);
+        }
+        let held = query.clone();
         query.revision = revision;
         query.personal = personal;
         query.host = self.stamp(&query.plugin, query.personal);
-        // Every loaded page is checked again against the new stamp when it is read.
-        self.stale = false;
+        query.provisional = true;
         // The next rows follow the cursor of the last loaded page, so that page must still
         // read the same, its cursor included.
-        let kept = first
-            && !self.changed
-            && query.restart.is_none()
-            && (query.pages < 2 || self.unchanged(&query, query.pages - 1, job)?);
+        let kept = if !first || self.changed || query.restart.is_some() {
+            false
+        } else if query.pages < 2 {
+            true
+        } else {
+            match self.load(&query, query.pages - 1, job) {
+                Ok(_) => true,
+                Err(Failure::Stale(..)) => false,
+                // The source moved while this read checked it: that is no change. Nothing
+                // is adopted, and the next quiet read checks again.
+                Err(Failure::Moved(_)) => {
+                    self.store.save(&held)?;
+                    self.query = Some(held.clone());
+                    let mut document = projection::document(&held, job);
+                    document["stale"] = json!(held.host != self.stamp(&held.plugin, held.personal));
+                    return Ok(document);
+                }
+                Err(failure) => return Err(failure),
+            }
+        };
         self.changed = !kept;
         self.store.save(&query)?;
         self.query = Some(query.clone());
@@ -408,15 +444,6 @@ impl Engine {
             return self.seek(query.anchor.min(query.known.saturating_sub(1)), 100, job);
         }
         Ok(projection::document(&query, job))
-    }
-
-    /// Whether a loaded page still reads as it was stored, under the query's stamp.
-    fn unchanged(&self, query: &Query, ordinal: usize, job: &Job) -> Result<bool> {
-        match self.load(query, ordinal, job) {
-            Ok(_) => Ok(true),
-            Err(Failure::Stale(..)) => Ok(false),
-            Err(failure) => Err(failure),
-        }
     }
 
     fn load(&self, query: &Query, target: usize, job: &Job) -> Result<Value> {
@@ -432,14 +459,13 @@ impl Engine {
                 .at(query, ordinal)?
                 .ok_or("The collection page is missing.")?;
             let next = projection::next(&wire)?;
-            if projection::revision(&wire) != query.revision
-                || projection::content(&wire) != page.hash
+            if projection::revision(&wire) != query.revision {
+                return Err(Failure::Moved(CHANGED.into()));
+            }
+            if projection::content(&wire) != page.hash
                 || next.as_ref().map(|next| projection::hash(next.as_bytes())) != page.next_hash
             {
-                return Err(Failure::Stale(
-                    "The collection changed. Reload it to continue.".into(),
-                    None,
-                ));
+                return Err(Failure::Stale(CHANGED.into(), None));
             }
             if ordinal == target {
                 return Ok(wire);
@@ -492,15 +518,12 @@ impl Engine {
         // stay readable, so this refusal does not mark the whole collection stale.
         if self.changed {
             let mut document = projection::document(&query, job);
-            document["error"] = json!("The collection changed. Reload it to continue.");
+            document["error"] = json!(CHANGED);
             return Ok(document);
         }
         let wire = self.rpc(&query, &reference, false, job)?;
         if projection::revision(&wire) != query.revision {
-            return Err(Failure::Stale(
-                "The collection changed. Reload it to continue.".into(),
-                None,
-            ));
+            return Err(Failure::Moved(CHANGED.into()));
         }
         let next = projection::next(&wire)?;
         let count = wire["items"].as_array().map_or(0, Vec::len);
@@ -584,12 +607,19 @@ impl Engine {
             Failure::Offline(message) => (message, true, false),
             Failure::Stale(message, restart) => {
                 self.stale = true;
-                if let Some(query) = self.query.as_mut().filter(|_| restart.is_some()) {
-                    query.restart = restart;
+                // The rows kept differ from the source: the next full read starts over, also
+                // after the page is left and opened again.
+                if let Some(query) = self.query.as_mut() {
+                    query.provisional = true;
+                    if restart.is_some() {
+                        query.restart = restart;
+                    }
                     let _ = self.store.save(query);
                 }
                 (message, false, true)
             }
+            // The rows may still read the same under the new stamp: the next read checks them.
+            Failure::Moved(message) => (message, false, true),
             Failure::Other(message) => (message, false, false),
             Failure::Cancelled => unreachable!(),
         };
@@ -599,12 +629,12 @@ impl Engine {
         document["offline"] = json!(offline);
         document["stale"] = json!(
             stale
-                || self.changed
                 || self
                     .query
                     .as_ref()
                     .is_some_and(|query| query.host != self.stamp(&query.plugin, query.personal))
         );
+        self.mark(&mut document);
         if let Some(query) = &self.query {
             if let Ok(Some(chunk)) = self.store.cached(query, query.anchor) {
                 if let Ok(projected) =

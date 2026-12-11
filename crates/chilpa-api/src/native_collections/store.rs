@@ -29,6 +29,11 @@ pub(super) struct Query {
     pub anchor: usize,
     #[serde(default)]
     pub restart: Option<String>,
+    /// The rows kept are not known to match the source: a quiet read adopted the revision and
+    /// the stamp after checking only some of the loaded pages, or a read found a loaded page
+    /// changed. The next full read, after a reopen too, starts the collection over.
+    #[serde(default)]
+    pub provisional: bool,
 }
 
 pub(super) struct Page {
