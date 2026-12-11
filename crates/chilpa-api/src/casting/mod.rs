@@ -85,7 +85,7 @@ impl Chilpa {
         self.casting.loading = false;
         self.casting.send(Order::Connect(device, player));
         if transfer && !self.queue.is_empty() {
-            self.cast_load(self.now.index.min(self.queue.len()-1), self.now.seconds, false);
+            self.cast_hand_over(self.now.index.min(self.queue.len()-1), self.now.seconds);
         } else {
             // Nothing goes on at the receiver: what was carried is written.
             self.end_cast_listens();
