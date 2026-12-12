@@ -103,7 +103,11 @@ Modal {
             page = 3
         } else if (page === 3) page = 4
         else if (done) close()
-        else Servers.finish(JSON.stringify({label: pages.summary.label, libraries: chosen, offlineFolder:pages.summary.offlineFolder}))
+        else {
+            const finished = {label: pages.summary.label, libraries: chosen, offlineFolder: pages.summary.offlineFolder}
+            if (setup.passwordItself === true) finished.passwordThisNetwork = pages.summary.passwordThisNetwork
+            Servers.finish(JSON.stringify(finished))
+        }
     }
     function back() {
         said = ""

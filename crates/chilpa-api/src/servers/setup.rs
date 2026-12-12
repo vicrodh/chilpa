@@ -140,6 +140,13 @@ pub(crate) struct Setup {
     /// When editing, the account saved with the server. It outlives a new
     /// sign-in, which drops `signed` (`user_for`).
     edited_account: String,
+    /// When editing, what was kept of the server: a new sign-in keeps the
+    /// networks it knew and the switch (`Details::password_networks`).
+    edited: Details,
+    /// The sign-in was made by this test of the address: the libraries it
+    /// asks right after go as the sign-in did, on the network where the
+    /// password was just typed, even when that network cannot be told.
+    signed_here: bool,
     quick_secret: String,
     pin: u64,
     account_token: String,
@@ -233,12 +240,13 @@ impl Setup {
         self.edited_account = stored.account.clone();
         self.label = stored.label.clone();
         self.view.offline_folder = stored.offline_folder.clone();
+        self.edited = serde_json::from_str(&stored.details).unwrap_or_default();
         self.signed = Some(Signed {
             key,
             account: stored.account.clone(),
             identity: stored.identity.clone(),
             product: stored.product.clone(),
-            details: serde_json::from_str(&stored.details).unwrap_or_default(),
+            details: self.edited.clone(),
         });
         self.view = ServerSetup {
             step: "address".into(), kind: stored.provider.clone(), address: stored.address.clone(),
@@ -279,6 +287,21 @@ impl Setup {
         self.label = label.trim().to_string();
     }
 
+    /// "Send the password only on this network", for a server that takes
+    /// the password itself over plain http, the only one it matters for:
+    /// whether it is on, and how many networks the password may go on.
+    pub(crate) fn password_networks(&self) -> Option<(bool, usize)> {
+        let signed = self.signed.as_ref()?;
+        let itself = matches!(signed.key, Credential::Password { legacy: true, .. }) && self.view.address.starts_with("http://");
+        itself.then(|| (!signed.details.password_any_network, signed.details.password_networks.len()))
+    }
+
+    pub(crate) fn only_this_network(&mut self, on: bool) {
+        if let Some(signed) = self.signed.as_mut() {
+            signed.details.password_any_network = !on;
+        }
+    }
+
     pub(crate) fn cancel(&mut self) {
         self.generation += 1;
         *self = Setup { generation: self.generation, ..Setup::default() };
@@ -293,6 +316,7 @@ impl Setup {
             return;
         }
         self.view.searching = false;
+        self.signed_here = false;
         let address = match chilpa_servers::normalize(text) {
             Ok(a) => a,
             Err(f) => return self.fail(f),
@@ -346,6 +370,7 @@ impl Setup {
                         extension_versions: s.extension_versions,
                         extension_status: s.extension_status,
                         protocol_version: s.protocol_version,
+                        password_networks: s.network.into_iter().collect(),
                         ..Details::default()
                     },
                 }),
@@ -525,13 +550,9 @@ impl Setup {
 
     fn libraries(&mut self) {
         let (Some(kind), Some(signed)) = (self.kind, self.signed.as_ref()) else { return };
-        let server = chilpa_servers::Server {
-            kind,
-            address: self.view.address.clone(),
-            client: client(&self.instance),
-            libraries: Vec::new(),
-            details: signed.details.clone(),
-        };
+        let mut details = signed.details.clone();
+        details.password_any_network |= self.signed_here;
+        let server = chilpa_servers::Server { kind, address: self.view.address.clone(), client: client(&self.instance), libraries: Vec::new(), details };
         let key = signed.key.clone();
         // A media server's top is a level like any other: what each of its
         // containers holds is looked into too.
@@ -644,11 +665,19 @@ impl Setup {
                     if exposed { self.view.error = subsonic::password_held_back().to_string(); }
                 }
             }
-            Outcome::Signed(Ok(signed)) => {
+            Outcome::Signed(Ok(mut signed)) => {
                 if !signed.product.is_empty() {
                     self.view.product = signed.product.clone();
                 }
+                // Signing in again from another network adds it to those
+                // the server knew, and the switch stays as it was.
+                if matches!(signed.key, Credential::Password { legacy: true, .. }) {
+                    let taken = std::mem::replace(&mut signed.details.password_networks, self.edited.password_networks.clone());
+                    taken.iter().for_each(|mark| signed.details.remember_network(mark));
+                    signed.details.password_any_network = self.edited.password_any_network;
+                }
                 self.signed = Some(signed);
+                self.signed_here = true;
                 self.libraries();
             }
             Outcome::QuickStarted(Ok((secret, code))) => {
@@ -1088,6 +1117,68 @@ mod tests {
         setup.take(Outcome::Probed(Ok(Probe { protocol_version: "1.16.1".into(), ..Probe::default() })));
         assert_eq!(setup.signed.as_ref().map(|signed| &signed.key), Some(&key), "a token hides the password; the sign-in is kept");
         assert!(setup.view.step != "signin" && setup.view.error.is_empty() && setup.view.busy, "its libraries are asked for");
+    }
+
+    #[test]
+    fn only_a_password_kept_as_itself_over_plain_http_is_offered_the_network_switch() {
+        let mut setup = Setup::default();
+        setup.begin("subsonic");
+        setup.view.address = "http://192.168.0.69:4533".into();
+        let signed = |key: Credential| Signed { key, account: "lab".into(), identity: "id".into(), product: "Supysonic".into(), details: Details::default() };
+        let password = |legacy| Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy };
+        for key in [password(false), Credential::ApiKey { key: "k".into() }] {
+            setup.signed = Some(signed(key.clone()));
+            assert_eq!(setup.password_networks(), None, "{key:?}");
+        }
+        setup.signed = Some(signed(password(true)));
+        assert_eq!(setup.password_networks(), Some((true, 0)), "on by default");
+        setup.view.address = "https://music.example.org".into();
+        assert_eq!(setup.password_networks(), None, "https needs none");
+        setup.view.address = "http://192.168.0.69:4533".into();
+        setup.only_this_network(false);
+        setup.view.step = "libraries".into();
+        setup.view.choices = vec![("1".into(), "Music".into(), String::new())];
+        assert!(setup.finish(&["1".into()]).unwrap().details.password_any_network, "turned off, it is kept off");
+    }
+
+    #[test]
+    fn signing_in_again_from_another_network_adds_it_and_keeps_the_last_eight() {
+        let known: Vec<String> = (0..8).map(|at| format!("network {at}")).collect();
+        let details = Details { password_networks: known.clone(), password_any_network: true, protocol_version: "1.12.0".into(), ..Details::default() };
+        let stored = chilpa_library::StoredServer {
+            source_id: 14,
+            session_revision: 0,
+            offline_folder: String::new(),
+            provider: "subsonic".into(),
+            instance: "0123456789abcdef".into(),
+            label: "Lab".into(),
+            reachable: true,
+            enabled: true,
+            // Nothing listens there: the libraries asked after the sign-in
+            // fail at once, and this test does not wait for them.
+            address: "http://127.0.0.1:9".into(),
+            account: "lab".into(),
+            identity: "http://127.0.0.1:9|lab".into(),
+            product: "Supysonic".into(),
+            libraries: "[]".into(),
+            details: serde_json::to_string(&details).unwrap(),
+            added_at: 0,
+            synced_at: None,
+            tracks: 0,
+            albums: 0,
+        };
+        let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
+        let mut setup = Setup::default();
+        setup.begin_edit(&stored, key.clone());
+        setup.reauthenticate();
+        let fresh = Details { password_networks: vec!["network 8".into()], ..Details::default() };
+        setup.take(Outcome::Signed(Ok(Signed { key, account: "lab".into(), identity: "id".into(), product: String::new(), details: fresh })));
+        let signed = setup.signed.as_ref().unwrap();
+        let mut expected = known[1..].to_vec();
+        expected.push("network 8".into());
+        assert_eq!(signed.details.password_networks, expected, "the oldest went");
+        assert!(signed.details.password_any_network, "the switch stays as it was");
+        assert!(setup.signed_here);
     }
 
     #[test]

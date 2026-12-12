@@ -70,9 +70,34 @@ fn credentials(key: &Credential, address: &str) -> Result<String, Failure> {
 
 /// A request's address on a server, in the protocol version it said it
 /// speaks (`Details::protocol_version`), or why its credential is held
-/// back (`password_held_back`).
+/// back (`password_held_back`, `on_a_known_network`).
 pub(crate) fn url(server: &Server, endpoint: &str, key: Option<&Credential>, extra: &str) -> Result<String, Failure> {
+    if let Some(key) = key {
+        on_a_known_network(server, key)?;
+    }
     url_at(&server.address, &server.details.protocol_version, endpoint, key, extra)
+}
+
+/// Plain http, which anyone on the network can read.
+fn plain(address: &str) -> bool {
+    address.get(..7).is_some_and(|scheme| scheme.eq_ignore_ascii_case("http://"))
+}
+
+/// The password itself over plain http inside the LAN goes only on a
+/// network the server was signed in to from (`Details::password_networks`),
+/// unless the switch lets it go on any (`password_any_network`). One that
+/// cannot be told is none of them. Over https it goes anywhere; outside
+/// the LAN, nowhere (`credentials`).
+fn on_a_known_network(server: &Server, key: &Credential) -> Result<(), Failure> {
+    let watched = matches!(key, Credential::Password { legacy: true, .. }) && !server.details.password_any_network;
+    if !watched || !plain(&server.address) || crate::plain_and_outside(&server.address) {
+        return Ok(());
+    }
+    match crate::network_mark::current(&server.address) {
+        Some(mark) if server.details.password_networks.contains(&mark) => Ok(()),
+        Some(_) => Err(Failure::Refused(chilpa_i18n::t("This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."))),
+        None => Err(Failure::Refused(chilpa_i18n::t("This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."))),
+    }
 }
 
 /// The same for the server at `address` before it is kept, when it said it
@@ -268,6 +293,9 @@ fn extensions(response: &Value) -> BTreeMap<String, Vec<u32>> {
 /// asks again, so a server added before the versions were kept, or one
 /// updated since, is known by its next.
 pub fn announcement(net: &dyn Net, server: &Server, key: &Credential) -> (ExtensionStatus, BTreeMap<String, Vec<u32>>) {
+    if on_a_known_network(server, key).is_err() {
+        return (ExtensionStatus::Unavailable, BTreeMap::new());
+    }
     advertisement(net, &server.address, &server.details.protocol_version, Some(key))
 }
 
@@ -311,6 +339,9 @@ pub struct SignedIn {
     pub extension_status: ExtensionStatus,
     /// The protocol version it said it speaks (`Details::protocol_version`).
     pub protocol_version: String,
+    /// The password itself was taken over plain http: the network it was
+    /// signed in to from (`network_mark`), `None` when it cannot be read.
+    pub network: Option<String>,
 }
 
 /// Signs in with a password, or with an API key when `api_key` says the
@@ -333,7 +364,9 @@ pub fn sign_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: 
     let extensions = extension_versions.keys().cloned().collect();
     // No server id in the protocol: the address and the user stand for it.
     let identity = format!("{}|{}", address.to_lowercase(), account.to_lowercase());
-    Ok(SignedIn { key, account, identity, product: product(&pong), extensions, extension_versions, extension_status, protocol_version: version })
+    let itself = matches!(key, Credential::Password { legacy: true, .. }) && plain(address);
+    let network = if itself { crate::network_mark::current(address) } else { None };
+    Ok(SignedIn { key, account, identity, product: product(&pong), extensions, extension_versions, extension_status, protocol_version: version, network })
 }
 
 /// A ping as the server answered it, ok or failed, and the version it said

@@ -5582,6 +5582,9 @@ msgstr ""
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "No music has been synced with Chilpa to this storage yet."
 
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr ""
+
 msgid "No offline music yet"
 msgstr ""
 
@@ -8016,6 +8019,9 @@ msgstr "Self-hosted ({})"
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 
+msgid "Send the password only on this network"
+msgstr ""
+
 msgid "Send to GNU FM"
 msgstr ""
 
@@ -9844,6 +9850,15 @@ msgid "This server is no longer available."
 msgstr ""
 
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
+msgstr ""
+
+msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
+msgstr ""
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
+msgstr ""
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr ""
 
 msgid "This sidecar exceeds the batch editor limit."

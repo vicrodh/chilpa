@@ -5582,6 +5582,9 @@ msgstr "Nenhum servidor de mídia respondeu à busca. Alguns não respondem a bu
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "Ainda não foi sincronizada música com o Chilpa neste armazenamento."
 
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr "Ainda não há nenhuma rede conhecida para este servidor, então, enquanto isto estiver ativado, a senha não é enviada. Entre novamente a partir da sua rede ou desative isto."
+
 msgid "No offline music yet"
 msgstr "Ainda não há música offline"
 
@@ -8016,6 +8019,9 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Envia a capa do álbum deste computador para litterbox.catbox.moe, um serviço público de arquivos, para que o Discord possa mostrá-la. Qualquer pessoa com o link pode abri-la até expirar. Só a imagem é enviada: nem nome, nem caminho de arquivo."
 
+msgid "Send the password only on this network"
+msgstr "Enviar a senha só nesta rede"
+
 msgid "Send to GNU FM"
 msgstr "Enviar ao GNU FM"
 
@@ -9845,6 +9851,15 @@ msgstr "Este servidor não está mais disponível."
 
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Este servidor só aceita a senha em si, e o Chilpa só a envia por https ou dentro da sua rede de casa."
+
+msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
+msgstr "Este servidor aceita a senha em si, e o Chilpa não conseguiu saber em que rede você está, então não a enviou. Entre novamente ou desative “Enviar a senha só nesta rede” para este servidor."
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
+msgstr "Este servidor aceita a senha em si, e o Chilpa só a envia nas redes onde você entrou. Entre novamente a partir desta rede para adicioná-la."
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
+msgstr "Este servidor aceita a senha em si, e por http sem criptografia qualquer pessoa na rede pode lê-la. Com isto ativado, o Chilpa só a envia nas redes de onde você entrou."
 
 msgid "This sidecar exceeds the batch editor limit."
 msgstr ""

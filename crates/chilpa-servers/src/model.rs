@@ -148,7 +148,17 @@ pub struct Details {
     /// description names and what its address resolved to. A file or a
     /// cover on one of them is the server's own.
     pub hosts: Vec<String>,
+    /// Subsonic, signed in to with the password itself: the networks it was
+    /// signed in to from (`network_mark`), the newest last, at most
+    /// `NETWORKS`. Over plain http the password goes only on one of them.
+    pub password_networks: Vec<String>,
+    /// The switch "Send the password only on this network" is off: over
+    /// plain http the password goes on any home network, as before it.
+    pub password_any_network: bool,
 }
+
+/// How many networks a server remembers being signed in to from.
+pub const NETWORKS: usize = 8;
 
 /// A server as a request is built for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -252,11 +262,34 @@ impl Details {
             self.extension_versions = versions;
         }
     }
+
+    /// Remembers `mark` as a network the password itself was taken on. One
+    /// seen again moves to the end, and past `NETWORKS` the oldest goes.
+    pub fn remember_network(&mut self, mark: &str) {
+        self.password_networks.retain(|known| known != mark);
+        self.password_networks.push(mark.to_string());
+        let over = self.password_networks.len().saturating_sub(NETWORKS);
+        self.password_networks.drain(..over);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_server_remembers_the_last_eight_networks_it_was_signed_in_to_from() {
+        let mut details: Details = serde_json::from_str(NAMES_ONLY).unwrap();
+        assert!(details.password_networks.is_empty() && !details.password_any_network, "a record from before keeps the switch on, with no network");
+        for at in 0..10 {
+            details.remember_network(&format!("mac:00:00:00:00:00:0{at}"));
+        }
+        assert_eq!(details.password_networks.len(), NETWORKS);
+        assert_eq!(details.password_networks.first().map(String::as_str), Some("mac:00:00:00:00:00:02"), "the oldest went");
+        details.remember_network("mac:00:00:00:00:00:04");
+        assert_eq!(details.password_networks.len(), NETWORKS, "one seen again is not twice");
+        assert_eq!(details.password_networks.last().map(String::as_str), Some("mac:00:00:00:00:00:04"), "and is the newest");
+    }
 
     /// A server added before 2026-11-10, as its row in `servers.details` holds it.
     const NAMES_ONLY: &str = r#"{"extensions":["transcodeOffset","formPost","songLyrics","indexBasedQueue","transcoding","playbackReport"],"user_id":"","connections":[],"machine":""}"#;

@@ -5582,6 +5582,9 @@ msgstr "Kein Medienserver hat auf die Suche geantwortet. Manche antworten nicht 
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "Auf diesen Speicher wurde noch keine Musik mit Chilpa synchronisiert."
 
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr "Für diesen Server ist noch kein Netzwerk bekannt. Solange das an ist, wird das Passwort nicht gesendet. Melde dich in deinem Netzwerk erneut an oder schalte das aus."
+
 msgid "No offline music yet"
 msgstr "Noch keine Offline-Musik"
 
@@ -8016,6 +8019,9 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Sendet das Cover des Albums von diesem Computer an litterbox.catbox.moe, einen öffentlichen Dateihoster, damit Discord es anzeigen kann. Wer den Link hat, kann es öffnen, bis es abläuft. Nur das Bild geht raus: kein Name, kein Dateipfad."
 
+msgid "Send the password only on this network"
+msgstr "Passwort nur in diesem Netzwerk senden"
+
 msgid "Send to GNU FM"
 msgstr "An GNU FM senden"
 
@@ -9845,6 +9851,15 @@ msgstr "Dieser Server ist nicht mehr verfügbar."
 
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Dieser Server nimmt nur das Passwort selbst an, und Chilpa sendet es nur über https oder innerhalb deines Heimnetzes."
+
+msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
+msgstr "Dieser Server nimmt das Passwort selbst an, und Chilpa konnte nicht erkennen, in welchem Netzwerk du bist, also hat es das Passwort nicht gesendet. Melde dich erneut an oder schalte „Passwort nur in diesem Netzwerk senden“ für diesen Server aus."
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
+msgstr "Dieser Server nimmt das Passwort selbst an, und Chilpa sendet es nur in den Netzwerken, in denen du dich angemeldet hast. Melde dich in diesem Netzwerk erneut an, um es hinzuzufügen."
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
+msgstr "Dieser Server nimmt das Passwort selbst an, und über unverschlüsseltes http kann es jeder im Netzwerk mitlesen. Ist das an, sendet Chilpa es nur in den Netzwerken, in denen du dich angemeldet hast."
 
 msgid "This sidecar exceeds the batch editor limit."
 msgstr ""
