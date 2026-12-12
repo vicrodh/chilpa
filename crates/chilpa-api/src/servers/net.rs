@@ -34,7 +34,9 @@ impl Net for Network {
 /// Asks the servers' protocols, once for each request the program sends,
 /// whether it must not go now, and where a connection for it may go: a
 /// stream sends its password itself with every window, and the network can
-/// change between two.
+/// change between two. A limit: through a proxy the environment names, the
+/// proxy resolves the server's name, so a request the gate lets go is not
+/// pinned to the addresses it gave.
 struct HeldBack;
 
 impl chilpa_core::network::Gate for HeldBack {

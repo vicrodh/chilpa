@@ -15,7 +15,8 @@
 //! every other is final.
 
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::model::{Credential, Details, Failure, Server};
 use crate::network_mark::{self, Mark};
@@ -23,7 +24,7 @@ use crate::text::encode;
 
 /// Where a server's password itself may go: on any network in the LAN, or
 /// only on `networks`.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 struct Settings {
     any: bool,
     networks: Vec<String>,
@@ -34,6 +35,36 @@ impl Settings {
         Self { any: details.password_any_network, networks: details.password_networks.clone() }
     }
 }
+
+/// A sign-in the user let the password itself go for (`Itself::Send`),
+/// from when its setup sends it until the setup ends. Let go of
+/// (`sign_in_dropped`) before its thread gets to the server, it holds
+/// nothing there.
+#[derive(Clone, Debug, Default)]
+pub struct Attempt {
+    let_go: Arc<AtomicBool>,
+    /// The settings the server is kept with, when this signs in again to a
+    /// server kept at the same address and user: dropped, the sign-in
+    /// leaves it held as them, a track of it playing meanwhile included.
+    kept: Option<Settings>,
+}
+
+impl Attempt {
+    /// A sign-in to a server kept with `kept`, at the address and user the
+    /// sign-in goes to, or to one that is not kept.
+    pub fn new(kept: Option<&Details>) -> Self {
+        Self { let_go: Arc::default(), kept: kept.map(Settings::of) }
+    }
+}
+
+/// One attempt is one sign-in, whatever it says.
+impl PartialEq for Attempt {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.let_go, &other.let_go)
+    }
+}
+
+impl Eq for Attempt {}
 
 /// One server's address and user the password itself goes to.
 struct Hold {
@@ -46,7 +77,8 @@ struct Hold {
     /// network was read for, or this machine's.
     to: Vec<SocketAddr>,
     /// A sign-in not kept yet set `settings`: what to put back if it is
-    /// dropped (`sign_in_dropped`), `None` when nothing held the server.
+    /// dropped (`sign_in_dropped`), `None` when nothing held the server and
+    /// it is not kept.
     trial: Option<Option<Settings>>,
 }
 
@@ -104,8 +136,10 @@ fn final_only(judged: Result<Vec<SocketAddr>, Failure>) -> Result<(), Failure> {
 
 /// The same for a sign-in the user let the password itself go for, before
 /// its server is kept: these settings hold the server and user until the
-/// sign-in is kept (`settings_changed`) or dropped (`sign_in_dropped`).
-pub(super) fn hold_at(address: &str, user: &str, any: bool, networks: &[String]) -> Result<(), Failure> {
+/// sign-in is kept (`settings_changed`) or dropped (`sign_in_dropped`). A
+/// sign-in dropped before it got here holds nothing, and its password
+/// itself does not go.
+pub(super) fn hold_at(address: &str, user: &str, any: bool, networks: &[String], attempt: &Attempt) -> Result<(), Failure> {
     if !held_here(address) {
         return Ok(());
     }
@@ -113,6 +147,11 @@ pub(super) fn hold_at(address: &str, user: &str, any: bool, networks: &[String])
     let settings = Settings { any, networks: networks.to_vec() };
     {
         let mut holds = holds();
+        // Read under the lock `sign_in_dropped` sets it under: either the
+        // drop finds this hold, or this finds the drop.
+        if attempt.let_go.load(Ordering::Relaxed) {
+            return Err(super::password_held_back());
+        }
         match holds.iter_mut().find(|hold| hold.base == base && hold.user == user) {
             Some(hold) => {
                 let before = std::mem::replace(&mut hold.settings, settings);
@@ -121,7 +160,10 @@ pub(super) fn hold_at(address: &str, user: &str, any: bool, networks: &[String])
                     hold.trial = Some(Some(before));
                 }
             }
-            None => insert(&mut holds, Hold { base: base.clone(), user: user.clone(), settings, to: Vec::new(), trial: Some(None) }),
+            None => {
+                let trial = Some(attempt.kept.clone());
+                insert(&mut holds, Hold { base: base.clone(), user: user.clone(), settings, to: Vec::new(), trial });
+            }
         }
     }
     final_only(judge(&base, &user))
@@ -150,9 +192,10 @@ fn judge(base: &str, user: &str) -> Result<Vec<SocketAddr>, Failure> {
 
 /// The addresses inside the LAN that `address`'s name has now, IPv4 first.
 /// A name of the LAN that resolves only outside it is outside it, however
-/// it is written.
+/// it is written. A name that did not resolve a moment ago is not asked
+/// about again yet.
 fn inside(address: &str) -> Result<Vec<SocketAddr>, Failure> {
-    let found = network_mark::resolved(address).map_err(why)?;
+    let found = network_mark::resolved_with_failures_kept(address).map_err(why)?;
     let inside: Vec<SocketAddr> = found.into_iter().filter(|to| !outside(to)).collect();
     if inside.is_empty() {
         return Err(super::password_held_back());
@@ -202,10 +245,13 @@ pub fn settings_changed(address: &str, account: &str, details: &Details) {
 }
 
 /// A sign-in that let the password itself go was not kept: its server and
-/// `user` are held as they were before it, or no longer.
-pub fn sign_in_dropped(address: &str, user: &str) {
+/// `user` are held as they were before it, as the server is kept, or no
+/// longer. Its `attempt` holds nothing from now on, even when its thread
+/// gets to the server after this.
+pub fn sign_in_dropped(address: &str, user: &str, attempt: &Attempt) {
     let (base, user) = (base_of(address), encode(user.trim()));
     let mut holds = holds();
+    attempt.let_go.store(true, Ordering::Relaxed);
     let Some(at) = holds.iter().position(|hold| hold.base == base && hold.user == user) else { return };
     match holds[at].trial.take() {
         Some(Some(before)) => holds[at].settings = before,
