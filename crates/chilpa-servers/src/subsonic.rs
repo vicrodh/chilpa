@@ -45,7 +45,8 @@ const VERSION: &str = "1.16.1";
 /// Records per page: the most `getAlbumList2` gives.
 const RECORDS: usize = 500;
 
-fn credentials(key: &Credential) -> String {
+/// The credential's part of a request's address on the server at `address`.
+fn credentials(key: &Credential, address: &str) -> String {
     match key {
         Credential::Password { user, password, legacy: false } => {
             let salt = random_hex(12);
@@ -53,11 +54,14 @@ fn credentials(key: &Credential) -> String {
             format!("u={}&t={token}&s={salt}", encode(user))
         }
         // The form before the token: the hex hides nothing, so only a
-        // server that takes no token gets it (`password_ping`).
-        Credential::Password { user, password, legacy: true } => {
+        // server that takes no token gets it (`password_ping`), and never
+        // at an address anyone on the way can read, whatever kept it.
+        // Nothing goes in its place, and the server refuses the request.
+        Credential::Password { user, password, legacy: true } if !crate::plain_and_outside(address) => {
             let hex: String = password.bytes().map(|byte| format!("{byte:02x}")).collect();
             format!("u={}&p=enc:{hex}", encode(user))
         }
+        Credential::Password { legacy: true, .. } => String::new(),
         Credential::ApiKey { key } => format!("apiKey={}", encode(key)),
         _ => String::new(),
     }
@@ -72,7 +76,7 @@ pub(crate) fn url(server: &Server, endpoint: &str, key: Option<&Credential>, ext
 /// The same for the server at `address` before it is kept, when it said it
 /// speaks `version` (empty: it has not said).
 fn url_at(address: &str, version: &str, endpoint: &str, key: Option<&Credential>, extra: &str) -> String {
-    let auth = key.map(credentials).filter(|a| !a.is_empty()).map(|a| format!("{a}&")).unwrap_or_default();
+    let auth = key.map(|key| credentials(key, address)).filter(|a| !a.is_empty()).map(|a| format!("{a}&")).unwrap_or_default();
     format!("{address}/rest/{endpoint}.view?{auth}v={}&c={}&f=json{extra}", asked(version), Client::PRODUCT)
 }
 
@@ -304,14 +308,15 @@ pub struct SignedIn {
 
 /// Signs in with a password, or with an API key when `api_key` says the
 /// secret is one. With a key, `user` names the account only when the server
-/// cannot (`key_owner`); it is never sent.
-pub fn sign_in(net: &dyn Net, address: &str, user: &str, secret: &str, api_key: bool) -> Result<SignedIn, Failure> {
+/// cannot (`key_owner`); it is never sent. `version` is what the probe of
+/// the address read (`Probe::protocol_version`), empty when it read none.
+pub fn sign_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: &str, api_key: bool) -> Result<SignedIn, Failure> {
     let (key, pong) = if api_key {
         let key = Credential::ApiKey { key: secret.to_string() };
-        let pong = ping_in(net, address, "", Some(&key), envelope)?;
+        let pong = ping_in(net, address, version, Some(&key), envelope)?;
         (key, pong)
     } else {
-        password_ping(net, address, user.trim(), secret)?
+        password_ping(net, address, version, user.trim(), secret)?
     };
     let refusal: fn(&Value) -> Failure = if api_key { key_error } else { error_of };
     let version = pong.version;
@@ -353,27 +358,40 @@ fn ping_in(net: &dyn Net, address: &str, version: &str, key: Option<&Credential>
 /// the token is asked once more with the password itself, which the spec
 /// tells a client to try: one that says it does not take it (41 for an
 /// account it checks elsewhere, such as LDAP; 42), one that misses the `p`
-/// it reads instead (10), and one that calls it wrong (40), as
-/// Airsonic-Advanced does for an LDAP account. That form can be read back
-/// by anyone on the way, so it goes only over https or inside the LAN
-/// (`plain_and_outside`); elsewhere the token's answer stands. If the
-/// password is refused too, the clearer refusal is said: the second's when
-/// the server read it and turned it down, the token's when the token was
-/// called wrong or the server takes neither. A server that stopped
-/// answering says that.
-fn password_ping(net: &dyn Net, address: &str, user: &str, password: &str) -> Result<(Credential, Pong), Failure> {
+/// it reads instead (10), and one that calls it wrong (40) without saying
+/// it is OpenSubsonic, as Airsonic-Advanced does for an LDAP account. An
+/// OpenSubsonic server's 40 is a mistyped password, which is not sent
+/// again. The password itself can be read back by anyone on the way, so it
+/// goes only over https or inside the LAN (`plain_and_outside`); elsewhere
+/// the sign-in says why it stops. If the password is refused too, its own
+/// refusal is said, unless the server takes neither form; a server that
+/// stopped answering says that.
+fn password_ping(net: &dyn Net, address: &str, version: &str, user: &str, password: &str) -> Result<(Credential, Pong), Failure> {
     let form = |legacy| Credential::Password { user: user.to_string(), password: password.to_string(), legacy };
-    let first = ping_in(net, address, "", Some(&form(false)), envelope)?;
+    let first = ping_in(net, address, version, Some(&form(false)), envelope)?;
     let token = failed_with(&first.response);
-    if !matches!(token, Some(10 | 40 | 41 | 42)) || crate::plain_and_outside(address) {
+    let open = first.response.get("openSubsonic").and_then(Value::as_bool) == Some(true);
+    if !(matches!(token, Some(10 | 41 | 42)) || (token == Some(40) && !open)) {
         return Ok((form(false), first));
     }
+    if crate::plain_and_outside(address) {
+        return Err(if token == Some(40) {
+            Failure::Refused(chilpa_i18n::t("The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network."))
+        } else {
+            password_held_back()
+        });
+    }
     match ping_in(net, address, &first.version, Some(&form(true)), envelope) {
-        Ok(second) if second.response.get("status").and_then(Value::as_str) == Some("ok") => Ok((form(true), second)),
-        Ok(second) if token != Some(40) && !matches!(failed_with(&second.response), Some(10 | 41 | 42)) => Ok((form(true), second)),
+        Ok(second) if !matches!(failed_with(&second.response), Some(10 | 41 | 42)) => Ok((form(true), second)),
         Err(unreachable @ Failure::Unreachable(_)) => Err(unreachable),
         _ => Ok((form(false), first)),
     }
+}
+
+/// Why a server that takes only the password itself is not signed in to:
+/// its address is one anyone on the way can read (`plain_and_outside`).
+pub fn password_held_back() -> Failure {
+    Failure::Refused(chilpa_i18n::t("This server takes only the password itself, and Chilpa sends it only over https or inside your home network."))
 }
 
 /// What an error code means for a request signed with an API key: the
@@ -444,19 +462,23 @@ struct Cursor {
     /// Which of the chosen folders, when some were chosen.
     folder: usize,
     offset: usize,
+    /// The songs counted when the sync began, kept only for a server that
+    /// cannot say whether it is reading its own library (`Scan::Unknown`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    before: Option<u64>,
 }
 
 pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&str>) -> Result<Page, Failure> {
     let cursor: Cursor = match cursor {
         Some(text) => serde_json::from_str(text).map_err(|_| Failure::Unexpected(chilpa_i18n::t("the sync lost its place; start it again")))?,
-        None => {
-            // A server that is reading its own library answers with half of
-            // it. Waiting beats taking the other half for gone.
-            if reading(net, server, key)? {
-                return Err(reading_its_library());
-            }
-            Cursor::default()
-        }
+        // A server that is reading its own library answers with half of
+        // it. Waiting beats taking the other half for gone. One that cannot
+        // say is counted now and again after the last page.
+        None => match scan(net, server, key)? {
+            Scan::Reading => return Err(reading_its_library()),
+            Scan::Idle => Cursor::default(),
+            Scan::Unknown => Cursor { before: Some(count(net, server, key)?), ..Cursor::default() },
+        },
     };
     let folder = server.libraries.get(cursor.folder).map(|f| format!("&musicFolderId={}", encode(f))).unwrap_or_default();
     let list = ask(net, url(server, "getAlbumList2", Some(key), &format!("&type=alphabeticalByName&size={RECORDS}&offset={}{folder}", cursor.offset)))?;
@@ -498,29 +520,44 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
         }
     }
     let next = if records.len() >= RECORDS {
-        Some(Cursor { folder: cursor.folder, offset: cursor.offset + records.len() })
+        Some(Cursor { folder: cursor.folder, offset: cursor.offset + records.len(), before: cursor.before })
     } else if cursor.folder + 1 < server.libraries.len() {
-        Some(Cursor { folder: cursor.folder + 1, offset: 0 })
+        Some(Cursor { folder: cursor.folder + 1, offset: 0, before: cursor.before })
     } else {
         None
     };
+    // A count that moved while the catalogue was read may be a server
+    // reading its own library: the sync then takes nothing out.
+    if let (None, Some(before)) = (&next, cursor.before) {
+        partial |= count(net, server, key)? != before;
+    }
     Ok(Page { tracks, next: next.map(|c| serde_json::to_string(&c).unwrap_or_default()), total: None, scope: cursor.folder.to_string(), partial, skipped: 0, ratings })
 }
 
-/// Whether the server is reading its own library. Asking is a courtesy: a
-/// server without `getScanStatus` (HTTP 404 or 501; koel answers 70) or
-/// that keeps it from this user (50: Supysonic's is for admins) cannot say,
-/// and is taken as not reading. Any other answer, an error page in front of
-/// the server included, stops the sync as it always did.
-fn reading(net: &dyn Net, server: &Server, key: &Credential) -> Result<bool, Failure> {
+/// What `getScanStatus` says of the server's own library.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scan {
+    Reading,
+    Idle,
+    /// It cannot say. Asking is a courtesy, and the sync goes on.
+    Unknown,
+}
+
+/// Whether the server is reading its own library. A server without
+/// `getScanStatus` (HTTP 404 or 501; koel answers 70) or that keeps it from
+/// this user (50: Supysonic's is for admins) cannot say. Any other answer,
+/// an error page in front of the server included, stops the sync as it
+/// always did.
+fn scan(net: &dyn Net, server: &Server, key: &Credential) -> Result<Scan, Failure> {
     let reply = net.send(&Request::get(url(server, "getScanStatus", Some(key), ""), Vec::new())).map_err(Failure::Unreachable)?;
     let said: Option<Value> = serde_json::from_slice(&reply.body).ok();
     let cannot_say = said.as_ref().and_then(|body| body.get("subsonic-response")).and_then(failed_with);
     if matches!(reply.status, 404 | 501) || matches!(cannot_say, Some(50 | 70)) {
-        return Ok(false);
+        return Ok(Scan::Unknown);
     }
     let status = answer(&reply, error_of)?;
-    Ok(status.get("scanStatus").and_then(|s| s.get("scanning")).and_then(Value::as_bool) == Some(true))
+    let reading = status.get("scanStatus").and_then(|s| s.get("scanning")).and_then(Value::as_bool) == Some(true);
+    Ok(if reading { Scan::Reading } else { Scan::Idle })
 }
 
 fn reading_its_library() -> Failure {
@@ -545,9 +582,14 @@ fn record_error(error: &Value) -> Failure {
 /// count can only keep tracks in, and one too high says so and takes
 /// nothing out.
 pub fn census(net: &dyn Net, server: &Server, key: &Credential) -> Result<u64, Failure> {
-    if reading(net, server, key)? {
+    if scan(net, server, key)? == Scan::Reading {
         return Err(reading_its_library());
     }
+    count(net, server, key)
+}
+
+/// The songs the chosen folders' records say they hold, each record once.
+fn count(net: &dyn Net, server: &Server, key: &Credential) -> Result<u64, Failure> {
     let folders: Vec<String> = if server.libraries.is_empty() {
         vec![String::new()]
     } else {
