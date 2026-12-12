@@ -120,24 +120,51 @@ fn track_choices(listing: &str, tracks: &[(Track, String)]) -> String {
     let groups: Vec<&str> = ["album", "artist", "name"].into_iter().filter(|group| differ(rows.iter().map(|row| crate::group_of(group, row).to_lowercase()))).collect();
     serde_json::json!({"listing": listing, "orders": orders, "groups": groups}).to_string()
 }
-/// Listings whose choices are kept at once; past it, all are read again.
+/// Listings whose choices are kept at once: a new one past it takes the
+/// place of the one asked for longest ago that is not loading.
 const KEPT_CHOICES: usize = 64;
-/// What a listing's controls offer: `read` works it out from all its rows
-/// once per catalog `revision`, read before the rows, and typing in its
-/// search reads it back. While the listing loads, the last worked out
-/// stands, so neither the menu nor the order moves; one that still holds
-/// what an earlier run read whole is worked out from that. Empty only when
-/// nothing was ever worked out for it.
-pub(super) fn kept_choices(kept: &mut std::collections::HashMap<String, (i32, String)>, listing: &str, revision: i32, loading: bool, read_before: bool, read: impl FnOnce() -> String) -> String {
-    match kept.get(listing) {
-        Some((at, choices)) if loading || *at == revision => return choices.clone(),
-        None if loading && !read_before => return String::new(),
-        _ => {}
+/// What listings' controls offer, by listing, and how many times any was
+/// asked for.
+#[derive(Default)]
+pub(crate) struct KeptChoices(std::collections::HashMap<String, Kept>, u64);
+/// Choices with the catalog revision they were worked out at, the catalog
+/// shelf whose rows they come from and the ask that last read them.
+struct Kept { revision: i32, choices: String, shelf: String, asked: u64 }
+impl KeptChoices {
+    /// What `listing`'s controls offer: `read` works it out from all the
+    /// rows of `shelf` once per catalog `revision`, read before the rows,
+    /// and typing in its search reads it back. While the listing loads, the
+    /// last worked out stands, so neither the menu nor the order moves: its
+    /// own, else those of its `other` order variant; one that still holds
+    /// what an earlier run read whole is worked out from that. Empty only
+    /// when nothing was ever worked out for it.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn read(&mut self, catalog: &super::Catalog, listing: &str, other: Option<&str>, shelf: &str, revision: i32, (loading, read_before): (bool, bool), read: impl FnOnce() -> String) -> String {
+        self.1 += 1;
+        let asked = self.1;
+        if let Some(kept) = self.0.get_mut(listing).filter(|kept| loading || kept.revision == revision) {
+            kept.asked = asked;
+            return kept.choices.clone();
+        }
+        if loading && !self.0.contains_key(listing) {
+            // The same rows under another order offer the same but for the
+            // letter a record is filed by.
+            if let Some(kept) = other.and_then(|other| self.0.get(other)) { return kept.choices.clone(); }
+            if !read_before { return String::new(); }
+        }
+        if !self.0.contains_key(listing) && self.0.len() >= KEPT_CHOICES {
+            let oldest = self.0.iter().filter(|(_, kept)| !catalog.loading(&kept.shelf)).min_by_key(|(_, kept)| kept.asked).map(|(key, _)| key.clone());
+            if let Some(oldest) = oldest { self.0.remove(&oldest); }
+        }
+        let choices = read();
+        self.0.insert(listing.to_string(), Kept { revision, choices: choices.clone(), shelf: shelf.to_string(), asked });
+        choices
     }
-    if kept.len() >= KEPT_CHOICES { kept.clear(); }
-    let choices = read();
-    kept.insert(listing.to_string(), (revision, choices.clone()));
-    choices
+    /// A plugin that goes takes what its listings offered with it.
+    pub(crate) fn forget(&mut self, plugin: &str) {
+        let prefix = format!("{plugin} ");
+        self.0.retain(|_, kept| !kept.shelf.starts_with(&prefix));
+    }
 }
 impl crate::Chilpa {
     /// Route, order, grouping and filter travel together, separated by
@@ -153,7 +180,7 @@ impl crate::Chilpa {
         self.catalog.shelf(key);
         let (revision, loading, read_before) = (self.catalog.revisions().0, self.catalog.loading(key), self.catalog.read_before(key));
         let tracks = self.catalog.shelf_tracks(key);
-        let choices = kept_choices(&mut self.sources.choices, key, revision, loading, read_before, || track_choices(key, &tracks));
+        let choices = self.sources.choices.read(&self.catalog, key, None, key, revision, (loading, read_before), || track_choices(key, &tracks));
         let base = order.split(':').next().unwrap_or_default();
         let words: Vec<&str> = text.split_whitespace().collect();
         let mut listed: Vec<(Value, TrackRow)> = tracks.iter()
@@ -179,6 +206,28 @@ impl crate::Chilpa {
     }
 }
 
+/// A read listing of four tracks by one artist, with dates and lengths.
+#[cfg(test)]
+pub(crate) fn track_listing(key: &str) -> crate::Chilpa {
+    use serde_json::json;
+    let app = crate::Chilpa::new();
+    {
+        let mut inner = app.catalog.lock();
+        inner.loaded = true;
+        let tracks = [
+            (-1, "Bravo", 300_000, json!({"release_date": "1981-11-02"})),
+            (-2, "alpha", 200_000, json!({"year": 1981})),
+            (-3, "Charlie", 0, json!({"release_date": "1981-4-26"})),
+            (-4, "Delta", 100_000, json!({"release_date": "1980"})),
+        ];
+        let ids = tracks.iter().map(|track| track.0).collect();
+        for (id, title, duration_ms, metadata) in tracks {
+            inner.store.tracks.insert(id, Track { id, path: format!("fixture/track:{id}"), plugin: "fixture".into(), title: title.into(), artist: "Band".into(), duration_ms, metadata, ..Default::default() });
+        }
+        inner.store.shelves.insert(key.into(), super::store::Shelf { tracks: ids, epoch: 1, read_at: super::now(), ..Default::default() });
+    }
+    app
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,26 +278,6 @@ mod tests {
         assert_eq!(sorted("artist:desc"), [-2, -3, -1]);
         assert_eq!(sorted("genre:asc"), [-3, -1, -2]);
         assert_eq!(sorted("genre:desc"), [-1, -3, -2]);
-    }
-    /// A read listing of four tracks by one artist, with dates and lengths.
-    fn track_listing(key: &str) -> crate::Chilpa {
-        let app = crate::Chilpa::new();
-        {
-            let mut inner = app.catalog.lock();
-            inner.loaded = true;
-            let tracks = [
-                (-1, "Bravo", 300_000, json!({"release_date": "1981-11-02"})),
-                (-2, "alpha", 200_000, json!({"year": 1981})),
-                (-3, "Charlie", 0, json!({"release_date": "1981-4-26"})),
-                (-4, "Delta", 100_000, json!({"release_date": "1980"})),
-            ];
-            let ids = tracks.iter().map(|track| track.0).collect();
-            for (id, title, duration_ms, metadata) in tracks {
-                inner.store.tracks.insert(id, Track { id, path: format!("fixture/track:{id}"), plugin: "fixture".into(), title: title.into(), artist: "Band".into(), duration_ms, metadata, ..Default::default() });
-            }
-            inner.store.shelves.insert(key.into(), super::super::store::Shelf { tracks: ids, epoch: 1, read_at: super::super::now(), ..Default::default() });
-        }
-        app
     }
     #[test]
     fn a_track_listing_orders_by_what_its_tracks_say_and_offers_only_that() {
@@ -304,6 +333,27 @@ mod tests {
         assert_eq!((found.len(), choices.contains("\"label\""), labels(&mut app, "bra")), (1, false, false), "a keystroke filters and reads the choices back, unchanged");
         app.catalog.changed();
         assert!(labels(&mut app, "b"), "a new revision reads them again, from every track");
+    }
+    #[test]
+    fn a_full_keep_makes_room_from_the_listing_asked_for_longest_ago_and_never_from_one_that_loads() {
+        let key = "fixture section:tracks";
+        let mut app = track_listing(key);
+        let known = app.source_track_entries(key).1;
+        app.catalog.lock().running.insert(super::super::Job::Append(key.into()));
+        let others: Vec<String> = (0..KEPT_CHOICES).map(|at| format!("fixture section:other{at}")).collect();
+        {
+            let mut inner = app.catalog.lock();
+            let shelf = inner.store.shelves.get(key).cloned().unwrap();
+            for other in &others { inner.store.shelves.insert(other.clone(), shelf.clone()); }
+        }
+        for other in &others { assert!(!app.source_track_entries(other).1.is_empty(), "{other} is read"); }
+        for (id, label) in [(-1, "Acme"), (-2, "Other")] {
+            app.catalog.lock().store.tracks.get_mut(&id).unwrap().metadata["label"] = json!(label);
+        }
+        let labels = |app: &mut crate::Chilpa, listing: &str| app.source_track_entries(listing).1.contains("\"label\"");
+        assert_eq!(app.source_track_entries(key).1, known, "past the cap, the listing loading more keeps what it offered, so its menu and order hold");
+        assert!(!labels(&mut app, others[KEPT_CHOICES - 2].as_str()), "a new listing past the cap makes room for itself alone, not by dropping every one");
+        assert!(labels(&mut app, others[0].as_str()), "the one asked for longest ago made the room: read again, it offers what its tracks differ by now");
     }
     #[test]
     fn numeric_and_text_metadata_have_distinct_ordering() {

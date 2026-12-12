@@ -158,7 +158,7 @@ pub(crate) struct SourcesState {
     sections_pending: usize,
     /// What each source listing's controls offer, with the catalog
     /// revision it was worked out at.
-    pub(crate) choices: HashMap<String, (i32, String)>,
+    pub(crate) choices: crate::source_catalog::KeptChoices,
     preview_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     metadata_loading: bool,
     importing: bool,
@@ -230,7 +230,7 @@ impl Default for SourcesState {
             music: false,
             sections: Vec::new(),
             section_entries: HashMap::new(),
-            choices: HashMap::new(),
+            choices: Default::default(),
             sections_pending: 0,
             preview_cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             metadata_loading: false,

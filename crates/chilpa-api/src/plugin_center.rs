@@ -305,7 +305,7 @@ impl Chilpa {
             self.mark_library_changed();
         } }
         let removed = self.plugin_center.as_ref().map(|c| std::mem::take(&mut *c.removed.lock().unwrap())).unwrap_or_default();
-        for id in removed { self.sources.native_actions.remove(&id); self.forget_source_preferences(&id); self.forget_collection_copies(&id); self.purge_queue(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| plugin == id)); self.catalog.forget_plugin(&id); self.invalidate_source_menus(); }
+        for id in removed { self.sources.native_actions.remove(&id); self.forget_source_preferences(&id); self.forget_collection_copies(&id); self.sources.choices.forget(&id); self.purge_queue(|path| crate::source_opener::of_plugin(path).is_some_and(|(plugin, _)| plugin == id)); self.catalog.forget_plugin(&id); self.invalidate_source_menus(); }
         if self.plugin_center.as_ref().is_some_and(|center| center.library_dirty.swap(false, Ordering::AcqRel)) { self.mark_library_changed(); }
     }
     pub fn plugin_center_command(&mut self, action: &str, input: &str) {
@@ -739,6 +739,17 @@ mod tests {
             playback: Arc::new(AtomicBool::new(playback)),
         };
         (center, received)
+    }
+    #[test]
+    fn a_removed_plugin_takes_what_its_listings_offered_with_it() {
+        let key = "fixture section:tracks";
+        let mut api = crate::source_catalog::track_listing(key);
+        assert!(!api.source_track_entries(key).1.is_empty(), "read, its listing offers its orders");
+        let (center, _received) = quiet_center(false);
+        center.removed.lock().unwrap().push("fixture".into());
+        api.plugin_center = Some(center);
+        api.advance_plugin_changes();
+        assert!(api.source_track_entries(key).1.is_empty(), "removed, its listing is read from nothing again and offers nothing it read before");
     }
     #[test]
     fn an_unchanged_manager_still_consumes_library_changes_and_preserves_the_legacy_getter() {
