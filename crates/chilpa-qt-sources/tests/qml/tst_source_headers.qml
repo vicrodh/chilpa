@@ -140,25 +140,34 @@ TestCase {
         button.clicked()
         compare(Sources.asked[Sources.asked.length-1],["section_more",shelf.activeKey,""])
     }
-    function test_library_shelves_offer_only_the_orders_they_sort_by() {
-        const order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping")
-        shelf.modelKind = "artist"
-        const offered = [order.options.map(o => o.value), grouping?.visible]
-        shelf.modelKind = "source"
-        compare(offered, [["default", "title", "release-date"], false])
-        compare([grouping.visible, order.options.length], [true, 8], "a source shelf keeps every order and its grouping")
+    // A shelf offers the orders and groupings its records differ by, as the
+    // facade says; until it says, every one.
+    function test_a_shelf_offers_only_the_orders_and_groupings_its_records_differ_by() {
+        const cards = findChild(shelf, "shelfCards"), order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping")
+        cards.choices = JSON.stringify({orders: ["default", "title", "added", "label", "duration"], groups: ["year"]})
+        const offered = [order.options.map(o => o.value), grouping.options.map(o => o.value), grouping.visible]
+        cards.choices = JSON.stringify({orders: ["default", "title"], groups: []})
+        const fewest = [order.options.map(o => o.value), grouping.visible]
+        cards.choices = ""
+        compare(offered, [["default", "added", "title", "label", "duration"], ["", "year"], true])
+        compare(fewest, [["default", "title"], false], "no grouping is no choice")
+        compare([order.options.length, grouping.options.length, grouping.visible], [8, 5, true], "until the facade says, every order and grouping")
     }
-    // An order kept from when the shelf offered more reads as Default, in its own direction.
-    function test_a_library_shelf_reads_an_order_it_no_longer_offers_as_default() {
-        const was = shelf.section, order = findChild(shelf, "sourceOrder"), key = "local artist:Band|album"
+    // An order or a grouping kept from when the shelf offered it reads as
+    // Default, in its own direction, or as none.
+    function test_a_shelf_reads_what_it_no_longer_offers_as_default() {
+        const was = shelf.section, cards = findChild(shelf, "shelfCards"), order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping"), key = "local artist:Band|album"
         SettingsModel.keep("ui.source." + key + ".order", "added")
         SettingsModel.keep("ui.source." + key + ".descending", "true")
-        shelf.modelKind = "artist"
+        SettingsModel.keep("ui.source." + key + ".group", "decade")
         shelf.section = Object.assign({}, was, {key: key})
-        const shown = [order.base, order.current, order.descending, order.parent.sort]
-        shelf.modelKind = "source"
+        const kept = [cards.order, cards.group]
+        cards.choices = JSON.stringify({orders: ["default", "title"], groups: ["year"]})
+        const shown = [order.base, order.current, order.descending, cards.order, grouping.current, cards.group]
+        cards.choices = ""
         shelf.section = was
-        compare(shown, ["default", 0, false, "default:asc"])
+        compare(kept, ["added:desc", "decade"], "until the facade says, what was kept")
+        compare(shown, ["default", 0, false, "default:asc", 0, ""])
     }
     // While more is on its way the button says so and takes no click.
     function test_more_on_its_way_says_so() {

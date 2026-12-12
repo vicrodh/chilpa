@@ -8,8 +8,10 @@ pub(super) fn matches(card: &Card, words: &[String]) -> bool {
     words.iter().all(|word| text.contains(word))
 }
 
+fn missing(value: &Value) -> bool {
+    value.is_null() || value.as_str() == Some("")
+}
 fn compare(a: &Value, b: &Value, field: &str, descending: bool) -> Ordering {
-    let missing = |v: &Value| v.is_null() || v.as_str() == Some("");
     match (missing(&a[field]), missing(&b[field])) {
         (true, false) => return Ordering::Greater,
         (false, true) => return Ordering::Less,
@@ -27,6 +29,33 @@ fn compare_present(a: &Value, b: &Value, field: &str) -> Ordering {
 fn field(order: &str) -> &str {
     match order { "added" => "added_at", "updated" => "updated_at", "duration" => "duration_ms", "track-count" => "tracks", "release-date" => "release_date", "release" => "album", _ => order }
 }
+/// A record's release date, else its year: "1981" comes before "1981-04-26".
+fn released(card: &Card) -> Option<String> {
+    card.metadata["release_date"].as_str().map(str::trim).filter(|date| !date.is_empty()).map(str::to_owned)
+        .or_else(|| card.year.filter(|year| *year > 0).map(|year| format!("{year:04}")))
+}
+/// The orders `cards` differ by: two of them at least carry different
+/// values, so each direction is an order of its own. Default and
+/// Alphabetical always are. A field no card carries, or one they all
+/// share, is not: the stable sort would keep the source's order both ways.
+/// An artist's own shelf is one artist, whatever its years.
+pub(super) fn offered_orders(cards: &[Card]) -> Vec<&'static str> {
+    use crate::library_sources::groups::differ;
+    const ORDERS: [&str; 9] = ["added", "updated", "track-count", "release", "artist", "label", "genre", "release-date", "duration"];
+    let named = |name: &str| Some(name.trim().to_lowercase()).filter(|name| !name.is_empty());
+    let mut offered = vec!["default", "title"];
+    offered.extend(ORDERS.into_iter().filter(|order| match *order {
+        "artist" => differ(cards.iter().filter_map(|card| named(&card.artist))),
+        "genre" => differ(cards.iter().filter_map(|card| named(&card.genre))),
+        "release-date" => differ(cards.iter().filter_map(released)),
+        _ => {
+            let field = field(order);
+            let mut present = cards.iter().filter(|card| !missing(&card.metadata[field]));
+            present.next().is_some_and(|first| present.any(|card| compare_present(&first.metadata, &card.metadata, field).is_ne()))
+        }
+    }));
+    offered
+}
 pub(super) fn sort_cards(cards: &mut [Card], order: &str) {
     let descending = order.ends_with(":desc");
     let order = order.split(':').next().unwrap_or_default();
@@ -37,6 +66,10 @@ pub(super) fn sort_cards(cards: &mut [Card], order: &str) {
             "title" => a.title.to_lowercase().cmp(&b.title.to_lowercase()),
             "year" => a.year.cmp(&b.year),
             "genre" => a.genre.to_lowercase().cmp(&b.genre.to_lowercase()),
+            "release-date" => return match (released(a), released(b)) {
+                (Some(x), Some(y)) => if descending { y.cmp(&x) } else { x.cmp(&y) },
+                (x, y) => x.is_none().cmp(&y.is_none()),
+            },
             _ => return compare(&a.metadata, &b.metadata, field(order), descending),
         };
         if descending { compared.reverse() } else { compared }
@@ -95,6 +128,25 @@ mod tests {
         assert_eq!(cards.iter().map(|c| c.id).collect::<Vec<_>>(), [-1,-3,-2]);
         sort_cards(&mut cards, "default:desc");
         assert_eq!(cards.iter().map(|c| c.id).collect::<Vec<_>>(), [-2,-3,-1]);
+    }
+    #[test]
+    fn a_shelf_offers_only_the_orders_its_cards_differ_by() {
+        let card = |id: i64, artist: &str, year: Option<i32>, metadata: serde_json::Value| Card { id, title: format!("Record {id}"), artist: artist.into(), year, metadata, ..Default::default() };
+        let artist_page = [card(-1, "Band", Some(1999), json!({"label": "Acme", "duration_ms": 100})), card(-2, "band", None, json!({"label": "acme", "duration_ms": 200})),
+            card(-3, "Band", Some(2004), json!({"duration_ms": null}))];
+        assert_eq!(offered_orders(&artist_page), ["default", "title", "release-date", "duration"], "one artist, one label, no dates added");
+        let favorites = [card(-1, "Band", None, json!({"added_at": 20, "release_date": "2001-02-03"})), card(-2, "Other", None, json!({"added_at": 10, "genre": "rock"}))];
+        assert_eq!(offered_orders(&favorites), ["default", "title", "added", "artist"], "one release date is no order");
+        assert_eq!(offered_orders(&[]), ["default", "title"]);
+    }
+    #[test]
+    fn a_release_date_falls_back_to_the_year_and_the_unknown_stay_last() {
+        let card = |id: i64, year: Option<i32>, date: &str| Card { id, year, metadata: json!({"release_date": date}), ..Default::default() };
+        let mut cards = vec![card(-1, Some(1990), ""), card(-2, None, ""), card(-3, Some(1981), "1981-11-02"), card(-4, Some(1981), "1981-04-26")];
+        sort_cards(&mut cards, "release-date:asc");
+        assert_eq!(cards.iter().map(|c| c.id).collect::<Vec<_>>(), [-4, -3, -1, -2]);
+        sort_cards(&mut cards, "release-date:desc");
+        assert_eq!(cards.iter().map(|c| c.id).collect::<Vec<_>>(), [-1, -3, -4, -2]);
     }
     #[test]
     fn numeric_and_text_metadata_have_distinct_ordering() {

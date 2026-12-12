@@ -8,6 +8,12 @@ use crate::store::Library;
 use rusqlite::{params, OptionalExtension};
 use crate::store::{row_to_track, StoredTrack};
 
+/// When the record `a` came out, as `album_release_date` says it.
+const RELEASE_DATE: &str = "coalesce((SELECT min(t.release_date) FROM tracks t WHERE t.album_id = a.id
+        AND t.release_date IS NOT NULL
+        AND (a.year IS NULL OR substr(t.release_date, 1, 4) = printf('%04d', a.year))),
+    CAST(a.year AS TEXT))";
+
 /// An album, already grouped.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct StoredAlbum {
@@ -512,17 +518,23 @@ impl Library {
     /// edited year leaves a date that no longer agrees unshown.
     pub fn album_release_date(&self, album_id: i64) -> rusqlite::Result<Option<String>> {
         self.db
-            .query_row(
-                "SELECT coalesce((SELECT min(t.release_date) FROM tracks t WHERE t.album_id = a.id
-                     AND t.release_date IS NOT NULL
-                     AND (a.year IS NULL OR substr(t.release_date, 1, 4) = printf('%04d', a.year))),
-                   CAST(a.year AS TEXT))
-                 FROM albums a WHERE a.id = ?1",
-                [album_id],
-                |r| r.get(0),
-            )
+            .query_row(&format!("SELECT {RELEASE_DATE} FROM albums a WHERE a.id = ?1"), [album_id], |r| r.get(0))
             .optional()
             .map(Option::flatten)
+    }
+
+    /// The same for those records, by id in pages of 500. A record that
+    /// has neither a date nor a year is not in it.
+    pub fn album_release_dates(&self, ids: &[i64]) -> rusqlite::Result<std::collections::HashMap<i64, String>> {
+        let mut dates = std::collections::HashMap::with_capacity(ids.len());
+        for chunk in ids.chunks(500) {
+            let marks = vec!["?"; chunk.len()].join(",");
+            let mut stmt = self.db.prepare(&format!("SELECT a.id, {RELEASE_DATE} FROM albums a WHERE a.id IN ({marks})"))?;
+            for row in stmt.query_map(rusqlite::params_from_iter(chunk.iter()), |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?)))? {
+                if let (id, Some(date)) = row? { dates.insert(id, date); }
+            }
+        }
+        Ok(dates)
     }
 
     pub fn album_tracks(&self, album_id: i64) -> rusqlite::Result<Vec<StoredTrack>> {

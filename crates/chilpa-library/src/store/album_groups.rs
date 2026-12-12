@@ -12,20 +12,34 @@ impl Library {
     /// "label", "composer" or "source" (`provider:instance`). A tie goes to
     /// the name first in the alphabet.
     pub fn album_primaries(&self, kind: &str) -> rusqlite::Result<HashMap<i64, String>> {
-        let sql = match kind {
-            "genre" => "SELECT t.album_id, g.name, count(*) FROM tracks t JOIN track_genres tg ON tg.track_id = t.id
-                JOIN genres g ON g.id = tg.genre_id WHERE t.present = 1 AND t.album_id IS NOT NULL GROUP BY t.album_id, g.name",
-            "label" => "SELECT t.album_id, min(t.label), count(*) FROM tracks t WHERE t.present = 1 AND t.album_id IS NOT NULL
-                AND t.label IS NOT NULL AND t.label <> '' GROUP BY t.album_id, t.label COLLATE NOCASE",
-            "composer" => "SELECT t.album_id, c.name, count(*) FROM tracks t JOIN track_composers tc ON tc.track_id = t.id
-                JOIN composers c ON c.id = tc.composer_id WHERE t.present = 1 AND t.album_id IS NOT NULL GROUP BY t.album_id, c.name",
-            "source" => "SELECT t.album_id, s.provider || ':' || s.instance, count(*) FROM tracks t JOIN sources s ON s.id = t.source_id
-                WHERE t.present = 1 AND t.album_id IS NOT NULL GROUP BY t.album_id, s.id",
+        self.primaries(kind, "", &[])
+    }
+
+    /// The same for those records only, by the tracks' record index in
+    /// pages of 500: what an artist's shelves read on every visit.
+    pub fn album_primaries_of(&self, kind: &str, ids: &[i64]) -> rusqlite::Result<HashMap<i64, String>> {
+        let mut all = HashMap::new();
+        for chunk in ids.chunks(500) {
+            all.extend(self.primaries(kind, &within(chunk.len()), chunk)?);
+        }
+        Ok(all)
+    }
+
+    fn primaries(&self, kind: &str, within: &str, ids: &[i64]) -> rusqlite::Result<HashMap<i64, String>> {
+        let (from, by) = match kind {
+            "genre" => ("SELECT t.album_id, g.name, count(*) FROM tracks t JOIN track_genres tg ON tg.track_id = t.id
+                JOIN genres g ON g.id = tg.genre_id WHERE t.present = 1 AND t.album_id IS NOT NULL", "t.album_id, g.name"),
+            "label" => ("SELECT t.album_id, min(t.label), count(*) FROM tracks t WHERE t.present = 1 AND t.album_id IS NOT NULL
+                AND t.label IS NOT NULL AND t.label <> ''", "t.album_id, t.label COLLATE NOCASE"),
+            "composer" => ("SELECT t.album_id, c.name, count(*) FROM tracks t JOIN track_composers tc ON tc.track_id = t.id
+                JOIN composers c ON c.id = tc.composer_id WHERE t.present = 1 AND t.album_id IS NOT NULL", "t.album_id, c.name"),
+            "source" => ("SELECT t.album_id, s.provider || ':' || s.instance, count(*) FROM tracks t JOIN sources s ON s.id = t.source_id
+                WHERE t.present = 1 AND t.album_id IS NOT NULL", "t.album_id, s.id"),
             _ => return Ok(HashMap::new()),
         };
         let mut best: HashMap<i64, (String, i64)> = HashMap::new();
-        let mut stmt = self.db.prepare(sql)?;
-        for row in stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))? {
+        let mut stmt = self.db.prepare(&format!("{from}{within} GROUP BY {by}"))?;
+        for row in stmt.query_map(rusqlite::params_from_iter(ids), |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))? {
             let (album, name, count) = row?;
             match best.get(&album) {
                 Some((held, most)) if *most > count || (*most == count && super::order_keys::nocase(held, &name).is_le()) => {}
@@ -77,9 +91,22 @@ impl Library {
     /// How many present tracks each record holds and how long they last:
     /// what tells a single or an EP from an album when no tag says it.
     pub fn album_sizes(&self) -> rusqlite::Result<HashMap<i64, (usize, i64)>> {
-        let mut stmt = self.db.prepare("SELECT album_id, count(*), coalesce(sum(duration_ms), 0) FROM tracks
-            WHERE present = 1 AND album_id IS NOT NULL GROUP BY album_id")?;
-        let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, (r.get::<_, i64>(1)? as usize, r.get::<_, i64>(2)?))))?;
+        self.sizes("", &[])
+    }
+
+    /// The same for those records only, in pages of 500.
+    pub fn album_sizes_of(&self, ids: &[i64]) -> rusqlite::Result<HashMap<i64, (usize, i64)>> {
+        let mut all = HashMap::new();
+        for chunk in ids.chunks(500) {
+            all.extend(self.sizes(&within(chunk.len()), chunk)?);
+        }
+        Ok(all)
+    }
+
+    fn sizes(&self, within: &str, ids: &[i64]) -> rusqlite::Result<HashMap<i64, (usize, i64)>> {
+        let mut stmt = self.db.prepare(&format!("SELECT t.album_id, count(*), coalesce(sum(t.duration_ms), 0) FROM tracks t
+            WHERE t.present = 1 AND t.album_id IS NOT NULL{within} GROUP BY t.album_id"))?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(ids), |r| Ok((r.get::<_, i64>(0)?, (r.get::<_, i64>(1)? as usize, r.get::<_, i64>(2)?))))?;
         rows.collect()
     }
 
@@ -93,8 +120,15 @@ impl Library {
     }
 }
 
+/// The clause that keeps `n` records, whose ids follow as parameters.
+fn within(n: usize) -> String {
+    format!(" AND t.album_id IN ({})", vec!["?"; n].join(","))
+}
+
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     #[test]
     fn a_record_is_filed_under_what_most_of_its_tracks_carry() {
         let lib = crate::store::fixtures::sample_library();
@@ -167,6 +201,28 @@ mod tests {
                 'Member', 1, n, 16, CASE WHEN n=10001 THEN 2822400 ELSE 44100 END, 1 FROM numbers;").unwrap();
         assert_eq!(lib.album_quality(1).unwrap().short(), "WAV 16/44.1",
             "the last tied row wins and a stronger track beyond the page limit is excluded");
+    }
+
+    #[test]
+    fn a_few_records_are_read_as_the_whole_library_files_them() {
+        let lib = crate::store::fixtures::sample_library();
+        lib.connection().execute_batch("UPDATE tracks SET label = 'Label ' || album_id, release_date = '1969-08-02' WHERE album_id = 1;
+            UPDATE tracks SET duration_ms = 2500 WHERE album_id = 2;").unwrap();
+        let ids: Vec<i64> = lib.connection().prepare("SELECT id FROM tracks ORDER BY id").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        for (id, genre) in ids.iter().zip(["Swamp", "Folk", "Rock"]) { lib.set_track_genres(*id, &[genre.into()]).unwrap(); }
+        let some = [1, 2, 9_999];
+        let only = |all: HashMap<i64, String>| -> HashMap<i64, String> { all.into_iter().filter(|(id, _)| some.contains(id)).collect() };
+        for kind in ["genre", "label", "composer", "source"] {
+            assert_eq!(lib.album_primaries_of(kind, &some).unwrap(), only(lib.album_primaries(kind).unwrap()), "{kind}");
+        }
+        assert_eq!(lib.album_primaries_of("genre", &some).unwrap().len(), 2, "record 3 is not asked for");
+        let sizes = lib.album_sizes_of(&some).unwrap();
+        assert_eq!((sizes.get(&1), sizes.get(&2), sizes.len()), (Some(&(1, 1000)), Some(&(1, 2500)), 2));
+        let dates = lib.album_release_dates(&some).unwrap();
+        assert_eq!(dates.get(&1).cloned(), lib.album_release_date(1).unwrap());
+        assert_eq!((dates.get(&1).map(String::as_str), dates.get(&2).map(String::as_str)), (Some("1969-08-02"), Some("1971")), "the whole date, else the year");
+        assert!(lib.album_primaries_of("genre", &[]).unwrap().is_empty() && lib.album_sizes_of(&[]).unwrap().is_empty(), "no records, nothing read");
     }
 
     #[test]
