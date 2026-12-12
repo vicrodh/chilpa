@@ -2637,7 +2637,7 @@ msgid "Delete sidecar"
 msgstr "Sidecar verwijderen"
 
 msgid "Delete the folder “{}” from {}?"
-msgstr "Map ‘{}' op {} verwijderen?"
+msgstr "Map ‘{}’ op {} verwijderen?"
 
 msgid "Delete the saved query “{}”?"
 msgstr "Opgeslagen zoekopdracht ‘{}’ verwijderen?"
