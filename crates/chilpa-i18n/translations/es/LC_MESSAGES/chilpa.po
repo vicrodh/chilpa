@@ -9852,11 +9852,17 @@ msgstr "Este servidor ya no está disponible."
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Este servidor solo acepta la contraseña tal cual, y Chilpa solo la envía por https o dentro de tu red de casa."
 
-msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
-msgstr "Este servidor acepta la contraseña tal cual, y Chilpa no pudo saber en qué red estás, así que no la envió. Vuelve a iniciar sesión o desactiva “Enviar la contraseña solo en esta red” para este servidor."
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "Este servidor acepta la contraseña tal cual, y Chilpa no puede saber en qué red está esta computadora, así que no la envió. Si confías en esta red, desactiva “Enviar la contraseña solo en esta red” para este servidor."
 
-msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
-msgstr "Este servidor acepta la contraseña tal cual, y Chilpa solo la envía en las redes donde iniciaste sesión. Vuelve a iniciar sesión desde esta red para agregarla."
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
+msgstr "Este servidor acepta la contraseña tal cual, y Chilpa solo la envía en las redes donde iniciaste sesión. Si esta es tu red, vuelve a iniciar sesión desde ella para agregarla."
+
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "Este servidor acepta la contraseña tal cual, y su nombre no tiene dirección IPv4, el único tipo cuya red Chilpa puede saber, así que no la envió. Si confías en esta red, desactiva “Enviar la contraseña solo en esta red” para este servidor."
+
+msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
+msgstr "Este servidor acepta la contraseña tal cual, y el camino hacia él pasa por una VPN, así que Chilpa no puede saber a qué red llega y no la envió. Si confías en ese camino, desactiva “Enviar la contraseña solo en esta red” para este servidor."
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr "Este servidor acepta la contraseña tal cual, y por http sin cifrar cualquiera en la red puede leerla. Con esto activado, Chilpa solo la envía en las redes desde las que iniciaste sesión."

@@ -94,9 +94,32 @@ pub fn sign_with(signer: Box<dyn Signer>) -> bool {
     SIGNER.set(signer).is_ok()
 }
 
+/// Holds back a request that must not leave now, whoever built it and
+/// however long ago: a stream asks again with the same address for every
+/// window, and the network under it can change between two.
+///
+/// The program installs one before its first request; this module only
+/// asks, on every request that passes `guard`, before it is sent.
+pub trait Gate: Send + Sync {
+    /// Why a request to `uri` must not go, or `None` to let it.
+    fn holds_back(&self, uri: &str) -> Option<String>;
+}
+
+static GATE: std::sync::OnceLock<Box<dyn Gate>> = std::sync::OnceLock::new();
+
+/// Installs the gate. There is one per process: a second is refused.
+pub fn gate_with(gate: Box<dyn Gate>) -> bool {
+    GATE.set(gate).is_ok()
+}
+
 pub(crate) fn guard(request: ureq::http::Request<ureq::SendBody>, next: ureq::middleware::MiddlewareNext)
     -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
-    check(&request.uri().to_string()).map_err(|why| ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why)))?;
+    let denied = |why: String| ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why));
+    let uri = request.uri().to_string();
+    check(&uri).map_err(denied)?;
+    if let Some(why) = GATE.get().and_then(|gate| gate.holds_back(&uri)) {
+        return Err(denied(why));
+    }
     signing(SIGNER.get().map(|signer| signer.as_ref()), request, next)
 }
 

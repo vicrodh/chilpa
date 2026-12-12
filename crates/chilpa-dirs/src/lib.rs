@@ -298,13 +298,10 @@ pub fn ipv4_routes() -> &'static std::path::Path { std::path::Path::new("/proc/n
 /// The kernel's IPv4 neighbors (ARP), with the hardware address of each.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn ipv4_neighbors() -> &'static std::path::Path { std::path::Path::new("/proc/net/arp") }
-/// The hardware address of a network interface, empty or zeros for one that
-/// has none, as a VPN's. `None` for a name no interface could have.
+/// The network interfaces, one folder each, with the hardware address of
+/// each in its `address`: empty or zeros for one that has none, as a VPN's.
 #[cfg(any(target_os = "linux", target_os = "android"))]
-pub fn interface_hardware(name: &str) -> Option<PathBuf> {
-    let named = !name.is_empty() && name.len() <= 15 && name != "." && name != ".." && !name.contains(['/', '\0']);
-    named.then(|| PathBuf::from("/sys/class/net").join(name).join("address"))
-}
+pub fn network_interfaces() -> &'static std::path::Path { std::path::Path::new("/sys/class/net") }
 /// A USB device's character node, by bus number and address.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn usb_device_node(bus: u8, address: u8) -> PathBuf {

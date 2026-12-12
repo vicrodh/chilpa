@@ -9868,11 +9868,17 @@ msgstr "Этот сервер больше недоступен."
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Этот сервер принимает только сам пароль, а Chilpa отправляет его только по https или внутри домашней сети."
 
-msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
-msgstr "Этот сервер принимает сам пароль, а Chilpa не смог определить, в какой вы сети, поэтому не отправил его. Войдите снова или выключите «Отправлять пароль только в этой сети» для этого сервера."
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "Этот сервер принимает сам пароль, а Chilpa не может определить, в какой сети находится этот компьютер, поэтому не отправил его. Если вы доверяете этой сети, выключите «Отправлять пароль только в этой сети» для этого сервера."
 
-msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
-msgstr "Этот сервер принимает сам пароль, а Chilpa отправляет его только в тех сетях, из которых вы входили. Войдите снова из этой сети, чтобы добавить её."
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
+msgstr "Этот сервер принимает сам пароль, а Chilpa отправляет его только в тех сетях, из которых вы входили. Если это ваша сеть, войдите снова из неё, чтобы добавить её."
+
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "Этот сервер принимает сам пароль, а у его имени нет адреса IPv4 — единственного вида, для которого Chilpa может определить сеть, поэтому пароль не отправлен. Если вы доверяете этой сети, выключите «Отправлять пароль только в этой сети» для этого сервера."
+
+msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
+msgstr "Этот сервер принимает сам пароль, а путь к нему идёт через VPN, поэтому Chilpa не может определить, в какую сеть он ведёт, и пароль не отправлен. Если вы доверяете этому пути, выключите «Отправлять пароль только в этой сети» для этого сервера."
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr "Этот сервер принимает сам пароль, а по незашифрованному http его может прочитать любой в сети. Когда это включено, Chilpa отправляет его только в тех сетях, из которых вы входили."

@@ -1,120 +1,110 @@
-//! Which network a request to a server leaves on (`current`).
+//! Which network a request to a server leaves on (`locate`, `of`).
 //!
-//! The mark is the hardware address of the request's first hop: the server
-//! itself when it is on the link, the router otherwise. A route through an
-//! interface with no hardware address, as a VPN's, is marked by that
-//! interface instead, so a VPN that goes down changes the mark. A server
-//! that takes only the password itself gets it over plain http only on a
-//! network it was signed in to from (`Details::password_networks`).
+//! The mark is the hardware address of the router of the link the request
+//! leaves by, or of the server itself on a link with no router: a new
+//! network card in the server does not change it. The link is the one that
+//! holds the address the kernel chose to send from, its routing rules
+//! included. A way out with no hardware address, a VPN's tunnel, has no
+//! mark: nothing says which network its far end is.
 //!
-//! Linux reads the kernel's own tables, inside Flatpak too, and runs no
-//! command; Android reads the same ones where an app may. IPv6 is not
-//! read: its neighbors are only in netlink. Neither is macOS or Windows.
-//! There the mark cannot be read, and the password is held back while the
-//! switch is on.
+//! Linux reads the kernel's tables, inside Flatpak too, and runs no
+//! command; Android reads the same where an app may. IPv6 is not read: its
+//! neighbors are only in netlink. macOS and Windows read nothing
+//! (`readable_here`). The tables are read again for every mark.
 
 // The tables are read on Linux; elsewhere only the tests read them.
 #![cfg_attr(not(any(test, target_os = "linux", target_os = "android")), allow(dead_code))]
 
 use std::cmp::Reverse;
-use std::net::Ipv4Addr;
-use std::time::Duration;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, ToSocketAddrs};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
-/// How long a mark that was read is believed. A sync asks for one per
-/// request, and the tables are read once for all of them.
-pub const FRESH: Duration = Duration::from_secs(5);
+/// What can be told of the network a request leaves on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Mark {
+    /// The network, by a hardware address; `loopback` for this machine.
+    Read(String),
+    /// The way out has no hardware address: a VPN's tunnel.
+    Tunnel,
+    /// The server's name has no IPv4 address. IPv6 is not read.
+    NoIpv4,
+    /// The server could not be found or reached to read it: its name does
+    /// not resolve, no route goes to it, or nothing on the link answers for
+    /// the next hop, as a server asleep.
+    Unanswered,
+    /// This system's tables cannot be read.
+    Unreadable,
+}
 
-/// The mark of the network a request to `address` leaves on now, or `None`
-/// when it cannot be read.
-#[cfg(not(test))]
-pub fn current(address: &str) -> Option<String> {
-    use std::sync::{Mutex, PoisonError};
-    use std::time::Instant;
-    /// How many addresses have a mark kept at once.
+/// Whether this platform's tables are read at all: Linux and Android. What
+/// the others do with a password held to a network is decided where this is
+/// asked (`subsonic`).
+pub fn readable_here() -> bool {
+    cfg!(any(target_os = "linux", target_os = "android"))
+}
+
+/// The mark of this machine.
+const LOOPBACK: &str = "loopback";
+
+/// Where a request to `address` goes, resolved once with IPv4 first, and
+/// the network it leaves on, or why that cannot be told.
+pub fn locate(address: &str) -> Result<(SocketAddrV4, String), Mark> {
+    let system = system().ok_or(Mark::Unreadable)?;
+    let to = resolve(address)?;
+    match mark_with(&system, to) {
+        Mark::Read(network) => Ok((to, network)),
+        other => Err(other),
+    }
+}
+
+/// The network a request to `to` leaves on now.
+pub fn of(to: SocketAddrV4) -> Mark {
+    match system() {
+        Some(system) => mark_with(&system, to),
+        None => Mark::Unreadable,
+    }
+}
+
+/// How long a name's address is believed: a sync of thousands of requests
+/// asks the resolver once, not once each.
+pub const RESOLVED_FOR: Duration = Duration::from_secs(5);
+
+/// The IPv4 address and port a request to `address` goes to.
+pub fn resolve(address: &str) -> Result<SocketAddrV4, Mark> {
+    /// Names resolved lately: the name and port, when, and the address.
+    static RESOLVED: Mutex<Vec<(String, Instant, SocketAddrV4)>> = Mutex::new(Vec::new());
     const KEPT: usize = 16;
-    /// The marks read lately: the address, when, and the mark, if any.
-    static READ: Mutex<Vec<(String, Instant, Option<String>)>> = Mutex::new(Vec::new());
-    let now = Instant::now();
+    let (host, port) = host_and_port(address).ok_or(Mark::Unanswered)?;
+    match host.parse::<IpAddr>() {
+        Ok(IpAddr::V4(ip)) => return Ok(SocketAddrV4::new(ip, port)),
+        Ok(IpAddr::V6(_)) => return Err(Mark::NoIpv4),
+        Err(_) => {}
+    }
+    let (named, now) = (format!("{host}:{port}"), Instant::now());
     {
-        let mut kept = READ.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.retain(|(_, at, _)| now.duration_since(*at) < FRESH);
-        if let Some((_, _, mark)) = kept.iter().find(|(seen, ..)| seen == address) {
-            return mark.clone();
+        let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.retain(|(_, at, _)| now.duration_since(*at) < RESOLVED_FOR);
+        if let Some((_, _, to)) = kept.iter().find(|(name, ..)| *name == named) {
+            return Ok(*to);
         }
     }
-    // Read without the lock: a knock may wait (`read`).
-    let mark = read(address);
-    let mut kept = READ.lock().unwrap_or_else(PoisonError::into_inner);
+    // Resolved without the lock: a slow resolver holds only this request.
+    let found: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(|_| Mark::Unanswered)?.collect();
+    let Some(to) = found.iter().find_map(|at| match at { SocketAddr::V4(at) => Some(*at), SocketAddr::V6(_) => None }) else {
+        return Err(if found.is_empty() { Mark::Unanswered } else { Mark::NoIpv4 });
+    };
+    let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
     if kept.len() >= KEPT {
         kept.remove(0);
     }
-    kept.push((address.to_string(), now, mark.clone()));
-    mark
+    kept.push((named, now, to));
+    Ok(to)
 }
 
-/// A test never reads the machine's tables: it says the mark (`pretend`),
-/// and one that says none reads as a mark that cannot be read.
-#[cfg(test)]
-pub fn current(_: &str) -> Option<String> {
-    PRETENDED.with(|pretended| pretended.borrow().clone()).flatten()
-}
-
-#[cfg(test)]
-thread_local! {
-    static PRETENDED: std::cell::RefCell<Option<Option<String>>> = const { std::cell::RefCell::new(None) };
-}
-
-/// For a test: the mark `current` gives on this thread, `None` for one that
-/// cannot be read.
-#[cfg(test)]
-pub(crate) fn pretend(mark: Option<&str>) {
-    PRETENDED.with(|pretended| *pretended.borrow_mut() = Some(mark.map(str::to_string)));
-}
-
-#[cfg(all(not(test), any(target_os = "linux", target_os = "android")))]
-fn read(address: &str) -> Option<String> {
-    use std::net::{SocketAddr, TcpStream};
-    /// How long a knock at the server's port waits, when the hop's hardware
-    /// address is not known yet: the kernel learns it from that packet.
-    const KNOCK: Duration = Duration::from_millis(500);
-    // A server on this machine: the password never leaves it.
-    const HERE: &str = "loopback";
-    let to = match target(address)? {
-        SocketAddr::V4(to) => to,
-        SocketAddr::V6(to) if to.ip().is_loopback() => return Some(HERE.into()),
-        // IPv6 neighbors are only in netlink, which is not read.
-        SocketAddr::V6(_) => return None,
-    };
-    let source = leaves_from(to)?;
-    if to.ip().is_loopback() || source == *to.ip() {
-        return Some(HERE.into());
-    }
-    let routes = std::fs::read_to_string(chilpa_dirs::ipv4_routes()).ok()?;
-    let Some(interface) = interface_of(&routes, source) else {
-        // An address no link of the main table holds: a VPN that routes by
-        // rules of its own, as Tailscale does. That address stands for it.
-        return Some(format!("via {source}"));
-    };
-    let hardware = std::fs::read_to_string(chilpa_dirs::interface_hardware(&interface)?).ok()?;
-    let neighbors = || std::fs::read_to_string(chilpa_dirs::ipv4_neighbors()).ok();
-    let mark = |neighbors: &str| mark_on(&interface, &hardware, &routes, neighbors, *to.ip());
-    mark(&neighbors()?).or_else(|| {
-        // Nothing of the account goes: a connection opened and closed.
-        let _ = TcpStream::connect_timeout(&SocketAddr::V4(to), KNOCK);
-        mark(&neighbors()?)
-    })
-}
-
-#[cfg(all(not(test), not(any(target_os = "linux", target_os = "android"))))]
-fn read(_: &str) -> Option<String> {
-    None
-}
-
-/// Where a request to `address` goes: its host, resolved as the request
-/// resolves it (the first address given), and its port.
-#[cfg(all(not(test), any(target_os = "linux", target_os = "android")))]
-fn target(address: &str) -> Option<std::net::SocketAddr> {
-    use std::net::ToSocketAddrs;
+/// The host of `address` and its port, the scheme's when it names none.
+pub(crate) fn host_and_port(address: &str) -> Option<(&str, u16)> {
     let (scheme, rest) = address.split_once("://")?;
     let authority = rest.split(['/', '?', '#']).next()?;
     let port = if scheme.eq_ignore_ascii_case("https") { 443 } else { 80 };
@@ -128,19 +118,156 @@ fn target(address: &str) -> Option<std::net::SocketAddr> {
             None => (authority, port),
         },
     };
-    (host, port).to_socket_addrs().ok()?.next()
+    (!host.is_empty()).then_some((host, port))
 }
 
-/// The address this machine sends from toward `to`, as the kernel routes
-/// it, its rules included: a socket is connected, and nothing is sent.
+/// Where the tables are read, and what the kernel is asked: the machine's
+/// own, or a test's fixtures.
+#[derive(Clone)]
+pub(crate) struct System {
+    pub(crate) routes: PathBuf,
+    pub(crate) neighbors: PathBuf,
+    /// One folder per interface, each with its hardware `address`.
+    pub(crate) interfaces: PathBuf,
+    /// The address this machine sends from toward one, as the kernel
+    /// routes it, its rules included; `None` when no route goes there.
+    pub(crate) source: fn(SocketAddrV4) -> Option<Ipv4Addr>,
+    /// Makes the link say a neighbor's hardware address, sending nothing of
+    /// the account.
+    pub(crate) knock: fn(Ipv4Addr),
+    /// How long a neighbor not known yet is waited for after a knock.
+    pub(crate) patience: Duration,
+}
+
 #[cfg(all(not(test), any(target_os = "linux", target_os = "android")))]
-fn leaves_from(to: std::net::SocketAddrV4) -> Option<Ipv4Addr> {
+fn system() -> Option<System> {
+    /// How long a neighbor not known yet is waited for: the link answers in
+    /// milliseconds, a server asleep never.
+    const KNOCK: Duration = Duration::from_millis(500);
+    Some(System {
+        routes: chilpa_dirs::ipv4_routes().into(),
+        neighbors: chilpa_dirs::ipv4_neighbors().into(),
+        interfaces: chilpa_dirs::network_interfaces().into(),
+        source: leaves_from,
+        knock,
+        patience: KNOCK,
+    })
+}
+
+#[cfg(all(not(test), not(any(target_os = "linux", target_os = "android"))))]
+fn system() -> Option<System> {
+    None
+}
+
+/// A test never reads the machine's tables: it names its fixtures
+/// (`use_system`), and without them nothing can be read.
+#[cfg(test)]
+fn system() -> Option<System> {
+    USED.with(|used| used.borrow().clone())
+}
+
+#[cfg(test)]
+thread_local! {
+    static USED: std::cell::RefCell<Option<System>> = const { std::cell::RefCell::new(None) };
+}
+
+/// For a test: the tables this thread reads.
+#[cfg(test)]
+pub(crate) fn use_system(system: Option<System>) {
+    USED.with(|used| *used.borrow_mut() = system);
+}
+
+/// The address this machine sends from toward `to`: a socket is connected,
+/// and nothing is sent.
+#[cfg(all(not(test), any(target_os = "linux", target_os = "android")))]
+fn leaves_from(to: SocketAddrV4) -> Option<Ipv4Addr> {
     let socket = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
     socket.connect(to).ok()?;
     match socket.local_addr().ok()? {
-        std::net::SocketAddr::V4(local) => Some(*local.ip()),
-        std::net::SocketAddr::V6(_) => None,
+        SocketAddr::V4(local) => Some(*local.ip()),
+        SocketAddr::V6(_) => None,
     }
+}
+
+/// An empty datagram to the discard port: the kernel asks the link who has
+/// the address before it can send it. A knock at a hop within the last
+/// `KNOCKED_FOR` is not sent again, so requests that miss at once knock
+/// once; each still waits for the answer.
+#[cfg(all(not(test), any(target_os = "linux", target_os = "android")))]
+fn knock(hop: Ipv4Addr) {
+    const KNOCKED_FOR: Duration = Duration::from_secs(2);
+    const KEPT: usize = 16;
+    static KNOCKED: Mutex<Vec<(Ipv4Addr, Instant)>> = Mutex::new(Vec::new());
+    let now = Instant::now();
+    {
+        let mut knocked = KNOCKED.lock().unwrap_or_else(PoisonError::into_inner);
+        knocked.retain(|(_, at)| now.duration_since(*at) < KNOCKED_FOR);
+        if knocked.iter().any(|(known, _)| *known == hop) {
+            return;
+        }
+        if knocked.len() >= KEPT {
+            knocked.remove(0);
+        }
+        knocked.push((hop, now));
+    }
+    if let Ok(socket) = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)) {
+        let _ = socket.send_to(&[], (hop, 9));
+    }
+}
+
+/// How often a neighbor not known yet is looked for again.
+const LOOK_AGAIN: Duration = Duration::from_millis(25);
+
+/// The mark of a request to `to`, from `system`'s tables.
+pub(crate) fn mark_with(system: &System, to: SocketAddrV4) -> Mark {
+    if to.ip().is_loopback() {
+        return Mark::Read(LOOPBACK.into());
+    }
+    let Some(source) = (system.source)(to) else { return Mark::Unanswered };
+    if source == *to.ip() {
+        return Mark::Read(LOOPBACK.into());
+    }
+    let Ok(routes) = std::fs::read_to_string(&system.routes) else { return Mark::Unreadable };
+    // An address no link of the main table holds belongs to a tunnel that
+    // routes by rules of its own.
+    let Some(interface) = interface_of(&routes, source) else { return Mark::Tunnel };
+    let Some(file) = hardware_file(&system.interfaces, &interface) else { return Mark::Unreadable };
+    let Ok(hardware) = std::fs::read_to_string(file) else { return Mark::Unreadable };
+    if !has_hardware(&hardware) {
+        return Mark::Tunnel;
+    }
+    let Some(hop) = hop(&routes, &interface, *to.ip()) else { return Mark::Unanswered };
+    let known = || std::fs::read_to_string(&system.neighbors).ok().map(|table| neighbor(&table, hop, &interface));
+    match known() {
+        None => return Mark::Unreadable,
+        Some(Some(found)) => return Mark::Read(found),
+        Some(None) => {}
+    }
+    (system.knock)(hop);
+    let until = Instant::now() + system.patience;
+    loop {
+        if let Some(Some(found)) = known() {
+            return Mark::Read(found);
+        }
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Mark::Unanswered;
+        }
+        std::thread::sleep(LOOK_AGAIN.min(left));
+    }
+}
+
+/// The file with an interface's hardware address, for a name an interface
+/// can have.
+fn hardware_file(interfaces: &Path, name: &str) -> Option<PathBuf> {
+    let named = !name.is_empty() && name.len() <= 15 && name != "." && name != ".." && !name.contains(['/', '\0']);
+    named.then(|| interfaces.join(name).join("address"))
+}
+
+/// A hardware address as the system writes it, and not one of all zeros,
+/// which an interface without one shows.
+fn has_hardware(text: &str) -> bool {
+    text.trim().split(':').any(|byte| !byte.is_empty() && byte != "00")
 }
 
 /// A route is up (`RTF_UP`), goes through a router (`RTF_GATEWAY`), or
@@ -200,11 +327,16 @@ pub(crate) fn interface_of(text: &str, source: Ipv4Addr) -> Option<String> {
     routes(text).filter(|route| route.gateway.is_none() && route.holds(source)).max_by_key(Route::rank).map(|route| route.interface.to_string())
 }
 
-/// The first hop toward `to` out of `interface`: the router of the route
-/// that takes it, or `to` itself when that route is on the link.
+/// The neighbor whose hardware address marks the network of `interface`:
+/// its router, the one the route to `to` goes through first, and `to`
+/// itself only on a link with no router.
 pub(crate) fn hop(text: &str, interface: &str, to: Ipv4Addr) -> Option<Ipv4Addr> {
-    let route = routes(text).filter(|route| route.interface == interface && route.holds(to)).max_by_key(Route::rank)?;
-    Some(route.gateway.unwrap_or(to))
+    let on_it = || routes(text).filter(move |route| route.interface == interface);
+    let router = on_it().filter(|route| route.gateway.is_some()).max_by_key(|route| (route.holds(to), route.rank()));
+    match router {
+        Some(route) => route.gateway,
+        None => on_it().any(|route| route.holds(to)).then_some(to),
+    }
 }
 
 /// The hardware address of `hop` on `interface`, from the kernel's
@@ -214,21 +346,10 @@ pub(crate) fn neighbor(text: &str, hop: Ipv4Addr, interface: &str) -> Option<Str
         let fields: Vec<&str> = line.split_whitespace().collect();
         let &[address, _, flags, hardware, _, device] = fields.as_slice() else { return None };
         let complete = u32::from_str_radix(flags.trim_start_matches("0x"), 16).is_ok_and(|flags| flags & COMPLETE != 0);
-        let known = complete && hardware.split(':').any(|byte| byte != "00");
+        let known = complete && has_hardware(hardware);
         (known && device == interface && address.parse::<Ipv4Addr>() == Ok(hop)).then(|| hardware.to_ascii_lowercase())
     })
 }
 
-/// The mark of a request to `to` out of `interface`, whose hardware address
-/// is `hardware` as the system writes it: the interface's name when it has
-/// none, the first hop's hardware address otherwise.
-pub(crate) fn mark_on(interface: &str, hardware: &str, routes: &str, neighbors: &str, to: Ipv4Addr) -> Option<String> {
-    let hardware = hardware.trim();
-    if hardware.split(':').all(|byte| byte.is_empty() || byte == "00") {
-        return Some(format!("interface {interface}"));
-    }
-    neighbor(neighbors, hop(routes, interface, to)?, interface)
-}
-
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

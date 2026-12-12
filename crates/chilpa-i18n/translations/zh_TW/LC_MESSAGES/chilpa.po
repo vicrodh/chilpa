@@ -9844,11 +9844,17 @@ msgstr "此伺服器已無法使用。"
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "此伺服器只接受密碼本身，而 Chilpa 只會透過 https 或在您的家用網路內傳送密碼。"
 
-msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
-msgstr "此伺服器接受密碼本身，而 Chilpa 無法判斷目前所在的網路，因此沒有傳送密碼。請重新登入，或為此伺服器關閉「僅在此網路傳送密碼」。"
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "此伺服器接受密碼本身，而 Chilpa 無法判斷這台電腦所在的網路，因此沒有傳送密碼。若您信任此網路，請為此伺服器關閉「僅在此網路傳送密碼」。"
 
-msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
-msgstr "此伺服器接受密碼本身，而 Chilpa 只會在您登入過的網路傳送密碼。請從此網路重新登入以加入它。"
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
+msgstr "此伺服器接受密碼本身，而 Chilpa 只會在您登入過的網路傳送密碼。若這是您的網路，請從這裡重新登入以加入它。"
+
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "此伺服器接受密碼本身，但它的名稱沒有 IPv4 位址，而 Chilpa 只能判斷 IPv4 位址所在的網路，因此沒有傳送密碼。若您信任此網路，請為此伺服器關閉「僅在此網路傳送密碼」。"
+
+msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
+msgstr "此伺服器接受密碼本身，但通往它的路徑經過 VPN，Chilpa 無法判斷它連到哪個網路，因此沒有傳送密碼。若您信任這條路徑，請為此伺服器關閉「僅在此網路傳送密碼」。"
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr "此伺服器接受密碼本身，而透過未加密的 http，網路上的任何人都能讀取它。開啟後，Chilpa 只會在您登入過的網路傳送密碼。"

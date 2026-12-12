@@ -330,3 +330,37 @@ fn the_decoder_is_told_it_can_seek_and_how_long_the_file_is() {
     assert!(ranged.is_seekable());
     assert_eq!(ranged.byte_len(), Some(1000));
 }
+
+/// Lets the first request to its own path go and holds back every one after
+/// it, as when the network changes between two windows. No other test's
+/// request goes to that path.
+struct MovesAfterTheFirst(AtomicUsize);
+
+impl crate::network::Gate for MovesAfterTheFirst {
+    fn holds_back(&self, uri: &str) -> Option<String> {
+        let ours = uri.contains("/gated/stream.view?");
+        (ours && self.0.fetch_add(1, Ordering::Relaxed) > 0).then(|| "another network".to_string())
+    }
+}
+
+#[test]
+fn a_window_the_program_holds_back_is_never_sent() {
+    assert!(crate::network::gate_with(Box::new(MovesAfterTheFirst(AtomicUsize::new(0)))), "the only gate in these tests");
+    let original = file(2 * FIRST as usize);
+    let server = serve(original.clone(), "audio/flac", Serves::Ranges);
+    let url = server.url.replace("/rest/stream.view", "/gated/stream.view");
+    let mut ranged = Ranged::open(RangedRequest { url, headers: Vec::new() }).expect("the first window goes");
+
+    let (mut read, mut chunk) = (Vec::new(), vec![0; 64 * 1024]);
+    let failed = loop {
+        match ranged.read(&mut chunk) {
+            Ok(0) => panic!("the second window was read"),
+            Ok(n) => read.extend_from_slice(&chunk[..n]),
+            Err(failed) => break failed,
+        }
+    };
+
+    assert!(failed.to_string().contains("permission denied"), "{failed}");
+    assert!(read == original[..FIRST as usize], "the first window was read, and nothing after it");
+    assert_eq!(server.requests.load(Ordering::Relaxed), 1, "only the first window reached the server: {:?}", server.asked.lock().unwrap());
+}
