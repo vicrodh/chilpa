@@ -49,7 +49,6 @@ mod advisories;
 mod track_quality;
 mod residency;
 pub use selection::SelectionHold;
-pub use sorting::source_listing_of;
 #[cfg(test)]
 mod queue_retention_tests;
 #[cfg(test)]

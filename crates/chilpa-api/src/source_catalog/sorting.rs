@@ -109,23 +109,39 @@ fn track_value(track: &Track, order: &str) -> Value {
 }
 /// What a listing of tracks offers, as `groups::shelf_choices` says of a
 /// shelf of records: the orders its tracks differ by, and the groupings
-/// that split them in two at least.
-fn track_choices<'a>(tracks: &[(Track, String)], rows: impl Iterator<Item = &'a TrackRow> + Clone) -> String {
+/// that split them in two at least. They name their `listing`: a track
+/// list keeps them while it moves to another, and the controls read them
+/// only for the listing they show.
+fn track_choices(listing: &str, tracks: &[(Track, String)]) -> String {
     const ORDERS: [&str; 7] = ["added", "release", "artist", "label", "genre", "release-date", "duration"];
     let mut orders = vec!["default", "title"];
     orders.extend(ORDERS.into_iter().filter(|order| values_differ(tracks.iter().map(|(track, _)| track_value(track, order)))));
-    let groups: Vec<&str> = ["album", "artist", "name"].into_iter().filter(|group| differ(rows.clone().map(|row| crate::group_of(group, row).to_lowercase()))).collect();
-    serde_json::json!({"orders": orders, "groups": groups}).to_string()
+    let rows: Vec<TrackRow> = tracks.iter().map(|(track, art)| super::view::row_of(track, art.clone())).collect();
+    let groups: Vec<&str> = ["album", "artist", "name"].into_iter().filter(|group| differ(rows.iter().map(|row| crate::group_of(group, row).to_lowercase()))).collect();
+    serde_json::json!({"listing": listing, "orders": orders, "groups": groups}).to_string()
 }
-/// The listing a track list's query reads: what comes before its order.
-pub fn source_listing_of(query: &str) -> &str {
-    query.split('\u{1f}').next().unwrap_or_default()
-}
+/// Listings whose choices are kept at once; past it, all are read again.
+const KEPT_CHOICES: usize = 64;
 impl crate::Chilpa {
+    /// What a listing's controls offer, from all its tracks, worked out
+    /// once per revision of the catalog: typing in its search reads them
+    /// back. Empty while the listing is loading, so the order kept for it
+    /// stands until every track it reads is there.
+    fn listing_choices(&mut self, listing: &str, tracks: &[(Track, String)]) -> String {
+        if self.catalog.loading(listing) { return String::new(); }
+        let revision = self.catalog.revisions().0;
+        let kept = &mut self.sources.track_choices;
+        if let Some((_, choices)) = kept.get(listing).filter(|(read, _)| *read == revision) { return choices.clone(); }
+        if kept.len() >= KEPT_CHOICES { kept.clear(); }
+        let choices = track_choices(listing, tracks);
+        kept.insert(listing.to_string(), (revision, choices.clone()));
+        choices
+    }
+
     /// Route, order, grouping and filter travel together, separated by
-    /// U+001F. The rows, and what the listing's controls offer: read
-    /// before the filter, so typing does not change them, and empty while
-    /// its first tracks are on their way.
+    /// U+001F. The rows, and what the listing's controls offer, which the
+    /// filter does not change. Only the tracks that hold every word typed
+    /// become rows.
     pub fn source_track_entries(&mut self, query: &str) -> (Vec<crate::TrackEntry>, String) {
         let mut parts = query.splitn(4, '\u{1f}');
         let key = parts.next().unwrap_or_default();
@@ -134,10 +150,12 @@ impl crate::Chilpa {
         let text = parts.next().unwrap_or_default().to_lowercase();
         self.catalog.shelf(key);
         let tracks = self.catalog.shelf_tracks(key);
+        let choices = self.listing_choices(key, &tracks);
         let base = order.split(':').next().unwrap_or_default();
-        let mut listed: Vec<(Value, TrackRow)> = tracks.iter().map(|(track, art)| (track_value(track, base), super::view::row_of(track, art.clone()))).collect();
-        let choices = if tracks.is_empty() && self.catalog.loading(key) { String::new() } else { track_choices(&tracks, listed.iter().map(|(_, row)| row)) };
-        listed.retain(|(_, t)| text.split_whitespace().all(|w| format!("{} {} {}", t.title, t.artist, t.album).to_lowercase().contains(w)));
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let mut listed: Vec<(Value, TrackRow)> = tracks.iter()
+            .filter(|(t, _)| { let line = format!("{} {} {}", t.title, t.artist, t.album).to_lowercase(); words.iter().all(|word| line.contains(word)) })
+            .map(|(track, art)| (track_value(track, base), super::view::row_of(track, art.clone()))).collect();
         let descending = order.ends_with(":desc");
         if !matches!(base, "" | "default") { listed.sort_by(|(a, _), (b, _)| compare_values(a, b, descending)); }
         if matches!(base, "" | "default") && descending { listed.reverse(); }
@@ -209,10 +227,9 @@ mod tests {
         assert_eq!(sorted("genre:asc"), [-3, -1, -2]);
         assert_eq!(sorted("genre:desc"), [-1, -3, -2]);
     }
-    #[test]
-    fn a_track_listing_orders_by_what_its_tracks_say_and_offers_only_that() {
-        let mut app = crate::Chilpa::new();
-        let key = "fixture section:tracks";
+    /// A read listing of four tracks by one artist, with dates and lengths.
+    fn track_listing(key: &str) -> crate::Chilpa {
+        let app = crate::Chilpa::new();
         {
             let mut inner = app.catalog.lock();
             inner.loaded = true;
@@ -228,6 +245,12 @@ mod tests {
             }
             inner.store.shelves.insert(key.into(), super::super::store::Shelf { tracks: ids, epoch: 1, read_at: super::super::now(), ..Default::default() });
         }
+        app
+    }
+    #[test]
+    fn a_track_listing_orders_by_what_its_tracks_say_and_offers_only_that() {
+        let key = "fixture section:tracks";
+        let mut app = track_listing(key);
         let mut listed = |order: &str| {
             let (entries, choices) = app.source_track_entries(&format!("{key}\u{1f}{order}"));
             (entries.into_iter().filter_map(|entry| if let crate::TrackEntry::Track(track) = entry { Some(track.id) } else { None }).collect::<Vec<_>>(), choices)
@@ -237,9 +260,31 @@ mod tests {
         assert_eq!(listed("release-date:asc").0, [-4, -2, -3, -1], "a year alone goes with its year, April before November");
         assert_eq!(listed("duration:desc").0, [-1, -2, -4, -3], "the unknown last");
         let offered: Value = serde_json::from_str(&choices).unwrap();
-        assert_eq!(offered, json!({"orders": ["default", "title", "release-date", "duration"], "groups": ["name"]}), "one artist, no record, no date added: nothing that does nothing");
+        assert_eq!(offered, json!({"listing": key, "orders": ["default", "title", "release-date", "duration"], "groups": ["name"]}), "one artist, no record, no date added: nothing that does nothing; and the listing they are of");
         assert!(app.source_track_entries("fixture section:unread").1.is_empty(), "nothing said while the first tracks are on their way");
-        assert_eq!(source_listing_of(&format!("{key}\u{1f}title:asc\u{1f}\u{1f}word")), key);
+    }
+    #[test]
+    fn a_listing_still_loading_says_nothing_of_what_its_first_tracks_differ_by() {
+        let key = "fixture section:tracks";
+        let mut app = track_listing(key);
+        app.catalog.lock().running.insert(super::super::Job::Append(key.into()));
+        assert!(app.source_track_entries(key).1.is_empty(), "more on its way: the order kept for it stands");
+        app.catalog.lock().running.clear();
+        assert!(!app.source_track_entries(key).1.is_empty(), "once read, known");
+    }
+    #[test]
+    fn typing_in_a_listing_reads_its_choices_back_until_the_catalog_changes() {
+        let key = "fixture section:tracks";
+        let mut app = track_listing(key);
+        let labels = |app: &mut crate::Chilpa, typed: &str| app.source_track_entries(&format!("{key}\u{1f}default:asc\u{1f}\u{1f}{typed}")).1.contains("\"label\"");
+        assert!(!labels(&mut app, ""));
+        for (id, label) in [(-1, "Acme"), (-2, "Other")] {
+            app.catalog.lock().store.tracks.get_mut(&id).unwrap().metadata["label"] = json!(label);
+        }
+        let (found, choices) = app.source_track_entries(&format!("{key}\u{1f}default:asc\u{1f}\u{1f}brav"));
+        assert_eq!((found.len(), choices.contains("\"label\""), labels(&mut app, "bra")), (1, false, false), "a keystroke filters and reads the choices back, unchanged");
+        app.catalog.changed();
+        assert!(labels(&mut app, "b"), "a new revision reads them again, from every track");
     }
     #[test]
     fn numeric_and_text_metadata_have_distinct_ordering() {

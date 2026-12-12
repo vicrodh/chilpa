@@ -14,7 +14,7 @@ pub struct SourceShelfSnapshot {
     pub loading: bool,
     pub error: String,
     /// What the shelf's controls offer, as `library_sources::groups::shelf_choices`
-    /// says; empty while its first records are on their way.
+    /// says; empty while its records are on their way.
     pub choices: String,
 }
 
@@ -130,6 +130,9 @@ mod tests {
         assert_eq!((ids, groups), (vec![-3, -1, -4, -2], vec!["0 1990s".to_string(), "1 2010s".into(), "3 Unknown year".into()]), "turned, oldest first, groups and records alike; the unknown stay last");
         let (ids, groups, _) = grouped("release-date:desc");
         assert_eq!((ids, groups), (vec![-4, -1, -3, -2], vec!["0 2010s".to_string(), "2 1990s".into(), "3 Unknown year".into()]), "another order runs its groups along its arrow");
+        app.catalog.lock().running.insert(super::super::Job::Shelf(key.into()));
+        let loading = app.source_shelf_snapshot(key, "release-date:asc", "", "");
+        assert_eq!((loading.albums.len(), loading.choices.as_str()), (4, ""), "records still coming say nothing of what the shelf offers");
     }
 
     #[test]
@@ -377,9 +380,10 @@ impl Chilpa {
         let shelf_key = format!("{plugin} {address}");
         let (rows, tracks, loading, error) = self.catalog.shelf_snapshot(&shelf_key, membership);
         // The letter of an order by artist is the artist's, as on the Albums
-        // screen. Nothing is said while the first records are on their way.
+        // screen. Nothing is said while records are on their way: what the
+        // first of them differ by is not what the shelf does.
         let by_artist = order.split(':').next() == Some("artist");
-        let choices = if rows.is_empty() && loading { String::new() }
+        let choices = if loading { String::new() }
             else { crate::library_sources::groups::shelf_choices(super::sorting::offered_orders(&rows), rows.iter().map(facts_of), by_artist) };
         let needle = words(filter);
         let mut cards: Vec<Card> = rows.into_iter()

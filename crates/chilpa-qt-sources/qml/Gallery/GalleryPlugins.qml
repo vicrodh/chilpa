@@ -84,7 +84,7 @@ TitledFlow {
     SourcePaging { about: ({plugin:"preview",next:"next"}) }
     ArtistSources { source: "preview"; artist: "Maiden"; sources: [{ id: "preview", name: "Preview" }] }
     TrackStarsFilter { width: Metrics.sourcesPopoverWidth / 2; ratings: [5, 0] } // derived: a column of the popover
-    SourceLibraryControls { source: "preview section:albums" }
+    SourceLibraryControls { source: "preview section:albums"; choices: ({orders: ["default", "added", "title", "artist", "label", "genre", "release-date", "duration"], groups: ["letter", "artist", "year", "decade"]}) }
     PluginValidation { width: Metrics.confirmWidth; phase: "passed" }
     PluginRow { width: Metrics.confirmWidth; plugin: ({name: "Catalog source", light: "yellow"}) }
     PluginRow { width: Metrics.confirmWidth; plugin: ({name: "Third-party source", light: "native", third_party: true}) }

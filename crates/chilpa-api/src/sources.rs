@@ -156,6 +156,9 @@ pub(crate) struct SourcesState {
     sections: Vec<serde_json::Value>,
     section_entries: HashMap<String, Entry>,
     sections_pending: usize,
+    /// What each track listing's controls offer, with the catalog revision
+    /// it was read at.
+    pub(crate) track_choices: HashMap<String, (i32, String)>,
     preview_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
     metadata_loading: bool,
     importing: bool,
@@ -227,6 +230,7 @@ impl Default for SourcesState {
             music: false,
             sections: Vec::new(),
             section_entries: HashMap::new(),
+            track_choices: HashMap::new(),
             sections_pending: 0,
             preview_cancel: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
             metadata_loading: false,
