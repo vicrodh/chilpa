@@ -152,8 +152,10 @@ Item {
             grid: page.grid
             sourceLabel: page.sourceLabel
             sourceIcon: (id) => page.iconOf(id)
-            onChanged: page.reload()
+            // A search, a kind, an order or a source the user picks is the page's answer: it ends a place on its way.
+            onChanged: { Visit.moved(page.scrollView); page.reload() }
             onSourceChosen: (value) => {
+                Visit.moved(page.scrollView)
                 page.source = value
                 SettingsModel.keep("ui.playlists.source", value)
             }

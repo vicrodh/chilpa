@@ -39,7 +39,7 @@ TestCase {
         controls.pressed({ key: Qt.Key_J, modifiers: 0, text: "j", accepted: false })
     }
     function init() {
-        memory.key = ""; memory.restoredOn = null // each test a page of its own
+        memory.key = ""
         Hotkeys.snapshot = JSON.stringify({ keymap: "vi" })
         Hotkeys.searchActive = false
         Hotkeys.repeat = 1
@@ -103,15 +103,15 @@ TestCase {
     }
     // Right after Back returned the list to its place, the page's own moves stand: the vi
     // cursor's keys, the letter strip's jump, the listen list's top and playing row, and
-    // an offset set outright, as the artist page's section bar sets it. So do the top as a
-    // row comes and the end as one goes.
+    // an offset set outright after saying so, as the artist page's section bar sets it. So do the
+    // top as a row comes and the end as one goes.
     function test_a_move_the_page_makes_inside_the_window_stands_data() {
         return [{tag: "first key", move: () => event("list.first")}, {tag: "last key", move: () => event("list.last")},
             {tag: "letter jump", move: () => list.jumpTo(20)}, {tag: "to the top", move: () => list.positionAt(0, ListView.Beginning)},
             {tag: "playing row", move: () => list.positionAt(25, ListView.Center)},
-            {tag: "section bar", move: () => list.rows.contentY = list.rows.originY + 120},
+            {tag: "section bar", move: () => { KitPrimitives.Visit.moved(list.rows); list.rows.contentY = list.rows.originY + 120 }},
             {tag: "to the top as a row comes", move: () => { tracks.append(row(30)); list.positionAt(0, ListView.Beginning) }},
-            {tag: "the end as a row goes", move: () => { tracks.remove(29); list.rows.positionViewAtEnd() }}]
+            {tag: "the end as a row goes", move: () => { tracks.remove(29); event("list.last") }}]
     }
     function test_a_move_the_page_makes_inside_the_window_stands(data) {
         const view = list.rows, offset = () => view.contentY - view.originY + view.topMargin
@@ -124,19 +124,21 @@ TestCase {
         verify(Math.abs(offset() - 300) > 1, "the move goes elsewhere: " + offset())
         wait(200)
         compare(view.contentY, moved, "the page's own move stands")
-        verify(memory.pending < 0 && memory.held < 0, "and the place is the page's again")
+        verify(!memory.armed, "and the place is the page's again")
     }
-    // A place past the end waits for its rows; the letter strip's jump meanwhile is the page's,
+    // A place past the end is held for its rows; the letter strip's jump meanwhile is the page's,
     // and the rows that come after it leave the view where the jump put it.
     function test_a_jump_while_the_place_waits_stands() {
         const view = list.rows, offset = () => view.contentY - view.originY + view.topMargin
         KitPrimitives.Visit.keep("vi-waiting", 5000)
         memory.key = "vi-waiting"
-        tryVerify(() => offset() > 300 && memory.pending === 5000, 2000, "the end shows while the place waits: " + offset())
-        list.jumpTo(0)
+        verify(memory.armed && memory.wanted === 5000, "the place is held for its rows")
+        list.jumpTo(10)
+        const jumped = offset()
+        verify(jumped > 0, "the jump goes down: " + jumped)
         for (let i = 30; i < 300; ++i) tracks.append(row(i))
         wait(200)
-        compare(offset(), 0, "the jump stands")
-        compare(memory.pending, -1)
+        compare(offset(), jumped, "the jump stands")
+        verify(!memory.armed)
     }
 }

@@ -19,6 +19,10 @@ Item {
     // The records, or the tracks without an album: each view keeps its own place.
     readonly property var scrollView: Library.albumless ? looseTracks.item?.rows ?? null : result.scrollView
     readonly property string scrollScope: Library.albumless ? "albumless" : ""
+    // The user's own choice (a pane, a search, the sources, the order) is the page's answer and ends a
+    // place on its way; a refresh from a scan or a sync, Library.rev alone, does not.
+    readonly property string chosen: JSON.stringify([Library.queryText, Library.queries, Library.excludedSources, Library.qualities, Library.formats, Library.order])
+    onChosenChanged: Visit.moved(page.scrollView)
 
     // The filter columns turned on in the sources popover, kept.
     property var panes: ColumnChoices.initial(SettingsModel)
@@ -51,7 +55,6 @@ Item {
         kind: "library"
         group: page.group
         filterContext: String(Library.rev)
-        onFilterContextChanged: Visit.moved(page.scrollView) // a pane's choice is the page's own answer
         contentRev: Library.rev + Library.contentRev
         columns: result.columns
     }
