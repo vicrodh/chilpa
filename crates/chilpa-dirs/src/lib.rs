@@ -292,6 +292,19 @@ pub fn process_table() -> &'static std::path::Path { std::path::Path::new("/proc
 /// This process's open descriptors, one entry per number.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn own_descriptors() -> &'static std::path::Path { std::path::Path::new("/proc/self/fd") }
+/// The kernel's IPv4 routes, its main table, one per line.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn ipv4_routes() -> &'static std::path::Path { std::path::Path::new("/proc/net/route") }
+/// The kernel's IPv4 neighbors (ARP), with the hardware address of each.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn ipv4_neighbors() -> &'static std::path::Path { std::path::Path::new("/proc/net/arp") }
+/// The hardware address of a network interface, empty or zeros for one that
+/// has none, as a VPN's. `None` for a name no interface could have.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn interface_hardware(name: &str) -> Option<PathBuf> {
+    let named = !name.is_empty() && name.len() <= 15 && name != "." && name != ".." && !name.contains(['/', '\0']);
+    named.then(|| PathBuf::from("/sys/class/net").join(name).join("address"))
+}
 /// A USB device's character node, by bus number and address.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn usb_device_node(bus: u8, address: u8) -> PathBuf {

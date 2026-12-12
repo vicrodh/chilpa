@@ -267,9 +267,11 @@ fn a_probe_asks_in_the_version_the_server_said_even_when_it_refused() {
 
 #[test]
 fn a_server_that_reads_no_token_is_signed_in_to_with_the_password_itself() {
+    crate::network_mark::pretend(Some(HOME));
     let net = Canned::new().file("supysonic/handmade-ping-token.json").file("supysonic/handmade-ping.json").answer(404, b"");
     let signed = sign_in(&net, AT, "", " lab ", "lab-password", false).unwrap();
     assert_eq!(signed.key, Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true });
+    assert_eq!(signed.network.as_deref(), Some(HOME), "the network it was taken on");
     assert_eq!(signed.protocol_version, "1.12.0");
     let asked = net.asked();
     assert!(query(&asked[0].url, "t").is_some() && query(&asked[0].url, "p").is_none(), "the token first");
@@ -280,6 +282,7 @@ fn a_server_that_reads_no_token_is_signed_in_to_with_the_password_itself() {
     // Kept, every request after it goes the same way.
     let (mut server, _) = lab();
     server.details.protocol_version = signed.protocol_version.clone();
+    server.details.password_networks = signed.network.into_iter().collect();
     let address = stream(&server, &signed.key, "1", None).unwrap().url;
     assert_eq!(query(&address, "p").as_deref(), Some("enc:6c61622d70617373776f7264"));
     assert!(query(&address, "t").is_none() && query(&address, "s").is_none());
@@ -360,6 +363,8 @@ fn the_password_itself_goes_only_over_https_or_inside_the_lan() {
 fn a_password_kept_as_itself_is_held_back_before_anything_goes_where_anyone_on_the_way_reads_it() {
     let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
     let (mut server, _) = lab();
+    crate::network_mark::pretend(Some(HOME));
+    server.details.password_networks = vec![HOME.into()];
     // Kept inside the LAN, it goes as it was signed in with.
     let net = Canned::new().file("supysonic/handmade-ping.json");
     ping(&net, &server, &key).unwrap();
@@ -380,6 +385,108 @@ fn a_password_kept_as_itself_is_held_back_before_anything_goes_where_anyone_on_t
     assert_eq!(crate::report::count(&net, &server, &key, "1", 0).err(), held);
     assert_eq!(announcement(&net, &server, &key).0, ExtensionStatus::Unavailable);
     assert!(net.asked().is_empty(), "{:?}", net.asked());
+}
+
+/// The network a test signs in from, as `network_mark` marks it.
+const HOME: &str = "a4:2b:b0:11:22:33";
+
+/// A server at a plain http address in the LAN that takes only the password
+/// itself, signed in to from `HOME`.
+fn at_home() -> (Server, Credential) {
+    let (mut server, _) = lab();
+    server.details.password_networks = vec!["interface wg0".into(), HOME.into()];
+    (server, Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true })
+}
+
+/// Every request a sync, a play, a cover and the watch make, with how each
+/// went, after `net` was asked nothing else.
+fn every_use(net: &Canned, server: &Server, key: &Credential) -> Vec<Option<Failure>> {
+    vec![
+        ping(net, server, key).err(),
+        libraries(net, server, key).err(),
+        page(net, server, key, None).err(),
+        census(net, server, key).err(),
+        playlists::playlists(net, server, key, "lab").err(),
+        stream(server, key, "1", None).err(),
+        cover(server, key, "1", 300).err(),
+        crate::favorite::favor(net, server, key, Rated::Track, "1", true).err(),
+        crate::report::count(net, server, key, "1", 0).err(),
+    ]
+}
+
+#[test]
+fn on_a_network_it_was_signed_in_from_the_password_itself_goes() {
+    let (server, key) = at_home();
+    crate::network_mark::pretend(Some(HOME));
+    let net = Canned::new().file("supysonic/handmade-ping.json");
+    ping(&net, &server, &key).unwrap();
+    assert_eq!(query(&net.asked()[0].url, "p").as_deref(), Some("enc:6c61622d70617373776f7264"));
+    let address = stream(&server, &key, "1", None).unwrap().url;
+    assert_eq!(query(&address, "p").as_deref(), Some("enc:6c61622d70617373776f7264"));
+}
+
+#[test]
+fn on_another_network_the_password_itself_is_held_back_and_a_new_sign_in_is_asked_for() {
+    let (server, key) = at_home();
+    crate::network_mark::pretend(Some("00:11:32:aa:bb:cc"));
+    let net = Canned::new();
+    let elsewhere = Failure::Refused(chilpa_i18n::t("This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."));
+    for (at, failure) in every_use(&net, &server, &key).into_iter().enumerate() {
+        assert_eq!(failure.as_ref(), Some(&elsewhere), "use {at}");
+    }
+    assert_eq!(announcement(&net, &server, &key).0, ExtensionStatus::Unavailable);
+    assert!(net.asked().is_empty(), "nothing was asked: {:?}", net.asked());
+}
+
+#[test]
+fn a_network_that_cannot_be_told_holds_the_password_itself_back() {
+    let (server, key) = at_home();
+    crate::network_mark::pretend(None);
+    let net = Canned::new();
+    let unknown = Failure::Refused(chilpa_i18n::t("This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."));
+    for (at, failure) in every_use(&net, &server, &key).into_iter().enumerate() {
+        assert_eq!(failure.as_ref(), Some(&unknown), "use {at}");
+    }
+    assert!(net.asked().is_empty(), "nothing was asked: {:?}", net.asked());
+    // A record from before the networks were kept has none: held back too.
+    let (mut before, _) = lab();
+    before.details = serde_json::from_str(r#"{"protocol_version":"1.12.0"}"#).unwrap();
+    crate::network_mark::pretend(Some(HOME));
+    assert!(matches!(ping(&net, &before, &key), Err(Failure::Refused(_))));
+    assert!(net.asked().is_empty());
+}
+
+#[test]
+fn with_the_switch_off_or_over_https_the_password_itself_goes_as_before() {
+    let (mut server, key) = at_home();
+    crate::network_mark::pretend(None);
+    server.details.password_any_network = true;
+    let net = Canned::new().file("supysonic/handmade-ping.json");
+    ping(&net, &server, &key).unwrap();
+    assert_eq!(query(&net.asked()[0].url, "p").as_deref(), Some("enc:6c61622d70617373776f7264"), "any network in the LAN");
+    // Outside the LAN over plain http it still never goes.
+    server.address = "http://music.example.org:4533".into();
+    assert_eq!(ping(&Canned::new(), &server, &key).err(), Some(password_held_back()));
+    // Over https the switch is not asked.
+    server.details.password_any_network = false;
+    server.address = "https://music.example.org".into();
+    let net = Canned::new().file("supysonic/handmade-ping.json");
+    ping(&net, &server, &key).unwrap();
+    assert_eq!(query(&net.asked()[0].url, "p").as_deref(), Some("enc:6c61622d70617373776f7264"));
+    // A token is never held back for the network.
+    let (server, token) = lab();
+    let net = Canned::new().file("supysonic/handmade-ping.json");
+    ping(&net, &server, &token).unwrap();
+    assert!(query(&net.asked()[0].url, "t").is_some());
+}
+
+#[test]
+fn a_sign_in_keeps_the_network_only_for_the_password_itself_over_plain_http() {
+    crate::network_mark::pretend(Some(HOME));
+    let net = Canned::new().file("navidrome/subsonic-ping.json").answer(404, b"");
+    assert_eq!(sign_in(&net, AT, "", "lab", "lab-password", false).unwrap().network, None, "a token");
+    let net = Canned::new().file("supysonic/handmade-ping-token.json").file("supysonic/handmade-ping.json").answer(404, b"");
+    assert_eq!(sign_in(&net, "https://music.example.org", "", "lab", "lab-password", false).unwrap().network, None, "over https");
 }
 
 #[test]

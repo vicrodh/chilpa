@@ -35,6 +35,7 @@ pub mod lyrics;
 pub mod model;
 pub mod media;
 pub mod net;
+pub mod network_mark;
 pub mod playlist;
 pub mod plex;
 pub mod rating;

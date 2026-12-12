@@ -5574,6 +5574,9 @@ msgstr "検索に応答したメディアサーバーはありません。検索
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "このストレージにはChilpaで同期した音楽がまだありません。"
 
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr "このサーバーにはまだ既知のネットワークがありません。オンの間はパスワードを送信しません。お使いのネットワークからもう一度サインインするか、これをオフにしてください。"
+
 msgid "No offline music yet"
 msgstr "オフラインの音楽はまだありません"
 
@@ -8006,6 +8009,9 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Discord で表示できるように、このコンピューターからアルバムのカバーを公開ファイルホスティングの litterbox.catbox.moe に送信します。リンクを知っている人は期限が切れるまで開けます。送られるのは画像だけで、名前やファイルパスは送られません。"
 
+msgid "Send the password only on this network"
+msgstr "このネットワークでのみパスワードを送信"
+
 msgid "Send to GNU FM"
 msgstr "GNU FMに送信"
 
@@ -9829,6 +9835,15 @@ msgstr "このサーバーは利用できなくなりました。"
 
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "このサーバーはパスワードそのものしか受け付けません。Chilpa はパスワードを https かホームネットワーク内でのみ送信します。"
+
+msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
+msgstr "このサーバーはパスワードそのものを受け付けますが、Chilpa は現在のネットワークを判別できなかったため、パスワードを送信しませんでした。もう一度サインインするか、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。"
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
+msgstr "このサーバーはパスワードそのものを受け付けます。Chilpa はサインインしたネットワークでのみパスワードを送信します。このネットワークを追加するには、ここからもう一度サインインしてください。"
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
+msgstr "このサーバーはパスワードそのものを受け付けます。暗号化されていない http では、ネットワーク上の誰でもそれを読めます。オンにすると、Chilpa はサインインしたネットワークでのみパスワードを送信します。"
 
 msgid "This sidecar exceeds the batch editor limit."
 msgstr ""

@@ -343,6 +343,7 @@ impl Chilpa {
         let root = offline::global_directory(self.preference(offline::ROOT_PREFERENCE).as_deref());
         let inherited = root.as_ref().ok().and_then(|root| self.servers.setup.offline_default(root));
         let folder_url = |path: &std::path::Path| url::Url::from_file_path(path).ok().map(String::from).unwrap_or_default();
+        let password = self.servers.setup.password_networks();
         serde_json::json!({
             "step": v.step, "kind": v.kind, "address": v.address, "product": v.product,
             "label": v.label, "editing": v.editing, "selectedLibraries": v.selected_libraries,
@@ -351,6 +352,8 @@ impl Chilpa {
             "offlineDefaultFolder":inherited.as_deref().map(folder_url),
             "offlineError":root.as_ref().err(),
             "apiKey": v.api_key, "quickConnect": v.quick_connect, "code": v.code, "link": v.link,
+            "passwordItself": password.is_some(), "passwordThisNetwork": password.is_none_or(|(on, _)| on),
+            "passwordNetworks": password.map_or(0, |(_, known)| known),
             "crumbs": v.crumbs.iter().map(|(id, name)| serde_json::json!({"id": id, "name": name})).collect::<Vec<_>>(),
             "folders": v.folders.iter().map(|(id, name)| serde_json::json!({"id": id, "name": name})).collect::<Vec<_>>(),
             "searching": v.searching, "views": v.views, "viewRoots": v.view_roots,
@@ -429,6 +432,7 @@ impl Chilpa {
         let libraries: Vec<String> = serde_json::from_value(value.get("libraries").cloned().unwrap_or_else(|| value.clone())).unwrap_or_default();
         if let Some(label) = value.get("label").and_then(serde_json::Value::as_str) { self.setup_label(label); }
         if let Some(folder) = value.get("offlineFolder").and_then(serde_json::Value::as_str) { self.setup_offline_folder(folder); }
+        if let Some(on) = value.get("passwordThisNetwork").and_then(serde_json::Value::as_bool) { self.servers.setup.only_this_network(on); }
         self.setup_finish(&libraries)
     }
 

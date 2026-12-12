@@ -5590,6 +5590,9 @@ msgstr "Ни один медиасервер не ответил на поиск
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "На этот накопитель ещё не синхронизирована музыка с помощью Chilpa."
 
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr "Для этого сервера пока не известно ни одной сети, поэтому, пока это включено, пароль не отправляется. Войдите снова из своей сети или выключите это."
+
 msgid "No offline music yet"
 msgstr "Офлайн-музыки пока нет"
 
@@ -8026,6 +8029,9 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Отправляет обложку альбома с этого компьютера на litterbox.catbox.moe, публичный файловый хостинг, чтобы Discord мог её показать. Любой, у кого есть ссылка, может открыть её до истечения срока. Отправляется только изображение: без имени и пути к файлу."
 
+msgid "Send the password only on this network"
+msgstr "Отправлять пароль только в этой сети"
+
 msgid "Send to GNU FM"
 msgstr "Отправлять в GNU FM"
 
@@ -9861,6 +9867,15 @@ msgstr "Этот сервер больше недоступен."
 
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Этот сервер принимает только сам пароль, а Chilpa отправляет его только по https или внутри домашней сети."
+
+msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
+msgstr "Этот сервер принимает сам пароль, а Chilpa не смог определить, в какой вы сети, поэтому не отправил его. Войдите снова или выключите «Отправлять пароль только в этой сети» для этого сервера."
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
+msgstr "Этот сервер принимает сам пароль, а Chilpa отправляет его только в тех сетях, из которых вы входили. Войдите снова из этой сети, чтобы добавить её."
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
+msgstr "Этот сервер принимает сам пароль, а по незашифрованному http его может прочитать любой в сети. Когда это включено, Chilpa отправляет его только в тех сетях, из которых вы входили."
 
 msgid "This sidecar exceeds the batch editor limit."
 msgstr ""

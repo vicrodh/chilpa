@@ -202,13 +202,13 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_server_whose_password_may_not_go_to_its_address_is_signed_out_and_not_asked() {
+    /// What the watch makes of a server kept with the password itself at
+    /// `address`: whether it needs a new sign-in, and what it was asked.
+    fn watched(address: &str, details: &str) -> (bool, Vec<String>) {
         let directory = tempfile::tempdir().unwrap();
         let lib = Library::in_memory().unwrap();
         let keys = Keys::derived(directory.path().join("keys"));
         let instance = super::super::keys::mint();
-        // Kept as itself, by a build from before it was held back there.
         let key = chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
         assert!(keys.put(&instance, &key));
         let source = lib
@@ -216,16 +216,32 @@ mod tests {
                 provider: "subsonic".into(),
                 instance,
                 label: "Lab".into(),
-                address: "http://music.example.org:4533".into(),
+                address: address.into(),
                 account: "lab".into(),
                 libraries: "[]".into(),
-                details: "{}".into(),
+                details: details.into(),
                 ..Default::default()
             })
             .unwrap();
         let net = Deaf::default();
         let found = look(&lib, &net, &keys, &Mutex::new(()));
-        assert!(found.refused.contains(&source), "it needs a new sign-in; it is not a server that stopped answering");
-        assert!(net.0.lock().unwrap().is_empty(), "nothing was asked");
+        let asked = net.0.lock().unwrap().clone();
+        (found.refused.contains(&source), asked)
+    }
+
+    #[test]
+    fn a_server_whose_password_may_not_go_to_its_address_is_signed_out_and_not_asked() {
+        // Kept as itself, by a build from before it was held back there.
+        let (refused, asked) = watched("http://music.example.org:4533", "{}");
+        assert!(refused, "it needs a new sign-in; it is not a server that stopped answering");
+        assert!(asked.is_empty(), "nothing was asked: {asked:?}");
+    }
+
+    #[test]
+    fn a_server_signed_in_to_from_another_network_is_signed_out_and_not_asked() {
+        // This machine is no network it was signed in from.
+        let (refused, asked) = watched("http://127.0.0.1:9", r#"{"password_networks":["a4:2b:b0:11:22:33"]}"#);
+        assert!(refused, "it needs a new sign-in from this network; it is not a server that stopped answering");
+        assert!(asked.is_empty(), "nothing was asked: {asked:?}");
     }
 }

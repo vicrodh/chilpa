@@ -5582,6 +5582,9 @@ msgstr "Ningún servidor de medios respondió a la búsqueda. Algunos no respond
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "Aún no se ha sincronizado música con Chilpa en este almacenamiento."
 
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr "Todavía no hay ninguna red conocida para este servidor, así que mientras esto esté activado, la contraseña no se envía. Vuelve a iniciar sesión desde tu red o desactiva esto."
+
 msgid "No offline music yet"
 msgstr "Todavía no hay música sin conexión"
 
@@ -8016,6 +8019,9 @@ msgstr "Servidores propios ({})"
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Envía la portada del álbum desde esta computadora a litterbox.catbox.moe, un servicio público de archivos, para que Discord pueda mostrarla. Cualquiera con el enlace puede abrirla hasta que venza. Solo se envía la imagen: ni nombre ni ruta de archivo."
 
+msgid "Send the password only on this network"
+msgstr "Enviar la contraseña solo en esta red"
+
 msgid "Send to GNU FM"
 msgstr "Enviar a GNU FM"
 
@@ -9845,6 +9851,15 @@ msgstr "Este servidor ya no está disponible."
 
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Este servidor solo acepta la contraseña tal cual, y Chilpa solo la envía por https o dentro de tu red de casa."
+
+msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
+msgstr "Este servidor acepta la contraseña tal cual, y Chilpa no pudo saber en qué red estás, así que no la envió. Vuelve a iniciar sesión o desactiva “Enviar la contraseña solo en esta red” para este servidor."
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
+msgstr "Este servidor acepta la contraseña tal cual, y Chilpa solo la envía en las redes donde iniciaste sesión. Vuelve a iniciar sesión desde esta red para agregarla."
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
+msgstr "Este servidor acepta la contraseña tal cual, y por http sin cifrar cualquiera en la red puede leerla. Con esto activado, Chilpa solo la envía en las redes desde las que iniciaste sesión."
 
 msgid "This sidecar exceeds the batch editor limit."
 msgstr "La metadata adicional de la carpeta supera el límite del editor por lotes."

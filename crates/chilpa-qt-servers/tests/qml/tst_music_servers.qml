@@ -344,6 +344,33 @@ TestCase {
         Servers.show({step:"done",kind:"jellyfin",product:"Saved server"})
         tryCompare(dialog,"visible",false, 2000, "an edit that was saved closes")
     }
+    // #79: a server that takes the password itself over plain http offers
+    // "Send the password only on this network", on to begin with, and says
+    // when no network is known for it yet; one signed in to by token never
+    // shows it.
+    function test_the_network_switch_shows_only_for_a_password_kept_as_itself() {
+        dialog.show(7); tryCompare(dialog,"opened",true)
+        const shown = {step:"libraries",kind:"subsonic",label:"Saved server",address:"http://192.168.0.69:4533",
+            choices:[{id:"music",name:"Music",detail:""}],editing:true}
+        Servers.show(shown)
+        dialog.page = 4; dialog.chosen = ["music"]; waitForRendering(dialog.contentItem)
+        verify(!field("serverPasswordNetwork").visible, "a token server never shows it")
+        press("serverContinue")
+        compare(last()[1],{label:"Saved server",libraries:["music"],offlineFolder:""}, "nor sends it")
+        Servers.show(Object.assign({}, shown, {passwordItself:true,passwordThisNetwork:true,passwordNetworks:0}))
+        waitForRendering(dialog.contentItem)
+        verify(field("serverPasswordNetwork").visible)
+        const toggle = field("serverPasswordThisNetwork")
+        verify(toggle.checked, "on to begin with")
+        verify(field("serverPasswordNoNetwork").visible, "with no network known, it says the password will not go")
+        Servers.show(Object.assign({}, shown, {passwordItself:true,passwordThisNetwork:true,passwordNetworks:1}))
+        waitForRendering(dialog.contentItem)
+        verify(!field("serverPasswordNoNetwork").visible)
+        toggle.toggled(false)
+        verify(!toggle.checked)
+        press("serverContinue")
+        compare(last()[1],{label:"Saved server",libraries:["music"],offlineFolder:"",passwordThisNetwork:false})
+    }
     // Removing a server keeps its dialog, covered and unanswerable, until
     // the removal ends; a failure stays readable, and success closes it.
     function test_removing_a_server_keeps_the_dialog_until_it_ends() {

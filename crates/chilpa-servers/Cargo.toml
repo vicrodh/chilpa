@@ -8,6 +8,8 @@ rust-version.workspace = true
 [dependencies]
 # Why a server refused or failed is read by the user.
 chilpa-i18n.workspace = true
+# Where the system keeps its network tables (`network_mark`).
+chilpa-dirs.workspace = true
 # The three protocols answer in JSON, and the credential is kept as JSON
 # before it is sealed.
 serde = { version = "1", features = ["derive"] }

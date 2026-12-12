@@ -5582,6 +5582,9 @@ msgstr "沒有媒體伺服器回應搜尋。部分伺服器不回應搜尋：請
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "尚未有音樂透過 Chilpa 同步至此儲存空間。"
 
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr "此伺服器尚無已知的網路，因此開啟時不會傳送密碼。請從您的網路重新登入，或關閉此選項。"
+
 msgid "No offline music yet"
 msgstr "尚無離線音樂"
 
@@ -8014,6 +8017,9 @@ msgstr "自架伺服器（{}）"
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "將此電腦上的專輯封面傳送至公開檔案空間 litterbox.catbox.moe，以便在 Discord 上顯示。在連結過期前，任何擁有該連結的人都能檢視圖片。僅會上傳圖片本身，不包含名稱或檔案路徑。"
 
+msgid "Send the password only on this network"
+msgstr "僅在此網路傳送密碼"
+
 msgid "Send to GNU FM"
 msgstr "傳送至 GNU FM"
 
@@ -9837,6 +9843,15 @@ msgstr "此伺服器已無法使用。"
 
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "此伺服器只接受密碼本身，而 Chilpa 只會透過 https 或在您的家用網路內傳送密碼。"
+
+msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
+msgstr "此伺服器接受密碼本身，而 Chilpa 無法判斷目前所在的網路，因此沒有傳送密碼。請重新登入，或為此伺服器關閉「僅在此網路傳送密碼」。"
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
+msgstr "此伺服器接受密碼本身，而 Chilpa 只會在您登入過的網路傳送密碼。請從此網路重新登入以加入它。"
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
+msgstr "此伺服器接受密碼本身，而透過未加密的 http，網路上的任何人都能讀取它。開啟後，Chilpa 只會在您登入過的網路傳送密碼。"
 
 msgid "This sidecar exceeds the batch editor limit."
 msgstr "此附屬檔案超出批次編輯器上限。"
