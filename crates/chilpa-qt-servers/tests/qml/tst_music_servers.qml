@@ -419,6 +419,65 @@ TestCase {
         verify(!field("serverPasswordOnlyHere").visible, "no switch to turn")
         verify(!field("serverContinue").enabled, "nothing to send")
     }
+    // #79: where this computer cannot tell its network (macOS, Windows),
+    // neither switch nor what it says is shown: the password itself goes
+    // over https or inside the LAN, and a server kept with a token is
+    // warned about, then may get it.
+    function test_where_the_network_cannot_be_read_no_switch_is_shown() {
+        open(); choose("subsonic")
+        field("serverAddress").text="http://192.168.0.69:4533"; field("serverUser").text="lab"; field("serverSecret").text="lab-password"
+        press("serverContinue")
+        const asked = {step:"password",kind:"subsonic",busy:false,address:"http://192.168.0.69:4533",networkReadable:false}
+        Servers.show(asked)
+        tryCompare(dialog, "asking", true)
+        verify(!field("serverPasswordOnlyHere").visible, "no switch")
+        verify(!field("serverPasswordNetworkSaid").visible, "nor what it says")
+        verify(field("serverContinue").enabled)
+        Servers.show(Object.assign({}, asked, {tokenKept:true,networkKnown:false}))
+        waitForRendering(dialog.contentItem)
+        verify(field("serverPasswordTokenBefore").visible, "warned")
+        verify(field("serverPasswordWhere").text.indexOf("only if this is your own network") > 0, field("serverPasswordWhere").text)
+        press("serverContinue")
+        compare(last(), ["sendPassword","lab","lab-password",true])
+        Servers.show({step:"libraries",kind:"subsonic",label:"Lab",address:"http://192.168.0.69:4533",choices:[{id:"music",name:"Music",detail:""}],
+            passwordItself:true,passwordThisNetwork:true,passwordNetworks:3,networkReadable:false})
+        dialog.page = 4; dialog.chosen = ["music"]; waitForRendering(dialog.contentItem)
+        verify(!field("serverPasswordNetwork").visible && !field("serverForgetNetworks").visible, "nor on the last step")
+    }
+    // #79: an edit that moves a server whose sign-in sends the password
+    // itself asks for that sign-in again, and never signs in with the
+    // fields it hid; Save at another address says the same.
+    function test_an_edit_that_moves_a_password_kept_as_itself_asks_for_the_sign_in_again() {
+        dialog.show(7); tryCompare(dialog,"opened",true); waitForRendering(dialog.contentItem)
+        const kept = {step:"address",kind:"subsonic",label:"Lab",address:"http://192.168.0.69:4533",editing:true}
+        Servers.show(kept)
+        verify(!field("serverUser").visible, "the saved sign-in stays")
+        field("serverAddress").text="http://192.168.0.70:4533"
+        press("serverContinue")
+        compare(last(),["address","http://192.168.0.70:4533"])
+        const moved = Object.assign({}, kept, {step:"signin",busy:false,address:"http://192.168.0.70:4533"})
+        Servers.show(Object.assign({}, moved, {signInMoved:true}))
+        tryCompare(dialog, "page", 1)
+        verify(field("serverChangeSignIn").checked && field("serverUser").visible && field("serverSecret").visible, "the sign-in is asked for")
+        verify(field("serverSignInMoved").visible)
+        compare(field("serverSignInMoved").text, "The address changed, so sign in again.")
+        verify(!Servers.calls.some(call => call[0] === "signIn"), "nothing was signed in with")
+        field("serverUser").text="lab"; field("serverSecret").text="lab-password"
+        press("serverContinue")
+        compare(Servers.calls.slice(-2), [["begin","reauth"],["address","http://192.168.0.70:4533"]])
+        Servers.show(Object.assign({}, moved, {busy:true}))
+        Servers.show(moved)
+        tryCompare(dialog, "sentSignIn", true)
+        compare(last(), ["signIn","lab","lab-password",false])
+        dialog.pages.connect.changeSignIn = false
+        Servers.show(Object.assign({}, moved, {step:"libraries",choices:[{id:"music",name:"Music",detail:""}]}))
+        dialog.page = 4; dialog.chosen = ["music"]; waitForRendering(dialog.contentItem)
+        press("serverContinue")
+        compare(last()[0], "finish")
+        Servers.show(Object.assign({}, moved, {signInMoved:true,error:"The address changed, so sign in again."}))
+        tryCompare(dialog, "page", 1)
+        verify(field("serverChangeSignIn").checked && field("serverSignInMoved").visible)
+    }
     // Removing a server keeps its dialog, covered and unanswerable, until
     // the removal ends; a failure stays readable, and success closes it.
     function test_removing_a_server_keeps_the_dialog_until_it_ends() {

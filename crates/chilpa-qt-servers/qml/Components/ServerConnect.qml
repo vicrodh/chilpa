@@ -146,6 +146,15 @@ Column {
         text: form.kind === "plex" ? I18n.tr("Sign in to Plex again", I18n.rev) : I18n.tr("Change the sign-in", I18n.rev)
         onClicked: form.changeSignIn = !form.changeSignIn
     }
+    Text {
+        objectName: "serverSignInMoved"
+        visible: form.editing && form.setup.signInMoved === true
+        width: parent.width
+        text: I18n.tr("The address changed, so sign in again.", I18n.rev)
+        wrapMode: Text.WordWrap
+        font.pointSize: Type.small
+        color: Theme.color.statusWarning
+    }
     CircleCheck {
         objectName: "serverUseKey"
         visible: form.asksSignIn && form.kind === "subsonic"

@@ -8867,6 +8867,9 @@ msgstr ""
 msgid "The account expired; connect it again."
 msgstr ""
 
+msgid "The address changed, so sign in again."
+msgstr ""
+
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr ""
 

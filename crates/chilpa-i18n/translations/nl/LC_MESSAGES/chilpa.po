@@ -8867,6 +8867,9 @@ msgstr "Het account kon niet worden verbonden. Je kunt dit tabblad sluiten."
 msgid "The account expired; connect it again."
 msgstr "Het account is verlopen; verbind het opnieuw."
 
+msgid "The address changed, so sign in again."
+msgstr "Het adres is gewijzigd, dus meld je opnieuw aan."
+
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr "Het adres van je eigen GNU FM-server, zoals https://gnufm.example.com."
 
