@@ -171,7 +171,8 @@ fn run(orders: Receiver<Request>, events: Sender<(u64, u64, u64, Event)>, latest
                             chilpa_core::trace_playback("cast", "load_accepted", format_args!("generation={stamp} mime={mime}"));
                             if stamp != latest.load(Ordering::Acquire) { server.revoke(); let _ = transport.stop(); return Ok(()); }
                             // Every load is measured: the facade logs it, observed or not.
-                            listening = Some(super::reporting::Listening::new(presentation.playback.take()));
+                            let receiver = match kind { Kind::Dlna => "dlna", Kind::Chromecast => "cast" };
+                            listening = Some(super::reporting::Listening::new(presentation.playback.take()).on(receiver));
                             end = Some(End::new(metadata.duration));
                             let _ = events.send((connection, stamp, serial, Event::Loaded(metadata, mime, presentation)));
                             // Like the reference player, I let the renderer open the
