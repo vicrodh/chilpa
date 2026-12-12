@@ -71,7 +71,7 @@ Column {
         }
         Row {
             objectName: "serverPasswordNetwork"
-            visible: summary.setup.passwordItself === true
+            visible: summary.setup.passwordItself === true && summary.setup.networkReadable !== false
             width: parent.width
             spacing: Metrics.gap12
             Toggle {

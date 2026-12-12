@@ -355,6 +355,7 @@ impl Chilpa {
             "passwordItself": password.is_some(), "passwordThisNetwork": password.is_none_or(|(on, _)| on),
             "passwordNetworks": password.map_or(0, |(_, known)| known),
             "tokenKept": v.token_kept, "networkKnown": v.network_known, "networkUnknown": v.network_unknown,
+            "networkReadable": self.servers.setup.network_readable(), "signInMoved": v.sign_in_moved,
             "crumbs": v.crumbs.iter().map(|(id, name)| serde_json::json!({"id": id, "name": name})).collect::<Vec<_>>(),
             "folders": v.folders.iter().map(|(id, name)| serde_json::json!({"id": id, "name": name})).collect::<Vec<_>>(),
             "searching": v.searching, "views": v.views, "viewRoots": v.view_roots,

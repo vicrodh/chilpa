@@ -16,11 +16,15 @@ Column {
     // it is switched here.
     property bool onlyHere: setup.passwordThisNetwork !== false
     readonly property string unknown: setup.networkUnknown || ""
+    // Where this computer cannot tell its network, as on macOS and Windows,
+    // there is no switch: it goes over https, or inside the LAN.
+    readonly property bool readable: setup.networkReadable !== false
     // Kept with a token, it refuses the token now: from a network it was
-    // never signed in from, the password itself does not go to it.
-    readonly property bool impostor: setup.tokenKept === true && plain && setup.networkKnown !== true
+    // never signed in from, the password itself does not go to it. Where
+    // no network is read, the warning above is all.
+    readonly property bool impostor: setup.tokenKept === true && plain && readable && setup.networkKnown !== true
     // Over https, with the switch off, or on a network that can be told.
-    readonly property bool ready: !impostor && (!plain || !onlyHere || unknown === "")
+    readonly property bool ready: !impostor && (!plain || !onlyHere || !readable || unknown === "")
     spacing: Metrics.gap8
 
     Text {
@@ -54,7 +58,7 @@ Column {
         color: Theme.color.textSecondary
     }
     Row {
-        visible: asked.plain && !asked.impostor
+        visible: asked.plain && !asked.impostor && asked.readable
         width: parent.width
         spacing: Metrics.gap12
         Toggle {

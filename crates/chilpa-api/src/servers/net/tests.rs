@@ -5,7 +5,7 @@
 //! where the gate pinned it would find nothing there.
 
 use chilpa_servers::network_mark::test_names;
-use chilpa_servers::{Credential, Details, Failure, Kind, Server};
+use chilpa_servers::{Credential, Details, Kind, Server};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
@@ -76,8 +76,9 @@ fn a_stream_held_to_a_network_is_held_back_at_the_next_window_once_its_settings_
     let key = Credential::Password { user: "walker".into(), password: "walker-password".into(), legacy: true };
     let stream = chilpa_servers::stream(&server, &key, "1", Some("flac"), None);
     if !chilpa_servers::network_mark::readable_here() {
-        // Where the networks are not read, a password held to them never goes.
-        assert!(matches!(stream, Err(Failure::Refused(_))), "{:?}", stream.err());
+        // Where the networks are not read, a password held to them goes
+        // as with the switch off, inside the LAN.
+        assert!(stream.is_ok(), "{:?}", stream.err());
         return;
     }
     let stream = stream.unwrap();

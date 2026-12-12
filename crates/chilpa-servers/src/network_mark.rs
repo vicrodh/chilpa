@@ -46,11 +46,29 @@ pub enum Mark {
     Unreadable,
 }
 
-/// Whether this platform's tables are read at all: Linux and Android. What
-/// the others do with a password held to a network is decided where this is
-/// asked (`subsonic`).
+/// Whether this platform's tables are read at all: Linux and Android. On
+/// the others a password held to networks goes as with the switch off,
+/// inside the LAN, and no network is kept (`readable_for`).
 pub fn readable_here() -> bool {
     cfg!(any(test, target_os = "linux", target_os = "android"))
+}
+
+/// Whether the network a request to `address` leaves on is read before a
+/// password held to networks goes to it: where this platform's tables are
+/// read (`readable_here`). A test judges an address of its own as the other
+/// platforms do (`test_names::read_nothing`).
+pub fn readable_for(address: &str) -> bool {
+    readable_here() && !judged_unread(address)
+}
+
+#[cfg(any(test, feature = "test-names"))]
+fn judged_unread(address: &str) -> bool {
+    host_and_port(address).is_some_and(|(host, port)| test_names::reads_nothing(host, port))
+}
+
+#[cfg(not(any(test, feature = "test-names")))]
+fn judged_unread(_: &str) -> bool {
+    false
 }
 
 /// The mark of this machine.
@@ -131,23 +149,19 @@ pub fn addresses(address: &str) -> Result<Vec<SocketAddr>, Mark> {
     usable(resolved(address)?)
 }
 
+/// Names resolved lately: the name and port, when, and the addresses. A
+/// name that did not resolve is not kept: the next request asks again.
+static RESOLVED: Mutex<Vec<(String, Instant, Vec<SocketAddr>)>> = Mutex::new(Vec::new());
+
 /// Every address of `address`'s host, in either family and the resolver's
 /// order, with its port; `Unanswered` when the name does not resolve.
 pub fn resolved(address: &str) -> Result<Vec<SocketAddr>, Mark> {
-    /// Names resolved lately: the name and port, when, and the addresses.
-    static RESOLVED: Mutex<Vec<(String, Instant, Vec<SocketAddr>)>> = Mutex::new(Vec::new());
     const KEPT: usize = 16;
     let (host, port) = host_and_port(address).ok_or(Mark::Unanswered)?;
     if let Ok(ip) = host.parse::<IpAddr>() {
         return Ok(vec![SocketAddr::new(ip, port)]);
     }
     let (named, now) = (format!("{}:{port}", host.to_ascii_lowercase()), Instant::now());
-    #[cfg(any(test, feature = "test-names"))]
-    {
-        if let Some(given) = test_names::given(&named) {
-            return if given.is_empty() { Err(Mark::Unanswered) } else { Ok(given) };
-        }
-    }
     {
         let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
         kept.retain(|(_, at, _)| now.duration_since(*at) < RESOLVED_FOR);
@@ -156,7 +170,7 @@ pub fn resolved(address: &str) -> Result<Vec<SocketAddr>, Mark> {
         }
     }
     // Resolved without the lock: a slow resolver holds only this request.
-    let found: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(|_| Mark::Unanswered)?.collect();
+    let found = ask_resolver(host, port).ok_or(Mark::Unanswered)?;
     if found.is_empty() {
         return Err(Mark::Unanswered);
     }
@@ -168,26 +182,73 @@ pub fn resolved(address: &str) -> Result<Vec<SocketAddr>, Mark> {
     Ok(found)
 }
 
-/// Names a test resolves itself, wherever a password's hold reads them,
-/// and the program never: this crate's tests, and a crate's built with
-/// the `test-names` feature.
+/// What the system's resolver answers for `host` at `port`, or a test for
+/// a name of its own; `None` when it failed.
+fn ask_resolver(host: &str, port: u16) -> Option<Vec<SocketAddr>> {
+    #[cfg(any(test, feature = "test-names"))]
+    {
+        if let Some(given) = test_names::given(host, port) {
+            return Some(given);
+        }
+    }
+    (host, port).to_socket_addrs().ok().map(Iterator::collect)
+}
+
+/// Names a test resolves itself, and addresses it judges as a platform
+/// that reads no tables would, wherever a password's hold reads them, and
+/// the program never: this crate's tests, and a crate's built with the
+/// `test-names` feature. A test's name is asked about as the resolver is,
+/// and kept as its answers are.
 #[cfg(any(test, feature = "test-names"))]
 pub mod test_names {
     use std::net::SocketAddr;
     use std::sync::{Mutex, PoisonError};
 
-    static GIVEN: Mutex<Vec<(String, Vec<SocketAddr>)>> = Mutex::new(Vec::new());
+    /// Each name with its answers in turn, the last one from then on.
+    static GIVEN: Mutex<Vec<(String, Vec<Vec<SocketAddr>>)>> = Mutex::new(Vec::new());
+    static UNREAD: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    fn named(host: &str, port: u16) -> String {
+        format!("{}:{port}", host.to_ascii_lowercase())
+    }
 
     /// `host` at `port` resolves to `to`; to none, it does not resolve.
     pub fn resolve(host: &str, port: u16, to: Vec<SocketAddr>) {
-        let named = format!("{}:{port}", host.to_ascii_lowercase());
-        let mut given = GIVEN.lock().unwrap_or_else(PoisonError::into_inner);
-        given.retain(|(name, _)| *name != named);
-        given.push((named, to));
+        resolve_in_turn(host, port, vec![to]);
     }
 
-    pub(super) fn given(named: &str) -> Option<Vec<SocketAddr>> {
-        GIVEN.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|(name, _)| name == named).map(|(_, to)| to.clone())
+    /// `host` at `port` resolves to each of `turns` in turn, one each time
+    /// the resolver is asked, and to the last from then on. What the program
+    /// kept of the name goes, as if its time had run out.
+    pub fn resolve_in_turn(host: &str, port: u16, turns: Vec<Vec<SocketAddr>>) {
+        let named = named(host, port);
+        {
+            let mut given = GIVEN.lock().unwrap_or_else(PoisonError::into_inner);
+            given.retain(|(name, _)| *name != named);
+            given.push((named.clone(), turns));
+        }
+        super::RESOLVED.lock().unwrap_or_else(PoisonError::into_inner).retain(|(name, ..)| *name != named);
+    }
+
+    pub(super) fn given(host: &str, port: u16) -> Option<Vec<SocketAddr>> {
+        let named = named(host, port);
+        let mut given = GIVEN.lock().unwrap_or_else(PoisonError::into_inner);
+        let (_, turns) = given.iter_mut().find(|(name, _)| *name == named)?;
+        Some(if turns.len() > 1 { turns.remove(0) } else { turns.first().cloned().unwrap_or_default() })
+    }
+
+    /// A password held to networks for `host` at `port` is judged as on a
+    /// platform whose tables are not read (`readable_for`).
+    pub fn read_nothing(host: &str, port: u16) {
+        let named = named(host, port);
+        let mut unread = UNREAD.lock().unwrap_or_else(PoisonError::into_inner);
+        if !unread.contains(&named) {
+            unread.push(named);
+        }
+    }
+
+    pub(super) fn reads_nothing(host: &str, port: u16) -> bool {
+        UNREAD.lock().unwrap_or_else(PoisonError::into_inner).contains(&named(host, port))
     }
 }
 
@@ -324,6 +385,12 @@ fn knock(hop: Ipv4Addr) {
 /// How often a neighbor not known yet is looked for again.
 const LOOK_AGAIN: Duration = Duration::from_millis(25);
 
+/// How long a neighbor knocked at for the first time in a look is looked
+/// for, even past the look's deadline: the link answers in milliseconds,
+/// and a name's next address, tried after a silent one used the deadline
+/// up, is still read again before it is said unanswered.
+const FIRST_ANSWER: Duration = Duration::from_millis(100);
+
 /// The mark of a request to `to`, from the tables `look` reads.
 fn mark(look: &Look, to: SocketAddr) -> Mark {
     let system = &look.system;
@@ -367,8 +434,9 @@ fn mark(look: &Look, to: SocketAddr) -> Mark {
 
 /// The hardware addresses of `wanted` on `interface`, in order, knocking
 /// at those not known yet that `look` has not knocked at, and waiting for
-/// them until its deadline; `Some(None)` when one never answers, `None`
-/// when the table cannot be read.
+/// them until its deadline, or `FIRST_ANSWER` after a first knock when that
+/// is later; `Some(None)` when one never answers, `None` when the table
+/// cannot be read.
 fn neighbors_of(look: &Look, wanted: &[Ipv4Addr], interface: &str) -> Option<Option<Vec<String>>> {
     let read = || {
         let table = std::fs::read_to_string(&look.system.neighbors).ok()?;
@@ -376,16 +444,18 @@ fn neighbors_of(look: &Look, wanted: &[Ipv4Addr], interface: &str) -> Option<Opt
     };
     let mut found = read()?;
     if found.iter().any(Option::is_none) {
+        let mut until = look.until;
         let mut knocked = look.knocked.borrow_mut();
         for (hop, known) in wanted.iter().zip(&found) {
             if known.is_none() && !knocked.contains(hop) {
                 (look.system.knock)(*hop);
                 knocked.push(*hop);
+                until = until.max(Instant::now() + FIRST_ANSWER);
             }
         }
         drop(knocked);
         while found.iter().any(Option::is_none) {
-            let left = look.until.saturating_duration_since(Instant::now());
+            let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return Some(None);
             }

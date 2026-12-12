@@ -8853,6 +8853,9 @@ msgstr "アカウントに接続できませんでした。このタブは閉じ
 msgid "The account expired; connect it again."
 msgstr "アカウントの有効期限が切れました。もう一度接続してください。"
 
+msgid "The address changed, so sign in again."
+msgstr "アドレスが変わったので、もう一度サインインしてください。"
+
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr "自分のGNU FMサーバーのアドレス（例: https://gnufm.example.com）。"
 
