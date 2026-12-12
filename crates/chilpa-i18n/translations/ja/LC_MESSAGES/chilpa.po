@@ -2634,6 +2634,9 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr "サイドカーを削除"
 
+msgid "Delete the folder “{}” from {}?"
+msgstr "{2}のフォルダー「{1}」を削除しますか？"
+
 msgid "Delete the saved query “{}”?"
 msgstr "保存したクエリ「{}」を削除しますか？"
 

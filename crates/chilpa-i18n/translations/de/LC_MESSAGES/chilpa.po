@@ -2636,8 +2636,11 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr "Begleitdatei löschen"
 
+msgid "Delete the folder “{}” from {}?"
+msgstr "Ordner „{}“ auf {} löschen?"
+
 msgid "Delete the saved query “{}”?"
-msgstr "Gespeicherte Abfrage „{}“ löschen ?"
+msgstr "Gespeicherte Abfrage „{}“ löschen?"
 
 msgid "Delete the sidecar?"
 msgstr "Begleitdatei löschen?"

@@ -2642,6 +2642,9 @@ msgstr "確定要刪除所選的預設嗎？"
 msgid "Delete sidecar"
 msgstr "刪除附屬檔案"
 
+msgid "Delete the folder “{}” from {}?"
+msgstr "要刪除 {2} 上的資料夾「{1}」嗎？"
+
 msgid "Delete the saved query “{}”?"
 msgstr "要刪除已儲存的查詢「{}」嗎？"
 
@@ -2652,7 +2655,7 @@ msgid "Delete track from server?"
 msgstr "確定要從伺服器刪除此曲目嗎？"
 
 msgid "Delete “{}” on {}? It leaves the server too."
-msgstr "要刪除位於 {} 上的「{}」嗎？這也會將其從伺服器上移除。"
+msgstr "要刪除 {2} 上的「{1}」嗎？這也會將其從伺服器上移除。"
 
 msgid "Delete “{}”?"
 msgstr "要刪除「{}」嗎？"

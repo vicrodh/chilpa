@@ -2636,6 +2636,9 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr "Excluir arquivo auxiliar"
 
+msgid "Delete the folder “{}” from {}?"
+msgstr "Excluir a pasta “{}” em {}?"
+
 msgid "Delete the saved query “{}”?"
 msgstr "Excluir a consulta salva “{}”?"
 
