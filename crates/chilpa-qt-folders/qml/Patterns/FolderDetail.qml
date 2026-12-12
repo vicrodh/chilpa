@@ -15,6 +15,7 @@ import "../Components"
 // Its play button plays the folder with everything under it.
 Item {
     id: detail
+    readonly property alias scrollView: contents
 
     property FolderModel folder
     property TrackListModel tracks

@@ -8,6 +8,7 @@ import "../Components"
 import "../Patterns"
 Item {
     id: root
+    readonly property alias scrollView: grid
     readonly property var doc: JSON.parse(Sources.scene(Library.remoteRev) || "{}")
     readonly property var sourceLanes: doc.sources || []
     readonly property var allArtists: doc.artists || []

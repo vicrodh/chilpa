@@ -12,7 +12,6 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 Item {
     id: page
     readonly property alias scrollView: grid
-    readonly property bool placePerVisit: true
 
     property string role: SettingsModel.kept("ui.artists.role") === "all" ? "all" : "album"
     property string order: SettingsModel.kept("ui.artists.order") || "name"

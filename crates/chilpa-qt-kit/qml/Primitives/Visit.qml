@@ -10,7 +10,9 @@ QtObject {
     function recall(name, otherwise) {
         return kept[name] === undefined ? otherwise : kept[name]
     }
+    // Every visit keeps a place, so past a thousand names the first kept goes.
     function keep(name, value) {
         kept[name] = value
+        const names = Object.keys(kept); if (names.length > 1000) delete kept[names[0]]
     }
 }

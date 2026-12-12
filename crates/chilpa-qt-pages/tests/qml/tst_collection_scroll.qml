@@ -122,7 +122,6 @@ TestCase {
         leave(router,away)
         verify(Math.abs(go(router,place+"4"))<1,"opened anew, it is at the top again")
         verify(Math.abs(go(router,place+"2")-300)<1,"Back returns the visit to where it was left")
-        verify(router.item.placePerVisit, "a collection asks for one place per visit")
         leave(router,away)
         verify(Math.abs(go(router,place.replace("fixture","moved")+"2")-300)<1,"a tab opened to its left keeps the visit's place")
     }

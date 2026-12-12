@@ -21,7 +21,9 @@ TestCase {
         header: Rectangle { width: 240; height: headed.headerHeight }
         delegate: Rectangle { width: 240; height: 32 }
     }
-    function init() { memory.enabled = true; memory.viewport = view; memory.key = "first"; view.contentHeight = 1800; memory.pending = -1 }
+    ListModel { id: source; Component.onCompleted: { for (let i = 0; i < 60; ++i) append({row: i}) } }
+    ListView { id: rows; width: 240; height: 200; model: source; delegate: Rectangle { width: 240; height: 40 } }
+    function init() { memory.enabled = true; memory.viewport = view; memory.key = "first"; view.contentHeight = 1800; memory.pending = -1; memory.settleMs = 2500 }
 
     function test_teardown_cannot_replace_the_saved_scroll_with_a_clamped_position() {
         memory.key = "teardown"
@@ -93,6 +95,43 @@ TestCase {
         memory.key = "fresh"
         view.contentY = 120
         compare(Visit.recall("fresh", 0), 120)
+    }
+    // Back to a place: a new model sends the view to the top after the place
+    // was reached, and the place comes back while its window lasts.
+    function test_a_model_reset_inside_the_window_returns_to_the_place() {
+        Visit.keep("reset", 1200)
+        memory.viewport = rows
+        memory.key = "reset"
+        tryCompare(rows, "contentY", 1200)
+        rows.model = null
+        rows.model = source
+        tryCompare(rows, "contentY", 1200, 1000, "the reset is undone")
+        compare(Visit.recall("reset", -1), 1200, "what is kept is the place meant, not the top")
+    }
+    function test_the_user_takes_the_place_over_inside_the_window() {
+        Visit.keep("takeover", 1200)
+        memory.viewport = rows
+        memory.key = "takeover"
+        rows.model = null
+        rows.model = source
+        tryCompare(rows, "contentY", 1200)
+        mouseWheel(rows, 120, 100, 0, -120)
+        tryVerify(() => !rows.moving && rows.contentY > 1200)
+        const mine = rows.contentY
+        source.append({row: 60})
+        wait(50)
+        compare(rows.contentY, mine, "more rows do not pull the view back")
+        compare(Visit.recall("takeover", -1), mine)
+    }
+    function test_a_page_that_never_grows_back_lands_on_what_it_reaches_and_saves_again() {
+        Visit.keep("shorter", 1500)
+        view.contentHeight = 1000
+        memory.settleMs = 200
+        memory.key = "shorter"
+        tryCompare(memory, "pending", -1, 2000, "the window ends")
+        compare(view.contentY, 800, "the page lands on what it reaches")
+        view.contentY = 300
+        compare(Visit.recall("shorter", -1), 300, "and saves again")
     }
     function test_dragging_the_thumb_cancels_pending_restore() {
         Visit.keep("saved", 600)
