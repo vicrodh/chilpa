@@ -24,15 +24,14 @@ TestCase {
     Component { id: away; Item {} }
 
     property var stored: []
+    property var all: []
     function initTestCase() {
         stored = PlaylistManager.rows
-        const rows = []
-        for (let id = 1; id <= 200; ++id) rows.push(Object.assign({}, stored[0], {id: id, name: "Playlist " + id}))
-        PlaylistManager.rows = rows
+        for (let id = 1; id <= 200; ++id) all.push(Object.assign({}, stored[0], {id: id, name: "Playlist " + id}))
         Motion.reduced = true
     }
     function cleanupTestCase() { PlaylistManager.rows = stored }
-    function init() { KitPrimitives.Visit.kept = ({}) }
+    function init() { KitPrimitives.Visit.kept = ({}); PlaylistManager.rows = all }
     // As ScreenHost builds it: the route ends in the visit it is.
     function place(visit) { return "0\u001fplaylistManager\u001f0\u001f\u001f" + visit }
     function go(route) {
@@ -65,5 +64,33 @@ TestCase {
         tryVerify(() => Math.abs(offset(shown(page))) < 1, 5000, "a folder opens at its first card")
         page.leaveFolder()
         tryVerify(() => Math.abs(offset(shown(page)) - 1200) < 1, 5000, "the page returns to the card it was left at: " + offset(page.scrollView))
+    }
+
+    // The grid and the list each keep their own place: the list never opens at the grid's pixels.
+    function test_the_grid_and_the_list_keep_a_place_each() {
+        const page = go(place(6)), grid = shown(page)
+        grid.contentY = grid.originY - grid.topMargin + 1200
+        page.grid = false
+        tryVerify(() => page.scrollView !== grid && page.scrollView.count > 0, 5000)
+        wait(100)
+        compare(offset(shown(page)), 0, "the list opens at its own place, its top")
+        page.scrollView.contentY = page.scrollView.originY - page.scrollView.topMargin + 600
+        page.grid = true
+        tryVerify(() => Math.abs(offset(shown(page)) - 1200) < 1, 5000, "the grid returns to its place: " + offset(page.scrollView))
+        page.grid = false
+        tryVerify(() => Math.abs(offset(shown(page)) - 600) < 1, 5000, "and the list to its own: " + offset(page.scrollView))
+    }
+
+    // A search typed right after Back returned the page to its place: its answer starts at the top.
+    function test_a_search_inside_the_window_starts_at_the_top() {
+        const view = shown(go(place(8)))
+        view.contentY = view.originY - view.topMargin + 1200
+        go("0\u001fhome\u001f0\u001f\u001f9")
+        const back = go(place(8))
+        tryVerify(() => Math.abs(offset(shown(back)) - 1200) < 1, 5000, "Back returns to the place")
+        PlaylistManager.rows = all.slice(0, 120)
+        findChild(back, "playlistSearch").text = "Playlist 1"
+        wait(200)
+        compare(offset(back.scrollView), 0, "the answer starts at its top")
     }
 }

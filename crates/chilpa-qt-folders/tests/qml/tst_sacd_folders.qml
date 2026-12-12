@@ -25,6 +25,11 @@ TestCase {
         SettingsModel.density = "rich"
         compare(list.rich, true)
     }
+    function test_the_page_names_the_flickable_its_media_scrolls_in() {
+        let item = findChild(screen, "trackListView")
+        while (item && item !== screen.scrollView) item = item.parent
+        verify(item && item.contentY !== undefined, "the page's place is kept on the flickable its rows scroll in")
+    }
     function test_three_open_actions_have_their_own_view() {
         for (const pair of [["openFolder", "folder"], ["openCd", "cd"], ["openSacd", "sacd"]]) {
             const button = findChild(screen, pair[0])

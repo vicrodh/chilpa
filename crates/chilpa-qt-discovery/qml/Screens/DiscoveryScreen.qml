@@ -30,7 +30,9 @@ Item {
     property bool restoring: false
     property bool playSelection: false
     property bool sourceOverride: false
-    readonly property string memory: "discovery." + mode + "." + routeKey
+    // The route's visit: Back returns to what it held, a new one (a sidebar click) starts anew.
+    property string visit: ""
+    readonly property string memory: "discovery." + mode + "." + routeKey + (visit ? "\u001f" + visit : "")
     readonly property var about: decode(results.document)
     // The reader resolves inherited sources from the album. Its answer updates the picker without changing the requested route.
     readonly property string collectionKey: mode !== "genres" || selected.albumScope === true && !sourceOverride ? routeKey : JSON.stringify(Object.assign({}, selected, {excluded_sources:find.excludedSources}, selected.albumScope ? {albumScope:false} : {}))
