@@ -61,7 +61,7 @@ pub fn favorites(net: &dyn Net, server: &Server, key: &Credential, pages: usize,
                     found.whole = false;
                     break;
                 }
-                let url = subsonic::url(&server.address, "getStarred2", Some(key), folder);
+                let url = subsonic::url(server, "getStarred2", Some(key), folder)?;
                 let answer = subsonic::send(net, Request::get(url, Vec::new()), subsonic::error_of)?;
                 let starred = answer.get("starred2").cloned().unwrap_or(Value::Null);
                 let ids = |field: &str| starred.get(field).and_then(Value::as_array).into_iter().flatten().filter_map(|item| id(item, "id")).collect::<Vec<_>>();
@@ -107,7 +107,7 @@ pub fn favor(net: &dyn Net, server: &Server, key: &Credential, rated: Rated, id:
     match server.kind {
         Kind::Subsonic => {
             let field = if rated == Rated::Album { "albumId" } else { "id" };
-            let url = subsonic::url(&server.address, if on { "star" } else { "unstar" }, Some(key), &format!("&{field}={}", encode(id)));
+            let url = subsonic::url(server, if on { "star" } else { "unstar" }, Some(key), &format!("&{field}={}", encode(id)))?;
             let mut request = Request::get(url, Vec::new());
             request.timeout = WRITE_TIME;
             subsonic::send(net, request, refused).map(|_| ())
@@ -140,7 +140,7 @@ pub fn is_favorite(net: &dyn Net, server: &Server, key: &Credential, rated: Rate
     match server.kind {
         Kind::Subsonic => {
             let (endpoint, field) = if rated == Rated::Album { ("getAlbum", "album") } else { ("getSong", "song") };
-            let url = subsonic::url(&server.address, endpoint, Some(key), &format!("&id={}", encode(id)));
+            let url = subsonic::url(server, endpoint, Some(key), &format!("&id={}", encode(id)))?;
             let found = subsonic::send(net, Request::get(url, Vec::new()), refused)?;
             Ok(found.get(field).and_then(|item| item.get("starred")).is_some_and(|starred| !starred.is_null()))
         }

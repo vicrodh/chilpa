@@ -63,10 +63,28 @@ struct GuardedResolver;
 impl Resolver for GuardedResolver {
     fn resolve(&self, uri: &ureq::http::Uri, config: &ureq::config::Config, timeout: NextTimeout)
         -> Result<ResolvedSocketAddrs, ureq::Error> {
-        check(&uri.to_string()).map_err(|why| ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why)))?;
-        DefaultResolver::default().resolve(uri, config, timeout)
+        let address = uri.to_string();
+        check(&address).map_err(|why| ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why)))?;
+        // `guard` asked the gate for this request already; a request sent
+        // without it, or a redirect, asks here.
+        let pinned = match ANSWERED.with(|answered| answered.borrow().as_ref().filter(|(asked, _)| *asked == address).map(|(_, to)| to.clone())) {
+            Some(pinned) => pinned,
+            None => GATE.get().map_or(Ok(None), |gate| gate.pins(&address)).map_err(held_back)?,
+        };
+        match pinned {
+            Some(to) => {
+                let mut only = self.empty();
+                // Tried in order: one that refuses passes the connection to the next.
+                to.into_iter().take(PINNED).for_each(|to| only.push(to));
+                Ok(only)
+            }
+            None => DefaultResolver::default().resolve(uri, config, timeout),
+        }
     }
 }
+
+/// The most addresses a connection is given: what ureq holds.
+const PINNED: usize = 16;
 
 pub(crate) fn agent(config: ureq::config::Config) -> ureq::Agent {
     ureq::Agent::with_parts(config, DefaultConnector::default(), GuardedResolver)
@@ -94,9 +112,103 @@ pub fn sign_with(signer: Box<dyn Signer>) -> bool {
     SIGNER.set(signer).is_ok()
 }
 
+/// Holds back a request that must not leave now, whoever built it and
+/// however long ago: a stream asks again with the same address for every
+/// window, and the network under it can change between two.
+///
+/// The program installs one before its first request; this module only
+/// asks, once for every request that passes `guard`, before it is sent.
+pub trait Gate: Send + Sync {
+    /// Where a request to `uri` may go: `None` lets its name resolve as
+    /// usual; addresses, never none, are the only ones a connection for it
+    /// may go to, tried in order; a refusal holds it back.
+    fn pins(&self, uri: &str) -> Result<Option<Vec<std::net::SocketAddr>>, Refusal>;
+}
+
+/// Why the gate holds a request back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    /// In words the window can show.
+    pub why: String,
+    /// What decides it could not be read yet, as a server waking up that
+    /// has not answered: a window asks again, as after a connection that
+    /// failed. Any other refusal is final.
+    pub passing: bool,
+}
+
+static GATE: std::sync::OnceLock<Box<dyn Gate>> = std::sync::OnceLock::new();
+
+/// Installs the gate. There is one per process: a second is refused.
+pub fn gate_with(gate: Box<dyn Gate>) -> bool {
+    GATE.set(gate).is_ok()
+}
+
+/// A request the gate held back, in its words.
+#[derive(Debug)]
+struct HeldBack(Refusal);
+
+impl std::fmt::Display for HeldBack {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0.why)
+    }
+}
+
+impl std::error::Error for HeldBack {}
+
+fn held_back(refusal: Refusal) -> ureq::Error {
+    ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, HeldBack(refusal)))
+}
+
+fn refusal_of(error: &ureq::Error) -> Option<&Refusal> {
+    let ureq::Error::Io(error) = error else { return None };
+    error.get_ref()?.downcast_ref::<HeldBack>().map(|held| &held.0)
+}
+
+/// The gate's words, when `error` is a request it held back.
+pub(crate) fn held_back_why(error: &ureq::Error) -> Option<String> {
+    refusal_of(error).map(|refusal| refusal.why.clone())
+}
+
+/// Whether `error` is a request the gate held back for good: asking again
+/// at once would be held back again.
+pub(crate) fn held_back_for_good(error: &ureq::Error) -> bool {
+    refusal_of(error).is_some_and(|refusal| !refusal.passing)
+}
+
+thread_local! {
+    /// The gate's answer for the request this thread is sending, from
+    /// `guard` to the connection it opens (`GuardedResolver`): the gate is
+    /// asked once per request, and nothing it said outlives the request.
+    static ANSWERED: std::cell::RefCell<Option<(String, Option<Vec<std::net::SocketAddr>>)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Holds the gate's answer for one request, and puts back what was there
+/// when the request ends.
+struct Answered(Option<(String, Option<Vec<std::net::SocketAddr>>)>);
+
+impl Answered {
+    fn hold(uri: String, pinned: Option<Vec<std::net::SocketAddr>>) -> Self {
+        Self(ANSWERED.with(|answered| answered.replace(Some((uri, pinned)))))
+    }
+}
+
+impl Drop for Answered {
+    fn drop(&mut self) {
+        let before = self.0.take();
+        ANSWERED.with(|answered| *answered.borrow_mut() = before);
+    }
+}
+
 pub(crate) fn guard(request: ureq::http::Request<ureq::SendBody>, next: ureq::middleware::MiddlewareNext)
     -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
-    check(&request.uri().to_string()).map_err(|why| ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why)))?;
+    let denied = |why: String| ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why));
+    let uri = request.uri().to_string();
+    check(&uri).map_err(denied)?;
+    let pinned = match GATE.get() {
+        Some(gate) => gate.pins(&uri).map_err(held_back)?,
+        None => None,
+    };
+    let _answered = Answered::hold(uri, pinned);
     signing(SIGNER.get().map(|signer| signer.as_ref()), request, next)
 }
 
@@ -252,6 +364,33 @@ mod tests {
     }
 
     #[test]
+    fn a_connection_the_gate_pins_goes_to_its_address_and_names_the_server() {
+        test_gate::install();
+        // No proxy from the environment: it would be asked instead of the address.
+        let agent = agent(ureq::Agent::config_builder().http_status_as_error(false).proxy(None).middleware(guard).build());
+        let (port, asked) = answering(loopback(), vec![ok(None)]);
+        // `.invalid` never resolves (RFC 6761): only the gate's address is reached.
+        let reply = agent.get(&format!("http://pinned.invalid:{port}/pinned")).call().unwrap();
+        assert_eq!(reply.status(), 200);
+        let asked = asked.join().unwrap();
+        assert!(asked[0].contains(&format!("host: pinned.invalid:{port}\r\n")), "the server is told its own name: {}", asked[0]);
+        assert_eq!(test_gate::PINNED.load(std::sync::atomic::Ordering::SeqCst), 1, "the gate is asked once for the request and its connection");
+    }
+
+    #[test]
+    fn a_connection_pinned_to_several_addresses_goes_to_the_first_that_takes_it() {
+        test_gate::install();
+        let agent = agent(ureq::Agent::config_builder().http_status_as_error(false).proxy(None).middleware(guard).build());
+        // The first address refuses, as this machine in the family a server
+        // does not listen on.
+        let closed = loopback().local_addr().unwrap().port();
+        let (port, asked) = answering(loopback(), vec![ok(None)]);
+        let reply = agent.get(&format!("http://fallback.invalid:{port}/closed/{closed}")).call().unwrap();
+        assert_eq!(reply.status(), 200);
+        assert_eq!(asked.join().unwrap().len(), 1);
+    }
+
+    #[test]
     fn without_a_signer_the_request_goes_out_as_it_was() {
         let agent = agent(ureq::Agent::config_builder().http_status_as_error(false)
             .middleware(|request: ureq::http::Request<ureq::SendBody>, next: ureq::middleware::MiddlewareNext| signing(None, request, next))
@@ -260,5 +399,60 @@ mod tests {
         agent.get(&format!("http://127.0.0.1:{port}/signed-by-the-test")).call().unwrap();
         let asked = asked.join().unwrap();
         assert!(!asked[0].contains("authorization"), "{}", asked[0]);
+    }
+}
+
+/// The gate of this crate's tests, the only one a process may have. It lets
+/// the first request to a path under `/gated/` go and holds back every one
+/// after it, as when the network changes between two windows; holds back
+/// the second request to a path under `/waking/` as one that may pass, and
+/// lets every other go, as a server that dozed off between two windows;
+/// and sends a connection to
+/// `pinned.invalid` to this machine at the port named, and one to
+/// `fallback.invalid` first to the port after `/closed/` and then to the
+/// one named. No other test's request goes to any of them.
+#[cfg(test)]
+pub(crate) mod test_gate {
+    use super::Refusal;
+    use std::net::SocketAddr;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// How many requests to `/gated/` it was asked about.
+    pub(crate) static ASKED: AtomicUsize = AtomicUsize::new(0);
+    /// How many requests to `/waking/` it was asked about.
+    pub(crate) static WAKING: AtomicUsize = AtomicUsize::new(0);
+    /// How many requests to `pinned.invalid` it was asked about.
+    pub(crate) static PINNED: AtomicUsize = AtomicUsize::new(0);
+
+    struct TestGate;
+
+    impl super::Gate for TestGate {
+        fn pins(&self, uri: &str) -> Result<Option<Vec<SocketAddr>>, Refusal> {
+            if uri.contains("/gated/") && ASKED.fetch_add(1, Ordering::SeqCst) > 0 {
+                return Err(Refusal { why: "another network".into(), passing: false });
+            }
+            if uri.contains("/waking/") && WAKING.fetch_add(1, Ordering::SeqCst) == 1 {
+                return Err(Refusal { why: "the server could not be reached".into(), passing: true });
+            }
+            let Ok(uri) = uri.parse::<ureq::http::Uri>() else { return Ok(None) };
+            let here = |port: u16| SocketAddr::from(([127, 0, 0, 1], port));
+            let Some(port) = uri.port_u16() else { return Ok(None) };
+            match uri.host() {
+                Some("pinned.invalid") => {
+                    PINNED.fetch_add(1, Ordering::SeqCst);
+                    Ok(Some(vec![here(port)]))
+                }
+                Some("fallback.invalid") => {
+                    let closed = uri.path().strip_prefix("/closed/").and_then(|closed| closed.parse().ok());
+                    Ok(Some(closed.map(here).into_iter().chain([here(port)]).collect()))
+                }
+                _ => Ok(None),
+            }
+        }
+    }
+
+    pub(crate) fn install() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| assert!(super::gate_with(Box::new(TestGate)), "the only gate in these tests"));
     }
 }

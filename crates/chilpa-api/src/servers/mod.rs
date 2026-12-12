@@ -226,7 +226,7 @@ impl Chilpa {
                     provider: s.provider.clone(),
                     name,
                     product: s.product.clone(),
-                    unencrypted: plain_and_outside(&s.address),
+                    unencrypted: chilpa_servers::plain_and_outside(&s.address),
                     address: s.address.clone(),
                     icon: kind.map(|k| k.icon(&s.product)).unwrap_or("server").to_string(),
                     reachable: s.reachable,
@@ -343,6 +343,7 @@ impl Chilpa {
         let root = offline::global_directory(self.preference(offline::ROOT_PREFERENCE).as_deref());
         let inherited = root.as_ref().ok().and_then(|root| self.servers.setup.offline_default(root));
         let folder_url = |path: &std::path::Path| url::Url::from_file_path(path).ok().map(String::from).unwrap_or_default();
+        let password = self.servers.setup.password_networks();
         serde_json::json!({
             "step": v.step, "kind": v.kind, "address": v.address, "product": v.product,
             "label": v.label, "editing": v.editing, "selectedLibraries": v.selected_libraries,
@@ -351,6 +352,9 @@ impl Chilpa {
             "offlineDefaultFolder":inherited.as_deref().map(folder_url),
             "offlineError":root.as_ref().err(),
             "apiKey": v.api_key, "quickConnect": v.quick_connect, "code": v.code, "link": v.link,
+            "passwordItself": password.is_some(), "passwordThisNetwork": password.is_none_or(|(on, _)| on),
+            "passwordNetworks": password.map_or(0, |(_, known)| known),
+            "tokenKept": v.token_kept, "networkKnown": v.network_known, "networkUnknown": v.network_unknown,
             "crumbs": v.crumbs.iter().map(|(id, name)| serde_json::json!({"id": id, "name": name})).collect::<Vec<_>>(),
             "folders": v.folders.iter().map(|(id, name)| serde_json::json!({"id": id, "name": name})).collect::<Vec<_>>(),
             "searching": v.searching, "views": v.views, "viewRoots": v.view_roots,
@@ -399,6 +403,15 @@ impl Chilpa {
         self.servers.setup.sign_in(user, secret, as_key);
     }
 
+    /// The user said the password itself may go to a server that reads no
+    /// token: only on this network, or with the switch off on any. A server
+    /// the library keeps at the same address and user stays held as it is
+    /// kept if this sign-in is not.
+    pub fn setup_send_password(&mut self, user: &str, secret: &str, only_here: bool) {
+        let kept = self.library().and_then(|lib| lib.servers().ok()).unwrap_or_default();
+        self.servers.setup.send_password(user, secret, only_here, &kept);
+    }
+
     pub fn setup_quick_connect(&mut self) {
         self.servers.setup.quick_connect();
     }
@@ -429,6 +442,7 @@ impl Chilpa {
         let libraries: Vec<String> = serde_json::from_value(value.get("libraries").cloned().unwrap_or_else(|| value.clone())).unwrap_or_default();
         if let Some(label) = value.get("label").and_then(serde_json::Value::as_str) { self.setup_label(label); }
         if let Some(folder) = value.get("offlineFolder").and_then(serde_json::Value::as_str) { self.setup_offline_folder(folder); }
+        if let Some(on) = value.get("passwordThisNetwork").and_then(serde_json::Value::as_bool) { self.servers.setup.only_this_network(on); }
         self.setup_finish(&libraries)
     }
 
@@ -788,6 +802,10 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
             if let Some(key) = old_key { keys.put(&ready.instance, &key); }
             return Err(unwritten());
         }
+        // A stream of it playing, or paused, follows what was kept.
+        for address in previous.iter().map(|stored| stored.address.as_str()).chain([ready.address.as_str()]) {
+            chilpa_servers::subsonic::settings_changed(address, &ready.account, &details);
+        }
         return Ok(id);
     }
     // The credential first: a server whose key could not be kept would
@@ -795,10 +813,13 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
     if sealed && !keys.put(&ready.instance, &ready.key) {
         return Err(unkept());
     }
-    lib.add_server(&new).map_err(|_| {
+    let id = lib.add_server(&new).map_err(|_| {
         if sealed { keys.forget(&ready.instance); }
         unwritten()
-    })
+    })?;
+    // Kept: its sign-in's settings are what holds it now.
+    chilpa_servers::subsonic::settings_changed(&ready.address, &ready.account, &details);
+    Ok(id)
 }
 
 /// The line under a server that is syncing: what it read and for how long,
@@ -844,26 +865,6 @@ pub(crate) fn first_sync_said(server: &str) -> String {
 /// Whether a queue entry, or a track's path, is a track on a server.
 pub fn on_a_server(path: &str) -> bool {
     RemoteEntry::is_remote(path)
-}
-
-/// Plain http to an address that is not this machine or a private one.
-fn plain_and_outside(address: &str) -> bool {
-    let Some(rest) = address.strip_prefix("http://") else { return false };
-    let authority = rest.split('/').next().unwrap_or("");
-    let host = match authority.strip_prefix('[') {
-        Some(v6) => v6.split(']').next().unwrap_or(""),
-        None => authority.rsplit_once(':').map_or(authority, |(h, _)| h),
-    };
-    match host.parse::<std::net::IpAddr>() {
-        Ok(std::net::IpAddr::V4(ip)) => !(ip.is_private() || ip.is_loopback() || ip.is_link_local()),
-        // Unique local (fc00::/7), link-local (fe80::/10) and this machine.
-        Ok(std::net::IpAddr::V6(ip)) => {
-            let first = ip.segments()[0];
-            !(ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80)
-        }
-        // A name: one without a dot, or under .local or .lan, is the LAN's.
-        Err(_) => !(host == "localhost" || host.ends_with(".local") || host.ends_with(".lan") || !host.contains('.')),
-    }
 }
 
 #[cfg(test)]
@@ -938,7 +939,7 @@ mod tests {
             product:"Fixture".into(), libraries:vec![], details:chilpa_servers::Details {
                 extensions:vec!["songLyrics".into()],extension_versions:std::collections::BTreeMap::from([("songLyrics".into(),vec![1,2])]),
                 extension_status:chilpa_servers::ExtensionStatus::Known,..Default::default() },
-            key:chilpa_servers::Credential::Password {user:"fixture-user".into(),password:"fixture-password".into()} };
+            key:chilpa_servers::Credential::Password {user:"fixture-user".into(),password:"fixture-password".into(),legacy:false} };
         let source = write_server(&path,&keys,None,&ready).unwrap();
         ready.details = chilpa_servers::Details {extension_status:chilpa_servers::ExtensionStatus::Unavailable,..Default::default()};
         write_server(&path,&keys,Some(source),&ready).unwrap();
@@ -951,18 +952,5 @@ mod tests {
         let saved = lib.server(source).unwrap().unwrap();
         let details: chilpa_servers::Details = serde_json::from_str(&saved.details).unwrap();
         assert!(!details.supports_extension("songLyrics",1));
-    }
-
-    #[test]
-    fn plain_http_is_pointed_out_only_outside_the_lan() {
-        for inside in ["http://192.168.0.69:4533", "http://nas.lan:8096", "http://music:4533", "http://172.20.0.2", "http://10.0.0.5", "https://anything.example.org"] {
-            assert!(!plain_and_outside(inside), "{inside}");
-        }
-        for inside in ["http://[fd12::5]:4533", "http://[fe80::1]", "http://[::1]:8096", "http://127.0.0.1:4533"] {
-            assert!(!plain_and_outside(inside), "{inside}");
-        }
-        for outside in ["http://music.example.org", "http://203.0.113.4:4533", "http://172.32.0.1", "http://[2001:db8::1]:4533", "http://[2001:db8::1]"] {
-            assert!(plain_and_outside(outside), "{outside}");
-        }
     }
 }

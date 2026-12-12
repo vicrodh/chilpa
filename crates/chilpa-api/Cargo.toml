@@ -63,6 +63,11 @@ chilpa-audio.workspace = true
 # needed.
 wat = "1"
 chilpa-library.workspace = true
+# The reader of a stream's windows, for the gate's test with a real stream.
+chilpa-stream.workspace = true
+# A name the gate's tests resolve themselves, so a connection that goes
+# anywhere but where it was pinned fails.
+chilpa-servers = { workspace = true, features = ["test-names"] }
 tiny_http = "0.12"
 native-tls = "0.2"
 

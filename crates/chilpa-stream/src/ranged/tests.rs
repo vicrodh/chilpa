@@ -330,3 +330,40 @@ fn the_decoder_is_told_it_can_seek_and_how_long_the_file_is() {
     assert!(ranged.is_seekable());
     assert_eq!(ranged.byte_len(), Some(1000));
 }
+
+#[test]
+fn a_window_the_program_holds_back_is_never_sent_nor_asked_again_and_says_why() {
+    crate::network::test_gate::install();
+    let original = file(2 * FIRST as usize);
+    let server = serve(original.clone(), "audio/flac", Serves::Ranges);
+    let url = server.url.replace("/rest/stream.view", "/gated/stream.view");
+    let mut ranged = Ranged::open(RangedRequest { url, headers: Vec::new() }).expect("the first window goes");
+
+    let (mut read, mut chunk) = (Vec::new(), vec![0; 64 * 1024]);
+    let failed = loop {
+        match ranged.read(&mut chunk) {
+            Ok(0) => panic!("the second window was read"),
+            Ok(n) => read.extend_from_slice(&chunk[..n]),
+            Err(failed) => break failed,
+        }
+    };
+
+    assert_eq!(failed.to_string(), "another network", "the gate's words reach the track's error");
+    assert!(read == original[..FIRST as usize], "the first window was read, and nothing after it");
+    assert_eq!(server.requests.load(Ordering::Relaxed), 1, "only the first window reached the server: {:?}", server.asked.lock().unwrap());
+    assert_eq!(crate::network::test_gate::ASKED.load(Ordering::SeqCst), 2, "the window held back was not asked again");
+}
+
+#[test]
+fn a_window_held_back_until_the_server_answers_is_asked_again_and_plays() {
+    crate::network::test_gate::install();
+    let original = file(2 * FIRST as usize);
+    let server = serve(original.clone(), "audio/flac", Serves::Ranges);
+    let url = server.url.replace("/rest/stream.view", "/waking/stream.view");
+    let mut ranged = Ranged::open(RangedRequest { url, headers: Vec::new() }).expect("the first window goes");
+    let mut read = Vec::new();
+    ranged.read_to_end(&mut read).expect("the window after it goes once the server answers");
+    assert!(read == original, "the whole file, in order");
+    assert_eq!(server.requests.load(Ordering::Relaxed), 2, "each window reached the server once: {:?}", server.asked.lock().unwrap());
+    assert_eq!(crate::network::test_gate::WAKING.load(Ordering::SeqCst), 3, "the window held back was asked again once");
+}

@@ -76,7 +76,7 @@ fn lab(provider: &str, details: &str, key: chilpa_servers::Credential) -> Lab {
 }
 
 fn subsonic() -> Lab {
-    lab("subsonic", "{}", chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into() })
+    lab("subsonic", "{}", chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
 }
 
 fn navidrome(net: Saved) -> Saved {
@@ -189,6 +189,90 @@ fn a_record_listed_and_then_not_read_takes_nothing_out() {
     assert_eq!(lab.lib.track_count(false).unwrap(), 12, "nothing taken out");
 }
 
+#[test]
+fn a_record_gone_between_its_listing_and_its_reading_takes_nothing_out() {
+    let lab = subsonic();
+    run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    let read_up_to_the_third = || {
+        Saved::default()
+            .file("navidrome/subsonic-scan.json")
+            .file("navidrome/subsonic-albums.json")
+            .file("navidrome/subsonic-album-0.json")
+            .file("navidrome/subsonic-album-1.json")
+    };
+    let net = census(read_up_to_the_third().file("navidrome/subsonic-album-missing.json").file("navidrome/subsonic-album-3.json"));
+    let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert!(matches!(&event, Event::Failed { why, unreachable: false, .. } if why.contains("describe")), "partial, not failed: {event:?}");
+    assert_eq!(lab.lib.track_count(false).unwrap(), 12, "nothing taken out");
+    // Any other failure on a record still ends the sync, saying why.
+    let net = read_up_to_the_third().body(r#"{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":0,"message":"database is locked"}}}"#);
+    let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert!(matches!(&event, Event::Failed { why, unreachable: false, .. } if why.contains("database is locked")), "{event:?}");
+    assert_eq!(lab.lib.track_count(false).unwrap(), 12, "nothing taken out");
+}
+
+#[test]
+fn a_record_skipped_between_pages_takes_nothing_out_even_when_the_server_cannot_say_it_is_reading() {
+    let lab = subsonic();
+    run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    // koel has no scan status (70); its count before the first page and
+    // the census after the last agree, and say the compilation is there.
+    let net = Saved::default()
+        .file("koel/handmade-scan-status-missing.json")
+        .file("navidrome/subsonic-albums.json")
+        .body(&albums_without("Lab Compilation"))
+        .file("navidrome/subsonic-album-0.json")
+        .file("navidrome/subsonic-album-1.json")
+        .file("navidrome/subsonic-album-3.json")
+        .file("koel/handmade-scan-status-missing.json")
+        .file("navidrome/subsonic-albums.json");
+    let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert!(matches!(&event, Event::Failed { why, .. } if why.contains("9") && why.contains("12")), "{event:?}");
+    assert_eq!(lab.lib.track_count(false).unwrap(), 12, "nothing taken out");
+    // The record list is walked once to read it and once on each side.
+    assert_eq!(net.asked().iter().filter(|url| url.contains("getAlbumList2")).count(), 3);
+}
+
+#[test]
+fn a_server_that_cannot_say_it_is_reading_and_whose_count_moved_keeps_what_it_had() {
+    let lab = subsonic();
+    run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    // 12 songs when the sync began; then the server, halfway through
+    // reading its own library or changed by someone else, lists 9 and
+    // counts 9 at the end. All it listed was read, and the 9 alone would
+    // take the compilation out.
+    let net = Saved::default()
+        .file("koel/handmade-scan-status-missing.json")
+        .file("navidrome/subsonic-albums.json")
+        .body(&albums_without("Lab Compilation"))
+        .file("navidrome/subsonic-album-0.json")
+        .file("navidrome/subsonic-album-1.json")
+        .file("navidrome/subsonic-album-3.json")
+        .file("koel/handmade-scan-status-missing.json")
+        .body(&albums_without("Lab Compilation"));
+    let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert!(matches!(&event, Event::Failed { why, unreachable: false, .. } if why.contains("changed while it was being read")), "{event:?}");
+    assert_eq!(lab.lib.track_count(false).unwrap(), 12, "nothing taken out");
+}
+
+#[test]
+fn a_count_after_the_last_page_that_fails_keeps_what_was_read_and_takes_nothing_out() {
+    let lab = subsonic();
+    run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    // koel's two songs are new to the library; the server stops answering
+    // once they are read.
+    let net = Saved::default()
+        .file("koel/handmade-scan-status-missing.json")
+        .file("koel/handmade-albums.json")
+        .file("koel/handmade-albums.json")
+        .file("koel/handmade-album.json")
+        .file("koel/handmade-scan-status-missing.json")
+        .silence();
+    let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert!(matches!(&event, Event::Failed { .. }), "{event:?}");
+    assert_eq!(lab.lib.track_count(false).unwrap(), 14, "the two read are in, and nothing was taken out");
+}
+
 fn jellyfin() -> Lab {
     lab("jellyfin", r#"{"user_id":"501512e000854c8d832d2f1d2a26a0a0"}"#, chilpa_servers::Credential::Token { token: "t".into() })
 }
@@ -284,7 +368,7 @@ fn a_media_server_is_walked_without_a_sealed_key_and_each_track_lands_once() {
     let parsed = chilpa_models::RemoteEntry::parse(&entry).expect("a queue entry");
     assert_eq!((parsed.source.provider.as_str(), parsed.external_id.as_str()), ("dlna", "b2000000000000000001"));
     let (codec, revision) = lab.lib.server_track(lab.source, &entry).unwrap().unwrap();
-    let stream = chilpa_servers::stream(&net::server(&server).unwrap(), &chilpa_servers::Credential::Anonymous, &parsed.external_id, codec.as_deref(), revision.as_deref());
+    let stream = chilpa_servers::stream(&net::server(&server).unwrap(), &chilpa_servers::Credential::Anonymous, &parsed.external_id, codec.as_deref(), revision.as_deref()).unwrap();
     assert_eq!(stream.url, "http://192.168.0.69:32469/object/b2000000000000000001/file.flac");
     assert_eq!(stream.extension.as_deref(), Some("flac"));
 
@@ -888,7 +972,7 @@ const NAMES_ONLY: &str = r#"{"extensions":["transcodeOffset","formPost","songLyr
 
 #[test]
 fn a_server_added_before_versions_were_kept_offers_its_lyrics_once_asked_again() {
-    let lab = lab("subsonic", NAMES_ONLY, chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into() });
+    let lab = lab("subsonic", NAMES_ONLY, chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false });
     let offered = |lab: &Lab| chilpa_servers::lyrics::offered(&net::server(&lab.lib.server(lab.source).unwrap().unwrap()).unwrap());
     assert!(!offered(&lab), "a record of names never asked for lyrics");
     let unreachable = Saved::default().silence();

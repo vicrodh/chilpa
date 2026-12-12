@@ -1512,6 +1512,9 @@ msgstr "Chilpa"
 msgid "Chilpa DSP"
 msgstr ""
 
+msgid "Chilpa adds this network and sends the password only on it and on the others you signed in from. A café or hotel network can use the same addresses as your home: add it only if this network is yours."
+msgstr "Chilpa はこのネットワークを追加し、このネットワークと、これまでにサインインしたほかのネットワークでのみパスワードを送信します。カフェやホテルのネットワークが自宅と同じアドレスを使うこともあります。このネットワークが自分のものである場合にのみ追加してください。"
+
 msgid "Chilpa already pins rate, sink and exclusive mode at runtime. These files only change system-wide behavior — copy and run them yourself if you want them. Back up first."
 msgstr "Chilpaはレート、シンク、排他モードを実行時にすでに固定しています。これらのファイルが変更するのはシステム全体の動作のみです。必要な場合は、ご自身でコピーして実行してください。事前にバックアップしてください。"
 
@@ -1550,6 +1553,9 @@ msgstr "Chilpaはプレーヤーを解放できませんでした。"
 
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "ChilpaはPipeWireのグラフを{} Hzに設定できませんでした。ここからは設定を読み取れますが変更はできず、サンドボックス内のプログラムに許されているのはそこまでです。グラフは{} Hzでしか動作しないため、このトラックはリサンプリングされます。そのレートをdefault.clock.allowed-ratesに追加するか、カード自体を選んでください"
+
+msgid "Chilpa does not send your password itself to it from this network, which you never signed in from. If you trust this server, remove it and add it again."
+msgstr "一度もサインインしたことのないこのネットワークからは、Chilpa はこのサーバーにパスワードそのものを送信しません。このサーバーを信頼できる場合は、削除してから追加し直してください。"
 
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpaはサーバーに{}リクエストを送信しません"
@@ -3493,6 +3499,9 @@ msgstr "デバイスを削除"
 msgid "Forget a device…"
 msgstr "デバイスを削除…"
 
+msgid "Forget other networks"
+msgstr "ほかのネットワークを削除"
+
 msgid "Forgets the lyrics found so far, and the tracks known to have none. They are looked up again as tracks play."
 msgstr "これまでに見つかった歌詞と、歌詞がないと判明したトラックを消去します。トラックの再生時にもう一度検索されます。"
 
@@ -4370,6 +4379,9 @@ msgstr[0] "{} 個の音楽ライブラリがあります。"
 msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "最上位に {} 個のフォルダがあります。次に、音楽が入っているフォルダを開いてください。"
+
+msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
+msgstr "以前はトークンを受け付けていました。今になってトークンを拒否するサーバーは、あなたのサーバーになりすました別のマシンかもしれません。知らないネットワークでは特に注意してください。"
 
 msgid "It understood: {}"
 msgstr "理解した内容: {}"
@@ -5573,6 +5585,9 @@ msgstr "検索に応答したメディアサーバーはありません。検索
 
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "このストレージにはChilpaで同期した音楽がまだありません。"
+
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr "このサーバーにはまだ既知のネットワークがありません。オンの間はパスワードを送信しません。お使いのネットワークからもう一度サインインするか、これをオフにしてください。"
 
 msgid "No offline music yet"
 msgstr "オフラインの音楽はまだありません"
@@ -8006,6 +8021,15 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Discord で表示できるように、このコンピューターからアルバムのカバーを公開ファイルホスティングの litterbox.catbox.moe に送信します。リンクを知っている人は期限が切れるまで開けます。送られるのは画像だけで、名前やファイルパスは送られません。"
 
+msgid "Send the password"
+msgstr "パスワードを送信"
+
+msgid "Send the password itself?"
+msgstr "パスワードそのものを送信しますか？"
+
+msgid "Send the password only on this network"
+msgstr "このネットワークでのみパスワードを送信"
+
 msgid "Send to GNU FM"
 msgstr "GNU FMに送信"
 
@@ -8387,6 +8411,9 @@ msgstr ""
 
 msgid "Some selected files were outside this lookup. Look up the selected group again."
 msgstr ""
+
+msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
+msgstr "サーバーによっては、ここにアカウントのパスワードではなくアプリパスワードまたは API キーを、ユーザーにはメールアドレスを入力します。"
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "一部のソースはこれらの文字の一部しか受け付けず、名前が途中で切れることがあります。"
@@ -9165,6 +9192,9 @@ msgstr "モデルが提案したものの、見つかりませんでした。プ
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "モデルの回答は、AI Lists が読み取れるリストではありませんでした。"
 
+msgid "The name or email the server knows your account by."
+msgstr "サーバー上でアカウントを示す名前またはメールアドレス。"
+
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "ネットワークがオフです。設定 › 連携 でオンにしてください"
 
@@ -9430,6 +9460,9 @@ msgstr "サーバー接続またはアカウントが変わりました。操作
 msgid "The server deleted the music, but the local catalogue could not be updated. Sync the server again."
 msgstr ""
 
+msgid "The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network."
+msgstr "サーバーがユーザーまたはパスワードを受け付けませんでした。パスワードそのものしか受け付けないサーバーの場合、Chilpa はパスワードを https かホームネットワーク内でのみ送信します。"
+
 msgid "The server did not identify the account for this API key."
 msgstr "サーバーはこのAPIキーに対応するアカウントを識別できませんでした。"
 
@@ -9680,6 +9713,9 @@ msgstr "今月 vs 先月"
 msgid "This music view exceeds 50,000 files or 16 MiB of metadata."
 msgstr "この音楽表示は50,000ファイルまたは16 MiBのメタデータの上限を超えています。"
 
+msgid "This network is one you signed in from before."
+msgstr "このネットワークからは以前にサインインしています。"
+
 msgid "This offline file is in use. Stop playback before removing it."
 msgstr "このオフラインファイルは使用中です。再生を停止してから削除してください。"
 
@@ -9818,6 +9854,30 @@ msgstr "このサーバーは API キーに対応していません。戻って�
 msgid "This server is no longer available."
 msgstr "このサーバーは利用できなくなりました。"
 
+msgid "This server no longer accepts the token sign-in."
+msgstr "このサーバーはトークンによるサインインを受け付けなくなりました。"
+
+msgid "This server reads only the password itself."
+msgstr "このサーバーはパスワードそのものしか読み取りません。"
+
+msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
+msgstr "このサーバーはパスワードそのものしか受け付けません。Chilpa はパスワードを https かホームネットワーク内でのみ送信します。"
+
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "このサーバーはパスワードそのものを受け付けますが、Chilpa はこのコンピューターがどのネットワークにあるかを判別できないため、パスワードを送信しませんでした。このネットワークを信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。オフにすると、すべてのネットワークで送信されます。"
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
+msgstr "このサーバーはパスワードそのものを受け付けます。Chilpa はサインインしたネットワークでのみパスワードを送信します。これがあなたのネットワークなら、ここからもう一度サインインして追加してください。"
+
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "このサーバーはパスワードそのものを受け付けますが、その名前には IPv4 アドレスがありません。Chilpa がネットワークを判別できるのは IPv4 だけなので、パスワードを送信しませんでした。このネットワークを信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。オフにすると、すべてのネットワークで送信されます。"
+
+msgid "This server takes the password itself, and the way to it goes through a VPN or a virtual network, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "このサーバーはパスワードそのものを受け付けますが、サーバーへの経路が VPN または仮想ネットワークを通るため、Chilpa はその先のネットワークを判別できず、パスワードを送信しませんでした。この経路を信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。オフにすると、すべてのネットワークで送信されます。"
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
+msgstr "このサーバーはパスワードそのものを受け付けます。暗号化されていない http では、ネットワーク上の誰でもそれを読めます。オンにすると、Chilpa はサインインしたネットワークでのみパスワードを送信します。"
+
 msgid "This sidecar exceeds the batch editor limit."
 msgstr ""
 
@@ -9904,6 +9964,12 @@ msgstr "終了"
 
 msgid "To move to"
 msgstr "動きたいときに"
+
+msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
+msgstr "サインインには、Chilpa がパスワードをそのまま https で {} に送信することになります。"
+
+msgid "To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network."
+msgstr "サインインには、Chilpa がパスワードをそのまま暗号化されていない http で {} に送信することになります。ネットワーク上の誰でも途中でそれを読み取れます。自分のネットワークである場合にのみ送信してください。"
 
 msgid "To use a different account, add it as a separate server."
 msgstr "別のアカウントを使うには、別のサーバーとして追加してください。"
@@ -10676,6 +10742,9 @@ msgstr ""
 
 msgid "With options"
 msgstr "候補あり"
+
+msgid "With this off, Chilpa sends it on every network where this address is a local one, a café's included."
+msgstr "オフにすると、Chilpa はこのアドレスがローカルになるすべてのネットワーク（カフェのネットワークを含む）でパスワードを送信します。"
 
 msgid "Withdraw approval"
 msgstr "承認を取り消す"
@@ -12116,6 +12185,9 @@ msgstr "サーバーの応答に時間がかかりすぎました"
 
 msgid "the server's certificate is not trusted by this system"
 msgstr "サーバーの証明書がこのシステムで信頼されていません"
+
+msgid "the server's library changed while it was being read; nothing was taken out, and the next sync will try again"
+msgstr "読み取り中にサーバーのライブラリが変わりました。何も削除されていません。次の同期でもう一度試します"
 
 msgid "the sidecar could not be deleted: {}"
 msgstr "サイドカーを削除できませんでした: {}"

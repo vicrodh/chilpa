@@ -649,7 +649,8 @@ fn live_navidrome_takes_no_change_and_is_never_asked_for_one() {
     };
     let at = address(&host);
     let net = Arc::new(Guarded::new(Arc::new(crate::servers::net::Network), vec![at.clone(), host, user.clone(), password.clone()]));
-    let signed = chilpa_servers::subsonic::sign_in(net.as_ref(), &at, &user, &password, false).map_err(|e| net.hide(&e.to_string())).unwrap();
+    let signed = chilpa_servers::subsonic::sign_in(net.as_ref(), &at, "", &user, &password, false, chilpa_servers::subsonic::Itself::Ask).map_err(|e| net.hide(&e.to_string())).unwrap();
+    let chilpa_servers::subsonic::SignIn::Signed(signed) = signed else { panic!("Navidrome reads the token") };
     eprintln!("live: server says it is {}", signed.product);
     let asked = net.sent.lock().unwrap().len();
     let reach = Reach { net: net.clone(), keys: None, credential: Some(signed.key.clone()), stored: stored("subsonic", &at, &[], json!({})), offline: false };

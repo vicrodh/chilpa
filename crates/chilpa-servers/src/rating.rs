@@ -106,7 +106,7 @@ pub fn rate(net: &dyn Net, server: &Server, key: &Credential, _rated: Rated, id:
     match server.kind {
         Kind::Subsonic => {
             let stars = value.map_or(0, |v| v.round().clamp(1.0, 5.0) as u8);
-            let url = subsonic::url(&server.address, "setRating", Some(key), &format!("&id={}&rating={stars}", encode(id)));
+            let url = subsonic::url(server, "setRating", Some(key), &format!("&id={}&rating={stars}", encode(id)))?;
             let mut request = Request::get(url, Vec::new());
             request.timeout = WRITE_TIME;
             subsonic::send(net, request, refused_rating).map(|_| ())
@@ -143,7 +143,7 @@ pub fn held(net: &dyn Net, server: &Server, key: &Credential, rated: Rated, id: 
                 Rated::Track => ("getSong", "song"),
                 Rated::Album => ("getAlbum", "album"),
             };
-            let url = subsonic::url(&server.address, endpoint, Some(key), &format!("&id={}", encode(id)));
+            let url = subsonic::url(server, endpoint, Some(key), &format!("&id={}", encode(id)))?;
             let found = subsonic::send(net, Request::get(url, Vec::new()), refused_rating)?;
             Ok(Held { value: user_rating(found.get(field).unwrap_or(&Value::Null)), library: None })
         }

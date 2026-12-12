@@ -290,9 +290,11 @@ impl Failed {
         Self { why, again: false }
     }
 
-    /// A connection that dropped or could not be made may be made again.
+    /// A connection that dropped or could not be made may be made again;
+    /// one the program held back for good may not (`network::Refusal`).
     fn of(error: &ureq::Error) -> Self {
-        Self { why: server::describe(error), again: matches!(error, ureq::Error::Io(_) | ureq::Error::ConnectionFailed) }
+        let again = matches!(error, ureq::Error::Io(_) | ureq::Error::ConnectionFailed) && !crate::network::held_back_for_good(error);
+        Self { why: server::describe(error), again }
     }
 }
 

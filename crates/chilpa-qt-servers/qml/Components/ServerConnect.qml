@@ -172,6 +172,15 @@ Column {
         placeholder: form.useKey ? I18n.tr("User (optional)", I18n.rev) : I18n.tr("User", I18n.rev)
         onAccepted: form.submitted()
     }
+    Text {
+        objectName: "serverUserHelp"
+        visible: userField.visible && form.kind === "subsonic" && form.useKey
+        width: parent.width
+        text: I18n.tr("The name or email the server knows your account by.", I18n.rev)
+        wrapMode: Text.WordWrap
+        font.pointSize: Type.small
+        color: Theme.color.textTertiary
+    }
     TextField {
         id: secretField
         objectName: "serverSecret"
@@ -180,5 +189,16 @@ Column {
         secret: true
         placeholder: form.useKey ? I18n.tr("API key", I18n.rev) : I18n.tr("Password", I18n.rev)
         onAccepted: form.submitted()
+    }
+    // Some Subsonic servers check the token against a secret of their own,
+    // not the account's password, and find the account by its email.
+    Text {
+        objectName: "serverSecretHelp"
+        visible: secretField.visible && form.kind === "subsonic" && !form.useKey
+        width: parent.width
+        text: I18n.tr("Some servers want an app password or API key here instead of your account password, and your email as the user.", I18n.rev)
+        wrapMode: Text.WordWrap
+        font.pointSize: Type.small
+        color: Theme.color.textTertiary
     }
 }

@@ -809,6 +809,7 @@ impl Chilpa {
         let saved = chilpa_core::settings::load();
         chilpa_core::network::configure(privacy::policy(&saved));
         service_signature::install();
+        servers::net::hold_back_streams();
         storage_cache::start(saved.window.get("storage.remoteLimitMb").map(String::as_str));
         #[cfg(not(test))]
         chilpa_i18n::set_language(if saved.language.is_empty() { chilpa_i18n::from_environment() } else { &saved.language });

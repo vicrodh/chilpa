@@ -459,6 +459,7 @@ dependencies = [
  "chilpa-plugin",
  "chilpa-secrets",
  "chilpa-servers",
+ "chilpa-stream",
  "chilpa-sync",
  "chilpa-tags",
  "chilpa-theme",
@@ -1229,6 +1230,7 @@ dependencies = [
 name = "chilpa-servers"
 version = "0.1.4"
 dependencies = [
+ "chilpa-dirs",
  "chilpa-i18n",
  "md-5",
  "rand 0.10.3",

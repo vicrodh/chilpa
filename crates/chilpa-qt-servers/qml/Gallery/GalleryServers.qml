@@ -22,6 +22,8 @@ TitledFlow {
     ServerWizardFooter { width: Metrics.confirmWidth; wizard: ({page: 1, primaryText: "Next", primaryEnabled: true}) }
     ServerQuality { width: Metrics.confirmWidth; preview: true
         setup: ({settings: [{id: "rate", title: "Music bitrate", values: [{id: "r64", title: "64 kbps"}, {id: "r320", title: "320 kbps"}]}]}) }
+    ServerPasswordItself { width: Metrics.confirmWidth
+        setup: ({step:"password",kind:"subsonic",address:"http://192.168.0.69:4533",passwordThisNetwork:true,networkKnown:false}) }
     ServerLibraries { width: Metrics.confirmWidth; choices: [{id:"music",name:"Music"},{id:"books",name:"Audiobooks"}]; chosen: ["music"] }
     ServerSummary { width: Metrics.confirmWidth; kind: "dlna"; comesIn: ["Music › By Album"]
         setup: ({label:"Media server",product:"MiniDLNA 1.3.3",address:"http://192.168.0.20:8200/rootDesc.xml"}) }

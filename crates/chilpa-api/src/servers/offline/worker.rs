@@ -457,7 +457,8 @@ fn transfer(
                 &remote.external_id,
                 track.codec.as_deref(),
                 track.revision.as_deref(),
-            );
+            )
+            .map_err(|failure| failure.to_string())?;
             chilpa_core::RangedRequest {
                 url: stream.url,
                 headers: stream.headers,

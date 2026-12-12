@@ -126,7 +126,7 @@ impl Lab {
 use chilpa_library::store::ratings::RatingTarget::{Album, Track};
 
 pub(crate) fn subsonic() -> Lab {
-    Lab::new("subsonic", "[]", chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into() })
+    Lab::new("subsonic", "[]", chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
 }
 
 pub(crate) fn plex() -> Lab {

@@ -1520,6 +1520,9 @@ msgstr "Chilpa"
 msgid "Chilpa DSP"
 msgstr "Chilpa DSP"
 
+msgid "Chilpa adds this network and sends the password only on it and on the others you signed in from. A café or hotel network can use the same addresses as your home: add it only if this network is yours."
+msgstr "Chilpa 會加入此網路，並只在此網路及您登入過的其他網路傳送密碼。咖啡店或飯店的網路可能使用與您家中相同的位址：只有在此網路屬於您時才加入它。"
+
 msgid "Chilpa already pins rate, sink and exclusive mode at runtime. These files only change system-wide behavior — copy and run them yourself if you want them. Back up first."
 msgstr "Chilpa 在執行時已固定取樣率、接收端與獨佔模式。這些檔案只會改變系統層級行為——如需使用請自行複製並執行。請先備份。"
 
@@ -1558,6 +1561,9 @@ msgstr "Chilpa 無法釋放播放器。"
 
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa 無法將 PipeWire 音訊圖設為 {} Hz：沙盒環境中的程式只能讀取設定而無法修改。目前音訊圖僅以 {} Hz 運作，因此這首曲目會被重新取樣；請將其取樣率加入 default.clock.allowed-rates，或直接選取音效卡本身"
+
+msgid "Chilpa does not send your password itself to it from this network, which you never signed in from. If you trust this server, remove it and add it again."
+msgstr "您從未在此網路登入過，因此 Chilpa 不會從此網路把密碼本身傳送給它。如果您信任這台伺服器，請將它移除後再重新加入。"
 
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpa 不會向伺服器傳送 {} 請求"
@@ -3501,6 +3507,9 @@ msgstr "忘記裝置"
 msgid "Forget a device…"
 msgstr "忘記裝置…"
 
+msgid "Forget other networks"
+msgstr "忘記其他網路"
+
 msgid "Forgets the lyrics found so far, and the tracks known to have none. They are looked up again as tracks play."
 msgstr "忘記目前找到的歌詞以及已知無歌詞的曲目。播放曲目時會重新查詢。"
 
@@ -4378,6 +4387,9 @@ msgstr[0] "它提供 {} 個音樂庫。"
 msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "頂層顯示了 {} 個資料夾。接下來，請開啟存放你音樂的資料夾。"
+
+msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
+msgstr "它之前接受權杖。現在拒絕權杖的伺服器，可能是冒充您伺服器的另一台機器，在您不熟悉的網路上尤其如此。"
 
 msgid "It understood: {}"
 msgstr "理解為：{}"
@@ -5581,6 +5593,9 @@ msgstr "沒有媒體伺服器回應搜尋。部分伺服器不回應搜尋：請
 
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "尚未有音樂透過 Chilpa 同步至此儲存空間。"
+
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr "此伺服器尚無已知的網路，因此開啟時不會傳送密碼。請從您的網路重新登入，或關閉此選項。"
 
 msgid "No offline music yet"
 msgstr "尚無離線音樂"
@@ -8014,6 +8029,15 @@ msgstr "自架伺服器（{}）"
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "將此電腦上的專輯封面傳送至公開檔案空間 litterbox.catbox.moe，以便在 Discord 上顯示。在連結過期前，任何擁有該連結的人都能檢視圖片。僅會上傳圖片本身，不包含名稱或檔案路徑。"
 
+msgid "Send the password"
+msgstr "傳送密碼"
+
+msgid "Send the password itself?"
+msgstr "要傳送密碼本身嗎？"
+
+msgid "Send the password only on this network"
+msgstr "僅在此網路傳送密碼"
+
 msgid "Send to GNU FM"
 msgstr "傳送至 GNU FM"
 
@@ -8395,6 +8419,9 @@ msgstr "部分已選檔案在此候選項目中沒有對應曲目。套用前請
 
 msgid "Some selected files were outside this lookup. Look up the selected group again."
 msgstr "部分已選檔案不在此查詢範圍內，請重新查詢所選群組。"
+
+msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
+msgstr "有些伺服器在此需要應用程式密碼或 API 金鑰，而非您的帳號密碼，並以您的電子郵件作為使用者。"
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "部分來源只接受其中一部分字元，名稱可能會被截短。"
@@ -9173,6 +9200,9 @@ msgstr "模型建議了這些，但沒有找到。它們不會加入播放清單
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "模型的回答不是 AI Lists 可以讀取的清單。"
 
+msgid "The name or email the server knows your account by."
+msgstr "伺服器用來識別您帳號的名稱或電子郵件。"
+
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "網路已關閉；請至「設定 › 整合」開啟"
 
@@ -9438,6 +9468,9 @@ msgstr "伺服器連線或帳號已變更，請檢視操作後再試一次。"
 msgid "The server deleted the music, but the local catalogue could not be updated. Sync the server again."
 msgstr "伺服器已刪除該音樂，但無法更新本機目錄。請重新同步伺服器。"
 
+msgid "The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network."
+msgstr "伺服器未接受使用者名稱或密碼。若此伺服器只接受密碼本身，Chilpa 只會透過 https 或在您的家用網路內傳送密碼。"
+
 msgid "The server did not identify the account for this API key."
 msgstr "伺服器無法辨識此 API 金鑰所屬的帳號。"
 
@@ -9688,6 +9721,9 @@ msgstr "本月與上個月對比"
 msgid "This music view exceeds 50,000 files or 16 MiB of metadata."
 msgstr "此音樂檢視超過 50,000 個檔案或 16 MiB 的中繼資料。"
 
+msgid "This network is one you signed in from before."
+msgstr "您之前曾從此網路登入。"
+
 msgid "This offline file is in use. Stop playback before removing it."
 msgstr "此離線檔案正在使用中，移除前請先停止播放。"
 
@@ -9826,6 +9862,30 @@ msgstr "此伺服器不接受 API 金鑰。請返回並使用使用者名稱與�
 msgid "This server is no longer available."
 msgstr "此伺服器已無法使用。"
 
+msgid "This server no longer accepts the token sign-in."
+msgstr "此伺服器不再接受權杖登入。"
+
+msgid "This server reads only the password itself."
+msgstr "此伺服器只讀取密碼本身。"
+
+msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
+msgstr "此伺服器只接受密碼本身，而 Chilpa 只會透過 https 或在您的家用網路內傳送密碼。"
+
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "此伺服器接受密碼本身，而 Chilpa 無法判斷這台電腦所在的網路，因此沒有傳送密碼。若您信任此網路，請為此伺服器關閉「僅在此網路傳送密碼」。關閉後，密碼會在任何網路傳送。"
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
+msgstr "此伺服器接受密碼本身，而 Chilpa 只會在您登入過的網路傳送密碼。若這是您的網路，請從這裡重新登入以加入它。"
+
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "此伺服器接受密碼本身，但它的名稱沒有 IPv4 位址，而 Chilpa 只能判斷 IPv4 位址所在的網路，因此沒有傳送密碼。若您信任此網路，請為此伺服器關閉「僅在此網路傳送密碼」。關閉後，密碼會在任何網路傳送。"
+
+msgid "This server takes the password itself, and the way to it goes through a VPN or a virtual network, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "此伺服器接受密碼本身，但通往它的路徑經過 VPN 或虛擬網路，Chilpa 無法判斷它連到哪個網路，因此沒有傳送密碼。若您信任這條路徑，請為此伺服器關閉「僅在此網路傳送密碼」。關閉後，密碼會在任何網路傳送。"
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
+msgstr "此伺服器接受密碼本身，而透過未加密的 http，網路上的任何人都能讀取它。開啟後，Chilpa 只會在您登入過的網路傳送密碼。"
+
 msgid "This sidecar exceeds the batch editor limit."
 msgstr "此附屬檔案超出批次編輯器上限。"
 
@@ -9912,6 +9972,12 @@ msgstr "至"
 
 msgid "To move to"
 msgstr "移動至"
+
+msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
+msgstr "登入時，Chilpa 會將您的密碼原樣透過 https 傳送到 {}。"
+
+msgid "To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network."
+msgstr "登入時，Chilpa 會將您的密碼原樣透過未加密的 http 傳送到 {}。網路上的任何人都能在途中讀取它。只有在這是您自己的網路時才傳送。"
 
 msgid "To use a different account, add it as a separate server."
 msgstr "若要使用其他帳號，請將其新增為獨立的伺服器。"
@@ -10684,6 +10750,9 @@ msgstr "開啟獨佔模式時，曲目播放期間該裝置將由 Chilpa 獨佔�
 
 msgid "With options"
 msgstr "有其他選項"
+
+msgid "With this off, Chilpa sends it on every network where this address is a local one, a café's included."
+msgstr "關閉後，Chilpa 會在此位址屬於本地的任何網路傳送密碼，包括咖啡店的網路。"
 
 msgid "Withdraw approval"
 msgstr "撤銷核准"
@@ -12124,6 +12193,9 @@ msgstr "伺服器回應時間過長"
 
 msgid "the server's certificate is not trusted by this system"
 msgstr "此系統不信任伺服器的憑證"
+
+msgid "the server's library changed while it was being read; nothing was taken out, and the next sync will try again"
+msgstr "伺服器的音樂庫在讀取期間有所變動；未取出任何內容，下次同步時會再試一次"
 
 msgid "the sidecar could not be deleted: {}"
 msgstr "無法刪除附屬檔案：{}"

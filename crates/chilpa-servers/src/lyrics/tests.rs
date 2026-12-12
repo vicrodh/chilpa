@@ -15,7 +15,7 @@ fn client() -> Client {
 fn navidrome(versions: Vec<u32>) -> (Server, Credential) {
     let mut server = subsonic::server("http://music.lan:4533", client(), Vec::new(), vec![EXTENSION.into()]);
     server.details.extension_versions = BTreeMap::from([(EXTENSION.to_string(), versions)]);
-    (server, Credential::Password { user: "lab".into(), password: "lab-password".into() })
+    (server, Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
 }
 
 fn jellyfin_lab() -> (Server, Credential) {
