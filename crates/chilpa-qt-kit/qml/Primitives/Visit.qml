@@ -20,4 +20,11 @@ QtObject {
         }
         kept[name] = value; stamps[name] = ++clock
     }
+    // The live scroll memories. A page that moves its own view tells them, and so a place on its
+    // way goes no further; a page whose content for a new key has come says so.
+    property var memories: []
+    function near(item, outer) { for (let up = item; up; up = up.parent) if (up === outer) return true; return false }
+    function memoriesOf(view) { return memories.filter(memory => view && memory.viewport && (near(view, memory.viewport) || near(memory.viewport, view))) }
+    function moved(view) { for (const memory of memoriesOf(view)) memory.release() }
+    function loaded(view) { for (const memory of memoriesOf(view)) memory.loaded() }
 }

@@ -48,6 +48,7 @@ Item {
                 if (focus.model.data(focus.model.index(i, 0), Metrics.settingsKeyRole) === focus.key)
                     focus.row = i
             if (focus.row >= 0) {
+                Visit.moved(focus.viewport)
                 focus.viewport.positionViewAtIndex(focus.row, ListView.Center)
                 focus.highlight.target = focus.viewport.itemAtIndex(focus.row)
             }

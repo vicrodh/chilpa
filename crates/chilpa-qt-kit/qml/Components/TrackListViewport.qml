@@ -1,5 +1,6 @@
 import QtQuick
 import "../Theme"
+import "../Primitives"
 
 // The visible row and its offset survive a reset of the same track list.
 QtObject {
@@ -18,8 +19,10 @@ QtObject {
     // One reset restoration per turn, cancelled with the owning list.
     readonly property Timer pending: Timer { interval: 0; onTriggered: viewport.restore() }
     function restoreLater() { pending.restart() }
+    // A jump the page asks for (the letter strip, the playing row, the top, the vi cursor) is the
+    // page's own move: a place on its way to this list goes no further.
     function positionAt(row, mode) {
-        place = null
+        place = null; Visit.moved(view)
         view.forceLayout()
         view.positionViewAtIndex(row, mode)
     }
