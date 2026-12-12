@@ -198,11 +198,22 @@ impl Scrobbler {
         let at = match self.chosen.iter().position(|(have, _)| *have == which) {
             Some(at) => at,
             None => {
-                self.chosen.push((which, Handle::start(which.service(), self.dir.join(which.id()), self.secrets.clone())));
-                self.chosen.len() - 1
+                let handle = Handle::start(which.service(), self.dir.join(which.id()), self.secrets.clone());
+                self.started(which, handle)
             }
         };
         &self.chosen[at].1
+    }
+
+    /// A chosen service whose thread just started joins the others, told
+    /// what sounds now: an account allowed while that track plays announces
+    /// it, as the others do. Returns where it is kept.
+    fn started(&mut self, which: Chosen, handle: Handle) -> usize {
+        if let Some(told) = &self.told {
+            handle.send(Order::Sounding(Some(told.clone())));
+        }
+        self.chosen.push((which, handle));
+        self.chosen.len() - 1
     }
 
     /// The handle of a chosen service, if its thread runs.
@@ -425,6 +436,25 @@ mod tests {
         assert!(matches!(told.try_recv(), Ok(Order::Sounding(None))), "stopped, nothing sounds");
         api.follow_what_sounds();
         assert!(told.try_recv().is_err(), "said once");
+    }
+
+    #[test]
+    fn a_chosen_service_started_while_a_track_sounds_is_told_what_sounds() {
+        let ((listenbrainz, _), (lastfm, _), (koito, told_koito)) = (idle(), idle(), idle());
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.scrobbler = Some(Scrobbler { listenbrainz, lastfm, chosen: Vec::new(), dir: PathBuf::new(), secrets: PathBuf::new(), told: None });
+        let listen = listen_of(None, "Title", "Artist", "Album", 180_000, 1_000_000_421).unwrap();
+        api.announce(&listen);
+        // Its account is connected in the middle of the track.
+        let scrobbler = api.scrobbler.as_mut().unwrap();
+        let at = scrobbler.started(Chosen::Koito, koito);
+        assert_eq!(scrobbler.chosen[at].0, Chosen::Koito);
+        assert!(matches!(told_koito.try_recv(), Ok(Order::Sounding(Some(now))) if now == listen), "told what sounds");
+        // With nothing sounding, nothing is said.
+        let (gnufm, told_gnufm) = idle();
+        scrobbler.told = None;
+        scrobbler.started(Chosen::Gnufm, gnufm);
+        assert!(told_gnufm.try_recv().is_err());
     }
 
     #[test]
