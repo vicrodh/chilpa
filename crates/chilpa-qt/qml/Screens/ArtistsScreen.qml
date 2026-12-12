@@ -15,6 +15,8 @@ Item {
 
     property string role: SettingsModel.kept("ui.artists.role") === "all" ? "all" : "album"
     property string order: SettingsModel.kept("ui.artists.order") || "name"
+    // The user's own choice (the filter, the order, the role, the sources) ends a place on its way, as Library's.
+    readonly property string chosen: JSON.stringify([head.text, order, role, Library.excludedSources]); onChosenChanged: Visit.moved(grid)
 
     AlbumGridModel {
         id: everyone
