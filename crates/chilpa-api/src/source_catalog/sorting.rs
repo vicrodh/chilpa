@@ -122,22 +122,24 @@ fn track_choices(listing: &str, tracks: &[(Track, String)]) -> String {
 }
 /// Listings whose choices are kept at once; past it, all are read again.
 const KEPT_CHOICES: usize = 64;
-impl crate::Chilpa {
-    /// What a listing's controls offer, from all its tracks, worked out
-    /// once per revision of the catalog: typing in its search reads them
-    /// back. Empty while the listing is loading, so the order kept for it
-    /// stands until every track it reads is there.
-    fn listing_choices(&mut self, listing: &str, tracks: &[(Track, String)]) -> String {
-        if self.catalog.loading(listing) { return String::new(); }
-        let revision = self.catalog.revisions().0;
-        let kept = &mut self.sources.track_choices;
-        if let Some((_, choices)) = kept.get(listing).filter(|(read, _)| *read == revision) { return choices.clone(); }
-        if kept.len() >= KEPT_CHOICES { kept.clear(); }
-        let choices = track_choices(listing, tracks);
-        kept.insert(listing.to_string(), (revision, choices.clone()));
-        choices
+/// What a listing's controls offer: `read` works it out from all its rows
+/// once per catalog `revision`, read before the rows, and typing in its
+/// search reads it back. While the listing loads, the last worked out
+/// stands, so neither the menu nor the order moves; one that still holds
+/// what an earlier run read whole is worked out from that. Empty only when
+/// nothing was ever worked out for it.
+pub(super) fn kept_choices(kept: &mut std::collections::HashMap<String, (i32, String)>, listing: &str, revision: i32, loading: bool, read_before: bool, read: impl FnOnce() -> String) -> String {
+    match kept.get(listing) {
+        Some((at, choices)) if loading || *at == revision => return choices.clone(),
+        None if loading && !read_before => return String::new(),
+        _ => {}
     }
-
+    if kept.len() >= KEPT_CHOICES { kept.clear(); }
+    let choices = read();
+    kept.insert(listing.to_string(), (revision, choices.clone()));
+    choices
+}
+impl crate::Chilpa {
     /// Route, order, grouping and filter travel together, separated by
     /// U+001F. The rows, and what the listing's controls offer, which the
     /// filter does not change. Only the tracks that hold every word typed
@@ -149,8 +151,9 @@ impl crate::Chilpa {
         let group = parts.next().unwrap_or_default();
         let text = parts.next().unwrap_or_default().to_lowercase();
         self.catalog.shelf(key);
+        let (revision, loading, read_before) = (self.catalog.revisions().0, self.catalog.loading(key), self.catalog.read_before(key));
         let tracks = self.catalog.shelf_tracks(key);
-        let choices = self.listing_choices(key, &tracks);
+        let choices = kept_choices(&mut self.sources.choices, key, revision, loading, read_before, || track_choices(key, &tracks));
         let base = order.split(':').next().unwrap_or_default();
         let words: Vec<&str> = text.split_whitespace().collect();
         let mut listed: Vec<(Value, TrackRow)> = tracks.iter()
@@ -268,9 +271,25 @@ mod tests {
         let key = "fixture section:tracks";
         let mut app = track_listing(key);
         app.catalog.lock().running.insert(super::super::Job::Append(key.into()));
-        assert!(app.source_track_entries(key).1.is_empty(), "more on its way: the order kept for it stands");
+        assert!(app.source_track_entries(key).1.is_empty(), "first tracks on their way: the order kept for it stands");
         app.catalog.lock().running.clear();
-        assert!(!app.source_track_entries(key).1.is_empty(), "once read, known");
+        let known = app.source_track_entries(key).1;
+        assert!(!known.is_empty(), "once read, known");
+        app.catalog.lock().running.insert(super::super::Job::Append(key.into()));
+        app.catalog.changed();
+        assert_eq!(app.source_track_entries(key).1, known, "loading more keeps what it offered, so its order does not move");
+    }
+    #[test]
+    fn a_listing_an_earlier_run_read_offers_its_choices_while_it_is_read_again() {
+        let key = "fixture section:tracks";
+        let mut app = track_listing(key);
+        {
+            let mut inner = app.catalog.lock();
+            inner.store.shelves.get_mut(key).unwrap().epoch = 0;
+            inner.running.insert(super::super::Job::Shelf(key.into()));
+        }
+        let offered: Value = serde_json::from_str(&app.source_track_entries(key).1).unwrap();
+        assert_eq!(offered["orders"], json!(["default", "title", "release-date", "duration"]), "worked out from what it kept");
     }
     #[test]
     fn typing_in_a_listing_reads_its_choices_back_until_the_catalog_changes() {
