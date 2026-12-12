@@ -36,6 +36,23 @@ TestCase {
                 duration:"3:00", plays:0, quality:"FLAC", tier:0, playing:false, selected:false,
                 headerLabel:"", headerMeta:"", art:"", available:true })
     }
+    // A listing offers what its tracks differ by, and reads them and its
+    // records in the order and grouping it shows, never in one it no longer offers.
+    function test_a_listing_reads_in_what_it_offers() {
+        const source = "fixture native:sorted"
+        SettingsModel.keep("ui.source." + source + ".order", "duration")
+        SettingsModel.keep("ui.source." + source + ".descending", "false")
+        SettingsModel.keep("ui.source." + source + ".group", "album")
+        const sorted = createTemporaryObject(listing, test, {source: source})
+        const order = findChild(sorted, "sourceOrder")
+        const tracks = findItem(sorted, item => item.viTrackList === true).model
+        const cards = findItem(sorted, item => item.windowCount !== undefined).model
+        const waiting = [order.options.map(o => o.value), tracks.key, cards.group]
+        tracks.choices = JSON.stringify({orders: ["default", "title", "duration"], groups: ["name"]})
+        const offered = [order.options.map(o => o.value), tracks.key, cards.order, cards.group]
+        compare(waiting, [["default", "title", "duration"], [source, "duration:asc", "album", ""].join("\u001f"), "album"], "until its tracks say, what was kept")
+        compare(offered, [["default", "title", "duration"], [source, "duration:asc", "", ""].join("\u001f"), "duration:asc", ""], "a grouping not offered is none")
+    }
     function test_hidden_grid_restores_its_preview_edition_geometry_and_card() {
         const card = findChild(grid, "albumAnimatedCover").parent
         grid.model.rev = 17

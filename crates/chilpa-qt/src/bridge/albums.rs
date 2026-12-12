@@ -188,10 +188,13 @@ pub struct AlbumGridRust {
     rows: Vec<chilpa_api::GridRow>,
     pending: bool,
     generation: u64,
-    loaded: Option<(String, String, String, String, String, QString)>,
+    loaded: Option<Identity>,
 }
+/// Kind, key, order, group, filter and filter context: what a load is of.
+type Identity = (String, String, String, String, String, QString);
 
 impl AlbumGridRust {
+    fn identity(&self) -> Identity { (self.kind.to_string(), self.key.to_string(), self.order.to_string(), self.group.to_string(), self.filter.to_string(), self.filter_context.clone()) }
     fn get<R>(&self, index: i32, f: impl FnOnce(&Album) -> R) -> Option<R> {
         self.list.with(usize::try_from(index).ok()?, f)
     }
@@ -278,7 +281,7 @@ impl qobject::AlbumGridModel {
     }
 
     fn schedule(mut self: Pin<&mut Self>) {
-        let identity = (self.kind().to_string(), self.key().to_string(), self.order().to_string(), self.group().to_string(), self.filter().to_string(), self.filter_context().clone());
+        let identity = self.rust().identity();
         if self.rust().loaded.as_ref() != Some(&identity) || !self.error().is_empty() {
             self.as_mut().set_ready(false);
         }
@@ -295,7 +298,9 @@ impl qobject::AlbumGridModel {
         self.as_mut().rust_mut().pending = false;
         let limit = self.rust().limit.max(1) as usize;
         let kind = self.rust().kind.to_string();
-        let identity = (kind.clone(), self.key().to_string(), self.order().to_string(), self.group().to_string(), self.filter().to_string(), self.filter_context().clone());
+        // What this load is of, worked out once: the rows and the identity
+        // `show` keeps agree even if the controls move when the choices land.
+        let identity = self.rust().identity();
         if kind == "source" && *self.stable_items() && *self.ready() && self.rust().loaded.as_ref() == Some(&identity) {
             if let Albums::Loaded(rows) = &self.rust().list {
                 let mut rows = rows.clone();
@@ -325,6 +330,7 @@ impl qobject::AlbumGridModel {
             if let Some(rows) = cached { self.home_arrived(generation, rows); }
             return;
         }
+        let mut choices = None;
         let list = match self.rust().kind.to_string().as_str() {
             "all" | "discovery" => {
                 // Sorting the whole library does not fit in a frame: the
@@ -342,17 +348,16 @@ impl qobject::AlbumGridModel {
             }
             "artistLatest" => { let name = self.rust().key.to_string(); app::with(|api| api.cached_artist_releases(&name, false)).into_iter().take(1).collect::<Vec<_>>() }
             "artist" | "appearsOn" => {
-                let (name, order, group, filter) = (self.rust().key.to_string(), self.rust().order.to_string(), self.rust().group.to_string(), self.rust().filter.to_string());
-                let shelf = app::with(|api| api.artist_shelf(&name, kind == "appearsOn", &order, &group, &filter));
-                self.as_mut().set_choices(QString::from(&shelf.choices));
+                let shelf = app::with(|api| api.artist_shelf(&identity.1, kind == "appearsOn", &identity.2, &identity.3, &identity.4));
+                choices = Some(shelf.choices);
                 self.as_mut().rust_mut().groups = shelf.groups; shelf.albums
             }
             "source" => {
-                let snapshot = chilpa_qt_kit::album_rows::source_snapshot(&self.rust().key.to_string(), &self.rust().order.to_string(), &self.rust().group.to_string(), &self.rust().filter.to_string(), self.rust().limit);
+                let snapshot = chilpa_qt_kit::album_rows::source_snapshot(&identity.1, &identity.2, &identity.3, &identity.4, self.rust().limit);
                 let ready = snapshot.ready();
                 self.as_mut().rust_mut().source_ready = ready;
                 if !ready { self.as_mut().set_ready(false); }
-                self.as_mut().set_choices(QString::from(&snapshot.choices));
+                choices = Some(snapshot.choices);
                 self.as_mut().rust_mut().groups = snapshot.groups; snapshot.albums
             }
             "artists" | "discoveryArtists" => {
@@ -387,7 +392,9 @@ impl qobject::AlbumGridModel {
             }
             _ => Vec::new(),
         };
-        self.show(Albums::Loaded(list));
+        // Published after the rows: a changed order reloads once, from them.
+        self.as_mut().show_as(Albums::Loaded(list), identity);
+        if let Some(choices) = choices { self.set_choices(QString::from(&choices)); }
     }
 
     fn home_arrived(self: Pin<&mut Self>, generation: u64, rows: chilpa_api::HomeRows) {
@@ -424,11 +431,12 @@ impl qobject::AlbumGridModel {
         }
     }
 
-    fn show(mut self: Pin<&mut Self>, mut list: Albums) {
+    fn show(self: Pin<&mut Self>, list: Albums) { let identity = self.rust().identity(); self.show_as(list, identity); }
+
+    fn show_as(mut self: Pin<&mut Self>, mut list: Albums, identity: Identity) {
         self.as_mut().set_error(QString::default());
         let groups = serde_json::to_string(&self.rust().groups).unwrap_or_else(|_| "[]".into());
         self.as_mut().set_group_index(QString::from(groups));
-        let identity = (self.kind().to_string(), self.key().to_string(), self.order().to_string(), self.group().to_string(), self.filter().to_string(), self.filter_context().clone());
         let same = self.rust().loaded.as_ref() == Some(&identity);
         let rows = list_changes::album_rows(list.len(), self.rust().columns.max(0) as usize, self.rust().max_rows.max(0) as usize, &self.rust().groups);
         if same && rows == self.rust().rows && matches!((&self.rust().list, &list), (Albums::Loaded(a), Albums::Loaded(b)) if a == b) { let ready = self.rust().kind.to_string() != "source" || self.rust().source_ready; self.as_mut().set_ready(ready); return; }
@@ -500,8 +508,9 @@ impl cxx_qt::Initialize for qobject::AlbumGridModel {
     fn initialize(mut self: Pin<&mut Self>) {
         self.as_mut().set_expanded(-1);
         self.as_mut().set_fresh(-1);
-        self.as_mut().on_kind_changed(|mut m| { m.as_mut().set_ready(false); m.schedule(); }).release();
-        self.as_mut().on_key_changed(|mut m| { m.as_mut().set_ready(false); m.schedule(); }).release();
+        // Another kind's or key's choices are not this one's: unknown until it loads.
+        self.as_mut().on_kind_changed(|mut m| { m.as_mut().set_ready(false); m.as_mut().set_choices(QString::default()); m.schedule(); }).release();
+        self.as_mut().on_key_changed(|mut m| { m.as_mut().set_ready(false); m.as_mut().set_choices(QString::default()); m.schedule(); }).release();
         self.as_mut().on_order_changed(|m| m.schedule()).release();
         self.as_mut().on_group_changed(|m| m.schedule()).release();
         self.as_mut().on_limit_changed(|m| m.schedule()).release();

@@ -26,9 +26,12 @@ pub fn timed_keyed((entries, keys): (Vec<TrackEntry>, Vec<String>)) -> (Vec<Trac
 
 impl Chilpa {
     /// A source shelf's rows, as `source_track_entries` finds them, cut to
-    /// `limit` when there is one, with their time.
-    pub fn timed_source_entries(&mut self, query: &str, limit: Option<usize>) -> (Vec<TrackEntry>, u64) {
-        timed_entries(self.source_track_entries(query), limit)
+    /// `limit` when there is one, with their time and what its controls
+    /// offer.
+    pub fn timed_source_entries(&mut self, query: &str, limit: Option<usize>) -> (Vec<TrackEntry>, u64, String) {
+        let (entries, choices) = self.source_track_entries(query);
+        let (entries, duration) = timed_entries(entries, limit);
+        (entries, duration, choices)
     }
 
     /// The rows of one playlist in the requested order that hold every word

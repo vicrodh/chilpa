@@ -61,7 +61,9 @@ ListModel {
         for (let first = 0; first < shown; first += size)
             append({ first: first, span: Math.min(size, shown - first), group: "", revision: rev })
     }
-    onKeyChanged: fillSource()
+    // As the bridge does: another key's or kind's choices are not this one's.
+    onKeyChanged: { choices = ""; fillSource() }
+    onKindChanged: choices = ""
     onColumnsChanged: fillSource()
     onMaxRowsChanged: fillSource()
     onLimitChanged: fillSource()

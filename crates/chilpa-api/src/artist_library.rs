@@ -84,7 +84,8 @@ pub(crate) fn releases(lib: &chilpa_library::Library, name: &str, appearances: b
 pub struct ShelfRecords {
     pub albums: Vec<Album>,
     pub groups: Vec<(usize, String)>,
-    /// `{"orders": [...], "groups": [...]}`, empty with no records to judge by.
+    /// `{"orders": [...], "groups": [...]}`; empty while the artist's
+    /// records are still being read.
     pub choices: String,
 }
 
@@ -104,9 +105,8 @@ fn sort_key(order: &str, facts: &RecordFacts) -> Option<(i64, String)> {
         "label" => text(&facts.label),
         "genre" => text(&facts.genre),
         // The whole date when the files carry one, else the year: "1981"
-        // comes before "1981-04-26".
-        "release-date" if facts.release_date.is_empty() => facts.year.filter(|year| *year > 0).map(|year| (0, format!("{year:04}"))),
-        "release-date" => Some((0, facts.release_date.clone())),
+        // comes before "1981-04-26", and "1981-4-26" before "1981-11-02".
+        "release-date" => groups::release_day(&facts.release_date, facts.year).map(|day| (day, String::new())),
         "duration" => number(facts.duration_ms),
         _ => None,
     }
@@ -143,7 +143,7 @@ pub(crate) fn ordered_artist_records(records: Vec<Album>, known: &HashMap<i64, R
         "artist" => shelf.sort_by(|(_, a), (_, b)| by("artist", a, b).then_with(|| by("release-date", a, b)).then_with(|| by("title", a, b))),
         _ => shelf.sort_by(|(_, a), (_, b)| by(base, a, b)),
     }
-    let (albums, groups) = groups::shelf_groups(shelf, group, by_artist, descending);
+    let (albums, groups) = groups::shelf_groups(shelf, group, order);
     ShelfRecords { albums, groups, choices }
 }
 impl Reader {
@@ -320,17 +320,43 @@ mod tests {
         assert_eq!(offered["groups"], serde_json::json!(["letter", "year"]), "one artist, one decade");
         let searched = ordered_artist_records(records, &known, "default:asc", "", "crest");
         assert_eq!((ids(searched.albums), searched.choices.contains("added")), (vec![1], true), "the search does not change what is offered");
-        assert!(ordered_artist_records(Vec::new(), &known, "default:asc", "", "").choices.is_empty(), "nothing to judge by, nothing said");
     }
     #[test]
-    fn a_library_shelf_s_groups_follow_its_direction_and_the_unknown_go_last() {
-        let records = vec![record(1, "Crest", Some(2012)), record(2, "Arrival", None), record(3, "Bloom", Some(1994)), record(4, "Dusk", Some(2019))];
+    fn a_read_shelf_without_records_still_offers_its_orders() {
+        let empty: serde_json::Value = serde_json::from_str(&ordered_artist_records(Vec::new(), &HashMap::new(), "label:asc", "decade", "").choices).unwrap();
+        assert_eq!(empty, serde_json::json!({"orders": ["default", "title"], "groups": []}), "no records, still a known shelf");
+        assert!(ShelfRecords::default().choices.is_empty(), "one not read yet says nothing: `artist_shelf` gives it while the collection is on its way");
+    }
+    #[test]
+    fn the_search_keeps_the_records_whose_title_holds_every_word() {
+        let records = vec![record(1, "Live at Wembley", Some(1986)), record(2, "Wembley Demos", None), record(3, "Naïve Live", Some(2001))];
+        let found = |filter: &str| ids(ordered_artist_records(records.clone(), &HashMap::new(), "default:asc", "", filter).albums);
+        assert_eq!(found("live WEMBLEY"), [1], "every word, whatever its case");
+        assert_eq!(found("naive"), [3], "accents do not count");
+        assert_eq!(found("Naïve"), [3]);
+        assert_eq!(found(" "), [1, 2, 3], "only spaces keep every record");
+    }
+    #[test]
+    fn release_dates_compare_by_their_parts_and_a_year_alone_goes_with_its_year() {
+        let records = vec![record(1, "Late", Some(1981)), record(2, "Early", Some(1981)), record(3, "Plain", Some(1981)), record(4, "Before", Some(1980))];
+        let known: HashMap<i64, RecordFacts> = [facts(&records[0], 0, "", "", "1981-11-02", 0), facts(&records[1], 0, "", "", "1981-4-26", 0),
+            facts(&records[2], 0, "", "", "", 0), facts(&records[3], 0, "", "", "1980-12-31", 0)].into_iter().collect();
+        assert_eq!(shelf(&records, &known, "release-date:asc"), [4, 3, 2, 1], "April before November, the year alone before its days");
+        assert_eq!(shelf(&records, &known, "release-date:desc"), [1, 2, 3, 4]);
+    }
+    #[test]
+    fn a_library_shelf_s_groups_run_as_its_records_do_and_the_unknown_go_last() {
+        // As the reader gives them: newest first, the yearless last.
+        let records = vec![record(4, "Dusk", Some(2019)), record(1, "Crest", Some(2012)), record(3, "Bloom", Some(1994)), record(2, "Arrival", None)];
         let grouped = |order: &str| {
             let shelf = ordered_artist_records(records.clone(), &HashMap::new(), order, "decade", "");
             (ids(shelf.albums), shelf.groups.into_iter().map(|(at, label)| format!("{at} {label}")).collect::<Vec<_>>())
         };
-        assert_eq!(grouped("default:asc"), (vec![3, 1, 4, 2], vec!["0 1990s".to_string(), "1 2010s".into(), "3 Unknown year".into()]));
-        assert_eq!(grouped("title:desc"), (vec![4, 1, 3, 2], vec!["0 2010s".to_string(), "2 1990s".into(), "3 Unknown year".into()]));
+        let labels = |labels: [&str; 3]| labels.map(String::from).to_vec();
+        assert_eq!(grouped("default:asc"), (vec![4, 1, 3, 2], labels(["0 2010s", "2 1990s", "3 Unknown year"])), "newest first, as the records come");
+        assert_eq!(grouped("default:desc"), (vec![3, 1, 4, 2], labels(["0 1990s", "1 2010s", "3 Unknown year"])), "oldest first, as the records turned");
+        assert_eq!(grouped("release-date:asc"), (vec![3, 1, 4, 2], labels(["0 1990s", "1 2010s", "3 Unknown year"])), "any other order along its arrow");
+        assert_eq!(grouped("title:desc"), (vec![4, 1, 3, 2], labels(["0 2010s", "2 1990s", "3 Unknown year"])));
     }
     #[test]
     fn an_artist_s_records_carry_what_the_library_knows_of_them() {
