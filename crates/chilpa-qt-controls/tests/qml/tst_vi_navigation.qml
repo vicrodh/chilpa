@@ -6,6 +6,8 @@ import app.chilpa.controls
 import "../../qml/Patterns"
 import "../../qml/Components"
 import "../../../chilpa-qt/qml/Components"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Components" as Kit
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives" as KitPrimitives
 
 TestCase {
     id: test
@@ -17,6 +19,7 @@ TestCase {
     WindowControls { id: controls; window: test.Window.window }
     TrackListModel { id: tracks }
     TrackList { id: list; width: 1000; height: 400; model: tracks; rich: false }
+    Kit.ScrollMemory { id: memory; viewport: list.rows; key: "" }
     TextInput { id: input; y: 430; width: 300; height: 30 }
     Item { id: searchHost; property bool compact: false }
     QtObject { id: query; property string text: ""; property string source: "" }
@@ -36,6 +39,7 @@ TestCase {
         controls.pressed({ key: Qt.Key_J, modifiers: 0, text: "j", accepted: false })
     }
     function init() {
+        memory.key = ""
         Hotkeys.snapshot = JSON.stringify({ keymap: "vi" })
         Hotkeys.searchActive = false
         Hotkeys.repeat = 1
@@ -96,5 +100,27 @@ TestCase {
         compare(results.confirms, 1)
         compare(tracks.lastAction, previous)
         verify(!Hotkeys.searchActive)
+    }
+    // Right after Back returned the list to its place, the page's own moves stand: the vi
+    // cursor's keys, the letter strip's jump, the listen list's top and playing row, and
+    // an offset set outright, as the artist page's section bar sets it.
+    function test_a_move_the_page_makes_inside_the_window_stands_data() {
+        return [{tag: "first key", move: () => event("list.first")}, {tag: "last key", move: () => event("list.last")},
+            {tag: "letter jump", move: () => list.jumpTo(20)}, {tag: "to the top", move: () => list.positionAt(0, ListView.Beginning)},
+            {tag: "playing row", move: () => list.positionAt(25, ListView.Center)},
+            {tag: "section bar", move: () => list.rows.contentY = list.rows.originY + 120}]
+    }
+    function test_a_move_the_page_makes_inside_the_window_stands(data) {
+        const view = list.rows, offset = () => view.contentY - view.originY + view.topMargin
+        KitPrimitives.Visit.keep("vi-place-" + data.tag, 300)
+        memory.key = "vi-place-" + data.tag
+        tryVerify(() => Math.abs(offset() - 300) < 1, 2000, "the place is reached: " + offset())
+        wait(20)
+        data.move()
+        const moved = view.contentY
+        verify(Math.abs(offset() - 300) > 1, "the move goes elsewhere: " + offset())
+        wait(200)
+        compare(view.contentY, moved, "the page's own move stands")
+        compare(memory.pending, -1, "and the place is the page's again")
     }
 }

@@ -23,9 +23,9 @@ Item {
     property string route
     readonly property bool importing: route.split("\u001f")[1] === "playlistImport"
     Loader { anchors.fill: parent; active: page.importing; sourceComponent: PlaylistImportView {} }
-    // The grid or the list; a folder opened here keeps a place of its own.
+    // The grid or the list, each with a place of its own, and so a folder opened here.
     readonly property var scrollView: views.item
-    readonly property string scrollScope: folderId ? String(folderId) : ""
+    readonly property string scrollScope: (grid ? "grid" : "list") + (folderId ? "\u001f" + folderId : "")
 
     property bool grid: true
     property int folderId: 0

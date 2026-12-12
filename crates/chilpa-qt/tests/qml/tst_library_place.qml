@@ -111,17 +111,34 @@ TestCase {
         tryCompare(fill("library", pages.item), "contentY", records, 5000, "the records keep their own place")
     }
 
-    function test_places_are_bounded_and_the_first_kept_goes_first() {
-        const before = KitPrimitives.Visit.kept
-        KitPrimitives.Visit.kept = ({})
-        KitPrimitives.Visit.keep("first visit", 10)
-        for (let i = 0; i < 1000; ++i) KitPrimitives.Visit.keep("visit " + i, i)
-        compare(Object.keys(KitPrimitives.Visit.kept).length, 1000)
-        compare(KitPrimitives.Visit.recall("first visit", -1), -1, "the first place kept went")
-        compare(KitPrimitives.Visit.recall("visit 999", -1), 999)
-        KitPrimitives.Visit.keep("visit 999", 5)
-        compare(Object.keys(KitPrimitives.Visit.kept).length, 1000, "a place kept again takes no room")
-        compare(KitPrimitives.Visit.recall("visit 999", -1), 5)
-        KitPrimitives.Visit.kept = before
+    // Right after Back reached the card, the bridge reads the records again: the
+    // place comes back while its settle window lasts, as QBZ holds it.
+    function test_records_read_again_right_after_back_return_to_the_place() {
+        const here = place("albums", 8), contentY = scrolled("albums", here)
+        open(screens[2].away)
+        const view = fill("albums", open(here))
+        tryCompare(view, "contentY", contentY, 5000)
+        findChild(pages.item, "albumsPageGrid").model.clear()
+        wait(50)
+        tryCompare(fill("albums", pages.item), "contentY", contentY, 2000, "the place comes back")
+    }
+
+    // Every visit keeps a place, so places alone are bounded: the one kept longest ago goes,
+    // the place in view stays as it is kept again, and what else a screen keeps is never a place.
+    function test_places_are_bounded_and_the_one_kept_longest_ago_goes() {
+        const before = KitPrimitives.Visit.kept, Visit = KitPrimitives.Visit
+        Visit.kept = ({})
+        Visit.keep("tracks.typed", "live")
+        Visit.place("first visit", 10)
+        Visit.place("current visit", 20)
+        for (let i = 0; i < 998; ++i) Visit.place("visit " + i, i)
+        Visit.place("current visit", 30)
+        Visit.place("visit 998", 998)
+        compare(Visit.places, 1000)
+        compare(Visit.recall("first visit", -1), -1, "the place kept longest ago went")
+        compare(Visit.recall("current visit", -1), 30, "a place kept again is the newest")
+        compare(Visit.recall("visit 0", -1), 0)
+        compare(Visit.recall("tracks.typed", ""), "live", "a typed filter is not a place, and stays")
+        Visit.kept = before
     }
 }

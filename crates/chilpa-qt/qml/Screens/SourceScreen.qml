@@ -12,6 +12,7 @@ import "../Components"
 // plugin's to say.
 Item {
     id: page
+    readonly property alias scrollView: list
     property string routeKey: Navigation.routeKey
     property bool initialized: false
 

@@ -282,6 +282,17 @@ TestCase {
         findChild(page, "discoveryModel").document = JSON.stringify({items:items,total:200})
         tryCompare(findChild(page, "discoveryEntries"), "contentY", 400)
     }
+    // A sidebar click is a new visit and starts anew; Back returns to the visit it left.
+    function test_a_new_visit_starts_anew_and_back_returns_to_the_visit() {
+        let page = createTemporaryObject(maker, this, {mode:"composers", visit:"7"})
+        findChild(page, "discoverySearch").text = "Bach"
+        page.destroy(); wait(1)
+        page = createTemporaryObject(maker, this, {mode:"composers", visit:"8"})
+        compare(findChild(page, "discoverySearch").text, "", "a new visit starts anew")
+        page.destroy(); wait(1)
+        page = createTemporaryObject(maker, this, {mode:"composers", visit:"7"})
+        compare(findChild(page, "discoverySearch").text, "Bach", "Back returns to the visit")
+    }
     function test_a_large_inventory_requests_the_viewport_without_a_pager_or_all_delegates() {
         const page = createTemporaryObject(maker, this, {mode:"composers"})
         const model = findChild(page, "discoveryModel")

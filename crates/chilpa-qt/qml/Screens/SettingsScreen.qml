@@ -27,7 +27,9 @@ import "qrc:/qt/qml/app/chilpa/metadata/qml/Patterns" as MetadataUi
 // Settings rows follow the facade schema.
 Item {
     id: page
-    readonly property alias scrollView: list
+    // The list the user scrolls: the settings, or the plugins', servers' or developer tools' own.
+    readonly property var scrollView: section === "plugins" ? pluginManager.scrollView : sectionPage.item?.scrollView ?? list
+    readonly property string scrollScope: section === "plugins" ? pluginManager.section : ""
     property Component purchaseCard: null
     property string routeSection: ""
     property bool leaving: false
@@ -158,6 +160,7 @@ Item {
     }
 
     Loader {
+        id: sectionPage
         active: page.visible && !page.leaving && search.text === "" && ["sources", "developers"].includes(page.section)
         anchors.top: title.bottom
         anchors.topMargin: Metrics.section

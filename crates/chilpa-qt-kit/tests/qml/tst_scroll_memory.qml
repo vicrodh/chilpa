@@ -22,8 +22,11 @@ TestCase {
         delegate: Rectangle { width: 240; height: 32 }
     }
     ListModel { id: source; Component.onCompleted: { for (let i = 0; i < 60; ++i) append({row: i}) } }
+    ListModel { id: late }
     ListView { id: rows; width: 240; height: 200; model: source; delegate: Rectangle { width: 240; height: 40 } }
-    function init() { memory.enabled = true; memory.viewport = view; memory.key = "first"; view.contentHeight = 1800; memory.pending = -1; memory.settleMs = 2500 }
+    // The first rows are short and the rest tall: the end estimated from the top is short.
+    ListView { id: uneven; z: -1; width: 240; height: 200; model: 200; delegate: Rectangle { required property int index; width: 240; height: index < 30 ? 20 : 80 } }
+    function init() { memory.enabled = true; memory.viewport = view; memory.key = "first"; view.contentHeight = 1800; memory.pending = -1; memory.settleMs = 2500; rows.model = source }
 
     function test_teardown_cannot_replace_the_saved_scroll_with_a_clamped_position() {
         memory.key = "teardown"
@@ -96,25 +99,26 @@ TestCase {
         view.contentY = 120
         compare(Visit.recall("fresh", 0), 120)
     }
-    // Back to a place: a new model sends the view to the top after the place
-    // was reached, and the place comes back while its window lasts.
-    function test_a_model_reset_inside_the_window_returns_to_the_place() {
-        Visit.keep("reset", 1200)
-        memory.viewport = rows
-        memory.key = "reset"
+    // Rows that come long after the page still find the place, kept meanwhile.
+    function test_rows_that_come_after_the_window_still_reach_the_place() {
+        Visit.keep("late", 1200)
+        rows.model = late; late.clear(); memory.settleMs = 100
+        memory.viewport = rows; memory.key = "late"
+        wait(300)
+        compare(Visit.recall("late", -1), 1200, "nothing replaces the place while its rows are on their way")
+        for (let i = 0; i < 60; ++i) late.append({row: i})
         tryCompare(rows, "contentY", 1200)
-        rows.model = null
-        rows.model = source
-        tryCompare(rows, "contentY", 1200, 1000, "the reset is undone")
-        compare(Visit.recall("reset", -1), 1200, "what is kept is the place meant, not the top")
+    }
+    function test_a_list_of_uneven_rows_reaches_a_place_near_its_end() {
+        Visit.keep("uneven", 13700)
+        memory.viewport = uneven; memory.key = "uneven"
+        tryVerify(() => Math.abs(uneven.contentY - uneven.originY - 13700) < 2, 5000, "the place is reached: " + (uneven.contentY - uneven.originY))
     }
     function test_the_user_takes_the_place_over_inside_the_window() {
         Visit.keep("takeover", 1200)
         memory.viewport = rows
         memory.key = "takeover"
-        rows.model = null
-        rows.model = source
-        tryCompare(rows, "contentY", 1200)
+        tryCompare(rows, "contentY", 1200); wait(20)
         mouseWheel(rows, 120, 100, 0, -120)
         tryVerify(() => !rows.moving && rows.contentY > 1200)
         const mine = rows.contentY
@@ -123,15 +127,15 @@ TestCase {
         compare(rows.contentY, mine, "more rows do not pull the view back")
         compare(Visit.recall("takeover", -1), mine)
     }
-    function test_a_page_that_never_grows_back_lands_on_what_it_reaches_and_saves_again() {
-        Visit.keep("shorter", 1500)
-        view.contentHeight = 1000
-        memory.settleMs = 200
-        memory.key = "shorter"
-        tryCompare(memory, "pending", -1, 2000, "the window ends")
-        compare(view.contentY, 800, "the page lands on what it reaches")
-        view.contentY = 300
-        compare(Visit.recall("shorter", -1), 300, "and saves again")
+    // Left near the end of a page that is shorter now: the end shows at once, and the place waits.
+    function test_a_place_past_the_end_shows_the_end_at_once_and_waits() {
+        Visit.keep("past", 1500)
+        view.contentHeight = 1000; memory.settleMs = 100; memory.key = "past"
+        compare(view.contentY, 800, "the end, at once")
+        wait(300)
+        compare(Visit.recall("past", -1), 1500, "the place is kept, not the end")
+        view.contentHeight = 1800
+        tryCompare(view, "contentY", 1500)
     }
     function test_dragging_the_thumb_cancels_pending_restore() {
         Visit.keep("saved", 600)

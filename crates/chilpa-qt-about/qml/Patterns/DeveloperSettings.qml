@@ -14,7 +14,9 @@ Item {
     readonly property var document: JSON.parse(Developers.diagnostics || "{}")
     onActiveChanged: if (!active) { expanded = false; logs.close(); report.close(); Developers.release() }
     Component.onDestruction: Developers.release()
+    readonly property alias scrollView: flick
     Flickable {
+        id: flick
         anchors.fill: parent
         contentHeight: content.implicitHeight
         bottomMargin: Metrics.contentBottom // the last rows scroll clear of a floating player
