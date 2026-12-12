@@ -216,17 +216,41 @@ fn a_record_skipped_between_pages_takes_nothing_out_even_when_the_server_cannot_
     let lab = subsonic();
     run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
     // koel has no scan status (70); the count after the last page is still
-    // asked, and still says the compilation is there.
+    // asked, and still says the compilation is there. The page's own
+    // counts, before and after it, agree.
     let net = Saved::default()
         .file("koel/handmade-scan-status-missing.json")
+        .file("navidrome/subsonic-albums.json")
         .body(&albums_without("Lab Compilation"))
         .file("navidrome/subsonic-album-0.json")
         .file("navidrome/subsonic-album-1.json")
         .file("navidrome/subsonic-album-3.json")
+        .file("navidrome/subsonic-albums.json")
         .file("koel/handmade-scan-status-missing.json")
         .file("navidrome/subsonic-albums.json");
     let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
     assert!(matches!(&event, Event::Failed { why, .. } if why.contains("9") && why.contains("12")), "{event:?}");
+    assert_eq!(lab.lib.track_count(false).unwrap(), 12, "nothing taken out");
+}
+
+#[test]
+fn a_server_that_cannot_say_it_is_reading_and_whose_count_moved_keeps_what_it_had() {
+    let lab = subsonic();
+    run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    // 12 songs when the sync began; then the server, halfway through
+    // reading its own library, lists 9 and counts 9 to the end.
+    let net = Saved::default()
+        .file("koel/handmade-scan-status-missing.json")
+        .file("navidrome/subsonic-albums.json")
+        .body(&albums_without("Lab Compilation"))
+        .file("navidrome/subsonic-album-0.json")
+        .file("navidrome/subsonic-album-1.json")
+        .file("navidrome/subsonic-album-3.json")
+        .body(&albums_without("Lab Compilation"))
+        .file("koel/handmade-scan-status-missing.json")
+        .body(&albums_without("Lab Compilation"));
+    let event = run(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    assert!(matches!(&event, Event::Failed { why, unreachable: false, .. } if why.contains("describe")), "{event:?}");
     assert_eq!(lab.lib.track_count(false).unwrap(), 12, "nothing taken out");
 }
 

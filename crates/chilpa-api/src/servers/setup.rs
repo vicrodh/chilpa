@@ -331,9 +331,12 @@ impl Setup {
     pub(crate) fn sign_in(&mut self, user: &str, secret: &str, as_key: bool) {
         let (Some(kind), false) = (self.kind, self.view.busy) else { return };
         let (address, user, secret, who) = (self.view.address.clone(), self.user_for(user, as_key), secret.to_string(), client(&self.instance));
+        // The version the probe of this address read: a server older than
+        // Chilpa's is asked in its own from the first request.
+        let version = self.probe.protocol_version.clone();
         self.run(move || {
             Outcome::Signed(match kind {
-                Kind::Subsonic => subsonic::sign_in(&Network, &address, &user, &secret, as_key).map(|s| Signed {
+                Kind::Subsonic => subsonic::sign_in(&Network, &address, &version, &user, &secret, as_key).map(|s| Signed {
                     key: s.key,
                     account: s.account,
                     identity: s.identity,
@@ -629,9 +632,17 @@ impl Setup {
                 if let (Some(_), Some(signed)) = (self.edit_id, self.signed.as_mut()) {
                     if !probe.protocol_version.is_empty() { signed.details.protocol_version = probe.protocol_version.clone(); }
                 }
+                // A sign-in that sends the password itself never goes to an
+                // address anyone on the way can read: a new one is asked for.
+                let exposed = self.signed.as_ref().is_some_and(|signed| matches!(signed.key, Credential::Password { legacy: true, .. }))
+                    && chilpa_servers::plain_and_outside(&self.view.address);
+                if exposed { self.signed = None; }
                 self.probe = probe;
                 if self.edit_id.is_some() && self.signed.is_some() { self.libraries(); }
-                else { self.view.step = "signin".into(); }
+                else {
+                    self.view.step = "signin".into();
+                    if exposed { self.view.error = subsonic::password_held_back().to_string(); }
+                }
             }
             Outcome::Signed(Ok(signed)) => {
                 if !signed.product.is_empty() {
@@ -1013,6 +1024,37 @@ mod tests {
         setup.view.step = "libraries".into();
         setup.view.choices = vec![("1".into(), "Music".into(), String::new())];
         assert_eq!(setup.finish(&["1".into()]).unwrap().details.protocol_version, "1.15.0");
+    }
+
+    #[test]
+    fn an_edit_to_a_plain_address_outside_drops_a_sign_in_that_sends_the_password_itself() {
+        let stored = chilpa_library::StoredServer {
+            source_id: 12,
+            session_revision: 0,
+            offline_folder: String::new(),
+            provider: "subsonic".into(),
+            instance: "0123456789abcdef".into(),
+            label: "Lab".into(),
+            reachable: true,
+            enabled: true,
+            address: "http://192.168.0.69:4533".into(),
+            account: "lab".into(),
+            identity: "http://192.168.0.69:4533|lab".into(),
+            product: "Supysonic".into(),
+            libraries: "[]".into(),
+            details: r#"{"protocol_version":"1.12.0"}"#.into(),
+            added_at: 0,
+            synced_at: None,
+            tracks: 0,
+            albums: 0,
+        };
+        let mut setup = Setup::default();
+        setup.begin_edit(&stored, Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true });
+        // What `address` leaves before its probe answers.
+        setup.view.address = "http://music.example.org:4533".into();
+        setup.take(Outcome::Probed(Ok(Probe { protocol_version: "1.12.0".into(), ..Probe::default() })));
+        assert!(setup.signed.is_none(), "nothing is asked with it there");
+        assert_eq!((setup.view.step.as_str(), setup.view.error.clone()), ("signin", subsonic::password_held_back().to_string()));
     }
 
     #[test]

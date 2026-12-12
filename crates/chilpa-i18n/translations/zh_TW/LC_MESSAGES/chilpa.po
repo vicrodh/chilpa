@@ -9444,6 +9444,9 @@ msgstr "伺服器連線或帳號已變更，請檢視操作後再試一次。"
 msgid "The server deleted the music, but the local catalogue could not be updated. Sync the server again."
 msgstr "伺服器已刪除該音樂，但無法更新本機目錄。請重新同步伺服器。"
 
+msgid "The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network."
+msgstr "伺服器未接受使用者名稱或密碼。若此伺服器只接受密碼本身，Chilpa 只會透過 https 或在您的家用網路內傳送密碼。"
+
 msgid "The server did not identify the account for this API key."
 msgstr "伺服器無法辨識此 API 金鑰所屬的帳號。"
 
@@ -9831,6 +9834,9 @@ msgstr "此伺服器不接受 API 金鑰。請返回並使用使用者名稱與�
 
 msgid "This server is no longer available."
 msgstr "此伺服器已無法使用。"
+
+msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
+msgstr "此伺服器只接受密碼本身，而 Chilpa 只會透過 https 或在您的家用網路內傳送密碼。"
 
 msgid "This sidecar exceeds the batch editor limit."
 msgstr "此附屬檔案超出批次編輯器上限。"

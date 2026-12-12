@@ -212,8 +212,10 @@ pub fn normalize(address: &str) -> Result<String, Failure> {
 }
 
 /// Plain http to an address that is not this machine or a private one:
-/// what goes to it can be read on the way. A name of one label, or one
-/// under `.local`, `.lan` or `.home.arpa`, is the LAN's.
+/// what goes to it can be read on the way. The shared range a VPN such as
+/// Tailscale hands out (100.64.0.0/10) counts as private. A name of one
+/// label, or one under `.local`, `.lan`, `.home.arpa` or `.internal`, is
+/// the LAN's.
 pub fn plain_and_outside(address: &str) -> bool {
     let address = address.to_ascii_lowercase();
     let Some(rest) = address.strip_prefix("http://") else { return false };
@@ -224,13 +226,16 @@ pub fn plain_and_outside(address: &str) -> bool {
     };
     let host = host.strip_suffix('.').unwrap_or(host);
     match host.parse::<std::net::IpAddr>() {
-        Ok(std::net::IpAddr::V4(ip)) => !(ip.is_private() || ip.is_loopback() || ip.is_link_local()),
+        Ok(std::net::IpAddr::V4(ip)) => {
+            let shared = ip.octets()[0] == 100 && (ip.octets()[1] & 0xc0) == 64;
+            !(ip.is_private() || ip.is_loopback() || ip.is_link_local() || shared)
+        }
         // Unique local (fc00::/7), link-local (fe80::/10) and this machine.
         Ok(std::net::IpAddr::V6(ip)) => {
             let first = ip.segments()[0];
             !(ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80)
         }
-        Err(_) => !(host == "localhost" || !host.contains('.') || [".local", ".lan", ".home.arpa"].iter().any(|lan| host.ends_with(lan))),
+        Err(_) => !(host == "localhost" || !host.contains('.') || [".local", ".lan", ".home.arpa", ".internal"].iter().any(|lan| host.ends_with(lan))),
     }
 }
 
@@ -265,10 +270,13 @@ mod tests {
         for inside in ["http://localhost:4533", "http://NAS.Local", "http://music.home.arpa:4533", "http://music.lan.:4533"] {
             assert!(!plain_and_outside(inside), "{inside}");
         }
+        for inside in ["http://100.64.0.1:4533", "http://100.101.102.103", "http://100.127.255.254", "http://nas.internal:4533"] {
+            assert!(!plain_and_outside(inside), "{inside}");
+        }
         for outside in ["http://music.example.org", "http://203.0.113.4:4533", "http://172.32.0.1", "http://[2001:db8::1]:4533", "http://[2001:db8::1]"] {
             assert!(plain_and_outside(outside), "{outside}");
         }
-        for outside in ["http://lan.example.org", "http://home.arpa.example.org", "HTTP://Music.Example.org"] {
+        for outside in ["http://lan.example.org", "http://home.arpa.example.org", "HTTP://Music.Example.org", "http://100.63.255.255", "http://100.128.0.1", "http://internal.example.org"] {
             assert!(plain_and_outside(outside), "{outside}");
         }
     }

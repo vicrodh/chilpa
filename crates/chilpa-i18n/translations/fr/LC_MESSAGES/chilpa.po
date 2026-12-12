@@ -9451,6 +9451,9 @@ msgstr "La connexion au serveur ou le compte a changé. Vérifiez l’action et 
 msgid "The server deleted the music, but the local catalogue could not be updated. Sync the server again."
 msgstr ""
 
+msgid "The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network."
+msgstr "Le serveur n'a pas accepté l'utilisateur ou le mot de passe. S'il n'accepte que le mot de passe lui-même, Chilpa ne l'envoie que par https ou à l'intérieur de votre réseau domestique."
+
 msgid "The server did not identify the account for this API key."
 msgstr "Le serveur n’a pas identifié le compte associé à cette clé API."
 
@@ -9839,6 +9842,9 @@ msgstr "Ce serveur n'accepte pas de clé API. Revenez en arrière et connectez-v
 
 msgid "This server is no longer available."
 msgstr "Ce serveur n'est plus disponible."
+
+msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
+msgstr "Ce serveur n'accepte que le mot de passe lui-même, et Chilpa ne l'envoie que par https ou à l'intérieur de votre réseau domestique."
 
 msgid "This sidecar exceeds the batch editor limit."
 msgstr ""

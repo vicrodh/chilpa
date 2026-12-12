@@ -77,7 +77,7 @@ fn advertised_versions_are_canonical_and_unknown_extensions_are_preserved() {
 fn a_classic_server_or_failed_advertisement_does_not_enable_extensions() {
     for reply in [200,403,503] {
         let net = Canned::new().file("navidrome/subsonic-ping.json").answer(reply,b"{}");
-        let signed = sign_in(&net,AT,"lab","lab-password",false).unwrap();
+        let signed = sign_in(&net,AT,"","lab","lab-password",false).unwrap();
         assert!(signed.extension_versions.is_empty());
         assert!(signed.extensions.is_empty());
     }
@@ -101,7 +101,7 @@ fn advertisement_failures_keep_their_operation_status() {
 #[test]
 fn a_password_goes_out_only_as_a_salted_token_that_changes_every_time() {
     let net = Canned::new().file("navidrome/subsonic-ping.json").file("navidrome/subsonic-extensions.json");
-    let signed = sign_in(&net, AT, "lab", "lab-password", false).unwrap();
+    let signed = sign_in(&net, AT, "", "lab", "lab-password", false).unwrap();
     assert_eq!(signed.account, "lab");
     assert_eq!(signed.identity, "http://music.lan:4533|lab");
     assert_eq!(signed.product, "Navidrome 0.64.2");
@@ -116,10 +116,11 @@ fn a_password_goes_out_only_as_a_salted_token_that_changes_every_time() {
 
 #[test]
 fn a_wrong_password_is_refused_as_such() {
-    // Inside the LAN the password itself is tried after the token, and
-    // Navidrome refuses it the same way.
-    let net = Canned::new().file("navidrome/subsonic-ping-wrong.json").file("navidrome/subsonic-ping-wrong.json");
-    assert!(matches!(sign_in(&net, AT, "lab", "nope", false), Err(Failure::Refused(_))));
+    // An OpenSubsonic server's 40 is a mistyped password: it is not sent
+    // again as itself, even inside the LAN.
+    let net = Canned::new().file("navidrome/subsonic-ping-wrong.json");
+    assert!(matches!(sign_in(&net, AT, "", "lab", "nope", false), Err(Failure::Refused(_))));
+    assert_eq!(net.asked().len(), 1);
 }
 
 #[test]
@@ -128,7 +129,7 @@ fn an_api_key_asks_the_server_whose_it_is() {
         .answer(200, br#"{"subsonic-response":{"status":"ok","version":"1.16.1","type":"lms","serverVersion":"3.81.0","openSubsonic":true}}"#)
         .answer(200, br#"{"subsonic-response":{"status":"ok","version":"1.16.1","openSubsonic":true,"tokenInfo":{"username":"Me"}}}"#)
         .answer(200, br#"{"subsonic-response":{"status":"ok","version":"1.16.1","openSubsonic":true,"openSubsonicExtensions":[{"name":"apiKeyAuthentication","versions":[1]}]}}"#);
-    let signed = sign_in(&net, AT, "", "k3y", true).unwrap();
+    let signed = sign_in(&net, AT, "", "", "k3y", true).unwrap();
     assert_eq!((signed.account.as_str(), signed.product.as_str()), ("Me", "Lms 3.81.0"));
     let first = &net.asked()[0].url;
     assert_eq!(query(first, "apiKey").as_deref(), Some("k3y"));
@@ -142,7 +143,7 @@ fn an_api_key_without_a_verified_account_cannot_share_an_empty_identity() {
         let reply = serde_json::json!({"subsonic-response":{"status":"ok","tokenInfo":identity}});
         let net = Canned::new().answer(200,br#"{"subsonic-response":{"status":"ok"}}"#)
             .answer(200,&serde_json::to_vec(&reply).unwrap());
-        assert!(matches!(sign_in(&net,AT,"","fixture-key",true),Err(Failure::Unexpected(_))));
+        assert!(matches!(sign_in(&net,AT,"","","fixture-key",true),Err(Failure::Unexpected(_))));
     }
 }
 
@@ -164,7 +165,7 @@ fn an_api_key_on_a_server_without_token_info_belongs_to_the_user_typed() {
         .file("koel/subsonic-ping.json")
         .file("koel/subsonic-tokeninfo-missing.json")
         .answer(200, br#"{"subsonic-response":{"status":"ok","type":"koel","serverVersion":"v10.0.0","openSubsonic":true,"openSubsonicExtensions":[]}}"#);
-    let signed = sign_in(&net, AT, " me ", "k3y", true).unwrap();
+    let signed = sign_in(&net, AT, "", " me ", "k3y", true).unwrap();
     assert_eq!(signed.account, "me");
     assert_eq!(signed.identity, "http://music.lan:4533|me");
     assert_eq!(signed.product, "Koel v10.0.0");
@@ -179,7 +180,7 @@ fn an_api_key_on_a_server_without_token_info_belongs_to_the_user_typed() {
 #[test]
 fn an_api_key_nobody_can_name_asks_for_the_user() {
     let net = Canned::new().file("koel/subsonic-ping.json").file("koel/subsonic-tokeninfo-missing.json");
-    let said = sign_in(&net, AT, "  ", "k3y", true).err();
+    let said = sign_in(&net, AT, "", "  ", "k3y", true).err();
     assert_eq!(said, Some(Failure::Unexpected(chilpa_i18n::t("This server cannot tell whose API key this is. Go back and type your user name with the key."))));
     assert!(net.asked().iter().all(|r| query(&r.url, "u").is_none()), "the empty user is not sent either");
 }
@@ -197,23 +198,21 @@ fn a_refused_key_is_said_as_a_key_not_as_a_password() {
     let no_key = "This server does not take an API key. Go back and sign in with your user and password.";
     for (code, said) in [(10, no_key), (41, no_key), (42, no_key), (40, "the server did not accept this API key"), (44, "the server did not accept this API key")] {
         let net = Canned::new().answer(200, refusal(code).as_bytes());
-        assert_eq!(sign_in(&net, AT, "me", "k3y", true).err(), Some(Failure::Refused(chilpa_i18n::t(said))), "error {code}");
+        assert_eq!(sign_in(&net, AT, "", "me", "k3y", true).err(), Some(Failure::Refused(chilpa_i18n::t(said))), "error {code}");
     }
-    // Inside the LAN a refused token is followed by the password itself,
-    // refused the same way.
-    let net = Canned::new().answer(200, refusal(40).as_bytes()).answer(200, refusal(40).as_bytes());
+    let net = Canned::new().answer(200, refusal(40).as_bytes());
     let password = Some(Failure::Refused(chilpa_i18n::t("the server did not accept the user or the password")));
-    assert_eq!(sign_in(&net, AT, "me", "secret", false).err(), password, "a password is still refused as one");
+    assert_eq!(sign_in(&net, AT, "", "me", "secret", false).err(), password, "a password is still refused as one");
 }
 
 #[test]
 fn only_a_server_without_token_info_lets_the_typed_user_name_the_key() {
     let net = Canned::new().file("koel/subsonic-ping.json").answer(404, b"404 page not found");
-    assert_eq!(sign_in(&net, AT, "me", "k3y", true).unwrap().account, "me", "no such endpoint");
+    assert_eq!(sign_in(&net, AT, "", "me", "k3y", true).unwrap().account, "me", "no such endpoint");
     let net = Canned::new().file("koel/subsonic-ping.json")
         .answer(200, br#"{"subsonic-response":{"status":"failed","openSubsonic":true,"error":{"code":10,"message":"Required parameter is missing."}}}"#);
     let no_key = Some(Failure::Refused(chilpa_i18n::t("This server does not take an API key. Go back and sign in with your user and password.")));
-    assert_eq!(sign_in(&net, AT, "me", "k3y", true).err(), no_key, "a ping that ignored the key signs nobody in");
+    assert_eq!(sign_in(&net, AT, "", "me", "k3y", true).err(), no_key, "a ping that ignored the key signs nobody in");
 }
 
 /// The `v` of every request a fake server was asked.
@@ -227,7 +226,7 @@ fn a_server_older_than_the_version_asked_is_asked_in_its_own_from_then_on() {
         .file("airsonic-advanced/handmade-ping-too-new.json")
         .file("airsonic-advanced/handmade-ping.json")
         .answer(404, b"");
-    let signed = sign_in(&net, AT, "lab", "lab-password", false).unwrap();
+    let signed = sign_in(&net, AT, "", "lab", "lab-password", false).unwrap();
     assert_eq!(versions(&net), ["1.16.1", "1.15.0", "1.15.0"], "refused as too new, asked again in its own, and the extensions in it too");
     assert_eq!(signed.protocol_version, "1.15.0");
 
@@ -269,7 +268,7 @@ fn a_probe_asks_in_the_version_the_server_said_even_when_it_refused() {
 #[test]
 fn a_server_that_reads_no_token_is_signed_in_to_with_the_password_itself() {
     let net = Canned::new().file("supysonic/handmade-ping-token.json").file("supysonic/handmade-ping.json").answer(404, b"");
-    let signed = sign_in(&net, AT, " lab ", "lab-password", false).unwrap();
+    let signed = sign_in(&net, AT, "", " lab ", "lab-password", false).unwrap();
     assert_eq!(signed.key, Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true });
     assert_eq!(signed.protocol_version, "1.12.0");
     let asked = net.asked();
@@ -296,23 +295,23 @@ fn only_a_token_the_server_does_not_read_is_followed_by_the_password_and_the_cle
     let wrong = Some(Failure::Refused(chilpa_i18n::t("the server did not accept the user or the password")));
     for code in [10, 41, 42] {
         let net = Canned::new().answer(200, failed(code).as_bytes()).answer(200, failed(40).as_bytes());
-        assert_eq!(sign_in(&net, AT, "lab", "nope", false).err(), wrong, "error {code}: the password itself was read and refused");
+        assert_eq!(sign_in(&net, AT, "", "lab", "nope", false).err(), wrong, "error {code}: the password itself was read and refused");
         assert_eq!(net.asked().len(), 2, "error {code}");
         assert!(query(&net.asked()[1].url, "p").is_some(), "error {code}");
     }
     let net = Canned::new().answer(200, failed(41).as_bytes()).answer(200, failed(41).as_bytes());
     let this_way = Some(Failure::Refused(chilpa_i18n::t("the server does not accept this way of signing in")));
-    assert_eq!(sign_in(&net, AT, "lab", "pw", false).err(), this_way, "refused both ways: the token's refusal says why");
+    assert_eq!(sign_in(&net, AT, "", "lab", "pw", false).err(), this_way, "refused both ways: the token's refusal says why");
     // A bad key, a user without the right: the password would go out for
     // nothing.
     for code in [44, 50] {
         let net = Canned::new().answer(200, failed(code).as_bytes());
-        assert!(matches!(sign_in(&net, AT, "lab", "nope", false), Err(Failure::Refused(_))), "error {code}");
+        assert!(matches!(sign_in(&net, AT, "", "lab", "nope", false), Err(Failure::Refused(_))), "error {code}");
         assert_eq!(net.asked().len(), 1, "error {code}: never with the password itself");
     }
     // An API key is never followed by a password.
     let net = Canned::new().answer(200, failed(41).as_bytes());
-    assert!(sign_in(&net, AT, "lab", "k3y", true).is_err());
+    assert!(sign_in(&net, AT, "", "lab", "k3y", true).is_err());
     assert_eq!(net.asked().len(), 1);
 }
 
@@ -321,46 +320,79 @@ fn a_token_called_wrong_is_followed_by_the_password_and_its_refusal_said_as_such
     // Airsonic-Advanced refuses an LDAP account's token as a wrong password.
     let wrong = br#"{"subsonic-response":{"status":"failed","version":"1.15.0","error":{"code":40,"message":"Wrong username or password."}}}"#;
     let net = Canned::new().answer(200, wrong).file("airsonic-advanced/handmade-ping.json").answer(404, b"");
-    let signed = sign_in(&net, AT, "lab", "lab-password", false).unwrap();
+    let signed = sign_in(&net, AT, "", "lab", "lab-password", false).unwrap();
     assert_eq!(signed.key, Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true });
     assert_eq!(query(&net.asked()[1].url, "p").as_deref(), Some("enc:6c61622d70617373776f7264"));
-    // Refused both ways: the user or the password is wrong, whatever the
-    // password form is answered with.
-    let said = Some(Failure::Refused(chilpa_i18n::t("the server did not accept the user or the password")));
-    let refusals: [&[u8]; 2] = [
-        br#"{"subsonic-response":{"status":"failed","version":"1.15.0","error":{"code":40}}}"#,
-        br#"{"subsonic-response":{"status":"failed","version":"1.15.0","error":{"code":50}}}"#,
+    // Refused both ways: what the password itself was answered says why.
+    let refusals: [(&[u8], &str); 2] = [
+        (br#"{"subsonic-response":{"status":"failed","version":"1.15.0","error":{"code":40}}}"#, "the server did not accept the user or the password"),
+        (br#"{"subsonic-response":{"status":"failed","version":"1.15.0","error":{"code":50}}}"#, "this user may not do that on the server"),
     ];
-    for second in refusals {
+    for (second, said) in refusals {
         let net = Canned::new().answer(200, wrong).answer(200, second);
-        assert_eq!(sign_in(&net, AT, "lab", "nope", false).err(), said);
+        assert_eq!(sign_in(&net, AT, "", "lab", "nope", false).err(), Some(Failure::Refused(chilpa_i18n::t(said))));
         assert_eq!(net.asked().len(), 2);
     }
 }
 
 #[test]
 fn the_password_itself_goes_only_over_https_or_inside_the_lan() {
-    // Plain http to the internet: anyone on the way could read it back.
+    // Plain http to the internet: anyone on the way could read it back,
+    // and the sign-in says why it stops there.
+    let wrong_pair = br#"{"subsonic-response":{"status":"failed","version":"1.15.0","error":{"code":40,"message":"Wrong username or password."}}}"#;
+    let maybe = "The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network.";
     for address in ["http://music.example.org:4533", "http://203.0.113.4"] {
         let net = Canned::new().file("supysonic/handmade-ping-token.json").file("supysonic/handmade-ping.json");
-        assert_eq!(
-            sign_in(&net, address, "lab", "lab-password", false).err(),
-            Some(error_of(&serde_json::json!({ "code": 10, "message": "Missing parameter: p" }))),
-            "{address}: the token's answer stands"
-        );
+        assert_eq!(sign_in(&net, address, "", "lab", "lab-password", false).err(), Some(password_held_back()), "{address}");
+        assert_eq!(net.asked().len(), 1, "{address}");
+        let net = Canned::new().answer(200, wrong_pair).file("airsonic-advanced/handmade-ping.json");
+        assert_eq!(sign_in(&net, address, "", "lab", "lab-password", false).err(), Some(Failure::Refused(chilpa_i18n::t(maybe))), "{address}");
         assert_eq!(net.asked().len(), 1, "{address}");
     }
     for address in ["https://music.example.org", "http://192.168.0.69:4533", "http://[fd12::5]:4533", "http://nas:4533", "http://music.home.arpa"] {
         let net = Canned::new().file("supysonic/handmade-ping-token.json").file("supysonic/handmade-ping.json").answer(404, b"");
-        let signed = sign_in(&net, address, "lab", "lab-password", false).unwrap();
+        let signed = sign_in(&net, address, "", "lab", "lab-password", false).unwrap();
         assert!(matches!(signed.key, Credential::Password { legacy: true, .. }), "{address}");
     }
 }
 
 #[test]
+fn a_password_kept_as_itself_never_goes_where_anyone_on_the_way_reads_it() {
+    let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
+    let (mut server, _) = lab();
+    // Kept inside the LAN, it goes as it was signed in with.
+    let net = Canned::new().file("supysonic/handmade-ping.json");
+    ping(&net, &server, &key).unwrap();
+    assert_eq!(query(&net.asked()[0].url, "p").as_deref(), Some("enc:6c61622d70617373776f7264"));
+    // The same server reached at a plain http address outside: nothing of
+    // the password goes, in a request, a stream or a cover.
+    server.address = "http://music.example.org:4533".into();
+    let net = Canned::new().file("supysonic/handmade-ping-token.json");
+    assert!(ping(&net, &server, &key).is_err());
+    for url in [net.asked()[0].url.clone(), stream(&server, &key, "1", None).url, cover(&server, &key, "1", 300).url] {
+        assert!(query(&url, "p").is_none() && query(&url, "u").is_none() && !url.contains("6c61622d"), "{url}");
+    }
+}
+
+#[test]
+fn a_version_read_before_signing_in_is_asked_in_from_the_first_request() {
+    // Airsonic-Advanced at 1.15.0: no request refused as too new.
+    let net = Canned::new().file("airsonic-advanced/handmade-ping.json").answer(404, b"");
+    let signed = sign_in(&net, AT, "1.15.0", "lab", "lab-password", false).unwrap();
+    assert_eq!((versions(&net), signed.protocol_version.as_str()), (vec!["1.15.0".to_string(), "1.15.0".to_string()], "1.15.0"));
+    // A server whose refusal of a newer version does not say its own can
+    // still be signed in to, in the version its probe read.
+    let net = Canned::new().answer(200, br#"{"subsonic-response":{"status":"ok","version":"1.13.0"}}"#).answer(404, b"");
+    let signed = sign_in(&net, AT, "1.13.0", "lab", "lab-password", false).unwrap();
+    assert_eq!((versions(&net)[0].as_str(), signed.protocol_version.as_str()), ("1.13.0", "1.13.0"));
+    let net = Canned::new().answer(200, br#"{"subsonic-response":{"status":"failed","error":{"code":30,"message":"Incompatible version"}}}"#);
+    assert!(sign_in(&net, AT, "", "lab", "lab-password", false).is_err(), "without it, no way in");
+}
+
+#[test]
 fn a_server_that_stops_answering_the_password_says_so() {
     let net = Canned::new().file("supysonic/handmade-ping-token.json").silence();
-    let Err(failure) = sign_in(&net, AT, "lab", "lab-password", false) else { panic!("a server that stops answering cannot sign in") };
+    let Err(failure) = sign_in(&net, AT, "", "lab", "lab-password", false) else { panic!("a server that stops answering cannot sign in") };
     assert!(failure.is_unreachable(), "{failure:?}");
 }
 
@@ -408,7 +440,9 @@ fn a_server_reading_its_own_library_is_waited_for() {
 #[test]
 fn a_server_without_a_scan_status_is_synced_and_still_counted() {
     let (server, key) = lab();
-    let net = Canned::new().file("koel/handmade-scan-status-missing.json").file("koel/handmade-albums.json").file("koel/handmade-album.json");
+    // Its songs are counted before the records are read and after.
+    let albums = "koel/handmade-albums.json";
+    let net = Canned::new().file("koel/handmade-scan-status-missing.json").file(albums).file(albums).file("koel/handmade-album.json").file(albums);
     let first = page(&net, &server, &key, None).unwrap();
     assert_eq!((first.tracks.len(), first.next.as_deref(), first.partial), (2, None, false));
     assert_eq!(first.tracks[0].codec.as_deref(), Some("flac"));
@@ -420,8 +454,9 @@ fn a_server_without_a_scan_status_is_synced_and_still_counted() {
     // keeps it for admins (50).
     let admins = br#"{"subsonic-response":{"status":"failed","version":"1.12.0","error":{"code":50,"message":"Admin restricted"}}}"#;
     for (status, body) in [(404, &b"Not Found"[..]), (200, &admins[..])] {
-        let net = Canned::new().answer(status, body).file("koel/handmade-albums.json").file("koel/handmade-album.json");
-        assert_eq!(page(&net, &server, &key, None).unwrap().tracks.len(), 2, "HTTP {status}");
+        let net = Canned::new().answer(status, body).file(albums).file(albums).file("koel/handmade-album.json").file(albums);
+        let read = page(&net, &server, &key, None).unwrap();
+        assert_eq!((read.tracks.len(), read.partial), (2, false), "HTTP {status}");
         let net = Canned::new().answer(status, body).file("koel/handmade-albums.json");
         assert_eq!(census(&net, &server, &key), Ok(2), "HTTP {status}");
     }
@@ -429,6 +464,29 @@ fn a_server_without_a_scan_status_is_synced_and_still_counted() {
     assert_eq!(census(&net, &server, &key), Ok(12));
 }
 
+#[test]
+fn a_server_that_cannot_say_it_is_reading_and_whose_count_moved_is_read_in_part() {
+    let (server, key) = lab();
+    // 12 songs when the sync began, 2 when it ended: it may be reading its
+    // own library, and the sync takes nothing out.
+    let net = Canned::new()
+        .file("koel/handmade-scan-status-missing.json")
+        .file("navidrome/subsonic-albums.json")
+        .file("koel/handmade-albums.json")
+        .file("koel/handmade-album.json")
+        .file("koel/handmade-albums.json");
+    let read = page(&net, &server, &key, None).unwrap();
+    assert_eq!((read.tracks.len(), read.next.as_deref(), read.partial), (2, None, true));
+    assert_eq!(net.asked().len(), 5);
+    // One that can say is not counted at all while it is read.
+    let net = Canned::new().file("navidrome/subsonic-scan.json").file("koel/handmade-albums.json").file("koel/handmade-album.json");
+    assert!(!page(&net, &server, &key, None).unwrap().partial);
+    assert_eq!(net.asked().len(), 3);
+}
+
+/// These stopped the sync before `getScanStatus` became a courtesy, and
+/// still must: only HTTP 404 or 501, and the server's own 50 or 70, say it
+/// cannot tell.
 #[test]
 fn a_scan_status_answered_by_anything_but_the_server_stops_the_sync() {
     let (server, key) = lab();

@@ -9466,6 +9466,9 @@ msgstr "Подключение к серверу или учётная запи�
 msgid "The server deleted the music, but the local catalogue could not be updated. Sync the server again."
 msgstr ""
 
+msgid "The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network."
+msgstr "Сервер не принял пользователя или пароль. Если он принимает только сам пароль, Chilpa отправляет его только по https или внутри домашней сети."
+
 msgid "The server did not identify the account for this API key."
 msgstr "Сервер не определил учётную запись для этого ключа API."
 
@@ -9855,6 +9858,9 @@ msgstr "Этот сервер не принимает API-ключ. Вернит
 
 msgid "This server is no longer available."
 msgstr "Этот сервер больше недоступен."
+
+msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
+msgstr "Этот сервер принимает только сам пароль, а Chilpa отправляет его только по https или внутри домашней сети."
 
 msgid "This sidecar exceeds the batch editor limit."
 msgstr ""
