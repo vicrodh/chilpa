@@ -8,6 +8,38 @@ use crate::store::Library;
 use rusqlite::{params, OptionalExtension};
 use crate::store::{row_to_track, StoredTrack};
 
+/// A release date's year, month and day, zero where it names none:
+/// "1981", "1981-04", "1981-4-26" and "1981-04-26T00:00:00Z" are dates;
+/// "", "26/04/1981" and "1981-13-01" are not. As a tuple it sorts a date
+/// that names only its year before every day of that year.
+pub fn release_date_parts(text: &str) -> Option<(u16, u8, u8)> {
+    let mut parts = text.trim().split(['T', ' ']).next().unwrap_or_default().split('-');
+    let year: u16 = parts.next().filter(|y| y.len() == 4 && y.bytes().all(|b| b.is_ascii_digit()))?.parse().ok().filter(|y| *y > 0)?;
+    let mut next = |most: u8| match parts.next() {
+        None => Some(0),
+        Some(part) if (1..=2).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit()) => part.parse().ok().filter(|n| (1..=most).contains(n)),
+        Some(_) => None,
+    };
+    let (month, day) = (next(12)?, next(31)?);
+    parts.next().is_none().then_some((year, month, day))
+}
+
+/// When a record came out, from its tracks' dates: the most complete
+/// well-formed one that agrees with the record's year (the earliest of
+/// those), zero-padded; else that year alone. Empty and malformed dates
+/// say nothing.
+fn release_date_of(dates: Vec<String>, year: Option<i32>) -> Option<String> {
+    let best = dates.iter().filter_map(|date| release_date_parts(date))
+        .filter(|(y, _, _)| year.is_none_or(|year| i32::from(*y) == year))
+        .min_by_key(|&(y, m, d)| (std::cmp::Reverse(u8::from(m > 0) + u8::from(d > 0)), y, m, d));
+    match best {
+        Some((y, 0, _)) => Some(format!("{y:04}")),
+        Some((y, m, 0)) => Some(format!("{y:04}-{m:02}")),
+        Some((y, m, d)) => Some(format!("{y:04}-{m:02}-{d:02}")),
+        None => year.map(|year| year.to_string()),
+    }
+}
+
 /// An album, already grouped.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct StoredAlbum {
@@ -507,22 +539,29 @@ impl Library {
         Ok(discs)
     }
 
-    /// When a record came out: the whole date its files carry ("1981-04-26")
-    /// when one agrees with the record's year, else that year alone. An
-    /// edited year leaves a date that no longer agrees unshown.
+    /// When a record came out: the most complete date its files carry
+    /// ("1981-04-26") among those that agree with the record's year, else
+    /// that year alone. An edited year leaves a date that no longer agrees
+    /// unshown.
     pub fn album_release_date(&self, album_id: i64) -> rusqlite::Result<Option<String>> {
-        self.db
-            .query_row(
-                "SELECT coalesce((SELECT min(t.release_date) FROM tracks t WHERE t.album_id = a.id
-                     AND t.release_date IS NOT NULL
-                     AND (a.year IS NULL OR substr(t.release_date, 1, 4) = printf('%04d', a.year))),
-                   CAST(a.year AS TEXT))
-                 FROM albums a WHERE a.id = ?1",
-                [album_id],
-                |r| r.get(0),
-            )
-            .optional()
-            .map(Option::flatten)
+        Ok(self.album_release_dates(&[album_id])?.remove(&album_id))
+    }
+
+    /// The same for those records, by id in pages of 500. A record that
+    /// has neither a date nor a year is not in it.
+    pub fn album_release_dates(&self, ids: &[i64]) -> rusqlite::Result<std::collections::HashMap<i64, String>> {
+        let mut records: std::collections::HashMap<i64, (Option<i32>, Vec<String>)> = std::collections::HashMap::with_capacity(ids.len());
+        for chunk in ids.chunks(500) {
+            let marks = vec!["?"; chunk.len()].join(",");
+            let mut stmt = self.db.prepare(&format!("SELECT a.id, a.year, t.release_date FROM albums a
+                LEFT JOIN tracks t ON t.album_id = a.id AND t.release_date IS NOT NULL AND trim(t.release_date) <> ''
+                WHERE a.id IN ({marks})"))?;
+            for row in stmt.query_map(rusqlite::params_from_iter(chunk.iter()), |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i32>>(1)?, r.get::<_, Option<String>>(2)?)))? {
+                let (id, year, date) = row?;
+                records.entry(id).or_insert_with(|| (year, Vec::new())).1.extend(date);
+            }
+        }
+        Ok(records.into_iter().filter_map(|(id, (year, dates))| Some((id, release_date_of(dates, year)?))).collect())
     }
 
     pub fn album_tracks(&self, album_id: i64) -> rusqlite::Result<Vec<StoredTrack>> {
@@ -609,6 +648,34 @@ mod tests {
             ["Cosmo", "Bayou", "Aqualung"],
             "the last thing that played, and what never played at the end"
         );
+    }
+
+    #[test]
+    fn a_release_date_is_read_by_its_parts() {
+        assert_eq!(release_date_parts("1981-04-26"), Some((1981, 4, 26)));
+        assert_eq!(release_date_parts("1981-4-6"), Some((1981, 4, 6)));
+        assert_eq!(release_date_parts(" 2025-11-06T00:00:00Z"), Some((2025, 11, 6)));
+        assert_eq!(release_date_parts("1981"), Some((1981, 0, 0)));
+        for odd in ["", "soon", "26/04/1981", "1981-13-01", "1981-04-32", "81-04-26", "1981-04-26-1", "1981-04-", "0000"] {
+            assert_eq!(release_date_parts(odd), None, "{odd}");
+        }
+        let day = |text: &str| release_date_parts(text).unwrap();
+        assert!(day("1980-12-31") < day("1981") && day("1981") < day("1981-01-01") && day("1981-4-26") < day("1981-11-02"), "a year alone sorts with its year");
+    }
+
+    #[test]
+    fn a_record_s_release_date_is_the_most_complete_one_its_tracks_carry() {
+        let lib = sample_library();
+        let source = lib.source_id("local", "default").unwrap();
+        lib.db.execute_batch("INSERT INTO albums (id, title, album_artist, year) VALUES (4, 'Dated', 'Band', 1981), (5, 'Yearless', 'Band', NULL);").unwrap();
+        for (n, album, date) in [(1, 4, "1981"), (2, 4, "1981-11-02"), (3, 4, "1981-4-26"), (4, 4, ""), (5, 4, "1982-01-01"), (6, 5, ""), (7, 5, "1990-05"), (8, 5, "soon")] {
+            lib.db.execute("INSERT INTO tracks (source_id, external_id, title, album_id, release_date, added_at) VALUES (?1, ?2, 'Track', ?3, ?4, 0)",
+                params![source, format!("/dated/{n}.flac"), album, date]).unwrap();
+        }
+        assert_eq!(lib.album_release_date(4).unwrap().as_deref(), Some("1981-04-26"), "a whole date over the year alone, the earliest day, padded; another year's date does not count");
+        assert_eq!(lib.album_release_date(5).unwrap().as_deref(), Some("1990-05"), "an empty or malformed date hides nothing");
+        let dates = lib.album_release_dates(&[4, 5, 1, 99]).unwrap();
+        assert_eq!((dates.get(&4).map(String::as_str), dates.get(&1).map(String::as_str), dates.len()), (Some("1981-04-26"), Some("1969"), 3), "a year alone without dates; no record, nothing");
     }
 
     #[test]

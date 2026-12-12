@@ -36,3 +36,4 @@ pub use store::overlay::StoredOverlay;
 pub use store::removed::RemovedAlbum;
 pub use sidecar::{Home, Override, Scope, Sidecar, SidecarError};
 pub use store::order_keys::{first_name, nocase, AlbumKey, OrderKey};
+pub use store::albums::release_date_parts;

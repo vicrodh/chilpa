@@ -43,6 +43,9 @@ pub mod qobject {
         #[qproperty(bool, ready)]
         #[qproperty(QString, summary)]
         #[qproperty(i32, selected_count)]
+        /// What a source listing's controls offer, as the facade says: JSON
+        /// that names the listing it is of.
+        #[qproperty(QString, choices)]
         type TrackListModel = super::TrackListRust;
 
         #[qinvokable]
@@ -212,6 +215,7 @@ pub struct TrackListRust {
     ready: bool,
     summary: QString,
     selected_count: i32,
+    choices: QString,
     rows: Rows,
     playing: String,
     /// Albums use track numbers; other lists use row positions.
@@ -849,9 +853,11 @@ impl qobject::TrackListModel {
             return;
         }
         // The rows, and how long they last when the list says so.
+        let mut choices = None;
         let (rows, length) = match kind.as_str() {
             "source" => {
-                let (entries, duration) = app::with(|api| api.timed_source_entries(&self.rust().key.to_string(), (self.rust().limit > 0).then_some(limit)));
+                let (entries, duration, offered) = app::with(|api| api.timed_source_entries(&self.rust().key.to_string(), (self.rust().limit > 0).then_some(limit)));
+                choices = Some(offered);
                 (Rows::Loaded(entries), Some(duration))
             }
             "artist" | "artistTop" => {
@@ -898,7 +904,8 @@ impl qobject::TrackListModel {
             }
             _ => (Rows::default(), None),
         };
-        self.show(kind, rows, length, queue_keys);
+        self.as_mut().show(kind, rows, length, queue_keys);
+        if let Some(choices) = choices { self.set_choices(QString::from(&choices)); }
     }
 
     fn show(mut self: Pin<&mut Self>, kind: String, rows: Rows, length: Option<u64>, keys: Vec<String>) {
@@ -1007,6 +1014,9 @@ impl cxx_qt::Initialize for qobject::TrackListModel {
         self.as_mut().on_kind_changed(|m| m.schedule()).release();
         self.as_mut().on_album_id_changed(|m| m.schedule()).release();
         self.as_mut().on_album_page_changed(|m| m.schedule()).release();
+        // The choices stay while the key moves: clearing them here would
+        // change the order the key is written from, while it is written.
+        // They name their listing, and the controls read only their own.
         self.as_mut().on_key_changed(|m| m.schedule()).release();
         self.as_mut().on_order_changed(|m| m.schedule()).release();
         self.as_mut().on_ascending_changed(|m| m.schedule()).release();

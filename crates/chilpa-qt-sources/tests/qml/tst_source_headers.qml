@@ -140,25 +140,75 @@ TestCase {
         button.clicked()
         compare(Sources.asked[Sources.asked.length-1],["section_more",shelf.activeKey,""])
     }
-    function test_library_shelves_offer_only_the_orders_they_sort_by() {
-        const order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping")
-        shelf.modelKind = "artist"
-        const offered = [order.options.map(o => o.value), grouping?.visible]
-        shelf.modelKind = "source"
-        compare(offered, [["default", "title", "release-date"], false])
-        compare([grouping.visible, order.options.length], [true, 8], "a source shelf keeps every order and its grouping")
+    // A shelf offers the orders and groupings its records differ by, as the
+    // facade says; until it says, only Default, Alphabetical and what is kept.
+    function test_a_shelf_offers_only_the_orders_and_groupings_its_records_differ_by() {
+        const cards = findChild(shelf, "shelfCards"), order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping")
+        cards.choices = JSON.stringify({orders: ["default", "title", "added", "label", "duration"], groups: ["year"]})
+        const offered = [order.options.map(o => o.value), grouping.options.map(o => o.value), grouping.visible]
+        cards.choices = JSON.stringify({orders: ["default", "title"], groups: []})
+        const fewest = [order.options.map(o => o.value), grouping.visible]
+        cards.choices = ""
+        compare(offered, [["default", "added", "title", "label", "duration"], ["", "year"], true])
+        compare(fewest, [["default", "title"], false], "no grouping is no choice")
+        compare([order.options.map(o => o.value), grouping.options.map(o => o.value), grouping.visible], [["default", "title"], [""], true], "until the facade says, nothing that may do nothing; the button keeps its place")
     }
-    // An order kept from when the shelf offered more reads as Default, in its own direction.
-    function test_a_library_shelf_reads_an_order_it_no_longer_offers_as_default() {
-        const was = shelf.section, order = findChild(shelf, "sourceOrder"), key = "local artist:Band|album"
+    // Between two shelves the order kept for the new one stands until its own
+    // records say what they offer; the old shelf's choices never decide it.
+    function test_a_shelf_keeps_its_own_order_while_its_records_are_on_their_way() {
+        const was = shelf.section, cards = findChild(shelf, "shelfCards"), order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping"), key = "fixture native:artist:2|albums"
+        SettingsModel.keep("ui.source." + key + ".order", "label")
+        SettingsModel.keep("ui.source." + key + ".descending", "false")
+        SettingsModel.keep("ui.source." + key + ".group", "year")
+        cards.choices = JSON.stringify({orders: ["default", "title"], groups: []})
+        shelf.section = Object.assign({}, was, {key: key})
+        const waiting = [cards.choices, cards.order, cards.group, order.options.map(o => o.value), grouping.options.map(o => o.value)]
+        cards.choices = JSON.stringify({orders: ["default", "title", "label"], groups: ["year"]})
+        const known = [cards.order, cards.group]
+        cards.choices = JSON.stringify({orders: ["default", "title"], groups: []})
+        const gone = [cards.order, cards.group]
+        cards.choices = ""
+        shelf.section = was
+        compare(waiting, ["", "label:asc", "year", ["default", "title", "label"], ["", "year"]], "the kept order and grouping, and nothing of the other shelf")
+        compare(known, ["label:asc", "year"])
+        compare(gone, ["default:asc", ""], "once known, what is not offered reads as Default")
+    }
+    // A shelf of a source's tracks reads them in the order chosen above them,
+    // and offers what its tracks differ by.
+    function test_a_track_shelf_reads_its_tracks_in_the_chosen_order() {
+        const was = shelf.section, key = "fixture native:artist:3|tracks"
+        SettingsModel.keep("ui.source." + key + ".order", "duration")
+        SettingsModel.keep("ui.source." + key + ".descending", "true")
+        SettingsModel.keep("ui.source." + key + ".group", "")
+        shelf.section = {title: "Tracks", key: key, kind: "track", tracks: true}
+        const tracks = findChild(shelf, "shelfTracks")
+        const order = findChild(shelf, "sourceOrder")
+        const waiting = tracks.key
+        tracks.choices = JSON.stringify({orders: ["default", "title", "duration"], groups: ["name"]})
+        const offered = [order.options.map(o => o.value), tracks.key]
+        tracks.choices = JSON.stringify({orders: ["default", "title"], groups: ["name"]})
+        const gone = tracks.key
+        tracks.choices = ""
+        shelf.section = was
+        compare(waiting, [key, "duration:desc", ""].join("\u001f"))
+        compare(offered, [["default", "title", "duration"], [key, "duration:desc", ""].join("\u001f")])
+        compare(gone, [key, "default:asc", ""].join("\u001f"))
+    }
+    // An order or a grouping kept from when the shelf offered it reads as
+    // Default, in its own direction, or as none.
+    function test_a_shelf_reads_what_it_no_longer_offers_as_default() {
+        const was = shelf.section, cards = findChild(shelf, "shelfCards"), order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping"), key = "local artist:Band|album"
         SettingsModel.keep("ui.source." + key + ".order", "added")
         SettingsModel.keep("ui.source." + key + ".descending", "true")
-        shelf.modelKind = "artist"
+        SettingsModel.keep("ui.source." + key + ".group", "decade")
         shelf.section = Object.assign({}, was, {key: key})
-        const shown = [order.base, order.current, order.descending, order.parent.sort]
-        shelf.modelKind = "source"
+        const kept = [cards.order, cards.group]
+        cards.choices = JSON.stringify({orders: ["default", "title"], groups: ["year"]})
+        const shown = [order.base, order.current, order.descending, cards.order, grouping.current, cards.group]
+        cards.choices = ""
         shelf.section = was
-        compare(shown, ["default", 0, false, "default:asc"])
+        compare(kept, ["added:desc", "decade"], "until the facade says, what was kept")
+        compare(shown, ["default", 0, false, "default:asc", 0, ""])
     }
     // While more is on its way the button says so and takes no click.
     function test_more_on_its_way_says_so() {

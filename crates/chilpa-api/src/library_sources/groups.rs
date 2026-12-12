@@ -144,8 +144,9 @@ fn kind(kind: &str) -> Filed {
     Filed { rank: (0, rank, String::new()), label }
 }
 
-/// What each record is known by, for the groupings that read the records.
-#[derive(Default)]
+/// What each record is known by, for the groupings that read the records
+/// and the orders of a shelf.
+#[derive(Clone, Default)]
 pub(crate) struct RecordFacts {
     pub title: String,
     pub artist: String,
@@ -159,6 +160,9 @@ pub(crate) struct RecordFacts {
     pub plays: i64,
     /// I use the shared release kind, or an empty key without record data.
     pub kind: &'static str,
+    /// The whole date its files say it came out ("1981-04-26"), if any.
+    pub release_date: String,
+    pub duration_ms: i64,
 }
 
 /// The integrated records' facts, from their items: the most common value
@@ -229,6 +233,82 @@ pub(crate) fn arrange(filed: Vec<(Filed, i64)>, group: AlbumGroup, turned: bool)
     } else {
         filed.sort_by(|a, b| a.0.rank.cmp(&b.0.rank));
     }
+    runs(filed)
+}
+
+/// A shelf's records in the order they came, in groups that run as the
+/// records do. Under Default the records keep the source's or the
+/// reader's own order, whatever its direction, so a year or a decade comes
+/// where its first record does. Any other order runs its groups along its
+/// arrow: from A and from the oldest year going up, the other way going
+/// down. What is not known stays last under its own name, as on the Albums
+/// screen.
+pub(crate) fn arrange_toward(mut filed: Vec<(Filed, i64)>, group: AlbumGroup, order: &str) -> AlbumsFound {
+    let dated = matches!(group, AlbumGroup::Year | AlbumGroup::Decade);
+    if dated && matches!(order.split(':').next(), Some("default" | "") | None) {
+        let mut first: HashMap<Rank, usize> = HashMap::new();
+        for (at, (named, _)) in filed.iter().enumerate() { first.entry(named.rank.clone()).or_insert(at); }
+        filed.sort_by_key(|(named, _)| (named.rank.0, first[&named.rank]));
+        return runs(filed);
+    }
+    // A year's rank counts down from the newest, so going up turns it.
+    let turned = order.ends_with(":desc") != dated;
+    filed.sort_by(|(a, _), (b, _)| a.rank.0.cmp(&b.rank.0).then_with(|| {
+        let known = (a.rank.1, &a.rank.2).cmp(&(b.rank.1, &b.rank.2));
+        if turned { known.reverse() } else { known }
+    }));
+    runs(filed)
+}
+
+/// The groupings a shelf of records offers, by the names its controls keep.
+const SHELF_GROUPS: [(&str, AlbumGroup); 4] = [("letter", AlbumGroup::Letter), ("artist", AlbumGroup::Artist), ("year", AlbumGroup::Year), ("decade", AlbumGroup::Decade)];
+
+/// Whether two of the values at least differ.
+pub(crate) fn differ<T: PartialEq>(mut values: impl Iterator<Item = T>) -> bool {
+    values.next().is_some_and(|first| values.any(|value| value != first))
+}
+
+/// When a record or a track came out, as one number that sorts it
+/// (19810426): its date when it is one, else its year alone (19810000),
+/// which goes with that year and before its days.
+pub(crate) fn release_day(date: &str, year: Option<i32>) -> Option<i64> {
+    chilpa_library::release_date_parts(date).map(|(y, m, d)| (i64::from(y), i64::from(m), i64::from(d)))
+        .or_else(|| year.filter(|year| *year > 0).map(|year| (i64::from(year), 0, 0)))
+        .map(|(y, m, d)| y * 10_000 + m * 100 + d)
+}
+
+/// What a shelf's controls offer, as JSON: the `orders` its records
+/// differ by, as the shelf worked them out, and the `groups` that split
+/// them in two at least. A shelf without records offers its orders and no
+/// group. A shelf whose records are still to come says nothing instead (an
+/// empty string, from its caller): its controls keep the order and
+/// grouping kept for it until they are known.
+pub(crate) fn shelf_choices<I>(orders: Vec<&str>, facts: I, by_artist: bool) -> String
+where I: Iterator + Clone, I::Item: std::borrow::Borrow<RecordFacts> {
+    use std::borrow::Borrow;
+    let groups: Vec<&str> = SHELF_GROUPS.into_iter()
+        .filter(|(_, group)| differ(facts.clone().map(|record| file(*group, Borrow::<RecordFacts>::borrow(&record), by_artist, 0).rank)))
+        .map(|(name, _)| name).collect();
+    serde_json::json!({"orders": orders, "groups": groups}).to_string()
+}
+
+/// A shelf's records, already in `order`, in the groups `group` names (a
+/// letter, an artist, a year or a decade) as `arrange_toward` lays them;
+/// any other name leaves them as they are. The letter of an order by
+/// artist is the artist's, as on the Albums screen.
+pub(crate) fn shelf_groups(shelf: Vec<(crate::Album, RecordFacts)>, group: &str, order: &str) -> (Vec<crate::Album>, Vec<(usize, String)>) {
+    let Some((_, kind)) = SHELF_GROUPS.into_iter().find(|(name, _)| *name == group) else {
+        return (shelf.into_iter().map(|(album, _)| album).collect(), Vec::new());
+    };
+    let by_artist = order.split(':').next() == Some("artist");
+    let filed = shelf.iter().enumerate().map(|(at, (_, facts))| (file(kind, facts, by_artist, 0), at as i64)).collect();
+    let found = arrange_toward(filed, kind, order);
+    let mut slots: Vec<Option<crate::Album>> = shelf.into_iter().map(|(album, _)| Some(album)).collect();
+    (found.ids.iter().filter_map(|at| slots.get_mut(*at as usize).and_then(Option::take)).collect(), found.groups)
+}
+
+/// Records already in their groups' order, each group named where it starts.
+fn runs(filed: Vec<(Filed, i64)>) -> AlbumsFound {
     let mut found = AlbumsFound::default();
     let mut last: Option<Rank> = None;
     for (at, (named, id)) in filed.into_iter().enumerate() {
@@ -281,6 +361,7 @@ impl crate::Reader {
                 label: if group == AlbumGroup::Label { value.clone() } else { String::new() },
                 composer: if group == AlbumGroup::Composer { value.clone() } else { String::new() },
                 source: if group == AlbumGroup::Source { names.get(&value).cloned().unwrap_or(value) } else { String::new() },
+                ..RecordFacts::default()
             });
         }
         let now = crate::now_unix();
@@ -306,6 +387,18 @@ mod tests {
         assert_eq!(decades.groups.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>(), ["2000s", "1990s", "Unknown year"]);
         let years = arrange(records.iter().map(|(id, f)| (file(AlbumGroup::Year, f, false, 0), *id)).collect(), AlbumGroup::Year, true);
         assert_eq!(years.ids, [3, 4, 1, 2], "an order turned around does not turn years");
+    }
+
+    #[test]
+    fn a_shelf_s_artists_follow_its_arrow_in_one_group_whatever_their_case_and_the_unknown_last() {
+        let came = [(30, "Band"), (25, "Another"), (20, "band"), (10, " "), (5, "Band")];
+        let artists = |order: &str| {
+            let found = arrange_toward(came.iter().map(|(id, artist)| (file(AlbumGroup::Artist, &RecordFacts { artist: artist.to_string(), ..RecordFacts::default() }, false, 0), *id)).collect(), AlbumGroup::Artist, order);
+            (found.ids, found.groups.into_iter().map(|(_, label)| label).collect::<Vec<_>>())
+        };
+        assert_eq!(artists("title:asc"), (vec![25, 30, 20, 5, 10], vec!["Another".to_string(), "Band".into(), "Unknown artist".into()]), "each group's records as they came");
+        assert_eq!(artists("title:desc"), (vec![30, 20, 5, 25, 10], vec!["Band".to_string(), "Another".into(), "Unknown artist".into()]));
+        assert_eq!(artists("default:desc"), artists("title:desc"), "names follow the arrow under Default too");
     }
 
     #[test]

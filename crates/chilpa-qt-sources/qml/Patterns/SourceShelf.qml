@@ -35,6 +35,10 @@ Column {
     // What the models read by: the shelf's key, or what the document says
     // when the model is the library's (an artist's name).
     readonly property string modelKey: section.model_key || activeKey
+    // A source's tracks read in the order and grouping chosen above them.
+    readonly property string trackKind: section.tracks || section.tracks_key ? (section.model || "source") : ""
+    readonly property string trackListing: section.tracks_key || (section.tracks ? modelKey : "")
+    readonly property string trackKey: trackListing && trackKind === "source" ? [trackListing, sorting.sort, oneRow ? "" : sorting.grouped].join("\u001f") : trackListing
     function albumIds() { const ids = []; for (let i = 0; i < cards.albums; i++) ids.push(cards.albumId(i, cards.rev)); return JSON.stringify(ids) }
     spacing: Metrics.gap12
     readonly property bool shown: !!section.error || cards.albums > 0 || tracks.count > 0
@@ -49,8 +53,8 @@ Column {
     readonly property var horizontalView: trackSection && oneRow ? trackContent.item?.scrollView || null : oneRow ? grid.scrollView : rail
     readonly property real farthest: horizontalView ? Math.max(0, horizontalView.contentWidth - horizontalView.width) : 0
     visible: shown
-    AlbumGridModel { id: cards; stableItems: !shelf.liveUpdates; snapshotRev: shelf.snapshotGeneration; kind: shelf.trackSection ? "" : shelf.modelKind; key: shelf.modelKey; limit: shelf.wrap ? 0 : shelf.section.size || Metrics.shelfItems; maxRows: shelf.oneRow ? 1 : 0; columns: grid.columns; order: sorting.sort; group: shelf.oneRow ? "" : sorting.grouping; filter: shelf.filter; contentRev: shelf.catalogRevision }
-    TrackListModel { id: tracks; stableItems: !shelf.liveUpdates; snapshotRev: shelf.snapshotGeneration; kind: shelf.section.tracks || shelf.section.tracks_key ? (shelf.section.model || "source") : ""; key: shelf.section.tracks_key || (shelf.section.tracks ? shelf.modelKey : ""); limit: shelf.section.size || (shelf.oneRow ? shelf.viewportColumns : Metrics.shelfTrackLimit); filterRev: shelf.trackRevision; playingPath: Player.path }
+    AlbumGridModel { id: cards; objectName: "shelfCards"; stableItems: !shelf.liveUpdates; snapshotRev: shelf.snapshotGeneration; kind: shelf.trackSection ? "" : shelf.modelKind; key: shelf.modelKey; limit: shelf.wrap ? 0 : shelf.section.size || Metrics.shelfItems; maxRows: shelf.oneRow ? 1 : 0; columns: grid.columns; order: sorting.sort; group: shelf.oneRow ? "" : sorting.grouped; filter: shelf.filter; contentRev: shelf.catalogRevision }
+    TrackListModel { id: tracks; objectName: "shelfTracks"; stableItems: !shelf.liveUpdates; snapshotRev: shelf.snapshotGeneration; kind: shelf.trackKind; key: shelf.trackKey; limit: shelf.section.size || (shelf.oneRow ? shelf.viewportColumns : Metrics.shelfTrackLimit); filterRev: shelf.trackRevision; playingPath: Player.path }
     TrackListModel { id: fullTracks; stableItems: !shelf.liveUpdates; snapshotRev: shelf.snapshotGeneration; kind: tracks.kind; key: tracks.key; filterRev: shelf.trackRevision }
     SectionHeader {
         objectName: "shelfHeader"
@@ -80,7 +84,7 @@ Column {
     Item {
         visible: !shelf.plain && (shelf.section.sortable === true || shelf.wrap)
         width: parent.width; height: Math.max(sorting.height, plays.height)
-        SourceLibraryControls { id: sorting; anchors.verticalCenter: parent.verticalCenter; source: shelf.activeKey; entity: shelf.section.kind || "album"; library: shelf.modelKind !== "source"; allowGrouping: !shelf.oneRow }
+        SourceLibraryControls { id: sorting; anchors.verticalCenter: parent.verticalCenter; source: shelf.activeKey; listing: shelf.trackListing; entity: shelf.trackSection ? "track" : shelf.section.kind || "album"; choices: JSON.parse((shelf.trackSection ? tracks.choices : cards.choices) || "{}"); allowGrouping: !shelf.oneRow }
         // Every record of the section, in its order, or one at random: two
         // round buttons at the row's end (the owner, 2026-10-09).
         Row {
