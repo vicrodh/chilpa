@@ -578,6 +578,12 @@ impl Catalog {
         self.lock().store.shelves.get(key).cloned()
     }
 
+    /// Whether a listing still holds what an earlier run read of it whole:
+    /// this run's reads mark theirs with an epoch.
+    pub(crate) fn read_before(&self, key: &str) -> bool {
+        self.lock().store.shelves.get(key).is_some_and(|shelf| shelf.epoch == 0 && shelf.read_at > 0)
+    }
+
     pub fn loading(&self, key: &str) -> bool {
         let inner = self.lock();
         revalidation::loading(&inner, key)

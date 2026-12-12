@@ -14,7 +14,7 @@ pub struct SourceShelfSnapshot {
     pub loading: bool,
     pub error: String,
     /// What the shelf's controls offer, as `library_sources::groups::shelf_choices`
-    /// says; empty while its records are on their way.
+    /// says and `sorting::kept_choices` keeps.
     pub choices: String,
 }
 
@@ -117,7 +117,10 @@ mod tests {
                 cards: records.iter().map(|(id, ..)| *id).collect(), epoch: 1, read_at: super::super::now(), ..Default::default()
             });
             inner.queue.queued.clear();
+            inner.running.insert(super::super::Job::Shelf(key.into()));
         }
+        assert!(app.source_shelf_snapshot(key, "", "", "").choices.is_empty(), "its first records on their way say nothing of what it offers");
+        app.catalog.lock().running.clear();
         let mut grouped = |order: &str| {
             let snapshot = app.source_shelf_snapshot(key, order, "decade", "");
             (snapshot.albums.iter().map(|album| album.id).collect::<Vec<_>>(), snapshot.groups.into_iter().map(|(at, label)| format!("{at} {label}")).collect::<Vec<_>>(), snapshot.choices)
@@ -130,9 +133,16 @@ mod tests {
         assert_eq!((ids, groups), (vec![-3, -1, -4, -2], vec!["0 1990s".to_string(), "1 2010s".into(), "3 Unknown year".into()]), "turned, oldest first, groups and records alike; the unknown stay last");
         let (ids, groups, _) = grouped("release-date:desc");
         assert_eq!((ids, groups), (vec![-4, -1, -3, -2], vec!["0 2010s".to_string(), "2 1990s".into(), "3 Unknown year".into()]), "another order runs its groups along its arrow");
+        for (id, label) in [(-1, "Acme"), (-2, "Other")] {
+            app.catalog.lock().store.cards.get_mut(&id).unwrap().metadata = json!({"label": label});
+        }
+        assert_eq!(app.source_shelf_snapshot(key, "", "", "crest").choices, choices, "a keystroke reads them back until the catalog changes");
         app.catalog.lock().running.insert(super::super::Job::Shelf(key.into()));
+        app.catalog.changed();
         let loading = app.source_shelf_snapshot(key, "release-date:asc", "", "");
-        assert_eq!((loading.albums.len(), loading.choices.as_str()), (4, ""), "records still coming say nothing of what the shelf offers");
+        assert_eq!((loading.albums.len(), &loading.choices), (4, &choices), "read again, it keeps what it offered: neither menu nor order moves");
+        app.catalog.lock().running.clear();
+        assert!(app.source_shelf_snapshot(key, "", "", "").choices.contains("label"), "read, it offers what it differs by now");
     }
 
     #[test]
@@ -378,13 +388,15 @@ impl Chilpa {
         let (plugin, rest) = split(key);
         let (address, membership) = if rest.starts_with("matching-artist-") { (rest, "") } else { rest.split_once(' ').unwrap_or((rest, "")) };
         let shelf_key = format!("{plugin} {address}");
+        let (revision, read_before) = (self.catalog.revisions().0, self.catalog.read_before(&shelf_key));
         let (rows, tracks, loading, error) = self.catalog.shelf_snapshot(&shelf_key, membership);
         // The letter of an order by artist is the artist's, as on the Albums
-        // screen. Nothing is said while records are on their way: what the
-        // first of them differ by is not what the shelf does.
+        // screen. What the first records on their way differ by is not what
+        // the shelf does: `kept_choices` says when they count.
         let by_artist = order.split(':').next() == Some("artist");
-        let choices = if loading { String::new() }
-            else { crate::library_sources::groups::shelf_choices(super::sorting::offered_orders(&rows), rows.iter().map(facts_of), by_artist) };
+        let listing = format!("{key}\u{1f}{}", if by_artist { "artist" } else { "title" });
+        let choices = super::sorting::kept_choices(&mut self.sources.choices, &listing, revision, loading, read_before,
+            || crate::library_sources::groups::shelf_choices(super::sorting::offered_orders(&rows), rows.iter().map(facts_of), by_artist));
         let needle = words(filter);
         let mut cards: Vec<Card> = rows.into_iter()
             .filter(|c| super::sorting::matches(c, &needle))
