@@ -169,7 +169,7 @@ impl Worker {
                     self.handle(order);
                     continue;
                 }
-                Ok(order) => self.handle(order),
+                Ok(order) => self.read(Some(order), &inbox),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
@@ -179,6 +179,23 @@ impl Worker {
         }
         // Chilpa is closing with an account still being allowed.
         self.drop_held("quit");
+    }
+
+    /// Acts on `first` and on whatever else the facade said meanwhile, in
+    /// order. Switch turns one after another are one, the last: a switch
+    /// turned on and off again before this thread read either stays off,
+    /// and nothing is said or sent for the turn already undone.
+    fn read(&mut self, first: Option<Order>, inbox: &Receiver<Order>) {
+        let mut orders = first.into_iter().chain(inbox.try_iter()).peekable();
+        while let Some(mut order) = orders.next() {
+            while matches!(order, Order::Enable(_)) {
+                match orders.next_if(|next| matches!(next, Order::Enable(_))) {
+                    Some(later) => order = later,
+                    None => break,
+                }
+            }
+            self.handle(order);
+        }
     }
 
     fn sending(&self) -> Option<String> {
@@ -366,9 +383,7 @@ impl Worker {
     /// before each batch: a switch turned off stops the rest from going.
     pub(super) fn flush(&mut self, inbox: &Receiver<Order>) {
         loop {
-            for order in inbox.try_iter() {
-                self.handle(order);
-            }
+            self.read(None, inbox);
             if self.pending.is_empty() {
                 return;
             }
@@ -667,6 +682,33 @@ mod tests {
             w.handle(Order::Enable(on));
             assert_eq!(w.status.lock().unwrap().enabled, on, "it reads back as it was turned");
         }
+    }
+
+    #[test]
+    fn a_switch_turned_on_and_off_again_before_the_thread_reads_it_stays_off_and_sends_nothing() {
+        static SENT: Mutex<Vec<Kind>> = Mutex::new(Vec::new());
+        let mut w = worker("chilpa-scrobble-on-off", |_, kind, _| {
+            SENT.lock().unwrap().push(kind);
+            Ok(())
+        }, 0);
+        w.saved.enabled = false;
+        // A track sounds: turning the switch on would announce it.
+        w.handle(Order::Playing(listen("Now")));
+        assert!(SENT.lock().unwrap().is_empty());
+        // On and off in Settings while the thread was busy.
+        let (orders, inbox) = mpsc::channel();
+        orders.send(Order::Enable(true)).unwrap();
+        orders.send(Order::Enable(false)).unwrap();
+        w.flush(&inbox);
+        assert!(SENT.lock().unwrap().is_empty(), "nothing announced for a turn already undone");
+        assert!(!w.saved.enabled);
+        assert!(!w.status.lock().unwrap().enabled, "the switch reads off");
+        // Off and on again: one turn on, and what sounds is announced once.
+        orders.send(Order::Enable(false)).unwrap();
+        orders.send(Order::Enable(true)).unwrap();
+        w.flush(&inbox);
+        assert_eq!(*SENT.lock().unwrap(), [Kind::PlayingNow]);
+        assert!(w.saved.enabled && w.status.lock().unwrap().enabled);
     }
 
     #[test]

@@ -33,23 +33,70 @@ pub(super) struct Listening {
     /// How long the receiver said it was playing, by this clock.
     playing_for: f64,
     ended: bool,
+    /// How the receiver said where it was, for stderr as the listen closes.
+    positions: Positions,
 }
+
+/// How a receiver said where it was over one loaded track: counts and
+/// seconds only, said on stderr once as it closes, so how a receiver moves
+/// its position -- every read, in steps, or only when its state changes --
+/// can be read from a report without anything of the track or the device.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Positions {
+    /// The receiver's kind, "cast" or "dlna".
+    pub receiver: &'static str,
+    /// Its answers.
+    pub reads: u64,
+    /// The answers, read playing, with its position further on.
+    pub moved: u64,
+    /// The longest of those moves, in seconds.
+    pub largest_step_s: f64,
+    /// How often it was read playing with its position standing still for
+    /// longer than `STALLED_AFTER`.
+    pub stalls: u64,
+    /// What was taken as heard, in seconds.
+    pub credited_s: f64,
+    /// How long it said it was playing, by this clock, in seconds.
+    pub played_s: f64,
+}
+
 impl Listening {
-    pub fn new(observer: Option<Arc<dyn Observer>>) -> Self { Self { observer, previous: None, still_for: 0.0, seconds: 0.0, playing_for: 0.0, ended: false } }
+    pub fn new(observer: Option<Arc<dyn Observer>>) -> Self {
+        Self { observer, previous: None, still_for: 0.0, seconds: 0.0, playing_for: 0.0, ended: false, positions: Positions { receiver: "unknown", ..Positions::default() } }
+    }
+    /// The kind of receiver it reads, for what it says on stderr.
+    pub fn on(mut self, receiver: &'static str) -> Self {
+        self.positions.receiver = receiver;
+        self
+    }
+    /// How it said where it was, so far.
+    pub fn positions(&self) -> Positions {
+        Positions { credited_s: self.seconds, played_s: self.playing_for, ..self.positions }
+    }
     pub fn seek(&mut self) { self.previous = None; self.still_for = 0.0; }
     /// What was heard so far. Never the position: a seek to the end adds
     /// nothing.
     pub fn heard_ms(&self) -> u64 { (self.seconds * 1000.0) as u64 }
     pub fn tick(&mut self, status: &Status, now: Instant) {
+        self.positions.reads += 1;
         let Some(position) = status.position.filter(|p| p.is_finite() && *p >= 0.0) else { self.seek(); return; };
         if let Some((at, before, playing)) = self.previous {
             let delta = position - before;
             let elapsed = now.duration_since(at).as_secs_f64();
             if playing {
                 self.playing_for += elapsed;
+                if delta > 0.0 {
+                    self.positions.moved += 1;
+                    self.positions.largest_step_s = self.positions.largest_step_s.max(delta);
+                }
                 if delta == 0.0 {
                     // Seen standing still: time towards a coarse step.
+                    let before = self.still_for;
                     self.still_for += elapsed;
+                    if before <= STALLED_AFTER && self.still_for > STALLED_AFTER {
+                        self.positions.stalls += 1;
+                        eprintln!("cast.stall receiver={} still_s={:.1} reads={}", self.positions.receiver, self.still_for, self.positions.reads);
+                    }
                 } else if delta > 0.0 && self.still_for > STALLED_AFTER {
                     // Stalled, then moved: not played, and it went on from
                     // there a moment ago at the most.
@@ -88,6 +135,13 @@ impl Listening {
     pub fn finish(&mut self, reason: &'static str) {
         if let (false, true, Some(observer)) = (self.ended, self.seconds > 0.0, &self.observer) {
             observer.update_at(self.heard_ms(), 1000, "playing", Some(reason), self.previous.map(|(_, p, _)| (p * 1000.0) as u64));
+        }
+        if !self.ended && self.positions.reads > 0 {
+            let p = self.positions();
+            eprintln!(
+                "cast.positions receiver={} reads={} moved={} largest_step_s={:.1} stalls={} credited_s={:.1} played_s={:.1} end={reason}",
+                p.receiver, p.reads, p.moved, p.largest_step_s, p.stalls, p.credited_s, p.played_s
+            );
         }
         self.ended = true;
     }
@@ -231,6 +285,31 @@ mod tests {
         listening.tick(&playing(331), start + Duration::from_secs(632));
         assert_eq!(listening.heard_ms(), 32_500);
         listening.finish("stopped");
+    }
+    #[test]
+    fn how_a_receiver_said_where_it_was_is_counted_for_its_report() {
+        let start = Instant::now();
+        let playing = |position: u64| Status { state: State::Playing, position: Some(position as f64), ..Default::default() };
+        // Read every second for a minute, five seconds further on every
+        // fifth read.
+        let mut stepped = Listening::new(None).on("cast");
+        for second in 0..=60u64 {
+            stepped.tick(&playing(second / 5 * 5), start + Duration::from_secs(second));
+        }
+        assert_eq!(stepped.positions(), Positions { receiver: "cast", reads: 61, moved: 12, largest_step_s: 5.0, stalls: 0, credited_s: 60.0, played_s: 60.0 });
+        stepped.finish("stopped");
+        // Ten seconds played, then frozen for ninety while said to be
+        // playing, then moved far on.
+        let mut frozen = Listening::new(None).on("dlna");
+        for second in 0..=10u64 {
+            frozen.tick(&playing(second), start + Duration::from_secs(second));
+        }
+        for second in 11..=100u64 {
+            frozen.tick(&playing(10), start + Duration::from_secs(second));
+        }
+        frozen.tick(&playing(300), start + Duration::from_secs(101));
+        assert_eq!(frozen.positions(), Positions { receiver: "dlna", reads: 102, moved: 11, largest_step_s: 290.0, stalls: 1, credited_s: 11.5, played_s: 101.0 });
+        frozen.finish("stopped");
     }
     #[test]
     fn standing_still_paused_is_no_time_towards_a_step() {
