@@ -111,16 +111,31 @@ TestCase {
         tryCompare(fill("library", pages.item), "contentY", records, 5000, "the records keep their own place")
     }
 
-    // Right after Back reached the card, the bridge reads the records again: the
-    // place comes back while its settle window lasts, as QBZ holds it.
-    function test_records_read_again_right_after_back_return_to_the_place() {
+    function offset(view) { return view.contentY - view.originY + view.topMargin }
+    // Records read again right after Back reached the card, as a pane's choice reads them, are the
+    // page's own answer: it starts at its top, and so does every answer after it.
+    function test_records_read_again_right_after_back_start_at_the_top() {
         const here = place("albums", 8), contentY = scrolled("albums", here)
         open(screens[2].away)
-        const view = fill("albums", open(here))
+        const view = fill("albums", open(here)), rows = findChild(pages.item, "albumsPageGrid").model
         tryCompare(view, "contentY", contentY, 5000)
-        findChild(pages.item, "albumsPageGrid").model.clear()
-        wait(50)
-        tryCompare(fill("albums", pages.item), "contentY", contentY, 2000, "the place comes back")
+        rows.clear(); rows.append({first: 0, span: 1, group: "", revision: 0})
+        wait(3000)
+        rows.clear(); fill("albums", pages.item); wait(100)
+        compare(offset(view), 0, "the next answer starts at its top")
+    }
+    // Back to fewer records than where the page was left: the place waits for the rest. A click on
+    // the page ends that wait, and the records that come after leave the view where it is.
+    function test_a_click_while_the_place_waits_leaves_the_view_there() {
+        scrolled("albums", place("albums", 9))
+        open(screens[2].away)
+        const page = open(place("albums", 9)), grid = findChild(page, "albumsPageGrid")
+        tryVerify(() => grid.columns > 0); grid.model.append({first: 0, span: grid.columns, group: "", revision: 0})
+        tryVerify(() => page.parent.scroll.pending === 1500, 5000, "the place waits for its records")
+        const there = offset(grid.scrollView)
+        mouseClick(page, 10, 10)
+        fill("albums", page); wait(100)
+        compare(offset(grid.scrollView), there, "the view stays where the user has been looking")
     }
 
     // Every visit keeps a place, so places alone are bounded: the one kept longest ago goes,

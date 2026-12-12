@@ -50,6 +50,7 @@ TestCase {
 
     function test_a_restored_position_still_follows_the_origin_until_the_user_moves() {
         Visit.keep("grouped-restore", 900)
+        memory.restoredOn = null // another page, not another key of the same one
         memory.key = "grouped-restore"
         wait(50)
         verify(!memory.userMoved)

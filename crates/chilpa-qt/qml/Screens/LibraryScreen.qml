@@ -51,6 +51,7 @@ Item {
         kind: "library"
         group: page.group
         filterContext: String(Library.rev)
+        onFilterContextChanged: Visit.moved(page.scrollView) // a pane's choice is the page's own answer
         contentRev: Library.rev + Library.contentRev
         columns: result.columns
     }
