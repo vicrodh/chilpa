@@ -84,12 +84,11 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
 /// The whole description of tracks whose listing came without their
 /// quality. At most `DETAIL_BATCH` at a time.
 /// How many tracks the server says the chosen libraries have, for a
-/// protocol whose pages do not say it (Subsonic). `None` for the others,
-/// whose pages carry their totals, and for a Subsonic server that cannot
-/// say whether it is reading its own library.
+/// protocol whose pages do not say it (Subsonic). `None` for the others:
+/// their pages carry their totals.
 pub fn census(net: &dyn Net, server: &Server, key: &Credential) -> Result<Option<u64>, Failure> {
     match server.kind {
-        Kind::Subsonic => subsonic::census(net, server, key),
+        Kind::Subsonic => subsonic::census(net, server, key).map(Some),
         Kind::Jellyfin | Kind::Plex | Kind::Dlna => Ok(None),
     }
 }
@@ -212,6 +211,29 @@ pub fn normalize(address: &str) -> Result<String, Failure> {
     Ok(address)
 }
 
+/// Plain http to an address that is not this machine or a private one:
+/// what goes to it can be read on the way. A name of one label, or one
+/// under `.local`, `.lan` or `.home.arpa`, is the LAN's.
+pub fn plain_and_outside(address: &str) -> bool {
+    let address = address.to_ascii_lowercase();
+    let Some(rest) = address.strip_prefix("http://") else { return false };
+    let authority = rest.split('/').next().unwrap_or("");
+    let host = match authority.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(""),
+        None => authority.rsplit_once(':').map_or(authority, |(h, _)| h),
+    };
+    let host = host.strip_suffix('.').unwrap_or(host);
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => !(ip.is_private() || ip.is_loopback() || ip.is_link_local()),
+        // Unique local (fc00::/7), link-local (fe80::/10) and this machine.
+        Ok(std::net::IpAddr::V6(ip)) => {
+            let first = ip.segments()[0];
+            !(ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80)
+        }
+        Err(_) => !(host == "localhost" || !host.contains('.') || [".local", ".lan", ".home.arpa"].iter().any(|lan| host.ends_with(lan))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -230,5 +252,24 @@ mod tests {
             Failure::Moved("https://new.example.org/rest/ping.view".into()).to_string(),
             "a redirect's error carries no credential"
         );
+    }
+
+    #[test]
+    fn plain_http_is_pointed_out_only_outside_the_lan() {
+        for inside in ["http://192.168.0.69:4533", "http://nas.lan:8096", "http://music:4533", "http://172.20.0.2", "http://10.0.0.5", "https://anything.example.org"] {
+            assert!(!plain_and_outside(inside), "{inside}");
+        }
+        for inside in ["http://[fd12::5]:4533", "http://[fe80::1]", "http://[::1]:8096", "http://127.0.0.1:4533", "http://169.254.0.9"] {
+            assert!(!plain_and_outside(inside), "{inside}");
+        }
+        for inside in ["http://localhost:4533", "http://NAS.Local", "http://music.home.arpa:4533", "http://music.lan.:4533"] {
+            assert!(!plain_and_outside(inside), "{inside}");
+        }
+        for outside in ["http://music.example.org", "http://203.0.113.4:4533", "http://172.32.0.1", "http://[2001:db8::1]:4533", "http://[2001:db8::1]"] {
+            assert!(plain_and_outside(outside), "{outside}");
+        }
+        for outside in ["http://lan.example.org", "http://home.arpa.example.org", "HTTP://Music.Example.org"] {
+            assert!(plain_and_outside(outside), "{outside}");
+        }
     }
 }

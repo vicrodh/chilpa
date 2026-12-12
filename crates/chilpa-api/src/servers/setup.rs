@@ -624,6 +624,11 @@ impl Setup {
                 self.view.quick_connect = probe.quick_connect;
                 if self.edit_id.is_none() || self.label.is_empty() { self.label = probe.name.clone(); }
                 self.view.label = self.label.clone();
+                // An edit that keeps its sign-in still speaks to the server
+                // in the version this address says it has.
+                if let (Some(_), Some(signed)) = (self.edit_id, self.signed.as_mut()) {
+                    if !probe.protocol_version.is_empty() { signed.details.protocol_version = probe.protocol_version.clone(); }
+                }
                 self.probe = probe;
                 if self.edit_id.is_some() && self.signed.is_some() { self.libraries(); }
                 else { self.view.step = "signin".into(); }
@@ -971,6 +976,43 @@ mod tests {
         assert_eq!(setup.user_for("", false), "", "a password always comes with its user");
         setup.begin("subsonic");
         assert_eq!(setup.user_for("", true), "", "a new server has no saved account");
+    }
+
+    #[test]
+    fn an_edit_that_keeps_its_sign_in_speaks_in_the_version_its_address_says() {
+        let stored = chilpa_library::StoredServer {
+            source_id: 11,
+            session_revision: 0,
+            offline_folder: String::new(),
+            provider: "subsonic".into(),
+            instance: "0123456789abcdef".into(),
+            label: "Lab".into(),
+            reachable: true,
+            enabled: true,
+            // Nothing listens there: the libraries asked after the probe
+            // fail at once, and this test does not wait for them.
+            address: "http://127.0.0.1:9".into(),
+            account: "lab".into(),
+            identity: "http://127.0.0.1:9|lab".into(),
+            product: "Navidrome 0.64.2".into(),
+            libraries: "[]".into(),
+            details: r#"{"protocol_version":"1.16.1"}"#.into(),
+            added_at: 0,
+            synced_at: None,
+            tracks: 0,
+            albums: 0,
+        };
+        let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
+        let mut setup = Setup::default();
+        setup.begin_edit(&stored, key.clone());
+        setup.take(Outcome::Probed(Ok(Probe { product: "Airsonic-advanced".into(), protocol_version: "1.15.0".into(), ..Probe::default() })));
+        let signed = setup.signed.as_ref().unwrap();
+        assert_eq!((signed.details.protocol_version.as_str(), &signed.key), ("1.15.0", &key), "the version learned, the sign-in kept");
+        setup.take(Outcome::Probed(Ok(Probe::default())));
+        assert_eq!(setup.signed.as_ref().unwrap().details.protocol_version, "1.15.0", "an address that says none keeps what was known");
+        setup.view.step = "libraries".into();
+        setup.view.choices = vec![("1".into(), "Music".into(), String::new())];
+        assert_eq!(setup.finish(&["1".into()]).unwrap().details.protocol_version, "1.15.0");
     }
 
     #[test]

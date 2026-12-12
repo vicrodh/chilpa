@@ -231,6 +231,9 @@ pub struct Probe {
     pub extensions: Vec<String>,
     pub extension_versions: BTreeMap<String, Vec<u32>>,
     pub extension_status: ExtensionStatus,
+    /// Subsonic: the protocol version it said it speaks
+    /// (`Details::protocol_version`). Empty when it said none.
+    pub protocol_version: String,
 }
 
 impl Details {

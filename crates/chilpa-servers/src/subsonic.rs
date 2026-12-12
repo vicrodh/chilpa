@@ -7,7 +7,8 @@
 //!   for when the server announces `apiKeyAuthentication`; Navidrome 0.64.2
 //!   does not, and takes md5(password + salt), with a fresh salt on every
 //!   request. A server that reads no token (Supysonic, an LDAP account) gets
-//!   the password itself, hex-encoded, once it has refused the token.
+//!   the password itself, hex-encoded, once it has refused the token, and
+//!   only over https or inside the LAN.
 //! - **No more is asked than the server speaks.** Airsonic-Advanced is at
 //!   1.15.0 and refuses any client above it (30); every answer says the
 //!   server's version, and it is kept and asked in.
@@ -191,7 +192,7 @@ fn xml_error(body: &[u8]) -> Value {
 /// What the server says of itself, before signing in.
 pub fn probe(net: &dyn Net, address: &str) -> Result<Probe, Failure> {
     let Pong { response, version, .. } = ping_in(net, address, "", None, bare)?;
-    let mut probe = Probe { product: product(&response), ..Probe::default() };
+    let mut probe = Probe { product: product(&response), protocol_version: version.clone(), ..Probe::default() };
     // Public by the spec; gonic, Ampache and koel still ask for credentials,
     // and then it is read again after signing in.
     (probe.extension_status,probe.extension_versions) = advertisement(net,address,&version,None);
@@ -348,21 +349,29 @@ fn ping_in(net: &dyn Net, address: &str, version: &str, key: Option<&Credential>
     }
 }
 
-/// Signs in with a password as a salted token. A server that answers that
-/// it does not take the token (41 for an account it checks elsewhere, such
-/// as LDAP; 42) or that misses the `p` it reads instead (10) is asked once
-/// more with the password itself, which the spec tells a client to try. If
-/// that fails too, the clearer refusal is said: the second when the server
-/// read the password and turned it down, the first otherwise.
+/// Signs in with a password as a salted token. A server that may not read
+/// the token is asked once more with the password itself, which the spec
+/// tells a client to try: one that says it does not take it (41 for an
+/// account it checks elsewhere, such as LDAP; 42), one that misses the `p`
+/// it reads instead (10), and one that calls it wrong (40), as
+/// Airsonic-Advanced does for an LDAP account. That form can be read back
+/// by anyone on the way, so it goes only over https or inside the LAN
+/// (`plain_and_outside`); elsewhere the token's answer stands. If the
+/// password is refused too, the clearer refusal is said: the second's when
+/// the server read it and turned it down, the token's when the token was
+/// called wrong or the server takes neither. A server that stopped
+/// answering says that.
 fn password_ping(net: &dyn Net, address: &str, user: &str, password: &str) -> Result<(Credential, Pong), Failure> {
     let form = |legacy| Credential::Password { user: user.to_string(), password: password.to_string(), legacy };
-    let no_token = |pong: &Pong| matches!(failed_with(&pong.response), Some(10 | 41 | 42));
     let first = ping_in(net, address, "", Some(&form(false)), envelope)?;
-    if !no_token(&first) {
+    let token = failed_with(&first.response);
+    if !matches!(token, Some(10 | 40 | 41 | 42)) || crate::plain_and_outside(address) {
         return Ok((form(false), first));
     }
     match ping_in(net, address, &first.version, Some(&form(true)), envelope) {
-        Ok(second) if !no_token(&second) => Ok((form(true), second)),
+        Ok(second) if second.response.get("status").and_then(Value::as_str) == Some("ok") => Ok((form(true), second)),
+        Ok(second) if token != Some(40) && !matches!(failed_with(&second.response), Some(10 | 41 | 42)) => Ok((form(true), second)),
+        Err(unreachable @ Failure::Unreachable(_)) => Err(unreachable),
         _ => Ok((form(false), first)),
     }
 }
@@ -443,7 +452,7 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
         None => {
             // A server that is reading its own library answers with half of
             // it. Waiting beats taking the other half for gone.
-            if scan(net, server, key)? == Scan::Reading {
+            if reading(net, server, key)? {
                 return Err(reading_its_library());
             }
             Cursor::default()
@@ -460,13 +469,14 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
             partial = true;
             continue;
         };
-        let found = match ask(net, url(server, "getAlbum", Some(key), &format!("&id={}", encode(&record_id)))) {
+        let request = Request::get(url(server, "getAlbum", Some(key), &format!("&id={}", encode(&record_id))), Vec::new());
+        let found = match send(net, request, record_error) {
             Ok(found) => found,
-            // A record the server cannot give now, gone since it was listed
-            // (70) or broken on its side, is left out and the page is
-            // partial. A refusal, or a server that stopped answering, still
+            // A record gone since it was listed (70) is left out and the
+            // page is partial, so nothing is taken out. Anything else still
             // ends the sync.
-            Err(Failure::Unexpected(_) | Failure::Gone(_)) => {
+            Err(Failure::Gone(_)) => {
+                eprintln!("chilpa-servers: Subsonic record {record_id} left out of the sync: error 70");
                 partial = true;
                 continue;
             }
@@ -497,37 +507,33 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
     Ok(Page { tracks, next: next.map(|c| serde_json::to_string(&c).unwrap_or_default()), total: None, scope: cursor.folder.to_string(), partial, skipped: 0, ratings })
 }
 
-/// What `getScanStatus` says of the server's own library.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Scan {
-    Reading,
-    Idle,
-    /// It cannot say: asking is a courtesy, and the sync goes on.
-    Unknown,
-}
-
-/// Whether the server is reading its own library. A server without
-/// `getScanStatus` (koel answers 70, Funkwhale has none, an older one
-/// answers HTTP 404) or that keeps it from this user (Supysonic's is for
-/// admins) cannot say. A credential it refuses (40 to 44), or a server
-/// that does not answer, still stops the sync.
-fn scan(net: &dyn Net, server: &Server, key: &Credential) -> Result<Scan, Failure> {
+/// Whether the server is reading its own library. Asking is a courtesy: a
+/// server without `getScanStatus` (HTTP 404 or 501; koel answers 70) or
+/// that keeps it from this user (50: Supysonic's is for admins) cannot say,
+/// and is taken as not reading. Any other answer, an error page in front of
+/// the server included, stops the sync as it always did.
+fn reading(net: &dyn Net, server: &Server, key: &Credential) -> Result<bool, Failure> {
     let reply = net.send(&Request::get(url(server, "getScanStatus", Some(key), ""), Vec::new())).map_err(Failure::Unreachable)?;
-    if matches!(reply.status, 404 | 501) {
-        return Ok(Scan::Unknown);
+    let said: Option<Value> = serde_json::from_slice(&reply.body).ok();
+    let cannot_say = said.as_ref().and_then(|body| body.get("subsonic-response")).and_then(failed_with);
+    if matches!(reply.status, 404 | 501) || matches!(cannot_say, Some(50 | 70)) {
+        return Ok(false);
     }
-    let response = envelope(&reply)?;
-    let failed = response.get("status").and_then(Value::as_str) == Some("failed");
-    if failed && !matches!(failed_with(&response), Some(40..=44)) {
-        return Ok(Scan::Unknown);
-    }
-    let status = verdict(response, reply.status, error_of)?;
-    let reading = status.get("scanStatus").and_then(|s| s.get("scanning")).and_then(Value::as_bool) == Some(true);
-    Ok(if reading { Scan::Reading } else { Scan::Idle })
+    let status = answer(&reply, error_of)?;
+    Ok(status.get("scanStatus").and_then(|s| s.get("scanning")).and_then(Value::as_bool) == Some(true))
 }
 
 fn reading_its_library() -> Failure {
     Failure::Busy(chilpa_i18n::t("the server is reading its own library; sync again when it finishes"))
+}
+
+/// What an error code means for `getAlbum`: 70 is a record gone since it
+/// was listed, which costs that record and not the sync (`page`).
+fn record_error(error: &Value) -> Failure {
+    match error.get("code").and_then(Value::as_i64) {
+        Some(70) => Failure::Gone(chilpa_i18n::t("the server no longer has it")),
+        _ => error_of(error),
+    }
 }
 
 /// How many songs the chosen folders have now, from the record list alone.
@@ -535,14 +541,12 @@ fn reading_its_library() -> Failure {
 /// Subsonic says no total, and paging records by offset can skip one when
 /// the catalogue changes between pages. The sync compares this, asked after
 /// the last page, with what it kept: fewer kept means nothing is taken out.
-/// A server that cannot say whether it is reading its own library gives no
-/// total: a count read in the middle of its reading would hold the sync to
-/// a number it never had.
-pub fn census(net: &dyn Net, server: &Server, key: &Credential) -> Result<Option<u64>, Failure> {
-    match scan(net, server, key)? {
-        Scan::Reading => return Err(reading_its_library()),
-        Scan::Unknown => return Ok(None),
-        Scan::Idle => {}
+/// It is counted even when the server cannot say whether it is reading: a
+/// count can only keep tracks in, and one too high says so and takes
+/// nothing out.
+pub fn census(net: &dyn Net, server: &Server, key: &Credential) -> Result<u64, Failure> {
+    if reading(net, server, key)? {
+        return Err(reading_its_library());
     }
     let folders: Vec<String> = if server.libraries.is_empty() {
         vec![String::new()]
@@ -567,7 +571,7 @@ pub fn census(net: &dyn Net, server: &Server, key: &Credential) -> Result<Option
             offset += page.len();
         }
     }
-    Ok(Some(songs))
+    Ok(songs)
 }
 
 /// A song, read with the record it came in: the record says what the song
