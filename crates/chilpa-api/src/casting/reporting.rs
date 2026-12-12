@@ -3,7 +3,7 @@ use chilpa_cast::{State, Status};
 use chilpa_core::playback_events::Observer;
 use std::{sync::Arc, time::Instant};
 
-/// How far ahead of the time between two reads a receiver's position can
+/// How far ahead of the time since it last moved a receiver's position can
 /// be and still have been played: a DLNA renderer says where it is in
 /// whole seconds, so two reads a little over a second apart can be two
 /// seconds apart. All told, what was heard is never more than the time
@@ -16,33 +16,45 @@ const GRANULARITY: f64 = 1.5;
 pub(super) struct Listening {
     observer: Option<Arc<dyn Observer>>,
     previous: Option<(Instant, f64, bool)>,
+    /// How long the receiver said it was playing since its position last
+    /// moved, by this clock. A receiver that says where it is in coarse
+    /// steps moves a whole step at once, every few reads.
+    still_for: f64,
     seconds: f64,
     /// How long the receiver said it was playing, by this clock.
     playing_for: f64,
     ended: bool,
 }
 impl Listening {
-    pub fn new(observer: Option<Arc<dyn Observer>>) -> Self { Self { observer, previous: None, seconds: 0.0, playing_for: 0.0, ended: false } }
-    pub fn seek(&mut self) { self.previous = None; }
+    pub fn new(observer: Option<Arc<dyn Observer>>) -> Self { Self { observer, previous: None, still_for: 0.0, seconds: 0.0, playing_for: 0.0, ended: false } }
+    pub fn seek(&mut self) { self.previous = None; self.still_for = 0.0; }
     /// What was heard so far. Never the position: a seek to the end adds
     /// nothing.
     pub fn heard_ms(&self) -> u64 { (self.seconds * 1000.0) as u64 }
     pub fn tick(&mut self, status: &Status, now: Instant) {
-        let Some(position) = status.position.filter(|p| p.is_finite() && *p >= 0.0) else { self.previous = None; return; };
+        let Some(position) = status.position.filter(|p| p.is_finite() && *p >= 0.0) else { self.seek(); return; };
         if let Some((at, before, playing)) = self.previous {
             let delta = position - before;
             let elapsed = now.duration_since(at).as_secs_f64();
             if playing {
                 self.playing_for += elapsed;
-                if delta > 0.0 && delta <= elapsed + GRANULARITY {
+                // A move is weighed against the time since the last one, not
+                // since the last read: a step of three seconds every third
+                // read was all played.
+                self.still_for += elapsed;
+                let spent = self.still_for;
+                if delta > 0.0 && delta <= spent + GRANULARITY {
                     // Counted whole, the steps add up to how far the track went.
                     self.seconds += delta;
-                } else if delta > 0.0 && delta <= elapsed + 2.0 {
-                    // Moved there: at most the time between the reads was played.
-                    self.seconds += delta.min(elapsed);
+                } else if delta > 0.0 && delta <= spent + 2.0 {
+                    // Moved there: at most the time since it last moved was played.
+                    self.seconds += delta.min(spent);
                 }
                 // A position that runs ahead of time was not all heard.
                 self.seconds = self.seconds.min(self.playing_for + GRANULARITY);
+            }
+            if delta != 0.0 {
+                self.still_for = 0.0;
             }
         }
         self.previous = Some((now, position, status.state == State::Playing));
@@ -141,6 +153,27 @@ mod tests {
         listening.tick(&playing(52.8), start + Duration::from_millis(2_200));
         assert_eq!(listening.heard_ms(), 1_100);
         listening.finish("stopped");
+    }
+    #[test]
+    fn a_receiver_that_moves_its_position_in_coarse_steps_counts_every_step_it_played() {
+        // Read every second, it says three seconds further on every third
+        // read, or five every fifth: each step was played, over the reads
+        // it stood still for.
+        for step in [3u64, 5] {
+            let mut listening = Listening::new(None);
+            let start = Instant::now();
+            let playing = |position| Status { state: State::Playing, position: Some(position), ..Default::default() };
+            for second in 0..=240u64 {
+                listening.tick(&playing((second / step * step) as f64), start + Duration::from_secs(second));
+            }
+            assert!(listening.heard_ms() >= 237_000, "steps of {step} s over 240 s played: {} ms", listening.heard_ms());
+            // A jump past what the time since the last step explains was
+            // not played: the receiver was moved there.
+            let before = listening.heard_ms();
+            listening.tick(&playing(300.0), start + Duration::from_secs(241));
+            assert_eq!(listening.heard_ms(), before, "steps of {step} s, then moved");
+            listening.finish("stopped");
+        }
     }
     #[test]
     fn a_position_that_runs_ahead_of_time_counts_no_more_than_the_time_spent_playing() {

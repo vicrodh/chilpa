@@ -39,6 +39,14 @@ impl crate::InProgress {
         self.bit_depth = bits;
         self.bit_perfect &= perfect;
     }
+
+    /// The track is `duration_ms` long, for the log and the services.
+    pub(super) fn lasts(&mut self, duration_ms: u64) {
+        self.duration_ms = duration_ms;
+        if let Some(listen) = &mut self.listen {
+            listen.duration_ms = duration_ms;
+        }
+    }
 }
 
 impl Chilpa {

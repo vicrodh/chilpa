@@ -246,9 +246,11 @@ impl crate::Chilpa {
         }
     }
 
+    /// Settings reads the switch back at once: the status says it before
+    /// the thread has kept it.
     pub fn enable_listenbrainz(&mut self, on: bool) {
         if let Some(s) = &self.scrobbler {
-            s.listenbrainz.send(Order::Enable(on));
+            s.listenbrainz.enable(on);
         }
     }
 
@@ -274,7 +276,7 @@ impl crate::Chilpa {
 
     pub fn enable_lastfm(&mut self, on: bool) {
         if let Some(s) = &self.scrobbler {
-            s.lastfm.send(Order::Enable(on));
+            s.lastfm.enable(on);
         }
     }
 
@@ -329,6 +331,30 @@ pub(crate) fn counts(played_ms: u64, duration_ms: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A service's handle with no thread behind it: what it is told waits
+    /// in the inbox that comes with it.
+    fn idle() -> (Handle, std::sync::mpsc::Receiver<Order>) {
+        let (orders, inbox) = std::sync::mpsc::channel();
+        (Handle { orders, status: Arc::new(Mutex::new(ScrobbleStatus::default())) }, inbox)
+    }
+
+    #[test]
+    fn a_switch_reads_back_as_it_was_turned_before_its_thread_keeps_it() {
+        let ((listenbrainz, told_listenbrainz), (lastfm, told_lastfm)) = (idle(), idle());
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.scrobbler = Some(Scrobbler { listenbrainz, lastfm, chosen: Vec::new(), dir: PathBuf::new(), secrets: PathBuf::new() });
+        api.enable_listenbrainz(true);
+        api.enable_lastfm(true);
+        // Settings reloads as soon as the switch moves; a toggle that read
+        // the old value would snap back.
+        assert!(api.listenbrainz().enabled, "ListenBrainz reads on at once");
+        assert!(api.lastfm().enabled, "Last.fm reads on at once");
+        assert!(matches!(told_listenbrainz.try_recv(), Ok(Order::Enable(true))), "and its thread is told");
+        assert!(matches!(told_lastfm.try_recv(), Ok(Order::Enable(true))), "and its thread is told");
+        api.enable_lastfm(false);
+        assert!(!api.lastfm().enabled, "off reads off at once too");
+    }
 
     #[test]
     fn a_listen_counts_at_half_or_four_minutes() {

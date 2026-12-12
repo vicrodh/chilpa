@@ -3,7 +3,16 @@
 //! A listen that cannot go out now -- no network, the server down, its rate
 //! limit -- is kept on disk and sent later, several to a request, oldest
 //! first, waiting longer after each failure. What is playing now is never
-//! kept: by the time it could be sent it is not playing any more.
+//! kept: by the time it could be sent it is not playing any more. Only the
+//! last of it is remembered, for an account that starts sending while that
+//! track can still be playing.
+//!
+//! A listen heard while an account is being allowed on its site waits for
+//! the answer: it goes out once the account is allowed, and is dropped if it
+//! is not. With no account, or one turned off, a listen is dropped.
+//!
+//! What it sends, keeps and drops is said on stderr, by service and count:
+//! never a track's name or anything of the account.
 //!
 //! The credential is sealed with the same key the plugins' credentials use.
 //! The QBZ this comes from kept it in the clear in a database.
@@ -25,6 +34,9 @@ const MOST_WAIT: Duration = Duration::from_secs(30 * 60);
 const TICK: Duration = Duration::from_secs(5 * 60);
 /// How long an account being connected is waited for, once its page opened.
 const CONNECTING: Duration = Duration::from_secs(5 * 60);
+/// The most listens held while an account is being allowed: five minutes of
+/// the shortest tracks that count is twenty.
+const HELD: usize = 32;
 
 /// What one service does, apart from waiting and keeping.
 #[derive(Clone, Copy)]
@@ -77,6 +89,9 @@ struct Saved {
 struct Connecting {
     token: String,
     until: Instant,
+    /// What was heard meanwhile: it goes out with the account, and is
+    /// dropped with the connection if the account is not allowed.
+    held: Vec<Listen>,
 }
 
 pub(super) struct Worker {
@@ -87,6 +102,9 @@ pub(super) struct Worker {
     saved: Saved,
     pending: Vec<Listen>,
     connecting: Option<Connecting>,
+    /// The last track told to be playing, and when it was told, whether it
+    /// could be sent or not.
+    playing: Option<(Listen, Instant)>,
     /// When sending may be tried again, after a failure.
     retry_at: Option<Instant>,
     wait: Duration,
@@ -114,6 +132,7 @@ impl Worker {
             saved,
             pending,
             connecting: None,
+            playing: None,
             retry_at: None,
             wait: Duration::from_secs(60),
             status,
@@ -147,11 +166,26 @@ impl Worker {
             Order::Playing(listen) => {
                 if let Some(credential) = self.sending() {
                     // Best effort: a failure here is not worth keeping.
-                    let _ = (self.service.submit)(&credential, Kind::PlayingNow, &[listen]);
+                    let _ = (self.service.submit)(&credential, Kind::PlayingNow, std::slice::from_ref(&listen));
                 }
+                self.playing = Some((listen, Instant::now()));
             }
             Order::Listened(listen) => {
                 if self.sending().is_none() {
+                    let label = self.service.label;
+                    match &mut self.connecting {
+                        Some(connecting) => {
+                            connecting.held.push(listen);
+                            if connecting.held.len() > HELD {
+                                connecting.held.remove(0);
+                            }
+                            eprintln!("scrobble.held service={label:?} listens={} why=connecting", connecting.held.len());
+                        }
+                        None => {
+                            let why = if self.credential.is_some() { "disabled" } else { "no_account" };
+                            eprintln!("scrobble.dropped service={label:?} listens=1 why={why}");
+                        }
+                    }
                     return;
                 }
                 self.pending.push(listen);
@@ -165,7 +199,9 @@ impl Worker {
             Order::Connect(typed) => match self.service.begin {
                 Some(begin) => match begin(&typed) {
                     Ok((token, link)) => {
-                        self.connecting = Some(Connecting { token, until: Instant::now() + CONNECTING });
+                        // Asked again while waiting: what was held still waits.
+                        let held = self.connecting.take().map(|c| c.held).unwrap_or_default();
+                        self.connecting = Some(Connecting { token, until: Instant::now() + CONNECTING, held });
                         if let Ok(mut s) = self.status.lock() {
                             s.link = link;
                         }
@@ -178,17 +214,42 @@ impl Worker {
             },
             Order::Disconnect => {
                 self.credential = None;
-                self.connecting = None;
+                self.drop_held("disconnected");
                 let _ = std::fs::remove_file(self.dir.join("credential.sealed"));
                 self.saved.user.clear();
                 self.save_state();
                 self.checked(String::new());
             }
             Order::Enable(on) => {
+                let was_sending = self.sending().is_some();
                 self.saved.enabled = on;
                 self.save_state();
                 self.publish(String::new());
+                if !was_sending {
+                    self.playing_again();
+                }
             }
+        }
+    }
+
+    /// An account started sending: the track last told to be playing goes
+    /// out as what plays now, if it can still be playing -- told less than
+    /// its length ago. One of a length nobody knows is not sent.
+    fn playing_again(&self) {
+        let (Some(credential), Some((listen, told))) = (self.sending(), &self.playing) else { return };
+        if told.elapsed() >= Duration::from_millis(listen.duration_ms) {
+            return;
+        }
+        let sent = (self.service.submit)(&credential, Kind::PlayingNow, std::slice::from_ref(listen));
+        eprintln!("scrobble.playing_now service={:?} again=true sent={}", self.service.label, sent.is_ok());
+    }
+
+    /// The connection being waited for is over without an account: what
+    /// was held for it is dropped.
+    fn drop_held(&mut self, why: &str) {
+        let held = self.connecting.take().map(|c| c.held.len()).unwrap_or(0);
+        if held > 0 {
+            eprintln!("scrobble.dropped service={:?} listens={held} why={why}", self.service.label);
         }
     }
 
@@ -196,7 +257,7 @@ impl Worker {
     fn poll_connecting(&mut self) {
         let Some(c) = &self.connecting else { return };
         if Instant::now() > c.until {
-            self.connecting = None;
+            self.drop_held("not_allowed_in_time");
             self.checked(chilpa_i18n::t_args("{} was not allowed in time; connect again", &[self.service.label]));
             return;
         }
@@ -216,7 +277,10 @@ impl Worker {
     }
 
     fn accept(&mut self, answer: Result<(String, String), Failure>) {
-        self.connecting = None;
+        let held = self.connecting.take().map(|c| c.held).unwrap_or_default();
+        if answer.is_err() && !held.is_empty() {
+            eprintln!("scrobble.dropped service={:?} listens={} why=not_allowed", self.service.label, held.len());
+        }
         match answer {
             Ok((user, credential)) => {
                 let sealed = self.secrets.as_ref().and_then(|s| s.seal(credential.as_bytes()).ok());
@@ -228,8 +292,19 @@ impl Worker {
                 self.saved = Saved { enabled: true, user };
                 self.save_state();
                 self.retry_at = None;
+                // What was heard while it was being allowed goes out with
+                // what waits, oldest first.
+                if !held.is_empty() {
+                    self.pending.extend(held);
+                    if self.pending.len() > KEPT {
+                        let extra = self.pending.len() - KEPT;
+                        self.pending.drain(..extra);
+                    }
+                    self.save_pending();
+                }
                 let note = if kept { String::new() } else { chilpa_i18n::t("the account could not be kept for next time") };
                 self.checked(note);
+                self.playing_again();
             }
             Err(Failure::Token) => {
                 self.checked(chilpa_i18n::t_args("{} did not accept the account", &[self.service.label]))
@@ -250,6 +325,7 @@ impl Worker {
             }
             let n = self.pending.len().min(self.service.batch);
             let kind = if n == 1 { Kind::Single } else { Kind::Import };
+            let label = self.service.label;
             match (self.service.submit)(&credential, kind, &self.pending[..n]) {
                 Ok(()) => {
                     self.pending.drain(..n);
@@ -257,11 +333,13 @@ impl Worker {
                     self.retry_at = None;
                     self.save_pending();
                     self.publish(String::new());
+                    eprintln!("scrobble.sent service={label:?} listens={n}");
                 }
                 Err(Failure::Later(seconds)) => {
                     let wait = self.wait.max(Duration::from_secs(seconds));
                     self.retry_at = Some(Instant::now() + wait);
                     self.wait = (wait * 2).min(MOST_WAIT);
+                    eprintln!("scrobble.kept service={label:?} listens={} why=later retry_s={}", self.pending.len(), wait.as_secs());
                     return;
                 }
                 Err(Failure::Token) => {
@@ -269,19 +347,22 @@ impl Worker {
                     self.credential = None;
                     let why = chilpa_i18n::t_args("{} no longer accepts the account; connect again", &[self.service.label]);
                     self.publish(why);
+                    eprintln!("scrobble.kept service={label:?} listens={} why=token", self.pending.len());
                     return;
                 }
                 Err(Failure::Refused(why)) if n > 1 => {
                     // One bad listen refuses the whole batch: send them one
                     // at a time, so only that one is lost.
                     let batch: Vec<Listen> = self.pending.drain(..n).collect();
-                    let mut kept = Vec::new();
+                    let (mut sent, mut refused, mut kept) = (0, 0, Vec::new());
                     for listen in batch {
                         match (self.service.submit)(&credential, Kind::Single, std::slice::from_ref(&listen)) {
-                            Ok(()) | Err(Failure::Refused(_)) => {}
+                            Ok(()) => sent += 1,
+                            Err(Failure::Refused(_)) => refused += 1,
                             Err(_) => kept.push(listen),
                         }
                     }
+                    eprintln!("scrobble.sent service={label:?} listens={sent} refused={refused} kept={}", kept.len());
                     kept.append(&mut self.pending);
                     self.pending = kept;
                     self.save_pending();
@@ -291,6 +372,7 @@ impl Worker {
                     self.pending.remove(0);
                     self.save_pending();
                     self.publish(why);
+                    eprintln!("scrobble.refused service={label:?} listens=1");
                 }
             }
         }
@@ -350,6 +432,7 @@ fn write_json<T: Serialize>(path: &Path, value: &T) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     fn service(submit: fn(&str, Kind, &[Listen]) -> Result<(), Failure>) -> Service {
         Service { label: "Test", batch: 100, begin: None, check: |t| Ok(("someone".into(), t.to_string())), submit }
@@ -368,10 +451,76 @@ mod tests {
                 .map(|i| Listen { artist: "A".into(), track: format!("T{i}"), listened_at: i as i64, ..Listen::default() })
                 .collect(),
             connecting: None,
+            playing: None,
             retry_at: None,
             wait: Duration::from_secs(60),
             status: Arc::new(Mutex::new(ScrobbleStatus::default())),
         }
+    }
+
+    /// A three-minute track called `track`.
+    fn listen(track: &str) -> Listen {
+        Listen { artist: "A".into(), track: track.into(), duration_ms: 180_000, ..Listen::default() }
+    }
+
+    #[test]
+    fn what_is_heard_while_an_account_is_being_allowed_goes_out_once_it_is_and_never_if_it_is_not() {
+        static SENT: Mutex<Vec<(Kind, String)>> = Mutex::new(Vec::new());
+        static ALLOWED: AtomicBool = AtomicBool::new(false);
+        let mut w = worker("chilpa-scrobble-held", |_, kind, l| {
+            SENT.lock().unwrap().extend(l.iter().map(|l| (kind, l.track.clone())));
+            Ok(())
+        }, 0);
+        w.credential = None;
+        w.saved = Saved::default();
+        w.service.begin = Some(|_| Ok(("request".into(), "https://example.org/allow".into())));
+        w.service.check = |token| match ALLOWED.load(Ordering::SeqCst) {
+            true => Ok(("someone".into(), format!("session-for-{token}"))),
+            false => Err(Failure::Later(3)),
+        };
+        // A first try that is not allowed in time drops what it held.
+        w.handle(Order::Connect(String::new()));
+        w.handle(Order::Listened(listen("Lost")));
+        w.connecting.as_mut().expect("being allowed").until = Instant::now() - Duration::from_secs(1);
+        w.poll_connecting();
+        assert!(w.connecting.is_none(), "the first try is over");
+        // The second: a track plays, and counts, while the person allows
+        // Chilpa on the site.
+        w.handle(Order::Connect(String::new()));
+        w.handle(Order::Playing(listen("Now")));
+        w.handle(Order::Listened(listen("Now")));
+        w.poll_connecting();
+        w.flush();
+        assert!(SENT.lock().unwrap().is_empty(), "nothing goes before the account is allowed");
+        ALLOWED.store(true, Ordering::SeqCst);
+        w.poll_connecting();
+        w.flush();
+        let sent = SENT.lock().unwrap().clone();
+        assert_eq!(sent, [(Kind::PlayingNow, "Now".to_string()), (Kind::Single, "Now".to_string())], "what plays, then the listen held for it, and nothing of the first try");
+        assert!(w.pending.is_empty());
+    }
+
+    #[test]
+    fn what_plays_goes_out_when_sending_is_turned_on_while_it_can_still_be_playing() {
+        static SENT: Mutex<Vec<(Kind, String)>> = Mutex::new(Vec::new());
+        let mut w = worker("chilpa-scrobble-turned-on", |_, kind, l| {
+            SENT.lock().unwrap().extend(l.iter().map(|l| (kind, l.track.clone())));
+            Ok(())
+        }, 0);
+        w.handle(Order::Enable(false));
+        w.handle(Order::Playing(listen("Now")));
+        w.handle(Order::Listened(listen("Off")));
+        w.handle(Order::Enable(true));
+        w.handle(Order::Enable(true));
+        w.flush();
+        let sent = SENT.lock().unwrap().clone();
+        assert_eq!(sent, [(Kind::PlayingNow, "Now".to_string())], "told while off, sent once on, once; a listen heard while off is dropped");
+        // Told longer ago than it lasts, it is over.
+        w.handle(Order::Enable(false));
+        w.handle(Order::Playing(Listen { duration_ms: 1, ..listen("Short") }));
+        std::thread::sleep(Duration::from_millis(5));
+        w.handle(Order::Enable(true));
+        assert_eq!(SENT.lock().unwrap().len(), 1, "a track that cannot still be playing is not sent");
     }
 
     #[test]

@@ -93,7 +93,8 @@ impl Chilpa {
         }
     }
     pub fn cast_disconnect(&mut self) {
-        self.end_cast_listens();
+        // The track stays where it was: its listen waits for this computer.
+        self.leave_cast_listens();
         self.casting.disconnecting = self.casting.worker.is_some();
         self.casting.local_start = None;
         self.cast_session_on(None);
@@ -214,10 +215,10 @@ impl Chilpa {
                     self.cast_heard(heard_ms, length);
                 }
                 Event::Ended => { self.close_cast_listen(true); self.cast_next(true); }
-                Event::Failed(error) => { self.end_cast_listens(); self.casting.error = error.clone(); self.now.error = error; self.now.playing = false; self.now.paused = false; self.casting.loaded = false; self.casting.loading = false; }
+                Event::Failed(error) => { self.leave_cast_listens(); self.casting.error = error.clone(); self.now.error = error; self.now.playing = false; self.now.paused = false; self.casting.loaded = false; self.casting.loading = false; }
                 Event::ControlFailed(error) => { self.casting.error = error.clone(); self.now.error = error; },
                 Event::Disconnected => {
-                    self.end_cast_listens();
+                    self.leave_cast_listens();
                     self.casting.connected = false; self.casting.selected = None;
                     self.casting.inventory.set_active(None);
                     self.casting.loading = false; self.casting.loaded = false; self.casting.disconnecting = false;
