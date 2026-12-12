@@ -236,17 +236,17 @@ fn a_server_older_than_the_version_asked_is_asked_in_its_own_from_then_on() {
     ping(&net, &server, &key).unwrap();
     libraries(&net, &server, &key).unwrap();
     assert_eq!(versions(&net), ["1.15.0", "1.15.0"]);
-    assert_eq!(query(&stream(&server, &key, "1", None).url, "v").as_deref(), Some("1.15.0"));
-    assert_eq!(query(&cover(&server, &key, "1", 300).url, "v").as_deref(), Some("1.15.0"));
+    assert_eq!(query(&stream(&server, &key, "1", None).unwrap().url, "v").as_deref(), Some("1.15.0"));
+    assert_eq!(query(&cover(&server, &key, "1", 300).unwrap().url, "v").as_deref(), Some("1.15.0"));
 
     // A server kept before its version was read, or one that speaks more
     // than Chilpa, is asked in Chilpa's own.
     let kept: crate::Details = serde_json::from_str(r#"{"extensions":["songLyrics"]}"#).unwrap();
     assert_eq!(kept.protocol_version, "");
     server.details = kept;
-    assert_eq!(query(&stream(&server, &key, "1", None).url, "v").as_deref(), Some("1.16.1"));
+    assert_eq!(query(&stream(&server, &key, "1", None).unwrap().url, "v").as_deref(), Some("1.16.1"));
     server.details.protocol_version = "1.17.0".into();
-    assert_eq!(query(&stream(&server, &key, "1", None).url, "v").as_deref(), Some("1.16.1"));
+    assert_eq!(query(&stream(&server, &key, "1", None).unwrap().url, "v").as_deref(), Some("1.16.1"));
 }
 
 #[test]
@@ -280,7 +280,7 @@ fn a_server_that_reads_no_token_is_signed_in_to_with_the_password_itself() {
     // Kept, every request after it goes the same way.
     let (mut server, _) = lab();
     server.details.protocol_version = signed.protocol_version.clone();
-    let address = stream(&server, &signed.key, "1", None).url;
+    let address = stream(&server, &signed.key, "1", None).unwrap().url;
     assert_eq!(query(&address, "p").as_deref(), Some("enc:6c61622d70617373776f7264"));
     assert!(query(&address, "t").is_none() && query(&address, "s").is_none());
     assert_eq!(query(&address, "v").as_deref(), Some("1.12.0"));
@@ -357,21 +357,29 @@ fn the_password_itself_goes_only_over_https_or_inside_the_lan() {
 }
 
 #[test]
-fn a_password_kept_as_itself_never_goes_where_anyone_on_the_way_reads_it() {
+fn a_password_kept_as_itself_is_held_back_before_anything_goes_where_anyone_on_the_way_reads_it() {
     let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
     let (mut server, _) = lab();
     // Kept inside the LAN, it goes as it was signed in with.
     let net = Canned::new().file("supysonic/handmade-ping.json");
     ping(&net, &server, &key).unwrap();
     assert_eq!(query(&net.asked()[0].url, "p").as_deref(), Some("enc:6c61622d70617373776f7264"));
-    // The same server reached at a plain http address outside: nothing of
-    // the password goes, in a request, a stream or a cover.
+    // The same server reached at a plain http address outside: every use
+    // of it says it needs a new sign-in, and nothing is asked.
     server.address = "http://music.example.org:4533".into();
-    let net = Canned::new().file("supysonic/handmade-ping-token.json");
-    assert!(ping(&net, &server, &key).is_err());
-    for url in [net.asked()[0].url.clone(), stream(&server, &key, "1", None).url, cover(&server, &key, "1", 300).url] {
-        assert!(query(&url, "p").is_none() && query(&url, "u").is_none() && !url.contains("6c61622d"), "{url}");
-    }
+    let (net, held) = (Canned::new(), Some(password_held_back()));
+    assert_eq!(ping(&net, &server, &key).err(), held);
+    assert_eq!(libraries(&net, &server, &key).err(), held);
+    assert_eq!(page(&net, &server, &key, None).err(), held);
+    assert_eq!(census(&net, &server, &key).err(), held);
+    assert_eq!(playlists::playlists(&net, &server, &key, "lab").err(), held);
+    assert_eq!(stream(&server, &key, "1", None).err(), held);
+    assert_eq!(cover(&server, &key, "1", 300).err(), held);
+    assert_eq!(crate::favorite::favor(&net, &server, &key, Rated::Track, "1", true).err(), held);
+    assert_eq!(crate::rating::rate(&net, &server, &key, Rated::Track, "1", Some(4.0)).err(), held);
+    assert_eq!(crate::report::count(&net, &server, &key, "1", 0).err(), held);
+    assert_eq!(announcement(&net, &server, &key).0, ExtensionStatus::Unavailable);
+    assert!(net.asked().is_empty(), "{:?}", net.asked());
 }
 
 #[test]
@@ -440,11 +448,13 @@ fn a_server_reading_its_own_library_is_waited_for() {
 #[test]
 fn a_server_without_a_scan_status_is_synced_and_still_counted() {
     let (server, key) = lab();
-    // Its songs are counted before the records are read and after.
+    // Its songs are counted before the records are read; the census after
+    // them is the other count, so the page counts nothing after.
     let albums = "koel/handmade-albums.json";
-    let net = Canned::new().file("koel/handmade-scan-status-missing.json").file(albums).file(albums).file("koel/handmade-album.json").file(albums);
+    let net = Canned::new().file("koel/handmade-scan-status-missing.json").file(albums).file(albums).file("koel/handmade-album.json");
     let first = page(&net, &server, &key, None).unwrap();
-    assert_eq!((first.tracks.len(), first.next.as_deref(), first.partial), (2, None, false));
+    assert_eq!((first.tracks.len(), first.next.as_deref(), first.partial, first.counted), (2, None, false, Some(2)));
+    assert_eq!(net.asked().len(), 4);
     assert_eq!(first.tracks[0].codec.as_deref(), Some("flac"));
     // It cannot say whether it is reading, and its records are counted
     // anyway: the count can only keep tracks in.
@@ -454,9 +464,9 @@ fn a_server_without_a_scan_status_is_synced_and_still_counted() {
     // keeps it for admins (50).
     let admins = br#"{"subsonic-response":{"status":"failed","version":"1.12.0","error":{"code":50,"message":"Admin restricted"}}}"#;
     for (status, body) in [(404, &b"Not Found"[..]), (200, &admins[..])] {
-        let net = Canned::new().answer(status, body).file(albums).file(albums).file("koel/handmade-album.json").file(albums);
+        let net = Canned::new().answer(status, body).file(albums).file(albums).file("koel/handmade-album.json");
         let read = page(&net, &server, &key, None).unwrap();
-        assert_eq!((read.tracks.len(), read.partial), (2, false), "HTTP {status}");
+        assert_eq!((read.tracks.len(), read.partial, read.counted), (2, false, Some(2)), "HTTP {status}");
         let net = Canned::new().answer(status, body).file("koel/handmade-albums.json");
         assert_eq!(census(&net, &server, &key), Ok(2), "HTTP {status}");
     }
@@ -465,23 +475,31 @@ fn a_server_without_a_scan_status_is_synced_and_still_counted() {
 }
 
 #[test]
-fn a_server_that_cannot_say_it_is_reading_and_whose_count_moved_is_read_in_part() {
-    let (server, key) = lab();
-    // 12 songs when the sync began, 2 when it ended: it may be reading its
-    // own library, and the sync takes nothing out.
+fn a_server_that_cannot_say_it_is_reading_is_counted_once_before_its_first_page() {
+    let (mut server, key) = lab();
+    server.libraries = vec!["1".into(), "7".into()];
+    // Both folders, before the first is read.
     let net = Canned::new()
         .file("koel/handmade-scan-status-missing.json")
         .file("navidrome/subsonic-albums.json")
-        .file("koel/handmade-albums.json")
-        .file("koel/handmade-album.json")
-        .file("koel/handmade-albums.json");
-    let read = page(&net, &server, &key, None).unwrap();
-    assert_eq!((read.tracks.len(), read.next.as_deref(), read.partial), (2, None, true));
-    assert_eq!(net.asked().len(), 5);
-    // One that can say is not counted at all while it is read.
-    let net = Canned::new().file("navidrome/subsonic-scan.json").file("koel/handmade-albums.json").file("koel/handmade-album.json");
-    assert!(!page(&net, &server, &key, None).unwrap().partial);
-    assert_eq!(net.asked().len(), 3);
+        .file("navidrome/subsonic-albums-end.json")
+        .file("navidrome/subsonic-albums-end.json");
+    let first = page(&net, &server, &key, None).unwrap();
+    assert_eq!((first.counted, net.asked().len()), (Some(12), 4));
+    // The last page counts nothing: the census does, once.
+    let net = Canned::new().file("navidrome/subsonic-albums-end.json");
+    let last = page(&net, &server, &key, first.next.as_deref()).unwrap();
+    assert_eq!((last.counted, last.next.as_deref(), last.partial, net.asked().len()), (None, None, false, 1));
+    // One that can say is not counted while it is read.
+    let net = Canned::new().file("navidrome/subsonic-scan.json").file("navidrome/subsonic-albums-end.json");
+    assert_eq!((page(&net, &server, &key, None).unwrap().counted, net.asked().len()), (None, 2));
+}
+
+#[test]
+fn a_record_that_says_no_song_count_is_told_from_one_that_says_none() {
+    let (server, key) = lab();
+    let net = Canned::new().answer(200, br#"{"subsonic-response":{"status":"ok","version":"1.16.1","albumList2":{"album":[{"id":"1","songCount":3},{"id":"2"},{"id":"3","songCount":0}]}}}"#);
+    assert_eq!(count(&net, &server, &key), Ok((3, 1)));
 }
 
 /// These stopped the sync before `getScanStatus` became a courtesy, and
@@ -579,13 +597,13 @@ fn the_folders_are_its_libraries() {
 #[test]
 fn a_stream_asks_for_the_original_and_names_its_extension() {
     let (server, key) = lab();
-    let stream = stream(&server, &key, "2FeDG rs/x", Some("alac"));
+    let stream = stream(&server, &key, "2FeDG rs/x", Some("alac")).unwrap();
     assert!(stream.url.starts_with("http://music.lan:4533/rest/stream.view?"));
     assert_eq!(query(&stream.url, "format").as_deref(), Some("raw"));
     assert_eq!(query(&stream.url, "id").as_deref(), Some("2FeDG%20rs%2Fx"));
     assert_eq!(stream.extension.as_deref(), Some("m4a"));
     assert!(!format!("{stream:?}").contains("t="), "its debug form keeps the credential out");
-    let cover = cover(&server, &key, "al-1_2", 1200);
+    let cover = cover(&server, &key, "al-1_2", 1200).unwrap();
     assert_eq!(query(&cover.url, "size").as_deref(), Some("1200"));
 }
 

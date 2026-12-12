@@ -12149,6 +12149,9 @@ msgstr "der Server hat zu lange für die Antwort gebraucht"
 msgid "the server's certificate is not trusted by this system"
 msgstr "das Zertifikat des Servers wird von diesem System nicht als vertrauenswürdig eingestuft"
 
+msgid "the server's library changed while it was being read; nothing was taken out, and the next sync will try again"
+msgstr "die Bibliothek des Servers hat sich während des Lesens geändert; nichts wurde entfernt, und die nächste Synchronisierung versucht es erneut"
+
 msgid "the sidecar could not be deleted: {}"
 msgstr "die Begleitdatei konnte nicht gelöscht werden: {}"
 

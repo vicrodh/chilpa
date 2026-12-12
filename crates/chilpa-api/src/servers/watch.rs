@@ -190,4 +190,42 @@ mod tests {
         assert!(!look(&watcher, &Network, &keys, &Mutex::new(())).changed);
         assert!(watcher.roots().unwrap().is_empty());
     }
+
+    /// Writes down what it is asked and answers nothing.
+    #[derive(Default)]
+    struct Deaf(Mutex<Vec<String>>);
+
+    impl chilpa_servers::Net for Deaf {
+        fn send(&self, request: &chilpa_servers::Request) -> Result<chilpa_servers::Reply, String> {
+            self.0.lock().unwrap().push(request.url.clone());
+            Err("the server could not be reached".into())
+        }
+    }
+
+    #[test]
+    fn a_server_whose_password_may_not_go_to_its_address_is_signed_out_and_not_asked() {
+        let directory = tempfile::tempdir().unwrap();
+        let lib = Library::in_memory().unwrap();
+        let keys = Keys::derived(directory.path().join("keys"));
+        let instance = super::super::keys::mint();
+        // Kept as itself, by a build from before it was held back there.
+        let key = chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
+        assert!(keys.put(&instance, &key));
+        let source = lib
+            .add_server(&chilpa_library::NewServer {
+                provider: "subsonic".into(),
+                instance,
+                label: "Lab".into(),
+                address: "http://music.example.org:4533".into(),
+                account: "lab".into(),
+                libraries: "[]".into(),
+                details: "{}".into(),
+                ..Default::default()
+            })
+            .unwrap();
+        let net = Deaf::default();
+        let found = look(&lib, &net, &keys, &Mutex::new(()));
+        assert!(found.refused.contains(&source), "it needs a new sign-in; it is not a server that stopped answering");
+        assert!(net.0.lock().unwrap().is_empty(), "nothing was asked");
+    }
 }

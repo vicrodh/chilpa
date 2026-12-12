@@ -12169,6 +12169,9 @@ msgstr "сервер слишком долго отвечал"
 msgid "the server's certificate is not trusted by this system"
 msgstr "сертификат сервера не пользуется доверием этой системы"
 
+msgid "the server's library changed while it was being read; nothing was taken out, and the next sync will try again"
+msgstr "библиотека сервера изменилась во время чтения; ничего не удалено, следующая синхронизация попробует снова"
+
 msgid "the sidecar could not be deleted: {}"
 msgstr "не удалось удалить вспомогательный файл: {}"
 

@@ -45,9 +45,10 @@ const VERSION: &str = "1.16.1";
 /// Records per page: the most `getAlbumList2` gives.
 const RECORDS: usize = 500;
 
-/// The credential's part of a request's address on the server at `address`.
-fn credentials(key: &Credential, address: &str) -> String {
-    match key {
+/// The credential's part of a request's address on the server at `address`,
+/// or why it is held back.
+fn credentials(key: &Credential, address: &str) -> Result<String, Failure> {
+    Ok(match key {
         Credential::Password { user, password, legacy: false } => {
             let salt = random_hex(12);
             let token = format!("{:x}", Md5::digest(format!("{password}{salt}").as_bytes()));
@@ -55,29 +56,34 @@ fn credentials(key: &Credential, address: &str) -> String {
         }
         // The form before the token: the hex hides nothing, so only a
         // server that takes no token gets it (`password_ping`), and never
-        // at an address anyone on the way can read, whatever kept it.
-        // Nothing goes in its place, and the server refuses the request.
-        Credential::Password { user, password, legacy: true } if !crate::plain_and_outside(address) => {
+        // at an address anyone on the way can read, whatever kept it. No
+        // request is built, so none is made, and the reason is said.
+        Credential::Password { legacy: true, .. } if crate::plain_and_outside(address) => return Err(password_held_back()),
+        Credential::Password { user, password, legacy: true } => {
             let hex: String = password.bytes().map(|byte| format!("{byte:02x}")).collect();
             format!("u={}&p=enc:{hex}", encode(user))
         }
-        Credential::Password { legacy: true, .. } => String::new(),
         Credential::ApiKey { key } => format!("apiKey={}", encode(key)),
         _ => String::new(),
-    }
+    })
 }
 
 /// A request's address on a server, in the protocol version it said it
-/// speaks (`Details::protocol_version`).
-pub(crate) fn url(server: &Server, endpoint: &str, key: Option<&Credential>, extra: &str) -> String {
+/// speaks (`Details::protocol_version`), or why its credential is held
+/// back (`password_held_back`).
+pub(crate) fn url(server: &Server, endpoint: &str, key: Option<&Credential>, extra: &str) -> Result<String, Failure> {
     url_at(&server.address, &server.details.protocol_version, endpoint, key, extra)
 }
 
 /// The same for the server at `address` before it is kept, when it said it
 /// speaks `version` (empty: it has not said).
-fn url_at(address: &str, version: &str, endpoint: &str, key: Option<&Credential>, extra: &str) -> String {
-    let auth = key.map(|key| credentials(key, address)).filter(|a| !a.is_empty()).map(|a| format!("{a}&")).unwrap_or_default();
-    format!("{address}/rest/{endpoint}.view?{auth}v={}&c={}&f=json{extra}", asked(version), Client::PRODUCT)
+fn url_at(address: &str, version: &str, endpoint: &str, key: Option<&Credential>, extra: &str) -> Result<String, Failure> {
+    let auth = match key {
+        Some(key) => credentials(key, address)?,
+        None => String::new(),
+    };
+    let auth = if auth.is_empty() { auth } else { format!("{auth}&") };
+    Ok(format!("{address}/rest/{endpoint}.view?{auth}v={}&c={}&f=json{extra}", asked(version), Client::PRODUCT))
 }
 
 /// A protocol version as numbers: "1.15" is "1.15.0".
@@ -267,8 +273,9 @@ pub fn announcement(net: &dyn Net, server: &Server, key: &Credential) -> (Extens
 
 fn advertisement(net: &dyn Net, address: &str, version: &str, key: Option<&Credential>) -> (ExtensionStatus,BTreeMap<String,Vec<u32>>) {
     let empty = |status| (status,BTreeMap::new());
-    let request = Request::get(url_at(address,version,"getOpenSubsonicExtensions",key,""),Vec::new());
-    let Ok(reply) = net.send(&request) else { return empty(ExtensionStatus::Unavailable) };
+    // A key held back is not one the server refused: nothing is asked.
+    let Ok(whole) = url_at(address,version,"getOpenSubsonicExtensions",key,"") else { return empty(ExtensionStatus::Unavailable) };
+    let Ok(reply) = net.send(&Request::get(whole,Vec::new())) else { return empty(ExtensionStatus::Unavailable) };
     match reply.status {
         404 | 501 => return empty(ExtensionStatus::Unsupported),
         401 => return empty(ExtensionStatus::Refused),
@@ -342,7 +349,7 @@ struct Pong {
 /// newer (`older`).
 fn ping_in(net: &dyn Net, address: &str, version: &str, key: Option<&Credential>, read: fn(&Reply) -> Result<Value, Failure>) -> Result<Pong, Failure> {
     let ping = |version: &str| -> Result<Pong, Failure> {
-        let reply = net.send(&Request::get(url_at(address, version, "ping", key, ""), Vec::new())).map_err(Failure::Unreachable)?;
+        let reply = net.send(&Request::get(url_at(address, version, "ping", key, "")?, Vec::new())).map_err(Failure::Unreachable)?;
         let response = read(&reply)?;
         let said = spoken(&response);
         Ok(Pong { version: if said.is_empty() { version.to_string() } else { said }, status: reply.status, response })
@@ -412,7 +419,7 @@ fn key_error(error: &Value) -> Failure {
 /// servers and their offline copies apart.
 fn key_owner(net: &dyn Net, address: &str, version: &str, key: &Credential, typed: &str) -> Result<String, Failure> {
     let typed = typed.trim();
-    let reply = net.send(&Request::get(url_at(address, version, "tokenInfo", Some(key), ""), Vec::new())).map_err(Failure::Unreachable)?;
+    let reply = net.send(&Request::get(url_at(address, version, "tokenInfo", Some(key), "")?, Vec::new())).map_err(Failure::Unreachable)?;
     // No such endpoint, as `advertisement` reads one.
     let missing = matches!(reply.status, 404 | 501);
     let info = match answer(&reply, token_error) {
@@ -441,11 +448,11 @@ fn token_error(error: &Value) -> Failure {
 }
 
 pub fn ping(net: &dyn Net, server: &Server, key: &Credential) -> Result<(), Failure> {
-    ask(net, url(server, "ping", Some(key), "")).map(|_| ())
+    ask(net, url(server, "ping", Some(key), "")?).map(|_| ())
 }
 
 pub fn libraries(net: &dyn Net, server: &Server, key: &Credential) -> Result<Vec<Library>, Failure> {
-    let found = ask(net, url(server, "getMusicFolders", Some(key), ""))?;
+    let found = ask(net, url(server, "getMusicFolders", Some(key), "")?)?;
     let folders = found.get("musicFolders").and_then(|f| f.get("musicFolder")).and_then(Value::as_array).cloned().unwrap_or_default();
     Ok(folders
         .iter()
@@ -462,26 +469,23 @@ struct Cursor {
     /// Which of the chosen folders, when some were chosen.
     folder: usize,
     offset: usize,
-    /// The songs counted when the sync began, kept only for a server that
-    /// cannot say whether it is reading its own library (`Scan::Unknown`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    before: Option<u64>,
 }
 
 pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&str>) -> Result<Page, Failure> {
-    let cursor: Cursor = match cursor {
-        Some(text) => serde_json::from_str(text).map_err(|_| Failure::Unexpected(chilpa_i18n::t("the sync lost its place; start it again")))?,
+    let (cursor, counted): (Cursor, Option<u64>) = match cursor {
+        Some(text) => (serde_json::from_str(text).map_err(|_| Failure::Unexpected(chilpa_i18n::t("the sync lost its place; start it again")))?, None),
         // A server that is reading its own library answers with half of
         // it. Waiting beats taking the other half for gone. One that cannot
-        // say is counted now and again after the last page.
+        // say is counted now, and the census after the last page counts it
+        // again (`Page::counted`).
         None => match scan(net, server, key)? {
             Scan::Reading => return Err(reading_its_library()),
-            Scan::Idle => Cursor::default(),
-            Scan::Unknown => Cursor { before: Some(count(net, server, key)?), ..Cursor::default() },
+            Scan::Idle => (Cursor::default(), None),
+            Scan::Unknown => (Cursor::default(), Some(count(net, server, key)?.0)),
         },
     };
     let folder = server.libraries.get(cursor.folder).map(|f| format!("&musicFolderId={}", encode(f))).unwrap_or_default();
-    let list = ask(net, url(server, "getAlbumList2", Some(key), &format!("&type=alphabeticalByName&size={RECORDS}&offset={}{folder}", cursor.offset)))?;
+    let list = ask(net, url(server, "getAlbumList2", Some(key), &format!("&type=alphabeticalByName&size={RECORDS}&offset={}{folder}", cursor.offset))?)?;
     let records = list.get("albumList2").and_then(|l| l.get("album")).and_then(Value::as_array).cloned().unwrap_or_default();
     let mut tracks = Vec::new();
     let mut ratings = Vec::new();
@@ -491,7 +495,7 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
             partial = true;
             continue;
         };
-        let request = Request::get(url(server, "getAlbum", Some(key), &format!("&id={}", encode(&record_id))), Vec::new());
+        let request = Request::get(url(server, "getAlbum", Some(key), &format!("&id={}", encode(&record_id)))?, Vec::new());
         let found = match send(net, request, record_error) {
             Ok(found) => found,
             // A record gone since it was listed (70) is left out and the
@@ -520,18 +524,13 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
         }
     }
     let next = if records.len() >= RECORDS {
-        Some(Cursor { folder: cursor.folder, offset: cursor.offset + records.len(), before: cursor.before })
+        Some(Cursor { folder: cursor.folder, offset: cursor.offset + records.len() })
     } else if cursor.folder + 1 < server.libraries.len() {
-        Some(Cursor { folder: cursor.folder + 1, offset: 0, before: cursor.before })
+        Some(Cursor { folder: cursor.folder + 1, offset: 0 })
     } else {
         None
     };
-    // A count that moved while the catalogue was read may be a server
-    // reading its own library: the sync then takes nothing out.
-    if let (None, Some(before)) = (&next, cursor.before) {
-        partial |= count(net, server, key)? != before;
-    }
-    Ok(Page { tracks, next: next.map(|c| serde_json::to_string(&c).unwrap_or_default()), total: None, scope: cursor.folder.to_string(), partial, skipped: 0, ratings })
+    Ok(Page { tracks, next: next.map(|c| serde_json::to_string(&c).unwrap_or_default()), total: None, scope: cursor.folder.to_string(), partial, skipped: 0, ratings, counted })
 }
 
 /// What `getScanStatus` says of the server's own library.
@@ -549,7 +548,7 @@ enum Scan {
 /// an error page in front of the server included, stops the sync as it
 /// always did.
 fn scan(net: &dyn Net, server: &Server, key: &Credential) -> Result<Scan, Failure> {
-    let reply = net.send(&Request::get(url(server, "getScanStatus", Some(key), ""), Vec::new())).map_err(Failure::Unreachable)?;
+    let reply = net.send(&Request::get(url(server, "getScanStatus", Some(key), "")?, Vec::new())).map_err(Failure::Unreachable)?;
     let said: Option<Value> = serde_json::from_slice(&reply.body).ok();
     let cannot_say = said.as_ref().and_then(|body| body.get("subsonic-response")).and_then(failed_with);
     if matches!(reply.status, 404 | 501) || matches!(cannot_say, Some(50 | 70)) {
@@ -580,31 +579,39 @@ fn record_error(error: &Value) -> Failure {
 /// the last page, with what it kept: fewer kept means nothing is taken out.
 /// It is counted even when the server cannot say whether it is reading: a
 /// count can only keep tracks in, and one too high says so and takes
-/// nothing out.
+/// nothing out. Such a server was counted before the first page too
+/// (`Page::counted`), and this is the count after the last.
 pub fn census(net: &dyn Net, server: &Server, key: &Credential) -> Result<u64, Failure> {
     if scan(net, server, key)? == Scan::Reading {
         return Err(reading_its_library());
     }
-    count(net, server, key)
+    let (songs, unsaid) = count(net, server, key)?;
+    // Once a sync: the count is blind to a record that says no number.
+    if unsaid > 0 {
+        eprintln!("chilpa-servers: {unsaid} Subsonic records say no songCount; the count that keeps a sync from taking out what it missed does not see their tracks");
+    }
+    Ok(songs)
 }
 
-/// The songs the chosen folders' records say they hold, each record once.
-fn count(net: &dyn Net, server: &Server, key: &Credential) -> Result<u64, Failure> {
+/// The songs the chosen folders' records say they hold, each record once,
+/// and how many records said no number.
+fn count(net: &dyn Net, server: &Server, key: &Credential) -> Result<(u64, usize), Failure> {
     let folders: Vec<String> = if server.libraries.is_empty() {
         vec![String::new()]
     } else {
         server.libraries.iter().map(|f| format!("&musicFolderId={}", encode(f))).collect()
     };
     let mut records = std::collections::HashSet::new();
-    let mut songs = 0;
+    let (mut songs, mut unsaid) = (0, 0);
     for folder in folders {
         let mut offset = 0;
         loop {
-            let list = ask(net, url(server, "getAlbumList2", Some(key), &format!("&type=alphabeticalByName&size={RECORDS}&offset={offset}{folder}")))?;
+            let list = ask(net, url(server, "getAlbumList2", Some(key), &format!("&type=alphabeticalByName&size={RECORDS}&offset={offset}{folder}"))?)?;
             let page = list.get("albumList2").and_then(|l| l.get("album")).and_then(Value::as_array).cloned().unwrap_or_default();
             for record in &page {
                 if records.insert(id(record, "id").unwrap_or_default()) {
                     songs += number(record, "songCount").unwrap_or(0);
+                    unsaid += usize::from(record.get("songCount").is_none_or(Value::is_null));
                 }
             }
             if page.len() < RECORDS {
@@ -613,7 +620,7 @@ fn count(net: &dyn Net, server: &Server, key: &Credential) -> Result<u64, Failur
             offset += page.len();
         }
     }
-    Ok(songs)
+    Ok((songs, unsaid))
 }
 
 /// A song, read with the record it came in: the record says what the song
@@ -687,16 +694,16 @@ fn codec(suffix: Option<&str>, bits: Option<u8>) -> Option<String> {
     })
 }
 
-pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>) -> Stream {
-    Stream {
-        url: url(server, "stream", Some(key), &format!("&id={}&format=raw", encode(id))),
+pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>) -> Result<Stream, Failure> {
+    Ok(Stream {
+        url: url(server, "stream", Some(key), &format!("&id={}&format=raw", encode(id)))?,
         headers: Vec::new(),
         extension: codec.and_then(extension_of).map(str::to_string),
-    }
+    })
 }
 
-pub fn cover(server: &Server, key: &Credential, cover: &str, size: u32) -> Request {
-    image(url(server, "getCoverArt", Some(key), &format!("&id={}&size={size}", encode(cover))), Vec::new())
+pub fn cover(server: &Server, key: &Credential, cover: &str, size: u32) -> Result<Request, Failure> {
+    Ok(image(url(server, "getCoverArt", Some(key), &format!("&id={}&size={size}", encode(cover)))?, Vec::new()))
 }
 
 /// A server of this kind with this address, as a request is built for it.

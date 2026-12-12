@@ -171,23 +171,26 @@ pub fn change_playlist(net: &dyn Net, server: &Server, key: &Credential, playlis
 }
 
 /// Where a track's original bytes are read from. `codec` and `revision`
-/// are what the library kept of it.
-pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>, revision: Option<&str>) -> Stream {
+/// are what the library kept of it. A credential that may not go to the
+/// server's address says so, and nothing is asked
+/// (`subsonic::password_held_back`).
+pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>, revision: Option<&str>) -> Result<Stream, Failure> {
     match server.kind {
         Kind::Subsonic => subsonic::stream(server, key, id, codec),
-        Kind::Jellyfin => jellyfin::stream(server, key, id, codec),
-        Kind::Plex => plex::stream(server, key, id, codec, revision),
-        Kind::Dlna => dlna::stream(server, codec, revision),
+        Kind::Jellyfin => Ok(jellyfin::stream(server, key, id, codec)),
+        Kind::Plex => Ok(plex::stream(server, key, id, codec, revision)),
+        Kind::Dlna => Ok(dlna::stream(server, codec, revision)),
     }
 }
 
-/// The request for a record's cover, at about that size in pixels.
-pub fn cover(server: &Server, key: &Credential, cover: &str, size: u32) -> Request {
+/// The request for a record's cover, at about that size in pixels, or why
+/// it is not made, as for `stream`.
+pub fn cover(server: &Server, key: &Credential, cover: &str, size: u32) -> Result<Request, Failure> {
     match server.kind {
         Kind::Subsonic => subsonic::cover(server, key, cover, size),
-        Kind::Jellyfin => jellyfin::cover(server, key, cover, size),
-        Kind::Plex => plex::cover(server, key, cover, size),
-        Kind::Dlna => dlna::cover(server, cover),
+        Kind::Jellyfin => Ok(jellyfin::cover(server, key, cover, size)),
+        Kind::Plex => Ok(plex::cover(server, key, cover, size)),
+        Kind::Dlna => Ok(dlna::cover(server, cover)),
     }
 }
 

@@ -1058,6 +1058,39 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_to_a_plain_address_outside_keeps_a_sign_in_by_token() {
+        let stored = chilpa_library::StoredServer {
+            source_id: 13,
+            session_revision: 0,
+            offline_folder: String::new(),
+            provider: "subsonic".into(),
+            instance: "0123456789abcdef".into(),
+            label: "Lab".into(),
+            reachable: true,
+            enabled: true,
+            address: "http://192.168.0.69:4533".into(),
+            account: "lab".into(),
+            identity: "http://192.168.0.69:4533|lab".into(),
+            product: "Navidrome 0.64.2".into(),
+            libraries: "[]".into(),
+            details: r#"{"protocol_version":"1.16.1"}"#.into(),
+            added_at: 0,
+            synced_at: None,
+            tracks: 0,
+            albums: 0,
+        };
+        let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false };
+        let mut setup = Setup::default();
+        setup.begin_edit(&stored, key.clone());
+        // `.invalid` never resolves (RFC 6761): the libraries asked after
+        // the probe fail at once, and this test does not wait for them.
+        setup.view.address = "http://music.invalid:4533".into();
+        setup.take(Outcome::Probed(Ok(Probe { protocol_version: "1.16.1".into(), ..Probe::default() })));
+        assert_eq!(setup.signed.as_ref().map(|signed| &signed.key), Some(&key), "a token hides the password; the sign-in is kept");
+        assert!(setup.view.step != "signin" && setup.view.error.is_empty() && setup.view.busy, "its libraries are asked for");
+    }
+
+    #[test]
     fn a_search_starts_only_at_the_address_of_a_media_server() {
         let mut setup = Setup::default();
         setup.begin("subsonic");

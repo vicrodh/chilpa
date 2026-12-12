@@ -381,6 +381,12 @@ pub struct Page {
     /// scale, for a kind that keeps them (`Kind::rating_scale`); 0 is
     /// unrated. Empty for one that keeps none.
     pub ratings: Vec<crate::rating::RatingRead>,
+    /// The songs the server counted before this first page, when it says no
+    /// total and cannot say whether it is reading its own library (a
+    /// Subsonic server without `getScanStatus`). The caller compares it
+    /// with `census` after the last page: a count that moved is a library
+    /// that changed while it was read, and nothing is taken out.
+    pub counted: Option<u64>,
 }
 
 /// Where a track's bytes are read from.
