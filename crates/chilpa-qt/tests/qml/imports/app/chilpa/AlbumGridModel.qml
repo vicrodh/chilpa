@@ -3,6 +3,7 @@ import app.chilpa.sources
 ListModel {
     property int limit: 0; property string kind; property string key; property string order; property string group; property string filter; property int contentRev; property int albums: kind === "recentlyAdded" ? 2 : kind === "artists" ? 3 : 0; property int columns: 0; property int maxRows: 0
     property string filterContext
+    property string choices: ""
     property int rev: 0
     property bool stableItems: false
     property int snapshotRev: 0

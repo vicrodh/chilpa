@@ -33,7 +33,7 @@ Item {
         kind: page.source ? "source" : "all"
         key: page.source ? page.source + (page.membership ? " " + page.membership : "") : ""
         order: page.source ? sourceControls.sort : Library.albumOrder
-        group: page.source ? sourceControls.grouping : page.group
+        group: page.source ? sourceControls.grouped : page.group
         filter: find.typed
         filterContext: page.source ? "" : JSON.stringify([Array.from(Library.excludedSources), Array.from(Library.qualities), Array.from(Library.formats)])
         contentRev: Library.contentRev + Library.rev + Library.remoteRev + Library.remoteArtRev
@@ -65,7 +65,7 @@ Item {
             width: Math.max(0, Math.min(Metrics.screenSearch, head.flexibleRoom))
             placeholder: I18n.tr("Filter albums", I18n.rev)
         }
-        SourceLibraryControls { id: sourceControls; visible: !!page.source; source: page.source; entity: page.about.entity || "album" }
+        SourceLibraryControls { id: sourceControls; visible: !!page.source; source: page.source; entity: page.about.entity || "album"; choices: JSON.parse(all.choices || "{}") }
         SortButton {
             id: sort
             visible: !page.source

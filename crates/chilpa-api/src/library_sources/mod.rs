@@ -11,7 +11,7 @@
 //! while reading; retained rows follow the catalog's existing residency rules.
 
 mod facets;
-mod groups;
+pub(crate) mod groups;
 mod merge;
 pub(crate) mod plays;
 mod query;

@@ -198,30 +198,6 @@ fn saved_records(index: &crate::library_sources::SourceIndex, text: &str, extras
     order.into_iter().filter_map(|id| records.remove(&id).map(|key| (id, key))).collect()
 }
 
-/// Records that came in the order asked for, put in groups: the groups by
-/// name, whatever their case, and each one's records as they came.
-pub(crate) fn arrange(named: Vec<(String, i64)>) -> AlbumsFound {
-    arrange_toward(named, false)
-}
-
-/// The same, the groups from the last name when `descending`.
-pub(crate) fn arrange_toward(mut named: Vec<(String, i64)>, descending: bool) -> AlbumsFound {
-    // Stable: what shares a group stays in the order it came in.
-    if descending {
-        named.sort_by_cached_key(|(label, _)| std::cmp::Reverse(label.to_lowercase()));
-    } else {
-        named.sort_by_cached_key(|(label, _)| label.to_lowercase());
-    }
-    let mut found = AlbumsFound::default();
-    for (at, (label, id)) in named.into_iter().enumerate() {
-        if found.groups.last().is_none_or(|(_, last)| last.to_lowercase() != label.to_lowercase()) {
-            found.groups.push((at, label));
-        }
-        found.ids.push(id);
-    }
-    found
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,15 +205,6 @@ mod tests {
     fn rows(len: usize, columns: usize, max_rows: usize, groups: &[(usize, &str)]) -> Vec<(usize, usize, String)> {
         let groups: Vec<(usize, String)> = groups.iter().map(|(at, label)| (*at, label.to_string())).collect();
         grid_rows(len, columns, max_rows, &groups).into_iter().map(|r| (r.first, r.span, r.label)).collect()
-    }
-
-    #[test]
-    fn a_group_keeps_its_records_in_the_order_they_came() {
-        // By year, newest first: 30, 20, 10. Two artists.
-        let came = vec![("Band".to_string(), 30), ("Another".to_string(), 25), ("band".to_string(), 20), ("Band".to_string(), 10)];
-        let found = arrange(came);
-        assert_eq!(found.ids, [25, 30, 20, 10]);
-        assert_eq!(found.groups, [(0, "Another".to_string()), (1, "Band".to_string())], "one group whatever its case");
     }
 
     #[test]
@@ -250,14 +217,10 @@ mod tests {
     }
 
     #[test]
-    fn an_order_the_other_way_round_turns_its_records_and_its_groups() {
+    fn an_order_the_other_way_round_names_its_own_direction() {
         assert_eq!(turned_order("year-asc"), ("year", true));
         assert_eq!(turned_order("artist-desc"), ("artist", true));
         assert_eq!(turned_order("added"), ("added", false));
-        let came = vec![("Band".to_string(), 30), ("Band".to_string(), 20), ("Another".to_string(), 25)];
-        let found = arrange_toward(came, true);
-        assert_eq!(found.ids, [30, 20, 25], "the groups from Z, each as it came");
-        assert_eq!(found.groups, [(0, "Band".to_string()), (2, "Another".to_string())]);
     }
 
     #[test]

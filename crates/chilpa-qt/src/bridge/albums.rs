@@ -60,6 +60,8 @@ pub mod qobject {
         /// The library's records beside a source's: they wear the player's badge.
         #[qproperty(bool, mixed)]
         #[qproperty(QString, group_index)]
+        /// What a shelf's controls offer, as the facade says: JSON.
+        #[qproperty(QString, choices)]
         type AlbumGridModel = super::AlbumGridRust;
         #[qinvokable]
         fn retry(self: Pin<&mut AlbumGridModel>);
@@ -182,6 +184,7 @@ pub struct AlbumGridRust {
     /// Where each group starts, and the rows that leaves at this width.
     groups: Vec<(usize, String)>,
     group_index: QString,
+    choices: QString,
     rows: Vec<chilpa_api::GridRow>,
     pending: bool,
     generation: u64,
@@ -337,17 +340,19 @@ impl qobject::AlbumGridModel {
                     move |model, error| model.failed(generation, error));
                 return;
             }
-            "artist" | "appearsOn" | "artistLatest" => {
-                let name = self.rust().key.to_string();
-                let mut records = app::with(|api| api.cached_artist_releases(&name, kind == "appearsOn"));
-                if kind == "artistLatest" { records.truncate(1); } else { records = chilpa_api::ordered_artist_records(records, &self.rust().order.to_string(), &self.rust().filter.to_string()); }
-                records
+            "artistLatest" => { let name = self.rust().key.to_string(); app::with(|api| api.cached_artist_releases(&name, false)).into_iter().take(1).collect::<Vec<_>>() }
+            "artist" | "appearsOn" => {
+                let (name, order, group, filter) = (self.rust().key.to_string(), self.rust().order.to_string(), self.rust().group.to_string(), self.rust().filter.to_string());
+                let shelf = app::with(|api| api.artist_shelf(&name, kind == "appearsOn", &order, &group, &filter));
+                self.as_mut().set_choices(QString::from(&shelf.choices));
+                self.as_mut().rust_mut().groups = shelf.groups; shelf.albums
             }
             "source" => {
                 let snapshot = chilpa_qt_kit::album_rows::source_snapshot(&self.rust().key.to_string(), &self.rust().order.to_string(), &self.rust().group.to_string(), &self.rust().filter.to_string(), self.rust().limit);
                 let ready = snapshot.ready();
                 self.as_mut().rust_mut().source_ready = ready;
                 if !ready { self.as_mut().set_ready(false); }
+                self.as_mut().set_choices(QString::from(&snapshot.choices));
                 self.as_mut().rust_mut().groups = snapshot.groups; snapshot.albums
             }
             "artists" | "discoveryArtists" => {
