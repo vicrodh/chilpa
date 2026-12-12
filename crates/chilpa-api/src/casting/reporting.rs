@@ -10,6 +10,13 @@ use std::{sync::Arc, time::Instant};
 /// spent playing by this clock, plus this.
 const GRANULARITY: f64 = 1.5;
 
+/// The longest a receiver that is playing goes without moving its position,
+/// in seconds: the coarse ones move it a few seconds at a time. One that
+/// stood still longer while it said it was playing was stalled, and a move
+/// after that -- its own app or remote moving it, which this computer never
+/// hears of -- is credited no more than a step this long.
+const COARSEST_STEP: f64 = 10.0;
+
 /// What the receiver played of one loaded track, from its own reports. The
 /// facade logs it; a source that asked to hear how its track plays is told
 /// too.
@@ -40,9 +47,9 @@ impl Listening {
                 self.playing_for += elapsed;
                 // A move is weighed against the time since the last one, not
                 // since the last read: a step of three seconds every third
-                // read was all played.
+                // read was all played. A stall is not a step.
                 self.still_for += elapsed;
-                let spent = self.still_for;
+                let spent = self.still_for.min(COARSEST_STEP);
                 if delta > 0.0 && delta <= spent + GRANULARITY {
                     // Counted whole, the steps add up to how far the track went.
                     self.seconds += delta;
@@ -56,6 +63,10 @@ impl Listening {
             if delta != 0.0 {
                 self.still_for = 0.0;
             }
+        }
+        // Standing still paused or buffering is no time towards a step.
+        if status.state != State::Playing {
+            self.still_for = 0.0;
         }
         self.previous = Some((now, position, status.state == State::Playing));
         if let (true, Some(observer)) = (self.seconds > 0.0, &self.observer) {
@@ -157,9 +168,9 @@ mod tests {
     #[test]
     fn a_receiver_that_moves_its_position_in_coarse_steps_counts_every_step_it_played() {
         // Read every second, it says three seconds further on every third
-        // read, or five every fifth: each step was played, over the reads
-        // it stood still for.
-        for step in [3u64, 5] {
+        // read, five every fifth, or ten every tenth: each step was played,
+        // over the reads it stood still for.
+        for step in [3u64, 5, 10] {
             let mut listening = Listening::new(None);
             let start = Instant::now();
             let playing = |position| Status { state: State::Playing, position: Some(position), ..Default::default() };
@@ -174,6 +185,40 @@ mod tests {
             assert_eq!(listening.heard_ms(), before, "steps of {step} s, then moved");
             listening.finish("stopped");
         }
+    }
+    #[test]
+    fn a_move_after_a_stall_counts_no_more_than_a_step() {
+        let mut listening = Listening::new(None);
+        let start = Instant::now();
+        let at = |second: u64| start + Duration::from_secs(second);
+        let status = |state, position: u64| Status { state, position: Some(position as f64), ..Default::default() };
+        for second in 0..=30 {
+            listening.tick(&status(State::Playing, second), at(second));
+        }
+        let played = listening.heard_ms();
+        assert!(played >= 29_000, "thirty seconds played: {played} ms");
+        // A minute said to be playing, standing still: stalled. Then forty
+        // seconds further on: moved there from the receiver's own app.
+        for second in 31..=90 {
+            listening.tick(&status(State::Playing, 30), at(second));
+        }
+        listening.tick(&status(State::Playing, 70), at(91));
+        assert_eq!(listening.heard_ms(), played, "a move after a stall was not played");
+        // Eight seconds standing still, then paused, then playing again: a
+        // move of ten a second later was not played either.
+        for second in 92..=99 {
+            listening.tick(&status(State::Playing, 70), at(second));
+        }
+        for second in 100..=129 {
+            listening.tick(&status(State::Paused, 70), at(second));
+        }
+        listening.tick(&status(State::Playing, 70), at(130));
+        listening.tick(&status(State::Playing, 80), at(131));
+        assert_eq!(listening.heard_ms(), played, "standing still paused is no time towards a step");
+        // It plays on from there.
+        listening.tick(&status(State::Playing, 81), at(132));
+        assert_eq!(listening.heard_ms(), played + 1_000);
+        listening.finish("stopped");
     }
     #[test]
     fn a_position_that_runs_ahead_of_time_counts_no_more_than_the_time_spent_playing() {

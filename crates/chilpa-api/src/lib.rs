@@ -1347,6 +1347,7 @@ impl Chilpa {
         }
         self.follow_playing_documents();
         let started = self.read_player_events();
+        self.follow_what_sounds();
         // A new track's verdict cannot see the volume moved after it. The
         // level the player holds, not the settings: this runs every tick.
         let gain = self.player.as_ref().map_or(1.0, |p| p.volume());
