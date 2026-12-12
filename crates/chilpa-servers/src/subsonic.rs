@@ -38,7 +38,7 @@ use crate::text::{artist_line, encode, id, number, random_hex, string, unix_time
 mod password;
 pub mod playlists;
 
-pub use password::{network_here, pins, server_removed, settings_changed, sign_in_dropped};
+pub use password::{network_here, pins, server_removed, settings_changed, sign_in_dropped, Attempt};
 
 /// The protocol version asked for. Every server studied answers 1.15 or
 /// 1.16, and a client may not ask for more than the server has: one that
@@ -344,8 +344,9 @@ pub enum Itself {
     /// answer as one that does not read it.
     Never,
     /// The user said so: it goes, held to `networks` unless `any`
-    /// (`Details::password_networks`, `Details::password_any_network`).
-    Send { networks: Vec<String>, any: bool },
+    /// (`Details::password_networks`, `Details::password_any_network`), for
+    /// as long as its setup does not let go of `attempt`.
+    Send { networks: Vec<String>, any: bool, attempt: Attempt },
 }
 
 /// How a sign-in went.
@@ -430,11 +431,11 @@ fn password_ping(net: &dyn Net, address: &str, version: &str, user: &str, passwo
     let (first, asked) = match &itself {
         // Sent with the token already, and asked about: the token is not
         // sent again.
-        Itself::Send { networks, any } => {
+        Itself::Send { networks, any, attempt } => {
             if crate::plain_and_outside(address) {
                 return Err(password_held_back());
             }
-            password::hold_at(address, user, *any, networks)?;
+            password::hold_at(address, user, *any, networks, attempt)?;
             (None, version.to_string())
         }
         Itself::Ask | Itself::Never => {

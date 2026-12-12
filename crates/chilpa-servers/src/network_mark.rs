@@ -37,8 +37,9 @@ pub enum Mark {
     /// The server's name has no IPv4 address. IPv6 is not read.
     NoIpv4,
     /// The server could not be found or reached to read it: its name does
-    /// not resolve, no route goes to it, or nothing on the link answers for
-    /// the next hop, as a server asleep.
+    /// not resolve, no route goes to it, nothing on the link answers for
+    /// the next hop, as a server asleep, or the link went away while it was
+    /// read, as a dock unplugged or a VPN dropped.
     Unanswered,
     /// This system's tables cannot be read.
     Unreadable,
@@ -108,9 +109,41 @@ pub fn addresses(address: &str) -> Result<Vec<SocketAddr>, Mark> {
 /// Every address of `address`'s host, in either family and the resolver's
 /// order, with its port; `Unanswered` when the name does not resolve.
 pub fn resolved(address: &str) -> Result<Vec<SocketAddr>, Mark> {
-    /// Names resolved lately: the name and port, when, and the addresses.
-    static RESOLVED: Mutex<Vec<(String, Instant, Vec<SocketAddr>)>> = Mutex::new(Vec::new());
+    resolve(address, false)
+}
+
+/// The same, and a name that did not resolve is believed not to for
+/// `RESOLVED_FOR` too: a track opened with the switch off asks about it
+/// once, not once to build its request and again to send it.
+pub fn resolved_with_failures_kept(address: &str) -> Result<Vec<SocketAddr>, Mark> {
+    resolve(address, true)
+}
+
+/// Names resolved lately: the name and port, when, and the addresses, none
+/// when it did not resolve.
+type Lately = Vec<(String, Instant, Vec<SocketAddr>)>;
+
+static RESOLVED: Mutex<Lately> = Mutex::new(Vec::new());
+
+/// What `named` resolved to lately, a failure only when `failures` are
+/// believed too.
+fn lately(kept: &mut Lately, named: &str, now: Instant, failures: bool) -> Option<Result<Vec<SocketAddr>, Mark>> {
+    kept.retain(|(_, at, _)| now.duration_since(*at) < RESOLVED_FOR);
+    let (.., found) = kept.iter().find(|(name, _, found)| name == named && (failures || !found.is_empty()))?;
+    Some(if found.is_empty() { Err(Mark::Unanswered) } else { Ok(found.clone()) })
+}
+
+/// `named` resolved to `found` at `now`, none when it did not resolve.
+fn keep(kept: &mut Lately, named: String, now: Instant, found: Vec<SocketAddr>) {
     const KEPT: usize = 16;
+    kept.retain(|(name, ..)| *name != named);
+    if kept.len() >= KEPT {
+        kept.remove(0);
+    }
+    kept.push((named, now, found));
+}
+
+fn resolve(address: &str, failures: bool) -> Result<Vec<SocketAddr>, Mark> {
     let (host, port) = host_and_port(address).ok_or(Mark::Unanswered)?;
     if let Ok(ip) = host.parse::<IpAddr>() {
         return Ok(vec![SocketAddr::new(ip, port)]);
@@ -122,24 +155,16 @@ pub fn resolved(address: &str) -> Result<Vec<SocketAddr>, Mark> {
             return if given.is_empty() { Err(Mark::Unanswered) } else { Ok(given) };
         }
     }
-    {
-        let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.retain(|(_, at, _)| now.duration_since(*at) < RESOLVED_FOR);
-        if let Some((_, _, found)) = kept.iter().find(|(name, ..)| *name == named) {
-            return Ok(found.clone());
-        }
+    let known = lately(&mut RESOLVED.lock().unwrap_or_else(PoisonError::into_inner), &named, now, failures);
+    if let Some(known) = known {
+        return known;
     }
     // Resolved without the lock: a slow resolver holds only this request.
-    let found: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(|_| Mark::Unanswered)?.collect();
-    if found.is_empty() {
-        return Err(Mark::Unanswered);
-    }
-    let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
-    if kept.len() >= KEPT {
-        kept.remove(0);
-    }
-    kept.push((named, now, found.clone()));
-    Ok(found)
+    // Believed from when it answered, which a name that does not resolve
+    // can take seconds to.
+    let found: Vec<SocketAddr> = (host, port).to_socket_addrs().map(Iterator::collect).unwrap_or_default();
+    keep(&mut RESOLVED.lock().unwrap_or_else(PoisonError::into_inner), named, Instant::now(), found.clone());
+    if found.is_empty() { Err(Mark::Unanswered) } else { Ok(found) }
 }
 
 /// Names a test resolves itself, wherever a password's hold reads them,
@@ -214,9 +239,6 @@ pub(crate) struct System {
 
 #[cfg(all(not(test), any(target_os = "linux", target_os = "android")))]
 fn system() -> Option<System> {
-    /// How long a neighbor not known yet is waited for: the link answers in
-    /// milliseconds, a server asleep never.
-    const KNOCK: Duration = Duration::from_millis(500);
     Some(System {
         routes: chilpa_dirs::ipv4_routes().into(),
         neighbors: chilpa_dirs::ipv4_neighbors().into(),
@@ -263,13 +285,20 @@ fn leaves_from(to: SocketAddrV4) -> Option<Ipv4Addr> {
     }
 }
 
+/// How long a neighbor not known yet is waited for after a knock: the link
+/// answers in milliseconds, a server asleep never, and the kernel asks the
+/// link three times a second apart before it gives up, as it did for the
+/// first request of a track before it was held.
+#[cfg(all(not(test), any(target_os = "linux", target_os = "android")))]
+const KNOCK: Duration = Duration::from_secs(3);
+
 /// An empty datagram to the discard port: the kernel asks the link who has
-/// the address before it can send it. A knock at a hop within the last
-/// `KNOCKED_FOR` is not sent again, so requests that miss at once knock
-/// once; each still waits for the answer.
+/// the address before it can send it. A knock at a hop the kernel is still
+/// asking about (`KNOCK`) is not sent again, so requests that miss at once
+/// knock once; each still waits for the answer.
 #[cfg(all(not(test), any(target_os = "linux", target_os = "android")))]
 fn knock(hop: Ipv4Addr) {
-    const KNOCKED_FOR: Duration = Duration::from_secs(2);
+    const KNOCKED_FOR: Duration = KNOCK;
     const KEPT: usize = 16;
     static KNOCKED: Mutex<Vec<(Ipv4Addr, Instant)>> = Mutex::new(Vec::new());
     let now = Instant::now();
@@ -315,7 +344,7 @@ pub(crate) fn mark_with(system: &System, to: SocketAddr) -> Mark {
     if tunnel.exists() {
         return Mark::Tunnel;
     }
-    let Ok(hardware) = std::fs::read_to_string(hardware) else { return Mark::Unreadable };
+    let Ok(hardware) = std::fs::read_to_string(hardware) else { return gone_or_unreadable(system, &interface) };
     if !has_hardware(&hardware) {
         return Mark::Tunnel;
     }
@@ -361,6 +390,14 @@ fn neighbors_of(system: &System, wanted: &[Ipv4Addr], interface: &str) -> Option
 /// is given (QEMU and libvirt, VirtualBox).
 fn shared(hardware: &str) -> bool {
     ["00:00:5e:00:01:", "00:00:5e:00:02:", "00:00:0c:07:ac:", "52:54:00:", "08:00:27:"].iter().any(|prefix| hardware.starts_with(prefix))
+}
+
+/// Why a file of `interface`'s folder could not be read: the interface went
+/// away after the routes named it, as a dock unplugged or a VPN dropped,
+/// when its folder went with it, and the next read sees the tables without
+/// it; otherwise they cannot be read.
+fn gone_or_unreadable(system: &System, interface: &str) -> Mark {
+    if system.interfaces.is_dir() && !system.interfaces.join(interface).exists() { Mark::Unanswered } else { Mark::Unreadable }
 }
 
 /// A file of an interface's folder, for a name an interface can have.

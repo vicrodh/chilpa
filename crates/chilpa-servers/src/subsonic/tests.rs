@@ -56,12 +56,13 @@ fn names() {
 /// the server is what the test builds its requests with.
 fn signed_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: &str, api_key: bool) -> Result<SignedIn, Failure> {
     names();
-    let anywhere = Itself::Send { networks: Vec::new(), any: true };
+    let attempt = Attempt::default();
+    let anywhere = Itself::Send { networks: Vec::new(), any: true, attempt: attempt.clone() };
     match sign_in(net, address, version, user, secret, api_key, Itself::Ask)? {
         SignIn::Signed(signed) => Ok(signed),
         SignIn::TakesThePasswordItself => {
             let signed = sign_in(net, address, version, user, secret, api_key, anywhere);
-            sign_in_dropped(address, user);
+            sign_in_dropped(address, user, &attempt);
             match signed? {
                 SignIn::Signed(signed) => Ok(signed),
                 SignIn::TakesThePasswordItself => panic!("the password itself was asked about once it was let go"),
@@ -314,7 +315,7 @@ fn a_server_that_reads_no_token_is_signed_in_to_with_the_password_itself_once_th
     // Said, held to this network: it goes to the address it was read for.
     let here = network_here(LAN).unwrap();
     assert_eq!(here, HOME);
-    let SignIn::Signed(signed) = sign_in(&net, LAN, "", " supy ", "lab-password", false, Itself::Send { networks: vec![here], any: false }).unwrap() else {
+    let SignIn::Signed(signed) = sign_in(&net, LAN, "", " supy ", "lab-password", false, Itself::Send { networks: vec![here], any: false, attempt: Attempt::default() }).unwrap() else {
         panic!("the password itself was let go");
     };
     assert_eq!(pins(&net.asked()[1].url), Ok(Some(vec!["192.168.1.20:4533".parse().unwrap()])), "the sign-in goes where the network was read");
@@ -650,11 +651,12 @@ fn a_password_itself_over_plain_http_goes_only_as_the_user_said() {
     assert!(token_refused.asked().iter().all(|request| query(&request.url, "p").is_none()), "a fallback no one said yes to sends nothing more");
     // Said yes for a network this is not: nothing goes.
     let net = Canned::new().file("supysonic/handmade-ping.json");
-    let elsewhere = Itself::Send { networks: vec!["0c:c4:7a:99:88:77".into()], any: false };
+    let attempt = Attempt::default();
+    let elsewhere = Itself::Send { networks: vec!["0c:c4:7a:99:88:77".into()], any: false, attempt: attempt.clone() };
     assert!(matches!(sign_in(&net, LAN, "", "said-elsewhere", "lab-password", false, elsewhere), Err(Failure::Refused(_))));
-    sign_in_dropped(LAN, "said-elsewhere");
+    sign_in_dropped(LAN, "said-elsewhere", &attempt);
     // Nor where anyone on the way reads it, whatever was said.
-    let anywhere = Itself::Send { networks: Vec::new(), any: true };
+    let anywhere = Itself::Send { networks: Vec::new(), any: true, attempt: Attempt::default() };
     assert_eq!(sign_in(&net, "http://203.0.113.4", "", "lab", "lab-password", false, anywhere).err(), Some(password_held_back()));
     assert!(net.asked().is_empty(), "{:?}", net.asked());
     // Over https it goes as before: nothing on the way reads it.
@@ -735,10 +737,11 @@ fn with_the_switch_off_a_name_of_the_lan_that_resolves_outside_it_is_held_back()
 fn with_the_switch_off_a_sign_in_keeps_no_network() {
     use_system(Some(home()));
     let net = Canned::new().file("supysonic/handmade-ping.json").answer(404, b"");
-    let anywhere = Itself::Send { networks: Vec::new(), any: true };
+    let attempt = Attempt::default();
+    let anywhere = Itself::Send { networks: Vec::new(), any: true, attempt: attempt.clone() };
     let SignIn::Signed(signed) = sign_in(&net, LAN, "", "no-network-kept", "lab-password", false, anywhere).unwrap() else { panic!("let go") };
     assert_eq!(signed.network, None, "the network it was signed in to from is not one it is held to");
-    sign_in_dropped(LAN, "no-network-kept");
+    sign_in_dropped(LAN, "no-network-kept", &attempt);
 }
 
 #[test]
@@ -749,23 +752,38 @@ fn a_sign_in_that_is_not_kept_leaves_the_servers_held_as_they_were() {
     use_system(Some(cafe()));
     let kept = holds_back(&playing.url);
     assert!(matches!(kept, Some(Failure::Refused(_))), "the café is not one it was signed in from");
-    let anywhere = || Itself::Send { networks: Vec::new(), any: true };
+    let anywhere = |attempt: &Attempt| Itself::Send { networks: Vec::new(), any: true, attempt: attempt.clone() };
     let signing = || Canned::new().file("supysonic/handmade-ping.json").answer(404, b"");
     // Signed in again from the café with the switch off, then cancelled.
-    assert!(matches!(sign_in(&signing(), LAN, "", "tried", "lab-password", false, anywhere()), Ok(SignIn::Signed(_))));
+    let attempt = Attempt::default();
+    assert!(matches!(sign_in(&signing(), LAN, "", "tried", "lab-password", false, anywhere(&attempt)), Ok(SignIn::Signed(_))));
     assert_eq!(holds_back(&playing.url), None, "while the sign-in is open, as it said");
-    sign_in_dropped(LAN, "tried");
+    sign_in_dropped(LAN, "tried", &attempt);
     assert_eq!(holds_back(&playing.url), kept, "cancelled: as the server was kept");
     // A server nothing held before is let go of.
-    let new = "http://192.168.1.31:4533";
-    assert!(matches!(sign_in(&signing(), new, "", "tried", "lab-password", false, anywhere()), Ok(SignIn::Signed(_))));
-    sign_in_dropped(new, "tried");
+    let (new, attempt) = ("http://192.168.1.31:4533", Attempt::default());
+    assert!(matches!(sign_in(&signing(), new, "", "tried", "lab-password", false, anywhere(&attempt)), Ok(SignIn::Signed(_))));
+    sign_in_dropped(new, "tried", &attempt);
     assert_eq!(holds_back(&format!("{new}/rest/ping.view?u=tried&p=enc:00")), Some(password_held_back()));
     // Kept, it stays as it was kept.
-    assert!(matches!(sign_in(&signing(), LAN, "", "tried", "lab-password", false, anywhere()), Ok(SignIn::Signed(_))));
+    let attempt = Attempt::default();
+    assert!(matches!(sign_in(&signing(), LAN, "", "tried", "lab-password", false, anywhere(&attempt)), Ok(SignIn::Signed(_))));
     settings_changed(LAN, "tried", &crate::Details { password_any_network: true, ..server.details.clone() });
-    sign_in_dropped(LAN, "tried");
+    sign_in_dropped(LAN, "tried", &attempt);
     assert_eq!(holds_back(&playing.url), None, "kept with the switch off");
+}
+
+#[test]
+fn a_sign_in_let_go_of_before_it_gets_to_its_server_holds_nothing_and_sends_nothing() {
+    use_system(Some(home()));
+    let net = Canned::new().file("supysonic/handmade-ping.json").answer(404, b"");
+    // Cancelled while its thread had not got to the server yet.
+    let attempt = Attempt::default();
+    sign_in_dropped(LAN, "let-go-first", &attempt);
+    let anywhere = Itself::Send { networks: Vec::new(), any: true, attempt };
+    assert_eq!(sign_in(&net, LAN, "", "let-go-first", "lab-password", false, anywhere).err(), Some(password_held_back()));
+    assert!(net.asked().is_empty(), "{:?}", net.asked());
+    assert_eq!(holds_back(&format!("{LAN}/rest/ping.view?u=let-go-first&p=enc:00")), Some(password_held_back()), "nothing holds it");
 }
 
 #[test]

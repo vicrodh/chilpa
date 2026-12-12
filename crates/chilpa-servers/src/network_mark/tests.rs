@@ -1,7 +1,8 @@
 //! The kernel's tables as a desktop writes them, in `tests/answers/network`:
 //! one wired link with its router and a NAS at home, the same addresses at
 //! a café, a link with no router, a WireGuard tunnel and a ZeroTier TAP
-//! device; routers whose address is shared or a virtual machine's; and WSL.
+//! device; routers whose address is shared or a virtual machine's; WSL; and
+//! a USB dock's link, whose folder went with the dock.
 
 use super::*;
 use std::cell::Cell;
@@ -133,6 +134,29 @@ fn tables_that_cannot_be_read_say_so() {
     assert_eq!(mark_with(&tables("route", "missing", from_lan), at("192.168.1.20:4533")), Mark::Unreadable);
     use_system(None);
     assert_eq!(locate("http://192.168.1.20:4533"), Err(Mark::Unreadable), "a system with no tables to read");
+}
+
+#[test]
+fn a_link_gone_while_it_is_read_is_unanswered_and_tables_that_are_not_there_are_unreadable() {
+    // The routes name the dock's link, unplugged before its folder was read:
+    // the next window reads the tables without it.
+    assert_eq!(mark_with(&tables("route-unplugged", "arp-home", from_lan), at("192.168.1.20:4533")), Mark::Unanswered);
+    let no_interfaces = System { interfaces: fixture("missing"), ..home() };
+    assert_eq!(mark_with(&no_interfaces, at("192.168.1.20:4533")), Mark::Unreadable, "no folder of interfaces at all");
+}
+
+#[test]
+fn a_name_that_did_not_resolve_is_believed_not_to_briefly_and_only_where_asked() {
+    let (mut kept, now, named) = (Vec::new(), Instant::now(), "music.lan:4533");
+    keep(&mut kept, named.into(), now, Vec::new());
+    assert_eq!(lately(&mut kept, named, now, true), Some(Err(Mark::Unanswered)), "with the switch off, a track asks once");
+    assert_eq!(lately(&mut kept, named, now, false), None, "held to networks, it is asked again");
+    assert_eq!(lately(&mut kept, named, now + RESOLVED_FOR, true), None, "only for a moment");
+    // Resolved since: the addresses take the place of the failure.
+    keep(&mut kept, named.into(), now, Vec::new());
+    keep(&mut kept, named.into(), now, vec![at("192.168.1.20:4533")]);
+    assert_eq!(lately(&mut kept, named, now, true), Some(Ok(vec![at("192.168.1.20:4533")])));
+    assert_eq!(kept.len(), 1);
 }
 
 #[test]
