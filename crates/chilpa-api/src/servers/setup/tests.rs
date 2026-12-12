@@ -215,6 +215,7 @@ fn an_edit_to_a_plain_address_outside_keeps_a_sign_in_by_token() {
 }
 
 #[test]
+#[cfg_attr(not(any(target_os = "linux", target_os = "android")), ignore = "only Linux and Android read which network this computer is on")]
 fn only_a_password_kept_as_itself_over_plain_http_is_offered_the_network_switch() {
     let mut setup = Setup::default();
     setup.begin("subsonic");
