@@ -3,11 +3,18 @@ import QtQuick.Controls.Basic
 import "../Primitives"
 
 // I store distance from the viewport origin, including its top margin.
+// A place below the top is held for a settle window, as QBZ holds it: a
+// model reset sends a view to the top, rows arrive late, a view is shown
+// again, and each puts the place back until the window ends or the user
+// scrolls. At the end, a page that never grew back lands on what it reaches.
 Item {
     id: memory
     property var viewport: null
     property string key: ""
+    // The place held, or -1. Nothing is saved while it is held: what is kept
+    // is the place meant, not where a reset left the view.
     property real pending: -1
+    property int settleMs: 2500
     property bool applying: false
     property bool hasOrigin: false
     property real knownOrigin: 0
@@ -26,10 +33,15 @@ Item {
     }
     function restore() {
         userMoved = false
-        pending = key ? Visit.recall(key, 0) : -1
+        pending = enabled && key ? Visit.recall(key, 0) : -1
         resume()
+        // The top needs no holding: a new visit starts there.
+        if (pending > 0) settle.restart()
+        else { pending = -1; settle.stop() }
     }
-    function cancel() { pending = -1; remember() }
+    function cancel() { pending = -1; settle.stop(); remember() }
+    // A wheel, a drag or the scrollbar: from then on the place is the user's.
+    function takeOver() { userMoved = true; pending = -1; settle.stop() }
     function rebase() {
         // Virtualized fractional strides can change origin by floating-point noise
         // before contentY observers remember the user's new position.
@@ -42,7 +54,7 @@ Item {
         }
         resume(true)
     }
-    function resume(rebase) {
+    function resume(rebase, land) {
         if (!enabled || !viewport || (!rebase && pending < 0)) return
         const offset = pending >= 0 ? pending : Visit.recall(key, 0)
         if (!rebase && typeof viewport.forceLayout === "function") viewport.forceLayout()
@@ -51,10 +63,21 @@ Item {
         hasOrigin = true
         const end = Math.max(0, viewport.contentHeight - viewport.height
             + (viewport.topMargin || 0) + (viewport.bottomMargin || 0))
+        // A place held waits for content that can hold it; the deadline lands on what is there.
+        if (pending > 0 && end < offset && !land) return
         applying = true
         viewport.contentY = start + Math.min(offset, end)
         applying = false
-        if (end >= pending) pending = -1
+    }
+    Timer {
+        id: settle
+        interval: memory.settleMs
+        onTriggered: {
+            if (memory.pending < 0) return
+            memory.resume(false, true)
+            memory.pending = -1
+            memory.remember()
+        }
     }
     onKeyChanged: restore()
     onViewportChanged: { hasOrigin=false; if (viewport) Qt.callLater(restore) }
@@ -62,6 +85,8 @@ Item {
         target: memory.viewport
         ignoreUnknownSignals: true
         function onContentHeightChanged() { Qt.callLater(memory.resume) }
+        function onCountChanged() { Qt.callLater(memory.resume) }
+        function onVisibleChanged() { Qt.callLater(memory.resume) }
         function onOriginYChanged() { if (!memory.applying) memory.rebase() }
         function onContentYChanged() {
             if (memory.applying || !memory.key || !memory.viewport) return
@@ -69,21 +94,18 @@ Item {
             else memory.remember()
         }
         function onMovementStarted() {
-            memory.userMoved = true
-            memory.pending = -1
+            memory.takeOver()
             memory.remember()
         }
     }
     Connections {
         target: memory.viewport ? memory.viewport.ScrollBar.vertical : null
-        function onPressedChanged() {
-            if (target.pressed) { memory.userMoved = true; memory.pending = -1 }
-        }
+        function onPressedChanged() { if (target.pressed) memory.takeOver() }
     }
     WheelHandler {
         parent: memory.viewport
         blocking: false
         target: null
-        onWheel: event => { memory.userMoved = true; memory.pending = -1; event.accepted = false }
+        onWheel: event => { memory.takeOver(); event.accepted = false }
     }
 }

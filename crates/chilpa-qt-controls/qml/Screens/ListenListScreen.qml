@@ -12,6 +12,9 @@ import "qrc:/qt/qml/app/chilpa/qml/Patterns"
 
 Item {
     id: page
+    // The queue shown; each queue keeps its own place.
+    readonly property alias scrollView: list.rows
+    readonly property string scrollScope: selectedQueue
     readonly property var document: ListenList.snapshot ? JSON.parse(ListenList.snapshot) : ({})
     property var visualizerFeed: null
     property Component scopeRenderer

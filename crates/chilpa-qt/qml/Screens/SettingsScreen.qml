@@ -27,6 +27,7 @@ import "qrc:/qt/qml/app/chilpa/metadata/qml/Patterns" as MetadataUi
 // Settings rows follow the facade schema.
 Item {
     id: page
+    readonly property alias scrollView: list
     property Component purchaseCard: null
     property string routeSection: ""
     property bool leaving: false

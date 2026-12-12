@@ -7,8 +7,8 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Patterns" as KitPatterns
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives" as KitPrimitives
 
 // Every navigation builds the page again. Back from an album or an artist,
-// Library and Artists return to the card they were left at (issue 78); a new
-// visit, such as Show in Library with a new query, starts at the first card.
+// a page returns to the card it was left at (issue 78); a new visit, such as
+// Show in Library with a new query, starts at the first card.
 TestCase {
     name: "LibraryPlace"
     when: windowShown
@@ -18,16 +18,28 @@ TestCase {
     KitPatterns.PageTransition {
         id: pages
         anchors.fill: parent
-        sourceComponent: screen === "library" ? library : screen === "artists" ? artists : away
+        sourceComponent: screen === "library" ? library : screen === "artists" ? artists : screen === "albums" ? albums : away
     }
     Component { id: library; LibraryScreen {} }
+    Component { id: albums; AlbumsScreen {} }
     Component { id: artists; ArtistsScreen {} }
     Component { id: away; Item {} }
 
     readonly property var screens: [{tag: "library", away: "0\u001falbum\u001f7\u001f", from: "0\u001ftags\u001f0\u001f"},
-        {tag: "artists", away: "0\u001fartist\u001f0\u001fArtist 40", from: "0\u001fhome\u001f0\u001f"}]
+        {tag: "artists", away: "0\u001fartist\u001f0\u001fArtist 40", from: "0\u001fhome\u001f0\u001f"},
+        {tag: "albums", away: "0\u001falbum\u001f7\u001f", from: "0\u001fhome\u001f0\u001f"}]
     function init() { KitPrimitives.Visit.kept = ({}); Motion.reduced = true }
     function cleanup() { Library.clear() }
+    // The tracks without an album, as the bridge fills them after the list is shown.
+    function loose(page) {
+        tryVerify(() => page.scrollView !== null && page.scrollScope === "albumless", 5000, "the loose tracks are shown")
+        const view = page.scrollView
+        if (view.model.count === 0) for (let at = 0; at < 200; ++at)
+            view.model.append({trackId: at + 1, rowKind: 0, number: 0, title: "Loose " + at, artist: "Solo", album: "", sourceName: "", duration: "0:01",
+                plays: 0, quality: "WAV", tier: 2, available: true, playing: false, selected: false, headerLabel: "", headerMeta: "", art: ""})
+        tryVerify(() => view.contentHeight > 1500 + view.height, 5000, "the list has room to scroll")
+        return view
+    }
     // As ScreenHost builds it: the route ends in the visit it is.
     function place(screen, visit) { return "0\u001f" + screen + "\u001f0\u001f\u001f" + visit }
     function open(route) {
@@ -42,7 +54,7 @@ TestCase {
         if (screen === "artists") {
             findChild(page, "artistsPageModel").albums = 300
         } else {
-            const grid = findChild(page, "libraryAlbums")
+            const grid = findChild(page, screen === "albums" ? "albumsPageGrid" : "libraryAlbums")
             tryVerify(() => grid.columns > 0)
             grid.model.albums = 300
             for (let first = 0; first < 300; first += grid.columns)
@@ -81,5 +93,35 @@ TestCase {
         wait(100)
         compare(view.contentY - view.originY + view.topMargin, 0, "a new visit starts at the first card")
         compare(page.parent.scroll.pending, -1, "nothing is left to restore")
+    }
+
+    // The loose tracks keep their own place: Back returns to it, and the
+    // records beside them keep theirs.
+    function test_back_returns_the_loose_tracks_to_their_place() {
+        const here = place("library", 6)
+        const records = scrolled("library", here)
+        Library.showAlbumless(true)
+        const view = loose(pages.item)
+        compare(view.contentY - view.originY + view.topMargin, 0, "the loose tracks start at the top")
+        view.contentY = view.originY - view.topMargin + 1500
+        open(screens[0].away)
+        const back = loose(open(here))
+        tryVerify(() => Math.abs(back.contentY - back.originY + back.topMargin - 1500) < 1, 5000, "Back returns to the track left")
+        Library.showAlbumless(false)
+        tryCompare(fill("library", pages.item), "contentY", records, 5000, "the records keep their own place")
+    }
+
+    function test_places_are_bounded_and_the_first_kept_goes_first() {
+        const before = KitPrimitives.Visit.kept
+        KitPrimitives.Visit.kept = ({})
+        KitPrimitives.Visit.keep("first visit", 10)
+        for (let i = 0; i < 1000; ++i) KitPrimitives.Visit.keep("visit " + i, i)
+        compare(Object.keys(KitPrimitives.Visit.kept).length, 1000)
+        compare(KitPrimitives.Visit.recall("first visit", -1), -1, "the first place kept went")
+        compare(KitPrimitives.Visit.recall("visit 999", -1), 999)
+        KitPrimitives.Visit.keep("visit 999", 5)
+        compare(Object.keys(KitPrimitives.Visit.kept).length, 1000, "a place kept again takes no room")
+        compare(KitPrimitives.Visit.recall("visit 999", -1), 5)
+        KitPrimitives.Visit.kept = before
     }
 }

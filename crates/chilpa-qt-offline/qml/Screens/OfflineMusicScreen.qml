@@ -25,6 +25,9 @@ Item {
     property bool loading: true
     property string said: ""
     property int section: 0
+    // Tracks or Folders, each section with its own place.
+    readonly property var scrollView: section === 1 ? folderPane : trackPane.scrollView
+    readonly property string scrollScope: section === 1 ? "folders" : ""
     readonly property bool busy: status.running === true
     readonly property real contentWidth: Math.min(Metrics.settingsMaxWidth + Metrics.settingsNav, width - Metrics.contentX * 2) // derived: padding on both sides
     readonly property bool shown: visible && (!Window.window || (Window.window.visible && Window.window.visibility !== Window.Minimized))
@@ -132,6 +135,7 @@ Item {
         }
     }
     OfflineTracks {
+        id: trackPane
         objectName: "offlineTracks"
         visible: page.section === 0
         x: head.x; width: head.width
@@ -145,6 +149,7 @@ Item {
         onRemoved: ids => page.ask("tracks", JSON.stringify(ids))
     }
     OfflineFolders {
+        id: folderPane
         objectName: "offlineFolders"
         visible: page.section === 1
         x: head.x; width: head.width

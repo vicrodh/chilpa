@@ -12,6 +12,7 @@ import "../Components"
 // becomes a choice too. What is checked gathers in a bar at the bottom.
 Item {
     id: tracks
+    readonly property alias scrollView: list
     property var doc: ({})
     property var filters: ({sort: "az", failed: false, server: 0, artist: ""})
     property var checked: ({})
