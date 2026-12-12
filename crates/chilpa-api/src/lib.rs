@@ -174,7 +174,6 @@ mod source_catalog;
 pub use found::{found_menu, found_rows, found_sections, FoundRecord, FoundRow, Leads};
 pub use found_selection::{FoundSelection, SelectionState};
 pub use source_catalog::SelectionHold;
-pub use source_catalog::source_listing_of;
 pub use source_catalog::view::SourceShelfSnapshot;
 mod track_menu;
 pub use track_menu::{track_can_go, track_menu, TrackMenuContext};

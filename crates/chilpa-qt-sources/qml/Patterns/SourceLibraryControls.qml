@@ -17,7 +17,10 @@ Row {
     // do nothing. The buttons narrow their own menus while waiting: `orders`
     // must not read the kept order, or making the page loops on it.
     property var choices: ({})
-    readonly property bool known: !!choices && Array.isArray(choices.orders) && Array.isArray(choices.groups)
+    // The listing shown. Choices that name another (a track list moving
+    // between listings keeps its last) are not known here.
+    property string listing: ""
+    readonly property bool known: !!choices && Array.isArray(choices.orders) && Array.isArray(choices.groups) && (choices.listing === undefined || choices.listing === listing)
     readonly property string prefix: "ui.source." + source + "."
     property string order: SettingsModel.kept(prefix + "order") || "default"
     property string grouping: SettingsModel.kept(prefix + "group")
