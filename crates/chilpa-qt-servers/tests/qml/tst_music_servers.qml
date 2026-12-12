@@ -405,10 +405,19 @@ TestCase {
         verify(field("serverContinue").enabled, "with the switch off it may go")
         press("serverContinue")
         compare(last(), ["sendPassword","lab","lab-password",false])
-        // A server kept with a token says it no longer takes one.
+        // A server kept with a token says it no longer takes one, and what
+        // that can mean.
         Servers.show(Object.assign({}, asked, {tokenKept:true,networkKnown:true}))
         waitForRendering(dialog.contentItem)
         compare(field("serverPasswordAsked").text, "This server no longer accepts the token sign-in.")
+        verify(field("serverPasswordTokenBefore").visible && field("serverPasswordTokenBefore").text.indexOf("posing as yours") > 0, field("serverPasswordTokenBefore").text)
+        verify(field("serverContinue").enabled, "from a network it was signed in from, it may go")
+        // From one it never was, it does not go, whatever the switch says.
+        Servers.show(Object.assign({}, asked, {tokenKept:true,networkKnown:false}))
+        waitForRendering(dialog.contentItem)
+        verify(field("serverPasswordWhere").text.indexOf("remove it and add it again") > 0, field("serverPasswordWhere").text)
+        verify(!field("serverPasswordOnlyHere").visible, "no switch to turn")
+        verify(!field("serverContinue").enabled, "nothing to send")
     }
     // Removing a server keeps its dialog, covered and unanswerable, until
     // the removal ends; a failure stays readable, and success closes it.

@@ -1562,6 +1562,9 @@ msgstr "Chilpa 無法釋放播放器。"
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa 無法將 PipeWire 音訊圖設為 {} Hz：沙盒環境中的程式只能讀取設定而無法修改。目前音訊圖僅以 {} Hz 運作，因此這首曲目會被重新取樣；請將其取樣率加入 default.clock.allowed-rates，或直接選取音效卡本身"
 
+msgid "Chilpa does not send your password itself to it from this network, which you never signed in from. If you trust this server, remove it and add it again."
+msgstr "您從未在此網路登入過，因此 Chilpa 不會從此網路把密碼本身傳送給它。如果您信任這台伺服器，請將它移除後再重新加入。"
+
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpa 不會向伺服器傳送 {} 請求"
 
@@ -4384,6 +4387,9 @@ msgstr[0] "它提供 {} 個音樂庫。"
 msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "頂層顯示了 {} 個資料夾。接下來，請開啟存放你音樂的資料夾。"
+
+msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
+msgstr "它之前接受權杖。現在拒絕權杖的伺服器，可能是冒充您伺服器的另一台機器，在您不熟悉的網路上尤其如此。"
 
 msgid "It understood: {}"
 msgstr "理解為：{}"

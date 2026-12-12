@@ -2,21 +2,38 @@
 //!
 //! Over https it goes anywhere, and over plain http outside the LAN
 //! nowhere (`credentials`). Over plain http inside the LAN, each server and
-//! user it goes to is held (`Hold`): with "Send the password only on this
-//! network" on, only on a network the server was signed in to from
-//! (`Details::password_networks`), and only to the address that network was
-//! read for. The program asks before every request it sends (`holds_back`)
-//! and before every connection it opens (`pins`), so a stream asks again
-//! before each of its windows, with the server's settings as they are then
+//! user it goes to is held (`Hold`), and it goes only to the addresses
+//! inside the LAN that the server's name has now. With "Send the password
+//! only on this network" on, it goes only on a network the server was
+//! signed in to from (`Details::password_networks`), and only to the
+//! address that network was read for. Every request the program sends is
+//! asked about (`pins`), so a stream asks again before each of its
+//! windows, with the server's settings as they are then
 //! (`settings_changed`). A request that carries the password itself over
-//! plain http, and that nothing holds, does not go.
+//! plain http, and that nothing holds, does not go. Only a server that has
+//! not answered yet is a refusal that may pass (`Failure::Unreachable`);
+//! every other is final.
 
-use std::net::SocketAddr;
-use std::sync::{Mutex, PoisonError};
+use std::net::{IpAddr, SocketAddr};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::model::{Credential, Details, Failure, Server};
 use crate::network_mark::{self, Mark};
 use crate::text::encode;
+
+/// Where a server's password itself may go: on any network in the LAN, or
+/// only on `networks`.
+#[derive(Clone)]
+struct Settings {
+    any: bool,
+    networks: Vec<String>,
+}
+
+impl Settings {
+    fn of(details: &Details) -> Self {
+        Self { any: details.password_any_network, networks: details.password_networks.clone() }
+    }
+}
 
 /// One server's address and user the password itself goes to.
 struct Hold {
@@ -24,67 +41,148 @@ struct Hold {
     base: String,
     /// The user, as a request's address writes it.
     user: String,
-    /// The switch is off: it goes on any network in the LAN.
-    any: bool,
-    networks: Vec<String>,
-    /// Where its requests go while it is held to networks.
-    to: Option<SocketAddr>,
+    settings: Settings,
+    /// Where its requests go while it is held to networks: the address its
+    /// network was read for, or this machine's.
+    to: Vec<SocketAddr>,
+    /// A sign-in not kept yet set `settings`: what to put back if it is
+    /// dropped (`sign_in_dropped`), `None` when nothing held the server.
+    trial: Option<Option<Settings>>,
 }
 
-/// Every server and user held, none forgotten, so a stream paused for hours
-/// is still asked about. Past `HELD`, none more is held, and its password
-/// does not go.
+/// Every server and user held, so a stream paused for hours is still asked
+/// about. A server removed lets go of its own (`server_removed`); past
+/// `HELD`, the oldest goes.
 static HOLDS: Mutex<Vec<Hold>> = Mutex::new(Vec::new());
 const HELD: usize = 256;
 
-/// Holds the requests with `key` to `server` to where its settings let the
-/// password itself go now, or says why it may not go.
-pub(super) fn hold(server: &Server, key: &Credential) -> Result<(), Failure> {
-    let Credential::Password { user, legacy: true, .. } = key else { return Ok(()) };
-    hold_at(&server.address, user, server.details.password_any_network, &server.details.password_networks)
+fn holds() -> MutexGuard<'static, Vec<Hold>> {
+    HOLDS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The same for a sign-in, before the server is kept.
+fn insert(holds: &mut Vec<Hold>, hold: Hold) {
+    if holds.len() >= HELD {
+        holds.remove(0);
+    }
+    holds.push(hold);
+}
+
+/// Plain http inside the LAN: the only place a hold decides.
+fn held_here(address: &str) -> bool {
+    super::plain(address) && !crate::plain_and_outside(address)
+}
+
+/// Before a request with `key` to `server` is built: the server is held
+/// with the settings kept for it, unless it is held already, and the
+/// request is judged as it would go now. A final refusal is said here,
+/// before anything is built; a server that has not answered yet is asked
+/// about again when the request goes, and a window again after that.
+pub(super) fn hold(server: &Server, key: &Credential) -> Result<(), Failure> {
+    let Credential::Password { user, legacy: true, .. } = key else { return Ok(()) };
+    if !held_here(&server.address) {
+        return Ok(());
+    }
+    let (base, user) = (base_of(&server.address), encode(user));
+    {
+        let mut holds = holds();
+        if !holds.iter().any(|hold| hold.base == base && hold.user == user) {
+            let hold = Hold { base: base.clone(), user: user.clone(), settings: Settings::of(&server.details), to: Vec::new(), trial: None };
+            insert(&mut holds, hold);
+        }
+    }
+    final_only(judge(&base, &user))
+}
+
+/// Only a final refusal: one that may pass is asked about again when the
+/// request goes.
+fn final_only(judged: Result<Vec<SocketAddr>, Failure>) -> Result<(), Failure> {
+    match judged {
+        Ok(_) | Err(Failure::Unreachable(_)) => Ok(()),
+        Err(why) => Err(why),
+    }
+}
+
+/// The same for a sign-in the user let the password itself go for, before
+/// its server is kept: these settings hold the server and user until the
+/// sign-in is kept (`settings_changed`) or dropped (`sign_in_dropped`).
 pub(super) fn hold_at(address: &str, user: &str, any: bool, networks: &[String]) -> Result<(), Failure> {
-    if !super::plain(address) || crate::plain_and_outside(address) {
+    if !held_here(address) {
         return Ok(());
     }
     let (base, user) = (base_of(address), encode(user));
-    let kept = {
-        let holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
-        holds.iter().find(|hold| hold.base == base && hold.user == user).and_then(|hold| hold.to)
-    };
-    let to = if any { None } else { Some(pinned(&base, kept, networks)?) };
-    let mut holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
-    let networks = networks.to_vec();
-    match holds.iter().position(|hold| hold.base == base && hold.user == user) {
-        Some(at) => {
-            let hold = &mut holds[at];
-            (hold.any, hold.networks) = (any, networks);
-            hold.to = to.or(hold.to);
+    let settings = Settings { any, networks: networks.to_vec() };
+    {
+        let mut holds = holds();
+        match holds.iter_mut().find(|hold| hold.base == base && hold.user == user) {
+            Some(hold) => {
+                let before = std::mem::replace(&mut hold.settings, settings);
+                // A second try of the same sign-in keeps what was there first.
+                if hold.trial.is_none() {
+                    hold.trial = Some(Some(before));
+                }
+            }
+            None => insert(&mut holds, Hold { base: base.clone(), user: user.clone(), settings, to: Vec::new(), trial: Some(None) }),
         }
-        None if holds.len() < HELD => holds.push(Hold { base, user, any, networks, to }),
-        None => return Err(super::password_held_back()),
     }
-    Ok(())
+    final_only(judge(&base, &user))
 }
 
-/// The address a password held to `networks` goes to: the one it went to,
-/// while its network is still one of them, or the first of the server's
-/// addresses whose network reads.
-fn pinned(address: &str, kept: Option<SocketAddr>, networks: &[String]) -> Result<SocketAddr, Failure> {
+/// Where the requests held as `base` and `user` may go now, with their
+/// settings as they are now; the addresses are never none.
+fn judge(base: &str, user: &str) -> Result<Vec<SocketAddr>, Failure> {
+    let found = {
+        let holds = holds();
+        holds.iter().find(|hold| hold.base == base && hold.user == user).map(|hold| (hold.settings.clone(), hold.to.clone()))
+    };
+    // Let go of meanwhile: nothing holds it.
+    let Some((settings, kept)) = found else { return Err(super::password_held_back()) };
+    if settings.any {
+        return inside(base);
+    }
+    let to = pinned(base, &kept, &settings.networks)?;
+    if to != kept {
+        if let Some(hold) = holds().iter_mut().find(|hold| hold.base == base && hold.user == user) {
+            hold.to.clone_from(&to);
+        }
+    }
+    Ok(to)
+}
+
+/// The addresses inside the LAN that `address`'s name has now, IPv4 first.
+/// A name of the LAN that resolves only outside it is outside it, however
+/// it is written.
+fn inside(address: &str) -> Result<Vec<SocketAddr>, Failure> {
+    let found = network_mark::resolved(address).map_err(why)?;
+    let inside: Vec<SocketAddr> = found.into_iter().filter(|to| !outside(to)).collect();
+    if inside.is_empty() {
+        return Err(super::password_held_back());
+    }
+    Ok(network_mark::ipv4_first(inside))
+}
+
+/// An address plain http to which can be read on the way.
+fn outside(to: &SocketAddr) -> bool {
+    crate::plain_and_outside(&match to.ip() {
+        IpAddr::V4(ip) => format!("http://{ip}"),
+        IpAddr::V6(ip) => format!("http://[{ip}]"),
+    })
+}
+
+/// The addresses a password held to `networks` goes to: those it went to,
+/// while their network is still one of them, or the first of the server's
+/// addresses whose network reads (`network_mark::locate`).
+fn pinned(address: &str, kept: &[SocketAddr], networks: &[String]) -> Result<Vec<SocketAddr>, Failure> {
     // Where the tables cannot be read, the password is held back. Letting it
-    // go there as with the switch off is this line returning `Ok` with the
-    // address its name resolves to.
+    // go there as with the switch off is this line returning `inside`.
     if !network_mark::readable_here() {
         return Err(why(Mark::Unreadable));
     }
-    if let Some(to) = kept.filter(|to| matches!(network_mark::of(*to), Mark::Read(network) if networks.contains(&network))) {
-        return Ok(to);
+    if kept.first().is_some_and(|to| matches!(network_mark::of(*to), Mark::Read(network) if networks.contains(&network))) {
+        return Ok(kept.to_vec());
     }
     let (to, network) = network_mark::locate(address).map_err(why)?;
     // A name of the LAN that now points outside it is outside it.
-    if crate::plain_and_outside(&format!("http://{to}")) {
+    if to.iter().any(outside) {
         return Err(super::password_held_back());
     }
     if !networks.contains(&network) {
@@ -98,10 +196,30 @@ fn pinned(address: &str, kept: Option<SocketAddr>, networks: &[String]) -> Resul
 /// playing included.
 pub fn settings_changed(address: &str, account: &str, details: &Details) {
     let (base, user) = (base_of(address), encode(account));
-    let mut holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
-    for hold in holds.iter_mut().filter(|hold| hold.base == base && hold.user == user) {
-        (hold.any, hold.networks) = (details.password_any_network, details.password_networks.clone());
+    for hold in holds().iter_mut().filter(|hold| hold.base == base && hold.user == user) {
+        (hold.settings, hold.trial) = (Settings::of(details), None);
     }
+}
+
+/// A sign-in that let the password itself go was not kept: its server and
+/// `user` are held as they were before it, or no longer.
+pub fn sign_in_dropped(address: &str, user: &str) {
+    let (base, user) = (base_of(address), encode(user.trim()));
+    let mut holds = holds();
+    let Some(at) = holds.iter().position(|hold| hold.base == base && hold.user == user) else { return };
+    match holds[at].trial.take() {
+        Some(Some(before)) => holds[at].settings = before,
+        Some(None) => {
+            holds.remove(at);
+        }
+        None => {}
+    }
+}
+
+/// A server was removed: nothing holds its `account` any more.
+pub fn server_removed(address: &str, account: &str) {
+    let (base, user) = (base_of(address), encode(account));
+    holds().retain(|hold| hold.base != base || hold.user != user);
 }
 
 /// The network this computer reaches `address` on now, as a sign-in would
@@ -121,7 +239,7 @@ pub(super) fn network_of(address: &str) -> Option<String> {
 
 /// Why the password itself does not go, as the window says it. Only a
 /// network that was read and is another one asks for a new sign-in; a
-/// server that does not answer is said as such.
+/// server that does not answer is said as such, and may answer later.
 pub(super) fn why(mark: Mark) -> Failure {
     match mark {
         Mark::Read(_) => Failure::Refused(chilpa_i18n::t("This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it.")),
@@ -145,65 +263,41 @@ fn param<'q>(query: &'q str, name: &str) -> Option<&'q str> {
     query.split('&').find_map(|pair| pair.strip_prefix(name))
 }
 
-/// Where a request to `uri` may go: as its name resolves, only to one
-/// address, or not at all.
-enum Verdict {
-    Go,
-    To(SocketAddr),
-    Held(Failure),
-}
-
-fn verdict(uri: &str) -> Verdict {
-    let Some((path, query)) = uri.split_once('?') else { return Verdict::Go };
+/// Where a request about to go to `uri` may go: `None` lets its name
+/// resolve as usual, as for any request that does not carry the password
+/// itself over plain http; addresses are the only ones it may go to, tried
+/// in order; a refusal says why it does not go. Asked once for every
+/// request the program sends, before it goes and for the connection it
+/// opens.
+pub fn pins(uri: &str) -> Result<Option<Vec<SocketAddr>>, Failure> {
+    let Some((path, query)) = uri.split_once('?') else { return Ok(None) };
     if param(query, "p=enc:").is_none() || !super::plain(uri) {
-        return Verdict::Go;
+        return Ok(None);
     }
     if crate::plain_and_outside(uri) {
-        return Verdict::Held(super::password_held_back());
+        return Err(super::password_held_back());
     }
     let address = base_of(path);
     let found = param(query, "u=").and_then(|user| {
-        let holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
+        let holds = holds();
         let hold = holds.iter().find(|hold| hold.user == user && address.starts_with(&format!("{}/rest/", hold.base)))?;
-        Some((hold.base.clone(), hold.user.clone(), hold.any, hold.networks.clone(), hold.to))
+        Some((hold.base.clone(), hold.user.clone()))
     });
     // Nothing built this request to go there: it does not.
-    let Some((base, user, any, networks, kept)) = found else { return Verdict::Held(super::password_held_back()) };
-    if any {
-        return Verdict::Go;
-    }
-    // Read again now, with the settings as they are now.
-    match pinned(&base, kept, &networks) {
-        Ok(to) => {
-            if Some(to) != kept {
-                let mut holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
-                if let Some(hold) = holds.iter_mut().find(|hold| hold.base == base && hold.user == user) {
-                    hold.to = Some(to);
-                }
-            }
-            Verdict::To(to)
-        }
-        Err(why) => Verdict::Held(why),
-    }
+    let Some((base, user)) = found else { return Err(super::password_held_back()) };
+    judge(&base, &user).map(Some)
 }
 
-/// Why a request about to go to `uri` must not: one that carries the
-/// password itself over plain http, held to networks that the one it would
-/// leave on now is not, or held by nothing. Asked before every request the
-/// program sends, so any other is let through at the first look.
-pub fn holds_back(uri: &str) -> Option<Failure> {
-    match verdict(uri) {
-        Verdict::Held(why) => Some(why),
-        Verdict::Go | Verdict::To(_) => None,
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// The one address a new connection for a request to `uri` may go to: the
-/// one its network was read for. `None` lets the name resolve.
-pub fn pins(uri: &str) -> Result<Option<SocketAddr>, Failure> {
-    match verdict(uri) {
-        Verdict::Go => Ok(None),
-        Verdict::To(to) => Ok(Some(to)),
-        Verdict::Held(why) => Err(why),
+    #[test]
+    fn past_the_last_hold_the_oldest_goes_and_the_newest_is_held() {
+        let hold = |user: usize| Hold { base: "http://192.168.1.20:4533".into(), user: user.to_string(), settings: Settings { any: true, networks: Vec::new() }, to: Vec::new(), trial: None };
+        let mut holds = Vec::new();
+        (0..=HELD).for_each(|user| insert(&mut holds, hold(user)));
+        assert_eq!(holds.len(), HELD);
+        assert_eq!((holds[0].user.as_str(), holds[HELD - 1].user.as_str()), ("1", "256"));
     }
 }

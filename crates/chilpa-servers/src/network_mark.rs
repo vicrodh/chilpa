@@ -14,8 +14,8 @@
 //! command; Android reads the same where an app may. WSL's tables are its
 //! virtual machine's, and are not read. IPv6 is not read but for this
 //! machine's own address: its neighbors are only in netlink. macOS and
-//! Windows read nothing (`readable_here`). The tables are read again for
-//! every mark.
+//! Windows read nothing (`readable_here`); a test reads its fixtures on
+//! any of them. The tables are read again for every mark.
 
 // The tables are read on Linux; elsewhere only the tests read them.
 #![cfg_attr(not(any(test, target_os = "linux", target_os = "android")), allow(dead_code))]
@@ -48,7 +48,7 @@ pub enum Mark {
 /// the others do with a password held to a network is decided where this is
 /// asked (`subsonic`).
 pub fn readable_here() -> bool {
-    cfg!(any(target_os = "linux", target_os = "android"))
+    cfg!(any(test, target_os = "linux", target_os = "android"))
 }
 
 /// The mark of this machine.
@@ -59,21 +59,32 @@ const TRIED: usize = 4;
 
 /// Where a request to `address` goes and the network it leaves on: the
 /// first of its addresses, in the resolver's order, whose network can be
-/// told; or why the first could not.
-pub fn locate(address: &str) -> Result<(SocketAddr, String), Mark> {
+/// told; or why the first could not. This machine is reached by every
+/// address it has among them, IPv4 first: its mark is the same in either
+/// family, and a server may listen on one only.
+pub fn locate(address: &str) -> Result<(Vec<SocketAddr>, String), Mark> {
     let system = system().ok_or(Mark::Unreadable)?;
     locate_among(&system, &addresses(address)?)
 }
 
-pub(crate) fn locate_among(system: &System, addresses: &[SocketAddr]) -> Result<(SocketAddr, String), Mark> {
+pub(crate) fn locate_among(system: &System, addresses: &[SocketAddr]) -> Result<(Vec<SocketAddr>, String), Mark> {
     let mut first = None;
     for to in addresses.iter().take(TRIED) {
         match mark_with(system, *to) {
-            Mark::Read(network) => return Ok((*to, network)),
+            Mark::Read(network) if to.ip().is_loopback() => {
+                return Ok((ipv4_first(addresses.iter().copied().filter(|to| to.ip().is_loopback()).collect()), network));
+            }
+            Mark::Read(network) => return Ok((vec![*to], network)),
             other => first = first.or(Some(other)),
         }
     }
     Err(first.unwrap_or(Mark::Unanswered))
+}
+
+/// `addresses` with the IPv4 ones first, each family in its own order.
+pub fn ipv4_first(mut addresses: Vec<SocketAddr>) -> Vec<SocketAddr> {
+    addresses.sort_by_key(SocketAddr::is_ipv6);
+    addresses
 }
 
 /// The network a request to `to` leaves on now.
@@ -91,29 +102,67 @@ pub const RESOLVED_FOR: Duration = Duration::from_secs(5);
 /// The addresses a request to `address` may go to, in the resolver's order:
 /// its IPv4 ones, and this machine's own in either family.
 pub fn addresses(address: &str) -> Result<Vec<SocketAddr>, Mark> {
+    usable(resolved(address)?)
+}
+
+/// Every address of `address`'s host, in either family and the resolver's
+/// order, with its port; `Unanswered` when the name does not resolve.
+pub fn resolved(address: &str) -> Result<Vec<SocketAddr>, Mark> {
     /// Names resolved lately: the name and port, when, and the addresses.
     static RESOLVED: Mutex<Vec<(String, Instant, Vec<SocketAddr>)>> = Mutex::new(Vec::new());
     const KEPT: usize = 16;
     let (host, port) = host_and_port(address).ok_or(Mark::Unanswered)?;
     if let Ok(ip) = host.parse::<IpAddr>() {
-        return usable(vec![SocketAddr::new(ip, port)]);
+        return Ok(vec![SocketAddr::new(ip, port)]);
     }
-    let (named, now) = (format!("{host}:{port}"), Instant::now());
+    let (named, now) = (format!("{}:{port}", host.to_ascii_lowercase()), Instant::now());
+    #[cfg(any(test, feature = "test-names"))]
+    {
+        if let Some(given) = test_names::given(&named) {
+            return if given.is_empty() { Err(Mark::Unanswered) } else { Ok(given) };
+        }
+    }
     {
         let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
         kept.retain(|(_, at, _)| now.duration_since(*at) < RESOLVED_FOR);
         if let Some((_, _, found)) = kept.iter().find(|(name, ..)| *name == named) {
-            return usable(found.clone());
+            return Ok(found.clone());
         }
     }
     // Resolved without the lock: a slow resolver holds only this request.
     let found: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(|_| Mark::Unanswered)?.collect();
+    if found.is_empty() {
+        return Err(Mark::Unanswered);
+    }
     let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
     if kept.len() >= KEPT {
         kept.remove(0);
     }
     kept.push((named, now, found.clone()));
-    usable(found)
+    Ok(found)
+}
+
+/// Names a test resolves itself, wherever a password's hold reads them,
+/// and the program never: this crate's tests, and a crate's built with
+/// the `test-names` feature.
+#[cfg(any(test, feature = "test-names"))]
+pub mod test_names {
+    use std::net::SocketAddr;
+    use std::sync::{Mutex, PoisonError};
+
+    static GIVEN: Mutex<Vec<(String, Vec<SocketAddr>)>> = Mutex::new(Vec::new());
+
+    /// `host` at `port` resolves to `to`; to none, it does not resolve.
+    pub fn resolve(host: &str, port: u16, to: Vec<SocketAddr>) {
+        let named = format!("{}:{port}", host.to_ascii_lowercase());
+        let mut given = GIVEN.lock().unwrap_or_else(PoisonError::into_inner);
+        given.retain(|(name, _)| *name != named);
+        given.push((named, to));
+    }
+
+    pub(super) fn given(named: &str) -> Option<Vec<SocketAddr>> {
+        GIVEN.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|(name, _)| name == named).map(|(_, to)| to.clone())
+    }
 }
 
 fn usable(found: Vec<SocketAddr>) -> Result<Vec<SocketAddr>, Mark> {

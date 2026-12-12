@@ -16,8 +16,11 @@ Column {
     // it is switched here.
     property bool onlyHere: setup.passwordThisNetwork !== false
     readonly property string unknown: setup.networkUnknown || ""
+    // Kept with a token, it refuses the token now: from a network it was
+    // never signed in from, the password itself does not go to it.
+    readonly property bool impostor: setup.tokenKept === true && plain && setup.networkKnown !== true
     // Over https, with the switch off, or on a network that can be told.
-    readonly property bool ready: !plain || !onlyHere || unknown === ""
+    readonly property bool ready: !impostor && (!plain || !onlyHere || unknown === "")
     spacing: Metrics.gap8
 
     Text {
@@ -31,9 +34,19 @@ Column {
         color: Theme.color.textPrimary
     }
     Text {
+        objectName: "serverPasswordTokenBefore"
+        visible: asked.setup.tokenKept === true
+        width: parent.width
+        text: I18n.tr("It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know.", I18n.rev)
+        wrapMode: Text.WordWrap
+        font.pointSize: Type.body
+        color: Theme.color.statusWarning
+    }
+    Text {
         objectName: "serverPasswordWhere"
         width: parent.width
-        text: asked.plain ? I18n.trArgs("To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network.", [asked.address], I18n.rev)
+        text: asked.impostor ? I18n.tr("Chilpa does not send your password itself to it from this network, which you never signed in from. If you trust this server, remove it and add it again.", I18n.rev)
+            : asked.plain ? I18n.trArgs("To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network.", [asked.address], I18n.rev)
             : I18n.trArgs("To sign in, Chilpa would send your password as it is, over https, to {}.", [asked.address], I18n.rev)
         textFormat: Text.PlainText
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -41,7 +54,7 @@ Column {
         color: Theme.color.textSecondary
     }
     Row {
-        visible: asked.plain
+        visible: asked.plain && !asked.impostor
         width: parent.width
         spacing: Metrics.gap12
         Toggle {

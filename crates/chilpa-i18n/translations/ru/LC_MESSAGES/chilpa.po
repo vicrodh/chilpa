@@ -1558,6 +1558,9 @@ msgstr "Chilpa не удалось освободить плеер."
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa не удалось установить граф PipeWire на {} Hz: отсюда его настройки можно прочитать, но не изменить, и большего программе в песочнице не позволено. Граф работает только на частоте {} Hz, поэтому этот трек пришлось бы ресемплировать; добавьте его частоту в default.clock.allowed-rates или выберите саму карту"
 
+msgid "Chilpa does not send your password itself to it from this network, which you never signed in from. If you trust this server, remove it and add it again."
+msgstr "Из этой сети, из которой вы ни разу не входили, Chilpa не отправляет ему сам пароль. Если вы доверяете этому серверу, удалите его и добавьте заново."
+
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpa не отправляет на сервер запросы {}"
 
@@ -4392,6 +4395,9 @@ msgid_plural "It shows {} folders at its top. Next, open the one that holds your
 msgstr[0] "На верхнем уровне {} папка. Теперь откройте ту, где ваша музыка."
 msgstr[1] "На верхнем уровне {} папки. Теперь откройте ту, где ваша музыка."
 msgstr[2] "На верхнем уровне {} папок. Теперь откройте ту, где ваша музыка."
+
+msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
+msgstr "Раньше он принимал токен. Сервер, который теперь его отклоняет, может оказаться другой машиной, выдающей себя за ваш сервер, особенно в незнакомой сети."
 
 msgid "It understood: {}"
 msgstr "Модель поняла: {}"

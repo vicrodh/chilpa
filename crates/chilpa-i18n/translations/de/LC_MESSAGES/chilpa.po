@@ -1556,6 +1556,9 @@ msgstr "Chilpa konnte den Player nicht freigeben."
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa konnte den Graph von PipeWire nicht auf {} Hz stellen: Seine Einstellungen lassen sich von hier aus lesen, aber nicht ändern, und mehr ist einem Programm in einer Sandbox nicht erlaubt. Der Graph läuft nur mit {} Hz, daher würde dieser Titel per Resampling umgerechnet; füge seine Rate zu default.clock.allowed-rates hinzu oder wähle die Soundkarte selbst"
 
+msgid "Chilpa does not send your password itself to it from this network, which you never signed in from. If you trust this server, remove it and add it again."
+msgstr "Aus diesem Netzwerk, in dem du dich nie angemeldet hast, sendet Chilpa ihm dein Passwort selbst nicht. Wenn du diesem Server vertraust, entferne ihn und füge ihn erneut hinzu."
+
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpa sendet keine {}-Anfragen an einen Server"
 
@@ -4384,6 +4387,9 @@ msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "Oben zeigt er {} Ordner. Öffne als Nächstes den, der deine Musik enthält."
 msgstr[1] "Oben zeigt er {} Ordner. Öffne als Nächstes den, der deine Musik enthält."
+
+msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
+msgstr "Vorher hat er das Token angenommen. Ein Server, der es jetzt ablehnt, kann ein anderer Rechner sein, der sich als deiner ausgibt, vor allem in einem Netzwerk, das du nicht kennst."
 
 msgid "It understood: {}"
 msgstr "Verstanden: {}"

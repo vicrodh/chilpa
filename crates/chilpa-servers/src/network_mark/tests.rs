@@ -144,9 +144,21 @@ fn this_machine_is_marked_as_itself_in_either_family() {
 }
 
 #[test]
+fn this_machine_is_reached_by_every_address_it_has_ipv4_first() {
+    // `localhost` as a resolver may give it: a server that listens on
+    // 127.0.0.1 alone is still reached.
+    let named = [at("[::1]:4533"), at("127.0.0.1:4533")];
+    assert_eq!(locate_among(&home(), &named), Ok((vec![named[1], named[0]], "loopback".into())));
+    assert_eq!(locate_among(&home(), &named[..1]), Ok((named[..1].to_vec(), "loopback".into())));
+    // Another machine is reached by the one address its network was read for.
+    let lan = [at("192.168.1.20:4533"), at("[::1]:4533")];
+    assert_eq!(locate_among(&home(), &lan), Ok((vec![lan[0]], HOME.into())));
+}
+
+#[test]
 fn of_several_addresses_the_first_whose_network_reads_is_the_one() {
     let found = [at("[fd12::5]:4533"), at("192.168.1.40:4533"), at("192.168.1.20:4533")];
-    assert_eq!(locate_among(&home(), &found[1..]), Ok((found[2], HOME.into())), "the one asleep is passed over");
+    assert_eq!(locate_among(&home(), &found[1..]), Ok((vec![found[2]], HOME.into())), "the one asleep is passed over");
     assert_eq!(locate_among(&home(), &found[1..2]), Err(Mark::Unanswered));
     assert_eq!(usable(found.to_vec()), Ok(found[1..].to_vec()), "IPv6 is not read");
     assert_eq!(usable(vec![at("[::1]:4533"), at("127.0.0.1:4533")]), Ok(vec![at("[::1]:4533"), at("127.0.0.1:4533")]), "this machine in either family");
@@ -164,7 +176,12 @@ fn an_address_is_read_with_its_port() {
     assert_eq!(addresses("http://"), Err(Mark::Unanswered));
     assert!(addresses("http://localhost:4533").is_ok_and(|found| found.iter().all(|to| to.ip().is_loopback() && to.port() == 4533)));
     use_system(Some(home()));
-    assert_eq!(locate("http://192.168.1.20:4533"), Ok((at("192.168.1.20:4533"), HOME.into())));
+    assert_eq!(locate("http://192.168.1.20:4533"), Ok((vec![at("192.168.1.20:4533")], HOME.into())));
+    assert_eq!(resolved("http://[fd12::5]:4533"), Ok(vec![at("[fd12::5]:4533")]), "every family, before what is read is kept");
+    test_names::resolve("Music.Home.Arpa", 4533, vec![at("[fd12::5]:4533"), at("192.168.1.20:4533")]);
+    assert_eq!(addresses("http://music.home.arpa:4533"), Ok(vec![at("192.168.1.20:4533")]));
+    test_names::resolve("asleep.home.arpa", 4533, Vec::new());
+    assert_eq!(resolved("http://asleep.home.arpa:4533"), Err(Mark::Unanswered), "a name that does not resolve");
 }
 
 #[test]

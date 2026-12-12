@@ -21,3 +21,9 @@ rand = "0.10"
 # A DLNA media server answers in XML: its description, SOAP, DIDL-Lite.
 # The same reader the renderer side of casting uses.
 roxmltree = "0.21"
+
+[features]
+# Names a test resolves itself (`network_mark::test_names`), for another
+# crate's tests of a password held to a network. No build of the program
+# turns it on.
+test-names = []
