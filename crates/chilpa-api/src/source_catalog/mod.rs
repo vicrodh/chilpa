@@ -49,6 +49,9 @@ mod advisories;
 mod track_quality;
 mod residency;
 pub use selection::SelectionHold;
+pub(crate) use sorting::KeptChoices;
+#[cfg(test)]
+pub(crate) use sorting::track_listing;
 #[cfg(test)]
 mod queue_retention_tests;
 #[cfg(test)]

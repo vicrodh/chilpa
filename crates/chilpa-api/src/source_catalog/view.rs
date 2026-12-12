@@ -14,7 +14,7 @@ pub struct SourceShelfSnapshot {
     pub loading: bool,
     pub error: String,
     /// What the shelf's controls offer, as `library_sources::groups::shelf_choices`
-    /// says and `sorting::kept_choices` keeps.
+    /// says and `sorting::KeptChoices` keeps.
     pub choices: String,
 }
 
@@ -141,6 +141,7 @@ mod tests {
         app.catalog.changed();
         let loading = app.source_shelf_snapshot(key, "release-date:asc", "", "");
         assert_eq!((loading.albums.len(), &loading.choices), (4, &choices), "read again, it keeps what it offered: neither menu nor order moves");
+        assert_eq!(app.source_shelf_snapshot(key, "artist:asc", "", "").choices, choices, "the order by artist, never worked out, offers what the other orders did while it loads");
         app.catalog.lock().running.clear();
         assert!(app.source_shelf_snapshot(key, "", "", "").choices.contains("label"), "read, it offers what it differs by now");
     }
@@ -392,10 +393,10 @@ impl Chilpa {
         let (rows, tracks, loading, error) = self.catalog.shelf_snapshot(&shelf_key, membership);
         // The letter of an order by artist is the artist's, as on the Albums
         // screen. What the first records on their way differ by is not what
-        // the shelf does: `kept_choices` says when they count.
+        // the shelf does: `KeptChoices::read` says when they count.
         let by_artist = order.split(':').next() == Some("artist");
-        let listing = format!("{key}\u{1f}{}", if by_artist { "artist" } else { "title" });
-        let choices = super::sorting::kept_choices(&mut self.sources.choices, &listing, revision, loading, read_before,
+        let variant = |by_artist: bool| format!("{key}\u{1f}{}", if by_artist { "artist" } else { "title" });
+        let choices = self.sources.choices.read(&self.catalog, &variant(by_artist), Some(&variant(!by_artist)), &shelf_key, revision, (loading, read_before),
             || crate::library_sources::groups::shelf_choices(super::sorting::offered_orders(&rows), rows.iter().map(facts_of), by_artist));
         let needle = words(filter);
         let mut cards: Vec<Card> = rows.into_iter()
