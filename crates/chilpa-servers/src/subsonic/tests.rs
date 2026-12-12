@@ -27,7 +27,7 @@
 
 use super::*;
 use crate::net::testing::Canned;
-use crate::network_mark::tests::{cafe, from_overlay_network, home, home_from, nowhere, HOME};
+use crate::network_mark::tests::{cafe, from_overlay_network, home, home_from, knocks, nowhere, router_silent, HOME};
 use crate::network_mark::use_system;
 
 const AT: &str = "http://music.lan:4533";
@@ -771,6 +771,22 @@ fn a_sign_in_that_is_not_kept_leaves_the_servers_held_as_they_were() {
     settings_changed(LAN, "tried", &crate::Details { password_any_network: true, ..server.details.clone() });
     sign_in_dropped(LAN, "tried", &attempt);
     assert_eq!(holds_back(&playing.url), None, "kept with the switch off");
+}
+
+#[test]
+fn a_neighbor_that_does_not_answer_is_knocked_at_and_waited_for_once_a_request() {
+    let (server, key) = at_home("knocked-once");
+    use_system(Some(home()));
+    let playing = stream(&server, &key, "1", None).unwrap();
+    // The router went silent: the address the stream went to, and then the
+    // server's own addresses, are read with one deadline.
+    let patience = std::time::Duration::from_millis(400);
+    use_system(Some(router_silent(patience)));
+    knocks();
+    let started = std::time::Instant::now();
+    assert!(matches!(holds_back(&playing.url), Some(Failure::Unreachable(_))), "it may answer later");
+    assert_eq!(knocks(), 1, "the router, once");
+    assert!(started.elapsed() < patience * 2, "waited for once: {:?}", started.elapsed());
 }
 
 #[test]

@@ -20,6 +20,7 @@
 // The tables are read on Linux; elsewhere only the tests read them.
 #![cfg_attr(not(any(test, target_os = "linux", target_os = "android")), allow(dead_code))]
 
+use std::cell::RefCell;
 use std::cmp::Reverse;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, ToSocketAddrs};
 use std::path::{Path, PathBuf};
@@ -58,42 +59,66 @@ const LOOPBACK: &str = "loopback";
 /// How many of a name's addresses are tried, each a mark read.
 const TRIED: usize = 4;
 
-/// Where a request to `address` goes and the network it leaves on: the
-/// first of its addresses, in the resolver's order, whose network can be
-/// told; or why the first could not. This machine is reached by every
-/// address it has among them, IPv4 first: its mark is the same in either
-/// family, and a server may listen on one only.
+/// Where a request to `address` goes and the network it leaves on, in a
+/// look of its own (`Look::locate`).
 pub fn locate(address: &str) -> Result<(Vec<SocketAddr>, String), Mark> {
-    let system = system().ok_or(Mark::Unreadable)?;
-    locate_among(&system, &addresses(address)?)
+    Look::now().ok_or(Mark::Unreadable)?.locate(address)
 }
 
-pub(crate) fn locate_among(system: &System, addresses: &[SocketAddr]) -> Result<(Vec<SocketAddr>, String), Mark> {
-    let mut first = None;
-    for to in addresses.iter().take(TRIED) {
-        match mark_with(system, *to) {
-            Mark::Read(network) if to.ip().is_loopback() => {
-                return Ok((ipv4_first(addresses.iter().copied().filter(|to| to.ip().is_loopback()).collect()), network));
-            }
-            Mark::Read(network) => return Ok((vec![*to], network)),
-            other => first = first.or(Some(other)),
-        }
+/// One look at the network, for one decision: the tables, and one deadline
+/// for every neighbor it waits for, however many marks it reads. A hop is
+/// knocked at once in a look: one that answered is in the table when it is
+/// read again, and one that did not is not waited for past the deadline.
+pub(crate) struct Look {
+    system: System,
+    until: Instant,
+    knocked: RefCell<Vec<Ipv4Addr>>,
+}
+
+impl Look {
+    /// A look from now, or none where the tables are not read.
+    pub(crate) fn now() -> Option<Self> {
+        system().map(Self::at)
     }
-    Err(first.unwrap_or(Mark::Unanswered))
+
+    /// A look at `system`'s tables from now.
+    pub(crate) fn at(system: System) -> Self {
+        Self { until: Instant::now() + system.patience, system, knocked: RefCell::default() }
+    }
+
+    /// Where a request to `address` goes and the network it leaves on: the
+    /// first of its addresses, in the resolver's order, whose network can be
+    /// told; or why the first could not. This machine is reached by every
+    /// address it has among them, IPv4 first: its mark is the same in either
+    /// family, and a server may listen on one only.
+    pub(crate) fn locate(&self, address: &str) -> Result<(Vec<SocketAddr>, String), Mark> {
+        self.locate_among(&addresses(address)?)
+    }
+
+    pub(crate) fn locate_among(&self, addresses: &[SocketAddr]) -> Result<(Vec<SocketAddr>, String), Mark> {
+        let mut first = None;
+        for to in addresses.iter().take(TRIED) {
+            match self.of(*to) {
+                Mark::Read(network) if to.ip().is_loopback() => {
+                    return Ok((ipv4_first(addresses.iter().copied().filter(|to| to.ip().is_loopback()).collect()), network));
+                }
+                Mark::Read(network) => return Ok((vec![*to], network)),
+                other => first = first.or(Some(other)),
+            }
+        }
+        Err(first.unwrap_or(Mark::Unanswered))
+    }
+
+    /// The network a request to `to` leaves on now.
+    pub(crate) fn of(&self, to: SocketAddr) -> Mark {
+        mark(self, to)
+    }
 }
 
 /// `addresses` with the IPv4 ones first, each family in its own order.
 pub fn ipv4_first(mut addresses: Vec<SocketAddr>) -> Vec<SocketAddr> {
     addresses.sort_by_key(SocketAddr::is_ipv6);
     addresses
-}
-
-/// The network a request to `to` leaves on now.
-pub fn of(to: SocketAddr) -> Mark {
-    match system() {
-        Some(system) => mark_with(&system, to),
-        None => Mark::Unreadable,
-    }
 }
 
 /// How long a name's addresses are believed: a sync of thousands of
@@ -109,41 +134,9 @@ pub fn addresses(address: &str) -> Result<Vec<SocketAddr>, Mark> {
 /// Every address of `address`'s host, in either family and the resolver's
 /// order, with its port; `Unanswered` when the name does not resolve.
 pub fn resolved(address: &str) -> Result<Vec<SocketAddr>, Mark> {
-    resolve(address, false)
-}
-
-/// The same, and a name that did not resolve is believed not to for
-/// `RESOLVED_FOR` too: a track opened with the switch off asks about it
-/// once, not once to build its request and again to send it.
-pub fn resolved_with_failures_kept(address: &str) -> Result<Vec<SocketAddr>, Mark> {
-    resolve(address, true)
-}
-
-/// Names resolved lately: the name and port, when, and the addresses, none
-/// when it did not resolve.
-type Lately = Vec<(String, Instant, Vec<SocketAddr>)>;
-
-static RESOLVED: Mutex<Lately> = Mutex::new(Vec::new());
-
-/// What `named` resolved to lately, a failure only when `failures` are
-/// believed too.
-fn lately(kept: &mut Lately, named: &str, now: Instant, failures: bool) -> Option<Result<Vec<SocketAddr>, Mark>> {
-    kept.retain(|(_, at, _)| now.duration_since(*at) < RESOLVED_FOR);
-    let (.., found) = kept.iter().find(|(name, _, found)| name == named && (failures || !found.is_empty()))?;
-    Some(if found.is_empty() { Err(Mark::Unanswered) } else { Ok(found.clone()) })
-}
-
-/// `named` resolved to `found` at `now`, none when it did not resolve.
-fn keep(kept: &mut Lately, named: String, now: Instant, found: Vec<SocketAddr>) {
+    /// Names resolved lately: the name and port, when, and the addresses.
+    static RESOLVED: Mutex<Vec<(String, Instant, Vec<SocketAddr>)>> = Mutex::new(Vec::new());
     const KEPT: usize = 16;
-    kept.retain(|(name, ..)| *name != named);
-    if kept.len() >= KEPT {
-        kept.remove(0);
-    }
-    kept.push((named, now, found));
-}
-
-fn resolve(address: &str, failures: bool) -> Result<Vec<SocketAddr>, Mark> {
     let (host, port) = host_and_port(address).ok_or(Mark::Unanswered)?;
     if let Ok(ip) = host.parse::<IpAddr>() {
         return Ok(vec![SocketAddr::new(ip, port)]);
@@ -155,16 +148,24 @@ fn resolve(address: &str, failures: bool) -> Result<Vec<SocketAddr>, Mark> {
             return if given.is_empty() { Err(Mark::Unanswered) } else { Ok(given) };
         }
     }
-    let known = lately(&mut RESOLVED.lock().unwrap_or_else(PoisonError::into_inner), &named, now, failures);
-    if let Some(known) = known {
-        return known;
+    {
+        let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.retain(|(_, at, _)| now.duration_since(*at) < RESOLVED_FOR);
+        if let Some((_, _, found)) = kept.iter().find(|(name, ..)| *name == named) {
+            return Ok(found.clone());
+        }
     }
     // Resolved without the lock: a slow resolver holds only this request.
-    // Believed from when it answered, which a name that does not resolve
-    // can take seconds to.
-    let found: Vec<SocketAddr> = (host, port).to_socket_addrs().map(Iterator::collect).unwrap_or_default();
-    keep(&mut RESOLVED.lock().unwrap_or_else(PoisonError::into_inner), named, Instant::now(), found.clone());
-    if found.is_empty() { Err(Mark::Unanswered) } else { Ok(found) }
+    let found: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(|_| Mark::Unanswered)?.collect();
+    if found.is_empty() {
+        return Err(Mark::Unanswered);
+    }
+    let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
+    if kept.len() >= KEPT {
+        kept.remove(0);
+    }
+    kept.push((named, now, found.clone()));
+    Ok(found)
 }
 
 /// Names a test resolves itself, wherever a password's hold reads them,
@@ -233,7 +234,8 @@ pub(crate) struct System {
     /// Makes the link say a neighbor's hardware address, sending nothing of
     /// the account.
     pub(crate) knock: fn(Ipv4Addr),
-    /// How long a neighbor not known yet is waited for after a knock.
+    /// How long a look waits in all for the neighbors not known yet
+    /// (`Look`).
     pub(crate) patience: Duration,
 }
 
@@ -285,10 +287,11 @@ fn leaves_from(to: SocketAddrV4) -> Option<Ipv4Addr> {
     }
 }
 
-/// How long a neighbor not known yet is waited for after a knock: the link
-/// answers in milliseconds, a server asleep never, and the kernel asks the
-/// link three times a second apart before it gives up, as it did for the
-/// first request of a track before it was held.
+/// How long a look waits in all for the neighbors not known yet, however
+/// many addresses it reads: the link answers in milliseconds, a server
+/// asleep never, and the kernel asks the link three times a second apart
+/// before it gives up, as it did for the first request of a track before it
+/// was held.
 #[cfg(all(not(test), any(target_os = "linux", target_os = "android")))]
 const KNOCK: Duration = Duration::from_secs(3);
 
@@ -321,8 +324,9 @@ fn knock(hop: Ipv4Addr) {
 /// How often a neighbor not known yet is looked for again.
 const LOOK_AGAIN: Duration = Duration::from_millis(25);
 
-/// The mark of a request to `to`, from `system`'s tables.
-pub(crate) fn mark_with(system: &System, to: SocketAddr) -> Mark {
+/// The mark of a request to `to`, from the tables `look` reads.
+fn mark(look: &Look, to: SocketAddr) -> Mark {
+    let system = &look.system;
     if to.ip().is_loopback() {
         return Mark::Read(LOOPBACK.into());
     }
@@ -353,7 +357,7 @@ pub(crate) fn mark_with(system: &System, to: SocketAddr) -> Mark {
     if wanted.is_empty() {
         return Mark::Unanswered;
     }
-    let Some(found) = neighbors_of(system, &wanted, &interface) else { return Mark::Unreadable };
+    let Some(found) = neighbors_of(look, &wanted, &interface) else { return Mark::Unreadable };
     let Some(found) = found else { return Mark::Unanswered };
     if router.is_some() && found.first().is_some_and(|router| shared(router)) {
         return Mark::Tunnel;
@@ -362,19 +366,26 @@ pub(crate) fn mark_with(system: &System, to: SocketAddr) -> Mark {
 }
 
 /// The hardware addresses of `wanted` on `interface`, in order, knocking
-/// once at those not known yet; `Some(None)` when one never answers, `None`
+/// at those not known yet that `look` has not knocked at, and waiting for
+/// them until its deadline; `Some(None)` when one never answers, `None`
 /// when the table cannot be read.
-fn neighbors_of(system: &System, wanted: &[Ipv4Addr], interface: &str) -> Option<Option<Vec<String>>> {
+fn neighbors_of(look: &Look, wanted: &[Ipv4Addr], interface: &str) -> Option<Option<Vec<String>>> {
     let read = || {
-        let table = std::fs::read_to_string(&system.neighbors).ok()?;
+        let table = std::fs::read_to_string(&look.system.neighbors).ok()?;
         Some(wanted.iter().map(|hop| neighbor(&table, *hop, interface)).collect::<Vec<_>>())
     };
     let mut found = read()?;
     if found.iter().any(Option::is_none) {
-        wanted.iter().zip(&found).filter(|(_, known)| known.is_none()).for_each(|(hop, _)| (system.knock)(*hop));
-        let until = Instant::now() + system.patience;
+        let mut knocked = look.knocked.borrow_mut();
+        for (hop, known) in wanted.iter().zip(&found) {
+            if known.is_none() && !knocked.contains(hop) {
+                (look.system.knock)(*hop);
+                knocked.push(*hop);
+            }
+        }
+        drop(knocked);
         while found.iter().any(Option::is_none) {
-            let left = until.saturating_duration_since(Instant::now());
+            let left = look.until.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return Some(None);
             }

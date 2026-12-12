@@ -404,9 +404,12 @@ impl Chilpa {
     }
 
     /// The user said the password itself may go to a server that reads no
-    /// token: only on this network, or with the switch off on any.
+    /// token: only on this network, or with the switch off on any. A server
+    /// the library keeps at the same address and user stays held as it is
+    /// kept if this sign-in is not.
     pub fn setup_send_password(&mut self, user: &str, secret: &str, only_here: bool) {
-        self.servers.setup.send_password(user, secret, only_here);
+        let kept = self.library().and_then(|lib| lib.servers().ok()).unwrap_or_default();
+        self.servers.setup.send_password(user, secret, only_here, &kept);
     }
 
     pub fn setup_quick_connect(&mut self) {
