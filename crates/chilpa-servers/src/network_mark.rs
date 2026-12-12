@@ -1,16 +1,21 @@
 //! Which network a request to a server leaves on (`locate`, `of`).
 //!
 //! The mark is the hardware address of the router of the link the request
-//! leaves by, or of the server itself on a link with no router: a new
-//! network card in the server does not change it. The link is the one that
-//! holds the address the kernel chose to send from, its routing rules
-//! included. A way out with no hardware address, a VPN's tunnel, has no
-//! mark: nothing says which network its far end is.
+//! leaves by. A server on that link adds its own, so whoever poses as it has
+//! to copy both, and a new network card in the server asks for a sign-in
+//! again; on a link with no router, the server's alone is the mark. The
+//! link is the one that holds the address the kernel chose to send from,
+//! its routing rules included. A way out that cannot say which network is
+//! behind it has no mark: a tunnel (an interface with no hardware address,
+//! or a TAP device), a router address several routers share (VRRP, HSRP),
+//! or the gateway a virtual machine is given.
 //!
 //! Linux reads the kernel's tables, inside Flatpak too, and runs no
-//! command; Android reads the same where an app may. IPv6 is not read: its
-//! neighbors are only in netlink. macOS and Windows read nothing
-//! (`readable_here`). The tables are read again for every mark.
+//! command; Android reads the same where an app may. WSL's tables are its
+//! virtual machine's, and are not read. IPv6 is not read but for this
+//! machine's own address: its neighbors are only in netlink. macOS and
+//! Windows read nothing (`readable_here`). The tables are read again for
+//! every mark.
 
 // The tables are read on Linux; elsewhere only the tests read them.
 #![cfg_attr(not(any(test, target_os = "linux", target_os = "android")), allow(dead_code))]
@@ -24,9 +29,10 @@ use std::time::{Duration, Instant};
 /// What can be told of the network a request leaves on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mark {
-    /// The network, by a hardware address; `loopback` for this machine.
+    /// The network, by hardware addresses; `loopback` for this machine.
     Read(String),
-    /// The way out has no hardware address: a VPN's tunnel.
+    /// The way out cannot say which network is behind it: a tunnel, a
+    /// shared router address, a virtual machine's gateway.
     Tunnel,
     /// The server's name has no IPv4 address. IPv6 is not read.
     NoIpv4,
@@ -48,59 +54,74 @@ pub fn readable_here() -> bool {
 /// The mark of this machine.
 const LOOPBACK: &str = "loopback";
 
-/// Where a request to `address` goes, resolved once with IPv4 first, and
-/// the network it leaves on, or why that cannot be told.
-pub fn locate(address: &str) -> Result<(SocketAddrV4, String), Mark> {
+/// How many of a name's addresses are tried, each a mark read.
+const TRIED: usize = 4;
+
+/// Where a request to `address` goes and the network it leaves on: the
+/// first of its addresses, in the resolver's order, whose network can be
+/// told; or why the first could not.
+pub fn locate(address: &str) -> Result<(SocketAddr, String), Mark> {
     let system = system().ok_or(Mark::Unreadable)?;
-    let to = resolve(address)?;
-    match mark_with(&system, to) {
-        Mark::Read(network) => Ok((to, network)),
-        other => Err(other),
+    locate_among(&system, &addresses(address)?)
+}
+
+pub(crate) fn locate_among(system: &System, addresses: &[SocketAddr]) -> Result<(SocketAddr, String), Mark> {
+    let mut first = None;
+    for to in addresses.iter().take(TRIED) {
+        match mark_with(system, *to) {
+            Mark::Read(network) => return Ok((*to, network)),
+            other => first = first.or(Some(other)),
+        }
     }
+    Err(first.unwrap_or(Mark::Unanswered))
 }
 
 /// The network a request to `to` leaves on now.
-pub fn of(to: SocketAddrV4) -> Mark {
+pub fn of(to: SocketAddr) -> Mark {
     match system() {
         Some(system) => mark_with(&system, to),
         None => Mark::Unreadable,
     }
 }
 
-/// How long a name's address is believed: a sync of thousands of requests
-/// asks the resolver once, not once each.
+/// How long a name's addresses are believed: a sync of thousands of
+/// requests asks the resolver once, not once each.
 pub const RESOLVED_FOR: Duration = Duration::from_secs(5);
 
-/// The IPv4 address and port a request to `address` goes to.
-pub fn resolve(address: &str) -> Result<SocketAddrV4, Mark> {
-    /// Names resolved lately: the name and port, when, and the address.
-    static RESOLVED: Mutex<Vec<(String, Instant, SocketAddrV4)>> = Mutex::new(Vec::new());
+/// The addresses a request to `address` may go to, in the resolver's order:
+/// its IPv4 ones, and this machine's own in either family.
+pub fn addresses(address: &str) -> Result<Vec<SocketAddr>, Mark> {
+    /// Names resolved lately: the name and port, when, and the addresses.
+    static RESOLVED: Mutex<Vec<(String, Instant, Vec<SocketAddr>)>> = Mutex::new(Vec::new());
     const KEPT: usize = 16;
     let (host, port) = host_and_port(address).ok_or(Mark::Unanswered)?;
-    match host.parse::<IpAddr>() {
-        Ok(IpAddr::V4(ip)) => return Ok(SocketAddrV4::new(ip, port)),
-        Ok(IpAddr::V6(_)) => return Err(Mark::NoIpv4),
-        Err(_) => {}
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return usable(vec![SocketAddr::new(ip, port)]);
     }
     let (named, now) = (format!("{host}:{port}"), Instant::now());
     {
         let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
         kept.retain(|(_, at, _)| now.duration_since(*at) < RESOLVED_FOR);
-        if let Some((_, _, to)) = kept.iter().find(|(name, ..)| *name == named) {
-            return Ok(*to);
+        if let Some((_, _, found)) = kept.iter().find(|(name, ..)| *name == named) {
+            return usable(found.clone());
         }
     }
     // Resolved without the lock: a slow resolver holds only this request.
     let found: Vec<SocketAddr> = (host, port).to_socket_addrs().map_err(|_| Mark::Unanswered)?.collect();
-    let Some(to) = found.iter().find_map(|at| match at { SocketAddr::V4(at) => Some(*at), SocketAddr::V6(_) => None }) else {
-        return Err(if found.is_empty() { Mark::Unanswered } else { Mark::NoIpv4 });
-    };
     let mut kept = RESOLVED.lock().unwrap_or_else(PoisonError::into_inner);
     if kept.len() >= KEPT {
         kept.remove(0);
     }
-    kept.push((named, now, to));
-    Ok(to)
+    kept.push((named, now, found.clone()));
+    usable(found)
+}
+
+fn usable(found: Vec<SocketAddr>) -> Result<Vec<SocketAddr>, Mark> {
+    if found.is_empty() {
+        return Err(Mark::Unanswered);
+    }
+    let kept: Vec<SocketAddr> = found.into_iter().filter(|to| to.is_ipv4() || to.ip().is_loopback()).collect();
+    if kept.is_empty() { Err(Mark::NoIpv4) } else { Ok(kept) }
 }
 
 /// The host of `address` and its port, the scheme's when it names none.
@@ -127,8 +148,11 @@ pub(crate) fn host_and_port(address: &str) -> Option<(&str, u16)> {
 pub(crate) struct System {
     pub(crate) routes: PathBuf,
     pub(crate) neighbors: PathBuf,
-    /// One folder per interface, each with its hardware `address`.
+    /// One folder per interface, with its hardware `address`, and
+    /// `tun_flags` for a TUN or TAP device.
     pub(crate) interfaces: PathBuf,
+    /// The kernel's build line, which says WSL.
+    pub(crate) version: PathBuf,
     /// The address this machine sends from toward one, as the kernel
     /// routes it, its rules included; `None` when no route goes there.
     pub(crate) source: fn(SocketAddrV4) -> Option<Ipv4Addr>,
@@ -148,6 +172,7 @@ fn system() -> Option<System> {
         routes: chilpa_dirs::ipv4_routes().into(),
         neighbors: chilpa_dirs::ipv4_neighbors().into(),
         interfaces: chilpa_dirs::network_interfaces().into(),
+        version: chilpa_dirs::kernel_version().into(),
         source: leaves_from,
         knock,
         patience: KNOCK,
@@ -219,9 +244,13 @@ fn knock(hop: Ipv4Addr) {
 const LOOK_AGAIN: Duration = Duration::from_millis(25);
 
 /// The mark of a request to `to`, from `system`'s tables.
-pub(crate) fn mark_with(system: &System, to: SocketAddrV4) -> Mark {
+pub(crate) fn mark_with(system: &System, to: SocketAddr) -> Mark {
     if to.ip().is_loopback() {
         return Mark::Read(LOOPBACK.into());
+    }
+    let SocketAddr::V4(to) = to else { return Mark::NoIpv4 };
+    if std::fs::read_to_string(&system.version).is_ok_and(|line| line.to_ascii_lowercase().contains("microsoft")) {
+        return Mark::Unreadable;
     }
     let Some(source) = (system.source)(to) else { return Mark::Unanswered };
     if source == *to.ip() {
@@ -231,37 +260,64 @@ pub(crate) fn mark_with(system: &System, to: SocketAddrV4) -> Mark {
     // An address no link of the main table holds belongs to a tunnel that
     // routes by rules of its own.
     let Some(interface) = interface_of(&routes, source) else { return Mark::Tunnel };
-    let Some(file) = hardware_file(&system.interfaces, &interface) else { return Mark::Unreadable };
-    let Ok(hardware) = std::fs::read_to_string(file) else { return Mark::Unreadable };
+    let (Some(hardware), Some(tunnel)) = (interface_file(&system.interfaces, &interface, "address"), interface_file(&system.interfaces, &interface, "tun_flags")) else {
+        return Mark::Unreadable;
+    };
+    if tunnel.exists() {
+        return Mark::Tunnel;
+    }
+    let Ok(hardware) = std::fs::read_to_string(hardware) else { return Mark::Unreadable };
     if !has_hardware(&hardware) {
         return Mark::Tunnel;
     }
-    let Some(hop) = hop(&routes, &interface, *to.ip()) else { return Mark::Unanswered };
-    let known = || std::fs::read_to_string(&system.neighbors).ok().map(|table| neighbor(&table, hop, &interface));
-    match known() {
-        None => return Mark::Unreadable,
-        Some(Some(found)) => return Mark::Read(found),
-        Some(None) => {}
+    let (router, server) = hops(&routes, &interface, *to.ip());
+    let wanted: Vec<Ipv4Addr> = router.into_iter().chain(server).collect();
+    if wanted.is_empty() {
+        return Mark::Unanswered;
     }
-    (system.knock)(hop);
-    let until = Instant::now() + system.patience;
-    loop {
-        if let Some(Some(found)) = known() {
-            return Mark::Read(found);
-        }
-        let left = until.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Mark::Unanswered;
-        }
-        std::thread::sleep(LOOK_AGAIN.min(left));
+    let Some(found) = neighbors_of(system, &wanted, &interface) else { return Mark::Unreadable };
+    let Some(found) = found else { return Mark::Unanswered };
+    if router.is_some() && found.first().is_some_and(|router| shared(router)) {
+        return Mark::Tunnel;
     }
+    Mark::Read(found.join("+"))
 }
 
-/// The file with an interface's hardware address, for a name an interface
-/// can have.
-fn hardware_file(interfaces: &Path, name: &str) -> Option<PathBuf> {
+/// The hardware addresses of `wanted` on `interface`, in order, knocking
+/// once at those not known yet; `Some(None)` when one never answers, `None`
+/// when the table cannot be read.
+fn neighbors_of(system: &System, wanted: &[Ipv4Addr], interface: &str) -> Option<Option<Vec<String>>> {
+    let read = || {
+        let table = std::fs::read_to_string(&system.neighbors).ok()?;
+        Some(wanted.iter().map(|hop| neighbor(&table, *hop, interface)).collect::<Vec<_>>())
+    };
+    let mut found = read()?;
+    if found.iter().any(Option::is_none) {
+        wanted.iter().zip(&found).filter(|(_, known)| known.is_none()).for_each(|(hop, _)| (system.knock)(*hop));
+        let until = Instant::now() + system.patience;
+        while found.iter().any(Option::is_none) {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Some(None);
+            }
+            std::thread::sleep(LOOK_AGAIN.min(left));
+            found = read()?;
+        }
+    }
+    Some(found.into_iter().collect())
+}
+
+/// A router address that is not one router's own: one several routers
+/// share (VRRP for IPv4 and IPv6, HSRP), or the gateway a virtual machine
+/// is given (QEMU and libvirt, VirtualBox).
+fn shared(hardware: &str) -> bool {
+    ["00:00:5e:00:01:", "00:00:5e:00:02:", "00:00:0c:07:ac:", "52:54:00:", "08:00:27:"].iter().any(|prefix| hardware.starts_with(prefix))
+}
+
+/// A file of an interface's folder, for a name an interface can have.
+fn interface_file(interfaces: &Path, name: &str, file: &str) -> Option<PathBuf> {
     let named = !name.is_empty() && name.len() <= 15 && name != "." && name != ".." && !name.contains(['/', '\0']);
-    named.then(|| interfaces.join(name).join("address"))
+    named.then(|| interfaces.join(name).join(file))
 }
 
 /// A hardware address as the system writes it, and not one of all zeros,
@@ -327,16 +383,14 @@ pub(crate) fn interface_of(text: &str, source: Ipv4Addr) -> Option<String> {
     routes(text).filter(|route| route.gateway.is_none() && route.holds(source)).max_by_key(Route::rank).map(|route| route.interface.to_string())
 }
 
-/// The neighbor whose hardware address marks the network of `interface`:
-/// its router, the one the route to `to` goes through first, and `to`
-/// itself only on a link with no router.
-pub(crate) fn hop(text: &str, interface: &str, to: Ipv4Addr) -> Option<Ipv4Addr> {
+/// The neighbors whose hardware addresses mark the network a request to
+/// `to` on `interface` leaves on: the link's router, the one the route to
+/// `to` goes through first, and `to` itself when it is on the link.
+pub(crate) fn hops(text: &str, interface: &str, to: Ipv4Addr) -> (Option<Ipv4Addr>, Option<Ipv4Addr>) {
     let on_it = || routes(text).filter(move |route| route.interface == interface);
-    let router = on_it().filter(|route| route.gateway.is_some()).max_by_key(|route| (route.holds(to), route.rank()));
-    match router {
-        Some(route) => route.gateway,
-        None => on_it().any(|route| route.holds(to)).then_some(to),
-    }
+    let router = on_it().filter(|route| route.gateway.is_some()).max_by_key(|route| (route.holds(to), route.rank())).and_then(|route| route.gateway);
+    let on_link = on_it().any(|route| route.gateway.is_none() && route.holds(to));
+    (router, on_link.then_some(to))
 }
 
 /// The hardware address of `hop` on `interface`, from the kernel's

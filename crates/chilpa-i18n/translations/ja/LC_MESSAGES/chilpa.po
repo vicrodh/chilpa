@@ -1512,6 +1512,9 @@ msgstr "Chilpa"
 msgid "Chilpa DSP"
 msgstr ""
 
+msgid "Chilpa adds this network and sends the password only on it and on the others you signed in from. A café or hotel network can use the same addresses as your home: add it only if this network is yours."
+msgstr "Chilpa はこのネットワークを追加し、このネットワークと、これまでにサインインしたほかのネットワークでのみパスワードを送信します。カフェやホテルのネットワークが自宅と同じアドレスを使うこともあります。このネットワークが自分のものである場合にのみ追加してください。"
+
 msgid "Chilpa already pins rate, sink and exclusive mode at runtime. These files only change system-wide behavior — copy and run them yourself if you want them. Back up first."
 msgstr "Chilpaはレート、シンク、排他モードを実行時にすでに固定しています。これらのファイルが変更するのはシステム全体の動作のみです。必要な場合は、ご自身でコピーして実行してください。事前にバックアップしてください。"
 
@@ -3492,6 +3495,9 @@ msgstr "デバイスを削除"
 
 msgid "Forget a device…"
 msgstr "デバイスを削除…"
+
+msgid "Forget other networks"
+msgstr "ほかのネットワークを削除"
 
 msgid "Forgets the lyrics found so far, and the tracks known to have none. They are looked up again as tracks play."
 msgstr "これまでに見つかった歌詞と、歌詞がないと判明したトラックを消去します。トラックの再生時にもう一度検索されます。"
@@ -8009,6 +8015,12 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Discord で表示できるように、このコンピューターからアルバムのカバーを公開ファイルホスティングの litterbox.catbox.moe に送信します。リンクを知っている人は期限が切れるまで開けます。送られるのは画像だけで、名前やファイルパスは送られません。"
 
+msgid "Send the password"
+msgstr "パスワードを送信"
+
+msgid "Send the password itself?"
+msgstr "パスワードそのものを送信しますか？"
+
 msgid "Send the password only on this network"
 msgstr "このネットワークでのみパスワードを送信"
 
@@ -9695,6 +9707,9 @@ msgstr "今月 vs 先月"
 msgid "This music view exceeds 50,000 files or 16 MiB of metadata."
 msgstr "この音楽表示は50,000ファイルまたは16 MiBのメタデータの上限を超えています。"
 
+msgid "This network is one you signed in from before."
+msgstr "このネットワークからは以前にサインインしています。"
+
 msgid "This offline file is in use. Stop playback before removing it."
 msgstr "このオフラインファイルは使用中です。再生を停止してから削除してください。"
 
@@ -9833,20 +9848,26 @@ msgstr "このサーバーは API キーに対応していません。戻って�
 msgid "This server is no longer available."
 msgstr "このサーバーは利用できなくなりました。"
 
+msgid "This server no longer accepts the token sign-in."
+msgstr "このサーバーはトークンによるサインインを受け付けなくなりました。"
+
+msgid "This server reads only the password itself."
+msgstr "このサーバーはパスワードそのものしか読み取りません。"
+
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "このサーバーはパスワードそのものしか受け付けません。Chilpa はパスワードを https かホームネットワーク内でのみ送信します。"
 
-msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
-msgstr "このサーバーはパスワードそのものを受け付けますが、Chilpa はこのコンピューターがどのネットワークにあるかを判別できないため、パスワードを送信しませんでした。このネットワークを信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。"
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "このサーバーはパスワードそのものを受け付けますが、Chilpa はこのコンピューターがどのネットワークにあるかを判別できないため、パスワードを送信しませんでした。このネットワークを信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。オフにすると、すべてのネットワークで送信されます。"
 
 msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
 msgstr "このサーバーはパスワードそのものを受け付けます。Chilpa はサインインしたネットワークでのみパスワードを送信します。これがあなたのネットワークなら、ここからもう一度サインインして追加してください。"
 
-msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
-msgstr "このサーバーはパスワードそのものを受け付けますが、その名前には IPv4 アドレスがありません。Chilpa がネットワークを判別できるのは IPv4 だけなので、パスワードを送信しませんでした。このネットワークを信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。"
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "このサーバーはパスワードそのものを受け付けますが、その名前には IPv4 アドレスがありません。Chilpa がネットワークを判別できるのは IPv4 だけなので、パスワードを送信しませんでした。このネットワークを信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。オフにすると、すべてのネットワークで送信されます。"
 
-msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
-msgstr "このサーバーはパスワードそのものを受け付けますが、サーバーへの経路が VPN を通るため、Chilpa はその先のネットワークを判別できず、パスワードを送信しませんでした。この経路を信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。"
+msgid "This server takes the password itself, and the way to it goes through a VPN or a virtual network, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "このサーバーはパスワードそのものを受け付けますが、サーバーへの経路が VPN または仮想ネットワークを通るため、Chilpa はその先のネットワークを判別できず、パスワードを送信しませんでした。この経路を信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。オフにすると、すべてのネットワークで送信されます。"
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr "このサーバーはパスワードそのものを受け付けます。暗号化されていない http では、ネットワーク上の誰でもそれを読めます。オンにすると、Chilpa はサインインしたネットワークでのみパスワードを送信します。"
@@ -9937,6 +9958,12 @@ msgstr "終了"
 
 msgid "To move to"
 msgstr "動きたいときに"
+
+msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
+msgstr "サインインには、Chilpa がパスワードをそのまま https で {} に送信することになります。"
+
+msgid "To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network."
+msgstr "サインインには、Chilpa がパスワードをそのまま暗号化されていない http で {} に送信することになります。ネットワーク上の誰でも途中でそれを読み取れます。自分のネットワークである場合にのみ送信してください。"
 
 msgid "To use a different account, add it as a separate server."
 msgstr "別のアカウントを使うには、別のサーバーとして追加してください。"
@@ -10709,6 +10736,9 @@ msgstr ""
 
 msgid "With options"
 msgstr "候補あり"
+
+msgid "With this off, Chilpa sends it on every network where this address is a local one, a café's included."
+msgstr "オフにすると、Chilpa はこのアドレスがローカルになるすべてのネットワーク（カフェのネットワークを含む）でパスワードを送信します。"
 
 msgid "Withdraw approval"
 msgstr "承認を取り消す"

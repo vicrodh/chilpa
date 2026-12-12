@@ -63,8 +63,17 @@ struct GuardedResolver;
 impl Resolver for GuardedResolver {
     fn resolve(&self, uri: &ureq::http::Uri, config: &ureq::config::Config, timeout: NextTimeout)
         -> Result<ResolvedSocketAddrs, ureq::Error> {
-        check(&uri.to_string()).map_err(|why| ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why)))?;
-        DefaultResolver::default().resolve(uri, config, timeout)
+        let address = uri.to_string();
+        check(&address).map_err(|why| ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why)))?;
+        match GATE.get().map_or(Ok(None), |gate| gate.pins(&address)) {
+            Err(why) => Err(held_back(why)),
+            Ok(Some(to)) => {
+                let mut only = self.empty();
+                only.push(to);
+                Ok(only)
+            }
+            Ok(None) => DefaultResolver::default().resolve(uri, config, timeout),
+        }
     }
 }
 
@@ -103,6 +112,11 @@ pub fn sign_with(signer: Box<dyn Signer>) -> bool {
 pub trait Gate: Send + Sync {
     /// Why a request to `uri` must not go, or `None` to let it.
     fn holds_back(&self, uri: &str) -> Option<String>;
+    /// The one address a new connection for a request to `uri` may go to,
+    /// or why it may not go; `None` lets the name resolve as usual.
+    fn pins(&self, _uri: &str) -> Result<Option<std::net::SocketAddr>, String> {
+        Ok(None)
+    }
 }
 
 static GATE: std::sync::OnceLock<Box<dyn Gate>> = std::sync::OnceLock::new();
@@ -112,13 +126,36 @@ pub fn gate_with(gate: Box<dyn Gate>) -> bool {
     GATE.set(gate).is_ok()
 }
 
+/// A request the gate held back, in its words. It is final: asking again
+/// at once would be held back again.
+#[derive(Debug)]
+struct HeldBack(String);
+
+impl std::fmt::Display for HeldBack {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for HeldBack {}
+
+fn held_back(why: String) -> ureq::Error {
+    ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, HeldBack(why)))
+}
+
+/// The gate's words, when `error` is a request it held back.
+pub(crate) fn held_back_why(error: &ureq::Error) -> Option<String> {
+    let ureq::Error::Io(error) = error else { return None };
+    error.get_ref()?.downcast_ref::<HeldBack>().map(|held| held.0.clone())
+}
+
 pub(crate) fn guard(request: ureq::http::Request<ureq::SendBody>, next: ureq::middleware::MiddlewareNext)
     -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
     let denied = |why: String| ureq::Error::Io(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why));
     let uri = request.uri().to_string();
     check(&uri).map_err(denied)?;
     if let Some(why) = GATE.get().and_then(|gate| gate.holds_back(&uri)) {
-        return Err(denied(why));
+        return Err(held_back(why));
     }
     signing(SIGNER.get().map(|signer| signer.as_ref()), request, next)
 }
@@ -275,6 +312,19 @@ mod tests {
     }
 
     #[test]
+    fn a_connection_the_gate_pins_goes_to_its_address_and_names_the_server() {
+        test_gate::install();
+        // No proxy from the environment: it would be asked instead of the address.
+        let agent = agent(ureq::Agent::config_builder().http_status_as_error(false).proxy(None).middleware(guard).build());
+        let (port, asked) = answering(loopback(), vec![ok(None)]);
+        // `.invalid` never resolves (RFC 6761): only the gate's address is reached.
+        let reply = agent.get(&format!("http://pinned.invalid:{port}/pinned")).call().unwrap();
+        assert_eq!(reply.status(), 200);
+        let asked = asked.join().unwrap();
+        assert!(asked[0].contains(&format!("host: pinned.invalid:{port}\r\n")), "the server is told its own name: {}", asked[0]);
+    }
+
+    #[test]
     fn without_a_signer_the_request_goes_out_as_it_was() {
         let agent = agent(ureq::Agent::config_builder().http_status_as_error(false)
             .middleware(|request: ureq::http::Request<ureq::SendBody>, next: ureq::middleware::MiddlewareNext| signing(None, request, next))
@@ -283,5 +333,40 @@ mod tests {
         agent.get(&format!("http://127.0.0.1:{port}/signed-by-the-test")).call().unwrap();
         let asked = asked.join().unwrap();
         assert!(!asked[0].contains("authorization"), "{}", asked[0]);
+    }
+}
+
+/// The gate of this crate's tests, the only one a process may have. It lets
+/// the first request to a path under `/gated/` go and holds back every one
+/// after it, as when the network changes between two windows; and sends a
+/// connection to `pinned.invalid` to this machine, at the port named. No
+/// other test's request goes to either.
+#[cfg(test)]
+pub(crate) mod test_gate {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// How many requests to `/gated/` it was asked about.
+    pub(crate) static ASKED: AtomicUsize = AtomicUsize::new(0);
+
+    struct TestGate;
+
+    impl super::Gate for TestGate {
+        fn holds_back(&self, uri: &str) -> Option<String> {
+            let ours = uri.contains("/gated/");
+            (ours && ASKED.fetch_add(1, Ordering::SeqCst) > 0).then(|| "another network".to_string())
+        }
+
+        fn pins(&self, uri: &str) -> Result<Option<std::net::SocketAddr>, String> {
+            let Ok(uri) = uri.parse::<ureq::http::Uri>() else { return Ok(None) };
+            if uri.host() != Some("pinned.invalid") {
+                return Ok(None);
+            }
+            Ok(uri.port_u16().map(|port| std::net::SocketAddr::from(([127, 0, 0, 1], port))))
+        }
+    }
+
+    pub(crate) fn install() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| assert!(super::gate_with(Box::new(TestGate)), "the only gate in these tests"));
     }
 }

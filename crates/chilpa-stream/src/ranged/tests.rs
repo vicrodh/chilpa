@@ -331,21 +331,9 @@ fn the_decoder_is_told_it_can_seek_and_how_long_the_file_is() {
     assert_eq!(ranged.byte_len(), Some(1000));
 }
 
-/// Lets the first request to its own path go and holds back every one after
-/// it, as when the network changes between two windows. No other test's
-/// request goes to that path.
-struct MovesAfterTheFirst(AtomicUsize);
-
-impl crate::network::Gate for MovesAfterTheFirst {
-    fn holds_back(&self, uri: &str) -> Option<String> {
-        let ours = uri.contains("/gated/stream.view?");
-        (ours && self.0.fetch_add(1, Ordering::Relaxed) > 0).then(|| "another network".to_string())
-    }
-}
-
 #[test]
-fn a_window_the_program_holds_back_is_never_sent() {
-    assert!(crate::network::gate_with(Box::new(MovesAfterTheFirst(AtomicUsize::new(0)))), "the only gate in these tests");
+fn a_window_the_program_holds_back_is_never_sent_nor_asked_again_and_says_why() {
+    crate::network::test_gate::install();
     let original = file(2 * FIRST as usize);
     let server = serve(original.clone(), "audio/flac", Serves::Ranges);
     let url = server.url.replace("/rest/stream.view", "/gated/stream.view");
@@ -360,7 +348,8 @@ fn a_window_the_program_holds_back_is_never_sent() {
         }
     };
 
-    assert!(failed.to_string().contains("permission denied"), "{failed}");
+    assert_eq!(failed.to_string(), "another network", "the gate's words reach the track's error");
     assert!(read == original[..FIRST as usize], "the first window was read, and nothing after it");
     assert_eq!(server.requests.load(Ordering::Relaxed), 1, "only the first window reached the server: {:?}", server.asked.lock().unwrap());
+    assert_eq!(crate::network::test_gate::ASKED.load(Ordering::SeqCst), 2, "the window held back was not asked again");
 }

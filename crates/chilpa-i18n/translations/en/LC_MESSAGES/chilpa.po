@@ -1514,6 +1514,9 @@ msgstr "Chilpa"
 msgid "Chilpa DSP"
 msgstr ""
 
+msgid "Chilpa adds this network and sends the password only on it and on the others you signed in from. A café or hotel network can use the same addresses as your home: add it only if this network is yours."
+msgstr ""
+
 msgid "Chilpa already pins rate, sink and exclusive mode at runtime. These files only change system-wide behavior — copy and run them yourself if you want them. Back up first."
 msgstr ""
 
@@ -3494,6 +3497,9 @@ msgid "Forget a device"
 msgstr ""
 
 msgid "Forget a device…"
+msgstr ""
+
+msgid "Forget other networks"
 msgstr ""
 
 msgid "Forgets the lyrics found so far, and the tracks known to have none. They are looked up again as tracks play."
@@ -8019,6 +8025,12 @@ msgstr "Self-hosted ({})"
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 
+msgid "Send the password"
+msgstr ""
+
+msgid "Send the password itself?"
+msgstr ""
+
 msgid "Send the password only on this network"
 msgstr ""
 
@@ -9711,6 +9723,9 @@ msgstr ""
 msgid "This music view exceeds 50,000 files or 16 MiB of metadata."
 msgstr "This music view exceeds 50,000 files or 16 MiB of metadata."
 
+msgid "This network is one you signed in from before."
+msgstr ""
+
 msgid "This offline file is in use. Stop playback before removing it."
 msgstr "This offline file is in use. Stop playback before removing it."
 
@@ -9849,19 +9864,25 @@ msgstr ""
 msgid "This server is no longer available."
 msgstr ""
 
+msgid "This server no longer accepts the token sign-in."
+msgstr ""
+
+msgid "This server reads only the password itself."
+msgstr ""
+
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr ""
 
-msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
 msgstr ""
 
 msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
 msgstr ""
 
-msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
 msgstr ""
 
-msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
+msgid "This server takes the password itself, and the way to it goes through a VPN or a virtual network, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server; it then goes on every network."
 msgstr ""
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
@@ -9952,6 +9973,12 @@ msgid "To"
 msgstr ""
 
 msgid "To move to"
+msgstr ""
+
+msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
+msgstr ""
+
+msgid "To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network."
 msgstr ""
 
 msgid "To use a different account, add it as a separate server."
@@ -10726,6 +10753,9 @@ msgstr ""
 
 msgid "With options"
 msgstr "With options"
+
+msgid "With this off, Chilpa sends it on every network where this address is a local one, a café's included."
+msgstr ""
 
 msgid "Withdraw approval"
 msgstr ""

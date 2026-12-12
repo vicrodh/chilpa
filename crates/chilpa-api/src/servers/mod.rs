@@ -354,6 +354,7 @@ impl Chilpa {
             "apiKey": v.api_key, "quickConnect": v.quick_connect, "code": v.code, "link": v.link,
             "passwordItself": password.is_some(), "passwordThisNetwork": password.is_none_or(|(on, _)| on),
             "passwordNetworks": password.map_or(0, |(_, known)| known),
+            "tokenKept": v.token_kept, "networkKnown": v.network_known, "networkUnknown": v.network_unknown,
             "crumbs": v.crumbs.iter().map(|(id, name)| serde_json::json!({"id": id, "name": name})).collect::<Vec<_>>(),
             "folders": v.folders.iter().map(|(id, name)| serde_json::json!({"id": id, "name": name})).collect::<Vec<_>>(),
             "searching": v.searching, "views": v.views, "viewRoots": v.view_roots,
@@ -400,6 +401,12 @@ impl Chilpa {
 
     pub fn setup_sign_in(&mut self, user: &str, secret: &str, as_key: bool) {
         self.servers.setup.sign_in(user, secret, as_key);
+    }
+
+    /// The user said the password itself may go to a server that reads no
+    /// token: only on this network, or with the switch off on any.
+    pub fn setup_send_password(&mut self, user: &str, secret: &str, only_here: bool) {
+        self.servers.setup.send_password(user, secret, only_here);
     }
 
     pub fn setup_quick_connect(&mut self) {
@@ -791,6 +798,10 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
         if lib.edit_server(id, &new).is_err() {
             if let Some(key) = old_key { keys.put(&ready.instance, &key); }
             return Err(unwritten());
+        }
+        // A stream of it playing, or paused, follows what was kept.
+        for address in previous.iter().map(|stored| stored.address.as_str()).chain([ready.address.as_str()]) {
+            chilpa_servers::subsonic::settings_changed(address, &ready.account, &details);
         }
         return Ok(id);
     }

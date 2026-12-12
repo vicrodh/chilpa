@@ -459,6 +459,7 @@ dependencies = [
  "chilpa-plugin",
  "chilpa-secrets",
  "chilpa-servers",
+ "chilpa-stream",
  "chilpa-sync",
  "chilpa-tags",
  "chilpa-theme",

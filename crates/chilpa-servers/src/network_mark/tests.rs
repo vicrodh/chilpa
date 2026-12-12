@@ -1,15 +1,19 @@
 //! The kernel's tables as a desktop writes them, in `tests/answers/network`:
-//! one wired link with its router at home, the same addresses behind
-//! another router at a café, a link with no router, and a WireGuard tunnel.
+//! one wired link with its router and a NAS at home, the same addresses at
+//! a café, a link with no router, a WireGuard tunnel and a ZeroTier TAP
+//! device; routers whose address is shared or a virtual machine's; and WSL.
 
 use super::*;
 use std::cell::Cell;
 
-/// The router at home, which marks the home network.
-pub(crate) const HOME: &str = "a4:2b:b0:11:22:33";
+/// The NAS at home, on the link: its router and itself.
+pub(crate) const HOME: &str = "a4:2b:b0:11:22:33+00:11:32:aa:bb:cc";
 
-/// The router at the café.
-pub(crate) const CAFE: &str = "0c:c4:7a:99:88:77";
+/// The router at home, which alone marks a server behind it.
+const ROUTER: &str = "a4:2b:b0:11:22:33";
+
+/// The machine at the NAS's address at a café, and the café's router.
+pub(crate) const CAFE: &str = "0c:c4:7a:99:88:77+52:54:00:12:34:56";
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/answers/network").join(name)
@@ -22,6 +26,11 @@ fn from_lan(_: SocketAddrV4) -> Option<Ipv4Addr> {
 /// A WireGuard interface, whose subnet the main table holds.
 fn from_tunnel_subnet(_: SocketAddrV4) -> Option<Ipv4Addr> {
     Some(Ipv4Addr::new(10, 8, 0, 2))
+}
+
+/// A ZeroTier network: a TAP device, with a hardware address of its own.
+fn from_tap(_: SocketAddrV4) -> Option<Ipv4Addr> {
+    Some(Ipv4Addr::new(10, 147, 17, 5))
 }
 
 /// A tunnel that routes by rules of its own: no link of the main table
@@ -43,7 +52,15 @@ fn counted(_: Ipv4Addr) {
 }
 
 fn tables(routes: &str, neighbors: &str, source: fn(SocketAddrV4) -> Option<Ipv4Addr>) -> System {
-    System { routes: fixture(routes), neighbors: fixture(neighbors), interfaces: fixture("net"), source, knock: counted, patience: Duration::ZERO }
+    System {
+        routes: fixture(routes),
+        neighbors: fixture(neighbors),
+        interfaces: fixture("net"),
+        version: fixture("version"),
+        source,
+        knock: counted,
+        patience: Duration::ZERO,
+    }
 }
 
 /// The desktop at home.
@@ -61,14 +78,14 @@ pub(crate) fn home_from(source: fn(SocketAddrV4) -> Option<Ipv4Addr>) -> System 
     tables("route", "arp-home", source)
 }
 
-fn at(text: &str) -> SocketAddrV4 {
+fn at(text: &str) -> SocketAddr {
     text.parse().unwrap()
 }
 
 #[test]
-fn a_server_is_marked_by_the_router_of_its_link_on_it_or_behind_it() {
-    assert_eq!(mark_with(&home(), at("192.168.1.20:4533")), Mark::Read(HOME.into()), "on the link: its router, not its own card");
-    assert_eq!(mark_with(&home(), at("203.0.113.4:80")), Mark::Read(HOME.into()), "behind the router");
+fn a_server_on_the_link_is_marked_by_its_router_and_by_itself() {
+    assert_eq!(mark_with(&home(), at("192.168.1.20:4533")), Mark::Read(HOME.into()), "a new card in the NAS asks for a new sign-in");
+    assert_eq!(mark_with(&home(), at("203.0.113.4:80")), Mark::Read(ROUTER.into()), "behind the router, the router alone");
     assert_eq!(mark_with(&cafe(), at("192.168.1.20:4533")), Mark::Read(CAFE.into()), "the same address on another network");
 }
 
@@ -80,9 +97,22 @@ fn a_link_without_a_router_marks_the_server_itself() {
 }
 
 #[test]
-fn a_tunnel_has_no_mark() {
+fn a_way_out_that_cannot_say_its_network_has_no_mark() {
     assert_eq!(mark_with(&home_from(from_tunnel_subnet), at("10.8.0.1:4533")), Mark::Tunnel, "an interface with no hardware address");
     assert_eq!(mark_with(&home_from(from_overlay_network), at("192.168.1.20:4533")), Mark::Tunnel, "an address no link holds");
+    assert_eq!(mark_with(&home_from(from_tap), at("10.147.17.9:4533")), Mark::Tunnel, "a TAP device");
+    for (neighbors, what) in [("arp-vrrp", "a router address several routers share"), ("arp-vm", "a virtual machine's gateway")] {
+        let shared = tables("route", neighbors, from_lan);
+        assert_eq!(mark_with(&shared, at("192.168.1.20:4533")), Mark::Tunnel, "{what}, on the link");
+        assert_eq!(mark_with(&shared, at("203.0.113.4:80")), Mark::Tunnel, "{what}, behind it");
+    }
+}
+
+#[test]
+fn the_tables_of_linux_under_windows_are_not_read() {
+    let under_windows = System { version: fixture("version-wsl"), ..home() };
+    assert_eq!(mark_with(&under_windows, at("192.168.1.20:4533")), Mark::Unreadable);
+    assert_eq!(mark_with(&under_windows, at("127.0.0.1:4533")), Mark::Read("loopback".into()), "this machine is still itself");
 }
 
 #[test]
@@ -92,6 +122,8 @@ fn a_server_that_does_not_answer_is_unanswered_after_one_knock() {
     assert_eq!(mark_with(&lab, at("192.168.1.30:4533")), Mark::Unanswered, "an entry still being resolved");
     assert_eq!(mark_with(&lab, at("192.168.1.40:4533")), Mark::Unanswered, "no entry");
     assert_eq!(KNOCKS.with(Cell::get), 2, "one knock each");
+    assert_eq!(mark_with(&home(), at("192.168.1.40:4533")), Mark::Unanswered, "the router is known, the server is not");
+    assert_eq!(KNOCKS.with(Cell::get), 3, "only the one missing is knocked at");
     assert_eq!(mark_with(&home_from(nowhere), at("192.168.1.20:4533")), Mark::Unanswered, "no route at all");
 }
 
@@ -104,19 +136,33 @@ fn tables_that_cannot_be_read_say_so() {
 }
 
 #[test]
-fn this_machine_is_marked_as_itself() {
-    assert_eq!(mark_with(&home(), at("127.0.0.1:4533")), Mark::Read("loopback".into()));
-    assert_eq!(mark_with(&home(), at("192.168.1.10:4533")), Mark::Read("loopback".into()), "its own address on the link");
+fn this_machine_is_marked_as_itself_in_either_family() {
+    for address in ["127.0.0.1:4533", "[::1]:4533", "192.168.1.10:4533"] {
+        assert_eq!(mark_with(&home(), at(address)), Mark::Read("loopback".into()), "{address}");
+    }
+    assert_eq!(mark_with(&home(), at("[fd12::5]:4533")), Mark::NoIpv4, "another machine over IPv6");
 }
 
 #[test]
-fn an_address_resolves_once_to_ipv4_and_says_which() {
-    assert_eq!(resolve("http://192.168.1.20:4533"), Ok(at("192.168.1.20:4533")));
-    assert_eq!(resolve("http://192.168.1.20/music"), Ok(at("192.168.1.20:80")));
-    assert_eq!(resolve("https://192.168.1.20"), Ok(at("192.168.1.20:443")));
-    assert_eq!(resolve("http://[fd12::5]:4533"), Err(Mark::NoIpv4));
-    assert_eq!(resolve("http://"), Err(Mark::Unanswered));
-    assert_eq!(resolve("http://localhost:4533").map(|to| (to.ip().is_loopback(), to.port())), Ok((true, 4533)), "IPv4 first");
+fn of_several_addresses_the_first_whose_network_reads_is_the_one() {
+    let found = [at("[fd12::5]:4533"), at("192.168.1.40:4533"), at("192.168.1.20:4533")];
+    assert_eq!(locate_among(&home(), &found[1..]), Ok((found[2], HOME.into())), "the one asleep is passed over");
+    assert_eq!(locate_among(&home(), &found[1..2]), Err(Mark::Unanswered));
+    assert_eq!(usable(found.to_vec()), Ok(found[1..].to_vec()), "IPv6 is not read");
+    assert_eq!(usable(vec![at("[::1]:4533"), at("127.0.0.1:4533")]), Ok(vec![at("[::1]:4533"), at("127.0.0.1:4533")]), "this machine in either family");
+    assert_eq!(usable(vec![found[0]]), Err(Mark::NoIpv4));
+    assert_eq!(usable(Vec::new()), Err(Mark::Unanswered));
+}
+
+#[test]
+fn an_address_is_read_with_its_port() {
+    assert_eq!(addresses("http://192.168.1.20:4533"), Ok(vec![at("192.168.1.20:4533")]));
+    assert_eq!(addresses("http://192.168.1.20/music"), Ok(vec![at("192.168.1.20:80")]));
+    assert_eq!(addresses("https://192.168.1.20"), Ok(vec![at("192.168.1.20:443")]));
+    assert_eq!(addresses("http://[::1]:4533"), Ok(vec![at("[::1]:4533")]));
+    assert_eq!(addresses("http://[fd12::5]:4533"), Err(Mark::NoIpv4));
+    assert_eq!(addresses("http://"), Err(Mark::Unanswered));
+    assert!(addresses("http://localhost:4533").is_ok_and(|found| found.iter().all(|to| to.ip().is_loopback() && to.port() == 4533)));
     use_system(Some(home()));
     assert_eq!(locate("http://192.168.1.20:4533"), Ok((at("192.168.1.20:4533"), HOME.into())));
 }
@@ -127,7 +173,7 @@ fn routes_that_refuse_or_are_down_are_not_taken() {
     assert_eq!(interface_of(&text, Ipv4Addr::new(192, 168, 1, 10)).as_deref(), Some("eth0"));
     assert_eq!(interface_of(&text, Ipv4Addr::new(172, 16, 0, 9)), None, "a refused route");
     assert_eq!(interface_of(&text, Ipv4Addr::new(172, 20, 0, 9)), None, "a route that is down");
-    assert_eq!(hop("", "eth0", Ipv4Addr::new(192, 168, 1, 20)), None, "an empty table");
+    assert_eq!(hops("", "eth0", Ipv4Addr::new(192, 168, 1, 20)), (None, None), "an empty table");
     let neighbors = std::fs::read_to_string(fixture("arp-home")).unwrap();
     assert_eq!(neighbor(&neighbors, Ipv4Addr::new(192, 168, 1, 20), "wlan0"), None, "the same address on another link");
 }

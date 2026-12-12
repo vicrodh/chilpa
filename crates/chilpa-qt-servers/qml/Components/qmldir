@@ -4,6 +4,7 @@ ServerConnect 1.0 ServerConnect.qml
 ServerFolders 1.0 ServerFolders.qml
 ServerKindChoice 1.0 ServerKindChoice.qml
 ServerLibraries 1.0 ServerLibraries.qml
+ServerPasswordItself 1.0 ServerPasswordItself.qml
 ServerQuality 1.0 ServerQuality.qml
 ServerSummary 1.0 ServerSummary.qml
 ServerTableRow 1.0 ServerTableRow.qml
