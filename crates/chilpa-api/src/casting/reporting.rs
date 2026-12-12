@@ -80,6 +80,12 @@ impl Listening {
     pub fn tick(&mut self, status: &Status, now: Instant) {
         self.positions.reads += 1;
         let Some(position) = status.position.filter(|p| p.is_finite() && *p >= 0.0) else { self.seek(); return; };
+        let playing_now = status.state == State::Playing;
+        // Standing still paused or buffering is no time towards a step, nor
+        // a stall: a read that says so counts none.
+        if !playing_now {
+            self.still_for = 0.0;
+        }
         if let Some((at, before, playing)) = self.previous {
             let delta = position - before;
             let elapsed = now.duration_since(at).as_secs_f64();
@@ -89,7 +95,7 @@ impl Listening {
                     self.positions.moved += 1;
                     self.positions.largest_step_s = self.positions.largest_step_s.max(delta);
                 }
-                if delta == 0.0 {
+                if delta == 0.0 && playing_now {
                     // Seen standing still: time towards a coarse step.
                     let before = self.still_for;
                     self.still_for += elapsed;
@@ -122,11 +128,7 @@ impl Listening {
                 self.still_for = 0.0;
             }
         }
-        // Standing still paused or buffering is no time towards a step.
-        if status.state != State::Playing {
-            self.still_for = 0.0;
-        }
-        self.previous = Some((now, position, status.state == State::Playing));
+        self.previous = Some((now, position, playing_now));
         if let (true, Some(observer)) = (self.seconds > 0.0, &self.observer) {
             observer.update_at(self.heard_ms(), 1000,
                 if status.state == State::Paused { "paused" } else { "playing" }, None, Some((position * 1000.0) as u64));
@@ -310,6 +312,18 @@ mod tests {
         frozen.tick(&playing(300), start + Duration::from_secs(101));
         assert_eq!(frozen.positions(), Positions { receiver: "dlna", reads: 102, moved: 11, largest_step_s: 290.0, stalls: 1, credited_s: 11.5, played_s: 101.0 });
         frozen.finish("stopped");
+        // A minute standing still said to be playing, then paused there:
+        // the read that says paused is no time towards a stall.
+        let mut paused = Listening::new(None).on("cast");
+        for second in 0..=10u64 {
+            paused.tick(&playing(second), start + Duration::from_secs(second));
+        }
+        for second in 11..=70u64 {
+            paused.tick(&playing(10), start + Duration::from_secs(second));
+        }
+        paused.tick(&Status { state: State::Paused, position: Some(10.0), ..Default::default() }, start + Duration::from_secs(71));
+        assert_eq!(paused.positions().stalls, 0);
+        paused.finish("stopped");
     }
     #[test]
     fn standing_still_paused_is_no_time_towards_a_step() {

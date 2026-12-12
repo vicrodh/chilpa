@@ -184,12 +184,16 @@ impl Worker {
     /// Acts on `first` and on whatever else the facade said meanwhile, in
     /// order. Switch turns one after another are one, the last: a switch
     /// turned on and off again before this thread read either stays off,
-    /// and nothing is said or sent for the turn already undone.
+    /// and nothing is said or sent for the turn already undone. What sounds
+    /// between two turns is kept as it comes, for it sends nothing. A track
+    /// starting is not passed over: it is announced, or not, by the switch
+    /// as it stands when it comes, so a turn before it is acted on first.
     fn read(&mut self, first: Option<Order>, inbox: &Receiver<Order>) {
         let mut orders = first.into_iter().chain(inbox.try_iter()).peekable();
         while let Some(mut order) = orders.next() {
             while matches!(order, Order::Enable(_)) {
-                match orders.next_if(|next| matches!(next, Order::Enable(_))) {
+                match orders.next_if(|next| matches!(next, Order::Enable(_) | Order::Sounding(_))) {
+                    Some(sounding @ Order::Sounding(_)) => self.handle(sounding),
                     Some(later) => order = later,
                     None => break,
                 }
@@ -703,6 +707,14 @@ mod tests {
         assert!(SENT.lock().unwrap().is_empty(), "nothing announced for a turn already undone");
         assert!(!w.saved.enabled);
         assert!(!w.status.lock().unwrap().enabled, "the switch reads off");
+        // On, the track known better, and off again: still one turn, off.
+        orders.send(Order::Enable(true)).unwrap();
+        orders.send(Order::Sounding(Some(listen("Now")))).unwrap();
+        orders.send(Order::Enable(false)).unwrap();
+        w.flush(&inbox);
+        assert!(SENT.lock().unwrap().is_empty(), "what sounds between two turns does not split them");
+        assert!(!w.saved.enabled && !w.status.lock().unwrap().enabled);
+        assert!(w.playing.is_some(), "and what sounds is kept");
         // Off and on again: one turn on, and what sounds is announced once.
         orders.send(Order::Enable(false)).unwrap();
         orders.send(Order::Enable(true)).unwrap();
