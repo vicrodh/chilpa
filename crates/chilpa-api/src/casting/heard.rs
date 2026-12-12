@@ -11,14 +11,25 @@
 //! been carried.
 //!
 //! Back the other way, a receiver let go of or lost with its track not over
-//! leaves the track where it was, and its listen waits: the play this
+//! -- or one the track was on its way to that never took it -- leaves the
+//! track where it was, and its listen waits a moment: the play this
 //! computer starts next takes it over if it resumes that track from a
-//! place. Any other play, a stop, or another receiver writes it cut short,
-//! as it was left.
+//! place. Any other play, a stop, another receiver or the end of the wait
+//! writes it cut short, as it was left.
 use crate::plays::ledger::Written;
 use crate::{Chilpa, InProgress};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+/// How long the listen of a track left on a receiver waits for this
+/// computer to go on with it, once the receiver is gone. Play here after
+/// choosing this computer comes within moments, and a receiver lost on its
+/// own -- gone to standby -- is noticed and resumed here within a minute or
+/// two, if at all. Past that, what the receiver played is written as it was
+/// left, kept like any other listen, and a play here is a listen of its
+/// own, not one dated to the receiver's start. Until then it is held in
+/// memory, as an open listen is: a crash in the wait loses it.
+pub(crate) const LEFT_FOR: Duration = Duration::from_secs(120);
 
 /// The listen of what the receiver plays, one on its way to it, and one
 /// left on it that can go on at this computer.
@@ -26,7 +37,22 @@ use std::time::Duration;
 pub(crate) struct CastListen {
     open: Option<Open>,
     carried: Option<Carried>,
-    left: Option<Written<InProgress>>,
+    left: Option<Left>,
+}
+
+impl CastListen {
+    /// What the services are sent of the track the receiver plays, as it
+    /// is known now.
+    pub(super) fn sounding(&self) -> Option<&crate::scrobble::Listen> {
+        self.open.as_ref().and_then(|open| open.listen.listen.as_ref())
+    }
+}
+
+/// A listen left on a receiver, waiting for this computer.
+struct Left {
+    written: Written<InProgress>,
+    /// When it is written as it was left, if nothing here went on with it.
+    until: Instant,
 }
 
 /// A listen handed over with its track.
@@ -205,20 +231,37 @@ impl Chilpa {
             self.record(carried.written, true);
         }
         if let Some(left) = self.casting.listen.left.take() {
-            self.record(left, true);
+            self.record(left.written, true);
         }
     }
 
-    /// The receiver is let go of, or lost, with its track not over: the
-    /// listen of the track waits for this computer to go on with it. One
-    /// carried to the receiver and never taken is written as it was left.
+    /// The receiver is let go of, or lost, with its track not over, or the
+    /// one the track was on its way to failed to take it: the listen of the
+    /// track waits for this computer to go on with it, for `LEFT_FOR` from
+    /// the last word that the receiver is gone.
     pub(crate) fn leave_cast_listens(&mut self) {
-        if let Some(carried) = self.casting.listen.carried.take() {
-            self.record(carried.written, true);
+        let carried = self.casting.listen.carried.take().map(|carried| carried.written);
+        let open = self.casting.listen.open.take().map(|open| Written { listen: open.listen, skipped: true });
+        let until = Instant::now() + LEFT_FOR;
+        for written in carried.into_iter().chain(open) {
+            if let Some(older) = self.casting.listen.left.replace(Left { written, until }) {
+                self.record(older.written, false);
+            }
         }
-        let Some(open) = self.casting.listen.open.take() else { return };
-        if let Some(older) = self.casting.listen.left.replace(Written { listen: open.listen, skipped: true }) {
-            self.record(older, false);
+        if let Some(left) = &mut self.casting.listen.left {
+            left.until = until;
+        }
+    }
+
+    /// The listen left on a receiver that nothing here went on with by
+    /// `now` is written as it was left. Not while the receiver is still
+    /// being let go of: a play here waits for that, and takes it over.
+    pub(crate) fn settle_left_cast_listen(&mut self, now: Instant) {
+        if self.casting.disconnecting {
+            return;
+        }
+        if let Some(left) = self.casting.listen.left.take_if(|left| now >= left.until) {
+            self.record(left.written, false);
         }
     }
 
@@ -228,7 +271,7 @@ impl Chilpa {
     /// output does (`plays/ledger.rs`); it is written as it was left
     /// otherwise.
     pub(crate) fn listen_back_from_receiver(&mut self, from: usize, start_at: Option<Duration>) {
-        let Some(left) = self.casting.listen.left.take() else { return };
+        let Some(Left { written: left, .. }) = self.casting.listen.left.take() else { return };
         let resumes = start_at.is_some() && self.queue.get(from).is_some_and(|path| left.listen.path.as_path() == Path::new(path));
         // Only the play that just went out: with no player none did.
         let play = self.plays.current().filter(|play| resumes && play.from == from && !play.started).map(|play| play.id);

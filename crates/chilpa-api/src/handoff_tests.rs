@@ -670,25 +670,118 @@ fn a_track_left_on_a_receiver_that_never_said_its_length_takes_the_one_known_her
     assert_eq!((here.started_at, here.duration_ms), (at, 600_000), "the listen from the receiver, as long as the decoder here says");
 }
 
+#[test]
+fn a_receiver_lost_on_its_own_has_its_listen_written_once_nothing_here_went_on_with_it() {
+    let path = "/music/receiver-gone-to-standby.flac";
+    // Gone to standby, its status fails until its worker says it failed
+    // and is gone; a track it refused says only that it failed; a session
+    // that ended says only that it is gone.
+    for (at, failed, gone) in [(1_000_000_321, Some("no answer"), true), (1_000_000_322, Some("refused"), false), (1_000_000_323, None, true)] {
+        let mut api = cast_playing(path, at, 100_000);
+        api.cast_receiver_lost(failed, gone);
+        assert_eq!(logged(&mut api, at).events, 0, "it waits a moment for this computer: {failed:?} {gone}");
+        let now = std::time::Instant::now();
+        api.settle_left_cast_listen(now + crate::casting::LEFT_FOR / 2);
+        assert_eq!(logged(&mut api, at).events, 0, "still waiting: {failed:?} {gone}");
+        api.settle_left_cast_listen(now + crate::casting::LEFT_FOR + std::time::Duration::from_secs(1));
+        let written = logged(&mut api, at);
+        assert_eq!((written.events, written.skips, written.listened_ms), (1, 1, 100_000), "written as it was left once the wait is over: {written:?}");
+        // Played here after that, the track is a listen of its own.
+        let b = at as u64;
+        relaunch(&mut api, Relaunch::Track, b);
+        api.listen_back_from_receiver(0, Some(std::time::Duration::from_secs(100)));
+        start(&mut api, b, path);
+        assert_ne!(api.plays.get(b).and_then(|play| play.ledger.newest()).unwrap().started_at, at, "not dated to the receiver's start");
+        assert_eq!(logged(&mut api, at).events, 1, "and the one written stands alone");
+    }
+}
+
+#[test]
+fn a_track_left_on_a_lost_receiver_and_played_here_from_its_place_goes_on_as_one_listen() {
+    let folder = tempfile::tempdir().unwrap();
+    let track = folder.path().join("lost-receiver.wav");
+    silence(&track, 4);
+    let path = track.display().to_string();
+    let at = 1_000_000_331;
+    let mut api = facade();
+    api.use_output("file:capture", false);
+    api.queue = vec![path.clone()];
+    api.cast_load(0, 0.0, false);
+    api.open_cast_listen();
+    let there = api.cast_listen_mut().unwrap();
+    there.started_at = at;
+    there.duration_ms = 300_000;
+    api.cast_heard(100_000, None);
+    // Gone to standby.
+    api.cast_receiver_lost(Some("no answer"), true);
+    // Play here from where it was, inside the wait: the queue's own launch.
+    api.spawn_from(0, "file:capture", false, Some(std::time::Duration::from_secs(1)), Relaunch::Track);
+    let play = api.plays.current().expect("a play went out").id;
+    let waiting = api.plays.get_mut(play).and_then(|play| play.ledger.waiting_mut()).map(|listen| listen.started_at);
+    assert_eq!(waiting, Some(at), "the listen from the receiver waits for its track to start here");
+    api.settle_left_cast_listen(std::time::Instant::now() + crate::casting::LEFT_FOR * 2);
+    assert_eq!(logged(&mut api, at).events, 0, "taken over: the end of the wait writes nothing");
+    let limit = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while (api.poll().playing || !api.plays.is_empty()) && std::time::Instant::now() < limit {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let logged = logged(&mut api, at);
+    assert_eq!((logged.events, logged.skips), (1, 0), "one listen, played there and here to its end: {logged:?}");
+    assert!(logged.listened_ms > 100_000, "with what was heard here too: {logged:?}");
+}
+
+#[test]
+fn a_track_whose_move_to_another_receiver_fails_is_one_listen_when_it_goes_on_here() {
+    let path = "/music/second-receiver-failed.flac";
+    // The second receiver never connects, or connects and refuses the track.
+    for (b, at, gone) in [(341, 1_000_000_341, true), (342, 1_000_000_342, false)] {
+        let mut api = cast_playing(path, at, 100_000);
+        // Another receiver is chosen with the track playing on the first.
+        api.carry_cast_listen();
+        api.cast_hand_over(0, 100.0);
+        api.cast_receiver_lost(Some("no answer"), gone);
+        if !gone {
+            // This computer is chosen instead.
+            api.cast_disconnect();
+        }
+        assert_eq!(logged(&mut api, at).events, 0, "the listen waits for this computer: gone {gone}");
+        // Play resumes it here from where it was.
+        relaunch(&mut api, Relaunch::Track, b);
+        api.listen_back_from_receiver(0, Some(std::time::Duration::from_secs(100)));
+        start(&mut api, b, path);
+        say(&mut api, b, closed(seconds(200), How::Completed));
+        let logged = logged(&mut api, at);
+        assert_eq!((logged.events, logged.skips, logged.listened_ms), (1, 0, 300_000), "one listen, on the first receiver and here: {logged:?}");
+    }
+}
+
 /// What a server says of its tracks: their length, and nowhere to fetch
-/// them from.
-struct Lengths(u64);
+/// them from. It counts how often it is asked.
+struct Lengths(u64, std::sync::atomic::AtomicUsize);
 impl chilpa_core::remote::RemoteOpener for Lengths {
     fn locate(&self, _: &chilpa_models::RemoteEntry) -> Result<chilpa_core::remote::Located, String> {
         Err("not in this test".into())
     }
     fn describe(&self, _: &chilpa_models::RemoteEntry) -> chilpa_core::remote::Described {
+        self.1.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         chilpa_core::remote::Described { duration: std::time::Duration::from_millis(self.0), ..Default::default() }
     }
 }
 
 #[test]
 fn a_stream_its_decoder_cannot_count_is_as_long_as_its_source_says() {
+    use chilpa_core::remote::RemoteOpener as _;
     let a = 311;
     let mut api = facade();
-    let servers: std::sync::Arc<dyn chilpa_core::remote::RemoteOpener> = std::sync::Arc::new(Lengths(245_000));
-    api.sources.openers = Some(std::sync::Arc::new(crate::source_opener::Openers::new(Some(servers), None, api.catalog.clone(), api.unavailable.reports())));
-    let address = chilpa_models::RemoteEntry::new(chilpa_models::SourceId::new("example-server", "7"), "track-1").to_entry();
+    let lengths = std::sync::Arc::new(Lengths(245_000, Default::default()));
+    let servers: std::sync::Arc<dyn chilpa_core::remote::RemoteOpener> = lengths.clone();
+    let openers = std::sync::Arc::new(crate::source_opener::Openers::new(Some(servers), None, api.catalog.clone(), api.unavailable.reports()));
+    api.sources.openers = Some(openers.clone());
+    let entry = chilpa_models::RemoteEntry::new(chilpa_models::SourceId::new("example-server", "7"), "track-1");
+    let address = entry.to_entry();
+    // The player opens it and, as it starts, asks what it is.
+    let _ = openers.locate(&entry);
+    let _ = openers.describe(&entry);
     api.launched(a, 0, Relaunch::Track);
     let tags = chilpa_tags::Tags { title: Some("Song".into()), artists: vec!["Someone".into()], ..Default::default() };
     let face = api.face_of(a, Path::new(&address), Some(&tags), None);
@@ -697,6 +790,7 @@ fn a_stream_its_decoder_cannot_count_is_as_long_as_its_source_says() {
     let listen = api.plays.get(a).and_then(|play| play.ledger.newest()).unwrap();
     assert_eq!(listen.duration_ms, 245_000, "the length its server described");
     assert_eq!(listen.listen.as_ref().map(|listen| listen.duration_ms), Some(245_000), "and so does what the services are sent");
+    assert_eq!(lengths.1.load(std::sync::atomic::Ordering::SeqCst), 1, "the window asked the opener nothing: the player had");
     // A file's own count stands.
     let b = 312;
     api.launched(b, 0, Relaunch::Track);

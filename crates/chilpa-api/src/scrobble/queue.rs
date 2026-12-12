@@ -4,15 +4,18 @@
 //! limit -- is kept on disk and sent later, several to a request, oldest
 //! first, waiting longer after each failure. What is playing now is never
 //! kept: by the time it could be sent it is not playing any more. Only the
-//! last of it is remembered, for an account that starts sending while that
-//! track can still be playing.
+//! last of it is remembered while it sounds, as the facade last said it, for
+//! an account that starts sending while that track can still be playing.
 //!
 //! A listen heard while an account is being allowed on its site waits for
-//! the answer: it goes out once the account is allowed, and is dropped if it
-//! is not. With no account, or one turned off, a listen is dropped.
+//! the answer, if it would have gone out had the account been ready: it goes
+//! out once the account is allowed, and is dropped if it is not. With no
+//! account, or one turned off, a listen is dropped.
 //!
 //! What it sends, keeps and drops is said on stderr, by service and count:
-//! never a track's name or anything of the account.
+//! never a track's name or anything of the account. That listens are being
+//! dropped for want of an account, or with the switch off, is said once each
+//! time that changes, not for every listen.
 //!
 //! The credential is sealed with the same key the plugins' credentials use.
 //! The QBZ this comes from kept it in the clear in a database.
@@ -57,6 +60,10 @@ pub(crate) struct Service {
 
 pub(crate) enum Order {
     Playing(Listen),
+    /// What sounds now, when it changed without a track starting: the
+    /// latest copy of the track while it plays, none once it stopped,
+    /// paused or ended. Kept, never sent by itself.
+    Sounding(Option<Listen>),
     Listened(Listen),
     /// Connect with what was typed: a pasted token for a service that
     /// takes one, and for a service allowed on its own site, where to reach
@@ -102,9 +109,13 @@ pub(super) struct Worker {
     saved: Saved,
     pending: Vec<Listen>,
     connecting: Option<Connecting>,
-    /// The last track told to be playing, and when it was told, whether it
-    /// could be sent or not.
+    /// The track that sounds now, as last told, and when it was told,
+    /// whether it could be sent or not. None once it stopped, paused or
+    /// ended.
     playing: Option<(Listen, Instant)>,
+    /// Why listens are being dropped, once that was said: it is said again
+    /// when the account or the switch changes.
+    dropping: Option<&'static str>,
     /// When sending may be tried again, after a failure.
     retry_at: Option<Instant>,
     wait: Duration,
@@ -133,17 +144,19 @@ impl Worker {
             pending,
             connecting: None,
             playing: None,
+            dropping: None,
             retry_at: None,
             wait: Duration::from_secs(60),
             status,
         };
+        worker.show_switch();
         worker.publish(String::new());
         worker
     }
 
     fn run(mut self, inbox: Receiver<Order>) {
         // Whatever an earlier run left waiting goes first.
-        self.flush();
+        self.flush(&inbox);
         loop {
             // While an account is being allowed, it is asked about often.
             let tick = if self.connecting.is_some() { Duration::from_secs(3) } else { TICK };
@@ -153,8 +166,10 @@ impl Worker {
                 Err(RecvTimeoutError::Disconnected) => break,
             }
             self.poll_connecting();
-            self.flush();
+            self.flush(&inbox);
         }
+        // Chilpa is closing with an account still being allowed.
+        self.drop_held("quit");
     }
 
     fn sending(&self) -> Option<String> {
@@ -170,20 +185,34 @@ impl Worker {
                 }
                 self.playing = Some((listen, Instant::now()));
             }
+            Order::Sounding(listen) => {
+                // More known of the track told to be playing keeps when it
+                // was told.
+                let told = self.playing.as_ref().filter(|(told, _)| listen.as_ref().is_some_and(|listen| same_track(told, listen))).map(|(_, at)| *at);
+                self.playing = listen.map(|listen| (listen, told.unwrap_or_else(Instant::now)));
+            }
             Order::Listened(listen) => {
                 if self.sending().is_none() {
                     let label = self.service.label;
+                    // Held only if it would have gone had the account been
+                    // ready: the switch is on, or there is no account yet
+                    // and connecting one turns it on.
+                    let would_go = self.saved.enabled || self.credential.is_none();
                     match &mut self.connecting {
-                        Some(connecting) => {
+                        Some(connecting) if would_go => {
                             connecting.held.push(listen);
                             if connecting.held.len() > HELD {
                                 connecting.held.remove(0);
+                                eprintln!("scrobble.dropped service={label:?} listens=1 why=held_full");
                             }
                             eprintln!("scrobble.held service={label:?} listens={} why=connecting", connecting.held.len());
                         }
-                        None => {
+                        _ => {
                             let why = if self.credential.is_some() { "disabled" } else { "no_account" };
-                            eprintln!("scrobble.dropped service={label:?} listens=1 why={why}");
+                            if self.dropping != Some(why) {
+                                self.dropping = Some(why);
+                                eprintln!("scrobble.dropping service={label:?} why={why}");
+                            }
                         }
                     }
                     return;
@@ -214,15 +243,18 @@ impl Worker {
             },
             Order::Disconnect => {
                 self.credential = None;
+                self.dropping = None;
                 self.drop_held("disconnected");
                 let _ = std::fs::remove_file(self.dir.join("credential.sealed"));
                 self.saved.user.clear();
                 self.save_state();
                 self.checked(String::new());
             }
+            // The status already says it: the handle set it as it sent this.
             Order::Enable(on) => {
                 let was_sending = self.sending().is_some();
                 self.saved.enabled = on;
+                self.dropping = None;
                 self.save_state();
                 self.publish(String::new());
                 if !was_sending {
@@ -245,12 +277,13 @@ impl Worker {
     }
 
     /// The connection being waited for is over without an account: what
-    /// was held for it is dropped.
-    fn drop_held(&mut self, why: &str) {
+    /// was held for it is dropped, and said by count.
+    fn drop_held(&mut self, why: &str) -> usize {
         let held = self.connecting.take().map(|c| c.held.len()).unwrap_or(0);
         if held > 0 {
             eprintln!("scrobble.dropped service={:?} listens={held} why={why}", self.service.label);
         }
+        held
     }
 
     /// Asks whether the account being connected was allowed yet.
@@ -290,7 +323,9 @@ impl Worker {
                 });
                 self.credential = Some(credential);
                 self.saved = Saved { enabled: true, user };
+                self.dropping = None;
                 self.save_state();
+                self.show_switch();
                 self.retry_at = None;
                 // What was heard while it was being allowed goes out with
                 // what waits, oldest first.
@@ -316,9 +351,16 @@ impl Worker {
     }
 
     /// Sends what is waiting, oldest first, until it is all gone or the
-    /// other side says to stop.
-    pub(super) fn flush(&mut self) {
-        while !self.pending.is_empty() {
+    /// other side says to stop. What the facade said meanwhile is read
+    /// before each batch: a switch turned off stops the rest from going.
+    pub(super) fn flush(&mut self, inbox: &Receiver<Order>) {
+        loop {
+            for order in inbox.try_iter() {
+                self.handle(order);
+            }
+            if self.pending.is_empty() {
+                return;
+            }
             let Some(credential) = self.sending() else { return };
             if self.retry_at.is_some_and(|at| Instant::now() < at) {
                 return;
@@ -345,6 +387,7 @@ impl Worker {
                 Err(Failure::Token) => {
                     // Kept, not sent: a new account sends them.
                     self.credential = None;
+                    self.dropping = None;
                     let why = chilpa_i18n::t_args("{} no longer accepts the account; connect again", &[self.service.label]);
                     self.publish(why);
                     eprintln!("scrobble.kept service={label:?} listens={} why=token", self.pending.len());
@@ -380,17 +423,27 @@ impl Worker {
 
     /// Updates the status. Whether an account is being connected is left as
     /// it is: the facade raises it when it asks, and only the answer lowers
-    /// it.
+    /// it. So is the switch: the facade sets it as it is turned, before
+    /// this thread has read the order, and `show_switch` says it when this
+    /// thread turns it itself.
     fn publish(&self, error: String) {
         if let Ok(mut s) = self.status.lock() {
             *s = ScrobbleStatus {
-                enabled: self.saved.enabled,
+                enabled: s.enabled,
                 user: if self.credential.is_some() { self.saved.user.clone() } else { String::new() },
                 checking: s.checking,
                 link: std::mem::take(&mut s.link),
                 pending: self.pending.len(),
                 error,
             };
+        }
+    }
+
+    /// The switch as this thread keeps it: read at its start, or turned on
+    /// by an account allowed.
+    fn show_switch(&self) {
+        if let Ok(mut s) = self.status.lock() {
+            s.enabled = self.saved.enabled;
         }
     }
 
@@ -410,6 +463,12 @@ impl Worker {
     fn save_state(&self) {
         write_json(&self.dir.join("state.json"), &self.saved);
     }
+}
+
+/// Whether two copies are of the same hearing of a track: what is known of
+/// it can grow, not who it is or when it started.
+fn same_track(a: &Listen, b: &Listen) -> bool {
+    a.listened_at == b.listened_at && a.track == b.track && a.artist == b.artist
 }
 
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
@@ -452,15 +511,126 @@ mod tests {
                 .collect(),
             connecting: None,
             playing: None,
+            dropping: None,
             retry_at: None,
             wait: Duration::from_secs(60),
             status: Arc::new(Mutex::new(ScrobbleStatus::default())),
         }
     }
 
+    /// An inbox nobody writes to.
+    fn quiet() -> Receiver<Order> {
+        mpsc::channel().1
+    }
+
     /// A three-minute track called `track`.
     fn listen(track: &str) -> Listen {
         Listen { artist: "A".into(), track: track.into(), duration_ms: 180_000, ..Listen::default() }
+    }
+
+    #[test]
+    fn what_plays_goes_out_again_only_while_it_sounds_and_as_it_was_last_said() {
+        static SENT: Mutex<Vec<(Kind, String, u64)>> = Mutex::new(Vec::new());
+        let mut w = worker("chilpa-scrobble-sounding", |_, kind, l| {
+            SENT.lock().unwrap().extend(l.iter().map(|l| (kind, l.track.clone(), l.duration_ms)));
+            Ok(())
+        }, 0);
+        w.handle(Order::Enable(false));
+        // Announced with no length; the receiver said it later.
+        w.handle(Order::Playing(Listen { duration_ms: 0, ..listen("Cast") }));
+        w.handle(Order::Sounding(Some(listen("Cast"))));
+        w.handle(Order::Enable(true));
+        assert_eq!(*SENT.lock().unwrap(), [(Kind::PlayingNow, "Cast".to_string(), 180_000)], "the copy last said, with its length");
+        // Stopped, paused or ended: nothing sounds, and nothing goes.
+        w.handle(Order::Enable(false));
+        w.handle(Order::Sounding(None));
+        w.handle(Order::Enable(true));
+        assert_eq!(SENT.lock().unwrap().len(), 1, "a track that does not sound is not announced");
+        // Playing again, it goes.
+        w.handle(Order::Enable(false));
+        w.handle(Order::Sounding(Some(listen("Cast"))));
+        w.handle(Order::Enable(true));
+        assert_eq!(SENT.lock().unwrap().len(), 2, "a track that sounds again is announced");
+    }
+
+    #[test]
+    fn a_listen_heard_with_the_switch_off_is_not_held_for_an_account_being_connected() {
+        static SENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        let mut w = worker("chilpa-scrobble-off-connecting", |_, _, l| {
+            SENT.lock().unwrap().extend(l.iter().map(|l| l.track.clone()));
+            Ok(())
+        }, 0);
+        w.service.begin = Some(|_| Ok(("request".into(), "https://example.org/allow".into())));
+        w.service.check = |token| Ok(("someone".into(), format!("session-for-{token}")));
+        // An account turned off, connected again.
+        w.handle(Order::Enable(false));
+        w.handle(Order::Connect(String::new()));
+        w.handle(Order::Listened(listen("Off")));
+        assert!(w.connecting.as_ref().expect("being allowed").held.is_empty(), "it would not have gone: not held");
+        w.poll_connecting();
+        w.flush(&quiet());
+        assert!(w.credential.is_some(), "allowed");
+        assert!(SENT.lock().unwrap().is_empty(), "nothing heard with the switch off goes");
+    }
+
+    #[test]
+    fn listens_held_past_the_cap_drop_the_oldest_and_those_held_at_quit_are_counted_out() {
+        let mut w = worker("chilpa-scrobble-held-cap", |_, _, _| Ok(()), 0);
+        w.credential = None;
+        w.service.begin = Some(|_| Ok(("request".into(), "https://example.org/allow".into())));
+        w.handle(Order::Connect(String::new()));
+        for i in 0..HELD + 3 {
+            w.handle(Order::Listened(listen(&format!("T{i}"))));
+        }
+        let held = &w.connecting.as_ref().expect("being allowed").held;
+        assert_eq!(held.len(), HELD);
+        assert_eq!(held[0].track, "T3", "the three oldest went");
+        assert_eq!(w.drop_held("quit"), HELD, "what is held as Chilpa closes is dropped, by count");
+        assert!(w.connecting.is_none());
+    }
+
+    #[test]
+    fn a_switch_turned_off_while_a_backlog_goes_stops_the_rest_and_reads_back_off() {
+        static SWITCH: Mutex<Option<crate::scrobble::Handle>> = Mutex::new(None);
+        static BATCHES: Mutex<usize> = Mutex::new(0);
+        let mut w = worker("chilpa-scrobble-off-midway", |_, _, _| {
+            *BATCHES.lock().unwrap() += 1;
+            // Turned off in Settings while the first batch goes.
+            if let Some(handle) = SWITCH.lock().unwrap().take() {
+                handle.enable(false);
+            }
+            Ok(())
+        }, 250);
+        w.status.lock().unwrap().enabled = true;
+        let (orders, inbox) = mpsc::channel();
+        *SWITCH.lock().unwrap() = Some(crate::scrobble::Handle { orders, status: w.status.clone() });
+        w.flush(&inbox);
+        assert_eq!(*BATCHES.lock().unwrap(), 1, "the batch going went, and no other");
+        assert_eq!(w.pending.len(), 150, "the rest waits for the switch");
+        assert!(!w.saved.enabled);
+        assert!(!w.status.lock().unwrap().enabled, "and the switch reads back off");
+    }
+
+    #[test]
+    fn listens_dropped_for_want_of_an_account_are_said_once_until_that_changes() {
+        let mut w = worker("chilpa-scrobble-dropping", |_, _, _| Ok(()), 0);
+        w.credential = None;
+        for _ in 0..3 {
+            w.handle(Order::Listened(listen("Dropped")));
+        }
+        assert_eq!(w.dropping, Some("no_account"), "said once for the three");
+        // An account comes, and goes: said again.
+        w.handle(Order::Connect("token".into()));
+        assert!(w.credential.is_some());
+        assert_eq!(w.dropping, None);
+        w.handle(Order::Disconnect);
+        w.handle(Order::Listened(listen("Dropped")));
+        assert_eq!(w.dropping, Some("no_account"));
+        // With an account turned off, the reason changes.
+        w.handle(Order::Connect("token".into()));
+        w.handle(Order::Enable(false));
+        w.handle(Order::Listened(listen("Dropped")));
+        assert_eq!(w.dropping, Some("disabled"));
     }
 
     #[test]
@@ -490,11 +660,11 @@ mod tests {
         w.handle(Order::Playing(listen("Now")));
         w.handle(Order::Listened(listen("Now")));
         w.poll_connecting();
-        w.flush();
+        w.flush(&quiet());
         assert!(SENT.lock().unwrap().is_empty(), "nothing goes before the account is allowed");
         ALLOWED.store(true, Ordering::SeqCst);
         w.poll_connecting();
-        w.flush();
+        w.flush(&quiet());
         let sent = SENT.lock().unwrap().clone();
         assert_eq!(sent, [(Kind::PlayingNow, "Now".to_string()), (Kind::Single, "Now".to_string())], "what plays, then the listen held for it, and nothing of the first try");
         assert!(w.pending.is_empty());
@@ -512,7 +682,7 @@ mod tests {
         w.handle(Order::Listened(listen("Off")));
         w.handle(Order::Enable(true));
         w.handle(Order::Enable(true));
-        w.flush();
+        w.flush(&quiet());
         let sent = SENT.lock().unwrap().clone();
         assert_eq!(sent, [(Kind::PlayingNow, "Now".to_string())], "told while off, sent once on, once; a listen heard while off is dropped");
         // Told longer ago than it lasts, it is over.
@@ -530,7 +700,7 @@ mod tests {
             SIZES.lock().unwrap().push((l.len(), l[0].listened_at));
             Ok(())
         }, 150);
-        w.flush();
+        w.flush(&quiet());
         assert!(w.pending.is_empty());
         assert_eq!(*SIZES.lock().unwrap(), [(100, 0), (50, 100)]);
         assert_eq!(w.status.lock().unwrap().pending, 0);
@@ -539,13 +709,13 @@ mod tests {
     #[test]
     fn a_server_that_says_later_is_left_alone_until_then() {
         let mut w = worker("chilpa-scrobble-later", |_, _, _| Err(Failure::Later(120)), 3);
-        w.flush();
+        w.flush(&quiet());
         assert_eq!(w.pending.len(), 3, "kept");
         let wait = w.retry_at.unwrap() - Instant::now();
         assert!(wait > Duration::from_secs(110), "it asked for two minutes");
         // Before then, nothing is tried.
         w.service.submit = |_, _, _| panic!("tried before it was time");
-        w.flush();
+        w.flush(&quiet());
     }
 
     #[test]
@@ -554,7 +724,7 @@ mod tests {
         let mut w = worker("chilpa-scrobble-refused", |_, _, l| {
             if l.iter().any(|x| x.track == "T1") { Err(Failure::Refused("bad".into())) } else { Ok(()) }
         }, 3);
-        w.flush();
+        w.flush(&quiet());
         assert!(w.pending.is_empty(), "T0 and T2 went; T1 was dropped");
         assert_eq!(w.status.lock().unwrap().error, "bad");
     }
@@ -562,7 +732,7 @@ mod tests {
     #[test]
     fn an_account_that_stopped_working_keeps_the_listens_for_the_next() {
         let mut w = worker("chilpa-scrobble-token", |_, _, _| Err(Failure::Token), 2);
-        w.flush();
+        w.flush(&quiet());
         assert_eq!(w.pending.len(), 2);
         assert!(w.credential.is_none());
         assert!(w.status.lock().unwrap().user.is_empty(), "shown as not connected");
