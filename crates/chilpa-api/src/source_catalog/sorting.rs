@@ -1,6 +1,9 @@
 //! Source library ordering uses the metadata supplied with each entity.
-use super::store::Card;
+use super::store::{Card, Track};
+use crate::library_sources::groups::{differ, release_day};
+use crate::TrackRow;
 use serde_json::Value;
+use std::borrow::Borrow;
 use std::cmp::Ordering;
 
 pub(super) fn matches(card: &Card, words: &[String]) -> bool {
@@ -9,30 +12,43 @@ pub(super) fn matches(card: &Card, words: &[String]) -> bool {
 }
 
 fn missing(value: &Value) -> bool {
-    value.is_null() || value.as_str() == Some("")
+    value.is_null() || value.as_str().is_some_and(|text| text.trim().is_empty())
 }
 fn compare(a: &Value, b: &Value, field: &str, descending: bool) -> Ordering {
-    match (missing(&a[field]), missing(&b[field])) {
+    compare_values(&a[field], &b[field], descending)
+}
+/// What is missing goes last both ways; the rest in the direction asked.
+fn compare_values(a: &Value, b: &Value, descending: bool) -> Ordering {
+    match (missing(a), missing(b)) {
         (true, false) => return Ordering::Greater,
         (false, true) => return Ordering::Less,
         _ => {},
     }
-    let value = compare_present(a, b, field);
+    let value = compare_present(a, b);
     if descending { value.reverse() } else { value }
 }
-fn compare_present(a: &Value, b: &Value, field: &str) -> Ordering {
-    match (a[field].as_f64(), b[field].as_f64()) {
+fn compare_present(a: &Value, b: &Value) -> Ordering {
+    match (a.as_f64(), b.as_f64()) {
         (Some(a), Some(b)) => a.total_cmp(&b),
-        _ => a[field].as_str().unwrap_or_default().to_lowercase().cmp(&b[field].as_str().unwrap_or_default().to_lowercase()),
+        _ => a.as_str().unwrap_or_default().to_lowercase().cmp(&b.as_str().unwrap_or_default().to_lowercase()),
     }
+}
+/// Whether two of the values that are there at least compare apart.
+fn values_differ<V: Borrow<Value>>(values: impl Iterator<Item = V>) -> bool {
+    let mut present = values.filter(|value| !missing(value.borrow()));
+    present.next().is_some_and(|first| present.any(|value| compare_present(first.borrow(), value.borrow()).is_ne()))
 }
 fn field(order: &str) -> &str {
     match order { "added" => "added_at", "updated" => "updated_at", "duration" => "duration_ms", "track-count" => "tracks", "release-date" => "release_date", "release" => "album", _ => order }
 }
-/// A record's release date, else its year: "1981" comes before "1981-04-26".
-fn released(card: &Card) -> Option<String> {
-    card.metadata["release_date"].as_str().map(str::trim).filter(|date| !date.is_empty()).map(str::to_owned)
-        .or_else(|| card.year.filter(|year| *year > 0).map(|year| format!("{year:04}")))
+/// A record's release date, else its year, as one number: "1981" goes
+/// with its year, "1981-4-26" before "1981-11-02".
+fn released(card: &Card) -> Option<i64> {
+    release_day(card.metadata["release_date"].as_str().unwrap_or_default(), card.year)
+}
+/// An artist or a genre as it is ordered, `None` when the card names none.
+fn named(name: &str) -> Option<String> {
+    Some(name.trim().to_lowercase()).filter(|name| !name.is_empty())
 }
 /// The orders `cards` differ by: two of them at least carry different
 /// values, so each direction is an order of its own. Default and
@@ -40,19 +56,13 @@ fn released(card: &Card) -> Option<String> {
 /// share, is not: the stable sort would keep the source's order both ways.
 /// An artist's own shelf is one artist, whatever its years.
 pub(super) fn offered_orders(cards: &[Card]) -> Vec<&'static str> {
-    use crate::library_sources::groups::differ;
     const ORDERS: [&str; 9] = ["added", "updated", "track-count", "release", "artist", "label", "genre", "release-date", "duration"];
-    let named = |name: &str| Some(name.trim().to_lowercase()).filter(|name| !name.is_empty());
     let mut offered = vec!["default", "title"];
     offered.extend(ORDERS.into_iter().filter(|order| match *order {
         "artist" => differ(cards.iter().filter_map(|card| named(&card.artist))),
         "genre" => differ(cards.iter().filter_map(|card| named(&card.genre))),
         "release-date" => differ(cards.iter().filter_map(released)),
-        _ => {
-            let field = field(order);
-            let mut present = cards.iter().filter(|card| !missing(&card.metadata[field]));
-            present.next().is_some_and(|first| present.any(|card| compare_present(&first.metadata, &card.metadata, field).is_ne()))
-        }
+        _ => values_differ(cards.iter().map(|card| &card.metadata[field(order)])),
     }));
     offered
 }
@@ -62,10 +72,15 @@ pub(super) fn sort_cards(cards: &mut [Card], order: &str) {
     if order.is_empty() || order == "default" { if descending { cards.reverse(); } return; }
     cards.sort_by(|a, b| {
         let compared = match order {
-            "artist" => (a.artist.to_lowercase(), a.year, a.title.to_lowercase()).cmp(&(b.artist.to_lowercase(), b.year, b.title.to_lowercase())),
+            // A card that names no artist or genre goes last both ways.
+            "artist" | "genre" => {
+                let by_artist = order == "artist";
+                let (x, y) = if by_artist { (named(&a.artist), named(&b.artist)) } else { (named(&a.genre), named(&b.genre)) };
+                let (Some(x), Some(y)) = (&x, &y) else { return x.is_none().cmp(&y.is_none()) };
+                x.cmp(y).then_with(|| if by_artist { (a.year, a.title.to_lowercase()).cmp(&(b.year, b.title.to_lowercase())) } else { Ordering::Equal })
+            }
             "title" => a.title.to_lowercase().cmp(&b.title.to_lowercase()),
             "year" => a.year.cmp(&b.year),
-            "genre" => a.genre.to_lowercase().cmp(&b.genre.to_lowercase()),
             "release-date" => return match (released(a), released(b)) {
                 (Some(x), Some(y)) => if descending { y.cmp(&x) } else { x.cmp(&y) },
                 (x, y) => x.is_none().cmp(&y.is_none()),
@@ -75,23 +90,59 @@ pub(super) fn sort_cards(cards: &mut [Card], order: &str) {
         if descending { compared.reverse() } else { compared }
     });
 }
+/// What a track says for `order`, as its listing orders it: its own title,
+/// artist, record and length, else what its metadata says. Its release
+/// date is a number that falls back to its year, as a record's does.
+fn track_value(track: &Track, order: &str) -> Value {
+    let own = |text: &str| Some(text.trim()).filter(|text| !text.is_empty()).map(Value::from);
+    let metadata = &track.metadata;
+    match order {
+        "title" => own(&track.title),
+        "artist" => own(&track.artist),
+        "release" => own(&track.album),
+        "duration" => (track.duration_ms > 0).then(|| Value::from(track.duration_ms)),
+        "genre" if missing(&metadata["genre"]) => metadata["genres"].get(0).cloned(),
+        "release-date" => return release_day(metadata["release_date"].as_str().unwrap_or_default(), metadata["year"].as_i64().and_then(|year| i32::try_from(year).ok()))
+            .map_or(Value::Null, Value::from),
+        _ => None,
+    }.unwrap_or_else(|| metadata[field(order)].clone())
+}
+/// What a listing of tracks offers, as `groups::shelf_choices` says of a
+/// shelf of records: the orders its tracks differ by, and the groupings
+/// that split them in two at least.
+fn track_choices<'a>(tracks: &[(Track, String)], rows: impl Iterator<Item = &'a TrackRow> + Clone) -> String {
+    const ORDERS: [&str; 7] = ["added", "release", "artist", "label", "genre", "release-date", "duration"];
+    let mut orders = vec!["default", "title"];
+    orders.extend(ORDERS.into_iter().filter(|order| values_differ(tracks.iter().map(|(track, _)| track_value(track, order)))));
+    let groups: Vec<&str> = ["album", "artist", "name"].into_iter().filter(|group| differ(rows.clone().map(|row| crate::group_of(group, row).to_lowercase()))).collect();
+    serde_json::json!({"orders": orders, "groups": groups}).to_string()
+}
+/// The listing a track list's query reads: what comes before its order.
+pub fn source_listing_of(query: &str) -> &str {
+    query.split('\u{1f}').next().unwrap_or_default()
+}
 impl crate::Chilpa {
-    /// Route, order, grouping and filter travel together, separated by U+001F.
-    pub fn source_track_entries(&mut self, query: &str) -> Vec<crate::TrackEntry> {
+    /// Route, order, grouping and filter travel together, separated by
+    /// U+001F. The rows, and what the listing's controls offer: read
+    /// before the filter, so typing does not change them, and empty while
+    /// its first tracks are on their way.
+    pub fn source_track_entries(&mut self, query: &str) -> (Vec<crate::TrackEntry>, String) {
         let mut parts = query.splitn(4, '\u{1f}');
         let key = parts.next().unwrap_or_default();
         let order = parts.next().unwrap_or_default();
         let group = parts.next().unwrap_or_default();
         let text = parts.next().unwrap_or_default().to_lowercase();
         self.catalog.shelf(key);
-        let mut tracks = self.catalog.shelf_tracks(key);
-        tracks.retain(|(t, _)| text.split_whitespace().all(|w| format!("{} {} {}", t.title, t.artist, t.album).to_lowercase().contains(w)));
+        let tracks = self.catalog.shelf_tracks(key);
+        let base = order.split(':').next().unwrap_or_default();
+        let mut listed: Vec<(Value, TrackRow)> = tracks.iter().map(|(track, art)| (track_value(track, base), super::view::row_of(track, art.clone()))).collect();
+        let choices = if tracks.is_empty() && self.catalog.loading(key) { String::new() } else { track_choices(&tracks, listed.iter().map(|(_, row)| row)) };
+        listed.retain(|(_, t)| text.split_whitespace().all(|w| format!("{} {} {}", t.title, t.artist, t.album).to_lowercase().contains(w)));
         let descending = order.ends_with(":desc");
-        let field = field(order.split(':').next().unwrap_or_default());
-        if !matches!(field, "" | "default") { tracks.sort_by(|(a, _), (b, _)| { compare(&a.metadata, &b.metadata, field, descending) }); }
-        if matches!(field, "" | "default") && descending { tracks.reverse(); }
-        let mut rows: Vec<_> = tracks.into_iter().map(|(t, art)| super::view::row_of(&t, art)).collect();
-        if !matches!(group, "album" | "artist" | "name") { return rows.into_iter().map(crate::TrackEntry::Track).collect(); }
+        if !matches!(base, "" | "default") { listed.sort_by(|(a, _), (b, _)| compare_values(a, b, descending)); }
+        if matches!(base, "" | "default") && descending { listed.reverse(); }
+        let mut rows: Vec<_> = listed.into_iter().map(|(_, row)| row).collect();
+        if !matches!(group, "album" | "artist" | "name") { return (rows.into_iter().map(crate::TrackEntry::Track).collect(), choices); }
         rows.sort_by_cached_key(|t| crate::group_of(group, t).to_lowercase());
         let mut result = Vec::new();
         let mut previous: Option<String> = None;
@@ -103,7 +154,7 @@ impl crate::Chilpa {
             }
             result.push(crate::TrackEntry::Track(row));
         }
-        result
+        (result, choices)
     }
 }
 
@@ -147,6 +198,48 @@ mod tests {
         assert_eq!(cards.iter().map(|c| c.id).collect::<Vec<_>>(), [-4, -3, -1, -2]);
         sort_cards(&mut cards, "release-date:desc");
         assert_eq!(cards.iter().map(|c| c.id).collect::<Vec<_>>(), [-1, -3, -4, -2]);
+    }
+    #[test]
+    fn a_card_without_an_artist_or_a_genre_goes_last_both_ways() {
+        let card = |id: i64, artist: &str, genre: &str| Card { id, title: format!("Record {id}"), artist: artist.into(), genre: genre.into(), ..Default::default() };
+        let mut cards = vec![card(-1, "", "Rock"), card(-2, "Band", " "), card(-3, "another", "jazz")];
+        let mut sorted = |order: &str| { sort_cards(&mut cards, order); cards.iter().map(|c| c.id).collect::<Vec<_>>() };
+        assert_eq!(sorted("artist:asc"), [-3, -2, -1]);
+        assert_eq!(sorted("artist:desc"), [-2, -3, -1]);
+        assert_eq!(sorted("genre:asc"), [-3, -1, -2]);
+        assert_eq!(sorted("genre:desc"), [-1, -3, -2]);
+    }
+    #[test]
+    fn a_track_listing_orders_by_what_its_tracks_say_and_offers_only_that() {
+        let mut app = crate::Chilpa::new();
+        let key = "fixture section:tracks";
+        {
+            let mut inner = app.catalog.lock();
+            inner.loaded = true;
+            let tracks = [
+                (-1, "Bravo", 300_000, json!({"release_date": "1981-11-02"})),
+                (-2, "alpha", 200_000, json!({"year": 1981})),
+                (-3, "Charlie", 0, json!({"release_date": "1981-4-26"})),
+                (-4, "Delta", 100_000, json!({"release_date": "1980"})),
+            ];
+            let ids = tracks.iter().map(|track| track.0).collect();
+            for (id, title, duration_ms, metadata) in tracks {
+                inner.store.tracks.insert(id, Track { id, path: format!("fixture/track:{id}"), plugin: "fixture".into(), title: title.into(), artist: "Band".into(), duration_ms, metadata, ..Default::default() });
+            }
+            inner.store.shelves.insert(key.into(), super::super::store::Shelf { tracks: ids, epoch: 1, read_at: super::super::now(), ..Default::default() });
+        }
+        let mut listed = |order: &str| {
+            let (entries, choices) = app.source_track_entries(&format!("{key}\u{1f}{order}"));
+            (entries.into_iter().filter_map(|entry| if let crate::TrackEntry::Track(track) = entry { Some(track.id) } else { None }).collect::<Vec<_>>(), choices)
+        };
+        let (ids, choices) = listed("title:asc");
+        assert_eq!(ids, [-2, -1, -3, -4], "by the track's own title");
+        assert_eq!(listed("release-date:asc").0, [-4, -2, -3, -1], "a year alone goes with its year, April before November");
+        assert_eq!(listed("duration:desc").0, [-1, -2, -4, -3], "the unknown last");
+        let offered: Value = serde_json::from_str(&choices).unwrap();
+        assert_eq!(offered, json!({"orders": ["default", "title", "release-date", "duration"], "groups": ["name"]}), "one artist, no record, no date added: nothing that does nothing");
+        assert!(app.source_track_entries("fixture section:unread").1.is_empty(), "nothing said while the first tracks are on their way");
+        assert_eq!(source_listing_of(&format!("{key}\u{1f}title:asc\u{1f}\u{1f}word")), key);
     }
     #[test]
     fn numeric_and_text_metadata_have_distinct_ordering() {

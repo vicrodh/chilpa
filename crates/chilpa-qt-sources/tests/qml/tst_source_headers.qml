@@ -141,7 +141,7 @@ TestCase {
         compare(Sources.asked[Sources.asked.length-1],["section_more",shelf.activeKey,""])
     }
     // A shelf offers the orders and groupings its records differ by, as the
-    // facade says; until it says, every one.
+    // facade says; until it says, only Default, Alphabetical and what is kept.
     function test_a_shelf_offers_only_the_orders_and_groupings_its_records_differ_by() {
         const cards = findChild(shelf, "shelfCards"), order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping")
         cards.choices = JSON.stringify({orders: ["default", "title", "added", "label", "duration"], groups: ["year"]})
@@ -151,7 +151,48 @@ TestCase {
         cards.choices = ""
         compare(offered, [["default", "added", "title", "label", "duration"], ["", "year"], true])
         compare(fewest, [["default", "title"], false], "no grouping is no choice")
-        compare([order.options.length, grouping.options.length, grouping.visible], [8, 5, true], "until the facade says, every order and grouping")
+        compare([order.options.map(o => o.value), grouping.options.map(o => o.value), grouping.visible], [["default", "title"], [""], true], "until the facade says, nothing that may do nothing; the button keeps its place")
+    }
+    // Between two shelves the order kept for the new one stands until its own
+    // records say what they offer; the old shelf's choices never decide it.
+    function test_a_shelf_keeps_its_own_order_while_its_records_are_on_their_way() {
+        const was = shelf.section, cards = findChild(shelf, "shelfCards"), order = findChild(shelf, "sourceOrder"), grouping = findChild(shelf, "sourceGrouping"), key = "fixture native:artist:2|albums"
+        SettingsModel.keep("ui.source." + key + ".order", "label")
+        SettingsModel.keep("ui.source." + key + ".descending", "false")
+        SettingsModel.keep("ui.source." + key + ".group", "year")
+        cards.choices = JSON.stringify({orders: ["default", "title"], groups: []})
+        shelf.section = Object.assign({}, was, {key: key})
+        const waiting = [cards.choices, cards.order, cards.group, order.options.map(o => o.value), grouping.options.map(o => o.value)]
+        cards.choices = JSON.stringify({orders: ["default", "title", "label"], groups: ["year"]})
+        const known = [cards.order, cards.group]
+        cards.choices = JSON.stringify({orders: ["default", "title"], groups: []})
+        const gone = [cards.order, cards.group]
+        cards.choices = ""
+        shelf.section = was
+        compare(waiting, ["", "label:asc", "year", ["default", "title", "label"], ["", "year"]], "the kept order and grouping, and nothing of the other shelf")
+        compare(known, ["label:asc", "year"])
+        compare(gone, ["default:asc", ""], "once known, what is not offered reads as Default")
+    }
+    // A shelf of a source's tracks reads them in the order chosen above them,
+    // and offers what its tracks differ by.
+    function test_a_track_shelf_reads_its_tracks_in_the_chosen_order() {
+        const was = shelf.section, key = "fixture native:artist:3|tracks"
+        SettingsModel.keep("ui.source." + key + ".order", "duration")
+        SettingsModel.keep("ui.source." + key + ".descending", "true")
+        SettingsModel.keep("ui.source." + key + ".group", "")
+        shelf.section = {title: "Tracks", key: key, kind: "track", tracks: true}
+        const tracks = findChild(shelf, "shelfTracks")
+        const order = findChild(shelf, "sourceOrder")
+        const waiting = tracks.key
+        tracks.choices = JSON.stringify({orders: ["default", "title", "duration"], groups: ["name"]})
+        const offered = [order.options.map(o => o.value), tracks.key]
+        tracks.choices = JSON.stringify({orders: ["default", "title"], groups: ["name"]})
+        const gone = tracks.key
+        tracks.choices = ""
+        shelf.section = was
+        compare(waiting, [key, "duration:desc", ""].join("\u001f"))
+        compare(offered, [["default", "title", "duration"], [key, "duration:desc", ""].join("\u001f")])
+        compare(gone, [key, "default:asc", ""].join("\u001f"))
     }
     // An order or a grouping kept from when the shelf offered it reads as
     // Default, in its own direction, or as none.

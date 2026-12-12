@@ -10,6 +10,7 @@ ListModel {
     property int snapshotRev: 0
     property int albumPage: 0
     property string playingPath: ""
+    property string choices: ""
     property string order: "custom"
     property bool ascending: true
     property string summary: "3 tracks"
@@ -92,7 +93,9 @@ ListModel {
     function fill() {
         if (kind === "tracks" && initialTrackRequest === null) initialTrackRequest = {key:key, filterRev:filterRev}
         if (key !== "" && filledKey !== key) keysLoaded = keysLoaded.concat([key])
-        const wanted = key.indexOf("_collection-action:") >= 0 ? actionRows : key.endsWith("|tracks") ? 8 : key.endsWith("|latest-tracks") ? 6 : kind === "mostPlayed" ? 30 : 0
+        // A source listing's order and grouping follow its key after U+001F, as the facade reads it.
+        const listing = key.split("\u001f")[0]
+        const wanted = key.indexOf("_collection-action:") >= 0 ? actionRows : listing.endsWith("|tracks") ? 8 : listing.endsWith("|latest-tracks") ? 6 : kind === "mostPlayed" ? 30 : 0
         const count = limit > 0 ? Math.min(limit, wanted) : wanted
         if (filledKey !== key) { clear(); filledKey = key }
         while (this.count > count) remove(this.count - 1)
