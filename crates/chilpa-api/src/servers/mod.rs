@@ -810,10 +810,13 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
     if sealed && !keys.put(&ready.instance, &ready.key) {
         return Err(unkept());
     }
-    lib.add_server(&new).map_err(|_| {
+    let id = lib.add_server(&new).map_err(|_| {
         if sealed { keys.forget(&ready.instance); }
         unwritten()
-    })
+    })?;
+    // Kept: its sign-in's settings are what holds it now.
+    chilpa_servers::subsonic::settings_changed(&ready.address, &ready.account, &details);
+    Ok(id)
 }
 
 /// The line under a server that is syncing: what it read and for how long,

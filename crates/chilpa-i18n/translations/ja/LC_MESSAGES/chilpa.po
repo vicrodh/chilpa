@@ -1554,6 +1554,9 @@ msgstr "Chilpaはプレーヤーを解放できませんでした。"
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "ChilpaはPipeWireのグラフを{} Hzに設定できませんでした。ここからは設定を読み取れますが変更はできず、サンドボックス内のプログラムに許されているのはそこまでです。グラフは{} Hzでしか動作しないため、このトラックはリサンプリングされます。そのレートをdefault.clock.allowed-ratesに追加するか、カード自体を選んでください"
 
+msgid "Chilpa does not send your password itself to it from this network, which you never signed in from. If you trust this server, remove it and add it again."
+msgstr "一度もサインインしたことのないこのネットワークからは、Chilpa はこのサーバーにパスワードそのものを送信しません。このサーバーを信頼できる場合は、削除してから追加し直してください。"
+
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpaはサーバーに{}リクエストを送信しません"
 
@@ -4376,6 +4379,9 @@ msgstr[0] "{} 個の音楽ライブラリがあります。"
 msgid "It shows {} folder at its top. Next, open the one that holds your music."
 msgid_plural "It shows {} folders at its top. Next, open the one that holds your music."
 msgstr[0] "最上位に {} 個のフォルダがあります。次に、音楽が入っているフォルダを開いてください。"
+
+msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
+msgstr "以前はトークンを受け付けていました。今になってトークンを拒否するサーバーは、あなたのサーバーになりすました別のマシンかもしれません。知らないネットワークでは特に注意してください。"
 
 msgid "It understood: {}"
 msgstr "理解した内容: {}"

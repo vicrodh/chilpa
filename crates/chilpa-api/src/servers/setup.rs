@@ -165,6 +165,10 @@ pub(crate) struct Setup {
     /// At the `password` step: the network this computer reaches the
     /// server on, or why it cannot be told; `None` over https.
     here: Option<Result<String, String>>,
+    /// The address and user a sign-in let the password itself go to: held
+    /// as the sign-in said until it is kept, and let go of when the setup
+    /// ends without keeping it (`let_go`).
+    sent: Option<(String, String)>,
     quick_secret: String,
     pin: u64,
     account_token: String,
@@ -220,6 +224,7 @@ impl Setup {
             return self.choose(value);
         }
         let Some(kind) = Kind::from_provider(provider) else { return };
+        self.let_go();
         self.generation += 1;
         *self = Setup { generation: self.generation, ..Setup::default() };
         self.kind = Some(kind);
@@ -341,9 +346,20 @@ impl Setup {
     }
 
     pub(crate) fn cancel(&mut self) {
+        self.let_go();
         self.generation += 1;
         *self = Setup { generation: self.generation, ..Setup::default() };
         self.view.step = "idle".into();
+    }
+
+    /// The setup ends: a sign-in that let the password itself go, and was
+    /// not kept, no longer holds its server as it said. Once kept, the
+    /// library's settings hold it (`subsonic::settings_changed`), and this
+    /// changes nothing.
+    fn let_go(&mut self) {
+        if let Some((address, user)) = self.sent.take() {
+            subsonic::sign_in_dropped(&address, &user);
+        }
     }
 
     /// The address was typed: see what answers there.
@@ -400,15 +416,28 @@ impl Setup {
     /// held to the networks it went on before and this one, or with the
     /// switch off, on any network inside the LAN.
     pub(crate) fn send_password(&mut self, user: &str, secret: &str, only_here: bool) {
-        if self.view.step != "password" {
+        let plain = self.view.address.starts_with("http://");
+        if self.view.step != "password" || self.view.busy {
+            return;
+        }
+        // Kept with a token, it refuses the token now: that can be another
+        // machine posing as it. The password itself goes to it only from a
+        // network it was signed in from; anywhere else, only a new setup
+        // of the server sends it.
+        if self.token_kept && plain && !self.view.network_known {
             return;
         }
         self.edited.password_any_network = !only_here;
         let mut held = self.edited.clone();
-        if only_here && self.view.address.starts_with("http://") {
+        if only_here && plain {
             let Some(Ok(here)) = self.here.clone() else { return };
             held.remember_network(&here);
         }
+        let sent = (self.view.address.clone(), user.trim().to_string());
+        if self.sent.as_ref().is_some_and(|before| *before != sent) {
+            self.let_go();
+        }
+        self.sent = Some(sent);
         self.signing_in(user, secret, false, subsonic::Itself::Send { networks: held.password_networks, any: !only_here });
     }
 
@@ -1307,12 +1336,13 @@ mod tests {
     const FOLDERS: &str = r#"{"subsonic-response":{"status":"ok","version":"1.12.0","musicFolders":{"musicFolder":[{"id":1,"name":"Music"}]}}}"#;
 
     #[test]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "android")), ignore = "only Linux and Android read which network this computer is on")]
     fn the_password_itself_goes_only_after_the_user_says_so_and_its_libraries_are_held_as_it() {
         super::super::net::hold_back_streams();
         let (address, asked) = answering(vec![(200, NO_TOKEN), (200, PONG), (404, ""), (200, FOLDERS)]);
         let mut setup = Setup::default();
         setup.begin("subsonic");
-        setup.view.address = address;
+        setup.view.address = address.clone();
         setup.sign_in("lab", "lab-password", false);
         settle(&mut setup, "password");
         assert!(!setup.view.token_kept && !setup.view.network_known && setup.view.network_unknown.is_empty(), "a new server, on a network that can be told");
@@ -1326,6 +1356,11 @@ mod tests {
         assert!(!asked[0].contains("&p="), "the token alone before the user said so: {}", asked[0]);
         assert!(asked[1..].iter().all(|line| line.contains("&p=enc:")), "{asked:?}");
         assert!(asked[3].starts_with("GET /rest/getMusicFolders.view?"), "{}", asked[3]);
+        // Closed without keeping the server: nothing holds it any more.
+        let request = format!("{address}/rest/ping.view?u=lab&p=enc:00");
+        assert!(chilpa_servers::subsonic::pins(&request).is_ok());
+        setup.cancel();
+        assert_eq!(chilpa_servers::subsonic::pins(&request), Err(subsonic::password_held_back()));
     }
 
     #[test]
@@ -1334,16 +1369,19 @@ mod tests {
         setup.begin("subsonic");
         // Nothing listens there: a request that went would fail as one.
         setup.view.address = "http://127.0.0.1:9".into();
-        // Signed in, but the networks kept for it are not this one.
-        let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
+        // Signed in, but the networks kept for it are not this one. The
+        // holds are the program's: this test holds a user of its own.
+        let key = Credential::Password { user: "held-elsewhere".into(), password: "lab-password".into(), legacy: true };
         let elsewhere = Details { password_networks: vec!["a4:2b:b0:11:22:33".into()], ..Details::default() };
-        setup.take(Outcome::Signed(Ok(Signed { key, account: "lab".into(), identity: "id".into(), product: "Supysonic".into(), details: elsewhere })));
+        setup.take(Outcome::Signed(Ok(Signed { key, account: "held-elsewhere".into(), identity: "id".into(), product: "Supysonic".into(), details: elsewhere })));
         let until = Instant::now() + Duration::from_secs(10);
         while setup.view.busy && Instant::now() < until {
             setup.poll();
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert!(setup.view.error.contains("only on the networks where you signed in"), "held back before anything went: {}", setup.view.error);
+        // Where the networks are not read, it is held back for that.
+        let said = if chilpa_servers::network_mark::readable_here() { "only on the networks where you signed in" } else { "cannot tell which network" };
+        assert!(setup.view.error.contains(said), "held back before anything went: {}", setup.view.error);
     }
 
     #[test]
@@ -1361,6 +1399,14 @@ mod tests {
         setup.sign_in("lab", "lab-password", false);
         settle(&mut setup, "password");
         assert!(setup.view.token_kept, "said as a server that no longer takes the token");
+        // From a network it was never signed in from, it may be another
+        // machine posing as it: the password itself does not go, whatever
+        // the user says.
+        assert!(!setup.view.network_known);
+        for only_here in [true, false] {
+            setup.send_password("lab", "lab-password", only_here);
+            assert!(!setup.view.busy && setup.view.step == "password", "nothing is sent");
+        }
         let asked = asked.join().unwrap();
         assert_eq!(asked.len(), 1, "nothing more is sent: {asked:?}");
         assert!(!asked[0].contains("&p="), "{}", asked[0]);

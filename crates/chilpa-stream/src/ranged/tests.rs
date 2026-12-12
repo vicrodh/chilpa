@@ -353,3 +353,17 @@ fn a_window_the_program_holds_back_is_never_sent_nor_asked_again_and_says_why() 
     assert_eq!(server.requests.load(Ordering::Relaxed), 1, "only the first window reached the server: {:?}", server.asked.lock().unwrap());
     assert_eq!(crate::network::test_gate::ASKED.load(Ordering::SeqCst), 2, "the window held back was not asked again");
 }
+
+#[test]
+fn a_window_held_back_until_the_server_answers_is_asked_again_and_plays() {
+    crate::network::test_gate::install();
+    let original = file(2 * FIRST as usize);
+    let server = serve(original.clone(), "audio/flac", Serves::Ranges);
+    let url = server.url.replace("/rest/stream.view", "/waking/stream.view");
+    let mut ranged = Ranged::open(RangedRequest { url, headers: Vec::new() }).expect("the first window goes");
+    let mut read = Vec::new();
+    ranged.read_to_end(&mut read).expect("the window after it goes once the server answers");
+    assert!(read == original, "the whole file, in order");
+    assert_eq!(server.requests.load(Ordering::Relaxed), 2, "each window reached the server once: {:?}", server.asked.lock().unwrap());
+    assert_eq!(crate::network::test_gate::WAKING.load(Ordering::SeqCst), 3, "the window held back was asked again once");
+}

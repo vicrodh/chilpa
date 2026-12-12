@@ -38,7 +38,7 @@ use crate::text::{artist_line, encode, id, number, random_hex, string, unix_time
 mod password;
 pub mod playlists;
 
-pub use password::{holds_back, network_here, pins, settings_changed};
+pub use password::{network_here, pins, server_removed, settings_changed, sign_in_dropped};
 
 /// The protocol version asked for. Every server studied answers 1.15 or
 /// 1.16, and a client may not ask for more than the server has: one that
@@ -327,8 +327,9 @@ pub struct SignedIn {
     pub extension_status: ExtensionStatus,
     /// The protocol version it said it speaks (`Details::protocol_version`).
     pub protocol_version: String,
-    /// The password itself was taken over plain http: the network it was
-    /// signed in to from (`network_mark`), `None` when it cannot be read.
+    /// The password itself was taken over plain http, held to networks:
+    /// the network it was signed in to from (`network_mark`), `None` when
+    /// it cannot be read or the switch is off.
     pub network: Option<String>,
 }
 
@@ -360,6 +361,8 @@ pub enum SignIn {
 /// cannot (`key_owner`); it is never sent. `version` is what the probe of
 /// the address read (`Probe::protocol_version`), empty when it read none.
 pub fn sign_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: &str, api_key: bool, itself: Itself) -> Result<SignIn, Failure> {
+    // With the switch off no network is kept: it goes on any.
+    let held_to_networks = matches!(itself, Itself::Send { any: false, .. });
     let (key, pong) = if api_key {
         let key = Credential::ApiKey { key: secret.to_string() };
         let pong = ping_in(net, address, version, Some(&key), envelope)?;
@@ -379,7 +382,7 @@ pub fn sign_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: 
     // No server id in the protocol: the address and the user stand for it.
     let identity = format!("{}|{}", address.to_lowercase(), account.to_lowercase());
     let itself = matches!(key, Credential::Password { legacy: true, .. }) && plain(address);
-    let network = if itself { password::network_of(address) } else { None };
+    let network = if itself && held_to_networks { password::network_of(address) } else { None };
     Ok(SignIn::Signed(SignedIn { key, account, identity, product: product(&pong), extensions, extension_versions, extension_status, protocol_version: version, network }))
 }
 
@@ -766,7 +769,7 @@ fn codec(suffix: Option<&str>, bits: Option<u8>) -> Option<String> {
 }
 
 /// A stream that sends the password itself is asked about again before
-/// each of its windows (`password::holds_back`).
+/// each of its windows (`password::pins`).
 pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>) -> Result<Stream, Failure> {
     Ok(Stream {
         url: url(server, "stream", Some(key), &format!("&id={}&format=raw", encode(id)))?,

@@ -31,20 +31,23 @@ impl Net for Network {
     }
 }
 
-/// Asks the servers' protocols, before each request the program sends,
+/// Asks the servers' protocols, once for each request the program sends,
 /// whether it must not go now, and where a connection for it may go: a
 /// stream sends its password itself with every window, and the network can
 /// change between two.
 struct HeldBack;
 
 impl chilpa_core::network::Gate for HeldBack {
-    fn holds_back(&self, uri: &str) -> Option<String> {
-        chilpa_servers::subsonic::holds_back(uri).map(|failure| failure.to_string())
+    fn pins(&self, uri: &str) -> Result<Option<Vec<std::net::SocketAddr>>, chilpa_core::network::Refusal> {
+        chilpa_servers::subsonic::pins(uri).map_err(refusal)
     }
+}
 
-    fn pins(&self, uri: &str) -> Result<Option<std::net::SocketAddr>, String> {
-        chilpa_servers::subsonic::pins(uri).map_err(|failure| failure.to_string())
-    }
+/// A server that has not answered yet may answer at the next try, as one
+/// waking up; anything else that holds a request back is final.
+fn refusal(failure: chilpa_servers::Failure) -> chilpa_core::network::Refusal {
+    let passing = matches!(failure, chilpa_servers::Failure::Unreachable(_));
+    chilpa_core::network::Refusal { why: failure.to_string(), passing }
 }
 
 /// Installs `HeldBack`, once per process. Another gate installed before it

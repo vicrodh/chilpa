@@ -37,21 +37,42 @@ fn client() -> Client {
 }
 
 fn lab() -> (Server, Credential) {
+    names();
     (server(AT, client(), Vec::new(), Vec::new()), Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
+}
+
+/// The names of the LAN these tests sign in to, which no resolver is asked
+/// about.
+fn names() {
+    use crate::network_mark::test_names::resolve;
+    resolve("music.lan", 4533, vec!["192.168.1.20:4533".parse().unwrap()]);
+    resolve("nas", 4533, vec!["192.168.1.30:4533".parse().unwrap()]);
+    resolve("music.home.arpa", 80, vec!["192.168.1.31:80".parse().unwrap()]);
 }
 
 /// Signs in as the window does when the user, asked, lets the password
 /// itself go on any network: the token first, and the password itself only
-/// when the server reads no token.
+/// when the server reads no token. The sign-in is not kept: what holds
+/// the server is what the test builds its requests with.
 fn signed_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: &str, api_key: bool) -> Result<SignedIn, Failure> {
+    names();
     let anywhere = Itself::Send { networks: Vec::new(), any: true };
     match sign_in(net, address, version, user, secret, api_key, Itself::Ask)? {
         SignIn::Signed(signed) => Ok(signed),
-        SignIn::TakesThePasswordItself => match sign_in(net, address, version, user, secret, api_key, anywhere)? {
-            SignIn::Signed(signed) => Ok(signed),
-            SignIn::TakesThePasswordItself => panic!("the password itself was asked about once it was let go"),
-        },
+        SignIn::TakesThePasswordItself => {
+            let signed = sign_in(net, address, version, user, secret, api_key, anywhere);
+            sign_in_dropped(address, user);
+            match signed? {
+                SignIn::Signed(signed) => Ok(signed),
+                SignIn::TakesThePasswordItself => panic!("the password itself was asked about once it was let go"),
+            }
+        }
     }
+}
+
+/// Why a request to `uri` does not go, as the program's gate asks (`pins`).
+fn holds_back(uri: &str) -> Option<Failure> {
+    pins(uri).err()
 }
 
 fn query(url: &str, name: &str) -> Option<String> {
@@ -296,7 +317,7 @@ fn a_server_that_reads_no_token_is_signed_in_to_with_the_password_itself_once_th
     let SignIn::Signed(signed) = sign_in(&net, LAN, "", " supy ", "lab-password", false, Itself::Send { networks: vec![here], any: false }).unwrap() else {
         panic!("the password itself was let go");
     };
-    assert_eq!(pins(&net.asked()[1].url), Ok(Some("192.168.1.20:4533".parse().unwrap())), "the sign-in goes where the network was read");
+    assert_eq!(pins(&net.asked()[1].url), Ok(Some(vec!["192.168.1.20:4533".parse().unwrap()])), "the sign-in goes where the network was read");
     assert_eq!(signed.key, Credential::Password { user: "supy".into(), password: "lab-password".into(), legacy: true });
     assert_eq!(signed.network.as_deref(), Some(HOME), "the network it was taken on");
     assert_eq!(signed.protocol_version, "1.12.0");
@@ -389,7 +410,7 @@ fn the_password_itself_goes_only_over_https_or_inside_the_lan() {
 
 #[test]
 fn a_password_kept_as_itself_is_held_back_before_anything_goes_where_anyone_on_the_way_reads_it() {
-    let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
+    let key = Credential::Password { user: "kept-as-itself".into(), password: "lab-password".into(), legacy: true };
     let (mut server, _) = lab();
     use_system(Some(home()));
     server.address = LAN.into();
@@ -420,12 +441,13 @@ fn a_password_kept_as_itself_is_held_back_before_anything_goes_where_anyone_on_t
 const LAN: &str = "http://192.168.1.20:4533";
 
 /// A server at a plain http address in the LAN that takes only the password
-/// itself, signed in to from `HOME`.
-fn at_home() -> (Server, Credential) {
+/// itself, signed in to from `HOME`, as `user`. The holds are the
+/// program's, so each test holds a user of its own.
+fn at_home(user: &str) -> (Server, Credential) {
     let (mut server, _) = lab();
     server.address = LAN.into();
     server.details.password_networks = vec!["02:00:5e:10:00:01".into(), HOME.into()];
-    (server, Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true })
+    (server, Credential::Password { user: user.into(), password: "lab-password".into(), legacy: true })
 }
 
 /// Every request a sync, a play, a cover and the watch make, with how each
@@ -446,7 +468,7 @@ fn every_use(net: &Canned, server: &Server, key: &Credential) -> Vec<Option<Fail
 
 #[test]
 fn on_a_network_it_was_signed_in_from_the_password_itself_goes() {
-    let (server, key) = at_home();
+    let (server, key) = at_home("home");
     use_system(Some(home()));
     let net = Canned::new().file("supysonic/handmade-ping.json");
     ping(&net, &server, &key).unwrap();
@@ -457,7 +479,7 @@ fn on_a_network_it_was_signed_in_from_the_password_itself_goes() {
 
 #[test]
 fn on_another_network_the_password_itself_is_held_back_and_a_new_sign_in_is_asked_for() {
-    let (server, key) = at_home();
+    let (server, key) = at_home("cafe");
     use_system(Some(cafe()));
     let net = Canned::new();
     let elsewhere = Failure::Refused(chilpa_i18n::t("This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."));
@@ -470,7 +492,7 @@ fn on_another_network_the_password_itself_is_held_back_and_a_new_sign_in_is_aske
 
 #[test]
 fn a_network_that_cannot_be_told_holds_the_password_itself_back() {
-    let (server, key) = at_home();
+    let (server, key) = at_home("untold");
     use_system(None);
     let net = Canned::new();
     let unknown = Failure::Refused(chilpa_i18n::t("This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."));
@@ -483,13 +505,14 @@ fn a_network_that_cannot_be_told_holds_the_password_itself_back() {
     before.address = LAN.into();
     before.details = serde_json::from_str(r#"{"protocol_version":"1.12.0"}"#).unwrap();
     use_system(Some(home()));
+    let key = Credential::Password { user: "kept-before-networks".into(), password: "lab-password".into(), legacy: true };
     assert!(matches!(ping(&net, &before, &key), Err(Failure::Refused(_))));
     assert!(net.asked().is_empty());
 }
 
 #[test]
 fn with_the_switch_off_or_over_https_the_password_itself_goes_as_before() {
-    let (mut server, key) = at_home();
+    let (mut server, key) = at_home("switched-off");
     use_system(None);
     server.details.password_any_network = true;
     let net = Canned::new().file("supysonic/handmade-ping.json");
@@ -525,8 +548,7 @@ fn a_stream_is_asked_about_again_before_each_window() {
     // A stream asks with the same address for every window and every seek:
     // paused at home and played again at a café, it must not send the
     // password to whatever answers at that address there.
-    let (mut server, _) = at_home();
-    let key = Credential::Password { user: "walker".into(), password: "lab-password".into(), legacy: true };
+    let (mut server, key) = at_home("walker");
     use_system(Some(home()));
     let playing = stream(&server, &key, "1", None).unwrap();
     assert_eq!(holds_back(&playing.url), None, "at home it goes");
@@ -542,9 +564,11 @@ fn a_stream_is_asked_about_again_before_each_window() {
     let token = Credential::Password { user: "walker".into(), password: "lab-password".into(), legacy: false };
     assert_eq!(holds_back(&stream(&server, &token, "1", None).unwrap().url), None, "a token");
     assert!(holds_back(&playing.url.replace("/stream.view?", "/getCoverArt.view?")).is_some(), "every request with the password itself, not only a stream's");
-    // With the switch turned off, the stream at that address is let go.
+    // With the switch turned off and kept, the stream at that address is
+    // let go.
     server.details.password_any_network = true;
-    assert_eq!(holds_back(&stream(&server, &key, "1", None).unwrap().url), None, "the switch was turned off");
+    settings_changed(LAN, "walker", &server.details);
+    assert_eq!(holds_back(&playing.url), None, "the switch was turned off");
 }
 
 #[test]
@@ -555,12 +579,13 @@ fn a_password_held_to_a_network_goes_to_the_address_that_network_was_read_for() 
     server.details.password_networks = vec!["loopback".into()];
     use_system(Some(home()));
     // The server is asked by its name; the connection goes to this
-    // machine, in whichever family the name has first.
+    // machine, by every address the name has for it, IPv4 first.
     let playing = stream(&server, &key, "1", None).unwrap();
     assert!(playing.url.starts_with("http://localhost:4533/music/rest/stream.view?"), "{}", playing.url);
     assert!(playing.headers.is_empty());
     let Ok(Some(to)) = pins(&playing.url) else { panic!("held to this machine") };
-    assert!(to.ip().is_loopback() && to.port() == 4533, "{to}");
+    assert!(to.iter().all(|to| to.ip().is_loopback() && to.port() == 4533), "{to:?}");
+    assert!(to.windows(2).all(|pair| pair[0].is_ipv4() || pair[1].is_ipv6()), "IPv4 first: {to:?}");
     let net = Canned::new().file("supysonic/handmade-ping.json");
     ping(&net, &server, &key).unwrap();
     assert_eq!(pins(&net.asked()[0].url), Ok(Some(to)), "every request, as the stream");
@@ -574,7 +599,7 @@ fn a_password_held_to_a_network_goes_to_the_address_that_network_was_read_for() 
 
 #[test]
 fn what_holds_the_password_back_is_said_as_it_is() {
-    let (server, key) = at_home();
+    let (server, key) = at_home("said");
     let said = |system| {
         use_system(system);
         ping(&Canned::new(), &server, &key).unwrap_err()
@@ -626,7 +651,8 @@ fn a_password_itself_over_plain_http_goes_only_as_the_user_said() {
     // Said yes for a network this is not: nothing goes.
     let net = Canned::new().file("supysonic/handmade-ping.json");
     let elsewhere = Itself::Send { networks: vec!["0c:c4:7a:99:88:77".into()], any: false };
-    assert!(matches!(sign_in(&net, LAN, "", "lab", "lab-password", false, elsewhere), Err(Failure::Refused(_))));
+    assert!(matches!(sign_in(&net, LAN, "", "said-elsewhere", "lab-password", false, elsewhere), Err(Failure::Refused(_))));
+    sign_in_dropped(LAN, "said-elsewhere");
     // Nor where anyone on the way reads it, whatever was said.
     let anywhere = Itself::Send { networks: Vec::new(), any: true };
     assert_eq!(sign_in(&net, "http://203.0.113.4", "", "lab", "lab-password", false, anywhere).err(), Some(password_held_back()));
@@ -640,8 +666,7 @@ fn a_password_itself_over_plain_http_goes_only_as_the_user_said() {
 #[test]
 fn a_request_with_the_password_itself_goes_only_where_its_server_and_user_were_held() {
     use_system(Some(home()));
-    let key = Credential::Password { user: "held".into(), password: "lab-password".into(), legacy: true };
-    let (mut server, _) = at_home();
+    let (mut server, key) = at_home("held");
     let playing = stream(&server, &key, "1", None).unwrap();
     assert_eq!(holds_back(&playing.url), None);
     let not_held = Some(password_held_back());
@@ -656,17 +681,16 @@ fn a_request_with_the_password_itself_goes_only_where_its_server_and_user_were_h
     let anywhere = stream(&server, &key, "1", None).unwrap();
     use_system(Some(cafe()));
     assert_eq!(holds_back(&anywhere.url), None, "the switch is off");
-    assert_eq!(pins(&anywhere.url), Ok(None), "and its name resolves as usual");
+    assert_eq!(pins(&anywhere.url), Ok(Some(vec!["192.168.1.21:4533".parse().unwrap()])), "and it goes to the address in the LAN");
     // A second stream of the same server lets go of nothing of the first.
     use_system(Some(home()));
-    stream(&at_home().0, &key, "2", None).unwrap();
+    stream(&at_home("held").0, &key, "2", None).unwrap();
     assert_eq!(holds_back(&playing.url), None);
 }
 
 #[test]
 fn a_paused_stream_reads_its_servers_settings_again_at_each_window() {
-    let key = Credential::Password { user: "paused".into(), password: "lab-password".into(), legacy: true };
-    let (server, _) = at_home();
+    let (server, key) = at_home("paused");
     use_system(Some(home()));
     let playing = stream(&server, &key, "1", None).unwrap();
     use_system(Some(cafe()));
@@ -683,6 +707,78 @@ fn a_paused_stream_reads_its_servers_settings_again_at_each_window() {
     // The switch turned off.
     settings_changed(LAN, "paused", &crate::Details { password_any_network: true, ..server.details.clone() });
     assert_eq!(holds_back(&playing.url), None, "the switch turned off");
+}
+
+#[test]
+fn with_the_switch_off_a_name_of_the_lan_that_resolves_outside_it_is_held_back() {
+    // `music` is a name of the LAN as written; at a café it can resolve to
+    // an address on the internet, where plain http is read on the way.
+    use crate::network_mark::test_names::resolve;
+    let (on_the_internet, in_the_lan) = ("203.0.113.5:4533".parse().unwrap(), "192.168.1.20:4533".parse().unwrap());
+    let key = Credential::Password { user: "any-network".into(), password: "lab-password".into(), legacy: true };
+    let (mut server, _) = lab();
+    server.address = "http://music:4533".into();
+    server.details.password_any_network = true;
+    resolve("music", 4533, vec![on_the_internet]);
+    assert_eq!(stream(&server, &key, "1", None).err(), Some(password_held_back()), "nothing is built for it");
+    resolve("music", 4533, vec![on_the_internet, in_the_lan]);
+    let playing = stream(&server, &key, "1", None).unwrap();
+    assert_eq!(pins(&playing.url), Ok(Some(vec![in_the_lan])), "only to its address in the LAN");
+    resolve("music", 4533, vec![on_the_internet]);
+    assert_eq!(holds_back(&playing.url), Some(password_held_back()), "a request built before the name moved");
+    // A name that does not resolve now may later: the window asks again.
+    resolve("music", 4533, Vec::new());
+    assert!(matches!(holds_back(&playing.url), Some(Failure::Unreachable(_))));
+}
+
+#[test]
+fn with_the_switch_off_a_sign_in_keeps_no_network() {
+    use_system(Some(home()));
+    let net = Canned::new().file("supysonic/handmade-ping.json").answer(404, b"");
+    let anywhere = Itself::Send { networks: Vec::new(), any: true };
+    let SignIn::Signed(signed) = sign_in(&net, LAN, "", "no-network-kept", "lab-password", false, anywhere).unwrap() else { panic!("let go") };
+    assert_eq!(signed.network, None, "the network it was signed in to from is not one it is held to");
+    sign_in_dropped(LAN, "no-network-kept");
+}
+
+#[test]
+fn a_sign_in_that_is_not_kept_leaves_the_servers_held_as_they_were() {
+    let (server, key) = at_home("tried");
+    use_system(Some(home()));
+    let playing = stream(&server, &key, "1", None).unwrap();
+    use_system(Some(cafe()));
+    let kept = holds_back(&playing.url);
+    assert!(matches!(kept, Some(Failure::Refused(_))), "the café is not one it was signed in from");
+    let anywhere = || Itself::Send { networks: Vec::new(), any: true };
+    let signing = || Canned::new().file("supysonic/handmade-ping.json").answer(404, b"");
+    // Signed in again from the café with the switch off, then cancelled.
+    assert!(matches!(sign_in(&signing(), LAN, "", "tried", "lab-password", false, anywhere()), Ok(SignIn::Signed(_))));
+    assert_eq!(holds_back(&playing.url), None, "while the sign-in is open, as it said");
+    sign_in_dropped(LAN, "tried");
+    assert_eq!(holds_back(&playing.url), kept, "cancelled: as the server was kept");
+    // A server nothing held before is let go of.
+    let new = "http://192.168.1.31:4533";
+    assert!(matches!(sign_in(&signing(), new, "", "tried", "lab-password", false, anywhere()), Ok(SignIn::Signed(_))));
+    sign_in_dropped(new, "tried");
+    assert_eq!(holds_back(&format!("{new}/rest/ping.view?u=tried&p=enc:00")), Some(password_held_back()));
+    // Kept, it stays as it was kept.
+    assert!(matches!(sign_in(&signing(), LAN, "", "tried", "lab-password", false, anywhere()), Ok(SignIn::Signed(_))));
+    settings_changed(LAN, "tried", &crate::Details { password_any_network: true, ..server.details.clone() });
+    sign_in_dropped(LAN, "tried");
+    assert_eq!(holds_back(&playing.url), None, "kept with the switch off");
+}
+
+#[test]
+fn a_removed_server_holds_nothing_and_a_request_nothing_holds_does_not_go() {
+    let (server, key) = at_home("removed");
+    use_system(Some(home()));
+    let playing = stream(&server, &key, "1", None).unwrap();
+    assert_eq!(pins(&playing.url), Ok(Some(vec!["192.168.1.20:4533".parse().unwrap()])));
+    server_removed(LAN, "removed");
+    assert_eq!(pins(&playing.url), Err(password_held_back()), "removed, its paused stream goes nowhere");
+    let net = Canned::new().file("supysonic/handmade-ping.json");
+    assert_eq!(net.send(&Request::get(playing.url.clone(), Vec::new())).err(), Some(password_held_back().to_string()));
+    assert!(net.asked().is_empty());
 }
 
 #[test]
