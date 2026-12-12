@@ -12,6 +12,7 @@ import "../Patterns"
 // Temporary media has its own page and never changes library membership.
 Item {
     id: page
+    readonly property alias scrollView: scroll
     readonly property var document: JSON.parse(OpenMedia.snapshot || "{}")
     Component.onCompleted: OpenMedia.refresh()
     Timer { interval: Motion.listenRefresh; running: page.visible; repeat: true; onTriggered: OpenMedia.refresh() }
@@ -59,6 +60,7 @@ Item {
         }
     }
     Flickable {
+        id: scroll
         anchors.top: heading.bottom
         anchors.topMargin: Metrics.gap16
         anchors.bottom: parent.bottom

@@ -30,6 +30,7 @@ Row {
 
     TextField {
         id: search
+        objectName: "playlistSearch"
         width: Metrics.playlistManagerSearch
         placeholder: I18n.tr("Search playlists and folders", I18n.rev)
         onTextChanged: tools.changed()

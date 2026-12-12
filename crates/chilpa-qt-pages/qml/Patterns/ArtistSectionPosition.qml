@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // Keep the section under the jump bar in place when an earlier async
 // block settles. User scrolling chooses a new anchor; no polling is needed.
@@ -48,6 +49,7 @@ Item {
         }
     }
     function jump(id, block) {
+        Visit.moved(viewport)
         if (id === "about") { viewport.contentY = 0; return }
         if (!block) return
         viewport.contentY = Math.min(column.y + block.y - Metrics.jumpOffset,

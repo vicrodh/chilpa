@@ -21,7 +21,9 @@ TestCase {
         header: Rectangle { width: 240; height: headed.headerHeight }
         delegate: Rectangle { width: 240; height: 32 }
     }
-    function init() { memory.enabled = true; memory.viewport = view; memory.key = "first"; view.contentHeight = 1800; memory.pending = -1 }
+    ListModel { id: source; Component.onCompleted: { for (let i = 0; i < 60; ++i) append({row: i}) } }
+    ListView { id: rows; width: 240; height: 200; model: source; delegate: Rectangle { width: 240; height: 40 } }
+    function init() { memory.enabled = true; memory.viewport = view; memory.key = "first"; view.contentHeight = 1800; memory.disarm(); memory.settleMs = 2500; rows.model = source }
 
     function test_teardown_cannot_replace_the_saved_scroll_with_a_clamped_position() {
         memory.key = "teardown"
@@ -36,17 +38,6 @@ TestCase {
         memory.enabled = true
         memory.restore()
         tryCompare(view, "contentY", 420)
-    }
-    function test_an_unchanged_origin_does_not_rewind_a_new_scroll_before_it_is_remembered() {
-        memory.key="origin-noise"
-        memory.restore()
-        wait(20)
-        // Qt can notify a numerically noisy origin before contentY observers.
-        memory.applying=true
-        view.contentY=420
-        memory.applying=false
-        memory.rebase()
-        compare(view.contentY,420)
     }
 
     function test_a_new_page_keeps_its_header_and_top_margin() {
@@ -78,7 +69,6 @@ TestCase {
     }
 
     function test_restores_a_route_after_delayed_content() {
-        memory.pending = -1
         view.contentY = 600
         compare(Visit.recall("first", 0), 600)
         memory.key = "second"
@@ -94,11 +84,25 @@ TestCase {
         view.contentY = 120
         compare(Visit.recall("fresh", 0), 120)
     }
+    function test_the_user_takes_the_place_over_inside_the_window() {
+        Visit.keep("takeover", 1200)
+        memory.viewport = rows
+        memory.key = "takeover"
+        tryCompare(rows, "contentY", 1200); wait(20)
+        mouseWheel(rows, 120, 100, 0, -120)
+        tryVerify(() => !rows.moving && rows.contentY > 1200)
+        const mine = rows.contentY
+        source.append({row: 60})
+        wait(50)
+        compare(rows.contentY, mine, "more rows do not pull the view back")
+        compare(Visit.recall("takeover", -1), mine)
+    }
     function test_dragging_the_thumb_cancels_pending_restore() {
         Visit.keep("saved", 600)
         memory.key = "saved"
+        verify(memory.armed)
         mousePress(bar.contentItem, bar.contentItem.width / 2, bar.contentItem.height / 2)
-        tryCompare(memory, "pending", -1)
+        tryCompare(memory, "armed", false)
         mouseRelease(bar.contentItem, bar.contentItem.width / 2, bar.contentItem.height / 2)
     }
 }

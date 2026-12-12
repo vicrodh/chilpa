@@ -95,11 +95,11 @@ Item {
     }
     function placeAt(at) {
         if (!scrollView) return
+        // The page places its view itself: the router's memory lets go first, and keeps this place.
+        if (scrollMemory) scrollMemory.cancel()
         scrollView.forceLayout()
         if (at < 0) scrollView.contentY=scrollView.originY-scrollView.topMargin
         else showEntry(at)
-        // The router's memory keeps this place, not the pixels of the other view.
-        if (scrollMemory) scrollMemory.cancel()
         seekViewport()
     }
     // Kinds of the first rows, read only while the view still has to decide its shape.

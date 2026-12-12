@@ -45,6 +45,7 @@ Item {
         key: [page.order === "default" ? "" : page.order, page.group, page.typed, "", JSON.stringify(tableState.effective)].join("\u001f")
         filterRev: page.sourceFilterRev + Library.contentRev + Library.remoteRev + (tableState.marksFiltered ? Ratings.rev : 0)
         playingPath: Player.path
+        onKeyChanged: Visit.moved(page.scrollView) // a new search, filter or order is the page's own answer
     }
 
     // Escape lets the selection go; Ctrl+A takes every track.

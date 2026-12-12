@@ -33,8 +33,13 @@ TestCase {
         Sources.pages = {[artistKey]:JSON.stringify(document())}
         Library.remoteRev++
     }
+    // The header loads on its own after the first frame; until it is in and laid out, the blocks below
+    // it sit lower, out of the window.
     function ready(page) {
         waitForRendering(page)
+        const header = findChild(page, "artistHeaderLoader")
+        tryCompare(header, "status", Loader.Ready)
+        header.parent.forceLayout()
         tryVerify(() => page.blockOf(artistKey + "|tracks")?.item?.ready === true)
         tryVerify(() => page.blockOf(artistKey + "|album")?.item?.ready === true)
     }
@@ -114,7 +119,7 @@ TestCase {
         const first = createTemporaryObject(pageMaker, test)
         ready(first)
         const memory = createTemporaryObject(memoryMaker, test, {viewport:first.scrollView,key:artistKey})
-        tryCompare(memory, "pending", -1)
+        tryCompare(memory, "armed", false)
         const tracks = first.blockOf(artistKey + "|tracks").item
         mouseClick(findChild(tracks, "tracksMore"))
         verify(tracks.expanded)

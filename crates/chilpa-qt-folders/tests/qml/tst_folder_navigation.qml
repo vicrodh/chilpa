@@ -2,8 +2,8 @@ import QtQuick
 import QtTest
 import app.chilpa
 import "../../qml/Screens"
-import "../../../chilpa-qt-kit/qml/Patterns"
-import "../../../chilpa-qt-kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
 TestCase {
     name: "FolderNavigation"
@@ -14,6 +14,25 @@ TestCase {
 
     PageTransition { id: pages; anchors.fill: parent; retainedScreen: "folders" }
     Component { id: folders; FoldersScreen { routeKey: pages.routeKeyOf(parent) } }
+
+    // Back to a folder in the same screen: its place is held through the settle window while the
+    // page resets its view and the folder's own content comes.
+    function test_a_folder_returns_to_its_place_while_its_content_comes() {
+        SettingsModel.preferences = ({"ui.folders.mode":"tree"})
+        Motion.reduced = true
+        pages.sourceComponent = folders
+        const visit = path => { pages.route = "0\u001ffolders\u001f0\u001f" + path; tryCompare(pages, "committedRoute", pages.route) }
+        visit("/music/a")
+        const contents = findChild(pages.item, "folderDetailContents")
+        contents.contentHeight = 3000
+        contents.contentY = 600
+        visit("/music/b")
+        compare(contents.contentY, 0, "another folder starts at the top")
+        visit("/music/a")
+        tryCompare(contents, "contentY", 600, 2000)
+        contents.contentY = 0
+        tryCompare(contents, "contentY", 600, 2000, "the place, held while the folder's content comes")
+    }
 
     function test_folder_navigation_reuses_the_rail_and_resets_only_the_content_viewport() {
         SettingsModel.preferences = ({"ui.folders.mode":"tree"})

@@ -16,6 +16,9 @@ import "../Patterns"
 Item {
     id: page
     property string routeKey: Navigation.routeKey
+    // Flat, every record; as a tree, the open folder. Each view keeps its own place.
+    readonly property var scrollView: flat ? grid.scrollView : detail.scrollView
+    readonly property string scrollScope: flat ? "flat" : ""
 
     property bool flat: routeKey === "" && SettingsModel.kept("ui.folders.mode") === "flat"
     property real rail: Number(SettingsModel.kept("ui.folders.rail")) || Metrics.folderTreeWidth
@@ -144,6 +147,7 @@ Item {
             onReleased: SettingsModel.keep("ui.folders.rail", String(Math.round(page.rail)))
         }
         FolderDetail {
+            id: detail
             objectName: "folderDetail"
             visible: !page.flat
             anchors.left: tree.right

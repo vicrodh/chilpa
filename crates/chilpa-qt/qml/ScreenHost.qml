@@ -34,8 +34,8 @@ PageTransition {
         if (Navigation.prepare()) Sources.refresh()
         panelAside = Navigation.screen === "metadata" || Navigation.screen === "folderMetadata"
     }
-    // A plugin's page, Library and Artists carry their visit, for a page to keep its place per visit.
-    route: [Navigation.active, Navigation.screen, Navigation.routeId, Navigation.routeKey].concat(["source", "library", "artists"].includes(Navigation.screen) ? [Navigation.visit] : []).join("\u001f")
+    // Every route ends in its visit, for each page to keep its place per visit.
+    route: [Navigation.active, Navigation.screen, Navigation.routeId, Navigation.routeKey, Navigation.visit].join("\u001f")
     Driving.WindowRequests {}
     readonly property var sourceDocument: JSON.parse(Sources.snapshot || "{}")
     readonly property bool medium: ["radio", "podcasts"].indexOf(sourceDocument.medium) >= 0
@@ -85,7 +85,7 @@ PageTransition {
     Component { id: albums; AlbumsScreen {} }
     Component { id: tracks; TracksScreen {} }
     Component { id: artists; ArtistsScreen {} }
-    Component { id: discovery; DiscoveryScreen { mode: (parent?.pageRoute || "").split("\u001f")[1] || "genres"; routeKey: host.routeKeyOf(parent) } }
+    Component { id: discovery; DiscoveryScreen { mode: (parent?.pageRoute || "").split("\u001f")[1] || "genres"; routeKey: host.routeKeyOf(parent); visit: (parent?.pageRoute || "").split("\u001f")[4] || "" } }
     // The library's artist is drawn by the same page as a source's.
     Component { id: artist; ArtistPage { key: "local artist:" + host.routeKeyOf(parent) } }
     Component { id: artistScene; ArtistScene {} }

@@ -29,6 +29,8 @@ Item {
     property string section: "native"
     readonly property bool listing: !downloadsOpen && initialDownloadsId === ""
     property alias catalogView: compatibleTab.catalogView
+    // The section's own scroll, for the page's place.
+    readonly property var scrollView: section === "compatible" ? compatibleTab.catalogView : nativeTab
     property alias detailsView: details
     function read() {
         const wasBusy = view.busy === true
