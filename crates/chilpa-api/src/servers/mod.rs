@@ -226,7 +226,7 @@ impl Chilpa {
                     provider: s.provider.clone(),
                     name,
                     product: s.product.clone(),
-                    unencrypted: plain_and_outside(&s.address),
+                    unencrypted: chilpa_servers::plain_and_outside(&s.address),
                     address: s.address.clone(),
                     icon: kind.map(|k| k.icon(&s.product)).unwrap_or("server").to_string(),
                     reachable: s.reachable,
@@ -846,26 +846,6 @@ pub fn on_a_server(path: &str) -> bool {
     RemoteEntry::is_remote(path)
 }
 
-/// Plain http to an address that is not this machine or a private one.
-fn plain_and_outside(address: &str) -> bool {
-    let Some(rest) = address.strip_prefix("http://") else { return false };
-    let authority = rest.split('/').next().unwrap_or("");
-    let host = match authority.strip_prefix('[') {
-        Some(v6) => v6.split(']').next().unwrap_or(""),
-        None => authority.rsplit_once(':').map_or(authority, |(h, _)| h),
-    };
-    match host.parse::<std::net::IpAddr>() {
-        Ok(std::net::IpAddr::V4(ip)) => !(ip.is_private() || ip.is_loopback() || ip.is_link_local()),
-        // Unique local (fc00::/7), link-local (fe80::/10) and this machine.
-        Ok(std::net::IpAddr::V6(ip)) => {
-            let first = ip.segments()[0];
-            !(ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80)
-        }
-        // A name: one without a dot, or under .local or .lan, is the LAN's.
-        Err(_) => !(host == "localhost" || host.ends_with(".local") || host.ends_with(".lan") || !host.contains('.')),
-    }
-}
-
 #[cfg(test)]
 mod lab_tests;
 #[cfg(test)]
@@ -951,18 +931,5 @@ mod tests {
         let saved = lib.server(source).unwrap().unwrap();
         let details: chilpa_servers::Details = serde_json::from_str(&saved.details).unwrap();
         assert!(!details.supports_extension("songLyrics",1));
-    }
-
-    #[test]
-    fn plain_http_is_pointed_out_only_outside_the_lan() {
-        for inside in ["http://192.168.0.69:4533", "http://nas.lan:8096", "http://music:4533", "http://172.20.0.2", "http://10.0.0.5", "https://anything.example.org"] {
-            assert!(!plain_and_outside(inside), "{inside}");
-        }
-        for inside in ["http://[fd12::5]:4533", "http://[fe80::1]", "http://[::1]:8096", "http://127.0.0.1:4533"] {
-            assert!(!plain_and_outside(inside), "{inside}");
-        }
-        for outside in ["http://music.example.org", "http://203.0.113.4:4533", "http://172.32.0.1", "http://[2001:db8::1]:4533", "http://[2001:db8::1]"] {
-            assert!(plain_and_outside(outside), "{outside}");
-        }
     }
 }
