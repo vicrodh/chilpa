@@ -9836,11 +9836,17 @@ msgstr "このサーバーは利用できなくなりました。"
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "このサーバーはパスワードそのものしか受け付けません。Chilpa はパスワードを https かホームネットワーク内でのみ送信します。"
 
-msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
-msgstr "このサーバーはパスワードそのものを受け付けますが、Chilpa は現在のネットワークを判別できなかったため、パスワードを送信しませんでした。もう一度サインインするか、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。"
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "このサーバーはパスワードそのものを受け付けますが、Chilpa はこのコンピューターがどのネットワークにあるかを判別できないため、パスワードを送信しませんでした。このネットワークを信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。"
 
-msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
-msgstr "このサーバーはパスワードそのものを受け付けます。Chilpa はサインインしたネットワークでのみパスワードを送信します。このネットワークを追加するには、ここからもう一度サインインしてください。"
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
+msgstr "このサーバーはパスワードそのものを受け付けます。Chilpa はサインインしたネットワークでのみパスワードを送信します。これがあなたのネットワークなら、ここからもう一度サインインして追加してください。"
+
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "このサーバーはパスワードそのものを受け付けますが、その名前には IPv4 アドレスがありません。Chilpa がネットワークを判別できるのは IPv4 だけなので、パスワードを送信しませんでした。このネットワークを信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。"
+
+msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
+msgstr "このサーバーはパスワードそのものを受け付けますが、サーバーへの経路が VPN を通るため、Chilpa はその先のネットワークを判別できず、パスワードを送信しませんでした。この経路を信頼する場合は、このサーバーの「このネットワークでのみパスワードを送信」をオフにしてください。"
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr "このサーバーはパスワードそのものを受け付けます。暗号化されていない http では、ネットワーク上の誰でもそれを読めます。オンにすると、Chilpa はサインインしたネットワークでのみパスワードを送信します。"

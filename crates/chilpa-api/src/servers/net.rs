@@ -16,10 +16,15 @@ const MAX_REPLY: usize = 32 * 1024 * 1024;
 impl Net for Network {
     fn send(&self, request: &Request) -> Result<Reply, String> {
         let body = request.body.as_ref().map(|(kind, bytes)| (kind.as_str(), bytes.as_slice()));
+        // A request held to the address its server's name had says that
+        // name, as one sent by the name would (`subsonic::host_for`).
+        let named = !request.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("host"));
+        let mut headers = request.headers.clone();
+        headers.extend(chilpa_servers::subsonic::host_for(&request.url).filter(|_| named).map(|host| ("Host".to_string(), host)));
         let call = chilpa_core::Call {
             method: request.method,
             url: &request.url,
-            headers: &request.headers,
+            headers: &headers,
             body,
             timeout: request.timeout,
             max_bytes: MAX_REPLY,
@@ -29,6 +34,22 @@ impl Net for Network {
             Err(error) => Err(error.to_string()),
         }
     }
+}
+
+/// Asks the servers' protocols, before each request the program sends,
+/// whether it must not go now: a stream sends its password itself with
+/// every window, and the network can change between two.
+struct HeldBack;
+
+impl chilpa_core::network::Gate for HeldBack {
+    fn holds_back(&self, uri: &str) -> Option<String> {
+        chilpa_servers::subsonic::holds_back(uri).map(|failure| failure.to_string())
+    }
+}
+
+/// Installs `HeldBack`, once per process.
+pub(crate) fn hold_back_streams() {
+    let _ = chilpa_core::network::gate_with(Box::new(HeldBack));
 }
 
 /// How Chilpa introduces itself to one server. The device id is the

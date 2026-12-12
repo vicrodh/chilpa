@@ -29,13 +29,17 @@ use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::net::SocketAddrV4;
 
 use crate::model::{extension_of, image, Client, Credential, ExtensionStatus, Failure, Kind, Library, Page, Probe, Server, Stream, Track};
 use crate::net::{Net, Reply, Request};
 use crate::rating::{user_rating, RatingRead, Rated};
 use crate::text::{artist_line, encode, id, number, random_hex, string, unix_time};
 
+mod password;
 pub mod playlists;
+
+pub use password::{holds_back, host_for};
 
 /// The protocol version asked for. Every server studied answers 1.15 or
 /// 1.16, and a client may not ask for more than the server has: one that
@@ -70,34 +74,28 @@ fn credentials(key: &Credential, address: &str) -> Result<String, Failure> {
 
 /// A request's address on a server, in the protocol version it said it
 /// speaks (`Details::protocol_version`), or why its credential is held
-/// back (`password_held_back`, `on_a_known_network`).
+/// back (`password_held_back`, `password::pinned`). A password held to a
+/// network goes to the address that network was read for, not the name.
 pub(crate) fn url(server: &Server, endpoint: &str, key: Option<&Credential>, extra: &str) -> Result<String, Failure> {
-    if let Some(key) = key {
-        on_a_known_network(server, key)?;
-    }
-    url_at(&server.address, &server.details.protocol_version, endpoint, key, extra)
+    let pinned = match key {
+        Some(key) => password::pinned(server, key)?,
+        None => None,
+    };
+    url_to(server, pinned, endpoint, key, extra)
+}
+
+/// The same, going to `pinned` when the password is held to a network.
+fn url_to(server: &Server, pinned: Option<SocketAddrV4>, endpoint: &str, key: Option<&Credential>, extra: &str) -> Result<String, Failure> {
+    let url = url_at(&server.address, &server.details.protocol_version, endpoint, key, extra)?;
+    Ok(match pinned {
+        Some(to) => format!("{}{}", password::at(&server.address, to), &url[server.address.len()..]),
+        None => url,
+    })
 }
 
 /// Plain http, which anyone on the network can read.
 fn plain(address: &str) -> bool {
     address.get(..7).is_some_and(|scheme| scheme.eq_ignore_ascii_case("http://"))
-}
-
-/// The password itself over plain http inside the LAN goes only on a
-/// network the server was signed in to from (`Details::password_networks`),
-/// unless the switch lets it go on any (`password_any_network`). One that
-/// cannot be told is none of them. Over https it goes anywhere; outside
-/// the LAN, nowhere (`credentials`).
-fn on_a_known_network(server: &Server, key: &Credential) -> Result<(), Failure> {
-    let watched = matches!(key, Credential::Password { legacy: true, .. }) && !server.details.password_any_network;
-    if !watched || !plain(&server.address) || crate::plain_and_outside(&server.address) {
-        return Ok(());
-    }
-    match crate::network_mark::current(&server.address) {
-        Some(mark) if server.details.password_networks.contains(&mark) => Ok(()),
-        Some(_) => Err(Failure::Refused(chilpa_i18n::t("This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."))),
-        None => Err(Failure::Refused(chilpa_i18n::t("This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."))),
-    }
 }
 
 /// The same for the server at `address` before it is kept, when it said it
@@ -293,10 +291,12 @@ fn extensions(response: &Value) -> BTreeMap<String, Vec<u32>> {
 /// asks again, so a server added before the versions were kept, or one
 /// updated since, is known by its next.
 pub fn announcement(net: &dyn Net, server: &Server, key: &Credential) -> (ExtensionStatus, BTreeMap<String, Vec<u32>>) {
-    if on_a_known_network(server, key).is_err() {
-        return (ExtensionStatus::Unavailable, BTreeMap::new());
-    }
-    advertisement(net, &server.address, &server.details.protocol_version, Some(key))
+    let address = match password::pinned(server, key) {
+        Ok(Some(to)) => password::at(&server.address, to),
+        Ok(None) => server.address.clone(),
+        Err(_) => return (ExtensionStatus::Unavailable, BTreeMap::new()),
+    };
+    advertisement(net, &address, &server.details.protocol_version, Some(key))
 }
 
 fn advertisement(net: &dyn Net, address: &str, version: &str, key: Option<&Credential>) -> (ExtensionStatus,BTreeMap<String,Vec<u32>>) {
@@ -365,7 +365,7 @@ pub fn sign_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: 
     // No server id in the protocol: the address and the user stand for it.
     let identity = format!("{}|{}", address.to_lowercase(), account.to_lowercase());
     let itself = matches!(key, Credential::Password { legacy: true, .. }) && plain(address);
-    let network = if itself { crate::network_mark::current(address) } else { None };
+    let network = if itself { password::network_of(address) } else { None };
     Ok(SignedIn { key, account, identity, product: product(&pong), extensions, extension_versions, extension_status, protocol_version: version, network })
 }
 
@@ -727,12 +727,19 @@ fn codec(suffix: Option<&str>, bits: Option<u8>) -> Option<String> {
     })
 }
 
+/// A stream with the password itself held to a network is asked about
+/// again before each of its windows (`password::holds_back`).
 pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>) -> Result<Stream, Failure> {
-    Ok(Stream {
-        url: url(server, "stream", Some(key), &format!("&id={}&format=raw", encode(id)))?,
-        headers: Vec::new(),
-        extension: codec.and_then(extension_of).map(str::to_string),
-    })
+    let pinned = password::pinned(server, key)?;
+    let url = url_to(server, pinned, "stream", Some(key), &format!("&id={}&format=raw", encode(id)))?;
+    let headers = match pinned {
+        Some(to) => password::hold(server, key, to)?,
+        None => {
+            password::release(server, key);
+            Vec::new()
+        }
+    };
+    Ok(Stream { url, headers, extension: codec.and_then(extension_of).map(str::to_string) })
 }
 
 pub fn cover(server: &Server, key: &Credential, cover: &str, size: u32) -> Result<Request, Failure> {

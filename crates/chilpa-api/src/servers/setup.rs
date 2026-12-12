@@ -1182,6 +1182,42 @@ mod tests {
     }
 
     #[test]
+    fn the_libraries_asked_right_after_a_sign_in_go_where_the_password_was_just_typed() {
+        use std::io::{BufRead, BufReader, Write};
+        // No network was kept for the password (none could be told), yet it
+        // was just sent from here: the libraries asked next go the same way.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let server = std::thread::spawn(move || {
+            let (mut peer, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(peer.try_clone().unwrap());
+            let mut asked = String::new();
+            reader.read_line(&mut asked).unwrap();
+            let mut line = String::new();
+            while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
+                line.clear();
+            }
+            let body = r#"{"subsonic-response":{"status":"ok","version":"1.12.0","musicFolders":{"musicFolder":[{"id":1,"name":"Music"}]}}}"#;
+            write!(peer, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+            asked
+        });
+        let mut setup = Setup::default();
+        setup.begin("subsonic");
+        setup.view.address = address;
+        let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
+        setup.take(Outcome::Signed(Ok(Signed { key, account: "lab".into(), identity: "id".into(), product: "Supysonic".into(), details: Details::default() })));
+        let until = Instant::now() + Duration::from_secs(10);
+        while setup.view.step != "libraries" && setup.view.error.is_empty() && Instant::now() < until {
+            setup.poll();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(setup.view.choices, vec![("1".to_string(), "Music".to_string(), String::new())], "{}", setup.view.error);
+        let asked = server.join().unwrap();
+        assert!(asked.starts_with("GET /rest/getMusicFolders.view?") && asked.contains("&p=enc:"), "{asked}");
+        assert!(setup.password_networks().is_some_and(|(on, kept)| on && kept == 0), "the switch stays on, with no network kept");
+    }
+
+    #[test]
     fn a_search_starts_only_at_the_address_of_a_media_server() {
         let mut setup = Setup::default();
         setup.begin("subsonic");

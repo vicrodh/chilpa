@@ -9852,11 +9852,17 @@ msgstr "Deze server is niet meer beschikbaar."
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Deze server neemt alleen het wachtwoord zelf aan, en Chilpa stuurt dat alleen via https of binnen je thuisnetwerk."
 
-msgid "This server takes the password itself, and Chilpa could not tell which network this is, so it did not send it. Sign in again, or turn off “Send the password only on this network” for this server."
-msgstr "Deze server neemt het wachtwoord zelf aan, en Chilpa kon niet zien op welk netwerk je zit, dus het heeft het niet verstuurd. Meld je opnieuw aan, of zet „Wachtwoord alleen op dit netwerk versturen” uit voor deze server."
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "Deze server neemt het wachtwoord zelf aan, en Chilpa kan niet zien op welk netwerk deze computer zit, dus het heeft het niet verstuurd. Als je dit netwerk vertrouwt, zet dan „Wachtwoord alleen op dit netwerk versturen” uit voor deze server."
 
-msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. Sign in again from this network to add it."
-msgstr "Deze server neemt het wachtwoord zelf aan, en Chilpa stuurt het alleen op de netwerken waarop je je hebt aangemeld. Meld je opnieuw aan vanaf dit netwerk om het toe te voegen."
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
+msgstr "Deze server neemt het wachtwoord zelf aan, en Chilpa stuurt het alleen op de netwerken waarop je je hebt aangemeld. Als dit jouw netwerk is, meld je er opnieuw vanaf aan om het toe te voegen."
+
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
+msgstr "Deze server neemt het wachtwoord zelf aan, en zijn naam heeft geen IPv4-adres, het enige soort waarvan Chilpa het netwerk kan zien, dus het heeft het niet verstuurd. Als je dit netwerk vertrouwt, zet dan „Wachtwoord alleen op dit netwerk versturen” uit voor deze server."
+
+msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
+msgstr "Deze server neemt het wachtwoord zelf aan, en de weg ernaartoe loopt via een VPN, dus Chilpa kan niet zien welk netwerk die bereikt en heeft het niet verstuurd. Als je die weg vertrouwt, zet dan „Wachtwoord alleen op dit netwerk versturen” uit voor deze server."
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr "Deze server neemt het wachtwoord zelf aan, en via onversleuteld http kan iedereen op het netwerk het lezen. Als dit aan staat, stuurt Chilpa het alleen op de netwerken waarop je je hebt aangemeld."
