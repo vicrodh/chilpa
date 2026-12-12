@@ -157,16 +157,25 @@ impl Worker {
     fn run(mut self, inbox: Receiver<Order>) {
         // Whatever an earlier run left waiting goes first.
         self.flush(&inbox);
+        let mut woke = Instant::now();
         loop {
             // While an account is being allowed, it is asked about often.
             let tick = if self.connecting.is_some() { Duration::from_secs(3) } else { TICK };
-            match inbox.recv_timeout(tick) {
+            match inbox.recv_timeout((woke + tick).saturating_duration_since(Instant::now())) {
+                // Kept, and nothing else: a pause or a stop neither asks
+                // the service about an account being allowed nor puts off
+                // when it is next asked.
+                Ok(order @ Order::Sounding(_)) => {
+                    self.handle(order);
+                    continue;
+                }
                 Ok(order) => self.handle(order),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
             self.poll_connecting();
             self.flush(&inbox);
+            woke = Instant::now();
         }
         // Chilpa is closing with an account still being allowed.
         self.drop_held("quit");
@@ -250,12 +259,14 @@ impl Worker {
                 self.save_state();
                 self.checked(String::new());
             }
-            // The status already says it: the handle set it as it sent this.
             Order::Enable(on) => {
                 let was_sending = self.sending().is_some();
                 self.saved.enabled = on;
                 self.dropping = None;
                 self.save_state();
+                // The handle said it as it sent this, but this thread may
+                // have said what it read at its start over that since.
+                self.show_switch();
                 self.publish(String::new());
                 if !was_sending {
                     self.playing_again();
@@ -378,31 +389,34 @@ impl Worker {
                     eprintln!("scrobble.sent service={label:?} listens={n}");
                 }
                 Err(Failure::Later(seconds)) => {
-                    let wait = self.wait.max(Duration::from_secs(seconds));
-                    self.retry_at = Some(Instant::now() + wait);
-                    self.wait = (wait * 2).min(MOST_WAIT);
+                    let wait = self.later(seconds);
                     eprintln!("scrobble.kept service={label:?} listens={} why=later retry_s={}", self.pending.len(), wait.as_secs());
                     return;
                 }
                 Err(Failure::Token) => {
-                    // Kept, not sent: a new account sends them.
-                    self.credential = None;
-                    self.dropping = None;
-                    let why = chilpa_i18n::t_args("{} no longer accepts the account; connect again", &[self.service.label]);
-                    self.publish(why);
+                    self.account_refused();
                     eprintln!("scrobble.kept service={label:?} listens={} why=token", self.pending.len());
                     return;
                 }
                 Err(Failure::Refused(why)) if n > 1 => {
                     // One bad listen refuses the whole batch: send them one
-                    // at a time, so only that one is lost.
+                    // at a time, so only that one is lost. Told to wait, or
+                    // that the account is no longer good, the rest are kept
+                    // untried, as a batch would be.
                     let batch: Vec<Listen> = self.pending.drain(..n).collect();
-                    let (mut sent, mut refused, mut kept) = (0, 0, Vec::new());
+                    let (mut sent, mut refused, mut kept, mut stopped) = (0, 0, Vec::new(), None);
                     for listen in batch {
+                        if stopped.is_some() {
+                            kept.push(listen);
+                            continue;
+                        }
                         match (self.service.submit)(&credential, Kind::Single, std::slice::from_ref(&listen)) {
                             Ok(()) => sent += 1,
                             Err(Failure::Refused(_)) => refused += 1,
-                            Err(_) => kept.push(listen),
+                            Err(failure) => {
+                                stopped = Some(failure);
+                                kept.push(listen);
+                            }
                         }
                     }
                     eprintln!("scrobble.sent service={label:?} listens={sent} refused={refused} kept={}", kept.len());
@@ -410,6 +424,18 @@ impl Worker {
                     self.pending = kept;
                     self.save_pending();
                     self.publish(why);
+                    match stopped {
+                        Some(Failure::Token) => {
+                            self.account_refused();
+                            return;
+                        }
+                        Some(Failure::Later(seconds)) => {
+                            let wait = self.later(seconds);
+                            eprintln!("scrobble.kept service={label:?} listens={} why=later retry_s={}", self.pending.len(), wait.as_secs());
+                            return;
+                        }
+                        _ => {}
+                    }
                 }
                 Err(Failure::Refused(why)) => {
                     self.pending.remove(0);
@@ -421,11 +447,29 @@ impl Worker {
         }
     }
 
+    /// The service said to wait: nothing is tried again before it says, or
+    /// before the last wait doubled, up to `MOST_WAIT`. Returns the wait.
+    fn later(&mut self, seconds: u64) -> Duration {
+        let wait = self.wait.max(Duration::from_secs(seconds));
+        self.retry_at = Some(Instant::now() + wait);
+        self.wait = (wait * 2).min(MOST_WAIT);
+        wait
+    }
+
+    /// The service no longer takes the account. What waits is kept, not
+    /// sent: a new account sends it.
+    fn account_refused(&mut self) {
+        self.credential = None;
+        self.dropping = None;
+        let why = chilpa_i18n::t_args("{} no longer accepts the account; connect again", &[self.service.label]);
+        self.publish(why);
+    }
+
     /// Updates the status. Whether an account is being connected is left as
     /// it is: the facade raises it when it asks, and only the answer lowers
     /// it. So is the switch: the facade sets it as it is turned, before
-    /// this thread has read the order, and `show_switch` says it when this
-    /// thread turns it itself.
+    /// this thread has read the order, and `show_switch` says it as this
+    /// thread keeps it.
     fn publish(&self, error: String) {
         if let Ok(mut s) = self.status.lock() {
             *s = ScrobbleStatus {
@@ -439,8 +483,8 @@ impl Worker {
         }
     }
 
-    /// The switch as this thread keeps it: read at its start, or turned on
-    /// by an account allowed.
+    /// The switch as this thread keeps it: read at its start, turned, or
+    /// turned on by an account allowed.
     fn show_switch(&self) {
         if let Ok(mut s) = self.status.lock() {
             s.enabled = self.saved.enabled;
@@ -609,6 +653,71 @@ mod tests {
         assert_eq!(w.pending.len(), 150, "the rest waits for the switch");
         assert!(!w.saved.enabled);
         assert!(!w.status.lock().unwrap().enabled, "and the switch reads back off");
+    }
+
+    #[test]
+    fn a_switch_turned_while_the_thread_opens_reads_back_as_turned() {
+        for on in [true, false] {
+            let mut w = worker("chilpa-scrobble-switch-at-open", |_, _, _| Ok(()), 0);
+            w.saved.enabled = !on;
+            // Turned in Settings as the thread opened: the handle said it,
+            // then the thread said what it had read at its start.
+            w.status.lock().unwrap().enabled = on;
+            w.show_switch();
+            w.handle(Order::Enable(on));
+            assert_eq!(w.status.lock().unwrap().enabled, on, "it reads back as it was turned");
+        }
+    }
+
+    #[test]
+    fn what_sounds_does_not_ask_about_an_account_being_allowed() {
+        static ASKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        static ORDERS: Mutex<Option<Sender<Order>>> = Mutex::new(None);
+        // An account sending, and another one being allowed for it. What
+        // waits is told to wait as the thread starts; meanwhile the track is
+        // paused, played and stopped.
+        let mut w = worker("chilpa-scrobble-sounding-quiet", |_, _, _| {
+            if let Some(orders) = ORDERS.lock().unwrap().take() {
+                for listen in [Some(listen("Now")), None, Some(listen("Now")), None] {
+                    orders.send(Order::Sounding(listen)).unwrap();
+                }
+            }
+            Err(Failure::Later(60))
+        }, 1);
+        w.service.check = |_| {
+            ASKED.fetch_add(1, Ordering::SeqCst);
+            Err(Failure::Later(0))
+        };
+        w.connecting = Some(Connecting { token: "request".into(), until: Instant::now() + CONNECTING, held: Vec::new() });
+        let (orders, inbox) = mpsc::channel();
+        *ORDERS.lock().unwrap() = Some(orders);
+        w.run(inbox);
+        assert_eq!(ASKED.load(Ordering::SeqCst), 0, "the service was not asked");
+    }
+
+    #[test]
+    fn a_batch_sent_one_by_one_stops_and_waits_when_told_to() {
+        static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let mut w = worker("chilpa-scrobble-one-by-one-later", |_, _, l| {
+            // Past forty calls everything goes, so a loop that never waits
+            // still ends.
+            if CALLS.fetch_add(1, Ordering::SeqCst) >= 40 {
+                return Ok(());
+            }
+            match l {
+                [] => Ok(()),
+                [one] if one.track == "T0" => Ok(()),
+                [_] => Err(Failure::Later(60)),
+                _ => Err(Failure::Refused("one of them".into())),
+            }
+        }, 3);
+        w.flush(&quiet());
+        // The batch, the one that went, and the one that was told to wait.
+        assert_eq!(CALLS.load(Ordering::SeqCst), 3, "the rest were not tried");
+        assert_eq!(w.pending.iter().map(|l| l.track.as_str()).collect::<Vec<_>>(), ["T1", "T2"]);
+        assert!(w.retry_at.is_some_and(|at| at > Instant::now()), "and it waits before trying again");
+        w.flush(&quiet());
+        assert_eq!(CALLS.load(Ordering::SeqCst), 3, "not before the wait is over");
     }
 
     #[test]
