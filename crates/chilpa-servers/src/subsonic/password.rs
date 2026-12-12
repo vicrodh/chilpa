@@ -6,7 +6,9 @@
 //! inside the LAN that the server's name has now. With "Send the password
 //! only on this network" on, it goes only on a network the server was
 //! signed in to from (`Details::password_networks`), and only to the
-//! address that network was read for. Every request the program sends is
+//! address that network was read for; where the network is not read, as on
+//! macOS and Windows, it goes as with the switch off (`judge`), and the
+//! switch is not offered. Every request the program sends is
 //! asked about (`pins`), so a stream asks again before each of its
 //! windows, with the server's settings as they are then
 //! (`settings_changed`). A request that carries the password itself over
@@ -178,7 +180,10 @@ fn judge(base: &str, user: &str) -> Result<Vec<SocketAddr>, Failure> {
     };
     // Let go of meanwhile: nothing holds it.
     let Some((settings, kept)) = found else { return Err(super::password_held_back()) };
-    if settings.any {
+    // Where this computer cannot tell its network, as on macOS and Windows,
+    // a password held to networks goes as with the switch off; what is kept
+    // of the switch stays as it is, for a system that reads them.
+    if settings.any || !network_mark::readable_for(base) {
         return inside(base);
     }
     let to = pinned(base, &kept, &settings.networks)?;
@@ -215,11 +220,6 @@ fn outside(to: &SocketAddr) -> bool {
 /// addresses whose network reads (`Look::locate`). One look reads both: a
 /// neighbor that does not answer is knocked at once and waited for once.
 fn pinned(address: &str, kept: &[SocketAddr], networks: &[String]) -> Result<Vec<SocketAddr>, Failure> {
-    // Where the tables cannot be read, the password is held back. Letting it
-    // go there as with the switch off is this line returning `inside`.
-    if !network_mark::readable_here() {
-        return Err(why(Mark::Unreadable));
-    }
     let look = Look::now().ok_or_else(|| why(Mark::Unreadable))?;
     if kept.first().is_some_and(|to| matches!(look.of(*to), Mark::Read(network) if networks.contains(&network))) {
         return Ok(kept.to_vec());
@@ -272,7 +272,7 @@ pub fn server_removed(address: &str, account: &str) {
 /// The network this computer reaches `address` on now, as a sign-in would
 /// keep it, or why it cannot be told.
 pub fn network_here(address: &str) -> Result<String, Failure> {
-    if !network_mark::readable_here() {
+    if !network_mark::readable_for(address) {
         return Err(why(Mark::Unreadable));
     }
     network_mark::locate(address).map(|(_, network)| network).map_err(why)

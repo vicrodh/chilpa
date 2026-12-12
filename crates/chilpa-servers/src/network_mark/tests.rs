@@ -147,6 +147,40 @@ fn a_server_that_does_not_answer_is_unanswered_after_one_knock() {
     assert_eq!(mark_with(&home_from(nowhere), at("192.168.1.20:4533")), Mark::Unanswered, "no route at all");
 }
 
+thread_local! {
+    /// A test's own neighbors file, and the table in it once the link
+    /// answered a knock at 192.168.1.40.
+    static ANSWERS: RefCell<Option<(PathBuf, String)>> = const { RefCell::new(None) };
+}
+
+/// A knock the link answers at once, for 192.168.1.40 alone.
+fn forty_answers(hop: Ipv4Addr) {
+    counted(hop);
+    if hop == Ipv4Addr::new(192, 168, 1, 40) {
+        ANSWERS.with(|answers| {
+            if let Some((file, table)) = answers.borrow().as_ref() {
+                std::fs::write(file, table).unwrap();
+            }
+        });
+    }
+}
+
+#[test]
+fn a_neighbor_first_knocked_at_once_the_deadline_passed_is_still_read_again() {
+    // The name's first address is silent and uses the look's deadline up;
+    // the second answers its knock at once, and is read again for it.
+    let lab = std::fs::read_to_string(fixture("arp-lab")).unwrap();
+    let file = std::env::temp_dir().join(format!("chilpa-network-mark-{}-first-answer", std::process::id()));
+    std::fs::write(&file, &lab).unwrap();
+    let answered = format!("{}\n192.168.1.40     0x1         0x2         00:11:32:dd:ee:ff     *        eth0\n", lab.trim_end());
+    ANSWERS.with(|answers| *answers.borrow_mut() = Some((file.clone(), answered)));
+    let answering = System { neighbors: file.clone(), knock: forty_answers, patience: Duration::from_millis(50), ..tables("route-no-router", "arp-lab", from_lan) };
+    let found = locate_among(&answering, &[at("192.168.1.30:4533"), at("192.168.1.40:4533")]);
+    ANSWERS.with(|answers| *answers.borrow_mut() = None);
+    std::fs::remove_file(&file).ok();
+    assert_eq!(found, Ok((vec![at("192.168.1.40:4533")], "00:11:32:dd:ee:ff".into())), "the second address, once it answered");
+}
+
 #[test]
 fn tables_that_cannot_be_read_say_so() {
     assert_eq!(mark_with(&tables("missing", "arp-home", from_lan), at("192.168.1.20:4533")), Mark::Unreadable);
@@ -211,6 +245,15 @@ fn an_address_is_read_with_its_port() {
     assert_eq!(addresses("http://music.home.arpa:4533"), Ok(vec![at("192.168.1.20:4533")]));
     test_names::resolve("asleep.home.arpa", 4533, Vec::new());
     assert_eq!(resolved("http://asleep.home.arpa:4533"), Err(Mark::Unanswered), "a name that does not resolve");
+}
+
+#[test]
+fn a_name_that_did_not_resolve_is_asked_about_again_by_the_next_request() {
+    // Asleep for the first request and awake for the next: a failure kept
+    // would fail the next too, as it failed both tries of a track's window.
+    test_names::resolve_in_turn("dozing.home.arpa", 4533, vec![Vec::new(), vec![at("192.168.1.20:4533")]]);
+    assert_eq!(resolved("http://dozing.home.arpa:4533"), Err(Mark::Unanswered), "asleep");
+    assert_eq!(resolved("http://dozing.home.arpa:4533"), Ok(vec![at("192.168.1.20:4533")]), "asked again, awake");
 }
 
 #[test]

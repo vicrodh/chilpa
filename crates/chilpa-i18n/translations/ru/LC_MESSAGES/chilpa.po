@@ -8881,6 +8881,9 @@ msgstr "Учётная запись не подключилась. Эту вкл
 msgid "The account expired; connect it again."
 msgstr "Срок действия учётной записи истёк; подключите её снова."
 
+msgid "The address changed, so sign in again."
+msgstr "Адрес изменился, поэтому войдите снова."
+
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr "Адрес вашего собственного сервера GNU FM, например https://gnufm.example.com."
 

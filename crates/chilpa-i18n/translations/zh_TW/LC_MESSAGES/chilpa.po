@@ -8861,6 +8861,9 @@ msgstr "帳號未連線。您可以關閉此分頁。"
 msgid "The account expired; connect it again."
 msgstr "帳號已過期；請重新連線。"
 
+msgid "The address changed, so sign in again."
+msgstr "位址已變更，請重新登入。"
+
 msgid "The address of a GNU FM server of your own, like https://gnufm.example.com."
 msgstr "你自己的 GNU FM 伺服器位址，例如 https://gnufm.example.com。"
 

@@ -76,6 +76,9 @@ Modal {
         const now = setup
         if (preview || !visible) return
         if (now.step === "done" && editing) return close()
+        // A sign-in that sends the password itself stays at its address:
+        // moved, it is typed again, never sent with the saved one unseen.
+        if (editing && now.signInMoved === true && now.busy !== true && !pages.connect.changeSignIn) { pages.connect.changeSignIn = true; page = 1; return }
         if (page !== 2 || now.busy === true || now.step !== "signin" || sentSignIn || now.error) return
         const typed = pages.connect
         sentSignIn = true

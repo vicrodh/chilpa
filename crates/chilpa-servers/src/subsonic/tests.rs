@@ -536,6 +536,39 @@ fn with_the_switch_off_or_over_https_the_password_itself_goes_as_before() {
 }
 
 #[test]
+fn where_the_networks_are_not_read_a_password_held_to_them_goes_as_with_the_switch_off() {
+    use crate::network_mark::test_names::{read_nothing, resolve};
+    // Judged as macOS and Windows are, at names of this test's own. The
+    // network read is the café's, where a password held to home's would
+    // never go.
+    resolve("unread.lan", 4533, vec!["192.168.1.20:4533".parse().unwrap()]);
+    resolve("unread-outside.lan", 4533, vec!["203.0.113.40:4533".parse().unwrap()]);
+    read_nothing("unread.lan", 4533);
+    read_nothing("unread-outside.lan", 4533);
+    use_system(Some(cafe()));
+    let (mut server, key) = at_home("unread");
+    server.address = "http://unread.lan:4533".into();
+    assert!(!server.details.password_any_network, "kept with the switch on");
+    let net = Canned::new().file("supysonic/handmade-ping.json");
+    ping(&net, &server, &key).unwrap();
+    assert_eq!(pins(&net.asked()[0].url), Ok(Some(vec!["192.168.1.20:4533".parse().unwrap()])), "inside the LAN, as with the switch off");
+    // A name of the LAN that resolves outside it: the password never goes.
+    server.address = "http://unread-outside.lan:4533".into();
+    assert_eq!(ping(&Canned::new(), &server, &key).err(), Some(password_held_back()));
+    // A sign-in with the switch on keeps no network: none is read.
+    assert!(network_here("http://unread.lan:4533").is_err(), "the window is told none");
+    let attempt = Attempt::default();
+    let net = Canned::new().file("supysonic/handmade-ping.json").answer(404, b"");
+    let held = Itself::Send { networks: Vec::new(), any: false, attempt: attempt.clone() };
+    let SignIn::Signed(signed) = sign_in(&net, "http://unread.lan:4533", "", "unread-sign-in", "lab-password", false, held).unwrap() else {
+        panic!("the password itself was let go");
+    };
+    sign_in_dropped("http://unread.lan:4533", "unread-sign-in", &attempt);
+    assert_eq!(signed.network, None, "no network is kept");
+    assert_eq!(query(&net.asked()[0].url, "p").as_deref(), Some("enc:6c61622d70617373776f7264"));
+}
+
+#[test]
 fn a_sign_in_keeps_the_network_only_for_the_password_itself_over_plain_http() {
     use_system(Some(home()));
     let net = Canned::new().file("navidrome/subsonic-ping.json").answer(404, b"");
