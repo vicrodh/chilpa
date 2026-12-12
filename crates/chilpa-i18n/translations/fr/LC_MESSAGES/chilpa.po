@@ -2636,6 +2636,9 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr "Supprimer le fichier annexe"
 
+msgid "Delete the folder “{}” from {}?"
+msgstr "Supprimer le dossier « {} » sur {} ?"
+
 msgid "Delete the saved query “{}”?"
 msgstr "Supprimer la requête enregistrée « {} » ?"
 

@@ -70,7 +70,9 @@ Item {
         if (!folder) entries.push({separator:true},{text:I18n.tr("Move to folder…",I18n.rev),action:"moveFolder"})
         if (!folder && value.playlistId > 0)
             entries = entries.concat(JSON.parse(Offline.menu("playlist", JSON.stringify([value.playlistId]))).map(entry => ({text: entry.text, action: entry.act})))
+        // A plugin's folder is deleted only where its plugin marks it deletable.
         if (folder && value.nativeRef) entries = [{text:I18n.tr("Edit folder",I18n.rev),action:"editNativeFolder"}]
+            .concat(value.deletable ? [{text:I18n.tr("Delete folder…",I18n.rev),action:"deleteNativeFolder"}] : [])
         menu.entries = entries
         menu.x = left; menu.y = top; menu.open()
     }
@@ -86,6 +88,31 @@ Item {
         if (folder) Playlists.orderFolders(JSON.stringify(ids)); else Playlists.setCustomOrder(JSON.stringify(ids))
         sidebar.setOrder("custom")
     }
+    // A plugin deletes its own folder and answers later, in the sources'
+    // state, as the folder dialog reads it. The state is read only while
+    // an answer is awaited.
+    property var folderRequest: ({})
+    property bool folderPending: false
+    function deleteNativeFolder(source, reference, title) {
+        folderRequest = {id: String(Date.now()) + ":folder.delete", source: source, ref: reference, title: title}
+        Sources.command("native", source, JSON.stringify({action: "folder.delete", ref: reference, request_id: folderRequest.id}))
+        folderAnswered()
+    }
+    function folderAnswered() {
+        const asked = folderRequest
+        if (!asked.id) return
+        const said = (JSON.parse(Sources.snapshot || "{}").native_actions || {})[asked.source] || ({})
+        folderPending = said.pending === true
+        if (said.request_id !== asked.id || said.pending) return
+        folderRequest = ({})
+        if (!said.error) return Playlists.refresh()
+        // A refusal is said in the question it answers, which may be asked again.
+        deletion.provider = asked.source; deletion.reference = asked.ref
+        deletion.title = asked.title; deletion.message = said.error
+        deletion.open()
+    }
+    Connections { target: Sources; enabled: !!actions.folderRequest.id; function onSnapshotChanged() { actions.folderAnswered() } }
+    Timer { interval: Motion.poll; running: actions.folderPending && !!actions.folderRequest.id; repeat: true; onTriggered: Sources.refresh() }
     Menu {
         id: menu; objectName: "playlistsMenu"
         heightLimit: actions.sidebar.height
@@ -107,6 +134,7 @@ Item {
             case "deletePlaylist":
                 deletion.targetId = row.playlistId
                 deletion.folder = false
+                deletion.reference = ""
                 deletion.title = I18n.trArgs("Delete “{}”?", [row.name], I18n.rev)
                 deletion.message = row.server ? I18n.trArgs("Delete “{}” on {}? It leaves the server too.", [row.name, row.sourceName], I18n.rev)
                     : I18n.tr("This permanently removes the playlist and its saved order.", I18n.rev)
@@ -125,8 +153,16 @@ Item {
             case "deleteFolder":
                 deletion.targetId = row.folderId
                 deletion.folder = true
+                deletion.reference = ""
                 deletion.title = I18n.trArgs("Delete “{}”?", [row.name], I18n.rev)
                 deletion.message = I18n.tr("Playlists in this folder move to the root.", I18n.rev)
+                deletion.open()
+                break
+            case "deleteNativeFolder":
+                deletion.provider = row.source
+                deletion.reference = row.nativeRef
+                deletion.title = I18n.trArgs("Delete “{}”?", [row.name], I18n.rev)
+                deletion.message = I18n.trArgs("Delete the folder “{}” from {}?", [row.name, row.sourceName], I18n.rev)
                 deletion.open()
                 break
             }
@@ -137,9 +173,13 @@ Item {
         objectName: "playlistDeletionConfirmation"
         property int targetId: 0
         property bool folder: false
+        // A plugin's folder: its source and reference, empty for the library's own.
+        property string provider: ""
+        property string reference: ""
         destructive: true
         confirmText: I18n.tr("Delete", I18n.rev)
-        onConfirmed: folder ? Playlists.removeFolder(targetId) : Playlists.remove(targetId)
+        onConfirmed: reference ? actions.deleteNativeFolder(provider, reference, title)
+            : folder ? Playlists.removeFolder(targetId) : Playlists.remove(targetId)
     }
     PlaylistFolderDialog { id: folderDialog }
     PlaylistEditDialog { id: editDialog }

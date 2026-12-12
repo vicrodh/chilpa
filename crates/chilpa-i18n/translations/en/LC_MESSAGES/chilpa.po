@@ -2636,6 +2636,9 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr ""
 
+msgid "Delete the folder “{}” from {}?"
+msgstr ""
+
 msgid "Delete the saved query “{}”?"
 msgstr "Delete the saved query “{}”?"
 

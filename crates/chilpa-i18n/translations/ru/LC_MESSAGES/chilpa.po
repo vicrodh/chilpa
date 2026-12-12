@@ -2638,6 +2638,9 @@ msgstr ""
 msgid "Delete sidecar"
 msgstr "Удалить вспомогательный файл"
 
+msgid "Delete the folder “{}” from {}?"
+msgstr "Удалить папку «{}» на {}?"
+
 msgid "Delete the saved query “{}”?"
 msgstr "Удалить сохранённый запрос «{}»?"
 

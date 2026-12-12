@@ -2636,8 +2636,11 @@ msgstr "¿Borrar los presets seleccionados?"
 msgid "Delete sidecar"
 msgstr "Borrar sidecar"
 
+msgid "Delete the folder “{}” from {}?"
+msgstr "¿Borrar la carpeta “{}” en {}?"
+
 msgid "Delete the saved query “{}”?"
-msgstr "¿Eliminar la consulta guardada «{}»?"
+msgstr "¿Eliminar la consulta guardada “{}”?"
 
 msgid "Delete the sidecar?"
 msgstr "¿Borrar el sidecar?"
