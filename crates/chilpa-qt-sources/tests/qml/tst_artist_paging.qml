@@ -121,7 +121,15 @@ TestCase {
         const memory = createTemporaryObject(memoryMaker, test, {viewport:first.scrollView,key:artistKey})
         tryCompare(memory, "armed", false)
         const tracks = first.blockOf(artistKey + "|tracks").item
-        mouseClick(findChild(tracks, "tracksMore"))
+        const more = findChild(tracks, "tracksMore")
+        // The page settles its blocks over a few frames; click only once the
+        // button stands inside the window, as a person would.
+        tryVerify(() => {
+            const middle = more.mapToItem(null, more.width / 2, more.height / 2)
+            return more.visible && middle.y > 0 && middle.y < first.height
+        }, 5000, "the more button is laid out inside the window")
+        waitForRendering(first)
+        mouseClick(more)
         verify(tracks.expanded)
         first.scrollView.contentY = 600
         memory.remember()
