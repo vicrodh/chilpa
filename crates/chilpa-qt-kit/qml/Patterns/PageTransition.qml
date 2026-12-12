@@ -44,10 +44,10 @@ Item {
 
     function routeKeyOf(loader) { return ((loader?.pageRoute || "").split("\u001f")[3]) || "" }
     function routeIdOf(loader) { return Number((loader?.pageRoute || "").split("\u001f")[2]) || 0 }
-    // A route may end in the visit it is. A page that asks for placePerVisit keeps one place
-    // per visit, whichever tab holds it; any other keeps one per place, as before visits.
-    function scrollKeyOf(loader) { const parts = loader.pageRoute.split("\u001f")
-        return (parts[1] === retainedScreen ? parts.slice(0, 3) : loader.item?.placePerVisit === true ? parts.slice(1) : parts.slice(0, 4)).join("\u001f") }
+    // A page keeps one place per visit, as QBZ keeps one per history entry: its route ends in the
+    // visit, and the tab it is in is left out. A page with two views names the one it shows.
+    function scrollKeyOf(loader) { const route = loader.pageRoute, scope = loader.item?.scrollScope
+        return route.slice(route.indexOf("\u001f") + 1) + (scope ? "\u001f" + scope : "") }
 
     function request(force) {
         if (!force && phase === "content" && route === committedRoute
@@ -93,7 +93,11 @@ Item {
         const current = frontA ? first : second
         componentRoute = route
         if (epoch !== generation) return
+        // The shell stays, the place is another visit: the page resets its view before the key moves.
+        current.scroll.enabled = false
         current.pageRoute = route
+        current.scroll.enabled = true
+        current.scroll.restore()
         if (epoch !== generation) return
         current.epoch = epoch
         committedRoute = route

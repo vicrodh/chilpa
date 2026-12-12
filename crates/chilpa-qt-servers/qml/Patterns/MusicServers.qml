@@ -14,6 +14,7 @@ import "qrc:/qt/qml/app/chilpa/server/playback/qml/Components"
 Item {
     id: table
     property alias model: list.model
+    readonly property alias scrollView: list
     signal addRequested()
     signal actionRequested(string key, string action)
 

@@ -52,7 +52,7 @@ Flickable {
     function open(at) { results.act(at, "open"); navigation.flush() }
     function play(at) { results.act(at, "play"); navigation.flush() }
     function menu(at, item, x, y) { const point = item.mapToItem(column, x, y); hitMenu.show(at, point.x, point.y) }
-    function show(id) { tab = id; shown = Metrics.searchPage; songsShown = Metrics.searchSongs; contentY = 0; chosen.stop() }
+    function show(id) { Visit.moved(page); tab = id; shown = Metrics.searchPage; songsShown = Metrics.searchSongs; contentY = 0; chosen.stop() }
     function artUrl(art) { return !art ? "" : art.startsWith("https://") ? art : "file://" + art.split("/").map(encodeURIComponent).join("/") }
     // Whose a row is: a source names itself, and the library's own are Chilpa's.
     function mine(row) { return (row.sourceName || "") === "" }

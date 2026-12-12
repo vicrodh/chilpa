@@ -23,6 +23,9 @@ Item {
     property string route
     readonly property bool importing: route.split("\u001f")[1] === "playlistImport"
     Loader { anchors.fill: parent; active: page.importing; sourceComponent: PlaylistImportView {} }
+    // The grid or the list, each with a place of its own, and so a folder opened here.
+    readonly property var scrollView: views.item
+    readonly property string scrollScope: (grid ? "grid" : "list") + (folderId ? "\u001f" + folderId : "")
 
     property bool grid: true
     property int folderId: 0
@@ -149,8 +152,10 @@ Item {
             grid: page.grid
             sourceLabel: page.sourceLabel
             sourceIcon: (id) => page.iconOf(id)
-            onChanged: page.reload()
+            // A search, a kind, an order or a source the user picks is the page's answer: it ends a place on its way.
+            onChanged: { Visit.moved(page.scrollView); page.reload() }
             onSourceChosen: (value) => {
+                Visit.moved(page.scrollView)
                 page.source = value
                 SettingsModel.keep("ui.playlists.source", value)
             }
@@ -166,6 +171,7 @@ Item {
     }
 
     Loader {
+        id: views
         active: !page.importing
         anchors.left: parent.left
         anchors.right: parent.right

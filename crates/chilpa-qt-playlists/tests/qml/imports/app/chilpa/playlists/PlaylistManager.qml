@@ -7,9 +7,11 @@ QtObject {
     property var rows: [{ kind: "Playlist", id: 7, name: "Stored playlist", detail: "", source: "", source_name: "local", artwork_path: "", covers: [], color: "", track_count: 3, play_count: 0, folder_id: null, local: true, visible_sidebar: true }]
     // The source each answer was asked for, as the facade filters by it.
     property string askedSource: ""
+    // A folder lists the playlists in it, as the facade does; the top, those in none.
     function json(query, filter, source, order, ascending, folderId) {
         askedSource = source
-        return JSON.stringify(rows.filter(row => source === "" || source.split(",").some(one => one === "local" ? row.local : row.source === one)))
+        return JSON.stringify(rows.filter(row => (folderId ? row.folder_id === folderId : !row.folder_id)
+            && (source === "" || source.split(",").some(one => one === "local" ? row.local : row.source === one))))
     }
     function sourcesJson() { return JSON.stringify([...new Set(rows.map(row => row.local ? "local" : row.source))]) }
     // The order each playlist keeps, as the facade does.

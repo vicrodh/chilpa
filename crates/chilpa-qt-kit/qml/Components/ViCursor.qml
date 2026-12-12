@@ -1,5 +1,6 @@
 import QtQuick
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // One visible track list owns the normal-mode cursor and its row actions.
 QtObject {
@@ -18,6 +19,7 @@ QtObject {
         host.forceActiveFocus()
         host.model.select(row, 0)
         if (host.viewport) {
+            Visit.moved(host.viewport)
             const item = view.itemAtIndex(row)
             if (item) {
                 const top = item.mapToItem(host.viewport.contentItem, 0, 0).y

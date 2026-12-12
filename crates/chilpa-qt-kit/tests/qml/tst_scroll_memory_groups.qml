@@ -52,7 +52,7 @@ TestCase {
         Visit.keep("grouped-restore", 900)
         memory.key = "grouped-restore"
         wait(50)
-        verify(!memory.userMoved)
+        verify(memory.armed)
         compare(Math.round(grouped.contentY - memory.origin()), 900)
     }
 }

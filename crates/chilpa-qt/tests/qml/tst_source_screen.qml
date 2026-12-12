@@ -48,6 +48,10 @@ TestCase {
         compare(last(), ["enter", "station:1", ""])
     }
 
+    function test_the_page_names_the_list_it_scrolls() {
+        compare(screen.scrollView, findChild(screen, "sourceList"), "the page's place is kept on its list")
+    }
+
     function test_the_heart_saves_and_does_not_play() {
         mouseClick(row(1), row(1).width - 22, row(1).height / 2)
         compare(last(), ["save", "station:1", ""])

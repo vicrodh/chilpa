@@ -10,6 +10,7 @@ import "../Patterns"
 
 Item {
     id: page
+    readonly property alias scrollView: scroll
     property string routeKey: Navigation.routeKey
     readonly property var view: JSON.parse(Sources.snapshot || "{}")
     readonly property bool radio: view.medium === "radio"

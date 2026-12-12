@@ -14,6 +14,7 @@ import "../Patterns"
 // remove. A scan runs in the background and its progress shows here.
 Item {
     id: page
+    readonly property alias scrollView: folderList
 
     readonly property real contentWidth: Math.min(Metrics.settingsMaxWidth + Metrics.settingsNav, width - Metrics.contentX * 2) // derived: padding on both sides
     readonly property bool canStart: !LibraryFolders.scanning && !LibraryFolders.canResume
@@ -110,6 +111,7 @@ Item {
     }
 
     ListView {
+        id: folderList
         x: Metrics.contentX
         anchors.top: progress.bottom
         anchors.topMargin: Metrics.gap12
