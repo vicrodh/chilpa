@@ -35,6 +35,7 @@ pub mod lyrics;
 pub mod model;
 pub mod media;
 pub mod net;
+pub mod network_mark;
 pub mod playlist;
 pub mod plex;
 pub mod rating;
@@ -171,23 +172,26 @@ pub fn change_playlist(net: &dyn Net, server: &Server, key: &Credential, playlis
 }
 
 /// Where a track's original bytes are read from. `codec` and `revision`
-/// are what the library kept of it.
-pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>, revision: Option<&str>) -> Stream {
+/// are what the library kept of it. A credential that may not go to the
+/// server's address says so, and nothing is asked
+/// (`subsonic::password_held_back`).
+pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>, revision: Option<&str>) -> Result<Stream, Failure> {
     match server.kind {
         Kind::Subsonic => subsonic::stream(server, key, id, codec),
-        Kind::Jellyfin => jellyfin::stream(server, key, id, codec),
-        Kind::Plex => plex::stream(server, key, id, codec, revision),
-        Kind::Dlna => dlna::stream(server, codec, revision),
+        Kind::Jellyfin => Ok(jellyfin::stream(server, key, id, codec)),
+        Kind::Plex => Ok(plex::stream(server, key, id, codec, revision)),
+        Kind::Dlna => Ok(dlna::stream(server, codec, revision)),
     }
 }
 
-/// The request for a record's cover, at about that size in pixels.
-pub fn cover(server: &Server, key: &Credential, cover: &str, size: u32) -> Request {
+/// The request for a record's cover, at about that size in pixels, or why
+/// it is not made, as for `stream`.
+pub fn cover(server: &Server, key: &Credential, cover: &str, size: u32) -> Result<Request, Failure> {
     match server.kind {
         Kind::Subsonic => subsonic::cover(server, key, cover, size),
-        Kind::Jellyfin => jellyfin::cover(server, key, cover, size),
-        Kind::Plex => plex::cover(server, key, cover, size),
-        Kind::Dlna => dlna::cover(server, cover),
+        Kind::Jellyfin => Ok(jellyfin::cover(server, key, cover, size)),
+        Kind::Plex => Ok(plex::cover(server, key, cover, size)),
+        Kind::Dlna => Ok(dlna::cover(server, cover)),
     }
 }
 
@@ -211,6 +215,34 @@ pub fn normalize(address: &str) -> Result<String, Failure> {
     Ok(address)
 }
 
+/// Plain http to an address that is not this machine or a private one:
+/// what goes to it can be read on the way. The shared range a VPN such as
+/// Tailscale hands out (100.64.0.0/10) counts as private. A name of one
+/// label, or one under `.local`, `.lan`, `.home.arpa` or `.internal`, is
+/// the LAN's.
+pub fn plain_and_outside(address: &str) -> bool {
+    let address = address.to_ascii_lowercase();
+    let Some(rest) = address.strip_prefix("http://") else { return false };
+    let authority = rest.split('/').next().unwrap_or("");
+    let host = match authority.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(""),
+        None => authority.rsplit_once(':').map_or(authority, |(h, _)| h),
+    };
+    let host = host.strip_suffix('.').unwrap_or(host);
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => {
+            let shared = ip.octets()[0] == 100 && (ip.octets()[1] & 0xc0) == 64;
+            !(ip.is_private() || ip.is_loopback() || ip.is_link_local() || shared)
+        }
+        // Unique local (fc00::/7), link-local (fe80::/10) and this machine.
+        Ok(std::net::IpAddr::V6(ip)) => {
+            let first = ip.segments()[0];
+            !(ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80)
+        }
+        Err(_) => !(host == "localhost" || !host.contains('.') || [".local", ".lan", ".home.arpa", ".internal"].iter().any(|lan| host.ends_with(lan))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,5 +261,27 @@ mod tests {
             Failure::Moved("https://new.example.org/rest/ping.view".into()).to_string(),
             "a redirect's error carries no credential"
         );
+    }
+
+    #[test]
+    fn plain_http_is_pointed_out_only_outside_the_lan() {
+        for inside in ["http://192.168.0.69:4533", "http://nas.lan:8096", "http://music:4533", "http://172.20.0.2", "http://10.0.0.5", "https://anything.example.org"] {
+            assert!(!plain_and_outside(inside), "{inside}");
+        }
+        for inside in ["http://[fd12::5]:4533", "http://[fe80::1]", "http://[::1]:8096", "http://127.0.0.1:4533", "http://169.254.0.9"] {
+            assert!(!plain_and_outside(inside), "{inside}");
+        }
+        for inside in ["http://localhost:4533", "http://NAS.Local", "http://music.home.arpa:4533", "http://music.lan.:4533"] {
+            assert!(!plain_and_outside(inside), "{inside}");
+        }
+        for inside in ["http://100.64.0.1:4533", "http://100.101.102.103", "http://100.127.255.254", "http://nas.internal:4533"] {
+            assert!(!plain_and_outside(inside), "{inside}");
+        }
+        for outside in ["http://music.example.org", "http://203.0.113.4:4533", "http://172.32.0.1", "http://[2001:db8::1]:4533", "http://[2001:db8::1]"] {
+            assert!(plain_and_outside(outside), "{outside}");
+        }
+        for outside in ["http://lan.example.org", "http://home.arpa.example.org", "HTTP://Music.Example.org", "http://100.63.255.255", "http://100.128.0.1", "http://internal.example.org"] {
+            assert!(plain_and_outside(outside), "{outside}");
+        }
     }
 }

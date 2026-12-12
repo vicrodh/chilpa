@@ -52,6 +52,9 @@ pub(crate) fn agent(response: Duration, body: Duration) -> ureq::Agent {
 
 /// Why nothing came back, in words that name no address.
 pub(crate) fn describe(error: &ureq::Error) -> String {
+    if let Some(why) = crate::network::held_back_why(error) {
+        return why;
+    }
     match error {
         ureq::Error::Timeout(_) => chilpa_i18n::t("the server took too long to answer"),
         ureq::Error::HostNotFound => chilpa_i18n::t("that server name does not resolve"),

@@ -1,4 +1,5 @@
 import QtQuick
+import app.chilpa.servers
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -15,6 +16,10 @@ Column {
     property var comesIn: []
     readonly property alias label: nameField.text
     property alias offlineFolder: offline.folder
+    // "Send the password only on this network", for a server that takes
+    // the password itself over plain http: what the server had, until it
+    // is switched here.
+    property bool passwordThisNetwork: setup.passwordThisNetwork !== false
     spacing: Metrics.gap8
 
     Component.onCompleted: nameField.text = setup.label || ""
@@ -63,6 +68,55 @@ Column {
             folder: summary.setup.offlineFolder || ""
             error: folder ? "" : summary.setup.offlineError || ""
             onChosen: folder => offline.folder = folder
+        }
+        Row {
+            objectName: "serverPasswordNetwork"
+            visible: summary.setup.passwordItself === true
+            width: parent.width
+            spacing: Metrics.gap12
+            Toggle {
+                id: passwordSwitch
+                objectName: "serverPasswordThisNetwork"
+                checked: summary.passwordThisNetwork
+                Accessible.name: passwordTitle.text
+                onToggled: on => summary.passwordThisNetwork = on
+            }
+            Column {
+                width: parent.width - passwordSwitch.width - parent.spacing
+                spacing: Metrics.gap4
+                Text {
+                    id: passwordTitle
+                    width: parent.width
+                    text: I18n.tr("Send the password only on this network", I18n.rev)
+                    wrapMode: Text.WordWrap
+                    font.pointSize: Type.body
+                    color: Theme.color.textPrimary
+                }
+                Text {
+                    width: parent.width
+                    text: I18n.tr("This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from.", I18n.rev)
+                    wrapMode: Text.WordWrap
+                    font.pointSize: Type.small
+                    color: Theme.color.textSecondary
+                }
+                Text {
+                    objectName: "serverPasswordNoNetwork"
+                    visible: summary.passwordThisNetwork && (summary.setup.passwordNetworks || 0) === 0
+                    width: parent.width
+                    text: I18n.tr("No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off.", I18n.rev)
+                    wrapMode: Text.WordWrap
+                    font.pointSize: Type.small
+                    color: Theme.color.statusWarning
+                }
+                // Keeps only the network this computer is on now.
+                PillButton {
+                    objectName: "serverForgetNetworks"
+                    visible: summary.passwordThisNetwork && (summary.setup.passwordNetworks || 0) > 1
+                    enabled: summary.setup.busy !== true
+                    text: I18n.tr("Forget other networks", I18n.rev)
+                    onClicked: Servers.begin("forget")
+                }
+            }
         }
         Grid {
             id: facts

@@ -123,6 +123,8 @@ impl Chilpa {
             return false;
         }
         let Some(stored) = self.library().and_then(|lib| lib.server(id).ok().flatten()) else { return false };
+        // Nothing of it plays from here on: no password of it goes either.
+        chilpa_servers::subsonic::server_removed(&stored.address, &stored.account);
         self.begin_removal(id, stored.label, stored.instance, stored.provider, true);
         true
     }

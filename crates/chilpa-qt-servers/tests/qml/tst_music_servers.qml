@@ -190,6 +190,22 @@ TestCase {
         field("serverSecret").text="k3y"; press("serverContinue"); Servers.show({step:"signin",kind:"subsonic",busy:false,apiKey:true})
         tryVerify(() => JSON.stringify(last()) === JSON.stringify(["signIn","me","k3y",true]),1000,"the key goes with the user typed, once")
     }
+    // #79: some Subsonic servers check an app password and find the account
+    // by its email; the fields say so, each in its own mode.
+    function test_a_subsonic_sign_in_says_what_its_fields_may_want() {
+        open(); choose("subsonic")
+        const secretHelp = field("serverSecretHelp"), userHelp = field("serverUserHelp")
+        verify(secretHelp.visible && !userHelp.visible, "a password: its help, under it")
+        compare(secretHelp.text, "Some servers want an app password or API key here instead of your account password, and your email as the user.")
+        verify(secretHelp.mapToItem(null, 0, 0).y > field("serverSecret").mapToItem(null, 0, 0).y, "under the password")
+        field("serverUseKey").clicked(); waitForRendering(dialog.contentItem)
+        verify(userHelp.visible && !secretHelp.visible, "a key: the note is the user's")
+        compare(userHelp.text, "The name or email the server knows your account by.")
+        verify(userHelp.mapToItem(null, 0, 0).y > field("serverUser").mapToItem(null, 0, 0).y
+            && userHelp.mapToItem(null, 0, 0).y < field("serverSecret").mapToItem(null, 0, 0).y, "between the user and the key")
+        press("serverBack"); choose("jellyfin")
+        verify(!field("serverSecretHelp").visible && !field("serverUserHelp").visible, "Jellyfin takes the account's own password")
+    }
 
     // A media server is chosen from a search or typed, then its folders are
     // opened level by level and the ones that hold the music chosen.
@@ -327,6 +343,81 @@ TestCase {
         compare(last()[1],{label:"Saved server",libraries:["lib2"],offlineFolder:""})
         Servers.show({step:"done",kind:"jellyfin",product:"Saved server"})
         tryCompare(dialog,"visible",false, 2000, "an edit that was saved closes")
+    }
+    // #79: a server that takes the password itself over plain http offers
+    // "Send the password only on this network", on to begin with, and says
+    // when no network is known for it yet; one signed in to by token never
+    // shows it.
+    function test_the_network_switch_shows_only_for_a_password_kept_as_itself() {
+        dialog.show(7); tryCompare(dialog,"opened",true)
+        const shown = {step:"libraries",kind:"subsonic",label:"Saved server",address:"http://192.168.0.69:4533",
+            choices:[{id:"music",name:"Music",detail:""}],editing:true}
+        Servers.show(shown)
+        dialog.page = 4; dialog.chosen = ["music"]; waitForRendering(dialog.contentItem)
+        verify(!field("serverPasswordNetwork").visible, "a token server never shows it")
+        press("serverContinue")
+        compare(last()[1],{label:"Saved server",libraries:["music"],offlineFolder:""}, "nor sends it")
+        Servers.show(Object.assign({}, shown, {passwordItself:true,passwordThisNetwork:true,passwordNetworks:0}))
+        waitForRendering(dialog.contentItem)
+        verify(field("serverPasswordNetwork").visible)
+        const toggle = field("serverPasswordThisNetwork")
+        verify(toggle.checked, "on to begin with")
+        verify(field("serverPasswordNoNetwork").visible, "with no network known, it says the password will not go")
+        Servers.show(Object.assign({}, shown, {passwordItself:true,passwordThisNetwork:true,passwordNetworks:1}))
+        waitForRendering(dialog.contentItem)
+        verify(!field("serverPasswordNoNetwork").visible)
+        toggle.toggled(false)
+        verify(!toggle.checked)
+        press("serverContinue")
+        compare(last()[1],{label:"Saved server",libraries:["music"],offlineFolder:"",passwordThisNetwork:false})
+        // Other networks are forgotten only when there are some.
+        toggle.toggled(true)
+        verify(!field("serverForgetNetworks").visible, "one network, nothing else to forget")
+        Servers.show(Object.assign({}, shown, {passwordItself:true,passwordThisNetwork:true,passwordNetworks:3}))
+        waitForRendering(dialog.contentItem)
+        verify(field("serverForgetNetworks").visible)
+        field("serverForgetNetworks").clicked()
+        compare(last(), ["begin","forget"])
+    }
+    // #79: a server that reads only the password itself is asked about
+    // before it goes: where, how, and on which networks. Nothing is sent
+    // until the user says so, and not where the network cannot be told.
+    function test_the_password_itself_goes_only_once_the_user_says_so() {
+        open(); choose("subsonic")
+        field("serverAddress").text="http://192.168.0.69:4533"; field("serverUser").text="lab"; field("serverSecret").text="lab-password"
+        press("serverContinue")
+        const asked = {step:"password",kind:"subsonic",busy:false,address:"http://192.168.0.69:4533",passwordItself:true,passwordThisNetwork:true,passwordNetworks:0}
+        Servers.show(asked)
+        tryCompare(dialog, "asking", true)
+        verify(field("serverPasswordAsked").visible)
+        compare(field("serverPasswordAsked").text, "This server reads only the password itself.")
+        verify(field("serverPasswordWhere").text.indexOf("http://192.168.0.69:4533") > 0 && field("serverPasswordWhere").text.indexOf("only if this is your own network") > 0, field("serverPasswordWhere").text)
+        verify(field("serverPasswordNetworkSaid").text.indexOf("café") > 0, "adding this network says what a café could do")
+        const sent = Servers.calls.length
+        compare(field("serverContinue").text, "Send the password")
+        verify(field("serverContinue").enabled)
+        compare(Servers.calls.length, sent, "nothing went by itself")
+        // A network that cannot be told: it does not go while the switch is on.
+        Servers.show(Object.assign({}, asked, {networkUnknown:"this computer's network cannot be told"}))
+        waitForRendering(dialog.contentItem)
+        verify(!field("serverContinue").enabled, "held while the switch is on")
+        field("serverPasswordOnlyHere").toggled(false)
+        verify(field("serverContinue").enabled, "with the switch off it may go")
+        press("serverContinue")
+        compare(last(), ["sendPassword","lab","lab-password",false])
+        // A server kept with a token says it no longer takes one, and what
+        // that can mean.
+        Servers.show(Object.assign({}, asked, {tokenKept:true,networkKnown:true}))
+        waitForRendering(dialog.contentItem)
+        compare(field("serverPasswordAsked").text, "This server no longer accepts the token sign-in.")
+        verify(field("serverPasswordTokenBefore").visible && field("serverPasswordTokenBefore").text.indexOf("posing as yours") > 0, field("serverPasswordTokenBefore").text)
+        verify(field("serverContinue").enabled, "from a network it was signed in from, it may go")
+        // From one it never was, it does not go, whatever the switch says.
+        Servers.show(Object.assign({}, asked, {tokenKept:true,networkKnown:false}))
+        waitForRendering(dialog.contentItem)
+        verify(field("serverPasswordWhere").text.indexOf("remove it and add it again") > 0, field("serverPasswordWhere").text)
+        verify(!field("serverPasswordOnlyHere").visible, "no switch to turn")
+        verify(!field("serverContinue").enabled, "nothing to send")
     }
     // Removing a server keeps its dialog, covered and unanswerable, until
     // the removal ends; a failure stays readable, and success closes it.

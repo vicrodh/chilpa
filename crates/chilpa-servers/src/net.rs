@@ -54,7 +54,8 @@ pub(crate) mod testing {
     use std::sync::Mutex;
 
     /// Answers what it was loaded with, in order, and writes down what it
-    /// was asked.
+    /// was asked. Like the program's network, it first asks where a request
+    /// may go (`subsonic::pins`): one held back is not sent, and says why.
     #[derive(Default)]
     pub(crate) struct Canned {
         replies: Mutex<VecDeque<Result<Reply, String>>>,
@@ -89,6 +90,7 @@ pub(crate) mod testing {
 
     impl Net for Canned {
         fn send(&self, request: &Request) -> Result<Reply, String> {
+            crate::subsonic::pins(&request.url).map_err(|held| held.to_string())?;
             self.asked.lock().unwrap().push(request.clone());
             self.replies.lock().unwrap().pop_front().unwrap_or_else(|| Err("nothing was loaded".into()))
         }

@@ -8,6 +8,8 @@ rust-version.workspace = true
 [dependencies]
 # Why a server refused or failed is read by the user.
 chilpa-i18n.workspace = true
+# Where the system keeps its network tables (`network_mark`).
+chilpa-dirs.workspace = true
 # The three protocols answer in JSON, and the credential is kept as JSON
 # before it is sealed.
 serde = { version = "1", features = ["derive"] }
@@ -19,3 +21,9 @@ rand = "0.10"
 # A DLNA media server answers in XML: its description, SOAP, DIDL-Lite.
 # The same reader the renderer side of casting uses.
 roxmltree = "0.21"
+
+[features]
+# Names a test resolves itself (`network_mark::test_names`), for another
+# crate's tests of a password held to a network. No build of the program
+# turns it on.
+test-names = []

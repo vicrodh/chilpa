@@ -36,6 +36,7 @@ Modal {
     readonly property bool connected: step === "libraries" && !busy
     readonly property bool failed: !busy && error !== "" && step !== "libraries" && step !== "done"
     readonly property bool done: step === "done"
+    readonly property bool asking: step === "password" && !busy && !failed
     function show(id) { serverId = id; open() }
     ServerWizardWords { id: words; wizard: wizard }
 
@@ -97,13 +98,18 @@ Modal {
     }
     function primary() {
         if (page === 0) { Servers.begin(chosenKind); page = 1 }
+        else if (page === 2 && asking) Servers.sendPassword(pages.connect.user, pages.connect.secret, pages.password.onlyHere)
         else if (page === 1 || (page === 2 && failed)) test()
         else if (page === 2) {
             if (!dlna && chosen.length === 0) chosen = (setup.choices || []).map(choice => choice.id)
             page = 3
         } else if (page === 3) page = 4
         else if (done) close()
-        else Servers.finish(JSON.stringify({label: pages.summary.label, libraries: chosen, offlineFolder:pages.summary.offlineFolder}))
+        else {
+            const finished = {label: pages.summary.label, libraries: chosen, offlineFolder: pages.summary.offlineFolder}
+            if (setup.passwordItself === true) finished.passwordThisNetwork = pages.summary.passwordThisNetwork
+            Servers.finish(JSON.stringify(finished))
+        }
     }
     function back() {
         said = ""
@@ -119,14 +125,14 @@ Modal {
     }
     readonly property bool primaryEnabled: !preview && (page === 0 ? chosenKind !== ""
         : page === 1 ? !!pages && pages.connect.ready && (!busy || setup.searching === true)
-        : page === 2 ? failed || connected
+        : page === 2 ? failed || connected || (asking && !!pages && pages.password.ready)
         : page === 3 ? chosen.length > 0 && !busy
         : !busy)
     // Next: the primary only moves on to the following page.
-    readonly property bool primaryAdvances: page === 0 || page === 3 || (page === 2 && !failed)
+    readonly property bool primaryAdvances: page === 0 || page === 3 || (page === 2 && !failed && !asking)
     readonly property string primaryText: primaryAdvances ? I18n.tr("Next", I18n.rev)
         : page === 1 ? (kind === "plex" && !editing ? I18n.tr("Sign in with Plex", I18n.rev) : I18n.tr("Test the connection", I18n.rev))
-        : page === 2 ? I18n.tr("Try again", I18n.rev)
+        : page === 2 ? (asking ? I18n.tr("Send the password", I18n.rev) : I18n.tr("Try again", I18n.rev))
         : done ? I18n.tr("Close", I18n.rev) : editing ? I18n.tr("Save changes", I18n.rev) : I18n.tr("Add server", I18n.rev)
     readonly property var labels: [I18n.tr("Server type", I18n.rev), I18n.tr("Connect", I18n.rev), I18n.tr("Test", I18n.rev),
         dlna ? I18n.tr("Music folder", I18n.rev) : I18n.tr("Libraries", I18n.rev), I18n.tr("Confirm", I18n.rev)]
@@ -188,6 +194,7 @@ Modal {
         id: pagesComponent
         Column {
             property alias connect: connectPage
+            property alias password: passwordPage
             property alias summary: summaryPage
             width: content.width
             spacing: Metrics.gap12
@@ -207,8 +214,9 @@ Modal {
                 preview: !!wizard.preview
                 onSubmitted: if (wizard.primaryEnabled) wizard.primary()
             }
+            ServerPasswordItself { id: passwordPage; visible: wizard.page === 2 && wizard.asking; width: parent.width; setup: wizard.setup }
             ServerCheck {
-                visible: wizard.page === 2
+                visible: wizard.page === 2 && !wizard.asking
                 width: parent.width
                 kind: wizard.kind
                 setup: wizard.setup

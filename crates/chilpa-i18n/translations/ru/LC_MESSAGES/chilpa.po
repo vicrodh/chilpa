@@ -1516,6 +1516,9 @@ msgstr "Chilpa"
 msgid "Chilpa DSP"
 msgstr ""
 
+msgid "Chilpa adds this network and sends the password only on it and on the others you signed in from. A café or hotel network can use the same addresses as your home: add it only if this network is yours."
+msgstr "Chilpa добавит эту сеть и будет отправлять пароль только в ней и в других сетях, из которых вы входили. Сеть кафе или гостиницы может использовать те же адреса, что и ваша домашняя: добавляйте её, только если это ваша сеть."
+
 msgid "Chilpa already pins rate, sink and exclusive mode at runtime. These files only change system-wide behavior — copy and run them yourself if you want them. Back up first."
 msgstr "Chilpa уже задаёт частоту, устройство вывода и эксклюзивный режим во время работы. Эти файлы меняют только поведение всей системы: скопируйте и запустите их сами, если они вам нужны. Сначала сделайте резервную копию."
 
@@ -1554,6 +1557,9 @@ msgstr "Chilpa не удалось освободить плеер."
 
 msgid "Chilpa could not set PipeWire's graph to {} Hz: its settings can be read from here but not changed, which is all a sandboxed program is allowed. The graph only runs at {} Hz, so this track would be resampled; add its rate to default.clock.allowed-rates, or choose the card itself"
 msgstr "Chilpa не удалось установить граф PipeWire на {} Hz: отсюда его настройки можно прочитать, но не изменить, и большего программе в песочнице не позволено. Граф работает только на частоте {} Hz, поэтому этот трек пришлось бы ресемплировать; добавьте его частоту в default.clock.allowed-rates или выберите саму карту"
+
+msgid "Chilpa does not send your password itself to it from this network, which you never signed in from. If you trust this server, remove it and add it again."
+msgstr "Из этой сети, из которой вы ни разу не входили, Chilpa не отправляет ему сам пароль. Если вы доверяете этому серверу, удалите его и добавьте заново."
 
 msgid "Chilpa does not send {} requests to a server"
 msgstr "Chilpa не отправляет на сервер запросы {}"
@@ -3499,6 +3505,9 @@ msgstr "Забыть устройство"
 msgid "Forget a device…"
 msgstr "Забыть устройство…"
 
+msgid "Forget other networks"
+msgstr "Забыть другие сети"
+
 msgid "Forgets the lyrics found so far, and the tracks known to have none. They are looked up again as tracks play."
 msgstr "Забывает найденные до сих пор тексты песен и треки, у которых, как известно, текстов нет. При воспроизведении треков они ищутся снова."
 
@@ -4386,6 +4395,9 @@ msgid_plural "It shows {} folders at its top. Next, open the one that holds your
 msgstr[0] "На верхнем уровне {} папка. Теперь откройте ту, где ваша музыка."
 msgstr[1] "На верхнем уровне {} папки. Теперь откройте ту, где ваша музыка."
 msgstr[2] "На верхнем уровне {} папок. Теперь откройте ту, где ваша музыка."
+
+msgid "It took the token before. A server that refuses it now can be another machine posing as yours, above all on a network you do not know."
+msgstr "Раньше он принимал токен. Сервер, который теперь его отклоняет, может оказаться другой машиной, выдающей себя за ваш сервер, особенно в незнакомой сети."
 
 msgid "It understood: {}"
 msgstr "Модель поняла: {}"
@@ -5589,6 +5601,9 @@ msgstr "Ни один медиасервер не ответил на поиск
 
 msgid "No music has been synced with Chilpa to this storage yet."
 msgstr "На этот накопитель ещё не синхронизирована музыка с помощью Chilpa."
+
+msgid "No network is known for this server yet, so while this is on, the password is not sent. Sign in again from your network, or turn this off."
+msgstr "Для этого сервера пока не известно ни одной сети, поэтому, пока это включено, пароль не отправляется. Войдите снова из своей сети или выключите это."
 
 msgid "No offline music yet"
 msgstr "Офлайн-музыки пока нет"
@@ -8026,6 +8041,15 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Отправляет обложку альбома с этого компьютера на litterbox.catbox.moe, публичный файловый хостинг, чтобы Discord мог её показать. Любой, у кого есть ссылка, может открыть её до истечения срока. Отправляется только изображение: без имени и пути к файлу."
 
+msgid "Send the password"
+msgstr "Отправить пароль"
+
+msgid "Send the password itself?"
+msgstr "Отправить сам пароль?"
+
+msgid "Send the password only on this network"
+msgstr "Отправлять пароль только в этой сети"
+
 msgid "Send to GNU FM"
 msgstr "Отправлять в GNU FM"
 
@@ -8409,6 +8433,9 @@ msgstr ""
 
 msgid "Some selected files were outside this lookup. Look up the selected group again."
 msgstr ""
+
+msgid "Some servers want an app password or API key here instead of your account password, and your email as the user."
+msgstr "Некоторые серверы ждут здесь пароль приложения или ключ API вместо пароля учётной записи, а в поле пользователя — ваш адрес электронной почты."
 
 msgid "Some sources accept only part of these characters and may cut the name short."
 msgstr "Некоторые источники принимают лишь часть этих символов и могут обрезать название."
@@ -9193,6 +9220,9 @@ msgstr "Модель предложила эти треки, но их не на
 msgid "The model's answer was not a list AI Lists can read."
 msgstr "Ответ модели — не список, который AI Lists может прочитать."
 
+msgid "The name or email the server knows your account by."
+msgstr "Имя или адрес электронной почты вашей учётной записи на сервере."
+
 msgid "The network is off; turn it on in Settings › Integrations"
 msgstr "Сеть выключена; включите её в Настройки › Интеграции"
 
@@ -9460,6 +9490,9 @@ msgstr "Подключение к серверу или учётная запи�
 msgid "The server deleted the music, but the local catalogue could not be updated. Sync the server again."
 msgstr ""
 
+msgid "The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network."
+msgstr "Сервер не принял пользователя или пароль. Если он принимает только сам пароль, Chilpa отправляет его только по https или внутри домашней сети."
+
 msgid "The server did not identify the account for this API key."
 msgstr "Сервер не определил учётную запись для этого ключа API."
 
@@ -9712,6 +9745,9 @@ msgstr "Этот месяц и прошлый"
 msgid "This music view exceeds 50,000 files or 16 MiB of metadata."
 msgstr "Это представление музыки превышает 50 000 файлов или 16 MiB метаданных."
 
+msgid "This network is one you signed in from before."
+msgstr "Из этой сети вы уже входили."
+
 msgid "This offline file is in use. Stop playback before removing it."
 msgstr "Этот офлайн-файл используется. Остановите воспроизведение перед удалением."
 
@@ -9850,6 +9886,30 @@ msgstr "Этот сервер не принимает API-ключ. Вернит
 msgid "This server is no longer available."
 msgstr "Этот сервер больше недоступен."
 
+msgid "This server no longer accepts the token sign-in."
+msgstr "Этот сервер больше не принимает вход по токену."
+
+msgid "This server reads only the password itself."
+msgstr "Этот сервер читает только сам пароль."
+
+msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
+msgstr "Этот сервер принимает только сам пароль, а Chilpa отправляет его только по https или внутри домашней сети."
+
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Этот сервер принимает сам пароль, а Chilpa не может определить, в какой сети находится этот компьютер, поэтому не отправил его. Если вы доверяете этой сети, выключите «Отправлять пароль только в этой сети» для этого сервера; тогда он будет отправляться в любой сети."
+
+msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
+msgstr "Этот сервер принимает сам пароль, а Chilpa отправляет его только в тех сетях, из которых вы входили. Если это ваша сеть, войдите снова из неё, чтобы добавить её."
+
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Этот сервер принимает сам пароль, а у его имени нет адреса IPv4 — единственного вида, для которого Chilpa может определить сеть, поэтому пароль не отправлен. Если вы доверяете этой сети, выключите «Отправлять пароль только в этой сети» для этого сервера; тогда он будет отправляться в любой сети."
+
+msgid "This server takes the password itself, and the way to it goes through a VPN or a virtual network, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Этот сервер принимает сам пароль, а путь к нему идёт через VPN или виртуальную сеть, поэтому Chilpa не может определить, в какую сеть он ведёт, и пароль не отправлен. Если вы доверяете этому пути, выключите «Отправлять пароль только в этой сети» для этого сервера; тогда он будет отправляться в любой сети."
+
+msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
+msgstr "Этот сервер принимает сам пароль, а по незашифрованному http его может прочитать любой в сети. Когда это включено, Chilpa отправляет его только в тех сетях, из которых вы входили."
+
 msgid "This sidecar exceeds the batch editor limit."
 msgstr ""
 
@@ -9936,6 +9996,12 @@ msgstr "По"
 
 msgid "To move to"
 msgstr "Для движения"
+
+msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
+msgstr "Для входа Chilpa отправит ваш пароль как есть, по https, на {}."
+
+msgid "To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network."
+msgstr "Для входа Chilpa отправит ваш пароль как есть, по незашифрованному http, на {}. Любой в сети может прочитать его по пути. Отправляйте его, только если это ваша собственная сеть."
 
 msgid "To use a different account, add it as a separate server."
 msgstr "Чтобы использовать другую учётную запись, добавьте её как отдельный сервер."
@@ -10710,6 +10776,9 @@ msgstr ""
 
 msgid "With options"
 msgstr "Есть варианты"
+
+msgid "With this off, Chilpa sends it on every network where this address is a local one, a café's included."
+msgstr "Если это выключено, Chilpa отправляет пароль в любой сети, где этот адрес локальный, в том числе в сети кафе."
 
 msgid "Withdraw approval"
 msgstr "Отозвать одобрение"
@@ -12156,6 +12225,9 @@ msgstr "сервер слишком долго отвечал"
 
 msgid "the server's certificate is not trusted by this system"
 msgstr "сертификат сервера не пользуется доверием этой системы"
+
+msgid "the server's library changed while it was being read; nothing was taken out, and the next sync will try again"
+msgstr "библиотека сервера изменилась во время чтения; ничего не удалено, следующая синхронизация попробует снова"
 
 msgid "the sidecar could not be deleted: {}"
 msgstr "не удалось удалить вспомогательный файл: {}"

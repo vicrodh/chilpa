@@ -31,6 +31,35 @@ impl Net for Network {
     }
 }
 
+/// Asks the servers' protocols, once for each request the program sends,
+/// whether it must not go now, and where a connection for it may go: a
+/// stream sends its password itself with every window, and the network can
+/// change between two. A limit: through a proxy the environment names, the
+/// proxy resolves the server's name, so a request the gate lets go is not
+/// pinned to the addresses it gave.
+struct HeldBack;
+
+impl chilpa_core::network::Gate for HeldBack {
+    fn pins(&self, uri: &str) -> Result<Option<Vec<std::net::SocketAddr>>, chilpa_core::network::Refusal> {
+        chilpa_servers::subsonic::pins(uri).map_err(refusal)
+    }
+}
+
+/// A server that has not answered yet may answer at the next try, as one
+/// waking up; anything else that holds a request back is final.
+fn refusal(failure: chilpa_servers::Failure) -> chilpa_core::network::Refusal {
+    let passing = matches!(failure, chilpa_servers::Failure::Unreachable(_));
+    chilpa_core::network::Refusal { why: failure.to_string(), passing }
+}
+
+/// Installs `HeldBack`, once per process. Another gate installed before it
+/// would let a password held to a network go anywhere: that stops here.
+pub(crate) fn hold_back_streams() {
+    static OURS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let ours = *OURS.get_or_init(|| chilpa_core::network::gate_with(Box::new(HeldBack)));
+    assert!(ours, "another gate holds the requests to the servers");
+}
+
 /// How Chilpa introduces itself to one server. The device id is the
 /// server's instance: kept, and different for each server.
 pub(crate) fn client(instance: &str) -> Client {
@@ -102,3 +131,6 @@ pub(crate) fn track(stored: &chilpa_library::StoredServer, t: chilpa_servers::Tr
         loudness: chilpa_library::ServerLoudness { track: t.gain.track, track_peak: t.gain.track_peak, album: t.gain.album, album_peak: t.gain.album_peak },
     }
 }
+
+#[cfg(test)]
+mod tests;

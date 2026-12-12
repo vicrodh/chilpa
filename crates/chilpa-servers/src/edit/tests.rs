@@ -61,7 +61,7 @@ fn only_plex_and_jellyfin_take_changes() {
 #[test]
 fn a_server_that_takes_nothing_is_never_asked() {
     let server = subsonic::server("http://music.lan:4533", client(), Vec::new(), Vec::new());
-    let key = Credential::Password { user: "lab".into(), password: "pw".into() };
+    let key = Credential::Password { user: "lab".into(), password: "pw".into(), legacy: false };
     let net = Canned::new();
     assert!(matches!(may_edit(&net, &server, &key), Err(Failure::Forbidden(_))));
     let edit = Edit { title: Some("New".into()), ..Edit::default() };
