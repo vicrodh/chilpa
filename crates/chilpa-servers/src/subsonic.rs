@@ -329,7 +329,8 @@ pub struct SignedIn {
     pub protocol_version: String,
     /// The password itself was taken over plain http, held to networks:
     /// the network it was signed in to from (`network_mark`), `None` when
-    /// it cannot be read or the switch is off.
+    /// it cannot be read, or is not read on this system, or the switch is
+    /// off.
     pub network: Option<String>,
 }
 
