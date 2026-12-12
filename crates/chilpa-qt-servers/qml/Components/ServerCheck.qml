@@ -30,7 +30,7 @@ Column {
             width: parent.width - Metrics.iconMd - parent.spacing
             anchors.verticalCenter: parent.verticalCenter
             text: check.kind === "dlna" ? I18n.tr("Reading the media server's description and its folders…", I18n.rev)
-                : check.step === "signin" ? I18n.tr("Signing in and reading its libraries…", I18n.rev)
+                : check.step === "signin" || check.step === "password" ? I18n.tr("Signing in and reading its libraries…", I18n.rev)
                 : check.kind === "plex" ? I18n.tr("Asking Plex for a code…", I18n.rev)
                 : I18n.tr("Reaching the server…", I18n.rev)
             wrapMode: Text.WordWrap

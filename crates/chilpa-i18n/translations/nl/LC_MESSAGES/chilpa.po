@@ -1514,6 +1514,9 @@ msgstr "Chilpa"
 msgid "Chilpa DSP"
 msgstr ""
 
+msgid "Chilpa adds this network and sends the password only on it and on the others you signed in from. A café or hotel network can use the same addresses as your home: add it only if this network is yours."
+msgstr "Chilpa voegt dit netwerk toe en verstuurt het wachtwoord alleen op dit netwerk en op de andere waarop je je hebt aangemeld. Het netwerk van een café of hotel kan dezelfde adressen gebruiken als dat bij je thuis: voeg het alleen toe als dit netwerk van jou is."
+
 msgid "Chilpa already pins rate, sink and exclusive mode at runtime. These files only change system-wide behavior — copy and run them yourself if you want them. Back up first."
 msgstr "Chilpa legt frequentie, sink en exclusieve modus tijdens het afspelen al vast. Deze bestanden veranderen alleen gedrag voor het hele systeem — kopieer en voer ze zelf uit als je ze wilt. Maak eerst een back-up."
 
@@ -3495,6 +3498,9 @@ msgstr "Een apparaat vergeten"
 
 msgid "Forget a device…"
 msgstr "Een apparaat vergeten…"
+
+msgid "Forget other networks"
+msgstr "Andere netwerken vergeten"
 
 msgid "Forgets the lyrics found so far, and the tracks known to have none. They are looked up again as tracks play."
 msgstr "Vergeet de tot nu toe gevonden songteksten en de nummers waarvan bekend is dat ze er geen hebben. Ze worden opnieuw opgezocht terwijl nummers worden afgespeeld."
@@ -8019,6 +8025,12 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Stuurt de hoes van het album vanaf deze computer naar litterbox.catbox.moe, een openbare bestandshost, zodat Discord hem kan tonen. Iedereen met de link kan hem openen tot hij verloopt. Alleen de afbeelding gaat mee: geen naam, geen bestandspad."
 
+msgid "Send the password"
+msgstr "Wachtwoord versturen"
+
+msgid "Send the password itself?"
+msgstr "Het wachtwoord zelf versturen?"
+
 msgid "Send the password only on this network"
 msgstr "Wachtwoord alleen op dit netwerk versturen"
 
@@ -9711,6 +9723,9 @@ msgstr "Deze maand vs vorige maand"
 msgid "This music view exceeds 50,000 files or 16 MiB of metadata."
 msgstr "Deze muziekweergave overschrijdt 50.000 bestanden of 16 MiB aan metagegevens."
 
+msgid "This network is one you signed in from before."
+msgstr "Op dit netwerk heb je je al eerder aangemeld."
+
 msgid "This offline file is in use. Stop playback before removing it."
 msgstr "Dit offlinebestand is in gebruik. Stop de weergave voordat je het verwijdert."
 
@@ -9849,20 +9864,26 @@ msgstr "Deze server neemt geen API-sleutel aan. Ga terug en meld je aan met gebr
 msgid "This server is no longer available."
 msgstr "Deze server is niet meer beschikbaar."
 
+msgid "This server no longer accepts the token sign-in."
+msgstr "Deze server accepteert de aanmelding met een token niet meer."
+
+msgid "This server reads only the password itself."
+msgstr "Deze server leest alleen het wachtwoord zelf."
+
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Deze server neemt alleen het wachtwoord zelf aan, en Chilpa stuurt dat alleen via https of binnen je thuisnetwerk."
 
-msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
-msgstr "Deze server neemt het wachtwoord zelf aan, en Chilpa kan niet zien op welk netwerk deze computer zit, dus het heeft het niet verstuurd. Als je dit netwerk vertrouwt, zet dan „Wachtwoord alleen op dit netwerk versturen” uit voor deze server."
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Deze server neemt het wachtwoord zelf aan, en Chilpa kan niet zien op welk netwerk deze computer zit, dus het heeft het niet verstuurd. Als je dit netwerk vertrouwt, zet dan „Wachtwoord alleen op dit netwerk versturen” uit voor deze server; dan wordt het op elk netwerk verstuurd."
 
 msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
 msgstr "Deze server neemt het wachtwoord zelf aan, en Chilpa stuurt het alleen op de netwerken waarop je je hebt aangemeld. Als dit jouw netwerk is, meld je er opnieuw vanaf aan om het toe te voegen."
 
-msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
-msgstr "Deze server neemt het wachtwoord zelf aan, en zijn naam heeft geen IPv4-adres, het enige soort waarvan Chilpa het netwerk kan zien, dus het heeft het niet verstuurd. Als je dit netwerk vertrouwt, zet dan „Wachtwoord alleen op dit netwerk versturen” uit voor deze server."
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Deze server neemt het wachtwoord zelf aan, en zijn naam heeft geen IPv4-adres, het enige soort waarvan Chilpa het netwerk kan zien, dus het heeft het niet verstuurd. Als je dit netwerk vertrouwt, zet dan „Wachtwoord alleen op dit netwerk versturen” uit voor deze server; dan wordt het op elk netwerk verstuurd."
 
-msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
-msgstr "Deze server neemt het wachtwoord zelf aan, en de weg ernaartoe loopt via een VPN, dus Chilpa kan niet zien welk netwerk die bereikt en heeft het niet verstuurd. Als je die weg vertrouwt, zet dan „Wachtwoord alleen op dit netwerk versturen” uit voor deze server."
+msgid "This server takes the password itself, and the way to it goes through a VPN or a virtual network, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Deze server neemt het wachtwoord zelf aan, en de weg ernaartoe loopt via een VPN of een virtueel netwerk, dus Chilpa kan niet zien welk netwerk die bereikt en heeft het niet verstuurd. Als je die weg vertrouwt, zet dan „Wachtwoord alleen op dit netwerk versturen” uit voor deze server; dan wordt het op elk netwerk verstuurd."
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr "Deze server neemt het wachtwoord zelf aan, en via onversleuteld http kan iedereen op het netwerk het lezen. Als dit aan staat, stuurt Chilpa het alleen op de netwerken waarop je je hebt aangemeld."
@@ -9953,6 +9974,12 @@ msgstr "Tot"
 
 msgid "To move to"
 msgstr "Om op te bewegen"
+
+msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
+msgstr "Om aan te melden zou Chilpa je wachtwoord zoals het is via https naar {} sturen."
+
+msgid "To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network."
+msgstr "Om aan te melden zou Chilpa je wachtwoord zoals het is via onversleuteld http naar {} sturen. Iedereen op het netwerk kan het onderweg lezen. Verstuur het alleen als dit je eigen netwerk is."
 
 msgid "To use a different account, add it as a separate server."
 msgstr "Voeg een ander account toe als een afzonderlijke server."
@@ -10726,6 +10753,9 @@ msgstr ""
 
 msgid "With options"
 msgstr "Met opties"
+
+msgid "With this off, Chilpa sends it on every network where this address is a local one, a café's included."
+msgstr "Als dit uit staat, verstuurt Chilpa het op elk netwerk waar dit adres lokaal is, dat van een café inbegrepen."
 
 msgid "Withdraw approval"
 msgstr "Goedkeuring intrekken"

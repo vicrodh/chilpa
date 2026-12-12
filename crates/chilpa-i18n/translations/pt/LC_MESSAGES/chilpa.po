@@ -1514,6 +1514,9 @@ msgstr "Chilpa"
 msgid "Chilpa DSP"
 msgstr ""
 
+msgid "Chilpa adds this network and sends the password only on it and on the others you signed in from. A café or hotel network can use the same addresses as your home: add it only if this network is yours."
+msgstr "O Chilpa adiciona esta rede e envia a senha só nela e nas outras de onde você entrou. A rede de um café ou hotel pode usar os mesmos endereços que a da sua casa: adicione-a só se esta rede for sua."
+
 msgid "Chilpa already pins rate, sink and exclusive mode at runtime. These files only change system-wide behavior — copy and run them yourself if you want them. Back up first."
 msgstr "O Chilpa já fixa taxa, sink e modo exclusivo durante a execução. Estes arquivos só mudam o comportamento de todo o sistema: copie e execute você mesmo se quiser. Faça um backup antes."
 
@@ -3495,6 +3498,9 @@ msgstr "Esquecer um dispositivo"
 
 msgid "Forget a device…"
 msgstr "Esquecer um dispositivo…"
+
+msgid "Forget other networks"
+msgstr "Esquecer as outras redes"
 
 msgid "Forgets the lyrics found so far, and the tracks known to have none. They are looked up again as tracks play."
 msgstr "Esquece as letras encontradas até agora e as faixas que se sabe não terem letra. Elas são buscadas de novo conforme as faixas tocam."
@@ -8019,6 +8025,12 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Envia a capa do álbum deste computador para litterbox.catbox.moe, um serviço público de arquivos, para que o Discord possa mostrá-la. Qualquer pessoa com o link pode abri-la até expirar. Só a imagem é enviada: nem nome, nem caminho de arquivo."
 
+msgid "Send the password"
+msgstr "Enviar a senha"
+
+msgid "Send the password itself?"
+msgstr "Enviar a senha em si?"
+
 msgid "Send the password only on this network"
 msgstr "Enviar a senha só nesta rede"
 
@@ -9711,6 +9723,9 @@ msgstr "Este mês vs mês passado"
 msgid "This music view exceeds 50,000 files or 16 MiB of metadata."
 msgstr "Esta visualização de música excede 50.000 arquivos ou 16 MiB de metadados."
 
+msgid "This network is one you signed in from before."
+msgstr "Você já entrou a partir desta rede antes."
+
 msgid "This offline file is in use. Stop playback before removing it."
 msgstr "Este arquivo offline está em uso. Pare a reprodução antes de removê-lo."
 
@@ -9849,20 +9864,26 @@ msgstr "Este servidor não aceita chave de API. Volte e entre com o usuário e a
 msgid "This server is no longer available."
 msgstr "Este servidor não está mais disponível."
 
+msgid "This server no longer accepts the token sign-in."
+msgstr "Este servidor não aceita mais a entrada com token."
+
+msgid "This server reads only the password itself."
+msgstr "Este servidor só lê a senha em si."
+
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Este servidor só aceita a senha em si, e o Chilpa só a envia por https ou dentro da sua rede de casa."
 
-msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
-msgstr "Este servidor aceita a senha em si, e o Chilpa não consegue saber em que rede este computador está, então não a enviou. Se você confia nesta rede, desative “Enviar a senha só nesta rede” para este servidor."
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Este servidor aceita a senha em si, e o Chilpa não consegue saber em que rede este computador está, então não a enviou. Se você confia nesta rede, desative “Enviar a senha só nesta rede” para este servidor; aí ela é enviada em qualquer rede."
 
 msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
 msgstr "Este servidor aceita a senha em si, e o Chilpa só a envia nas redes onde você entrou. Se esta é a sua rede, entre novamente a partir dela para adicioná-la."
 
-msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
-msgstr "Este servidor aceita a senha em si, e o nome dele não tem endereço IPv4, o único tipo cuja rede o Chilpa consegue saber, então não a enviou. Se você confia nesta rede, desative “Enviar a senha só nesta rede” para este servidor."
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Este servidor aceita a senha em si, e o nome dele não tem endereço IPv4, o único tipo cuja rede o Chilpa consegue saber, então não a enviou. Se você confia nesta rede, desative “Enviar a senha só nesta rede” para este servidor; aí ela é enviada em qualquer rede."
 
-msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
-msgstr "Este servidor aceita a senha em si, e o caminho até ele passa por uma VPN, então o Chilpa não consegue saber a que rede ele chega e não a enviou. Se você confia nesse caminho, desative “Enviar a senha só nesta rede” para este servidor."
+msgid "This server takes the password itself, and the way to it goes through a VPN or a virtual network, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Este servidor aceita a senha em si, e o caminho até ele passa por uma VPN ou uma rede virtual, então o Chilpa não consegue saber a que rede ele chega e não a enviou. Se você confia nesse caminho, desative “Enviar a senha só nesta rede” para este servidor; aí ela é enviada em qualquer rede."
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr "Este servidor aceita a senha em si, e por http sem criptografia qualquer pessoa na rede pode lê-la. Com isto ativado, o Chilpa só a envia nas redes de onde você entrou."
@@ -9953,6 +9974,12 @@ msgstr "Até"
 
 msgid "To move to"
 msgstr "Para se mexer"
+
+msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
+msgstr "Para entrar, o Chilpa enviaria sua senha como ela é, por https, para {}."
+
+msgid "To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network."
+msgstr "Para entrar, o Chilpa enviaria sua senha como ela é, por http sem criptografia, para {}. Qualquer pessoa na rede pode lê-la no caminho. Envie-a só se esta for a sua própria rede."
 
 msgid "To use a different account, add it as a separate server."
 msgstr "Para usar outra conta, adicione-a como um servidor separado."
@@ -10726,6 +10753,9 @@ msgstr ""
 
 msgid "With options"
 msgstr "Com opções"
+
+msgid "With this off, Chilpa sends it on every network where this address is a local one, a café's included."
+msgstr "Com isto desativado, o Chilpa a envia em qualquer rede onde este endereço seja local, inclusive a de um café."
 
 msgid "Withdraw approval"
 msgstr "Retirar aprovação"

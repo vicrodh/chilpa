@@ -21,6 +21,8 @@ pub mod qobject {
         #[qinvokable]
         fn sign_in(self: Pin<&mut Servers>, user: &QString, secret: &QString, as_key: bool);
         #[qinvokable]
+        fn send_password(self: Pin<&mut Servers>, user: &QString, secret: &QString, only_here: bool);
+        #[qinvokable]
         fn quick_connect(self: Pin<&mut Servers>);
         #[qinvokable]
         fn pick(self: Pin<&mut Servers>, id: &QString);
@@ -62,6 +64,10 @@ impl qobject::Servers {
     }
     pub fn sign_in(self: Pin<&mut Self>, user: &QString, secret: &QString, as_key: bool) {
         app::with(|api| api.setup_sign_in(&user.to_string(), &secret.to_string(), as_key));
+        self.refresh();
+    }
+    pub fn send_password(self: Pin<&mut Self>, user: &QString, secret: &QString, only_here: bool) {
+        app::with(|api| api.setup_send_password(&user.to_string(), &secret.to_string(), only_here));
         self.refresh();
     }
     pub fn quick_connect(self: Pin<&mut Self>) {

@@ -29,7 +29,6 @@ use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::net::SocketAddrV4;
 
 use crate::model::{extension_of, image, Client, Credential, ExtensionStatus, Failure, Kind, Library, Page, Probe, Server, Stream, Track};
 use crate::net::{Net, Reply, Request};
@@ -39,7 +38,7 @@ use crate::text::{artist_line, encode, id, number, random_hex, string, unix_time
 mod password;
 pub mod playlists;
 
-pub use password::{holds_back, host_for};
+pub use password::{holds_back, network_here, pins, settings_changed};
 
 /// The protocol version asked for. Every server studied answers 1.15 or
 /// 1.16, and a client may not ask for more than the server has: one that
@@ -74,23 +73,14 @@ fn credentials(key: &Credential, address: &str) -> Result<String, Failure> {
 
 /// A request's address on a server, in the protocol version it said it
 /// speaks (`Details::protocol_version`), or why its credential is held
-/// back (`password_held_back`, `password::pinned`). A password held to a
-/// network goes to the address that network was read for, not the name.
+/// back (`password_held_back`, `password::hold`). A password held to a
+/// network goes only to the address that network was read for
+/// (`password::pins`).
 pub(crate) fn url(server: &Server, endpoint: &str, key: Option<&Credential>, extra: &str) -> Result<String, Failure> {
-    let pinned = match key {
-        Some(key) => password::pinned(server, key)?,
-        None => None,
-    };
-    url_to(server, pinned, endpoint, key, extra)
-}
-
-/// The same, going to `pinned` when the password is held to a network.
-fn url_to(server: &Server, pinned: Option<SocketAddrV4>, endpoint: &str, key: Option<&Credential>, extra: &str) -> Result<String, Failure> {
-    let url = url_at(&server.address, &server.details.protocol_version, endpoint, key, extra)?;
-    Ok(match pinned {
-        Some(to) => format!("{}{}", password::at(&server.address, to), &url[server.address.len()..]),
-        None => url,
-    })
+    if let Some(key) = key {
+        password::hold(server, key)?;
+    }
+    url_at(&server.address, &server.details.protocol_version, endpoint, key, extra)
 }
 
 /// Plain http, which anyone on the network can read.
@@ -291,12 +281,10 @@ fn extensions(response: &Value) -> BTreeMap<String, Vec<u32>> {
 /// asks again, so a server added before the versions were kept, or one
 /// updated since, is known by its next.
 pub fn announcement(net: &dyn Net, server: &Server, key: &Credential) -> (ExtensionStatus, BTreeMap<String, Vec<u32>>) {
-    let address = match password::pinned(server, key) {
-        Ok(Some(to)) => password::at(&server.address, to),
-        Ok(None) => server.address.clone(),
-        Err(_) => return (ExtensionStatus::Unavailable, BTreeMap::new()),
-    };
-    advertisement(net, &address, &server.details.protocol_version, Some(key))
+    if password::hold(server, key).is_err() {
+        return (ExtensionStatus::Unavailable, BTreeMap::new());
+    }
+    advertisement(net, &server.address, &server.details.protocol_version, Some(key))
 }
 
 fn advertisement(net: &dyn Net, address: &str, version: &str, key: Option<&Credential>) -> (ExtensionStatus,BTreeMap<String,Vec<u32>>) {
@@ -344,17 +332,43 @@ pub struct SignedIn {
     pub network: Option<String>,
 }
 
+/// Whether a sign-in may send the password itself, which the server reads
+/// back as it is, when the token is not read (`password_ping`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Itself {
+    /// Not yet: over plain http the sign-in stops and the user is asked
+    /// (`SignIn::TakesThePasswordItself`). Over https it goes.
+    Ask,
+    /// Never on its own: a server kept with a token, which an impostor could
+    /// answer as one that does not read it.
+    Never,
+    /// The user said so: it goes, held to `networks` unless `any`
+    /// (`Details::password_networks`, `Details::password_any_network`).
+    Send { networks: Vec<String>, any: bool },
+}
+
+/// How a sign-in went.
+pub enum SignIn {
+    Signed(SignedIn),
+    /// The server reads only the password itself, and nothing but the
+    /// token was sent: the user is asked first (`Itself::Send`).
+    TakesThePasswordItself,
+}
+
 /// Signs in with a password, or with an API key when `api_key` says the
 /// secret is one. With a key, `user` names the account only when the server
 /// cannot (`key_owner`); it is never sent. `version` is what the probe of
 /// the address read (`Probe::protocol_version`), empty when it read none.
-pub fn sign_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: &str, api_key: bool) -> Result<SignedIn, Failure> {
+pub fn sign_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: &str, api_key: bool, itself: Itself) -> Result<SignIn, Failure> {
     let (key, pong) = if api_key {
         let key = Credential::ApiKey { key: secret.to_string() };
         let pong = ping_in(net, address, version, Some(&key), envelope)?;
         (key, pong)
     } else {
-        password_ping(net, address, version, user.trim(), secret)?
+        match password_ping(net, address, version, user.trim(), secret, itself)? {
+            Some(found) => found,
+            None => return Ok(SignIn::TakesThePasswordItself),
+        }
     };
     let refusal: fn(&Value) -> Failure = if api_key { key_error } else { error_of };
     let version = pong.version;
@@ -366,7 +380,7 @@ pub fn sign_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: 
     let identity = format!("{}|{}", address.to_lowercase(), account.to_lowercase());
     let itself = matches!(key, Credential::Password { legacy: true, .. }) && plain(address);
     let network = if itself { password::network_of(address) } else { None };
-    Ok(SignedIn { key, account, identity, product: product(&pong), extensions, extension_versions, extension_status, protocol_version: version, network })
+    Ok(SignIn::Signed(SignedIn { key, account, identity, product: product(&pong), extensions, extension_versions, extension_status, protocol_version: version, network }))
 }
 
 /// A ping as the server answered it, ok or failed, and the version it said
@@ -395,36 +409,60 @@ fn ping_in(net: &dyn Net, address: &str, version: &str, key: Option<&Credential>
 }
 
 /// Signs in with a password as a salted token. A server that may not read
-/// the token is asked once more with the password itself, which the spec
-/// tells a client to try: one that says it does not take it (41 for an
-/// account it checks elsewhere, such as LDAP; 42), one that misses the `p`
-/// it reads instead (10), and one that calls it wrong (40) without saying
-/// it is OpenSubsonic, as Airsonic-Advanced does for an LDAP account. An
+/// the token takes the password itself, which the spec tells a client to
+/// try: one that says it does not take it (41 for an account it checks
+/// elsewhere, such as LDAP; 42), one that misses the `p` it reads instead
+/// (10), and one that calls it wrong (40) without saying it is
+/// OpenSubsonic, as Airsonic-Advanced does for an LDAP account. An
 /// OpenSubsonic server's 40 is a mistyped password, which is not sent
-/// again. The password itself can be read back by anyone on the way, so it
-/// goes only over https or inside the LAN (`plain_and_outside`); elsewhere
-/// the sign-in says why it stops. If the password is refused too, its own
-/// refusal is said, unless the server takes neither form; a server that
-/// stopped answering says that.
-fn password_ping(net: &dyn Net, address: &str, version: &str, user: &str, password: &str) -> Result<(Credential, Pong), Failure> {
+/// again, and so is any 40 to a server kept with a token. Any of these
+/// answers can come from whoever answers at the address, so the password
+/// itself is sent only as `itself` says; `None` when it was not. It can be read back by anyone on the way, so it goes
+/// only over https or inside the LAN (`plain_and_outside`), and there to the
+/// address the networks it is held to were read for (`password::hold_at`).
+/// If the password is refused too, its own refusal is said, unless the
+/// server takes neither form; a server that stopped answering says that.
+fn password_ping(net: &dyn Net, address: &str, version: &str, user: &str, password: &str, itself: Itself) -> Result<Option<(Credential, Pong)>, Failure> {
     let form = |legacy| Credential::Password { user: user.to_string(), password: password.to_string(), legacy };
-    let first = ping_in(net, address, version, Some(&form(false)), envelope)?;
-    let token = failed_with(&first.response);
-    let open = first.response.get("openSubsonic").and_then(Value::as_bool) == Some(true);
-    if !(matches!(token, Some(10 | 41 | 42)) || (token == Some(40) && !open)) {
-        return Ok((form(false), first));
-    }
-    if crate::plain_and_outside(address) {
-        return Err(if token == Some(40) {
-            Failure::Refused(chilpa_i18n::t("The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network."))
-        } else {
-            password_held_back()
-        });
-    }
-    match ping_in(net, address, &first.version, Some(&form(true)), envelope) {
-        Ok(second) if !matches!(failed_with(&second.response), Some(10 | 41 | 42)) => Ok((form(true), second)),
-        Err(unreachable @ Failure::Unreachable(_)) => Err(unreachable),
-        _ => Ok((form(false), first)),
+    let (first, asked) = match &itself {
+        // Sent with the token already, and asked about: the token is not
+        // sent again.
+        Itself::Send { networks, any } => {
+            if crate::plain_and_outside(address) {
+                return Err(password_held_back());
+            }
+            password::hold_at(address, user, *any, networks)?;
+            (None, version.to_string())
+        }
+        Itself::Ask | Itself::Never => {
+            let first = ping_in(net, address, version, Some(&form(false)), envelope)?;
+            let token = failed_with(&first.response);
+            let open = first.response.get("openSubsonic").and_then(Value::as_bool) == Some(true);
+            // Kept with a token, a 40 is a mistyped password like any other.
+            let checked_elsewhere = token == Some(40) && !open && itself != Itself::Never;
+            if !(matches!(token, Some(10 | 41 | 42)) || checked_elsewhere) {
+                return Ok(Some((form(false), first)));
+            }
+            if crate::plain_and_outside(address) {
+                return Err(if token == Some(40) {
+                    Failure::Refused(chilpa_i18n::t("The server did not accept the user or the password. If it takes only the password itself, Chilpa sends that only over https or inside your home network."))
+                } else {
+                    password_held_back()
+                });
+            }
+            if itself == Itself::Never || plain(address) {
+                return Ok(None);
+            }
+            let asked = first.version.clone();
+            (Some(first), asked)
+        }
+    };
+    match (ping_in(net, address, &asked, Some(&form(true)), envelope), first) {
+        (Ok(second), _) if !matches!(failed_with(&second.response), Some(10 | 41 | 42)) => Ok(Some((form(true), second))),
+        (Err(unreachable @ Failure::Unreachable(_)), _) => Err(unreachable),
+        (_, Some(first)) => Ok(Some((form(false), first))),
+        (Ok(second), None) => Ok(Some((form(true), second))),
+        (Err(other), None) => Err(other),
     }
 }
 
@@ -727,19 +765,14 @@ fn codec(suffix: Option<&str>, bits: Option<u8>) -> Option<String> {
     })
 }
 
-/// A stream with the password itself held to a network is asked about
-/// again before each of its windows (`password::holds_back`).
+/// A stream that sends the password itself is asked about again before
+/// each of its windows (`password::holds_back`).
 pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>) -> Result<Stream, Failure> {
-    let pinned = password::pinned(server, key)?;
-    let url = url_to(server, pinned, "stream", Some(key), &format!("&id={}&format=raw", encode(id)))?;
-    let headers = match pinned {
-        Some(to) => password::hold(server, key, to)?,
-        None => {
-            password::release(server, key);
-            Vec::new()
-        }
-    };
-    Ok(Stream { url, headers, extension: codec.and_then(extension_of).map(str::to_string) })
+    Ok(Stream {
+        url: url(server, "stream", Some(key), &format!("&id={}&format=raw", encode(id)))?,
+        headers: Vec::new(),
+        extension: codec.and_then(extension_of).map(str::to_string),
+    })
 }
 
 pub fn cover(server: &Server, key: &Credential, cover: &str, size: u32) -> Result<Request, Failure> {

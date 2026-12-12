@@ -1,4 +1,5 @@
 import QtQuick
+import app.chilpa.servers
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -106,6 +107,14 @@ Column {
                     wrapMode: Text.WordWrap
                     font.pointSize: Type.small
                     color: Theme.color.statusWarning
+                }
+                // Keeps only the network this computer is on now.
+                PillButton {
+                    objectName: "serverForgetNetworks"
+                    visible: summary.passwordThisNetwork && (summary.setup.passwordNetworks || 0) > 1
+                    enabled: summary.setup.busy !== true
+                    text: I18n.tr("Forget other networks", I18n.rev)
+                    onClicked: Servers.begin("forget")
                 }
             }
         }

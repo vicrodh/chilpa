@@ -370,6 +370,45 @@ TestCase {
         verify(!toggle.checked)
         press("serverContinue")
         compare(last()[1],{label:"Saved server",libraries:["music"],offlineFolder:"",passwordThisNetwork:false})
+        // Other networks are forgotten only when there are some.
+        toggle.toggled(true)
+        verify(!field("serverForgetNetworks").visible, "one network, nothing else to forget")
+        Servers.show(Object.assign({}, shown, {passwordItself:true,passwordThisNetwork:true,passwordNetworks:3}))
+        waitForRendering(dialog.contentItem)
+        verify(field("serverForgetNetworks").visible)
+        field("serverForgetNetworks").clicked()
+        compare(last(), ["begin","forget"])
+    }
+    // #79: a server that reads only the password itself is asked about
+    // before it goes: where, how, and on which networks. Nothing is sent
+    // until the user says so, and not where the network cannot be told.
+    function test_the_password_itself_goes_only_once_the_user_says_so() {
+        open(); choose("subsonic")
+        field("serverAddress").text="http://192.168.0.69:4533"; field("serverUser").text="lab"; field("serverSecret").text="lab-password"
+        press("serverContinue")
+        const asked = {step:"password",kind:"subsonic",busy:false,address:"http://192.168.0.69:4533",passwordItself:true,passwordThisNetwork:true,passwordNetworks:0}
+        Servers.show(asked)
+        tryCompare(dialog, "asking", true)
+        verify(field("serverPasswordAsked").visible)
+        compare(field("serverPasswordAsked").text, "This server reads only the password itself.")
+        verify(field("serverPasswordWhere").text.indexOf("http://192.168.0.69:4533") > 0 && field("serverPasswordWhere").text.indexOf("only if this is your own network") > 0, field("serverPasswordWhere").text)
+        verify(field("serverPasswordNetworkSaid").text.indexOf("café") > 0, "adding this network says what a café could do")
+        const sent = Servers.calls.length
+        compare(field("serverContinue").text, "Send the password")
+        verify(field("serverContinue").enabled)
+        compare(Servers.calls.length, sent, "nothing went by itself")
+        // A network that cannot be told: it does not go while the switch is on.
+        Servers.show(Object.assign({}, asked, {networkUnknown:"this computer's network cannot be told"}))
+        waitForRendering(dialog.contentItem)
+        verify(!field("serverContinue").enabled, "held while the switch is on")
+        field("serverPasswordOnlyHere").toggled(false)
+        verify(field("serverContinue").enabled, "with the switch off it may go")
+        press("serverContinue")
+        compare(last(), ["sendPassword","lab","lab-password",false])
+        // A server kept with a token says it no longer takes one.
+        Servers.show(Object.assign({}, asked, {tokenKept:true,networkKnown:true}))
+        waitForRendering(dialog.contentItem)
+        compare(field("serverPasswordAsked").text, "This server no longer accepts the token sign-in.")
     }
     // Removing a server keeps its dialog, covered and unanswerable, until
     // the removal ends; a failure stays readable, and success closes it.

@@ -28,7 +28,8 @@ use std::time::{Duration, Instant};
 /// What the window shows of the setup.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ServerSetup {
-    /// `idle`, `address`, `signin`, `code`, `servers`, `libraries`, `done`.
+    /// `idle`, `address`, `signin`, `password`, `code`, `servers`,
+    /// `libraries`, `done`.
     pub step: String,
     /// The provider being added: `subsonic`, `jellyfin`, `plex`, `dlna`.
     pub kind: String,
@@ -77,6 +78,14 @@ pub struct ServerSetup {
     pub settings: Vec<dlna::Setting>,
     /// DLNA: how choosing one of its values went.
     pub setting_said: String,
+    /// `password`: the server reads only the password itself, and only the
+    /// token went; the user says whether it goes. Kept with a token, the
+    /// server no longer takes one.
+    pub token_kept: bool,
+    /// `password`: this network is one the password went on before.
+    pub network_known: bool,
+    /// `password`: why this network cannot be told, when it cannot.
+    pub network_unknown: String,
     pub busy: bool,
     pub error: String,
 }
@@ -100,6 +109,12 @@ pub(crate) struct Ready {
 enum Outcome {
     Probed(Result<Probe, Failure>),
     Signed(Result<Signed, Failure>),
+    /// OpenSubsonic: the server reads only the password itself, and the
+    /// user is asked; with the network this computer reaches it on over
+    /// plain http, or why it cannot be told.
+    TakesThePasswordItself(Option<Result<String, Failure>>),
+    /// The network this computer is on now, the only one kept.
+    Forgot(Result<String, Failure>),
     QuickStarted(Result<(String, String), Failure>),
     QuickReady(Result<bool, Failure>),
     Pin(Result<plex::Pin, Failure>),
@@ -143,10 +158,13 @@ pub(crate) struct Setup {
     /// When editing, what was kept of the server: a new sign-in keeps the
     /// networks it knew and the switch (`Details::password_networks`).
     edited: Details,
-    /// The sign-in was made by this test of the address: the libraries it
-    /// asks right after go as the sign-in did, on the network where the
-    /// password was just typed, even when that network cannot be told.
-    signed_here: bool,
+    /// When editing, the server was kept with a token: an answer that it
+    /// reads none never moves it to the password itself on its own
+    /// (`subsonic::Itself::Never`).
+    token_kept: bool,
+    /// At the `password` step: the network this computer reaches the
+    /// server on, or why it cannot be told; `None` over https.
+    here: Option<Result<String, String>>,
     quick_secret: String,
     pin: u64,
     account_token: String,
@@ -195,6 +213,9 @@ impl Setup {
         if provider == "search" {
             return self.search();
         }
+        if provider == "forget" {
+            return self.forget_networks();
+        }
         if let Some(value) = provider.strip_prefix("choose/") {
             return self.choose(value);
         }
@@ -241,6 +262,7 @@ impl Setup {
         self.label = stored.label.clone();
         self.view.offline_folder = stored.offline_folder.clone();
         self.edited = serde_json::from_str(&stored.details).unwrap_or_default();
+        self.token_kept = matches!(key, Credential::Password { legacy: false, .. });
         self.signed = Some(Signed {
             key,
             account: stored.account.clone(),
@@ -291,15 +313,31 @@ impl Setup {
     /// the password itself over plain http, the only one it matters for:
     /// whether it is on, and how many networks the password may go on.
     pub(crate) fn password_networks(&self) -> Option<(bool, usize)> {
+        let plain = self.view.address.starts_with("http://");
+        if self.view.step == "password" {
+            return plain.then(|| (!self.edited.password_any_network, self.edited.password_networks.len()));
+        }
         let signed = self.signed.as_ref()?;
-        let itself = matches!(signed.key, Credential::Password { legacy: true, .. }) && self.view.address.starts_with("http://");
+        let itself = matches!(signed.key, Credential::Password { legacy: true, .. }) && plain;
         itself.then(|| (!signed.details.password_any_network, signed.details.password_networks.len()))
     }
 
+    /// The switch, as the user left it: a sign-in after it keeps it too.
     pub(crate) fn only_this_network(&mut self, on: bool) {
+        self.edited.password_any_network = !on;
         if let Some(signed) = self.signed.as_mut() {
             signed.details.password_any_network = !on;
         }
+    }
+
+    /// Keeps, of the networks the password itself may go on, only the one
+    /// this computer is on now.
+    fn forget_networks(&mut self) {
+        if self.view.busy || self.password_networks().is_none() {
+            return;
+        }
+        let address = self.view.address.clone();
+        self.run(move || Outcome::Forgot(subsonic::network_here(&address)));
     }
 
     pub(crate) fn cancel(&mut self) {
@@ -316,7 +354,6 @@ impl Setup {
             return;
         }
         self.view.searching = false;
-        self.signed_here = false;
         let address = match chilpa_servers::normalize(text) {
             Ok(a) => a,
             Err(f) => return self.fail(f),
@@ -351,16 +388,40 @@ impl Setup {
         if as_key && typed.trim().is_empty() { self.edited_account.clone() } else { typed.to_string() }
     }
 
-    /// Signs in with a password, or with an API key when `as_key`.
+    /// Signs in with a password, or with an API key when `as_key`. A
+    /// server that reads only the password itself is asked about first
+    /// (`password` step).
     pub(crate) fn sign_in(&mut self, user: &str, secret: &str, as_key: bool) {
+        let itself = if self.token_kept { subsonic::Itself::Never } else { subsonic::Itself::Ask };
+        self.signing_in(user, secret, as_key, itself);
+    }
+
+    /// The user said the password itself may go, at the `password` step:
+    /// held to the networks it went on before and this one, or with the
+    /// switch off, on any network inside the LAN.
+    pub(crate) fn send_password(&mut self, user: &str, secret: &str, only_here: bool) {
+        if self.view.step != "password" {
+            return;
+        }
+        self.edited.password_any_network = !only_here;
+        let mut held = self.edited.clone();
+        if only_here && self.view.address.starts_with("http://") {
+            let Some(Ok(here)) = self.here.clone() else { return };
+            held.remember_network(&here);
+        }
+        self.signing_in(user, secret, false, subsonic::Itself::Send { networks: held.password_networks, any: !only_here });
+    }
+
+    fn signing_in(&mut self, user: &str, secret: &str, as_key: bool, itself: subsonic::Itself) {
         let (Some(kind), false) = (self.kind, self.view.busy) else { return };
         let (address, user, secret, who) = (self.view.address.clone(), self.user_for(user, as_key), secret.to_string(), client(&self.instance));
         // The version the probe of this address read: a server older than
         // Chilpa's is asked in its own from the first request.
         let version = self.probe.protocol_version.clone();
-        self.run(move || {
-            Outcome::Signed(match kind {
-                Kind::Subsonic => subsonic::sign_in(&Network, &address, &version, &user, &secret, as_key).map(|s| Signed {
+        let plain = address.starts_with("http://");
+        self.run(move || match kind {
+            Kind::Subsonic => match subsonic::sign_in(&Network, &address, &version, &user, &secret, as_key, itself) {
+                Ok(subsonic::SignIn::Signed(s)) => Outcome::Signed(Ok(Signed {
                     key: s.key,
                     account: s.account,
                     identity: s.identity,
@@ -373,15 +434,17 @@ impl Setup {
                         password_networks: s.network.into_iter().collect(),
                         ..Details::default()
                     },
-                }),
-                _ => jellyfin::sign_in(&Network, &address, &who, &user, &secret).map(|s| Signed {
-                    key: s.key,
-                    account: s.account,
-                    identity: String::new(),
-                    product: String::new(),
-                    details: Details { user_id: s.user_id, ..Details::default() },
-                }),
-            })
+                })),
+                Ok(subsonic::SignIn::TakesThePasswordItself) => Outcome::TakesThePasswordItself(plain.then(|| subsonic::network_here(&address))),
+                Err(f) => Outcome::Signed(Err(f)),
+            },
+            _ => Outcome::Signed(jellyfin::sign_in(&Network, &address, &who, &user, &secret).map(|s| Signed {
+                key: s.key,
+                account: s.account,
+                identity: String::new(),
+                product: String::new(),
+                details: Details { user_id: s.user_id, ..Details::default() },
+            })),
         });
     }
 
@@ -550,8 +613,7 @@ impl Setup {
 
     fn libraries(&mut self) {
         let (Some(kind), Some(signed)) = (self.kind, self.signed.as_ref()) else { return };
-        let mut details = signed.details.clone();
-        details.password_any_network |= self.signed_here;
+        let details = signed.details.clone();
         let server = chilpa_servers::Server { kind, address: self.view.address.clone(), client: client(&self.instance), libraries: Vec::new(), details };
         let key = signed.key.clone();
         // A media server's top is a level like any other: what each of its
@@ -677,8 +739,23 @@ impl Setup {
                     signed.details.password_any_network = self.edited.password_any_network;
                 }
                 self.signed = Some(signed);
-                self.signed_here = true;
                 self.libraries();
+            }
+            Outcome::TakesThePasswordItself(here) => {
+                self.here = here.map(|here| here.map_err(|f| f.to_string()));
+                self.view.step = "password".into();
+                self.view.token_kept = self.token_kept;
+                self.view.network_known = matches!(&self.here, Some(Ok(here)) if self.edited.password_networks.contains(here));
+                self.view.network_unknown = match &self.here {
+                    Some(Err(why)) => why.clone(),
+                    _ => String::new(),
+                };
+            }
+            Outcome::Forgot(Ok(here)) => {
+                self.edited.password_networks.retain(|known| *known == here);
+                if let Some(signed) = self.signed.as_mut() {
+                    signed.details.password_networks.retain(|known| *known == here);
+                }
             }
             Outcome::QuickStarted(Ok((secret, code))) => {
                 self.quick_secret = secret;
@@ -797,6 +874,7 @@ impl Setup {
             }
             Outcome::Probed(Err(f))
             | Outcome::Signed(Err(f))
+            | Outcome::Forgot(Err(f))
             | Outcome::QuickStarted(Err(f))
             | Outcome::QuickReady(Err(f))
             | Outcome::Pin(Err(f))
@@ -1178,43 +1256,114 @@ mod tests {
         expected.push("network 8".into());
         assert_eq!(signed.details.password_networks, expected, "the oldest went");
         assert!(signed.details.password_any_network, "the switch stays as it was");
-        assert!(setup.signed_here);
     }
 
-    #[test]
-    fn the_libraries_asked_right_after_a_sign_in_go_where_the_password_was_just_typed() {
+    /// A server on this machine that answers one request per connection
+    /// with each of `replies` in turn, and hands back the first line of
+    /// every request. It gives up after ten seconds.
+    fn answering(replies: Vec<(u16, &'static str)>) -> (String, std::thread::JoinHandle<Vec<String>>) {
         use std::io::{BufRead, BufReader, Write};
-        // No network was kept for the password (none could be told), yet it
-        // was just sent from here: the libraries asked next go the same way.
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
         let address = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
-        let server = std::thread::spawn(move || {
-            let (mut peer, _) = listener.accept().unwrap();
-            let mut reader = BufReader::new(peer.try_clone().unwrap());
-            let mut asked = String::new();
-            reader.read_line(&mut asked).unwrap();
-            let mut line = String::new();
-            while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
-                line.clear();
+        let asked = std::thread::spawn(move || {
+            let (deadline, mut asked) = (Instant::now() + Duration::from_secs(10), Vec::new());
+            for (status, body) in replies {
+                let mut peer = loop {
+                    match listener.accept() {
+                        Ok((peer, _)) => break peer,
+                        Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(5)),
+                        Err(_) => return asked,
+                    }
+                };
+                peer.set_nonblocking(false).unwrap();
+                let mut reader = BufReader::new(peer.try_clone().unwrap());
+                let (mut first, mut line) = (String::new(), String::new());
+                reader.read_line(&mut first).unwrap();
+                while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
+                    line.clear();
+                }
+                asked.push(first);
+                write!(peer, "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
             }
-            let body = r#"{"subsonic-response":{"status":"ok","version":"1.12.0","musicFolders":{"musicFolder":[{"id":1,"name":"Music"}]}}}"#;
-            write!(peer, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
             asked
         });
-        let mut setup = Setup::default();
-        setup.begin("subsonic");
-        setup.view.address = address;
-        let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
-        setup.take(Outcome::Signed(Ok(Signed { key, account: "lab".into(), identity: "id".into(), product: "Supysonic".into(), details: Details::default() })));
+        (address, asked)
+    }
+
+    fn settle(setup: &mut Setup, step: &str) {
         let until = Instant::now() + Duration::from_secs(10);
-        while setup.view.step != "libraries" && setup.view.error.is_empty() && Instant::now() < until {
+        while (setup.view.busy || setup.view.step != step) && setup.view.error.is_empty() && Instant::now() < until {
             setup.poll();
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert_eq!(setup.view.choices, vec![("1".to_string(), "Music".to_string(), String::new())], "{}", setup.view.error);
-        let asked = server.join().unwrap();
-        assert!(asked.starts_with("GET /rest/getMusicFolders.view?") && asked.contains("&p=enc:"), "{asked}");
-        assert!(setup.password_networks().is_some_and(|(on, kept)| on && kept == 0), "the switch stays on, with no network kept");
+        assert_eq!((setup.view.step.as_str(), setup.view.error.as_str()), (step, ""));
+    }
+
+    /// Supysonic's answers: a token it does not read, then the password
+    /// itself, its extensions it has none of, and its folders.
+    const NO_TOKEN: &str = r#"{"subsonic-response":{"status":"failed","version":"1.12.0","error":{"code":10,"message":"Required parameter is missing."}}}"#;
+    const PONG: &str = r#"{"subsonic-response":{"status":"ok","version":"1.12.0"}}"#;
+    const FOLDERS: &str = r#"{"subsonic-response":{"status":"ok","version":"1.12.0","musicFolders":{"musicFolder":[{"id":1,"name":"Music"}]}}}"#;
+
+    #[test]
+    fn the_password_itself_goes_only_after_the_user_says_so_and_its_libraries_are_held_as_it() {
+        super::super::net::hold_back_streams();
+        let (address, asked) = answering(vec![(200, NO_TOKEN), (200, PONG), (404, ""), (200, FOLDERS)]);
+        let mut setup = Setup::default();
+        setup.begin("subsonic");
+        setup.view.address = address;
+        setup.sign_in("lab", "lab-password", false);
+        settle(&mut setup, "password");
+        assert!(!setup.view.token_kept && !setup.view.network_known && setup.view.network_unknown.is_empty(), "a new server, on a network that can be told");
+        assert_eq!(setup.password_networks(), Some((true, 0)), "the switch, on to begin with");
+        setup.send_password("lab", "lab-password", true);
+        settle(&mut setup, "libraries");
+        assert_eq!(setup.view.choices, vec![("1".to_string(), "Music".to_string(), String::new())]);
+        assert_eq!(setup.password_networks(), Some((true, 1)), "this network, kept");
+        let asked = asked.join().unwrap();
+        assert_eq!(asked.len(), 4, "{asked:?}");
+        assert!(!asked[0].contains("&p="), "the token alone before the user said so: {}", asked[0]);
+        assert!(asked[1..].iter().all(|line| line.contains("&p=enc:")), "{asked:?}");
+        assert!(asked[3].starts_with("GET /rest/getMusicFolders.view?"), "{}", asked[3]);
+    }
+
+    #[test]
+    fn the_libraries_asked_right_after_a_sign_in_are_held_to_its_networks_too() {
+        let mut setup = Setup::default();
+        setup.begin("subsonic");
+        // Nothing listens there: a request that went would fail as one.
+        setup.view.address = "http://127.0.0.1:9".into();
+        // Signed in, but the networks kept for it are not this one.
+        let key = Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: true };
+        let elsewhere = Details { password_networks: vec!["a4:2b:b0:11:22:33".into()], ..Details::default() };
+        setup.take(Outcome::Signed(Ok(Signed { key, account: "lab".into(), identity: "id".into(), product: "Supysonic".into(), details: elsewhere })));
+        let until = Instant::now() + Duration::from_secs(10);
+        while setup.view.busy && Instant::now() < until {
+            setup.poll();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(setup.view.error.contains("only on the networks where you signed in"), "held back before anything went: {}", setup.view.error);
+    }
+
+    #[test]
+    fn a_server_kept_with_a_token_is_asked_about_and_never_moved_by_an_answer() {
+        let (address, asked) = answering(vec![(200, r#"{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":41,"message":"Token authentication not supported."}}}"#)]);
+        let stored = chilpa_library::StoredServer {
+            source_id: 15, session_revision: 0, offline_folder: String::new(), provider: "subsonic".into(),
+            instance: "0123456789abcdef".into(), label: "Lab".into(), reachable: true, enabled: true,
+            address: address.clone(), account: "lab".into(), identity: format!("{address}|lab"), product: "Navidrome".into(),
+            libraries: "[]".into(), details: "{}".into(), added_at: 0, synced_at: None, tracks: 0, albums: 0,
+        };
+        let mut setup = Setup::default();
+        setup.begin_edit(&stored, Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false });
+        setup.reauthenticate();
+        setup.sign_in("lab", "lab-password", false);
+        settle(&mut setup, "password");
+        assert!(setup.view.token_kept, "said as a server that no longer takes the token");
+        let asked = asked.join().unwrap();
+        assert_eq!(asked.len(), 1, "nothing more is sent: {asked:?}");
+        assert!(!asked[0].contains("&p="), "{}", asked[0]);
     }
 
     #[test]

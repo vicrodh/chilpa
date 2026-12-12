@@ -345,7 +345,8 @@ fn live_navidrome_ratings_go_both_ways() {
     };
     let at = address(&host);
     let net = Arc::new(Guarded::new(vec![at.clone(), host, user.clone(), password.clone()]));
-    let signed = chilpa_servers::subsonic::sign_in(net.as_ref(), &at, "", &user, &password, false).map_err(|e| net.hide(&e.to_string())).unwrap();
+    let signed = chilpa_servers::subsonic::sign_in(net.as_ref(), &at, "", &user, &password, false, chilpa_servers::subsonic::Itself::Ask).map_err(|e| net.hide(&e.to_string())).unwrap();
+    let chilpa_servers::subsonic::SignIn::Signed(signed) = signed else { panic!("Navidrome reads the token") };
     eprintln!("live: server says it is {}", signed.product);
     let server = chilpa_servers::subsonic::server(&at, client(), Vec::new(), signed.extensions.clone());
     let page = chilpa_servers::page(net.as_ref(), &server, &signed.key, None).map_err(|e| net.hide(&e.to_string())).unwrap();

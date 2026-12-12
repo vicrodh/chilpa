@@ -1516,6 +1516,9 @@ msgstr "Chilpa"
 msgid "Chilpa DSP"
 msgstr ""
 
+msgid "Chilpa adds this network and sends the password only on it and on the others you signed in from. A café or hotel network can use the same addresses as your home: add it only if this network is yours."
+msgstr "Chilpa добавит эту сеть и будет отправлять пароль только в ней и в других сетях, из которых вы входили. Сеть кафе или гостиницы может использовать те же адреса, что и ваша домашняя: добавляйте её, только если это ваша сеть."
+
 msgid "Chilpa already pins rate, sink and exclusive mode at runtime. These files only change system-wide behavior — copy and run them yourself if you want them. Back up first."
 msgstr "Chilpa уже задаёт частоту, устройство вывода и эксклюзивный режим во время работы. Эти файлы меняют только поведение всей системы: скопируйте и запустите их сами, если они вам нужны. Сначала сделайте резервную копию."
 
@@ -3498,6 +3501,9 @@ msgstr "Забыть устройство"
 
 msgid "Forget a device…"
 msgstr "Забыть устройство…"
+
+msgid "Forget other networks"
+msgstr "Забыть другие сети"
 
 msgid "Forgets the lyrics found so far, and the tracks known to have none. They are looked up again as tracks play."
 msgstr "Забывает найденные до сих пор тексты песен и треки, у которых, как известно, текстов нет. При воспроизведении треков они ищутся снова."
@@ -8029,6 +8035,12 @@ msgstr ""
 msgid "Send the album's cover from this computer to litterbox.catbox.moe, a public file host, so Discord can show it. Anyone with its link can open it until it expires. Only the picture goes: no name, no file path."
 msgstr "Отправляет обложку альбома с этого компьютера на litterbox.catbox.moe, публичный файловый хостинг, чтобы Discord мог её показать. Любой, у кого есть ссылка, может открыть её до истечения срока. Отправляется только изображение: без имени и пути к файлу."
 
+msgid "Send the password"
+msgstr "Отправить пароль"
+
+msgid "Send the password itself?"
+msgstr "Отправить сам пароль?"
+
 msgid "Send the password only on this network"
 msgstr "Отправлять пароль только в этой сети"
 
@@ -9727,6 +9739,9 @@ msgstr "Этот месяц и прошлый"
 msgid "This music view exceeds 50,000 files or 16 MiB of metadata."
 msgstr "Это представление музыки превышает 50 000 файлов или 16 MiB метаданных."
 
+msgid "This network is one you signed in from before."
+msgstr "Из этой сети вы уже входили."
+
 msgid "This offline file is in use. Stop playback before removing it."
 msgstr "Этот офлайн-файл используется. Остановите воспроизведение перед удалением."
 
@@ -9865,20 +9880,26 @@ msgstr "Этот сервер не принимает API-ключ. Вернит
 msgid "This server is no longer available."
 msgstr "Этот сервер больше недоступен."
 
+msgid "This server no longer accepts the token sign-in."
+msgstr "Этот сервер больше не принимает вход по токену."
+
+msgid "This server reads only the password itself."
+msgstr "Этот сервер читает только сам пароль."
+
 msgid "This server takes only the password itself, and Chilpa sends it only over https or inside your home network."
 msgstr "Этот сервер принимает только сам пароль, а Chilpa отправляет его только по https или внутри домашней сети."
 
-msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
-msgstr "Этот сервер принимает сам пароль, а Chilpa не может определить, в какой сети находится этот компьютер, поэтому не отправил его. Если вы доверяете этой сети, выключите «Отправлять пароль только в этой сети» для этого сервера."
+msgid "This server takes the password itself, and Chilpa cannot tell which network this computer is on, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Этот сервер принимает сам пароль, а Chilpa не может определить, в какой сети находится этот компьютер, поэтому не отправил его. Если вы доверяете этой сети, выключите «Отправлять пароль только в этой сети» для этого сервера; тогда он будет отправляться в любой сети."
 
 msgid "This server takes the password itself, and Chilpa sends it only on the networks where you signed in. If this is your network, sign in again from it to add it."
 msgstr "Этот сервер принимает сам пароль, а Chilpa отправляет его только в тех сетях, из которых вы входили. Если это ваша сеть, войдите снова из неё, чтобы добавить её."
 
-msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server."
-msgstr "Этот сервер принимает сам пароль, а у его имени нет адреса IPv4 — единственного вида, для которого Chilpa может определить сеть, поэтому пароль не отправлен. Если вы доверяете этой сети, выключите «Отправлять пароль только в этой сети» для этого сервера."
+msgid "This server takes the password itself, and its name has no IPv4 address, the only kind whose network Chilpa can tell, so it did not send it. If you trust this network, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Этот сервер принимает сам пароль, а у его имени нет адреса IPv4 — единственного вида, для которого Chilpa может определить сеть, поэтому пароль не отправлен. Если вы доверяете этой сети, выключите «Отправлять пароль только в этой сети» для этого сервера; тогда он будет отправляться в любой сети."
 
-msgid "This server takes the password itself, and the way to it goes through a VPN, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server."
-msgstr "Этот сервер принимает сам пароль, а путь к нему идёт через VPN, поэтому Chilpa не может определить, в какую сеть он ведёт, и пароль не отправлен. Если вы доверяете этому пути, выключите «Отправлять пароль только в этой сети» для этого сервера."
+msgid "This server takes the password itself, and the way to it goes through a VPN or a virtual network, so Chilpa cannot tell which network it reaches and did not send it. If you trust that way, turn off “Send the password only on this network” for this server; it then goes on every network."
+msgstr "Этот сервер принимает сам пароль, а путь к нему идёт через VPN или виртуальную сеть, поэтому Chilpa не может определить, в какую сеть он ведёт, и пароль не отправлен. Если вы доверяете этому пути, выключите «Отправлять пароль только в этой сети» для этого сервера; тогда он будет отправляться в любой сети."
 
 msgid "This server takes the password itself, which anyone on the network can read over plain http. With this on, Chilpa sends it only on the networks you signed in from."
 msgstr "Этот сервер принимает сам пароль, а по незашифрованному http его может прочитать любой в сети. Когда это включено, Chilpa отправляет его только в тех сетях, из которых вы входили."
@@ -9969,6 +9990,12 @@ msgstr "По"
 
 msgid "To move to"
 msgstr "Для движения"
+
+msgid "To sign in, Chilpa would send your password as it is, over https, to {}."
+msgstr "Для входа Chilpa отправит ваш пароль как есть, по https, на {}."
+
+msgid "To sign in, Chilpa would send your password as it is, over plain http, to {}. Anyone on the network can read it on the way. Send it only if this is your own network."
+msgstr "Для входа Chilpa отправит ваш пароль как есть, по незашифрованному http, на {}. Любой в сети может прочитать его по пути. Отправляйте его, только если это ваша собственная сеть."
 
 msgid "To use a different account, add it as a separate server."
 msgstr "Чтобы использовать другую учётную запись, добавьте её как отдельный сервер."
@@ -10743,6 +10770,9 @@ msgstr ""
 
 msgid "With options"
 msgstr "Есть варианты"
+
+msgid "With this off, Chilpa sends it on every network where this address is a local one, a café's included."
+msgstr "Если это выключено, Chilpa отправляет пароль в любой сети, где этот адрес локальный, в том числе в сети кафе."
 
 msgid "Withdraw approval"
 msgstr "Отозвать одобрение"

@@ -298,6 +298,9 @@ pub fn ipv4_routes() -> &'static std::path::Path { std::path::Path::new("/proc/n
 /// The kernel's IPv4 neighbors (ARP), with the hardware address of each.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub fn ipv4_neighbors() -> &'static std::path::Path { std::path::Path::new("/proc/net/arp") }
+/// The running kernel's build line: a Linux kernel in WSL names Microsoft.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub fn kernel_version() -> &'static std::path::Path { std::path::Path::new("/proc/version") }
 /// The network interfaces, one folder each, with the hardware address of
 /// each in its `address`: empty or zeros for one that has none, as a VPN's.
 #[cfg(any(target_os = "linux", target_os = "android"))]
