@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::model::{Credential, Details, Failure, Server};
-use crate::network_mark::{self, Mark};
+use crate::network_mark::{self, Look, Mark};
 use crate::text::encode;
 
 /// Where a server's password itself may go: on any network in the LAN, or
@@ -192,10 +192,9 @@ fn judge(base: &str, user: &str) -> Result<Vec<SocketAddr>, Failure> {
 
 /// The addresses inside the LAN that `address`'s name has now, IPv4 first.
 /// A name of the LAN that resolves only outside it is outside it, however
-/// it is written. A name that did not resolve a moment ago is not asked
-/// about again yet.
+/// it is written.
 fn inside(address: &str) -> Result<Vec<SocketAddr>, Failure> {
-    let found = network_mark::resolved_with_failures_kept(address).map_err(why)?;
+    let found = network_mark::resolved(address).map_err(why)?;
     let inside: Vec<SocketAddr> = found.into_iter().filter(|to| !outside(to)).collect();
     if inside.is_empty() {
         return Err(super::password_held_back());
@@ -213,17 +212,19 @@ fn outside(to: &SocketAddr) -> bool {
 
 /// The addresses a password held to `networks` goes to: those it went to,
 /// while their network is still one of them, or the first of the server's
-/// addresses whose network reads (`network_mark::locate`).
+/// addresses whose network reads (`Look::locate`). One look reads both: a
+/// neighbor that does not answer is knocked at once and waited for once.
 fn pinned(address: &str, kept: &[SocketAddr], networks: &[String]) -> Result<Vec<SocketAddr>, Failure> {
     // Where the tables cannot be read, the password is held back. Letting it
     // go there as with the switch off is this line returning `inside`.
     if !network_mark::readable_here() {
         return Err(why(Mark::Unreadable));
     }
-    if kept.first().is_some_and(|to| matches!(network_mark::of(*to), Mark::Read(network) if networks.contains(&network))) {
+    let look = Look::now().ok_or_else(|| why(Mark::Unreadable))?;
+    if kept.first().is_some_and(|to| matches!(look.of(*to), Mark::Read(network) if networks.contains(&network))) {
         return Ok(kept.to_vec());
     }
-    let (to, network) = network_mark::locate(address).map_err(why)?;
+    let (to, network) = look.locate(address).map_err(why)?;
     // A name of the LAN that now points outside it is outside it.
     if to.iter().any(outside) {
         return Err(super::password_held_back());

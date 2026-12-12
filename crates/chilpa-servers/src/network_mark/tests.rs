@@ -52,6 +52,20 @@ fn counted(_: Ipv4Addr) {
     KNOCKS.with(|knocks| knocks.set(knocks.get() + 1));
 }
 
+/// How many knocks this thread sent since it last asked.
+pub(crate) fn knocks() -> usize {
+    KNOCKS.with(|knocks| knocks.replace(0))
+}
+
+/// The mark of a request to `to`, in a look of its own.
+fn mark_with(system: &System, to: SocketAddr) -> Mark {
+    Look::at(system.clone()).of(to)
+}
+
+fn locate_among(system: &System, addresses: &[SocketAddr]) -> Result<(Vec<SocketAddr>, String), Mark> {
+    Look::at(system.clone()).locate_among(addresses)
+}
+
 fn tables(routes: &str, neighbors: &str, source: fn(SocketAddrV4) -> Option<Ipv4Addr>) -> System {
     System {
         routes: fixture(routes),
@@ -77,6 +91,11 @@ pub(crate) fn cafe() -> System {
 /// At home, but the kernel sends from `source`.
 pub(crate) fn home_from(source: fn(SocketAddrV4) -> Option<Ipv4Addr>) -> System {
     tables("route", "arp-home", source)
+}
+
+/// At home, with the router silent, each look waiting `patience` for it.
+pub(crate) fn router_silent(patience: Duration) -> System {
+    System { patience, ..tables("route", "arp-lab", from_lan) }
 }
 
 fn at(text: &str) -> SocketAddr {
@@ -143,20 +162,6 @@ fn a_link_gone_while_it_is_read_is_unanswered_and_tables_that_are_not_there_are_
     assert_eq!(mark_with(&tables("route-unplugged", "arp-home", from_lan), at("192.168.1.20:4533")), Mark::Unanswered);
     let no_interfaces = System { interfaces: fixture("missing"), ..home() };
     assert_eq!(mark_with(&no_interfaces, at("192.168.1.20:4533")), Mark::Unreadable, "no folder of interfaces at all");
-}
-
-#[test]
-fn a_name_that_did_not_resolve_is_believed_not_to_briefly_and_only_where_asked() {
-    let (mut kept, now, named) = (Vec::new(), Instant::now(), "music.lan:4533");
-    keep(&mut kept, named.into(), now, Vec::new());
-    assert_eq!(lately(&mut kept, named, now, true), Some(Err(Mark::Unanswered)), "with the switch off, a track asks once");
-    assert_eq!(lately(&mut kept, named, now, false), None, "held to networks, it is asked again");
-    assert_eq!(lately(&mut kept, named, now + RESOLVED_FOR, true), None, "only for a moment");
-    // Resolved since: the addresses take the place of the failure.
-    keep(&mut kept, named.into(), now, Vec::new());
-    keep(&mut kept, named.into(), now, vec![at("192.168.1.20:4533")]);
-    assert_eq!(lately(&mut kept, named, now, true), Some(Ok(vec![at("192.168.1.20:4533")])));
-    assert_eq!(kept.len(), 1);
 }
 
 #[test]
