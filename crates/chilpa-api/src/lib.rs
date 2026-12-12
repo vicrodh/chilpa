@@ -1300,6 +1300,8 @@ impl Chilpa {
         self.listen.pending = None;
         self.casting.local_start = None;
         if self.casting.active() { self.cast_stop(); return; }
+        // A track left on a receiver does not go on here after a stop.
+        self.end_cast_listens();
         // An episode stopped halfway is picked up from here.
         self.keep_place(true);
         // Stopped as this returns, whatever the player is in the middle of:
@@ -1345,6 +1347,7 @@ impl Chilpa {
         }
         self.follow_playing_documents();
         let started = self.read_player_events();
+        self.follow_what_sounds();
         // A new track's verdict cannot see the volume moved after it. The
         // level the player holds, not the settings: this runs every tick.
         let gain = self.player.as_ref().map_or(1.0, |p| p.volume());

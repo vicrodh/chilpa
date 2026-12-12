@@ -8,6 +8,8 @@ mod worker;
 mod picker;
 mod inventory;
 pub(crate) use direct::Originals;
+#[cfg(test)]
+pub(crate) use heard::LEFT_FOR;
 pub(crate) use inventory::Remote;
 use crate::{Chilpa, NowPlaying, Repeat, VolumeView};
 use chilpa_cast::{Device, State, Status};
@@ -33,7 +35,7 @@ pub(crate) struct Casting {
     /// counts only when this is unknown.
     own_duration: f64,
     /// The listen of the track on the receiver, from its load until it ends
-    /// or is left, and one carried to it with its track.
+    /// or is left, one carried to it with its track, and one left on it.
     listen: heard::CastListen,
 }
 impl Casting {
@@ -41,6 +43,8 @@ impl Casting {
     pub(crate) fn inspected_status(&self) -> &Status { &self.status }
     pub(crate) fn inspected_error(&self) -> &str { &self.error }
     pub(crate) fn active(&self) -> bool { self.selected.is_some() }
+    /// What the services are sent of the track the receiver plays.
+    pub(crate) fn sounding(&self) -> Option<&crate::scrobble::Listen> { self.listen.sounding() }
     fn send(&self, order: Order) { if let Some(worker) = &self.worker { worker.send(self.generation, order); } }
     fn advance(&mut self) { self.generation = self.generation.wrapping_add(1); }
 }
@@ -93,7 +97,8 @@ impl Chilpa {
         }
     }
     pub fn cast_disconnect(&mut self) {
-        self.end_cast_listens();
+        // The track stays where it was: its listen waits for this computer.
+        self.leave_cast_listens();
         self.casting.disconnecting = self.casting.worker.is_some();
         self.casting.local_start = None;
         self.cast_session_on(None);
@@ -184,50 +189,65 @@ impl Chilpa {
         let events = self.casting.worker.as_ref().map(|w| w.poll()).unwrap_or_default();
         for (generation, event) in events {
             if generation != self.casting.generation { continue; }
-            match event {
-                Event::Connected => self.casting.connected = true,
-                Event::Loaded(metadata, mime, presentation) => {
-                    self.casting.connected = true; self.casting.loaded = true; self.casting.loading = false; self.casting.error.clear();
-                    self.now.title = metadata.title; self.now.artist = metadata.artist; self.now.album = metadata.album;
-                    self.now.total_seconds = metadata.duration; self.now.format = if presentation.repackaged { chilpa_i18n::t("Same DSD bits repackaged as DSF · no transcoding by Chilpa · receiver processing unknown") } else { chilpa_i18n::t("Original bytes · no transcoding by Chilpa · receiver processing unknown") };
-                    self.now.quality = crate::Quality::of_track(&self.now.path, Some(mime.trim_start_matches("audio/")), presentation.bits, presentation.rate);
-                    self.now.artwork_path = presentation.artwork.map(|p| p.display().to_string()).unwrap_or_default();
-                    let path = std::path::PathBuf::from(&self.now.path);
-                    self.name_from_source(&path);
-                    self.name_from_heard();
-                    self.catalog_context();
-                    self.casting.own_duration = self.now.total_seconds;
-                    self.open_cast_listen();
-                    self.load_lyrics(&path, None);
-                }
-                Event::Status(status, heard_ms) => {
-                    if self.casting.loaded {
-                        self.now.playing = !matches!(status.state, State::Stopped | State::Finished);
-                        self.now.paused = status.state == State::Paused;
-                        if let Some(position) = status.position.filter(|p| p.is_finite()) { self.now.seconds = position.max(0.0); self.now.lyrics_line = self.line_at(self.now.seconds); }
-                        if self.casting.own_duration <= 0.0 { if let Some(duration) = status.duration.filter(|d| d.is_finite() && *d > 0.0) { self.now.total_seconds = duration; } }
-                    }
-                    let length = status.duration;
-                    self.casting.status = status;
-                    // The session's own answer is this renderer's evidence: nothing else probes it.
-                    if let Some(device) = &self.casting.selected { self.casting.inventory.session_alive(&EndpointKey::of(device), Instant::now()); }
-                    self.cast_heard(heard_ms, length);
-                }
-                Event::Ended => { self.close_cast_listen(true); self.cast_next(true); }
-                Event::Failed(error) => { self.end_cast_listens(); self.casting.error = error.clone(); self.now.error = error; self.now.playing = false; self.now.paused = false; self.casting.loaded = false; self.casting.loading = false; }
-                Event::ControlFailed(error) => { self.casting.error = error.clone(); self.now.error = error; },
-                Event::Disconnected => {
-                    self.end_cast_listens();
-                    self.casting.connected = false; self.casting.selected = None;
-                    self.casting.inventory.set_active(None);
-                    self.casting.loading = false; self.casting.loaded = false; self.casting.disconnecting = false;
-                    self.now.playing = false; self.now.paused = false;
-                    if let Some((index, device, position)) = self.casting.local_start.take() {
-                        self.spawn_from(index, &device, false, position, crate::Relaunch::Track);
-                    }
-                },
-            }
+            self.cast_event(event);
         }
+        // A play here that went on with a track left on a receiver took
+        // its listen above; one nothing went on with in time is written.
+        self.settle_left_cast_listen(Instant::now());
+    }
+    /// What the receiver's worker said, for the session in front.
+    fn cast_event(&mut self, event: Event) {
+        match event {
+            Event::Connected => self.casting.connected = true,
+            Event::Loaded(metadata, mime, presentation) => {
+                self.casting.connected = true; self.casting.loaded = true; self.casting.loading = false; self.casting.error.clear();
+                self.now.title = metadata.title; self.now.artist = metadata.artist; self.now.album = metadata.album;
+                self.now.total_seconds = metadata.duration; self.now.format = if presentation.repackaged { chilpa_i18n::t("Same DSD bits repackaged as DSF · no transcoding by Chilpa · receiver processing unknown") } else { chilpa_i18n::t("Original bytes · no transcoding by Chilpa · receiver processing unknown") };
+                self.now.quality = crate::Quality::of_track(&self.now.path, Some(mime.trim_start_matches("audio/")), presentation.bits, presentation.rate);
+                self.now.artwork_path = presentation.artwork.map(|p| p.display().to_string()).unwrap_or_default();
+                let path = std::path::PathBuf::from(&self.now.path);
+                self.name_from_source(&path);
+                self.name_from_heard();
+                self.catalog_context();
+                self.casting.own_duration = self.now.total_seconds;
+                self.open_cast_listen();
+                self.load_lyrics(&path, None);
+            }
+            Event::Status(status, heard_ms) => {
+                if self.casting.loaded {
+                    self.now.playing = !matches!(status.state, State::Stopped | State::Finished);
+                    self.now.paused = status.state == State::Paused;
+                    if let Some(position) = status.position.filter(|p| p.is_finite()) { self.now.seconds = position.max(0.0); self.now.lyrics_line = self.line_at(self.now.seconds); }
+                    if self.casting.own_duration <= 0.0 { if let Some(duration) = status.duration.filter(|d| d.is_finite() && *d > 0.0) { self.now.total_seconds = duration; } }
+                }
+                let length = status.duration;
+                self.casting.status = status;
+                // The session's own answer is this renderer's evidence: nothing else probes it.
+                if let Some(device) = &self.casting.selected { self.casting.inventory.session_alive(&EndpointKey::of(device), Instant::now()); }
+                self.cast_heard(heard_ms, length);
+            }
+            Event::Ended => { self.close_cast_listen(true); self.cast_next(true); }
+            Event::Failed(error) => { self.leave_cast_listens(); self.casting.error = error.clone(); self.now.error = error; self.now.playing = false; self.now.paused = false; self.casting.loaded = false; self.casting.loading = false; }
+            Event::ControlFailed(error) => { self.casting.error = error.clone(); self.now.error = error; },
+            Event::Disconnected => {
+                self.leave_cast_listens();
+                self.casting.connected = false; self.casting.selected = None;
+                self.casting.inventory.set_active(None);
+                self.casting.loading = false; self.casting.loaded = false; self.casting.disconnecting = false;
+                self.now.playing = false; self.now.paused = false;
+                if let Some((index, device, position)) = self.casting.local_start.take() {
+                    self.spawn_from(index, &device, false, position, crate::Relaunch::Track);
+                }
+            },
+        }
+    }
+    /// The receiver is lost as its worker says it: a command or its status
+    /// failed with `failed`, then it is gone when `gone`. For tests that
+    /// have no receiver.
+    #[cfg(test)]
+    pub(crate) fn cast_receiver_lost(&mut self, failed: Option<&str>, gone: bool) {
+        if let Some(error) = failed { self.cast_event(Event::Failed(error.to_string())); }
+        if gone { self.cast_event(Event::Disconnected); }
     }
     /// Fills what is missing about the current track from the catalog.
     pub(crate) fn catalog_context(&mut self) {

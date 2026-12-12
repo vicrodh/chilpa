@@ -133,7 +133,6 @@ impl<L: Heard> Ledger<L> {
     }
 
     /// The listen of the track that started last, while it is open.
-    #[cfg(test)]
     pub fn newest(&self) -> Option<&L> {
         self.open.back().map(|open| &open.listen)
     }

@@ -176,11 +176,22 @@ impl Chilpa {
     /// as what plays now.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn listen_started(&mut self, id: u64, attempt: u64, path: &Path, tags: Option<&chilpa_tags::Tags>, face: &Face, rate: u32, bits: Option<u8>, bit_perfect: bool, total_frames: Option<u64>, shown: bool) {
+        let decoded_ms = match total_frames {
+            Some(frames) if rate > 0 => frames * 1000 / u64::from(rate),
+            _ => 0,
+        };
+        // A stream its decoder cannot count is as long as its source says,
+        // as it is on a receiver: a length nobody knows is never scrobbled.
+        let duration_ms = if decoded_ms > 0 { decoded_ms } else { self.described_ms(path) };
         let Some(play) = self.plays.get_mut(id) else { return };
         let began = play.ledger.started(attempt, path);
         if began.resumed {
             if let Some(listen) = play.ledger.listen_mut(attempt) {
                 listen.picked_up(rate, bits, bit_perfect);
+                // Back from a receiver that never said how long it is.
+                if listen.duration_ms == 0 && duration_ms > 0 {
+                    listen.lasts(duration_ms);
+                }
             }
             return;
         }
@@ -189,10 +200,6 @@ impl Chilpa {
             self.record(written, shown);
         }
         let started_at = now_unix();
-        let duration_ms = match total_frames {
-            Some(frames) if rate > 0 => frames * 1000 / u64::from(rate),
-            _ => 0,
-        };
         let mut context = self.context_at_start(path, tags, started_at, face.cover.clone());
         // Empty or path-derived fields keep the captured library/tag identity.
         for (saved, sourced) in [&mut context.title, &mut context.artist, &mut context.album].into_iter().zip(face.sourced()) {

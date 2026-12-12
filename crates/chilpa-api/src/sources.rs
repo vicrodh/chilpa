@@ -183,8 +183,9 @@ pub(crate) struct SourcesState {
     looked_back: bool,
     /// The servers' opener, for the one opener the player holds.
     pub(crate) servers_opener: Option<std::sync::Arc<dyn chilpa_core::remote::RemoteOpener>>,
-    /// The opener the player holds, to resolve the next track ahead.
-    openers: Option<std::sync::Arc<crate::source_opener::Openers>>,
+    /// The opener the player holds, to resolve the next track ahead and to
+    /// say how long a track is when its decoder cannot.
+    pub(crate) openers: Option<std::sync::Arc<crate::source_opener::Openers>>,
     /// The queue entry already resolved ahead, so it is asked once.
     ahead_asked: String,
     /// The entry whose address is being asked for, so its row can say so.
