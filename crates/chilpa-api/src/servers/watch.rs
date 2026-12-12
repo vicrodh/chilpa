@@ -238,6 +238,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "android")), ignore = "only Linux and Android read which network this computer is on")]
     fn a_server_signed_in_to_from_another_network_is_signed_out_and_not_asked() {
         // This machine is no network it was signed in from.
         let (refused, asked) = watched("http://127.0.0.1:9", r#"{"password_networks":["a4:2b:b0:11:22:33"]}"#);
