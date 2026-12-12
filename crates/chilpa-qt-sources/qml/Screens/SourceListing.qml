@@ -30,13 +30,13 @@ Flickable {
         contentRev: Library.remoteRev + Library.remoteArtRev
         columns: grid.columns
         order: controls.sort
-        group: controls.grouping
+        group: controls.grouped
         filter: find.text
     }
     TrackListModel {
         id: tracks
         kind: "source"
-        key: [page.source, controls.sort, controls.grouping, find.text].join("\u001f")
+        key: [page.source, controls.sort, controls.grouped, find.text].join("\u001f")
         filterRev: Library.remoteRev + Library.remoteArtRev
         playingPath: Player.path
     }
@@ -61,7 +61,8 @@ Flickable {
             width: parent.width
             spacing: Metrics.gap12
             SearchField { id: find; width: Metrics.screenSearch; placeholder: I18n.tr("Search", I18n.rev); onEscaped: text = "" }
-            SourceLibraryControls { id: controls; source: page.source; entity: page.about.entity || "track" }
+            // A listing of tracks offers what its tracks differ by; one of records, what they do.
+            SourceLibraryControls { id: controls; source: page.source; listing: page.source; entity: page.about.entity || "track"; choices: JSON.parse((controls.entity === "track" && page.about.albumsOnly !== true ? tracks.choices : cards.choices) || "{}") }
             PillButton { visible: page.about.playlist_edit === true; text: I18n.tr("New playlist", I18n.rev); onClicked: playlistEditor.begin({plugin:page.about.plugin}, "create") }
         }
 

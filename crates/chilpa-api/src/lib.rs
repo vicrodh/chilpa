@@ -193,7 +193,7 @@ pub mod settings_schema;
 mod artist_page;
 mod now_about;
 mod artist_library;
-pub use artist_library::ordered_artist_records;
+pub use artist_library::ShelfRecords;
 pub mod discovery;
 mod artist_scene;
 mod scene_catalog;

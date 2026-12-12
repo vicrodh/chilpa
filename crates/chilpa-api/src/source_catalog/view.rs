@@ -13,6 +13,9 @@ pub struct SourceShelfSnapshot {
     pub tracks: usize,
     pub loading: bool,
     pub error: String,
+    /// What the shelf's controls offer, as `library_sources::groups::shelf_choices`
+    /// says and `sorting::KeptChoices` keeps.
+    pub choices: String,
 }
 
 impl SourceShelfSnapshot {
@@ -36,6 +39,11 @@ pub(crate) fn album_of(card: &Card) -> Album {
         ai_generated: card.metadata["ai_generated"].as_bool(),
         explicit: card.metadata["explicit"].as_bool(),
     }
+}
+
+/// What a card is grouped by, as the library's records are.
+fn facts_of(card: &Card) -> crate::library_sources::groups::RecordFacts {
+    crate::library_sources::groups::RecordFacts { title: card.title.clone(), artist: card.artist.clone(), year: card.year, genre: card.genre.clone(), ..Default::default() }
 }
 
 #[cfg(test)]
@@ -94,6 +102,51 @@ mod tests {
     }
 
     #[test]
+    fn a_source_shelf_s_groups_run_as_its_records_do_and_the_unknown_go_last_under_their_name() {
+        let mut app = crate::Chilpa::new();
+        let key = "fixture section:albums";
+        {
+            let mut inner = app.catalog.lock();
+            inner.loaded = true;
+            // As the source lists them: newest first, the yearless last.
+            let records = [(-4, "Dusk", Some(2019)), (-1, "Crest", Some(2012)), (-3, "Bloom", Some(1994)), (-2, "Arrival", None)];
+            for (id, title, year) in records {
+                inner.store.cards.insert(id, super::Card { id, title: title.into(), artist: "Band".into(), year, ..Default::default() });
+            }
+            inner.store.shelves.insert(key.into(), super::super::store::Shelf {
+                cards: records.iter().map(|(id, ..)| *id).collect(), epoch: 1, read_at: super::super::now(), ..Default::default()
+            });
+            inner.queue.queued.clear();
+            inner.running.insert(super::super::Job::Shelf(key.into()));
+        }
+        assert!(app.source_shelf_snapshot(key, "", "", "").choices.is_empty(), "its first records on their way say nothing of what it offers");
+        app.catalog.lock().running.clear();
+        let mut grouped = |order: &str| {
+            let snapshot = app.source_shelf_snapshot(key, order, "decade", "");
+            (snapshot.albums.iter().map(|album| album.id).collect::<Vec<_>>(), snapshot.groups.into_iter().map(|(at, label)| format!("{at} {label}")).collect::<Vec<_>>(), snapshot.choices)
+        };
+        let (ids, groups, choices) = grouped("default:asc");
+        assert_eq!((ids, groups), (vec![-4, -1, -3, -2], vec!["0 2010s".to_string(), "2 1990s".into(), "3 Unknown year".into()]), "the source's own order, newest first");
+        let offered: serde_json::Value = serde_json::from_str(&choices).unwrap();
+        assert_eq!(offered, json!({"orders": ["default", "title", "release-date"], "groups": ["letter", "year", "decade"]}), "one artist and nothing added: no arrow that does nothing");
+        let (ids, groups, _) = grouped("default:desc");
+        assert_eq!((ids, groups), (vec![-3, -1, -4, -2], vec!["0 1990s".to_string(), "1 2010s".into(), "3 Unknown year".into()]), "turned, oldest first, groups and records alike; the unknown stay last");
+        let (ids, groups, _) = grouped("release-date:desc");
+        assert_eq!((ids, groups), (vec![-4, -1, -3, -2], vec!["0 2010s".to_string(), "2 1990s".into(), "3 Unknown year".into()]), "another order runs its groups along its arrow");
+        for (id, label) in [(-1, "Acme"), (-2, "Other")] {
+            app.catalog.lock().store.cards.get_mut(&id).unwrap().metadata = json!({"label": label});
+        }
+        assert_eq!(app.source_shelf_snapshot(key, "", "", "crest").choices, choices, "a keystroke reads them back until the catalog changes");
+        app.catalog.lock().running.insert(super::super::Job::Shelf(key.into()));
+        app.catalog.changed();
+        let loading = app.source_shelf_snapshot(key, "release-date:asc", "", "");
+        assert_eq!((loading.albums.len(), &loading.choices), (4, &choices), "read again, it keeps what it offered: neither menu nor order moves");
+        assert_eq!(app.source_shelf_snapshot(key, "artist:asc", "", "").choices, choices, "the order by artist, never worked out, offers what the other orders did while it loads");
+        app.catalog.lock().running.clear();
+        assert!(app.source_shelf_snapshot(key, "", "", "").choices.contains("label"), "read, it offers what it differs by now");
+    }
+
+    #[test]
     fn an_unloaded_or_missing_shelf_waits_and_a_failed_shelf_completes() {
         let mut app = crate::Chilpa::new();
         let key = "fixture section:missing";
@@ -124,6 +177,8 @@ mod tests {
         let empty = app.source_shelf_snapshot(key, "", "", "");
         assert!(empty.ready());
         assert!(empty.albums.is_empty());
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&empty.choices).unwrap(), json!({"orders": ["default", "title"], "groups": []}), "a read shelf without records is known");
+        assert!(app.source_shelf_snapshot("fixture section:unread", "label:asc", "", "").choices.is_empty(), "one still on its way says nothing");
         {
             let mut inner = app.catalog.lock();
             inner.store.cards.insert(-1, super::Card { id: -1, title: "Record".into(), ..Default::default() });
@@ -184,7 +239,7 @@ mod tests {
             {"id":"tracks","kind":"track","items":[{"kind":"track","ref":format!("track:{suffix}"),"title":suffix}]}]});
         super::super::pages::ingest_document(&app.catalog, "fixture", "discover:home", &page("original"));
         let mut albums = app.source_shelf_snapshot("fixture native:discover:home|albums", "", "", "").albums;
-        let mut tracks = app.source_track_entries("fixture native:discover:home|tracks");
+        let mut tracks = app.source_track_entries("fixture native:discover:home|tracks").0;
         assert_eq!(albums.len(), 1);
         assert_eq!(tracks.len(), 1);
         let original = albums[0].id;
@@ -334,28 +389,26 @@ impl Chilpa {
         let (plugin, rest) = split(key);
         let (address, membership) = if rest.starts_with("matching-artist-") { (rest, "") } else { rest.split_once(' ').unwrap_or((rest, "")) };
         let shelf_key = format!("{plugin} {address}");
+        let (revision, read_before) = (self.catalog.revisions().0, self.catalog.read_before(&shelf_key));
         let (rows, tracks, loading, error) = self.catalog.shelf_snapshot(&shelf_key, membership);
+        // The letter of an order by artist is the artist's, as on the Albums
+        // screen. What the first records on their way differ by is not what
+        // the shelf does: `KeptChoices::read` says when they count.
+        let by_artist = order.split(':').next() == Some("artist");
+        let variant = |by_artist: bool| format!("{key}\u{1f}{}", if by_artist { "artist" } else { "title" });
+        let choices = self.sources.choices.read(&self.catalog, &variant(by_artist), Some(&variant(!by_artist)), &shelf_key, revision, (loading, read_before),
+            || crate::library_sources::groups::shelf_choices(super::sorting::offered_orders(&rows), rows.iter().map(facts_of), by_artist));
         let needle = words(filter);
         let mut cards: Vec<Card> = rows.into_iter()
             .filter(|c| super::sorting::matches(c, &needle))
             .collect();
         super::sorting::sort_cards(&mut cards, order);
         if !matches!(group, "letter" | "artist" | "year" | "decade") {
-            return SourceShelfSnapshot { albums: cards.iter().map(album_of).collect(), groups: Vec::new(), tracks, loading, error };
+            return SourceShelfSnapshot { albums: cards.iter().map(album_of).collect(), groups: Vec::new(), tracks, loading, error, choices };
         }
-        let named = cards.iter().map(|c| {
-            let label = match (group, order.split(':').next().unwrap_or_default()) {
-                ("year", _) => c.year.map(|y| y.to_string()).unwrap_or_default(),
-                ("decade", _) => c.year.map(|y| format!("{}s", y.div_euclid(10) * 10)).unwrap_or_default(),
-                ("artist", _) => c.artist.trim().to_string(),
-                (_, "artist") => chilpa_library::letter_of(&c.artist),
-                _ => chilpa_library::letter_of(&c.title),
-            };
-            (label, c.id)
-        }).collect();
-        let found = crate::albums_view::arrange(named);
-        let by_id: std::collections::HashMap<i64, Album> = cards.iter().map(|c| (c.id, album_of(c))).collect();
-        SourceShelfSnapshot { albums: found.ids.iter().filter_map(|id| by_id.get(id).cloned()).collect(), groups: found.groups, tracks, loading, error }
+        let shelf = cards.iter().map(|card| (album_of(card), facts_of(card))).collect();
+        let (albums, groups) = crate::library_sources::groups::shelf_groups(shelf, group, order);
+        SourceShelfSnapshot { albums, groups, tracks, loading, error, choices }
     }
 
     /// The tracks a listing holds, in its order.
