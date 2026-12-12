@@ -1,6 +1,6 @@
 //! A track that moves while it plays -- from this computer to a renderer,
-//! and from that renderer to another -- is one listen, with the time heard
-//! everywhere it played.
+//! from that renderer to another, and back to this computer -- is one
+//! listen, with the time heard everywhere it played.
 //! Its own suite: the test sets the XDG variables and paces the capture,
 //! and a second test in the same binary would race on them.
 #[path = "support/renderer.rs"]
@@ -37,6 +37,8 @@ fn a_track_moved_while_it_plays_is_one_listen_with_the_time_heard_everywhere() {
     silence(&path, 30);
     let (first, second) = (Renderer::new(30), Renderer::new(30));
     let mut api = Chilpa::new();
+    // Where Play resumes it when it comes back to this computer.
+    api.remember("file:capture", false);
 
     // Two seconds of it on this computer.
     api.play_tracks(&[path.display().to_string()], "file:capture", false);
@@ -58,12 +60,22 @@ fn a_track_moved_while_it_plays_is_one_listen_with_the_time_heard_everywhere() {
     assert_eq!(logged(&mut api).events, 0, "nothing is written as the track moves to another renderer");
     plays_for(&mut api, &second, 2);
 
+    // This computer is chosen with it playing there, and Play resumes it
+    // here from where the renderer was.
+    api.cast_disconnect();
+    assert_eq!(logged(&mut api).events, 0, "nothing is written as the renderer is let go of");
+    api.set_paused(false);
+    wait(&mut api, |n| n.playing && n.seconds > 2.0);
+    assert_eq!(logged(&mut api).events, 0, "nothing is written as the track goes on here");
+    pump(&mut api, Duration::from_secs(2));
+
     // Next, with nothing after it: the track was heard, not left.
     api.next_track();
+    wait(&mut api, |n| !n.playing);
     let logged = logged(&mut api);
     assert_eq!(logged.events, 1, "one hearing is one listen: {logged:?}");
-    assert_eq!(logged.skips, 0, "moved twice and left with Next, never cut short: {logged:?}");
-    assert!((6_000..=9_500).contains(&logged.listened_ms), "about two seconds here, three and two on the renderers: {logged:?}");
+    assert_eq!(logged.skips, 0, "moved three times and left with Next, never cut short: {logged:?}");
+    assert!((8_000..=12_500).contains(&logged.listened_ms), "about two seconds here, three and two on the renderers, two here again: {logged:?}");
     std::env::remove_var("CHILPA_CAPTURE_REALTIME");
     drop(api); drop(first); drop(second); let _ = std::fs::remove_dir_all(dir);
 }

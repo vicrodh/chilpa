@@ -14,6 +14,7 @@ use crate::plugins::Plugins;
 use chilpa_core::remote::{Described, Located, RemoteOpener};
 use chilpa_models::{RemoteEntry, SourceId};
 use chilpa_plugin::messages::{self, Resolve, Stream};
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -43,6 +44,12 @@ pub(crate) fn of_plugin(path: &str) -> Option<(String, String)> {
 /// lasts minutes; this is well inside that.
 const AHEAD_FOR: Duration = Duration::from_secs(120);
 
+/// How many tracks the player opened last keep the length their source
+/// describes: a few, not one, as the player's own count of what it opened
+/// keeps (`chilpa_core::remote`): a preload and a relaunch can each open
+/// one before either starts.
+const DESCRIBED: usize = 8;
+
 #[cfg(test)]
 type TestLocator = Arc<dyn Fn(&RemoteEntry) -> Result<Located, String> + Send + Sync>;
 
@@ -60,11 +67,34 @@ pub(crate) struct Openers {
     /// How fast opens have been failing: a burst of failures slows the next
     /// ones down.
     reports: crate::queue::unavailable::Reports,
+    /// The entries the player opened last, with the length the source
+    /// described as each started, in milliseconds. The player asks for that
+    /// on its own thread; the window reads it here instead of asking the
+    /// catalog or the library again on its thread.
+    described: Mutex<VecDeque<(RemoteEntry, u64)>>,
 }
 
 impl Openers {
     pub(crate) fn new(servers: Option<Arc<dyn RemoteOpener>>, plugins: Option<Arc<Mutex<Plugins>>>, catalog: Arc<crate::source_catalog::Catalog>, reports: crate::queue::unavailable::Reports) -> Self {
-        Self { #[cfg(test)] locator: Mutex::new(None), servers, plugins, catalog, library: Mutex::new(None), ahead: Mutex::new(std::collections::HashMap::new()), reports }
+        Self { #[cfg(test)] locator: Mutex::new(None), servers, plugins, catalog, library: Mutex::new(None), ahead: Mutex::new(std::collections::HashMap::new()), reports, described: Mutex::new(VecDeque::new()) }
+    }
+
+    /// The player is opening `entry`: the length its source describes is
+    /// kept for the window once the player asks, as the track starts.
+    fn opening(&self, entry: &RemoteEntry) {
+        let mut described = self.described.lock().unwrap_or_else(|e| e.into_inner());
+        described.retain(|(kept, _)| kept != entry);
+        if described.len() >= DESCRIBED {
+            described.pop_front();
+        }
+        described.push_back((entry.clone(), 0));
+    }
+
+    /// How long the source of a track the player opened said it is, as the
+    /// track started: zero when nobody said, or it was not opened.
+    pub(crate) fn described_ms(&self, entry: &RemoteEntry) -> u64 {
+        let described = self.described.lock().unwrap_or_else(|e| e.into_inner());
+        described.iter().rev().find(|(kept, _)| kept == entry).map_or(0, |(_, ms)| *ms)
     }
 
     /// Resolves a plugin's queue entry on a thread of its own and keeps the
@@ -221,6 +251,7 @@ fn joined(from: &str, to: &str) -> String {
 
 impl RemoteOpener for Openers {
     fn locate(&self, entry: &RemoteEntry) -> Result<Located, String> {
+        self.opening(entry);
         // The player passes over items that fail one after another; a server
         // or a source that keeps saying no is asked no faster than this.
         let wait = self.reports.pause();
@@ -241,6 +272,31 @@ impl RemoteOpener for Openers {
     }
 
     fn describe(&self, entry: &RemoteEntry) -> Described {
+        let described = self.read_description(entry);
+        // A track the player opened keeps its length for the window.
+        let ms = u64::try_from(described.duration.as_millis()).unwrap_or(0);
+        let mut opened = self.described.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, length)) = opened.iter_mut().rev().find(|(kept, _)| kept == entry) {
+            *length = ms;
+        }
+        described
+    }
+
+    fn failed(&self, entry: &RemoteEntry, why: &str) {
+        // Health and pacing only: the play that asked says what it passed over.
+        self.reports.failed(!chilpa_core::network::current().offline);
+        if entry.source.provider != PROVIDER {
+            if let Some(servers) = &self.servers {
+                servers.failed(entry, why);
+            }
+        }
+    }
+}
+
+impl Openers {
+    /// What the catalog, the server or the library says of an entry, read
+    /// from them now.
+    fn read_description(&self, entry: &RemoteEntry) -> Described {
         if entry.source.provider != PROVIDER {
             return self.servers.as_ref().map(|s| s.describe(entry)).unwrap_or_default();
         }
@@ -271,16 +327,6 @@ impl RemoteOpener for Openers {
         // which does not wait on the network for a cover.
         let artwork = crate::pictures::kept(&heard.image_url).map(std::path::PathBuf::from);
         Described { tags, artwork, duration: Duration::from_millis(heard.duration_ms) }
-    }
-
-    fn failed(&self, entry: &RemoteEntry, why: &str) {
-        // Health and pacing only: the play that asked says what it passed over.
-        self.reports.failed(!chilpa_core::network::current().offline);
-        if entry.source.provider != PROVIDER {
-            if let Some(servers) = &self.servers {
-                servers.failed(entry, why);
-            }
-        }
     }
 }
 
@@ -361,6 +407,16 @@ impl crate::Chilpa {
                 let mut chars = entry.source.provider.chars();
                 chars.next().map(|c| c.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default()
             })
+    }
+
+    /// How long a source's or a server's track is, as the opener the player
+    /// holds described it to the player when it started: what stands in for
+    /// the length of a stream its decoder cannot count. Nothing is read for
+    /// it here. Zero for a file, or when nobody said.
+    pub(crate) fn described_ms(&self, path: &std::path::Path) -> u64 {
+        let Some(entry) = RemoteEntry::parse(&path.to_string_lossy()) else { return 0 };
+        let Some(openers) = &self.sources.openers else { return 0 };
+        openers.described_ms(&entry)
     }
 }
 

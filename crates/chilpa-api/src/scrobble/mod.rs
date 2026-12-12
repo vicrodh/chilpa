@@ -169,6 +169,9 @@ pub struct Scrobbler {
     chosen: Vec<(Chosen, Handle)>,
     dir: PathBuf,
     secrets: PathBuf,
+    /// What the services were last told sounds now: the latest copy of the
+    /// track while it plays, none once it stopped, paused or ended.
+    told: Option<Listen>,
 }
 
 impl Scrobbler {
@@ -179,6 +182,7 @@ impl Scrobbler {
             chosen: Vec::new(),
             dir,
             secrets,
+            told: None,
         };
         for which in Chosen::ALL {
             // A folder of its own is an account connected some time ago.
@@ -194,11 +198,22 @@ impl Scrobbler {
         let at = match self.chosen.iter().position(|(have, _)| *have == which) {
             Some(at) => at,
             None => {
-                self.chosen.push((which, Handle::start(which.service(), self.dir.join(which.id()), self.secrets.clone())));
-                self.chosen.len() - 1
+                let handle = Handle::start(which.service(), self.dir.join(which.id()), self.secrets.clone());
+                self.started(which, handle)
             }
         };
         &self.chosen[at].1
+    }
+
+    /// A chosen service whose thread just started joins the others, told
+    /// what sounds now: an account allowed while that track plays announces
+    /// it, as the others do. Returns where it is kept.
+    fn started(&mut self, which: Chosen, handle: Handle) -> usize {
+        if let Some(told) = &self.told {
+            handle.send(Order::Sounding(Some(told.clone())));
+        }
+        self.chosen.push((which, handle));
+        self.chosen.len() - 1
     }
 
     /// The handle of a chosen service, if its thread runs.
@@ -212,6 +227,16 @@ impl Scrobbler {
         for (_, handle) in &self.chosen {
             handle.send(order());
         }
+    }
+
+    /// What sounds now, told to every service when it changed: kept for an
+    /// account that starts sending, and sent nowhere by itself.
+    fn sounds(&mut self, listen: Option<&Listen>) {
+        if self.told.as_ref() == listen {
+            return;
+        }
+        self.told = listen.cloned();
+        self.all(|| Order::Sounding(listen.cloned()));
     }
 }
 
@@ -246,9 +271,11 @@ impl crate::Chilpa {
         }
     }
 
+    /// Settings reads the switch back at once: the status says it before
+    /// the thread has kept it.
     pub fn enable_listenbrainz(&mut self, on: bool) {
         if let Some(s) = &self.scrobbler {
-            s.listenbrainz.send(Order::Enable(on));
+            s.listenbrainz.enable(on);
         }
     }
 
@@ -274,16 +301,33 @@ impl crate::Chilpa {
 
     pub fn enable_lastfm(&mut self, on: bool) {
         if let Some(s) = &self.scrobbler {
-            s.lastfm.send(Order::Enable(on));
+            s.lastfm.enable(on);
         }
     }
 
     /// Tells the services the listen of the track that just started in
     /// front of the window, as what is playing now.
-    pub(crate) fn announce(&self, listen: &Listen) {
-        if let Some(s) = &self.scrobbler {
+    pub(crate) fn announce(&mut self, listen: &Listen) {
+        if let Some(s) = &mut self.scrobbler {
+            s.told = Some(listen.clone());
             s.all(|| Order::Playing(listen.clone()));
         }
+    }
+
+    /// Tells the services when what sounds changes without a track
+    /// starting: it stopped, paused, ended or plays again, or more is known
+    /// of it -- a length the receiver said. An account that starts sending
+    /// announces only a track that sounds, as it is known by then.
+    pub(crate) fn follow_what_sounds(&mut self) {
+        let Some(scrobbler) = self.scrobbler.as_mut() else { return };
+        let listen = if !self.now.playing || self.now.paused {
+            None
+        } else if self.casting.active() {
+            self.casting.sounding()
+        } else {
+            self.plays.current().and_then(|play| play.ledger.newest()).and_then(|listen| listen.listen.as_ref())
+        };
+        scrobbler.sounds(listen);
     }
 }
 
@@ -329,6 +373,89 @@ pub(crate) fn counts(played_ms: u64, duration_ms: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A service's handle with no thread behind it: what it is told waits
+    /// in the inbox that comes with it.
+    fn idle() -> (Handle, std::sync::mpsc::Receiver<Order>) {
+        let (orders, inbox) = std::sync::mpsc::channel();
+        (Handle { orders, status: Arc::new(Mutex::new(ScrobbleStatus::default())) }, inbox)
+    }
+
+    #[test]
+    fn a_switch_reads_back_as_it_was_turned_before_its_thread_keeps_it() {
+        let ((listenbrainz, told_listenbrainz), (lastfm, told_lastfm)) = (idle(), idle());
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.scrobbler = Some(Scrobbler { listenbrainz, lastfm, chosen: Vec::new(), dir: PathBuf::new(), secrets: PathBuf::new(), told: None });
+        api.enable_listenbrainz(true);
+        api.enable_lastfm(true);
+        // Settings reloads as soon as the switch moves; a toggle that read
+        // the old value would snap back.
+        assert!(api.listenbrainz().enabled, "ListenBrainz reads on at once");
+        assert!(api.lastfm().enabled, "Last.fm reads on at once");
+        assert!(matches!(told_listenbrainz.try_recv(), Ok(Order::Enable(true))), "and its thread is told");
+        assert!(matches!(told_lastfm.try_recv(), Ok(Order::Enable(true))), "and its thread is told");
+        api.enable_lastfm(false);
+        assert!(!api.lastfm().enabled, "off reads off at once too");
+    }
+
+    #[test]
+    fn the_services_hear_when_what_plays_stops_pauses_or_is_known_better_and_only_then() {
+        let ((listenbrainz, told), (lastfm, _)) = (idle(), idle());
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.scrobbler = Some(Scrobbler { listenbrainz, lastfm, chosen: Vec::new(), dir: PathBuf::new(), secrets: PathBuf::new(), told: None });
+        // A track starts in front of the window, its length not known yet.
+        let play = 1_000_000_411;
+        let listen = listen_of(None, "Title", "Artist", "Album", 0, play as i64).unwrap();
+        api.launched(play, 0, crate::Relaunch::Track);
+        api.plays.get_mut(play).unwrap().ledger.open(1, crate::InProgress {
+            context: Default::default(), path: "x".into(), carried_ms: 0, started_at: play as i64,
+            sample_rate_hz: 44_100, bit_depth: None, bit_perfect: false, duration_ms: 0,
+            played_frames: 0, listen: Some(listen.clone()), scrobbled: false, server_mark: None, server_counted: false,
+        });
+        // A queue an earlier test left in the profile is restored paused.
+        api.now.playing = true;
+        api.now.paused = false;
+        api.announce(&listen);
+        assert!(matches!(told.try_recv(), Ok(Order::Playing(_))), "announced");
+        api.follow_what_sounds();
+        assert!(told.try_recv().is_err(), "nothing changed since");
+        // Its length becomes known.
+        api.plays.get_mut(play).unwrap().ledger.listen_mut(1).unwrap().lasts(200_000);
+        api.follow_what_sounds();
+        assert!(matches!(told.try_recv(), Ok(Order::Sounding(Some(now))) if now.duration_ms == 200_000), "the copy with its length");
+        // Paused, and playing again.
+        api.now.paused = true;
+        api.follow_what_sounds();
+        assert!(matches!(told.try_recv(), Ok(Order::Sounding(None))), "paused, nothing sounds");
+        api.now.paused = false;
+        api.follow_what_sounds();
+        assert!(matches!(told.try_recv(), Ok(Order::Sounding(Some(_)))), "it sounds again");
+        // Stopped.
+        api.stop();
+        api.follow_what_sounds();
+        assert!(matches!(told.try_recv(), Ok(Order::Sounding(None))), "stopped, nothing sounds");
+        api.follow_what_sounds();
+        assert!(told.try_recv().is_err(), "said once");
+    }
+
+    #[test]
+    fn a_chosen_service_started_while_a_track_sounds_is_told_what_sounds() {
+        let ((listenbrainz, _), (lastfm, _), (koito, told_koito)) = (idle(), idle(), idle());
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.scrobbler = Some(Scrobbler { listenbrainz, lastfm, chosen: Vec::new(), dir: PathBuf::new(), secrets: PathBuf::new(), told: None });
+        let listen = listen_of(None, "Title", "Artist", "Album", 180_000, 1_000_000_421).unwrap();
+        api.announce(&listen);
+        // Its account is connected in the middle of the track.
+        let scrobbler = api.scrobbler.as_mut().unwrap();
+        let at = scrobbler.started(Chosen::Koito, koito);
+        assert_eq!(scrobbler.chosen[at].0, Chosen::Koito);
+        assert!(matches!(told_koito.try_recv(), Ok(Order::Sounding(Some(now))) if now == listen), "told what sounds");
+        // With nothing sounding, nothing is said.
+        let (gnufm, told_gnufm) = idle();
+        scrobbler.told = None;
+        scrobbler.started(Chosen::Gnufm, gnufm);
+        assert!(told_gnufm.try_recv().is_err());
+    }
 
     #[test]
     fn a_listen_counts_at_half_or_four_minutes() {
