@@ -438,7 +438,7 @@ pub(crate) fn run(session: u64, plan: ServerPlan, reach: Reach) -> Done {
         let named = outcome.tracks.iter().find_map(|t| t.cover.clone());
         if let Some(name) = named {
             let request = chilpa_servers::cover(&server, &key, &name, COVER_SIZE);
-            if let Ok(reply) = net.send(&request) {
+            if let Ok(reply) = request.map_err(|failure| failure.to_string()).and_then(|request| net.send(&request)) {
                 let kind = reply.headers.get("content-type").cloned().unwrap_or_default();
                 let ext = image_kind(&kind, &reply.body);
                 if reply.status == 200 && !ext.is_empty() {

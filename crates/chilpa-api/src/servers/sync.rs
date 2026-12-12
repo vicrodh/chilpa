@@ -554,6 +554,9 @@ fn catalogue(
     // Something listed could not be read; nothing is taken out.
     let mut partial = false;
     let mut announced: HashMap<String, u64> = HashMap::new();
+    // What a server that cannot say whether it is reading counted before
+    // its first page (`Page::counted`).
+    let mut counted: Option<u64> = None;
     let mut cursor: Option<String> = None;
     // Read and not written yet: it goes in together, every `WRITE_TRACKS`
     // or `WRITE_EVERY`, and before the sync ends.
@@ -685,6 +688,7 @@ fn catalogue(
         }
         partial |= page.partial;
         skipped += page.skipped;
+        counted = counted.or(page.counted);
         let before = seen.len() + held.len();
         let last = page.next.is_none();
         let mut taken = Vec::new();
@@ -793,8 +797,14 @@ fn catalogue(
     // listed, takes nothing out. Subsonic says its total only when asked,
     // after the last page, so a record skipped between pages shows.
     let mut expected: u64 = announced.values().sum();
+    let mut moved = false;
     match chilpa_servers::census(net, &server, &key) {
-        Ok(Some(total)) => expected = expected.max(total),
+        Ok(Some(total)) => {
+            // Counted before the first page too: another count now is a
+            // library that changed while it was read.
+            moved = counted.is_some_and(|before| before != total);
+            expected = expected.max(total);
+        }
         Ok(None) => {}
         Err(failure) => return failed(failure),
     }
@@ -810,6 +820,13 @@ fn catalogue(
                 skipped as i64,
                 &[&read, &left],
             ),
+            unreachable: false,
+        };
+    }
+    if moved {
+        return Event::Failed {
+            source,
+            why: chilpa_i18n::t("the server's library changed while it was being read; nothing was taken out, and the next sync will try again"),
             unreachable: false,
         };
     }
@@ -933,7 +950,9 @@ pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, 
             return Some(last);
         }
         last = album;
-        let request = chilpa_servers::cover(&server, &key, &cover, COVER);
+        // A credential that may not go to the server's address holds back
+        // every cover: none is asked, and none is marked missed.
+        let Ok(request) = chilpa_servers::cover(&server, &key, &cover, COVER) else { return None };
         let reply = net.send(&request);
         let _publishing = gate.lock().unwrap_or_else(|error| error.into_inner());
         if stopped() || lib.server(source).ok().flatten().is_none_or(|now| !now.enabled || !session.matches(&now)) { return None; }

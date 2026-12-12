@@ -12149,6 +12149,9 @@ msgstr ""
 msgid "the server's certificate is not trusted by this system"
 msgstr ""
 
+msgid "the server's library changed while it was being read; nothing was taken out, and the next sync will try again"
+msgstr ""
+
 msgid "the sidecar could not be deleted: {}"
 msgstr ""
 

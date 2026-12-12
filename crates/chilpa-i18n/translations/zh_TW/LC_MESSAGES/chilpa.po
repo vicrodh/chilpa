@@ -12137,6 +12137,9 @@ msgstr "伺服器回應時間過長"
 msgid "the server's certificate is not trusted by this system"
 msgstr "此系統不信任伺服器的憑證"
 
+msgid "the server's library changed while it was being read; nothing was taken out, and the next sync will try again"
+msgstr "伺服器的音樂庫在讀取期間有所變動；未取出任何內容，下次同步時會再試一次"
+
 msgid "the sidecar could not be deleted: {}"
 msgstr "無法刪除附屬檔案：{}"
 

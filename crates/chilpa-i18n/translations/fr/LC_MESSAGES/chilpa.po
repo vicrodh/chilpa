@@ -12149,6 +12149,9 @@ msgstr "le serveur a mis trop de temps à répondre"
 msgid "the server's certificate is not trusted by this system"
 msgstr "le certificat du serveur n'est pas approuvé par ce système"
 
+msgid "the server's library changed while it was being read; nothing was taken out, and the next sync will try again"
+msgstr "la bibliothèque du serveur a changé pendant sa lecture ; rien n'a été retiré, et la prochaine synchronisation réessaiera"
+
 msgid "the sidecar could not be deleted: {}"
 msgstr "le fichier annexe n'a pas pu être supprimé : {}"
 

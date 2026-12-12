@@ -12129,6 +12129,9 @@ msgstr "サーバーの応答に時間がかかりすぎました"
 msgid "the server's certificate is not trusted by this system"
 msgstr "サーバーの証明書がこのシステムで信頼されていません"
 
+msgid "the server's library changed while it was being read; nothing was taken out, and the next sync will try again"
+msgstr "読み取り中にサーバーのライブラリが変わりました。何も削除されていません。次の同期でもう一度試します"
+
 msgid "the sidecar could not be deleted: {}"
 msgstr "サイドカーを削除できませんでした: {}"
 
