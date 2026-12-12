@@ -114,7 +114,7 @@ TestCase {
         const first = createTemporaryObject(pageMaker, test)
         ready(first)
         const memory = createTemporaryObject(memoryMaker, test, {viewport:first.scrollView,key:artistKey})
-        tryCompare(memory, "pending", -1)
+        tryCompare(memory, "armed", false)
         const tracks = first.blockOf(artistKey + "|tracks").item
         mouseClick(findChild(tracks, "tracksMore"))
         verify(tracks.expanded)

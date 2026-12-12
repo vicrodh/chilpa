@@ -232,9 +232,7 @@ TestCase {
         pages.route = "0\u001ffolders\u001f0\u001f/music"
         tryCompare(pages, "committedRoute", pages.route)
         compare(pages.item, shell)
-        compare(shell.contentY, 0, "the last folder's content does not take the place")
-        Visit.loaded(shell)
-        compare(shell.contentY, 320, "Back returns the folder to its place once its content has come")
+        compare(shell.contentY, 320, "Back returns the folder to its place")
         pages.route = "1\u001ffolders\u001f0\u001f/other"
         compare(pages.phase, "acknowledging", "another tab owns its own page")
         tryCompare(pages, "committedRoute", pages.route)

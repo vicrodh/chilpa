@@ -15,24 +15,23 @@ TestCase {
     PageTransition { id: pages; anchors.fill: parent; retainedScreen: "folders" }
     Component { id: folders; FoldersScreen { routeKey: pages.routeKeyOf(parent) } }
 
-    // Back to a folder, its place waits for the folder's own content: the last folder's, still on
-    // the page a moment, is not where the place is.
-    function test_a_folder_returns_to_its_place_once_its_content_has_come() {
+    // Back to a folder in the same screen: its place is held through the settle window while the
+    // page resets its view and the folder's own content comes.
+    function test_a_folder_returns_to_its_place_while_its_content_comes() {
         SettingsModel.preferences = ({"ui.folders.mode":"tree"})
         Motion.reduced = true
         pages.sourceComponent = folders
         const visit = path => { pages.route = "0\u001ffolders\u001f0\u001f" + path; tryCompare(pages, "committedRoute", pages.route) }
         visit("/music/a")
-        const contents = findChild(pages.item, "folderDetailContents"), folder = findChild(pages.item, "folderContents")
+        const contents = findChild(pages.item, "folderDetailContents")
         contents.contentHeight = 3000
         contents.contentY = 600
         visit("/music/b")
-        folder.rev++
+        compare(contents.contentY, 0, "another folder starts at the top")
         visit("/music/a")
-        wait(50)
-        compare(contents.contentY, 0, "the last folder's content does not take the place")
-        folder.rev++
-        tryCompare(contents, "contentY", 600, 2000, "the place, once the folder's content has come")
+        tryCompare(contents, "contentY", 600, 2000)
+        contents.contentY = 0
+        tryCompare(contents, "contentY", 600, 2000, "the place, held while the folder's content comes")
     }
 
     function test_folder_navigation_reuses_the_rail_and_resets_only_the_content_viewport() {

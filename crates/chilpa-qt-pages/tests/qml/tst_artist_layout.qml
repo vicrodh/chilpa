@@ -224,7 +224,7 @@ TestCase {
         const memory = data.memory ? createTemporaryObject(memoryMaker, test, {viewport:page.scrollView,key:artistKey}) : null
         ready(page)
         if (memory) {
-            tryCompare(memory, "pending", -1)
+            tryCompare(memory, "armed", false, 5000)
             compare(page.scrollView.contentY, 120, "the remembered offset was restored before user scrolling")
         }
         const albums = page.blockOf(artistKey + "|album")
@@ -252,7 +252,7 @@ TestCase {
         waitForRendering(page)
         verify(Math.abs(albums.mapToItem(page, 0, 0).y - before) <= 1)
         if (memory) {
-            compare(memory.pending, -1)
+            verify(!memory.armed)
             compare(Visit.recall(artistKey, -1), page.scrollView.contentY, "history follows the compensated offset")
             memory.enabled = false
         }

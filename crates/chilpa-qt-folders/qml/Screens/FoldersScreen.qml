@@ -31,7 +31,6 @@ Item {
         path: page.routeKey
         content: true
         contentRev: Library.contentRev
-        onRevChanged: Visit.loaded(page.scrollView) // the folder's own content has come: its place can be reached
 
     }
     TrackListModel {

@@ -92,7 +92,7 @@ TestCase {
         const view = fill(data.tag, page)
         wait(100)
         compare(view.contentY - view.originY + view.topMargin, 0, "a new visit starts at the first card")
-        compare(page.parent.scroll.pending, -1, "nothing is left to restore")
+        verify(!page.parent.scroll.armed, "nothing is left to restore")
     }
 
     // The loose tracks keep their own place: Back returns to it, and the
@@ -111,31 +111,29 @@ TestCase {
         tryCompare(fill("library", pages.item), "contentY", records, 5000, "the records keep their own place")
     }
 
-    function offset(view) { return view.contentY - view.originY + view.topMargin }
-    // Records read again right after Back reached the card, as a pane's choice reads them, are the
-    // page's own answer: it starts at its top, and so does every answer after it.
-    function test_records_read_again_right_after_back_start_at_the_top() {
+    // Right after Back reached the card, the bridge reads the records again: the
+    // place comes back while its settle window lasts, as QBZ holds it.
+    function test_records_read_again_right_after_back_return_to_the_place() {
         const here = place("albums", 8), contentY = scrolled("albums", here)
         open(screens[2].away)
-        const view = fill("albums", open(here)), rows = findChild(pages.item, "albumsPageGrid").model
+        const view = fill("albums", open(here))
         tryCompare(view, "contentY", contentY, 5000)
-        rows.clear(); rows.append({first: 0, span: 1, group: "", revision: 0})
-        wait(3000)
-        rows.clear(); fill("albums", pages.item); wait(100)
-        compare(offset(view), 0, "the next answer starts at its top")
+        findChild(pages.item, "albumsPageGrid").model.clear()
+        wait(50)
+        tryCompare(fill("albums", pages.item), "contentY", contentY, 2000, "the place comes back")
     }
-    // Back to fewer records than where the page was left: the place waits for the rest. A click on
-    // the page ends that wait, and the records that come after leave the view where it is.
-    function test_a_click_while_the_place_waits_leaves_the_view_there() {
-        scrolled("albums", place("albums", 9))
-        open(screens[2].away)
-        const page = open(place("albums", 9)), grid = findChild(page, "albumsPageGrid")
-        tryVerify(() => grid.columns > 0); grid.model.append({first: 0, span: grid.columns, group: "", revision: 0})
-        tryVerify(() => page.parent.scroll.pending === 1500, 5000, "the place waits for its records")
-        const there = offset(grid.scrollView)
-        mouseClick(page, 10, 10)
-        fill("albums", page); wait(100)
-        compare(offset(grid.scrollView), there, "the view stays where the user has been looking")
+    // A scan or a sync bumps Library.rev and reads the records again from the top: the place comes
+    // back. A pane, a search or the sources the user picks is the page's answer, from its top.
+    function test_a_refresh_keeps_the_place_and_a_choice_starts_at_the_top() {
+        const here = place("library", 9), contentY = scrolled("library", here)
+        open(screens[0].away)
+        const page = open(here), grid = findChild(page, "libraryAlbums"), view = fill("library", page)
+        tryCompare(view, "contentY", contentY, 5000)
+        ++Library.rev; grid.model.clear(); view.contentY = view.originY - view.topMargin
+        tryCompare(fill("library", page), "contentY", contentY, 2000, "the refresh keeps the place")
+        Library.applyQuery("year:1990"); grid.model.clear(); view.contentY = view.originY - view.topMargin
+        fill("library", page); wait(100)
+        compare(view.contentY - view.originY + view.topMargin, 0, "the choice's records start at the top")
     }
 
     // Every visit keeps a place, so places alone are bounded: the one kept longest ago goes,

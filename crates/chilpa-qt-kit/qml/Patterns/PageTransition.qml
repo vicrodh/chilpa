@@ -2,7 +2,6 @@ import QtQuick
 import app.chilpa.kit
 import "../Theme"
 import "../Components"
-import "../Primitives"
 
 // I paint the destination acknowledgement before I construct its page.
 Item {
@@ -226,12 +225,6 @@ Item {
             viewport: loader.item && loader.item.contentY !== undefined ? loader.item : loader.item?.scrollView || null
             key: transition.scrollKeyOf(loader)
         }
-        // A press, a wheel, a key or the keyboard's focus the user brings to the page ends a place
-        // on its way. They only watch: the press, the wheel and the key still reach the page.
-        Item { anchors.fill: parent; z: 1; PointHandler { target: null; acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) memory.takeOver() }
-            WheelHandler { target: null; blocking: false; onWheel: event => { memory.takeOver(); event.accepted = false } } }
-        Keys.onPressed: event => { memory.takeOver(); event.accepted = false }
-        Connections { target: loader.Window.window; function onActiveFocusItemChanged() { if (Visit.near(target.activeFocusItem, loader)) memory.takeOver() } }
     }
     PageSlot { id: first }
     PageSlot { id: second }
