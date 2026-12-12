@@ -362,6 +362,15 @@ impl crate::Chilpa {
                 chars.next().map(|c| c.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default()
             })
     }
+
+    /// How long a source's or a server's track is, as the opener the player
+    /// holds describes it: what stands in for the length of a stream its
+    /// decoder cannot count. Zero for a file, or when nobody says.
+    pub(crate) fn described_ms(&self, path: &std::path::Path) -> u64 {
+        let Some(entry) = RemoteEntry::parse(&path.to_string_lossy()) else { return 0 };
+        let Some(openers) = &self.sources.openers else { return 0 };
+        u64::try_from(openers.describe(&entry).duration.as_millis()).unwrap_or(0)
+    }
 }
 
 #[cfg(test)]

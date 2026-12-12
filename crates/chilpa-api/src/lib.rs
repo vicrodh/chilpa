@@ -1300,6 +1300,8 @@ impl Chilpa {
         self.listen.pending = None;
         self.casting.local_start = None;
         if self.casting.active() { self.cast_stop(); return; }
+        // A track left on a receiver does not go on here after a stop.
+        self.end_cast_listens();
         // An episode stopped halfway is picked up from here.
         self.keep_place(true);
         // Stopped as this returns, whatever the player is in the middle of:

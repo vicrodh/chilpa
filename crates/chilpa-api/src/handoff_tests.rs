@@ -591,6 +591,119 @@ fn a_length_the_receiver_still_says_of_the_track_before_does_not_count_a_handed_
     assert_eq!(api.cast_listen_mut().unwrap().duration_ms, 600_000, "and that one is taken");
 }
 
+/// A facade whose receiver has played `heard_ms` of the five-minute `path`,
+/// heard from `started_at`.
+fn cast_playing(path: &str, started_at: i64, heard_ms: u64) -> Chilpa {
+    let mut api = facade();
+    api.queue = vec![path.into(), "/music/the-one-after.flac".into()];
+    api.cast_load(0, 0.0, false);
+    api.open_cast_listen();
+    let there = api.cast_listen_mut().unwrap();
+    there.started_at = started_at;
+    there.duration_ms = 300_000;
+    api.cast_heard(heard_ms, None);
+    api
+}
+
+#[test]
+fn a_track_left_on_a_receiver_and_resumed_here_from_its_place_is_one_listen() {
+    let (b, at) = (281, 1_000_000_281);
+    let path = "/music/receiver-then-here.flac";
+    let mut api = cast_playing(path, at, 100_000);
+    // This computer is chosen with the track playing on the receiver.
+    api.cast_disconnect();
+    assert_eq!(logged(&mut api, at).events, 0, "the listen waits for the track to go on here");
+    // Play resumes it here from where the receiver was.
+    relaunch(&mut api, Relaunch::Track, b);
+    api.listen_back_from_receiver(0, Some(std::time::Duration::from_secs(100)));
+    start(&mut api, b, path);
+    assert_eq!(logged(&mut api, at).events, 0, "picked up, not written");
+    say(&mut api, b, PlayerEvent::Progress { frames: seconds(160), played: seconds(60) });
+    let here = api.plays.get(b).unwrap().ledger.newest().unwrap();
+    assert_eq!(here.started_at, at, "the listen that started on the receiver");
+    assert!(here.scrobbled, "half of it heard, there and here, counts: neither half alone did");
+    say(&mut api, b, closed(seconds(200), How::Completed));
+    let logged = logged(&mut api, at);
+    assert_eq!((logged.events, logged.skips, logged.listened_ms), (1, 0, 300_000), "one listen, heard there and here: {logged:?}");
+}
+
+#[test]
+fn a_track_left_on_a_receiver_is_written_as_left_unless_this_computer_resumes_it() {
+    let path = "/music/left-on-the-receiver.flac";
+    // Played here from its start: a listen of its own.
+    let (b, at) = (291, 1_000_000_291);
+    let mut api = cast_playing(path, at, 100_000);
+    api.cast_disconnect();
+    assert_eq!(logged(&mut api, at).events, 0, "nothing is written as the receiver is let go of");
+    relaunch(&mut api, Relaunch::Track, b);
+    api.listen_back_from_receiver(0, None);
+    let left = logged(&mut api, at);
+    assert_eq!((left.events, left.skips, left.listened_ms), (1, 1, 100_000), "played again from its start: {left:?}");
+    // Another track played here.
+    let (c, at) = (292, 1_000_000_292);
+    let mut api = cast_playing(path, at, 100_000);
+    api.cast_disconnect();
+    relaunch(&mut api, Relaunch::Track, c);
+    api.listen_back_from_receiver(1, Some(std::time::Duration::from_secs(100)));
+    let other = logged(&mut api, at);
+    assert_eq!((other.events, other.skips, other.listened_ms), (1, 1, 100_000), "another track: {other:?}");
+    // Stopped before anything played here.
+    let at = 1_000_000_293;
+    let mut api = cast_playing(path, at, 100_000);
+    api.cast_disconnect();
+    api.stop();
+    let stopped = logged(&mut api, at);
+    assert_eq!((stopped.events, stopped.skips, stopped.listened_ms), (1, 1, 100_000), "stopped: {stopped:?}");
+}
+
+#[test]
+fn a_track_left_on_a_receiver_that_never_said_its_length_takes_the_one_known_here() {
+    let (b, at) = (301, 1_000_000_301);
+    let path = "/music/no-length-on-the-receiver.flac";
+    let mut api = cast_playing(path, at, 100_000);
+    api.cast_listen_mut().unwrap().duration_ms = 0;
+    api.cast_disconnect();
+    relaunch(&mut api, Relaunch::Track, b);
+    api.listen_back_from_receiver(0, Some(std::time::Duration::from_secs(100)));
+    start(&mut api, b, path);
+    let here = api.plays.get(b).and_then(|play| play.ledger.newest()).unwrap();
+    assert_eq!((here.started_at, here.duration_ms), (at, 600_000), "the listen from the receiver, as long as the decoder here says");
+}
+
+/// What a server says of its tracks: their length, and nowhere to fetch
+/// them from.
+struct Lengths(u64);
+impl chilpa_core::remote::RemoteOpener for Lengths {
+    fn locate(&self, _: &chilpa_models::RemoteEntry) -> Result<chilpa_core::remote::Located, String> {
+        Err("not in this test".into())
+    }
+    fn describe(&self, _: &chilpa_models::RemoteEntry) -> chilpa_core::remote::Described {
+        chilpa_core::remote::Described { duration: std::time::Duration::from_millis(self.0), ..Default::default() }
+    }
+}
+
+#[test]
+fn a_stream_its_decoder_cannot_count_is_as_long_as_its_source_says() {
+    let a = 311;
+    let mut api = facade();
+    let servers: std::sync::Arc<dyn chilpa_core::remote::RemoteOpener> = std::sync::Arc::new(Lengths(245_000));
+    api.sources.openers = Some(std::sync::Arc::new(crate::source_opener::Openers::new(Some(servers), None, api.catalog.clone(), api.unavailable.reports())));
+    let address = chilpa_models::RemoteEntry::new(chilpa_models::SourceId::new("example-server", "7"), "track-1").to_entry();
+    api.launched(a, 0, Relaunch::Track);
+    let tags = chilpa_tags::Tags { title: Some("Song".into()), artists: vec!["Someone".into()], ..Default::default() };
+    let face = api.face_of(a, Path::new(&address), Some(&tags), None);
+    // The decoder gave no frame count.
+    api.listen_started(a, 1, Path::new(&address), Some(&tags), &face, RATE, None, false, None, false);
+    let listen = api.plays.get(a).and_then(|play| play.ledger.newest()).unwrap();
+    assert_eq!(listen.duration_ms, 245_000, "the length its server described");
+    assert_eq!(listen.listen.as_ref().map(|listen| listen.duration_ms), Some(245_000), "and so does what the services are sent");
+    // A file's own count stands.
+    let b = 312;
+    api.launched(b, 0, Relaunch::Track);
+    start(&mut api, b, "/music/counted.flac");
+    assert_eq!(api.plays.get(b).and_then(|play| play.ledger.newest()).unwrap().duration_ms, 600_000);
+}
+
 /// The player is taken out of the facade in one place.
 #[test]
 fn nothing_else_empties_the_player() {

@@ -9,15 +9,24 @@
 //! the load that took the track there brings it. If another load comes
 //! first, or none does, it is written as it would have been had it not
 //! been carried.
+//!
+//! Back the other way, a receiver let go of or lost with its track not over
+//! leaves the track where it was, and its listen waits: the play this
+//! computer starts next takes it over if it resumes that track from a
+//! place. Any other play, a stop, or another receiver writes it cut short,
+//! as it was left.
 use crate::plays::ledger::Written;
 use crate::{Chilpa, InProgress};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-/// The listen of what the receiver plays, and one on its way to it.
+/// The listen of what the receiver plays, one on its way to it, and one
+/// left on it that can go on at this computer.
 #[derive(Default)]
 pub(crate) struct CastListen {
     open: Option<Open>,
     carried: Option<Carried>,
+    left: Option<Written<InProgress>>,
 }
 
 /// A listen handed over with its track.
@@ -64,16 +73,8 @@ impl Open {
         let again = said.is_some() && said == self.said;
         self.said = said;
         if let (true, Some(duration_ms)) = (again, said) {
-            lasts(&mut self.listen, duration_ms);
+            self.listen.lasts(duration_ms);
         }
-    }
-}
-
-/// The listen's track is `duration_ms` long, for the log and the services.
-fn lasts(listen: &mut InProgress, duration_ms: u64) {
-    listen.duration_ms = duration_ms;
-    if let Some(listen) = &mut listen.listen {
-        listen.duration_ms = duration_ms;
     }
 }
 
@@ -94,7 +95,7 @@ impl Chilpa {
                 // What the receiver does with the bytes is unknown.
                 listen.picked_up(self.now.quality.rate_hz.unwrap_or(0), self.now.quality.bits, false);
                 if listen.duration_ms == 0 && duration_ms > 0 {
-                    lasts(&mut listen, duration_ms);
+                    listen.lasts(duration_ms);
                 }
                 let before_ms = listen.carried_ms;
                 self.casting.listen.open = Some(Open::new(listen, before_ms));
@@ -195,12 +196,48 @@ impl Chilpa {
         }
     }
 
-    /// Nothing more plays on the receiver: the listen of its track is
-    /// written cut short, and one carried to it as it was left.
+    /// Nothing more plays on the receiver, nor goes on from it here: the
+    /// listen of its track is written cut short, and one carried to it or
+    /// left on it as it was left.
     pub(crate) fn end_cast_listens(&mut self) {
         self.close_cast_listen(false);
         if let Some(carried) = self.casting.listen.carried.take() {
             self.record(carried.written, true);
+        }
+        if let Some(left) = self.casting.listen.left.take() {
+            self.record(left, true);
+        }
+    }
+
+    /// The receiver is let go of, or lost, with its track not over: the
+    /// listen of the track waits for this computer to go on with it. One
+    /// carried to the receiver and never taken is written as it was left.
+    pub(crate) fn leave_cast_listens(&mut self) {
+        if let Some(carried) = self.casting.listen.carried.take() {
+            self.record(carried.written, true);
+        }
+        let Some(open) = self.casting.listen.open.take() else { return };
+        if let Some(older) = self.casting.listen.left.replace(Written { listen: open.listen, skipped: true }) {
+            self.record(older, false);
+        }
+    }
+
+    /// A play went out at this computer from the queue's row `from`, at
+    /// `start_at`. The listen left on a receiver goes on in it when it
+    /// resumes that track from a place, as one carried in from another
+    /// output does (`plays/ledger.rs`); it is written as it was left
+    /// otherwise.
+    pub(crate) fn listen_back_from_receiver(&mut self, from: usize, start_at: Option<Duration>) {
+        let Some(left) = self.casting.listen.left.take() else { return };
+        let resumes = start_at.is_some() && self.queue.get(from).is_some_and(|path| left.listen.path.as_path() == Path::new(path));
+        // Only the play that just went out: with no player none did.
+        let play = self.plays.current().filter(|play| resumes && play.from == from && !play.started).map(|play| play.id);
+        let unpicked = match play.and_then(|id| self.plays.get_mut(id)) {
+            Some(play) => play.ledger.carry(left.listen),
+            None => Some(left),
+        };
+        if let Some(written) = unpicked {
+            self.record(written, false);
         }
     }
 

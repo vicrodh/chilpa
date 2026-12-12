@@ -329,6 +329,8 @@ impl Chilpa {
             removed, stop_after: self.stop_after, order,
         };
         self.launch(spec, from, why);
+        // A track left on a receiver goes on here with its listen.
+        self.listen_back_from_receiver(from, start_at);
     }
 
     /// Moves what is playing to another output, keeping its place.
