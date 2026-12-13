@@ -25,4 +25,23 @@ TestCase {
         compare(field.text, "")
         tryCompare(rows, "key", "")
     }
+    // The search sits at the right end of the header's buttons, and the
+    // record's tags among the header's chips.
+    function test_the_header_holds_the_search_and_the_tags() {
+        const field = findChild(screen, "albumTrackSearch")
+        verify(field.mapToItem(screen, field.width, 0).x > screen.width / 2, "at the right of the buttons")
+        compare(findChild(screen, "albumTagLine").parent.parent.objectName, "albumChips")
+    }
+    // A source's record holds the same search in its own header.
+    function test_a_source_record_s_header_holds_the_search() {
+        const detail = findChild(screen, "albumChips").parent.parent.detail
+        const rows = findChild(screen, "albumTracks")
+        detail.selectedId = -5
+        let field = null
+        tryVerify(() => (field = findChild(screen, "albumTrackSearch")) !== null)
+        field.text = "harbour"
+        tryCompare(rows, "key", "harbour", 2000)
+        detail.selectedId = 0
+        tryCompare(rows, "key", "")
+    }
 }

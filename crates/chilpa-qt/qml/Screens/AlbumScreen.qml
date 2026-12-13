@@ -16,8 +16,9 @@ import "qrc:/qt/qml/app/chilpa/playlists/qml/Components" as Lists
 import "qrc:/qt/qml/app/chilpa/offline/qml/Components" as OfflineParts
 import "qrc:/qt/qml/app/chilpa/tags/qml/Components" as TagParts
 
-// A record (design/06 Album): its header, the bar with discs and where the
-// information comes from, and its tracks with a header per disc.
+// A record (design/06 Album): its header, with the record's tags among its
+// chips and the search of its tracks at the end of its buttons, then its
+// tracks with a header per disc.
 Item {
     id: page
     clip: true
@@ -25,6 +26,10 @@ Item {
     property double albumId: Navigation.routeId
 
     property bool selectionMode: false
+    readonly property bool sourcePlaylist: sourceDetails.info.kind === "playlist"
+    readonly property bool contrasted: sourceDetails.item ? sourceDetails.item.contrasted : hero.contrasted
+    // The search and the order the header holds for the tracks.
+    readonly property Item tools: sourceDetails.item ? sourceDetails.item.trailingItem : hero.trailingItem
     property bool presented: false
     Connections {
         target: page.Window.window
@@ -60,12 +65,29 @@ Item {
         playingPath: Player.path
         // What is typed finds the record's rows here, with nothing asked of
         // the library or the source.
-        key: find.typed
+        key: page.tools ? page.tools.typed : ""
         // A source's playlist shows its tracks in the order kept for it.
-        order: playlistSort.visible ? playlistSort.order : "custom"
-        ascending: playlistSort.ascending
+        order: page.tools ? page.tools.order : "custom"
+        ascending: page.tools ? page.tools.ascending : true
     }
-    onAlbumIdChanged: find.clear()
+    onAlbumIdChanged: if (tools) tools.clear()
+    // The record's tags, after its label among the header's chips.
+    Component {
+        id: recordTags
+        TagParts.TagLine { objectName: "albumTagLine"; albumId: detail.selectedId; contrasted: page.contrasted }
+    }
+    Component {
+        id: trackTools
+        Row {
+            readonly property alias typed: find.typed
+            readonly property string order: page.sourcePlaylist ? sort.order : "custom"
+            readonly property alias ascending: sort.ascending
+            function clear() { find.clear() }
+            spacing: Metrics.gap8
+            Lists.PlaylistSortButton { id: sort; anchors.verticalCenter: parent.verticalCenter; visible: page.sourcePlaylist; playlistId: page.sourcePlaylist ? detail.selectedId : 0; kind: page.contrasted ? "backdrop" : "secondary" }
+            SettledSearchField { id: find; objectName: "albumTrackSearch"; anchors.verticalCenter: parent.verticalCenter; width: Metrics.screenSearch; backdrop: page.contrasted }
+        }
+    }
     AlbumHeaderBackground {
         width: page.width
         y: trackList.rows.headerItem ? trackList.rows.headerItem.y - trackList.rows.contentY : 0
@@ -97,6 +119,8 @@ Item {
             onArtwork: page.showArtwork()
             onInformation: page.showInformation()
             onGenresRequested: page.showGenres()
+            chipTail: recordTags
+            trailing: sourceDetails.active ? null : trackTools
         }
 
         Loader {
@@ -115,62 +139,13 @@ Item {
                 onSelectToggle: page.toggleSelection()
                 onContext: (left, top) => page.showActions(sourceDetails, left, top)
                 onArtworkMenu: (left, top) => page.showCoverMenu(sourceDetails, left, top)
+                chipTail: recordTags
+                trailing: trackTools
             }
         }
 
         // The header's rule, which also says how the record made available offline goes.
         OfflineParts.OfflineLine { objectName: "albumOfflineLine"; width: parent.width; kind: "album"; selected: JSON.stringify([detail.selectedId]) }
-        TagParts.TagLine { objectName: "albumTagLine"; width: parent.width; albumId: detail.selectedId }
-
-        Item {
-            width: parent.width
-            height: Math.max(Metrics.gap16, find.height)
-
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Metrics.gap16
-
-                Row {
-                    visible: detail.discs !== ""
-                    spacing: Metrics.gap6
-                    Icon { glyph: Icons.disc; size: Metrics.iconSm }
-                    Text { text: detail.discs; font.pointSize: Type.meta; color: Theme.color.textSecondary }
-                }
-                Row {
-                    visible: detail.info !== ""
-                    spacing: Metrics.gap6
-                    Icon { glyph: Icons.infoCircle; size: Metrics.iconSm; color: Theme.color.textTertiary }
-                    Text { text: detail.info; font.pointSize: Type.meta; color: Theme.color.textTertiary }
-                }
-            }
-
-            Lists.PlaylistSortButton {
-                id: playlistSort
-                visible: sourceDetails.info.kind === "playlist"
-                playlistId: visible ? detail.selectedId : 0
-                anchors.right: find.left
-                anchors.rightMargin: Metrics.gap8
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            SettledSearchField {
-                id: find
-                objectName: "albumTrackSearch"
-                anchors.right: summaryText.left
-                anchors.rightMargin: Metrics.gap16
-                anchors.verticalCenter: parent.verticalCenter
-                width: Metrics.screenSearch
-            }
-            Text {
-                id: summaryText
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: detail.summary || ""
-                font.pointSize: Type.meta
-                color: Theme.color.textSecondary
-            }
-        }
-
-        Rectangle { width: parent.width; height: 1; color: Theme.color.strokeHairline }
     }
 
     TrackList {
@@ -183,9 +158,9 @@ Item {
         scrollGutter: 0
         introHeight: column.y + column.height + Metrics.gap16
         bottomInset: Metrics.contentBottom
-        showArtist: sourceDetails.info.kind === "playlist"
-        showAlbum: sourceDetails.info.kind === "playlist"
-        sourcePlaylistArt: sourceDetails.info.kind === "playlist"
+        showArtist: page.sourcePlaylist
+        showAlbum: page.sourcePlaylist
+        sourcePlaylistArt: page.sourcePlaylist
         showArt: sourcePlaylistArt
         model: tracks
         selectionMode: page.selectionMode
