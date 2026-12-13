@@ -670,15 +670,28 @@ impl Chilpa {
         }
     }
 
-    /// The codec the library keeps for a server's track, which its entry
-    /// does not show.
+    /// The codec that names a server's or a source's track, which its entry
+    /// does not show: what the decoder opened.
     pub(crate) fn remote_codec(&mut self, path: &str) -> Option<String> {
+        self.remote_codec_of(path, chilpa_core::remote::opened_codec(path))
+    }
+
+    /// The same, for a track whose bytes turned out to be `found`: by the
+    /// decoder, or by the type a receiver was sent. What was found beats
+    /// what anybody said of it, unless it is plain PCM: then what its
+    /// source declared names it (`Quality::source_codec`).
+    pub(crate) fn remote_codec_of(&mut self, path: &str, found: Option<&str>) -> Option<String> {
         if !RemoteEntry::is_remote(path) {
             return None;
         }
-        // What the decoder found beats what anybody said of it.
-        if let Some(codec) = chilpa_core::remote::opened_codec(path) {
-            return Some(codec.to_string());
+        crate::Quality::source_codec(found, || self.declared_codec(path))
+    }
+
+    /// The codec a track's source declared: a plugin's catalog for its own
+    /// tracks, the library for a server's. The library keeps no plugin's.
+    fn declared_codec(&mut self, path: &str) -> Option<String> {
+        if crate::source_opener::of_plugin(path).is_some() {
+            return self.catalog.declared_codec(path);
         }
         let lib = self.library()?;
         let (_, source) = lib.track_by_entry(path).ok()??;
@@ -953,5 +966,141 @@ mod tests {
         let saved = lib.server(source).unwrap().unwrap();
         let details: chilpa_servers::Details = serde_json::from_str(&saved.details).unwrap();
         assert!(!details.supports_extension("songLyrics",1));
+    }
+
+    const DECODING_SOURCE: &str = "test.decoding.source";
+
+    /// A track a source listed with that quality, as its catalog keeps it:
+    /// its queue entry.
+    fn listed(api: &crate::Chilpa, reference: &str, quality: serde_json::Value) -> String {
+        api.catalog.adopt(DECODING_SOURCE, None, &crate::source_search::RemoteFound {
+            source: DECODING_SOURCE.into(), id: reference.into(), title: "Declared".into(), entity: "track".into(),
+            item: Some(serde_json::json!({"kind": "track", "ref": reference, "title": "Declared", "quality": quality})),
+            ..Default::default()
+        });
+        crate::source_opener::entry_of(DECODING_SOURCE, reference)
+    }
+
+    fn listed_as_flac(api: &crate::Chilpa) -> String {
+        listed(api, "track:1", serde_json::json!({"codec": "flac", "bits": 24, "rate": 96000}))
+    }
+
+    #[test]
+    fn a_source_track_on_a_receiver_reads_as_its_listing_does() {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.now.path = listed_as_flac(&api);
+        // As a load on a receiver leaves it: sent as audio/wav, nothing measured.
+        api.now.quality = api.sent_quality("audio/wav", None, None);
+        api.catalog_context(Some(Some("wav")));
+        assert_eq!(api.now.quality.long(), "FLAC · 24-bit / 96 kHz", "the declared resolution fills what was not measured");
+        api.now.quality = crate::Quality::of_track(&api.now.path, Some("flac"), Some(16), Some(44_100));
+        api.catalog_context(Some(Some("flac")));
+        assert_eq!(api.now.quality.long(), "FLAC · 16-bit / 44.1 kHz", "what was measured wins");
+        api.now.path = listed(&api, "track:2", serde_json::json!({"codec": "dsd", "bits": 1, "rate": 2822400}));
+        api.now.quality = api.sent_quality("audio/wav", None, None);
+        api.catalog_context(Some(Some("wav")));
+        assert_eq!((api.now.quality.long(), api.now.quality.tier), ("WAV".to_string(), crate::Tier::Lossless),
+            "DSD sent as PCM was converted: neither its name nor its rate");
+    }
+
+    #[test]
+    fn a_source_track_sent_compressed_to_a_receiver_is_named_by_what_was_sent() {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.now.path = listed_as_flac(&api);
+        for (mime, shown) in [("audio/mpeg", "MP3"), ("audio/mp4", "AAC"), ("audio/x-flac", "FLAC · 24-bit / 96 kHz")] {
+            api.now.quality = api.sent_quality(mime, None, None);
+            api.catalog_context(Some(crate::casting::sent_codec(mime).as_deref()));
+            assert_eq!(api.now.quality.long(), shown, "{mime}: a declared FLAC does not name what was sent as another codec");
+        }
+        // A type nobody can name stays unnamed, and the declaration does not take its place.
+        api.now.quality = api.sent_quality("application/octet-stream", None, None);
+        api.catalog_context(Some(crate::casting::sent_codec("application/octet-stream").as_deref()));
+        assert_eq!(api.now.quality.long(), "", "a source's track sent as a type nobody can name reads nothing");
+        // An MP4 that holds what the source declared it holds is named by it.
+        api.now.path = listed(&api, "track:3", serde_json::json!({"codec": "alac", "bits": 24, "rate": 96000}));
+        api.now.quality = api.sent_quality("audio/mp4", None, None);
+        api.catalog_context(Some(crate::casting::sent_codec("audio/mp4").as_deref()));
+        assert_eq!(api.now.quality.long(), "ALAC · 24-bit / 96 kHz");
+    }
+
+    #[test]
+    fn a_server_track_on_a_receiver_or_waiting_is_named_by_the_same_rule() {
+        let library = chilpa_library::Library::in_memory().unwrap();
+        let source = library.add_server(&chilpa_library::NewServer {
+            provider: "example-server".into(), instance: "aaaa".into(), libraries: "[]".into(), details: "{}".into(), ..Default::default()
+        }).unwrap();
+        // A server that stores the probe's codec name for a WAV ("pcm_s24le").
+        let declared = |id: &str, codec: &str, bits: u8, rate: u32| chilpa_library::ServerTrack {
+            external_id: format!("remote:example-server/aaaa/{id}"), title: "Declared".into(), artist: "Artist".into(), album: "Record".into(),
+            album_artist: "Artist".into(), album_key: "al-1".into(), duration_ms: 1_000,
+            codec: Some(codec.into()), bit_depth: Some(bits), sample_rate_hz: Some(rate), ..Default::default()
+        };
+        let generation = library.begin_server_sync(source).unwrap();
+        library.save_server_tracks(source, generation, &[declared("1", "flac", 24, 96_000), declared("2", "pcm_s24le", 24, 96_000),
+            declared("3", "dsf", 1, 2_822_400), declared("4", "wavpack", 24, 96_000)]).unwrap();
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.library = Some(library);
+        // A type nobody can name leaves a server's track to its library row, read from the same file.
+        for (id, mime, shown) in [("1", "audio/wav", "FLAC · 24-bit / 96 kHz"), ("1", "audio/mpeg", "MP3"), ("2", "audio/wav", "WAV · 24-bit / 96 kHz"),
+            ("3", "audio/x-dsd", "DSD64"), ("4", "application/octet-stream", "WavPack · 24-bit / 96 kHz")] {
+            api.now.path = format!("remote:example-server/aaaa/{id}");
+            api.now.quality = api.sent_quality(mime, None, None);
+            api.catalog_context(Some(crate::casting::sent_codec(mime).as_deref()));
+            assert_eq!(api.now.quality.long(), shown, "track {id} sent as {mime}");
+        }
+        // Waiting to play, before anything was sent or opened.
+        for (id, shown) in [("1", "FLAC · 24-bit / 96 kHz"), ("2", "WAV · 24-bit / 96 kHz")] {
+            api.now.path = format!("remote:example-server/aaaa/{id}");
+            api.now.quality = crate::Quality::default();
+            api.catalog_context(None);
+            assert_eq!(api.now.quality.long(), shown, "track {id} waiting");
+        }
+    }
+
+    #[test]
+    fn sent_types_are_named_as_the_media_server_names_them() {
+        for (mime, codec) in [("audio/mpeg", "mp3"), ("audio/mp4", "m4a"), ("audio/x-m4a", "m4a"), ("audio/x-flac", "flac"),
+            ("audio/x-dsf", "dsf"), ("audio/x-dff", "dff"), ("audio/x-ape", "ape"), ("audio/wav", "wav"),
+            ("application/x-flac", "flac"), ("audio/x-mp3", "mp3"), ("application/ogg", "ogg"), ("audio/x-wavpack", "wavpack"),
+            ("audio/x-monkeys-audio", "ape"), ("audio/x-dsd", "dsd"), ("audio/L16;rate=44100", "pcm"), ("audio/L24", "pcm"), ("audio/lpcm", "pcm")] {
+            assert_eq!(crate::casting::sent_codec(mime).as_deref(), Some(codec), "{mime}");
+        }
+        for mime in ["application/octet-stream", "video/mp4"] {
+            assert_eq!(crate::casting::sent_codec(mime), None, "{mime}");
+        }
+    }
+
+    #[test]
+    fn a_source_track_sent_as_plain_pcm_is_named_by_the_codec_it_declared() {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        let path = listed_as_flac(&api);
+        let named = api.remote_codec_of(&path, Some("pcm"));
+        assert_eq!(named.as_deref(), Some("flac"), "plain PCM is how the source sent it, not what it is");
+        assert_eq!(crate::Quality::of_track(&path, named.as_deref(), Some(24), Some(96_000)).long(), "FLAC · 24-bit / 96 kHz");
+        assert_eq!(api.remote_codec_of(&path, Some("mp3")).as_deref(), Some("mp3"), "a decoded compressed codec beats the declaration");
+        // On a receiver it travels as audio/wav, and nothing measured it.
+        api.now.path = path;
+        assert_eq!(api.sent_quality("audio/wav", None, None).long(), "FLAC");
+    }
+
+    #[test]
+    fn a_source_track_that_starts_with_no_codec_opened_shows_the_codec_it_declared() {
+        // A start the player reports by hand: nothing was opened, so the
+        // decoder's codec is not known. A source track opened as plain PCM
+        // is covered with a real player in `source_opener`'s race tests.
+        use chilpa_core::output_evidence::{Delivery, Route, SampleFormat, StreamFormat};
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.listen.active = 1;
+        let path = listed_as_flac(&api);
+        api.launched(821, 0, crate::Relaunch::Track);
+        let opened = StreamFormat::new(SampleFormat::S32, 96_000, 2);
+        api.apply_player_event(821, chilpa_core::player::PlayerEvent::Started {
+            path: path.clone().into(), opened,
+            route: Route { revision: 1, device: "file:capture".into(), delivery: Delivery { requested: opened, opened, transforms: Vec::new() },
+                planned_processing: Vec::new(), exclusive_requested: false, observation: Default::default() },
+            channels: 2, bits: Some(24), bit_perfect: false, total_frames: None, tags: None, artwork: None,
+            attempt: 1, index: 0, queue_len: 1, dsd_multiple: None, dsd_passthrough: false,
+        }, &mut false);
+        assert_eq!(api.now.quality.long(), "FLAC · 24-bit / 96 kHz", "what plays is named as its source listed it");
     }
 }

@@ -203,12 +203,12 @@ impl Chilpa {
                 self.casting.connected = true; self.casting.loaded = true; self.casting.loading = false; self.casting.error.clear();
                 self.now.title = metadata.title; self.now.artist = metadata.artist; self.now.album = metadata.album;
                 self.now.total_seconds = metadata.duration; self.now.format = if presentation.repackaged { chilpa_i18n::t("Same DSD bits repackaged as DSF · no transcoding by Chilpa · receiver processing unknown") } else { chilpa_i18n::t("Original bytes · no transcoding by Chilpa · receiver processing unknown") };
-                self.now.quality = crate::Quality::of_track(&self.now.path, Some(mime.trim_start_matches("audio/")), presentation.bits, presentation.rate);
+                self.now.quality = self.sent_quality(&mime, presentation.bits, presentation.rate);
                 self.now.artwork_path = presentation.artwork.map(|p| p.display().to_string()).unwrap_or_default();
                 let path = std::path::PathBuf::from(&self.now.path);
                 self.name_from_source(&path);
                 self.name_from_heard();
-                self.catalog_context();
+                self.catalog_context(Some(sent_codec(&mime).as_deref()));
                 self.casting.own_duration = self.now.total_seconds;
                 self.open_cast_listen();
                 self.load_lyrics(&path, None);
@@ -249,20 +249,77 @@ impl Chilpa {
         if let Some(error) = failed { self.cast_event(Event::Failed(error.to_string())); }
         if gone { self.cast_event(Event::Disconnected); }
     }
-    /// Fills what is missing about the current track from the catalog.
-    pub(crate) fn catalog_context(&mut self) {
+    /// What the receiver was sent, named as the track it is: a server's or
+    /// a source's track sent as plain PCM is named by the codec its source
+    /// declared, not by the type it travels as (`Quality::source_codec`).
+    /// A type nobody can name leaves a source's track unnamed; a server's
+    /// is named by the codec its library row read from the same file.
+    pub(crate) fn sent_quality(&mut self, mime: &str, bits: Option<u8>, rate: Option<u32>) -> crate::Quality {
         let path = self.now.path.clone();
-        let track = self.library().and_then(|lib| lib.tracks_by_paths(&[path]).ok()).and_then(|mut rows| rows.pop().flatten());
-        let Some(track) = track else { return };
-        self.now.album_id = track.album_id.unwrap_or_default();
-        if self.now.total_seconds <= 0.0 { self.now.total_seconds = track.duration_ms as f64 / 1000.0; }
-        if self.now.artwork_path.is_empty() { self.now.artwork_path = track.artwork_path.unwrap_or_default(); }
-        if self.now.title.is_empty() { self.now.title = track.title; }
-        if self.now.artist.is_empty() { self.now.artist = track.artist; }
-        if self.now.album.is_empty() { self.now.album = track.album; }
+        let sent = sent_codec(mime);
+        let codec = match sent {
+            None if crate::source_opener::of_plugin(&path).is_some() => None,
+            _ => self.remote_codec_of(&path, sent.as_deref()),
+        };
+        crate::Quality::of_track(&path, codec.as_deref(), bits, rate)
+    }
+    /// Fills what is missing about the current track from the catalog.
+    /// `sent` is what a receiver was sent: none before anything was sent,
+    /// `Some(None)` for a type nobody can name (`sent_codec`).
+    pub(crate) fn catalog_context(&mut self, sent: Option<Option<&str>>) {
+        let path = self.now.path.clone();
+        let track = self.library().and_then(|lib| lib.tracks_by_paths(&[path.clone()]).ok()).and_then(|mut rows| rows.pop().flatten());
+        let declared = match track {
+            Some(track) => {
+                self.now.album_id = track.album_id.unwrap_or_default();
+                if self.now.total_seconds <= 0.0 { self.now.total_seconds = track.duration_ms as f64 / 1000.0; }
+                if self.now.artwork_path.is_empty() { self.now.artwork_path = track.artwork_path.unwrap_or_default(); }
+                if self.now.title.is_empty() { self.now.title = track.title; }
+                if self.now.artist.is_empty() { self.now.artist = track.artist; }
+                if self.now.album.is_empty() { self.now.album = track.album; }
+                (track.codec, track.bit_depth, track.sample_rate_hz)
+            }
+            // A source's track sent as a type nobody can name stays unnamed.
+            None if sent == Some(None) => return,
+            // Otherwise, from the format its source declared: its own, or
+            // its record's.
+            None => {
+                let Some(format) = crate::source_opener::of_plugin(&path).and_then(|_| self.catalog.declared_format(&path)) else { return };
+                (Some(format.codec).filter(|codec| !codec.is_empty()), format.bits, format.rate)
+            }
+        };
         // I retain measured file quality and fill missing source metadata from
         // the catalog, just as the reference player's cast presentation does.
-        self.now.quality = crate::Quality::of_track(&self.now.path, track.codec.as_deref().or(Some(&self.now.quality.format)),
-            self.now.quality.bits.or(track.bit_depth), self.now.quality.rate_hz.or(track.sample_rate_hz));
+        // A server's or a source's track is named by the rule plain PCM
+        // follows, and a declared resolution goes only with the codec it was
+        // declared with: DSD sent as PCM does not take DSD's rate. A file is
+        // named by its extension.
+        let (codec, bits, rate) = declared;
+        let named = crate::Quality::source_codec(sent.flatten(), || codec.clone());
+        let fits = !chilpa_models::RemoteEntry::is_remote(&path) || crate::Quality::resolution_fits(named.as_deref(), codec.as_deref());
+        let (bits, rate) = if fits { (bits, rate) } else { (None, None) };
+        self.now.quality = crate::Quality::of_track(&path, named.as_deref(), self.now.quality.bits.or(bits), self.now.quality.rate_hz.or(rate));
     }
+}
+
+/// The codec a receiver was sent, by its media type: the extension the
+/// media server serves that type as, or the codec another name of the type
+/// says (as a server's listing gives it); "pcm" for raw PCM. None for a
+/// type nobody can name, "application/octet-stream" among them.
+pub(crate) fn sent_codec(mime: &str) -> Option<String> {
+    if let Some(extension) = chilpa_cast::media_server::extension(mime) {
+        return Some(extension.to_string());
+    }
+    let base = mime.split(';').next().unwrap_or_default().trim().to_ascii_lowercase();
+    let codec = match base.as_str() {
+        "application/flac" | "application/x-flac" => "flac",
+        "audio/x-mp3" | "audio/mpeg3" => "mp3",
+        "audio/x-ogg" | "application/ogg" => "ogg",
+        "audio/x-wavpack" => "wavpack",
+        "audio/x-monkeys-audio" => "ape",
+        "audio/x-dsd" => "dsd",
+        "audio/l16" | "audio/l24" | "audio/lpcm" => "pcm",
+        _ => return None,
+    };
+    Some(codec.to_string())
 }

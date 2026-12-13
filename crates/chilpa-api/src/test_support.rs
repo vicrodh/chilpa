@@ -26,6 +26,13 @@ pub(crate) fn wave(path: &Path, frames: u32) {
     std::fs::write(path, bytes).unwrap();
 }
 
+/// Taken by every test that installs the process-wide remote opener.
+static REMOTE_OPENER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub(crate) fn remote_opener() -> std::sync::MutexGuard<'static, ()> {
+    REMOTE_OPENER.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub(crate) fn assert_isolated_profile() {
     let root = std::env::var_os(ROOT).map(PathBuf::from).expect(REJECTED);
     assert!(root.is_absolute() && root.parent().is_some(), "{REJECTED}");
