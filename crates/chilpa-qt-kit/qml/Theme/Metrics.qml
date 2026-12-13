@@ -42,8 +42,9 @@ QtObject {
     // The window's margin on its four sides: 6, which covers the rounded
     // corners of a macOS window.
     readonly property int spaceWindow: 6
-    readonly property int contentX: 28
-    readonly property int contentTop: 14
+    // A page's margin, the same on its sides and on top.
+    readonly property int contentX: 22
+    readonly property int contentTop: contentX
     readonly property int contentBottom: 120
     readonly property int gridGap: 20
     readonly property int section: 30
@@ -554,7 +555,7 @@ QtObject {
     readonly property int playlistCollage: 20
     // Two, so the tiles are whole pixels.
     readonly property int playlistCollageSeam: 2
-    readonly property int contentHorizontalMargins: 56
+    readonly property int contentHorizontalMargins: contentX * 2 // derived: a page's margin on both sides
     readonly property int selectionHorizontalPadding: 32
 
     // The right panel (design/02 5).

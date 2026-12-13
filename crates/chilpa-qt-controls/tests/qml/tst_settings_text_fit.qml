@@ -227,10 +227,11 @@ TestCase {
     function worded(select) { return !/(audio\.device|::GPU)$/.test(select.objectName) }
     // These Japanese descriptions, wrapped at the widths they get here, report
     // a contentWidth 2.00 px past their box, yet each of their lines laid out
-    // alone fits it (391.67 and 391.44 in 392, 347.70 in 348, 711.39 in 712): Qt adds
+    // alone fits it (391.67 and 391.44 in 392, 347.70 in 348, 403.48 in 404, 711.39 in 712): Qt adds
     // the 2 px to the whole text's width, not to any line's glyphs, and
     // nothing is drawn past the box.
     readonly property var wrappedWider: ["Look up lyrics through Chilpa's lyrics service when the file and its source have none.",
+        "Animate the playing track's mark with equalizer bars. Off by default: a still mark with an accent edge, lighter on the CPU.",
         "Remove unreferenced images from sources and plugins. Needed images download again.",
         "Chilpa sends no telemetry. When enabled, artist and release searches make one-way requests to MusicBrainz for results. Turning it off disables MusicBrainz features in Artist Network.",
         "Chilpa never changes your library on its own: every change goes through you. To rule out edits and anything that can't be undone, turn this on. It blocks tag and cover edits, deletions, changes to server playlists and syncing to a device whose folder is in your library. Favorites, ratings and adding sources keep working."]

@@ -195,7 +195,9 @@ TestCase {
         verify(view.folded)
         const rest = () => { items.cancelFlick(); items.contentY = items.originY - items.topMargin; wait(20); compare(view.scrolled,0) }
         const count = child("devicePlayerCount"), songs = child("devicePlayerView_songs"), art = child("deviceHeroArt")
-        const starts = [[art,art.width / 2,art.height / 2,"the drawing"],[head,head.width - 4,count.mapToItem(head,0,count.height / 2).y,"a blank part of the bar"],[songs,songs.width / 2,songs.height / 2,"a view's word"]]
+        // At rest the bar can run under the foot: the drag starts on the count's part in sight.
+        const frame = items.parent.parent, shown = Math.min(count.height, frame.mapToItem(count,0,frame.height).y)
+        const starts = [[art,art.width / 2,art.height / 2,"the drawing"],[head,head.width - 4,count.mapToItem(head,0,shown / 2).y,"a blank part of the bar"],[songs,songs.width / 2,songs.height / 2,"a view's word"]]
         for (const [item, x, y, what] of starts) {
             rest()
             DeviceSync.lastAction = []

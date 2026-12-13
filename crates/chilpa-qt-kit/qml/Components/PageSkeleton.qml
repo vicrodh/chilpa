@@ -3,7 +3,7 @@ import "../Theme"
 
 Column {
     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-    anchors.margins: Metrics.contentX
+    anchors.margins: Metrics.contentX; anchors.topMargin: Metrics.contentTop
     spacing: Metrics.gap16
     Rectangle { width:parent.width * 0.36; height:Metrics.gap16; radius:Metrics.gap8; color:Theme.color.stateHover }
     Repeater {
