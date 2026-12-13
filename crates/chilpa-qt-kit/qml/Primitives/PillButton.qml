@@ -6,7 +6,8 @@ import "../Theme"
 // footer has them (design/03 QueueFooter). "backdrop" is "secondary" on a
 // dark backdrop, the album header's: white ink on a faint white field in
 // every theme, as QBZ switches its header actions off the theme there
-// (`AlbumView.qml:304`, `hdrOverlay`).
+// (`AlbumView.qml:304`, `hdrOverlay`). `compact` makes it a 22 high chip
+// with a small label, as a record's genres and label in its header.
 Rectangle {
     id: root
 
@@ -19,6 +20,7 @@ Rectangle {
     property bool glyphAfter: false
     // "primary", "secondary", "ghost" or "backdrop".
     property string kind: "secondary"
+    property bool compact: false
     property bool wrapText: false
     property real maximumWidth: Number.POSITIVE_INFINITY
 
@@ -30,15 +32,15 @@ Rectangle {
     readonly property color ink: primary ? Theme.color.textOnAccent : backdrop ? Theme.color.backdropText
         : ghost ? Theme.color.textSecondary : Theme.color.textPrimary
 
-    readonly property real horizontalPadding: ghost ? Metrics.gap8 : Metrics.pillPadding
+    readonly property real horizontalPadding: ghost || compact ? Metrics.gap8 : Metrics.pillPadding
     // The glyph by whether there is one, not by `icon.visible`: a hidden pill
     // a screen measures with would leave it out.
     implicitWidth: label.implicitWidth + (root.glyph !== "" ? icon.width + Metrics.gap6 : 0) + horizontalPadding * 2 // derived: horizontal padding on both sides
     implicitHeight: wrapText ? Math.max(ghost ? Metrics.button28 : Metrics.pillHeight, label.implicitHeight + Metrics.gap8 * 2) // derived: vertical padding above and below wrapped text
-        : ghost ? Metrics.button28 : Metrics.pillHeight
+        : compact ? Metrics.chipCompact : ghost ? Metrics.button28 : Metrics.pillHeight
     width: Math.min(implicitWidth, maximumWidth)
     opacity: enabled ? 1 : Metrics.disabledOpacity
-    radius: ghost ? Metrics.radiusControl : height / 2 // derived: a pill
+    radius: ghost && !compact ? Metrics.radiusControl : height / 2 // derived: a pill
     color: ghost ? (area.containsMouse ? Theme.color.stateHover : "transparent")
          : backdrop ? (area.containsMouse ? Theme.color.backdropFillHover : Theme.color.backdropFill)
          : !primary ? (area.containsMouse ? Theme.color.stateSelected : Theme.color.fillField)
@@ -58,7 +60,7 @@ Rectangle {
             glyph: root.glyph
             filled: root.filled
             iconFamily: root.iconFamily
-            size: Metrics.iconSm
+            size: root.compact ? Metrics.iconXs : Metrics.iconSm
             color: root.ink
         }
 
@@ -70,7 +72,7 @@ Rectangle {
             elide: root.wrapText ? Text.ElideNone : Text.ElideRight
             text: root.text
             textFormat: Text.PlainText
-            font.pointSize: root.ghost ? Type.small : Type.body
+            font.pointSize: root.compact ? Type.label : root.ghost ? Type.small : Type.body
             font.weight: root.primary ? Type.semibold : Type.medium
             color: root.ink
         }

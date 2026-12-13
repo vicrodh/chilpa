@@ -18,6 +18,7 @@ Item {
     property string value
     property bool directed: true
     property string glyph: Icons.arrowsSort
+    property alias kind: pill.kind
 
     signal picked(string value)
 

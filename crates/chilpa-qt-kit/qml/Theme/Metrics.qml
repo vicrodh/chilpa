@@ -160,6 +160,7 @@ QtObject {
     readonly property int queueScrollGutter: queueActionInset - scrollbarWidth / 2
     readonly property int queueSearchMin: 120
     readonly property int chipHeight: 24
+    readonly property int chipCompact: 22
     readonly property int pillHeight: 30
     readonly property int pillPadding: 14
     readonly property int segmentWidth: 30

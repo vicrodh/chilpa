@@ -2,7 +2,7 @@ import QtQuick
 import "../Theme"
 
 // An input with a search icon, a placeholder, a shortcut hint and a clear
-// button (design/03 SearchField).
+// button (design/03 SearchField); `backdrop` sets it on the album header's.
 Rectangle {
     id: root
 
@@ -11,6 +11,8 @@ Rectangle {
     property string placeholder
     property string shortcut
     readonly property alias editing: input.activeFocus
+    property bool backdrop: false
+    readonly property color muted: backdrop ? Theme.color.backdropTextMuted : Theme.color.textTertiary
 
     signal accepted()
     // Up and Down, for a list of results to follow; Esc.
@@ -29,7 +31,7 @@ Rectangle {
 
     implicitHeight: Metrics.fieldHeight
     radius: Metrics.radiusControl
-    color: Theme.color.fillField
+    color: backdrop ? Theme.color.backdropFill : Theme.color.fillField
     border.width: input.activeFocus ? Metrics.focusRing : 0
     border.color: Theme.color.accent
 
@@ -40,7 +42,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         glyph: Icons.search
         size: Metrics.iconSm
-        color: Theme.color.textTertiary
+        color: root.muted
     }
 
     TextInput {
@@ -52,7 +54,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         clip: true
         font.pointSize: Type.body
-        color: Theme.color.textPrimary
+        color: root.backdrop ? Theme.color.backdropText : Theme.color.textPrimary
         selectionColor: Theme.color.rowSelected
         // In the Tab order as it is drawn. Escape empties it and gives the
         // keyboard back, as QBZ's search boxes, and says so.
@@ -71,7 +73,7 @@ Rectangle {
             visible: input.text === ""
             text: root.placeholder
             font: input.font
-            color: Theme.color.textTertiary
+            color: root.muted
             elide: Text.ElideRight
         }
     }
@@ -90,7 +92,7 @@ Rectangle {
             visible: input.text === ""
             text: root.shortcut
             font.pointSize: Type.micro
-            color: Theme.color.textTertiary
+            color: root.muted
         }
 
         Icon {
@@ -98,7 +100,7 @@ Rectangle {
             visible: input.text !== ""
             glyph: Icons.x
             size: Metrics.iconSm
-            color: Theme.color.textTertiary
+            color: root.muted
 
             MouseArea {
                 cursorShape: Qt.PointingHandCursor

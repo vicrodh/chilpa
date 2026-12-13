@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import app.chilpa
 import "../../qml/Components"
+import "../../qml/Theme"
 
 TestCase {
     name: "AlbumGenres"
@@ -39,6 +40,16 @@ TestCase {
         waitForRendering(line); button.forceActiveFocus(); keyClick(Qt.Key_Return)
         compare(more.count, 1)
         compare(Navigation.went, [])
+    }
+    // A genre is a 22 high chip, and the line knows what its chips take on
+    // one line, so a row of chips can hold it beside others.
+    function test_chips_are_compact_and_the_line_measures_them() {
+        line.document = {items:[{name:"Metal",key:"{}"},{name:"Jazz",key:"{}"}]}
+        const metal = findChild(line, "albumGenre:Metal"), jazz = findChild(line, "albumGenre:Jazz")
+        compare(metal.height, Metrics.chipCompact)
+        compare(line.naturalWidth, metal.implicitWidth + Metrics.gap6 + jazz.implicitWidth)
+        line.document = ({})
+        compare(line.naturalWidth, 0)
     }
     function test_failed_genres_remain_visible_and_open_the_retry_browser() {
         more.clear()
