@@ -189,16 +189,20 @@ TestCase {
     function test_a_drag_or_the_wheel_over_the_drawing_or_the_bar_scrolls_the_music() {
         DeviceSync.setDevice({rows:albums(40),total:40,pages:3})
         wait(40)
-        page.width = 360; page.height = 558
-        wait(40)
         const view = child("devicePlayerView"), items = child("devicePlayerItems"), head = child("devicePlayerHead")
-        verify(view.folded)
         const rest = () => { items.cancelFlick(); items.contentY = items.originY - items.topMargin; wait(20); compare(view.scrolled,0) }
         const count = child("devicePlayerCount"), songs = child("devicePlayerView_songs"), art = child("deviceHeroArt")
-        rest()
         const pager = child("devicePlayerNextPage")
-        verify(count.mapToItem(items,0,count.height).y <= items.height + 0.5 && count.mapToItem(page,0,count.height).y <= pager.mapToItem(page,0,0).y,
-               "at rest the count line is whole in the list's view, over the foot")
+        // A wide pane at the desktop's least height folds too, and the phone last, where the drags below run.
+        for (const size of [[900,480],[360,558]]) {
+            page.width = size[0]; page.height = size[1]
+            wait(40)
+            verify(view.folded, size + " folds the pane")
+            rest()
+            verify(count.mapToItem(items,0,0).y >= -0.5 && count.mapToItem(items,0,count.height).y <= items.height + 0.5
+                   && count.mapToItem(page,0,count.height).y <= pager.mapToItem(page,0,0).y,
+                   "at rest at " + size + " the count line is whole in the list's view, over the foot")
+        }
         const starts = [[art,art.width / 2,art.height / 2,"the drawing"],[head,head.width - 4,count.mapToItem(head,0,count.height / 2).y,"a blank part of the bar"],[songs,songs.width / 2,songs.height / 2,"a view's word"]]
         for (const [item, x, y, what] of starts) {
             rest()

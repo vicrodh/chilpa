@@ -67,7 +67,7 @@ Column {
             fallbackGlyph: Lucide.imageFallback(header.info.image_fallback || (header.artist ? "user-star" : ""))
             fallbackFamily: Lucide.font
             contain: header.info.art_fit === "contain" || !!header.info.chosen_art
-            width: Math.min(Metrics.heroArt, parent.width / 3); height: width // derived: keep room for the text on narrow windows
+            width: Math.floor(Math.min(Metrics.heroArt, parent.width / 3)); height: width // derived: keep room for the text on narrow windows, on whole pixels
             radius: header.artist ? width / 2 : Metrics.radiusCard // derived: circular artist portrait
             // A cover the listener chose wins over the one the source has.
             source: header.info.chosen_art || (header.info.plugin && header.info.image ? Sources.art(header.info.plugin, header.info.image, Library.remoteArtRev) : header.info.art || "")

@@ -14,7 +14,7 @@ QtObject {
     readonly property int artHeight: Metrics.deviceArtHeight
     readonly property int artCompactWidth: Metrics.deviceArtCompactWidth
     readonly property int artCompactHeight: Metrics.deviceArtCompactHeight
-    // A folded narrow pane's drawing: the compact one, scaled again by the step from the whole one.
+    // A folded pane's drawing: the compact one, scaled again by the step from the whole one.
     readonly property int artFoldedWidth: Math.round(artCompactWidth * artCompactWidth / artWidth) // derived: 90 of 120, again
     readonly property int artFoldedHeight: Math.round(artCompactHeight * artCompactHeight / artHeight) // derived: 126 of 168, again
     readonly property int tileWidth: Metrics.deviceTileWidth

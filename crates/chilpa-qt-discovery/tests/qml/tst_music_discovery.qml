@@ -244,6 +244,13 @@ TestCase {
         findChild(hero,"albumGenresMore").clicked()
         compare(genreRequests,1)
     }
+    // A narrow header keeps its cover and its text on whole pixels, so neither renders soft.
+    function test_a_narrow_album_header_stays_on_whole_pixels() {
+        const hero=createTemporaryObject(albumHeroMaker,this,{width:380})
+        const cover=findChild(hero,"albumCover"), x=findChild(hero,"albumPlay").mapToItem(hero,0,0).x
+        compare(cover.width,Math.floor(380/3))
+        compare(x,Math.round(x),"the text column starts on a whole pixel")
+    }
     // The label is a small chip beside the genres that opens the Library on
     // the label's records; with no genres and no label the row leaves no line.
     function test_album_header_label_opens_the_library_on_its_records() {

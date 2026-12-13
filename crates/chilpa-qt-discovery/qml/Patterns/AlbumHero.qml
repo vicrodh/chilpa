@@ -49,7 +49,7 @@ Item {
     ArtTile {
         id: cover
         objectName: "albumCover"
-        width: Math.min(Metrics.heroArt, hero.width / 3); height: width // derived: keep room for the text on narrow windows
+        width: Math.floor(Math.min(Metrics.heroArt, hero.width / 3)); height: width // derived: keep room for the text on narrow windows, on whole pixels
         source: hero.detail.art
     }
     HoverHandler { id: coverHover; parent: cover; cursorShape: Qt.PointingHandCursor }

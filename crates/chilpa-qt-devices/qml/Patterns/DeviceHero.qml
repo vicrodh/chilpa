@@ -9,8 +9,9 @@ import "../Theme"
 // the profile, its storage and folder and how Chilpa reaches it, and the
 // space by origin once Chilpa has read the storage; after a review, what the
 // sync adds and the space it leaves. A narrow window keeps the drawing
-// smaller and the facts on one line, and a folded one smaller still. The
-// picture changes only while no task runs.
+// smaller and the facts on one line; so does a folded pane at any width,
+// with the drawing smaller still. The picture changes only while no task
+// runs.
 Item {
     id: hero
     property var document: ({})
@@ -18,6 +19,7 @@ Item {
     property var device: ({})
     property bool narrow: false
     property bool folded: false
+    readonly property bool compact: narrow || folded
     property bool busy: false
     signal pictureChosen(string path)
     signal genericAsked()
@@ -43,8 +45,8 @@ Item {
     DeviceArt {
         id: drawing
         objectName: "deviceHeroArt"
-        width: !hero.narrow ? DeviceLayout.artWidth : hero.folded ? DeviceLayout.artFoldedWidth : DeviceLayout.artCompactWidth
-        height: !hero.narrow ? DeviceLayout.artHeight : hero.folded ? DeviceLayout.artFoldedHeight : DeviceLayout.artCompactHeight
+        width: hero.folded ? DeviceLayout.artFoldedWidth : hero.narrow ? DeviceLayout.artCompactWidth : DeviceLayout.artWidth
+        height: hero.folded ? DeviceLayout.artFoldedHeight : hero.narrow ? DeviceLayout.artCompactHeight : DeviceLayout.artHeight
         kind: hero.device.kind || hero.profile.kind || "player"
         picture: hero.document.device_picture ? hero.document.device_picture + "?v=" + (hero.document.device_picture_version || 0) : ""
         dim: !hero.connected
@@ -54,7 +56,7 @@ Item {
     }
     Column {
         id: column
-        x: drawing.width + (hero.narrow ? Metrics.gap16 : Metrics.gap24)
+        x: drawing.width + (hero.compact ? Metrics.gap16 : Metrics.gap24)
         y: Metrics.gap6
         width: Math.max(0, hero.width - x)
         spacing: Metrics.gap12
@@ -73,7 +75,7 @@ Item {
         }
         Text {
             objectName: "deviceHeroLine"
-            visible: hero.narrow
+            visible: hero.compact
             width: parent.width
             text: [hero.profile.name, hero.document.profile_folder, hero.connection].filter(Boolean).join(" · ")
             textFormat: Text.PlainText
@@ -83,7 +85,7 @@ Item {
         }
         Grid {
             objectName: "deviceHeroFacts"
-            visible: !hero.narrow
+            visible: !hero.compact
             columns: 2
             columnSpacing: Metrics.gap14
             rowSpacing: Metrics.gap4
