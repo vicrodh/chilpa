@@ -1252,3 +1252,6 @@ unstaged
 # A test record named for its title, and the spelling ID3v2.4 uses for sizes.
 akira
 synchsafe
+# errno names, from rename failures on cards without exclusive renames.
+einval
+enotsup
