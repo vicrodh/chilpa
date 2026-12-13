@@ -79,16 +79,20 @@ Item {
         id: recordTags
         TagParts.TagLine { objectName: "albumTagLine"; albumId: detail.selectedId; contrasted: page.contrasted }
     }
+    // The sort of a source's playlist and the search; a header with less
+    // room than they ask for narrows the search.
     Component {
         id: trackTools
-        Row {
+        Item {
             readonly property alias typed: find.typed
             readonly property string order: page.sourcePlaylist ? sort.order : "custom"
             readonly property alias ascending: sort.ascending
+            readonly property real sortRoom: sort.visible ? sort.width + Metrics.gap8 : 0
             function clear() { find.clear() }
-            spacing: Metrics.gap8
+            implicitWidth: sortRoom + Metrics.screenSearch
+            implicitHeight: Math.max(sort.height, find.height)
             Lists.PlaylistSortButton { id: sort; anchors.verticalCenter: parent.verticalCenter; visible: page.sourcePlaylist; playlistId: page.sourcePlaylist ? detail.selectedId : 0; kind: page.contrasted ? "backdrop" : "secondary" }
-            SettledSearchField { id: find; objectName: "albumTrackSearch"; anchors.verticalCenter: parent.verticalCenter; width: Metrics.screenSearch; backdrop: page.contrasted }
+            SettledSearchField { id: find; objectName: "albumTrackSearch"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: Math.max(0, parent.width - parent.sortRoom); backdrop: page.contrasted }
         }
     }
     AlbumHeaderBackground {

@@ -47,6 +47,17 @@ Column {
     property double cardId: 0
     readonly property bool artist: info.kind === "artist"
     function favorite() { Sources.command("native", info.plugin, JSON.stringify({action:"favorite",ref:info.ref,on:!info.favorite})) }
+    // How wide a Flow's first row is when it has the whole room.
+    function firstRow(flow, room) {
+        let used = 0
+        for (const kid of flow.children) {
+            if (!kid.visible || kid.width <= 0) continue
+            const next = used ? used + flow.spacing + kid.width : kid.width
+            if (used && next > room) break
+            used = next
+        }
+        return used
+    }
     Item {
         width: parent.width
         implicitHeight: Math.max(portrait.height, body.height)
@@ -152,13 +163,17 @@ Column {
                     TapHandler { onTapped: header.externalInformation ? header.information() : biography.open() }
                 }
             }
+            // The page's tools sit at the right end of the buttons' first row while
+            // it has room for them, else on a line of their own under the buttons.
             Item {
-                width: parent.width; height: Math.max(buttons.height, trailingSlot.height)
+                id: buttonRow
+                readonly property bool inline: !trailingSlot.item || header.firstRow(buttons, width) + Metrics.gap16 + trailingSlot.width <= width
+                width: parent.width; height: inline ? Math.max(buttons.height, trailingSlot.height) : buttons.height + Metrics.gap8 + trailingSlot.height
                 Flow {
                     id: buttons
-                    width: parent.width - (trailingSlot.item ? trailingSlot.width + Metrics.gap16 : 0); spacing: Metrics.gap8
-                    PillButton { visible: header.playbackModel.count > 0; text: I18n.tr("Play", I18n.rev); kind: "primary"; glyph: Icons.playerPlayFilled; filled: true; onClicked: header.playbackModel.playAll(false) }
-                    IconButton { visible: header.playbackModel.count > 0; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.arrowsShuffle; tip: I18n.tr("Shuffle", I18n.rev); onClicked: header.playbackModel.playAll(true) }
+                    width: parent.width - (buttonRow.inline && trailingSlot.item ? trailingSlot.width + Metrics.gap16 : 0); spacing: Metrics.gap8
+                    PillButton { objectName: "albumPlay"; visible: header.playbackModel.count > 0; text: I18n.tr("Play", I18n.rev); kind: "primary"; glyph: Icons.playerPlayFilled; filled: true; onClicked: header.playbackModel.playAll(false) }
+                    IconButton { objectName: "albumShuffle"; visible: header.playbackModel.count > 0; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.arrowsShuffle; tip: I18n.tr("Shuffle", I18n.rev); onClicked: header.playbackModel.playAll(true) }
                     IconButton { objectName: "radioAction"; visible: !!header.info.radio_id; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Lucide.radio; iconFamily: Lucide.font; tip: header.artist ? I18n.tr("Artist radio", I18n.rev) : I18n.tr("Album radio", I18n.rev); onClicked: AlbumActions.play(header.info.radio_id, false) }
                     FavoriteButton {
                         clock: Pulse
@@ -197,7 +212,8 @@ Column {
                     Loader { objectName: "recordVersions"; visible: !!item && item.active; active: !!header.record; sourceComponent: Component { AlbumVersionSelect { detail: header.record } } }
                     Loader { visible: item !== null; sourceComponent: header.actionTail }
                 }
-                Loader { id: trailingSlot; anchors.right: parent.right; y: Math.max(0, (Metrics.pillHeight - height) / 2); sourceComponent: header.trailing } // derived: centred on the first row of buttons
+                // No wider than the column: the tools narrow their search to fit.
+                Loader { id: trailingSlot; anchors.right: parent.right; width: item ? Math.min(item.implicitWidth, parent.width) : 0; y: buttonRow.inline ? Math.max(0, (Metrics.pillHeight - height) / 2) : buttons.height + Metrics.gap8; sourceComponent: header.trailing } // derived: centred on the first row of buttons, or under them
             }
         }
     }

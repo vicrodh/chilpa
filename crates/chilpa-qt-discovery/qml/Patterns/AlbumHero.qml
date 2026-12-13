@@ -33,12 +33,23 @@ Item {
     signal information()
     signal genresRequested()
 
-    implicitHeight: Math.max(Metrics.heroArt, body.implicitHeight)
+    implicitHeight: Math.max(cover.height, body.implicitHeight)
+    // How wide a Flow's first row is when it has the whole room.
+    function firstRow(flow, room) {
+        let used = 0
+        for (const kid of flow.children) {
+            if (!kid.visible || kid.width <= 0) continue
+            const next = used ? used + flow.spacing + kid.width : kid.width
+            if (used && next > room) break
+            used = next
+        }
+        return used
+    }
 
     ArtTile {
         id: cover
-        width: Metrics.heroArt
-        height: Metrics.heroArt
+        objectName: "albumCover"
+        width: Math.min(Metrics.heroArt, hero.width / 3); height: width // derived: keep room for the text on narrow windows
         source: hero.detail.art
     }
     HoverHandler { id: coverHover; parent: cover; cursorShape: Qt.PointingHandCursor }
@@ -142,14 +153,19 @@ Item {
             }
         }
 
+        // The page's tools sit at the right end of the buttons' first row while
+        // it has room for them, else on a line of their own under the buttons.
         Item {
+            id: buttonRow
+            readonly property bool inline: !trailingSlot.item || hero.firstRow(actions, width) + Metrics.gap16 + trailingSlot.width <= width
             width: parent.width
-            height: Math.max(actions.height, trailingSlot.height)
+            height: inline ? Math.max(actions.height, trailingSlot.height) : actions.height + Metrics.gap8 + trailingSlot.height
             Flow {
                 id: actions
-                width: parent.width - (trailingSlot.item ? trailingSlot.width + Metrics.gap16 : 0)
+                width: parent.width - (buttonRow.inline && trailingSlot.item ? trailingSlot.width + Metrics.gap16 : 0)
                 spacing: Metrics.gap8
                 PillButton {
+                    objectName: "albumPlay"
                     kind: "primary"
                     glyph: Icons.playerPlayFilled
                     filled: true
@@ -157,6 +173,7 @@ Item {
                     onClicked: hero.play()
                 }
                 PillButton {
+                    objectName: "albumShuffle"
                     kind: hero.contrasted ? "backdrop" : "secondary"
                     glyph: Icons.arrowsShuffle
                     text: I18n.tr("Shuffle", I18n.rev)
@@ -193,10 +210,12 @@ Item {
                     detail: hero.detail
                 }
             }
+            // No wider than the column: the tools narrow their search to fit.
             Loader {
                 id: trailingSlot
                 anchors.right: parent.right
-                y: Math.max(0, (Metrics.pillHeight - height) / 2) // derived: centred on the first row of buttons
+                width: item ? Math.min(item.implicitWidth, parent.width) : 0
+                y: buttonRow.inline ? Math.max(0, (Metrics.pillHeight - height) / 2) : actions.height + Metrics.gap8 // derived: centred on the first row of buttons, or under them
                 sourceComponent: hero.trailing
             }
         }

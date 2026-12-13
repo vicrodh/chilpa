@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import app.chilpa
 import app.chilpa.sources
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Screens"
 
 // A record's rows are found by what is typed above them, once the typing
@@ -14,6 +15,7 @@ TestCase {
     width: 1200; height: 800
 
     AlbumScreen { id: screen; width: 1200; height: 800 }
+    Component { id: screenComponent; AlbumScreen {} }
     readonly property var cards: ({"-5": {plugin: "fixture", kind: "album", title: "Record"}, "-6": {plugin: "fixture", kind: "playlist", title: "List", ref: "playlist:1"}})
     // The one on screen of the items with this name: the hero and a source's
     // header hold the same buttons.
@@ -45,6 +47,8 @@ TestCase {
     function test_the_header_holds_the_search_and_the_tags() {
         const field = findChild(screen, "albumTrackSearch")
         verify(field.mapToItem(screen, field.width, 0).x > screen.width / 2, "at the right of the buttons")
+        const play = shown(screen, "albumPlay"), middle = item => item.mapToItem(screen, 0, item.height / 2).y
+        fuzzyCompare(middle(field), middle(play), 1, "on their row while it has room")
         compare(findChild(screen, "albumTagLine").parent.parent.objectName, "albumChips")
     }
     // A source's record holds the same search and tags in its own header, and
@@ -76,5 +80,32 @@ TestCase {
         compare(named(screen, "albumTrackSearch").length, 1)
         verify(hero.trailingItem && hero.trailingItem.typed !== undefined)
         hero.detail.selectedId = 0
+    }
+    // At the narrowest window (960, the sidebar and the queue open) the header
+    // is about 380 wide: Play and Shuffle keep one row, and the search goes
+    // under them, inside the text column, for a record, a source's record and
+    // a source's playlist with its sort.
+    function test_a_narrow_header_keeps_its_buttons_and_the_search_off_the_cover() {
+        const kept = Sources.state
+        Sources.state = Object.assign({}, kept, {cards: test.cards})
+        const page = createTemporaryObject(screenComponent, test, {width: 380 + Metrics.contentX * 2, height: 800})
+        const detail = findChild(page, "albumChips").parent.parent.detail
+        findChild(page, "albumTracks").append({trackId: 1, rowKind: 0, number: 1, title: "Track", artist: "Band", album: "Record", sourceName: "", duration: "3:00", plays: 0,
+            quality: "FLAC", tier: 2, available: true, playing: false, selected: false, headerLabel: "", headerMeta: "", art: ""})
+        for (const [id, what] of [[3, "a record"], [-5, "a source's record"], [-6, "a source's playlist"]]) {
+            detail.selectedId = id
+            tryVerify(() => shown(page, "albumTrackSearch") !== null, 1000, what)
+            waitForRendering(page)
+            const play = shown(page, "albumPlay"), shuffle = shown(page, "albumShuffle"), search = shown(page, "albumTrackSearch"), title = shown(page, "advisoryText")
+            const top = item => item.mapToItem(page, 0, 0).y
+            verify(play && shuffle, what + ": Play and Shuffle")
+            fuzzyCompare(top(shuffle), top(play), 1, what + ": Play and Shuffle share a row")
+            const left = search.mapToItem(page, 0, 0).x, column = title.mapToItem(page, 0, 0).x
+            verify(left >= column - 0.5, what + ": the search starts in the text column, " + left + " of " + column)
+            verify(left + search.width <= page.width - Metrics.contentX + 0.5, what + ": and ends in it")
+            verify(top(search) >= top(play) + play.height, what + ": on a line under the buttons")
+            if (id === -6) verify(shown(page, "playlistSort"), "a source's playlist keeps its sort")
+        }
+        Sources.state = kept
     }
 }
