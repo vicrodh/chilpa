@@ -62,7 +62,9 @@ jobs:
 
   interface:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The lint and every QML suite run one after another; in December 2026
+    # that took 18 to 21 minutes, by runner speed.
+    timeout-minutes: 30
     env:
       QT_VERSION: '6.11.2'
     steps:
