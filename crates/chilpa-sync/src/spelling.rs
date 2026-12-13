@@ -140,7 +140,7 @@ fn names(transport: &mut dyn Transport, folder: &str) -> Result<Option<Names>> {
         Err(error) => return Err(error),
     };
     let mut names = Names::new();
-    for item in listed { names.entry(fold(&item.name)).or_default().push((item.name, item.directory)); }
+    for item in listed.into_iter().filter(|item| !item.unreadable) { names.entry(fold(&item.name)).or_default().push((item.name, item.directory)); }
     Ok(Some(names))
 }
 
@@ -229,6 +229,34 @@ mod tests {
         let twins = [path("Music/Á/x.flac"), path("Music/á/x.flac")];
         let shared = Spelling::new(&twins, std::iter::empty());
         assert_eq!(shared.file(&path("Music/Á/X.flac")), None, "two names one accented case apart stay exact");
+    }
+
+    /// A name Chilpa plans is never one the walk takes for a Mac's metadata.
+    #[test]
+    fn planned_names_never_look_like_a_macs_metadata() {
+        for name in ["._Chill", ".DS_Store", ".Trashes", ".fseventsd", ".Spotlight-V100", ".TemporaryItems"] {
+            let planned = crate::component(name);
+            assert!(!crate::walk::is_platform_metadata(&planned), "{name} -> {planned}");
+        }
+        assert_eq!(crate::component(".hidden"), ".hidden");
+        assert_eq!(crate::compose("E\u{301}x"), "\u{c9}x");
+    }
+
+    /// Planned names are composed, whatever form the library's text has.
+    #[test]
+    fn planned_names_are_composed() {
+        assert_eq!(crate::component("Mana\u{301} / E\u{301}l"), "Man\u{e1} _ \u{c9}l");
+    }
+
+    /// macOS lists a name on a FAT or exFAT card decomposed, though Chilpa wrote it composed.
+    #[test]
+    fn a_decomposed_listing_is_the_composed_name_it_was_written_as() {
+        let files = [path("Music/N\u{303}a\u{301} O\u{308}/E\u{301}x U\u{308}/01 - E\u{301}l.flac")];
+        let folders = [path("Music"), path("Music/N\u{303}a\u{301} O\u{308}"), path("Music/N\u{303}a\u{301} O\u{308}/E\u{301}x U\u{308}")];
+        let spelling = Spelling::new(&files, &folders);
+        assert_eq!(spelling.file(&path("Music/\u{d1}\u{e1} \u{d6}/\u{c9}x \u{dc}/01 - \u{c9}l.flac")), Some(&files[0]));
+        assert_eq!(spelling.spell(&path("Music/\u{d1}\u{c1} \u{d6}/\u{c9}X \u{dc}/02 - b.flac")),
+            path("Music/N\u{303}a\u{301} O\u{308}/E\u{301}x U\u{308}/02 - b.flac"), "a new file lands in the folder the card lists");
     }
 
     /// The index holds no more than the walk it indexes may list: 50,000 files and 16 MiB of names

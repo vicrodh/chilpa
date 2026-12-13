@@ -18,14 +18,16 @@ impl Mounted {
         let metadata = root.join(".chilpa-sync");
         match std::fs::symlink_metadata(&metadata) {
             Ok(m) if m.file_type().is_symlink() || !m.is_dir() => return Err(conflict("sync metadata is not a real directory")),
-            Ok(_) => (), Err(e) if e.kind() == std::io::ErrorKind::NotFound => std::fs::create_dir(&metadata)?,
+            Ok(_) => (),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => { std::fs::create_dir(&metadata)?; native_fs::drop_companion(&metadata) }
             Err(e) => return Err(e.into()),
         }
         let lease_path = metadata.join("lock");
         if std::fs::symlink_metadata(&lease_path).is_ok_and(|m| m.file_type().is_symlink()) {
             return Err(conflict("sync lock is a symbolic link"));
         }
-        let lease = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(lease_path)?;
+        let lease = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&lease_path)?;
+        native_fs::drop_companion(&lease_path);
         lease.try_lock().map_err(|_| conflict("another sync session owns this storage"))?;
         crate::volumes::unchanged(&root, &anchor)?;
         let storage = match storage {
@@ -34,7 +36,10 @@ impl Mounted {
                 let volume = volume.canonicalize()?;
                 let inside = root.strip_prefix(&volume).map_err(|_| conflict("the sync folder is not on the selected storage"))?;
                 if inside.as_os_str().is_empty() { None } else {
-                    let prefix = RelativePath::new(inside.to_string_lossy().replace('\\', "/"))?;
+                    let prefix = inside.to_string_lossy().replace('\\', "/");
+                    // Spelled as the walk lists the folder, which inventories compare it with.
+                    #[cfg(target_os = "macos")] let prefix = composed(&volume, prefix, &std::fs::symlink_metadata(&root)?);
+                    let prefix = RelativePath::new(prefix)?;
                     Some((volume.clone(), crate::volumes::directory_handle(&volume)?, prefix))
                 }
             }
@@ -80,7 +85,7 @@ impl Transport for Mounted {
             prefix.push_str(part);
             let path = self.path(&RelativePath::new(prefix.clone())?)?;
             match std::fs::create_dir(&path) {
-                Ok(()) => native_fs::sync_parent(&path)?,
+                Ok(()) => { native_fs::drop_companion(&path); native_fs::sync_parent(&path)? }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && path.is_dir() => (),
                 Err(e) => return Err(e.into()),
             }
@@ -115,6 +120,7 @@ impl Transport for Mounted {
         }
         if written != size { return Err(conflict("source shrank during transfer")); }
         file.sync_all()?;
+        native_fs::drop_companion(&path);
         native_fs::sync_parent(&path)
     }
     fn rename_new(&mut self, from: &RelativePath, to: &RelativePath) -> Result<()> {
@@ -145,6 +151,22 @@ impl Transport for Mounted {
     }
 }
 
+/// `text`, a name or a path under `base`, composed (NFC) when that form reaches the same entry.
+/// macOS lists a name on FAT and exFAT decomposed though the card holds it composed, and the
+/// composed form is what the card, Linux and a player's playlist lookup see. macOS keeps some
+/// characters NFC replaces (a CJK compatibility ideograph, U+212B): such a name opens only as
+/// listed. Both measured on macOS 26.6 with exFAT and FAT32 images.
+#[cfg(target_os = "macos")]
+fn composed(base: &Path, text: String, entry: &std::fs::Metadata) -> String {
+    use std::os::unix::fs::MetadataExt;
+    let composed = chilpa_sync::compose(&text);
+    if composed == text.as_str() { return text; }
+    match std::fs::symlink_metadata(base.join(composed.as_ref())) {
+        Ok(found) if (found.dev(), found.ino()) == (entry.dev(), entry.ino()) => composed.into_owned(),
+        _ => text,
+    }
+}
+
 /// One folder, bounded: every directory entry read counts against `max_entries`, listed or
 /// skipped, and listed names count against `max_bytes`, so a hostile card cannot grow the listing.
 fn list_bounded(path: &Path, max_entries: usize, max_bytes: usize) -> Result<Vec<Listed>> {
@@ -153,13 +175,28 @@ fn list_bounded(path: &Path, max_entries: usize, max_bytes: usize) -> Result<Vec
         let entry = entry?;
         read += 1;
         if read > max_entries { return Err(crate::invalid("a folder exceeds the sync listing budget")); }
-        // DirEntry metadata does not follow links: a link is never listed, so never walked.
-        let metadata = entry.metadata()?;
+        // DirEntry metadata does not follow links: a link is never listed, so never walked. A name
+        // the system lists but cannot open is listed as unreadable: on macOS a FAT or exFAT name
+        // stored decomposed, as text written decomposed elsewhere leaves it, opens in neither form
+        // (measured on macOS 26.6 with a FAT32 image). An entry removed since reads the same.
+        let metadata = match entry.metadata() {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let Ok(name) = entry.file_name().into_string() else { continue };
+                let directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
+                bytes = bytes.saturating_add(name.len() + std::mem::size_of::<Listed>() + 128);
+                if bytes > max_bytes { return Err(crate::invalid("a folder exceeds the sync listing budget")); }
+                items.push(Listed { name, size: 0, directory, unreadable: true });
+                continue;
+            }
+            Err(error) => return Err(error.into()),
+        };
         if metadata.file_type().is_symlink() || !(metadata.is_file() || metadata.is_dir()) { continue; }
         let Ok(name) = entry.file_name().into_string() else { continue };
+        #[cfg(target_os = "macos")] let name = composed(path, name, &metadata);
         bytes = bytes.saturating_add(name.len() + std::mem::size_of::<Listed>() + 128);
         if bytes > max_bytes { return Err(crate::invalid("a folder exceeds the sync listing budget")); }
-        items.push(Listed { name, size: if metadata.is_dir() { 0 } else { metadata.len() }, directory: metadata.is_dir() });
+        items.push(Listed { name, size: if metadata.is_dir() { 0 } else { metadata.len() }, directory: metadata.is_dir(), unreadable: false });
     }
     Ok(items)
 }
@@ -214,5 +251,40 @@ mod tests {
         assert!(device.capacity_bytes().unwrap().unwrap() > 0);
         drop(device);
         assert!(Mounted::open_in(&card.path().join("Chilpa"), Some(&card.path().join("Other"))).is_err());
+    }
+
+    #[test]
+    fn what_this_creates_on_a_mac_leaves_no_appledouble_companion_and_elsewhere_nothing_is_touched() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("Music")).unwrap();
+        // Companions a Mac left before: they belong to the names this test then creates.
+        for stale in ["Music/._01.flac", "._Album", "._.chilpa-sync"] { std::fs::write(dir.path().join(stale), b"appledouble").unwrap(); }
+        let mut device = Mounted::open(dir.path()).unwrap();
+        device.create_dir_all(&RelativePath::new("Album").unwrap()).unwrap();
+        device.write_new(&RelativePath::new("Music/01.flac").unwrap(), &mut b"a".as_slice(), 1, &Cancellation::default(), &mut |_| ()).unwrap();
+        for stale in ["Music/._01.flac", "._Album", "._.chilpa-sync"] {
+            assert_eq!(dir.path().join(stale).exists(), !cfg!(target_os = "macos"), "{stale}");
+        }
+        assert_eq!(std::fs::read(dir.path().join("Music/01.flac")).unwrap(), b"a");
+    }
+
+    /// macOS lists names on FAT and exFAT decomposed; listed composed, they match the card, Linux
+    /// and the history. A CJK compatibility ideograph, which NFC replaces and macOS keeps, lists
+    /// in a form that opens. Elsewhere a name lists as the storage holds it.
+    #[test]
+    fn a_decomposed_name_lists_composed_on_a_mac_and_as_stored_elsewhere() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("Music")).unwrap();
+        for name in ["E\u{301}x.flac", "\u{fa10}y.flac"] { std::fs::write(dir.path().join("Music").join(name), b"a").unwrap(); }
+        let mut device = Mounted::open(dir.path()).unwrap();
+        // The list is raw: on exFAT the fixture's own AppleDouble file is there, and the walk skips it.
+        let names: Vec<String> = device.list(Some(&RelativePath::new("Music").unwrap())).unwrap().into_iter().map(|item| item.name)
+            .filter(|name| !name.starts_with("._")).collect();
+        let expected = if cfg!(target_os = "macos") { "\u{c9}x.flac" } else { "E\u{301}x.flac" };
+        assert!(names.iter().any(|name| name == expected), "{names:?}");
+        assert_eq!(names.len(), 2, "{names:?}");
+        for name in &names {
+            assert!(device.stat(&RelativePath::new(format!("Music/{name}")).unwrap()).unwrap().is_some(), "{name} opens as listed");
+        }
     }
 }

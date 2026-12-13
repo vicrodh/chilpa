@@ -137,8 +137,10 @@ pub fn recover(state: &mut State, transport: &mut dyn Transport, cancel: &Cancel
         } else if actual.is_none() && backup.is_some() {
             scoped(transport, storage, |t| { t.rename_new(&pending.backup, &operation.path)?; discard_stage(t, &pending) })?;
         } else if backup.is_none() {
-            // Another writer filled the path before this step moved anything: a rename never
-            // replaces, so this step never published. Its file stays; the next review sees it.
+            // Another writer filled the path before this step moved anything: a rename does not
+            // replace an existing file (on a card without exclusive renames, only a writer racing
+            // its check could be replaced), so this step never published. Its file stays; the next
+            // review sees it.
             scoped(transport, storage, |t| discard_stage(t, &pending))?;
         } else {
             // This step moved its previous file aside and another writer refilled the path. The

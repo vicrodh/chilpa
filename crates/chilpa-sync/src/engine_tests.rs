@@ -123,6 +123,53 @@ fn a_track_whose_file_is_away_keeps_its_copy_when_unselected_music_leaves() {
     assert_eq!(removed(&desk.review(&mut card, &[one], &[], true)), 1, "an unselected track leaves");
 }
 
+/// The same, when the storage lists the track's folder in another case or form than this computer
+/// wrote it (macOS lists FAT and exFAT names decomposed): the registry takes the listed name.
+#[test]
+fn a_track_away_keeps_its_copy_when_the_storage_spells_its_folder_otherwise() {
+    for listed in ["Chilpa/Music/Mana\u{301}", "Chilpa/Music/MAN\u{c1}"] {
+        let mut card = Memory::new("Chilpa");
+        let mut desk = Computer::new(&mut card, 'a', "desk");
+        let one = desk.input("one", b"first audio");
+        let two = Input { artist: "Man\u{e1}".into(), ..desk.input("two", b"second audio") };
+        let plan = desk.review(&mut card, &[one.clone(), two.clone()], &[], true);
+        desk.sync(&mut card, &plan).unwrap();
+        let written: Vec<String> = card.files.keys().filter(|path| path.starts_with("Chilpa/Music/Man\u{e1}/")).cloned().collect();
+        assert!(!written.is_empty());
+        for path in written {
+            let bytes = card.files.remove(&path).unwrap();
+            card.put(&path.replacen("Chilpa/Music/Man\u{e1}", listed, 1), &bytes);
+        }
+        card.folders.retain(|folder| !folder.starts_with("Chilpa/Music/Man\u{e1}"));
+        let kept = [two.id.clone()];
+        let request = Request { instance: &desk.instance, inputs: std::slice::from_ref(&one), playlists: &[], covers: &[], removals: &[],
+            kept: &kept, remove_unselected: true, render: None };
+        let plan = crate::review(&desk.state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
+        let removed = plan.actions().iter().filter(|action| matches!(action, Action::Remove { .. })).count();
+        assert_eq!(removed, 0, "{listed}: the copy of a track whose file is away stays");
+    }
+}
+
+/// A file the storage lists but this computer cannot open (on macOS, a name another system stored
+/// decomposed) is passed over when it is not Chilpa's; when a registry row names it or a folder
+/// holding it, the review stops instead of copying the music a second time beside it.
+#[test]
+fn a_name_this_computer_cannot_open_stops_the_review_only_when_chilpa_placed_it() {
+    let mut card = Memory::new("Chilpa");
+    let mut desk = Computer::new(&mut card, 'a', "desk");
+    let one = desk.input("one", b"first audio");
+    let plan = desk.review(&mut card, std::slice::from_ref(&one), &[], true);
+    desk.sync(&mut card, &plan).unwrap();
+    card.put("Chilpa/Music/Other/foreign.flac", b"foreign");
+    card.unreadable.insert("Chilpa/Music/Other/foreign.flac".into());
+    assert_eq!(desk.review(&mut card, std::slice::from_ref(&one), &[], true).actions().len(), 0, "a foreign name it cannot open is passed over");
+    card.unreadable.insert("Chilpa/Music/Artist".into());
+    let request = Request { instance: &desk.instance, inputs: std::slice::from_ref(&one), playlists: &[], covers: &[], removals: &[],
+        kept: &[], remove_unselected: true, render: None };
+    let error = crate::review(&desk.state, &mut card, &request, &Cancellation::default(), &mut |_| ()).err().expect("the review stops");
+    assert!(matches!(&error, crate::Error::Conflict(text) if text.contains("Music/Artist")), "{error:?}");
+}
+
 /// Makes "<file bytes> as <title>" from the file a `made:` source names, and counts its opens.
 #[derive(Default)]
 struct Maker { opened: std::sync::atomic::AtomicUsize }

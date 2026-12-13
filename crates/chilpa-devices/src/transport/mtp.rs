@@ -490,7 +490,7 @@ impl Transport for Mtp {
             None => self.locate(&self.root)?.filter(ObjectInfo::is_folder).ok_or_else(|| conflict("paired MTP folder is missing"))?.handle,
         };
         Ok(self.children(parent)?.into_iter()
-            .map(|info| Listed { size: if info.is_folder() { 0 } else { info.size }, directory: info.is_folder(), name: info.filename })
+            .map(|info| Listed { size: if info.is_folder() { 0 } else { info.size }, directory: info.is_folder(), name: info.filename, unreadable: false })
             .collect())
     }
     fn with_storage(&mut self, use_storage: &mut dyn FnMut(&mut dyn Transport, &RelativePath) -> Result<()>) -> Result<bool> {

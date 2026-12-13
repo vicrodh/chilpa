@@ -1255,6 +1255,7 @@ dependencies = [
 name = "chilpa-sync"
 version = "0.1.5"
 dependencies = [
+ "icu_normalizer",
  "rand 0.10.3",
  "rusqlite",
  "serde",

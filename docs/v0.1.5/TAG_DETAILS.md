@@ -1,6 +1,6 @@
 # 0.1.5
 
-131 changes since 0.1.4, 94 of them fixes. Plugin collections now read as lists you can filter by column, Chilpa signs in to many more Subsonic servers without handing a password to the wrong network, and DSD plays from media servers the way it plays from disk.
+138 changes since 0.1.4, 100 of them fixes. Plugin collections now read as lists you can filter by column, Chilpa signs in to many more Subsonic servers without handing a password to the wrong network, and DSD plays from media servers the way it plays from disk.
 
 ## Highlights
 
@@ -10,7 +10,7 @@
   - Casting. A DLNA renderer fetches a DLNA server's track from the server itself (#67), tracks from MiniDLNA cast (#70), and when a Cast receiver cannot reach this computer, Chilpa says so and names the port to allow (#75).
   - Listens from cast receivers. What plays on a receiver counts in Listening Stats and goes to Last.fm, ListenBrainz and the media server, and turning Last.fm or ListenBrainz on no longer snaps back off (#47).
   - Back goes back. Library, Artists and the other lists return to the place left, and a new visit starts at the top (#78). An artist's shelves sort by every order their records carry (#65).
-  - Portable players. Tracks inside an SACD image go to the player as DSF files, and a track with no file at hand no longer stops a sync.
+  - Portable players. On macOS, a player whose card is formatted exFAT gets a profile and syncs. Tracks inside an SACD image go to the player as DSF files, and a track with no file at hand no longer stops a sync.
 
 Thank you to everyone who opened issues: @Rollbacke (#29), @finnvyrn (#47), @nicolas-r (#65), @szflo (#66, #67, #68, #70), @olivierlemoal (#72), @FossKay (#74), @kmcd39 (#75), @am4c130d (#78) and @LucasLaprad (#79). And to @olivierlemoal, who kept a collection's place as its rows arrive (#73), @neurochaotic, who kept search from asking sources that cannot search (#77), and @bruce-awareit, who updated the Traditional Chinese translation (#80).
 

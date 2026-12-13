@@ -6,9 +6,11 @@ use std::io::{Read, Write};
 #[derive(Clone, Copy, Debug)]
 pub struct Entry { pub size: u64, pub directory: bool }
 
-/// One entry of a folder listing.
+/// One entry of a folder listing. `unreadable`: the storage lists it but this system cannot open
+/// it (on macOS, a FAT or exFAT name another system stored decomposed). It is never walked, and a
+/// registry row at or under it stops the review instead of being taken for gone.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Listed { pub name: String, pub size: u64, pub directory: bool }
+pub struct Listed { pub name: String, pub size: u64, pub directory: bool, pub unreadable: bool }
 
 /// I require an exclusive session for this root until the transport is dropped.
 /// Failed lookups and incomplete listings are errors, never an empty collection.

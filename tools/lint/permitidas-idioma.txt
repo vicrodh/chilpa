@@ -861,6 +861,7 @@ mntonname
 nofollow
 nsec
 openat
+unlinkat
 rdonly
 statfs
 # Embedded multimedia card abbreviation.
@@ -1252,3 +1253,12 @@ unstaged
 # A test record named for its title, and the spelling ID3v2.4 uses for sizes.
 akira
 synchsafe
+# errno names, from rename failures on cards without exclusive renames.
+eexist
+einval
+enotsup
+# macOS keeps extended attributes on exFAT cards in AppleDouble companions.
+appledouble
+# Unicode normalization: the icu_normalizer crate and its NFC form.
+icu
+nfc

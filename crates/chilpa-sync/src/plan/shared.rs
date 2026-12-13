@@ -107,7 +107,9 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     let known = state.files()?;
     let mut by_key: BTreeMap<&str, Vec<(&RelativePath, &Managed)>> = BTreeMap::new();
     for (path, record) in &known { if record.kind == AssetKind::Media { by_key.entry(record.key.as_str()).or_default().push((path, record)); } }
-    let kept: BTreeSet<&RelativePath> = request.kept.iter().filter_map(|key| by_key.get(key.as_str())).flatten().map(|(path, _)| *path).collect();
+    // Folded: the walk may list a kept track's folder in another case or form than the history
+    // holds it (macOS lists FAT and exFAT names decomposed), and the registry takes the walk's.
+    let kept: BTreeSet<String> = request.kept.iter().filter_map(|key| by_key.get(key.as_str())).flatten().map(|(path, _)| fold_case(path.as_str())).collect();
     let keepers = registry::keepers(&base);
     let holders = registry::holders(&base, &keepers);
     let sizes: BTreeSet<u64> = base.files.values().filter(|r| r.kind == AssetKind::Media).map(|r| r.size).collect();
@@ -276,7 +278,7 @@ fn plan(state: &State, transport: &mut dyn Transport, request: &Request, registe
     for (path, stored) in &base.files {
         if !stored.claims.contains(me) || desired.contains_key(path) { continue; }
         let duplicate = registry::non_keeper(&base, &keepers, path);
-        if stored.kind == AssetKind::Media && (!request.remove_unselected || kept.contains(path)) && !duplicate {
+        if stored.kind == AssetKind::Media && (!request.remove_unselected || kept.contains(&fold_case(path.as_str()))) && !duplicate {
             if let Some(folder) = path.parent() { stays.insert(fold_case(folder.as_str())); }
             continue;
         }

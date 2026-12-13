@@ -65,6 +65,11 @@ impl Volume {
             if create && unsafe { libc::mkdirat(parent.as_raw_fd(), name.as_ptr(), 0o755) } != 0 {
                 let error = std::io::Error::last_os_error();
                 if error.kind() != std::io::ErrorKind::AlreadyExists { return Err(error.into()); }
+            } else if create && cfg!(target_os = "macos") {
+                // The AppleDouble file macOS writes beside a new folder on FAT or exFAT; best effort.
+                if let Ok(companion) = std::ffi::CString::new(format!("._{component}")) {
+                    unsafe { libc::unlinkat(parent.as_raw_fd(), companion.as_ptr(), 0) };
+                }
             }
             let child = unsafe { libc::openat(parent.as_raw_fd(), name.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC | libc::O_DIRECTORY | libc::O_NOFOLLOW) };
             if child < 0 { return Err(std::io::Error::last_os_error().into()); }

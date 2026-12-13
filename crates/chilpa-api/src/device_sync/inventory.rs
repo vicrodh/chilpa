@@ -210,7 +210,7 @@ mod tests {
             (path("Chilpa/Music/Artist/Album/mine.flac"), 5), (path("Chilpa/Music/Artist/Album/theirs.flac"), 5),
             (path("Chilpa/Music/X/Y/01 - t--m123456789abcdef.flac"), 7), (path("Chilpa/notes.txt"), 2),
             (path("Podcasts/Show/ep.mp3"), 9), (path("Mac/Music/Z/W/01 - z--0123456789abcdef.flac"), 4)]),
-            roots: vec!["Chilpa".into(), "Mac".into()], prefix: Some(path("Chilpa")), complete: true, skipped: 0, folders: Default::default() };
+            roots: vec!["Chilpa".into(), "Mac".into()], prefix: Some(path("Chilpa")), complete: true, skipped: 0, folders: Default::default(), unreadable: Vec::new() };
         let items = classify(&walk, Some(&registry), &[], &me());
         let class = |full: &str| items.iter().find(|item| item.full == full).map(|item| (item.class, item.storage, item.instance.clone()));
         assert_eq!(class("Chilpa/Music/Artist/Album/mine.flac"), Some((Class::This, false, String::new())));
@@ -240,7 +240,7 @@ mod tests {
         let walk = Walk { files: BTreeMap::from([
             (path("Chilpa/Music/The Beatles/Help!/01 - mine.flac"), 5), (path("Chilpa/Music/Ñá ö/éx/01 - theirs.flac"), 6),
             (path("Chilpa/Music/twins/a/X.flac"), 7), (path("Chilpa/Music/TWINS/A/X.FLAC"), 7), (path("Chilpa/Music/OTHER/size.flac"), 9)]),
-            roots: vec!["Chilpa".into()], prefix: Some(path("Chilpa")), complete: true, skipped: 0, folders: Default::default() };
+            roots: vec!["Chilpa".into()], prefix: Some(path("Chilpa")), complete: true, skipped: 0, folders: Default::default(), unreadable: Vec::new() };
         let class = |items: &[Item], full: &str| items.iter().find(|item| item.full == full).map(|item| (item.class, item.instance.clone(), item.key.clone()));
         let items = classify(&walk, Some(&registry), &[], &me());
         assert_eq!(class(&items, "Chilpa/Music/The Beatles/Help!/01 - mine.flac"), Some((Class::This, String::new(), None)));
@@ -265,7 +265,7 @@ mod tests {
         registry.instances.insert("a".repeat(32), "desk".into());
         let (placed, replaced) = ("Music/A/B/01 - a--m123456789abcdef.flac", "Music/A/B/02 - b--m223456789abcdef.flac");
         let walk = Walk { files: BTreeMap::from([(path(placed), 5), (path(replaced), 9)]), roots: vec![String::new()], prefix: None,
-            complete: true, skipped: 0, folders: Default::default() };
+            complete: true, skipped: 0, folders: Default::default(), unreadable: Vec::new() };
         let recorded = [placed, replaced].map(|file| chilpa_sync::RecordedFile { path: path(file), kind: AssetKind::Media, size: 5,
             title: "a".into(), artist: "A".into(), album: "B".into(), key: format!("key {file}") });
         let items = classify(&walk, Some(&registry), &recorded, &me());
@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     fn before_the_first_review_this_computer_knows_its_files_from_its_history() {
-        let walk = Walk { files: BTreeMap::from([(path("Music/A/B/01 - a--1111111111111111-2222222222222222.flac"), 5)]), roots: vec![String::new()], prefix: None, complete: true, skipped: 0, folders: Default::default() };
+        let walk = Walk { files: BTreeMap::from([(path("Music/A/B/01 - a--1111111111111111-2222222222222222.flac"), 5)]), roots: vec![String::new()], prefix: None, complete: true, skipped: 0, folders: Default::default(), unreadable: Vec::new() };
         let recorded = [chilpa_sync::RecordedFile { path: path("Music/A/B/01 - a--1111111111111111-2222222222222222.flac"), kind: AssetKind::Media,
             size: 5, title: "a".into(), artist: "A".into(), album: "B".into(), key: "private".into() }];
         let items = classify(&walk, None, &recorded, &me());

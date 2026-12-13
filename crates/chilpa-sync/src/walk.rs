@@ -19,6 +19,8 @@ pub struct Walk {
     pub complete: bool,
     /// Entries whose names cannot be portable paths: never registry candidates.
     pub skipped: usize,
+    /// Entries the storage lists but this system cannot open, files or folders; never walked.
+    pub unreadable: Vec<RelativePath>,
 }
 
 /// The sync root, without its metadata.
@@ -41,6 +43,13 @@ pub(crate) fn is_staging(name: &str) -> bool {
     name.starts_with(".chilpa-sync-") && (name.ends_with(".partial") || name.ends_with(".backup"))
 }
 
+/// What macOS leaves on a card without native extended attributes: the AppleDouble companion of
+/// each file and folder written from a Mac (`._name`), and the volume's own folders and files.
+/// Never music, never listed.
+pub(crate) fn is_platform_metadata(name: &str) -> bool {
+    name.starts_with("._") || matches!(name, ".DS_Store" | ".fseventsd" | ".Spotlight-V100" | ".Trashes" | ".TemporaryItems")
+}
+
 fn walk_scope(transport: &mut dyn Transport, prefix: Option<RelativePath>, cancel: &Cancellation) -> Result<Walk> {
     let mut walked = Walk { prefix, complete: true, ..Walk::default() };
     let mut pending: Vec<(Option<RelativePath>, usize)> = vec![(None, 0)];
@@ -54,10 +63,15 @@ fn walk_scope(transport: &mut dyn Transport, prefix: Option<RelativePath>, cance
                 walked.roots.push(folder.as_ref().map_or_else(String::new, ToString::to_string));
                 continue;
             }
-            if is_staging(&item.name) { continue; }
+            if is_staging(&item.name) || is_platform_metadata(&item.name) { continue; }
             let joined = match &folder { Some(folder) => format!("{folder}/{}", item.name), None => item.name.clone() };
             let Ok(path) = RelativePath::new(joined) else { walked.skipped += 1; continue };
             bytes = bytes.saturating_add(path.as_str().len() + 64);
+            if item.unreadable {
+                if walked.unreadable.len() >= MAX_ASSETS || bytes > MAX_METADATA_BYTES { walked.complete = false; return Ok(walked); }
+                walked.unreadable.push(path);
+                continue;
+            }
             if item.directory {
                 if depth + 1 >= MAX_DEPTH || folders + pending.len() >= MAX_FOLDERS || bytes > MAX_METADATA_BYTES { walked.complete = false; continue; }
                 walked.folders.insert(path.clone());
@@ -85,6 +99,13 @@ mod tests {
         storage.put("Other/.chilpa-sync/identity.json", b"{}");
         storage.put("Other/song.mp3", b"mp3");
         storage.put("notes.txt", b"n");
+        storage.put("Chilpa/Music/A/B/._01 - a--0123456789abcdef.flac", b"appledouble");
+        storage.put("Chilpa/Music/._A", b"appledouble");
+        storage.put("Chilpa/Music/A/.DS_Store", b"finder");
+        storage.put("._Chilpa", b"appledouble");
+        storage.put(".fseventsd/0000000000a1b2c3", b"events");
+        storage.put(".Spotlight-V100/Store-V2/index", b"index");
+        storage.put(".Trashes/501/old.flac", b"trash");
         let cancel = Cancellation::default();
         let root = walk(&mut storage, &cancel).unwrap();
         assert_eq!(root.files.keys().map(RelativePath::as_str).collect::<Vec<_>>(), ["Music/A/B/01 - a--0123456789abcdef.flac"]);

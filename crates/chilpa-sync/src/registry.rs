@@ -224,7 +224,22 @@ pub(crate) fn register(state: &crate::State, transport: &mut dyn Transport, inst
 fn listing(transport: &mut dyn Transport, cancel: &Cancellation) -> Result<(crate::Walk, Option<Registry>)> {
     let walk = crate::walk::walk(transport, cancel)?;
     if !walk.complete { return Err(invalid("the sync folder exceeds its listing budget")); }
-    Ok((walk, read(transport, cancel)?))
+    let stored = read(transport, cancel)?;
+    if let Some(path) = stored.as_ref().and_then(|stored| unreachable(&walk, stored)) {
+        return Err(conflict(format!("this computer cannot open {path}, which Chilpa placed on the storage: take it out of the sync on a computer that opens it, then review here again")));
+    }
+    Ok((walk, stored))
+}
+
+/// A registry row this computer cannot reach: its file, or a folder holding it, is listed but does
+/// not open here. Taken for gone, the row would leave and the file be copied again beside itself.
+fn unreachable<'r>(walk: &crate::Walk, registry: &'r Registry) -> Option<&'r RelativePath> {
+    if walk.unreadable.is_empty() { return None; }
+    let blocked: Vec<String> = walk.unreadable.iter().map(|path| crate::fold_case(path.as_str())).collect();
+    registry.files.keys().find(|key| {
+        let key = crate::fold_case(key.as_str());
+        blocked.iter().any(|blocked| key == *blocked || key.strip_prefix(blocked.as_str()).is_some_and(|rest| rest.starts_with('/')))
+    })
 }
 
 /// Files that are gone or changed size leave; this computer's claims follow its own history;
