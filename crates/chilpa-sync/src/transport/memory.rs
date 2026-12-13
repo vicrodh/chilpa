@@ -12,12 +12,14 @@ pub(crate) struct Memory {
     pub fail_removal: usize,
     /// A rename from this full path happens and then reports failure: the reply was lost.
     pub lose_rename_from: Option<String>,
+    /// Full paths listed but marked unreadable, as a name this system cannot open.
+    pub unreadable: BTreeSet<String>,
     root: String,
     whole: bool,
 }
 impl Memory {
     pub fn new(root: &str) -> Self {
-        let mut memory = Self { files: BTreeMap::new(), folders: BTreeSet::new(), capacity: 1 << 40, fail_removal: 0, lose_rename_from: None, root: root.into(), whole: false };
+        let mut memory = Self { files: BTreeMap::new(), folders: BTreeSet::new(), capacity: 1 << 40, fail_removal: 0, lose_rename_from: None, unreadable: BTreeSet::new(), root: root.into(), whole: false };
         memory.add_folders(root);
         memory
     }
@@ -89,12 +91,12 @@ impl Transport for Memory {
         let mut items = BTreeMap::new();
         for (path, bytes) in &self.files {
             if let Some(rest) = path.strip_prefix(&prefix).filter(|rest| !rest.contains('/')) {
-                items.insert(rest.to_owned(), Listed { name: rest.into(), size: bytes.len() as u64, directory: false });
+                items.insert(rest.to_owned(), Listed { name: rest.into(), size: bytes.len() as u64, directory: false, unreadable: self.unreadable.contains(path) });
             }
         }
         for path in &self.folders {
             if let Some(rest) = path.strip_prefix(&prefix).filter(|rest| !rest.is_empty() && !rest.contains('/')) {
-                items.insert(rest.to_owned(), Listed { name: rest.into(), size: 0, directory: true });
+                items.insert(rest.to_owned(), Listed { name: rest.into(), size: 0, directory: true, unreadable: self.unreadable.contains(path) });
             }
         }
         Ok(items.into_values().collect())

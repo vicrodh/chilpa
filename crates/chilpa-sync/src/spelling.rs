@@ -140,7 +140,7 @@ fn names(transport: &mut dyn Transport, folder: &str) -> Result<Option<Names>> {
         Err(error) => return Err(error),
     };
     let mut names = Names::new();
-    for item in listed { names.entry(fold(&item.name)).or_default().push((item.name, item.directory)); }
+    for item in listed.into_iter().filter(|item| !item.unreadable) { names.entry(fold(&item.name)).or_default().push((item.name, item.directory)); }
     Ok(Some(names))
 }
 
@@ -240,6 +240,12 @@ mod tests {
         }
         assert_eq!(crate::component(".hidden"), ".hidden");
         assert_eq!(crate::compose("E\u{301}x"), "\u{c9}x");
+    }
+
+    /// Planned names are composed, whatever form the library's text has.
+    #[test]
+    fn planned_names_are_composed() {
+        assert_eq!(crate::component("Mana\u{301} / E\u{301}l"), "Man\u{e1} _ \u{c9}l");
     }
 
     /// macOS lists a name on a FAT or exFAT card decomposed, though Chilpa wrote it composed.

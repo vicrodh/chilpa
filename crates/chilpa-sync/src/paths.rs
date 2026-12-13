@@ -54,10 +54,12 @@ fn valid_component(text: &str) -> bool {
         && !text.chars().any(|c| c.is_control() || "/\\:*?\"<>|".contains(c))
 }
 
-/// I reserve room for an identity suffix instead of depending on title uniqueness.
+/// I reserve room for an identity suffix instead of depending on title uniqueness. The name is
+/// composed (NFC): a FAT or exFAT card holds a name so when macOS writes it, and macOS cannot open
+/// one another system stored decomposed.
 pub fn component(text: &str) -> String {
     let mut out = String::new();
-    for c in text.chars() {
+    for c in compose(text).chars() {
         let c = if c.is_control() || "/\\:*?\"<>|".contains(c) { '_' } else { c };
         if out.len() + c.len_utf8() > 120 { break; }
         out.push(c);

@@ -19,6 +19,8 @@ pub struct Walk {
     pub complete: bool,
     /// Entries whose names cannot be portable paths: never registry candidates.
     pub skipped: usize,
+    /// Entries the storage lists but this system cannot open, files or folders; never walked.
+    pub unreadable: Vec<RelativePath>,
 }
 
 /// The sync root, without its metadata.
@@ -65,6 +67,11 @@ fn walk_scope(transport: &mut dyn Transport, prefix: Option<RelativePath>, cance
             let joined = match &folder { Some(folder) => format!("{folder}/{}", item.name), None => item.name.clone() };
             let Ok(path) = RelativePath::new(joined) else { walked.skipped += 1; continue };
             bytes = bytes.saturating_add(path.as_str().len() + 64);
+            if item.unreadable {
+                if walked.unreadable.len() >= MAX_ASSETS || bytes > MAX_METADATA_BYTES { walked.complete = false; return Ok(walked); }
+                walked.unreadable.push(path);
+                continue;
+            }
             if item.directory {
                 if depth + 1 >= MAX_DEPTH || folders + pending.len() >= MAX_FOLDERS || bytes > MAX_METADATA_BYTES { walked.complete = false; continue; }
                 walked.folders.insert(path.clone());

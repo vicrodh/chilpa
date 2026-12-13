@@ -175,14 +175,28 @@ fn list_bounded(path: &Path, max_entries: usize, max_bytes: usize) -> Result<Vec
         let entry = entry?;
         read += 1;
         if read > max_entries { return Err(crate::invalid("a folder exceeds the sync listing budget")); }
-        // DirEntry metadata does not follow links: a link is never listed, so never walked.
-        let metadata = entry.metadata()?;
+        // DirEntry metadata does not follow links: a link is never listed, so never walked. A name
+        // the system lists but cannot open is listed as unreadable: on macOS a FAT or exFAT name
+        // stored decomposed, as text written decomposed elsewhere leaves it, opens in neither form
+        // (measured on macOS 26.6 with a FAT32 image). An entry removed since reads the same.
+        let metadata = match entry.metadata() {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let Ok(name) = entry.file_name().into_string() else { continue };
+                let directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
+                bytes = bytes.saturating_add(name.len() + std::mem::size_of::<Listed>() + 128);
+                if bytes > max_bytes { return Err(crate::invalid("a folder exceeds the sync listing budget")); }
+                items.push(Listed { name, size: 0, directory, unreadable: true });
+                continue;
+            }
+            Err(error) => return Err(error.into()),
+        };
         if metadata.file_type().is_symlink() || !(metadata.is_file() || metadata.is_dir()) { continue; }
         let Ok(name) = entry.file_name().into_string() else { continue };
         #[cfg(target_os = "macos")] let name = composed(path, name, &metadata);
         bytes = bytes.saturating_add(name.len() + std::mem::size_of::<Listed>() + 128);
         if bytes > max_bytes { return Err(crate::invalid("a folder exceeds the sync listing budget")); }
-        items.push(Listed { name, size: if metadata.is_dir() { 0 } else { metadata.len() }, directory: metadata.is_dir() });
+        items.push(Listed { name, size: if metadata.is_dir() { 0 } else { metadata.len() }, directory: metadata.is_dir(), unreadable: false });
     }
     Ok(items)
 }
