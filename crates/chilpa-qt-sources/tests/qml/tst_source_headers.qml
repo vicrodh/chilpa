@@ -148,11 +148,18 @@ TestCase {
     function test_a_bare_ampersand_keeps_the_rest_of_a_record_s_description() {
         header.record = {versions:"[]",selectedId:-7}
         const preview = findChild(header, "readMore").parent
-        for (const [markup, text] of [["Ends in R&B", "Ends in R&B"], ["Rock &amp; roll &#x41;&#66;", "Rock & roll AB"], ["Q&A; then more", "Q&A; then more"]]) {
+        for (const [markup, text] of [["Ends in R&B", "Ends in R&B"], ["Rock &amp; roll &#x41;&#66;", "Rock & roll AB"], ["Q&A; then more", "Q&A; then more"],
+                                      ["Caf&eacute;", "Caf\u00e9"], ["It&rsquo;s", "It\u2019s"], ["Wait&hellip;", "Wait\u2026"], ["Now &mdash; then", "Now \u2014 then"]]) {
             header.info = {kind:"album",title:"Album",description:markup}
             plain.font = preview.font; plain.text = text
             fuzzyCompare(preview.implicitWidth, plain.implicitWidth, 1, markup)
         }
+        // A link keeps every "&" of its address, written bare or as "&amp;".
+        header.info = {kind:"album",title:"Album",description:'See <a href="https://x/?a=1&b=2">one</a> and <a href="https://y/?c=1&amp;d=2">two</a>'}
+        plain.font = preview.font
+        const at = text => { plain.text = text; return plain.implicitWidth + 2 }
+        compare(preview.linkAt(at("See "), preview.height / 4), "https://x/?a=1&b=2")
+        compare(preview.linkAt(at("See one and "), preview.height / 4), "https://y/?c=1&d=2")
         const linked = TextLinks.styled('<a href="artist:1">A</a> and <a href=\'artist:2\'>B</a>', "artist:2", "white", "red")
         compare(linked, '<a href="artist:1"><font color="white">A</font></a> and <a href="artist:2"><font color="red">B</font></a>', "the hovered link takes its color")
     }

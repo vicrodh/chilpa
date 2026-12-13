@@ -10,17 +10,26 @@ function render(markup, hovered, normal, active) {
     })
 }
 
-// The same links for a StyledText preview. It reads every "&" as an entity
-// and drops what follows one it does not know, so a bare "&" becomes "&amp;"
-// and a hex entity decimal; it underlines links, and a font tag colors them.
+// The same links for a StyledText preview. In text it reads "&" as the start
+// of an entity, drops what follows one that never ends, and knows decimal
+// references only: between tags, an "&" that starts no entity becomes
+// "&amp;" and a hex reference decimal. A tag keeps its "&"s, and a link's
+// address reads "&amp;" back as "&", since StyledText takes the address as
+// written. Links are underlined, and a font tag colors them.
 function styled(markup, hovered, normal, active) {
     return String(markup || "").replace(/\s+/g, " ")
-        .replace(/&#x([0-9a-f]+);/gi, function(entity, hex) { return "&#" + parseInt(hex, 16) + ";" })
-        .replace(/&(?!(?:amp|lt|gt|quot|apos|nbsp|#[0-9]+);)/g, "&amp;")
+        .split(/(<[^>]*>)/)
+        .map(function(part, index) {
+            return index % 2 === 1 ? part : part
+                .replace(/&#x([0-9a-f]+);/gi, function(entity, hex) { return "&#" + parseInt(hex, 16) + ";" })
+                .replace(/&(?!(?:[a-z][a-z0-9]+|#[0-9]+);)/gi, "&amp;")
+        })
+        .join("")
         .replace(/<a\b([^>]*)>(.*?)<\/a>/gi, function(tag, attributes, inner) {
             const href = attributes.match(/\bhref\s*=\s*(["'])(.*?)\1/i)
             if (!href) return inner
-            const color = hovered && href[2] === hovered ? active : normal
-            return '<a href="' + href[2] + '"><font color="' + color + '">' + inner + '</font></a>'
+            const link = href[2].replace(/&amp;/gi, "&")
+            const color = hovered && link === hovered ? active : normal
+            return '<a href="' + link + '"><font color="' + color + '">' + inner + '</font></a>'
         })
 }
