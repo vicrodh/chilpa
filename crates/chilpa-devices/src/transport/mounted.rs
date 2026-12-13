@@ -36,7 +36,10 @@ impl Mounted {
                 let volume = volume.canonicalize()?;
                 let inside = root.strip_prefix(&volume).map_err(|_| conflict("the sync folder is not on the selected storage"))?;
                 if inside.as_os_str().is_empty() { None } else {
-                    let prefix = RelativePath::new(inside.to_string_lossy().replace('\\', "/"))?;
+                    let prefix = inside.to_string_lossy().replace('\\', "/");
+                    // Spelled as the walk lists the folder, which inventories compare it with.
+                    #[cfg(target_os = "macos")] let prefix = composed(&volume, prefix, &std::fs::symlink_metadata(&root)?);
+                    let prefix = RelativePath::new(prefix)?;
                     Some((volume.clone(), crate::volumes::directory_handle(&volume)?, prefix))
                 }
             }
@@ -148,6 +151,22 @@ impl Transport for Mounted {
     }
 }
 
+/// `text`, a name or a path under `base`, composed (NFC) when that form reaches the same entry.
+/// macOS lists a name on FAT and exFAT decomposed though the card holds it composed, and the
+/// composed form is what the card, Linux and a player's playlist lookup see. macOS keeps some
+/// characters NFC replaces (a CJK compatibility ideograph, U+212B): such a name opens only as
+/// listed. Both measured on macOS 26.6 with exFAT and FAT32 images.
+#[cfg(target_os = "macos")]
+fn composed(base: &Path, text: String, entry: &std::fs::Metadata) -> String {
+    use std::os::unix::fs::MetadataExt;
+    let composed = chilpa_sync::compose(&text);
+    if composed == text.as_str() { return text; }
+    match std::fs::symlink_metadata(base.join(composed.as_ref())) {
+        Ok(found) if (found.dev(), found.ino()) == (entry.dev(), entry.ino()) => composed.into_owned(),
+        _ => text,
+    }
+}
+
 /// One folder, bounded: every directory entry read counts against `max_entries`, listed or
 /// skipped, and listed names count against `max_bytes`, so a hostile card cannot grow the listing.
 fn list_bounded(path: &Path, max_entries: usize, max_bytes: usize) -> Result<Vec<Listed>> {
@@ -160,10 +179,7 @@ fn list_bounded(path: &Path, max_entries: usize, max_bytes: usize) -> Result<Vec
         let metadata = entry.metadata()?;
         if metadata.file_type().is_symlink() || !(metadata.is_file() || metadata.is_dir()) { continue; }
         let Ok(name) = entry.file_name().into_string() else { continue };
-        // macOS lists a name on FAT and exFAT decomposed though the card holds it composed: the
-        // composed form is what the card, Linux and a player's playlist lookup see, and macOS
-        // opens a name in either form.
-        #[cfg(target_os = "macos")] let name = chilpa_sync::compose(&name).into_owned();
+        #[cfg(target_os = "macos")] let name = composed(path, name, &metadata);
         bytes = bytes.saturating_add(name.len() + std::mem::size_of::<Listed>() + 128);
         if bytes > max_bytes { return Err(crate::invalid("a folder exceeds the sync listing budget")); }
         items.push(Listed { name, size: if metadata.is_dir() { 0 } else { metadata.len() }, directory: metadata.is_dir() });
@@ -239,17 +255,22 @@ mod tests {
     }
 
     /// macOS lists names on FAT and exFAT decomposed; listed composed, they match the card, Linux
-    /// and the history. Elsewhere a name lists as the storage holds it.
+    /// and the history. A CJK compatibility ideograph, which NFC replaces and macOS keeps, lists
+    /// in a form that opens. Elsewhere a name lists as the storage holds it.
     #[test]
     fn a_decomposed_name_lists_composed_on_a_mac_and_as_stored_elsewhere() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("Music")).unwrap();
-        std::fs::write(dir.path().join("Music/E\u{301}x.flac"), b"a").unwrap();
+        for name in ["E\u{301}x.flac", "\u{fa10}y.flac"] { std::fs::write(dir.path().join("Music").join(name), b"a").unwrap(); }
         let mut device = Mounted::open(dir.path()).unwrap();
-        let names: Vec<String> = device.list(Some(&RelativePath::new("Music").unwrap())).unwrap().into_iter().map(|item| item.name).collect();
+        // The list is raw: on exFAT the fixture's own AppleDouble file is there, and the walk skips it.
+        let names: Vec<String> = device.list(Some(&RelativePath::new("Music").unwrap())).unwrap().into_iter().map(|item| item.name)
+            .filter(|name| !name.starts_with("._")).collect();
         let expected = if cfg!(target_os = "macos") { "\u{c9}x.flac" } else { "E\u{301}x.flac" };
-        assert_eq!(names, [expected]);
-        let listed = RelativePath::new(format!("Music/{expected}")).unwrap();
-        assert!(device.stat(&listed).unwrap().is_some(), "the listed name opens");
+        assert!(names.iter().any(|name| name == expected), "{names:?}");
+        assert_eq!(names.len(), 2, "{names:?}");
+        for name in &names {
+            assert!(device.stat(&RelativePath::new(format!("Music/{name}")).unwrap()).unwrap().is_some(), "{name} opens as listed");
+        }
     }
 }

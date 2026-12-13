@@ -1,6 +1,6 @@
 # 0.1.5
 
-136 changes since 0.1.4, 98 of them fixes. Plugin collections now read as lists you can filter by column, Chilpa signs in to many more Subsonic servers without handing a password to the wrong network, and DSD plays from media servers the way it plays from disk.
+137 changes since 0.1.4, 99 of them fixes. Plugin collections now read as lists you can filter by column, Chilpa signs in to many more Subsonic servers without handing a password to the wrong network, and DSD plays from media servers the way it plays from disk.
 
 ## Highlights
 
