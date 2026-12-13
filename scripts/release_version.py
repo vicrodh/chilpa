@@ -7,6 +7,8 @@ import re
 import subprocess
 import tomllib
 
+from release_platform import REPOSITORY, downloads
+
 
 _NUMBER = r"(?:0|[1-9][0-9]*)"
 _IDENTIFIER = r"(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
@@ -37,12 +39,15 @@ def not_older(version, published):
 
 
 def release_notes(root, version):
-    """The release page text: the tag details, then the changelog without its title."""
-    release_version(version)
-    folder = Path(root) / "docs" / ("v" + version)
-    details = (folder / "TAG_DETAILS.md").read_text().rstrip("\n")
-    changes = (folder / "CHANGELOG.md").read_text().split("\n", 1)[1].strip("\n")
-    return f"{details}\n\n{changes}\n"
+    """The release page text: the tag details, every download, and a link to
+    the full changelog, which stays in the repository at the tag."""
+    tag = release_version(version)["tag"]
+    folder = Path(root) / "docs" / tag
+    details = (folder / "TAG_DETAILS.md").read_text().strip("\n")
+    if not (folder / "CHANGELOG.md").is_file():
+        raise FileNotFoundError(f"The changelog the release links to is missing: {folder / 'CHANGELOG.md'}")
+    changelog = f"https://github.com/{REPOSITORY}/blob/{tag}/docs/{tag}/CHANGELOG.md"
+    return f"{details}\n\n{downloads(version)}\n\n[Full changelog]({changelog})\n"
 
 
 def update_information(repository, version, architecture="x86_64"):

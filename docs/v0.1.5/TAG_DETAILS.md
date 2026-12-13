@@ -13,5 +13,3 @@
   - Portable players. On macOS, a player whose card is formatted exFAT gets a profile and syncs. Tracks inside an SACD image go to the player as DSF files, and a track with no file at hand no longer stops a sync.
 
 Thank you to everyone who opened issues: @Rollbacke (#29), @finnvyrn (#47), @nicolas-r (#65), @szflo (#66, #67, #68, #70), @olivierlemoal (#72), @FossKay (#74), @kmcd39 (#75), @am4c130d (#78) and @LucasLaprad (#79). And to @olivierlemoal, who kept a collection's place as its rows arrive (#73), @neurochaotic, who kept search from asking sources that cannot search (#77), and @bruce-awareit, who updated the Traditional Chinese translation (#80).
-
----

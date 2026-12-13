@@ -53,9 +53,27 @@ class ReleaseAssetsTests(unittest.TestCase):
             digest, name = record.split("  ")
             self.assertEqual(hashlib.sha256((self.output / name).read_bytes()).hexdigest(), digest)
 
-    def test_release_notes_are_the_tag_details_then_the_changelog_without_its_title(self):
+    def test_release_notes_are_the_tag_details_every_download_and_a_link_to_the_changelog(self):
         self.assemble()
-        self.assertEqual((self.output / "RELEASE-NOTES.md").read_text(), "# 1.2.3 - Details\n\nWelcome.\n\n- A change.\n")
+        notes = (self.output / "RELEASE-NOTES.md").read_text()
+        self.assertTrue(notes.startswith("# 1.2.3 - Details\n\nWelcome.\n\n## Downloads\n"), notes[:80])
+        self.assertTrue(notes.endswith("\n\n[Full changelog](https://github.com/vicrodh/chilpa/blob/v1.2.3/docs/v1.2.3/CHANGELOG.md)\n"))
+        self.assertNotIn("A change.", notes, "the changelog stays behind its link")
+        unlisted = ("MANIFEST-", "install.sh", "RELEASE-NOTES.md")
+        for path in self.output.iterdir():
+            if not path.name.startswith(unlisted) and not path.name.endswith(".zsync"):
+                self.assertIn(f"/releases/download/v1.2.3/{path.name})", notes, "every download is linked")
+        self.assertIn("/releases/download/v1.2.3/Chilpa-1.2.3-x86_64.flatpak)", notes)
+        rows = [line for line in notes.splitlines() if line.startswith("|")]
+        self.assertEqual(rows[0], "| System | Architecture | Download |")
+        self.assertTrue(all(len(row.strip("|").split(" | ")) == 3 for row in rows), "three columns in every row")
+
+    def test_release_notes_need_the_changelog_they_link_to(self):
+        notes = Path(self.directory.name) / "notes" / "docs" / "v1.2.3"
+        notes.mkdir(parents=True)
+        (notes / "TAG_DETAILS.md").write_text("# 1.2.3\n")
+        with self.assertRaisesRegex(FileNotFoundError, "changelog"):
+            release.assemble(self.source, self.output, "1.2.3", "abc123", Path(self.directory.name) / "notes")
 
     def test_missing_rpm_blocks_the_entire_release(self):
         (self.source / "chilpa-linux-aarch64/chilpa-1.2.3-1.aarch64.rpm").unlink()
