@@ -4,6 +4,7 @@
 
 <p>
   <a href="https://github.com/vicrodh/chilpa/releases"><img src="https://img.shields.io/github/v/release/vicrodh/chilpa?style=for-the-badge&color=0b0b0b&labelColor=333" alt="Release" /></a>
+  <a href="https://github.com/vicrodh/chilpa/releases"><img src="https://img.shields.io/github/downloads/vicrodh/chilpa/total?style=for-the-badge&color=0b0b0b&labelColor=333" alt="Total downloads" /></a>
   <a href="https://github.com/vicrodh/chilpa/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/vicrodh/chilpa/checks.yml?branch=main&style=for-the-badge&label=CI&labelColor=333" alt="CI status" /></a>
   <a href="https://github.com/vicrodh/chilpa/releases"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-0b0b0b?style=for-the-badge&labelColor=333" alt="Platforms: Linux, macOS and Windows" /></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-1.96-0b0b0b?style=for-the-badge&logo=rust&labelColor=333" alt="Rust 1.96" /></a>
@@ -30,10 +31,10 @@ curl -fsSL --proto '=https' https://chilpa.app/install.sh | bash
 ### Linux
 
 <table>
-<tr><th width="220">Package</th><th>Download</th></tr>
-<tr><td width="220">AppImage</td><td><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.AppImage">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-aarch64.AppImage">ARM64</a></td></tr>
-<tr><td width="220">Tarball</td><td><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-x86_64.tar.gz">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-aarch64.tar.gz">ARM64</a></td></tr>
-<tr><td width="220">Debian, Ubuntu</td><td>
+<tr><th align="left" valign="top">Package&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</th><th align="left" width="9999">Download</th></tr>
+<tr><td valign="top">AppImage</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.AppImage">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-aarch64.AppImage">ARM64</a></td></tr>
+<tr><td valign="top">Tarball</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-x86_64.tar.gz">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-aarch64.tar.gz">ARM64</a></td></tr>
+<tr><td valign="top">Debian, Ubuntu</td><td width="9999">
 <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_amd64.deb">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_arm64.deb">ARM64</a>
 <details><summary>Package repository, updated with apt</summary>
 
@@ -48,7 +49,7 @@ sudo apt update && sudo apt install chilpa
 
 </details>
 </td></tr>
-<tr><td width="220">Fedora, RHEL, openSUSE</td><td>
+<tr><td valign="top">Fedora, RHEL, openSUSE</td><td width="9999">
 <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.x86_64.rpm">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.aarch64.rpm">ARM64</a>
 <details><summary>Package repository, updated with dnf or zypper</summary>
 
@@ -66,9 +67,9 @@ sudo zypper --gpg-auto-import-keys refresh \
 
 </details>
 </td></tr>
-<tr><td width="220">Arch (AUR)</td><td><code>yay -S chilpa-bin</code></td></tr>
-<tr><td width="220">Gentoo</td><td><code>emerge media-sound/chilpa-bin</code> from the <a href="https://github.com/vicrodh/chilpa-overlay">Chilpa overlay</a></td></tr>
-<tr><td width="220">Flatpak (x86_64)</td><td>
+<tr><td valign="top">Arch (AUR)</td><td width="9999"><code>yay -S chilpa-bin</code></td></tr>
+<tr><td valign="top">Gentoo</td><td width="9999"><code>emerge media-sound/chilpa-bin</code> from the <a href="https://github.com/vicrodh/chilpa-overlay">Chilpa overlay</a></td></tr>
+<tr><td valign="top">Flatpak (x86_64)</td><td width="9999">
 <a href="https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref">.flatpakref</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.flatpak">bundle</a>
 <details><summary>Install from the command line</summary>
 
@@ -83,18 +84,21 @@ flatpak install --user \
 
 ### macOS
 
-| Mac | Download |
-| --- | --- |
-| Apple Silicon | [DMG](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-aarch64.dmg) · [ZIP](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-aarch64.zip) |
-| Intel | [DMG](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-x86_64.dmg) · [ZIP](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-x86_64.zip) |
+<table>
+<tr><th align="left" valign="top">Package&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</th><th align="left" width="9999">Download</th></tr>
+<tr><td valign="top">DMG</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-aarch64.dmg">Apple Silicon</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-x86_64.dmg">Intel</a></td></tr>
+<tr><td valign="top">ZIP</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-aarch64.zip">Apple Silicon</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-x86_64.zip">Intel</a></td></tr>
+</table>
 
 If macOS refuses to open the app, run `xattr -dr com.apple.quarantine ~/Applications/Chilpa.app` once.
 
 ### Windows
 
-| PC | Download |
-| --- | --- |
-| x86_64 | [MSI installer](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-windows-x86_64.msi) · [portable ZIP](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-windows-x86_64.zip) |
+<table>
+<tr><th align="left" valign="top">Package&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</th><th align="left" width="9999">Download</th></tr>
+<tr><td valign="top">MSI installer</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-windows-x86_64.msi">x86_64</a></td></tr>
+<tr><td valign="top">Portable ZIP</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-windows-x86_64.zip">x86_64</a></td></tr>
+</table>
 
 The installer needs no administrator rights. The builds are not code-signed yet, so SmartScreen asks before the first start.
 <!-- downloads:end -->
