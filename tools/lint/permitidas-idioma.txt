@@ -1258,3 +1258,6 @@ einval
 enotsup
 # macOS keeps extended attributes on exFAT cards in AppleDouble companions.
 appledouble
+# Unicode normalization: the icu_normalizer crate and its NFC form.
+icu
+nfc

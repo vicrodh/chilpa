@@ -25,9 +25,13 @@ impl RelativePath {
     }
 }
 
-/// A name as a FAT or exFAT card, or a player over USB, compares it: Unicode lowercase, one
-/// character at a time, so `MANÁ` and `Maná` are one name.
-pub fn fold_case(text: &str) -> String { text.chars().flat_map(char::to_lowercase).collect() }
+/// A name as a FAT or exFAT card, or a player over USB, compares it: composed (NFC), then Unicode
+/// lowercase one character at a time, so `MANÁ` and `Maná` are one name. macOS lists a name on
+/// such a card decomposed even when it was written composed (measured on macOS 26.6 with exFAT
+/// and FAT32 disk images; APFS lists it as written), and the composed form makes the two one.
+pub fn fold_case(text: &str) -> String {
+    icu_normalizer::ComposingNormalizerBorrowed::new_nfc().normalize(text).chars().flat_map(char::to_lowercase).collect()
+}
 impl<'de> Deserialize<'de> for RelativePath {
     fn deserialize<D: Deserializer<'de>>(de: D) -> std::result::Result<Self, D::Error> {
         Self::new(String::deserialize(de)?).map_err(serde::de::Error::custom)

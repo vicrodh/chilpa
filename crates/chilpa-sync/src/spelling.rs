@@ -231,6 +231,17 @@ mod tests {
         assert_eq!(shared.file(&path("Music/Á/X.flac")), None, "two names one accented case apart stay exact");
     }
 
+    /// macOS lists a name on a FAT or exFAT card decomposed, though Chilpa wrote it composed.
+    #[test]
+    fn a_decomposed_listing_is_the_composed_name_it_was_written_as() {
+        let files = [path("Music/N\u{303}a\u{301} O\u{308}/E\u{301}x U\u{308}/01 - E\u{301}l.flac")];
+        let folders = [path("Music"), path("Music/N\u{303}a\u{301} O\u{308}"), path("Music/N\u{303}a\u{301} O\u{308}/E\u{301}x U\u{308}")];
+        let spelling = Spelling::new(&files, &folders);
+        assert_eq!(spelling.file(&path("Music/\u{d1}\u{e1} \u{d6}/\u{c9}x \u{dc}/01 - \u{c9}l.flac")), Some(&files[0]));
+        assert_eq!(spelling.spell(&path("Music/\u{d1}\u{c1} \u{d6}/\u{c9}X \u{dc}/02 - b.flac")),
+            path("Music/N\u{303}a\u{301} O\u{308}/E\u{301}x U\u{308}/02 - b.flac"), "a new file lands in the folder the card lists");
+    }
+
     /// The index holds no more than the walk it indexes may list: 50,000 files and 16 MiB of names
     /// counted as the walk counts them. Past that a name is left out and stays as written.
     #[test]

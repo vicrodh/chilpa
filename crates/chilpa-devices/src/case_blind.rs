@@ -8,10 +8,8 @@ use std::ops::DerefMut;
 
 pub(crate) struct CaseBlind<T>(pub T);
 
-/// Two names the card takes for one: equal after Unicode lowercase.
-fn same(listed: &str, given: &str) -> bool {
-    listed.chars().flat_map(char::to_lowercase).eq(given.chars().flat_map(char::to_lowercase))
-}
+/// Two names the card takes for one: equal once composed and lowercased.
+fn same(listed: &str, given: &str) -> bool { chilpa_sync::fold_case(listed) == chilpa_sync::fold_case(given) }
 
 impl<'t, T: DerefMut<Target = dyn Transport + 't>> CaseBlind<T> {
     /// The path as the storage holds it. The exact name wins; past the first missing part, the
