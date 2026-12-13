@@ -18,14 +18,16 @@ impl Mounted {
         let metadata = root.join(".chilpa-sync");
         match std::fs::symlink_metadata(&metadata) {
             Ok(m) if m.file_type().is_symlink() || !m.is_dir() => return Err(conflict("sync metadata is not a real directory")),
-            Ok(_) => (), Err(e) if e.kind() == std::io::ErrorKind::NotFound => std::fs::create_dir(&metadata)?,
+            Ok(_) => (),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => { std::fs::create_dir(&metadata)?; native_fs::drop_companion(&metadata) }
             Err(e) => return Err(e.into()),
         }
         let lease_path = metadata.join("lock");
         if std::fs::symlink_metadata(&lease_path).is_ok_and(|m| m.file_type().is_symlink()) {
             return Err(conflict("sync lock is a symbolic link"));
         }
-        let lease = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(lease_path)?;
+        let lease = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&lease_path)?;
+        native_fs::drop_companion(&lease_path);
         lease.try_lock().map_err(|_| conflict("another sync session owns this storage"))?;
         crate::volumes::unchanged(&root, &anchor)?;
         let storage = match storage {
@@ -80,7 +82,7 @@ impl Transport for Mounted {
             prefix.push_str(part);
             let path = self.path(&RelativePath::new(prefix.clone())?)?;
             match std::fs::create_dir(&path) {
-                Ok(()) => native_fs::sync_parent(&path)?,
+                Ok(()) => { native_fs::drop_companion(&path); native_fs::sync_parent(&path)? }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && path.is_dir() => (),
                 Err(e) => return Err(e.into()),
             }
@@ -115,6 +117,7 @@ impl Transport for Mounted {
         }
         if written != size { return Err(conflict("source shrank during transfer")); }
         file.sync_all()?;
+        native_fs::drop_companion(&path);
         native_fs::sync_parent(&path)
     }
     fn rename_new(&mut self, from: &RelativePath, to: &RelativePath) -> Result<()> {
@@ -214,5 +217,20 @@ mod tests {
         assert!(device.capacity_bytes().unwrap().unwrap() > 0);
         drop(device);
         assert!(Mounted::open_in(&card.path().join("Chilpa"), Some(&card.path().join("Other"))).is_err());
+    }
+
+    #[test]
+    fn what_this_creates_on_a_mac_leaves_no_appledouble_companion_and_elsewhere_nothing_is_touched() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("Music")).unwrap();
+        // Companions a Mac left before: they belong to the names this test then creates.
+        for stale in ["Music/._01.flac", "._Album", "._.chilpa-sync"] { std::fs::write(dir.path().join(stale), b"appledouble").unwrap(); }
+        let mut device = Mounted::open(dir.path()).unwrap();
+        device.create_dir_all(&RelativePath::new("Album").unwrap()).unwrap();
+        device.write_new(&RelativePath::new("Music/01.flac").unwrap(), &mut b"a".as_slice(), 1, &Cancellation::default(), &mut |_| ()).unwrap();
+        for stale in ["Music/._01.flac", "._Album", "._.chilpa-sync"] {
+            assert_eq!(dir.path().join(stale).exists(), !cfg!(target_os = "macos"), "{stale}");
+        }
+        assert_eq!(std::fs::read(dir.path().join("Music/01.flac")).unwrap(), b"a");
     }
 }

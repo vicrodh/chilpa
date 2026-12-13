@@ -1253,5 +1253,8 @@ unstaged
 akira
 synchsafe
 # errno names, from rename failures on cards without exclusive renames.
+eexist
 einval
 enotsup
+# macOS keeps extended attributes on exFAT cards in AppleDouble companions.
+appledouble

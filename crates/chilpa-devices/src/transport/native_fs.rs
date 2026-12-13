@@ -58,7 +58,7 @@ fn exclusive_or_checked(exclusive: std::io::Result<()>, unsupported: i32, from: 
         Err(_) => (),
     }
     match std::fs::symlink_metadata(to) {
-        Ok(_) => return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists).into()),
+        Ok(_) => return Err(std::io::Error::from_raw_os_error(libc::EEXIST).into()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
         Err(error) => return Err(error.into()),
     }
@@ -96,6 +96,22 @@ pub fn rename_new(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// macOS keeps the extended attributes of a file or folder on a card without native ones, such as
+/// exFAT, in an AppleDouble companion beside it (`._name`). Everything this process creates there
+/// carries com.apple.provenance, which cannot be removed from the file itself, and players list the
+/// companions as broken tracks. Deleting the companion of what I just created leaves no trace and it
+/// does not come back on read, rename or remount (measured on macOS 26.6 with an exFAT disk image).
+/// A companion that cannot be deleted is left: the walk never takes it for music.
+#[cfg(target_os = "macos")]
+pub fn drop_companion(path: &Path) {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { return };
+    let mut companion = std::ffi::OsString::from("._");
+    companion.push(name);
+    let _ = std::fs::remove_file(parent.join(companion));
+}
+#[cfg(not(target_os = "macos"))]
+pub fn drop_companion(_path: &Path) {}
+
 #[cfg(unix)]
 pub fn sync_parent(path: &Path) -> Result<()> {
     if let Some(parent) = path.parent() { std::fs::File::open(parent)?.sync_all()?; }
@@ -127,7 +143,7 @@ mod tests {
         std::fs::write(&from, b"new").unwrap();
         std::fs::write(&to, b"old").unwrap();
         let error = exclusive_or_checked(unsupported(), libc::ENOTSUP, &from, &to).unwrap_err();
-        assert!(matches!(&error, crate::Error::Io(e) if e.kind() == std::io::ErrorKind::AlreadyExists), "{error}");
+        assert!(matches!(&error, crate::Error::Io(e) if e.kind() == std::io::ErrorKind::AlreadyExists && e.raw_os_error() == Some(libc::EEXIST)), "{error}");
         assert_eq!(std::fs::read(&from).unwrap(), b"new");
         assert_eq!(std::fs::read(&to).unwrap(), b"old");
     }
