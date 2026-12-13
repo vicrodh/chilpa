@@ -2,6 +2,13 @@
 
 This project is actively evolving. Contributions are welcome. The rules below protect release stability and audio output.
 
+## Reporting bugs and ideas
+
+Report bugs in [Issues](https://github.com/vicrodh/chilpa/issues) with the
+Chilpa version, distribution, audio backend, steps to reproduce and logs with
+account data removed. Ideas go to
+[Discussions](https://github.com/vicrodh/chilpa/discussions).
+
 ## Where the code lives
 
 The live app is the Rust workspace under `crates/` — a single native process
@@ -197,8 +204,8 @@ The same rule applies to review and testing:
 
 ## Internationalization (i18n)
 
-Chilpa ships 2 locales (`en es`) as gettext `.po` files, bundled
-via the `chilpa-i18n` crate. Rules:
+Chilpa ships 9 locales (`de en es fr ja nl pt ru zh_TW`) as gettext `.po`
+files, bundled via the `chilpa-i18n` crate. Rules:
 
 - **No hardcoded UI strings in QML** — use
   `I18n.tr("…", I18n.rev)` so live language changes update the
