@@ -67,24 +67,38 @@
 
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.4/assets/captures/04_artist_page_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.5/assets/captures/04_artist_page_light.png</image>
       <caption>An artist page with popular tracks, the latest release and similar artists</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.4/assets/captures/05_refine_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.5/assets/captures/05_refine_light.png</image>
       <caption>The library narrowed with Refine</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.4/assets/captures/02_bit-perfect_light.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.5/assets/captures/02_bit-perfect_light.png</image>
       <caption>A queue and the route of the current track to the output device</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.4/assets/captures/06_immersive_lyrics.png</image>
+      <image>https://raw.githubusercontent.com/vicrodh/chilpa/v0.1.5/assets/captures/06_immersive_lyrics.png</image>
       <caption>The immersive view with synchronized lyrics</caption>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="0.1.5" date="2026-12-12">
+      <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.5</url>
+      <description>
+        <p>Plugin collections as filterable lists, more Subsonic servers, and DSD from media servers.</p>
+        <ul>
+          <li>Plugin collections show as a list or a grid, filter by column and keep their place while a library syncs</li>
+          <li>koel, Airsonic-Advanced and token-less Subsonic accounts sign in, and a plain password goes only over https or to the local network</li>
+          <li>DSD tracks from a DLNA server sync and play as DSD, and untagged server tracks are filed by tag or folder</li>
+          <li>DLNA renderers fetch server tracks directly, and cast plays count in Stats and scrobbles</li>
+          <li>Back returns to the place left in every list, and artist shelves sort by every order</li>
+          <li>SACD image tracks sync to portable players as DSF files</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.4" date="2026-12-05">
       <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.4</url>
       <description>
