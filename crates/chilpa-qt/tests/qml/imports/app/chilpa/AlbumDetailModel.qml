@@ -14,7 +14,10 @@ QtObject {
     property string artist: ""
     property string artistInformation: "{}"
     property string kindLine: ""
-    property string meta: ""
+    property string summary: ""
+    property string quality: ""
+    property string label: ""
+    property int tier: 0
     property string discs: ""
     property string info: ""
     property string versions: "[]"

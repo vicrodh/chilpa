@@ -93,7 +93,7 @@ TestCase {
         verify(panel)
         const detail=panel.albumDetail
         const firstHeight=quick.item.height
-        detail.meta="Late release information with credits and format. ".repeat(20)
+        detail.summary="Late release information with credits and format. ".repeat(20)
         tryVerify(()=>quick.item.height>firstHeight)
         tryVerify(()=>grid.height>base+quick.item.height)
         records.expanded=-1

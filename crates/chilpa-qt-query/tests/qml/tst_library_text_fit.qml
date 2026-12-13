@@ -222,7 +222,8 @@ TestCase {
         begin(data)
         detail.title = "Record"
         detail.kindLine = I18n.tr("Album", I18n.rev).toUpperCase() + " · 1969"
-        detail.meta = I18n.trCount("{} song", "{} songs", 12) + " · 54 min · FLAC 24/96"
+        detail.summary = I18n.trCount("{} song", "{} songs", 12) + " · 54 min"
+        detail.quality = "FLAC 24/96"
         detail.selectedId = 3
         for (const width of widths) {
             const playlist = createTemporaryObject(pageHero, test, { width: width, label: I18n.tr("Playlist", I18n.rev), name: "Playlist",

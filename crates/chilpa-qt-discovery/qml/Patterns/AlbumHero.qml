@@ -72,7 +72,7 @@ Item {
         }
         Text {
             width: parent.width
-            text: hero.detail.meta
+            text: [hero.detail.summary, hero.detail.quality].filter(Boolean).join(" · ")
             elide: Text.ElideRight
             font.pointSize: Type.row
             color: hero.contrasted ? Theme.color.backdropText : Theme.color.textSecondary

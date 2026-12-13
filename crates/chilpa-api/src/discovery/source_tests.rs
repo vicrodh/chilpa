@@ -102,7 +102,7 @@ fn album_genre_links_preserve_exact_edition_sources_and_original_labels() {
     let second_key=reader.resolve_album_genre_using(Selection::parse(second["items"][0]["key"].as_str().unwrap()).unwrap(),&index).unwrap();
     assert_eq!(second_key.excluded_sources,["local:default","plugin:alpha","plugin:beta"]);
     let page=reader.album_page(1,true).unwrap();
-    assert!(!page.heading.meta.contains("heavy-metal"));
+    assert!(!page.heading.summary.contains("heavy-metal"));
     assert_eq!(serde_json::from_str::<Value>(&page.genre_links).unwrap()["items"].as_array().unwrap().len(),4);
     assert_eq!(reader.lib.track_genres(1).unwrap(),before);
     assert_eq!(reader.lib.read_revision().unwrap(),revision);

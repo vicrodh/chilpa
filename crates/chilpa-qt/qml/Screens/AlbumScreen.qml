@@ -137,6 +137,7 @@ Item {
                     Text { text: detail.discs; font.pointSize: Type.meta; color: Theme.color.textSecondary }
                 }
                 Row {
+                    visible: detail.info !== ""
                     spacing: Metrics.gap6
                     Icon { glyph: Icons.infoCircle; size: Metrics.iconSm; color: Theme.color.textTertiary }
                     Text { text: detail.info; font.pointSize: Type.meta; color: Theme.color.textTertiary }

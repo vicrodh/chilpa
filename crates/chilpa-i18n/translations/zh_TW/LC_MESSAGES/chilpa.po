@@ -4143,12 +4143,6 @@ msgstr "受其影響"
 msgid "Info"
 msgstr "資訊"
 
-msgid "Info: Embedded tags"
-msgstr "資訊：內嵌標籤"
-
-msgid "Info: {}"
-msgstr "資訊：{}"
-
 msgid "Information"
 msgstr "資訊"
 

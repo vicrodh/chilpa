@@ -34,11 +34,10 @@ fn page_matches_the_existing_header_versions_and_disc_rows() {
     let reader = Reader::open(&path).unwrap();
     let page = reader.album_page(first, false).unwrap();
     assert_eq!(page.detail, expected);
-    assert_eq!(page.heading.kind, heading.kind);
-    assert_eq!(page.heading.meta, heading.meta);
-    assert_eq!(page.heading.discs, heading.discs);
-    assert_eq!(page.heading.info, heading.info);
-    assert_eq!(page.heading.summary, heading.summary);
+    assert_eq!(page.heading, heading);
+    assert!(page.heading.info.is_empty(), "a library record has no state to say: the header names nothing else");
+    assert_eq!(page.heading.quality, page.detail.quality.long(), "the quality stands apart for its icon");
+    assert_eq!(page.heading.label, page.detail.label, "the label stands apart for its chip");
     assert_eq!(page.entries, entries);
     assert_eq!(page.artist_information, artist_information);
     let preview = reader.album_page_with_credits(first, false, false).unwrap();

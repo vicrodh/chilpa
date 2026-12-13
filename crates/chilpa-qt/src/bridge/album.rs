@@ -29,11 +29,14 @@ pub mod qobject {
         #[qproperty(QUrl, art)]
         /// "ALBUM · 2019".
         #[qproperty(QString, kind_line)]
-        /// Label, songs, length and quality, joined.
-        #[qproperty(QString, meta)]
+        /// The best file's quality, beside its icon.
+        #[qproperty(QString, quality)]
+        /// The record label, drawn as a chip.
+        #[qproperty(QString, label)]
         /// "2 discs", empty for one.
         #[qproperty(QString, discs)]
-        /// Where the record's information comes from.
+        /// A state worth saying about the record (cannot play, still
+        /// reading, failed), or nothing.
         #[qproperty(QString, info)]
         /// "11 songs · 55 min".
         #[qproperty(QString, summary)]
@@ -75,7 +78,8 @@ pub struct AlbumDetailRust {
     genre_links: QString,
     art: QUrl,
     kind_line: QString,
-    meta: QString,
+    quality: QString,
+    label: QString,
     discs: QString,
     info: QString,
     summary: QString,
@@ -182,7 +186,8 @@ impl qobject::AlbumDetailModel {
         self.as_mut().set_genre_links(QString::from(&page.genre_links));
         self.as_mut().set_art(art);
         self.as_mut().set_kind_line(QString::from(&lines.kind));
-        self.as_mut().set_meta(QString::from(&lines.meta));
+        self.as_mut().set_quality(QString::from(&lines.quality));
+        self.as_mut().set_label(QString::from(&lines.label));
         self.as_mut().set_discs(QString::from(&lines.discs));
         self.as_mut().set_info(QString::from(&lines.info));
         self.as_mut().set_summary(QString::from(&lines.summary));

@@ -36,9 +36,14 @@ pub(crate) fn release_label(raw: &str) -> String {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AlbumHeading {
     pub kind: String,
-    pub meta: String,
+    /// The best file's quality, apart so the header can put its icon before it.
+    pub quality: String,
+    /// The record label, apart so the header can draw it as a chip.
+    pub label: String,
     pub discs: String,
+    /// A state worth saying (cannot play, failed, still reading), or nothing.
     pub info: String,
+    /// Songs and length, joined.
     pub summary: String,
 }
 
@@ -172,7 +177,7 @@ impl Chilpa {
     pub fn album_heading(&mut self, detail: &crate::AlbumDetail, length: &str) -> AlbumHeading {
         let id = detail.album.id;
         let kind = if id < 0 { self.source_album_kind(id) } else { i18n::t("Album").to_uppercase() };
-        let info = if id < 0 { self.source_album_info(id) } else { i18n::t("Info: Embedded tags") };
+        let info = if id < 0 { self.source_album_info(id) } else { String::new() };
         heading(detail, length, self.album_release_date(id), kind, info)
     }
 
@@ -293,16 +298,12 @@ pub(crate) fn version_labels(versions: Vec<chilpa_library::store::versions::Albu
 
 pub(crate) fn heading(detail: &crate::AlbumDetail, length: &str, released: Option<String>, kind: String, info: String) -> AlbumHeading {
     let songs = i18n::tf("{} song", "{} songs", detail.album.track_count as i64, &[&detail.album.track_count.to_string()]);
-    let mut meta = Vec::new();
-    if !detail.label.is_empty() { meta.push(detail.label.clone()); }
-    meta.extend([songs.clone(), length.to_owned()]);
-    let quality = detail.quality.long();
-    if !quality.is_empty() { meta.push(quality); }
     let released = released.map(|raw| release_label(&raw)).filter(|label| !label.is_empty())
         .or_else(|| detail.album.year.map(|year| year.to_string()));
     AlbumHeading {
         kind: released.map_or(kind.clone(), |released| format!("{kind} · {released}")),
-        meta: meta.join(" · "),
+        quality: detail.quality.long(),
+        label: detail.label.clone(),
         discs: if detail.discs > 1 { i18n::tf("{} disc", "{} discs", detail.discs as i64, &[&detail.discs.to_string()]) } else { String::new() },
         info,
         summary: format!("{songs} · {length}"),

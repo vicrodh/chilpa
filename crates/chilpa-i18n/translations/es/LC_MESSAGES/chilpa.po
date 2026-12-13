@@ -4141,12 +4141,6 @@ msgstr "Influencias"
 msgid "Info"
 msgstr "Info"
 
-msgid "Info: Embedded tags"
-msgstr "Info: etiquetas del archivo"
-
-msgid "Info: {}"
-msgstr "Info: {}"
-
 msgid "Information"
 msgstr "Información"
 

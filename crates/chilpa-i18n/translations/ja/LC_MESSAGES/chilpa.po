@@ -4135,12 +4135,6 @@ msgstr "影響を受けたアーティスト"
 msgid "Info"
 msgstr "情報"
 
-msgid "Info: Embedded tags"
-msgstr "情報: 埋め込みタグ"
-
-msgid "Info: {}"
-msgstr "情報: {}"
-
 msgid "Information"
 msgstr "情報"
 

@@ -4147,12 +4147,6 @@ msgstr "Влияния"
 msgid "Info"
 msgstr "Информация"
 
-msgid "Info: Embedded tags"
-msgstr "Информация: встроенные теги"
-
-msgid "Info: {}"
-msgstr "Информация: {}"
-
 msgid "Information"
 msgstr "Информация"
 

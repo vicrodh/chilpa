@@ -30,7 +30,7 @@ impl Reader {
             let label = self.lib.album_label(id).ok().flatten().unwrap_or_default();
             let detail = detail(album, genre, label, &rows, None);
             let heading = crate::album_versions::heading(&detail, &crate::format::span(detail.duration_ms),
-                self.lib.album_release_date(id).ok().flatten(), chilpa_i18n::t("Album").to_uppercase(), chilpa_i18n::t("Info: Embedded tags"));
+                self.lib.album_release_date(id).ok().flatten(), chilpa_i18n::t("Album").to_uppercase(), String::new());
             let (artist_information, genre_links) = if credits {
                 let info = serde_json::json!({"track_credits": rows.iter().map(|row| serde_json::json!({"artist":row.artist})).collect::<Vec<_>>()});
                 let artists = crate::album_information::artist_document(&detail.album.artist, &info, &rows,

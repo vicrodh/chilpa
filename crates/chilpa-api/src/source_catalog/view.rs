@@ -253,6 +253,20 @@ mod tests {
         let crate::TrackEntry::Track(track) = &tracks[0] else { panic!("a source track stays a track") };
         assert_eq!(track.title, "original");
     }
+
+    #[test]
+    fn a_source_record_s_info_line_says_only_a_state() {
+        let mut app = crate::Chilpa::new();
+        let card = |metadata: serde_json::Value, tracks: Option<Vec<i64>>| super::Card { id: -1, plugin: "fixture".into(), metadata, tracks, ..Default::default() };
+        app.catalog.lock().store.cards.insert(-1, card(json!({"available": false}), Some(Vec::new())));
+        assert_eq!(app.source_album_info(-1), chilpa_i18n::t("This record cannot be played now."));
+        app.catalog.lock().store.cards.insert(-1, card(json!({}), None));
+        assert!(app.source_album_info(-1).starts_with("Reading it from "), "its tracks are on their way");
+        app.catalog.lock().card_errors.insert(-1, "Source failed".into());
+        assert_eq!(app.source_album_info(-1), "Source failed", "a failed read says why");
+        app.catalog.lock().store.cards.insert(-1, card(json!({}), Some(Vec::new())));
+        assert_eq!(app.source_album_info(-1), "", "once its tracks are there, the header already names the source");
+    }
 }
 
 #[cfg(test)]
@@ -664,19 +678,19 @@ impl Chilpa {
         })
     }
 
-    /// The line under a source record's header: where it comes from, or why
-    /// its tracks are not there.
+    /// The line under a source record's header: why its tracks are not
+    /// there, or that they are on their way. Nothing once they are: the
+    /// header already names the source.
     pub(crate) fn source_album_info(&mut self, id: i64) -> String {
         let Some(card) = self.catalog.card(id) else { return String::new() };
         if card.metadata["available"] == false { return chilpa_i18n::t("This record cannot be played now."); }
         if let Some(error) = self.catalog.card_error(id).filter(|_| card.tracks.is_none()) {
             return error;
         }
-        let source = self.source_of(&card.plugin);
         if card.tracks.is_none() {
-            return chilpa_i18n::t_args("Reading it from {}…", &[&source.label]);
+            return chilpa_i18n::t_args("Reading it from {}…", &[&self.source_of(&card.plugin).label]);
         }
-        chilpa_i18n::t_args("Info: {}", &[&source.label])
+        String::new()
     }
 
     pub(crate) fn source_album_kind(&mut self, id: i64) -> String {

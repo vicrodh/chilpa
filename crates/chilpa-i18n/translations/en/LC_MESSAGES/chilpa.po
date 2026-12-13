@@ -4141,12 +4141,6 @@ msgstr ""
 msgid "Info"
 msgstr "Info"
 
-msgid "Info: Embedded tags"
-msgstr ""
-
-msgid "Info: {}"
-msgstr ""
-
 msgid "Information"
 msgstr "Information"
 
