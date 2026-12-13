@@ -30,41 +30,55 @@ curl -fsSL --proto '=https' https://chilpa.app/install.sh | bash
 ### Linux
 
 <table>
-<tr><th>Package</th><th>Download</th></tr>
-<tr><td>AppImage</td><td><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.AppImage">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-aarch64.AppImage">ARM64</a></td></tr>
-<tr><td>Tarball</td><td><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-x86_64.tar.gz">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-aarch64.tar.gz">ARM64</a></td></tr>
-<tr><td>Debian, Ubuntu</td><td>
+<tr><th width="220">Package</th><th>Download</th></tr>
+<tr><td width="220">AppImage</td><td><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.AppImage">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-aarch64.AppImage">ARM64</a></td></tr>
+<tr><td width="220">Tarball</td><td><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-x86_64.tar.gz">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-aarch64.tar.gz">ARM64</a></td></tr>
+<tr><td width="220">Debian, Ubuntu</td><td>
 <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_amd64.deb">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_arm64.deb">ARM64</a>
 <details><summary>Package repository, updated with apt</summary>
 
-```sh
-sudo curl -fsSL https://pkgs.chilpa.app/chilpa.gpg -o /usr/share/keyrings/chilpa.gpg
-echo 'deb [signed-by=/usr/share/keyrings/chilpa.gpg] https://pkgs.chilpa.app/apt stable main' \
+```bash
+sudo curl -fsSL https://pkgs.chilpa.app/chilpa.gpg \
+  -o /usr/share/keyrings/chilpa.gpg
+echo "deb [signed-by=/usr/share/keyrings/chilpa.gpg]" \
+  "https://pkgs.chilpa.app/apt stable main" \
   | sudo tee /etc/apt/sources.list.d/chilpa.list
 sudo apt update && sudo apt install chilpa
 ```
 
 </details>
 </td></tr>
-<tr><td>Fedora, RHEL, openSUSE</td><td>
+<tr><td width="220">Fedora, RHEL, openSUSE</td><td>
 <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.x86_64.rpm">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.aarch64.rpm">ARM64</a>
 <details><summary>Package repository, updated with dnf or zypper</summary>
 
-```sh
+```bash
 # Fedora, RHEL
-sudo curl -fsSL https://pkgs.chilpa.app/chilpa.repo -o /etc/yum.repos.d/chilpa.repo
+sudo curl -fsSL https://pkgs.chilpa.app/chilpa.repo \
+  -o /etc/yum.repos.d/chilpa.repo
 sudo dnf install chilpa
 
 # openSUSE
 sudo zypper addrepo https://pkgs.chilpa.app/chilpa.repo
-sudo zypper --gpg-auto-import-keys refresh && sudo zypper install chilpa
+sudo zypper --gpg-auto-import-keys refresh \
+  && sudo zypper install chilpa
 ```
 
 </details>
 </td></tr>
-<tr><td>Arch (AUR)</td><td><code>yay -S chilpa-bin</code></td></tr>
-<tr><td>Gentoo</td><td><code>emerge media-sound/chilpa-bin</code> from the <a href="https://github.com/vicrodh/chilpa-overlay">Chilpa overlay</a></td></tr>
-<tr><td>Flatpak (x86_64)</td><td><code>flatpak install --user https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref</code> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.flatpak">bundle</a></td></tr>
+<tr><td width="220">Arch (AUR)</td><td><code>yay -S chilpa-bin</code></td></tr>
+<tr><td width="220">Gentoo</td><td><code>emerge media-sound/chilpa-bin</code> from the <a href="https://github.com/vicrodh/chilpa-overlay">Chilpa overlay</a></td></tr>
+<tr><td width="220">Flatpak (x86_64)</td><td>
+<a href="https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref">.flatpakref</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.flatpak">bundle</a>
+<details><summary>Install from the command line</summary>
+
+```bash
+flatpak install --user \
+  https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref
+```
+
+</details>
+</td></tr>
 </table>
 
 ### macOS
@@ -182,14 +196,7 @@ The plugins, how they run and how to write one: [docs/plugins.md](docs/plugins.m
 - [AI disclosure](docs/ai-disclosure.md)
 - [Contributing](CONTRIBUTING.md)
 - [Roadmap](docs/roadmap.md)
-
-## Supporting Chilpa
-
-Chilpa is deeply grateful for every sponsor and supporter. There is no premium
-edition and no sponsor-only functionality; your support helps sustain the
-project while the same complete app remains available to everyone.
-
-[GitHub Sponsors](https://github.com/sponsors/vicrodh) · [Ko-fi](https://ko-fi.com/vicrodh)
+- [Sponsorship](docs/sponsorship.md)
 
 ## License
 
