@@ -27,9 +27,12 @@ Item {
 
     property bool selectionMode: false
     readonly property bool sourcePlaylist: sourceDetails.info.kind === "playlist"
-    readonly property bool contrasted: sourceDetails.item ? sourceDetails.item.contrasted : hero.contrasted
+    // A source's record has the source's header; without its plugin the hero
+    // stands in, with the search and the tags.
+    readonly property bool sourceHeader: sourceDetails.active && (!sourceDetails.item || sourceDetails.item.shown)
+    readonly property bool contrasted: sourceHeader && sourceDetails.item ? sourceDetails.item.contrasted : hero.contrasted
     // The search and the order the header holds for the tracks.
-    readonly property Item tools: sourceDetails.item ? sourceDetails.item.trailingItem : hero.trailingItem
+    readonly property Item tools: sourceHeader ? (sourceDetails.item ? sourceDetails.item.trailingItem : null) : hero.trailingItem
     property bool presented: false
     Connections {
         target: page.Window.window
@@ -91,7 +94,7 @@ Item {
     AlbumHeaderBackground {
         width: page.width
         y: trackList.rows.headerItem ? trackList.rows.headerItem.y - trackList.rows.contentY : 0
-        height: Metrics.contentTop + (sourceDetails.visible ? sourceDetails.heroHeight : hero.height) + Metrics.gap16
+        height: Metrics.contentTop + (page.sourceHeader ? sourceDetails.heroHeight : hero.height) + Metrics.gap16
         art: detail.art
         mode: SettingsModel.albumHeader
     }
@@ -105,7 +108,7 @@ Item {
 
         DiscoveryUi.AlbumHero {
             id: hero
-            visible: !sourceDetails.visible
+            visible: !page.sourceHeader
             width: parent.width
             detail: detail
             selecting: page.selectionMode
@@ -119,15 +122,15 @@ Item {
             onArtwork: page.showArtwork()
             onInformation: page.showInformation()
             onGenresRequested: page.showGenres()
-            chipTail: recordTags
-            trailing: sourceDetails.active ? null : trackTools
+            chipTail: page.sourceHeader ? null : recordTags
+            trailing: page.sourceHeader ? null : trackTools
         }
 
         Loader {
             id: sourceDetails
             width: parent.width
             active: detail.selectedId < 0
-            visible: active
+            visible: page.sourceHeader
             readonly property var info: item ? item.info : ({})
             readonly property real heroHeight: item ? item.heroHeight : 0
             sourceComponent: SourceRecordDetails {
@@ -139,8 +142,8 @@ Item {
                 onSelectToggle: page.toggleSelection()
                 onContext: (left, top) => page.showActions(sourceDetails, left, top)
                 onArtworkMenu: (left, top) => page.showCoverMenu(sourceDetails, left, top)
-                chipTail: recordTags
-                trailing: trackTools
+                chipTail: page.sourceHeader ? recordTags : null
+                trailing: page.sourceHeader ? trackTools : null
             }
         }
 

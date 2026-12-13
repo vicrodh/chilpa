@@ -34,7 +34,9 @@ Column {
     property Component chipTail: null
     property Component trailing: null
     readonly property Item trailingItem: heading.trailingItem
-    visible: cardId < 0 && !!info.plugin
+    // A card whose plugin is gone has no header here: the page shows its own.
+    readonly property bool shown: cardId < 0 && !!info.plugin
+    visible: shown
     onInfoChanged: if (playlistEditor.visible) playlistEditor.info = JSON.parse(Sources.cardPage(cardId, Library.remoteRev) || "{}")
     SourcePlaylistEditor { id: playlistEditor }
     SourcePageHeader { id: heading; record: details.record; selecting: details.selecting; onArtwork: details.artwork(); onArtworkMenu: (left, top) => { const at = heading.mapToItem(details, left, top); details.artworkMenu(at.x, at.y) }; onSelectToggle: details.selectToggle(); onContext: (left, top) => details.context(left, top); width: parent.width; currentPage: true; externalInformation: true; onInformation: details.information(); onGenresRequested: details.genresRequested(); contrasted: details.contrasted; cardId: details.cardId; chipTail: details.chipTail; trailing: details.trailing; actionTail: details.info.editable === true || details.info.copyable === true ? playlistTools : null; playbackModel: details.trackModel || ({count:0,summary:""}); info: Object.assign({}, details.info, {title: details.record ? details.record.title : details.info.title, art: details.record ? details.record.art : details.info.art}) }
