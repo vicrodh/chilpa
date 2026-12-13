@@ -1,61 +1,141 @@
-<div align="center">
+<a href="https://chilpa.app"><img src="assets/logo.png" alt="Chilpa logo" title="Chilpa" align="right" height="80" /></a>
 
-<img width="100%" alt="Chilpa, Hi-Fi music player" src="assets/banner.png" />
-
-
+# Chilpa Music
 
 <p>
   <a href="https://github.com/vicrodh/chilpa/releases"><img src="https://img.shields.io/github/v/release/vicrodh/chilpa?style=for-the-badge&color=0b0b0b&labelColor=333" alt="Release" /></a>
+  <a href="https://github.com/vicrodh/chilpa/releases"><img src="https://img.shields.io/github/downloads/vicrodh/chilpa/total?style=for-the-badge&color=0b0b0b&labelColor=333" alt="Total downloads" /></a>
   <a href="https://github.com/vicrodh/chilpa/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/vicrodh/chilpa/checks.yml?branch=main&style=for-the-badge&label=CI&labelColor=333" alt="CI status" /></a>
-  <a href="https://github.com/vicrodh/chilpa/releases"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS-0b0b0b?style=for-the-badge&labelColor=333" alt="Platforms: Linux and macOS" /></a>
+  <a href="https://github.com/vicrodh/chilpa/releases"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-0b0b0b?style=for-the-badge&labelColor=333" alt="Platforms: Linux, macOS and Windows" /></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-1.96-0b0b0b?style=for-the-badge&logo=rust&labelColor=333" alt="Rust 1.96" /></a>
   <a href="https://www.qt.io"><img src="https://img.shields.io/badge/Qt-6.11-0b0b0b?style=for-the-badge&logo=qt&labelColor=333" alt="Qt 6.11" /></a>
   <a href="https://techforpalestine.org/learn-more"><img height="28" src="assets/badge-palestine.svg" alt="Stand with Palestine" /></a>
 </p>
-
-</div>
-
-# Chilpa
 
 A Hi-Fi music player. Bit-perfect. Multi Platform. Multi Source
 
 I took the name **Chilpa** from *chilpatl*, a Classical Nahuatl word for a
 **red wasp or hornet** (*avispa roja / avispón*).
 
-And yes, it is the spiritual successor of QBZ. 
+And yes, it is the spiritual successor of [QBZ](https://github.com/vicrodh/qbz).
 
-_Cool, but just take me to the download page_
-Sure, here is: [Releases](https://github.com/vicrodh/chilpa/releases)
+## Installation
 
-<img width="100%" alt="Chilpa's Home, in the dark theme on the left and the light theme on the right" src="assets/captures/01_home.png" />
+On Linux and macOS, one line installs or updates Chilpa for your user:
+
+```sh
+curl -fsSL --proto '=https' https://chilpa.app/install.sh | bash
+```
+
+<!-- downloads:start -->
+### Linux
+
+<table>
+<tr><th align="left" valign="top">Package&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</th><th align="left" width="9999">Download</th></tr>
+<tr><td valign="top">AppImage</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.AppImage">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-aarch64.AppImage">ARM64</a></td></tr>
+<tr><td valign="top">Tarball</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-x86_64.tar.gz">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-aarch64.tar.gz">ARM64</a></td></tr>
+<tr><td valign="top">Debian, Ubuntu</td><td width="9999">
+<a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_amd64.deb">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_arm64.deb">ARM64</a>
+<details><summary>Package repository, updated with apt</summary>
+
+```bash
+sudo curl -fsSL https://pkgs.chilpa.app/chilpa.gpg \
+  -o /usr/share/keyrings/chilpa.gpg
+echo "deb [signed-by=/usr/share/keyrings/chilpa.gpg]" \
+  "https://pkgs.chilpa.app/apt stable main" \
+  | sudo tee /etc/apt/sources.list.d/chilpa.list
+sudo apt update && sudo apt install chilpa
+```
+
+</details>
+</td></tr>
+<tr><td valign="top">Fedora, RHEL, openSUSE</td><td width="9999">
+<a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.x86_64.rpm">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.aarch64.rpm">ARM64</a>
+<details><summary>Package repository, updated with dnf or zypper</summary>
+
+```bash
+# Fedora, RHEL
+sudo curl -fsSL https://pkgs.chilpa.app/chilpa.repo \
+  -o /etc/yum.repos.d/chilpa.repo
+sudo dnf install chilpa
+
+# openSUSE
+sudo zypper addrepo https://pkgs.chilpa.app/chilpa.repo
+sudo zypper --gpg-auto-import-keys refresh \
+  && sudo zypper install chilpa
+```
+
+</details>
+</td></tr>
+<tr><td valign="top">Arch (AUR)</td><td width="9999"><code>yay -S chilpa-bin</code></td></tr>
+<tr><td valign="top">Gentoo</td><td width="9999"><code>emerge media-sound/chilpa-bin</code> from the <a href="https://github.com/vicrodh/chilpa-overlay">Chilpa overlay</a></td></tr>
+<tr><td valign="top">Flatpak (x86_64)</td><td width="9999">
+<a href="https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref">.flatpakref</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.flatpak">bundle</a>
+<details><summary>Install from the command line</summary>
+
+```bash
+flatpak install --user \
+  https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref
+```
+
+</details>
+</td></tr>
+</table>
+
+### macOS
+
+<table>
+<tr><th align="left" valign="top">Package&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</th><th align="left" width="9999">Download</th></tr>
+<tr><td valign="top">DMG</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-aarch64.dmg">Apple Silicon</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-x86_64.dmg">Intel</a></td></tr>
+<tr><td valign="top">ZIP</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-aarch64.zip">Apple Silicon</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-macos-x86_64.zip">Intel</a></td></tr>
+</table>
+
+If macOS refuses to open the app, run `xattr -dr com.apple.quarantine ~/Applications/Chilpa.app` once.
+
+### Windows
+
+<table>
+<tr><th align="left" valign="top">Package&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</th><th align="left" width="9999">Download</th></tr>
+<tr><td valign="top">MSI installer</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-windows-x86_64.msi">x86_64</a></td></tr>
+<tr><td valign="top">Portable ZIP</td><td width="9999"><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-windows-x86_64.zip">x86_64</a></td></tr>
+</table>
+
+The installer needs no administrator rights. The builds are not code-signed yet, so SmartScreen asks before the first start.
+<!-- downloads:end -->
+
+Signing keys, checksums, uninstalling and where your data lives:
+[INSTALL.md](INSTALL.md).
 
 ## Features
 
 - Local music libraries, album editions, CDs and supported disc images.
-- All the formats that matters, FLAC, WAV, ALAC, DSD, DFF, and also the others Mp3, ogg, etc; CUE sheets support, SACD images: covered. 
+- All the formats that matters, FLAC, WAV, ALAC, DSD, DFF, and also the others Mp3, ogg, etc; CUE sheets support, SACD images: covered.
+- **Unified library**: browse all your libraries as one (local, self-hosted, and streaming services through plugins).
 - Multiple queues, playlists, search and source-aware library browsing.
 - **Genres**: a genre tree of Chilpa's own, several levels deep, where a style
   can sit under more than one parent, with an image for 1,182 genres. Your own
   genre tags stay reachable, and composers and compositions open classical
   music by work.
 - **Refine**: narrow the library with conditions on artist, genre, year,
-  composer, label, rating, quality, source, etc. Save queries, load queries, play with the library, it's yours. 
+  composer, label, rating, quality, source, etc. Save queries, load queries, play with the library, it's yours.
 - **Listening stats**, local only, keep track of listening, visual features like
   listening clock, lapse compare and export to CSV or a PNG image.
 - **Self-Hosted-Aware** Compatible with most common self-hosted servers: Jellyfin, Subsonic, Plex, NAS, SMB, etc.
+- **Streaming services**: access most streaming services through the plugin system without needing another app.
 - Audio output that reports its actual format and processing state.
 - Synchronized lyrics, translations and immersive views that react to audio.
 - **Plugins** add sources and features: radio, podcasts, DSP presets and a
   graphic EQ, playlist import and local mood analysis, from the official
   catalog, the third-party catalog or any other. See [Plugins](#plugins).
-- **DAP Sync** Sync DAPs or phones with the music library, track changes, multistorages, multi devices.  
+- **DAP Sync** Sync DAPs or phones with the music library, track changes, multistorages, multi devices.
 - **A command line**, as if Vim and the Quake console had a child. Press `:`
   to open it. Try it :)
 - Configurable **keyboard shortcuts** and keyboard navigation.
 - **Multilingual** English, Spanish, German, French, Dutch, Portuguese, Russian, Japanese and Traditional Chinese. Corrections from native speakers are welcome.
 
-
 ## Screenshots
+
+<img width="100%" alt="Chilpa's Home, in the dark theme on the left and the light theme on the right" src="assets/captures/01_home.png" />
 
 <table>
   <tr>
@@ -103,133 +183,26 @@ Sure, here is: [Releases](https://github.com/vicrodh/chilpa/releases)
   </tr>
 </table>
 
-## Install
-
-```sh
-curl -fsSL --proto '=https' https://chilpa.app/install.sh | bash
-```
-
-Installs or updates Chilpa for your user, on Linux and macOS. If macOS refuses to open the app, run `xattr -dr com.apple.quarantine ~/Applications/Chilpa.app` once.
-
-| Package | Platform | Updates |
-| --- | --- | --- |
-| AppImage | Linux x86_64, ARM64 | In app |
-| Tarball | Linux x86_64, ARM64 | In app |
-| macOS app (DMG, ZIP) | Apple Silicon, Intel | In app |
-| DEB, RPM | Linux x86_64, ARM64 | Package manager |
-| AUR, Gentoo overlay | Linux x86_64, ARM64 | Package manager |
-| Flatpak | Linux x86_64 | `flatpak update` |
-
-The Flatpak comes from Chilpa's own repository, `flatpak.chilpa.app`. Chilpa will be submitted to Flathub in a few months, once it is more mature and stable.
-
-<details>
-<summary>Install from a package manager</summary>
-
-```sh
-# Debian, Ubuntu
-sudo curl -fsSL https://pkgs.chilpa.app/chilpa.gpg -o /usr/share/keyrings/chilpa.gpg
-echo 'deb [signed-by=/usr/share/keyrings/chilpa.gpg] https://pkgs.chilpa.app/apt stable main' | sudo tee /etc/apt/sources.list.d/chilpa.list
-sudo apt update && sudo apt install chilpa
-
-# Fedora, RHEL
-sudo curl -fsSL https://pkgs.chilpa.app/chilpa.repo -o /etc/yum.repos.d/chilpa.repo
-sudo dnf install chilpa
-
-# Arch
-yay -S chilpa-bin
-
-# Gentoo
-eselect repository add chilpa git https://github.com/vicrodh/chilpa-overlay.git
-emaint sync -r chilpa
-echo 'media-sound/chilpa-bin ~amd64' | sudo tee -a /etc/portage/package.accept_keywords/chilpa
-emerge --ask media-sound/chilpa-bin
-
-# Flatpak (the runtime comes from Flathub)
-flatpak install --user https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref
-```
-
-openSUSE, signing keys, ARM64 and what the Flatpak sandbox allows: [INSTALL.md](INSTALL.md).
-
-</details>
-
-Every package is on [Releases](https://github.com/vicrodh/chilpa/releases). Commands, requirements, uninstalling and where your data lives: [INSTALL.md](INSTALL.md).
-
 ## Plugins
 
 Install them from **Settings > Plugins**: press **Install**, switch the plugin on and approve the permissions it declares.
 
 The [official catalog](https://github.com/vicrodh/chilpa-plugins) is built in and works offline. The [third-party catalog](https://github.com/vicrodh/chilpa-3rd-party-plugins) lists plugins by independent authors, tagged **Third-party**, and its README has the rules. Any other catalog can be added by URL, and **Install from ZIP…** takes a package downloaded by hand.
 
-| Plugin | What it does |
-| --- | --- |
-| Radio | Stations from Radio Browser. |
-| Podcasts | Shows and episodes from PodcastIndex. |
-| Chilpa DSP | Equalizer, crossfeed and listening presets. |
-| Playlist Importer | Imports public playlists and files, and matches them to your sources. |
-| Mood | **Experimental.** Mood and similarity from local audio, with offline models. |
+The plugins, how they run and how to write one: [docs/plugins.md](docs/plugins.md).
 
-Process plugins run in a sandbox: `bubblewrap` on Linux (unprivileged user namespaces on, not root), Seatbelt on macOS. WASM plugins need nothing extra.
+## Documentation
 
-To write one, start with [chilpa-plugins-sdk](https://github.com/vicrodh/chilpa-plugins-sdk), and see the [listing rules](https://github.com/vicrodh/chilpa-3rd-party-plugins/blob/main/CONTRIBUTING.md) for the third-party catalog.
-
-**Agent Skill** I spent the time working on the SDK so you won't have to if you want to develop a plugin. For example, I included a skill in the SDK repository that's compatible with the most popular agents (Claude, Codex, Kimi). As a result, I used the Spotify integration as a proof of concept and ended up with a functional plugin that's fully integrated with Chilpa in 3–4 hours (and a few hundred thousand tokens, to be honest). 
-
-## Privacy and offline use
-
-Chilpa has **no telemetry**: no analytics, usage reports or tracking. Your stats stay on your machine.
-
-Some optional features use online services, in the background and never holding up playback:
-
-- **Chilpa proxy:** metadata, artist biographies, podcast discovery and Last.fm. Off in **Settings > Integrations > Chilpa proxy**.
-- **Chilpa lyrics API:** sends track metadata for lyric searches, and the lyric lines for translation. Each has its own switch; **Enable lyrics** stops all lookups.
-- **MusicBrainz:** artist relationships and release metadata. Has its own switch.
-- **Log upload:** only when you press **Upload (public)**. It posts the diagnostics bundle to bpa.st, a public paste that expires after a week.
-
-**Offline mode** blocks all network access for Chilpa and its plugins. Local playback, DSP, and local or cached artwork and lyrics keep working. Install plugins and download Mood models first.
-
-## Build from source
-
-Rust 1.96 and Qt 6.11 or newer:
-
-```sh
-git clone https://github.com/vicrodh/chilpa.git
-cd chilpa
-cargo build --locked --release -p chilpa-qt
-./target/release/chilpa-qt
-```
-
-Dependencies for Ubuntu 24.04 and the exact release setup: [BUILDING.md](BUILDING.md).
-
-## AI Disclosure
-
-<strong>Is Chilpa a vibe-coded app?</strong><br />
-<strong><u>Yes it is</u></strong>. When I started <a href="https://github.com/vicrodh/qbz">QBZ</a> it was for myself: I built it because there was no Qobuz client for Linux, and although I admire Strawberry a lot (Chilpa takes several of its features as inspiration), I have a love/hate relationship with it, so I didn't want to use the web player and I didn't want to fight with Strawberry's search either. First I made a small CLI client based on the Python downloaders, then I turned it into an API, then I fell for the Rust hype (for the better) and decided to migrate the project to that language, all by hand, as a POC, as a hobby. When LLMs went mainstream I dusted the project off, and that's when it saw the light: over its 9 months of life it became the reference open-source streaming player. Its core was hand-written code; its evolution was vibe-coded.<br />
-Chilpa, on the other hand, is 99% vibe-coded: it already had all the logic, the ADRs and, above all, the community's feedback. I have written no more than 200 lines of Chilpa's code, plus several unit tests; being optimistic, that's 1% of the code, and that's rounding up. So yes, Chilpa is a vibe-coded app. It's built responsibly, with good practices, ADRs, SOLID and the workflows I use in my real job.<br />
-It is not a weekend project. I could have handed QBZ's code to the agents and had everything ready in a couple of days, but the first release took no less than a month, because everything is written in a modular way and every module was reviewed with unit tests, with Sonar and by a human before being integrated into the app. Even so, for transparency I have to say it: it's still vibe code.<br />
-If that's a problem for you, Chilpa is probably not for you.
-
-## Roadmap
-
-I have a clear path to take Chilpa where I want it to be. There is a lot of
-work ahead: these are the main tasks, alongside the feedback the community
-sends. Please open an [issue](https://github.com/vicrodh/chilpa/issues) for
-any bug you find, feature you want or idea you have.
-
-- [ ] A control API, with its documentation
-- [ ] Windows release
-- [ ] Mood based and dynamic playlists. Based on your local listens, pure vectors, pure math, no AI. 
-- [ ] Daemon mode
-- [ ] Mobile versions (iOS and Android)
-- [ ] Hive mode: control any Chilpa instance from any other
-- [ ] Better documentation for the SDK and plugins
-
-## Contributing
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Report
-bugs in [Issues](https://github.com/vicrodh/chilpa/issues) with the Chilpa
-version, distribution, audio backend, steps to reproduce and logs with account
-data removed. Ideas go to
-[Discussions](https://github.com/vicrodh/chilpa/discussions).
+- [Requirements](docs/requirements.md)
+- [Build from source](BUILDING.md)
+- [Plugins](docs/plugins.md)
+  - [Plugin SDK](docs/plugin-sdk.md)
+  - [Third-party plugins](docs/third-party-plugins.md)
+- [Privacy and offline use](docs/privacy.md)
+- [AI disclosure](docs/ai-disclosure.md)
+- [Contributing](CONTRIBUTING.md)
+- [Roadmap](docs/roadmap.md)
+- [Sponsorship](docs/sponsorship.md)
 
 ## License
 
@@ -251,9 +224,3 @@ This software stands on other people's work. Thank you to:
 | <sub>**Servers**</sub> | <sub>[Jellyfin](https://jellyfin.org), [Navidrome](https://www.navidrome.org), [Plex](https://www.plex.tv), [Subsonic](http://www.subsonic.org), [Lyrion](https://lyrion.org)</sub> |
 | <sub>**QBZ**</sub> | <sub>[QBZ](https://github.com/vicrodh/qbz), for everything it taught me, and above all its community: your feedback, your bug reports and your patience shaped most of what Chilpa is</sub> |
 | <sub>**Crates**</sub> | <sub>The authors of every crate in `Cargo.lock`, whose work runs under all of the above</sub> |
-
-### Anti-Acknowledgements
-
-To Konami, for releasing <a href="https://steamcommunity.com/id/blitzfc/achievements/4231820">Castlevania: Belmont's Curse</a>. As Castlevania fan, this took all my attention and delayed the release for two weeks. Sorry, not sorry.
-
-Don't worry, I'm not playing GTA VI, so I won't be abandoning Chilpa anytime soon.
