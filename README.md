@@ -29,15 +29,43 @@ curl -fsSL --proto '=https' https://chilpa.app/install.sh | bash
 <!-- downloads:start -->
 ### Linux
 
-| Package | Download |
-| --- | --- |
-| AppImage | [x86_64](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.AppImage) · [ARM64](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-aarch64.AppImage) |
-| Tarball | [x86_64](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-x86_64.tar.gz) · [ARM64](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-aarch64.tar.gz) |
-| Debian, Ubuntu | [x86_64](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_amd64.deb) · [ARM64](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_arm64.deb) |
-| Fedora, RHEL, openSUSE | [x86_64](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.x86_64.rpm) · [ARM64](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.aarch64.rpm) |
-| Arch (AUR) | `yay -S chilpa-bin` |
-| Gentoo | `emerge media-sound/chilpa-bin` from the [Chilpa overlay](https://github.com/vicrodh/chilpa-overlay) |
-| Flatpak (x86_64) | `flatpak install --user https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref` · [bundle](https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.flatpak) |
+<table>
+<tr><th>Package</th><th>Download</th></tr>
+<tr><td>AppImage</td><td><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.AppImage">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-aarch64.AppImage">ARM64</a></td></tr>
+<tr><td>Tarball</td><td><a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-x86_64.tar.gz">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-linux-aarch64.tar.gz">ARM64</a></td></tr>
+<tr><td>Debian, Ubuntu</td><td>
+<a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_amd64.deb">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa_0.1.5_arm64.deb">ARM64</a>
+<details><summary>Package repository, updated with apt</summary>
+
+```sh
+sudo curl -fsSL https://pkgs.chilpa.app/chilpa.gpg -o /usr/share/keyrings/chilpa.gpg
+echo 'deb [signed-by=/usr/share/keyrings/chilpa.gpg] https://pkgs.chilpa.app/apt stable main' \
+  | sudo tee /etc/apt/sources.list.d/chilpa.list
+sudo apt update && sudo apt install chilpa
+```
+
+</details>
+</td></tr>
+<tr><td>Fedora, RHEL, openSUSE</td><td>
+<a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.x86_64.rpm">x86_64</a> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/chilpa-0.1.5-1.aarch64.rpm">ARM64</a>
+<details><summary>Package repository, updated with dnf or zypper</summary>
+
+```sh
+# Fedora, RHEL
+sudo curl -fsSL https://pkgs.chilpa.app/chilpa.repo -o /etc/yum.repos.d/chilpa.repo
+sudo dnf install chilpa
+
+# openSUSE
+sudo zypper addrepo https://pkgs.chilpa.app/chilpa.repo
+sudo zypper --gpg-auto-import-keys refresh && sudo zypper install chilpa
+```
+
+</details>
+</td></tr>
+<tr><td>Arch (AUR)</td><td><code>yay -S chilpa-bin</code></td></tr>
+<tr><td>Gentoo</td><td><code>emerge media-sound/chilpa-bin</code> from the <a href="https://github.com/vicrodh/chilpa-overlay">Chilpa overlay</a></td></tr>
+<tr><td>Flatpak (x86_64)</td><td><code>flatpak install --user https://pkgs.chilpa.app/flatpak/app.chilpa.Chilpa.flatpakref</code> · <a href="https://github.com/vicrodh/chilpa/releases/download/v0.1.5/Chilpa-0.1.5-x86_64.flatpak">bundle</a></td></tr>
+</table>
 
 ### macOS
 
@@ -57,8 +85,8 @@ If macOS refuses to open the app, run `xattr -dr com.apple.quarantine ~/Applicat
 The installer needs no administrator rights. The builds are not code-signed yet, so SmartScreen asks before the first start.
 <!-- downloads:end -->
 
-Package repositories for apt, dnf and zypper, signing keys, checksums,
-uninstalling and where your data lives: [INSTALL.md](INSTALL.md).
+Signing keys, checksums, uninstalling and where your data lives:
+[INSTALL.md](INSTALL.md).
 
 ## Features
 
@@ -155,6 +183,14 @@ The plugins, how they run and how to write one: [docs/plugins.md](docs/plugins.m
 - [Contributing](CONTRIBUTING.md)
 - [Roadmap](docs/roadmap.md)
 
+## Supporting Chilpa
+
+Chilpa is deeply grateful for every sponsor and supporter. There is no premium
+edition and no sponsor-only functionality; your support helps sustain the
+project while the same complete app remains available to everyone.
+
+[GitHub Sponsors](https://github.com/sponsors/vicrodh) · [Ko-fi](https://ko-fi.com/vicrodh)
+
 ## License
 
 MIT; see [LICENSE](LICENSE). Third-party notices are in `licenses/`, and the
@@ -175,9 +211,3 @@ This software stands on other people's work. Thank you to:
 | <sub>**Servers**</sub> | <sub>[Jellyfin](https://jellyfin.org), [Navidrome](https://www.navidrome.org), [Plex](https://www.plex.tv), [Subsonic](http://www.subsonic.org), [Lyrion](https://lyrion.org)</sub> |
 | <sub>**QBZ**</sub> | <sub>[QBZ](https://github.com/vicrodh/qbz), for everything it taught me, and above all its community: your feedback, your bug reports and your patience shaped most of what Chilpa is</sub> |
 | <sub>**Crates**</sub> | <sub>The authors of every crate in `Cargo.lock`, whose work runs under all of the above</sub> |
-
-### Anti-Acknowledgements
-
-To Konami, for releasing <a href="https://steamcommunity.com/id/blitzfc/achievements/4231820">Castlevania: Belmont's Curse</a>. As Castlevania fan, this took all my attention and delayed the release for two weeks. Sorry, not sorry.
-
-Don't worry, I'm not playing GTA VI, so I won't be abandoning Chilpa anytime soon.
