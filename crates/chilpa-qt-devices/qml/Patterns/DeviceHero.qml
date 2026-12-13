@@ -9,14 +9,15 @@ import "../Theme"
 // the profile, its storage and folder and how Chilpa reaches it, and the
 // space by origin once Chilpa has read the storage; after a review, what the
 // sync adds and the space it leaves. A narrow window keeps the drawing
-// smaller and the facts on one line. The picture changes only while no task
-// runs.
+// smaller and the facts on one line, and a folded one smaller still. The
+// picture changes only while no task runs.
 Item {
     id: hero
     property var document: ({})
     property var status: ({})
     property var device: ({})
     property bool narrow: false
+    property bool folded: false
     property bool busy: false
     signal pictureChosen(string path)
     signal genericAsked()
@@ -37,13 +38,13 @@ Item {
     readonly property string storage: connected && destination ? [destination.storage, destination.capacity].filter(Boolean).join(" · ") : I18n.tr("Not readable yet", I18n.rev)
     readonly property var facts: [[I18n.tr("Profile", I18n.rev), profile.name || ""], [I18n.tr("Storage", I18n.rev), storage],
         [I18n.tr("Folder", I18n.rev), document.profile_folder || ""], [I18n.tr("Connection", I18n.rev), connection]].filter(pair => pair[1] !== "").reduce((all, pair) => all.concat(pair), [])
-    implicitHeight: Math.max(drawing.height, column.implicitHeight)
+    implicitHeight: Math.max(drawing.height, column.y + column.implicitHeight)
 
     DeviceArt {
         id: drawing
         objectName: "deviceHeroArt"
-        width: hero.narrow ? DeviceLayout.artCompactWidth : DeviceLayout.artWidth
-        height: hero.narrow ? DeviceLayout.artCompactHeight : DeviceLayout.artHeight
+        width: !hero.narrow ? DeviceLayout.artWidth : hero.folded ? DeviceLayout.artFoldedWidth : DeviceLayout.artCompactWidth
+        height: !hero.narrow ? DeviceLayout.artHeight : hero.folded ? DeviceLayout.artFoldedHeight : DeviceLayout.artCompactHeight
         kind: hero.device.kind || hero.profile.kind || "player"
         picture: hero.document.device_picture ? hero.document.device_picture + "?v=" + (hero.document.device_picture_version || 0) : ""
         dim: !hero.connected

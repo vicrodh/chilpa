@@ -74,6 +74,8 @@ Item {
                 status: pane.status
                 device: pane.device
                 narrow: pane.narrow
+                // Folded, the drawing gives the bar and the count their room in the list's view.
+                folded: pane.folded
                 busy: pane.busy
                 onPictureChosen: path => pane.backend.setDevicePicture(path)
                 onGenericAsked: pane.backend.clearDevicePicture()
