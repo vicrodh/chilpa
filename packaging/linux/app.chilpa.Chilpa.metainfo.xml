@@ -85,7 +85,7 @@
   </screenshots>
 
   <releases>
-    <release version="0.1.5" date="2026-12-12">
+    <release version="0.1.5" date="2026-12-13">
       <url type="details">https://github.com/vicrodh/chilpa/releases/tag/v0.1.5</url>
       <description>
         <p>Plugin collections as filterable lists, more Subsonic servers, and DSD from media servers.</p>
@@ -96,6 +96,7 @@
           <li>DLNA renderers fetch server tracks directly, and cast plays count in Stats and scrobbles</li>
           <li>Back returns to the place left in every list, and artist shelves sort by every order</li>
           <li>SACD image tracks sync to portable players as DSF files</li>
+          <li>The album header is compact, with genres, label and tags in one row</li>
         </ul>
       </description>
     </release>

@@ -52,6 +52,9 @@
 
 ## Library and navigation
 
+  - The album header is compact. Genres, the label and tags sit in one row of small chips, with Tag at the end to add one; the length and the quality share a line; search sits in the row of buttons, or on a line of its own when the window is narrow. A record's description shows two lines, with Read more after them when there is more.
+  - The Info line under the album header is gone. What it said that mattered, a record that cannot play now or one still being read, shows in the header.
+  - Pages have the same margin on the sides and on top.
   - Back returns to the place left in Library, Artists, Folders, Settings, the playlist manager, offline music and the other lists. A new visit to a page starts at the top (#78).
   - An artist's Albums and Appears On shelves follow their order, direction and search. They offer Date added, Alphabetical, Artist, Label, Genre, Release date and Duration, grouped by letter, artist, year or decade, and Release date uses the full date when the tracks carry it (#65).
   - Shelves and source listings offer only the orders that change something (#65).
@@ -64,6 +67,7 @@
   - Search asks only the sources that can search, so "Unknown importer method" no longer shows under the results (#77).
   - A plugin folder that allows it offers Delete folder… in the sidebar. The plugin decides, and a refusal shows in the dialog.
   - A plugin removed and installed again starts without its old Discover genres and collection filters.
+  - A plugin's track that reaches the player as plain PCM is named by the codec its source declares, so the track and its album page agree instead of the track reading WAV, on a cast receiver too (#82).
   - About credits eliappo for the NixOS plugin sandbox, and neurochaotic and olivierlemoal for their code in this release.
 
 ## Translations
