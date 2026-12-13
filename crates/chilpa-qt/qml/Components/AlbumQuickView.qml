@@ -90,7 +90,7 @@ Item {
             }
             Text {
                 width: parent.width
-                text: [detail.summary, detail.quality].filter(Boolean).join(" · ")
+                text: [detail.label, detail.summary, detail.quality].filter(Boolean).join(" · ")
                 wrapMode: Text.Wrap
                 font.pointSize: Type.meta
                 color: Theme.color.textSecondary
