@@ -231,6 +231,17 @@ mod tests {
         assert_eq!(shared.file(&path("Music/Á/X.flac")), None, "two names one accented case apart stay exact");
     }
 
+    /// A name Chilpa plans is never one the walk takes for a Mac's metadata.
+    #[test]
+    fn planned_names_never_look_like_a_macs_metadata() {
+        for name in ["._Chill", ".DS_Store", ".Trashes", ".fseventsd", ".Spotlight-V100", ".TemporaryItems"] {
+            let planned = crate::component(name);
+            assert!(!crate::walk::is_platform_metadata(&planned), "{name} -> {planned}");
+        }
+        assert_eq!(crate::component(".hidden"), ".hidden");
+        assert_eq!(crate::compose("E\u{301}x"), "\u{c9}x");
+    }
+
     /// macOS lists a name on a FAT or exFAT card decomposed, though Chilpa wrote it composed.
     #[test]
     fn a_decomposed_listing_is_the_composed_name_it_was_written_as() {

@@ -160,6 +160,10 @@ fn list_bounded(path: &Path, max_entries: usize, max_bytes: usize) -> Result<Vec
         let metadata = entry.metadata()?;
         if metadata.file_type().is_symlink() || !(metadata.is_file() || metadata.is_dir()) { continue; }
         let Ok(name) = entry.file_name().into_string() else { continue };
+        // macOS lists a name on FAT and exFAT decomposed though the card holds it composed: the
+        // composed form is what the card, Linux and a player's playlist lookup see, and macOS
+        // opens a name in either form.
+        #[cfg(target_os = "macos")] let name = chilpa_sync::compose(&name).into_owned();
         bytes = bytes.saturating_add(name.len() + std::mem::size_of::<Listed>() + 128);
         if bytes > max_bytes { return Err(crate::invalid("a folder exceeds the sync listing budget")); }
         items.push(Listed { name, size: if metadata.is_dir() { 0 } else { metadata.len() }, directory: metadata.is_dir() });
@@ -232,5 +236,20 @@ mod tests {
             assert_eq!(dir.path().join(stale).exists(), !cfg!(target_os = "macos"), "{stale}");
         }
         assert_eq!(std::fs::read(dir.path().join("Music/01.flac")).unwrap(), b"a");
+    }
+
+    /// macOS lists names on FAT and exFAT decomposed; listed composed, they match the card, Linux
+    /// and the history. Elsewhere a name lists as the storage holds it.
+    #[test]
+    fn a_decomposed_name_lists_composed_on_a_mac_and_as_stored_elsewhere() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("Music")).unwrap();
+        std::fs::write(dir.path().join("Music/E\u{301}x.flac"), b"a").unwrap();
+        let mut device = Mounted::open(dir.path()).unwrap();
+        let names: Vec<String> = device.list(Some(&RelativePath::new("Music").unwrap())).unwrap().into_iter().map(|item| item.name).collect();
+        let expected = if cfg!(target_os = "macos") { "\u{c9}x.flac" } else { "E\u{301}x.flac" };
+        assert_eq!(names, [expected]);
+        let listed = RelativePath::new(format!("Music/{expected}")).unwrap();
+        assert!(device.stat(&listed).unwrap().is_some(), "the listed name opens");
     }
 }

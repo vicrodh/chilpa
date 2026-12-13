@@ -495,12 +495,12 @@ fn music_under_an_accented_folder_spelled_in_other_case_is_not_copied_again() {
     let mine = desk.track("two", b"desk audio!", "ÑÁ Ö", "ÉX Ü");
     let plan = desk.plan(card.path(), &[mine.clone()], &[], &[], false);
     let Action::Copy { path, .. } = &plan.actions()[0] else { panic!("a copy") };
-    // As the card lists it: macOS lists names on FAT and exFAT decomposed.
+    // As the card holds it: macOS lists names on FAT and exFAT decomposed, Chilpa composes them.
     let only = |folder: &Path| {
         let names: Vec<String> = std::fs::read_dir(folder).unwrap()
             .map(|entry| entry.unwrap().file_name().into_string().unwrap()).filter(|name| !name.starts_with("._")).collect();
         assert_eq!(names.len(), 1, "{names:?}");
-        names.into_iter().next().unwrap()
+        chilpa_sync::compose(&names[0]).into_owned()
     };
     let artist = only(&card.path().join("Music"));
     let album = only(&card.path().join("Music").join(&artist));

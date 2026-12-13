@@ -37,6 +37,7 @@
 ## Devices
 
   - On macOS, a player whose card is formatted exFAT gets a device profile and syncs; creating the profile failed with "Operation not supported (os error 45)". What Chilpa copies there leaves none of the ._ files macOS writes beside each file on such a card.
+  - On macOS, Device reads accented names on a FAT or exFAT card in the form the card stores them: music under an accented folder spelled in another case is not copied a second time, and playlists name those tracks as the card holds them.
   - Device ignores the ._ files, .DS_Store and the .fseventsd, .Spotlight-V100, .Trashes and .TemporaryItems folders a Mac leaves on a card, instead of listing them as music from elsewhere.
   - Several albums sent from Library get a card each, in their order, with their covers.
   - A selected track whose file is not at hand stays off the player for that sync; the rest goes on, and the review names what was left out.

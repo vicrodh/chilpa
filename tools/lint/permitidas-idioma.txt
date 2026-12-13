@@ -861,6 +861,7 @@ mntonname
 nofollow
 nsec
 openat
+unlinkat
 rdonly
 statfs
 # Embedded multimedia card abbreviation.

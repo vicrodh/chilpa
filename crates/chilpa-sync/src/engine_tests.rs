@@ -123,6 +123,33 @@ fn a_track_whose_file_is_away_keeps_its_copy_when_unselected_music_leaves() {
     assert_eq!(removed(&desk.review(&mut card, &[one], &[], true)), 1, "an unselected track leaves");
 }
 
+/// The same, when the storage lists the track's folder in another case or form than this computer
+/// wrote it (macOS lists FAT and exFAT names decomposed): the registry takes the listed name.
+#[test]
+fn a_track_away_keeps_its_copy_when_the_storage_spells_its_folder_otherwise() {
+    for listed in ["Chilpa/Music/Mana\u{301}", "Chilpa/Music/MAN\u{c1}"] {
+        let mut card = Memory::new("Chilpa");
+        let mut desk = Computer::new(&mut card, 'a', "desk");
+        let one = desk.input("one", b"first audio");
+        let two = Input { artist: "Man\u{e1}".into(), ..desk.input("two", b"second audio") };
+        let plan = desk.review(&mut card, &[one.clone(), two.clone()], &[], true);
+        desk.sync(&mut card, &plan).unwrap();
+        let written: Vec<String> = card.files.keys().filter(|path| path.starts_with("Chilpa/Music/Man\u{e1}/")).cloned().collect();
+        assert!(!written.is_empty());
+        for path in written {
+            let bytes = card.files.remove(&path).unwrap();
+            card.put(&path.replacen("Chilpa/Music/Man\u{e1}", listed, 1), &bytes);
+        }
+        card.folders.retain(|folder| !folder.starts_with("Chilpa/Music/Man\u{e1}"));
+        let kept = [two.id.clone()];
+        let request = Request { instance: &desk.instance, inputs: std::slice::from_ref(&one), playlists: &[], covers: &[], removals: &[],
+            kept: &kept, remove_unselected: true, render: None };
+        let plan = crate::review(&desk.state, &mut card, &request, &Cancellation::default(), &mut |_| ()).unwrap();
+        let removed = plan.actions().iter().filter(|action| matches!(action, Action::Remove { .. })).count();
+        assert_eq!(removed, 0, "{listed}: the copy of a track whose file is away stays");
+    }
+}
+
 /// Makes "<file bytes> as <title>" from the file a `made:` source names, and counts its opens.
 #[derive(Default)]
 struct Maker { opened: std::sync::atomic::AtomicUsize }
