@@ -12,6 +12,7 @@ TestCase {
     SourcePageHeader { id:header; width:parent.width; info:({kind:"album",title:"Album",quality_label:"WAV 24/96",quality_tier:3}) }
     SourceShelf { id:shelf; y:header.height; width:parent.width; wrap:true; section:({title:"Releases",key:"fixture native:artist:1|albums",more:"page:2",error:"Loading"}) }
     SourceRecordDetails { id:details; y:600; width:900; cardId:-5; record:({title:"List",art:"file:///covers/list.jpg"}) }
+    SignalSpy { id: information; target: header; signalName: "information" }
     function init() { header.record = undefined; header.info = {kind:"album",title:"Album",quality_label:"WAV 24/96",quality_tier:3} }
     function test_content_advisories_follow_the_selected_album_and_keep_its_name() {
         header.info = {kind:"album",title:"Album",ai_generated:true,explicit:true}
@@ -103,10 +104,56 @@ TestCase {
         const tag = findChild(header, "albumGenre:heavy-metal")
         verify(artist.visible); verify(genres.visible); verify(tag)
         waitForRendering(header)
-        verify(genres.y >= artist.y + artist.height)
+        verify(genres.mapToItem(header, 0, 0).y >= artist.mapToItem(header, 0, artist.height).y)
+        compare(findChild(header, "albumChips").height, Metrics.chipCompact, "one line of small chips")
         mouseClick(tag)
         compare(Navigation.went, ["genres",key])
         header.cardId = 0
+    }
+    // The description keeps two lines, and "Read more" closes the second only
+    // when there is more to read.
+    function test_a_long_description_ends_in_read_more() {
+        header.externalInformation = true
+        header.info = {kind:"album",title:"Album",description:"A record about the sea and the people who sail it. ".repeat(30)}
+        const more = findChild(header, "readMore"), description = more.parent
+        tryCompare(more, "visible", true)
+        verify(description.lineCount <= 2, "two lines: " + description.lineCount)
+        waitForRendering(header)
+        const asked = information.count
+        mouseClick(more)
+        compare(information.count, asked + 1)
+        header.info = {kind:"album",title:"Album",description:"A short note."}
+        tryCompare(more, "visible", false)
+        header.externalInformation = false
+    }
+    // A state of the record takes a line under the facts; none takes none.
+    function test_a_record_s_state_has_a_line_only_when_there_is_one() {
+        header.cardId = -7
+        header.record = {versions:"[]",selectedId:-7,info:""}
+        const below = findChild(header, "albumInformation")
+        waitForRendering(header)
+        const bare = below.mapToItem(header, 0, 0).y
+        header.record = {versions:"[]",selectedId:-7,info:"Reading it from Source…"}
+        verify(findText(header, "Reading it from Source…").visible)
+        tryVerify(() => below.mapToItem(header, 0, 0).y > bare)
+        header.cardId = 0
+    }
+    // A source record's label is a chip that opens the label's page, and its
+    // playlist tools join the header's buttons.
+    function test_a_source_record_s_label_and_playlist_tools_sit_in_the_header() {
+        const kept = Sources.state
+        Sources.state = Object.assign({}, kept, {cards: {"-5": {plugin: "fixture", kind: "playlist", ref: "playlist:1", label: "Harbour", label_ref: "label:9", editable: true, copyable: true}}})
+        const label = findChild(details, "albumLabel")
+        tryCompare(label, "visible", true)
+        compare(label.text, "Harbour")
+        waitForRendering(details)
+        mouseClick(label)
+        compare(Navigation.went, ["source", "fixture native:label:9"])
+        const edit = findText(details, "Edit playlist"), info = findChild(details, "albumInformation")
+        verify(edit.visible); verify(findText(details, "Copy playlist").visible)
+        const top = edit.mapToItem(details, 0, 0).y, row = info.mapToItem(details, 0, 0).y
+        verify(Math.abs(top - row) < 1, "in the row of buttons: " + top + " " + row)
+        Sources.state = kept
     }
     function test_favorites_are_filled_and_wait_for_the_matching_source_reply() {
         header.info = {kind:"album",title:"Album",plugin:"fixture",ref:"album:seed",favorite:true}

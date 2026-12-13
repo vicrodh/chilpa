@@ -244,6 +244,22 @@ TestCase {
         findChild(hero,"albumGenresMore").clicked()
         compare(genreRequests,1)
     }
+    // The label is a small chip beside the genres that opens the Library on
+    // the label's records; with no genres and no label the row leaves no line.
+    function test_album_header_label_opens_the_library_on_its_records() {
+        const hero=createTemporaryObject(albumHeroMaker,this)
+        hero.detail.label='Blue "Note"'
+        const chip=findChild(hero,"albumLabel"), chips=findChild(hero,"albumChips")
+        tryCompare(chip,"visible",true)
+        tryCompare(chips,"height",Metrics.chipCompact)
+        waitForRendering(hero)
+        mouseClick(chip)
+        compare(Library.queryText,'label:"Blue \\"Note\\""')
+        compare(Navigation.page,"library")
+        hero.detail.label=""
+        hero.detail.genreLinks="{}"
+        tryCompare(chips,"visible",false)
+    }
     function test_closed_album_genres_cancel_debounce_and_do_not_request_hidden_pages() {
         const browser = createTemporaryObject(genreBrowserMaker, this, {albumId:-7})
         browser.open()

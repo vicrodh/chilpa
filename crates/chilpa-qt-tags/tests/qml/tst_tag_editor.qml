@@ -42,13 +42,35 @@ TestCase {
         verify(Tags.asked.indexOf("apply:tracks:[7]:Rain:0:true") >= 0, Tags.asked.join(" | "))
     }
 
+    // The dashed Tag chip at the end of a record's chips opens the editor for
+    // the record, from the pointer or the keyboard.
     function test_a_record_line_opens_the_editor_for_the_record() {
         const line = createTemporaryObject(lineOf, this, { albumId: 5 })
+        const chip = findChild(line, "albumTagChip")
+        compare(chip.height, Metrics.chipCompact)
         let asked = []
         const watch = function(kind, ids, focus) { asked = [kind, ids, focus] }
         Tags.editRequested.connect(watch)
-        mouseClick(findChild(line, "albumTag"))
+        mouseClick(chip)
+        compare(asked, ["album", "[5]", true])
+        asked = []
+        chip.forceActiveFocus()
+        keyClick(Qt.Key_Space)
         Tags.editRequested.disconnect(watch)
         compare(asked, ["album", "[5]", true])
+    }
+    // A record's tags and the Tag chip share one line of 22 high chips, and
+    // the line knows what they take; with no tags it is the Tag chip alone.
+    function test_a_record_line_is_one_line_of_small_chips() {
+        const line = createTemporaryObject(lineOf, this, { albumId: 5 })
+        const chip = findChild(line, "albumTagChip")
+        tryVerify(() => line.naturalWidth > chip.implicitWidth)
+        compare(line.height, Metrics.chipCompact)
+        const kept = Tags.editorDoc
+        Tags.editorDoc = Object.assign({}, kept, { tags: [] })
+        Tags.rev++
+        tryCompare(line, "naturalWidth", chip.implicitWidth)
+        Tags.editorDoc = kept
+        Tags.rev++
     }
 }

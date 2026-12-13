@@ -29,17 +29,22 @@ Column {
     signal information()
     signal genresRequested()
     readonly property real heroHeight: heading.height
+    // What the page puts in the header's row of chips and at the right end
+    // of its buttons, and the item it made there.
+    property Component chipTail: null
+    property Component trailing: null
+    readonly property Item trailingItem: heading.trailingItem
     visible: cardId < 0 && !!info.plugin
-    spacing: Metrics.gap8
-    function open(reference) { heading.follow(reference) }
     onInfoChanged: if (playlistEditor.visible) playlistEditor.info = JSON.parse(Sources.cardPage(cardId, Library.remoteRev) || "{}")
     SourcePlaylistEditor { id: playlistEditor }
-    SourcePageHeader { id: heading; record: details.record; selecting: details.selecting; onArtwork: details.artwork(); onArtworkMenu: (left, top) => { const at = heading.mapToItem(details, left, top); details.artworkMenu(at.x, at.y) }; onSelectToggle: details.selectToggle(); onContext: (left, top) => details.context(left, top); width: parent.width; currentPage: true; externalInformation: true; onInformation: details.information(); onGenresRequested: details.genresRequested(); contrasted: details.contrasted; cardId: details.cardId; playbackModel: details.trackModel || ({count:0,summary:""}); info: Object.assign({}, details.info, {title: details.record ? details.record.title : details.info.title, art: details.record ? details.record.art : details.info.art}) }
-    Flow {
-        width: parent.width
-        spacing: Metrics.gap8
-        PillButton { visible: !!details.info.label_ref; text: details.info.label || I18n.tr("Label", I18n.rev); onClicked: details.open(details.info.label_ref) }
-        PillButton { visible: details.info.editable === true; text: I18n.tr("Edit playlist", I18n.rev); onClicked: playlistEditor.begin(JSON.parse(Sources.cardPage(details.cardId, Library.remoteRev) || "{}"), "update") }
-        PillButton { visible: details.info.copyable === true; text: I18n.tr("Copy playlist", I18n.rev); onClicked: playlistEditor.begin(details.info, "copy") }
+    SourcePageHeader { id: heading; record: details.record; selecting: details.selecting; onArtwork: details.artwork(); onArtworkMenu: (left, top) => { const at = heading.mapToItem(details, left, top); details.artworkMenu(at.x, at.y) }; onSelectToggle: details.selectToggle(); onContext: (left, top) => details.context(left, top); width: parent.width; currentPage: true; externalInformation: true; onInformation: details.information(); onGenresRequested: details.genresRequested(); contrasted: details.contrasted; cardId: details.cardId; chipTail: details.chipTail; trailing: details.trailing; actionTail: details.info.editable === true || details.info.copyable === true ? playlistTools : null; playbackModel: details.trackModel || ({count:0,summary:""}); info: Object.assign({}, details.info, {title: details.record ? details.record.title : details.info.title, art: details.record ? details.record.art : details.info.art}) }
+    // Editing or copying a playlist of the source's, after the header's buttons.
+    Component {
+        id: playlistTools
+        Row {
+            spacing: Metrics.gap8
+            PillButton { visible: details.info.editable === true; text: I18n.tr("Edit playlist", I18n.rev); kind: details.contrasted ? "backdrop" : "secondary"; onClicked: playlistEditor.begin(JSON.parse(Sources.cardPage(details.cardId, Library.remoteRev) || "{}"), "update") }
+            PillButton { visible: details.info.copyable === true; text: I18n.tr("Copy playlist", I18n.rev); kind: details.contrasted ? "backdrop" : "secondary"; onClicked: playlistEditor.begin(details.info, "copy") }
+        }
     }
 }

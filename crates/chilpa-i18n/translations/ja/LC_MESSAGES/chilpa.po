@@ -406,9 +406,6 @@ msgstr "サーバーを追加"
 msgid "Add storage"
 msgstr "ストレージを追加"
 
-msgid "Add tag"
-msgstr "タグを追加"
-
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "音楽を保存しているフォルダーを追加してください。Chilpaはタグとカバーを読み取り、そこからライブラリを作ります。"
 

@@ -414,9 +414,6 @@ msgstr "新增伺服器"
 msgid "Add storage"
 msgstr "新增儲存空間"
 
-msgid "Add tag"
-msgstr "新增標籤"
-
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "新增存放音樂的資料夾。Chilpa 會讀取標籤與封面，並據此建立你的音樂庫。"
 

@@ -8,9 +8,18 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
 
+// A source's page head: cover, source, title, artist, a line of facts, a
+// row of small chips, two lines of description and the buttons. A record
+// page puts its own chips after the label, its own buttons after these and
+// its tools at the right end of the row.
 Column {
     id: header
     property var info: ({})
+    property Component chipTail: null
+    property Component actionTail: null
+    property Component trailing: null
+    readonly property alias trailingItem: trailingSlot.item
+    readonly property color ink: contrasted ? Theme.color.backdropTextMuted : Theme.color.textSecondary
     property string tracksKey: ""
     property bool currentPage: false
     property bool contrasted: false
@@ -73,62 +82,122 @@ Column {
                 explicitContent: header.info.kind === "album" && (header.record ? header.record.explicitContent === true : header.info.explicit === true)
                 font.pointSize: Type.display; font.weight: Type.bold; color: header.contrasted ? Theme.color.backdropText : Theme.color.textPrimary
             }
-            AlbumCredits { width: parent.width; visible: header.cardId !== 0; albumId: header.cardId; record: header.record || null; showGenres: header.info.kind === "album"; contrasted: header.contrasted; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary; onGenresRequested: header.genresRequested() }
+            AlbumArtistLine {
+                width: parent.width; visible: header.cardId !== 0; albumId: header.cardId; contrasted: header.contrasted; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary
+                document: header.record && header.record.artistInformation !== undefined ? JSON.parse(header.record.artistInformation || "{}")
+                    : albumId ? JSON.parse(AlbumActions.artistInformation(albumId, Library.contentRev + Library.remoteRev) || "{}") : ({})
+            }
             Text {
                 visible: header.cardId === 0 && !!header.info.artist; text: header.info.artist || ""; textFormat: Text.PlainText
                 color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary; font.pointSize: Type.body
                 HoverHandler { cursorShape: header.info.artist_ref ? Qt.PointingHandCursor : Qt.ArrowCursor }
                 TapHandler { enabled: !!header.info.artist_ref; onTapped: header.follow(header.info.artist_ref) }
             }
-            Text { width: parent.width; text: [header.info.released || header.info.release_date || "", header.playbackModel.summary || "", header.info.kind !== "album" || !header.record ? header.info.genre || "" : ""].filter(Boolean).join(" · "); wrapMode: Text.Wrap; font.pointSize: Type.meta; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary }
-            FontMetrics { id: descriptionFont; font: description.font }
-            Text { id: description; width: parent.width; height: Math.min(implicitHeight, descriptionFont.height * 3); clip: true; visible: !!header.info.description; text: TextLinks.render(header.info.description, hoveredLink, color, header.contrasted ? color : Theme.color.accentHover); textFormat: Text.RichText; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; font.pointSize: Type.body; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary; onLinkActivated: link => header.follow(link) } // derived: cap the preview at three font lines
-            PillButton { visible: description.implicitHeight > description.height; text: I18n.tr("Read more", I18n.rev); kind: header.contrasted ? "backdrop" : "ghost"; onClicked: header.externalInformation ? header.information() : biography.open() }
-            Row {
-                visible: !!header.info.quality_label; spacing: Metrics.gap6
-                QualityIcon { tier: header.info.quality_tier || 0; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: header.info.quality_label || ""; font.pointSize: Type.meta; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary }
-            }
+            // Date, songs and length, then the quality after its icon, then the discs.
             Flow {
-                width: parent.width; spacing: Metrics.gap8
-                PillButton { visible: header.playbackModel.count > 0; text: I18n.tr("Play", I18n.rev); kind: "primary"; glyph: Icons.playerPlayFilled; filled: true; onClicked: header.playbackModel.playAll(false) }
-                IconButton { visible: header.playbackModel.count > 0; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.arrowsShuffle; tip: I18n.tr("Shuffle", I18n.rev); onClicked: header.playbackModel.playAll(true) }
-                IconButton { objectName: "radioAction"; visible: !!header.info.radio_id; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Lucide.radio; iconFamily: Lucide.font; tip: header.artist ? I18n.tr("Artist radio", I18n.rev) : I18n.tr("Album radio", I18n.rev); onClicked: AlbumActions.play(header.info.radio_id, false) }
-                FavoriteButton {
-                    clock: Pulse
-                    objectName: "sourceFavorite"
-                    visible: !!header.info.ref && header.info.editable !== true && header.info.favorite_supported !== false
-                    round: true; tone: header.contrasted ? "overlay" : "secondary"
-                    glyph: header.info.favorite ? Icons.heartFilled : Icons.heart
-                    filled: header.info.favorite === true; checked: header.info.favorite === true
-                    heart: true
-                    busy: Sources.favoritePending(header.info.plugin || "", header.info.ref || "", Sources.revision)
-                    tip: header.info.favorite ? I18n.tr("Remove from favorites", I18n.rev) : I18n.tr("Add to favorites", I18n.rev)
-                    onClicked: header.favorite()
+                width: parent.width; spacing: Metrics.gap6
+                Text {
+                    id: facts
+                    readonly property string quality: header.info.quality_label || ""
+                    readonly property string discs: header.record && header.record.discs || ""
+                    readonly property string joined: [header.info.released || header.info.release_date || "", header.playbackModel.summary || "", header.info.kind !== "album" || !header.record ? header.info.genre || "" : "", quality ? "" : discs].filter(Boolean).join(" · ")
+                    visible: text !== ""; width: Math.min(implicitWidth, parent.width); wrapMode: Text.Wrap
+                    text: joined + (quality && joined ? " ·" : ""); textFormat: Text.PlainText; font.pointSize: Type.meta; color: header.ink
                 }
-                IconButton { visible: header.info.refreshable === true; round: true; glyph: Icons.refresh; tip: I18n.tr("Refresh mix", I18n.rev); onClicked: Sources.command("native", header.info.plugin, JSON.stringify({action:"mix.refresh",ref:header.info.ref})) }
-                IconButton {
-                    objectName: "sourceLibraryMembership"
-                    visible: header.info.library_supported === true
-                    round: true
-                    tone: header.contrasted ? "overlay" : "secondary"
-                    glyph: Icons.books
-                    checked: header.info.in_library === true
-                    tip: header.info.in_library ? I18n.tr("Remove from library", I18n.rev) : I18n.tr("Add to library", I18n.rev)
-                    onClicked: Sources.command("native", header.info.plugin, JSON.stringify({action:"library",ref:header.info.ref,on:!header.info.in_library}))
+                Row {
+                    visible: facts.quality !== ""; spacing: Metrics.gap4
+                    QualityIcon { tier: header.info.quality_tier || 0; anchors.verticalCenter: parent.verticalCenter }
+                    Text { text: [facts.quality, facts.discs].filter(Boolean).join(" · "); textFormat: Text.PlainText; font.pointSize: Type.meta; color: header.ink }
                 }
-                IconButton { objectName: "albumInformation"; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.infoCircle; tip: I18n.tr("Information", I18n.rev); onClicked: header.externalInformation ? header.information() : biography.open() }
-                IconButton { visible: !!header.record; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.checkbox; checked: header.selecting; tip: header.selecting ? I18n.tr("Finish selecting", I18n.rev) : I18n.tr("Select tracks", I18n.rev); onClicked: header.selectToggle() }
-                IconButton {
-                    id: actions; visible: !!header.record; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.dots; tip: I18n.tr("Album actions", I18n.rev)
-                    onClicked: { const at = actions.mapToItem(header, actions.width - Metrics.menuWidth, actions.height + Metrics.gap4); header.context(at.x, at.y) }
+            }
+            // A state worth saying: it cannot play, its read failed, it is on its way.
+            Text { width: parent.width; visible: text !== ""; text: header.record && header.record.info || ""; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pointSize: Type.meta; color: header.contrasted ? Theme.color.backdropTextMuted : Theme.color.textTertiary }
+            Flow {
+                id: chips
+                objectName: "albumChips"
+                readonly property bool labelled: header.cardId !== 0 && !!header.info.label_ref
+                width: parent.width; spacing: Metrics.gap6
+                visible: genres.shown || labelled || !!header.chipTail
+                AlbumGenreLine {
+                    id: genres
+                    width: Math.min(naturalWidth, chips.width); contrasted: header.contrasted
+                    document: header.record && header.info.kind === "album" ? JSON.parse(header.record.genreLinks || "{}") : ({})
+                    onMoreRequested: header.genresRequested()
                 }
-                MarkButtons { objectName: "recordMarks"; visible: header.cardId !== 0; kind: "album"; contrasted: header.contrasted; key: String(header.cardId) }
-                // The round buttons together, then the copies, as the library's
-                // record page has them. Shown when the record has more than one
-                // copy: `active`, since a child of a hidden loader always reads
-                // `visible` false.
-                Loader { objectName: "recordVersions"; visible: !!item && item.active; active: !!header.record; sourceComponent: Component { AlbumVersionSelect { detail: header.record } } }
+                PillButton {
+                    objectName: "albumLabel"; visible: chips.labelled; compact: true; maximumWidth: chips.width
+                    glyph: Icons.disc; text: header.info.label || I18n.tr("Label", I18n.rev); kind: header.contrasted ? "backdrop" : "secondary"
+                    onClicked: header.follow(header.info.label_ref)
+                }
+                Loader { visible: item !== null; width: item ? Math.min(item.naturalWidth, chips.width) : 0; sourceComponent: header.chipTail }
+            }
+            // Two lines, then "Read more" at the end of the second when there is more.
+            Text {
+                id: description
+                readonly property real room: truncated ? more.implicitWidth + Metrics.gap6 : 0
+                width: parent.width; visible: !!header.info.description
+                text: String(header.info.description || "").replace(/\s+/g, " "); textFormat: Text.StyledText; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+                font.pointSize: Type.body; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary; linkColor: color
+                onRoomChanged: forceLayout()
+                onLineLaidOut: line => { if (line.number === maximumLineCount - 1) line.width = width - room }
+                onLinkActivated: link => header.follow(link)
+                HoverHandler { cursorShape: description.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                Text {
+                    id: more
+                    objectName: "readMore"
+                    anchors.right: parent.right; anchors.bottom: parent.bottom; visible: description.truncated
+                    text: I18n.tr("Read more", I18n.rev); textFormat: Text.PlainText; font: description.font
+                    color: moreHover.hovered ? Theme.color.accentHover : Theme.color.accent
+                    HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: header.externalInformation ? header.information() : biography.open() }
+                }
+            }
+            Item {
+                width: parent.width; height: Math.max(buttons.height, trailingSlot.height)
+                Flow {
+                    id: buttons
+                    width: parent.width - (trailingSlot.item ? trailingSlot.width + Metrics.gap16 : 0); spacing: Metrics.gap8
+                    PillButton { visible: header.playbackModel.count > 0; text: I18n.tr("Play", I18n.rev); kind: "primary"; glyph: Icons.playerPlayFilled; filled: true; onClicked: header.playbackModel.playAll(false) }
+                    IconButton { visible: header.playbackModel.count > 0; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.arrowsShuffle; tip: I18n.tr("Shuffle", I18n.rev); onClicked: header.playbackModel.playAll(true) }
+                    IconButton { objectName: "radioAction"; visible: !!header.info.radio_id; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Lucide.radio; iconFamily: Lucide.font; tip: header.artist ? I18n.tr("Artist radio", I18n.rev) : I18n.tr("Album radio", I18n.rev); onClicked: AlbumActions.play(header.info.radio_id, false) }
+                    FavoriteButton {
+                        clock: Pulse
+                        objectName: "sourceFavorite"
+                        visible: !!header.info.ref && header.info.editable !== true && header.info.favorite_supported !== false
+                        round: true; tone: header.contrasted ? "overlay" : "secondary"
+                        glyph: header.info.favorite ? Icons.heartFilled : Icons.heart
+                        filled: header.info.favorite === true; checked: header.info.favorite === true
+                        heart: true
+                        busy: Sources.favoritePending(header.info.plugin || "", header.info.ref || "", Sources.revision)
+                        tip: header.info.favorite ? I18n.tr("Remove from favorites", I18n.rev) : I18n.tr("Add to favorites", I18n.rev)
+                        onClicked: header.favorite()
+                    }
+                    IconButton { visible: header.info.refreshable === true; round: true; glyph: Icons.refresh; tip: I18n.tr("Refresh mix", I18n.rev); onClicked: Sources.command("native", header.info.plugin, JSON.stringify({action:"mix.refresh",ref:header.info.ref})) }
+                    IconButton {
+                        objectName: "sourceLibraryMembership"
+                        visible: header.info.library_supported === true
+                        round: true
+                        tone: header.contrasted ? "overlay" : "secondary"
+                        glyph: Icons.books
+                        checked: header.info.in_library === true
+                        tip: header.info.in_library ? I18n.tr("Remove from library", I18n.rev) : I18n.tr("Add to library", I18n.rev)
+                        onClicked: Sources.command("native", header.info.plugin, JSON.stringify({action:"library",ref:header.info.ref,on:!header.info.in_library}))
+                    }
+                    IconButton { objectName: "albumInformation"; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.infoCircle; tip: I18n.tr("Information", I18n.rev); onClicked: header.externalInformation ? header.information() : biography.open() }
+                    IconButton { visible: !!header.record; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.checkbox; checked: header.selecting; tip: header.selecting ? I18n.tr("Finish selecting", I18n.rev) : I18n.tr("Select tracks", I18n.rev); onClicked: header.selectToggle() }
+                    IconButton {
+                        id: actions; visible: !!header.record; round: true; tone: header.contrasted ? "overlay" : "secondary"; glyph: Icons.dots; tip: I18n.tr("Album actions", I18n.rev)
+                        onClicked: { const at = actions.mapToItem(header, actions.width - Metrics.menuWidth, actions.height + Metrics.gap4); header.context(at.x, at.y) }
+                    }
+                    MarkButtons { objectName: "recordMarks"; visible: header.cardId !== 0; kind: "album"; contrasted: header.contrasted; key: String(header.cardId) }
+                    // The round buttons together, then the copies, as the library's
+                    // record page has them. Shown when the record has more than one
+                    // copy: `active`, since a child of a hidden loader always reads
+                    // `visible` false.
+                    Loader { objectName: "recordVersions"; visible: !!item && item.active; active: !!header.record; sourceComponent: Component { AlbumVersionSelect { detail: header.record } } }
+                    Loader { visible: item !== null; sourceComponent: header.actionTail }
+                }
+                Loader { id: trailingSlot; anchors.right: parent.right; y: Math.max(0, (Metrics.pillHeight - height) / 2); sourceComponent: header.trailing } // derived: centred on the first row of buttons
             }
         }
     }

@@ -6,14 +6,22 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
 
-// The head of a record's page: cover, kind and year, title, artist, the
-// line of facts and the buttons (design/06 Album).
+// The head of a record's page (design/06 Album): cover, kind and year,
+// title, artist, the line of facts, a row of small chips (genres, label and
+// what the page adds) and the buttons, with the page's tools at their right.
 Item {
     id: hero
 
     property AlbumDetailModel detail
     property bool selecting: false
     property bool contrasted: false
+    // What the page puts after the label in the row of chips and at the right
+    // end of the buttons, and the item it made there.
+    property Component chipTail: null
+    property Component trailing: null
+    readonly property alias trailingItem: trailingSlot.item
+    readonly property string label: hero.detail.label || ""
+    readonly property color ink: contrasted ? Theme.color.backdropTextMuted : Theme.color.textSecondary
 
     signal play()
     signal shuffle()
@@ -64,67 +72,132 @@ Item {
             font.letterSpacing: Type.displayTracking
             color: hero.contrasted ? Theme.color.backdropText : Theme.color.textPrimary
         }
-        AlbumCredits {
+        AlbumArtistLine {
             width: parent.width; albumId: hero.detail.selectedId; contrasted: hero.contrasted
-            record: hero.detail
-            onGenresRequested: hero.genresRequested()
+            document: JSON.parse(hero.detail.artistInformation || "{}")
             color: hero.contrasted ? Theme.color.backdropText : Theme.color.textPrimary
         }
-        Text {
-            width: parent.width
-            text: [hero.detail.summary, hero.detail.quality].filter(Boolean).join(" · ")
-            elide: Text.ElideRight
-            font.pointSize: Type.row
-            color: hero.contrasted ? Theme.color.backdropText : Theme.color.textSecondary
-            opacity: hero.contrasted ? 0.82 : 1
-        }
-
-
+        // Songs and length, then the quality after its icon, then the discs.
         Flow {
             width: parent.width
-            spacing: Metrics.gap8
-            PillButton {
-                kind: "primary"
-                glyph: Icons.playerPlayFilled
-                filled: true
-                text: I18n.tr("Play", I18n.rev)
-                onClicked: hero.play()
+            spacing: Metrics.gap6
+            Text {
+                id: facts
+                readonly property string quality: hero.detail.quality || ""
+                readonly property string joined: [hero.detail.summary, quality ? "" : hero.detail.discs].filter(Boolean).join(" · ")
+                visible: text !== ""
+                width: Math.min(implicitWidth, parent.width)
+                text: joined + (quality && joined ? " ·" : "")
+                wrapMode: Text.Wrap
+                font.pointSize: Type.meta
+                color: hero.ink
             }
-            PillButton {
-                kind: hero.contrasted ? "backdrop" : "secondary"
-                glyph: Icons.arrowsShuffle
-                text: I18n.tr("Shuffle", I18n.rev)
-                onClicked: hero.shuffle()
+            Row {
+                visible: facts.quality !== ""
+                spacing: Metrics.gap4
+                QualityIcon { anchors.verticalCenter: parent.verticalCenter; tier: hero.detail.tier }
+                Text { text: [facts.quality, hero.detail.discs].filter(Boolean).join(" · "); font.pointSize: Type.meta; color: hero.ink }
             }
-            IconButton { objectName: "albumInformation"; glyph: Icons.infoCircle; round: true; tone: hero.contrasted ? "overlay" : "secondary"; tip: I18n.tr("Information", I18n.rev); onClicked: hero.information() }
-            MarkButtons {
-                kind: "album"
-                key: hero.detail.selectedId !== 0 ? hero.detail.selectedId.toString() : ""
+        }
+        // A state worth saying: it cannot play, its read failed, it is on its way.
+        Text {
+            width: parent.width
+            visible: text !== ""
+            text: hero.detail.info
+            wrapMode: Text.Wrap
+            font.pointSize: Type.meta
+            color: hero.contrasted ? Theme.color.backdropTextMuted : Theme.color.textTertiary
+        }
+        Flow {
+            id: chips
+            objectName: "albumChips"
+            width: parent.width
+            spacing: Metrics.gap6
+            visible: genres.shown || hero.label !== "" || !!hero.chipTail
+            AlbumGenreLine {
+                id: genres
+                width: Math.min(naturalWidth, chips.width)
                 contrasted: hero.contrasted
+                document: JSON.parse(hero.detail.genreLinks || "{}")
+                onMoreRequested: hero.genresRequested()
             }
-            IconButton {
-                round: true
-                glyph: Icons.checkbox
-                checked: hero.selecting
-                tone: hero.contrasted ? "overlay" : hero.selecting ? "accent" : "secondary"
-                tip: hero.selecting ? I18n.tr("Finish selecting", I18n.rev)
-                                    : I18n.tr("Select tracks", I18n.rev)
-                onClicked: hero.selectToggle()
-            }
-            IconButton {
-                id: contextButton
-                round: true
-                glyph: Icons.dots
-                tone: hero.contrasted ? "overlay" : "secondary"
-                tip: I18n.tr("Album actions", I18n.rev)
+            PillButton {
+                objectName: "albumLabel"
+                visible: hero.label !== ""
+                compact: true
+                maximumWidth: chips.width
+                glyph: Icons.disc
+                text: hero.label
+                kind: hero.contrasted ? "backdrop" : "secondary"
+                // The Library, narrowed to the label's records.
                 onClicked: {
-                    const at = contextButton.mapToItem(hero, contextButton.width - Metrics.menuWidth,
-                                                       contextButton.height + Metrics.gap4)
-                    hero.context(at.x, at.y)
+                    Library.applyQuery("label:\"" + hero.label.replace(/[\\"]/g, "\\$&") + "\"")
+                    Navigation.go("library", 0)
                 }
             }
-            AlbumVersionSelect {
-                detail: hero.detail
+            Loader {
+                visible: item !== null
+                width: item ? Math.min(item.naturalWidth, chips.width) : 0
+                sourceComponent: hero.chipTail
+            }
+        }
+
+        Item {
+            width: parent.width
+            height: Math.max(actions.height, trailingSlot.height)
+            Flow {
+                id: actions
+                width: parent.width - (trailingSlot.item ? trailingSlot.width + Metrics.gap16 : 0)
+                spacing: Metrics.gap8
+                PillButton {
+                    kind: "primary"
+                    glyph: Icons.playerPlayFilled
+                    filled: true
+                    text: I18n.tr("Play", I18n.rev)
+                    onClicked: hero.play()
+                }
+                PillButton {
+                    kind: hero.contrasted ? "backdrop" : "secondary"
+                    glyph: Icons.arrowsShuffle
+                    text: I18n.tr("Shuffle", I18n.rev)
+                    onClicked: hero.shuffle()
+                }
+                IconButton { objectName: "albumInformation"; glyph: Icons.infoCircle; round: true; tone: hero.contrasted ? "overlay" : "secondary"; tip: I18n.tr("Information", I18n.rev); onClicked: hero.information() }
+                MarkButtons {
+                    kind: "album"
+                    key: hero.detail.selectedId !== 0 ? hero.detail.selectedId.toString() : ""
+                    contrasted: hero.contrasted
+                }
+                IconButton {
+                    round: true
+                    glyph: Icons.checkbox
+                    checked: hero.selecting
+                    tone: hero.contrasted ? "overlay" : hero.selecting ? "accent" : "secondary"
+                    tip: hero.selecting ? I18n.tr("Finish selecting", I18n.rev)
+                                        : I18n.tr("Select tracks", I18n.rev)
+                    onClicked: hero.selectToggle()
+                }
+                IconButton {
+                    id: contextButton
+                    round: true
+                    glyph: Icons.dots
+                    tone: hero.contrasted ? "overlay" : "secondary"
+                    tip: I18n.tr("Album actions", I18n.rev)
+                    onClicked: {
+                        const at = contextButton.mapToItem(hero, contextButton.width - Metrics.menuWidth,
+                                                           contextButton.height + Metrics.gap4)
+                        hero.context(at.x, at.y)
+                    }
+                }
+                AlbumVersionSelect {
+                    detail: hero.detail
+                }
+            }
+            Loader {
+                id: trailingSlot
+                anchors.right: parent.right
+                y: Math.max(0, (Metrics.pillHeight - height) / 2) // derived: centred on the first row of buttons
+                sourceComponent: hero.trailing
             }
         }
     }

@@ -14,18 +14,23 @@ Rectangle {
     property string detail
     property bool removable: true
     property bool suggestion: false
+    // A record's tag in its header: 22 high with a small label, white over
+    // the cover's darkened field when `contrasted`, as the header around it.
+    property bool compact: false
+    property bool contrasted: false
+    readonly property int pad: compact ? Metrics.gap8 : Metrics.gap10
     signal removed()
     signal taken()
 
-    implicitWidth: line.implicitWidth + Metrics.gap10 + (removable || suggestion ? Metrics.gap2 : Metrics.gap10) // derived: padding, less beside the button
-    implicitHeight: Metrics.chipHeight
+    implicitWidth: line.implicitWidth + chip.pad + (removable || suggestion ? Metrics.gap2 : chip.pad) // derived: padding, less beside the button
+    implicitHeight: compact ? Metrics.chipCompact : Metrics.chipHeight
     radius: height / 2 // derived: a round pill
-    color: suggestion ? "transparent" : Theme.color.stateSelected
+    color: suggestion ? "transparent" : contrasted ? Theme.color.backdropFill : compact ? Theme.color.fillField : Theme.color.stateSelected
     border.color: suggestion ? TagsTheme.mood : "transparent"
 
     Row {
         id: line
-        x: Metrics.gap10
+        x: chip.pad
         height: parent.height
         spacing: Metrics.gap6
         Rectangle {
@@ -39,8 +44,9 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: chip.label
-            color: chip.suggestion ? TagsTheme.mood : Theme.color.textPrimary
-            font.pixelSize: Type.meta
+            color: chip.suggestion ? TagsTheme.mood : chip.contrasted ? Theme.color.backdropText : Theme.color.textPrimary
+            // The label size in pixels when compact; the editor's chips keep theirs.
+            font.pixelSize: chip.compact ? Type.label / Type.pointsPerPixel : Type.meta
             font.weight: Type.medium
         }
         Text {

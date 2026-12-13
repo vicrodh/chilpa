@@ -406,9 +406,6 @@ msgstr "Server hinzufügen"
 msgid "Add storage"
 msgstr "Speicher hinzufügen"
 
-msgid "Add tag"
-msgstr "Tag hinzufügen"
-
 msgid "Add the folders where your music lives. Chilpa reads their tags and covers and builds your library from them."
 msgstr "Füge die Ordner hinzu, in denen deine Musik liegt. Chilpa liest ihre Tags und Cover und baut daraus deine Bibliothek auf."
 
