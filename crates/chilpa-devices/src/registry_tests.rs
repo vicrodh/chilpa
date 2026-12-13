@@ -495,7 +495,17 @@ fn music_under_an_accented_folder_spelled_in_other_case_is_not_copied_again() {
     let mine = desk.track("two", b"desk audio!", "ÑÁ Ö", "ÉX Ü");
     let plan = desk.plan(card.path(), &[mine.clone()], &[], &[], false);
     let Action::Copy { path, .. } = &plan.actions()[0] else { panic!("a copy") };
-    assert!(path.as_str().starts_with("Music/Ñá Ö/Éx Ü/"), "{path}");
+    // As the card lists it: macOS lists names on FAT and exFAT decomposed.
+    let only = |folder: &Path| {
+        let names: Vec<String> = std::fs::read_dir(folder).unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap()).filter(|name| !name.starts_with("._")).collect();
+        assert_eq!(names.len(), 1, "{names:?}");
+        names.into_iter().next().unwrap()
+    };
+    let artist = only(&card.path().join("Music"));
+    let album = only(&card.path().join("Music").join(&artist));
+    assert_eq!(chilpa_sync::fold_case(&artist), chilpa_sync::fold_case("Ñá Ö"));
+    assert!(path.as_str().starts_with(&format!("Music/{artist}/{album}/")), "{path}");
     desk.sync(card.path(), &plan, ALL).unwrap();
     let again = desk.plan(card.path(), &[mine], &[], &[], false);
     assert!(again.actions().is_empty(), "{:?}", again.actions());
