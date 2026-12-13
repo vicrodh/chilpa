@@ -1,0 +1,3 @@
+review: opus (fresh read-only subagent, shield review A3, ordinary playback and the stream gate) on 3cccfb51, the final chilpa-stream of 1110506b..3cccfb51 (untouched after), chilpa-docs borradores/escudo-79-revisiones-2026-12-12.md; safe to merge
+review: opus (fresh read-only subagent, shield review B3, password leaks) on 3cccfb51, same document; safe to merge
+smoke: owner 2026-12-12 in chat, after the release binary /mnt/build/artifacts/chilpa/20261212-84935c84b/chilpa-qt (sha256 a1ac41b7af74bfcd3119ffc966dbfa094281709f541fc3f8fc0e885b571734ab, tree of 84935c84), which holds this commit: "Probando navidrome y todo en orden, haz push". Navidrome signs in with a token; no server that takes the password itself was played. The output and formats were not stated.
