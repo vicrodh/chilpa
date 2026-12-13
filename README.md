@@ -110,6 +110,7 @@ Signing keys, checksums, uninstalling and where your data lives:
 
 - Local music libraries, album editions, CDs and supported disc images.
 - All the formats that matters, FLAC, WAV, ALAC, DSD, DFF, and also the others Mp3, ogg, etc; CUE sheets support, SACD images: covered.
+- **Unified library**: browse all your libraries as one (local, self-hosted, and streaming services through plugins).
 - Multiple queues, playlists, search and source-aware library browsing.
 - **Genres**: a genre tree of Chilpa's own, several levels deep, where a style
   can sit under more than one parent, with an image for 1,182 genres. Your own
@@ -120,6 +121,7 @@ Signing keys, checksums, uninstalling and where your data lives:
 - **Listening stats**, local only, keep track of listening, visual features like
   listening clock, lapse compare and export to CSV or a PNG image.
 - **Self-Hosted-Aware** Compatible with most common self-hosted servers: Jellyfin, Subsonic, Plex, NAS, SMB, etc.
+- **Streaming services**: access most streaming services through the plugin system without needing another app.
 - Audio output that reports its actual format and processing state.
 - Synchronized lyrics, translations and immersive views that react to audio.
 - **Plugins** add sources and features: radio, podcasts, DSP presets and a
