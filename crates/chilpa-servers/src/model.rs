@@ -278,6 +278,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn plain_pcm_a_server_names_by_its_sample_format_has_its_container_s_extension() {
+        assert_eq!(extension_of("pcm_s24le"), Some("wav"));
+        assert_eq!(extension_of("pcm_f32le"), Some("wav"));
+        assert_eq!(extension_of("pcm_s16be"), Some("aiff"));
+        assert_eq!(extension_of("pcm"), Some("wav"));
+    }
+
+    #[test]
     fn a_server_remembers_the_last_eight_networks_it_was_signed_in_to_from() {
         let mut details: Details = serde_json::from_str(NAMES_ONLY).unwrap();
         assert!(details.password_networks.is_empty() && !details.password_any_network, "a record from before keeps the switch on, with no network");
@@ -498,9 +506,13 @@ impl Failure {
     }
 }
 
-/// The extension a codec's file usually has, for the decoder's hint.
+/// The extension a codec's file usually has, for the decoder's hint and
+/// the type a receiver is sent. A server may name plain PCM by its sample
+/// format ("pcm_s24le"): little endian travels in a WAV, big in an AIFF.
 pub(crate) fn extension_of(codec: &str) -> Option<&'static str> {
     Some(match codec {
+        pcm if pcm.starts_with("pcm_") && pcm.ends_with("be") => "aiff",
+        pcm if pcm.starts_with("pcm_") => "wav",
         "flac" => "flac",
         "alac" | "aac" | "m4a" | "mp4" => "m4a",
         "mp3" => "mp3",

@@ -236,6 +236,13 @@ impl Catalog {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Whether the catalog thread `attach` starts has read the disk, which
+    /// replaces what the store held until then.
+    #[cfg(test)]
+    pub(crate) fn loaded(&self) -> bool {
+        self.lock().loaded
+    }
+
     /// Hands the catalog the plugin host, and starts its threads the first
     /// time: one that reads the disk and then asks plugins, and the cover
     /// fetchers.
@@ -1042,12 +1049,15 @@ impl Catalog {
     }
 
     /// Keep the format actually decoded instead of a generic catalog label.
+    /// Plain PCM is how the source sent it: the codec it declared stays
+    /// (`Quality::source_codec`), and the bits and the rate are measured.
     pub fn measured(&self, path: &str, codec: Option<&str>, bits: Option<u8>, rate: u32) {
         let mut inner = self.lock();
-        let Some(id) = inner.store.track_by_path(path).map(|t| t.id) else { return };
+        let Some(track) = inner.store.track_by_path(path) else { return };
+        let id = track.id;
+        let codec = crate::Quality::source_codec(codec, || inner.store.declared_codec(track)).unwrap_or_default();
         let Some(track) = inner.store.tracks.get_mut(&id) else { return };
         let format = track.format.get_or_insert_with(store::Format::default);
-        let codec = codec.map(str::to_string).unwrap_or_else(|| format.codec.clone());
         if format.bits == bits && format.rate == Some(rate) && format.codec == codec {
             return;
         }

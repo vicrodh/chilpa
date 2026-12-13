@@ -1,16 +1,44 @@
 //! Display album quality as a fallback without promoting it to a track fact.
-use super::store::{CardKind, Store, Track};
+use super::store::{CardKind, Format, Store, Track};
+use std::borrow::Cow;
+
+/// Whether a format names the codec its source declared. A stored "pcm" is
+/// the decoder's name for what an earlier play measured, not a declaration.
+fn declares(format: &Format) -> bool {
+    !format.codec.is_empty() && format.codec != "pcm"
+}
 
 impl Store {
-    fn track_format<'a>(&'a self, track: &'a Track) -> Option<&'a super::store::Format> {
-        track.format.as_ref().or_else(|| self.cards.get(&track.album_id)
+    fn album_format<'a>(&'a self, track: &'a Track) -> Option<&'a Format> {
+        self.cards.get(&track.album_id)
             .filter(|card| card.kind == CardKind::Album && card.plugin == track.plugin)
-            .and_then(|card| card.format.as_ref()))
+            .and_then(|card| card.format.as_ref())
+    }
+
+    /// A track's format as it is shown: its own, unless its own declares no
+    /// codec. Then the record's codec names it, by the rule plain PCM
+    /// follows (`Quality::source_codec`), with the track's own resolution
+    /// when it has one and the record's when it fits that codec.
+    pub(super) fn track_format<'a>(&'a self, track: &'a Track) -> Option<Cow<'a, Format>> {
+        let (own, record) = (track.format.as_ref(), self.album_format(track));
+        let (Some(own), Some(record)) = (own, record) else { return own.or(record).map(Cow::Borrowed) };
+        if declares(own) || !declares(record) {
+            return Some(Cow::Borrowed(own));
+        }
+        let measured = Some(own.codec.as_str()).filter(|codec| !codec.is_empty());
+        let codec = crate::Quality::source_codec(measured, || Some(record.codec.clone())).unwrap_or_default();
+        let resolution = if own.rate.is_none() && crate::Quality::resolution_fits(Some(codec.as_str()), Some(record.codec.as_str())) { record } else { own };
+        Some(Cow::Owned(Format { codec, bits: resolution.bits, rate: resolution.rate, advertised_hires: resolution.advertised_hires }))
+    }
+
+    /// The codec the source declared for a track, its own or its record's.
+    pub(super) fn declared_codec(&self, track: &Track) -> Option<String> {
+        self.track_format(track).filter(|format| declares(format)).map(|format| format.codec.clone())
     }
 
     pub(super) fn with_album_quality(&self, mut track: Track) -> Track {
-        if track.format.is_none() {
-            track.format = self.track_format(&track).cloned();
+        if !track.format.as_ref().is_some_and(declares) {
+            track.format = self.track_format(&track).map(Cow::into_owned);
         }
         track
     }
@@ -27,6 +55,22 @@ impl super::Catalog {
             .filter(|format| format.rate.is_some()).map(|format| format.quality())
             .max_by_key(|quality| (quality.tier.rank(), quality.bits, quality.rate_hz));
         known.or_else(|| card.format.as_ref().map(|format| format.quality())).unwrap_or_default()
+    }
+
+    /// The codec a source declared for the track of that queue entry, as
+    /// its listing said it: what names it when it arrives as plain PCM.
+    pub(crate) fn declared_codec(&self, path: &str) -> Option<String> {
+        let inner = self.lock();
+        let track = inner.store.track_by_path(path)?;
+        inner.store.declared_codec(track)
+    }
+
+    /// The format the catalog shows for the track of that queue entry, as
+    /// its row shows it. A measured "pcm" stays: it reads as plain PCM.
+    pub(crate) fn declared_format(&self, path: &str) -> Option<Format> {
+        let inner = self.lock();
+        let track = inner.store.track_by_path(path)?;
+        Some(inner.store.track_format(track)?.into_owned())
     }
 }
 
@@ -116,6 +160,49 @@ mod tests {
         inner.store.cards.get_mut(&album).unwrap().format = Some(Format {codec:"flac".into(), bits:Some(24), rate:Some(192000), ..Default::default()});
         drop(inner);
         assert_eq!(catalog.track_by_path(&path).unwrap().0.format.unwrap().codec, "mp3");
+    }
+
+    #[test]
+    fn plain_pcm_measured_keeps_the_declared_codec_and_takes_the_measured_resolution() {
+        let (catalog, album, unknown, different) = fixture();
+        let path = |id: i64| catalog.lock().store.tracks.get(&id).unwrap().path.clone();
+        let (inherited, own) = (path(unknown), path(different));
+        catalog.measured(&own, Some("pcm"), Some(24), 96_000);
+        catalog.measured(&inherited, Some("pcm"), Some(16), 44_100);
+        let rows = catalog.tracks_by_ids(&[different, unknown]);
+        assert_eq!(rows[0].0.format.as_ref().unwrap().quality().short(), "FLAC 24/96", "its own declared codec, the measured resolution");
+        assert_eq!(rows[1].0.format.as_ref().unwrap().quality().short(), "FLAC 16/44.1", "its record's declared codec");
+        assert_eq!(catalog.card_quality(album).short(), "FLAC 24/96", "the badge after a play");
+        assert_eq!(catalog.declared_codec(&own).as_deref(), Some("flac"));
+        catalog.measured(&own, Some("mp3"), None, 44_100);
+        assert_eq!(catalog.track_by_path(&own).unwrap().0.format.unwrap().quality().short(), "MP3", "a decoded compressed codec beats the declaration");
+    }
+
+    #[test]
+    fn plain_pcm_an_earlier_play_saved_is_a_measure_and_the_record_names_it() {
+        // Catalogs saved before kept plain PCM a play measured as the track's own format.
+        let (catalog, album, unknown, _) = fixture();
+        let own = |format: Format| { catalog.lock().store.tracks.get_mut(&unknown).unwrap().format = Some(format); };
+        own(Format { codec: "pcm".into(), bits: Some(24), rate: Some(96_000), ..Default::default() });
+        let path = catalog.lock().store.tracks.get(&unknown).unwrap().path.clone();
+        assert_eq!(catalog.declared_codec(&path).as_deref(), Some("flac"), "the record's codec");
+        let shown = catalog.declared_format(&path).unwrap();
+        assert_eq!((shown.codec.as_str(), shown.bits, shown.rate), ("flac", Some(24), Some(96_000)), "with the measured resolution");
+        assert_eq!(catalog.tracks_by_ids(&[unknown])[0].0.format.as_ref().unwrap().quality().short(), "FLAC 24/96");
+        assert_eq!(catalog.card_quality(album).short(), "FLAC 24/96");
+        catalog.measured(&path, Some("pcm"), Some(24), 96_000);
+        assert_eq!(catalog.lock().store.tracks.get(&unknown).unwrap().format.as_ref().unwrap().codec, "flac", "the next play keeps the declared codec");
+        // A format that names no codec agrees with `declared_codec` too.
+        own(Format { codec: String::new(), bits: Some(16), rate: Some(44_100), ..Default::default() });
+        let shown = catalog.declared_format(&path).unwrap();
+        assert_eq!((shown.codec.as_str(), shown.bits, shown.rate), ("flac", Some(16), Some(44_100)));
+        assert_eq!(catalog.declared_codec(&path).as_deref(), Some("flac"));
+        // Under a record declared DSD it stays plain PCM: DSD that arrived as PCM was converted.
+        own(Format { codec: "pcm".into(), bits: Some(24), rate: Some(176_400), ..Default::default() });
+        catalog.lock().store.cards.get_mut(&album).unwrap().format = Some(Format { codec: "dsd".into(), bits: Some(1), rate: Some(2_822_400), ..Default::default() });
+        assert_eq!(catalog.declared_codec(&path), None);
+        assert_eq!(catalog.declared_format(&path).unwrap().codec, "pcm", "what was measured, as its row shows it");
+        assert_eq!(catalog.track_by_path(&path).unwrap().0.format.unwrap().quality().short(), "WAV 24/176.4");
     }
 
     #[test]

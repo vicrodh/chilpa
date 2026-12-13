@@ -45,6 +45,7 @@ fn until(mut ready: impl FnMut() -> bool) {
 
 #[test]
 fn an_address_resolved_late_is_consumed_by_the_recreated_player_without_marking_its_play() {
+    let _opener = crate::test_support::remote_opener();
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("resolved.wav");
     crate::test_support::wave(&file, 4_410);
@@ -115,6 +116,46 @@ fn an_address_resolved_late_is_consumed_by_the_recreated_player_without_marking_
     assert_eq!(calls.load(Ordering::Acquire), 1);
     assert!(openers.take_ahead(&entry).is_none(), "the real opener consumed it once");
     assert!(!api.marked_at(0) && api.now.error.is_empty());
+    api.retire_player(crate::plays::Leaving::Drained);
+    api.install_openers();
+}
+
+#[test]
+fn a_source_track_handed_over_as_plain_pcm_plays_and_lists_as_the_codec_it_declared() {
+    // A source that decodes before handing audio over: it lists FLAC and
+    // serves a WAV, which the decoder opens as plain PCM.
+    let _opener = crate::test_support::remote_opener();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("decoded.wav");
+    crate::test_support::wave(&file, 4_410);
+    let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+    let source = "test.decoding.source";
+    let path = entry_of(source, "track:1");
+    // Installing the openers starts the catalog thread, whose first read of
+    // the disk replaces the store: the track is listed after it, and queued
+    // first so that no later pruning drops it.
+    api.install_openers();
+    until(|| api.catalog.loaded());
+    api.replace_queue(vec![path.clone()]);
+    api.catalog.adopt(source, None, &crate::source_search::RemoteFound {
+        source: source.into(), id: "track:1".into(), title: "Declared".into(), entity: "track".into(),
+        item: Some(serde_json::json!({"kind": "track", "ref": "track:1", "title": "Declared", "quality": {"codec": "flac", "bits": 24, "rate": 96000}})),
+        ..Default::default()
+    });
+    assert_eq!(api.catalog.declared_codec(&path).as_deref(), Some("flac"), "the listing is in the catalog");
+    let openers = api.installed_openers();
+    let served = file.clone();
+    *openers.locator.lock().unwrap() = Some(Arc::new(move |_| Ok(Located {
+        normalization: None, playback: None, extension: Some("wav".into()), server: String::new(),
+        media: chilpa_core::remote::Media::File { file: std::fs::File::open(&served).unwrap(), lease: Arc::new(()) },
+    })));
+    api.player = Some(player(Arc::new(Mutex::new(Vec::new())), Arc::new(AtomicU64::new(0)), None));
+    api.launch(LaunchSpec { paths: vec![path.clone().into()], device: "file:capture".into(), paused: true, ..Default::default() }, 0, crate::Relaunch::Track);
+    until(|| { api.read_player_events(); api.plays.current().is_some_and(|play| play.started) });
+    assert_eq!(chilpa_core::remote::opened_codec(&path), Some("pcm"), "the decoder opened plain PCM");
+    assert_eq!(api.now.quality.long(), "FLAC · 16-bit / 44.1 kHz", "named as its source listed it, at the resolution measured");
+    let format = api.catalog.track_by_path(&path).and_then(|(track, _)| track.format);
+    assert_eq!(format.map(|format| format.quality().short()).as_deref(), Some("FLAC 16/44.1"), "its row keeps the codec and takes the measure");
     api.retire_player(crate::plays::Leaving::Drained);
     api.install_openers();
 }

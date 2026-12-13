@@ -160,7 +160,7 @@ impl Chilpa {
     pub(crate) fn describe_waiting(&mut self) {
         if self.now.path.is_empty() { return; }
         let path = std::path::PathBuf::from(&self.now.path);
-        self.catalog_context();
+        self.catalog_context(None);
         if self.now.title.is_empty() && path.is_file() {
             if let Ok(info) = chilpa_tags::read(&path) {
                 self.now.title = info.tags.title.clone().unwrap_or_default();

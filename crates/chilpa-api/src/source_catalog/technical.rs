@@ -1,5 +1,5 @@
 //! I fold already stored track facts without refreshing cards or probing artwork.
-use super::{Catalog, store::{CardKind, Track}};
+use super::{Catalog, store::{CardKind, Format, Track}};
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -19,8 +19,8 @@ fn text(value: Option<&str>) -> Value {
     value.map(str::trim).filter(|v| !v.is_empty()).map(|v| json!(v.to_uppercase())).unwrap_or(Value::Null)
 }
 fn positive(value: Option<u64>) -> Value { value.filter(|v| *v > 0).map(|v| json!(v)).unwrap_or(Value::Null) }
-fn fields(track: &Track, year: Option<i32>, plugin: &str) -> [Value; 7] {
-    let format = track.format.as_ref();
+/// `format` is the one its row shows (`Store::track_format`).
+fn fields(track: &Track, format: Option<&Format>, year: Option<i32>, plugin: &str) -> [Value; 7] {
     let codec = format.map(|f| f.codec.as_str()).filter(|v| !v.is_empty()).or_else(|| track.metadata["codec"].as_str());
     let dsd = codec.is_some_and(|c| ["dsd","dsf","dff","dst"].iter().any(|known| c.eq_ignore_ascii_case(known)));
     [text(track.metadata["container_format"].as_str()), text(codec),
@@ -44,7 +44,8 @@ impl Catalog {
         let mut duration = Some(0u64);
         for id in ids {
             let Some(track) = inner.store.tracks.get(id) else { duration=None; continue; };
-            for (scalar,value) in scalars.iter_mut().zip(fields(track,card.year,&card.plugin)) { scalar.add(value); }
+            let format = inner.store.track_format(track);
+            for (scalar,value) in scalars.iter_mut().zip(fields(track,format.as_deref(),card.year,&card.plugin)) { scalar.add(value); }
             duration = duration.and_then(|total| (track.duration_ms>0).then(|| total.checked_add(track.duration_ms)).flatten());
         }
         document["duration_ms"] = positive(duration);
@@ -83,6 +84,21 @@ mod tests {
         let inner=catalog.lock();
         assert!(inner.queue.queued.is_empty()); assert!(!inner.loaded);
         assert!(inner.art_received.is_empty());
+    }
+    #[test]
+    fn a_member_an_earlier_play_measured_as_plain_pcm_reads_as_its_row_does() {
+        let catalog = Catalog::new();
+        {
+            let mut inner = catalog.lock();
+            inner.store.cards.insert(-1, Card {id:-1,plugin:"fixture".into(),kind:CardKind::Album,tracks:Some(vec![-2]),
+                format:Some(Format{codec:"flac".into(),bits:Some(24),rate:Some(96000),..Default::default()}),..Default::default()});
+            inner.store.tracks.insert(-2, Track {id:-2,plugin:"fixture".into(),album_id:-1,duration_ms:1000,
+                format:Some(Format{codec:"pcm".into(),bits:Some(24),rate:Some(96000),..Default::default()}),..Default::default()});
+        }
+        let result = catalog.album_technical(-1);
+        assert_eq!(result["codec"], "FLAC", "the album information agrees with its rows");
+        assert_eq!(result["bits"], 24);
+        assert_eq!(result["rate"], 96000);
     }
     #[test]
     fn incomplete_remote_members_do_not_promote_card_quality_to_album_quality() {

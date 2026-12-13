@@ -99,6 +99,8 @@ mod tests {
     }
     #[test]
     fn startup_completion_invalidates_the_sidebar_without_playback() {
+        // `advance_plugins` installs the process-wide remote opener.
+        let _opener = crate::test_support::remote_opener();
         let directory = tempfile::tempdir().unwrap();
         let mut api = Chilpa::new();
         api.now = Default::default();
