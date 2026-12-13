@@ -9,9 +9,10 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
 
 // A source's page head: cover, source, title, artist, a line of facts, a
-// row of small chips, two lines of description and the buttons. A record
-// page puts its own chips after the label, its own buttons after these and
-// its tools at the right end of the row.
+// row of small chips, the description and the buttons. A record's
+// description takes two lines that end in "Read more"; other pages keep
+// three and a button under them. A record page puts its own chips after the
+// label, its own buttons after these and its tools at the end of the row.
 Column {
     id: header
     property var info: ({})
@@ -142,22 +143,26 @@ Column {
                 }
                 Loader { visible: item !== null; width: item ? Math.min(item.naturalWidth, chips.width) : 0; sourceComponent: header.chipTail }
             }
-            // Two lines, then "Read more" at the end of the second when there is more.
+            FontMetrics { id: descriptionFont; font: description.font }
+            Text { id: description; width: parent.width; height: Math.min(implicitHeight, descriptionFont.height * 3); clip: true; visible: !header.record && !!header.info.description; text: visible ? TextLinks.render(header.info.description, hoveredLink, color, header.contrasted ? color : Theme.color.accentHover) : ""; textFormat: Text.RichText; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; font.pointSize: Type.body; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary; onLinkActivated: link => header.follow(link) } // derived: cap the preview at three font lines
+            PillButton { objectName: "readMoreButton"; visible: description.visible && description.implicitHeight > description.height; text: I18n.tr("Read more", I18n.rev); kind: header.contrasted ? "backdrop" : "ghost"; onClicked: header.externalInformation ? header.information() : biography.open() }
+            // A record's: two lines, then "Read more" at the end of the second when there is more.
             Text {
-                id: description
+                id: preview
                 readonly property real room: truncated ? more.implicitWidth + Metrics.gap6 : 0
-                width: parent.width; visible: !!header.info.description
-                text: String(header.info.description || "").replace(/\s+/g, " "); textFormat: Text.StyledText; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+                width: parent.width; visible: !!header.record && !!header.info.description
+                text: visible ? TextLinks.styled(header.info.description, hoveredLink, color, header.contrasted ? color : Theme.color.accentHover) : ""
+                textFormat: Text.StyledText; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pointSize: Type.body; color: header.contrasted ? Theme.color.backdropText : Theme.color.textSecondary; linkColor: color
                 onRoomChanged: forceLayout()
                 onLineLaidOut: line => { if (line.number === maximumLineCount - 1) line.width = width - room }
                 onLinkActivated: link => header.follow(link)
-                HoverHandler { cursorShape: description.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                HoverHandler { cursorShape: preview.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
                 Text {
                     id: more
                     objectName: "readMore"
-                    anchors.right: parent.right; anchors.bottom: parent.bottom; visible: description.truncated
-                    text: I18n.tr("Read more", I18n.rev); textFormat: Text.PlainText; font: description.font
+                    anchors.right: parent.right; anchors.bottom: parent.bottom; visible: preview.truncated
+                    text: I18n.tr("Read more", I18n.rev); textFormat: Text.PlainText; font: preview.font
                     color: moreHover.hovered ? Theme.color.accentHover : Theme.color.accent
                     HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: header.externalInformation ? header.information() : biography.open() }

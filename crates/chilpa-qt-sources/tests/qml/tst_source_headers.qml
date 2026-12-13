@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.sources
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/TextLinks.js" as TextLinks
 import "../../qml/Patterns"
 import "../../qml/Screens"
 
@@ -13,6 +14,7 @@ TestCase {
     SourceShelf { id:shelf; y:header.height; width:parent.width; wrap:true; section:({title:"Releases",key:"fixture native:artist:1|albums",more:"page:2",error:"Loading"}) }
     SourceRecordDetails { id:details; y:600; width:900; cardId:-5; record:({title:"List",art:"file:///covers/list.jpg"}) }
     SignalSpy { id: information; target: header; signalName: "information" }
+    Text { id: plain; visible: false; textFormat: Text.PlainText }
     function init() { header.record = undefined; header.info = {kind:"album",title:"Album",quality_label:"WAV 24/96",quality_tier:3} }
     function test_content_advisories_follow_the_selected_album_and_keep_its_name() {
         header.info = {kind:"album",title:"Album",ai_generated:true,explicit:true}
@@ -110,10 +112,11 @@ TestCase {
         compare(Navigation.went, ["genres",key])
         header.cardId = 0
     }
-    // The description keeps two lines, and "Read more" closes the second only
-    // when there is more to read.
+    // A record's description keeps two lines, and "Read more" closes the
+    // second only when there is more to read.
     function test_a_long_description_ends_in_read_more() {
         header.externalInformation = true
+        header.record = {versions:"[]",selectedId:-7}
         header.info = {kind:"album",title:"Album",description:"A record about the sea and the people who sail it. ".repeat(30)}
         const more = findChild(header, "readMore"), description = more.parent
         tryCompare(more, "visible", true)
@@ -125,6 +128,33 @@ TestCase {
         header.info = {kind:"album",title:"Album",description:"A short note."}
         tryCompare(more, "visible", false)
         header.externalInformation = false
+    }
+    // An artist's, a label's or a source home's description keeps its three
+    // lines, its links and the button under them.
+    function test_other_pages_keep_three_lines_and_a_read_more_button() {
+        header.info = {kind:"artist",title:"Artist",description:"A <a href=\"artist:1\">singer</a> from the coast who sings about the sea. ".repeat(30)}
+        const button = findChild(header, "readMoreButton"), more = findChild(header, "readMore")
+        tryCompare(button, "visible", true)
+        verify(!more.visible, "no line-end link")
+        const lines = Array.from(button.parent.children).find(item => item.textFormat === Text.RichText && item.visible)
+        verify(lines, "the description is rich text, with its links")
+        plain.font = lines.font; plain.text = "Line"
+        verify(lines.implicitHeight > lines.height && lines.height <= plain.implicitHeight * 3 + 1, "cut at three lines: " + lines.height + " of " + plain.implicitHeight)
+        header.info = {kind:"artist",title:"Artist",description:"A short note."}
+        tryCompare(button, "visible", false)
+    }
+    // A bare "&" in a record's description does not swallow what follows it,
+    // and the entities keep their characters.
+    function test_a_bare_ampersand_keeps_the_rest_of_a_record_s_description() {
+        header.record = {versions:"[]",selectedId:-7}
+        const preview = findChild(header, "readMore").parent
+        for (const [markup, text] of [["Ends in R&B", "Ends in R&B"], ["Rock &amp; roll &#x41;&#66;", "Rock & roll AB"], ["Q&A; then more", "Q&A; then more"]]) {
+            header.info = {kind:"album",title:"Album",description:markup}
+            plain.font = preview.font; plain.text = text
+            fuzzyCompare(preview.implicitWidth, plain.implicitWidth, 1, markup)
+        }
+        const linked = TextLinks.styled('<a href="artist:1">A</a> and <a href=\'artist:2\'>B</a>', "artist:2", "white", "red")
+        compare(linked, '<a href="artist:1"><font color="white">A</font></a> and <a href="artist:2"><font color="red">B</font></a>', "the hovered link takes its color")
     }
     // A state of the record takes a line under the facts; none takes none.
     function test_a_record_s_state_has_a_line_only_when_there_is_one() {
