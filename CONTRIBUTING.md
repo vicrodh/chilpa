@@ -80,6 +80,12 @@ PRs targeting `main` will be closed and asked to retarget to `pre-launch`.
 1. **Triage**
    - Confirm scope and that it does not touch protected areas (audio routing/backends, credential storage, etc.) unless requested.
    - Verify PR targets `pre-launch` (not `main`).
+   - Read every commit message. A `Co-Authored-By` line for a model, an agent
+     session link, or any other attribution to a model or a product is
+     rejected: the PR goes back to the contributor with a link to
+     [Authorship and responsibility](#authorship-and-responsibility), and it is
+     merged only once those lines are gone from its commits. The maintainer
+     does not rewrite them away.
 2. **Check out the PR**
    - `gh pr checkout <PR_NUMBER>`
 3. **Rename the checked-out branch (local)**
