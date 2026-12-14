@@ -159,3 +159,31 @@ fn a_source_track_handed_over_as_plain_pcm_plays_and_lists_as_the_codec_it_decla
     api.retire_player(crate::plays::Leaving::Drained);
     api.install_openers();
 }
+
+#[test]
+fn the_open_a_launch_makes_is_the_listeners_and_one_once_it_sounds_is_read_ahead() {
+    let _opener = crate::test_support::remote_opener();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("asked.wav");
+    crate::test_support::wave(&file, 4_410);
+    let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+    api.install_openers();
+    let openers = api.installed_openers();
+    let served = file.clone();
+    *openers.locator.lock().unwrap() = Some(Arc::new(move |_| Ok(Located {
+        normalization: None, playback: None, extension: Some("wav".into()), server: String::new(),
+        media: chilpa_core::remote::Media::File { file: std::fs::File::open(&served).unwrap(), lease: Arc::new(()) },
+    })));
+    let path = RemoteEntry::new(SourceId::new(PROVIDER, "app.example.shows"), "ep-1").to_entry();
+    api.player = Some(player(Arc::new(Mutex::new(Vec::new())), Arc::new(AtomicU64::new(0)), None));
+    api.replace_queue(vec![path.clone()]);
+    api.launch(LaunchSpec { paths: vec![path.clone().into()], device: "file:capture".into(), paused: true, ..Default::default() }, 0, crate::Relaunch::Track);
+    assert!(api.awaiting_audio(), "a launch waits for its first audio");
+    until(|| { api.poll(); api.plays.current().is_some_and(|play| play.started) });
+    assert!(!api.awaiting_audio(), "its first audio ends the wait");
+    assert_eq!(*openers.asked_seen.lock().unwrap(), [true], "the launch's open was the listener's");
+    let _ = openers.locate(&RemoteEntry::new(SourceId::new(PROVIDER, "app.example.shows"), "ep-2"));
+    assert_eq!(*openers.asked_seen.lock().unwrap(), [true, false], "an open once it sounds is read ahead");
+    api.retire_player(crate::plays::Leaving::Drained);
+    api.install_openers();
+}

@@ -1273,7 +1273,13 @@ impl Chilpa {
         if self.casting.active() { self.cast_next(false); return; }
         // Before the player hears of it: what it opens for the skip is
         // what the listener waits for.
-        if self.current_launch().is_some() { self.plays.skipped(); }
+        if self.current_launch().is_some() {
+            self.plays.skipped();
+            if let Some(openers) = &self.sources.openers {
+                openers.listener_asked(false);
+                openers.hurry();
+            }
+        }
         if let Some(launch) = self.current_launch() {
             launch.next();
         }
@@ -1360,6 +1366,9 @@ impl Chilpa {
         self.follow_playing_documents();
         let started = self.read_player_events();
         self.now.loading = self.awaiting_audio();
+        if !self.plays.waiting() {
+            if let Some(openers) = &self.sources.openers { openers.listener_heard(); }
+        }
         self.follow_what_sounds();
         // A new track's verdict cannot see the volume moved after it. The
         // level the player holds, not the settings: this runs every tick.

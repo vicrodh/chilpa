@@ -161,6 +161,8 @@ impl Chilpa {
     /// player tells every play before it to stop for this one.
     pub(crate) fn launch(&mut self, spec: LaunchSpec, from: usize, why: Relaunch) {
         let Some(player) = &self.player else { return };
+        // Before the player hears of it: its first open is the listener's.
+        if let Some(openers) = &self.sources.openers { openers.listener_asked(true); }
         let handle = player.launch(spec);
         let id = handle.id().get();
         self.launched(id, from, why);
