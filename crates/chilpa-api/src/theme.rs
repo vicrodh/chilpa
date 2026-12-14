@@ -57,7 +57,7 @@ pub const TOKENS: &[&str] = &[
     "surface.player", "surface.lcd", "text.primary", "text.secondary", "text.tertiary",
     "text.onAccent", "text.onAccentMuted", "backdrop.text", "backdrop.textMuted", "backdrop.fill", "backdrop.fillHover", "toggle.knob", "stroke.hairline", "stroke.frame", "state.hover", "state.selected",
     "state.stripe", "fill.field", "fill.count", "fill.countActive", "row.playing", "row.selected", "accent", "accent.hover",
-    "accent.pressed", "favorite", "status.positive", "status.warning", "status.negative", "overlay.scrim", "lightbox.scrim", "stats.hero", "stats.artists", "stats.albums", "stats.tracks", "stats.previous",
+    "accent.pressed", "favorite", "status.positive", "status.warning", "status.negative", "overlay.scrim", "lightbox.scrim", "art.scrim", "stats.hero", "stats.artists", "stats.albums", "stats.tracks", "stats.previous",
     "overlay.button", "overlay.ink", "casting",
     "albumHeader.base", "albumHeader.dim", "albumHeader.top", "albumHeader.bottom",
     "ambient.sidebar", "ambient.playerBase", "ambient.player", "ambient.content", "ambient.raised", "ambient.frost", "ambient.veil", "ambient.bar", "ambient.panel",

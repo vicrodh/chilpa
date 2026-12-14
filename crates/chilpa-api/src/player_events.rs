@@ -43,6 +43,7 @@ impl Chilpa {
                     *started = true;
                     if let Some(play) = self.plays.get_mut(id) {
                         play.started = true;
+                        play.waiting = false;
                     }
                     self.show_started(&path, &face, opened, route, music_channels, bits, bit_perfect, total_frames, index, queue_len, dsd_multiple, dsd_passthrough);
                 } else {

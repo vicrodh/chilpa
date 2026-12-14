@@ -317,6 +317,8 @@ pub struct NowPlaying {
     pub covers: Vec<String>,
     pub playing: bool,
     pub paused: bool,
+    /// A track the listener asked for has not sounded yet.
+    pub loading: bool,
     /// Frames delivered and their equivalent in seconds.
     pub frames: u64,
     pub seconds: f64,
@@ -1269,9 +1271,18 @@ impl Chilpa {
     /// Skips to the next track in the queue.
     pub fn next_track(&mut self) {
         if self.casting.active() { self.cast_next(false); return; }
+        // Before the player hears of it: what it opens for the skip is
+        // what the listener waits for.
+        if self.current_launch().is_some() { self.plays.skipped(); }
         if let Some(launch) = self.current_launch() {
             launch.next();
         }
+    }
+
+    /// Whether the listener waits for a track it asked for to sound: here,
+    /// or at the receiver what plays is cast to. A pause does not end it.
+    pub fn awaiting_audio(&self) -> bool {
+        if self.casting.active() { self.casting.loading() } else { self.plays.waiting() }
     }
 
     /// Goes back to the previous track.
@@ -1348,6 +1359,7 @@ impl Chilpa {
         }
         self.follow_playing_documents();
         let started = self.read_player_events();
+        self.now.loading = self.awaiting_audio();
         self.follow_what_sounds();
         // A new track's verdict cannot see the volume moved after it. The
         // level the player holds, not the settings: this runs every tick.

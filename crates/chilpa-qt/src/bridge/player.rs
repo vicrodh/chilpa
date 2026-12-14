@@ -28,6 +28,8 @@ pub mod qobject {
         #[qproperty(QString, path)]
         #[qproperty(bool, playing)]
         #[qproperty(bool, paused)]
+        /// A track asked for has not sounded yet; a pause does not end it.
+        #[qproperty(bool, loading)]
         #[qproperty(bool, live)]
         /// Seconds, published in quarters.
         #[qproperty(f64, position)]
@@ -186,6 +188,7 @@ pub struct PlayerRust {
     path: QString,
     playing: bool,
     paused: bool,
+    loading: bool,
     live: bool,
     position: f64,
     duration: f64,
@@ -320,15 +323,18 @@ impl qobject::Player {
         self.as_mut().set_paused(paused);
     }
 
-    pub fn next(self: Pin<&mut Self>) {
-        app::with(|api| api.next_track());
+    pub fn next(mut self: Pin<&mut Self>) {
+        let loading = app::with(|api| { api.next_track(); api.awaiting_audio() });
+        self.as_mut().set_loading(loading);
     }
 
-    pub fn previous(self: Pin<&mut Self>) {
-        app::with(|api| {
+    pub fn previous(mut self: Pin<&mut Self>) {
+        let loading = app::with(|api| {
             let (device, bit_perfect) = api.chosen_output();
             api.back_pressed(&device, bit_perfect);
+            api.awaiting_audio()
         });
+        self.as_mut().set_loading(loading);
     }
 
     pub fn seek(mut self: Pin<&mut Self>, seconds: f64) {
@@ -445,6 +451,9 @@ impl qobject::Player {
         }
         if now.paused != self.rust().paused {
             self.as_mut().set_paused(now.paused);
+        }
+        if now.loading != self.rust().loading {
+            self.as_mut().set_loading(now.loading);
         }
         let quarter = (now.seconds * 4.0).floor() / 4.0;
         if quarter != self.rust().position || now.total_seconds != self.rust().duration {

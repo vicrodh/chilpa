@@ -35,6 +35,8 @@ TitledFlow {
     ShortcutColumns { width: Metrics.settingsMaxWidth; keys: ({ col1: [{ label: "Playback", rows: [{ id: "playback.toggle", label: "Play / Pause", shortcut: "Space", modified: false }] }] }) }
     LoopRow { width: Metrics.playbackOptionsWidth }
     LoopButton {}
+    PlayButton {}
+    CoverLoading { width: Metrics.lcdArt; height: Metrics.lcdArt; radius: Metrics.radiusArtSmall }
     ModelActionConfirmation {}
     QueueFooter { width: Metrics.rightPanel }
     QueueEnds { summary: "12 songs 1 hr 5 min"; remaining: 65 * 60000 } // derived: an hour and five minutes

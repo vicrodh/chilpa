@@ -43,6 +43,8 @@ impl Casting {
     pub(crate) fn inspected_status(&self) -> &Status { &self.status }
     pub(crate) fn inspected_error(&self) -> &str { &self.error }
     pub(crate) fn active(&self) -> bool { self.selected.is_some() }
+    /// A track was sent to the receiver and it has not said it plays it.
+    pub(crate) fn loading(&self) -> bool { self.loading }
     /// What the services are sent of the track the receiver plays.
     pub(crate) fn sounding(&self) -> Option<&crate::scrobble::Listen> { self.listen.sounding() }
     fn send(&self, order: Order) { if let Some(worker) = &self.worker { worker.send(self.generation, order); } }

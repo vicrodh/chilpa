@@ -1068,3 +1068,32 @@ fn a_track_the_dsp_reached_after_its_start_is_kept_in_the_history_as_processed()
     assert_eq!(after.events, before.events + 1, "one listen: {after:?}");
     assert_eq!(after.bit_perfect, before.bit_perfect, "the history keeps what reached the device, not what its start said");
 }
+
+#[test]
+fn a_track_asked_for_is_awaited_until_it_sounds_and_a_skip_awaits_again() {
+    use chilpa_core::output_evidence::{Delivery, Route, SampleFormat, StreamFormat};
+    let mut api = facade();
+    assert!(!api.awaiting_audio(), "nothing was asked for");
+    api.launched(911, 0, Relaunch::Track);
+    assert!(api.awaiting_audio(), "a launch waits for its first audio");
+    let opened = StreamFormat::new(SampleFormat::S16, RATE, 2);
+    let started = |path: &str| PlayerEvent::Started {
+        path: path.into(), opened,
+        route: Route { revision: 1, device: "file:capture".into(), delivery: Delivery { requested: opened, opened, transforms: Vec::new() },
+            planned_processing: Vec::new(), exclusive_requested: false, observation: Default::default() },
+        channels: 2, bits: Some(16), bit_perfect: false, total_frames: None, tags: None, artwork: None,
+        attempt: 1, index: 0, queue_len: 2, dsd_multiple: None, dsd_passthrough: false,
+    };
+    say(&mut api, 911, started("/music/awaited.flac"));
+    assert!(!api.awaiting_audio(), "its first audio ends the wait");
+    api.plays.skipped();
+    assert!(api.awaiting_audio(), "a skip waits for the next track");
+    say(&mut api, 911, started("/music/next.flac"));
+    assert!(!api.awaiting_audio());
+    api.plays.skipped();
+    relaunch(&mut api, Relaunch::Track, 912);
+    say(&mut api, 911, started("/music/behind.flac"));
+    assert!(api.awaiting_audio(), "a start of the play behind the window is not the one awaited");
+    say(&mut api, 912, PlayerEvent::Stopped { frames: 0 });
+    assert!(!api.awaiting_audio(), "a play that ended waits for nothing");
+}

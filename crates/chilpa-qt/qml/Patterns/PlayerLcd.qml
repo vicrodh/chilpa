@@ -49,6 +49,7 @@ Rectangle {
         HoverHandler { id: coverHover; cursorShape: Player.path !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
         TapHandler { enabled: Player.path !== ""; onTapped: Immersive.openView(1, 0, 4) }
     }
+    AudioParts.CoverLoading { anchors.fill: cover; radius: cover.radius }
     ArtPreview {
         objectName: "playerCoverPreview"
         target: cover
