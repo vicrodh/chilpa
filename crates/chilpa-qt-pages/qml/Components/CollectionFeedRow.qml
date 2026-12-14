@@ -38,6 +38,8 @@ Item {
     signal played()
     signal menuRequested(real x, real y)
     signal favoriteRequested(bool on)
+    // The artist's page, from its name.
+    signal referenceRequested(string reference)
 
     height: Metrics.rowFeed
     // Nothing of it plays now: dimmed, as QBZ and Tracks dim it.
@@ -120,13 +122,26 @@ Item {
                 HoverHandler { id: titleHover }
             }
             Text {
+                objectName: "collectionArtist"
                 width: parent.width
                 visible: text !== ""
                 text: row.entry.artist || row.entry.subtitle || ""
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.pointSize: Type.meta
+                font.underline: artistLink.containsMouse
                 color: Theme.color.textSecondary
+                // The painted name only; without a ref, or for a subtitle in the
+                // artist's place, its clicks go to the row.
+                MouseArea {
+                    id: artistLink
+                    width: Math.min(parent.contentWidth, parent.width)
+                    height: parent.height
+                    enabled: !!row.entry.artist && !!row.entry.artist_ref
+                    hoverEnabled: enabled
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: row.referenceRequested(row.entry.artist_ref)
+                }
             }
         }
 

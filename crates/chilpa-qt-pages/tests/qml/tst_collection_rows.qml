@@ -247,6 +247,30 @@ TestCase {
         compare(played.count, 1)
     }
 
+    function test_the_artist_opens_its_page_where_the_plugin_gives_it_data() {
+        return [{ tag: "feed", row: "feed" }, { tag: "track", row: "track" }]
+    }
+    function test_the_artist_opens_its_page_where_the_plugin_gives_it(data) {
+        const row = make(data.row, Object.assign({}, test.full.track, { artist_ref: "artist:9" }))
+        const followed = spy(row, "referenceRequested"), activated = spy(row, "activated")
+        const artist = find(row, "collectionArtist")
+        waitForRendering(row)
+        mouseMove(test, 0, test.height - 1)
+        mouseMove(artist, 2, artist.height / 2)
+        tryVerify(() => artist.font.underline, 1000, "the artist reads as a link under the pointer")
+        mouseClick(artist, 2, artist.height / 2)
+        compare(followed.count, 1)
+        compare(followed.signalArguments[0][0], "artist:9")
+        compare(activated.count, 0, "following the artist does not pick the row")
+        const plain = make(data.row, test.full.track)
+        const unlinked = spy(plain, "referenceRequested"), picked = spy(plain, "activated")
+        const name = find(plain, "collectionArtist")
+        waitForRendering(plain)
+        mouseClick(name, 2, name.height / 2)
+        compare(unlinked.count, 0, "an artist without a page is no link")
+        compare(picked.count, 1, "and its click picks the row")
+    }
+
     function test_nothing_draws_outside_the_row_data() {
         return [{ tag: "feed", entry: "track" }, { tag: "release", entry: "album" }, { tag: "playlist", entry: "playlist" }, { tag: "track", entry: "track" }]
     }
