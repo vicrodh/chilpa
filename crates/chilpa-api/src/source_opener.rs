@@ -448,6 +448,25 @@ mod tests {
         assert_eq!(resolve_params("t1", "preload")["purpose"], "preload");
     }
 
+    /// An open the listener waited for that was passed over hands the mark
+    /// to the open after it.
+    #[test]
+    fn a_passed_over_open_hands_the_mark_on() {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.install_openers();
+        let openers = api.installed_openers();
+        *openers.locator.lock().unwrap() = Some(Arc::new(|_| Err("fixture".into())));
+        let entry = RemoteEntry::new(SourceId::new(PROVIDER, "app.example.source"), "t1");
+        api.launched(941, 0, crate::Relaunch::Track);
+        openers.listener_asked(true);
+        let _ = openers.locate(&entry);
+        let skipped = chilpa_core::player::PlayerEvent::Skipped { attempt: 1, index: 0, path: entry.to_entry().into(), message: "gone".into() };
+        api.apply_player_event(941, skipped, &mut false);
+        let _ = openers.locate(&entry);
+        let _ = openers.locate(&entry);
+        assert_eq!(*openers.asked_seen.lock().unwrap(), [true, true, false]);
+    }
+
     /// A read-ahead stays a skip's to hurry after its resolve answered, while
     /// the player may still wait on its audio, and leaves once its track
     /// starts.

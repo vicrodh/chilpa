@@ -1138,6 +1138,17 @@ fn a_skip_taken_after_its_track_started_awaits_the_track_after_it() {
     assert!(!api.awaiting_audio());
 }
 
+/// A stream from an address takes no skip: a Next waits for nothing there.
+#[test]
+fn a_stream_from_an_address_is_not_skipped() {
+    let mut api = facade();
+    api.queue = vec!["https://radio.example/stream".into()];
+    api.launched(931, 0, Relaunch::Track);
+    assert!(api.plays_a_stream());
+    api.queue = vec!["/music/a.flac".into()];
+    assert!(!api.plays_a_stream());
+}
+
 /// A Next goes to the next track that stands in the order it is heard in:
 /// only that track's read-ahead is hurried.
 #[test]
