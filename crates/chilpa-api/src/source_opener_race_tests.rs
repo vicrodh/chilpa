@@ -178,9 +178,9 @@ fn the_open_a_launch_makes_is_the_listeners_and_one_once_it_sounds_is_read_ahead
     api.player = Some(player(Arc::new(Mutex::new(Vec::new())), Arc::new(AtomicU64::new(0)), None));
     api.replace_queue(vec![path.clone()]);
     api.launch(LaunchSpec { paths: vec![path.clone().into()], device: "file:capture".into(), paused: true, ..Default::default() }, 0, crate::Relaunch::Track);
-    assert!(api.awaiting_audio(), "a launch waits for its first audio");
+    assert!(api.plays.waiting(), "a launch waits for its first audio");
     until(|| { api.poll(); api.plays.current().is_some_and(|play| play.started) });
-    assert!(!api.awaiting_audio(), "its first audio ends the wait");
+    assert!(!api.plays.waiting(), "a track that starts paused waits for the listener, not for audio");
     assert_eq!(*openers.asked_seen.lock().unwrap(), [true], "the launch's open was the listener's");
     let _ = openers.locate(&RemoteEntry::new(SourceId::new(PROVIDER, "app.example.shows"), "ep-2"));
     assert_eq!(*openers.asked_seen.lock().unwrap(), [true, false], "an open once it sounds is read ahead");
@@ -188,8 +188,11 @@ fn the_open_a_launch_makes_is_the_listeners_and_one_once_it_sounds_is_read_ahead
     api.install_openers();
 }
 
+/// A paused player may hold a Next until it resumes: nothing is shown on its
+/// way meanwhile, and once it resumes the wait lasts until the track after
+/// it sounds.
 #[test]
-fn a_next_asked_while_paused_is_awaited_only_once_the_player_resumes() {
+fn a_next_asked_while_paused_is_shown_awaited_only_once_the_player_resumes() {
     let dir = tempfile::tempdir().unwrap();
     let (first, second) = (dir.path().join("first.wav"), dir.path().join("second.wav"));
     crate::test_support::wave(&first, 4_410);
@@ -203,9 +206,9 @@ fn a_next_asked_while_paused_is_awaited_only_once_the_player_resumes() {
     until(|| { api.poll(); api.plays.current().is_some_and(|play| play.started) });
     assert!(!api.awaiting_audio(), "the paused track started");
     api.next_track();
-    assert!(!api.awaiting_audio(), "a paused player takes no skip, so nothing is on its way");
+    assert!(api.plays.waiting() && !api.awaiting_audio(), "paused, nothing is shown on its way");
     api.set_paused(false);
-    assert!(api.awaiting_audio(), "resumed, the player takes the skip and the next track is awaited");
+    assert!(api.awaiting_audio(), "resumed, the track after it is awaited");
     until(|| { api.poll(); api.plays.is_empty() });
     assert_eq!(written.load(Ordering::Acquire), 4_410, "the skip was taken: only the track after it sounded");
     api.retire_player(crate::plays::Leaving::Drained);

@@ -124,15 +124,17 @@ impl Openers {
         pending.retain(|ahead| ahead.plugin != plugin || ahead.reference != reference);
     }
 
-    /// A skip in the play that plays goes to the track it reads ahead, and
-    /// the player takes that track from the read-ahead, not from a new
-    /// resolve: a plugin that tells the two apart is asked again, to play
-    /// now. Its answer is not used.
-    pub(crate) fn hurry(self: &Arc<Self>) {
+    /// A skip goes to `target`, and when the play reads it ahead the player
+    /// takes it from that read-ahead, not from a new resolve: a plugin that
+    /// tells the two apart is asked again, to play it now. Its answer is not
+    /// used.
+    pub(crate) fn hurry(self: &Arc<Self>, target: &str) {
+        let Some((plugin, reference)) = of_plugin(target) else { return };
         let launch = self.launches.load(Ordering::SeqCst);
         let Some(natives) = self.catalog.natives() else { return };
         let mut pending = self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner());
-        for ahead in pending.iter_mut().filter(|ahead| ahead.launch == launch && !ahead.hurried) {
+        let ours = |ahead: &&mut ReadAhead| ahead.launch == launch && !ahead.hurried && ahead.plugin == plugin && ahead.reference == reference;
+        for ahead in pending.iter_mut().filter(ours) {
             if !natives.tells_purposes(&ahead.plugin) { continue; }
             ahead.hurried = true;
             let (natives, plugin, reference) = (natives.clone(), ahead.plugin.clone(), ahead.reference.clone());

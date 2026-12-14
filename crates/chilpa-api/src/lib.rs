@@ -1250,10 +1250,6 @@ impl Chilpa {
             self.spawn_from(index, &device, bit_perfect, Some(std::time::Duration::from_secs_f64(seconds)), Relaunch::Track);
             return;
         }
-        // A Next asked while paused is taken now, before the player resumes.
-        if !paused && self.player.is_some() && self.plays.release_held_skip() {
-            self.skip_awaited();
-        }
         if let Some(p) = &self.player {
             p.set_paused(paused);
             self.now.paused = paused;
@@ -1276,14 +1272,9 @@ impl Chilpa {
     pub fn next_track(&mut self) {
         if self.casting.active() { self.cast_next(false); return; }
         // Before the player hears of it: what it opens for the skip is
-        // what the listener waits for. A paused player reads no skip until
-        // it resumes, so nothing is on its way before that.
+        // what the listener waits for.
         if self.current_launch().is_some() {
-            if self.player.as_ref().is_some_and(|player| player.is_paused()) {
-                self.plays.hold_skip();
-            } else {
-                self.skip_awaited();
-            }
+            self.skip_awaited();
         }
         if let Some(launch) = self.current_launch() {
             launch.next();
@@ -1296,14 +1287,26 @@ impl Chilpa {
         self.plays.skipped();
         if let Some(openers) = &self.sources.openers {
             openers.listener_asked(false);
-            openers.hurry();
+            if let Some(target) = self.skip_target() {
+                openers.hurry(target);
+            }
         }
     }
 
+    /// The queue entry a Next goes to from the track in front of the
+    /// window: the next one in the order it is heard in that stands.
+    fn skip_target(&self) -> Option<&str> {
+        let order = self.full_queue_order();
+        let at = order.iter().position(|&i| i == self.now.index)?;
+        let next = order[at + 1..].iter().find(|&&i| !self.removed.get(i).copied().unwrap_or(false))?;
+        self.queue.get(*next).map(String::as_str)
+    }
+
     /// Whether the listener waits for a track it asked for to sound: here,
-    /// or at the receiver what plays is cast to. A pause does not end it.
+    /// or at the receiver what plays is cast to. Nothing is shown waiting
+    /// while paused: a paused player may hold a Next until it resumes.
     pub fn awaiting_audio(&self) -> bool {
-        if self.casting.active() { self.casting.loading() } else { self.plays.waiting() }
+        if self.casting.active() { self.casting.loading() } else { self.plays.waiting() && !self.now.paused }
     }
 
     /// Goes back to the previous track.
