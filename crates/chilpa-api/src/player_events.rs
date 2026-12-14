@@ -34,6 +34,7 @@ impl Chilpa {
         };
         let (fate, from, had_started) = (play.fate, play.from, play.started);
         let shown = self.play_shown(id);
+        let paused = self.player.as_ref().is_some_and(|player| player.is_paused());
         match event {
             PlayerEvent::Started { path, opened, route, channels: music_channels, bits, bit_perfect, total_frames, tags, artwork, attempt, index, queue_len, dsd_multiple, dsd_passthrough } => {
                 let rate = opened.sample_rate_hz;
@@ -43,7 +44,13 @@ impl Chilpa {
                     *started = true;
                     if let Some(play) = self.plays.get_mut(id) {
                         play.started = true;
-                        play.waiting = false;
+                        play.fresh = true;
+                        play.sounded = false;
+                        // Paused, it waits for the listener now.
+                        play.waiting &= !paused;
+                    }
+                    if let Some(openers) = &self.sources.openers {
+                        openers.started(&path.to_string_lossy());
                     }
                     self.show_started(&path, &face, opened, route, music_channels, bits, bit_perfect, total_frames, index, queue_len, dsd_multiple, dsd_passthrough);
                 } else {
@@ -68,6 +75,12 @@ impl Chilpa {
             }
             PlayerEvent::StreamTitle { .. } => {}
             PlayerEvent::Progress { frames, played } => {
+                if shown && played > 0 {
+                    if let Some(play) = self.plays.get_mut(id) {
+                        play.sounded = true;
+                        play.waiting &= !play.fresh;
+                    }
+                }
                 if let Some(listen) = self.plays.get_mut(id).and_then(|play| play.ledger.progress(played)) {
                     crate::scrobble::if_heard(self.scrobbler.as_ref(), listen);
                     crate::servers::report::if_heard(self.servers.reporter.as_ref(), listen);

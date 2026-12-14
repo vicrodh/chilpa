@@ -145,6 +145,14 @@ impl Natives {
         self.live.read().unwrap_or_else(|e| e.into_inner()).contains_key(id)
     }
 
+    /// Whether the plugin tells a resolve asked to play now from one read
+    /// ahead, and so wants to hear again of a track read ahead that the
+    /// listener skipped to.
+    pub(crate) fn tells_purposes(&self, id: &str) -> bool {
+        self.known.lock().unwrap_or_else(|error| error.into_inner()).get(id)
+            .is_some_and(|known| known.capabilities["resolve_purpose"] == 1)
+    }
+
     pub(crate) fn delivers_audio(&self, id: &str) -> bool {
         self.known.lock().unwrap_or_else(|error| error.into_inner()).get(id)
             .is_some_and(|known| known.manifest.delivers_audio)
@@ -517,7 +525,7 @@ fn greeting(launched: &Launched, network: bool) -> Value {
         "protocol": PROTOCOL,
         "playback_events": 1,
         "host": {"name": "chilpa", "version": env!("CARGO_PKG_VERSION")},
-        "features": {"source_navigation": 1, "collection_pages": 1, "article_pages": 1, "page_subtabs": 1, "settings_path_picker": 1, "settings_refresh": 1},
+        "features": {"source_navigation": 1, "collection_pages": 1, "article_pages": 1, "page_subtabs": 1, "settings_path_picker": 1, "settings_refresh": 1, "resolve_purpose": 1},
         "data_dir": launched.data,
         "cache_dir": launched.cache,
         "locale": chilpa_i18n::current_language(),

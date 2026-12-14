@@ -1273,16 +1273,40 @@ impl Chilpa {
         if self.casting.active() { self.cast_next(false); return; }
         // Before the player hears of it: what it opens for the skip is
         // what the listener waits for.
-        if self.current_launch().is_some() { self.plays.skipped(); }
+        if self.current_launch().is_some() {
+            self.skip_awaited();
+        }
         if let Some(launch) = self.current_launch() {
             launch.next();
         }
     }
 
+    /// The listener waits for what the player opens for a skip, and a
+    /// plugin reading that track ahead is asked to play it now.
+    fn skip_awaited(&mut self) {
+        self.plays.skipped();
+        if let Some(openers) = &self.sources.openers {
+            openers.listener_asked(false);
+            if let Some(target) = self.skip_target() {
+                openers.hurry(target);
+            }
+        }
+    }
+
+    /// The queue entry a Next goes to from the track in front of the
+    /// window: the next one in the order it is heard in that stands.
+    fn skip_target(&self) -> Option<&str> {
+        let order = self.full_queue_order();
+        let at = order.iter().position(|&i| i == self.now.index)?;
+        let next = order[at + 1..].iter().find(|&&i| !self.removed.get(i).copied().unwrap_or(false))?;
+        self.queue.get(*next).map(String::as_str)
+    }
+
     /// Whether the listener waits for a track it asked for to sound: here,
-    /// or at the receiver what plays is cast to. A pause does not end it.
+    /// or at the receiver what plays is cast to. Nothing is shown waiting
+    /// while paused: a paused player may hold a Next until it resumes.
     pub fn awaiting_audio(&self) -> bool {
-        if self.casting.active() { self.casting.loading() } else { self.plays.waiting() }
+        if self.casting.active() { self.casting.loading() } else { self.plays.waiting() && !self.now.paused }
     }
 
     /// Goes back to the previous track.
@@ -1360,6 +1384,9 @@ impl Chilpa {
         self.follow_playing_documents();
         let started = self.read_player_events();
         self.now.loading = self.awaiting_audio();
+        if self.plays.settled() {
+            if let Some(openers) = &self.sources.openers { openers.listener_heard(); }
+        }
         self.follow_what_sounds();
         // A new track's verdict cannot see the volume moved after it. The
         // level the player holds, not the settings: this runs every tick.

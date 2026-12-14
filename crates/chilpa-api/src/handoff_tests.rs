@@ -1073,6 +1073,8 @@ fn a_track_the_dsp_reached_after_its_start_is_kept_in_the_history_as_processed()
 fn a_track_asked_for_is_awaited_until_it_sounds_and_a_skip_awaits_again() {
     use chilpa_core::output_evidence::{Delivery, Route, SampleFormat, StreamFormat};
     let mut api = facade();
+    // Playing, as a poll reads it from the player: a restored queue says paused.
+    api.now.paused = false;
     assert!(!api.awaiting_audio(), "nothing was asked for");
     api.launched(911, 0, Relaunch::Track);
     assert!(api.awaiting_audio(), "a launch waits for its first audio");
@@ -1085,10 +1087,15 @@ fn a_track_asked_for_is_awaited_until_it_sounds_and_a_skip_awaits_again() {
         attempt: 1, index: 0, queue_len: 2, dsd_multiple: None, dsd_passthrough: false,
     };
     say(&mut api, 911, started("/music/awaited.flac"));
+    assert!(api.awaiting_audio(), "a start is not audio yet");
+    say(&mut api, 911, PlayerEvent::Progress { frames: 4_410, played: 4_410 });
     assert!(!api.awaiting_audio(), "its first audio ends the wait");
     api.plays.skipped();
     assert!(api.awaiting_audio(), "a skip waits for the next track");
+    say(&mut api, 911, PlayerEvent::Progress { frames: 8_820, played: 8_820 });
+    assert!(api.awaiting_audio(), "audio of the track left, before the next one started, ends nothing");
     say(&mut api, 911, started("/music/next.flac"));
+    say(&mut api, 911, PlayerEvent::Progress { frames: 4_410, played: 4_410 });
     assert!(!api.awaiting_audio());
     api.plays.skipped();
     relaunch(&mut api, Relaunch::Track, 912);
@@ -1096,4 +1103,52 @@ fn a_track_asked_for_is_awaited_until_it_sounds_and_a_skip_awaits_again() {
     assert!(api.awaiting_audio(), "a start of the play behind the window is not the one awaited");
     say(&mut api, 912, PlayerEvent::Stopped { frames: 0 });
     assert!(!api.awaiting_audio(), "a play that ended waits for nothing");
+}
+
+/// A Next asked while a track opens is taken by the player only once that
+/// track started, before it sounds: the wait goes on to the track after it.
+#[test]
+fn a_skip_taken_after_its_track_started_awaits_the_track_after_it() {
+    use chilpa_core::attempts::How;
+    use chilpa_core::output_evidence::{Delivery, Route, SampleFormat, StreamFormat};
+    let mut api = facade();
+    api.launched(921, 0, Relaunch::Track);
+    let opened = StreamFormat::new(SampleFormat::S16, RATE, 2);
+    let started = |path: &str, attempt: u64| PlayerEvent::Started {
+        path: path.into(), opened,
+        route: Route { revision: 1, device: "file:capture".into(), delivery: Delivery { requested: opened, opened, transforms: Vec::new() },
+            planned_processing: Vec::new(), exclusive_requested: false, observation: Default::default() },
+        channels: 2, bits: Some(16), bit_perfect: false, total_frames: None, tags: None, artwork: None,
+        attempt, index: attempt as usize - 1, queue_len: 3, dsd_multiple: None, dsd_passthrough: false,
+    };
+    let closed = |attempt: u64, how: How| PlayerEvent::Closed { attempt, index: attempt as usize - 1, heard: 0, how, processed: false };
+    api.plays.skipped();
+    say(&mut api, 921, started("/music/opening.flac", 1));
+    say(&mut api, 921, PlayerEvent::Progress { frames: 0, played: 0 });
+    assert!(api.awaiting_audio(), "a track skipped before it sounded ends no wait");
+    say(&mut api, 921, closed(1, How::Advanced));
+    assert!(api.awaiting_audio());
+    assert!(!api.plays.settled(), "nothing the listener asked for sounded");
+    say(&mut api, 921, started("/music/awaited.flac", 2));
+    assert!(api.awaiting_audio(), "a start is not audio");
+    say(&mut api, 921, PlayerEvent::Progress { frames: 4_410, played: 4_410 });
+    assert!(!api.awaiting_audio(), "its audio ends the wait");
+    assert!(api.plays.settled(), "its audio went out");
+    say(&mut api, 921, closed(2, How::Completed));
+    assert!(!api.awaiting_audio());
+}
+
+/// A Next goes to the next track that stands in the order it is heard in:
+/// only that track's read-ahead is hurried.
+#[test]
+fn a_skip_goes_to_the_next_track_that_stands() {
+    let mut api = facade();
+    api.queue = vec!["/music/a.flac".into(), "/music/b.flac".into(), "/music/c.flac".into()];
+    api.removed = vec![false; 3];
+    api.now.index = 0;
+    assert_eq!(api.skip_target(), Some("/music/b.flac"));
+    api.removed[1] = true;
+    assert_eq!(api.skip_target(), Some("/music/c.flac"), "a removed track is passed");
+    api.now.index = 2;
+    assert_eq!(api.skip_target(), None, "nothing stands after the last");
 }

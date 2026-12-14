@@ -64,9 +64,15 @@ pub(crate) struct Play {
     /// Whether a track of it has started in front of the window.
     pub started: bool,
     /// Whether the listener waits for audio it asked for: from the launch,
-    /// and from a Next asked through it, until a track of it starts in
-    /// front of the window.
+    /// and from a Next asked through it, until a track of it that started
+    /// after they asked sends audio out, or starts paused. A track the
+    /// player starts and then skips for a Next it took late never sounds.
     pub waiting: bool,
+    /// Whether a track of it started in front of the window since the
+    /// listener last asked: audio before that is the track they left.
+    pub fresh: bool,
+    /// Whether the last track of it that started there sent audio out.
+    pub sounded: bool,
     pub fate: Fate,
     pub ledger: Ledger<InProgress>,
     /// What names its tracks, as it was when the play was launched.
@@ -101,6 +107,7 @@ impl Plays {
     pub fn skipped(&mut self) {
         if let Some(play) = self.current_mut() {
             play.waiting = true;
+            play.fresh = false;
         }
     }
 
@@ -108,6 +115,12 @@ impl Plays {
     /// asked for.
     pub fn waiting(&self) -> bool {
         self.current().is_some_and(|play| play.waiting)
+    }
+
+    /// Whether the listener waits for nothing: what they asked for sent
+    /// audio out, or nothing plays in front of the window.
+    pub fn settled(&self) -> bool {
+        self.current().is_none_or(|play| !play.waiting && play.sounded)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -129,7 +142,7 @@ impl Plays {
 
     /// A launch went out: it is the play in front of the window.
     pub fn push(&mut self, id: u64, from: usize, epoch: u64, cards: Cards) {
-        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, fate: Fate::Current, ledger: Ledger::default(), cards });
+        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, fresh: false, sounded: false, fate: Fate::Current, ledger: Ledger::default(), cards });
     }
 
     fn take(&mut self, id: u64) -> Option<Play> {
@@ -161,6 +174,8 @@ impl Chilpa {
     /// player tells every play before it to stop for this one.
     pub(crate) fn launch(&mut self, spec: LaunchSpec, from: usize, why: Relaunch) {
         let Some(player) = &self.player else { return };
+        // Before the player hears of it: its first open is the listener's.
+        if let Some(openers) = &self.sources.openers { openers.listener_asked(true); }
         let handle = player.launch(spec);
         let id = handle.id().get();
         self.launched(id, from, why);

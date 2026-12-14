@@ -15,6 +15,7 @@ use chilpa_core::remote::{Described, Located, RemoteOpener};
 use chilpa_models::{RemoteEntry, SourceId};
 use chilpa_plugin::messages::{self, Resolve, Stream};
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -23,6 +24,9 @@ pub(crate) const PROVIDER: &str = "plugin";
 
 /// How many redirects are followed to reach a file.
 const HOPS: usize = 10;
+
+/// How many plugin read-aheads of a play are kept for a skip to hurry.
+const READ_AHEAD_KEPT: usize = 4;
 
 /// The queue entry of something a plugin listed.
 pub(crate) fn entry_of(plugin: &str, external_id: &str) -> String {
@@ -56,6 +60,9 @@ type TestLocator = Arc<dyn Fn(&RemoteEntry) -> Result<Located, String> + Send + 
 pub(crate) struct Openers {
     #[cfg(test)]
     locator: Mutex<Option<TestLocator>>,
+    /// Whether each plugin open the test locator answered was the listener's.
+    #[cfg(test)]
+    asked_seen: Mutex<Vec<bool>>,
     pub(crate) servers: Option<Arc<dyn RemoteOpener>>,
     pub(crate) plugins: Option<Arc<Mutex<Plugins>>>,
     catalog: Arc<crate::source_catalog::Catalog>,
@@ -72,11 +79,70 @@ pub(crate) struct Openers {
     /// on its own thread; the window reads it here instead of asking the
     /// catalog or the library again on its thread.
     described: Mutex<VecDeque<(RemoteEntry, u64)>>,
+    /// The listener asked for a track and nothing was opened for it yet: the
+    /// next open is the one they wait for, and any other is read ahead.
+    asked: AtomicBool,
+    /// Counts the plays launched: a resolve read ahead for one that was left
+    /// is nobody's to hurry.
+    launches: AtomicU64,
+    /// Plugin resolves read ahead whose track has not started yet: their
+    /// plugin, their reference, the launch they were read for and whether
+    /// they were hurried. The player may wait on that track's audio long
+    /// after the resolve answered.
+    reading_ahead: Mutex<Vec<ReadAhead>>,
+}
+
+struct ReadAhead {
+    plugin: String,
+    reference: String,
+    launch: u64,
+    hurried: bool,
 }
 
 impl Openers {
     pub(crate) fn new(servers: Option<Arc<dyn RemoteOpener>>, plugins: Option<Arc<Mutex<Plugins>>>, catalog: Arc<crate::source_catalog::Catalog>, reports: crate::queue::unavailable::Reports) -> Self {
-        Self { #[cfg(test)] locator: Mutex::new(None), servers, plugins, catalog, library: Mutex::new(None), ahead: Mutex::new(std::collections::HashMap::new()), reports, described: Mutex::new(VecDeque::new()) }
+        Self { #[cfg(test)] locator: Mutex::new(None), #[cfg(test)] asked_seen: Mutex::new(Vec::new()), servers, plugins, catalog, library: Mutex::new(None), ahead: Mutex::new(std::collections::HashMap::new()), reports, described: Mutex::new(VecDeque::new()),
+            asked: AtomicBool::new(false), launches: AtomicU64::new(0), reading_ahead: Mutex::new(Vec::new()) }
+    }
+
+    /// The listener asked for a track: a new play, or a skip in the one that
+    /// plays. Said before the player hears of it.
+    pub(crate) fn listener_asked(&self, launch: bool) {
+        if launch { self.launches.fetch_add(1, Ordering::SeqCst); }
+        self.asked.store(true, Ordering::SeqCst);
+    }
+
+    /// The listener waits for nothing: what they asked for sounds, or ended.
+    pub(crate) fn listener_heard(&self) {
+        self.asked.store(false, Ordering::SeqCst);
+    }
+
+    /// A track started in front of the window: it is read ahead no more.
+    pub(crate) fn started(&self, path: &str) {
+        let Some((plugin, reference)) = of_plugin(path) else { return };
+        let mut pending = self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner());
+        pending.retain(|ahead| ahead.plugin != plugin || ahead.reference != reference);
+    }
+
+    /// A skip goes to `target`, and when the play reads it ahead the player
+    /// takes it from that read-ahead, not from a new resolve: a plugin that
+    /// tells the two apart is asked again, to play it now. Its answer is not
+    /// used.
+    pub(crate) fn hurry(self: &Arc<Self>, target: &str) {
+        let Some((plugin, reference)) = of_plugin(target) else { return };
+        let launch = self.launches.load(Ordering::SeqCst);
+        let Some(natives) = self.catalog.natives() else { return };
+        let mut pending = self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner());
+        let ours = |ahead: &&mut ReadAhead| ahead.launch == launch && !ahead.hurried && ahead.plugin == plugin && ahead.reference == reference;
+        for ahead in pending.iter_mut().filter(ours) {
+            if !natives.tells_purposes(&ahead.plugin) { continue; }
+            ahead.hurried = true;
+            let (natives, plugin, reference) = (natives.clone(), ahead.plugin.clone(), ahead.reference.clone());
+            let _ = std::thread::Builder::new().name("chilpa-resolve-hurry".into()).spawn(move || {
+                let answer = natives.call(&plugin, "track.resolve", resolve_params(&reference, "play"), Duration::from_secs(20));
+                eprintln!("native-resolve: plugin={plugin} purpose=play hurried=true ok={}", answer.is_ok());
+            });
+        }
     }
 
     /// The player is opening `entry`: the length its source describes is
@@ -104,7 +170,7 @@ impl Openers {
         let me = self.clone();
         let _ = std::thread::Builder::new().name("chilpa-resolve-ahead".into()).spawn(move || {
             let started = std::time::Instant::now();
-            let found = me.locate_in_plugin(&entry);
+            let found = me.locate_in_plugin(&entry, false);
             eprintln!("resolve-ahead: ok={} elapsed_ms={}", found.is_ok(), started.elapsed().as_millis());
             if let Ok(located) = found {
                 me.ahead.lock().unwrap_or_else(|e| e.into_inner()).insert(path, (std::time::Instant::now(), located));
@@ -128,11 +194,26 @@ impl Openers {
 
     /// A process plugin gives the address itself, signed and direct: it is
     /// asked without the sandbox lock and its redirects are not walked.
-    fn locate_in_native(&self, natives: &std::sync::Arc<crate::natives::Natives>, plugin: &str, reference: &str) -> Result<Located, String> {
+    /// `asked`: the listener waits for this track; otherwise it is read
+    /// ahead, and the plugin is told so.
+    fn locate_in_native(&self, natives: &std::sync::Arc<crate::natives::Natives>, plugin: &str, reference: &str, asked: bool) -> Result<Located, String> {
         let started = std::time::Instant::now();
-        let answer = natives.call(plugin, "track.resolve", serde_json::json!({"ref": reference, "purpose": "play",
-            "output": {"max_rate": 192_000, "max_bits": 24}}), Duration::from_secs(20));
-        eprintln!("native-resolve: plugin={plugin} ok={} elapsed_ms={}", answer.is_ok(), started.elapsed().as_millis());
+        let purpose = if asked { "play" } else { "preload" };
+        let launch = self.launches.load(Ordering::SeqCst);
+        if !asked {
+            let mut pending = self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner());
+            pending.retain(|ahead| ahead.launch == launch && (ahead.plugin != plugin || ahead.reference != reference));
+            if pending.len() >= READ_AHEAD_KEPT {
+                pending.remove(0);
+            }
+            pending.push(ReadAhead { plugin: plugin.to_string(), reference: reference.to_string(), launch, hurried: false });
+        }
+        let answer = natives.call(plugin, "track.resolve", resolve_params(reference, purpose), Duration::from_secs(20));
+        if !asked && answer.is_err() {
+            let mut pending = self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner());
+            pending.retain(|ahead| ahead.plugin != plugin || ahead.reference != reference || ahead.launch != launch);
+        }
+        eprintln!("native-resolve: plugin={plugin} purpose={purpose} ok={} elapsed_ms={}", answer.is_ok(), started.elapsed().as_millis());
         let answer = answer?;
         let url = answer.get("url").and_then(serde_json::Value::as_str)
             .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
@@ -148,15 +229,18 @@ impl Openers {
         })
     }
 
-    fn locate_in_plugin(&self, entry: &RemoteEntry) -> Result<Located, String> {
+    fn locate_in_plugin(&self, entry: &RemoteEntry, asked: bool) -> Result<Located, String> {
         #[cfg(test)]
         {
             let locator = self.locator.lock().unwrap().clone();
-            if let Some(locator) = locator { return locator(entry); }
+            if let Some(locator) = locator {
+                self.asked_seen.lock().unwrap().push(asked);
+                return locator(entry);
+            }
         }
         let plugin = &entry.source.instance;
         if let Some(natives) = self.catalog.natives().filter(|natives| natives.is_native(plugin)) {
-            return self.locate_in_native(&natives, plugin, &entry.external_id);
+            return self.locate_in_native(&natives, plugin, &entry.external_id, asked);
         }
         let Some(plugins) = &self.plugins else {
             return Err(chilpa_i18n::t("the plugin sandbox is not started"));
@@ -232,6 +316,12 @@ fn final_address_with(address: &str, domains: Option<&[String]>, denied: impl Fn
     Ok(at)
 }
 
+/// What `track.resolve` asks of a process plugin. `purpose` is "play" for a
+/// track the listener waits for and "preload" for one read ahead.
+fn resolve_params(reference: &str, purpose: &str) -> serde_json::Value {
+    serde_json::json!({"ref": reference, "purpose": purpose, "output": {"max_rate": 192_000, "max_bits": 24}})
+}
+
 /// A redirect's target, which may be given relative to where it came from.
 fn joined(from: &str, to: &str) -> String {
     if to.starts_with("http://") || to.starts_with("https://") {
@@ -251,6 +341,9 @@ fn joined(from: &str, to: &str) -> String {
 
 impl RemoteOpener for Openers {
     fn locate(&self, entry: &RemoteEntry) -> Result<Located, String> {
+        // The first open after the listener asked is theirs; a later one, as
+        // the next track's read ahead while it loads, is not.
+        let asked = self.asked.swap(false, Ordering::SeqCst);
         self.opening(entry);
         // The player passes over items that fail one after another; a server
         // or a source that keeps saying no is asked no faster than this.
@@ -263,7 +356,7 @@ impl RemoteOpener for Openers {
             if let Some(located) = self.take_ahead(entry) {
                 return Ok(located);
             }
-            return self.locate_in_plugin(entry);
+            return self.locate_in_plugin(entry, asked);
         }
         match &self.servers {
             Some(servers) => servers.locate(entry),
@@ -333,6 +426,44 @@ impl Openers {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// After the listener asks for a track, the first open is the one they
+    /// wait for; the next track read ahead while it loads is not, nor is an
+    /// open once what they asked for sounds.
+    #[test]
+    fn only_the_first_open_after_the_listener_asked_is_theirs() {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.install_openers();
+        let openers = api.installed_openers();
+        *openers.locator.lock().unwrap() = Some(Arc::new(|_| Err("fixture".into())));
+        let entry = RemoteEntry::new(SourceId::new(PROVIDER, "app.example.source"), "t1");
+        let _ = openers.locate(&entry);
+        openers.listener_asked(true);
+        let _ = openers.locate(&entry);
+        let _ = openers.locate(&entry);
+        openers.listener_asked(false);
+        openers.listener_heard();
+        let _ = openers.locate(&entry);
+        assert_eq!(*openers.asked_seen.lock().unwrap(), [false, true, false, false]);
+        assert_eq!(resolve_params("t1", "preload")["purpose"], "preload");
+    }
+
+    /// A read-ahead stays a skip's to hurry after its resolve answered, while
+    /// the player may still wait on its audio, and leaves once its track
+    /// starts.
+    #[test]
+    fn a_read_ahead_is_kept_until_its_track_starts() {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.install_openers();
+        let openers = api.installed_openers();
+        let ahead = |reference: &str| ReadAhead { plugin: "app.example.source".into(), reference: reference.into(), launch: 0, hurried: false };
+        openers.reading_ahead.lock().unwrap().extend([ahead("t2"), ahead("t3")]);
+        openers.started(&entry_of("app.example.other", "t2"));
+        assert_eq!(openers.reading_ahead.lock().unwrap().len(), 2, "another plugin's track is not this one");
+        openers.started(&entry_of("app.example.source", "t2"));
+        let kept: Vec<String> = openers.reading_ahead.lock().unwrap().iter().map(|ahead| ahead.reference.clone()).collect();
+        assert_eq!(kept, ["t3"]);
+    }
 
     /// An open the player started for a play that is gone, failing late:
     /// the opener hears of it for its pacing and nothing else does.
