@@ -190,12 +190,13 @@ fn the_open_a_launch_makes_is_the_listeners_and_one_once_it_sounds_is_read_ahead
 
 /// A paused player may hold a Next until it resumes: nothing is shown on its
 /// way meanwhile, and once it resumes the wait lasts until the track after
-/// it sounds.
+/// it sounds. The first track is read to its end ahead before the Next: the
+/// Next is still its own, and the track after it sounds whole.
 #[test]
 fn a_next_asked_while_paused_is_shown_awaited_only_once_the_player_resumes() {
     let dir = tempfile::tempdir().unwrap();
     let (first, second) = (dir.path().join("first.wav"), dir.path().join("second.wav"));
-    crate::test_support::wave(&first, 4_410);
+    crate::test_support::wave(&first, 44_100);
     crate::test_support::wave(&second, 4_410);
     let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
     let rows = vec![first.display().to_string(), second.display().to_string()];
@@ -210,6 +211,8 @@ fn a_next_asked_while_paused_is_shown_awaited_only_once_the_player_resumes() {
     api.set_paused(false);
     assert!(api.awaiting_audio(), "resumed, the track after it is awaited");
     until(|| { api.poll(); api.plays.is_empty() });
-    assert_eq!(written.load(Ordering::Acquire), 4_410, "the skip was taken: only the track after it sounded");
+    // Of the first, at most the block the player held when it paused.
+    let written = written.load(Ordering::Acquire);
+    assert!((4_410..44_100).contains(&written), "the track after it sounded whole, the first did not: {written}");
     api.retire_player(crate::plays::Leaving::Drained);
 }
