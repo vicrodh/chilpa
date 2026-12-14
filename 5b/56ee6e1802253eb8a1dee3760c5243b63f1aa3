@@ -1,0 +1,4 @@
+review: claude opus subagent A (2026-12-14), docs/borradores/escudo-next-al-final-2026-12-14.md: round 1 not safe (two launch tests pinned the old behavior and raced with the read-ahead fix; waveform left partial), closed in the same commit; round 2 safe
+review: claude opus subagent B (2026-12-14), same record: round 1 safe, round 2 safe on the final diff
+test: tests/tail_skip.rs and the two rewritten launch tests fail against the code before this commit ([44100, 0, 44100], [4410, 0, 4410], drains [true, false]) and pass with it (tail_skip 5/5, launch 3/3, core --lib 198/198, 19 queue suites)
+smoke: owner 2026-12-14, release binary of b0939ad4 (20261214-b0939ad4a, sha256 5476210bd1cdad610334c6d5f5a5de5345988c88925b3e8ea6e0e80dd0833ddd), Next in the last seconds of tracks: "Ahora si, la experiencia es considerablemente mejor."
