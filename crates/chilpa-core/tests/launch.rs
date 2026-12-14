@@ -595,22 +595,24 @@ fn a_next_asked_while_the_next_track_opens_is_not_taken_by_the_drain_of_the_one_
 }
 
 #[test]
-fn a_next_asked_in_a_track_s_last_moments_skips_the_one_that_follows_gapless() {
+fn a_next_asked_in_a_track_s_last_moments_goes_to_the_one_that_follows_gapless() {
     let dir = folder("next-read-ahead-gapless");
-    // Pressed as the last frames of the first track go in: its source ended
-    // long before, read ahead, and never sees it.
+    // Pressed as the last frames of the first track go in, its source read
+    // to its end long before: the first track is the one left, as its render
+    // ends.
     let tracks = vec![wave(&dir, "01.wav"), wave(&dir, "02.wav"), wave(&dir, "03.wav")];
     let ran = run_queue(tracks, true, Some(4_410), None, |_| {});
-    assert_eq!(ran.frames, [4_410, 0, 4_410], "the second track was skipped, the third played");
-    assert_eq!(ran.kept.len(), 2 * TRACK);
+    assert_eq!(ran.frames, [4_410, 4_410, 4_410], "the second and third played whole");
+    assert_eq!(ran.kept.len(), 3 * TRACK);
+    assert_eq!(samples(&ran.kept[TRACK..], 4), [0, 0, 1, 1], "the second from its beginning");
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
-fn a_next_asked_in_a_track_s_last_moments_cuts_its_drain_when_there_is_one() {
+fn a_next_asked_in_a_track_s_last_moments_leaves_it_without_its_drain() {
     let dir = folder("next-read-ahead-drained");
     let ran = run_queue(vec![wave(&dir, "01.wav"), wave(&dir, "02.wav")], false, Some(4_410), None, |_| {});
-    assert_eq!(ran.drains, [true, false], "the first track's drain was given up, the second's was not");
+    assert_eq!(ran.drains, [false], "the first track was left, not drained; the second drained at the end");
     assert_eq!(ran.kept.len(), 2 * TRACK, "the second track played whole");
     assert_eq!(samples(&ran.kept[TRACK..], 4), [0, 0, 1, 1], "from its beginning");
     let _ = std::fs::remove_dir_all(dir);

@@ -152,9 +152,10 @@ impl Cushion {
     /// Reads the source until the loop is done with it, keeping `fill`
     /// bytes ahead. A seek, a skip and a rewind each throw away what was
     /// read before them: it is from where the music no longer is. Once the
-    /// source has ended it stays, asking it now and then, for a seek or a
-    /// rewind: the source reaches its end two seconds before the device
-    /// does, and a jump in those seconds goes back into them.
+    /// source has ended it stays, asking it now and then, for a seek, a
+    /// rewind or a skip: the source reaches its end seconds before the
+    /// device does, a jump in those seconds goes back into them, and a skip
+    /// in them ends the track there.
     fn read<S: FrameSource>(&self, source: &mut S, stop: &StopSignal) {
         loop {
             {

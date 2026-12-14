@@ -559,6 +559,9 @@ struct TrackFrames<'a> {
     /// every MP3 kept the frames its encoder added at both ends.
     float_trimmer: Trimmer<f32>,
     exhausted: bool,
+    /// The Next came after the source had run out: the whole track was
+    /// decoded, and its waveform is as complete as a natural end's.
+    skipped_at_end: bool,
     /// Where seeks are asked for. They are handled between blocks, never mid
     /// write.
     seek: SeekSignal,
@@ -637,7 +640,14 @@ impl FrameSource for TrackFrames<'_> {
             if (self.rewind_to.is_some() || self.seek.asked()) && !self.skipped {
                 self.exhausted = false;
             }
+            // Read ahead, the source ends seconds before the device does: a
+            // Next in those seconds is still this track's. Left for the next
+            // one, it skipped that one at its start.
             if self.exhausted {
+                if !self.skipped && self.skip.take() {
+                    self.skipped = true;
+                    self.skipped_at_end = true;
+                }
                 return Ok(None);
             }
             if self.skip.take() {
@@ -928,8 +938,11 @@ where
         let Some(path) = first.take().or_else(|| next_live(queue, order, repeat, &mut index, Some(stop_after), &passed)) else { break };
         let path = &path;
         // first_live already discarded controls for an omitted named start.
-        // Later tracks discard the previous seek and retain only the Next
-        // already pending here for the preceding track's tail drain.
+        // Later tracks discard the previous seek. A Next still pending here
+        // was asked once the track before was over, as a second Next after
+        // a skip or in the instant since its render ended: it stays this
+        // track's, unless the track before ended by itself and its drain
+        // takes it.
         let carried = if attempt == 0 {
             false
         } else {
@@ -1226,6 +1239,7 @@ where
                     trimmer,
                     float_trimmer,
                     exhausted: false,
+                    skipped_at_end: false,
                     seek: seek.clone(),
                     skip: skip.clone(),
                     skipped: false,
@@ -1251,7 +1265,7 @@ where
                         on_progress(index, Progress { position: at.max(0) as u64, delivered: f })
                     });
                 if let Some(feed) = &feed {
-                    feed.end(matches!(outcome, chilpa_audio::render::Outcome::Finished { .. }) && !frames.skipped);
+                    feed.end(matches!(outcome, chilpa_audio::render::Outcome::Finished { .. }) && (!frames.skipped || frames.skipped_at_end));
                 }
                 (crate::playback::output_fault(outcome, frames.packing), frames.skipped)
             }
@@ -1309,6 +1323,11 @@ where
                 (crate::playback::output_fault(outcome, frames.packing), frames.skipped)
             }
         };
+        // A Next asked before the render was over is this track's, also one
+        // asked after its read-ahead last looked. Left pending, it skipped
+        // the next track at its start; one asked while the next track opens
+        // is still that track's.
+        let skipped = skipped || (matches!(outcome, Outcome::Finished { .. }) && skip.take());
         chilpa_audio::diagnostics::trace(
             "queue",
             "render_finished",
