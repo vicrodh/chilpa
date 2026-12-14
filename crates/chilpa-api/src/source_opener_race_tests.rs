@@ -187,3 +187,26 @@ fn the_open_a_launch_makes_is_the_listeners_and_one_once_it_sounds_is_read_ahead
     api.retire_player(crate::plays::Leaving::Drained);
     api.install_openers();
 }
+
+#[test]
+fn a_next_asked_while_paused_is_awaited_only_once_the_player_resumes() {
+    let dir = tempfile::tempdir().unwrap();
+    let (first, second) = (dir.path().join("first.wav"), dir.path().join("second.wav"));
+    crate::test_support::wave(&first, 4_410);
+    crate::test_support::wave(&second, 4_410);
+    let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+    let rows = vec![first.display().to_string(), second.display().to_string()];
+    let written = Arc::new(AtomicU64::new(0));
+    api.player = Some(player(Arc::new(Mutex::new(Vec::new())), written.clone(), None));
+    api.replace_queue(rows.clone());
+    api.launch(LaunchSpec { paths: rows.iter().map(Into::into).collect(), device: "file:capture".into(), paused: true, ..Default::default() }, 0, crate::Relaunch::Track);
+    until(|| { api.poll(); api.plays.current().is_some_and(|play| play.started) });
+    assert!(!api.awaiting_audio(), "the paused track started");
+    api.next_track();
+    assert!(!api.awaiting_audio(), "a paused player takes no skip, so nothing is on its way");
+    api.set_paused(false);
+    assert!(api.awaiting_audio(), "resumed, the player takes the skip and the next track is awaited");
+    until(|| { api.poll(); api.plays.is_empty() });
+    assert_eq!(written.load(Ordering::Acquire), 4_410, "the skip was taken: only the track after it sounded");
+    api.retire_player(crate::plays::Leaving::Drained);
+}

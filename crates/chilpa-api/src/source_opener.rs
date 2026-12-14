@@ -25,6 +25,9 @@ pub(crate) const PROVIDER: &str = "plugin";
 /// How many redirects are followed to reach a file.
 const HOPS: usize = 10;
 
+/// How many plugin read-aheads of a play are kept for a skip to hurry.
+const READ_AHEAD_KEPT: usize = 4;
+
 /// The queue entry of something a plugin listed.
 pub(crate) fn entry_of(plugin: &str, external_id: &str) -> String {
     RemoteEntry::new(SourceId::new(PROVIDER, plugin), external_id).to_entry()
@@ -82,8 +85,10 @@ pub(crate) struct Openers {
     /// Counts the plays launched: a resolve read ahead for one that was left
     /// is nobody's to hurry.
     launches: AtomicU64,
-    /// Plugin resolves read ahead and not answered yet: their plugin, their
-    /// reference, the launch they were read for and whether they were hurried.
+    /// Plugin resolves read ahead whose track has not started yet: their
+    /// plugin, their reference, the launch they were read for and whether
+    /// they were hurried. The player may wait on that track's audio long
+    /// after the resolve answered.
     reading_ahead: Mutex<Vec<ReadAhead>>,
 }
 
@@ -112,9 +117,16 @@ impl Openers {
         self.asked.store(false, Ordering::SeqCst);
     }
 
+    /// A track started in front of the window: it is read ahead no more.
+    pub(crate) fn started(&self, path: &str) {
+        let Some((plugin, reference)) = of_plugin(path) else { return };
+        let mut pending = self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner());
+        pending.retain(|ahead| ahead.plugin != plugin || ahead.reference != reference);
+    }
+
     /// A skip in the play that plays goes to the track it reads ahead, and
-    /// the player takes that track from the resolve read ahead, not from a
-    /// new one: a plugin that tells the two apart is asked again, to play
+    /// the player takes that track from the read-ahead, not from a new
+    /// resolve: a plugin that tells the two apart is asked again, to play
     /// now. Its answer is not used.
     pub(crate) fn hurry(self: &Arc<Self>) {
         let launch = self.launches.load(Ordering::SeqCst);
@@ -187,15 +199,17 @@ impl Openers {
         let purpose = if asked { "play" } else { "preload" };
         let launch = self.launches.load(Ordering::SeqCst);
         if !asked {
-            let ahead = ReadAhead { plugin: plugin.to_string(), reference: reference.to_string(), launch, hurried: false };
-            self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner()).push(ahead);
+            let mut pending = self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner());
+            pending.retain(|ahead| ahead.launch == launch && (ahead.plugin != plugin || ahead.reference != reference));
+            if pending.len() >= READ_AHEAD_KEPT {
+                pending.remove(0);
+            }
+            pending.push(ReadAhead { plugin: plugin.to_string(), reference: reference.to_string(), launch, hurried: false });
         }
         let answer = natives.call(plugin, "track.resolve", resolve_params(reference, purpose), Duration::from_secs(20));
-        if !asked {
+        if !asked && answer.is_err() {
             let mut pending = self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(at) = pending.iter().position(|ahead| ahead.plugin == plugin && ahead.reference == reference && ahead.launch == launch) {
-                pending.remove(at);
-            }
+            pending.retain(|ahead| ahead.plugin != plugin || ahead.reference != reference || ahead.launch != launch);
         }
         eprintln!("native-resolve: plugin={plugin} purpose={purpose} ok={} elapsed_ms={}", answer.is_ok(), started.elapsed().as_millis());
         let answer = answer?;
@@ -430,6 +444,23 @@ mod tests {
         let _ = openers.locate(&entry);
         assert_eq!(*openers.asked_seen.lock().unwrap(), [false, true, false, false]);
         assert_eq!(resolve_params("t1", "preload")["purpose"], "preload");
+    }
+
+    /// A read-ahead stays a skip's to hurry after its resolve answered, while
+    /// the player may still wait on its audio, and leaves once its track
+    /// starts.
+    #[test]
+    fn a_read_ahead_is_kept_until_its_track_starts() {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.install_openers();
+        let openers = api.installed_openers();
+        let ahead = |reference: &str| ReadAhead { plugin: "app.example.source".into(), reference: reference.into(), launch: 0, hurried: false };
+        openers.reading_ahead.lock().unwrap().extend([ahead("t2"), ahead("t3")]);
+        openers.started(&entry_of("app.example.other", "t2"));
+        assert_eq!(openers.reading_ahead.lock().unwrap().len(), 2, "another plugin's track is not this one");
+        openers.started(&entry_of("app.example.source", "t2"));
+        let kept: Vec<String> = openers.reading_ahead.lock().unwrap().iter().map(|ahead| ahead.reference.clone()).collect();
+        assert_eq!(kept, ["t3"]);
     }
 
     /// An open the player started for a play that is gone, failing late:

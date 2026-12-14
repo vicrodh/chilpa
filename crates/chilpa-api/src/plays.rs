@@ -65,8 +65,15 @@ pub(crate) struct Play {
     pub started: bool,
     /// Whether the listener waits for audio it asked for: from the launch,
     /// and from a Next asked through it, until a track of it starts in
-    /// front of the window.
+    /// front of the window and is not skipped before it sounds.
     pub waiting: bool,
+    /// The turn of the last track of it that started in front of the window.
+    pub shown_attempt: u64,
+    /// Whether that track sent audio out.
+    pub sounded: bool,
+    /// A Next asked while it was paused, which its player takes only once
+    /// it resumes.
+    pub held_skip: bool,
     pub fate: Fate,
     pub ledger: Ledger<InProgress>,
     /// What names its tracks, as it was when the play was launched.
@@ -110,6 +117,24 @@ impl Plays {
         self.current().is_some_and(|play| play.waiting)
     }
 
+    /// Whether the listener waits for nothing: what they asked for sent
+    /// audio out, or nothing plays in front of the window.
+    pub fn settled(&self) -> bool {
+        self.current().is_none_or(|play| !play.waiting && play.sounded)
+    }
+
+    /// A Next asked while the play in front of the window is paused.
+    pub fn hold_skip(&mut self) {
+        if let Some(play) = self.current_mut() {
+            play.held_skip = true;
+        }
+    }
+
+    /// Whether a Next was held for the resume, which it lets go.
+    pub fn release_held_skip(&mut self) -> bool {
+        self.current_mut().is_some_and(|play| std::mem::take(&mut play.held_skip))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -129,7 +154,7 @@ impl Plays {
 
     /// A launch went out: it is the play in front of the window.
     pub fn push(&mut self, id: u64, from: usize, epoch: u64, cards: Cards) {
-        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, fate: Fate::Current, ledger: Ledger::default(), cards });
+        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, shown_attempt: 0, sounded: false, held_skip: false, fate: Fate::Current, ledger: Ledger::default(), cards });
     }
 
     fn take(&mut self, id: u64) -> Option<Play> {

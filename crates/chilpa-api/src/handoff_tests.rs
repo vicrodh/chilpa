@@ -1097,3 +1097,37 @@ fn a_track_asked_for_is_awaited_until_it_sounds_and_a_skip_awaits_again() {
     say(&mut api, 912, PlayerEvent::Stopped { frames: 0 });
     assert!(!api.awaiting_audio(), "a play that ended waits for nothing");
 }
+
+/// A Next asked while a track opens is taken by the player only once that
+/// track started: the wait goes on to the track after it.
+#[test]
+fn a_skip_taken_after_its_track_started_awaits_the_track_after_it() {
+    use chilpa_core::attempts::How;
+    use chilpa_core::output_evidence::{Delivery, Route, SampleFormat, StreamFormat};
+    let mut api = facade();
+    api.launched(921, 0, Relaunch::Track);
+    let opened = StreamFormat::new(SampleFormat::S16, RATE, 2);
+    let started = |path: &str, attempt: u64| PlayerEvent::Started {
+        path: path.into(), opened,
+        route: Route { revision: 1, device: "file:capture".into(), delivery: Delivery { requested: opened, opened, transforms: Vec::new() },
+            planned_processing: Vec::new(), exclusive_requested: false, observation: Default::default() },
+        channels: 2, bits: Some(16), bit_perfect: false, total_frames: None, tags: None, artwork: None,
+        attempt, index: attempt as usize - 1, queue_len: 3, dsd_multiple: None, dsd_passthrough: false,
+    };
+    let closed = |attempt: u64, how: How| PlayerEvent::Closed { attempt, index: attempt as usize - 1, heard: 0, how, processed: false };
+    api.plays.skipped();
+    say(&mut api, 921, started("/music/opening.flac", 1));
+    assert!(!api.awaiting_audio(), "a start ends the wait");
+    say(&mut api, 921, closed(1, How::Advanced));
+    assert!(api.awaiting_audio(), "the skip it was opened under awaits the track after it");
+    assert!(!api.plays.settled(), "nothing the listener asked for sounded");
+    say(&mut api, 921, started("/music/awaited.flac", 2));
+    assert!(!api.awaiting_audio());
+    assert!(!api.plays.settled(), "a start is not audio");
+    say(&mut api, 921, PlayerEvent::Progress { frames: 4_410, played: 4_410 });
+    assert!(api.plays.settled(), "its audio went out");
+    say(&mut api, 921, closed(1, How::Advanced));
+    assert!(!api.awaiting_audio(), "a late close of a track before the one shown awaits nothing");
+    say(&mut api, 921, closed(2, How::Completed));
+    assert!(!api.awaiting_audio(), "a track that ended by itself was not skipped");
+}

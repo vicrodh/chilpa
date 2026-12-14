@@ -44,6 +44,11 @@ impl Chilpa {
                     if let Some(play) = self.plays.get_mut(id) {
                         play.started = true;
                         play.waiting = false;
+                        play.shown_attempt = attempt;
+                        play.sounded = false;
+                    }
+                    if let Some(openers) = &self.sources.openers {
+                        openers.started(&path.to_string_lossy());
                     }
                     self.show_started(&path, &face, opened, route, music_channels, bits, bit_perfect, total_frames, index, queue_len, dsd_multiple, dsd_passthrough);
                 } else {
@@ -68,6 +73,11 @@ impl Chilpa {
             }
             PlayerEvent::StreamTitle { .. } => {}
             PlayerEvent::Progress { frames, played } => {
+                if shown && played > 0 {
+                    if let Some(play) = self.plays.get_mut(id) {
+                        play.sounded = true;
+                    }
+                }
                 if let Some(listen) = self.plays.get_mut(id).and_then(|play| play.ledger.progress(played)) {
                     crate::scrobble::if_heard(self.scrobbler.as_ref(), listen);
                     crate::servers::report::if_heard(self.servers.reporter.as_ref(), listen);
@@ -115,6 +125,14 @@ impl Chilpa {
             // the device settle its listen. Samples changed after its start,
             // by a volume moved or DSP turned on, are not what its start said.
             PlayerEvent::Closed { attempt, heard, how, processed, .. } => {
+                // A Next the player took only once the track it was for had
+                // started: what opens after it is what the listener waits
+                // for, unless a later track already started.
+                if shown && how == How::Advanced {
+                    if let Some(play) = self.plays.get_mut(id).filter(|play| play.shown_attempt == attempt) {
+                        play.waiting = true;
+                    }
+                }
                 if let Some(listen) = self.plays.get_mut(id).and_then(|play| play.ledger.listen_mut(attempt)) {
                     listen.played_frames = heard;
                     listen.bit_perfect &= !processed;
