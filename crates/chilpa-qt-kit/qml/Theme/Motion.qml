@@ -6,6 +6,9 @@ import QtQuick
 QtObject {
     readonly property int artistContextIntent: 5000
     readonly property int busyLoop: 1000
+    // One breath of the ring that stands in for Play while a track is on its
+    // way: QBZ's 0.42 radians on every 33 ms pulse.
+    readonly property int loadingBreath: 494
     readonly property int menuLeave: 350
     readonly property int listenRefresh: 400
     // Cards that came with a "Load more" fade in while they are this fresh.

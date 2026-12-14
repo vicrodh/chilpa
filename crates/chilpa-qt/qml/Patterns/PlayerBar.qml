@@ -139,16 +139,7 @@ Item {
             tone: "primary"
             onClicked: Player.previous()
         }
-        IconButton {
-            anchors.verticalCenter: parent.verticalCenter
-            tip: Player.playing && !Player.paused ? I18n.tr("Pause", I18n.rev) : I18n.tr("Play", I18n.rev)
-            glyph: Player.playing && !Player.paused ? Icons.playerPauseFilled : Icons.playerPlayFilled
-            filled: true
-            size: Metrics.button32
-            iconSize: Metrics.iconSkip
-            tone: "primary"
-            onClicked: Player.toggle()
-        }
+        Parts.PlayButton { anchors.verticalCenter: parent.verticalCenter }
         IconButton {
             anchors.verticalCenter: parent.verticalCenter
             tip: I18n.tr("Next", I18n.rev)

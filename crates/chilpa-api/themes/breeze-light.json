@@ -39,6 +39,7 @@
     "status.negative": "#DA4453",
     "overlay.scrim": "rgba(20,22,24,0.34)",
     "lightbox.scrim": "rgba(0,0,0,0.75)",
+    "art.scrim": "rgba(0,0,0,0.667)",
     "onboarding.artFrom": "rgba(0,0,0,0.88)",
     "onboarding.artMiddle": "rgba(0,0,0,0.62)",
     "onboarding.artTo": "rgba(0,0,0,0.12)",

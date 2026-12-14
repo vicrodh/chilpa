@@ -77,6 +77,10 @@ QtObject {
         readonly property color overlayScrim: ThemeModel.color("overlay.scrim", theme.rev)
         // The veil under a cover shown whole (QBZ's lightbox, #bf000000).
         readonly property color lightboxScrim: ThemeModel.color("lightbox.scrim", theme.rev)
+        // The veil over the player's cover while its track is on its way
+        // (QBZ's SongCard, #aa000000): it lies over artwork, so it darkens in
+        // every theme.
+        readonly property color artScrim: ThemeModel.color("art.scrim", theme.rev)
         readonly property color onboardingArtFrom: ThemeModel.color("onboarding.artFrom", theme.rev)
         readonly property color onboardingArtMiddle: ThemeModel.color("onboarding.artMiddle", theme.rev)
         readonly property color onboardingArtTo: ThemeModel.color("onboarding.artTo", theme.rev)

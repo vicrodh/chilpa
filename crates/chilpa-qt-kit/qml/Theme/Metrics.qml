@@ -328,6 +328,10 @@ QtObject {
     // The band the waveform takes above the rest when the bar stands tall.
     readonly property int waveformBand: 35
     readonly property int lcdArt: 44
+    // The ring that stands in for Play while a track is on its way (QBZ's
+    // TransportControls.qml): the button less 8, drawn 2 wide.
+    readonly property int loadingRingInset: 8
+    readonly property int loadingRingStroke: 2
     // The player bar's cover, grown on hover: 400 first, 250 since 2026-10-10.
     readonly property int artPreview: 250
     readonly property int artPreviewFrame: 6

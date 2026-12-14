@@ -63,6 +63,10 @@ pub(crate) struct Play {
     pub from: usize,
     /// Whether a track of it has started in front of the window.
     pub started: bool,
+    /// Whether the listener waits for audio it asked for: from the launch,
+    /// and from a Next asked through it, until a track of it starts in
+    /// front of the window.
+    pub waiting: bool,
     pub fate: Fate,
     pub ledger: Ledger<InProgress>,
     /// What names its tracks, as it was when the play was launched.
@@ -88,6 +92,24 @@ impl Plays {
         self.0.back().filter(|play| play.fate == Fate::Current)
     }
 
+    fn current_mut(&mut self) -> Option<&mut Play> {
+        self.0.back_mut().filter(|play| play.fate == Fate::Current)
+    }
+
+    /// The listener skipped ahead in the play in front of the window: it
+    /// waits for audio again.
+    pub fn skipped(&mut self) {
+        if let Some(play) = self.current_mut() {
+            play.waiting = true;
+        }
+    }
+
+    /// Whether the play in front of the window waits for audio the listener
+    /// asked for.
+    pub fn waiting(&self) -> bool {
+        self.current().is_some_and(|play| play.waiting)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -107,7 +129,7 @@ impl Plays {
 
     /// A launch went out: it is the play in front of the window.
     pub fn push(&mut self, id: u64, from: usize, epoch: u64, cards: Cards) {
-        self.0.push_back(Play { id, handle: None, epoch, from, started: false, fate: Fate::Current, ledger: Ledger::default(), cards });
+        self.0.push_back(Play { id, handle: None, epoch, from, started: false, waiting: true, fate: Fate::Current, ledger: Ledger::default(), cards });
     }
 
     fn take(&mut self, id: u64) -> Option<Play> {

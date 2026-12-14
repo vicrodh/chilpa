@@ -11,6 +11,7 @@ QtObject {
     signal windowAsked(int what)
     function quit() { windowAsked(1) }
     property bool paused: false
+    property bool loading: false
     property bool gapless: true
     property bool normalize: false
     property bool normalizeApplies: false
