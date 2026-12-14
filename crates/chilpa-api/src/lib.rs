@@ -1272,8 +1272,9 @@ impl Chilpa {
     pub fn next_track(&mut self) {
         if self.casting.active() { self.cast_next(false); return; }
         // Before the player hears of it: what it opens for the skip is
-        // what the listener waits for.
-        if self.current_launch().is_some() {
+        // what the listener waits for. A stream from an address plays on
+        // its own and takes no skip.
+        if self.current_launch().is_some() && !self.plays_a_stream() {
             self.skip_awaited();
         }
         if let Some(launch) = self.current_launch() {
@@ -1291,6 +1292,13 @@ impl Chilpa {
                 openers.hurry(target);
             }
         }
+    }
+
+    /// Whether the play in front of the window was launched on a stream from
+    /// an address, which the player plays on its own, skipping nothing.
+    fn plays_a_stream(&self) -> bool {
+        self.plays.current().and_then(|play| self.queue.get(play.from))
+            .is_some_and(|entry| entry.starts_with("http://") || entry.starts_with("https://"))
     }
 
     /// The queue entry a Next goes to from the track in front of the

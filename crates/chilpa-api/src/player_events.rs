@@ -102,6 +102,11 @@ impl Chilpa {
                 }
                 chilpa_core::trace_playback("facade", "unavailable_passed", format_args!("play={id} index={index} shown={shown} why={message:?}"));
                 if shown {
+                    // The open the listener waited for was passed over: the
+                    // next one is what they wait for now.
+                    if self.plays.waiting() {
+                        if let Some(openers) = &self.sources.openers { openers.listener_asked(false); }
+                    }
                     self.player_skipped(index, &path, message);
                 }
             }
