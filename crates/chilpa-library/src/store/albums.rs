@@ -273,6 +273,21 @@ impl Library {
                 WHERE t.album_id = a.id AND t.present = 1 AND s.enabled = 1))", [name], |row| row.get(0))
     }
 
+    /// The enabled servers that hold records under that artist's name, as
+    /// `has_artist` reads the name, by source id in the order they came in.
+    pub fn artist_servers(&self, name: &str) -> rusqlite::Result<Vec<i64>> {
+        let mut statement = self.db.prepare(
+            "SELECT s.id FROM sources s WHERE s.kind = 'server' AND s.enabled = 1
+               AND EXISTS(SELECT 1 FROM tracks t JOIN albums a ON a.id = t.album_id
+                 WHERE t.source_id = s.id AND t.present = 1
+                   AND (a.album_artist = ?1 COLLATE NOCASE
+                     OR EXISTS(SELECT 1 FROM credit_parts p WHERE p.credit = trim(a.album_artist) AND p.name = ?1)))
+             ORDER BY s.id",
+        )?;
+        let found = statement.query_map([name], |row| row.get(0))?.collect();
+        found
+    }
+
     /// The same, but only one artist's when one is asked for.
     pub fn albums_filtered(
         &self,
@@ -731,6 +746,22 @@ mod tests {
         lib.db.execute("UPDATE sources SET enabled = 1", []).unwrap();
         lib.db.execute("UPDATE tracks SET present = 0", []).unwrap();
         assert!(!lib.has_artist(&artist).unwrap());
+    }
+
+    #[test]
+    fn the_servers_that_hold_an_artist_are_the_enabled_ones_with_its_records() {
+        let lib = sample_library();
+        let artist: String = lib.db.query_row("SELECT album_artist FROM albums WHERE id = 1", [], |row| row.get(0)).unwrap();
+        assert!(lib.artist_servers(&artist).unwrap().is_empty(), "only this computer holds it");
+        lib.db.execute_batch("INSERT INTO sources (id, provider, instance, kind) VALUES (20, 'subsonic', 'home', 'server'), (21, 'jellyfin', 'den', 'server');").unwrap();
+        for (n, source) in [(1, 20), (2, 21)] {
+            lib.db.execute("INSERT INTO tracks (source_id, external_id, title, album_id, added_at) VALUES (?1, ?2, 'Track', 1, 0)", params![source, format!("remote:x/{n}")]).unwrap();
+        }
+        assert_eq!(lib.artist_servers(&artist).unwrap(), [20, 21]);
+        assert_eq!(lib.artist_servers(&artist.to_uppercase()).unwrap(), [20, 21], "letter case aside");
+        lib.db.execute("UPDATE sources SET enabled = 0 WHERE id = 20", []).unwrap();
+        lib.db.execute("UPDATE tracks SET present = 0 WHERE source_id = 21", []).unwrap();
+        assert!(lib.artist_servers(&artist).unwrap().is_empty(), "a disabled server, a server whose tracks left");
     }
 
     #[test]

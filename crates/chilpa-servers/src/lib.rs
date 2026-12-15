@@ -27,8 +27,11 @@
 //! - what a record, a track or an artist says, and changing it, with its
 //!   image, on the kinds that take such changes (`edit`);
 //! - asking a server to read its own library again, and whether it is
-//!   reading it (`rescan`).
+//!   reading it (`rescan`);
+//! - what a server knows of an artist: its biography and the artists it
+//!   holds alike (`artist`).
 
+pub mod artist;
 pub mod dlna;
 pub mod edit;
 pub mod favorite;

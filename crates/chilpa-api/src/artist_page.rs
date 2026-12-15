@@ -8,8 +8,8 @@
 //! the library has, so the page and the sidebar are one.
 //!
 //! What no source knows -- where an artist began and ended, who played in
-//! it, who sounds alike -- comes from MusicBrainz and Last.fm, read once
-//! per artist in the background: `network`.
+//! it, who sounds alike -- comes from MusicBrainz, the servers that hold the
+//! artist and Last.fm, read once per artist in the background: `network`.
 
 use chilpa_i18n as i18n;
 use serde_json::{json, Value};
@@ -111,9 +111,12 @@ pub(crate) struct Known {
     pub mbid: String,
     pub origin: Option<chilpa_meta::artist::Origin>,
     pub relationships: chilpa_meta::artist::Relationships,
-    /// Last.fm's biography and the artists it holds similar.
+    /// The biography and the artists held similar: a server's that holds
+    /// the artist first, then Last.fm's for what it left empty.
     pub bio: String,
     pub bio_url: String,
+    /// Where the biography was read: the server's name, or Last.fm.
+    pub bio_source: String,
     pub similar: Vec<String>,
 }
 
@@ -158,6 +161,7 @@ impl Known {
             },
             "bio": self.bio,
             "bio_url": self.bio_url,
+            "bio_source": self.bio_source,
             "similar": self.similar,
             "resolves": has_sources,
         })
@@ -191,7 +195,8 @@ impl Network {
         self.known.lock().unwrap_or_else(|e| e.into_inner()).get(&key).cloned().unwrap_or_default()
     }
 
-    pub(crate) fn of(&self, name: &str, mbids: &[String], musicbrainz: bool) -> Known {
+    /// `keys` open the servers': without them only Last.fm is asked.
+    pub(crate) fn of(&self, name: &str, mbids: &[String], musicbrainz: bool, keys: Option<Arc<crate::servers::keys::Keys>>) -> Known {
         let name = name.trim();
         if name.is_empty() || !chilpa_core::network::current().artist_network() {
             return Known::default();
@@ -205,7 +210,7 @@ impl Network {
         drop(known);
         let (map, catalog, name, mbid) = (self.known.clone(), self.catalog.clone(), name.to_string(), mbids.first().cloned());
         let _ = std::thread::Builder::new().name("chilpa-artist-network".into()).spawn(move || {
-            let mut found = read(&name, mbid, musicbrainz);
+            let mut found = read(&name, mbid, musicbrainz, keys);
             found.loading = false;
             map.lock().unwrap_or_else(|e| e.into_inner()).insert(cache_key, found);
             catalog.changed();
@@ -213,15 +218,16 @@ impl Network {
         Known { loading: true, ..Default::default() }
     }
 
-    pub(crate) fn json(&self, name: &str, mbids: &[String], has_sources: bool, musicbrainz: bool) -> Value {
-        let mut document = self.of(name, mbids, musicbrainz).json(has_sources);
+    pub(crate) fn json(&self, name: &str, mbids: &[String], has_sources: bool, musicbrainz: bool, keys: Option<Arc<crate::servers::keys::Keys>>) -> Value {
+        let mut document = self.of(name, mbids, musicbrainz, keys).json(has_sources);
         document["enabled"] = json!(chilpa_core::network::current().artist_network());
         document
     }
 }
 
-/// MusicBrainz first, then Last.fm: a failure in one leaves the other.
-fn read(name: &str, mbid: Option<String>, musicbrainz: bool) -> Known {
+/// MusicBrainz first, then the servers, then Last.fm: a failure in one
+/// leaves the others.
+fn read(name: &str, mbid: Option<String>, musicbrainz: bool, keys: Option<Arc<crate::servers::keys::Keys>>) -> Known {
     let mut known = Known::default();
     if musicbrainz {
         let http = crate::metadata::worker::Network::new();
@@ -235,12 +241,59 @@ fn read(name: &str, mbid: Option<String>, musicbrainz: bool) -> Known {
             }
         }
     }
-    if let Some(info) = crate::scrobble::lastfm::artist_info(name) {
-        known.bio = info.bio;
-        known.bio_url = info.url;
-        known.similar = info.similar;
+    if let Some(keys) = keys {
+        match chilpa_library::Library::open_read_only(&chilpa_library::Library::default_path()) {
+            Ok(lib) => from_servers(&mut known, &lib, &crate::servers::net::Network, &keys, name),
+            Err(error) => eprintln!("chilpa-artist-network: the library could not be read: {error}"),
+        }
+    }
+    if known.bio.is_empty() || known.similar.is_empty() {
+        if let Some(info) = crate::scrobble::lastfm::artist_info(name) {
+            if known.bio.is_empty() {
+                known.bio_source = if info.bio.is_empty() { String::new() } else { "Last.fm".into() };
+                known.bio = info.bio;
+                known.bio_url = info.url;
+            }
+            if known.similar.is_empty() {
+                known.similar = info.similar;
+            }
+        }
     }
     known
+}
+
+/// What the enabled servers that hold the artist say of it, in the order
+/// they came in: the first biography and the first artists alike. One that
+/// cannot be asked leaves the next.
+pub(crate) fn from_servers(known: &mut Known, lib: &chilpa_library::Library, net: &dyn chilpa_servers::Net, keys: &crate::servers::keys::Keys, name: &str) {
+    use crate::servers::net;
+    let holding = lib.artist_servers(name).unwrap_or_default();
+    if holding.is_empty() {
+        return;
+    }
+    for stored in lib.servers().unwrap_or_default().into_iter().filter(|s| s.enabled && holding.contains(&s.source_id)) {
+        let (Some(server), Some(key)) = (net::server(&stored), net::key(keys, &stored)) else { continue };
+        if !chilpa_servers::artist::offered(server.kind) {
+            continue;
+        }
+        let about = match chilpa_servers::artist::about(net, &server, &key, name) {
+            Ok(Some(about)) => about,
+            Ok(None) => continue,
+            Err(failure) => {
+                eprintln!("chilpa-artist-network: {} could not be asked about an artist: {failure}", stored.label);
+                continue;
+            }
+        };
+        if known.bio.is_empty() && !about.bio.is_empty() {
+            (known.bio, known.bio_url, known.bio_source) = (about.bio, about.url, stored.label.clone());
+        }
+        if known.similar.is_empty() {
+            known.similar = about.similar;
+        }
+        if !known.bio.is_empty() && !known.similar.is_empty() {
+            return;
+        }
+    }
 }
 
 impl crate::Chilpa {
@@ -261,7 +314,7 @@ impl crate::Chilpa {
     /// is read.
     pub fn artist_network(&mut self, name: &str) -> String {
         let has_sources = !self.natives.ids().is_empty();
-        self.artist_network.json(name, &[], has_sources, self.musicbrainz_enabled()).to_string()
+        self.artist_network.json(name, &[], has_sources, self.musicbrainz_enabled(), self.servers.keys.clone()).to_string()
     }
 
     /// Whether the library has records under that artist's name.
@@ -310,7 +363,7 @@ impl crate::Chilpa {
                 "title": name,
                 "art": art,
                 "description": known.bio,
-                "description_source": if known.bio.is_empty() { "" } else { "Last.fm" },
+                "description_source": if known.bio.is_empty() { "" } else { known.bio_source.as_str() },
                 "description_url": known.bio_url,
                 "local": true,
                 "records": records.len(),
@@ -355,6 +408,75 @@ mod tests {
         let jump: Vec<&str> = document["jump"].as_array().unwrap().iter().map(|j| j["title"].as_str().unwrap()).collect();
         assert_eq!(jump, ["About", "Popular Tracks", "Albums", "EPs & Singles", "Box sets", "Appears On"], "an empty section is not jumped to");
         assert_eq!(document["artist"], true);
+    }
+
+    /// Answers each request with the next saved reply, and keeps the address.
+    #[derive(Default)]
+    struct Saved {
+        replies: Mutex<Vec<&'static [u8]>>,
+        asked: Mutex<Vec<String>>,
+    }
+
+    impl chilpa_servers::Net for Saved {
+        fn send(&self, request: &chilpa_servers::Request) -> Result<chilpa_servers::Reply, String> {
+            self.asked.lock().unwrap().push(request.url.clone());
+            let mut replies = self.replies.lock().unwrap();
+            if replies.is_empty() {
+                return Err("no network in this test".into());
+            }
+            Ok(chilpa_servers::Reply { status: 200, headers: Default::default(), body: replies.remove(0).to_vec() })
+        }
+    }
+
+    /// A server signed in to, holding one record by `artist`.
+    fn holding(lib: &chilpa_library::Library, keys: &crate::servers::keys::Keys, provider: &str, label: &str, details: &str, key: chilpa_servers::Credential, artist: &str) {
+        let instance = crate::servers::keys::mint();
+        assert!(keys.put(&instance, &key));
+        let source = lib
+            .add_server(&chilpa_library::NewServer {
+                provider: provider.into(),
+                instance,
+                label: label.into(),
+                address: format!("https://{}.example.org", label.to_lowercase()),
+                account: "lab".into(),
+                libraries: "[]".into(),
+                details: details.into(),
+                ..Default::default()
+            })
+            .unwrap();
+        let db = lib.connection();
+        db.execute("INSERT INTO albums (title, album_artist) VALUES (?1, ?2)", rusqlite::params![format!("{label} record"), artist]).unwrap();
+        db.execute("INSERT INTO tracks (source_id, external_id, title, album_id, added_at) VALUES (?1, ?2, 'Track', last_insert_rowid(), 0)",
+            rusqlite::params![source, format!("remote:{provider}/{label}/1")]).unwrap();
+    }
+
+    #[test]
+    fn the_servers_that_hold_the_artist_are_asked_and_each_fills_what_is_left() {
+        let directory = tempfile::tempdir().unwrap();
+        let keys = crate::servers::keys::Keys::derived(directory.path().join("keys"));
+        let lib = chilpa_library::Library::in_memory().unwrap();
+        let password = chilpa_servers::Credential::Password { user: "lab".into(), password: "pw".into(), legacy: false };
+        holding(&lib, &keys, "subsonic", "Home", "{}", password.clone(), "Aimer");
+        holding(&lib, &keys, "jellyfin", "Den", r#"{"user_id":"u1"}"#, chilpa_servers::Credential::Token { token: "t".into() }, "Aimer");
+        holding(&lib, &keys, "subsonic", "Lab", "{}", password, "Uru");
+        let net = Saved::default();
+        net.replies.lock().unwrap().extend([
+            br#"{"subsonic-response":{"status":"ok","version":"1.16.1","searchResult3":{"artist":[{"id":"ar-1","name":"Aimer"}]}}}"#.as_slice(),
+            br#"{"subsonic-response":{"status":"ok","version":"1.16.1","artistInfo2":{"biography":"","similarArtist":[{"name":"Uru"}]}}}"#,
+            br#"{"Items":[{"Id":"a1","Name":"Aimer","Overview":"Japanese singer."}]}"#,
+            br#"{"Items":[{"Id":"a2","Name":"Eve"}]}"#,
+        ]);
+        let mut known = Known::default();
+        from_servers(&mut known, &lib, &net, &keys, "Aimer");
+        assert_eq!((known.bio.as_str(), known.bio_source.as_str()), ("Japanese singer.", "Den"), "the first biography, named by its server");
+        assert_eq!(known.similar, ["Uru"], "the first server's artists alike");
+        let asked = net.asked.lock().unwrap().clone();
+        assert_eq!(asked.len(), 4, "{asked:?}");
+        assert!(asked.iter().all(|url| !url.starts_with("https://lab.")), "a server without the artist is not asked");
+
+        let mut known = Known { bio: "Kept.".into(), similar: vec!["Kept".into()], ..Default::default() };
+        from_servers(&mut known, &lib, &Saved::default(), &keys, "Nobody");
+        assert_eq!((known.bio.as_str(), known.similar.len()), ("Kept.", 1), "an artist no server holds asks nothing");
     }
 
     #[test]
