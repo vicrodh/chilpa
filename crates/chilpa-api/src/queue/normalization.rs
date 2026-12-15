@@ -84,6 +84,21 @@ impl Chilpa {
         }
     }
 
+    /// The targets as the playback options offer them under the switch: the
+    /// values, their labels and the one chosen, the same Settings keeps.
+    pub fn normalize_targets(&self) -> serde_json::Value {
+        serde_json::json!({
+            "value": format!("{}", self.normalize_target()),
+            "values": TARGET_CHOICES.iter().map(|(value, _)| *value).collect::<Vec<_>>(),
+            "options": TARGET_CHOICES.iter().map(|(_, label)| chilpa_i18n::t(label)).collect::<Vec<_>>(),
+        })
+    }
+
+    /// The target chosen from the playback options; one not offered is refused.
+    pub fn choose_normalize_target(&mut self, value: &str) -> bool {
+        TARGET_CHOICES.iter().any(|(choice, _)| *choice == value) && self.normalization_setting(TARGET, value)
+    }
+
     pub(crate) fn normalization_setting(&mut self, key: &str, value: &str) -> bool {
         let valid = match key {
             TARGET => TARGET_CHOICES.iter().any(|(choice, _)| *choice == value),
@@ -189,6 +204,19 @@ mod tests {
         app.repeat = crate::Repeat::All;
         app.now.index = 2;
         assert_eq!(app.normalize_prefer(), Prefer::Album);
+    }
+
+    #[test]
+    fn the_playback_options_offer_and_keep_the_targets_settings_keeps() {
+        let mut app = Chilpa::new();
+        let offered = app.normalize_targets();
+        assert_eq!(offered["values"].as_array().map(Vec::len), Some(TARGET_CHOICES.len()));
+        assert_eq!(offered["options"].as_array().map(Vec::len), Some(TARGET_CHOICES.len()));
+        assert!(app.choose_normalize_target("-18"));
+        assert_eq!(app.normalize_target(), -18.0);
+        assert_eq!(app.normalize_targets()["value"], "-18", "the choice reads back as one of the values");
+        assert!(!app.choose_normalize_target("-99"), "a target not offered is refused");
+        assert_eq!(app.normalize_target(), -18.0);
     }
 
     #[test]

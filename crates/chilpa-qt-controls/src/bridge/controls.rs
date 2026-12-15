@@ -44,6 +44,12 @@ pub mod qobject {
         /// on a Mac; elsewhere it does nothing.
         #[qinvokable]
         fn watch_quit(self: Pin<&mut Controls>);
+        /// Volume normalization's targets for the playback options, as JSON:
+        /// `value`, `values` and their `options`.
+        #[qinvokable]
+        fn normalize_targets(self: &Controls) -> QString;
+        #[qinvokable]
+        fn choose_normalize_target(self: &Controls, value: &QString) -> bool;
         /// The next quit goes through: the interface has decided.
         #[qinvokable]
         fn allow_quit(self: &Controls);
@@ -138,6 +144,14 @@ impl qobject::Controls {
         }
         #[cfg(not(target_os = "macos"))]
         let _ = self;
+    }
+
+    pub fn normalize_targets(&self) -> QString {
+        QString::from(&app::with(|api| api.normalize_targets().to_string()))
+    }
+
+    pub fn choose_normalize_target(&self, value: &QString) -> bool {
+        app::with(|api| api.choose_normalize_target(&value.to_string()))
     }
 
     pub fn allow_quit(&self) {

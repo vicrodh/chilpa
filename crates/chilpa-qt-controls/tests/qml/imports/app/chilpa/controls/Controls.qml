@@ -21,6 +21,11 @@ QtObject {
     property int stoppedAsking: 0
     function confirmsQuit() { return askQuit }
     function stopConfirmingQuit() { askQuit = false; stoppedAsking++ }
+    // Volume normalization's targets, as the facade lists them.
+    property string target: "-14"
+    readonly property var targets: ["-11", "-14", "-18"]
+    function normalizeTargets() { return JSON.stringify({value: target, values: targets, options: targets.map(value => value + " LUFS")}) }
+    function chooseNormalizeTarget(value) { if (targets.indexOf(value) < 0) return false; target = value; return true }
     // The system's own Quit, held back for the interface to decide.
     signal quitAsked()
     property int allowed: 0
