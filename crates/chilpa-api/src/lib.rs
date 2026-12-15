@@ -178,6 +178,7 @@ pub use source_catalog::view::SourceShelfSnapshot;
 mod track_menu;
 pub use track_menu::{track_can_go, track_menu, TrackMenuContext};
 mod scrobble;
+mod infinite;
 mod search;
 mod source_opener;
 mod source_favorites;
@@ -687,6 +688,8 @@ pub struct Chilpa {
     repeat: Repeat,
     /// The queue is walked in the mix's order.
     mix: bool,
+    /// The queue goes on by itself when it runs out (`infinite`).
+    infinite: infinite::Infinite,
     album_sort: AlbumSort,
     /// The artist the grid is filtered to, empty if there is no filter.
     artist: String,
@@ -847,6 +850,7 @@ impl Chilpa {
             shuffle: false,
             repeat: Repeat::Off,
             mix: false,
+            infinite: infinite::Infinite::kept(saved.window.get(infinite::KEY).is_some_and(|on| on == "true")),
             album_sort: AlbumSort::from_name(albums_view::turned_order(&saved.album_sort).0),
             artist: String::new(),
             removed: Vec::new(),
@@ -1381,6 +1385,7 @@ impl Chilpa {
         self.advance_beets_runtime();
         self.advance_closed_metadata_batch();
         self.resolve_next_ahead();
+        self.advance_infinite();
         self.keep_place(false);
         self.advance_connect();
         self.poll_servers();

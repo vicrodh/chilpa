@@ -4150,6 +4150,12 @@ msgstr "「アルバム」にソースのアルバムを含める"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "ダウンロード済みのプラグインモデル、波形データ、サーバーのキャッシュを含みます。"
 
+msgid "Infinite play"
+msgstr "無限再生"
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr "無限再生がオンです。キューが終わりそうになると、最後の曲に似た曲が追加されます"
+
 msgid "Influences"
 msgstr "影響を受けたアーティスト"
 
@@ -6494,6 +6500,9 @@ msgstr "再生"
 
 msgid "Play / Pause"
 msgstr "再生 / 一時停止"
+
+msgid "Play a mix like this"
+msgstr "この曲に似たミックスを再生"
 
 msgid "Play all"
 msgstr "すべて再生"

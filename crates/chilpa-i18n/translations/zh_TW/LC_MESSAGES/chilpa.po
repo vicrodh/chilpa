@@ -4158,6 +4158,12 @@ msgstr "在「專輯」中包含來源專輯"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "包含已下載的外掛模型、波形資料與伺服器快取。"
 
+msgid "Infinite play"
+msgstr "無限播放"
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr "無限播放已開啟：佇列快播完時，會加入與結尾相似的曲目"
+
 msgid "Influences"
 msgstr "受其影響"
 
@@ -6502,6 +6508,9 @@ msgstr "播放"
 
 msgid "Play / Pause"
 msgstr "播放 / 暫停"
+
+msgid "Play a mix like this"
+msgstr "播放與此相似的混合"
 
 msgid "Play all"
 msgstr "全部播放"

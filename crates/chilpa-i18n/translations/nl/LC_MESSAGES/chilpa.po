@@ -4156,6 +4156,12 @@ msgstr "Bronalbums opnemen in Albums"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "Bevat gedownloade plug-inmodellen, golfvormdata en servercaches."
 
+msgid "Infinite play"
+msgstr "Oneindig afspelen"
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr "Oneindig afspelen staat aan: als de wachtrij opraakt, komt er meer bij dat lijkt op het einde ervan"
+
 msgid "Influences"
 msgstr "Invloeden"
 
@@ -6502,6 +6508,9 @@ msgstr "Afspelen"
 
 msgid "Play / Pause"
 msgstr "Afspelen / Pauzeren"
+
+msgid "Play a mix like this"
+msgstr "Een mix zoals deze afspelen"
 
 msgid "Play all"
 msgstr "Alles afspelen"

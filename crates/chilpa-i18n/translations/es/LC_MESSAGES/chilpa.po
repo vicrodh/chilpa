@@ -4156,6 +4156,12 @@ msgstr "Integrar los álbumes de esta fuente en Álbumes"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "Incluye modelos descargados por plugins, datos de formas de onda y cachés de servidores."
 
+msgid "Infinite play"
+msgstr "Reproducción infinita"
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr "La reproducción infinita está activa: cuando la cola se acaba, entran más pistas parecidas a su final"
+
 msgid "Influences"
 msgstr "Influencias"
 
@@ -6502,6 +6508,9 @@ msgstr "Reproducir"
 
 msgid "Play / Pause"
 msgstr "Reproducir / Pausar"
+
+msgid "Play a mix like this"
+msgstr "Reproducir un mix parecido"
 
 msgid "Play all"
 msgstr "Reproducir todo"

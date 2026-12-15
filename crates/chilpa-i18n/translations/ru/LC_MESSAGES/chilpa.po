@@ -4162,6 +4162,12 @@ msgstr "Включать альбомы источников в «Альбомы
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "Включает загруженные модели плагинов, данные формы волны и кэши серверов."
 
+msgid "Infinite play"
+msgstr "Бесконечное воспроизведение"
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr "Бесконечное воспроизведение включено: когда очередь заканчивается, добавляется похожее на её конец"
+
 msgid "Influences"
 msgstr "Влияния"
 
@@ -6510,6 +6516,9 @@ msgstr "Воспроизвести"
 
 msgid "Play / Pause"
 msgstr "Воспроизведение / Пауза"
+
+msgid "Play a mix like this"
+msgstr "Включить похожий микс"
 
 msgid "Play all"
 msgstr "Воспроизвести все"
