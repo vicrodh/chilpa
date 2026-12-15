@@ -59,7 +59,13 @@ impl Leveler {
         tags: impl FnOnce() -> super::Told,
         volume: Option<Level>,
     ) -> Self {
-        let (start, origin) = super::start_gain_from(cache, shape.key, settings.prefer, said, tags, settings.target, settings.prevent_clipping);
+        let (mut start, origin) = super::start_gain_from(cache, shape.key, settings.prefer, said, tags, settings.target, settings.prevent_clipping);
+        // Nothing known: a cautious cut instead of unity, so a loud master
+        // does not play at full level until the analyzer's first
+        // measurement sets the gain, ten seconds in.
+        if !start.known {
+            start.gain = super::unknown_start_gain(settings.target);
+        }
         chilpa_audio::diagnostics::trace(
             "loudness",
             "start_gain",
@@ -281,14 +287,54 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_gain_starts_at_unity_and_still_says_it_touches() {
+    fn an_unknown_gain_starts_with_a_cut_and_still_says_it_touches() {
         let cache = LoudnessCache::in_memory();
         let (sender, _receiver) = sync_channel(64);
         let mut level = Leveler::normalizing(shape("b"), ON, &cache, sender, None, crate::loudness::Told::default, None);
         assert!(level.touches(), "the analyzer may move it");
         let mut floats = vec![0.25f32];
         level.float(&mut floats);
-        assert_eq!(floats, vec![0.25]);
+        let expected = 0.25 * super::super::unknown_start_gain(ON.target);
+        assert!((floats[0] - expected).abs() < 0.0001, "{floats:?}, not {expected}");
+        let (origin, live) = level.origin().expect("a leveled track");
+        assert_eq!(origin.from, crate::loudness::GainFrom::Measuring);
+        assert_eq!(f32::from_bits(live.gain.load(std::sync::atomic::Ordering::Relaxed)), super::super::unknown_start_gain(ON.target), "the window reads the gain it starts at");
+    }
+
+    #[test]
+    fn the_cautious_start_reaches_the_output_and_the_analyzer_hears_the_block_unscaled() {
+        use chilpa_audio::format::{SampleFormat, StreamFormat};
+        let cache = LoudnessCache::in_memory();
+        let (sender, receiver) = sync_channel(64);
+        let mut reader = Leveler::normalizing(shape("e"), ON, &cache, sender, None, crate::loudness::Told::default, None);
+        // The player's split: the reader keeps the analyzer, the output the gain.
+        let mut output = reader.take_output();
+        let mut samples = [16384];
+        reader.int(&mut samples, 16);
+        assert_eq!(samples, [16384], "read-ahead keeps the block as decoded");
+        let Ok(Message::Track(track)) = receiver.try_recv() else { panic!("the track comes first") };
+        assert!(!track.known);
+        let Ok(Message::Samples(copy)) = receiver.try_recv() else { panic!("then its samples") };
+        assert_eq!(copy, vec![0.5], "the analyzer measures the block, not the cut");
+        let mut bytes = 16384i16.to_le_bytes();
+        assert!(output.packed(&mut bytes, StreamFormat::new(SampleFormat::S16, 1000, 1), false));
+        let expected = (16384.0 * super::super::unknown_start_gain(ON.target)).round() as i16;
+        assert!((i16::from_le_bytes(bytes) - expected).abs() <= 1, "{} against {expected}", i16::from_le_bytes(bytes));
+    }
+
+    #[test]
+    fn the_first_measurement_replaces_the_cautious_start() {
+        let cache = LoudnessCache::in_memory();
+        let (sender, _receiver) = sync_channel(64);
+        let mut level = Leveler::normalizing(shape("d"), ON, &cache, sender, None, crate::loudness::Told::default, None);
+        let (_, live) = level.origin().expect("a leveled track");
+        // What the analyzer does once it measured the track at -14 LUFS.
+        live.gain.store(1.0f32.to_bits(), std::sync::atomic::Ordering::Relaxed);
+        // The ramp glides there in 400 ms: 400 samples at 1 kHz, mono.
+        let mut floats = vec![0.5f32; 1000];
+        level.float(&mut floats);
+        assert!(floats[0] < 0.5, "it starts below the track's level");
+        assert_eq!(floats[999], 0.5, "and ends at the measured gain");
     }
 
     #[test]

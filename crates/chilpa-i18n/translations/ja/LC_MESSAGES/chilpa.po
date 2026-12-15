@@ -46,6 +46,9 @@ msgstr "ほか {} 件"
 msgid "-11 LUFS · Loud"
 msgstr "-11 LUFS · 大きめ"
 
+msgid "-12 LUFS"
+msgstr "-12 LUFS"
+
 msgid "-14 LUFS · Streaming (default)"
 msgstr "-14 LUFS · ストリーミング（既定）"
 
@@ -55,8 +58,20 @@ msgstr "-16 LUFS"
 msgid "-18 LUFS · ReplayGain"
 msgstr "-18 LUFS · ReplayGain"
 
+msgid "-20 LUFS"
+msgstr "-20 LUFS"
+
+msgid "-22 LUFS"
+msgstr "-22 LUFS"
+
 msgid "-23 LUFS · Broadcast (EBU R128)"
 msgstr "-23 LUFS · 放送（EBU R128）"
+
+msgid "-24 LUFS"
+msgstr "-24 LUFS"
+
+msgid "-26 LUFS · Very quiet"
+msgstr "-26 LUFS · かなり小さめ"
 
 msgid "1 hour"
 msgstr "1時間"
