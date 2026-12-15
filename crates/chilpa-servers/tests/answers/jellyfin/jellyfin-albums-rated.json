@@ -1,0 +1,70 @@
+{
+ "Items": [
+  {
+   "Name": "Lab Hi-Res",
+   "ServerId": "501512e000854c8d832d2f1d2a26a0a0",
+   "Id": "12b7b57455db957830981ccd127c8e2f",
+   "Type": "MusicAlbum",
+   "IsFolder": true,
+   "UserData": {
+    "PlaybackPositionTicks": 0,
+    "PlayCount": 0,
+    "IsFavorite": false,
+    "Played": false,
+    "Key": "12b7b57455db957830981ccd127c8e2f",
+    "ItemId": "12b7b57455db957830981ccd127c8e2f",
+    "Rating": 6.0,
+    "Likes": false
+   }
+  },
+  {
+   "Name": "Lab Album One",
+   "ServerId": "501512e000854c8d832d2f1d2a26a0a0",
+   "Id": "5d0b9bef26b8926754c862835fd76574",
+   "Type": "MusicAlbum",
+   "IsFolder": true,
+   "UserData": {
+    "PlaybackPositionTicks": 0,
+    "PlayCount": 0,
+    "IsFavorite": false,
+    "Played": false,
+    "Key": "5d0b9bef26b8926754c862835fd76574",
+    "ItemId": "5d0b9bef26b8926754c862835fd76574",
+    "Rating": 10.0,
+    "Likes": true
+   }
+  },
+  {
+   "Name": "Canción del Año ñ",
+   "ServerId": "501512e000854c8d832d2f1d2a26a0a0",
+   "Id": "9dadf32780a67276b75dc92137814d09",
+   "Type": "MusicAlbum",
+   "IsFolder": true,
+   "UserData": {
+    "PlaybackPositionTicks": 0,
+    "PlayCount": 0,
+    "IsFavorite": false,
+    "Played": false,
+    "Key": "9dadf32780a67276b75dc92137814d09",
+    "ItemId": "9dadf32780a67276b75dc92137814d09"
+   }
+  },
+  {
+   "Name": "Lab Compilation",
+   "ServerId": "501512e000854c8d832d2f1d2a26a0a0",
+   "Id": "e910335408f08bb3affc39a0accf9441",
+   "Type": "MusicAlbum",
+   "IsFolder": true,
+   "UserData": {
+    "PlaybackPositionTicks": 0,
+    "PlayCount": 0,
+    "IsFavorite": false,
+    "Played": false,
+    "Key": "e910335408f08bb3affc39a0accf9441",
+    "ItemId": "e910335408f08bb3affc39a0accf9441"
+   }
+  }
+ ],
+ "TotalRecordCount": 4,
+ "StartIndex": 0
+}
