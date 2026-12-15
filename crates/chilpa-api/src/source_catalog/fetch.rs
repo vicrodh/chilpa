@@ -522,6 +522,44 @@ mod persistence_tests {
     use std::sync::mpsc::channel;
 
     #[test]
+    fn a_queued_source_track_a_saved_list_keeps_shows_as_its_source_has_it() {
+        use chilpa_library::{Library, PlaylistTrackMetadata};
+        let mut api = crate::Chilpa::new();
+        api.catalog.protect_tracks(Default::default());
+        api.library = Some(Library::in_memory().unwrap());
+        let path = crate::source_opener::entry_of("fixture", "track:saved");
+        {
+            // Saving the queue as a list keeps its source tracks in the
+            // library as the list's copies, `present = 2`.
+            let library = api.library.as_ref().unwrap();
+            let source = library.source_id(crate::source_opener::PROVIDER, "fixture").unwrap();
+            library.cache_playlist_tracks(source, &[PlaylistTrackMetadata {
+                external_id:path.clone(), title:"Saved".into(), album:"Album".into(), duration_ms:123_000, ..Default::default()
+            }]).unwrap();
+        }
+        api.sources.panels.push(crate::sources::Panel { id:"fixture".into(), ..Default::default() });
+        let cached = api.rows_for_paths(std::slice::from_ref(&path));
+        assert!(cached[0].available, "a track of a source that is on is not dimmed for being a list's copy");
+        assert!(cached[0].id > 0, "the queue reads the library's copy");
+        let art = tempfile::NamedTempFile::new().unwrap();
+        let art_path = art.path().to_string_lossy().into_owned();
+        {
+            let mut inner = api.catalog.lock();
+            let id = inner.store.take_item_track("fixture", &serde_json::json!({"ref":"track:saved","title":"Saved",
+                "album":"Album","album_ref":"album:saved","quality":{"codec":"flac","bits":24,"rate":96000}}), None, 1).unwrap();
+            let album = inner.store.tracks[&id].album_id;
+            inner.store.cards.get_mut(&album).unwrap().art = art_path.clone();
+        }
+        let row = &api.rows_for_paths(std::slice::from_ref(&path))[0];
+        assert!(row.available);
+        assert_eq!(row.artwork_path, art_path, "the source's cover, not the copy's empty one");
+        assert_eq!(row.id, cached[0].id, "the heart over what plays keeps the library's id");
+        assert!(row.album_id < 0, "the record opens as the source's");
+        api.sources.panels.clear();
+        assert!(!api.rows_for_paths(std::slice::from_ref(&path))[0].available, "a source that is off still dims its tracks");
+    }
+
+    #[test]
     fn open_stored_playlists_keep_source_rows_and_artwork_through_unrelated_saves() {
         use crate::navigation::{Route, Screen, Tabs};
         use chilpa_library::{Library, PlaylistEntry, PlaylistTrackMetadata};

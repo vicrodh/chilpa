@@ -123,7 +123,7 @@ pub(crate) struct SourcesState {
     pub(crate) playlist_refresh_pending: bool,
     native_action_serial: u64,
     collection: collection::Collection,
-    panels: Vec<Panel>,
+    pub(crate) panels: Vec<Panel>,
     pub(crate) displays: BTreeMap<String, (std::path::PathBuf, u64)>,
     pub(crate) layouts: BTreeMap<String, crate::source_layout::Layout>,
     /// The installed plugins as last read while the sandbox was free.
