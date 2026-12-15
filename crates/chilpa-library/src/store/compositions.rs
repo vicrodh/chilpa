@@ -61,7 +61,8 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
 }
 
 // Display credits stay separate from the normalized comparison key. Unknown
-// authors cannot make unrelated records share an identity.
+// authors cannot make unrelated records share an identity. The blacklist's
+// condition is `blacklist::shown_track("t")` written out: a constant cannot call it.
 const WORKS: &str = "WITH tagged AS (
     SELECT t.id, t.album_id, t.title AS track_title, trim(coalesce(t.work, '')) AS work, t.artist, t.duration_ms,
         CASE WHEN s.provider = 'local' THEN '' ELSE coalesce(nullif(s.label, ''), s.provider) END AS source,
@@ -71,7 +72,7 @@ const WORKS: &str = "WITH tagged AS (
         EXISTS (SELECT 1 FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
             WHERE tg.track_id = t.id AND g.name IN (SELECT value FROM json_each(?3))) AS classical
     FROM tracks t JOIN sources s ON s.id = t.source_id
-    WHERE t.present = 1 AND s.enabled = 1 AND (trim(coalesce(t.work, '')) <> ''
+    WHERE t.present = 1 AND s.enabled = 1 AND t.id NOT IN (SELECT track_id FROM blacklist_hidden_tracks) AND (trim(coalesce(t.work, '')) <> ''
         OR (instr(t.title, ': ') > 0 OR instr(t.title, ' - ') > 0 OR instr(t.title, ' – ') > 0)
             AND EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
 ), credited AS (
@@ -138,10 +139,10 @@ impl Library {
 
     /// Composers with a track in one of the `classical` genres, folded.
     pub fn composers_in_genres(&self, classical: &[String]) -> rusqlite::Result<Vec<String>> {
-        let mut statement = self.db.prepare("SELECT DISTINCT c.name FROM composers c
-            JOIN track_composers tc ON tc.composer_id = c.id JOIN tracks t ON t.id = tc.track_id AND t.present = 1
+        let mut statement = self.db.prepare(&format!("SELECT DISTINCT c.name FROM composers c
+            JOIN track_composers tc ON tc.composer_id = c.id JOIN tracks t ON t.id = tc.track_id AND t.present = 1 AND {}
             JOIN track_genres tg ON tg.track_id = t.id JOIN genres g ON g.id = tg.genre_id
-            WHERE g.name IN (SELECT value FROM json_each(?1))")?;
+            WHERE g.name IN (SELECT value FROM json_each(?1))", super::blacklist::shown_track("t")))?;
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
         let rows = statement.query_map([genres], |row| row.get::<_, String>(0))?.collect();
         rows

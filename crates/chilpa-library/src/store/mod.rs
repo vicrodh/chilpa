@@ -456,14 +456,15 @@ impl Library {
 
     /// The library's genres, with how many present tracks each has.
     pub fn genres(&self) -> rusqlite::Result<Vec<(String, usize)>> {
-        let mut stmt = self.db.prepare(
+        let mut stmt = self.db.prepare(&format!(
             "SELECT g.name, count(t.id)
              FROM genres g
              JOIN track_genres tg ON tg.genre_id = g.id
-             JOIN tracks t ON t.id = tg.track_id AND t.present = 1
+             JOIN tracks t ON t.id = tg.track_id AND t.present = 1 AND {}
              GROUP BY g.id
              ORDER BY count(t.id) DESC, g.name COLLATE NOCASE",
-        )?;
+            blacklist::shown_track("t")
+        ))?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?;
         rows.collect()
     }
@@ -549,16 +550,17 @@ impl Library {
         let Some(query) = fts_query(text) else {
             return Ok(Vec::new());
         };
-        let mut stmt = self.db.prepare(
+        let mut stmt = self.db.prepare(&format!(
             "SELECT t.id, t.external_id, t.title, t.artist, COALESCE(a.title, ''),
                     t.track_number, t.duration_ms, (t.present = 1 AND t.reachable = 1)
              FROM (SELECT rowid FROM track_search WHERE track_search MATCH ?1 LIMIT ?3) s
              JOIN tracks t ON t.id = s.rowid
              LEFT JOIN albums a ON a.id = t.album_id
-             WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1)
+             WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1) AND {}
              ORDER BY t.artist COLLATE NOCASE, t.title COLLATE NOCASE
              LIMIT ?2",
-        )?;
+            blacklist::shown_track("t")
+        ))?;
         let rows = stmt.query_map(params![query, limit as i64, CONSIDERED as i64], row_to_track)?;
         rows.collect()
     }

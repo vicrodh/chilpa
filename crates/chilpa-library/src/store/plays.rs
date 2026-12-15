@@ -174,8 +174,9 @@ impl Library {
              LEFT JOIN play_context c ON c.event_id = p.id
              LEFT JOIN tracks t ON t.id = p.track_id
              LEFT JOIN sources s ON s.id = p.source_id
-             WHERE coalesce(t.album_id, c.album_id) IS NOT NULL
-                OR (c.album_external_id <> '' AND p.source_id IS NOT NULL)
+             WHERE (coalesce(t.album_id, c.album_id) IS NOT NULL
+                OR (c.album_external_id <> '' AND p.source_id IS NOT NULL))
+               AND coalesce(t.album_id, c.album_id, 0) NOT IN (SELECT album_id FROM blacklist_hidden_albums)
              GROUP BY CASE WHEN coalesce(t.album_id, c.album_id) IS NOT NULL
                            THEN 'album:' || coalesce(t.album_id, c.album_id)
                            ELSE p.source_id || ':' || c.album_external_id END

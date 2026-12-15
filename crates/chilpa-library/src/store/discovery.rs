@@ -17,9 +17,10 @@ const GENRE_RELEASES: &str = "SELECT DISTINCT t.album_id IS NULL, coalesce(t.alb
     WHERE t.present=1 /* scope */ ORDER BY 1,2,3";
 
 fn scoped(sql: &str, excluded: &[String]) -> String {
-    let clause = if excluded.is_empty() { String::new() } else {
-        format!(" AND (s.provider || ':' || s.instance) NOT IN ({})", vec!["?"; excluded.len()].join(","))
-    };
+    let mut clause = format!(" AND {}", super::blacklist::shown_track("t"));
+    if !excluded.is_empty() {
+        clause.push_str(&format!(" AND (s.provider || ':' || s.instance) NOT IN ({})", vec!["?"; excluded.len()].join(",")));
+    }
     sql.replace("/* scope */", &clause)
 }
 

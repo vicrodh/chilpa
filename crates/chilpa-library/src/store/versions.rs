@@ -400,10 +400,11 @@ impl Library {
         let mut artists = self.artists(limit, offset)?;
         if !self.group_album_versions() { return Ok(artists); }
         let catalog = self.version_catalog()?;
+        let hidden = self.blacklist_hidden_albums()?;
         for artist in &mut artists {
             let contributions: HashMap<i64, usize> = catalog.artists.iter().filter_map(|(id, members)|
                 members.iter().find(|(name, _)| name.eq_ignore_ascii_case(&artist.name)).map(|(_, tracks)| (*id, *tracks))).collect();
-            let ids: Vec<i64> = contributions.keys().copied().collect();
+            let ids: Vec<i64> = contributions.keys().copied().filter(|id| !hidden.contains(id)).collect();
             let chosen = catalog.collapse(&ids);
             artist.album_count = chosen.len();
             artist.track_count = chosen.iter().map(|id| contributions[id]).sum();

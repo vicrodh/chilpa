@@ -44,7 +44,7 @@ use std::time::{Duration, Instant};
 
 #[path = "support/scale.rs"]
 mod fixture;
-use fixture::{large_library, ALBUMS, PER_ALBUM, TRACKS};
+use fixture::{large_library, library_of, ALBUMS, PER_ALBUM, TRACKS};
 
 /// Runs something and says how long it took.
 fn how_long<T>(f: impl FnOnce() -> T) -> (T, Duration) {
@@ -337,6 +337,76 @@ fn a_keystroke_of_search_answers_before_the_next_one() {
         assert!(!found.tracks.is_empty() || !found.albums.is_empty(), "{text} found nothing");
         within(&format!("search \"{text}\""), t, Duration::from_millis(50));
     }
+}
+
+/// The blacklist at twice the size of the rest: ten artists, five records
+/// and three genres over a hundred thousand tracks. Writing out what they
+/// hide runs off the window's thread, when a list or the library changes;
+/// the grid and the snapshot with the lists full have to cost what they
+/// cost with them empty.
+///
+/// Not measured yet: the ceilings are estimates until the first run here,
+/// and then ten times what it measures.
+#[test]
+fn a_full_blacklist_leaves_a_hundred_thousand_tracks_as_fast() {
+    use chilpa_library::store::versions::album_group;
+    use chilpa_library::{BlacklistEntry, BlacklistKind, Filter, HiddenCounts, TrackOrder};
+    let lib = library_of(ALBUMS * 2);
+    let genres: Vec<String> = (1..=20).map(|g| format!("({g}, 'Genre {g}')")).collect();
+    lib.connection()
+        .execute_batch(&format!(
+            "INSERT INTO genres (id, name) VALUES {};
+             INSERT INTO track_genres (track_id, genre_id) SELECT id, (id % 20) + 1 FROM tracks;
+             ANALYZE;",
+            genres.join(", ")
+        ))
+        .unwrap();
+    let records = (ALBUMS * 2) as usize;
+    let tracks = (TRACKS * 2) as usize;
+
+    let (empty, t) = how_long(|| lib.album_ids(AlbumSort::Artist).unwrap());
+    assert_eq!(empty.len(), records);
+    within("albums, the lists empty", t, Duration::from_millis(400));
+
+    let block = |kind: BlacklistKind, key: String| {
+        let entry = BlacklistEntry {
+            kind,
+            name: key.clone(),
+            key,
+            artist: String::new(),
+            artwork: String::new(),
+            origin: String::new(),
+            added_at: 1,
+        };
+        assert!(lib.blacklist_add(&entry).unwrap());
+    };
+    // Ten of the two hundred artists, fifty records each, and five records
+    // of artists that are not blocked.
+    for a in 0..10 {
+        block(BlacklistKind::Artist, format!("Artist {:03}", a * 7));
+    }
+    for a in 4001..=4005 {
+        block(BlacklistKind::Album, album_group(&format!("Record {a}"), &format!("Artist {:03}", a % 200)));
+    }
+    let hidden: Vec<String> = (1..=3).map(|g| format!("Genre {g}")).collect();
+    let (counts, t) = how_long(|| lib.refresh_blacklist(&hidden).unwrap());
+    // 5,000 tracks of the artists, 50 of the records and 15,000 of the
+    // genres, of which 750 and 8 were already hidden.
+    assert_eq!(counts, HiddenCounts { names: 10, tracks: 19_292, albums: 505 });
+    within("refreshing the blacklist", t, Duration::from_millis(1500));
+
+    let (full, t) = how_long(|| lib.album_ids(AlbumSort::Artist).unwrap());
+    assert_eq!(full.len(), records - 505);
+    within("albums, the lists full", t, Duration::from_millis(400));
+    let (snapshot, t) = how_long(|| lib.browse_ids(&Filter::default(), TrackOrder::Artist).unwrap());
+    assert_eq!(snapshot.totals.tracks, tracks - 19_292);
+    within("snapshot, the lists full", t, Duration::from_millis(1000));
+
+    lib.blacklist_clear(BlacklistKind::Artist).unwrap();
+    lib.blacklist_clear(BlacklistKind::Album).unwrap();
+    let (cleared, t) = how_long(|| lib.refresh_blacklist(&[]).unwrap());
+    assert_eq!(cleared, HiddenCounts::default());
+    within("emptying the blacklist", t, Duration::from_millis(100));
 }
 
 #[path = "scale/query_fields.rs"]

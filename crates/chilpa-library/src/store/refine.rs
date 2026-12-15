@@ -14,9 +14,10 @@ impl Library {
     pub fn query_vocabulary(&self) -> rusqlite::Result<Vec<(Field,Vec<String>)>> {
         let fields = [Field::Artist,Field::Composer,Field::Genre,Field::Label,Field::Tag];
         let mut out: Vec<_> = fields.into_iter().map(|f| (f,Vec::new())).collect();
-        let eligible = "t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1)";
+        let eligible = format!("t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1) AND {}", super::blacklist::shown_track("t"));
+        let shown = super::blacklist::shown_name("r.artist");
         let loose_artists = super::albumless::ARTISTS;
-        let sql = format!("SELECT 0, min(r.artist) FROM album_artist_rollup r WHERE EXISTS
+        let sql = format!("SELECT 0, min(r.artist) FROM album_artist_rollup r WHERE {shown} AND EXISTS
             (SELECT 1 FROM tracks t WHERE t.album_id=r.album_id AND {eligible}) GROUP BY r.artist COLLATE NOCASE
             UNION SELECT 0, min(credits.artist) FROM ({loose_artists}) credits JOIN tracks t ON t.id=credits.track_id
             WHERE {eligible} GROUP BY credits.artist COLLATE NOCASE
@@ -71,7 +72,7 @@ impl Library {
                 JOIN tracks tr ON tr.album_id=atg.album_id) tx ON tx.track_id=t.id JOIN tags tg ON tg.id=tx.tag_id"),
             _ => return Ok((0,Vec::new())),
         };
-        let eligible="t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1)";
+        let eligible=format!("t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1) AND {}", super::blacklist::shown_track("t"));
         // The names that match what was typed come first and in order. An
         // artist or a label is spelled several ways, and the one shown is the
         // least among the rows a listener can reach, as `query_vocabulary`
@@ -82,7 +83,7 @@ impl Library {
             Field::Artist => (format!("SELECT min(artist) AS name FROM (
                 SELECT artist FROM album_artist_rollup WHERE album_id IN (SELECT t.album_id FROM tracks t WHERE {eligible})
                 UNION ALL SELECT credits.artist FROM ({loose_artists}) credits JOIN tracks t ON t.id=credits.track_id WHERE {eligible}
-                ) WHERE instr(chilpa_fold(artist),?)>0 GROUP BY artist COLLATE NOCASE"), "1".to_string()),
+                ) WHERE instr(chilpa_fold(artist),?)>0 AND {shown} GROUP BY artist COLLATE NOCASE", shown = super::blacklist::shown_name("artist")), "1".to_string()),
             Field::Composer => ("SELECT name FROM composers WHERE instr(chilpa_fold(name),?)>0".to_string(),
                 format!("EXISTS (SELECT 1 FROM track_composers tc JOIN tracks t ON t.id=tc.track_id WHERE tc.composer_id=(SELECT id FROM composers WHERE name=cand.name) AND {eligible})")),
             Field::Genre => ("SELECT name FROM genres WHERE instr(chilpa_fold(name),?)>0".to_string(),

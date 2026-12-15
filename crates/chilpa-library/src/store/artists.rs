@@ -89,28 +89,33 @@ impl Library {
 
     fn artists_by_role_counted(&self, role: ArtistRole, within: Option<&HashSet<i64>>, counts: Option<&HashMap<i64, usize>>) -> rusqlite::Result<Vec<StoredArtist>> {
         let sql = match role {
-            ArtistRole::Album => {
+            ArtistRole::Album => format!(
                 concat!("SELECT a.id, coalesce(p.name, trim(a.album_artist)), r.present_tracks, ", album_art!("a"), ", a.album_artist
                  FROM albums a
                  JOIN album_rollup r ON r.album_id = a.id AND r.present_tracks > 0
                  LEFT JOIN credit_parts p ON p.credit = trim(a.album_artist)
-                 WHERE trim(a.album_artist) <> ''
+                 WHERE trim(a.album_artist) <> '' AND {shown_album}
                    AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                               WHERE t.album_id = a.id AND t.present = 1)")
-            }
-            ArtistRole::Any => {
+                               WHERE t.album_id = a.id AND t.present = 1 AND {shown_track})"),
+                shown_album = super::blacklist::shown_album("a"),
+                shown_track = super::blacklist::shown_track("t")
+            ),
+            ArtistRole::Any => format!(
                 concat!("SELECT m.album_id, m.artist, m.tracks, ", album_art!("a"), ", a.album_artist
                  FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
-                 WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                               WHERE t.album_id = a.id AND t.present = 1
+                 WHERE {shown_name} AND {shown_album} AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                               WHERE t.album_id = a.id AND t.present = 1 AND {shown_track}
                                  AND (t.artist = m.artist COLLATE NOCASE OR t.album_credit = m.artist COLLATE NOCASE
                                       OR a.album_artist = m.artist COLLATE NOCASE
                                       OR EXISTS (SELECT 1 FROM credit_parts p WHERE p.name = m.artist
-                                                 AND p.credit IN (trim(t.artist), trim(t.album_credit), trim(a.album_artist)))))")
-            }
+                                                 AND p.credit IN (trim(t.artist), trim(t.album_credit), trim(a.album_artist)))))"),
+                shown_name = super::blacklist::shown_name("m.artist"),
+                shown_album = super::blacklist::shown_album("a"),
+                shown_track = super::blacklist::shown_track("t")
+            ),
         };
         let mut found: BTreeMap<String, Entry> = BTreeMap::new();
-        let mut stmt = self.db.prepare(sql)?;
+        let mut stmt = self.db.prepare(&sql)?;
         let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)? as usize, r.get::<_, Option<String>>(3)?, r.get::<_, String>(4)?)))?;
         for row in rows {
             let (album, name, tracks, artwork, credited) = row?;

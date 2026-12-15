@@ -57,13 +57,17 @@ impl Library {
         let sql = format!(
             concat!("SELECT min(m.artist), count(a.id), sum(m.tracks), max(", album_art!("a"), ")
              FROM albums a JOIN album_artist_rollup m ON m.album_id = a.id
-             WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                           WHERE t.album_id = a.id AND t.present = 1) {artist_clause}
+             WHERE {shown_name} AND {shown_album}
+               AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                           WHERE t.album_id = a.id AND t.present = 1 AND {shown_track}) {artist_clause}
              GROUP BY m.artist COLLATE NOCASE
              ORDER BY max({}) DESC, count(a.id) DESC, m.artist COLLATE NOCASE
              LIMIT ?"),
             score("m.artist"),
-            artist_clause = artist_clause
+            artist_clause = artist_clause,
+            shown_name = super::blacklist::shown_name("m.artist"),
+            shown_album = super::blacklist::shown_album("a"),
+            shown_track = super::blacklist::shown_track("t")
         );
         let mut stmt = self.db.prepare(&sql)?;
         let artists = stmt
@@ -79,11 +83,12 @@ impl Library {
 
         let mut args: Vec<Box<dyn ToSql>> = Vec::new();
         let mut album_clause = String::new();
+        let (shown_name, shown_track) = (super::blacklist::shown_name("artist"), super::blacklist::shown_track("t"));
         for w in &words {
-            album_clause.push_str(" AND (a.title LIKE ? ESCAPE '\\' OR a.id IN
-                (SELECT album_id FROM album_artist_rollup WHERE artist LIKE ? ESCAPE '\\') OR a.id IN
+            album_clause.push_str(&format!(" AND (a.title LIKE ? ESCAPE '\\' OR a.id IN
+                (SELECT album_id FROM album_artist_rollup WHERE artist LIKE ? ESCAPE '\\' AND {shown_name}) OR a.id IN
                 (SELECT t.album_id FROM tracks t JOIN track_composers tc ON tc.track_id = t.id
-                 JOIN composers c ON c.id = tc.composer_id WHERE t.present = 1 AND c.name LIKE ? ESCAPE '\\'))");
+                 JOIN composers c ON c.id = tc.composer_id WHERE t.present = 1 AND {shown_track} AND c.name LIKE ? ESCAPE '\\'))"));
             args.push(Box::new(w.clone()));
             args.push(Box::new(w.clone()));
             args.push(Box::new(w.clone()));
@@ -94,26 +99,27 @@ impl Library {
         let sql = format!(
             "SELECT a.id
              FROM albums a JOIN album_rollup r ON r.album_id = a.id AND r.present_tracks > 0
-             WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                           WHERE t.album_id = a.id AND t.present = 1) {album_clause}
+             WHERE {shown_album} AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                           WHERE t.album_id = a.id AND t.present = 1 AND {shown_track}) {album_clause}
              ORDER BY {} DESC, {} DESC, a.album_artist COLLATE NOCASE, a.year DESC
              LIMIT ?",
             score("a.title"),
-            score("a.album_artist")
+            score("a.album_artist"),
+            shown_album = super::blacklist::shown_album("a")
         );
         let mut stmt = self.db.prepare(&sql)?;
         let albums = stmt
             .query_map(params_from_iter(args.iter()), |r| r.get(0))?
             .collect::<rusqlite::Result<Vec<i64>>>()?;
 
-        let mut stmt = self.db.prepare(
+        let mut stmt = self.db.prepare(&format!(
             "SELECT s.rowid
              FROM (SELECT rowid, rank FROM track_search WHERE track_search MATCH ?1 LIMIT ?3) s
-             JOIN tracks t ON t.id = s.rowid AND t.present = 1
+             JOIN tracks t ON t.id = s.rowid AND t.present = 1 AND {shown_track}
              JOIN sources source ON source.id = t.source_id AND source.enabled = 1
              ORDER BY s.rank
-             LIMIT ?2",
-        )?;
+             LIMIT ?2"
+        ))?;
         let mut tracks = stmt
             .query_map(rusqlite::params![query, limit as i64, CONSIDERED as i64], |r| r.get(0))?
             .collect::<rusqlite::Result<Vec<i64>>>()?;
@@ -124,7 +130,7 @@ impl Library {
             let clause = vec!["t.id IN (SELECT tc.track_id FROM composers c JOIN track_composers tc ON tc.composer_id = c.id
                 WHERE c.name LIKE ? ESCAPE '\\')"; words.len()].join(" AND ");
             let sql = format!("SELECT t.id FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                WHERE t.present = 1 AND {clause}
+                WHERE t.present = 1 AND {shown_track} AND {clause}
                 ORDER BY t.album_id, t.disc_number, t.track_number LIMIT ?");
             let mut args: Vec<Box<dyn ToSql>> = words.iter().map(|w| Box::new(w.clone()) as Box<dyn ToSql>).collect();
             args.push(Box::new(limit as i64));

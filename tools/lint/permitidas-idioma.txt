@@ -1262,3 +1262,5 @@ appledouble
 # Unicode normalization: the icu_normalizer crate and its NFC form.
 icu
 nfc
+# Genre name used by the blacklist tests.
+reggaeton

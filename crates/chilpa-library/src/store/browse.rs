@@ -375,6 +375,8 @@ const FROM: &str = "FROM tracks t
 /// The `WHERE` a filter makes, and its parameters in order.
 pub(super) fn clause(f: &Filter) -> (String, Vec<Box<dyn ToSql>>) {
     let mut sql = String::from("WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1)");
+    // A record opened by itself shows all of it; every list hides what the blacklist hides.
+    if f.album.is_none() { sql.push_str(&format!(" AND {}", super::blacklist::shown_track("t"))); }
     let mut args: Vec<Box<dyn ToSql>> = Vec::new();
     if f.albumless { sql.push_str(" AND t.album_id IS NULL"); }
     for (column, query) in f.queries.iter().enumerate() {
@@ -500,10 +502,11 @@ pub(super) fn clause(f: &Filter) -> (String, Vec<Box<dyn ToSql>>) {
 impl Library {
     /// Sources that currently contribute tracks to Library Explorer.
     pub fn facet_sources(&self) -> rusqlite::Result<Vec<FacetEntry>> {
-        let mut stmt = self.db.prepare(
+        let mut stmt = self.db.prepare(&format!(
             "SELECT s.provider, s.instance, count(*), s.label, s.icon FROM tracks t JOIN sources s ON s.id = t.source_id
-             WHERE t.present = 1 AND s.enabled = 1 GROUP BY s.id ORDER BY s.provider COLLATE NOCASE, s.instance COLLATE NOCASE",
-        )?;
+             WHERE t.present = 1 AND s.enabled = 1 AND {} GROUP BY s.id ORDER BY s.provider COLLATE NOCASE, s.instance COLLATE NOCASE",
+            super::blacklist::shown_track("t")
+        ))?;
         let rows = stmt.query_map([], |r| {
             let provider: String = r.get(0)?;
             let instance: String = r.get(1)?;
@@ -657,11 +660,12 @@ impl Library {
         left.album = None;
         left.albums.clear();
         if left == Filter::default() {
-            return self.named_facet("SELECT min(m.artist), count(m.album_id)
+            return self.named_facet(&format!("SELECT min(m.artist), count(m.album_id)
                 FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
-                WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id
-                              WHERE t.album_id = a.id AND t.present = 1 AND s.enabled = 1)
-                GROUP BY m.artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE", Vec::new());
+                WHERE {} AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id
+                              WHERE t.album_id = a.id AND t.present = 1 AND s.enabled = 1 AND {})
+                GROUP BY m.artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE",
+                super::blacklist::shown_name("m.artist"), super::blacklist::shown_track("t")), Vec::new());
         }
         let albums: Vec<i64> = self.facet_albums(&left)?.iter().filter_map(|a| a.key.parse().ok()).collect();
         self.facet_artists_for_albums(&albums)
@@ -684,7 +688,8 @@ impl Library {
         if albums.is_empty() { return Ok(Vec::new()); }
         let placeholders = vec!["?"; albums.len()].join(",");
         let sql = format!("SELECT min(artist), count(album_id) FROM album_artist_rollup
-            WHERE album_id IN ({placeholders}) GROUP BY artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE");
+            WHERE album_id IN ({placeholders}) AND {shown} GROUP BY artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE",
+            shown = super::blacklist::shown_name("artist"));
         let args = albums.iter().map(|id| Box::new(*id) as Box<dyn ToSql>).collect();
         self.named_facet(&sql, args)
     }

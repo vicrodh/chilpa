@@ -7,6 +7,11 @@ pub const TRACKS: i64 = ALBUMS * PER_ALBUM;
 
 /// Builds a library with fifty thousand tracks and a play log.
 pub fn large_library() -> Library {
+    library_of(ALBUMS)
+}
+
+/// The same with that many records, ten tracks each.
+pub fn library_of(records: i64) -> Library {
     let lib = Library::in_memory().unwrap();
     let source = lib.source_id("local", "default").unwrap();
     let tx = lib.connection().unchecked_transaction().unwrap();
@@ -29,7 +34,7 @@ pub fn large_library() -> Library {
             )
             .unwrap();
 
-        for a in 1..=ALBUMS {
+        for a in 1..=records {
             // Two hundred artists, so the grid by artist really groups and is
             // not one row per artist.
             let artist = format!("Artist {:03}", a % 200);
