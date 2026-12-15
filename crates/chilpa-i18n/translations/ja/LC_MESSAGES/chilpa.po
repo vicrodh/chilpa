@@ -7495,6 +7495,9 @@ msgstr "レクイエム"
 msgid "Rescan"
 msgstr "再スキャン"
 
+msgid "Rescan the server's library"
+msgstr "サーバーのライブラリを再スキャン"
+
 msgid "Reset"
 msgstr "リセット"
 
@@ -11528,6 +11531,9 @@ msgstr "1つ以上のファイルに書き込めません"
 msgid "one or more files cannot take tags"
 msgstr "1つ以上のファイルにタグを付けられません"
 
+msgid "only an administrator of the server may ask it to read its library again"
+msgstr "ライブラリの読み直しを依頼できるのはサーバーの管理者だけです"
+
 msgid "only an administrator of this server can change its metadata"
 msgstr "このサーバーのメタデータを変更できるのは管理者だけです"
 
@@ -12411,6 +12417,9 @@ msgstr ""
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr "このサーバーはChilpaからプレイリストの説明を受け付けません"
 
+msgid "this server does not take a request to read its library again"
+msgstr "このサーバーはライブラリの読み直しの依頼を受け付けません"
+
 msgid "this server keeps no favorites Chilpa can change"
 msgstr "このサーバーにはChilpaが変更できるお気に入りがありません"
 
@@ -12747,6 +12756,9 @@ msgstr "{}はまだ利用できません: {}"
 
 msgid "{} is not available. The record will open when it is back."
 msgstr "{}は利用できません。戻り次第、アルバムが開きます。"
+
+msgid "{} is reading its library again; the sync follows."
+msgstr "{}がライブラリを読み直しています。終わると同期します。"
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{}はライブラリを初めて同期しています。終わってからもう一度お試しください。"

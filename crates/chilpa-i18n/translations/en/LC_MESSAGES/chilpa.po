@@ -7504,6 +7504,9 @@ msgstr ""
 msgid "Rescan"
 msgstr ""
 
+msgid "Rescan the server's library"
+msgstr ""
+
 msgid "Reset"
 msgstr ""
 
@@ -11547,6 +11550,9 @@ msgstr ""
 msgid "one or more files cannot take tags"
 msgstr ""
 
+msgid "only an administrator of the server may ask it to read its library again"
+msgstr ""
+
 msgid "only an administrator of this server can change its metadata"
 msgstr ""
 
@@ -12431,6 +12437,9 @@ msgstr ""
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr ""
 
+msgid "this server does not take a request to read its library again"
+msgstr ""
+
 msgid "this server keeps no favorites Chilpa can change"
 msgstr ""
 
@@ -12797,6 +12806,9 @@ msgid "{} is not available yet: {}"
 msgstr ""
 
 msgid "{} is not available. The record will open when it is back."
+msgstr ""
+
+msgid "{} is reading its library again; the sync follows."
 msgstr ""
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."

@@ -7513,6 +7513,9 @@ msgstr "Реквием"
 msgid "Rescan"
 msgstr "Пересканировать"
 
+msgid "Rescan the server's library"
+msgstr "Пересканировать библиотеку на сервере"
+
 msgid "Reset"
 msgstr "Сбросить"
 
@@ -11566,6 +11569,9 @@ msgstr "в один или несколько файлов нельзя запи
 msgid "one or more files cannot take tags"
 msgstr "в один или несколько файлов нельзя записать теги"
 
+msgid "only an administrator of the server may ask it to read its library again"
+msgstr "попросить сервер заново прочитать библиотеку может только его администратор"
+
 msgid "only an administrator of this server can change its metadata"
 msgstr "изменять метаданные этого сервера может только его администратор"
 
@@ -12451,6 +12457,9 @@ msgstr ""
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr "этот сервер не принимает описание плейлиста от Chilpa"
 
+msgid "this server does not take a request to read its library again"
+msgstr "этот сервер не принимает запрос заново прочитать библиотеку"
+
 msgid "this server keeps no favorites Chilpa can change"
 msgstr "этот сервер не хранит избранного, которое Chilpa может изменить"
 
@@ -12849,6 +12858,9 @@ msgstr "{} пока недоступен: {}"
 
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} недоступен. Запись откроется, когда он вернётся."
+
+msgid "{} is reading its library again; the sync follows."
+msgstr "{} заново читает свою библиотеку; затем последует синхронизация."
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} ещё впервые синхронизирует свою библиотеку. Попробуйте ещё раз, когда синхронизация закончится."
