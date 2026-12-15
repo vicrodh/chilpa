@@ -960,11 +960,24 @@ impl Chilpa {
     pub(crate) fn rows_for_paths(&mut self, paths: &[String]) -> Vec<TrackRow> {
         let known = self.library().and_then(|lib| lib.tracks_by_paths(paths).ok())
             .unwrap_or_else(|| vec![None; paths.len()]);
+        // The sources on when the sidebar last listed them: a queue read
+        // takes no plugin lock.
+        let on: HashSet<String> = if paths.iter().any(|path| crate::source_opener::of_plugin(path).is_some()) {
+            self.sources.panels.iter().map(|panel| panel.id.clone()).collect()
+        } else {
+            HashSet::new()
+        };
         paths
             .into_iter()
             .zip(known)
             .map(|(path, row)| match row {
-                Some(t) => row_of(t),
+                // A source's track a saved list keeps in the library is still
+                // the source's: it keeps the library's id, for its heart.
+                Some(t) => {
+                    let mut row = row_of(t);
+                    self.as_its_source_has_it(&mut row, &on);
+                    row
+                }
                 // A source's track, then one of the media open right now,
                 // which was read when it was opened; only then its name,
                 // while the source is asked for the track.
@@ -992,26 +1005,32 @@ impl Chilpa {
             .collect();
         self.catalog.protect_playlist_tracks(playlist_id, rows.iter().filter(|row| crate::source_opener::of_plugin(&row.path).is_some()).map(|row| row.path.clone()).collect());
         for row in &mut rows {
-            if let Some((plugin, _)) = crate::source_opener::of_plugin(&row.path) {
-                row.available = self.natives.is_native(&plugin) || active_sources.contains(&plugin);
-                if let Some((track, art)) = self.catalog.track_by_path(&row.path) {
-                    row.available &= track.playable;
-                    row.album_id = track.album_id;
-                    row.disc = track.disc;
-                    row.number = track.number;
-                    if art.is_empty() { self.catalog.want_art_of(&row.path); } else { row.artwork_path = art; }
-                    if let Some(format) = track.format { row.bit_depth = format.bits; row.quality = format.quality(); }
-                } else {
-                    // The library's row for a source's track (cached when a
-                    // list was imported or synced) has a record of its own
-                    // making, which is no page to open: the source is asked
-                    // for the track, and its record comes with the answer.
-                    row.album_id = 0;
-                    self.catalog.want_track(&row.path);
-                }
-            }
+            self.as_its_source_has_it(row, &active_sources);
         }
         rows
+    }
+
+    /// A source's track as the source has it: it plays when its source is
+    /// on and the source says so, with the source's record and cover. The
+    /// library's copy (`present = 2`, kept when a list was imported, synced
+    /// or saved) says neither. Any other row is left as it is.
+    fn as_its_source_has_it(&mut self, row: &mut TrackRow, on: &HashSet<String>) {
+        let Some((plugin, _)) = crate::source_opener::of_plugin(&row.path) else { return };
+        row.available = self.natives.is_native(&plugin) || on.contains(&plugin);
+        if let Some((track, art)) = self.catalog.track_by_path(&row.path) {
+            row.available &= track.playable;
+            row.album_id = track.album_id;
+            row.disc = track.disc;
+            row.number = track.number;
+            if art.is_empty() { self.catalog.want_art_of(&row.path); } else { row.artwork_path = art; }
+            if let Some(format) = track.format { row.bit_depth = format.bits; row.quality = format.quality(); }
+        } else {
+            // The library's row for a source's track has a record of its own
+            // making, which is no page to open: the source is asked for the
+            // track, and its record comes with the answer.
+            row.album_id = 0;
+            self.catalog.want_track(&row.path);
+        }
     }
 
     /// One playlist in the requested presentation order. `custom` is its
