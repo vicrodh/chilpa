@@ -2462,6 +2462,9 @@ msgstr "Reprodução DSD"
 msgid "DSD through PipeWire"
 msgstr "DSD pelo PipeWire"
 
+msgid "DSD to PCM"
+msgstr "DSD para PCM"
+
 msgid "DSD128 over DoP"
 msgstr "DSD128 sobre DoP"
 
@@ -2482,15 +2485,6 @@ msgstr "DSD{} · PCM a {} Hz · {}"
 
 msgid "DSP active"
 msgstr "DSP ativo"
-
-msgid "DSP and gain"
-msgstr "DSP e ganho"
-
-msgid "DSP and normalization"
-msgstr "DSP e normalização"
-
-msgid "DSP and volume"
-msgstr "DSP e volume"
 
 msgid "DSP applied to consumed PCM blocks"
 msgstr "DSP aplicado aos blocos PCM consumidos"
@@ -2534,14 +2528,14 @@ msgstr ""
 msgid "DSP preset is unavailable."
 msgstr "O preset de DSP não está disponível."
 
+msgid "DSP preset: {}"
+msgstr "Predefinição de DSP: {}"
+
 msgid "DSP supports PCM up to 1536 kHz; higher rates bypass processing."
 msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Equalizador e presets"
-
-msgid "DSP, normalization and volume"
-msgstr "DSP, normalização e volume"
 
 msgid "Danger"
 msgstr "Perigo"
@@ -5726,11 +5720,8 @@ msgstr "Nenhum"
 msgid "Normalization"
 msgstr "Normalização"
 
-msgid "Normalization and volume"
-msgstr "Normalização e volume"
-
-msgid "Normalization: {}"
-msgstr "Normalização: {}"
+msgid "Normalization to {} LUFS: {}"
+msgstr "Normalização para {} LUFS: {}"
 
 msgid "Not a list"
 msgstr "Não é uma lista"
@@ -8733,6 +8724,9 @@ msgstr "Sistema / manual"
 msgid "System Colors"
 msgstr "Cores do sistema"
 
+msgid "System mixer"
+msgstr "Misturador do sistema"
+
 msgid "TEXT"
 msgstr "TEXTO"
 
@@ -8776,6 +8770,9 @@ msgstr "Módulo"
 
 msgid "Target loudness"
 msgstr "Sonoridade alvo"
+
+msgid "Target {} LUFS"
+msgstr "Alvo {} LUFS"
 
 msgid "Technical data"
 msgstr "Dados técnicos"

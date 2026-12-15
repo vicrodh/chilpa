@@ -2462,6 +2462,9 @@ msgstr ""
 msgid "DSD through PipeWire"
 msgstr ""
 
+msgid "DSD to PCM"
+msgstr ""
+
 msgid "DSD128 over DoP"
 msgstr ""
 
@@ -2481,15 +2484,6 @@ msgid "DSD{} · PCM at {} Hz · {}"
 msgstr ""
 
 msgid "DSP active"
-msgstr ""
-
-msgid "DSP and gain"
-msgstr "DSP and gain"
-
-msgid "DSP and normalization"
-msgstr ""
-
-msgid "DSP and volume"
 msgstr ""
 
 msgid "DSP applied to consumed PCM blocks"
@@ -2534,13 +2528,13 @@ msgstr ""
 msgid "DSP preset is unavailable."
 msgstr ""
 
+msgid "DSP preset: {}"
+msgstr ""
+
 msgid "DSP supports PCM up to 1536 kHz; higher rates bypass processing."
 msgstr ""
 
 msgid "DSP · Equalizer and presets"
-msgstr ""
-
-msgid "DSP, normalization and volume"
 msgstr ""
 
 msgid "Danger"
@@ -5726,10 +5720,7 @@ msgstr ""
 msgid "Normalization"
 msgstr "Normalization"
 
-msgid "Normalization and volume"
-msgstr ""
-
-msgid "Normalization: {}"
+msgid "Normalization to {} LUFS: {}"
 msgstr ""
 
 msgid "Not a list"
@@ -8733,6 +8724,9 @@ msgstr "System / manual"
 msgid "System Colors"
 msgstr ""
 
+msgid "System mixer"
+msgstr ""
+
 msgid "TEXT"
 msgstr ""
 
@@ -8775,6 +8769,9 @@ msgid "Target"
 msgstr "Target"
 
 msgid "Target loudness"
+msgstr ""
+
+msgid "Target {} LUFS"
 msgstr ""
 
 msgid "Technical data"

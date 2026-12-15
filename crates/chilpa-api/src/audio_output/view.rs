@@ -71,22 +71,32 @@ impl crate::Chilpa {
         };
         // DSP and gain flags at negotiation describe intent. I show consumed
         // block observations for those stages, including live bypass changes.
-        let transforms: Vec<_> = route.delivery.transforms.iter().filter(|t| !matches!(t,
-            chilpa_core::output_evidence::Transform::DspApplied | chilpa_core::output_evidence::Transform::VolumeApplied))
-            .map(|t| transform(*t)).collect();
+        use engine::Transform::*;
+        // In the order the engine makes them: the source turned to PCM and
+        // its channels laid out, normalization and volume, the device's word,
+        // then the DSP on what is sent.
+        let said = |pick: fn(&engine::Transform) -> bool| route.delivery.transforms.iter().filter(|t| pick(t)).map(|t| transform(*t)).collect::<Vec<_>>();
+        let early = said(|t| matches!(t, DsdToPcm | Downmixed { .. } | Duplicated));
+        let late = said(|t| matches!(t, Widened { .. } | Narrowed { .. } | Quantized { .. } | Floated | Mixed));
         let converted = route.delivery.transforms.iter().any(|t| !t.preserves_samples() && !matches!(t,
             chilpa_core::output_evidence::Transform::DspApplied | chilpa_core::output_evidence::Transform::VolumeApplied));
         let summary = if dsp || gain || converted { chilpa_i18n::t("Chilpa applies the processing shown below.") }
             else if self.now.bit_perfect { chilpa_i18n::t("The engine reports unchanged samples on this route.") }
             else { chilpa_i18n::t("No sample changes are reported in Chilpa; the downstream path is unverified.") };
-        let mut processing = transforms;
-        if dsp { processing.push(chilpa_i18n::t("DSP applied to consumed PCM blocks")); }
+        let mut processing = early;
         let leveled = self.normalization_said();
         let level = self.player.as_ref().map_or(1.0, |player| player.volume());
-        if let Some(leveled) = &leveled { processing.push(chilpa_i18n::t_args("Normalization: {}", &[leveled])); }
+        if let Some(leveled) = &leveled {
+            processing.push(chilpa_i18n::t_args("Normalization to {} LUFS: {}", &[&format!("{}", self.normalize_target()), leveled]));
+        }
         if gain && level != 1.0 { processing.extend(self.volume_said(!dsp && leveled.is_none() && !converted)); }
         // Samples scaled for neither: say only that they were.
         if gain && level == 1.0 && leveled.is_none() { processing.push(chilpa_i18n::t("Gain applied to consumed PCM blocks")); }
+        processing.extend(late);
+        if dsp {
+            processing.push(if self.dsp.applied_name.is_empty() { chilpa_i18n::t("DSP applied to consumed PCM blocks") }
+                else { chilpa_i18n::t_args("DSP preset: {}", &[&self.dsp.applied_name]) });
+        }
         if processing.is_empty() { processing.push(chilpa_i18n::t("No sample processing reported in Chilpa")); }
         let readback: Vec<_> = route.observation.formats.iter().map(range_name).collect();
         let bits = self.now.quality.bits.map(|b|chilpa_i18n::t_args("{} musical bits",&[&b.to_string()]))
@@ -135,7 +145,7 @@ fn attribute(name: &str) -> String {
     chilpa_i18n::t(match name { "sample_rates" => chilpa_i18n::mark("Input rates (Hz)"),"sample_formats" => chilpa_i18n::mark("Input sample formats"),
         "channels" => chilpa_i18n::mark("Input channels"),_ => chilpa_i18n::mark("Reported property") })
 }
-fn transform(t: engine::Transform) -> String {
+pub(super) fn transform(t: engine::Transform) -> String {
     use engine::Transform::*;
     match t { Widened { from_bits,to_bits } => chilpa_i18n::t_args("Word widened from {} to {} bits without sample loss",&[&from_bits.to_string(),&to_bits.to_string()]),
         Narrowed { from_bits,to_bits } => chilpa_i18n::t_args("Resolution reduced from {} to {} bits",&[&from_bits.to_string(),&to_bits.to_string()]),

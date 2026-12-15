@@ -2464,6 +2464,9 @@ msgstr "Воспроизведение DSD"
 msgid "DSD through PipeWire"
 msgstr "DSD через PipeWire"
 
+msgid "DSD to PCM"
+msgstr "DSD в PCM"
+
 msgid "DSD128 over DoP"
 msgstr "DSD128 через DoP"
 
@@ -2484,15 +2487,6 @@ msgstr "DSD{} · PCM на {} Hz · {}"
 
 msgid "DSP active"
 msgstr "DSP активен"
-
-msgid "DSP and gain"
-msgstr "DSP и усиление"
-
-msgid "DSP and normalization"
-msgstr "DSP и нормализация"
-
-msgid "DSP and volume"
-msgstr "DSP и громкость"
 
 msgid "DSP applied to consumed PCM blocks"
 msgstr "DSP применён к обрабатываемым блокам PCM"
@@ -2536,14 +2530,14 @@ msgstr ""
 msgid "DSP preset is unavailable."
 msgstr "Пресет DSP недоступен."
 
+msgid "DSP preset: {}"
+msgstr "Пресет DSP: {}"
+
 msgid "DSP supports PCM up to 1536 kHz; higher rates bypass processing."
 msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Эквалайзер и пресеты"
-
-msgid "DSP, normalization and volume"
-msgstr "DSP, нормализация и громкость"
 
 msgid "Danger"
 msgstr "Опасность"
@@ -5734,11 +5728,8 @@ msgstr "Нет"
 msgid "Normalization"
 msgstr "Нормализация"
 
-msgid "Normalization and volume"
-msgstr "Нормализация и громкость"
-
-msgid "Normalization: {}"
-msgstr "Нормализация: {}"
+msgid "Normalization to {} LUFS: {}"
+msgstr "Нормализация до {} LUFS: {}"
 
 msgid "Not a list"
 msgstr "Не список"
@@ -8746,6 +8737,9 @@ msgstr "Системная / ручная"
 msgid "System Colors"
 msgstr "Системные цвета"
 
+msgid "System mixer"
+msgstr "Системный микшер"
+
 msgid "TEXT"
 msgstr "ТЕКСТ"
 
@@ -8790,6 +8784,9 @@ msgstr "Источник"
 
 msgid "Target loudness"
 msgstr "Целевая громкость"
+
+msgid "Target {} LUFS"
+msgstr "Цель {} LUFS"
 
 msgid "Technical data"
 msgstr "Технические данные"
