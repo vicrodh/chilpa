@@ -161,3 +161,30 @@ fn queue_path_is_read_only_and_keeps_downstream_uncertainty() {
     assert!(api.audio_output.hardware_generation.is_empty());
     assert!(api.audio_output.history.is_empty());
 }
+
+#[test]
+fn the_path_lists_each_change_in_the_order_the_engine_makes_it() {
+    use engine::Transform::*;
+    let mut api = crate::Chilpa::new();
+    api.dsp.applied_name = "Warm room".into();
+    let labels = |stages: &[Value]| stages.iter().map(|stage| stage["label"].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>();
+    // Negotiation lists the word before the channels; the engine lays the
+    // channels out first and hands the DSP what the device takes.
+    let stages = api.processing_stages(true, false, &[Narrowed { from_bits: 24, to_bits: 16 }, Downmixed { from_channels: 6, to_channels: 2 }, DsdToPcm]);
+    assert_eq!(labels(&stages), ["DSD to PCM", "Channels", "Format conversion", "DSP"]);
+    assert_eq!(stages[3]["value"], "Warm room", "the DSP stage names its preset");
+    assert!(api.processing_stages(false, false, &[Widened { from_bits: 16, to_bits: 24 }]).iter().all(|stage| stage["label"] != "DSP"),
+        "a preset that is not running is not said");
+    api.dsp.applied_name.clear();
+    assert_eq!(api.processing_stages(true, false, &[])[0]["value"], "DSP applied to consumed PCM blocks", "unnamed, it is still said");
+    assert!(api.processing_stages(false, false, &[]).is_empty(), "nothing done, no stage");
+
+    api.now.playing = true;
+    api.audio_output.route = Some(Route { revision: 1, device: "fixture:a".into(),
+        delivery: engine::Delivery { requested: case("a",44_100).requested, opened: case("a",44_100).requested,
+            transforms: vec![Duplicated, Mixed] },
+        planned_processing: Vec::new(), exclusive_requested: false, observation: Observation::default() });
+    let path: Value = serde_json::from_str(&api.audio_signal_path()).unwrap();
+    assert_eq!(labels(path["stages"].as_array().unwrap()), ["Source", "Channels", "Output", "System mixer", "Device"],
+        "the system's mixer comes after Chilpa hands the samples over");
+}

@@ -2463,6 +2463,9 @@ msgstr "DSD再生"
 msgid "DSD through PipeWire"
 msgstr "PipeWire経由のDSD"
 
+msgid "DSD to PCM"
+msgstr "DSD から PCM"
+
 msgid "DSD128 over DoP"
 msgstr "DoP経由のDSD128"
 
@@ -2483,15 +2486,6 @@ msgstr "DSD{} · PCM {} Hz · {}"
 
 msgid "DSP active"
 msgstr "DSP有効"
-
-msgid "DSP and gain"
-msgstr "DSPとゲイン"
-
-msgid "DSP and normalization"
-msgstr "DSPとノーマライズ"
-
-msgid "DSP and volume"
-msgstr "DSPと音量"
 
 msgid "DSP applied to consumed PCM blocks"
 msgstr "処理したPCMブロックにDSPを適用"
@@ -2535,14 +2529,14 @@ msgstr ""
 msgid "DSP preset is unavailable."
 msgstr "DSPプリセットは利用できません。"
 
+msgid "DSP preset: {}"
+msgstr "DSP プリセット: {}"
+
 msgid "DSP supports PCM up to 1536 kHz; higher rates bypass processing."
 msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · イコライザーとプリセット"
-
-msgid "DSP, normalization and volume"
-msgstr "DSP、ノーマライズ、音量"
 
 msgid "Danger"
 msgstr "危険"
@@ -5721,11 +5715,8 @@ msgstr "なし"
 msgid "Normalization"
 msgstr "ノーマライズ"
 
-msgid "Normalization and volume"
-msgstr "ノーマライズと音量"
-
-msgid "Normalization: {}"
-msgstr "ノーマライズ: {}"
+msgid "Normalization to {} LUFS: {}"
+msgstr "{} LUFS へのノーマライズ: {}"
 
 msgid "Not a list"
 msgstr "リスト対象外"
@@ -8729,6 +8720,9 @@ msgstr "システム / 手動"
 msgid "System Colors"
 msgstr "システムカラー"
 
+msgid "System mixer"
+msgstr "システムミキサー"
+
 msgid "TEXT"
 msgstr "テキスト"
 
@@ -8771,6 +8765,9 @@ msgstr "ターゲット"
 
 msgid "Target loudness"
 msgstr "目標ラウドネス"
+
+msgid "Target {} LUFS"
+msgstr "目標 {} LUFS"
 
 msgid "Technical data"
 msgstr "技術データ"

@@ -43,6 +43,8 @@ pub(crate) struct Dsp {
     pending: Option<mpsc::Receiver<Loaded>>,
     next_scan: Option<Instant>,
     applied: Option<String>,
+    /// The preset handed to the player, by the name its window shows.
+    pub(crate) applied_name: String,
     /// When the output was last chosen for `applied`.
     synced_at: Option<Instant>,
     error: String,
@@ -117,11 +119,23 @@ impl Chilpa {
         let selected = self.dsp.selection(output);
         selected.enabled.then(|| self.dsp.preset(&selected)).flatten()
     }
+    /// A preset by the name the DSP page shows: its provider's translation,
+    /// unless it was edited by hand.
+    fn dsp_name(&self, output: &str, preset: &Preset) -> String {
+        let selection = self.dsp.selection(output);
+        self.dsp.providers.iter().find(|p| p.id == selection.plugin).filter(|_| selection.edited.is_none())
+            .map_or_else(|| preset.name.clone(), |p| p.catalog.display(preset, chilpa_i18n::current_language()).name)
+    }
     pub(crate) fn sync_dsp(&mut self) {
         self.dsp.synced_at = Some(Instant::now());
-        let preset = if self.dsp.providers.is_empty() { None } else {
-            let (output, _) = self.chosen_output(); self.dsp_configuration(&output)
+        let (preset, name) = if self.dsp.providers.is_empty() { (None, String::new()) } else {
+            let (output, _) = self.chosen_output();
+            let preset = self.dsp_configuration(&output);
+            let name = preset.as_ref().map(|preset| self.dsp_name(&output, preset)).unwrap_or_default();
+            (preset, name)
         };
+        // Named again on every pass, so a change of language reaches it.
+        self.dsp.applied_name = name;
         let fingerprint = serde_json::to_string(&preset).unwrap_or_default();
         if self.dsp.applied.as_ref() == Some(&fingerprint) { return; }
         if let Some(player) = &self.player {
