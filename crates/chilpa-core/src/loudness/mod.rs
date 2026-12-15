@@ -4,7 +4,10 @@
 //!
 //! A track starts at a gain resolved before its first sample. By default
 //! that is the cache of measured loudness, then the ReplayGain the source or
-//! the file gives (kept in the cache as such), else unity. Asked to, the
+//! the file gives (kept in the cache as such). When nothing is known the
+//! track starts with a cautious cut ([`unknown_start_gain`]), not at unity,
+//! so a loud master does not play at full level before its first
+//! measurement. Asked to, the
 //! loudness the music says about itself -- the track's or its album's --
 //! comes before any measurement. While it plays, the analyzer
 //! measures it (BS.1770 integrated loudness and true peak, `ebur128`): when
@@ -28,6 +31,12 @@ pub const MAX_BOOST_DB: f32 = 6.0;
 /// guarded.
 const PEAK_HEADROOM_DB: f32 = -1.0;
 
+/// The loudness assumed for a track nothing is known about, until its first
+/// measurement: loud masters and broadcast chains sit around it.
+const UNKNOWN_ASSUMED_LUFS: f32 = -10.0;
+/// The most a track nothing is known about is lowered before measurement.
+const UNKNOWN_MAX_CUT_DB: f32 = 12.0;
+
 /// The targets the setting offers: QBZ's, and the 2 dB steps between -12 and
 /// -26 LUFS.
 pub const TARGETS: [f32; 10] = [-11.0, -12.0, -14.0, -16.0, -18.0, -20.0, -22.0, -23.0, -24.0, -26.0];
@@ -37,6 +46,18 @@ pub const DEFAULT_TARGET: f32 = -14.0;
 /// A gain in dB as a factor: 0 dB is 1.0, -6 dB about 0.5.
 pub fn db_to_linear(db: f32) -> f32 {
     10_f32.powf(db / 20.0)
+}
+
+/// The gain a track starts with when nothing is known about its loudness:
+/// the target less [`UNKNOWN_ASSUMED_LUFS`], as a cut only and at most
+/// [`UNKNOWN_MAX_CUT_DB`]. The first measurement replaces it, and a replay
+/// starts from the measured cache.
+pub fn unknown_start_gain(target: f32) -> f32 {
+    // A target that is no number leaves the track as it is, as in [`gain_for`].
+    if !target.is_finite() {
+        return 1.0;
+    }
+    db_to_linear((target - UNKNOWN_ASSUMED_LUFS).clamp(-UNKNOWN_MAX_CUT_DB, 0.0))
 }
 
 pub fn lufs_from_replaygain(gain_db: f32) -> f32 {
@@ -117,7 +138,8 @@ pub enum GainFrom {
     /// Nothing was known as it started: the analyzer sets it after its
     /// first window.
     Measuring,
-    /// Measured here during this play, after it started at unity.
+    /// Measured here during this play, after it started at the cautious
+    /// cut of [`unknown_start_gain`].
     Live,
 }
 
@@ -239,7 +261,7 @@ pub struct StartGain {
 /// one asked for -- the track's or the album's, or the other when it is
 /// missing -- comes before the cache, and nothing is kept: an album's figure
 /// is not the track's. Unity when nothing is known, and the analyzer
-/// measures it.
+/// measures it; the leveler then starts at [`unknown_start_gain`].
 ///
 /// The peak that guards a boost is the highest one known for the track: its
 /// own, its album's, or the one measured here. With `prevent_clipping` and no
@@ -338,6 +360,22 @@ mod tests {
         assert_eq!(gain_for(-20.0, Some(0.1), f32::NAN, true), 1.0);
         assert_eq!(gain_for(f32::NEG_INFINITY, None, -14.0, false), 1.0);
         assert_eq!(lufs_from_replaygain(-4.0), -14.0);
+    }
+
+    #[test]
+    fn a_track_nothing_is_known_about_starts_with_a_capped_cut_and_never_a_boost() {
+        // -10 LUFS assumed: four down to -14, eight to -18.
+        assert!((unknown_start_gain(-14.0) - db_to_linear(-4.0)).abs() < 0.0001);
+        assert!((unknown_start_gain(-18.0) - db_to_linear(-8.0)).abs() < 0.0001);
+        // Sixteen down to -26 is held at twelve.
+        assert!((unknown_start_gain(-26.0) - db_to_linear(-12.0)).abs() < 0.0001);
+        // A target louder than the assumption is no reason to boost.
+        assert_eq!(unknown_start_gain(-8.0), 1.0);
+        assert_eq!(unknown_start_gain(f32::NAN), 1.0);
+        for target in TARGETS {
+            let gain = unknown_start_gain(target);
+            assert!(gain > 0.0 && gain < 1.0, "{target}");
+        }
     }
 
     /// What a ReplayGain of `gain_db` says about a track, from its source
