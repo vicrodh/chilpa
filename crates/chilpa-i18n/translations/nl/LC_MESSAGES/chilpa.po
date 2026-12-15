@@ -6017,6 +6017,9 @@ msgstr "Nu live"
 msgid "On app startup"
 msgstr "Bij het starten van de app"
 
+msgid "On my servers"
+msgstr "Op mijn servers"
+
 msgid "On the sidebar's destinations."
 msgstr "Op de bestemmingen van de zijbalk."
 
@@ -11529,6 +11532,9 @@ msgstr "er zijn geen hoezen gevonden"
 
 msgid "no pulse"
 msgstr "geen puls"
+
+msgid "no server answered with its stations"
+msgstr "geen server antwoordde met zijn zenders"
 
 msgid "no server is answering the PulseAudio protocol"
 msgstr "geen enkele server antwoordt op het PulseAudio-protocol"

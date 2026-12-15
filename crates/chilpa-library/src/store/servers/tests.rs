@@ -528,3 +528,14 @@ fn a_server_s_loudness_is_kept_and_a_track_never_asked_for_it_is_described_again
     assert_eq!(lib.server_revisions(server).unwrap().get(&entry), Some(&Some(format!("r1-{entry}"))));
     assert_eq!(lib.server_track_loudness(server, "remote:example-server/aaaa/9").unwrap(), None);
 }
+
+#[test]
+fn an_enabled_server_of_a_kind_is_known_from_the_sources_alone() {
+    let lib = Library::in_memory().unwrap();
+    assert!(!lib.has_enabled_server("example-server").unwrap());
+    let source = lib.add_server(&new_server("kind-fixture", "kind-server")).unwrap();
+    assert!(lib.has_enabled_server("example-server").unwrap());
+    assert!(!lib.has_enabled_server("other-server").unwrap());
+    lib.set_server_enabled(source, false).unwrap();
+    assert!(!lib.has_enabled_server("example-server").unwrap(), "a disabled one does not count");
+}

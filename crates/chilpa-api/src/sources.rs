@@ -17,6 +17,7 @@
 mod collection;
 mod ahead;
 mod navigation;
+mod stations;
 mod parents;
 mod view;
 mod extras;
@@ -323,6 +324,8 @@ impl Chilpa {
     /// a plugin is in flight the last list stands: waiting for the lock here
     /// would hold the window for as long as that call takes.
     pub fn source_panels(&mut self) -> Vec<Panel> {
+        // Asked before the plugins' lock is taken: it reads the library.
+        let stations = self.keeps_stations();
         if let Some(plugins) = self.plugins.as_ref().and_then(|p| p.try_lock().ok()) {
             self.sources.layouts = plugins.layouts.clone();
             // A process plugin's pages come from what it can do.
@@ -343,7 +346,7 @@ impl Chilpa {
                     let music = worker || layout.is_some();
                     self.catalog.remember_drawn(&id, music);
                     self.catalog.remember_name(&id, &name);
-                    let children = if let Some(children) = self.sources.media_kinds.get(&id).and_then(|medium| navigation::media_children(medium)) { children } else if let Some(layout) = layout {
+                    let children = if let Some(children) = self.sources.media_kinds.get(&id).and_then(|medium| navigation::media_children(medium, stations)) { children } else if let Some(layout) = layout {
                         // Discover is the source's own page; the rest are its sections.
                         layout.ordered().into_iter().filter(|(_, section)| section.under.is_empty()).map(|(key, section)| PanelChild { id: format!("view:{key}"), title: section.title.clone(), icon: section.icon.clone(),
                             route: if key == "discover" { id.clone() } else { format!("{id} section:{key}") }, children: Vec::new() }).collect()
@@ -900,6 +903,7 @@ impl Chilpa {
             self.sources.loading = false;
             return;
         }
+        if at == stations::AT { self.load_stations(); return; }
         if at == UNFINISHED {
             let source = s.current.clone();
             let halfway = self.library().and_then(|lib| lib.unfinished(&source).ok()).unwrap_or_default();

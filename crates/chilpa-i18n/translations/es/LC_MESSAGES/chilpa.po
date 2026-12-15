@@ -6017,6 +6017,9 @@ msgstr "Al aire"
 msgid "On app startup"
 msgstr "Al abrir la app"
 
+msgid "On my servers"
+msgstr "En mis servidores"
+
 msgid "On the sidebar's destinations."
 msgstr "En los destinos del sidebar."
 
@@ -11529,6 +11532,9 @@ msgstr "no se encontraron carátulas"
 
 msgid "no pulse"
 msgstr "sin pulso"
+
+msgid "no server answered with its stations"
+msgstr "ningún servidor respondió con sus estaciones"
 
 msgid "no server is answering the PulseAudio protocol"
 msgstr "ningún servidor está contestando el protocolo de PulseAudio"

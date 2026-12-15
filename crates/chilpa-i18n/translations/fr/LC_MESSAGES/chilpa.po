@@ -6017,6 +6017,9 @@ msgstr "À l'antenne"
 msgid "On app startup"
 msgstr "Au démarrage de l’application"
 
+msgid "On my servers"
+msgstr "Sur mes serveurs"
+
 msgid "On the sidebar's destinations."
 msgstr "Sur les destinations de la barre latérale."
 
@@ -11529,6 +11532,9 @@ msgstr "aucune pochette trouvée"
 
 msgid "no pulse"
 msgstr "pas de pulsation"
+
+msgid "no server answered with its stations"
+msgstr "aucun serveur n'a répondu avec ses stations"
 
 msgid "no server is answering the PulseAudio protocol"
 msgstr "aucun serveur ne répond au protocole PulseAudio"

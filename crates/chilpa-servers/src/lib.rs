@@ -30,7 +30,8 @@
 //!   reading it (`rescan`);
 //! - what a server knows of an artist: its biography and the artists it
 //!   holds alike (`artist`);
-//! - the play queue a server keeps for its user (`play_queue`).
+//! - the play queue a server keeps for its user (`play_queue`);
+//! - the internet radio stations a server keeps (`station`).
 
 pub mod artist;
 pub mod dlna;
@@ -49,6 +50,7 @@ pub mod plex;
 pub mod rating;
 pub mod report;
 pub mod rescan;
+pub mod station;
 pub mod subsonic;
 mod text;
 
