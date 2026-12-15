@@ -155,7 +155,9 @@ impl RemoteOpener for Opener {
         }
         let server = super::net::server(&stored).ok_or_else(|| chilpa_i18n::t("that track is no longer in the library"))?;
         let key = super::net::key(&self.keys, &stored).ok_or_else(|| chilpa_i18n::t_args("sign in to {} again", &[&stored.label]))?;
-        let stream = chilpa_servers::stream(&server, &key, &entry.external_id, codec.as_deref(), revision.as_deref()).map_err(|failure| failure.to_string())?;
+        let mut stream = chilpa_servers::stream(&server, &key, &entry.external_id, codec.as_deref(), revision.as_deref()).map_err(|failure| failure.to_string())?;
+        // A proxy in front of the server asks the same of its streams.
+        super::net::with_carried(&mut stream.headers, &stream.url);
         Ok(Located {
             normalization: told(loudness),
             playback: None,

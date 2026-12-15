@@ -192,6 +192,35 @@ TestCase {
     }
     // #79: some Subsonic servers check an app password and find the account
     // by its email; the fields say so, each in its own mode.
+    function test_an_address_away_from_home_and_a_proxy_s_headers_go_before_the_address() {
+        open(); choose("subsonic")
+        verify(field("serverAway").visible && field("serverHeaders").visible)
+        field("serverAddress").text="http://192.168.1.20:4533"
+        field("serverAway").text="https://music.example.org"
+        press("serverAddHeader"); press("serverAddHeader")
+        compare(field("serverHeaders").rows.length, 2)
+        const typed = (name, text) => { field(name).text = text; field(name).textEdited() }
+        typed("serverHeaderName_0", "CF-Access-Client-Id"); typed("serverHeaderValue_0", "id.access")
+        typed("serverHeaderName_1", "X-Gone"); typed("serverHeaderValue_1", "soon")
+        verify(field("serverHeaderValue_0").secret, "a value is typed hidden, as a sign-in is")
+        press("serverTakeOutHeader_1")
+        compare(field("serverHeaders").rows, [{name:"CF-Access-Client-Id",value:"id.access"}], "the other row keeps what it holds")
+        field("serverUser").text="lab"
+        field("serverSecret").text="pw"
+        press("serverContinue")
+        compare(Servers.calls[Servers.calls.length-2], ["extras","https://music.example.org",[{name:"CF-Access-Client-Id",value:"id.access"}]])
+        compare(last(), ["address","http://192.168.1.20:4533"])
+
+        Servers.extrasTaken = false
+        dialog.back(); Servers.calls = []
+        press("serverContinue")
+        compare(last()[0], "extras", "refused, the address is not tried")
+        Servers.extrasTaken = true
+    }
+    function test_a_media_server_has_one_address_and_no_proxy() {
+        open(); choose("dlna")
+        verify(!field("serverAway").visible && !field("serverHeaders").visible)
+    }
     function test_a_subsonic_sign_in_says_what_its_fields_may_want() {
         open(); choose("subsonic")
         const secretHelp = field("serverSecretHelp"), userHelp = field("serverUserHelp")
@@ -483,7 +512,7 @@ TestCase {
         verify(!Servers.calls.some(call => call[0] === "signIn"), "nothing was signed in with")
         field("serverUser").text="lab"; field("serverSecret").text="lab-password"
         press("serverContinue")
-        compare(Servers.calls.slice(-2), [["begin","reauth"],["address","http://192.168.0.70:4533"]])
+        compare(Servers.calls.slice(-3), [["begin","reauth"],["extras","",[]],["address","http://192.168.0.70:4533"]])
         Servers.show(Object.assign({}, moved, {busy:true}))
         Servers.show(moved)
         tryCompare(dialog, "sentSignIn", true)

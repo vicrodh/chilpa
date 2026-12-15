@@ -241,6 +241,11 @@ msgstr ""
 msgid "A server deletion is still in progress."
 msgstr ""
 
+msgid "A server takes up to {} header."
+msgid_plural "A server takes up to {} headers."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "A sidecar sets this, not the file. Click to use the file's value."
 msgstr ""
 
@@ -370,6 +375,9 @@ msgstr ""
 msgid "Add a folder to the library"
 msgstr ""
 
+msgid "Add a header"
+msgstr ""
+
 msgid "Add a new server"
 msgstr "Add a new server"
 
@@ -475,6 +483,9 @@ msgid "Adding..."
 msgstr ""
 
 msgid "Address"
+msgstr ""
+
+msgid "Address away from home (optional)"
 msgstr ""
 
 msgid "Address of the media server, or of its description"
@@ -1641,6 +1652,9 @@ msgid "Chilpa sends no telemetry. When enabled, artist and release searches make
 msgstr ""
 
 msgid "Chilpa sends the original audio to the receiver."
+msgstr ""
+
+msgid "Chilpa sends the {} header itself."
 msgstr ""
 
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
@@ -3520,6 +3534,9 @@ msgstr ""
 msgid "For a long while"
 msgstr ""
 
+msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
+msgstr ""
+
 msgid "Forget a device"
 msgstr ""
 
@@ -3825,6 +3842,9 @@ msgstr ""
 
 msgid "Header image"
 msgstr "Header image"
+
+msgid "Headers for a proxy (optional)"
+msgstr ""
 
 msgid "Headphones"
 msgstr ""
@@ -8934,6 +8954,12 @@ msgstr ""
 msgid "The account expired; connect it again."
 msgstr ""
 
+msgid "The address away from home is the server address itself."
+msgstr ""
+
+msgid "The address away from home: {}"
+msgstr ""
+
 msgid "The address changed, so sign in again."
 msgstr ""
 
@@ -9607,10 +9633,19 @@ msgstr ""
 msgid "The update is ready. Restart Chilpa to use it."
 msgstr ""
 
+msgid "The value of {} cannot hold a line break or a tab."
+msgstr ""
+
+msgid "The value of {} is too long."
+msgstr ""
+
 msgid "The view the immersive view opens with. Remember keeps the one it was last on."
 msgstr ""
 
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
+msgstr ""
+
+msgid "The {} header is there twice."
 msgstr ""
 
 msgid "Their music joins yours. With all of them chosen, a library added later on the server comes in too."
@@ -10556,6 +10591,9 @@ msgid "Use this output"
 msgstr ""
 
 msgid "Use this storage"
+msgstr ""
+
+msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
 msgstr ""
 
 msgid "User"
@@ -12033,6 +12071,9 @@ msgstr ""
 msgid "the groups go too deep"
 msgstr ""
 
+msgid "the headers could not be read"
+msgstr ""
+
 msgid "the host could not serve it"
 msgstr ""
 
@@ -13246,6 +13287,9 @@ msgid "Étude"
 msgstr ""
 
 msgid "“{}”"
+msgstr ""
+
+msgid "“{}” cannot be the name of a header."
 msgstr ""
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."

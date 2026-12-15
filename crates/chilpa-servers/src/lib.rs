@@ -31,7 +31,8 @@
 //! - what a server knows of an artist: its biography and the artists it
 //!   holds alike (`artist`);
 //! - the play queue a server keeps for its user (`play_queue`);
-//! - the internet radio stations a server keeps (`station`).
+//! - the internet radio stations a server keeps (`station`);
+//! - which of a server's addresses to use from here (`reach`).
 
 pub mod artist;
 pub mod dlna;
@@ -48,6 +49,7 @@ pub mod play_queue;
 pub mod playlist;
 pub mod plex;
 pub mod rating;
+pub mod reach;
 pub mod report;
 pub mod rescan;
 pub mod station;

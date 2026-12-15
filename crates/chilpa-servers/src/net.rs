@@ -47,6 +47,21 @@ pub trait Net: Send + Sync {
     fn send(&self, request: &Request) -> Result<Reply, String>;
 }
 
+/// The same network, where no request waits longer than `within`: an
+/// address tried on the way to another one should not hold the others up.
+pub struct Within<'a> {
+    pub net: &'a dyn Net,
+    pub within: Duration,
+}
+
+impl Net for Within<'_> {
+    fn send(&self, request: &Request) -> Result<Reply, String> {
+        let mut request = request.clone();
+        request.timeout = request.timeout.min(self.within);
+        self.net.send(&request)
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod testing {
     use super::*;

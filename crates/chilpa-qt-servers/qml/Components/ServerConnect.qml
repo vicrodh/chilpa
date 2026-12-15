@@ -18,6 +18,11 @@ Column {
     readonly property alias address: addressField.text
     readonly property alias user: userField.text
     readonly property alias secret: secretField.text
+    readonly property alias away: awayField.text
+    readonly property alias headers: headerRows.rows
+    // OpenSubsonic and Jellyfin keep an address away from home and a
+    // proxy's headers; Plex finds its own addresses.
+    readonly property bool twoAddresses: kind === "subsonic" || kind === "jellyfin"
     property bool useKey: false
     property bool quick: false
     property bool changeSignIn: false
@@ -30,7 +35,11 @@ Column {
     signal submitted()
     spacing: Metrics.gap8
 
-    Component.onCompleted: addressField.text = editing ? setup.address || "" : ""
+    Component.onCompleted: {
+        addressField.text = editing ? setup.address || "" : ""
+        awayField.text = editing ? setup.away || "" : ""
+        headerRows.rows = editing ? (setup.headers || []).map(header => ({name: header.name, value: header.value})) : []
+    }
 
     Text {
         visible: form.kind === "plex" && !form.editing
@@ -69,6 +78,36 @@ Column {
         width: parent.width
         placeholder: form.kind === "dlna" ? "192.168.0.20:8200" : form.kind === "jellyfin" ? "http://music.lan:8096" : "http://music.lan:4533"
         onAccepted: form.submitted()
+    }
+    Text {
+        visible: form.twoAddresses
+        width: parent.width
+        topPadding: Metrics.gap4
+        text: I18n.tr("Address away from home (optional)", I18n.rev)
+        font.pointSize: Type.small
+        color: Theme.color.textSecondary
+    }
+    TextField {
+        id: awayField
+        objectName: "serverAway"
+        visible: form.twoAddresses
+        width: parent.width
+        placeholder: "https://music.example.org"
+        onAccepted: form.submitted()
+    }
+    Text {
+        visible: form.twoAddresses
+        width: parent.width
+        text: I18n.tr("Used when the server address stops answering, as away from home; the server address is used again as soon as it answers.", I18n.rev)
+        wrapMode: Text.WordWrap
+        font.pointSize: Type.small
+        color: Theme.color.textTertiary
+    }
+    ServerHeaders {
+        id: headerRows
+        objectName: "serverHeaders"
+        visible: form.twoAddresses
+        width: parent.width
     }
     CircleCheck {
         objectName: "serverChangeSignIn"

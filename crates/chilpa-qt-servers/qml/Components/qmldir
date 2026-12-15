@@ -3,6 +3,7 @@ ServerChosen 1.0 ServerChosen.qml
 ServerConnect 1.0 ServerConnect.qml
 ServerFolders 1.0 ServerFolders.qml
 ServerFound 1.0 ServerFound.qml
+ServerHeaders 1.0 ServerHeaders.qml
 ServerKindChoice 1.0 ServerKindChoice.qml
 ServerLibraries 1.0 ServerLibraries.qml
 ServerPasswordItself 1.0 ServerPasswordItself.qml

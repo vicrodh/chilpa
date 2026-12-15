@@ -18,6 +18,10 @@ pub mod qobject {
         fn begin(self: Pin<&mut Servers>, kind: &QString);
         #[qinvokable]
         fn address(self: Pin<&mut Servers>, text: &QString);
+        /// The address away from home and a proxy's headers as JSON,
+        /// before the address is tried; `false` when either is wrong.
+        #[qinvokable]
+        fn extras(self: Pin<&mut Servers>, away: &QString, headers: &QString) -> bool;
         #[qinvokable]
         fn sign_in(self: Pin<&mut Servers>, user: &QString, secret: &QString, as_key: bool);
         #[qinvokable]
@@ -61,6 +65,11 @@ impl qobject::Servers {
     pub fn address(self: Pin<&mut Self>, text: &QString) {
         app::with(|api| api.setup_address(&text.to_string()));
         self.refresh();
+    }
+    pub fn extras(self: Pin<&mut Self>, away: &QString, headers: &QString) -> bool {
+        let taken = app::with(|api| api.setup_extras(&away.to_string(), &headers.to_string()));
+        self.refresh();
+        taken
     }
     pub fn sign_in(self: Pin<&mut Self>, user: &QString, secret: &QString, as_key: bool) {
         app::with(|api| api.setup_sign_in(&user.to_string(), &secret.to_string(), as_key));

@@ -241,6 +241,11 @@ msgstr "Una de las colas seleccionadas ya no está disponible."
 msgid "A server deletion is still in progress."
 msgstr "Todavía hay un borrado del servidor en curso."
 
+msgid "A server takes up to {} header."
+msgid_plural "A server takes up to {} headers."
+msgstr[0] "Un servidor acepta hasta {} encabezado."
+msgstr[1] "Un servidor acepta hasta {} encabezados."
+
 msgid "A sidecar sets this, not the file. Click to use the file's value."
 msgstr "Un sidecar define esto, no el archivo. Haz clic para usar el valor del archivo."
 
@@ -370,6 +375,9 @@ msgstr "Agregar una carpeta"
 msgid "Add a folder to the library"
 msgstr "Agregar una carpeta a la biblioteca"
 
+msgid "Add a header"
+msgstr "Agregar un encabezado"
+
 msgid "Add a new server"
 msgstr "Agregar un servidor"
 
@@ -476,6 +484,9 @@ msgstr "Agregando..."
 
 msgid "Address"
 msgstr "Dirección"
+
+msgid "Address away from home (optional)"
+msgstr "Dirección fuera de casa (opcional)"
 
 msgid "Address of the media server, or of its description"
 msgstr "Dirección del servidor de medios o de su descripción"
@@ -1642,6 +1653,9 @@ msgstr "Chilpa no envía telemetría. Si lo activas, las búsquedas de artistas 
 
 msgid "Chilpa sends the original audio to the receiver."
 msgstr "Chilpa envía el audio original al receptor."
+
+msgid "Chilpa sends the {} header itself."
+msgstr "Chilpa envía el encabezado {} por su cuenta."
 
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
 msgstr "Chilpa pone el aparato a la frecuencia de cada pista. Con el modo exclusivo, además, el aparato es solo de Chilpa mientras suena una pista, así que nada más en la Mac lo puede usar mientras tanto. Apaga el modo exclusivo para compartirlo; la Mac mezcla lo demás que suene."
@@ -3520,6 +3534,9 @@ msgstr "Fuente"
 msgid "For a long while"
 msgstr "Para un rato largo"
 
+msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
+msgstr "Para un proxy que pide su propia llave antes del servidor, como un token de acceso o una cookie. Van en cada solicitud a este servidor y se guardan con la misma seguridad que su inicio de sesión."
+
 msgid "Forget a device"
 msgstr "Olvidar un dispositivo"
 
@@ -3825,6 +3842,9 @@ msgstr "Control de volumen de hardware"
 
 msgid "Header image"
 msgstr "Imagen de cabecera"
+
+msgid "Headers for a proxy (optional)"
+msgstr "Encabezados para un proxy (opcional)"
 
 msgid "Headphones"
 msgstr "Audífonos"
@@ -8934,6 +8954,12 @@ msgstr "No se conectó la cuenta. Puedes cerrar esta pestaña."
 msgid "The account expired; connect it again."
 msgstr "La cuenta expiró; vuelve a conectarla."
 
+msgid "The address away from home is the server address itself."
+msgstr "La dirección fuera de casa es la misma dirección del servidor."
+
+msgid "The address away from home: {}"
+msgstr "La dirección fuera de casa: {}"
+
 msgid "The address changed, so sign in again."
 msgstr "La dirección cambió, así que vuelve a iniciar sesión."
 
@@ -9607,11 +9633,20 @@ msgstr "No se pudo completar la actualización. Tu versión actual se conserva. 
 msgid "The update is ready. Restart Chilpa to use it."
 msgstr "La actualización está lista. Reinicia Chilpa para usarla."
 
+msgid "The value of {} cannot hold a line break or a tab."
+msgstr "El valor de {} no puede tener saltos de línea ni tabuladores."
+
+msgid "The value of {} is too long."
+msgstr "El valor de {} es demasiado largo."
+
 msgid "The view the immersive view opens with. Remember keeps the one it was last on."
 msgstr "La vista con la que abre el modo inmersivo. Recordar conserva la última."
 
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "La vista con la que abre el mini reproductor. Recordar conserva la última que tuvo."
+
+msgid "The {} header is there twice."
+msgstr "El encabezado {} está dos veces."
 
 msgid "Their music joins yours. With all of them chosen, a library added later on the server comes in too."
 msgstr "Su música se une a la tuya. Con todas elegidas, también entra una biblioteca que se agregue después en el servidor."
@@ -10557,6 +10592,9 @@ msgstr "Usar esta salida"
 
 msgid "Use this storage"
 msgstr "Usar esta memoria"
+
+msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
+msgstr "Se usa cuando la dirección del servidor deja de responder, como fuera de casa; en cuanto vuelve a responder, se usa de nuevo la dirección del servidor."
 
 msgid "User"
 msgstr "Usuario"
@@ -12033,6 +12071,9 @@ msgstr "el grafo va a {} Hz"
 msgid "the groups go too deep"
 msgstr "hay demasiados grupos anidados"
 
+msgid "the headers could not be read"
+msgstr "no se pudieron leer los encabezados"
+
 msgid "the host could not serve it"
 msgstr "el host no pudo atender"
 
@@ -13247,6 +13288,9 @@ msgstr "Estudio"
 
 msgid "“{}”"
 msgstr "«{}»"
+
+msgid "“{}” cannot be the name of a header."
+msgstr "«{}» no puede ser el nombre de un encabezado."
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "“{}” tiene cambios sin guardar. Si abres este disco se pierden."
