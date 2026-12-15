@@ -6557,6 +6557,9 @@ msgstr "Zufällig abspielen"
 msgid "Play test"
 msgstr "Test abspielen"
 
+msgid "Play the queue saved on this server"
+msgstr "Auf diesem Server gespeicherte Warteschlange abspielen"
+
 msgid "Play this group"
 msgstr "Diese Gruppe abspielen"
 
@@ -6610,6 +6613,11 @@ msgstr "Player-Lautstärke bei {} %"
 
 msgid "Playing"
 msgstr "Läuft"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "{} Titel der auf {} gespeicherten Warteschlange wird abgespielt."
+msgstr[1] "{} Titel der auf {} gespeicherten Warteschlange werden abgespielt."
 
 msgid "Playlist"
 msgstr "Playlist"
@@ -7753,6 +7761,9 @@ msgstr "Cover speichern"
 msgid "Save the image"
 msgstr "Bild speichern"
 
+msgid "Save the queue to this server"
+msgstr "Warteschlange auf diesem Server speichern"
+
 msgid "Save to"
 msgstr "Speichern in"
 
@@ -7794,6 +7805,11 @@ msgstr "Gespeicherte Ergebnisse bleiben zwischen den Sitzungen erhalten."
 
 msgid "Saved to {} and read back from it."
 msgstr "Wird auf {} gespeichert und von dort zurückgelesen."
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "{} Titel der Warteschlange auf {} gespeichert."
+msgstr[1] "{} Titel der Warteschlange auf {} gespeichert."
 
 msgid "Saving a copy of the library first…"
 msgstr "Zuerst wird eine Kopie der Bibliothek gespeichert…"
@@ -9366,6 +9382,9 @@ msgstr ""
 
 msgid "The publisher did not return the episode audio."
 msgstr ""
+
+msgid "The queue has no track of {}."
+msgstr "Die Warteschlange enthält keinen Titel von {}."
 
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "Die Warteschlangen überschreiten das Sitzungslimit von 100.000 Titeln."
@@ -12113,6 +12132,9 @@ msgstr "die Plugin-Sandbox ist nicht gestartet"
 msgid "the query has too many conditions"
 msgstr "die Abfrage hat zu viele Bedingungen"
 
+msgid "the queue has none of this server's tracks"
+msgstr "die Warteschlange enthält keine Titel dieses Servers"
+
 msgid "the queue is empty"
 msgstr "die Warteschlange ist leer"
 
@@ -12627,6 +12649,12 @@ msgid_plural "{} conditions"
 msgstr[0] "{} Bedingung"
 msgstr[1] "{} Bedingungen"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "{} konnte nicht gefragt werden: Die Anmeldung ließ sich nicht öffnen."
+
+msgid "{} could not be asked: {}"
+msgstr "{} konnte nicht gefragt werden: {}"
+
 msgid "{} could not be copied: {}"
 msgstr "{} konnte nicht kopiert werden: {}"
 
@@ -12837,6 +12865,9 @@ msgstr[1] "{} Punkte erfordern Aufmerksamkeit, bevor die Bit-perfect-Wiedergabe 
 
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} hat keine Playlists; erstelle diese in Chilpa."
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} hat keine Warteschlange von dir mit Titeln deiner Bibliothek gespeichert."
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} hält diese Kopie von Chilpa aktuell. Aktualisiere sie über deine Softwareverwaltung."

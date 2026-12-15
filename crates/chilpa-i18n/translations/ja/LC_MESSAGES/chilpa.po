@@ -6549,6 +6549,9 @@ msgstr "ランダム再生"
 msgid "Play test"
 msgstr "テストを再生"
 
+msgid "Play the queue saved on this server"
+msgstr "このサーバーに保存されたキューを再生"
+
 msgid "Play this group"
 msgstr "このグループを再生"
 
@@ -6602,6 +6605,10 @@ msgstr "プレーヤー音量 {}%"
 
 msgid "Playing"
 msgstr "再生中"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "{2} に保存されたキューの {1} 曲を再生中。"
 
 msgid "Playlist"
 msgstr "プレイリスト"
@@ -7744,6 +7751,9 @@ msgstr "カバーを保存"
 msgid "Save the image"
 msgstr "画像を保存"
 
+msgid "Save the queue to this server"
+msgstr "キューをこのサーバーに保存"
+
 msgid "Save to"
 msgstr "保存先"
 
@@ -7785,6 +7795,10 @@ msgstr "保存した結果は、セッションをまたいで利用できます
 
 msgid "Saved to {} and read back from it."
 msgstr "{} に保存し、そこから読み直します。"
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "キューの {} 曲を {} に保存しました。"
 
 msgid "Saving a copy of the library first…"
 msgstr "まずライブラリのコピーを保存しています…"
@@ -9351,6 +9365,9 @@ msgstr ""
 
 msgid "The publisher did not return the episode audio."
 msgstr ""
+
+msgid "The queue has no track of {}."
+msgstr "キューに {} の曲がありません。"
 
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "キューがセッションの上限である100,000トラックを超えています。"
@@ -12093,6 +12110,9 @@ msgstr "プラグインのサンドボックスが起動していません"
 msgid "the query has too many conditions"
 msgstr "条件が多すぎます"
 
+msgid "the queue has none of this server's tracks"
+msgstr "キューにこのサーバーの曲がありません"
+
 msgid "the queue is empty"
 msgstr "キューが空です"
 
@@ -12596,6 +12616,12 @@ msgid "{} condition"
 msgid_plural "{} conditions"
 msgstr[0] "{} 件の条件"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "{} に問い合わせできませんでした。サインイン情報を開けませんでした。"
+
+msgid "{} could not be asked: {}"
+msgstr "{} に問い合わせできませんでした: {}"
+
 msgid "{} could not be copied: {}"
 msgstr "{}をコピーできませんでした: {}"
 
@@ -12783,6 +12809,9 @@ msgstr[0] "ビットパーフェクト再生を有効にするには{}項目の�
 
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} にはプレイリストがありません。このプレイリストは Chilpa で作成してください。"
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} には、ライブラリの曲を含むあなたのキューが保存されていません。"
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} がこの Chilpa を最新の状態に保ちます。ソフトウェアセンターから更新してください。"

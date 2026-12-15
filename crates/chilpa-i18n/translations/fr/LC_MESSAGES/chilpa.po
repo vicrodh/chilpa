@@ -6557,6 +6557,9 @@ msgstr "Lire un album au hasard"
 msgid "Play test"
 msgstr "Lancer le test"
 
+msgid "Play the queue saved on this server"
+msgstr "Lire la file d'attente enregistrée sur ce serveur"
+
 msgid "Play this group"
 msgstr "Lire ce groupe"
 
@@ -6610,6 +6613,11 @@ msgstr "Volume du lecteur à {} %"
 
 msgid "Playing"
 msgstr "En lecture"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "Lecture de {} titre de la file d'attente gardée sur {}."
+msgstr[1] "Lecture de {} titres de la file d'attente gardée sur {}."
 
 msgid "Playlist"
 msgstr "Playlist"
@@ -7753,6 +7761,9 @@ msgstr "Enregistrer la pochette"
 msgid "Save the image"
 msgstr "Enregistrer l'image"
 
+msgid "Save the queue to this server"
+msgstr "Enregistrer la file d'attente sur ce serveur"
+
 msgid "Save to"
 msgstr "Enregistrer dans"
 
@@ -7794,6 +7805,11 @@ msgstr "Les résultats enregistrés restent disponibles d'une session à l'autre
 
 msgid "Saved to {} and read back from it."
 msgstr "Enregistré sur {} puis relu depuis celui-ci."
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "{} titre de la file d'attente enregistré sur {}."
+msgstr[1] "{} titres de la file d'attente enregistrés sur {}."
 
 msgid "Saving a copy of the library first…"
 msgstr "Enregistrement préalable d'une copie de la bibliothèque…"
@@ -9366,6 +9382,9 @@ msgstr ""
 
 msgid "The publisher did not return the episode audio."
 msgstr ""
+
+msgid "The queue has no track of {}."
+msgstr "La file d'attente ne contient aucun titre de {}."
 
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "Les files d'attente dépassent la limite de session de 100 000 pistes."
@@ -12113,6 +12132,9 @@ msgstr "le bac à sable des plugins n'est pas démarré"
 msgid "the query has too many conditions"
 msgstr "la requête a trop de conditions"
 
+msgid "the queue has none of this server's tracks"
+msgstr "la file d'attente ne contient aucun titre de ce serveur"
+
 msgid "the queue is empty"
 msgstr "la file d'attente est vide"
 
@@ -12627,6 +12649,12 @@ msgid_plural "{} conditions"
 msgstr[0] "{} condition"
 msgstr[1] "{} conditions"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "Impossible d'interroger {} : sa connexion n'a pas pu être ouverte."
+
+msgid "{} could not be asked: {}"
+msgstr "Impossible d'interroger {} : {}"
+
 msgid "{} could not be copied: {}"
 msgstr "{} n'a pas pu être copié : {}"
 
@@ -12837,6 +12865,9 @@ msgstr[1] "{} éléments nécessitent votre attention avant que la lecture bit-p
 
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} ne garde pas de playlists ; créez celle-ci dans Chilpa."
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} ne garde aucune file d'attente à vous avec des titres de votre bibliothèque."
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} maintient cette copie de Chilpa à jour. Mettez-la à jour depuis votre gestionnaire de logiciels."

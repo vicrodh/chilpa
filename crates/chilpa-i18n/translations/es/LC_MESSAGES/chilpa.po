@@ -6557,6 +6557,9 @@ msgstr "Reproducir uno al azar"
 msgid "Play test"
 msgstr "Probar"
 
+msgid "Play the queue saved on this server"
+msgstr "Reproducir la cola guardada en este servidor"
+
 msgid "Play this group"
 msgstr "Reproducir este grupo"
 
@@ -6610,6 +6613,11 @@ msgstr "Volumen del reproductor al {}%"
 
 msgid "Playing"
 msgstr "Reproduciendo"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "Reproduciendo {} pista de la cola guardada en {}."
+msgstr[1] "Reproduciendo {} pistas de la cola guardada en {}."
 
 msgid "Playlist"
 msgstr "Playlist"
@@ -7753,6 +7761,9 @@ msgstr "Guardar la carátula"
 msgid "Save the image"
 msgstr "Guardar la imagen"
 
+msgid "Save the queue to this server"
+msgstr "Guardar la cola en este servidor"
+
 msgid "Save to"
 msgstr "Guardar en"
 
@@ -7794,6 +7805,11 @@ msgstr "Los resultados guardados se conservan entre sesiones."
 
 msgid "Saved to {} and read back from it."
 msgstr "Se guarda en {} y se vuelve a leer de ahí."
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "Se guardó {} pista de la cola en {}."
+msgstr[1] "Se guardaron {} pistas de la cola en {}."
 
 msgid "Saving a copy of the library first…"
 msgstr "Guardando primero una copia de la biblioteca…"
@@ -9366,6 +9382,9 @@ msgstr "El servidor del podcast no devolvió un archivo de audio."
 
 msgid "The publisher did not return the episode audio."
 msgstr "El servidor del podcast no devolvió el audio del episodio."
+
+msgid "The queue has no track of {}."
+msgstr "La cola no tiene ninguna pista de {}."
 
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "Las colas exceden el límite de 100,000 pistas por sesión."
@@ -12113,6 +12132,9 @@ msgstr "el sandbox de plugins no está arrancado"
 msgid "the query has too many conditions"
 msgstr "la consulta tiene demasiadas condiciones"
 
+msgid "the queue has none of this server's tracks"
+msgstr "la cola no tiene pistas de este servidor"
+
 msgid "the queue is empty"
 msgstr "la cola está vacía"
 
@@ -12627,6 +12649,12 @@ msgid_plural "{} conditions"
 msgstr[0] "{} condición"
 msgstr[1] "{} condiciones"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "No se pudo consultar {}: no se pudo abrir su inicio de sesión."
+
+msgid "{} could not be asked: {}"
+msgstr "No se pudo consultar {}: {}"
+
 msgid "{} could not be copied: {}"
 msgstr "{} no se pudo copiar: {}"
 
@@ -12837,6 +12865,9 @@ msgstr[1] "{} cosas necesitan atención antes de que funcione la reproducción b
 
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} no guarda playlists; crea esta en Chilpa."
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} no guarda ninguna cola tuya con pistas de tu biblioteca."
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} mantiene actualizada esta copia de Chilpa. Actualízala desde tu centro de software."

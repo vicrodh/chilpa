@@ -153,7 +153,7 @@ impl qobject::SettingsPage {
     pub fn set(mut self: Pin<&mut Self>, key: &QString, value: &QString) {
         let (key, value) = (key.to_string(), value.to_string());
         // A server's "Remove…" is confirmed by the window first (ADR-017).
-        if let (Some(id), "sync" | "rescan") = (key.strip_prefix("sources.server/").and_then(|id| id.parse().ok()), value.as_str()) {
+        if let (Some(id), "sync" | "rescan" | "queue_save" | "queue_load") = (key.strip_prefix("sources.server/").and_then(|id| id.parse().ok()), value.as_str()) {
             app::with(|api| api.server_choice(id, &value));
             self.reload();
             return;

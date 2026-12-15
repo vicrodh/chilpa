@@ -27,7 +27,8 @@
 //! - what a record, a track or an artist says, and changing it, with its
 //!   image, on the kinds that take such changes (`edit`);
 //! - asking a server to read its own library again, and whether it is
-//!   reading it (`rescan`).
+//!   reading it (`rescan`);
+//! - the play queue a server keeps for its user (`play_queue`).
 
 pub mod dlna;
 pub mod edit;
@@ -38,6 +39,7 @@ pub mod model;
 pub mod media;
 pub mod net;
 pub mod network_mark;
+pub mod play_queue;
 pub mod playlist;
 pub mod plex;
 pub mod rating;
