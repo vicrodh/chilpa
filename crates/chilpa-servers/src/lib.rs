@@ -25,8 +25,11 @@
 //! - the listener's ratings and favorites of tracks and records, read and
 //!   written (`rating`, `favorite`), on the kinds that keep them;
 //! - what a record, a track or an artist says, and changing it, with its
-//!   image, on the kinds that take such changes (`edit`).
+//!   image, on the kinds that take such changes (`edit`);
+//! - what a server knows of an artist: its biography and the artists it
+//!   holds alike (`artist`).
 
+pub mod artist;
 pub mod dlna;
 pub mod edit;
 pub mod favorite;
