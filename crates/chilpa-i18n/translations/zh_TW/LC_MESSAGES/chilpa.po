@@ -7503,6 +7503,9 @@ msgstr "安魂曲"
 msgid "Rescan"
 msgstr "重新掃描"
 
+msgid "Rescan the server's library"
+msgstr "重新掃描伺服器的音樂庫"
+
 msgid "Reset"
 msgstr "重設"
 
@@ -11536,6 +11539,9 @@ msgstr "一個或多個檔案無法寫入"
 msgid "one or more files cannot take tags"
 msgstr "一個或多個檔案無法寫入標籤"
 
+msgid "only an administrator of the server may ask it to read its library again"
+msgstr "只有伺服器的管理員才能要求它重新讀取音樂庫"
+
 msgid "only an administrator of this server can change its metadata"
 msgstr "只有此伺服器的管理員才能變更其中繼資料"
 
@@ -12419,6 +12425,9 @@ msgstr "此伺服器不支援從 Chilpa 刪除音樂"
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr "此伺服器不接受來自 Chilpa 的播放清單說明"
 
+msgid "this server does not take a request to read its library again"
+msgstr "這台伺服器不接受重新讀取音樂庫的要求"
+
 msgid "this server keeps no favorites Chilpa can change"
 msgstr "此伺服器沒有可供 Chilpa 變更的最愛項目"
 
@@ -12755,6 +12764,9 @@ msgstr "{} 尚未就緒：{}"
 
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} 無法使用。恢復後將開啟該紀錄。"
+
+msgid "{} is reading its library again; the sync follows."
+msgstr "{} 正在重新讀取音樂庫，完成後會同步。"
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"

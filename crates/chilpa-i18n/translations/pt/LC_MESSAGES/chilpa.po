@@ -7504,6 +7504,9 @@ msgstr "Réquiem"
 msgid "Rescan"
 msgstr "Escanear novamente"
 
+msgid "Rescan the server's library"
+msgstr "Reescanear a biblioteca do servidor"
+
 msgid "Reset"
 msgstr "Redefinir"
 
@@ -11547,6 +11550,9 @@ msgstr "não é possível gravar em um ou mais arquivos"
 msgid "one or more files cannot take tags"
 msgstr "um ou mais arquivos não aceitam tags"
 
+msgid "only an administrator of the server may ask it to read its library again"
+msgstr "só um administrador do servidor pode pedir que ele leia de novo a sua biblioteca"
+
 msgid "only an administrator of this server can change its metadata"
 msgstr "só um administrador deste servidor pode alterar os metadados dele"
 
@@ -12431,6 +12437,9 @@ msgstr ""
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr "este servidor não aceita a descrição de uma playlist vinda do Chilpa"
 
+msgid "this server does not take a request to read its library again"
+msgstr "este servidor não aceita o pedido de ler de novo a sua biblioteca"
+
 msgid "this server keeps no favorites Chilpa can change"
 msgstr "este servidor não guarda favoritos que o Chilpa possa alterar"
 
@@ -12798,6 +12807,9 @@ msgstr "{} ainda não está disponível: {}"
 
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} não está disponível. O disco será aberto quando voltar."
+
+msgid "{} is reading its library again; the sync follows."
+msgstr "{} está lendo de novo a sua biblioteca; a sincronização vem depois."
 
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} ainda está sincronizando a biblioteca pela primeira vez. Tente de novo quando terminar."

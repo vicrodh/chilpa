@@ -87,6 +87,8 @@ pub(crate) struct Reading {
     pub(crate) wrote: bool,
     /// The server stopped answering and the sync waits for it to come back.
     pub(crate) waiting: bool,
+    /// The server reads its own library, asked to, and the sync waits for it.
+    pub(crate) scanning: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -119,11 +121,13 @@ pub(crate) struct Running {
     pub(crate) beat: Instant,
     /// Waiting for its server to come back (`Reading::waiting`).
     pub(crate) waiting: bool,
+    /// Waiting for its server to read its library (`Reading::scanning`).
+    pub(crate) scanning: bool,
 }
 
 impl Running {
     pub(crate) fn asked() -> Self {
-        Self { done: 0, pages: 0, started: None, beat: Instant::now(), waiting: false }
+        Self { done: 0, pages: 0, started: None, beat: Instant::now(), waiting: false, scanning: false }
     }
 
     /// Begun, and no word from its thread for `STUCK`.
@@ -189,6 +193,11 @@ pub(crate) struct Syncer {
     covering: HashMap<i64, i64>,
     /// When a thread last took the place of one gone or stuck.
     replaced_at: Option<Instant>,
+    /// Servers asked to read their library again, each waited for on a
+    /// thread of its own (`rescan`) so the shared one goes on with the
+    /// rest; its sync is ordered when it says.
+    scanning: HashSet<i64>,
+    waited: (Sender<super::rescan::Waited>, Receiver<super::rescan::Waited>),
 }
 
 impl Syncer {
@@ -211,6 +220,8 @@ impl Syncer {
             again: HashSet::new(),
             covering: HashMap::new(),
             replaced_at: None,
+            scanning: HashSet::new(),
+            waited: std::sync::mpsc::channel(),
         }
     }
 
@@ -243,6 +254,28 @@ impl Syncer {
         if self.orders.send(Order::Catalogue(source)).is_err() {
             self.replace_thread("the sync thread is gone");
         }
+    }
+
+    /// Asks the server to read its own library again, on a thread of its
+    /// own, and orders its sync when it is done. Not while a sync of it is
+    /// queued or runs: that one goes on.
+    pub(crate) fn ask_rescan(&mut self, source: i64) {
+        if self.queued.contains(&source) {
+            eprintln!("chilpa-servers: rescan of source {source} asked while its sync is queued or runs; that sync goes on");
+            return;
+        }
+        let (tools, cancel, said) = (self.tools.clone(), Arc::clone(&self.cancel), self.waited.0.clone());
+        let spawned = std::thread::Builder::new().name("chilpa-server-rescan".into()).spawn(move || {
+            let stopped = || cancel.lock().map(|s| s.contains(&source)).unwrap_or(false);
+            super::rescan::run(source, (tools.open)(), tools.net.as_ref(), &tools.keys, super::rescan::PACE, &said, &stopped);
+        });
+        if spawned.is_err() {
+            eprintln!("chilpa-servers: rescan of source {source} not asked: no thread to wait on it; it syncs as it is");
+            return self.ask(source);
+        }
+        self.queued.insert(source);
+        self.scanning.insert(source);
+        self.running.insert(source, Running::asked());
     }
 
     /// Queues a reading of the server's playlists, unless a sync, which
@@ -291,6 +324,8 @@ impl Syncer {
         self.orders = orders;
         self.events = events;
         self.again.clear();
+        // Their syncs are ordered below; the waits, stopped, order none.
+        self.scanning.clear();
         for source in self.queued.clone() {
             self.running.insert(source, Running::asked());
             let _ = self.orders.send(Order::Catalogue(source));
@@ -305,6 +340,23 @@ impl Syncer {
 
     pub(crate) fn poll(&mut self) -> Vec<Event> {
         let mut events: Vec<Event> = Vec::new();
+        while let Ok(waited) = self.waited.1.try_recv() {
+            use super::rescan::Waited;
+            match waited {
+                Waited::Reading(source) if self.scanning.contains(&source) => {
+                    events.push(Event::Progress { source, reading: Reading { scanning: true, ..Reading::default() } });
+                }
+                Waited::Done(source) if self.scanning.remove(&source) => {
+                    if self.orders.send(Order::Catalogue(source)).is_err() {
+                        self.replace_thread("the sync thread is gone");
+                    }
+                }
+                Waited::Refused(source, failure) if self.scanning.remove(&source) => {
+                    events.push(Event::Failed { source, unreachable: failure.is_unreachable(), why: failure.to_string() });
+                }
+                _ => {}
+            }
+        }
         loop {
             match self.events.try_recv() {
                 Ok(event) => events.push(event),
@@ -330,6 +382,7 @@ impl Syncer {
                         running.done = reading.done;
                         running.pages = reading.pages;
                         running.waiting = reading.waiting;
+                        running.scanning = reading.scanning;
                         running.beat = Instant::now();
                     }
                 }
@@ -630,7 +683,7 @@ fn catalogue(
                     return unwritten();
                 }
                 wrote = Instant::now();
-                let reading = |waiting: bool| Reading { done: seen.len() as u64, pages, wrote: true, waiting };
+                let reading = |waiting: bool| Reading { done: seen.len() as u64, pages, wrote: true, waiting, scanning: false };
                 progress(reading(true));
                 if !back(net, &server, stopped, &|| progress(reading(true))) {
                     if stopped() {
@@ -759,10 +812,10 @@ fn catalogue(
             }
             wrote = Instant::now();
             beat = Instant::now();
-            progress(Reading { done: seen.len() as u64, pages, wrote: true, waiting: false });
+            progress(Reading { done: seen.len() as u64, pages, wrote: true, waiting: false, scanning: false });
         } else if beat.elapsed() >= BEAT {
             beat = Instant::now();
-            progress(Reading { done: seen.len() as u64, pages, wrote: false, waiting: false });
+            progress(Reading { done: seen.len() as u64, pages, wrote: false, waiting: false, scanning: false });
         }
         if logged.elapsed() >= LOG_EVERY {
             logged = Instant::now();

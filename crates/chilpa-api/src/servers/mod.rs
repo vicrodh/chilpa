@@ -18,6 +18,7 @@ pub(crate) mod favorites;
 pub(crate) mod playlists;
 pub(crate) mod ratings;
 mod reading;
+mod rescan;
 mod media;
 mod setup;
 mod sync;
@@ -299,6 +300,11 @@ impl Chilpa {
                 else { vec!["edit".into(), "enable".into(), "remove".into()] };
             let mut options = if server.enabled { vec![chilpa_i18n::t("Edit…"), chilpa_i18n::t("Disable"), chilpa_i18n::t("Sync now"), chilpa_i18n::t("Remove…")] }
                 else { vec![chilpa_i18n::t("Edit…"), chilpa_i18n::t("Enable"), chilpa_i18n::t("Remove…")] };
+            // Asking the server to read its library again waits while a sync of it runs.
+            if server.enabled && !server.syncing && chilpa_servers::Kind::from_provider(&server.provider).is_some_and(chilpa_servers::rescan::offered) {
+                values.insert(3, "rescan".into());
+                options.insert(3, chilpa_i18n::t("Rescan the server's library"));
+            }
             self.server_rating_row(server.id, &mut description, &mut values, &mut options);
             self.server_favorite_row(server.id, &mut description, &mut values, &mut options);
             if server.enabled {
@@ -511,6 +517,26 @@ impl Chilpa {
     /// Whether a server's catalogue is queued or being read now.
     pub(crate) fn server_syncing(&self) -> bool {
         self.servers.syncer.as_ref().is_some_and(|s| !s.running.is_empty())
+    }
+
+    /// A server row's choice the window passes on as it came: "rescan" has
+    /// the server read its own library first, anything else syncs.
+    pub fn server_choice(&mut self, id: i64, choice: &str) {
+        if choice == "rescan" { self.rescan_server(id) } else { self.sync_server(id) }
+    }
+
+    /// Asks the server to read its own library again, then syncs what it
+    /// found. Not while a sync of it is queued or runs.
+    pub fn rescan_server(&mut self, id: i64) {
+        if self.servers.media.affects(id) { return; }
+        if self.removing_server(id) || !self.library().and_then(|lib| lib.server(id).ok().flatten()).is_some_and(|s| s.enabled) {
+            eprintln!("chilpa-servers: rescan of source {id} not asked: the server is disabled, being removed or no longer in the library");
+            return;
+        }
+        self.servers.errors.remove(&id);
+        if let Some(syncer) = self.servers.syncer.as_mut() {
+            syncer.ask_rescan(id);
+        }
     }
 
     /// Reads the server's catalogue again.
@@ -840,6 +866,9 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
 /// or, when its thread has said nothing for a while, that Sync now starts
 /// it again.
 fn sync_state(run: &sync::Running, name: &str) -> String {
+    if run.scanning && !run.stuck() {
+        return chilpa_i18n::t_args("{} is reading its library again; the sync follows.", &[name]);
+    }
     if run.stuck() {
         let quiet = run.beat.elapsed().as_secs() / 60;
         let n = quiet.to_string();

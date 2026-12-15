@@ -635,6 +635,35 @@ fn scan(net: &dyn Net, server: &Server, key: &Credential) -> Result<Scan, Failur
     Ok(if reading { Scan::Reading } else { Scan::Idle })
 }
 
+/// Asks the server to read its own library again (`startScan`). A server
+/// without it says so; one that keeps it for administrators says that.
+pub(crate) fn rescan(net: &dyn Net, server: &Server, key: &Credential) -> Result<(), Failure> {
+    let reply = net.send(&Request::get(url(server, "startScan", Some(key), "")?, Vec::new())).map_err(Failure::Unreachable)?;
+    if matches!(reply.status, 404 | 501) {
+        return Err(crate::rescan::not_taken());
+    }
+    answer(&reply, rescan_error).map(|_| ())
+}
+
+/// Whether the server reads its own library now; `None` when it cannot say.
+pub(crate) fn scanning(net: &dyn Net, server: &Server, key: &Credential) -> Result<Option<bool>, Failure> {
+    Ok(match scan(net, server, key)? {
+        Scan::Reading => Some(true),
+        Scan::Idle => Some(false),
+        Scan::Unknown => None,
+    })
+}
+
+/// 50 to `startScan` is this account, not the sign-in: the sync goes on as
+/// before. 70 is a server without it (koel).
+fn rescan_error(error: &Value) -> Failure {
+    match error.get("code").and_then(Value::as_i64) {
+        Some(50) => crate::rescan::administrators_only(),
+        Some(70) => crate::rescan::not_taken(),
+        _ => error_of(error),
+    }
+}
+
 fn reading_its_library() -> Failure {
     Failure::Busy(chilpa_i18n::t("the server is reading its own library; sync again when it finishes"))
 }

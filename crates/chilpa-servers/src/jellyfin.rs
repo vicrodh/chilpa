@@ -156,6 +156,30 @@ pub fn ping(net: &dyn Net, server: &Server, key: &Credential) -> Result<(), Fail
     ask(net, Request::get(format!("{}/System/Info", server.address), headers(&server.client, Some(key)))).map(|_| ())
 }
 
+/// Asks the server to read its libraries again (`/Library/Refresh`), which
+/// only an administrator may: a 403 here is the account, not the session.
+pub(crate) fn rescan(net: &dyn Net, server: &Server, key: &Credential) -> Result<(), Failure> {
+    let request = Request::post(format!("{}/Library/Refresh", server.address), headers(&server.client, Some(key)), None);
+    let reply = net.send(&request).map_err(Failure::Unreachable)?;
+    if reply.status == 403 {
+        return Err(crate::rescan::administrators_only());
+    }
+    read(&reply).map(|_| ())
+}
+
+/// Whether its library task runs now, as its scheduled tasks say; `None`
+/// when they are kept from this account or name no such task.
+pub(crate) fn scanning(net: &dyn Net, server: &Server, key: &Credential) -> Result<Option<bool>, Failure> {
+    let request = Request::get(format!("{}/ScheduledTasks?isHidden=false", server.address), headers(&server.client, Some(key)));
+    let reply = net.send(&request).map_err(Failure::Unreachable)?;
+    if reply.status == 403 {
+        return Ok(None);
+    }
+    let tasks = read(&reply)?;
+    let task = tasks.as_array().and_then(|tasks| tasks.iter().find(|task| string(task, "Key").as_deref() == Some("RefreshLibrary")));
+    Ok(task.map(|task| string(task, "State").as_deref() == Some("Running")))
+}
+
 pub fn libraries(net: &dyn Net, server: &Server, key: &Credential) -> Result<Vec<Library>, Failure> {
     let url = format!("{}/UserViews?userId={}", server.address, encode(&server.details.user_id));
     let views = ask(net, Request::get(url, headers(&server.client, Some(key))))?;

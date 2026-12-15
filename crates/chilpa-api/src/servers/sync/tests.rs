@@ -864,6 +864,8 @@ fn a_sync_stopped_to_start_over_is_asked_again_when_it_ends() {
         again: HashSet::new(),
         covering: HashMap::new(),
         replaced_at: None,
+        scanning: HashSet::new(),
+        waited: channel(),
     };
     let sent = |inbox: &Receiver<Order>| inbox.try_iter().map(|o| match o { Order::Catalogue(s) => s, Order::Playlists(s) | Order::Covers(s, _) => -s }).collect::<Vec<i64>>();
     syncer.ask(7);
@@ -1157,4 +1159,57 @@ fn a_dsd_file_a_library_already_kept_without_a_record_is_read_once() {
     assert_eq!(again.asked_for_parts(), 0);
     assert_eq!(read_back(&lab), read);
     let _ = std::fs::remove_dir_all(covers_dir(&lab.lib.server(lab.source).unwrap().unwrap().instance));
+}
+
+/// A server asked to read its library again is waited for on a thread of
+/// its own: the shared one gets its sync only once the wait says so, and a
+/// refusal ends it without one.
+#[test]
+fn a_rescanned_server_syncs_once_its_wait_says_it_is_done() {
+    use super::super::rescan::Waited;
+    let (orders, inbox) = channel::<Order>();
+    let (_outbox, events) = channel::<Event>();
+    let tools = Tools {
+        net: Arc::new(Saved::default()),
+        open: Arc::new(|| -> Option<chilpa_library::Library> { None }),
+        keys: Arc::new(Keys::derived(std::env::temp_dir().join("chilpa-sync-rescan-keys"))),
+        gate: Arc::default(),
+    };
+    let mut syncer = Syncer {
+        tools,
+        orders,
+        events,
+        cancel: Arc::default(),
+        running: HashMap::new(),
+        queued: HashSet::new(),
+        reading: HashSet::new(),
+        again: HashSet::new(),
+        covering: HashMap::new(),
+        replaced_at: None,
+        scanning: HashSet::new(),
+        waited: channel(),
+    };
+    for source in [7, 8] {
+        syncer.queued.insert(source);
+        syncer.scanning.insert(source);
+        syncer.running.insert(source, Running::asked());
+    }
+    let said = syncer.waited.0.clone();
+    said.send(Waited::Reading(7)).unwrap();
+    syncer.poll();
+    assert!(syncer.running[&7].scanning, "the row says the server reads");
+    assert!(inbox.try_recv().is_err(), "no sync while it reads");
+
+    said.send(Waited::Done(7)).unwrap();
+    said.send(Waited::Refused(8, chilpa_servers::Failure::Forbidden("administrators only".into()))).unwrap();
+    let events = syncer.poll();
+    assert!(matches!(inbox.try_recv(), Ok(Order::Catalogue(7))), "done: its sync is ordered");
+    assert!(inbox.try_recv().is_err(), "refused: none");
+    assert!(events.iter().any(|e| matches!(e, Event::Failed { source: 8, why, .. } if why == "administrators only")));
+    assert!(!syncer.running.contains_key(&8) && syncer.running.contains_key(&7));
+
+    // Late words of a wait no longer waited for order nothing.
+    said.send(Waited::Done(7)).unwrap();
+    syncer.poll();
+    assert!(inbox.try_recv().is_err());
 }
