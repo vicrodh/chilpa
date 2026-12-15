@@ -11,6 +11,8 @@
 //!   an API key, or Jellyfin's Quick Connect), then which libraries.
 //! - **Plex:** a PIN confirmed at plex.tv/link, then which server when the
 //!   account reaches more than one, then which music sections.
+//! - **Jellyfin** also lists the servers that answer a search of this
+//!   network, chosen by a click into the address, or typed.
 //! - **DLNA / UPnP:** the media servers a search of the network finds, or
 //!   the address of a description, then the containers that hold the music,
 //!   opened one level at a time and chosen by the person: no guess at which
@@ -127,6 +129,8 @@ enum Outcome {
     Libraries(Result<Vec<Library>, Failure>),
     /// DLNA: the media servers a search found.
     Found(Result<Vec<dlna::Found>, Failure>),
+    /// Jellyfin: the servers that answered a search.
+    Announced(Result<Vec<jellyfin::Announced>, Failure>),
     /// DLNA: what an address describes.
     Described(Result<dlna::Found, Failure>),
     /// DLNA: the containers in one, with the way down to it, what each
@@ -247,7 +251,7 @@ impl Setup {
                 let who = client(&self.instance);
                 self.run(move || Outcome::Pin(plex::pin_start(&Network, &who)));
             }
-            Kind::Dlna => {
+            Kind::Dlna | Kind::Jellyfin => {
                 self.view.step = "address".into();
                 self.search();
             }
@@ -255,13 +259,18 @@ impl Setup {
         }
     }
 
-    /// DLNA: searches the network for media servers, at the address step.
-    /// What it finds replaces the list; nothing else of the setup changes.
+    /// DLNA and Jellyfin: searches the network for servers of the kind, at
+    /// the address step. What it finds replaces the list; nothing else of
+    /// the setup changes.
     fn search(&mut self) {
-        if self.kind != Some(Kind::Dlna) || self.view.busy || self.view.step != "address" {
+        if self.view.busy || self.view.step != "address" {
             return;
         }
-        self.run(|| Outcome::Found(super::lan::media_servers()));
+        match self.kind {
+            Some(Kind::Dlna) => self.run(|| Outcome::Found(super::lan::media_servers())),
+            Some(Kind::Jellyfin) => self.run(|| Outcome::Announced(super::lan::jellyfin_servers())),
+            _ => return,
+        }
         self.view.searching = true;
     }
 
@@ -946,6 +955,16 @@ impl Setup {
             Outcome::Found(Ok(found)) => {
                 self.view.searching = false;
                 self.view.choices = found.into_iter().map(|f| (f.location, f.name, f.product)).collect();
+            }
+            Outcome::Announced(found) => {
+                self.view.searching = false;
+                // A Jellyfin server is usually typed: a search that could not
+                // go out lists nothing and says nothing.
+                let found = found.unwrap_or_else(|f| {
+                    eprintln!("chilpa-servers: the search for Jellyfin servers did not go out: {f}");
+                    Vec::new()
+                });
+                self.view.choices = found.into_iter().map(|a| (a.address.clone(), a.name, a.address)).collect();
             }
             Outcome::Described(Ok(found)) => {
                 if self.edit_id.is_some() && self.signed.as_ref().is_some_and(|signed| signed.identity != found.identity) {

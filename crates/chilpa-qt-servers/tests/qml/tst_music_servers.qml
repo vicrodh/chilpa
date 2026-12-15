@@ -207,6 +207,25 @@ TestCase {
         verify(!field("serverSecretHelp").visible && !field("serverUserHelp").visible, "Jellyfin takes the account's own password")
     }
 
+    // A Jellyfin server that answered a search is chosen into the address,
+    // and still asks who signs in; none answering says nothing.
+    function test_a_jellyfin_server_found_on_this_network_fills_the_address() {
+        open(); choose("jellyfin")
+        Servers.show({step:"address",kind:"jellyfin",searching:false,choices:[]})
+        waitForRendering(dialog.contentItem)
+        compare(field("serverSearchAgain").text, "Search this network")
+        verify(!field("serverNoneAnswered").visible, "a Jellyfin server is usually typed")
+        press("serverSearchAgain")
+        compare(last(), ["begin","search"])
+        Servers.show({step:"address",kind:"jellyfin",searching:false,
+            choices:[{id:"http://192.168.0.69:8096",name:"Lab",detail:"http://192.168.0.69:8096"}]})
+        waitForRendering(dialog.contentItem)
+        compare(field("serverSearchAgain").text, "Search again")
+        mouseClick(field("serverFound_0"))
+        compare(field("serverAddress").text, "http://192.168.0.69:8096")
+        verify(field("serverUser").visible, "found is where it is, not who signs in")
+    }
+
     // A media server is chosen from a search or typed, then its folders are
     // opened level by level and the ones that hold the music chosen.
     function test_a_media_server_is_found_and_its_music_folder_chosen_across_levels() {
