@@ -19,8 +19,11 @@ CascadingMenu {
     property int offlinePlaylistId: 0
     property int groupRow: -1
     property string activeLabel
+    // A screen's own entries after the shared ones, answered by extraChosen.
+    property var extras: []
 
     signal remove()
+    signal extraChosen(var entry)
     // To a file: with its files, or as plain data (titles, artists, albums).
     signal exportList(bool plain)
 
@@ -42,6 +45,7 @@ CascadingMenu {
             { separator: true },
             { text: I18n.tr("Delete playlist", I18n.rev), act: "remove" }
         ] : []).concat(canExport && groupRow < 0 ? [{ separator: true }, { text: I18n.tr("Export…", I18n.rev), act: "export" }, { text: I18n.tr("Export plain data…", I18n.rev), act: "exportPlain" }] : [])
+        if (groupRow < 0) entries = entries.concat(extras)
         const offline = groupRow < 0 && offlinePlaylistId > 0 ? JSON.parse(Offline.menu("playlist", JSON.stringify([offlinePlaylistId]))) : []
         if (offline.length > 0) entries = entries.concat([{separator:true}], offline)
         x = left
@@ -51,6 +55,7 @@ CascadingMenu {
 
     onActionChosen: entry => {
         const action = entry.act
+        if (entry.extra) return menu.extraChosen(entry)
         if (collectionAction) {
             collectionAction(action, entry.text)
             return

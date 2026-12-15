@@ -3,6 +3,7 @@ import QtQuick.Window
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.playlists
+import app.chilpa.devices
 import "qrc:/qt/qml/app/chilpa/offline/qml/Components" as OfflineParts
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
@@ -188,6 +189,9 @@ Item {
         offlinePlaylistId: page.playlistId
         onRemove: { deletion.targetId = page.playlistId; deletion.open() }
         onExportList: plain => PlaylistManager.exportList(page.playlistId, plain)
+        // Only a playlist kept in Chilpa has files to copy; a source's own stays greyed.
+        extras: page.playlistId !== 0 ? [{separator: true}, {text: I18n.tr("Sync to device…", I18n.rev), act: "sync", extra: true, enabled: page.editable}] : []
+        onExtraChosen: entry => { if (DeviceSync.usePlaylist(page.playlistId)) Navigation.go("deviceSync", 0) }
     }
 
     PlaylistSelectionBar {

@@ -44,6 +44,8 @@ pub mod qobject {
         #[qinvokable]
         fn use_tracks(self: Pin<&mut DeviceSync>, ids: &QString) -> bool;
         #[qinvokable]
+        fn use_playlist(self: Pin<&mut DeviceSync>, id: i64) -> bool;
+        #[qinvokable]
         fn use_episode(self: Pin<&mut DeviceSync>, source: &QString, id: &QString) -> bool;
         #[qinvokable]
         fn filter(self: Pin<&mut DeviceSync>, text: &QString);
@@ -284,6 +286,24 @@ impl qobject::DeviceSync {
         let mut staged = false;
         self.as_mut().run(|service| {
             service.stage_library_tracks(&ids.to_string())?;
+            staged = true;
+            if active {
+                service.open_view()?;
+            }
+            Ok(())
+        });
+        if staged { self.as_mut().staged(); }
+        staged
+    }
+    /// A playlist from its menu: checked among the playlists once they are read.
+    pub fn use_playlist(mut self: Pin<&mut Self>, id: i64) -> bool {
+        self.as_mut().rust_mut().filter.clear();
+        self.as_mut().rust_mut().selection_kind = "playlists".into();
+        self.as_mut().rust_mut().selection_page = 0;
+        let active = self.rust().viewers > 0;
+        let mut staged = false;
+        self.as_mut().run(|service| {
+            service.stage_playlist(id)?;
             staged = true;
             if active {
                 service.open_view()?;

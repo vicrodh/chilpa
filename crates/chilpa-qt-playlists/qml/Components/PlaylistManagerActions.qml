@@ -3,6 +3,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
 import app.chilpa.offline
+import app.chilpa.devices
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
@@ -36,6 +37,8 @@ Menu {
         ] : [
             {text: I18n.tr("Open", I18n.rev), act: "open"},
             {text: I18n.tr("Play now", I18n.rev), act: "play"},
+            // Only a playlist kept in Chilpa has files to copy.
+            {text: I18n.tr("Sync to device…", I18n.rev), act: "sync", enabled: row.local === true},
             {text: I18n.tr("Edit", I18n.rev), act: "edit", when: editable},
             {text: row.visibleInSidebar ? I18n.tr("Hide from sidebar", I18n.rev) : I18n.tr("Show in sidebar", I18n.rev), act: "visible"},
             {separator: true},
@@ -64,6 +67,7 @@ Menu {
         switch (entry.act) {
         case "open": manager.open(row.index); break
         case "play": Playlists.play(row.entryId, false); break
+        case "sync": if (DeviceSync.usePlaylist(row.entryId)) Navigation.go("deviceSync", 0); break
         case "edit":
             if (folder) editFolder(row.entryId, row.name, row.colorName)
             else if (row.local || row.server === true) editPlaylist(row.entryId)

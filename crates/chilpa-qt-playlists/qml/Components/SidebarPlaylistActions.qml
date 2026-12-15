@@ -6,6 +6,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import app.chilpa.playlists
 import app.chilpa.offline
+import app.chilpa.devices
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 
 Item {
@@ -52,6 +53,8 @@ Item {
             {text: I18n.tr("Play now", I18n.rev), action: "play"},
             {text: I18n.tr("Shuffle", I18n.rev), action: "shuffle"},
             {text: I18n.tr("Add to queue", I18n.rev), action: "queue"},
+            // Only a playlist kept in Chilpa has files to copy.
+            {text: I18n.tr("Sync to device…", I18n.rev), action: "sync", enabled: value.local === true},
             {text: I18n.tr("Hide from sidebar", I18n.rev), action: "hide"}]
         if (!folder && value.local) entries.push(
             {text: I18n.tr("Edit playlist", I18n.rev), action: "edit"},
@@ -131,6 +134,7 @@ Item {
             case "play": Playlists.play(row.playlistId, false); break
             case "shuffle": Playlists.play(row.playlistId, true); break
             case "queue": Playlists.queue(row.playlistId); break
+            case "sync": if (DeviceSync.usePlaylist(row.playlistId)) Navigation.go("deviceSync", 0); break
             case "deletePlaylist":
                 deletion.targetId = row.playlistId
                 deletion.folder = false

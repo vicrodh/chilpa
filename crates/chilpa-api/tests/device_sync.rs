@@ -747,6 +747,40 @@ fn device_preview_preserves_occurrences_and_confirms_only_managed_removals() {
 }
 
 #[test]
+fn a_playlist_from_its_menu_is_checked_and_its_service_tracks_stay_behind() {
+    isolated("a_playlist_from_its_menu_is_checked_and_its_service_tracks_stay_behind", || {
+        let fixture = Fixture::new();
+        // A streaming service's track has no file: the device goes without it,
+        // and nothing about it is reported as missing.
+        let stream = fixture.library.source_id("plugin", "com.test.stream").unwrap();
+        fixture.library.connection().execute(
+            "INSERT INTO tracks(id,source_id,external_id,title,artist,added_at,present) VALUES (3,?1,'s:3','Streamed','Artist',1,2)",
+            [stream]).unwrap();
+        let mut entries = fixture.library.playlist_entries(fixture.playlist).unwrap();
+        entries.insert(1, PlaylistEntry { track_id: Some(3), source_id: Some(stream), external_id: "s:3".into() });
+        entries.push(PlaylistEntry { track_id: None, source_id: Some(stream), external_id: "s:4".into() });
+        fixture.library.set_playlist_entries(fixture.playlist, &entries).unwrap();
+        let mut service = fixture.service();
+        service.select_destination("mounted").unwrap();
+        service.add_profile("Test card", fixture.card.to_str().unwrap()).unwrap();
+        wait(&mut service);
+        fn service_row(service: &Service) -> bool { service.options().iter().find(|o| o.name == "Daily").unwrap().checked }
+        assert!(!service_row(&service));
+        service.stage_playlist(fixture.playlist).unwrap();
+        service.poll();
+        assert!(service_row(&service), "the playlist asked for from its menu is checked");
+        let token = preview(&mut service);
+        assert_eq!((service.status().copies, service.status().tracks), (3, 2), "only the local files go");
+        apply(&mut service, &token, false);
+        let playlist = find_files(&fixture.card.join("Playlists"), "m3u8").pop().unwrap();
+        let text = std::fs::read_to_string(&playlist).unwrap();
+        assert_eq!(text.lines().filter(|line| !line.starts_with('#')).count(), 3);
+        let theirs = fixture.library.create_playlist(stream, "Theirs", "remote").unwrap();
+        assert!(service.stage_playlist(theirs).is_err(), "a source's own playlist has nothing to copy");
+    });
+}
+
+#[test]
 fn device_missing_music_never_becomes_a_prune_and_the_review_names_it() {
     isolated(
         "device_missing_music_never_becomes_a_prune_and_the_review_names_it",
