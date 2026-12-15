@@ -6566,6 +6566,9 @@ msgstr "Reproduzir um ao acaso"
 msgid "Play test"
 msgstr "Reproduzir teste"
 
+msgid "Play the queue saved on this server"
+msgstr "Tocar a fila salva neste servidor"
+
 msgid "Play this group"
 msgstr "Reproduzir este grupo"
 
@@ -6619,6 +6622,11 @@ msgstr "Volume do player em {}%"
 
 msgid "Playing"
 msgstr "Tocando"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "Tocando {} faixa da fila guardada em {}."
+msgstr[1] "Tocando {} faixas da fila guardada em {}."
 
 msgid "Playlist"
 msgstr "Playlist"
@@ -7762,6 +7770,9 @@ msgstr "Salvar a capa"
 msgid "Save the image"
 msgstr "Salvar a imagem"
 
+msgid "Save the queue to this server"
+msgstr "Salvar a fila neste servidor"
+
 msgid "Save to"
 msgstr "Salvar em"
 
@@ -7803,6 +7814,11 @@ msgstr "Os resultados salvos continuam disponíveis entre as sessões."
 
 msgid "Saved to {} and read back from it."
 msgstr "Salvo em {} e lido de volta de lá."
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "{} faixa da fila salva em {}."
+msgstr[1] "{} faixas da fila salvas em {}."
 
 msgid "Saving a copy of the library first…"
 msgstr "Salvando primeiro uma cópia da biblioteca…"
@@ -9375,6 +9391,9 @@ msgstr ""
 
 msgid "The publisher did not return the episode audio."
 msgstr ""
+
+msgid "The queue has no track of {}."
+msgstr "A fila não tem nenhuma faixa de {}."
 
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "As filas excedem o limite de 100.000 faixas por sessão."
@@ -12122,6 +12141,9 @@ msgstr "o sandbox do plugin não foi iniciado"
 msgid "the query has too many conditions"
 msgstr "a consulta tem condições demais"
 
+msgid "the queue has none of this server's tracks"
+msgstr "a fila não tem faixas deste servidor"
+
 msgid "the queue is empty"
 msgstr "a fila está vazia"
 
@@ -12636,6 +12658,12 @@ msgid_plural "{} conditions"
 msgstr[0] "{} condição"
 msgstr[1] "{} condições"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "Não foi possível consultar {}: não foi possível abrir o login dele."
+
+msgid "{} could not be asked: {}"
+msgstr "Não foi possível consultar {}: {}"
+
 msgid "{} could not be copied: {}"
 msgstr "não foi possível copiar {}: {}"
 
@@ -12846,6 +12874,9 @@ msgstr[1] "{} itens precisam de atenção antes que a reprodução bit-perfect f
 
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} não guarda playlists; crie esta no Chilpa."
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} não guarda nenhuma fila sua com faixas da sua biblioteca."
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} mantém esta cópia do Chilpa atualizada. Atualize-a pela sua central de software."

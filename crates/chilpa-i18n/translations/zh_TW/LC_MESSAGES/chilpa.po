@@ -6566,6 +6566,9 @@ msgstr "隨機播放"
 msgid "Play test"
 msgstr "播放測試音"
 
+msgid "Play the queue saved on this server"
+msgstr "播放儲存在此伺服器上的佇列"
+
 msgid "Play this group"
 msgstr "播放此群組"
 
@@ -6619,6 +6622,10 @@ msgstr "播放器音量 {}%"
 
 msgid "Playing"
 msgstr "播放中"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "正在播放 {2} 上保存佇列的 {1} 首曲目。"
 
 msgid "Playlist"
 msgstr "播放清單"
@@ -7761,6 +7768,9 @@ msgstr "儲存封面"
 msgid "Save the image"
 msgstr "儲存圖片"
 
+msgid "Save the queue to this server"
+msgstr "將佇列儲存到此伺服器"
+
 msgid "Save to"
 msgstr "儲存至"
 
@@ -7802,6 +7812,10 @@ msgstr "已儲存的結果在不同工作階段間仍可使用。"
 
 msgid "Saved to {} and read back from it."
 msgstr "已儲存至 {} 並重新讀回確認。"
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "已將佇列中的 {} 首曲目儲存到 {}。"
 
 msgid "Saving a copy of the library first…"
 msgstr "正在先儲存音樂庫的副本…"
@@ -9368,6 +9382,9 @@ msgstr "發佈者未回傳音訊檔案。"
 
 msgid "The publisher did not return the episode audio."
 msgstr "發佈者未回傳單集音訊。"
+
+msgid "The queue has no track of {}."
+msgstr "佇列中沒有 {} 的曲目。"
 
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "佇列超過工作階段 100,000 首曲目的限制。"
@@ -12110,6 +12127,9 @@ msgstr "外掛沙盒未啟動"
 msgid "the query has too many conditions"
 msgstr "查詢包含過多條件"
 
+msgid "the queue has none of this server's tracks"
+msgstr "佇列中沒有此伺服器的曲目"
+
 msgid "the queue is empty"
 msgstr "佇列為空"
 
@@ -12613,6 +12633,12 @@ msgid "{} condition"
 msgid_plural "{} conditions"
 msgstr[0] "{} 個條件"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "無法詢問 {}：無法開啟其登入資訊。"
+
+msgid "{} could not be asked: {}"
+msgstr "無法詢問 {}：{}"
+
 msgid "{} could not be copied: {}"
 msgstr "無法複製 {}：{}"
 
@@ -12800,6 +12826,9 @@ msgstr[0] "在位元完美播放生效前，有 {} 個項目需要注意。"
 
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} 不保留播放清單；請在 Chilpa 中建立此播放清單。"
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} 沒有保存含有你資料庫曲目的佇列。"
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "此 Chilpa 複本由 {} 負責更新。請透過您的軟體中心進行更新。"

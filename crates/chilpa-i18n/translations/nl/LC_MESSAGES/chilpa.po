@@ -6566,6 +6566,9 @@ msgstr "Willekeurig album afspelen"
 msgid "Play test"
 msgstr "Test afspelen"
 
+msgid "Play the queue saved on this server"
+msgstr "Op deze server opgeslagen wachtrij afspelen"
+
 msgid "Play this group"
 msgstr "Deze groep afspelen"
 
@@ -6619,6 +6622,11 @@ msgstr "Spelervolume op {}%"
 
 msgid "Playing"
 msgstr "Wordt afgespeeld"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "{} nummer van de op {} bewaarde wachtrij wordt afgespeeld."
+msgstr[1] "{} nummers van de op {} bewaarde wachtrij worden afgespeeld."
 
 msgid "Playlist"
 msgstr "Afspeellijst"
@@ -7762,6 +7770,9 @@ msgstr "Hoes opslaan"
 msgid "Save the image"
 msgstr "Afbeelding opslaan"
 
+msgid "Save the queue to this server"
+msgstr "Wachtrij op deze server opslaan"
+
 msgid "Save to"
 msgstr "Opslaan in"
 
@@ -7803,6 +7814,11 @@ msgstr "Opgeslagen resultaten blijven beschikbaar tussen sessies."
 
 msgid "Saved to {} and read back from it."
 msgstr "Opgeslagen op {} en daarvandaan teruggelezen."
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "{} nummer van de wachtrij opgeslagen op {}."
+msgstr[1] "{} nummers van de wachtrij opgeslagen op {}."
 
 msgid "Saving a copy of the library first…"
 msgstr "Eerst een kopie van de bibliotheek opslaan…"
@@ -9375,6 +9391,9 @@ msgstr ""
 
 msgid "The publisher did not return the episode audio."
 msgstr ""
+
+msgid "The queue has no track of {}."
+msgstr "De wachtrij bevat geen nummer van {}."
 
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "De wachtrijen overschrijden de sessielimiet van 100.000 nummers."
@@ -12122,6 +12141,9 @@ msgstr "de plug-in-sandbox is niet gestart"
 msgid "the query has too many conditions"
 msgstr "de zoekopdracht heeft te veel voorwaarden"
 
+msgid "the queue has none of this server's tracks"
+msgstr "de wachtrij bevat geen nummers van deze server"
+
 msgid "the queue is empty"
 msgstr "de wachtrij is leeg"
 
@@ -12636,6 +12658,12 @@ msgid_plural "{} conditions"
 msgstr[0] "{} voorwaarde"
 msgstr[1] "{} voorwaarden"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "{} kon niet worden gevraagd: de aanmelding kon niet worden geopend."
+
+msgid "{} could not be asked: {}"
+msgstr "{} kon niet worden gevraagd: {}"
+
 msgid "{} could not be copied: {}"
 msgstr "{} kon niet worden gekopieerd: {}"
 
@@ -12846,6 +12874,9 @@ msgstr[1] "{} items vereisen aandacht voordat bit-perfecte weergave werkt."
 
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} houdt geen afspeellijsten bij; maak deze in Chilpa."
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} bewaart geen wachtrij van jou met nummers uit je bibliotheek."
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} houdt deze kopie van Chilpa up-to-date. Werk haar bij via je softwarecentrum."

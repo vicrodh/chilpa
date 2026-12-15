@@ -9,10 +9,14 @@
 //!
 //! Nothing here waits on a server. A thread of its own sends, and when it
 //! falls behind what was not sent yet is let go: a report is worth nothing
-//! late, and playback never hears about any of it.
+//! late, and playback never hears about any of it. A count is the exception:
+//! one the server could not take waits on disk and goes when it answers
+//! (`waiting`).
+
+mod waiting;
 
 use std::path::Path;
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -77,33 +81,71 @@ impl Reporter {
     }
 }
 
-fn deliver(keys: Arc<Keys>, waiting: Receiver<Order>) {
+/// The server an entry is on, as a request is built for it, its key and the
+/// track's id there; none when it was removed or turned off.
+fn find(lib: &chilpa_library::Library, keys: &Keys, entry: &str) -> Option<(String, chilpa_servers::Server, chilpa_servers::Credential, String)> {
+    let remote = chilpa_models::RemoteEntry::parse(entry)?;
+    let stored = lib.find_source(&remote.source.provider, &remote.source.instance).ok().flatten()
+        .and_then(|source| lib.server(source).ok().flatten()).filter(|stored| stored.enabled)?;
+    let (server, credential) = (super::net::server(&stored)?, super::net::key(keys, &stored)?);
+    Some((stored.instance, server, credential, remote.external_id))
+}
+
+fn deliver(keys: Arc<Keys>, orders: Receiver<Order>) {
     let mut library: Option<chilpa_library::Library> = None;
-    while let Ok(order) = waiting.recv() {
+    let mut waiting = waiting::Waiting::open();
+    loop {
+        // Only while counts wait does the thread wake by itself.
+        let order = if waiting.is_empty() {
+            match orders.recv() {
+                Ok(order) => Some(order),
+                Err(_) => return,
+            }
+        } else {
+            match orders.recv_timeout(waiting::RETRY) {
+                Ok(order) => Some(order),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        };
         if chilpa_core::network::current().offline {
+            if let Some(Order::Count { entry, started_ms }) = order {
+                waiting.keep(waiting::Count { entry, started_ms });
+            }
             continue;
         }
         if library.is_none() {
             library = chilpa_library::Library::open_read_only(&chilpa_library::Library::default_path()).ok();
         }
         let Some(lib) = library.as_ref() else { continue };
-        let entry = match &order {
-            Order::Report { entry, .. } | Order::Count { entry, .. } => entry,
-        };
-        let Some(remote) = chilpa_models::RemoteEntry::parse(entry) else { continue };
-        let Some(stored) = lib.find_source(&remote.source.provider, &remote.source.instance).ok().flatten()
-            .and_then(|source| lib.server(source).ok().flatten()).filter(|stored| stored.enabled) else { continue };
-        let (Some(server), Some(credential)) = (super::net::server(&stored), super::net::key(&keys, &stored)) else { continue };
         let net = super::net::Network;
+        let Some(order) = order else {
+            waiting.send(&net, None, |entry| find(lib, &keys, entry));
+            continue;
+        };
+        let entry = match &order {
+            Order::Report { entry, .. } | Order::Count { entry, .. } => entry.clone(),
+        };
+        let Some((instance, server, credential, id)) = find(lib, &keys, &entry) else { continue };
         // A server that does not answer or refuses is not playback's
-        // business: it is said in the trace and let go.
+        // business: it is said in the trace and let go, but for a count it
+        // did not hear, which waits.
         let sent = match order {
             Order::Report { state, position_ms, duration_ms, .. } => chilpa_servers::report::report(&net, &server, &credential,
-                &Report { id: &remote.external_id, state, position_ms, duration_ms }),
-            Order::Count { started_ms, .. } => chilpa_servers::report::count(&net, &server, &credential, &remote.external_id, started_ms),
+                &Report { id: &id, state, position_ms, duration_ms }),
+            Order::Count { started_ms, .. } => {
+                let sent = chilpa_servers::report::count(&net, &server, &credential, &id, started_ms);
+                if matches!(sent, Err(chilpa_servers::Failure::Unreachable(_) | chilpa_servers::Failure::Busy(_))) {
+                    waiting.keep(waiting::Count { entry, started_ms });
+                }
+                sent
+            }
         };
-        if let Err(error) = sent {
-            chilpa_core::trace_playback("servers", "report_failed", format_args!("server={} error={error:?}", stored.source_id));
+        match sent {
+            // It answers again: what it could not take before goes now.
+            Ok(()) if waiting.holds_server(&instance) => waiting.send(&net, Some(&instance), |entry| find(lib, &keys, entry)),
+            Ok(()) => {}
+            Err(error) => chilpa_core::trace_playback("servers", "report_failed", format_args!("server={instance} error={error:?}")),
         }
     }
 }

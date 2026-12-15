@@ -6574,6 +6574,9 @@ msgstr "Случайное воспроизведение"
 msgid "Play test"
 msgstr "Запустить тест"
 
+msgid "Play the queue saved on this server"
+msgstr "Воспроизвести очередь, сохранённую на этом сервере"
+
 msgid "Play this group"
 msgstr "Воспроизвести эту группу"
 
@@ -6627,6 +6630,12 @@ msgstr "Громкость плеера {}%"
 
 msgid "Playing"
 msgstr "Воспроизводится"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "Воспроизводится {} трек очереди, сохранённой на {}."
+msgstr[1] "Воспроизводятся {} трека очереди, сохранённой на {}."
+msgstr[2] "Воспроизводятся {} треков очереди, сохранённой на {}."
 
 msgid "Playlist"
 msgstr "Плейлист"
@@ -7771,6 +7780,9 @@ msgstr "Сохранить обложку"
 msgid "Save the image"
 msgstr "Сохранить изображение"
 
+msgid "Save the queue to this server"
+msgstr "Сохранить очередь на этом сервере"
+
 msgid "Save to"
 msgstr "Сохранить в"
 
@@ -7812,6 +7824,12 @@ msgstr "Сохранённые результаты доступны между 
 
 msgid "Saved to {} and read back from it."
 msgstr "Сохраняется на {} и затем считывается оттуда."
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "{} трек очереди сохранён на {}."
+msgstr[1] "{} трека очереди сохранены на {}."
+msgstr[2] "{} треков очереди сохранено на {}."
 
 msgid "Saving a copy of the library first…"
 msgstr "Сначала сохраняется копия библиотеки…"
@@ -9390,6 +9408,9 @@ msgstr ""
 
 msgid "The publisher did not return the episode audio."
 msgstr ""
+
+msgid "The queue has no track of {}."
+msgstr "В очереди нет треков с {}."
 
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "Очереди превышают лимит сеанса в 100 000 треков."
@@ -12142,6 +12163,9 @@ msgstr "песочница плагина не запущена"
 msgid "the query has too many conditions"
 msgstr "в запросе слишком много условий"
 
+msgid "the queue has none of this server's tracks"
+msgstr "в очереди нет треков с этого сервера"
+
 msgid "the queue is empty"
 msgstr "очередь пуста"
 
@@ -12667,6 +12691,12 @@ msgstr[0] "{} условие"
 msgstr[1] "{} условия"
 msgstr[2] "{} условий"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "Не удалось обратиться к {}: не удалось открыть данные входа."
+
+msgid "{} could not be asked: {}"
+msgstr "Не удалось обратиться к {}: {}"
+
 msgid "{} could not be copied: {}"
 msgstr "не удалось скопировать {}: {}"
 
@@ -12900,6 +12930,9 @@ msgstr[2] "{} элементов требуют внимания, прежде �
 
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} не хранит плейлисты; создайте этот плейлист в Chilpa."
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} не хранит вашей очереди с треками из вашей библиотеки."
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} поддерживает эту копию Chilpa в актуальном состоянии. Обновляйте её через центр приложений."

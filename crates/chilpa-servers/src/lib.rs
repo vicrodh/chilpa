@@ -29,7 +29,8 @@
 //! - asking a server to read its own library again, and whether it is
 //!   reading it (`rescan`);
 //! - what a server knows of an artist: its biography and the artists it
-//!   holds alike (`artist`).
+//!   holds alike (`artist`);
+//! - the play queue a server keeps for its user (`play_queue`).
 
 pub mod artist;
 pub mod dlna;
@@ -42,6 +43,7 @@ pub mod model;
 pub mod media;
 pub mod net;
 pub mod network_mark;
+pub mod play_queue;
 pub mod playlist;
 pub mod plex;
 pub mod rating;

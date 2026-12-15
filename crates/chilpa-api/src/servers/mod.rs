@@ -29,6 +29,7 @@ mod watch;
 pub(crate) mod writing;
 mod session;
 mod offline;
+mod play_queue;
 
 use crate::Chilpa;
 use chilpa_models::RemoteEntry;
@@ -121,6 +122,8 @@ pub(crate) struct Servers {
     /// The listener's rating changes on their way to servers and plugins
     /// (`crate::ratings::sync`).
     pub(crate) ratings: crate::ratings::sync::State,
+    /// A queue being kept on a server or taken from it (`play_queue`).
+    queue_job: Option<play_queue::Job>,
 }
 
 /// A server being written into the library, away from the window: the
@@ -309,6 +312,7 @@ impl Chilpa {
             self.server_favorite_row(server.id, &mut description, &mut values, &mut options);
             if server.enabled {
                 self.server_playback_row(server.id, &mut description, &mut values, &mut options);
+                self.server_queue_row(&server.provider, &mut values, &mut options);
             }
             rows.push(crate::SettingsRow {
                 kind: 1,
@@ -520,9 +524,15 @@ impl Chilpa {
     }
 
     /// A server row's choice the window passes on as it came: "rescan" has
-    /// the server read its own library first, anything else syncs.
+    /// the server read its own library first, "queue_save" and "queue_load"
+    /// keep the queue there or play the one kept, anything else syncs.
     pub fn server_choice(&mut self, id: i64, choice: &str) {
-        if choice == "rescan" { self.rescan_server(id) } else { self.sync_server(id) }
+        match choice {
+            "rescan" => self.rescan_server(id),
+            "queue_save" => self.save_queue_to_server(id),
+            "queue_load" => self.play_queue_from_server(id),
+            _ => self.sync_server(id),
+        }
     }
 
     /// Asks the server to read its own library again, then syncs what it
@@ -740,6 +750,7 @@ impl Chilpa {
         self.poll_adding();
         self.poll_background();
         self.poll_server_changes();
+        self.poll_server_queue();
         let events = self.servers.syncer.as_mut().map(|s| s.poll()).unwrap_or_default();
         for event in events {
             match event {
