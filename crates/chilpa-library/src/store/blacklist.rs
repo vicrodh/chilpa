@@ -174,16 +174,17 @@ INSERT OR IGNORE INTO blacklist_hidden_tracks (track_id)
 INSERT OR IGNORE INTO blacklist_hidden_tracks (track_id)
     SELECT t.id FROM blacklist_hidden_names h JOIN tracks t ON t.artist = h.name;
 INSERT OR IGNORE INTO blacklist_hidden_tracks (track_id)
-    SELECT m.track_id FROM blacklist_hidden_names h JOIN album_members m ON m.artist = h.name;
+    SELECT t.id FROM blacklist_hidden_names h JOIN album_members m ON m.artist = h.name
+    JOIN tracks t ON t.id = m.track_id;
 INSERT OR IGNORE INTO blacklist_hidden_tracks (track_id)
-    SELECT tc.track_id FROM blacklist_hidden_names h JOIN composers c ON c.name = h.name
-    JOIN track_composers tc ON tc.composer_id = c.id;
+    SELECT t.id FROM blacklist_hidden_names h JOIN composers c ON c.name = h.name
+    JOIN track_composers tc ON tc.composer_id = c.id JOIN tracks t ON t.id = tc.track_id;
 INSERT OR IGNORE INTO blacklist_hidden_tracks (track_id)
-    SELECT tg.track_id FROM blacklist_genre_names b JOIN genres g ON g.name = b.name
-    JOIN track_genres tg ON tg.genre_id = g.id;
+    SELECT t.id FROM blacklist_genre_names b JOIN genres g ON g.name = b.name
+    JOIN track_genres tg ON tg.genre_id = g.id JOIN tracks t ON t.id = tg.track_id;
 WITH touched AS MATERIALIZED (
-    SELECT DISTINCT t.album_id AS id FROM blacklist_hidden_tracks h JOIN tracks t ON t.id = h.track_id
-    WHERE t.album_id IS NOT NULL AND t.present = 1)
+    SELECT DISTINCT a.id FROM blacklist_hidden_tracks h JOIN tracks t ON t.id = h.track_id
+    JOIN albums a ON a.id = t.album_id WHERE t.present = 1)
 INSERT OR IGNORE INTO blacklist_hidden_albums (album_id)
     SELECT id FROM touched WHERE NOT EXISTS (SELECT 1 FROM tracks v
         WHERE v.album_id = touched.id AND v.present = 1

@@ -229,3 +229,29 @@ fn the_fragments_name_the_derived_tables() {
     assert_eq!(shown_album("a"), "a.id NOT IN (SELECT album_id FROM blacklist_hidden_albums)");
     assert_eq!(shown_name("m.artist"), "m.artist NOT IN (SELECT name FROM blacklist_hidden_names)");
 }
+
+#[test]
+fn a_refresh_goes_through_rows_that_point_at_nothing() {
+    let (lib, source) = library();
+    album(&lib, 1, "Hits", "Band");
+    track(&lib, source, 1, Some(1), "Bad Bunny");
+    track(&lib, source, 2, Some(1), "Band");
+    track(&lib, source, 3, Some(1), "Band");
+    lib.set_track_genres(3, &["Reggaetón".to_string()]).unwrap();
+    lib.set_track_composers(2, &["Bad Bunny".to_string()]).unwrap();
+    // A track whose record is gone, and rows that name tracks that are gone.
+    lib.db.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
+    track(&lib, source, 4, Some(777), "Bad Bunny");
+    let genre: i64 = lib.db.query_row("SELECT id FROM genres WHERE name = 'Reggaetón'", [], |r| r.get(0)).unwrap();
+    let composer: i64 = lib.db.query_row("SELECT id FROM composers WHERE name = 'Bad Bunny'", [], |r| r.get(0)).unwrap();
+    lib.db.execute("INSERT INTO track_genres (track_id, genre_id) VALUES (998, ?1)", [genre]).unwrap();
+    lib.db.execute("INSERT INTO track_composers (track_id, composer_id) VALUES (999, ?1)", [composer]).unwrap();
+    lib.db
+        .execute("INSERT INTO album_members (album_id, track_id, artist) VALUES (1, 997, 'Bad Bunny')", [])
+        .unwrap();
+    lib.db.execute_batch("PRAGMA foreign_keys = ON").unwrap();
+    lib.blacklist_add(&entry(BlacklistKind::Artist, "Bad Bunny")).unwrap();
+    lib.refresh_blacklist(&["Reggaetón".to_string()]).expect("a row pointing at nothing must not stop the refresh");
+    assert_eq!(hidden_tracks(&lib), [1, 2, 3, 4]);
+    assert_eq!(hidden_albums(&lib), [1], "the real record has nothing left to show; the missing one is not a row");
+}
