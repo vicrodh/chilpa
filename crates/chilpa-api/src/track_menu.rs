@@ -20,6 +20,8 @@ pub struct TrackMenuContext {
     /// A track whose metadata comes from a source catalog.
     pub remote: bool,
     pub server_delete: bool,
+    /// The track can seed a mix: it plays now and more like it follows.
+    pub mix: bool,
     /// The one track "Track info" opens on: the path that names it and the
     /// title its row shows. Without it, or for several, there is no entry.
     pub about: Option<(String, String)>,
@@ -63,6 +65,9 @@ pub(crate) fn track_menu_with(context: TrackMenuContext, protection: crate::libr
         entries.push(item("queue", i18n::mark("Add to queue")));
         entries.push(item("next", i18n::mark("Play next")));
         entries.push(item("later", i18n::mark("Play later")));
+        if context.count == 1 && context.mix {
+            entries.push(item("mix", i18n::mark("Play a mix like this")));
+        }
     }
     entries.push(json!({"separator": true}));
     entries.push(item("pick", i18n::mark("Add to playlist…")));
@@ -179,6 +184,14 @@ mod tests {
             ..Default::default()
         });
         assert!(!remote.iter().any(|entry| entry["act"] == "sync"));
+    }
+
+    #[test]
+    fn one_track_offers_a_mix_like_it_after_the_queue_placements() {
+        let acts = |context: TrackMenuContext| track_menu(context).iter().filter_map(|e| e["act"].as_str().map(str::to_string)).collect::<Vec<_>>();
+        assert_eq!(&acts(TrackMenuContext { count: 1, mix: true, ..Default::default() })[..5], ["play", "queue", "next", "later", "mix"]);
+        assert!(!acts(TrackMenuContext { count: 3, mix: true, ..Default::default() }).contains(&"mix".to_string()), "a selection is not one seed");
+        assert!(!acts(TrackMenuContext { count: 1, mix: true, queued: true, ..Default::default() }).contains(&"mix".to_string()), "a queue row is in a queue already");
     }
 }
 

@@ -608,6 +608,7 @@ impl qobject::TrackListModel {
         let context = chilpa_api::TrackMenuContext {
             count: if row < 0 { 0 } else { chosen.len() },
             server_delete: chosen.len() == 1 && app::with(|api| api.server_media_info("track", chosen[0]) != "{}"),
+            mix: chosen.len() == 1,
             queued: !this.queue_keys.is_empty(),
             editable,
             // Rows found by what is typed are not the whole order to move in.
@@ -689,6 +690,11 @@ impl qobject::TrackListModel {
     }
 
     pub fn go(self: Pin<&mut Self>, row: i32, target: &QString) {
+        if target.to_string() == "mix" {
+            // Plays it, and more like it comes in behind it (`infinite`).
+            if let Some(track) = self.rust().track(row.max(0) as usize) { app::with(|api| api.play_mix(&track.path)); }
+            return;
+        }
         if !self.can_go(row, target) {
             return;
         }

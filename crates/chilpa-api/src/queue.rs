@@ -581,7 +581,7 @@ impl Chilpa {
     }
 
     // Every output and a restored paused queue use the same insertion order.
-    fn insert_queued(&mut self, tracks: &[std::path::PathBuf], placement: QueuePlacement) {
+    pub(crate) fn insert_queued(&mut self, tracks: &[std::path::PathBuf], placement: QueuePlacement) {
         let first = self.queue.len();
         let mut order = self.full_queue_order();
         let mut at = if placement == QueuePlacement::Original { order.len() }

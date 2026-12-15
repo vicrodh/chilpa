@@ -98,6 +98,8 @@ Item {
         onClear: Player.clearQueue()
         sleepLeft: Controls.sleepLeft
         onTimer: sleep.open()
+        infinite: Controls.infinite
+        onInfiniteToggled: Controls.chooseInfinite(!Controls.infinite)
         onSearched: (text) => queue.key = text
         onSave: AddToPlaylist.saveQueue(I18n.trArgs("Queue · {}", [Qt.locale().toString(new Date(), Locale.ShortFormat)], I18n.rev))
     }

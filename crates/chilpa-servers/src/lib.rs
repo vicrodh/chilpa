@@ -32,6 +32,7 @@ pub mod edit;
 pub mod favorite;
 pub mod jellyfin;
 pub mod lyrics;
+pub mod mix;
 pub mod model;
 pub mod media;
 pub mod net;

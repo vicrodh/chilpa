@@ -4156,6 +4156,12 @@ msgstr "Include source albums in Albums"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr ""
 
+msgid "Infinite play"
+msgstr ""
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr ""
+
 msgid "Influences"
 msgstr ""
 
@@ -6501,6 +6507,9 @@ msgid "Play"
 msgstr ""
 
 msgid "Play / Pause"
+msgstr ""
+
+msgid "Play a mix like this"
 msgstr ""
 
 msgid "Play all"

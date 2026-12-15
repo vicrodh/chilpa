@@ -117,6 +117,34 @@ pub(crate) fn track_cover(artist: &str, title: &str) -> Result<Option<String>, F
     }
 }
 
+/// The songs Last.fm holds like this one, most alike first, at most
+/// `limit`, as artist and title. Empty when it does not know the song;
+/// `None` when it could not be asked.
+pub(crate) fn similar_tracks(artist: &str, title: &str, limit: usize) -> Option<Vec<(String, String)>> {
+    let mut params = Map::new();
+    params.insert("artist".into(), json!(artist));
+    params.insert("track".into(), json!(title));
+    params.insert("autocorrect".into(), json!("1"));
+    params.insert("limit".into(), json!(limit.clamp(1, 100).to_string()));
+    let reply = match call("track.getSimilar", params) {
+        Ok(reply) => reply,
+        Err(Failure::Refused(_)) => return Some(Vec::new()),
+        Err(_) => return None,
+    };
+    Some(similar_in(&reply))
+}
+
+/// The artist and title of each song a `track.getSimilar` reply lists.
+fn similar_in(reply: &Value) -> Vec<(String, String)> {
+    reply.pointer("/similartracks/track").and_then(Value::as_array).into_iter().flatten()
+        .filter_map(|t| {
+            let title = t["name"].as_str()?.trim();
+            let artist = t.pointer("/artist/name").and_then(Value::as_str)?.trim();
+            (!title.is_empty() && !artist.is_empty()).then(|| (artist.to_string(), title.to_string()))
+        })
+        .collect()
+}
+
 /// What Last.fm says of an artist: a short biography, where it came from,
 /// and the artists it holds similar, most alike first. `None` when it does
 /// not know the artist or the network is not there.
@@ -245,5 +273,18 @@ mod tests {
         let star = json!({"track": {"album": {"image": [
             {"#text": "https://a.b/300x300/2a96cbd8b46e442fc41c2b86b821562f.png"}]}}});
         assert_eq!(largest_image(&star), None);
+    }
+
+    /// The shape of a `track.getSimilar` reply, trimmed to two songs and one
+    /// without an artist.
+    #[test]
+    fn similar_songs_come_as_artist_and_title() {
+        let reply = json!({"similartracks": {"track": [
+            {"name": "Brave Shine", "match": 1.0, "artist": {"name": "Aimer"}},
+            {"name": "Lemon ", "match": 0.8, "artist": {"name": " Kenshi Yonezu"}},
+            {"name": "No one", "match": 0.5, "artist": {}}
+        ], "@attr": {"artist": "Aimer"}}});
+        assert_eq!(similar_in(&reply), [("Aimer".to_string(), "Brave Shine".to_string()), ("Kenshi Yonezu".to_string(), "Lemon".to_string())]);
+        assert!(similar_in(&json!({"similartracks": {"track": []}})).is_empty());
     }
 }

@@ -7,8 +7,8 @@ import "../../../chilpa-qt/qml/Components"
 import "../../../chilpa-qt/qml/Patterns"
 import "../../qml/Components"
 
-// Where the window shows the A-B loop and the timer: the seek bar and the
-// foot of the queue.
+// Where the window shows the A-B loop, the timer and infinite play: the
+// seek bar and the foot of the queue.
 TestCase {
     name: "LoopAndTimerPlaces"
     when: windowShown
@@ -81,6 +81,20 @@ TestCase {
         verify(timer.y < 0, "above the foot, not in the middle of the window")
         timer.close()
         tryVerify(() => !timer.opened)
+    }
+
+    function test_infinite_play_is_one_click_in_the_queue_s_foot_and_lit_while_on() {
+        const button = findChild(panel, "queueInfinite")
+        verify(button && button.visible)
+        compare(button.tone, "secondary")
+        compare(button.tip, "Infinite play")
+        mouseClick(button)
+        verify(Controls.infinite, "the click turns it on where it is kept")
+        compare(button.tone, "accent", "lit while on")
+        verify(button.tip.indexOf("comes in when it runs out") > 0, button.tip)
+        mouseClick(button)
+        verify(!Controls.infinite, "and off again")
+        compare(button.tone, "secondary")
     }
 
     function test_the_foot_of_the_queue_shows_what_is_left_of_the_timer() {

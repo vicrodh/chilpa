@@ -1,5 +1,5 @@
-//! The timer that stops playback and the A-B loop, as the queue's foot,
-//! the playback options and the seek bar read them.
+//! The timer that stops playback, infinite play and the A-B loop, as the
+//! queue's foot, the playback options and the seek bar read them.
 #[cxx_qt::bridge]
 pub mod qobject {
     unsafe extern "C++" {
@@ -17,6 +17,8 @@ pub mod qobject {
         #[qproperty(i32, loop_state)]
         #[qproperty(f64, loop_start)]
         #[qproperty(f64, loop_end)]
+        /// The queue goes on by itself when it runs out.
+        #[qproperty(bool, infinite)]
         type Controls = super::ControlsRust;
         #[qinvokable]
         fn refresh(self: Pin<&mut Controls>);
@@ -24,6 +26,8 @@ pub mod qobject {
         #[qinvokable]
         fn sleep_in(self: Pin<&mut Controls>, minutes: i32);
         /// The start of the loop, then its end, then lets it go.
+        #[qinvokable]
+        fn choose_infinite(self: Pin<&mut Controls>, on: bool);
         #[qinvokable]
         fn mark_loop(self: Pin<&mut Controls>);
         #[qinvokable]
@@ -94,12 +98,14 @@ pub struct ControlsRust {
     loop_state: i32,
     loop_start: f64,
     loop_end: f64,
+    infinite: bool,
 }
 
 impl qobject::Controls {
     pub fn refresh(mut self: Pin<&mut Self>) {
-        let (left, (state, start, end)) = app::with(|api| (api.sleep_left(), api.ab_state()));
+        let (left, (state, start, end), infinite) = app::with(|api| (api.sleep_left(), api.ab_state(), api.infinite()));
         self.as_mut().set_sleep_left(QString::from(&left));
+        self.as_mut().set_infinite(infinite);
         self.as_mut().set_loop_state(state);
         self.as_mut().set_loop_start(start);
         self.set_loop_end(end);
@@ -107,6 +113,11 @@ impl qobject::Controls {
 
     pub fn sleep_in(mut self: Pin<&mut Self>, minutes: i32) {
         app::with(|api| if minutes > 0 { api.sleep_in_minutes(minutes) } else { api.set_sleep_timer(None) });
+        self.as_mut().refresh();
+    }
+
+    pub fn choose_infinite(mut self: Pin<&mut Self>, on: bool) {
+        app::with(|api| api.set_infinite(on));
         self.as_mut().refresh();
     }
 
