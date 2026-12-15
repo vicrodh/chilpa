@@ -25,7 +25,8 @@
 //! - the listener's ratings and favorites of tracks and records, read and
 //!   written (`rating`, `favorite`), on the kinds that keep them;
 //! - what a record, a track or an artist says, and changing it, with its
-//!   image, on the kinds that take such changes (`edit`).
+//!   image, on the kinds that take such changes (`edit`);
+//! - the internet radio stations a server keeps (`station`).
 
 pub mod dlna;
 pub mod edit;
@@ -40,6 +41,7 @@ pub mod playlist;
 pub mod plex;
 pub mod rating;
 pub mod report;
+pub mod station;
 pub mod subsonic;
 mod text;
 

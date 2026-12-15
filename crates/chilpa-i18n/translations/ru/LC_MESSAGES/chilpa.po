@@ -6019,6 +6019,9 @@ msgstr "В эфире"
 msgid "On app startup"
 msgstr "При запуске приложения"
 
+msgid "On my servers"
+msgstr "На моих серверах"
+
 msgid "On the sidebar's destinations."
 msgstr "На пунктах боковой панели."
 
@@ -11517,6 +11520,9 @@ msgstr "обложки не найдены"
 
 msgid "no pulse"
 msgstr "без пульса"
+
+msgid "no server answered with its stations"
+msgstr "ни один сервер не ответил списком станций"
 
 msgid "no server is answering the PulseAudio protocol"
 msgstr "ни один сервер не отвечает по протоколу PulseAudio"

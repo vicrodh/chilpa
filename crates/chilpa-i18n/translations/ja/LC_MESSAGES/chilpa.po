@@ -6003,6 +6003,9 @@ msgstr "放送中"
 msgid "On app startup"
 msgstr "アプリ起動時"
 
+msgid "On my servers"
+msgstr "マイサーバー"
+
 msgid "On the sidebar's destinations."
 msgstr "サイドバーの各項目で有効です。"
 
@@ -11479,6 +11482,9 @@ msgstr "カバーが見つかりませんでした"
 
 msgid "no pulse"
 msgstr "ビートなし"
+
+msgid "no server answered with its stations"
+msgstr "どのサーバーからもステーションの応答がありません"
 
 msgid "no server is answering the PulseAudio protocol"
 msgstr "PulseAudioプロトコルに応答するサーバーがありません"

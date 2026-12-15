@@ -158,6 +158,12 @@ impl Library {
         self.read_servers("ORDER BY v.added_at, v.source_id", params![])
     }
 
+    /// Whether an enabled server of that kind (its provider) is kept: a
+    /// look at the sources alone, cheap enough for the window's thread.
+    pub fn has_enabled_server(&self, provider: &str) -> rusqlite::Result<bool> {
+        self.db.query_row("SELECT EXISTS(SELECT 1 FROM sources WHERE kind = 'server' AND enabled = 1 AND provider = ?1)", [provider], |row| row.get(0))
+    }
+
     pub fn server(&self, source_id: i64) -> rusqlite::Result<Option<StoredServer>> {
         Ok(self.read_servers("WHERE v.source_id = ?1", params![source_id])?.pop())
     }

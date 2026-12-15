@@ -6011,6 +6011,9 @@ msgstr ""
 msgid "On app startup"
 msgstr "On app startup"
 
+msgid "On my servers"
+msgstr ""
+
 msgid "On the sidebar's destinations."
 msgstr ""
 
@@ -11497,6 +11500,9 @@ msgid "no covers were found"
 msgstr ""
 
 msgid "no pulse"
+msgstr ""
+
+msgid "no server answered with its stations"
 msgstr ""
 
 msgid "no server is answering the PulseAudio protocol"

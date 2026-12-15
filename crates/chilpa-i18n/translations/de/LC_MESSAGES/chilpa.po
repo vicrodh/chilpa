@@ -6011,6 +6011,9 @@ msgstr "Auf Sendung"
 msgid "On app startup"
 msgstr "Beim App-Start"
 
+msgid "On my servers"
+msgstr "Auf meinen Servern"
+
 msgid "On the sidebar's destinations."
 msgstr "Bei den Einträgen der Seitenleiste."
 
@@ -11498,6 +11501,9 @@ msgstr "es wurden keine Cover gefunden"
 
 msgid "no pulse"
 msgstr "kein Tempo"
+
+msgid "no server answered with its stations"
+msgstr "kein Server hat mit seinen Sendern geantwortet"
 
 msgid "no server is answering the PulseAudio protocol"
 msgstr "kein Server antwortet auf das PulseAudio-Protokoll"

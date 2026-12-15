@@ -6011,6 +6011,9 @@ msgstr "播送中"
 msgid "On app startup"
 msgstr "應用程式啟動時"
 
+msgid "On my servers"
+msgstr "我的伺服器"
+
 msgid "On the sidebar's destinations."
 msgstr "於側邊欄的目的地。"
 
@@ -11487,6 +11490,9 @@ msgstr "未找到封面"
 
 msgid "no pulse"
 msgstr "無節拍"
+
+msgid "no server answered with its stations"
+msgstr "沒有伺服器回覆其電台"
 
 msgid "no server is answering the PulseAudio protocol"
 msgstr "沒有伺服器回應 PulseAudio 協定"
