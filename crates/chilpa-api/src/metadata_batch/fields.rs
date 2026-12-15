@@ -94,7 +94,7 @@ pub(super) fn definitions() -> Vec<Value> {
 }
 
 pub(super) fn values(said: &Snapshot) -> Map<String, Value> {
-    json!({"title":said.title,"artist_credit":said.artist_credit.join(", "),"artists":said.artists,
+    let mut values = json!({"title":said.title,"artist_credit":said.artist_credit.join(", "),"artists":said.artists,
         "album":said.album,"album_artist":said.album_artist,"album_artists":said.album_artists,
         "compilation":said.compilation,"explicit":said.explicit,"date":said.date,"genres":said.genres,
         "catalog_number":said.catalog_number,"label":said.label,"track_number":said.track_number,"disc_number":said.disc_number,
@@ -102,7 +102,12 @@ pub(super) fn values(said: &Snapshot) -> Map<String, Value> {
         "musicbrainz_release_id":said.musicbrainz_release_id,"musicbrainz_release_group_id":said.musicbrainz_release_group_id,
         "musicbrainz_album_artist_ids":said.musicbrainz_album_artist_ids,"musicbrainz_recording_id":said.musicbrainz_recording_id,
         "musicbrainz_track_id":said.musicbrainz_track_id,"musicbrainz_artist_ids":said.musicbrainz_artist_ids})
-        .as_object().unwrap().clone()
+        .as_object().unwrap().clone();
+    for (name, value) in [("replaygain_track_gain", &said.replaygain_track_gain), ("replaygain_track_peak", &said.replaygain_track_peak),
+        ("replaygain_album_gain", &said.replaygain_album_gain), ("replaygain_album_peak", &said.replaygain_album_peak)] {
+        values.insert(name.into(), json!(value));
+    }
+    values
 }
 
 pub(super) fn effective(
@@ -273,6 +278,8 @@ pub(super) fn write(path: &Path, changes: &Map<String, Value>) -> Result<FileCha
                 .map_or(Change::Clear, Change::Set)
         };
         let flag = || value.as_bool().map_or(Change::Clear, Change::Set);
+        // A gain or a peak goes in the way tags write it, as the editor does.
+        let measured = |kind| match string() { Change::Set(text) => Change::Set(existing::normalize(kind, &text)), other => other };
         match name.as_str() {
             "title" => out.title = string(),
             "album" => out.album = string(),
@@ -287,6 +294,10 @@ pub(super) fn write(path: &Path, changes: &Map<String, Value>) -> Result<FileCha
             "musicbrainz_release_group_id" => out.musicbrainz_release_group_id = string(),
             "musicbrainz_recording_id" => out.musicbrainz_recording_id = string(),
             "musicbrainz_track_id" => out.musicbrainz_track_id = string(),
+            "replaygain_track_gain" => out.replaygain_track_gain = measured(Kind::Gain),
+            "replaygain_track_peak" => out.replaygain_track_peak = measured(Kind::Peak),
+            "replaygain_album_gain" => out.replaygain_album_gain = measured(Kind::Gain),
+            "replaygain_album_peak" => out.replaygain_album_peak = measured(Kind::Peak),
             "artists" => out.artists = list(),
             "album_artists" => out.album_artists = list(),
             "genres" => out.genres = list(),

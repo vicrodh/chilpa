@@ -502,6 +502,9 @@ msgstr "專輯演出者"
 msgid "Album contains"
 msgstr "專輯包含"
 
+msgid "Album gain"
+msgstr "專輯增益"
+
 msgid "Album gain from the file's tags"
 msgstr "檔案標籤中的專輯增益"
 
@@ -514,6 +517,12 @@ msgstr "串流服務提供的專輯增益"
 msgid "Album gain from {}"
 msgstr "來自 {} 的專輯增益"
 
+msgid "Album gain {}"
+msgstr "專輯增益 {}"
+
+msgid "Album gain {} · peak {}"
+msgstr "專輯增益 {} · 峰值 {}"
+
 msgid "Album grouping"
 msgstr "專輯分組"
 
@@ -522,6 +531,9 @@ msgstr "專輯標題"
 
 msgid "Album page"
 msgstr "專輯頁面"
+
+msgid "Album peak"
+msgstr "專輯峰值"
 
 msgid "Album radio"
 msgstr "專輯電台"
@@ -4862,6 +4874,9 @@ msgstr "無損或高解析紀錄；品質也可接受 lossy 或 dsd"
 msgid "Lossy"
 msgstr "破壞性壓縮（Lossy）"
 
+msgid "Loudness"
+msgstr "響度"
+
 msgid "Loudness from"
 msgstr "響度來源"
 
@@ -6211,6 +6226,12 @@ msgstr "輕歌劇"
 
 msgid "Optional access token for private playlists"
 msgstr "私人播放清單的選用存取權杖"
+
+msgid "Opus album gain"
+msgstr "Opus 專輯增益"
+
+msgid "Opus track gain"
+msgstr "Opus 曲目增益"
 
 msgid "Oratorio"
 msgstr "神劇"
@@ -10075,6 +10096,9 @@ msgstr "曲目詳細資訊 · {}"
 msgid "Track format"
 msgstr "曲目格式"
 
+msgid "Track gain"
+msgstr "曲目增益"
+
 msgid "Track gain from the file's tags"
 msgstr "檔案標籤中的曲目增益"
 
@@ -10098,6 +10122,9 @@ msgstr "曲目清單"
 
 msgid "Track menu"
 msgstr "曲目選單"
+
+msgid "Track peak"
+msgstr "曲目峰值"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr "曲目位置缺失或重複。請選擇連續編號或明確指定曲目位置。"
@@ -10976,6 +11003,9 @@ msgstr "欄位需要填入數值"
 msgid "a frame of the stereo area is not stereo"
 msgstr "立體聲區域的訊框不是立體聲"
 
+msgid "a gain in decibels from -64 to +64, like -7.23 dB"
+msgstr "介於 -64 到 +64 的分貝增益，例如 -7.23 dB"
+
 msgid "a list needs a name"
 msgstr "清單需要名稱"
 
@@ -10990,6 +11020,9 @@ msgstr "1 到 9999 的數字，或留空"
 
 msgid "a parenthesis is not closed"
 msgstr "括號尚未閉合"
+
+msgid "a peak from 0 to 16, like 0.987654"
+msgstr "介於 0 到 16 的峰值，例如 0.987654"
 
 msgid "a playlist is made there only with tracks in it"
 msgstr "僅在包含曲目時才會於該處建立播放清單"

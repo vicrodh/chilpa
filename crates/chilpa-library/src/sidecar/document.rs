@@ -10,7 +10,7 @@ pub const FORMAT: &str = "chilpa-sidecar";
 pub const VERSION: u32 = 3;
 
 /// An album's fields, by the names the editor gives them, in its order.
-pub const ALBUM_FIELDS: [&str; 12] = [
+pub const ALBUM_FIELDS: [&str; 14] = [
     "title",
     "album_artist",
     "album_artists",
@@ -23,10 +23,12 @@ pub const ALBUM_FIELDS: [&str; 12] = [
     "musicbrainz_release_group_id",
     "musicbrainz_album_artist_ids",
     "discogs_release_id",
+    "replaygain_album_gain",
+    "replaygain_album_peak",
 ];
 
 /// A track's.
-pub const TRACK_FIELDS: [&str; 13] = [
+pub const TRACK_FIELDS: [&str; 15] = [
     "title",
     "artist_credit",
     "artists",
@@ -40,6 +42,8 @@ pub const TRACK_FIELDS: [&str; 13] = [
     "musicbrainz_track_id",
     "musicbrainz_artist_ids",
     "explicit",
+    "replaygain_track_gain",
+    "replaygain_track_peak",
 ];
 
 /// Additional numeric fields edited by the folder batch editor.
@@ -253,6 +257,9 @@ pub struct Album {
     pub musicbrainz_release_group_id: Override<String>,
     pub musicbrainz_album_artist_ids: Override<Vec<String>>,
     pub discogs_release_id: Override<String>,
+    /// The record's loudness gain and peak, as the tags write them.
+    pub replaygain_album_gain: Override<String>,
+    pub replaygain_album_peak: Override<String>,
     /// The name of the cover's file, which sits beside the sidecar.
     pub cover: Override<String>,
     /// Keys this version does not know, kept as they came.
@@ -260,7 +267,7 @@ pub struct Album {
 }
 
 impl Album {
-    const TEXTS: [&'static str; 9] = [
+    const TEXTS: [&'static str; 11] = [
         "title",
         "album_artist",
         "date",
@@ -269,6 +276,8 @@ impl Album {
         "musicbrainz_release_id",
         "musicbrainz_release_group_id",
         "discogs_release_id",
+        "replaygain_album_gain",
+        "replaygain_album_peak",
         "cover",
     ];
     const LISTS: [&'static str; 3] = ["album_artists", "genres", "musicbrainz_album_artist_ids"];
@@ -283,6 +292,8 @@ impl Album {
             "musicbrainz_release_id" => &self.musicbrainz_release_id,
             "musicbrainz_release_group_id" => &self.musicbrainz_release_group_id,
             "discogs_release_id" => &self.discogs_release_id,
+            "replaygain_album_gain" => &self.replaygain_album_gain,
+            "replaygain_album_peak" => &self.replaygain_album_peak,
             "cover" => &self.cover,
             _ => return None,
         })
@@ -298,6 +309,8 @@ impl Album {
             "musicbrainz_release_id" => &mut self.musicbrainz_release_id,
             "musicbrainz_release_group_id" => &mut self.musicbrainz_release_group_id,
             "discogs_release_id" => &mut self.discogs_release_id,
+            "replaygain_album_gain" => &mut self.replaygain_album_gain,
+            "replaygain_album_peak" => &mut self.replaygain_album_peak,
             "cover" => &mut self.cover,
             _ => return None,
         })
@@ -417,11 +430,15 @@ pub struct Track {
     pub musicbrainz_recording_id: Override<String>,
     pub musicbrainz_track_id: Override<String>,
     pub musicbrainz_artist_ids: Override<Vec<String>>,
+    /// The track's loudness gain and peak, as the tags write them.
+    pub replaygain_track_gain: Override<String>,
+    pub replaygain_track_peak: Override<String>,
     pub unknown: Map<String, Value>,
 }
 
 impl Track {
-    const TEXTS: [&'static str; 6] = ["title", "artist_credit", "disc_subtitle", "work", "musicbrainz_recording_id", "musicbrainz_track_id"];
+    const TEXTS: [&'static str; 8] = ["title", "artist_credit", "disc_subtitle", "work", "musicbrainz_recording_id", "musicbrainz_track_id",
+        "replaygain_track_gain", "replaygain_track_peak"];
     const LISTS: [&'static str; 4] = ["artists", "composers", "performers", "musicbrainz_artist_ids"];
     const NUMBERS: [&'static str; 4] = ["track_number", "disc_number", "track_total", "disc_total"];
 
@@ -433,6 +450,8 @@ impl Track {
             "work" => &self.work,
             "musicbrainz_recording_id" => &self.musicbrainz_recording_id,
             "musicbrainz_track_id" => &self.musicbrainz_track_id,
+            "replaygain_track_gain" => &self.replaygain_track_gain,
+            "replaygain_track_peak" => &self.replaygain_track_peak,
             _ => return None,
         })
     }
@@ -445,6 +464,8 @@ impl Track {
             "work" => &mut self.work,
             "musicbrainz_recording_id" => &mut self.musicbrainz_recording_id,
             "musicbrainz_track_id" => &mut self.musicbrainz_track_id,
+            "replaygain_track_gain" => &mut self.replaygain_track_gain,
+            "replaygain_track_peak" => &mut self.replaygain_track_peak,
             _ => return None,
         })
     }

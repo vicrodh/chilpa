@@ -20,10 +20,11 @@ Item {
     readonly property var found: visible ? read(part === "album" ? NowAbout.album(asked, Library.remoteRev + retryRevision) : NowAbout.track(asked, Library.remoteRev + retryRevision)) : ({})
     readonly property var facts: found.facts || []
     readonly property var technical: part === "track" ? found.technical || [] : []
+    readonly property var loudness: found.loudness || []
     readonly property var credits: found.credits || []
     readonly property var places: part === "track" && found.file && found.file.value ? [{label: found.file.title || "", value: found.file.value, note: found.file.note || ""}] : []
     readonly property string review: found.description || ""
-    readonly property bool known: facts.length + technical.length + credits.length + places.length > 0 || review !== ""
+    readonly property bool known: facts.length + technical.length + loudness.length + credits.length + places.length > 0 || review !== ""
     readonly property bool failed: found.failed === true || found.busy === true
     function read(text) { try { return JSON.parse(text || "{}") } catch (e) { return ({}) } }
     function group(name) { return facts.filter(fact => (fact.group || "details") === name) }
@@ -72,6 +73,7 @@ Item {
                 color: Theme.color.textTertiary
             }
             InfoSection { objectName: "trackInfoTechnical"; width: parent.width; title: I18n.tr("Technical data", I18n.rev); cells: body.technical }
+            InfoSection { objectName: "trackInfoLoudness"; width: parent.width; title: I18n.tr("Loudness", I18n.rev); cells: body.loudness }
             InfoSection { objectName: "trackInfoDetails"; width: parent.width; title: I18n.tr("Details", I18n.rev); cells: body.group("details") }
             InfoSection { objectName: "trackInfoCredits"; width: parent.width; title: I18n.tr("Credits", I18n.rev); cells: body.credits; credits: true }
             InfoSection { objectName: "trackInfoLegal"; width: parent.width; title: I18n.tr("Legal data", I18n.rev); cells: body.group("legal") }

@@ -228,6 +228,25 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
     Ok(info)
 }
 
+/// Only what a file's tag says, read without its audio properties or its
+/// pictures: a few small reads, cheap enough for a window to ask for one
+/// file. The parental advisory is not read.
+pub fn tags_only(path: &Path) -> Result<Tags, TagError> {
+    if dsf::is_dsf(path) || dff::is_dff(path) {
+        return Ok(open(path)?.tag.as_ref().map(|tag| tags_of(tag, None)).unwrap_or_default());
+    }
+    let probe = |mode: lofty::config::ParsingMode| {
+        Probe::open(path)
+            .map_err(|e| TagError::Unreadable(e.to_string()))?
+            .options(lofty::config::ParseOptions::new().read_properties(false).read_cover_art(false).parsing_mode(mode))
+            .read()
+            .map_err(|e| TagError::Unreadable(e.to_string()))
+    };
+    let file = probe(lofty::config::ParsingMode::BestAttempt).or_else(|_| probe(lofty::config::ParsingMode::Relaxed))?;
+    let tag = file.primary_tag().or_else(|| file.first_tag());
+    Ok(tag.map(|tag| tags_of(tag, None)).unwrap_or_default())
+}
+
 /// What a tag says, as `read` keeps it. `explicit` is its parental advisory,
 /// read apart: Vorbis comments keep it where lofty does not look.
 fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {

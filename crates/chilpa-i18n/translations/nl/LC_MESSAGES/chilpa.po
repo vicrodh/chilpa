@@ -495,6 +495,9 @@ msgstr "Albumartiesten"
 msgid "Album contains"
 msgstr "Album bevat"
 
+msgid "Album gain"
+msgstr "Albumgain"
+
 msgid "Album gain from the file's tags"
 msgstr "Album-gain uit de tags van het bestand"
 
@@ -507,6 +510,12 @@ msgstr "Album-gain van de streamingdienst"
 msgid "Album gain from {}"
 msgstr "Album-gain van {}"
 
+msgid "Album gain {}"
+msgstr "Albumgain {}"
+
+msgid "Album gain {} · peak {}"
+msgstr "Albumgain {} · piek {}"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -515,6 +524,9 @@ msgstr "Albumkop"
 
 msgid "Album page"
 msgstr "Albumpagina"
+
+msgid "Album peak"
+msgstr "Albumpiek"
 
 msgid "Album radio"
 msgstr "Albumradio"
@@ -4862,6 +4874,9 @@ msgstr "Lossless- of hi-resalbums; quality accepteert ook lossy of dsd"
 msgid "Lossy"
 msgstr "Lossy"
 
+msgid "Loudness"
+msgstr "Luidheid"
+
 msgid "Loudness from"
 msgstr "Bron van de luidheid"
 
@@ -6211,6 +6226,12 @@ msgstr "Operette"
 
 msgid "Optional access token for private playlists"
 msgstr "Optioneel toegangstoken voor privéafspeellijsten"
+
+msgid "Opus album gain"
+msgstr "Opus-albumgain"
+
+msgid "Opus track gain"
+msgstr "Opus-nummergain"
 
 msgid "Oratorio"
 msgstr "Oratorium"
@@ -10083,6 +10104,9 @@ msgstr "Nummerdetails · {}"
 msgid "Track format"
 msgstr "Formaat van nummer"
 
+msgid "Track gain"
+msgstr "Nummergain"
+
 msgid "Track gain from the file's tags"
 msgstr "Track-gain uit de tags van het bestand"
 
@@ -10106,6 +10130,9 @@ msgstr "Nummerlijsten"
 
 msgid "Track menu"
 msgstr "Nummermenu"
+
+msgid "Track peak"
+msgstr "Nummerpiek"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
@@ -10985,6 +11012,9 @@ msgstr "een veld heeft een waarde nodig"
 msgid "a frame of the stereo area is not stereo"
 msgstr "een frame van het stereogebied is geen stereo"
 
+msgid "a gain in decibels from -64 to +64, like -7.23 dB"
+msgstr "een gain in decibel van -64 tot +64, zoals -7.23 dB"
+
 msgid "a list needs a name"
 msgstr "een lijst heeft een naam nodig"
 
@@ -10999,6 +11029,9 @@ msgstr "een getal van 1 tot 9999, of niets"
 
 msgid "a parenthesis is not closed"
 msgstr "een haakje is niet gesloten"
+
+msgid "a peak from 0 to 16, like 0.987654"
+msgstr "een piek van 0 tot 16, zoals 0.987654"
 
 msgid "a playlist is made there only with tracks in it"
 msgstr "daar wordt een afspeellijst alleen met nummers gemaakt"

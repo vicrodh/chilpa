@@ -78,6 +78,7 @@ impl Chilpa {
         }
         info["released"] = json!(crate::album_versions::release_label(info["release_date"].as_str().unwrap_or_default()));
         let rows = self.album_track_rows(id);
+        info["loudness"] = json!(album_loudness(&rows));
         if !info["track_credits"].is_array() || info["track_credits"].as_array().is_some_and(Vec::is_empty) {
             info["track_credits"] = json!(rows.iter().map(|track| {
                 let metadata = self.catalog.track_by_path(&track.path).map(|(track,_)| track.metadata).unwrap_or(Value::Null);
@@ -97,7 +98,7 @@ impl Chilpa {
         info["track_credits"] = json!(tracks);
         let basic = format!("{} — {}", detail.album.title, detail.album.artist);
         let mut full = vec![basic.clone()];
-        for field in ["label", "released", "genre", "quality_label", "copyright", "upc"] {
+        for field in ["label", "released", "genre", "quality_label", "loudness", "copyright", "upc"] {
             if let Some(text) = info[field].as_str().filter(|text| !text.is_empty()) { full.push(if field == "upc" { format!("UPC: {text}") } else { text.into() }); }
         }
         info["copy_basic"] = json!(basic);
@@ -115,6 +116,19 @@ impl Chilpa {
         info["copy_actions"] = json!([{"text":chilpa_i18n::t("Copy album and artist")},{"text":chilpa_i18n::t("Copy full information")}]);
         info["link_actions"] = json!([{"text":chilpa_i18n::t("Open in browser")},{"text":chilpa_i18n::t("Copy URL to clipboard")}]);
         info.to_string()
+    }
+}
+
+/// The record's gain and peak as its first file here says them, for the
+/// window to show; empty when no file says one. Only the tag is read.
+fn album_loudness(rows: &[crate::TrackRow]) -> String {
+    let Some(tags) = rows.iter().map(|row| std::path::Path::new(&row.path)).find(|path| path.is_file())
+        .and_then(|path| chilpa_tags::tags_only(path).ok()) else { return String::new() };
+    let Some(gain) = tags.replaygain_album_gain else { return String::new() };
+    let gain = format!("{:+.2} dB", f64::from(gain) / 100.0);
+    match tags.replaygain_album_peak {
+        Some(peak) => chilpa_i18n::t_args("Album gain {} · peak {}", &[&gain, &format!("{:.6}", f64::from(peak) / 1_000_000.0)]),
+        None => chilpa_i18n::t_args("Album gain {}", &[&gain]),
     }
 }
 

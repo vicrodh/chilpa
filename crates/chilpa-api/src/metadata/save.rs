@@ -130,6 +130,8 @@ fn put(changes: &mut FileChanges, of_the_record: bool, name: &str, value: &str) 
         (true, "musicbrainz_release_id") => changes.musicbrainz_release_id = text(),
         (true, "musicbrainz_release_group_id") => changes.musicbrainz_release_group_id = text(),
         (true, "musicbrainz_album_artist_ids") => changes.musicbrainz_album_artist_ids = list(),
+        (true, "replaygain_album_gain") => changes.replaygain_album_gain = text(),
+        (true, "replaygain_album_peak") => changes.replaygain_album_peak = text(),
         (false, "title") => changes.title = text(),
         (false, "artist_credit") => changes.artist_credit = text(),
         (false, "artists") => changes.artists = list(),
@@ -143,6 +145,8 @@ fn put(changes: &mut FileChanges, of_the_record: bool, name: &str, value: &str) 
         (false, "musicbrainz_recording_id") => changes.musicbrainz_recording_id = text(),
         (false, "musicbrainz_track_id") => changes.musicbrainz_track_id = text(),
         (false, "musicbrainz_artist_ids") => changes.musicbrainz_artist_ids = list(),
+        (false, "replaygain_track_gain") => changes.replaygain_track_gain = text(),
+        (false, "replaygain_track_peak") => changes.replaygain_track_peak = text(),
         // The Discogs release has no tag to go in.
         _ => {}
     }

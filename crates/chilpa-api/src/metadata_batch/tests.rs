@@ -117,9 +117,11 @@ fn fields_catalog_has_unique_writable_keys_and_rejects_unimplemented_fields() {
         .iter()
         .map(|field| field["key"].as_str().unwrap())
         .collect();
-    assert_eq!(keys.len(), 26);
+    assert_eq!(keys.len(), 30);
     assert_eq!(keys.len(), definitions.len());
     assert!(keys.contains("album") && keys.contains("title"));
+    assert!(["replaygain_track_gain", "replaygain_track_peak", "replaygain_album_gain", "replaygain_album_peak"].iter().all(|key| keys.contains(key)));
+    assert!(patch("replaygain_track_gain", "set", json!("-120 dB")).validate().is_err(), "a gain out of range is refused");
     for field in ["file_path", "discogs_release_id"] {
         assert!(patch(field, "set", json!(2)).validate().is_err());
     }

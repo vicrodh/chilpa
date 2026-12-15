@@ -494,6 +494,9 @@ msgstr "アルバムアーティスト"
 msgid "Album contains"
 msgstr "アルバム名に含む"
 
+msgid "Album gain"
+msgstr "アルバムゲイン"
+
 msgid "Album gain from the file's tags"
 msgstr "ファイルのタグのアルバムゲイン"
 
@@ -506,6 +509,12 @@ msgstr "ストリーミングサービスのアルバムゲイン"
 msgid "Album gain from {}"
 msgstr "{}のアルバムゲイン"
 
+msgid "Album gain {}"
+msgstr "アルバムゲイン {}"
+
+msgid "Album gain {} · peak {}"
+msgstr "アルバムゲイン {} · ピーク {}"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -514,6 +523,9 @@ msgstr "アルバムヘッダー"
 
 msgid "Album page"
 msgstr "アルバムページ"
+
+msgid "Album peak"
+msgstr "アルバムピーク"
 
 msgid "Album radio"
 msgstr "アルバムラジオ"
@@ -4854,6 +4866,9 @@ msgstr "ロスレスまたはハイレゾのアルバム。quality には lossy 
 msgid "Lossy"
 msgstr "ロッシー"
 
+msgid "Loudness"
+msgstr "ラウドネス"
+
 msgid "Loudness from"
 msgstr "ラウドネスの取得元"
 
@@ -6203,6 +6218,12 @@ msgstr "オペレッタ"
 
 msgid "Optional access token for private playlists"
 msgstr "非公開プレイリスト用の任意のアクセストークン"
+
+msgid "Opus album gain"
+msgstr "Opus アルバムゲイン"
+
+msgid "Opus track gain"
+msgstr "Opus トラックゲイン"
 
 msgid "Oratorio"
 msgstr "オラトリオ"
@@ -10067,6 +10088,9 @@ msgstr "トラックの詳細 · {}"
 msgid "Track format"
 msgstr "曲の形式"
 
+msgid "Track gain"
+msgstr "トラックゲイン"
+
 msgid "Track gain from the file's tags"
 msgstr "ファイルのタグのトラックゲイン"
 
@@ -10090,6 +10114,9 @@ msgstr "トラック一覧"
 
 msgid "Track menu"
 msgstr "トラックメニュー"
+
+msgid "Track peak"
+msgstr "トラックピーク"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
@@ -10968,6 +10995,9 @@ msgstr "フィールドには値が必要です"
 msgid "a frame of the stereo area is not stereo"
 msgstr "ステレオ領域のフレームの1つがステレオではありません"
 
+msgid "a gain in decibels from -64 to +64, like -7.23 dB"
+msgstr "-64 から +64 までのデシベル値（例: -7.23 dB）"
+
 msgid "a list needs a name"
 msgstr "リストには名前が必要です"
 
@@ -10982,6 +11012,9 @@ msgstr "1から9999までの数字、または空欄"
 
 msgid "a parenthesis is not closed"
 msgstr "括弧が閉じられていません"
+
+msgid "a peak from 0 to 16, like 0.987654"
+msgstr "0 から 16 までのピーク（例: 0.987654）"
 
 msgid "a playlist is made there only with tracks in it"
 msgstr "そこではトラックを含むプレイリストしか作成できません"

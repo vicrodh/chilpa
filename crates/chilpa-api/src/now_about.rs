@@ -22,6 +22,23 @@ fn push(facts: &mut Vec<Fact>, what: &'static str, value: impl Into<String>) {
     if !value.trim().is_empty() && !facts.iter().any(|(known, _)| *known == what) { facts.push((what, value.trim().to_string())); }
 }
 
+/// What a file says of its own loudness, as normalization reads it: the
+/// gains in decibels and the peaks as a fraction of full scale.
+fn loudness_of(tags: &chilpa_tags::Tags) -> Vec<Fact> {
+    let gain = |hundredths: Option<i32>| hundredths.map(|h| format!("{:+.2} dB", f64::from(h) / 100.0)).unwrap_or_default();
+    let peak = |millionths: Option<u32>| millionths.map(|p| format!("{:.6}", f64::from(p) / 1_000_000.0)).unwrap_or_default();
+    // An Opus gain is kept in 1/256 dB steps.
+    let steps = |steps: Option<i32>| steps.map(|s| format!("{:+.2} dB", f64::from(s) / 256.0)).unwrap_or_default();
+    let mut facts = Vec::new();
+    push(&mut facts, i18n::mark("Track gain"), gain(tags.replaygain_track_gain));
+    push(&mut facts, i18n::mark("Track peak"), peak(tags.replaygain_track_peak));
+    push(&mut facts, i18n::mark("Album gain"), gain(tags.replaygain_album_gain));
+    push(&mut facts, i18n::mark("Album peak"), peak(tags.replaygain_album_peak));
+    push(&mut facts, i18n::mark("Opus track gain"), steps(tags.r128_track_gain));
+    push(&mut facts, i18n::mark("Opus album gain"), steps(tags.r128_album_gain));
+    facts
+}
+
 fn text(value: &Value, key: &str) -> String {
     match &value[key] {
         Value::String(text) => text.trim().to_string(),
@@ -36,7 +53,7 @@ const LEGAL: [&str; 5] = ["Label", "Copyright", "ISRC", "Barcode", "Catalog numb
 
 /// The answer as the window reads it, its facts named in the language of now.
 fn shown(mut found: Value) -> String {
-    for key in ["facts", "technical"] {
+    for key in ["facts", "technical", "loudness"] {
         let facts: Vec<Value> = found[key].as_array().into_iter().flatten().map(|fact| {
             let what = fact[0].as_str().unwrap_or_default();
             json!({"label": i18n::t(what), "value": fact[1], "group": if LEGAL.contains(&what) { "legal" } else { "details" }})
@@ -102,6 +119,7 @@ fn read_track(path: String, source: Option<(Value, String)>, musicbrainz: bool, 
     let mut heading = json!({"title": hint.title.clone(), "album": hint.album.clone(), "artist": hint.artist.clone()});
     let mut technical = stored;
     let (mut isrc, mut recording) = (String::new(), String::new());
+    let mut loudness = Vec::new();
     let from_source = source.is_some();
     match source {
         Some((metadata, name)) => {
@@ -123,6 +141,7 @@ fn read_track(path: String, source: Option<(Value, String)>, musicbrainz: bool, 
         None => if let Ok(file) = chilpa_tags::read(std::path::Path::new(&path)) {
             technical.read_file(&path, &file);
             let tags = file.tags;
+            loudness = loudness_of(&tags);
             // A file the library does not hold is named by its own tags.
             for (key, said) in [("title", tags.title.clone()), ("album", tags.album.clone()), ("artist", Some(tags.artists.join(", ")))] {
                 if heading[key] == "" { if let Some(said) = said.filter(|said| !said.is_empty()) { heading[key] = json!(said); } }
@@ -161,6 +180,7 @@ fn read_track(path: String, source: Option<(Value, String)>, musicbrainz: bool, 
     found["failed"] = json!(failed);
     found["file"] = file_where(&path, from_source);
     found["technical"] = json!(technical.facts().into_iter().map(|(what, value)| json!([what, value])).collect::<Vec<_>>());
+    found["loudness"] = json!(loudness.into_iter().map(|(what, value)| json!([what, value])).collect::<Vec<_>>());
     found["heading"] = heading;
     found
 }

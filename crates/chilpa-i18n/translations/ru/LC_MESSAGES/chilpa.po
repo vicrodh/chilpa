@@ -496,6 +496,9 @@ msgstr "Исполнители альбома"
 msgid "Album contains"
 msgstr "Альбом содержит"
 
+msgid "Album gain"
+msgstr "Усиление альбома"
+
 msgid "Album gain from the file's tags"
 msgstr "Усиление альбома из тегов файла"
 
@@ -508,6 +511,12 @@ msgstr "Усиление альбома от стримингового серв
 msgid "Album gain from {}"
 msgstr "Усиление альбома от {}"
 
+msgid "Album gain {}"
+msgstr "Усиление альбома {}"
+
+msgid "Album gain {} · peak {}"
+msgstr "Усиление альбома {} · пик {}"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -516,6 +525,9 @@ msgstr "Заголовок альбома"
 
 msgid "Album page"
 msgstr "Страница альбома"
+
+msgid "Album peak"
+msgstr "Пик альбома"
 
 msgid "Album radio"
 msgstr "Радио альбома"
@@ -4870,6 +4882,9 @@ msgstr "Альбомы без потерь или в высоком разреш
 msgid "Lossy"
 msgstr "С потерями"
 
+msgid "Loudness"
+msgstr "Громкость"
+
 msgid "Loudness from"
 msgstr "Источник громкости"
 
@@ -6219,6 +6234,12 @@ msgstr "Оперетта"
 
 msgid "Optional access token for private playlists"
 msgstr "Необязательный токен доступа для закрытых плейлистов"
+
+msgid "Opus album gain"
+msgstr "Усиление альбома Opus"
+
+msgid "Opus track gain"
+msgstr "Усиление трека Opus"
 
 msgid "Oratorio"
 msgstr "Оратория"
@@ -10099,6 +10120,9 @@ msgstr "Сведения о треке · {}"
 msgid "Track format"
 msgstr "Формат трека"
 
+msgid "Track gain"
+msgstr "Усиление трека"
+
 msgid "Track gain from the file's tags"
 msgstr "Усиление трека из тегов файла"
 
@@ -10122,6 +10146,9 @@ msgstr "Списки треков"
 
 msgid "Track menu"
 msgstr "Меню трека"
+
+msgid "Track peak"
+msgstr "Пик трека"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
@@ -11002,6 +11029,9 @@ msgstr "у поля должно быть значение"
 msgid "a frame of the stereo area is not stereo"
 msgstr "кадр стереообласти не является стерео"
 
+msgid "a gain in decibels from -64 to +64, like -7.23 dB"
+msgstr "усиление в децибелах от -64 до +64, например -7.23 dB"
+
 msgid "a list needs a name"
 msgstr "списку нужно имя"
 
@@ -11016,6 +11046,9 @@ msgstr "число от 1 до 9999 или пусто"
 
 msgid "a parenthesis is not closed"
 msgstr "скобка не закрыта"
+
+msgid "a peak from 0 to 16, like 0.987654"
+msgstr "пик от 0 до 16, например 0.987654"
 
 msgid "a playlist is made there only with tracks in it"
 msgstr "там плейлист создаётся только с треками"

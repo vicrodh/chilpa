@@ -495,6 +495,9 @@ msgstr "Artistas del álbum"
 msgid "Album contains"
 msgstr "El disco contiene"
 
+msgid "Album gain"
+msgstr "Ganancia del álbum"
+
 msgid "Album gain from the file's tags"
 msgstr "Ganancia de álbum de los tags del archivo"
 
@@ -507,6 +510,12 @@ msgstr "Ganancia de álbum del servicio de streaming"
 msgid "Album gain from {}"
 msgstr "Ganancia de álbum de {}"
 
+msgid "Album gain {}"
+msgstr "Ganancia del álbum {}"
+
+msgid "Album gain {} · peak {}"
+msgstr "Ganancia del álbum {} · pico {}"
+
 msgid "Album grouping"
 msgstr "Agrupación de álbumes"
 
@@ -515,6 +524,9 @@ msgstr "Encabezado del álbum"
 
 msgid "Album page"
 msgstr "Página del álbum"
+
+msgid "Album peak"
+msgstr "Pico del álbum"
 
 msgid "Album radio"
 msgstr "Radio del álbum"
@@ -4862,6 +4874,9 @@ msgstr "Discos sin pérdida o de alta resolución; quality también acepta lossy
 msgid "Lossy"
 msgstr "Con pérdida"
 
+msgid "Loudness"
+msgstr "Sonoridad"
+
 msgid "Loudness from"
 msgstr "Origen del volumen"
 
@@ -6211,6 +6226,12 @@ msgstr "Opereta"
 
 msgid "Optional access token for private playlists"
 msgstr "Token de acceso opcional para playlists privadas"
+
+msgid "Opus album gain"
+msgstr "Ganancia de álbum Opus"
+
+msgid "Opus track gain"
+msgstr "Ganancia de pista Opus"
 
 msgid "Oratorio"
 msgstr "Oratorio"
@@ -10083,6 +10104,9 @@ msgstr "Detalles de la pista · {}"
 msgid "Track format"
 msgstr "Formato de la pista"
 
+msgid "Track gain"
+msgstr "Ganancia de la pista"
+
 msgid "Track gain from the file's tags"
 msgstr "Ganancia de pista de los tags del archivo"
 
@@ -10106,6 +10130,9 @@ msgstr "Listas de pistas"
 
 msgid "Track menu"
 msgstr "Menú de la pista"
+
+msgid "Track peak"
+msgstr "Pico de la pista"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr "Faltan números de pista o hay números repetidos. Elige la numeración en orden o asigna posiciones concretas."
@@ -10985,6 +11012,9 @@ msgstr "un campo necesita un valor"
 msgid "a frame of the stereo area is not stereo"
 msgstr "un frame del área estéreo no es estéreo"
 
+msgid "a gain in decibels from -64 to +64, like -7.23 dB"
+msgstr "una ganancia en decibelios de -64 a +64, como -7.23 dB"
+
 msgid "a list needs a name"
 msgstr "una lista necesita un nombre"
 
@@ -10999,6 +11029,9 @@ msgstr "un número del 1 al 9999, o nada"
 
 msgid "a parenthesis is not closed"
 msgstr "falta cerrar un paréntesis"
+
+msgid "a peak from 0 to 16, like 0.987654"
+msgstr "un pico de 0 a 16, como 0.987654"
 
 msgid "a playlist is made there only with tracks in it"
 msgstr "ahí una playlist solo se crea con pistas"

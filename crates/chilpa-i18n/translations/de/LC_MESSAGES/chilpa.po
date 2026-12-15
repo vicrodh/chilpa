@@ -495,6 +495,9 @@ msgstr "Album-Interpreten"
 msgid "Album contains"
 msgstr "Album enthält"
 
+msgid "Album gain"
+msgstr "Album-Gain"
+
 msgid "Album gain from the file's tags"
 msgstr "Album-Gain aus den Tags der Datei"
 
@@ -507,6 +510,12 @@ msgstr "Album-Gain vom Streamingdienst"
 msgid "Album gain from {}"
 msgstr "Album-Gain von {}"
 
+msgid "Album gain {}"
+msgstr "Album-Gain {}"
+
+msgid "Album gain {} · peak {}"
+msgstr "Album-Gain {} · Spitze {}"
+
 msgid "Album grouping"
 msgstr ""
 
@@ -515,6 +524,9 @@ msgstr "Album-Kopfbereich"
 
 msgid "Album page"
 msgstr "Album-Seite"
+
+msgid "Album peak"
+msgstr "Album-Spitze"
 
 msgid "Album radio"
 msgstr "Album-Radio"
@@ -4862,6 +4874,9 @@ msgstr "Verlustfreie oder Hi-Res-Alben; quality akzeptiert auch lossy oder dsd"
 msgid "Lossy"
 msgstr "Verlustbehaftet"
 
+msgid "Loudness"
+msgstr "Lautheit"
+
 msgid "Loudness from"
 msgstr "Lautheitsquelle"
 
@@ -6211,6 +6226,12 @@ msgstr "Operette"
 
 msgid "Optional access token for private playlists"
 msgstr "Optionales Zugriffstoken für private Playlists"
+
+msgid "Opus album gain"
+msgstr "Opus-Album-Gain"
+
+msgid "Opus track gain"
+msgstr "Opus-Titel-Gain"
 
 msgid "Oratorio"
 msgstr "Oratorium"
@@ -10083,6 +10104,9 @@ msgstr "Titeldetails · {}"
 msgid "Track format"
 msgstr "Format des Titels"
 
+msgid "Track gain"
+msgstr "Titel-Gain"
+
 msgid "Track gain from the file's tags"
 msgstr "Titel-Gain aus den Tags der Datei"
 
@@ -10106,6 +10130,9 @@ msgstr "Titellisten"
 
 msgid "Track menu"
 msgstr "Titelmenü"
+
+msgid "Track peak"
+msgstr "Titel-Spitze"
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
 msgstr ""
@@ -10985,6 +11012,9 @@ msgstr "ein Feld braucht einen Wert"
 msgid "a frame of the stereo area is not stereo"
 msgstr "ein Frame des Stereobereichs ist nicht stereo"
 
+msgid "a gain in decibels from -64 to +64, like -7.23 dB"
+msgstr "ein Gain in Dezibel von -64 bis +64, etwa -7.23 dB"
+
 msgid "a list needs a name"
 msgstr "eine Liste braucht einen Namen"
 
@@ -10999,6 +11029,9 @@ msgstr "eine Zahl von 1 bis 9999 oder nichts"
 
 msgid "a parenthesis is not closed"
 msgstr "eine Klammer ist nicht geschlossen"
+
+msgid "a peak from 0 to 16, like 0.987654"
+msgstr "eine Spitze von 0 bis 16, etwa 0.987654"
 
 msgid "a playlist is made there only with tracks in it"
 msgstr "dort wird eine Playlist nur mit Titeln erstellt"

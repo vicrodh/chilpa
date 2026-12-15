@@ -87,13 +87,17 @@ pub struct FileChanges {
     pub musicbrainz_recording_id: Change<String>,
     pub musicbrainz_track_id: Change<String>,
     pub musicbrainz_artist_ids: Change<Vec<String>>,
+    pub replaygain_track_gain: Change<String>,
+    pub replaygain_track_peak: Change<String>,
+    pub replaygain_album_gain: Change<String>,
+    pub replaygain_album_peak: Change<String>,
     pub cover: Change<Cover>,
 }
 
 /// The fields that hold one text, by the name the editor gives them and the
 /// key they are written under. Title, album and artist are not here: they
 /// go through the tag's own accessors.
-const TEXTS: [(&str, ItemKey); 9] = [
+const TEXTS: [(&str, ItemKey); 13] = [
     ("album_artist", ItemKey::AlbumArtist),
     ("catalog_number", ItemKey::CatalogNumber),
     ("label", ItemKey::Label),
@@ -103,6 +107,10 @@ const TEXTS: [(&str, ItemKey); 9] = [
     ("musicbrainz_release_group_id", ItemKey::MusicBrainzReleaseGroupId),
     ("musicbrainz_recording_id", ItemKey::MusicBrainzRecordingId),
     ("musicbrainz_track_id", ItemKey::MusicBrainzTrackId),
+    ("replaygain_track_gain", ItemKey::ReplayGainTrackGain),
+    ("replaygain_track_peak", ItemKey::ReplayGainTrackPeak),
+    ("replaygain_album_gain", ItemKey::ReplayGainAlbumGain),
+    ("replaygain_album_peak", ItemKey::ReplayGainAlbumPeak),
 ];
 
 /// The fields that hold several.
@@ -150,6 +158,10 @@ impl FileChanges {
             musicbrainz_recording_id: Change::Keep,
             musicbrainz_track_id: Change::Keep,
             musicbrainz_artist_ids: Change::Keep,
+            replaygain_track_gain: Change::Keep,
+            replaygain_track_peak: Change::Keep,
+            replaygain_album_gain: Change::Keep,
+            replaygain_album_peak: Change::Keep,
             cover: Change::Keep,
         }
     }
@@ -181,6 +193,10 @@ impl FileChanges {
             "musicbrainz_release_id" => &self.musicbrainz_release_id,
             "musicbrainz_release_group_id" => &self.musicbrainz_release_group_id,
             "musicbrainz_recording_id" => &self.musicbrainz_recording_id,
+            "replaygain_track_gain" => &self.replaygain_track_gain,
+            "replaygain_track_peak" => &self.replaygain_track_peak,
+            "replaygain_album_gain" => &self.replaygain_album_gain,
+            "replaygain_album_peak" => &self.replaygain_album_peak,
             _ => &self.musicbrainz_track_id,
         }
     }
@@ -455,6 +471,10 @@ fn said_text<'a>(said: &'a Snapshot, name: &str) -> Option<&'a str> {
         "musicbrainz_release_id" => said.musicbrainz_release_id.as_deref(),
         "musicbrainz_release_group_id" => said.musicbrainz_release_group_id.as_deref(),
         "musicbrainz_recording_id" => said.musicbrainz_recording_id.as_deref(),
+        "replaygain_track_gain" => said.replaygain_track_gain.as_deref(),
+        "replaygain_track_peak" => said.replaygain_track_peak.as_deref(),
+        "replaygain_album_gain" => said.replaygain_album_gain.as_deref(),
+        "replaygain_album_peak" => said.replaygain_album_peak.as_deref(),
         _ => said.musicbrainz_track_id.as_deref(),
     }
 }

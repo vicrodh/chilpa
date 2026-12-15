@@ -23,6 +23,10 @@ pub(crate) enum Kind {
     Uuid,
     UuidList,
     Digits,
+    /// A loudness gain in decibels, as tags write it: "-7.23 dB".
+    Gain,
+    /// A sample peak as a fraction of full scale: "0.987654".
+    Peak,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -38,7 +42,7 @@ const fn field(name: &'static str, kind: Kind, required: bool) -> Field {
 }
 
 /// A record's fields, in the order they are shown.
-pub(crate) const ALBUM: [Field; 12] = [
+pub(crate) const ALBUM: [Field; 14] = [
     field("title", Kind::Text(512), true),
     field("album_artist", Kind::Text(512), true),
     field("album_artists", Kind::List, false),
@@ -51,10 +55,12 @@ pub(crate) const ALBUM: [Field; 12] = [
     field("musicbrainz_release_group_id", Kind::Uuid, false),
     field("musicbrainz_album_artist_ids", Kind::UuidList, false),
     field("discogs_release_id", Kind::Digits, false),
+    field("replaygain_album_gain", Kind::Gain, false),
+    field("replaygain_album_peak", Kind::Peak, false),
 ];
 
 /// A track's.
-pub(crate) const TRACK: [Field; 13] = [
+pub(crate) const TRACK: [Field; 15] = [
     field("title", Kind::Text(512), true),
     field("artist_credit", Kind::Text(512), true),
     field("artists", Kind::List, false),
@@ -68,6 +74,8 @@ pub(crate) const TRACK: [Field; 13] = [
     field("musicbrainz_track_id", Kind::Uuid, false),
     field("musicbrainz_artist_ids", Kind::UuidList, false),
     field("explicit", Kind::Advisory, false),
+    field("replaygain_track_gain", Kind::Gain, false),
+    field("replaygain_track_peak", Kind::Peak, false),
 ];
 
 pub(crate) fn album(name: &str) -> Option<usize> {
@@ -124,7 +132,9 @@ pub(crate) fn label(name: &str, of_track: bool) -> String {
         "musicbrainz_album_artist_ids" => chilpa_i18n::mark("MusicBrainz album artists"), "discogs_release_id" => chilpa_i18n::mark("Discogs release"),
         "artist_credit" => chilpa_i18n::mark("Artist"), "artists" => chilpa_i18n::mark("Artists"), "track_number" => chilpa_i18n::mark("Track"), "disc_number" => chilpa_i18n::mark("Disc"), "disc_subtitle" => chilpa_i18n::mark("Disc subtitle"),
         "work" => chilpa_i18n::mark("Work"), "composers" => chilpa_i18n::mark("Composers"), "performers" => chilpa_i18n::mark("Performers"), "musicbrainz_recording_id" => chilpa_i18n::mark("MusicBrainz recording"),
-        "musicbrainz_track_id" => chilpa_i18n::mark("MusicBrainz track"), "musicbrainz_artist_ids" => chilpa_i18n::mark("MusicBrainz artists"), "explicit" => chilpa_i18n::mark("Content advisory"), _ => chilpa_i18n::mark("Metadata"),
+        "musicbrainz_track_id" => chilpa_i18n::mark("MusicBrainz track"), "musicbrainz_artist_ids" => chilpa_i18n::mark("MusicBrainz artists"), "explicit" => chilpa_i18n::mark("Content advisory"),
+        "replaygain_album_gain" => chilpa_i18n::mark("Album gain"), "replaygain_album_peak" => chilpa_i18n::mark("Album peak"),
+        "replaygain_track_gain" => chilpa_i18n::mark("Track gain"), "replaygain_track_peak" => chilpa_i18n::mark("Track peak"), _ => chilpa_i18n::mark("Metadata"),
     };
     chilpa_i18n::t(label)
 }
@@ -137,7 +147,23 @@ pub(crate) fn normalize(kind: Kind, text: &str) -> String {
         Kind::Flag => (text.trim() == "true").to_string(),
         Kind::Uuid => text.trim().to_lowercase(),
         Kind::UuidList => join(&split(&text.to_lowercase())),
+        // Written the way tags write them, so every player reads it.
+        Kind::Gain => decibels(text).map_or_else(|| text.trim().to_string(), |db| format!("{db:+.2} dB")),
+        Kind::Peak => fraction(text).map_or_else(|| text.trim().to_string(), |peak| format!("{peak:.6}")),
     }
+}
+
+/// A gain as somebody types it: "-7.23", "-7.23 dB", "+1.5dB". Within what
+/// a gain can be, so a typo of a hundred decibels is not taken.
+fn decibels(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let number = text.strip_suffix("dB").or_else(|| text.strip_suffix("db")).or_else(|| text.strip_suffix("DB")).unwrap_or(text).trim();
+    number.parse::<f64>().ok().filter(|db| db.is_finite() && (-64.0..=64.0).contains(db))
+}
+
+/// A peak: zero or more, up to a few times full scale for clipped masters.
+fn fraction(text: &str) -> Option<f64> {
+    text.trim().parse::<f64>().ok().filter(|peak| peak.is_finite() && (0.0..=16.0).contains(peak))
 }
 
 /// Whether two values say the same. Two lists do in any order and any case.
@@ -223,6 +249,8 @@ pub(crate) fn invalid(field: &Field, of_a_track: bool, value: &str) -> String {
         }
         Kind::Uuid if !is_uuid(value) => chilpa_i18n::t("that is not a MusicBrainz id"),
         Kind::Digits if !chilpa_meta::text::is_number(value) => chilpa_i18n::t("that is not a Discogs release number"),
+        Kind::Gain if decibels(value).is_none() => chilpa_i18n::t("a gain in decibels from -64 to +64, like -7.23 dB"),
+        Kind::Peak if fraction(value).is_none() => chilpa_i18n::t("a peak from 0 to 16, like 0.987654"),
         _ => String::new(),
     }
 }
@@ -241,6 +269,24 @@ mod tests {
         assert_eq!(substitute("Çé Çé", "çé", "ok", false, false), "ok ok", "letters, not bytes");
         assert_eq!(substitute("İstanbul", "i̇", "I", false, false), "İstanbul", "a letter that lowers to two never matches half of it");
         assert_eq!(substitute("value", "", "x", false, false), "value", "nothing to find changes nothing");
+    }
+
+    #[test]
+    fn a_gain_and_a_peak_are_kept_the_way_tags_write_them() {
+        assert_eq!(normalize(Kind::Gain, " -7.234 "), "-7.23 dB");
+        assert_eq!(normalize(Kind::Gain, "1.5dB"), "+1.50 dB");
+        assert_eq!(normalize(Kind::Gain, "+0 dB"), "+0.00 dB");
+        assert_eq!(normalize(Kind::Peak, "0.98765432"), "0.987654");
+        assert_eq!(normalize(Kind::Gain, "loud"), "loud", "what is not a gain is kept to be refused");
+        let gain = ALBUM[album("replaygain_album_gain").unwrap()];
+        let peak = TRACK[track("replaygain_track_peak").unwrap()];
+        assert!(invalid(&gain, false, "-7.23 dB").is_empty());
+        assert!(invalid(&gain, false, "").is_empty(), "it can be left empty");
+        assert!(!invalid(&gain, false, "-120 dB").is_empty(), "a hundred decibels is a typo");
+        assert!(!invalid(&gain, false, "loud").is_empty());
+        assert!(invalid(&peak, true, "1.000000").is_empty());
+        assert!(!invalid(&peak, true, "-0.5").is_empty(), "a peak is never below silence");
+        assert!(!replaceable(Kind::Gain) && !replaceable(Kind::Peak), "numbers take no text replacement");
     }
 
     #[test]
