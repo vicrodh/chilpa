@@ -26,7 +26,7 @@ Flickable {
     readonly property bool ready: !!preview.name && selected.length > 0
     function toggle(id) { selected = selected.indexOf(id) < 0 ? selected.concat([id]) : selected.filter(v => v !== id) }
     function matchesTargets(list) { return JSON.stringify(selected.slice().sort()) === JSON.stringify(list.slice().sort()) }
-    function settingsPayload() { return {title: form.name, description: form.description, public: remote && publicToggle.checked, folder: Number(folder.value)} }
+    function settingsPayload() { return {title: form.name, description: form.description, public: remote && publicToggle.checked, folder: form.folderId} }
     function payload() { return Object.assign({targets: selected.slice()}, settingsPayload()) }
     onStatusChanged: if (!restored && (status.targets || []).length > 0) { selected = status.targets.slice(); restored = true }
     clip: true
@@ -94,20 +94,8 @@ Flickable {
             width: parent.width; localMetadata: false; enabled: !step.busy
             name: step.settings.title || step.preview.name || ""
             description: step.settings.description || step.preview.description || ""
-        }
-        Column {
-            width: parent.width; spacing: Metrics.gap8
-            Text { text: I18n.tr("Folder", I18n.rev); font.pointSize: Type.small; color: Theme.color.textSecondary }
-            SelectField {
-                id: folder
-                objectName: "importFolder"
-                width: Math.min(parent.width, Metrics.selectWidth)
-                options: [I18n.tr("No folder", I18n.rev)].concat(step.folders.map(v => v.name))
-                values: ["0"].concat(step.folders.map(v => String(v.id)))
-                value: String(step.settings.folder || 0)
-                enabled: !step.busy
-                onPicked: selected => value = selected
-            }
+            folders: step.folders
+            folderId: step.settings.folder || 0
         }
         Row {
             objectName: "importPublic"

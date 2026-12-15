@@ -97,6 +97,7 @@ Item {
                     alternatives: {mixed: [{source: "demo", ref: "d:2", title: "Song (Live)", version: "Live", confidence: 0.9}]}}]})
         }
         PlaylistNameNote { width: Metrics.confirmWidth; name: "Road trip 🚗" }
+        PlaylistCreatePane { width: Metrics.playlistModalWidth; height: Metrics.playlistModalHeight; notice: "A source is currently unavailable." }
         ImportResultCard { width: Metrics.confirmWidth; name: "Chilpa playlist"; sourceInfo: ({chilpa: true}); output: ({written: 40, unmatched: 2, duplicates: 0, error: "", parts: [{ref: "1", title: "Evening music"}]}) }
         ImportResultCard { width: Metrics.confirmWidth; name: "Example source"; output: ({written: 10, unmatched: 0, duplicates: 1, error: "The account refused the playlist.", parts: []}) }
         ImportSummaryStep {

@@ -2328,6 +2328,9 @@ msgstr "フォルダーを保存できませんでした。もう一度お試し
 msgid "Could not save the playlist. Please try again."
 msgstr "プレイリストを保存できませんでした。もう一度お試しください。"
 
+msgid "Could not save the queue as a playlist. Please try again."
+msgstr "キューをプレイリストとして保存できませんでした。もう一度お試しください。"
+
 msgid "Couldn't load the test tracks"
 msgstr "テストトラックを読み込めませんでした"
 
@@ -7692,6 +7695,9 @@ msgstr "プロファイルを保存"
 
 msgid "Save query"
 msgstr "クエリを保存"
+
+msgid "Save queue as playlist"
+msgstr "キューをプレイリストとして保存"
 
 msgid "Save stations to find them here."
 msgstr "ステーションを保存すると、ここに表示されます。"

@@ -344,12 +344,22 @@ impl Chilpa {
     /// It returns the list's id. Whatever is not in the library is saved
     /// anyway, by its path: the list holds even with the scan still pending.
     pub fn save_queue_as(&mut self, name: &str) -> Option<i64> {
+        self.save_queue_with(name, "", None, &[], None)
+    }
+
+    /// The same, with the whole form: description, picture, tags and folder.
+    pub fn save_queue_with(&mut self, name: &str, description: &str, artwork_path: Option<&str>, tags: &[String], folder_id: Option<i64>) -> Option<i64> {
         let paths: Vec<String> = self.queue_order().into_iter().map(|i| self.queue[i].clone()).collect();
-        self.save_paths_as(name, &paths)
+        let edit = chilpa_library::PlaylistEdit { name: name.to_string(), description: description.to_string(), artwork_path: artwork_path.map(str::to_string), tags: tags.to_vec(), folder_id };
+        self.save_paths_with(&edit, &paths)
     }
 
     pub(crate) fn save_paths_as(&mut self, name: &str, paths: &[String]) -> Option<i64> {
-        let name = name.trim();
+        self.save_paths_with(&chilpa_library::PlaylistEdit { name: name.to_string(), ..Default::default() }, paths)
+    }
+
+    fn save_paths_with(&mut self, edit: &chilpa_library::PlaylistEdit, paths: &[String]) -> Option<i64> {
+        let name = edit.name.trim();
         if name.is_empty() { self.now.error = chilpa_i18n::t("a list needs a name"); return None; }
         if paths.is_empty() { self.now.error = chilpa_i18n::t("the queue is empty"); return None; }
         for path in paths {
@@ -360,7 +370,14 @@ impl Chilpa {
         let lib = self.library()?;
         let source = lib.source_id("local", "default").ok()?;
         let entries: Vec<chilpa_library::PlaylistEntry> = paths.iter().map(|r| entry_of(lib, source, r)).collect();
-        let id = lib.create_playlist(source, &name, "").ok()?;
+        let edit = chilpa_library::PlaylistEdit {
+            name: name.to_string(),
+            description: edit.description.trim().to_string(),
+            artwork_path: edit.artwork_path.clone().filter(|path| !path.is_empty()),
+            tags: edit.tags.clone(),
+            folder_id: edit.folder_id.filter(|id| *id > 0),
+        };
+        let id = lib.create_playlist_with(source, &edit).ok()?;
         lib.set_playlist_entries(id, &entries).ok()?;
         Some(id)
     }

@@ -2330,6 +2330,9 @@ msgstr "Kon de map niet opslaan. Probeer het opnieuw."
 msgid "Could not save the playlist. Please try again."
 msgstr "Kon de afspeellijst niet opslaan. Probeer het opnieuw."
 
+msgid "Could not save the queue as a playlist. Please try again."
+msgstr "Kon de wachtrij niet opslaan als afspeellijst. Probeer het opnieuw."
+
 msgid "Couldn't load the test tracks"
 msgstr "Kon de testnummers niet laden"
 
@@ -7701,6 +7704,9 @@ msgstr "Profiel opslaan"
 
 msgid "Save query"
 msgstr "Zoekopdracht opslaan"
+
+msgid "Save queue as playlist"
+msgstr "Wachtrij opslaan als afspeellijst"
 
 msgid "Save stations to find them here."
 msgstr "Sla zenders op om ze hier terug te vinden."

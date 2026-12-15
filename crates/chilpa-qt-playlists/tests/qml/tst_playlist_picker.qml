@@ -35,7 +35,7 @@ TestCase {
             { playlist: { id: 2, name: "Road music", mixed: false, track_count: 12 }, icon: "", accepts: false, same_source: false, exact: 0, similar: 0 }
         ]
     }
-    function cleanup() { picker.close(); wait(0) }
+    function cleanup() { picker.close(); wait(0); Playlists.catalog = {folders: [], playlists: []} }
     function child(name) { return findChild(picker.contentItem, name) }
     function list() { return child("playlistTargets") }
 
@@ -155,6 +155,52 @@ TestCase {
         compare(submit.enabled, false)
         const field = findChild(picker.contentItem, "playlistName")
         verify(field !== null)
+    }
+
+    // The queue asks for the same form as a new playlist: its name given,
+    // and description, picture, tags and folder before anything is saved.
+    function test_the_queue_is_saved_only_after_its_form() {
+        Playlists.catalog = {folders: [{id: 4, name: "Evenings"}], playlists: []}
+        AddToPlaylist.saveQueue("Queue · today")
+        tryCompare(picker, "opened", true)
+        verify(picker.queueing && picker.creating)
+        compare(Playlists.created, [], "nothing is saved on opening")
+        compare(findChild(picker.contentItem, "playlistName").text, "Queue · today")
+        const folder = child("playlistFolder")
+        verify(folder.visible)
+        folder.picked("4")
+        child("createPlaylist").clicked()
+        compare(Playlists.created, ["Queue · today", "", "", "", 4])
+        tryCompare(picker, "visible", false)
+    }
+
+    function test_a_queue_that_could_not_be_saved_says_so_and_stays() {
+        Playlists.fail = true
+        AddToPlaylist.saveQueue("Queue · today")
+        tryCompare(picker, "opened", true)
+        child("createPlaylist").clicked()
+        verify(picker.visible)
+        verify(picker.notice !== "")
+    }
+
+    function test_a_new_playlist_goes_to_the_folder_chosen() {
+        Playlists.catalog = {folders: [{id: 4, name: "Evenings"}, {id: 6, name: "Mornings"}], playlists: []}
+        picker.show("[]")
+        tryCompare(picker, "opened", true)
+        verify(!picker.queueing)
+        findChild(picker.contentItem, "playlistName").text = "Fresh mix"
+        const folder = child("playlistFolder")
+        compare(folder.values, ["0", "4", "6"])
+        folder.picked("6")
+        picker.create()
+        compare(Playlists.created[0], "Fresh mix")
+        compare(Playlists.created[4], 6)
+    }
+
+    function test_without_folders_there_is_no_folder_to_choose() {
+        picker.show("[]")
+        tryCompare(picker, "opened", true)
+        verify(!child("playlistFolder").visible)
     }
 
     // The New playlist chooser: as wide as its field, each source with its

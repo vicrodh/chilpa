@@ -2330,6 +2330,9 @@ msgstr "Não foi possível salvar a pasta. Tente novamente."
 msgid "Could not save the playlist. Please try again."
 msgstr "Não foi possível salvar a playlist. Tente novamente."
 
+msgid "Could not save the queue as a playlist. Please try again."
+msgstr "Não foi possível salvar a fila como playlist. Tente novamente."
+
 msgid "Couldn't load the test tracks"
 msgstr "Não foi possível carregar as faixas de teste"
 
@@ -7701,6 +7704,9 @@ msgstr "Salvar perfil"
 
 msgid "Save query"
 msgstr "Salvar consulta"
+
+msgid "Save queue as playlist"
+msgstr "Salvar a fila como playlist"
 
 msgid "Save stations to find them here."
 msgstr "Salve estações para encontrá-las aqui."

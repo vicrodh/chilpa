@@ -10,7 +10,6 @@ Modal {
     id: dialog
     objectName: "playlistEditDialog"
     property int playlistId: 0
-    property int folderId: 0
     property string notice: ""
     // A music server's own: its name, and its description where the server
     // takes one, go to the server; its picture and tags are not its own.
@@ -24,7 +23,8 @@ Modal {
         const own = JSON.parse(PlaylistManager.serverPlaylist(id, Playlists.rev) || "{}")
         server = own.icon !== undefined
         describable = !server || own.describable === true
-        folderId = Playlists.folderId(id, Playlists.rev)
+        form.loadFolders()
+        form.folderId = Playlists.folderId(id, Playlists.rev)
         form.name = Playlists.name(id, Playlists.rev)
         form.description = Playlists.description(id, Playlists.rev)
         form.tags = Playlists.tags(id, Playlists.rev)
@@ -35,7 +35,7 @@ Modal {
     }
     function save() {
         if (!form.valid) return
-        if (Playlists.update(playlistId, form.name, form.description, form.artwork, form.tags, folderId)) close()
+        if (Playlists.update(playlistId, form.name, form.description, form.artwork, form.tags, form.folderId)) close()
         else notice = I18n.tr("Could not save the playlist. Please try again.", I18n.rev)
     }
 
