@@ -74,6 +74,7 @@ pub(crate) fn merge(facets: &mut Facets, f: &Filter, index: &SourceIndex, stars:
         }
         rows.sort_by_key(|row| row.key.parse::<i64>().unwrap_or(0));
     }
+    tag_counts(&mut facets.tags, f, index, stars);
     let left = |column: usize| { let filter = Prepared::new(&left_of(f, column)); move |item: &&SourceItem| filter.passes(item, stars) };
     let mut years: HashMap<i32, HashSet<i64>> = HashMap::new();
     for item in index.items.iter().filter(left(0)) {
@@ -120,4 +121,32 @@ pub(crate) fn merge(facets: &mut Facets, f: &Filter, index: &SourceIndex, stars:
         }
         facets.albums.sort_by(|a, b| nocase(&a.label, &b.label));
     }
+}
+
+/// The listener's tags on the items the filter leaves, its own tag choices
+/// aside: each adds its records to the entry of the same name, ignoring
+/// case, or to a new one named as the listener wrote it.
+fn tag_counts(entries: &mut Vec<FacetEntry>, f: &Filter, index: &SourceIndex, stars: &Stars) {
+    if stars.track_tags.is_empty() && stars.album_tags.is_empty() { return; }
+    let filter = Prepared::new(&crate::library_query::facet_filter(f, "tag"));
+    let none = Vec::new();
+    let mut records: HashMap<&str, HashSet<i64>> = HashMap::new();
+    for item in index.items.iter().filter(|item| filter.passes(item, stars)) {
+        let own = stars.track_tags.get(&item.track).unwrap_or(&none);
+        let record = stars.album_tags.get(&item.album).unwrap_or(&none);
+        for name in own.iter().chain(record) { records.entry(name.as_str()).or_default().insert(item.record()); }
+    }
+    if records.is_empty() { return; }
+    let mut at: HashMap<String, usize> = entries.iter().enumerate().map(|(i, entry)| (entry.key.to_lowercase(), i)).collect();
+    for (folded, set) in records {
+        match at.get(folded) {
+            Some(&i) => entries[i].albums += set.len(),
+            None => {
+                let name = stars.tag_names.get(folded).cloned().unwrap_or_else(|| folded.to_string());
+                at.insert(folded.to_string(), entries.len());
+                entries.push(FacetEntry { key: name.clone(), label: name, albums: set.len(), year: None, icon: String::new() });
+            }
+        }
+    }
+    entries.sort_by(|a, b| nocase(&a.label, &b.label));
 }

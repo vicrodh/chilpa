@@ -21,14 +21,15 @@ use crate::store::Library;
 use rusqlite::types::ToSql;
 use rusqlite::params_from_iter;
 
-/// What the seven columns have chosen: year, genre, label, composer,
-/// rating, artist and record. `None` is "All".
+/// What the columns have chosen: year, genre, label, composer, rating,
+/// artist and record. `None` is "All". The header texts follow the window's
+/// column order, with bit depth, sample rate and the listener's tags last.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Filter {
     /// Independent exact selections belonging to the Tracks sheet.
     pub sheet: super::track_sheet::Selection,
     /// Header searches participate in the result, even with All selected.
-    pub queries: [String; 9],
+    pub queries: [String; 10],
     pub year: Option<i32>,
     pub genre: Option<String>,
     /// An album credit or any artist contributing to the album.
@@ -390,8 +391,9 @@ pub(super) fn clause(f: &Filter) -> (String, Vec<Box<dyn ToSql>>) {
             1 => " AND t.id IN (SELECT tq.track_id FROM track_genres tq JOIN genres gq ON gq.id = tq.genre_id WHERE gq.name LIKE ? ESCAPE '\\')",
             2 => " AND t.label LIKE ? ESCAPE '\\'",
             3 => " AND t.id IN (SELECT cq.track_id FROM track_composers cq JOIN composers cc ON cc.id = cq.composer_id WHERE cc.name LIKE ? ESCAPE '\\')",
-            // A rating's header search narrows its column, not the tracks.
-            4 => continue,
+            // A rating's or a tag's header search narrows its column, not
+            // the tracks: a tag of Chilpa's is read in the listener's language.
+            4 | 9 => continue,
             7 => " AND CAST(t.bit_depth AS TEXT) LIKE ? ESCAPE '\\'",
             8 => " AND CAST(t.sample_rate_hz AS TEXT) LIKE ? ESCAPE '\\'",
             _ => " AND a.title LIKE ? ESCAPE '\\'",

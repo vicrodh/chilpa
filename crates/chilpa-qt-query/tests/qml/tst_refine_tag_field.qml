@@ -20,7 +20,7 @@ TestCase {
 
     function test_a_tag_is_a_field_after_the_genre() {
         compare(RefineText.order.indexOf("tag"), RefineText.order.indexOf("genre") + 1)
-        compare(RefineText.field("tag"), "Tag")
+        compare(RefineText.field("tag"), "Chilpa tags")
         compare(RefineText.glyph("tag"), Kit.Icons.tag)
     }
 

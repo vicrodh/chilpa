@@ -14,18 +14,18 @@ QtObject {
         .filter(name => name !== "rating" || Prefs.ratings)
 
     // The columns as the bridge keeps their header texts, and those whose
-    // text narrows the library: a rating's narrows its own column only
-    // (`chilpa-library` `browse::clause`).
-    readonly property var headerColumns: ["year", "genre", "label", "composer", "rating", "artist", "album", "bits", "rate"]
+    // text narrows the library: a rating's and a tag's narrow their own
+    // column only (`chilpa-library` `browse::clause`).
+    readonly property var headerColumns: ["year", "genre", "label", "composer", "rating", "artist", "album", "bits", "rate", "tag"]
     function columnSearches(queries) {
         return headerColumns.map((column, at) => ({ column: column, text: String((queries || [])[at] || "").trim() }))
-            .filter(search => search.text !== "" && search.column !== "rating")
+            .filter(search => search.text !== "" && search.column !== "rating" && search.column !== "tag")
     }
 
     function field(name) {
         switch (name) {
         case "genre": return I18n.tr("Genre", I18n.rev)
-        case "tag": return I18n.tr("Tag", I18n.rev)
+        case "tag": return I18n.tr("Chilpa tags", I18n.rev)
         case "year": return I18n.tr("Year", I18n.rev)
         case "artist": return I18n.tr("Artist", I18n.rev)
         case "composer": return I18n.tr("Composer", I18n.rev)

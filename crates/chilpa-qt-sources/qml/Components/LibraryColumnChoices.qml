@@ -24,6 +24,7 @@ Column {
             {column:"rating", label:I18n.tr("Rating", I18n.rev)},
             {column:"bits", label:I18n.tr("Bit depth", I18n.rev)},
             {column:"rate", label:I18n.tr("Sample rate", I18n.rev)},
+            {column:"tag", label:I18n.tr("Chilpa tags", I18n.rev)},
             {column:"artist", label:I18n.tr("Artist", I18n.rev)},
             {column:"album", label:I18n.tr("Album", I18n.rev)}
         ].filter(option => option.column !== "rating" || Prefs.ratings)

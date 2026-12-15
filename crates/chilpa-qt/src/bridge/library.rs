@@ -111,7 +111,7 @@ pub struct LibraryRust {
 
 const ORDER_KEY: &str = "ui.library.order";
 
-const ORDER: [&str; 9] = ["year", "genre", "label", "composer", "rating", "artist", "album", "bits", "rate"];
+const ORDER: [&str; 10] = ["year", "genre", "label", "composer", "rating", "artist", "album", "bits", "rate", "tag"];
 
 fn strings(items: impl IntoIterator<Item = String>) -> QStringList { chilpa_qt_kit::format::strings(items.into_iter()) }
 

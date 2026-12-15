@@ -25,6 +25,7 @@ Rectangle {
         { column: "rating", title: I18n.tr("Rating", I18n.rev) },
         { column: "bits", title: I18n.tr("Bit depth", I18n.rev) },
         { column: "rate", title: I18n.tr("Sample rate", I18n.rev) },
+        { column: "tag", title: I18n.tr("Chilpa tags", I18n.rev) },
         { column: "artist", title: I18n.tr("Artist", I18n.rev) },
         { column: "album", title: I18n.tr("Album", I18n.rev) }
     ].filter(c => c.column !== "rating" || Prefs.ratings) // a chosen rating column stays chosen

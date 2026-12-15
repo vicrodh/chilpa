@@ -258,6 +258,26 @@ fn albums_merges_records_and_albums_of_saved_tracks_in_the_requested_order() {
 }
 
 #[test]
+fn the_tag_column_counts_local_records_and_integrated_items_under_one_name() {
+    use chilpa_library::store::tags::SourceItem as Tagged;
+    let (reader, index) = fixture();
+    let night = reader.lib.create_tag("Night", "mine").unwrap();
+    let road = reader.lib.create_tag("Road", "mine").unwrap();
+    reader.lib.tag_albums(night, &[1], true, "hand").unwrap();
+    let record = Tagged { source: "guest", kind: "album", identity: "album:-10", isrc: None };
+    let saved = Tagged { source: "guest", kind: "track", identity: "ref:-2:-12", isrc: None };
+    reader.lib.tag_source_items(night, &[record], true, "hand").unwrap();
+    reader.lib.tag_source_items(road, &[saved], true, "hand").unwrap();
+    let (facets, _) = refresh(&reader, index, &Filter::default(), TrackOrder::Artist);
+    assert_eq!(labels(&facets.tags), [("Night", 2), ("Road", 1)], "a local record and a saved one under one name");
+    let (_, index) = fixture();
+    let picked = Filter { query: crate::library_query::read("tag:Road").unwrap(), ..Default::default() };
+    let (facets, snapshot) = refresh(&reader, index, &picked, TrackOrder::Artist);
+    assert_eq!(labels(&facets.tags), [("Night", 2), ("Road", 1)], "the column's own choice does not narrow it");
+    assert_eq!(snapshot.album_ids, [-12]);
+}
+
+#[test]
 fn a_record_keeps_its_stars_whether_or_not_its_tracks_were_read() {
     let (reader, index) = fixture();
     reader.lib.rate_external("guest", "album", "album:-10", 4).unwrap();
