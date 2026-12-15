@@ -13,7 +13,8 @@ Rectangle {
     id: pane
 
     property string title
-    // "year", "genre", "label", "composer", "rating", "artist" or "album".
+    // "year", "genre", "label", "composer", "rating", "artist", "album",
+    // "bits", "rate" or "tag".
     property string column
 
     color: "transparent"
@@ -45,7 +46,7 @@ Rectangle {
         TextInput {
             id: input
             objectName: "paneSearch"
-            text: Library.queries[["year", "genre", "label", "composer", "rating", "artist", "album", "bits", "rate"].indexOf(pane.column)] ?? ""
+            text: Library.queries[["year", "genre", "label", "composer", "rating", "artist", "album", "bits", "rate", "tag"].indexOf(pane.column)] ?? ""
             onTextEdited: Library.searchColumn(pane.column, text)
             anchors.left: lens.right
             anchors.leftMargin: Metrics.gap6

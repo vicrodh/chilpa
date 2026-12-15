@@ -76,6 +76,35 @@ fn a_record_tag_counts_for_each_of_its_tracks_once() {
 }
 
 #[test]
+fn the_tag_column_counts_records_under_the_filter_and_marks_vocabulary_words() {
+    let lib = library();
+    album(&lib, 1, "Mezzanine");
+    track(&lib, 10, Some(1), "A", 1000);
+    track(&lib, 11, Some(1), "A", 1000);
+    track(&lib, 12, None, "B", 1000);
+    let night = lib.create_tag("Night", "mine").unwrap();
+    let rain = lib.create_tag("Rain", "mine").unwrap();
+    lib.create_tag("Unused", "mine").unwrap();
+    let relaxed = lib.word_tag("mood.relaxed", "Relaxed", "mood").unwrap();
+    lib.tag_albums(night, &[1], true, "hand").unwrap();
+    lib.tag_tracks(night, &[10, 12], true, "hand").unwrap();
+    lib.tag_tracks(rain, &[10], true, "hand").unwrap();
+    lib.tag_tracks(relaxed, &[11], true, "accepted").unwrap();
+    let column = |filter: &crate::store::Filter| -> Vec<(String, usize, Option<String>)> {
+        lib.facet_tags(filter).unwrap().into_iter().map(|(entry, word)| (entry.key, entry.albums, word)).collect()
+    };
+    assert_eq!(column(&crate::store::Filter::default()), vec![
+        ("Night".to_string(), 2, None),
+        ("Rain".to_string(), 1, None),
+        ("Relaxed".to_string(), 1, Some("mood.relaxed".to_string())),
+    ], "a record and a loose track, each once; an unused tag is not listed");
+    let loose = crate::store::Filter { albumless: true, ..Default::default() };
+    assert_eq!(column(&loose), vec![("Night".to_string(), 1, None)], "only what the filter leaves");
+    lib.db.execute("UPDATE tracks SET present = 0 WHERE id = 12", []).unwrap();
+    assert!(column(&loose).is_empty(), "a track that is gone counts for nothing");
+}
+
+#[test]
 fn counts_say_how_many_of_a_selection_carry_a_tag_and_how() {
     let lib = library();
     album(&lib, 1, "Mezzanine");

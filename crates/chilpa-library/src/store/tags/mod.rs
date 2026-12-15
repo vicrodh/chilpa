@@ -148,6 +148,26 @@ impl Library {
         rows.collect()
     }
 
+    /// The Library's tag column: each tag the filter's tracks carry, their
+    /// own or through their record, with how many records hold it, and the
+    /// key of Chilpa's word when it is one (shown translated). Names that
+    /// differ only in case are one entry.
+    pub fn facet_tags(&self, filter: &super::Filter) -> rusqlite::Result<Vec<(super::FacetEntry, Option<String>)>> {
+        let (condition, args) = self.browse_clause(filter);
+        let mut stmt = self.db.prepare(&format!(
+            "SELECT min(g.name), max(g.word_key), count(DISTINCT coalesce(a.id, -t.id))
+             FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+             JOIN ({TAGGED}) x ON x.track_id = t.id JOIN tags g ON g.id = x.tag_id
+             {condition} GROUP BY g.name COLLATE NOCASE ORDER BY min(g.name) COLLATE NOCASE LIMIT 4096"
+        ))?;
+        let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
+            let name: String = r.get(0)?;
+            let entry = super::FacetEntry { key: name.clone(), label: name, albums: r.get::<_, i64>(2)? as usize, year: None, icon: String::new() };
+            Ok((entry, r.get(1)?))
+        })?;
+        rows.collect()
+    }
+
     /// The tag with that name, ignoring case and spacing, if there is one. A
     /// word the listener wrote wins over one of Chilpa's with the same name.
     pub fn tag_named(&self, name: &str) -> rusqlite::Result<Option<i64>> {

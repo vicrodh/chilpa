@@ -63,6 +63,17 @@ pub(crate) fn label(tag: &Tag) -> String {
     }
 }
 
+/// An entry of the Library's tag column, named as [`label`] names its tag:
+/// Chilpa's own words in the listener's language. The key stays the stored
+/// name, the one a query reads.
+pub(crate) fn column_entry((mut entry, word): (crate::FacetEntry, Option<String>)) -> crate::FacetEntry {
+    let own = word.as_deref().and_then(|key| MOOD_WORDS.iter().position(|(known, _, _)| *known == key));
+    if let Some(at) = own.filter(|at| entry.key == MOOD_WORDS[*at].1) {
+        entry.label = chilpa_i18n::t(MOOD_LABELS[at]);
+    }
+    entry
+}
+
 /// The label of a vocabulary key, for a suggestion not yet a tag.
 pub(crate) fn word_label(key: &str) -> String {
     MOOD_WORDS.iter().position(|(known, _, _)| *known == key).map(|at| chilpa_i18n::t(MOOD_LABELS[at])).unwrap_or_else(|| key.to_string())

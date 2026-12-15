@@ -211,6 +211,8 @@ pub(crate) struct Stars {
     /// tracks when a filter reads them.
     pub album_tags: std::collections::HashMap<i64, Vec<String>>,
     pub track_tags: std::collections::HashMap<i64, Vec<String>>,
+    /// Each folded tag name as the listener wrote it, for the tag column.
+    pub tag_names: std::collections::HashMap<String, String>,
 }
 
 impl Stars {
@@ -234,6 +236,9 @@ impl Stars {
     fn read_tags(&mut self, lib: &chilpa_library::Library, index: &SourceIndex) {
         let tagged = lib.source_item_tags().unwrap_or_default();
         if tagged.is_empty() { return; }
+        for name in tagged.values().flatten() {
+            self.tag_names.entry(name.to_lowercase()).or_insert_with(|| name.clone());
+        }
         let folded = |names: &Vec<String>| names.iter().map(|name| name.to_lowercase()).collect::<Vec<_>>();
         for item in &index.items {
             if item.track != 0 {
@@ -284,7 +289,7 @@ impl Prepared {
             sheet: f.sheet.clone(),
             off: f.performer.is_some(),
             albumless: f.albumless,
-            queries: f.queries.iter().enumerate().map(|(at, q)| (at, q.trim().to_lowercase())).filter(|(at, q)| *at != 4 && !q.is_empty()).collect(),
+            queries: f.queries.iter().enumerate().map(|(at, q)| (at, q.trim().to_lowercase())).filter(|(at, q)| !matches!(*at, 4 | 9) && !q.is_empty()).collect(),
             years: f.years.iter().copied().chain(f.year).collect(),
             genres: folded(f.genres.iter().chain(&f.genre).cloned()),
             labels: folded(f.labels.iter().cloned()),

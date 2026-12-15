@@ -150,6 +150,8 @@ pub struct Facets {
     pub albums: Vec<FacetEntry>,
     pub bits: Vec<FacetEntry>,
     pub rates: Vec<FacetEntry>,
+    /// The listener's tags.
+    pub tags: Vec<FacetEntry>,
 }
 
 /// A rating column's entry named for the window: its stars, or none.
@@ -840,6 +842,7 @@ impl Reader {
             sources, years,
             bits: read!(self.lib.facet_technical(&crate::library_query::facet_filter(f, "bits"), "bits")),
             rates: read!(self.lib.facet_technical(&crate::library_query::facet_filter(f, "rate"), "rate")),
+            tags: read!(self.lib.facet_tags(&crate::library_query::facet_filter(f, "tag"))).into_iter().map(crate::tags::column_entry).collect(),
             genres: read!(self.lib.facet_genres(&crate::library_query::facet_filter(f, "genre"))), labels: read!(self.lib.facet_labels(&crate::library_query::facet_filter(f, "label"))),
             composers: read!(self.lib.facet_composers(&crate::library_query::facet_filter(f, "composer"))),
             ratings: read!(self.lib.facet_ratings(&crate::library_query::facet_filter(f, "rating"))).into_iter().map(named_stars).collect(), artists, albums,

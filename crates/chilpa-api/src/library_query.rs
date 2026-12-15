@@ -158,7 +158,7 @@ fn field_label(field: Field) -> String {
         Field::Artist => "Artist", Field::Album => "Album", Field::Title => "Title", Field::Rating => "Rating",
         Field::Added => "Added", Field::Text | Field::Words => "Words",
         Field::Plays => i18n::mark("Plays"), Field::Type => i18n::mark("Release type"), Field::Quality => i18n::mark("Quality"),
-        Field::Bits => i18n::mark("Bit depth"), Field::Rate => i18n::mark("Sample rate"), Field::Tag => i18n::mark("Tag"),
+        Field::Bits => i18n::mark("Bit depth"), Field::Rate => i18n::mark("Sample rate"), Field::Tag => i18n::mark("Chilpa tags"),
     })
 }
 
@@ -214,12 +214,12 @@ pub fn query_joined(text: &str, any: bool) -> String {
 }
 
 /// The query that also keeps out a value of a column: `column` is one of the
-/// Library's ("year", "genre", "label", "composer", "rating", "artist").
+/// Library's ("year", "genre", "label", "composer", "rating", "artist", "tag").
 /// A value already kept out of that column joins its chip.
 pub fn query_excluding(text: &str, column: &str, value: &str) -> String {
     let field = match column {
         "year" => Field::Year, "genre" => Field::Genre, "label" => Field::Label, "composer" => Field::Composer,
-        "rating" => Field::Rating, "artist" => Field::Artist, _ => return text.to_string(),
+        "rating" => Field::Rating, "artist" => Field::Artist, "tag" => Field::Tag, _ => return text.to_string(),
     };
     let (any, mut nodes) = split(text);
     let held = nodes.iter_mut().find_map(|node| match node {

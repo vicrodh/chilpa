@@ -48,6 +48,21 @@ TestCase {
         verify(Math.abs(total - (panes.width - 6)) < 2, "the columns share the width: " + total)
     }
 
+    // The listener's tags are a column of their own, named as the menu
+    // names them, with its own header text kept apart from the others'.
+    function test_the_tag_column_is_named_and_searched_on_its_own() {
+        panes.shown = ["tag", "artist", "album"]
+        waitForRendering(panes)
+        const columns = shown()
+        compare(columns.map(c => c.column).join(","), "tag,artist,album")
+        compare(columns[0].title, "Chilpa tags")
+        verify(columns[0].width > 0)
+        Library.searchColumn("tag", "night")
+        compare(Library.queries[9], "night")
+        compare(Library.queries[2], "", "the label's text stays its own")
+        Library.clear()
+    }
+
     // Rating stands before the artist and draws its entries as stars.
     function test_rating_keeps_its_position_and_draws_its_stars() {
         panes.shown = ["rating", "year", "artist", "album"]
