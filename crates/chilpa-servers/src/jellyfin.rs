@@ -21,13 +21,14 @@ use serde_json::Value;
 
 use crate::model::{extension_of, image, Client, Credential, Failure, Kind, Library, Page, Probe, Server, Stream, Track};
 use crate::net::{Net, Reply, Request};
+use crate::rating::{user_data_rating, RatingRead, Rated};
 use crate::text::{artist_line, encode, number, string, unix_time};
 
 pub mod playlists;
 pub(crate) mod media;
 
 /// Tracks per page.
-const PAGE: u64 = 250;
+pub(crate) const PAGE: u64 = 250;
 
 const LISTED: &str = "Etag,ProviderIds,Genres,DateCreated,ParentId";
 
@@ -218,7 +219,7 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
     let url = format!(
         "{}/Items?userId={}&parentId={}&IncludeItemTypes=Audio&Recursive=true&StartIndex={}&Limit={PAGE}\
          &SortBy=SortName,DateCreated&SortOrder=Ascending,Ascending&Fields={LISTED}\
-         &EnableImages=true&ImageTypeLimit=1&EnableUserData=false&EnableTotalRecordCount=true",
+         &EnableImages=true&ImageTypeLimit=1&EnableUserData=true&EnableTotalRecordCount=true",
         server.address,
         encode(&server.details.user_id),
         encode(&view),
@@ -228,6 +229,11 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
     let items = found.get("Items").and_then(Value::as_array).cloned().unwrap_or_default();
     let total = found.get("TotalRecordCount").and_then(Value::as_u64);
     let tracks: Vec<Track> = items.iter().filter_map(track).collect();
+    // The listener's own data comes with each track: its rating, 0 when none.
+    let ratings = items
+        .iter()
+        .filter_map(|item| Some(RatingRead { rated: Rated::Track, id: string(item, "Id")?, value: user_data_rating(item) }))
+        .collect();
     let partial = tracks.len() < items.len() || total.is_none();
     let read = cursor.offset + items.len() as u64;
     let next = if !items.is_empty() && total.is_some_and(|t| read < t) {
@@ -237,7 +243,7 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
     } else {
         None
     };
-    Ok(Page { tracks, next: next.map(|c| serde_json::to_string(&c).unwrap_or_default()), total, scope: view.clone(), partial, skipped: 0, ratings: Vec::new(), counted: None })
+    Ok(Page { tracks, next: next.map(|c| serde_json::to_string(&c).unwrap_or_default()), total, scope: view.clone(), partial, skipped: 0, ratings, counted: None })
 }
 
 pub fn details(net: &dyn Net, server: &Server, key: &Credential, ids: &[String]) -> Result<Vec<Track>, Failure> {
