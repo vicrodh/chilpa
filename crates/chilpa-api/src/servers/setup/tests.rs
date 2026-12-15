@@ -577,3 +577,36 @@ fn a_search_starts_only_at_the_address_of_a_media_server() {
     assert!(!setup.view.busy && !setup.view.searching, "a server with an address of its own is not searched for");
     assert_eq!(setup.view.kind, "subsonic");
 }
+
+#[test]
+fn the_address_away_from_home_and_a_proxy_s_headers_are_checked_before_the_address_is_tried() {
+    let mut setup = Setup::default();
+    setup.begin("subsonic");
+    let headers = r#"[{"name":"CF-Access-Client-Id","value":"id.access"}]"#;
+    assert!(setup.extras(" https://music.example.org/ ", headers));
+    assert_eq!(setup.view.away, "https://music.example.org");
+    assert_eq!(setup.view.headers, [("CF-Access-Client-Id".to_string(), "id.access".to_string())]);
+    assert!(!setup.extras("", r#"[{"name":"Host","value":"x"}]"#));
+    assert!(!setup.view.error.is_empty(), "the step says why");
+    assert_eq!(setup.view.away, "https://music.example.org", "a refused change keeps what was there");
+    assert!(setup.extras("", ""));
+    assert_eq!((setup.view.away.as_str(), setup.view.headers.len(), setup.view.error.as_str()), ("", 0, ""), "none is none");
+
+    assert!(setup.extras("music.example.org:4533", ""));
+    setup.address("http://music.example.org:4533");
+    assert!(!setup.view.error.is_empty(), "the same address twice is not two");
+    assert!(!setup.view.busy, "nothing was tried");
+
+    setup.kind = Some(Kind::Plex);
+    assert!(setup.extras("https://elsewhere.example.org", ""));
+    assert_eq!(setup.view.away, "", "Plex finds its own addresses");
+}
+
+#[test]
+fn a_server_edited_while_away_from_home_shows_home_first() {
+    let details = Details { connections: vec!["http://192.168.1.20:4533".into(), "https://music.example.org".into()], ..Details::default() };
+    let mut setup = Setup::default();
+    setup.begin_edit(&kept_at("https://music.example.org", "lab", &details), Credential::Password { user: "lab".into(), password: "pw".into(), legacy: false });
+    assert_eq!((setup.view.address.as_str(), setup.view.away.as_str()), ("http://192.168.1.20:4533", "https://music.example.org"));
+    assert_eq!(setup.signed_at, "http://192.168.1.20:4533", "signed in at home");
+}

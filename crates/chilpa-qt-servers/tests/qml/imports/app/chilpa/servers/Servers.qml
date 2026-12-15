@@ -11,6 +11,8 @@ QtObject {
     }
     function cancel() { calls.push(["cancel"]); show({step:"idle"}) }
     function address(value) { calls.push(["address",value]) }
+    property bool extrasTaken: true
+    function extras(away, headers) { calls.push(["extras",away,JSON.parse(headers)]); return extrasTaken }
     function signIn(user, secret, key) { calls.push(["signIn",user,secret,key]) }
     function sendPassword(user, secret, onlyHere) { calls.push(["sendPassword",user,secret,onlyHere]) }
     function finish(value) { calls.push(["finish",JSON.parse(value)]); return true }

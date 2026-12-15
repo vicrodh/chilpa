@@ -24,6 +24,7 @@ mod setup;
 mod sync;
 mod untagged;
 mod offer;
+mod proxy_headers;
 pub(crate) use sync::covers_dir;
 mod watch;
 pub(crate) mod writing;
@@ -351,7 +352,8 @@ impl Chilpa {
         let folder_url = |path: &std::path::Path| url::Url::from_file_path(path).ok().map(String::from).unwrap_or_default();
         let password = self.servers.setup.password_networks();
         serde_json::json!({
-            "step": v.step, "kind": v.kind, "address": v.address, "product": v.product,
+            "step": v.step, "kind": v.kind, "address": v.address, "product": v.product, "away": v.away,
+            "headers": v.headers.iter().map(|(name, value)| serde_json::json!({"name": name, "value": value})).collect::<Vec<_>>(),
             "label": v.label, "editing": v.editing, "selectedLibraries": v.selected_libraries,
             "offlineFolder":v.offline_folder,
             "offlineRoot":root.as_ref().ok().map(|path| folder_url(path)),
@@ -394,6 +396,8 @@ impl Chilpa {
             return;
         };
         self.servers.setup.begin_edit(&stored, key);
+        // Its proxy's headers are shown as they were kept.
+        self.servers.setup.view.headers = self.servers.keys.as_ref().map(|keys| keys.headers(&stored.instance)).unwrap_or_default();
     }
 
     pub fn setup_reauthenticate(&mut self) { self.servers.setup.reauthenticate(); }
@@ -404,6 +408,13 @@ impl Chilpa {
 
     pub fn setup_address(&mut self, address: &str) {
         self.servers.setup.address(address);
+    }
+
+    /// What goes with the address before it is tried (`setup::extras`):
+    /// the address away from home and a proxy's headers as JSON. `false`
+    /// when either is wrong; the setup says why.
+    pub fn setup_extras(&mut self, away: &str, headers: &str) -> bool {
+        self.servers.setup.extras(away, headers)
     }
 
     pub fn setup_sign_in(&mut self, user: &str, secret: &str, as_key: bool) {
@@ -835,13 +846,25 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
     let sealed = ready.kind.signs_in();
     if let Some(id) = edit {
         let old_key = if sealed { keys.get(&ready.instance) } else { None };
+        let old_headers = if sealed { keys.headers(&ready.instance) } else { Vec::new() };
         if sealed && !keys.put(&ready.instance, &ready.key) {
+            return Err(unkept());
+        }
+        if sealed && !keys.put_headers(&ready.instance, &ready.headers) {
+            if let Some(key) = old_key { keys.put(&ready.instance, &key); }
             return Err(unkept());
         }
         if lib.edit_server(id, &new).is_err() {
             if let Some(key) = old_key { keys.put(&ready.instance, &key); }
+            if sealed { keys.put_headers(&ready.instance, &old_headers); }
             return Err(unwritten());
         }
+        // The addresses it no longer has carry nothing; the ones it has,
+        // what was kept.
+        if let Some(stored) = previous.as_ref() {
+            net::carry(net::addresses(stored).iter().map(String::as_str), &[]);
+        }
+        net::carry(std::iter::once(ready.address.as_str()).chain(details.connections.iter().map(String::as_str)), &ready.headers);
         // A stream of it playing, or paused, follows what was kept.
         for address in previous.iter().map(|stored| stored.address.as_str()).chain([ready.address.as_str()]) {
             chilpa_servers::subsonic::settings_changed(address, &ready.account, &details);
@@ -850,7 +873,8 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
     }
     // The credential first: a server whose key could not be kept would
     // not sign in again after a restart.
-    if sealed && !keys.put(&ready.instance, &ready.key) {
+    if sealed && !(keys.put(&ready.instance, &ready.key) && keys.put_headers(&ready.instance, &ready.headers)) {
+        keys.forget(&ready.instance);
         return Err(unkept());
     }
     let id = lib.add_server(&new).map_err(|_| {
@@ -956,7 +980,7 @@ mod tests {
         let original = setup::Ready { kind:chilpa_servers::Kind::Jellyfin, instance:keys::mint(), label:"Fixture".into(), offline_folder:String::new(),
             address:"http://fixture.invalid".into(), account:"first-user".into(), identity:"fixture-server".into(),
             product:"Fixture".into(), libraries:vec![], details:Default::default(),
-            key:chilpa_servers::Credential::Token {token:"first-session".into()} };
+            key:chilpa_servers::Credential::Token {token:"first-session".into()}, headers:Vec::new() };
         let first = write_server(&path,&keys,None,&original).unwrap();
         let mut other = original.clone();
         other.account = "second-user".into();
@@ -982,7 +1006,7 @@ mod tests {
             product:"Fixture".into(), libraries:vec![], details:chilpa_servers::Details {
                 extensions:vec!["songLyrics".into()],extension_versions:std::collections::BTreeMap::from([("songLyrics".into(),vec![1,2])]),
                 extension_status:chilpa_servers::ExtensionStatus::Known,..Default::default() },
-            key:chilpa_servers::Credential::Password {user:"fixture-user".into(),password:"fixture-password".into(),legacy:false} };
+            key:chilpa_servers::Credential::Password {user:"fixture-user".into(),password:"fixture-password".into(),legacy:false}, headers:Vec::new() };
         let source = write_server(&path,&keys,None,&ready).unwrap();
         ready.details = chilpa_servers::Details {extension_status:chilpa_servers::ExtensionStatus::Unavailable,..Default::default()};
         write_server(&path,&keys,Some(source),&ready).unwrap();

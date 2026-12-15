@@ -241,6 +241,10 @@ msgstr "選択したキューは利用できなくなりました。"
 msgid "A server deletion is still in progress."
 msgstr ""
 
+msgid "A server takes up to {} header."
+msgid_plural "A server takes up to {} headers."
+msgstr[0] "1 つのサーバーに設定できるヘッダーは {} 個までです。"
+
 msgid "A sidecar sets this, not the file. Click to use the file's value."
 msgstr "これはファイルではなくサイドカーが設定しています。クリックするとファイルの値を使います。"
 
@@ -370,6 +374,9 @@ msgstr "フォルダーを追加"
 msgid "Add a folder to the library"
 msgstr "ライブラリにフォルダーを追加"
 
+msgid "Add a header"
+msgstr "ヘッダーを追加"
+
 msgid "Add a new server"
 msgstr "サーバーを追加"
 
@@ -475,6 +482,9 @@ msgstr "追加中..."
 
 msgid "Address"
 msgstr "アドレス"
+
+msgid "Address away from home (optional)"
+msgstr "外出先からのアドレス（任意）"
 
 msgid "Address of the media server, or of its description"
 msgstr "メディアサーバーまたはその説明のアドレス"
@@ -1640,6 +1650,9 @@ msgstr "Chilpaはテレメトリーを送信しません。有効にすると、
 
 msgid "Chilpa sends the original audio to the receiver."
 msgstr "Chilpaは元の音声を受信機に送信します。"
+
+msgid "Chilpa sends the {} header itself."
+msgstr "{} ヘッダーは Chilpa 自身が送信します。"
 
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
 msgstr "Chilpaはデバイスを各トラックのレートに設定します。排他モードがオンの間は、トラックの再生中デバイスがChilpaだけのものになり、Mac上のほかのものは使えません。共有するには排他モードをオフにしてください。Macはほかの再生音もミックスします。"
@@ -3517,6 +3530,9 @@ msgstr "フォント"
 msgid "For a long while"
 msgstr "じっくり長く"
 
+msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
+msgstr "サーバーの前でプロキシが独自のキー（アクセストークンや Cookie など）を求める場合に使います。このサーバーへのすべてのリクエストに付けて送られ、サインイン情報と同じく安全に保管されます。"
+
 msgid "Forget a device"
 msgstr "デバイスを削除"
 
@@ -3822,6 +3838,9 @@ msgstr "ハードウェア音量コントロール"
 
 msgid "Header image"
 msgstr "ヘッダー画像"
+
+msgid "Headers for a proxy (optional)"
+msgstr "プロキシ用のヘッダー（任意）"
 
 msgid "Headphones"
 msgstr ""
@@ -8892,6 +8911,12 @@ msgstr "アカウントに接続できませんでした。このタブは閉じ
 msgid "The account expired; connect it again."
 msgstr "アカウントの有効期限が切れました。もう一度接続してください。"
 
+msgid "The address away from home is the server address itself."
+msgstr "外出先からのアドレスがサーバーのアドレスと同じです。"
+
+msgid "The address away from home: {}"
+msgstr "外出先からのアドレス: {}"
+
 msgid "The address changed, so sign in again."
 msgstr "アドレスが変わったので、もう一度サインインしてください。"
 
@@ -9560,11 +9585,20 @@ msgstr "アップデートを完了できませんでした。現在のバージ
 msgid "The update is ready. Restart Chilpa to use it."
 msgstr "アップデートの準備ができました。使用するにはChilpaを再起動してください。"
 
+msgid "The value of {} cannot hold a line break or a tab."
+msgstr "{} の値に改行やタブは使えません。"
+
+msgid "The value of {} is too long."
+msgstr "{} の値が長すぎます。"
+
 msgid "The view the immersive view opens with. Remember keeps the one it was last on."
 msgstr "没入表示が開くときの表示です。「前回のまま」を選ぶと、最後に表示していたものが維持されます。"
 
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "ミニプレーヤーが開くときの表示です。「前回のまま」を選ぶと、最後に表示していたものが維持されます。"
+
+msgid "The {} header is there twice."
+msgstr "{} ヘッダーが 2 回あります。"
 
 msgid "Their music joins yours. With all of them chosen, a library added later on the server comes in too."
 msgstr "その音楽があなたのライブラリに加わります。すべて選ぶと、後でサーバーに追加されたライブラリも取り込まれます。"
@@ -10510,6 +10544,9 @@ msgstr "この出力を使用"
 
 msgid "Use this storage"
 msgstr "このストレージを使う"
+
+msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
+msgstr "外出先などでサーバーのアドレスが応答しなくなったときに使います。サーバーのアドレスが再び応答すると、すぐにそちらに戻ります。"
 
 msgid "User"
 msgstr "ユーザー"
@@ -11979,6 +12016,9 @@ msgstr "グラフは{} Hzで動作しています"
 msgid "the groups go too deep"
 msgstr "グループの入れ子が深すぎます"
 
+msgid "the headers could not be read"
+msgstr "ヘッダーを読み取れませんでした"
+
 msgid "the host could not serve it"
 msgstr "ホストが処理できませんでした"
 
@@ -13112,6 +13152,9 @@ msgstr "練習曲"
 
 msgid "“{}”"
 msgstr "「{}」"
+
+msgid "“{}” cannot be the name of a header."
+msgstr "「{}」はヘッダー名として使えません。"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "「{}」には保存されていない変更があります。このアルバムを開くと失われます。"

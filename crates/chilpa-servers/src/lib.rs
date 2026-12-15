@@ -27,7 +27,8 @@
 //! - what a record, a track or an artist says, and changing it, with its
 //!   image, on the kinds that take such changes (`edit`);
 //! - asking a server to read its own library again, and whether it is
-//!   reading it (`rescan`).
+//!   reading it (`rescan`);
+//! - which of a server's addresses to use from here (`reach`).
 
 pub mod dlna;
 pub mod edit;
@@ -41,6 +42,7 @@ pub mod network_mark;
 pub mod playlist;
 pub mod plex;
 pub mod rating;
+pub mod reach;
 pub mod report;
 pub mod rescan;
 pub mod subsonic;

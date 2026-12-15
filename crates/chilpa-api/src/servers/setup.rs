@@ -35,7 +35,12 @@ pub struct ServerSetup {
     pub step: String,
     /// The provider being added: `subsonic`, `jellyfin`, `plex`, `dlna`.
     pub kind: String,
+    /// OpenSubsonic and Jellyfin: the one at home, and the one away from it
+    /// when given (`Details::connections`).
     pub address: String,
+    pub away: String,
+    /// What a proxy in front of the server asks for (`proxy_headers`).
+    pub headers: Vec<(String, String)>,
     pub label: String,
     pub offline_folder: String,
     pub editing: bool,
@@ -109,6 +114,7 @@ pub(crate) struct Ready {
     pub(crate) libraries: Vec<String>,
     pub(crate) details: Details,
     pub(crate) key: Credential,
+    pub(crate) headers: Vec<(String, String)>,
 }
 
 enum Outcome {
@@ -283,10 +289,16 @@ impl Setup {
         self.edit_id = Some(stored.source_id);
         self.instance = stored.instance.clone();
         self.edited_account = stored.account.clone();
-        self.signed_at = stored.address.clone();
         self.label = stored.label.clone();
         self.view.offline_folder = stored.offline_folder.clone();
         self.edited = serde_json::from_str(&stored.details).unwrap_or_default();
+        // Away from home it is in use at the other address: the form shows
+        // home first, where it was signed in.
+        let (home, away) = match (kind, self.edited.connections.as_slice()) {
+            (Kind::Subsonic | Kind::Jellyfin, [home, away]) => (home.clone(), away.clone()),
+            _ => (stored.address.clone(), String::new()),
+        };
+        self.signed_at = home.clone();
         self.token_kept = matches!(key, Credential::Password { legacy: false, .. });
         self.signed = Some(Signed {
             key,
@@ -296,7 +308,7 @@ impl Setup {
             details: self.edited.clone(),
         });
         self.view = ServerSetup {
-            step: "address".into(), kind: stored.provider.clone(), address: stored.address.clone(),
+            step: "address".into(), kind: stored.provider.clone(), address: home, away,
             label: stored.label.clone(), product: stored.product.clone(), editing: true,
             selected_libraries: serde_json::from_str(&stored.libraries).unwrap_or_default(),
             ..ServerSetup::default()
@@ -406,6 +418,33 @@ impl Setup {
         }
     }
 
+    /// What goes with the address, before it is tried: the address away
+    /// from home, for a kind that keeps one, and a proxy's headers.
+    /// `false` when either is wrong, and the step says why.
+    pub(crate) fn extras(&mut self, away: &str, headers: &str) -> bool {
+        let Some(kind) = self.kind else { return false };
+        let headers = match super::proxy_headers::read(kind, headers) {
+            Ok(headers) => headers,
+            Err(why) => {
+                self.view.error = why;
+                return false;
+            }
+        };
+        let away = match (kind, away.trim()) {
+            (Kind::Subsonic | Kind::Jellyfin, typed) if !typed.is_empty() => match chilpa_servers::normalize(typed) {
+                Ok(away) => away,
+                Err(failure) => {
+                    self.view.error = chilpa_i18n::t_args("The address away from home: {}", &[&failure.to_string()]);
+                    return false;
+                }
+            },
+            _ => String::new(),
+        };
+        self.view.error.clear();
+        (self.view.away, self.view.headers) = (away, headers);
+        true
+    }
+
     /// The address was typed: see what answers there.
     pub(crate) fn address(&mut self, text: &str) {
         let Some(kind) = self.kind else { return };
@@ -418,7 +457,12 @@ impl Setup {
             Ok(a) => a,
             Err(f) => return self.fail(f),
         };
+        if address == self.view.away {
+            return self.fail(Failure::Unexpected(chilpa_i18n::t("The address away from home is the server address itself.")));
+        }
         self.view.address = address.clone();
+        // The proxy's headers go with what is asked from here on.
+        super::net::carry([address.as_str(), self.view.away.as_str()], &self.view.headers);
         // Another address is signed in to again, however its probe goes:
         // the only place the address of a sign-in that sends the password
         // itself changes, and never while a probe or a sign-in runs.
@@ -634,6 +678,10 @@ impl Setup {
         // A media server's folders keep the way down to each, to be named
         // again when the server is edited.
         let mut details = signed.details.clone();
+        // Home first, then away: the watcher moves between them.
+        if matches!(kind, Kind::Subsonic | Kind::Jellyfin) {
+            details.connections = if self.view.away.is_empty() { Vec::new() } else { vec![self.view.address.clone(), self.view.away.clone()] };
+        }
         if kind == Kind::Dlna {
             details.folders = chosen.iter().map(|id| Library { id: id.clone(), name: self.known.get(id).cloned().unwrap_or_default() }).collect();
         }
@@ -653,6 +701,7 @@ impl Setup {
             libraries,
             details,
             key: signed.key.clone(),
+            headers: self.view.headers.clone(),
         })
     }
 

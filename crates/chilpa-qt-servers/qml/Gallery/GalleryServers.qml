@@ -16,6 +16,7 @@ TitledFlow {
         setup: ({step:"address",kind:"dlna",searching:false,choices:[{id:"http://192.168.0.20:8200/rootDesc.xml",name:"Media server",detail:"MiniDLNA 1.3.3"}]}) }
     ServerFound { width: Metrics.confirmWidth; kind: "jellyfin"; preview: true; chosen: "http://192.168.0.30:8096"
         setup: ({step:"address",searching:false}); found: [{id:"http://192.168.0.30:8096",name:"Jellyfin",detail:"http://192.168.0.30:8096"}] }
+    ServerHeaders { width: Metrics.confirmWidth; rows: [{name: "CF-Access-Client-Id", value: "id.access"}] }
     ServerCheck { width: Metrics.confirmWidth; kind: "jellyfin"; connected: true
         setup: ({step:"libraries",label:"Music server",product:"Jellyfin 10.10.7",address:"http://music.local:8096",choices:[{id:"music",name:"Music"}]}) }
     ServerFolders { width: Metrics.confirmWidth; preview: true; chosen: ["albums"]

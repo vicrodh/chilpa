@@ -16,10 +16,12 @@ const MAX_REPLY: usize = 32 * 1024 * 1024;
 impl Net for Network {
     fn send(&self, request: &Request) -> Result<Reply, String> {
         let body = request.body.as_ref().map(|(kind, bytes)| (kind.as_str(), bytes.as_slice()));
+        let mut headers = request.headers.clone();
+        with_carried(&mut headers, &request.url);
         let call = chilpa_core::Call {
             method: request.method,
             url: &request.url,
-            headers: &request.headers,
+            headers: &headers,
             body,
             timeout: request.timeout,
             max_bytes: MAX_REPLY,
@@ -29,6 +31,49 @@ impl Net for Network {
             Err(error) => Err(error.to_string()),
         }
     }
+}
+
+/// The headers a server's proxy asks for, by the origin of each of its
+/// addresses (`Keys::headers`): every request to them carries them, its
+/// streams and covers included. Filled as a server is asked (`key`), and
+/// by the setup for the address it tries.
+static CARRIED: std::sync::RwLock<std::collections::BTreeMap<String, Vec<(String, String)>>> = std::sync::RwLock::new(std::collections::BTreeMap::new());
+
+/// `scheme://host:port`, as a browser compares two addresses.
+fn origin(address: &str) -> Option<String> {
+    let origin = url::Url::parse(address).ok()?.origin();
+    origin.is_tuple().then(|| origin.ascii_serialization())
+}
+
+/// Requests to these addresses carry `headers` from now on; none carry
+/// nothing.
+pub(crate) fn carry<'a>(addresses: impl IntoIterator<Item = &'a str>, headers: &[(String, String)]) {
+    let Ok(mut carried) = CARRIED.write() else { return };
+    for origin in addresses.into_iter().filter_map(origin) {
+        if headers.is_empty() {
+            carried.remove(&origin);
+        } else if carried.get(&origin).is_none_or(|now| now.as_slice() != headers) {
+            carried.insert(origin, headers.to_vec());
+        }
+    }
+}
+
+/// Adds what `url`'s server asks for to `headers`, but a name they hold
+/// already.
+pub(crate) fn with_carried(headers: &mut Vec<(String, String)>, url: &str) {
+    let Some(origin) = origin(url) else { return };
+    let Ok(carried) = CARRIED.read() else { return };
+    for (name, value) in carried.get(&origin).into_iter().flatten() {
+        if !headers.iter().any(|(held, _)| held.eq_ignore_ascii_case(name)) {
+            headers.push((name.clone(), value.clone()));
+        }
+    }
+}
+
+/// Every address a stored server is kept with.
+pub(crate) fn addresses(stored: &chilpa_library::StoredServer) -> Vec<String> {
+    let details = serde_json::from_str::<Details>(&stored.details).unwrap_or_default();
+    std::iter::once(stored.address.clone()).chain(details.connections).collect()
 }
 
 /// Asks the servers' protocols, once for each request the program sends,
@@ -90,11 +135,14 @@ pub(crate) fn server(stored: &chilpa_library::StoredServer) -> Option<Server> {
 
 /// The credential a stored server is asked with: the sealed one for a kind
 /// that signs in, and none, without opening the keys, for one that does not.
+/// Opening it also has its proxy's headers carried to each of its addresses.
 pub(crate) fn key(keys: &Keys, stored: &chilpa_library::StoredServer) -> Option<Credential> {
-    match Kind::from_provider(&stored.provider) {
+    let key = match Kind::from_provider(&stored.provider) {
         Some(kind) if !kind.signs_in() => Some(Credential::Anonymous),
         _ => keys.get(&stored.instance),
-    }
+    }?;
+    carry(addresses(stored).iter().map(String::as_str), &keys.headers(&stored.instance));
+    Some(key)
 }
 
 /// The queue entry of a server's track: what the library keeps as its

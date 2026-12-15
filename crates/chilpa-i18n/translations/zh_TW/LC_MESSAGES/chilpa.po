@@ -249,6 +249,10 @@ msgstr "所選的播放佇列已無法使用。"
 msgid "A server deletion is still in progress."
 msgstr "伺服器刪除作業仍在進行中。"
 
+msgid "A server takes up to {} header."
+msgid_plural "A server takes up to {} headers."
+msgstr[0] "一部伺服器最多接受 {} 個標頭。"
+
 msgid "A sidecar sets this, not the file. Click to use the file's value."
 msgstr "此值由附屬檔案設定，而非檔案本身。點一下即可改用檔案中的值。"
 
@@ -378,6 +382,9 @@ msgstr "新增資料夾"
 msgid "Add a folder to the library"
 msgstr "將資料夾加入音樂庫"
 
+msgid "Add a header"
+msgstr "新增標頭"
+
 msgid "Add a new server"
 msgstr "新增伺服器"
 
@@ -483,6 +490,9 @@ msgstr "正在加入..."
 
 msgid "Address"
 msgstr "位址"
+
+msgid "Address away from home (optional)"
+msgstr "外出時的位址（選填）"
 
 msgid "Address of the media server, or of its description"
 msgstr "媒體伺服器的位址或其描述"
@@ -1648,6 +1658,9 @@ msgstr "Chilpa 不傳送任何遙測資料。啟用後，演出者與發行搜�
 
 msgid "Chilpa sends the original audio to the receiver."
 msgstr "Chilpa 會將原始音訊傳送至接收端。"
+
+msgid "Chilpa sends the {} header itself."
+msgstr "Chilpa 會自行傳送 {} 標頭。"
 
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
 msgstr "Chilpa 會將裝置設定為每首曲目的取樣率。啟用獨佔模式時，播放期間裝置僅供 Chilpa 使用，Mac 上其他程式無法同時使用。關閉獨佔模式即可共享；Mac 會混入其他正在播放的音訊。"
@@ -3525,6 +3538,9 @@ msgstr "字型"
 msgid "For a long while"
 msgstr "長期以來"
 
+msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
+msgstr "適用於在伺服器前要求自己金鑰的代理伺服器，例如存取權杖或 Cookie。它們會隨每個傳往此伺服器的請求送出，並與登入資訊一樣安全地保存。"
+
 msgid "Forget a device"
 msgstr "忘記裝置"
 
@@ -3830,6 +3846,9 @@ msgstr "硬體音量控制"
 
 msgid "Header image"
 msgstr "頂部橫幅圖片"
+
+msgid "Headers for a proxy (optional)"
+msgstr "代理伺服器的標頭（選填）"
 
 msgid "Headphones"
 msgstr "耳機"
@@ -8900,6 +8919,12 @@ msgstr "帳號未連線。您可以關閉此分頁。"
 msgid "The account expired; connect it again."
 msgstr "帳號已過期；請重新連線。"
 
+msgid "The address away from home is the server address itself."
+msgstr "外出時的位址與伺服器位址相同。"
+
+msgid "The address away from home: {}"
+msgstr "外出時的位址：{}"
+
 msgid "The address changed, so sign in again."
 msgstr "位址已變更，請重新登入。"
 
@@ -9568,11 +9593,20 @@ msgstr "無法完成更新。你目前的版本是安全的。請稍後再試。
 msgid "The update is ready. Restart Chilpa to use it."
 msgstr "更新已就緒。重新啟動 Chilpa 即可使用。"
 
+msgid "The value of {} cannot hold a line break or a tab."
+msgstr "{} 的值不能包含換行或定位字元。"
+
+msgid "The value of {} is too long."
+msgstr "{} 的值太長。"
+
 msgid "The view the immersive view opens with. Remember keeps the one it was last on."
 msgstr "沉浸式檢視開啟時顯示的頁面。「記住設定」會保留上次離開時的檢視。"
 
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "迷你播放器開啟時顯示的頁面。「記住設定」會保留上次離開時的檢視。"
+
+msgid "The {} header is there twice."
+msgstr "{} 標頭出現了兩次。"
 
 msgid "Their music joins yours. With all of them chosen, a library added later on the server comes in too."
 msgstr "它們的音樂會加入你的音樂庫。全選時，伺服器日後新增的音樂庫也會自動加入。"
@@ -10518,6 +10552,9 @@ msgstr "使用此輸出"
 
 msgid "Use this storage"
 msgstr "使用此儲存空間"
+
+msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
+msgstr "當伺服器位址沒有回應時（例如外出時）使用；伺服器位址一恢復回應，就會改回使用它。"
 
 msgid "User"
 msgstr "使用者"
@@ -11987,6 +12024,9 @@ msgstr "音訊圖以 {} Hz 運行"
 msgid "the groups go too deep"
 msgstr "群組巢狀層級過深"
 
+msgid "the headers could not be read"
+msgstr "無法讀取標頭"
+
 msgid "the host could not serve it"
 msgstr "主機無法提供該服務"
 
@@ -13120,6 +13160,9 @@ msgstr "練習曲"
 
 msgid "“{}”"
 msgstr "「{}」"
+
+msgid "“{}” cannot be the name of a header."
+msgstr "「{}」不能作為標頭名稱。"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更。"
