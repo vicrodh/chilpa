@@ -40,6 +40,12 @@ pub struct Snapshot {
     pub musicbrainz_recording_id: Option<String>,
     pub musicbrainz_track_id: Option<String>,
     pub musicbrainz_artist_ids: Vec<String>,
+    /// The loudness gains and peaks as the file writes them: "-7.23 dB",
+    /// "0.987654".
+    pub replaygain_track_gain: Option<String>,
+    pub replaygain_track_peak: Option<String>,
+    pub replaygain_album_gain: Option<String>,
+    pub replaygain_album_peak: Option<String>,
     /// How many pictures it carries.
     pub pictures: usize,
     /// Whether one of them is a front cover.
@@ -101,6 +107,10 @@ pub(crate) fn of_tag(tag: &Tag) -> Snapshot {
         musicbrainz_recording_id: value(tag, ItemKey::MusicBrainzRecordingId),
         musicbrainz_track_id: value(tag, ItemKey::MusicBrainzTrackId),
         musicbrainz_artist_ids: values(tag, ItemKey::MusicBrainzArtistId),
+        replaygain_track_gain: value(tag, ItemKey::ReplayGainTrackGain),
+        replaygain_track_peak: value(tag, ItemKey::ReplayGainTrackPeak),
+        replaygain_album_gain: value(tag, ItemKey::ReplayGainAlbumGain),
+        replaygain_album_peak: value(tag, ItemKey::ReplayGainAlbumPeak),
         pictures: tag.picture_count() as usize,
         front_cover: tag.get_picture_type(PictureType::CoverFront).is_some(),
     }

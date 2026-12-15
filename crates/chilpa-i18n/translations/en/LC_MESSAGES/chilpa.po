@@ -495,6 +495,9 @@ msgstr ""
 msgid "Album contains"
 msgstr ""
 
+msgid "Album gain"
+msgstr ""
+
 msgid "Album gain from the file's tags"
 msgstr ""
 
@@ -507,6 +510,12 @@ msgstr ""
 msgid "Album gain from {}"
 msgstr ""
 
+msgid "Album gain {}"
+msgstr ""
+
+msgid "Album gain {} · peak {}"
+msgstr ""
+
 msgid "Album grouping"
 msgstr ""
 
@@ -514,6 +523,9 @@ msgid "Album header"
 msgstr ""
 
 msgid "Album page"
+msgstr ""
+
+msgid "Album peak"
 msgstr ""
 
 msgid "Album radio"
@@ -4865,6 +4877,9 @@ msgstr "Lossless or Hi-Res records; quality also takes lossy or dsd"
 msgid "Lossy"
 msgstr ""
 
+msgid "Loudness"
+msgstr ""
+
 msgid "Loudness from"
 msgstr ""
 
@@ -6214,6 +6229,12 @@ msgstr ""
 
 msgid "Optional access token for private playlists"
 msgstr "Optional access token for private playlists"
+
+msgid "Opus album gain"
+msgstr ""
+
+msgid "Opus track gain"
+msgstr ""
 
 msgid "Oratorio"
 msgstr ""
@@ -10077,6 +10098,9 @@ msgstr ""
 msgid "Track format"
 msgstr "Track format"
 
+msgid "Track gain"
+msgstr ""
+
 msgid "Track gain from the file's tags"
 msgstr ""
 
@@ -10099,6 +10123,9 @@ msgid "Track lists"
 msgstr ""
 
 msgid "Track menu"
+msgstr ""
+
+msgid "Track peak"
 msgstr ""
 
 msgid "Track positions are missing or duplicated. Choose sequential numbering or explicit positions."
@@ -10979,6 +11006,9 @@ msgstr ""
 msgid "a frame of the stereo area is not stereo"
 msgstr ""
 
+msgid "a gain in decibels from -64 to +64, like -7.23 dB"
+msgstr ""
+
 msgid "a list needs a name"
 msgstr ""
 
@@ -10992,6 +11022,9 @@ msgid "a number from 1 to 9999, or nothing"
 msgstr ""
 
 msgid "a parenthesis is not closed"
+msgstr ""
+
+msgid "a peak from 0 to 16, like 0.987654"
 msgstr ""
 
 msgid "a playlist is made there only with tracks in it"

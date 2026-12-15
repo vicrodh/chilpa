@@ -157,6 +157,8 @@ fn track_file(field: &Field, read: &Read, track: &EditTrack) -> String {
         "musicbrainz_track_id" => said.musicbrainz_track_id.clone().unwrap_or_default(),
         "musicbrainz_artist_ids" => join(&said.musicbrainz_artist_ids),
         "explicit" => (if read.known { said.explicit } else { track.explicit }).map(|value| value.to_string()).unwrap_or_default(),
+        "replaygain_track_gain" => said.replaygain_track_gain.clone().unwrap_or_default(),
+        "replaygain_track_peak" => said.replaygain_track_peak.clone().unwrap_or_default(),
         _ => String::new(),
     }
 }
@@ -179,6 +181,8 @@ fn album_file(field: &Field, read: &Read, track: &EditTrack, album: &StoredAlbum
         "musicbrainz_release_id" => said.musicbrainz_release_id.clone().unwrap_or_default(),
         "musicbrainz_release_group_id" => said.musicbrainz_release_group_id.clone().unwrap_or_default(),
         "musicbrainz_album_artist_ids" => join(&said.musicbrainz_album_artist_ids),
+        "replaygain_album_gain" => said.replaygain_album_gain.clone().unwrap_or_default(),
+        "replaygain_album_peak" => said.replaygain_album_peak.clone().unwrap_or_default(),
         // No tag holds it.
         _ => String::new(),
     }

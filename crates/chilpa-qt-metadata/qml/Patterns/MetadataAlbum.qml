@@ -70,6 +70,21 @@ Rectangle {
                 MetadataField { width: (parent.width - parent.spacing) * 0.34; hosted: root.hosted; field: root.field("date"); onEdited: (n, v) => root.edit(n, v) } // derived: QBZ's split of the row
                 MetadataField { width: (parent.width - parent.spacing) * 0.66; hosted: root.hosted; field: root.field("catalog_number"); onEdited: (n, v) => root.edit(n, v) } // derived: QBZ's split of the row
             }
+            // The record's loudness, which normalization reads by album.
+            Row {
+                width: parent.width
+                spacing: Metrics.gap8
+                Repeater {
+                    model: ["replaygain_album_gain", "replaygain_album_peak"]
+                    MetadataField {
+                        required property string modelData
+                        width: (parent.width - parent.spacing) / 2 // derived: gain and peak share the row
+                        hosted: root.hosted
+                        field: root.field(modelData)
+                        onEdited: (n, v) => root.edit(n, v)
+                    }
+                }
+            }
 
             Rectangle {
                 width: parent.width

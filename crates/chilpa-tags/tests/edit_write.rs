@@ -228,6 +228,38 @@ fn disc_subtitle_and_work_round_trip_in_writable_formats() {
 }
 
 #[test]
+fn loudness_gains_and_peaks_round_trip_where_the_tag_has_a_place() {
+    let dir = folder("replaygain");
+    let mut written = 0;
+    for path in every_format(&dir) {
+        let places = placed(&path).unwrap();
+        if !places.contains(&"replaygain_track_gain") { continue; }
+        let mut changes = FileChanges::none(path.clone());
+        changes.replaygain_track_gain = Change::Set("-7.23 dB".into());
+        changes.replaygain_track_peak = Change::Set("0.987654".into());
+        changes.replaygain_album_gain = Change::Set("+1.50 dB".into());
+        changes.replaygain_album_peak = Change::Set("1.000000".into());
+        stage(&[changes], Options::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+        let said = snapshot(&path).unwrap();
+        assert_eq!(said.replaygain_track_gain.as_deref(), Some("-7.23 dB"), "{}", path.display());
+        assert_eq!(said.replaygain_track_peak.as_deref(), Some("0.987654"), "{}", path.display());
+        assert_eq!(said.replaygain_album_gain.as_deref(), Some("+1.50 dB"), "{}", path.display());
+        assert_eq!(said.replaygain_album_peak.as_deref(), Some("1.000000"), "{}", path.display());
+        let gains = chilpa_tags::read(&path).unwrap();
+        assert_eq!(gains.tags.replaygain_track_gain, Some(-723), "playback reads what the editor wrote: {}", path.display());
+        let mut cleared = FileChanges::none(path.clone());
+        cleared.replaygain_album_gain = Change::Clear;
+        stage(&[cleared], Options::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+        let said = snapshot(&path).unwrap();
+        assert_eq!(said.replaygain_album_gain, None, "{}", path.display());
+        assert_eq!(said.replaygain_track_gain.as_deref(), Some("-7.23 dB"), "the rest stays: {}", path.display());
+        written += 1;
+    }
+    assert!(written > 0, "at least one format keeps loudness tags");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn disc_subtitle_alone_round_trips_in_mp3() {
     let dir = folder("disc-only-mp3");
     let path = mp3(&dir, "a");

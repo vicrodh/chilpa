@@ -62,6 +62,10 @@ Item {
         case "musicbrainz_recording_id": return I18n.tr("MusicBrainz recording", I18n.rev)
         case "musicbrainz_track_id": return I18n.tr("MusicBrainz track", I18n.rev)
         case "musicbrainz_artist_ids": return I18n.tr("MusicBrainz artists", I18n.rev)
+        case "replaygain_album_gain": return I18n.tr("Album gain", I18n.rev)
+        case "replaygain_album_peak": return I18n.tr("Album peak", I18n.rev)
+        case "replaygain_track_gain": return I18n.tr("Track gain", I18n.rev)
+        case "replaygain_track_peak": return I18n.tr("Track peak", I18n.rev)
         }
         return n
     }
