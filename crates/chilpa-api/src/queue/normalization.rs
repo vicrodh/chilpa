@@ -22,14 +22,20 @@ pub const SOURCE_CHOICES: [(&str, &str); 4] = [
 ];
 const DEFAULT_SOURCE: &str = "auto";
 
-/// The targets offered, value and label, in QBZ's order. A label names a
-/// use, never a service (ADR-004).
-pub const TARGET_CHOICES: [(&str, &str); 5] = [
+/// The targets offered, value and label, loudest first: QBZ's five and the
+/// 2 dB steps between -12 and -26 LUFS. A label names a use, never a
+/// service (ADR-004).
+pub const TARGET_CHOICES: [(&str, &str); 10] = [
     ("-11", chilpa_i18n::mark("-11 LUFS · Loud")),
+    ("-12", chilpa_i18n::mark("-12 LUFS")),
     ("-14", chilpa_i18n::mark("-14 LUFS · Streaming (default)")),
     ("-16", chilpa_i18n::mark("-16 LUFS")),
     ("-18", chilpa_i18n::mark("-18 LUFS · ReplayGain")),
+    ("-20", chilpa_i18n::mark("-20 LUFS")),
+    ("-22", chilpa_i18n::mark("-22 LUFS")),
     ("-23", chilpa_i18n::mark("-23 LUFS · Broadcast (EBU R128)")),
+    ("-24", chilpa_i18n::mark("-24 LUFS")),
+    ("-26", chilpa_i18n::mark("-26 LUFS · Very quiet")),
 ];
 
 impl Chilpa {

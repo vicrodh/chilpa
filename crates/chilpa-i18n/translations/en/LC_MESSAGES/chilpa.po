@@ -46,6 +46,9 @@ msgstr ""
 msgid "-11 LUFS · Loud"
 msgstr ""
 
+msgid "-12 LUFS"
+msgstr ""
+
 msgid "-14 LUFS · Streaming (default)"
 msgstr ""
 
@@ -55,7 +58,19 @@ msgstr ""
 msgid "-18 LUFS · ReplayGain"
 msgstr ""
 
+msgid "-20 LUFS"
+msgstr ""
+
+msgid "-22 LUFS"
+msgstr ""
+
 msgid "-23 LUFS · Broadcast (EBU R128)"
+msgstr ""
+
+msgid "-24 LUFS"
+msgstr ""
+
+msgid "-26 LUFS · Very quiet"
 msgstr ""
 
 msgid "1 hour"

@@ -28,8 +28,9 @@ pub const MAX_BOOST_DB: f32 = 6.0;
 /// guarded.
 const PEAK_HEADROOM_DB: f32 = -1.0;
 
-/// The targets the setting offers, QBZ's.
-pub const TARGETS: [f32; 5] = [-11.0, -14.0, -16.0, -18.0, -23.0];
+/// The targets the setting offers: QBZ's, and the 2 dB steps between -12 and
+/// -26 LUFS.
+pub const TARGETS: [f32; 10] = [-11.0, -12.0, -14.0, -16.0, -18.0, -20.0, -22.0, -23.0, -24.0, -26.0];
 /// The target until one is chosen: what streaming services aim at.
 pub const DEFAULT_TARGET: f32 = -14.0;
 

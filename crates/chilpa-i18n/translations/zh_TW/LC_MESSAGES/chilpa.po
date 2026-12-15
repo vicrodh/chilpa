@@ -54,6 +54,9 @@ msgstr "+更多 {}"
 msgid "-11 LUFS · Loud"
 msgstr "-11 響度（LUFS） · 大聲"
 
+msgid "-12 LUFS"
+msgstr "-12 響度（LUFS）"
+
 msgid "-14 LUFS · Streaming (default)"
 msgstr "-14 響度（LUFS） · 串流（預設）"
 
@@ -63,8 +66,20 @@ msgstr "-16 響度（LUFS）"
 msgid "-18 LUFS · ReplayGain"
 msgstr "-18 響度（LUFS） · 回放增益"
 
+msgid "-20 LUFS"
+msgstr "-20 響度（LUFS）"
+
+msgid "-22 LUFS"
+msgstr "-22 響度（LUFS）"
+
 msgid "-23 LUFS · Broadcast (EBU R128)"
 msgstr "-23 響度（LUFS） · 廣播（EBU R128）"
+
+msgid "-24 LUFS"
+msgstr "-24 響度（LUFS）"
+
+msgid "-26 LUFS · Very quiet"
+msgstr "-26 響度（LUFS） · 非常小聲"
 
 msgid "1 hour"
 msgstr "1 小時"
