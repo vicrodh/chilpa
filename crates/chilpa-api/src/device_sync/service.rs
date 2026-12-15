@@ -104,6 +104,8 @@ pub struct Service {
     view_loaded: bool,
     drafts: super::drafts::Drafts,
     incoming_ids: VecDeque<Vec<i64>>,
+    /// A playlist's key asked for from its menu, checked once the options are read.
+    incoming_playlist: Option<String>,
     labels: library::Labels,
     browser: Option<Browser>,
     browse_previous: Option<Status>,
@@ -157,6 +159,7 @@ impl Service {
             view_loaded: false,
             drafts: Default::default(),
             incoming_ids: VecDeque::new(),
+            incoming_playlist: None,
             labels: library::Labels::new(),
             browser: None,
             browse_previous: None,
@@ -279,7 +282,7 @@ impl Service {
         if self.pending.is_some() {
             return Ok(());
         }
-        if !self.incoming_ids.is_empty() {
+        if !self.incoming_ids.is_empty() || self.incoming_playlist.is_some() {
             return self.refresh();
         }
         if self.view_loaded {
@@ -507,6 +510,34 @@ impl Service {
         self.incoming_ids.push_back(ids);
         Ok(())
     }
+    /// I stage a playlist from its menu. Only one kept in Chilpa has a key: a
+    /// source's own has no files to copy.
+    pub fn stage_playlist(&mut self, playlist_id: i64) -> Result<(), UiError> {
+        self.poll();
+        let key = chilpa_library::Library::open_read_only(&self.library)
+            .ok()
+            .and_then(|library| library.playlist_sync_key(playlist_id).ok().flatten())
+            .ok_or_else(|| failure(chilpa_i18n::mark("Only playlists kept in Chilpa go to a device."), ""))?;
+        self.incoming_playlist = Some(key);
+        Ok(())
+    }
+    /// A staged playlist is checked as if chosen by hand, and kept in the draft.
+    fn check_playlist(&mut self, key: &str) {
+        let id = format!("playlist:{key}");
+        let Some(row) = self.options.iter_mut().find(|row| row.id == id) else {
+            return self.show_error(failure(chilpa_i18n::mark("This Library selection is no longer available."), ""));
+        };
+        if row.checked {
+            return;
+        }
+        let mut edited = row.clone();
+        edited.checked = true;
+        if let Err(error) = self.drafts.put(&self.status.profile, edited.clone()) {
+            return self.show_error(error);
+        }
+        *row = edited;
+        self.revision += 1;
+    }
     pub fn add_library_tracks(&mut self, ids: &[i64]) -> Result<(), UiError> {
         self.idle()?;
         self.start_library_tracks(ids)
@@ -642,6 +673,7 @@ impl Service {
     }
     pub fn cancel(&mut self) {
         self.incoming_ids.clear();
+        self.incoming_playlist = None;
         self.cancel.cancel();
         if self.pending.is_some() {
             self.status.phase = "cancelling".into();
@@ -972,6 +1004,9 @@ impl Service {
                 if let Err(error) = self.start_library_tracks(&ids) {
                     self.show_error(error);
                 }
+            } else if let Some(key) = self.incoming_playlist.take() {
+                self.check_playlist(&key);
+                changed = true;
             }
         }
         changed

@@ -53,6 +53,7 @@ QtObject {
     function forgetProfile(id) { lastAction = ["forget",id] }
     function toggle(id) { lastAction = ["toggle",id] }
     function useEpisode(source,id) { lastAction = ["episode",source,id]; staged(); return true }
+    function usePlaylist(id) { lastAction = ["playlist",id]; staged(); return true }
     function useTracks(ids) { data = Object.assign({},data,{filter:""}); lastAction = ["tracks",ids]; staged(); return true }
     function filter(text) { data = Object.assign({},data,{filter:text}); lastAction = ["filter",text] }
     function selectionKind(kind) { data = Object.assign({},data,{selection_kind:kind,selection_page:0}); lastAction = ["selectionKind",kind] }

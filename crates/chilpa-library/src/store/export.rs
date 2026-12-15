@@ -80,7 +80,9 @@ impl Library {
             .collect()
     }
     pub fn export_playlists(&self) -> rusqlite::Result<Vec<ExportPlaylist>> {
-        let mut statement = self.db.prepare("SELECT k.key,p.name,(SELECT count(*) FROM playlist_tracks pt WHERE pt.playlist_id=p.id)
+        // A streaming service's tracks have no file to copy: they are not counted.
+        let mut statement = self.db.prepare("SELECT k.key,p.name,(SELECT count(*) FROM playlist_tracks pt LEFT JOIN sources ps ON ps.id=pt.source_id
+                WHERE pt.playlist_id=p.id AND coalesce(ps.kind,'local')<>'service')
             FROM playlists p JOIN playlist_sync_keys k ON k.playlist_id=p.id JOIN sources s ON s.id=p.source_id
             WHERE s.provider='local' ORDER BY p.name COLLATE NOCASE,p.id LIMIT 2049")?;
         let rows = statement.query_map([], |r| {
@@ -92,7 +94,19 @@ impl Library {
         })?;
         rows.collect()
     }
+    /// The key a local playlist goes to a device under; none for a source's own.
+    pub fn playlist_sync_key(&self, playlist_id: i64) -> rusqlite::Result<Option<String>> {
+        self.db
+            .query_row(
+                "SELECT k.key FROM playlist_sync_keys k JOIN playlists p ON p.id=k.playlist_id
+                JOIN sources s ON s.id=p.source_id WHERE k.playlist_id=?1 AND s.provider='local'",
+                [playlist_id],
+                |r| r.get(0),
+            )
+            .optional()
+    }
     /// I reject a missing member instead of turning it into an implicit deletion on the device.
+    /// A member from a streaming service has no file to copy, so the device goes without it.
     pub fn export_playlist(&self, key: &str) -> rusqlite::Result<(String, Vec<i64>)> {
         let (id, name): (i64, String) = self.db.query_row(
             "SELECT p.id,p.name FROM playlists p
@@ -106,7 +120,19 @@ impl Library {
             return Err(rusqlite::Error::InvalidQuery);
         }
         let mut tracks = Vec::with_capacity(entries.len());
+        let mut kind = self.db.prepare_cached("SELECT kind FROM sources WHERE id=?1")?;
+        let mut source_of = self.db.prepare_cached("SELECT source_id FROM tracks WHERE id=?1")?;
         for entry in entries {
+            let source = match (entry.source_id, entry.track_id) {
+                (Some(source), _) => Some(source),
+                (None, Some(track)) => source_of.query_row([track], |r| r.get::<_, i64>(0)).optional()?,
+                (None, None) => None,
+            };
+            if let Some(source) = source {
+                if kind.query_row([source], |r| r.get::<_, String>(0)).optional()?.as_deref() == Some("service") {
+                    continue;
+                }
+            }
             let track = if let Some(id) = entry.track_id {
                 Some(id)
             } else if let Some(source) = entry.source_id {
@@ -183,5 +209,23 @@ mod tests {
         assert_eq!(library.db.total_changes(), before);
         library.db.execute("UPDATE playlist_tracks SET track_id=NULL,source_id=NULL WHERE playlist_id=?1 AND position=1",[id]).unwrap();
         assert!(library.export_playlist(&key).is_err());
+    }
+    #[test]
+    fn a_streaming_services_members_are_left_out_of_a_device_playlist() {
+        let library = Library::in_memory().unwrap();
+        let local = library.source_id("local", "").unwrap();
+        let service = library.source_id("plugin", "com.test.stream").unwrap();
+        library.db.execute("INSERT INTO tracks(id,source_id,external_id,title,added_at) VALUES (1,?1,'/music/a.flac','A',1)", [local]).unwrap();
+        library.db.execute("INSERT INTO tracks(id,source_id,external_id,title,added_at,present) VALUES (2,?1,'s:2','B',1,2)", [service]).unwrap();
+        let id = library.create_playlist(local, "Mixed", "").unwrap();
+        let entry = |track: Option<i64>, source: i64, external: &str| super::super::PlaylistEntry { track_id: track, source_id: Some(source), external_id: external.into() };
+        // The second service member was never cached as a track: it is skipped, not a missing member.
+        library.set_playlist_entries(id, &[entry(Some(2), service, "s:2"), entry(Some(1), local, "/music/a.flac"), entry(None, service, "s:3")]).unwrap();
+        let listed = &library.export_playlists().unwrap()[0];
+        assert_eq!(listed.tracks, 1, "only what can be copied is counted");
+        assert_eq!(library.export_playlist(&listed.key).unwrap().1, vec![1]);
+        assert_eq!(library.playlist_sync_key(id).unwrap().as_deref(), Some(listed.key.as_str()));
+        let theirs = library.create_playlist(service, "Theirs", "remote").unwrap();
+        assert_eq!(library.playlist_sync_key(theirs).unwrap(), None, "a source's own playlist does not go to a device");
     }
 }

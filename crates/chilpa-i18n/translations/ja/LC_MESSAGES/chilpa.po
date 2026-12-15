@@ -6009,6 +6009,9 @@ msgstr ""
 msgid "Only personal presets can be deleted."
 msgstr "削除できるのは個人用プリセットのみです。"
 
+msgid "Only playlists kept in Chilpa go to a device."
+msgstr "デバイスに送れるのは Chilpa に保存されたプレイリストだけです。"
+
 msgid "Only songs already in your library"
 msgstr "ライブラリにすでにある曲だけ"
 

@@ -6017,6 +6017,9 @@ msgstr "僅能修改個人預設。"
 msgid "Only personal presets can be deleted."
 msgstr "僅能刪除個人預設。"
 
+msgid "Only playlists kept in Chilpa go to a device."
+msgstr "只有存放在 Chilpa 中的播放清單才能同步到裝置。"
+
 msgid "Only songs already in your library"
 msgstr "只包含音樂庫中已有的歌曲"
 

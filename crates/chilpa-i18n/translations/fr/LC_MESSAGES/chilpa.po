@@ -6017,6 +6017,9 @@ msgstr ""
 msgid "Only personal presets can be deleted."
 msgstr "Seuls les préréglages personnels peuvent être supprimés."
 
+msgid "Only playlists kept in Chilpa go to a device."
+msgstr "Seules les playlists conservées dans Chilpa peuvent aller sur un appareil."
+
 msgid "Only songs already in your library"
 msgstr "Uniquement les morceaux déjà dans votre bibliothèque"
 
