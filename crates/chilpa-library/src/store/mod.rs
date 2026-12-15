@@ -44,6 +44,7 @@ pub mod artwork;
 pub mod advisory;
 pub mod artists;
 pub mod browse;
+pub mod blacklist;
 pub mod order_keys;
 pub mod query;
 mod refine;
