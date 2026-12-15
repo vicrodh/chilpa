@@ -2332,6 +2332,9 @@ msgstr "Не удалось сохранить папку. Повторите п
 msgid "Could not save the playlist. Please try again."
 msgstr "Не удалось сохранить плейлист. Повторите попытку."
 
+msgid "Could not save the queue as a playlist. Please try again."
+msgstr "Не удалось сохранить очередь как плейлист. Повторите попытку."
+
 msgid "Couldn't load the test tracks"
 msgstr "Не удалось загрузить тестовые треки"
 
@@ -7710,6 +7713,9 @@ msgstr "Сохранить профиль"
 
 msgid "Save query"
 msgstr "Сохранить запрос"
+
+msgid "Save queue as playlist"
+msgstr "Сохранить очередь как плейлист"
 
 msgid "Save stations to find them here."
 msgstr "Сохраняйте станции, чтобы найти их здесь."

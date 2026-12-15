@@ -64,6 +64,16 @@ fn save_the_queue_play_it_and_delete_it() {
     assert_eq!(lists[0].track_count, 3);
     assert_eq!(lists[0].provider, "local", "it is from here");
 
+    // The whole form goes with the queue: description, tags and folder.
+    let folder = chilpa.create_playlist_folder("Evenings", "accent").expect("a folder");
+    let tags = vec!["night".to_string()];
+    let full = chilpa.save_queue_with("Full form", "  For the drive ", None, &tags, Some(folder)).expect("it was saved");
+    let saved = chilpa.playlist(full).expect("it is there");
+    assert_eq!((saved.description.as_str(), saved.folder_id, saved.track_count), ("For the drive", Some(folder), 3));
+    assert_eq!(saved.tags, tags);
+    assert!(chilpa.save_queue_with(" ", "", None, &[], Some(folder)).is_none(), "the form still needs a name");
+    chilpa.delete_playlist(full);
+
     let titles = chilpa.play_saved_playlist(id, OUTPUT, true);
     assert_eq!(titles.len(), 3, "it plays whole again");
     assert_eq!(chilpa.queue_titles().len(), 3);

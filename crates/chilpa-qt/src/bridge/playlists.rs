@@ -41,7 +41,7 @@ pub mod qobject {
         fn queue(self: Pin<&mut Playlists>, id: i64);
 
         #[qinvokable]
-        fn save_queue(self: Pin<&mut Playlists>, name: &QString) -> i64;
+        fn save_queue(self: Pin<&mut Playlists>, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64) -> i64;
 
         #[qinvokable]
         fn name(self: &Playlists, id: i64, rev: i32) -> QString;
@@ -185,8 +185,10 @@ impl qobject::Playlists {
         app::with(|api| api.enqueue_here(&paths));
     }
 
-    pub fn save_queue(self: Pin<&mut Self>, name: &QString) -> i64 {
-        let id = app::with(|api| api.save_queue_as(&name.to_string())).unwrap_or(0);
+    pub fn save_queue(self: Pin<&mut Self>, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64) -> i64 {
+        let tags = tags_from(tags);
+        let artwork = artwork.to_string();
+        let id = app::with(|api| api.save_queue_with(&name.to_string(), &description.to_string(), Some(artwork.as_str()), &tags, Some(folder_id))).unwrap_or(0);
         if id != 0 {
             self.changed();
         }
@@ -208,7 +210,7 @@ impl qobject::Playlists {
     pub fn folder_id(&self, id: i64, _rev: i32) -> i64 { app::with(|api| api.playlist(id).and_then(|playlist| playlist.folder_id)).unwrap_or_default() }
 
     pub fn update(mut self: Pin<&mut Self>, id: i64, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64) -> bool {
-        let tags: Vec<String> = tags.to_string().split(',').map(str::trim).filter(|tag| !tag.is_empty()).map(str::to_string).collect();
+        let tags = tags_from(tags);
         let artwork = artwork.to_string();
         let changed = app::with(|api| api.update_playlist(id, &name.to_string(), &description.to_string(), (!artwork.is_empty()).then_some(artwork.as_str()), &tags, (folder_id > 0).then_some(folder_id)));
         if changed {
@@ -279,7 +281,7 @@ impl qobject::Playlists {
 
     pub fn create_full(mut self: Pin<&mut Self>, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64, track_ids_json: &QString) -> i64 {
         let track_ids = ids_from_json(track_ids_json);
-        let tags: Vec<String> = tags.to_string().split(',').map(str::trim).filter(|tag| !tag.is_empty()).map(str::to_string).collect();
+        let tags = tags_from(tags);
         let artwork = artwork.to_string();
         let id = app::with(|api| api.create_playlist_with(&name.to_string(), &description.to_string(), (!artwork.is_empty()).then_some(artwork.as_str()), &tags, (folder_id > 0).then_some(folder_id))).unwrap_or(0);
         if id > 0 {
@@ -314,6 +316,8 @@ impl qobject::Playlists {
 fn ids_from_json(value: &QString) -> Vec<i64> {
     serde_json::from_str(&value.to_string()).unwrap_or_default()
 }
+
+fn tags_from(value: &QString) -> Vec<String> { value.to_string().split(',').map(str::trim).filter(|tag| !tag.is_empty()).map(str::to_string).collect() }
 
 impl cxx_qt::Initialize for qobject::Playlists {
     fn initialize(self: Pin<&mut Self>) {

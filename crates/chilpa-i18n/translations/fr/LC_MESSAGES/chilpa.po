@@ -2330,6 +2330,9 @@ msgstr "Impossible d'enregistrer le dossier. Réessayez."
 msgid "Could not save the playlist. Please try again."
 msgstr "Impossible d'enregistrer la playlist. Réessayez."
 
+msgid "Could not save the queue as a playlist. Please try again."
+msgstr "Impossible d'enregistrer la file d'attente comme playlist. Réessayez."
+
 msgid "Couldn't load the test tracks"
 msgstr "Impossible de charger les pistes de test"
 
@@ -7701,6 +7704,9 @@ msgstr "Enregistrer le profil"
 
 msgid "Save query"
 msgstr "Enregistrer la requête"
+
+msgid "Save queue as playlist"
+msgstr "Enregistrer la file d'attente comme playlist"
 
 msgid "Save stations to find them here."
 msgstr "Enregistrez des stations pour les retrouver ici."

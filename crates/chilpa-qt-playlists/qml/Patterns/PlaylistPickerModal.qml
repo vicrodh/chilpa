@@ -14,16 +14,19 @@ import "../Components"
 // already hold the tracks are listed beside it, and a playlist that holds
 // some of them asks first whether to add the repeats. Chilpa's own: the
 // mark of each playlist, and only the playlists of the tracks' own source
-// when asked. Opened without tracks it is "New playlist", with the whole form.
+// when asked. Opened without tracks it is "New playlist", with the whole form;
+// opened for the queue it is the same form, saving what plays now and next.
 Modal {
     id: dialog
     objectName: "playlistPickerModal"
     onClosed: AddToPlaylist.finish()
     preferredWidth: Math.max(Metrics.modalInsets, Math.min(creating ? Metrics.playlistModalWidth : Metrics.playlistPickerWidth, parent.width - Metrics.modalInset))
-    preferredHeight: Math.max(Metrics.modalInsets, Math.min(creating ? createBody.implicitHeight + heading.height + Metrics.gap12 + Metrics.modalInsets
+    preferredHeight: Math.max(Metrics.modalInsets, Math.min(creating ? pane.contentHeight + heading.height + Metrics.gap12 + Metrics.modalInsets
                                                             : Metrics.playlistPickerHeight, parent.height - Metrics.modalInset))
 
     property bool creating: false
+    // The queue's own: Chilpa's playlist, with the queue as it stands on saving.
+    property bool queueing: false
     property string trackIdsJson: "[]"
     readonly property int trackCount: JSON.parse(trackIdsJson).length
     // What the search leaves, and every playlist the tracks can go to.
@@ -43,6 +46,7 @@ Modal {
     readonly property var lastUsed: shown.find(row => Playlists.lastTarget !== 0 && row.playlist.id === Playlists.lastTarget) || null
     readonly property var alreadyIn: every.filter(row => row.exact > 0)
     readonly property bool pending: writer.pending
+    readonly property alias form: pane.form
     closePolicy: pending ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnReleaseOutside
 
     PlaylistSourceWrite {
@@ -57,9 +61,11 @@ Modal {
         sourceId = ""; sourceName = ""
         sourceRows = JSON.parse(Playlists.sourcesJson(trackIdsJson))
         creating = trackCount === 0
+        queueing = false
         chosen = null; naming = false; listOpen = false; repeatsFor = null
         search.text = ""; name.text = ""; search.release()
         form.reset()
+        form.loadFolders()
         notice = ""
         warning = false
         reload()
@@ -68,6 +74,12 @@ Modal {
         Qt.callLater(function() { if (dialog.creating) form.focusInput() })
     }
     function beginCreate() { show("[]") }
+    function showQueue(named) {
+        show("[]")
+        queueing = true
+        sourceRows = []
+        form.name = named
+    }
     function targets(query) { return JSON.parse(Playlists.pickerJson(trackIdsJson, query)).filter(row => row.accepts === true) }
     function reload() { every = targets(""); rows = search.text.trim() === "" ? every : targets(search.text) }
     function choose(target) { chosen = target; naming = false; listOpen = false; search.text = ""; search.release() }
@@ -75,13 +87,19 @@ Modal {
     function create() {
         const named = creating ? form.name : name.text.trim()
         if ((creating && !form.valid) || named === "" || pending) return
+        if (queueing) return saveQueue()
         if (sourceId) { remoteWrite(0); return }
-        if (Playlists.createFull(named, creating ? form.description : "", creating ? form.artwork : "", creating ? form.tags : "", 0, trackIdsJson) > 0)
+        if (Playlists.createFull(named, creating ? form.description : "", creating ? form.artwork : "", creating ? form.tags : "", creating ? form.folderId : 0, trackIdsJson) > 0)
             close()
         else {
             warning = true
             notice = I18n.tr("Could not create the playlist. Please try again.", I18n.rev)
         }
+    }
+    function saveQueue() {
+        if (Playlists.saveQueue(form.name, form.description, form.artwork, form.tags, form.folderId) > 0) return close()
+        warning = true
+        notice = I18n.tr("Could not save the queue as a playlist. Please try again.", I18n.rev)
     }
     function confirm() {
         if (pending) return
@@ -110,6 +128,7 @@ Modal {
     Connections {
         target: AddToPlaylist
         function onAsked(tracks) { dialog.show(tracks) }
+        function onQueueAsked(named) { dialog.showQueue(named) }
     }
 
     Column {
@@ -121,39 +140,22 @@ Modal {
             width: parent.width
             Text {
                 width: parent.width - closeButton.width
-                text: dialog.creating ? I18n.tr("New playlist", I18n.rev) : I18n.tr("Add to playlist", I18n.rev)
+                text: dialog.queueing ? I18n.tr("Save queue as playlist", I18n.rev) : dialog.creating ? I18n.tr("New playlist", I18n.rev) : I18n.tr("Add to playlist", I18n.rev)
                 font.pointSize: Type.titleSmall
                 font.weight: Type.bold
                 color: Theme.color.textPrimary
             }
             IconButton { id: closeButton; glyph: Icons.x; tip: I18n.tr("Close", I18n.rev); onClicked: dialog.close() }
         }
-        Flickable {
+        PlaylistCreatePane {
+            id: pane
             visible: dialog.creating
             width: parent.width
             height: Math.max(0, parent.height - y)
-            contentHeight: createBody.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ViewportScrollBar { gutter: -Metrics.gap8;}
-            Column {
-                id: createBody
-                width: parent.width
-                spacing: Metrics.gap12
-                PlaylistSourceChooser {
-                    width: parent.width; sources: dialog.sourceRows
-                    sourceId: dialog.sourceId; sourceName: dialog.sourceName
-                    onPicked: (id, name) => { dialog.sourceId = id; dialog.sourceName = name }
-                }
-                PlaylistForm { id: form; localMetadata: !dialog.sourceId; width: parent.width; onAccepted: dialog.create() }
-                PlaylistNotice { width: parent.width; text: dialog.notice }
-                Row {
-                    anchors.right: parent.right
-                    spacing: Metrics.gap8
-                    PillButton { text: I18n.tr("Cancel", I18n.rev); onClicked: dialog.close() }
-                    PillButton { objectName: "createPlaylist"; kind: "primary"; text: I18n.tr("Create playlist", I18n.rev); enabled: form.valid; onClicked: dialog.create() }
-                }
-            }
+            sources: dialog.sourceRows; sourceId: dialog.sourceId; sourceName: dialog.sourceName; notice: dialog.notice
+            onPicked: (id, name) => { dialog.sourceId = id; dialog.sourceName = name }
+            onCreated: dialog.create()
+            onCancelled: dialog.close()
         }
         Item {
             id: body

@@ -2336,6 +2336,9 @@ msgstr "無法儲存資料夾，請再試一次。"
 msgid "Could not save the playlist. Please try again."
 msgstr "無法儲存播放清單，請再試一次。"
 
+msgid "Could not save the queue as a playlist. Please try again."
+msgstr "無法將佇列另存為播放清單，請再試一次。"
+
 msgid "Couldn't load the test tracks"
 msgstr "無法載入測試曲目"
 
@@ -7700,6 +7703,9 @@ msgstr "儲存設定檔"
 
 msgid "Save query"
 msgstr "儲存查詢"
+
+msgid "Save queue as playlist"
+msgstr "將佇列另存為播放清單"
 
 msgid "Save stations to find them here."
 msgstr "儲存電台即可在此找到它們。"

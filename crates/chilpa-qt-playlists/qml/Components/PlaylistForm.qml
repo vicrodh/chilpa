@@ -14,6 +14,11 @@ Column {
     property alias description: descriptionField.text
     property alias tags: tagsField.text
     property alias artwork: artworkField.text
+    // Local folders organize the sidebar, so any playlist can sit in one.
+    // The host says whether its playlist can, and hands the folders over.
+    property bool offersFolder: true
+    property var folders: []
+    property int folderId: 0
     readonly property bool valid: name.trim() !== ""
     // The system's dialog answers whoever asked: this form, by its identity.
     readonly property string asker: "playlistForm " + String(form)
@@ -21,7 +26,8 @@ Column {
     spacing: Metrics.gap8
 
     function focusInput() { nameField.focusInput() }
-    function reset() { name = ""; description = ""; tags = ""; artwork = "" }
+    function reset() { name = ""; description = ""; tags = ""; artwork = ""; folderId = 0 }
+    function loadFolders() { folders = JSON.parse(Playlists.catalogJson("") || "{}").folders || [] }
 
     Text { text: I18n.tr("Playlist name", I18n.rev); font.pointSize: Type.small; color: Theme.color.textSecondary }
     TextField {
@@ -50,6 +56,16 @@ Column {
                     JSON.stringify([{name: I18n.tr("Images", I18n.rev), extensions: ["png", "jpg", "jpeg", "webp"]}]))
             }
         }
+    }
+    Text { visible: form.offersFolder && form.folders.length > 0; text: I18n.tr("Folder", I18n.rev); font.pointSize: Type.small; color: Theme.color.textSecondary }
+    SelectField {
+        objectName: "playlistFolder"
+        visible: form.offersFolder && form.folders.length > 0
+        width: Math.min(parent.width, Metrics.selectWidth)
+        options: [I18n.tr("No folder", I18n.rev)].concat(form.folders.map(folder => folder.name))
+        values: ["0"].concat(form.folders.map(folder => String(folder.id)))
+        value: String(form.folderId)
+        onPicked: chosen => form.folderId = Number(chosen)
     }
     Connections {
         target: SystemDialogs

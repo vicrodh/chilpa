@@ -54,6 +54,15 @@ TestCase {
         compare(step.payload().folder, 0)
         compare(step.payload().public, false)
     }
+    function test_the_folder_is_the_forms() {
+        step.folders = [{id: 3, name: "Imports"}]
+        const folder = findChild(step, "playlistFolder")
+        verify(folder.visible)
+        folder.picked("3")
+        compare(step.payload().folder, 3)
+        folder.picked("0")
+        step.folders = []
+    }
     function test_targets_said_by_the_importer_are_restored_once() {
         step.status = ({phase: "ready", preview: {name: "List", total: 42}, targets: ["local"], settings: {}})
         compare(step.selected, ["local"])
