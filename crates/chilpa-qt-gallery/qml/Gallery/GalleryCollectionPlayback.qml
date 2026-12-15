@@ -29,6 +29,7 @@ TitledFlow {
         total: "25 albums · 320 songs"
         counts: ({local: 200, servers: 1, serverTracks: 20, plugins: [["Example source", 100]], showing: "5 albums · 64 songs"})
     }
+    Controls.NormalizationTarget { width: Metrics.playbackOptionsWidth; choices: ({value: "-14", values: ["-14", "-18"], options: ["-14 LUFS · Streaming (default)", "-18 LUFS · ReplayGain"]}) }
     PillButton { text: "Queue size"; onClicked: sizes.open() }
     PillButton { text: "Library counts"; onClicked: counts.open() }
 

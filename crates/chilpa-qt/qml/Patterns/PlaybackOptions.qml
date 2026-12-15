@@ -6,6 +6,7 @@ import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Components"
+import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as Driving
 
 // How the queue plays, from the player bar.
 Popup {
@@ -21,6 +22,7 @@ Popup {
     width: Metrics.playbackOptionsWidth
     margins: Metrics.gap10
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnReleaseOutside
+    onAboutToShow: target.reload()
 
     background: Item {
         Hold {}
@@ -67,5 +69,6 @@ Popup {
             available: !Cast.active && Player.normalizeApplies
             onToggled: (on) => Player.chooseNormalize(on)
         }
+        Driving.NormalizationTarget { id: target; width: parent.width; visible: Player.normalize && !Cast.active && Player.normalizeApplies }
     }
 }
