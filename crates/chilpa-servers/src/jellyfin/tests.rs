@@ -150,3 +150,21 @@ fn jellyfin_s_own_normalization_gain_is_the_track_s() {
     let without = serde_json::json!({"Id": "abc", "Name": "Song"});
     assert_eq!(track(&without).unwrap().gain, crate::model::ReplayGain::default());
 }
+
+/// The answer shape Jellyfin's `AutoDiscoveryHost` sends to a search.
+#[test]
+fn a_search_answer_names_where_the_server_takes_requests() {
+    let said = br#"{"Address":"http://192.168.0.69:8096/","Id":"501512e000854c8d832d2f1d2a26a0a0","Name":"lab","EndpointAddress":null}"#;
+    assert_eq!(
+        announced(said),
+        Some(Announced { address: "http://192.168.0.69:8096".into(), name: "lab".into(), id: "501512e000854c8d832d2f1d2a26a0a0".into() })
+    );
+    assert_eq!(announced(br#"{"Address":"https://music.example","Name":"far"}"#).map(|a| a.id), Some("https://music.example".into()), "no id: the address lists it once");
+    for not_one in [&br#"{"Address":"ftp://192.168.0.69"}"#[..], br#"{"Name":"no address"}"#, b"who is JellyfinServer?", br#"{"Address":"http://a b"}"#] {
+        assert_eq!(announced(not_one), None, "{}", String::from_utf8_lossy(not_one));
+    }
+    let mut huge = br#"{"Address":"http://192.168.0.69:8096","Name":""#.to_vec();
+    huge.extend(std::iter::repeat_n(b'x', 5000));
+    huge.extend(br#""}"#);
+    assert_eq!(announced(&huge), None, "an answer longer than any server sends is not read");
+}

@@ -290,6 +290,39 @@ fn track(item: &Value) -> Option<Track> {
     })
 }
 
+/// What a search of the network sends: a Jellyfin server on it answers
+/// with a datagram that says where it takes requests (`announced`).
+pub const WHO: &[u8] = b"who is JellyfinServer?";
+/// The UDP port a Jellyfin server listens for that search on.
+pub const ANSWERS_ON: u16 = 7359;
+
+/// A Jellyfin server that answered a search of the network.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Announced {
+    /// Scheme, host and port, as the server gives it.
+    pub address: String,
+    pub name: String,
+    /// The server's own id, to list it once.
+    pub id: String,
+}
+
+/// The server one answer to `WHO` names, if it is one: an http or https
+/// address, at most `ANNOUNCED` bytes.
+pub fn announced(datagram: &[u8]) -> Option<Announced> {
+    const ANNOUNCED: usize = 4096;
+    if datagram.len() > ANNOUNCED {
+        return None;
+    }
+    let said: Value = serde_json::from_slice(datagram).ok()?;
+    let address = string(&said, "Address")?.trim().trim_end_matches('/').to_string();
+    let scheme = address.get(..8).unwrap_or(&address).to_ascii_lowercase();
+    if !(scheme.starts_with("http://") || scheme.starts_with("https://")) || address.contains(char::is_whitespace) {
+        return None;
+    }
+    let name = string(&said, "Name").unwrap_or_default();
+    Some(Announced { id: string(&said, "Id").unwrap_or_else(|| address.clone()), address, name })
+}
+
 pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>) -> Stream {
     Stream {
         url: format!("{}/Audio/{}/stream?static=true", server.address, encode(id)),
