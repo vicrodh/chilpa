@@ -3247,8 +3247,8 @@ msgstr "Elke 24 uur"
 msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
 msgstr "Alle verzoeken in Recent verdwijnen, met hun lijsten. Opgeslagen playlists blijven."
 
-msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
-msgstr "Elk nummer speelt via deze uitvoer, ongeacht de bron, ook als de standaarduitvoer van het systeem verandert. Wordt hij losgekoppeld, dan speelt Chilpa via de standaarduitvoer en meldt dat."
+msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so. In shared mode, PipeWire follows each track's rate while Chilpa plays, and other programs are converted to it."
+msgstr "Elk nummer speelt via deze uitvoer, ongeacht de bron, ook als de standaarduitvoer van het systeem verandert. Wordt hij losgekoppeld, dan speelt Chilpa via de standaarduitvoer en meldt dat. In gedeelde modus volgt PipeWire de samplefrequentie van elk nummer zolang Chilpa speelt, en andere programma's worden daarnaar omgezet."
 
 msgid "Every week"
 msgstr "Elke week"

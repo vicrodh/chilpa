@@ -13,6 +13,10 @@
 //! Gone is only judged from a listing made after the play asked, so a stale
 //! snapshot never moves playback away from a DAC that is there.
 //!
+//! Locked, a stream that shares PipeWire's graph also moves the graph to
+//! its rate while Chilpa plays; the playback crates decide that, told
+//! through `backends::set_output_locked`.
+//!
 //! Nothing here is platform code. It reads what every stack already answers
 //! through `OutputBackend`: its outputs, the default first, and a cheap
 //! `generation` that moves when a device comes or goes. The setting lives in
@@ -65,6 +69,9 @@ impl Chilpa {
         }
         let on = value == "true";
         self.remember_preference(LOCK, &on.to_string());
+        // A shared stream moves PipeWire's graph to its rate while locked,
+        // from the next one opened.
+        chilpa_core::backends::set_output_locked(on);
         // Locking with nothing remembered locks what is in use: the output
         // that is open, or the one the next play would take.
         if on && chilpa_core::settings::load().output.is_empty() {

@@ -3247,8 +3247,8 @@ msgstr "Cada 24 horas"
 msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
 msgstr "Se borran todos los pedidos de Recientes, con las listas que guardaban. Las playlists que creaste se quedan."
 
-msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
-msgstr "Todas las pistas suenan en esta salida, vengan de donde vengan, aunque cambie la salida predeterminada del sistema. Si se desconecta, Chilpa reproduce en la predeterminada y lo avisa."
+msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so. In shared mode, PipeWire follows each track's rate while Chilpa plays, and other programs are converted to it."
+msgstr "Todas las pistas suenan en esta salida, vengan de donde vengan, aunque cambie la salida predeterminada del sistema. Si se desconecta, Chilpa reproduce en la predeterminada y lo avisa. En modo compartido, PipeWire sigue la frecuencia de cada pista mientras Chilpa reproduce, y los demás programas se convierten a ella."
 
 msgid "Every week"
 msgstr "Cada semana"

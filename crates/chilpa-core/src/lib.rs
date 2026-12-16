@@ -324,7 +324,8 @@ fn open_output(
     // function's. It used to ask always, which is right about fidelity and
     // wrong about everything else: somebody turns bit-perfect off precisely
     // so they can hear something else at the same time.
-    stack.open(&bare, format, exclusive).map(|sink|output_evidence::lease::wrap(sink,lease))
+    backends::open_on(stack.as_ref(), &bare, format, exclusive)
+        .map(|sink| output_evidence::lease::wrap(sink, lease))
 }
 
 /// Whether the road past Chilpa leaves the samples alone.

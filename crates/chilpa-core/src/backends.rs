@@ -70,6 +70,34 @@ pub fn set_forcing_rate(on: bool) {
     let _ = on;
 }
 
+/// Whether the output is locked: a stream that shares PipeWire's graph then
+/// moves it to each track's rate too. PipeWire is Linux's; there is no graph
+/// to move elsewhere.
+pub fn set_output_locked(on: bool) {
+    #[cfg(target_os = "linux")]
+    chilpa_pipewire::set_output_locked(on);
+    #[cfg(not(target_os = "linux"))]
+    let _ = on;
+}
+
+/// Opens `bare` on `stack`. The system default is opened through PipeWire's
+/// crate, which moves the graph to the track's rate when PipeWire is the
+/// server, the stream is not asked for alone, and the graph follows the
+/// track.
+pub(crate) fn open_on(
+    stack: &dyn OutputBackend,
+    bare: &str,
+    format: chilpa_audio::format::StreamFormat,
+    exclusive: bool,
+) -> Result<Box<dyn chilpa_audio::sink::AudioSink + Send>, chilpa_audio::sink::SinkError> {
+    #[cfg(target_os = "linux")]
+    if stack.kind() == BackendKind::System {
+        let open = || stack.open(bare, format, exclusive);
+        return chilpa_pipewire::open_default(format, exclusive, open);
+    }
+    stack.open(bare, format, exclusive)
+}
+
 /// The one with that kind, if this build has it.
 pub fn of(kind: BackendKind) -> Option<Box<dyn OutputBackend>> {
     among(all(), kind)
