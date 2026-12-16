@@ -40,7 +40,7 @@ Item {
     signal played()
     signal menuRequested(real x, real y)
     signal favoriteRequested(bool on)
-    // The artist's page, from its name.
+    // The artist's or the album's page, from its name.
     signal referenceRequested(string reference)
 
     // A track's length as Tracks writes it (chilpa-api format::clock):
@@ -167,7 +167,18 @@ Item {
         textFormat: Text.PlainText
         elide: Text.ElideRight
         font.pointSize: Type.row
+        font.underline: albumLink.containsMouse
         color: track.rich ? Theme.color.textSecondary : Theme.color.textPrimary
+        // The painted name only; without a ref its clicks go to the row.
+        MouseArea {
+            id: albumLink
+            width: Math.min(parent.contentWidth, parent.width)
+            height: parent.height
+            enabled: !!track.entry.album_ref
+            hoverEnabled: enabled
+            cursorShape: Qt.PointingHandCursor
+            onClicked: track.referenceRequested(track.entry.album_ref)
+        }
     }
 
     // Quality and time where Tracks puts them, from the kit's own cells.

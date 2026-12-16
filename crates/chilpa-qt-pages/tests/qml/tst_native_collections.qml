@@ -832,6 +832,25 @@ TestCase {
         mouseClick(artist,2,artist.height/2)
         compare(Navigation.went,["source","fixture native:artist:9"])
     }
+    function test_a_list_row_opens_its_album_page() {
+        SettingsModel.keep(viewKey,"list")
+        Navigation.page=""
+        const page=openList({knownCount:2,kinds:["track"],items:[
+            {rowToken:"row:0",kind:"track",ref:"track:1",title:"First song",album:"First record",album_ref:"album:4"},
+            {rowToken:"row:1",kind:"track",ref:"track:2",title:"Second song",album:"Second record"}]})
+        tryVerify(()=>listRow(page,1) !== null)
+        const plain=findChild(listRow(page,1),"collectionAlbum")
+        mouseClick(plain,2,plain.height/2)
+        tryCompare(listOf(page),"selectedIndex",1,1000,"an album without a page picks its row")
+        compare(Navigation.page,"","and opens nothing")
+        const album=findChild(listRow(page,0),"collectionAlbum")
+        mouseClick(album,2,album.height/2)
+        // The record's card, as the record's own row opens it; the fixture's card is -7.
+        compare(Navigation.page,"album")
+        compare(Navigation.selectedId,-7)
+        compare(Navigation.went,[],"a record does not open as a source page")
+        compare(listOf(page).selectedIndex,1,"following the album does not pick its row")
+    }
     function test_a_first_visit_shows_its_skeleton_before_any_view() {
         Sources.pages={"fixture native:saved:all":document({knownCount:20,kinds:["track"],items:[]})}
         const page=createTemporaryObject(watchedFactory,test,{visible:false})

@@ -271,6 +271,32 @@ TestCase {
         compare(picked.count, 1, "and its click picks the row")
     }
 
+    // A feed row names no album: only the track row's album column links.
+    function test_the_album_opens_its_page_where_the_plugin_gives_it() {
+        const row = make("track", Object.assign({}, test.full.track, { album_ref: "album:4" }))
+        const followed = spy(row, "referenceRequested"), activated = spy(row, "activated")
+        const album = find(row, "collectionAlbum")
+        waitForRendering(row)
+        mouseMove(test, 0, test.height - 1)
+        mouseMove(album, 2, album.height / 2)
+        tryVerify(() => album.font.underline, 1000, "the album reads as a link under the pointer")
+        mouseClick(album, 2, album.height / 2)
+        compare(followed.count, 1)
+        compare(followed.signalArguments[0][0], "album:4")
+        compare(activated.count, 0, "following the album does not pick the row")
+        // The artist's ref alone makes no link of the album.
+        const plain = make("track", Object.assign({}, test.full.track, { artist_ref: "artist:9" }))
+        const unlinked = spy(plain, "referenceRequested"), picked = spy(plain, "activated")
+        const name = find(plain, "collectionAlbum")
+        waitForRendering(plain)
+        mouseMove(test, 0, test.height - 1)
+        mouseMove(name, 2, name.height / 2)
+        verify(!name.font.underline, "an album without a page is not underlined")
+        mouseClick(name, 2, name.height / 2)
+        compare(unlinked.count, 0, "an album without a page is no link")
+        compare(picked.count, 1, "and its click picks the row")
+    }
+
     function test_nothing_draws_outside_the_row_data() {
         return [{ tag: "feed", entry: "track" }, { tag: "release", entry: "album" }, { tag: "playlist", entry: "playlist" }, { tag: "track", entry: "track" }]
     }
