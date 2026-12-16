@@ -1,0 +1,7 @@
+{"Metadata":{"Artist":"Lab Artist","Album":"Lab Album","Title":"Lab Song","Length":1300000000,"IsSynced":true},
+"Lyrics":[
+{"Text":"Every night between","Start":68400000,"Cues":[{"Position":0,"EndPosition":5,"Start":68400000,"End":72000000},{"Position":6,"EndPosition":11,"Start":75600000,"End":78700000},{"Position":12,"EndPosition":19,"Start":81900000,"End":95900000}]},
+{"Text":"A naïve heart","Start":95900000,"Cues":[{"Position":0,"EndPosition":1,"Start":95900000,"End":96500000},{"Position":2,"EndPosition":7,"Start":96500000,"End":97200000},{"Position":8,"EndPosition":13,"Start":97500000,"End":110000000}]},
+{"Text":"A line timed as a whole","Start":110000000,"Cues":[]},
+{"Text":"夜明けまで","Start":120000000,"Cues":[{"Position":0,"EndPosition":3,"Start":120000000,"End":126000000},{"Position":3,"EndPosition":5,"Start":126000000,"End":null}]}
+]}
