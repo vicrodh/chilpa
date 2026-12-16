@@ -50,11 +50,19 @@ fn names() {
     resolve("music.home.arpa", 80, vec!["192.168.1.31:80".parse().unwrap()]);
 }
 
+/// One sign-in through [`signed_in`] at a time.
+static SIGNING_IN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Signs in as the window does when the user, asked, lets the password
 /// itself go on any network: the token first, and the password itself only
 /// when the server reads no token. The sign-in is not kept: what holds
 /// the server is what the test builds its requests with.
 fn signed_in(net: &dyn Net, address: &str, version: &str, user: &str, secret: &str, api_key: bool) -> Result<SignedIn, Failure> {
+    // The servers and users a sign-in holds are one table for the whole
+    // process (`password::HOLDS`), and these tests sign in as the same user
+    // to the same server: one test's drop undid the hold another was
+    // sending under. They take turns.
+    let _turn = SIGNING_IN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     names();
     let attempt = Attempt::default();
     let anywhere = Itself::Send { networks: Vec::new(), any: true, attempt: attempt.clone() };
