@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
 QtObject {
-    property string snapshot: JSON.stringify({ selected: "1", active: "1", name: "Jazz", tabs: [{id:"1",name:"Jazz",count:3,playing:true},{id:"2",name:"Other",count:2,playing:false}], undo:false })
+    property string snapshot: JSON.stringify({ selected: "1", active: "1", name: "Jazz", save_name: "Jazz", tabs: [{id:"1",name:"Jazz",count:3,playing:true},{id:"2",name:"Other",count:2,playing:false}], undo:false })
     property int revision: 0
     property string lastAction: ""
     property string lastId: ""
@@ -16,7 +16,7 @@ QtObject {
         if (action === "select") {
             let doc = JSON.parse(snapshot)
             doc.selected = id
-            doc.name = doc.tabs.find(tab => tab.id === id).name
+            doc.name = doc.save_name = doc.tabs.find(tab => tab.id === id).name
             snapshot = JSON.stringify(doc)
             revision++
         }

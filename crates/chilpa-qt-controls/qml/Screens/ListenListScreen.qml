@@ -3,6 +3,7 @@ import QtQuick.Window
 import app.chilpa
 import app.chilpa.kit
 import app.chilpa.controls
+import app.chilpa.playlists
 import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as Parts
 import "qrc:/qt/qml/app/chilpa/controls/qml/Patterns" as Tools
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -140,7 +141,7 @@ Item {
                         else ListenList.command("play", page.document.selected, "")
                     }
                 }
-                IconButton { objectName: "queueSavePlaylist"; glyph: Icons.playlistAdd; size: Metrics.button32; round: true; tip: I18n.tr("Save as playlist", I18n.rev); enabled: tracks.count > 0; onClicked: { page.forceActiveFocus(); ListenList.command("save", page.document.selected, "") } }
+                IconButton { objectName: "queueSavePlaylist"; glyph: Icons.playlistAdd; size: Metrics.button32; round: true; tip: I18n.tr("Save as playlist", I18n.rev); enabled: tracks.count > 0; onClicked: { page.forceActiveFocus(); AddToPlaylist.saveQueue(page.document.save_name || "", Number(page.selectedQueue)) } }
                 IconButton { objectName: "queueMerge"; glyph: Icons.stack2; size: Metrics.button32; round: true; tip: I18n.tr("Combine queues", I18n.rev); enabled: (page.document.tabs || []).length > 1 && !page.document.pending; onClicked: merging.show() }
                 IconButton { objectName: "clearQueue"; glyph: Icons.trash; size: Metrics.button32; round: true; tip: I18n.tr("Clear queue", I18n.rev); onClicked: ListenList.command("clear", page.document.selected, "") }
                 IconButton { glyph: Lucide.undo2; iconFamily: Lucide.font; size: Metrics.button32; round: true; tip: I18n.tr("Undo queue edit", I18n.rev); enabled: page.document.undo || false; onClicked: ListenList.command("undo", "", "") }

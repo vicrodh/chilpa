@@ -101,7 +101,7 @@ Item {
         infinite: Controls.infinite
         onInfiniteToggled: Controls.chooseInfinite(!Controls.infinite)
         onSearched: (text) => queue.key = text
-        onSave: AddToPlaylist.saveQueue(I18n.trArgs("Queue · {}", [Qt.locale().toString(new Date(), Locale.ShortFormat)], I18n.rev))
+        onSave: AddToPlaylist.saveQueue(I18n.trArgs("Queue · {}", [Qt.locale().toString(new Date(), Locale.ShortFormat)], I18n.rev), 0)
     }
 
     Parts.SleepTimer { id: sleep; parent: foot; anchors.centerIn: undefined; x: foot.width - width - Metrics.gap6; y: -height - Metrics.gap6 }

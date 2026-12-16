@@ -74,7 +74,7 @@ TestCase {
         findChild(page, "queueSavePlaylist").clicked()
         compare(ListenList.renamedId, "2")
         compare(ListenList.renamedText, "Saved")
-        compare(ListenList.lastAction, "save")
+        compare(ListenList.lastAction, "rename", "the form saves the queue, not the button")
     }
     function test_no_name_field_is_left_on_the_screen() {
         verify(!descendants(page).some(item => item.placeholder === "Queue name"))
