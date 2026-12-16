@@ -6,6 +6,11 @@ use chilpa_servers::{Reply, Request};
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+/// The first bytes of a JPEG, and of an AVIF picture: an ISO media file of
+/// the `avif` brand.
+const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0];
+const AVIF_HEAD: &[u8] = b"\0\0\0\x18ftypavif\0\0\0\0avifmif1";
+
 /// Answers with the saved files it was loaded with, in order.
 #[derive(Default)]
 struct Saved {
@@ -22,6 +27,14 @@ impl Saved {
     fn body(self, body: &str) -> Self {
         self.replies.lock().unwrap().push_back(Ok(body.as_bytes().to_vec()));
         self
+    }
+    fn bytes(self, body: &[u8]) -> Self {
+        self.replies.lock().unwrap().push_back(Ok(body.to_vec()));
+        self
+    }
+    /// A cover of those bytes, after the first bytes of a JPEG.
+    fn jpeg(self, body: &str) -> Self {
+        self.bytes(&[JPEG, body.as_bytes()].concat())
     }
     fn silence(self) -> Self {
         self.replies.lock().unwrap().push_back(Err("the server could not be reached".into()));
@@ -390,7 +403,7 @@ fn a_media_server_is_walked_without_a_sealed_key_and_each_track_lands_once() {
 fn a_cover_is_fetched_once_into_the_server_s_own_folder() {
     let lab = subsonic();
     run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
-    let net = Saved::default().body("jpeg-1").body("jpeg-2").body("jpeg-3");
+    let net = Saved::default().jpeg("1").jpeg("2").jpeg("3");
     assert_eq!(covers(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, 0, &never), None);
     assert!(lab.lib.pending_server_covers(lab.source, 10).unwrap().is_empty());
     let art: String = lab.lib.connection().query_row(
@@ -399,6 +412,57 @@ fn a_cover_is_fetched_once_into_the_server_s_own_folder() {
     assert!(art.starts_with(&covers_dir(&instance).display().to_string()), "{art}");
     assert!(std::fs::read(&art).is_ok());
     let _ = std::fs::remove_dir_all(covers_dir(&instance));
+}
+
+#[test]
+fn a_cover_the_window_cannot_draw_is_not_kept_under_a_picture_s_name() {
+    let lab = subsonic();
+    run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    // Under an image type, as servers send them: an AVIF picture that does
+    // not decode, a page, and a JPEG.
+    let net = Saved::default().bytes(AVIF_HEAD).body("<!doctype html>").jpeg("3");
+    assert_eq!(covers(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, 0, &never), None);
+    let kept: Vec<String> = lab.lib.connection().prepare("SELECT artwork_path FROM albums WHERE artwork_path IS NOT NULL").unwrap()
+        .query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    assert_eq!(kept.len(), 1, "only the JPEG: {kept:?}");
+    assert!(std::fs::read(&kept[0]).unwrap().starts_with(JPEG));
+    assert!(lab.lib.pending_server_covers(lab.source, 10).unwrap().is_empty(), "the others are not asked for again");
+    let _ = std::fs::remove_dir_all(covers_dir(&lab.lib.server(lab.source).unwrap().unwrap().instance));
+}
+
+#[test]
+fn a_cover_kept_before_its_bytes_were_looked_at_is_asked_for_again_once() {
+    let lab = subsonic();
+    run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &std::sync::Mutex::new(()), lab.source, &|_| {}, &never);
+    let dir = covers_dir(&lab.lib.server(lab.source).unwrap().unwrap().instance);
+    std::fs::create_dir_all(&dir).unwrap();
+    // As covers were kept by the type the server gave: the first record's
+    // is an AVIF picture under a JPEG name. A cover read from a track's
+    // tag is not a record's, and is left alone.
+    let albums: Vec<i64> = lab.lib.pending_server_covers(lab.source, 10).unwrap().into_iter().map(|(album, _)| album).collect();
+    assert_eq!(albums.len(), 3);
+    let path = |album: i64| dir.join(format!("{album}.jpg"));
+    for album in &albums {
+        std::fs::write(path(*album), if *album == albums[0] { AVIF_HEAD } else { JPEG }).unwrap();
+        lab.lib.set_server_cover(*album, Some(&path(*album).display().to_string())).unwrap();
+    }
+    std::fs::write(dir.join("tag-0123.jpg"), AVIF_HEAD).unwrap();
+    assert!(lab.lib.pending_server_covers(lab.source, 10).unwrap().is_empty());
+
+    let net = Saved::default().jpeg("again");
+    assert_eq!(covers(&lab.lib, &net, &lab.keys, &std::sync::Mutex::new(()), lab.source, 0, &never), None);
+    assert_eq!(net.asked().len(), 1, "only the one the window cannot draw is asked for again");
+    assert!(std::fs::read(path(albums[0])).unwrap().starts_with(JPEG), "and kept as it came now");
+    let art: String = lab.lib.connection().query_row("SELECT artwork_path FROM albums WHERE id = ?1", [albums[0]], |r| r.get(0)).unwrap();
+    assert_eq!(art, path(albums[0]).display().to_string());
+    assert!(dir.join("tag-0123.jpg").exists());
+
+    // The folder was looked at whole: a later run does not look again.
+    std::fs::write(path(albums[1]), AVIF_HEAD).unwrap();
+    let quiet = Saved::default();
+    assert_eq!(covers(&lab.lib, &quiet, &lab.keys, &std::sync::Mutex::new(()), lab.source, 0, &never), None);
+    assert!(quiet.asked().is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// What 10.10.7 answers the playlists' owner asking whether it may change one.
@@ -864,6 +928,8 @@ fn a_sync_stopped_to_start_over_is_asked_again_when_it_ends() {
         again: HashSet::new(),
         covering: HashMap::new(),
         replaced_at: None,
+        scanning: HashSet::new(),
+        waited: channel(),
     };
     let sent = |inbox: &Receiver<Order>| inbox.try_iter().map(|o| match o { Order::Catalogue(s) => s, Order::Playlists(s) | Order::Covers(s, _) => -s }).collect::<Vec<i64>>();
     syncer.ask(7);
@@ -1157,4 +1223,57 @@ fn a_dsd_file_a_library_already_kept_without_a_record_is_read_once() {
     assert_eq!(again.asked_for_parts(), 0);
     assert_eq!(read_back(&lab), read);
     let _ = std::fs::remove_dir_all(covers_dir(&lab.lib.server(lab.source).unwrap().unwrap().instance));
+}
+
+/// A server asked to read its library again is waited for on a thread of
+/// its own: the shared one gets its sync only once the wait says so, and a
+/// refusal ends it without one.
+#[test]
+fn a_rescanned_server_syncs_once_its_wait_says_it_is_done() {
+    use super::super::rescan::Waited;
+    let (orders, inbox) = channel::<Order>();
+    let (_outbox, events) = channel::<Event>();
+    let tools = Tools {
+        net: Arc::new(Saved::default()),
+        open: Arc::new(|| -> Option<chilpa_library::Library> { None }),
+        keys: Arc::new(Keys::derived(std::env::temp_dir().join("chilpa-sync-rescan-keys"))),
+        gate: Arc::default(),
+    };
+    let mut syncer = Syncer {
+        tools,
+        orders,
+        events,
+        cancel: Arc::default(),
+        running: HashMap::new(),
+        queued: HashSet::new(),
+        reading: HashSet::new(),
+        again: HashSet::new(),
+        covering: HashMap::new(),
+        replaced_at: None,
+        scanning: HashSet::new(),
+        waited: channel(),
+    };
+    for source in [7, 8] {
+        syncer.queued.insert(source);
+        syncer.scanning.insert(source);
+        syncer.running.insert(source, Running::asked());
+    }
+    let said = syncer.waited.0.clone();
+    said.send(Waited::Reading(7)).unwrap();
+    syncer.poll();
+    assert!(syncer.running[&7].scanning, "the row says the server reads");
+    assert!(inbox.try_recv().is_err(), "no sync while it reads");
+
+    said.send(Waited::Done(7)).unwrap();
+    said.send(Waited::Refused(8, chilpa_servers::Failure::Forbidden("administrators only".into()))).unwrap();
+    let events = syncer.poll();
+    assert!(matches!(inbox.try_recv(), Ok(Order::Catalogue(7))), "done: its sync is ordered");
+    assert!(inbox.try_recv().is_err(), "refused: none");
+    assert!(events.iter().any(|e| matches!(e, Event::Failed { source: 8, why, .. } if why == "administrators only")));
+    assert!(!syncer.running.contains_key(&8) && syncer.running.contains_key(&7));
+
+    // Late words of a wait no longer waited for order nothing.
+    said.send(Waited::Done(7)).unwrap();
+    syncer.poll();
+    assert!(inbox.try_recv().is_err());
 }

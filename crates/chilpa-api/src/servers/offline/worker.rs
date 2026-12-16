@@ -459,9 +459,11 @@ fn transfer(
                 track.revision.as_deref(),
             )
             .map_err(|failure| failure.to_string())?;
+            let mut headers = stream.headers;
+            super::super::net::with_carried(&mut headers, &stream.url);
             chilpa_core::RangedRequest {
                 url: stream.url,
-                headers: stream.headers,
+                headers,
             }
         };
         // A managed partial has no playback eligibility. Retry starts from

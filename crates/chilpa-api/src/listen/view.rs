@@ -34,7 +34,7 @@ impl Chilpa {
         json!({"tabs": tabs, "selected": self.listen.selected.to_string(),
             "language": self.language(),
             "active": self.listen.active.to_string(), "revision": hash.finish().to_string(),
-            "name": b.map(|b| self.buffer_name(b)), "undo": self.listen.undo.is_some(),
+            "name": b.map(|b| self.buffer_name(b)), "save_name": b.map(|b| b.name.clone()), "undo": self.listen.undo.is_some(),
             "pending": self.listen.pending.is_some(), "error": self.now.error}).to_string()
     }
     pub fn listen_rows(&mut self, id: u64, query: &str, full: bool) -> (Vec<TrackEntry>, Vec<String>) {

@@ -241,6 +241,12 @@ msgstr "Выбранная очередь больше недоступна."
 msgid "A server deletion is still in progress."
 msgstr ""
 
+msgid "A server takes up to {} header."
+msgid_plural "A server takes up to {} headers."
+msgstr[0] "Сервер принимает не больше {} заголовка."
+msgstr[1] "Сервер принимает не больше {} заголовков."
+msgstr[2] "Сервер принимает не больше {} заголовков."
+
 msgid "A sidecar sets this, not the file. Click to use the file's value."
 msgstr "Это задаёт вспомогательный файл, а не сам файл. Нажмите, чтобы взять значение из файла."
 
@@ -370,6 +376,9 @@ msgstr "Добавить папку"
 msgid "Add a folder to the library"
 msgstr "Добавить папку в библиотеку"
 
+msgid "Add a header"
+msgstr "Добавить заголовок"
+
 msgid "Add a new server"
 msgstr "Добавить сервер"
 
@@ -477,6 +486,9 @@ msgstr "Добавление..."
 
 msgid "Address"
 msgstr "Адрес"
+
+msgid "Address away from home (optional)"
+msgstr "Адрес вне дома (необязательно)"
 
 msgid "Address of the media server, or of its description"
 msgstr "Адрес медиасервера или его описания"
@@ -721,6 +733,9 @@ msgstr "Также удалять музыкальные файлы, сняты�
 msgid "Also write the other tag layers"
 msgstr "Записывать также в другие слои тегов"
 
+msgid "Always converted"
+msgstr "Всегда конвертировать"
+
 msgid "Always go to the previous track"
 msgstr "Всегда переходить к предыдущему треку"
 
@@ -903,6 +918,9 @@ msgstr "Вид обложки"
 
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "Обложки, созданные изображения, данные плагинов и другие временные файлы."
+
+msgid "As they are"
+msgstr "Как есть"
 
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "Просить API текстов песен Chilpa переводить тексты, у которых нет перевода на ваш язык. Строки трека отправляются в него. Включено по умолчанию; можно выключить."
@@ -1090,6 +1108,12 @@ msgstr "Доступная версия"
 msgid "Awaiting approval"
 msgstr "Ожидает одобрения"
 
+msgid "Away from home"
+msgstr "Вне дома"
+
+msgid "Away from home is offered once the server has an address away from home, in Edit."
+msgstr "Вариант «Вне дома» появится, когда у сервера будет адрес вне дома (в разделе «Изменить»)."
+
 msgid "BORN"
 msgstr "РОЖДЕНИЕ"
 
@@ -1176,6 +1200,9 @@ msgstr "Bit-perfect"
 
 msgid "Bit-perfect"
 msgstr "Bit-perfect"
+
+msgid "Bitrate"
+msgstr "Битрейт"
 
 msgid "Bits"
 msgstr "Биты"
@@ -1662,6 +1689,9 @@ msgstr "Chilpa не отправляет телеметрию. Если вклю
 
 msgid "Chilpa sends the original audio to the receiver."
 msgstr "Chilpa отправляет исходное аудио на приёмник."
+
+msgid "Chilpa sends the {} header itself."
+msgstr "Заголовок {} Chilpa отправляет сам."
 
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
 msgstr "Chilpa устанавливает для устройства частоту каждого трека. При включённом эксклюзивном режиме устройство также принадлежит только Chilpa, пока играет трек, поэтому больше ничто на Mac не может его использовать. Выключите эксклюзивный режим, чтобы использовать устройство совместно; Mac смешает всё остальное, что воспроизводится."
@@ -3571,6 +3601,9 @@ msgstr "Шрифт"
 msgid "For a long while"
 msgstr "Надолго"
 
+msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
+msgstr "Для прокси, который перед сервером требует собственный ключ, например токен доступа или cookie. Они отправляются с каждым запросом к этому серверу и хранятся так же надёжно, как данные входа."
+
 msgid "Forget a device"
 msgstr "Забыть устройство"
 
@@ -3766,6 +3799,9 @@ msgstr "GitHub ограничивает запросы из этой сети. �
 msgid "Give the list a name."
 msgstr "Дайте списку название."
 
+msgid "Give the server an address away from home first."
+msgstr "Сначала укажите для сервера адрес вне дома."
+
 msgid "Global offline folder"
 msgstr "Общая папка офлайн-музыки"
 
@@ -3876,6 +3912,9 @@ msgstr "Аппаратное управление громкостью"
 
 msgid "Header image"
 msgstr "Изображение заголовка"
+
+msgid "Headers for a proxy (optional)"
+msgstr "Заголовки для прокси (необязательно)"
 
 msgid "Headphones"
 msgstr ""
@@ -4209,6 +4248,12 @@ msgstr "Включать альбомы источников в «Альбомы
 
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "Включает загруженные модели плагинов, данные формы волны и кэши серверов."
+
+msgid "Infinite play"
+msgstr "Бесконечное воспроизведение"
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr "Бесконечное воспроизведение включено: когда очередь заканчивается, добавляется похожее на её конец"
 
 msgid "Influences"
 msgstr "Влияния"
@@ -4935,6 +4980,9 @@ msgstr ""
 
 msgid "Lossless"
 msgstr "Lossless"
+
+msgid "Lossless files"
+msgstr "Файлы без потерь"
 
 msgid "Lossless only"
 msgstr "Только Lossless"
@@ -6067,6 +6115,9 @@ msgstr "В эфире"
 msgid "On app startup"
 msgstr "При запуске приложения"
 
+msgid "On my servers"
+msgstr "На моих серверах"
+
 msgid "On the sidebar's destinations."
 msgstr "На пунктах боковой панели."
 
@@ -6559,6 +6610,9 @@ msgstr "Воспроизвести"
 msgid "Play / Pause"
 msgstr "Воспроизведение / Пауза"
 
+msgid "Play a mix like this"
+msgstr "Включить похожий микс"
+
 msgid "Play all"
 msgstr "Воспроизвести все"
 
@@ -6613,6 +6667,9 @@ msgstr "Случайное воспроизведение"
 msgid "Play test"
 msgstr "Запустить тест"
 
+msgid "Play the queue saved on this server"
+msgstr "Воспроизвести очередь, сохранённую на этом сервере"
+
 msgid "Play this group"
 msgstr "Воспроизвести эту группу"
 
@@ -6666,6 +6723,12 @@ msgstr "Громкость плеера {}%"
 
 msgid "Playing"
 msgstr "Воспроизводится"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "Воспроизводится {} трек очереди, сохранённой на {}."
+msgstr[1] "Воспроизводятся {} трека очереди, сохранённой на {}."
+msgstr[2] "Воспроизводятся {} треков очереди, сохранённой на {}."
 
 msgid "Playlist"
 msgstr "Плейлист"
@@ -7579,6 +7642,9 @@ msgstr "Реквием"
 msgid "Rescan"
 msgstr "Пересканировать"
 
+msgid "Rescan the server's library"
+msgstr "Пересканировать библиотеку на сервере"
+
 msgid "Reset"
 msgstr "Сбросить"
 
@@ -7825,6 +7891,9 @@ msgstr "Сохранить обложку"
 msgid "Save the image"
 msgstr "Сохранить изображение"
 
+msgid "Save the queue to this server"
+msgstr "Сохранить очередь на этом сервере"
+
 msgid "Save to"
 msgstr "Сохранить в"
 
@@ -7866,6 +7935,12 @@ msgstr "Сохранённые результаты доступны между 
 
 msgid "Saved to {} and read back from it."
 msgstr "Сохраняется на {} и затем считывается оттуда."
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "{} трек очереди сохранён на {}."
+msgstr[1] "{} трека очереди сохранены на {}."
+msgstr[2] "{} треков очереди сохранено на {}."
 
 msgid "Saving a copy of the library first…"
 msgstr "Сначала сохраняется копия библиотеки…"
@@ -8983,6 +9058,12 @@ msgstr "Учётная запись не подключилась. Эту вкл
 msgid "The account expired; connect it again."
 msgstr "Срок действия учётной записи истёк; подключите её снова."
 
+msgid "The address away from home is the server address itself."
+msgstr "Адрес вне дома совпадает с адресом сервера."
+
+msgid "The address away from home: {}"
+msgstr "Адрес вне дома: {}"
+
 msgid "The address changed, so sign in again."
 msgstr "Адрес изменился, поэтому войдите снова."
 
@@ -9445,6 +9526,9 @@ msgstr ""
 msgid "The publisher did not return the episode audio."
 msgstr ""
 
+msgid "The queue has no track of {}."
+msgstr "В очереди нет треков с {}."
+
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "Очереди превышают лимит сеанса в 100 000 треков."
 
@@ -9586,6 +9670,9 @@ msgstr ""
 msgid "The server answered, and Chilpa can read its music."
 msgstr "Сервер ответил, и Chilpa может читать его музыку."
 
+msgid "The server can convert them to Opus before they play, for a network that does not carry them well. A converted track is fetched whole first, and is never bit-perfect."
+msgstr "Сервер может перед воспроизведением конвертировать их в Opus — для сети, которая плохо их передаёт. Конвертированный трек сначала загружается целиком и никогда не бывает bit-perfect."
+
 msgid "The server cannot take the changes: {}. Choose Sidecar to keep them on this device."
 msgstr "Сервер не может принять изменения: {}. Выберите «Вспомогательный файл», чтобы сохранить их на этом устройстве."
 
@@ -9655,11 +9742,20 @@ msgstr "Не удалось завершить обновление. Текущ�
 msgid "The update is ready. Restart Chilpa to use it."
 msgstr "Обновление готово. Перезапустите Chilpa, чтобы использовать его."
 
+msgid "The value of {} cannot hold a line break or a tab."
+msgstr "Значение {} не может содержать перевод строки или табуляцию."
+
+msgid "The value of {} is too long."
+msgstr "Значение {} слишком длинное."
+
 msgid "The view the immersive view opens with. Remember keeps the one it was last on."
 msgstr "Вид, с которого открывается иммерсивный режим. «Запомнить» оставляет тот, на котором он был в последний раз."
 
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "Вид, с которого открывается мини-плеер. «Запомнить» оставляет тот, на котором он был в последний раз."
+
+msgid "The {} header is there twice."
+msgstr "Заголовок {} указан дважды."
 
 msgid "Their music joins yours. With all of them chosen, a library added later on the server comes in too."
 msgstr "Их музыка добавляется к вашей. Если выбраны все, библиотека, добавленная на сервер позже, тоже попадёт сюда."
@@ -10609,6 +10705,9 @@ msgstr "Использовать этот выход"
 msgid "Use this storage"
 msgstr "Использовать этот накопитель"
 
+msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
+msgstr "Используется, когда адрес сервера перестаёт отвечать, например вне дома; как только он снова отвечает, снова используется адрес сервера."
+
 msgid "User"
 msgstr "Пользователь"
 
@@ -11530,6 +11629,9 @@ msgstr "не установлен"
 msgid "it is not where it was"
 msgstr "его нет на прежнем месте"
 
+msgid "it is too long to be converted whole"
+msgstr "он слишком длинный, чтобы конвертировать его целиком"
+
 msgid "it says it handles its own account, but only a separate process plugin can do that: in WASM there are no sockets and no disk of its own"
 msgstr "заявляет, что сам управляет своей учётной записью, но это может только отдельный процессный плагин: в WASM нет сокетов и собственного диска"
 
@@ -11587,6 +11689,9 @@ msgstr "обложки не найдены"
 msgid "no pulse"
 msgstr "без пульса"
 
+msgid "no server answered with its stations"
+msgstr "ни один сервер не ответил списком станций"
+
 msgid "no server is answering the PulseAudio protocol"
 msgstr "ни один сервер не отвечает по протоколу PulseAudio"
 
@@ -11637,6 +11742,9 @@ msgstr "в один или несколько файлов нельзя запи
 
 msgid "one or more files cannot take tags"
 msgstr "в один или несколько файлов нельзя записать теги"
+
+msgid "only an administrator of the server may ask it to read its library again"
+msgstr "попросить сервер заново прочитать библиотеку может только его администратор"
 
 msgid "only an administrator of this server can change its metadata"
 msgstr "изменять метаданные этого сервера может только его администратор"
@@ -11980,6 +12088,15 @@ msgstr "сбой соединения: прервано"
 msgid "the connection failed: {}"
 msgstr "сбой соединения: {}"
 
+msgid "the conversion could not be written: {}"
+msgstr "не удалось записать конвертированный файл: {}"
+
+msgid "the conversion does not read whole: {}"
+msgstr "конвертированный файл не читается целиком: {}"
+
+msgid "the conversion took too long"
+msgstr "конвертация заняла слишком много времени"
+
 msgid "the cover could not be kept: {}"
 msgstr "не удалось сохранить обложку: {}"
 
@@ -12085,6 +12202,9 @@ msgstr "граф работает на {} Hz"
 msgid "the groups go too deep"
 msgstr "слишком глубокая вложенность групп"
 
+msgid "the headers could not be read"
+msgstr "не удалось прочитать заголовки"
+
 msgid "the host could not serve it"
 msgstr "хост не смог это обслужить"
 
@@ -12178,6 +12298,12 @@ msgstr "не удалось открыть следующую часть тре�
 msgid "the output does not accept 16 bit at 44,100 Hz, which is what a CD carries"
 msgstr "вывод не принимает 16 бит на 44 100 Hz, а именно это содержит CD"
 
+msgid "the output took no audio for {} seconds"
+msgstr "выход не принимал звук в течение {} с"
+
+msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+msgstr "выход не принимал звук в течение {} с. Такое может случиться, когда другая программа занимает тот же выход на другой частоте, а ресемплирование для Chilpa отключено, как это делает правило Bit-perfect для приложения из Мастера HiFi: остановите ту программу или удалите правило (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+
 msgid "the playlist is longer than Chilpa reads; change its order on the server"
 msgstr "плейлист длиннее, чем читает Chilpa; измените его порядок на сервере"
 
@@ -12199,6 +12325,9 @@ msgstr "песочница плагина не запущена"
 msgid "the query has too many conditions"
 msgstr "в запросе слишком много условий"
 
+msgid "the queue has none of this server's tracks"
+msgstr "в очереди нет треков с этого сервера"
+
 msgid "the queue is empty"
 msgstr "очередь пуста"
 
@@ -12216,6 +12345,9 @@ msgstr "у записи нет исполнителя"
 
 msgid "the record has no title"
 msgstr "у записи нет названия"
+
+msgid "the relay for this plugin's audio could not start"
+msgstr "не удалось запустить ретрансляцию звука этого плагина"
 
 msgid "the removal stopped on an error"
 msgstr "удаление остановлено из-за ошибки"
@@ -12291,6 +12423,9 @@ msgstr ""
 
 msgid "the server did not say how long the file is"
 msgstr "сервер не сообщил длину файла"
+
+msgid "the server did not send the track converted"
+msgstr "сервер не прислал конвертированный трек"
 
 msgid "the server did not take the change (HTTP {})"
 msgstr "сервер не принял изменение (HTTP {})"
@@ -12505,6 +12640,9 @@ msgstr "этой части источника сейчас нет"
 msgid "this plugin declared no network permission"
 msgstr "этот плагин не объявил сетевого разрешения"
 
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr "этот плагин отдаёт трек изнутри своей песочницы, где Chilpa не может его прочитать в этой системе: обновите плагин или выберите в его настройках качество, которое он отдаёт иначе"
+
 msgid "this record has no sidecar"
 msgstr "у этого альбома нет вспомогательного файла"
 
@@ -12514,6 +12652,9 @@ msgstr "токены за этот запуск: вход {}, выход {}"
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "этот сервер не может переместить трек, который есть в плейлисте больше одного раза"
 
+msgid "this server does not convert tracks for Chilpa"
+msgstr "этот сервер не конвертирует треки для Chilpa"
+
 msgid "this server does not keep this field; save it to the sidecar on this device, or put it back"
 msgstr "этот сервер не хранит это поле; сохраните его во вспомогательный файл на этом устройстве или верните как было"
 
@@ -12522,6 +12663,9 @@ msgstr ""
 
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr "этот сервер не принимает описание плейлиста от Chilpa"
+
+msgid "this server does not take a request to read its library again"
+msgstr "этот сервер не принимает запрос заново прочитать библиотеку"
 
 msgid "this server keeps no favorites Chilpa can change"
 msgstr "этот сервер не хранит избранного, которое Chilpa может изменить"
@@ -12720,6 +12864,12 @@ msgid_plural "{} conditions"
 msgstr[0] "{} условие"
 msgstr[1] "{} условия"
 msgstr[2] "{} условий"
+
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "Не удалось обратиться к {}: не удалось открыть данные входа."
+
+msgid "{} could not be asked: {}"
+msgstr "Не удалось обратиться к {}: {}"
 
 msgid "{} could not be copied: {}"
 msgstr "не удалось скопировать {}: {}"
@@ -12928,6 +13078,9 @@ msgstr ""
 msgid "{} is now visible"
 msgstr ""
 
+msgid "{} is reading its library again; the sync follows."
+msgstr "{} заново читает свою библиотеку; затем последует синхронизация."
+
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} ещё впервые синхронизирует свою библиотеку. Попробуйте ещё раз, когда синхронизация закончится."
 
@@ -12955,8 +13108,14 @@ msgstr[0] "{} элемент требует внимания, прежде че�
 msgstr[1] "{} элемента требуют внимания, прежде чем заработает bit-perfect."
 msgstr[2] "{} элементов требуют внимания, прежде чем заработает bit-perfect."
 
+msgid "{} kbps"
+msgstr "{} кбит/с"
+
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} не хранит плейлисты; создайте этот плейлист в Chilpa."
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} не хранит вашей очереди с треками из вашей библиотеки."
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} поддерживает эту копию Chilpa в актуальном состоянии. Обновляйте её через центр приложений."
@@ -13104,6 +13263,9 @@ msgid_plural "{} playlists"
 msgstr[0] "{} плейлист"
 msgstr[1] "{} плейлиста"
 msgstr[2] "{} плейлистов"
+
+msgid "{} plays as it is, not converted: {}"
+msgstr "{} воспроизводится как есть, без конвертации: {}"
 
 msgid "{} protected by the library"
 msgstr "Защищено библиотекой: {}"
@@ -13330,6 +13492,9 @@ msgstr "{} {} {}"
 msgid "{} {}, {}"
 msgstr "{2} {1} {3}"
 
+msgid "{} · converted by the server to Opus at {} kbps"
+msgstr "{} · сервер конвертировал в Opus {} кбит/с"
+
 msgid "{} · disc {}"
 msgstr ""
 
@@ -13365,6 +13530,9 @@ msgstr "Этюд"
 
 msgid "“{}”"
 msgstr "«{}»"
+
+msgid "“{}” cannot be the name of a header."
+msgstr "«{}» не может быть именем заголовка."
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "В «{}» есть несохранённые изменения. При открытии этой записи они будут потеряны."

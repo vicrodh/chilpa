@@ -40,6 +40,13 @@ pub trait NativeLauncher: Send + Sync {
     /// without it. It never starts one outside the sandbox.
     fn launch(&self, paths: &NativePaths, name: &str, memory_bytes: usize, network: bool, notice: Notice)
         -> Result<LaunchedNative, BridgeError>;
+
+    /// Whether Chilpa can connect to a port a plugin listens on at the
+    /// loopback. A backend that keeps its plugins off the loopback says no,
+    /// and what such a plugin serves there is read through its channel.
+    fn reaches_loopback(&self) -> bool {
+        true
+    }
 }
 
 /// A plugin a backend started.

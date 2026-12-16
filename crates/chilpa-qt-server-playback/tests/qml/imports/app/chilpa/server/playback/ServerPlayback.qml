@@ -10,7 +10,9 @@ QtObject {
     function change(id, name, value) {
         calls = calls.concat([[id, name, value]])
         const next = Object.assign({}, state)
-        next[name === "reportPlayback" ? "report" : name === "countPlays" ? "count" : "mark"] = name === "playMark" ? Number(value) : value === "true"
+        if (name === "convert") next.convert = value
+        else if (name === "bitrate") next.bitrate = Number(value)
+        else next[name === "reportPlayback" ? "report" : name === "countPlays" ? "count" : "mark"] = name === "playMark" ? Number(value) : value === "true"
         state = next
         return true
     }

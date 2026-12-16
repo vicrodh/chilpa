@@ -146,10 +146,22 @@ TitledFlow {
     DiscoveryStatus { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; loading:true }
     DiscoveryStatus { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; failure:"A library read failed" }
     DiscoveryStatus { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; empty:true; emptyText:"No albums in this selection" }
-    GenrePluginShelves {
-        width: Metrics.settingsMaxWidth
-        rows: [{id:"fixture", name:"Example source", newReleases:[{id:-1,name:"New album",credit:"Artist",image:""}],
-            artists:[{key:"fixture native:artist:1",name:"New artist",image:""}]}]
+    // One read for both plugin sections; the overview places each where it was ordered.
+    Column {
+        width: Metrics.settingsMaxWidth; spacing: Metrics.gap24
+        GenrePluginShelves {
+            id: samplePlugins
+            rows: [{id:"fixture", name:"Example source", newReleases:[{id:-1,name:"New album",credit:"Artist",image:""}],
+                artists:[{key:"fixture native:artist:1",name:"New artist",image:""}]}]
+        }
+        Loader { width: parent.width; sourceComponent: samplePlugins.releases }
+        Loader { width: parent.width; sourceComponent: samplePlugins.artists }
+    }
+    // A genre's sections in Customize: a toggle and the order, no count. The Gallery keeps its own choice.
+    PillButton {
+        text: "Genre sections"
+        onClicked: sampleSections.customize()
+        GenreSectionChoices { id: sampleSections; preference: "ui.gallery.genre.sections"; dialog: Component { SectionsCustomizer { sizeChoice: false } } }
     }
     GenreOverview { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; name:"Jazz"; about:({summary:{albums:4,images:[]},items:[],total:0}) }
 }

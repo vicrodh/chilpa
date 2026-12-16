@@ -127,9 +127,11 @@ pub struct Details {
     pub protocol_version: String,
     /// Jellyfin: the user id the token belongs to.
     pub user_id: String,
-    /// Plex: every address the server can be reached at, best first. The
+    /// Every address the server can be reached at, best first: Plex's as
+    /// its account lists them; an OpenSubsonic or Jellyfin server's as the
+    /// listener gave them, the one at home and the one away from it. The
     /// one in use is `Server::address`; the others are tried when it stops
-    /// answering.
+    /// answering, and the first again once it answers (`reach`).
     pub connections: Vec<String>,
     /// Plex: the server's `machineIdentifier`, which a playlist write names
     /// its tracks by. The library keeps it as the server's identity.

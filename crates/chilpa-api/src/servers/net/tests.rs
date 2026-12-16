@@ -148,3 +148,24 @@ fn a_request_with_the_password_itself_that_nothing_holds_does_not_go() {
     std::thread::sleep(Duration::from_millis(50));
     assert!(asked.lock().unwrap().is_empty(), "nothing reached the server");
 }
+
+#[test]
+fn a_proxy_s_headers_go_with_every_request_to_the_server_s_addresses_and_no_other() {
+    let ask = |url: &str| {
+        let mut headers = vec![("accept".to_string(), "application/json".to_string()), ("X-Kept".to_string(), "the request's".to_string())];
+        super::with_carried(&mut headers, url);
+        headers
+    };
+    let proxy = [("X-Proxy-Key".to_string(), "k1".to_string()), ("X-Kept".to_string(), "the proxy's".to_string())];
+    super::carry(["https://proxied.example.org/music", "http://192.168.77.20:4533"], &proxy);
+    let carried = ask("https://proxied.example.org:443/music/rest/ping.view?u=lab");
+    assert_eq!(carried.len(), 3, "{carried:?}");
+    assert!(carried.contains(&("X-Proxy-Key".to_string(), "k1".to_string())));
+    assert!(carried.contains(&("X-Kept".to_string(), "the request's".to_string())), "a name the request holds is the request's");
+    assert_eq!(ask("http://192.168.77.20:4533/rest/stream.view?id=1").len(), 3, "home too");
+    assert_eq!(ask("https://proxied.example.org.evil.example/rest").len(), 2, "another host is another origin");
+    assert_eq!(ask("http://proxied.example.org/rest").len(), 2, "another scheme too");
+    super::carry(["https://proxied.example.org"], &[]);
+    assert_eq!(ask("https://proxied.example.org/rest").len(), 2, "none carried is nothing");
+    super::carry(["http://192.168.77.20:4533"], &[]);
+}

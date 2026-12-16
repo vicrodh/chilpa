@@ -13,9 +13,13 @@
 //!   `PUT /:/rate?key=<ratingKey>&identifier=com.plexapp.plugins.library&rating=<0-10>`
 //!   sets it, and `rating=-1` takes it off. A track listing does not carry
 //!   its record's rating: the records are listed apart (`album_ratings`).
-//! - **Jellyfin** keeps a `Rating` number in a user's item data, with no
-//!   scale said, and its own clients show likes, not stars. Nothing is read
-//!   or written there until a scale is known.
+//! - **Jellyfin** keeps `Rating` in a user's item data, "the user's 0-10
+//!   rating" (`UserItemData.Rating` in its server), two to a star like Plex.
+//!   Its own clients show it as a like from 6.5 up, and a like or dislike
+//!   given there writes 10 or 1. `POST /UserItems/{id}/UserData` with
+//!   `{"Rating": n}` sets it and `DELETE /UserItems/{id}/Rating` takes it
+//!   off. A track listing does not carry its record's: the records are
+//!   listed apart (`album_ratings`).
 //! - **A media server** keeps none.
 
 use serde_json::Value;
@@ -24,7 +28,7 @@ use std::time::{Duration, Instant};
 use crate::model::{Credential, Failure, Kind, Server};
 use crate::net::{Net, Request};
 use crate::text::{encode, id, string};
-use crate::{plex, subsonic};
+use crate::{jellyfin, plex, subsonic};
 
 /// How long a server has to take one rating.
 const WRITE_TIME: Duration = Duration::from_secs(15);
@@ -77,15 +81,15 @@ impl Kind {
     pub fn rating_scale(self) -> Option<Scale> {
         match self {
             Kind::Subsonic => Some(Scale { min: 1.0, max: 5.0, step: 1.0 }),
-            Kind::Plex => Some(Scale { min: 1.0, max: 10.0, step: 1.0 }),
-            Kind::Jellyfin | Kind::Dlna => None,
+            Kind::Plex | Kind::Jellyfin => Some(Scale { min: 1.0, max: 10.0, step: 1.0 }),
+            Kind::Dlna => None,
         }
     }
 
     /// Whether its track listing leaves out the records' ratings, which are
     /// then listed apart (`album_ratings`).
     pub fn lists_record_ratings_apart(self) -> bool {
-        self == Kind::Plex
+        matches!(self, Kind::Plex | Kind::Jellyfin)
     }
 }
 
@@ -98,6 +102,18 @@ pub(crate) fn user_rating(item: &Value) -> f64 {
         _ => None,
     };
     value.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(0.0)
+}
+
+/// The rating in a Jellyfin item's user data, or in the user data itself,
+/// or 0 when there is none.
+pub(crate) fn user_data_rating(item: &Value) -> f64 {
+    let data = item.get("UserData").unwrap_or(item);
+    data.get("Rating").and_then(Value::as_f64).filter(|v| v.is_finite() && *v > 0.0).unwrap_or(0.0)
+}
+
+/// Where Jellyfin keeps one item's data for the signed-in user.
+fn jellyfin_at(server: &Server, id: &str, what: &str) -> String {
+    format!("{}/UserItems/{}/{what}?userId={}", server.address, encode(id), encode(&server.details.user_id))
 }
 
 /// Gives one track or record that rating on the server, on the server's
@@ -122,7 +138,23 @@ pub fn rate(net: &dyn Net, server: &Server, key: &Credential, _rated: Rated, id:
             }
             plex::read(&reply).map(|_| ())
         }
-        Kind::Jellyfin | Kind::Dlna => Err(Failure::Unexpected(chilpa_i18n::t("this server keeps no ratings Chilpa can change"))),
+        Kind::Jellyfin => {
+            let headers = jellyfin::headers(&server.client, Some(key));
+            let mut request = match value {
+                Some(v) => {
+                    let body = serde_json::json!({ "Rating": v.clamp(0.0, 10.0) }).to_string().into_bytes();
+                    Request::post(jellyfin_at(server, id, "UserData"), headers, Some(("application/json".into(), body)))
+                }
+                None => Request::delete(jellyfin_at(server, id, "Rating"), headers),
+            };
+            request.timeout = WRITE_TIME;
+            let reply = net.send(&request).map_err(Failure::Unreachable)?;
+            if reply.status == 404 {
+                return Err(Failure::Gone(chilpa_i18n::t("the server no longer has it")));
+            }
+            jellyfin::read(&reply).map(|_| ())
+        }
+        Kind::Dlna => Err(Failure::Unexpected(chilpa_i18n::t("this server keeps no ratings Chilpa can change"))),
     }
 }
 
@@ -156,7 +188,14 @@ pub fn held(net: &dyn Net, server: &Server, key: &Credential, rated: Rated, id: 
             let library = string(&container, "librarySectionTitle").or_else(|| string(&item, "librarySectionTitle"));
             Ok(Held { value: user_rating(&item), library })
         }
-        Kind::Jellyfin | Kind::Dlna => Err(Failure::Unexpected(chilpa_i18n::t("this server keeps no ratings Chilpa can change"))),
+        Kind::Jellyfin => {
+            let reply = net.send(&Request::get(jellyfin_at(server, id, "UserData"), jellyfin::headers(&server.client, Some(key)))).map_err(Failure::Unreachable)?;
+            if reply.status == 404 {
+                return Err(Failure::Gone(chilpa_i18n::t("the server no longer has it")));
+            }
+            Ok(Held { value: user_data_rating(&jellyfin::read(&reply)?), library: None })
+        }
+        Kind::Dlna => Err(Failure::Unexpected(chilpa_i18n::t("this server keeps no ratings Chilpa can change"))),
     }
 }
 
@@ -186,6 +225,9 @@ pub struct Listed {
 /// carry them, at most `pages` requests and until `until`. A server whose
 /// pages already carried them (`Page::ratings`) is asked nothing.
 pub fn album_ratings(net: &dyn Net, server: &Server, key: &Credential, pages: usize, until: Instant) -> Result<Listed, Failure> {
+    if server.kind == Kind::Jellyfin {
+        return jellyfin_album_ratings(net, server, key, pages, until);
+    }
     if server.kind != Kind::Plex {
         return Ok(Listed { found: Vec::new(), whole: true });
     }
@@ -215,6 +257,47 @@ pub fn album_ratings(net: &dyn Net, server: &Server, key: &Credential, pages: us
             let more = match container.get("totalSize").and_then(Value::as_u64) {
                 Some(total) => offset < total,
                 None => items.len() as u64 >= plex::PAGE,
+            };
+            if items.is_empty() || !more {
+                break;
+            }
+        }
+    }
+    Ok(Listed { found, whole: true })
+}
+
+/// Jellyfin's records of each chosen library, with the listener's data,
+/// as `album_ratings` asks.
+fn jellyfin_album_ratings(net: &dyn Net, server: &Server, key: &Credential, pages: usize, until: Instant) -> Result<Listed, Failure> {
+    let views = if server.libraries.is_empty() {
+        jellyfin::libraries(net, server, key)?.into_iter().map(|l| l.id).collect()
+    } else {
+        server.libraries.clone()
+    };
+    let mut found = Vec::new();
+    let mut asked = 0;
+    for view in views {
+        let mut offset: u64 = 0;
+        loop {
+            if asked >= pages || Instant::now() >= until {
+                return Ok(Listed { found, whole: false });
+            }
+            asked += 1;
+            let url = format!(
+                "{}/Items?userId={}&parentId={}&IncludeItemTypes=MusicAlbum&Recursive=true&StartIndex={offset}&Limit={}\
+                 &EnableImages=false&EnableUserData=true&EnableTotalRecordCount=true",
+                server.address,
+                encode(&server.details.user_id),
+                encode(&view),
+                jellyfin::PAGE
+            );
+            let answer = jellyfin::ask(net, Request::get(url, jellyfin::headers(&server.client, Some(key))))?;
+            let items = answer.get("Items").and_then(Value::as_array).cloned().unwrap_or_default();
+            found.extend(items.iter().filter_map(|item| Some(RatingRead { rated: Rated::Album, id: string(item, "Id")?, value: user_data_rating(item) })));
+            offset += items.len() as u64;
+            let more = match answer.get("TotalRecordCount").and_then(Value::as_u64) {
+                Some(total) => offset < total,
+                None => items.len() as u64 >= jellyfin::PAGE,
             };
             if items.is_empty() || !more {
                 break;

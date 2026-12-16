@@ -241,6 +241,11 @@ msgstr "Een geselecteerde wachtrij is niet meer beschikbaar."
 msgid "A server deletion is still in progress."
 msgstr ""
 
+msgid "A server takes up to {} header."
+msgid_plural "A server takes up to {} headers."
+msgstr[0] "Een server neemt maximaal {} header."
+msgstr[1] "Een server neemt maximaal {} headers."
+
 msgid "A sidecar sets this, not the file. Click to use the file's value."
 msgstr "Een sidecar-bestand bepaalt dit, niet het bestand. Klik om de waarde van het bestand te gebruiken."
 
@@ -370,6 +375,9 @@ msgstr "Een map toevoegen"
 msgid "Add a folder to the library"
 msgstr "Een map aan de bibliotheek toevoegen"
 
+msgid "Add a header"
+msgstr "Header toevoegen"
+
 msgid "Add a new server"
 msgstr "Server toevoegen"
 
@@ -476,6 +484,9 @@ msgstr "Toevoegen..."
 
 msgid "Address"
 msgstr "Adres"
+
+msgid "Address away from home (optional)"
+msgstr "Adres buitenshuis (optioneel)"
 
 msgid "Address of the media server, or of its description"
 msgstr "Adres van de mediaserver of van zijn beschrijving"
@@ -720,6 +731,9 @@ msgstr "Ook niet meer geselecteerde muziekbestanden verwijderen"
 msgid "Also write the other tag layers"
 msgstr "Schrijf ook de andere taglagen"
 
+msgid "Always converted"
+msgstr "Altijd omgezet"
+
 msgid "Always go to the previous track"
 msgstr "Altijd naar het vorige nummer gaan"
 
@@ -902,6 +916,9 @@ msgstr "Hoesweergave"
 
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "Albumhoezen, gegenereerde afbeeldingen, plug-indata en andere tijdelijke bestanden."
+
+msgid "As they are"
+msgstr "Zoals ze zijn"
 
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "Vraag de songtekst-API van Chilpa om songteksten te vertalen die geen vertaling in jouw taal hebben. De regels van het nummer worden ernaartoe gestuurd. Standaard aan; je kunt het uitzetten."
@@ -1089,6 +1106,12 @@ msgstr "Beschikbare versie"
 msgid "Awaiting approval"
 msgstr "Wacht op goedkeuring"
 
+msgid "Away from home"
+msgstr "Buitenshuis"
+
+msgid "Away from home is offered once the server has an address away from home, in Edit."
+msgstr "‘Buitenshuis’ is beschikbaar zodra de server bij Bewerken een adres buitenshuis heeft."
+
 msgid "BORN"
 msgstr "GEBOREN"
 
@@ -1175,6 +1198,9 @@ msgstr "Bit-perfect"
 
 msgid "Bit-perfect"
 msgstr "Bit-perfect"
+
+msgid "Bitrate"
+msgstr "Bitrate"
 
 msgid "Bits"
 msgstr "Bits"
@@ -1660,6 +1686,9 @@ msgstr "Chilpa verstuurt geen telemetrie. Indien ingeschakeld, doen zoekopdracht
 
 msgid "Chilpa sends the original audio to the receiver."
 msgstr "Chilpa stuurt de oorspronkelijke audio naar de ontvanger."
+
+msgid "Chilpa sends the {} header itself."
+msgstr "Chilpa stuurt de header {} zelf."
 
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
 msgstr "Chilpa stelt het apparaat in op de samplefrequentie van elk nummer. Met de exclusieve modus aan is het apparaat tijdens het afspelen ook alleen van Chilpa, zodat niets anders op de Mac het intussen kan gebruiken. Zet de exclusieve modus uit om het te delen; de Mac mixt dan alles wat er verder speelt."
@@ -3568,6 +3597,9 @@ msgstr "Lettertype"
 msgid "For a long while"
 msgstr "Voor een lange zit"
 
+msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
+msgstr "Voor een proxy die vóór de server om een eigen sleutel vraagt, zoals een toegangstoken of een cookie. Ze gaan mee met elk verzoek aan deze server en worden even veilig bewaard als de aanmelding."
+
 msgid "Forget a device"
 msgstr "Een apparaat vergeten"
 
@@ -3763,6 +3795,9 @@ msgstr "GitHub beperkt de verzoeken vanaf dit netwerk. Probeer het later opnieuw
 msgid "Give the list a name."
 msgstr "Geef de lijst een naam."
 
+msgid "Give the server an address away from home first."
+msgstr "Geef de server eerst een adres buitenshuis."
+
 msgid "Global offline folder"
 msgstr "Algemene offlinemap"
 
@@ -3873,6 +3908,9 @@ msgstr "Hardwarevolumeregeling"
 
 msgid "Header image"
 msgstr "Headerafbeelding"
+
+msgid "Headers for a proxy (optional)"
+msgstr "Headers voor een proxy (optioneel)"
 
 msgid "Headphones"
 msgstr ""
@@ -4203,6 +4241,12 @@ msgstr "Bronalbums opnemen in Albums"
 
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "Bevat gedownloade plug-inmodellen, golfvormdata en servercaches."
+
+msgid "Infinite play"
+msgstr "Oneindig afspelen"
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr "Oneindig afspelen staat aan: als de wachtrij opraakt, komt er meer bij dat lijkt op het einde ervan"
 
 msgid "Influences"
 msgstr "Invloeden"
@@ -4927,6 +4971,9 @@ msgstr ""
 
 msgid "Lossless"
 msgstr "Lossless"
+
+msgid "Lossless files"
+msgstr "Verliesvrije bestanden"
 
 msgid "Lossless only"
 msgstr "Alleen lossless"
@@ -6059,6 +6106,9 @@ msgstr "Nu live"
 msgid "On app startup"
 msgstr "Bij het starten van de app"
 
+msgid "On my servers"
+msgstr "Op mijn servers"
+
 msgid "On the sidebar's destinations."
 msgstr "Op de bestemmingen van de zijbalk."
 
@@ -6551,6 +6601,9 @@ msgstr "Afspelen"
 msgid "Play / Pause"
 msgstr "Afspelen / Pauzeren"
 
+msgid "Play a mix like this"
+msgstr "Een mix zoals deze afspelen"
+
 msgid "Play all"
 msgstr "Alles afspelen"
 
@@ -6605,6 +6658,9 @@ msgstr "Willekeurig album afspelen"
 msgid "Play test"
 msgstr "Test afspelen"
 
+msgid "Play the queue saved on this server"
+msgstr "Op deze server opgeslagen wachtrij afspelen"
+
 msgid "Play this group"
 msgstr "Deze groep afspelen"
 
@@ -6658,6 +6714,11 @@ msgstr "Spelervolume op {}%"
 
 msgid "Playing"
 msgstr "Wordt afgespeeld"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "{} nummer van de op {} bewaarde wachtrij wordt afgespeeld."
+msgstr[1] "{} nummers van de op {} bewaarde wachtrij worden afgespeeld."
 
 msgid "Playlist"
 msgstr "Afspeellijst"
@@ -7567,6 +7628,9 @@ msgstr "Requiem"
 msgid "Rescan"
 msgstr "Opnieuw scannen"
 
+msgid "Rescan the server's library"
+msgstr "Bibliotheek op de server opnieuw scannen"
+
 msgid "Reset"
 msgstr "Resetten"
 
@@ -7813,6 +7877,9 @@ msgstr "Hoes opslaan"
 msgid "Save the image"
 msgstr "Afbeelding opslaan"
 
+msgid "Save the queue to this server"
+msgstr "Wachtrij op deze server opslaan"
+
 msgid "Save to"
 msgstr "Opslaan in"
 
@@ -7854,6 +7921,11 @@ msgstr "Opgeslagen resultaten blijven beschikbaar tussen sessies."
 
 msgid "Saved to {} and read back from it."
 msgstr "Opgeslagen op {} en daarvandaan teruggelezen."
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "{} nummer van de wachtrij opgeslagen op {}."
+msgstr[1] "{} nummers van de wachtrij opgeslagen op {}."
 
 msgid "Saving a copy of the library first…"
 msgstr "Eerst een kopie van de bibliotheek opslaan…"
@@ -8966,6 +9038,12 @@ msgstr "Het account kon niet worden verbonden. Je kunt dit tabblad sluiten."
 msgid "The account expired; connect it again."
 msgstr "Het account is verlopen; verbind het opnieuw."
 
+msgid "The address away from home is the server address itself."
+msgstr "Het adres buitenshuis is hetzelfde als het serveradres."
+
+msgid "The address away from home: {}"
+msgstr "Het adres buitenshuis: {}"
+
 msgid "The address changed, so sign in again."
 msgstr "Het adres is gewijzigd, dus meld je opnieuw aan."
 
@@ -9427,6 +9505,9 @@ msgstr ""
 msgid "The publisher did not return the episode audio."
 msgstr ""
 
+msgid "The queue has no track of {}."
+msgstr "De wachtrij bevat geen nummer van {}."
+
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "De wachtrijen overschrijden de sessielimiet van 100.000 nummers."
 
@@ -9568,6 +9649,9 @@ msgstr ""
 msgid "The server answered, and Chilpa can read its music."
 msgstr "De server antwoordde, en Chilpa kan de muziek lezen."
 
+msgid "The server can convert them to Opus before they play, for a network that does not carry them well. A converted track is fetched whole first, and is never bit-perfect."
+msgstr "De server kan ze vóór het afspelen naar Opus omzetten, voor een netwerk dat ze niet goed draagt. Een omgezet nummer wordt eerst helemaal opgehaald en is nooit bit-perfect."
+
 msgid "The server cannot take the changes: {}. Choose Sidecar to keep them on this device."
 msgstr "De server kan de wijzigingen niet aannemen: {}. Kies Sidecar om ze op dit apparaat te bewaren."
 
@@ -9636,11 +9720,20 @@ msgstr "De update kon niet worden voltooid. Je huidige versie is veilig. Probeer
 msgid "The update is ready. Restart Chilpa to use it."
 msgstr "De update is gereed. Herstart Chilpa om hem te gebruiken."
 
+msgid "The value of {} cannot hold a line break or a tab."
+msgstr "De waarde van {} mag geen regeleinde of tab bevatten."
+
+msgid "The value of {} is too long."
+msgstr "De waarde van {} is te lang."
+
 msgid "The view the immersive view opens with. Remember keeps the one it was last on."
 msgstr "De weergave waarmee de immersieve weergave opent. Onthouden behoudt de weergave waarop je als laatste was."
 
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "De weergave waarmee de minispeler opent. Onthouden behoudt de weergave waarop je als laatste was."
+
+msgid "The {} header is there twice."
+msgstr "De header {} staat er twee keer."
 
 msgid "Their music joins yours. With all of them chosen, a library added later on the server comes in too."
 msgstr "Hun muziek komt bij de jouwe. Zijn ze allemaal gekozen, dan komt ook een later op de server toegevoegde bibliotheek erbij."
@@ -10590,6 +10683,9 @@ msgstr "Deze uitvoer gebruiken"
 msgid "Use this storage"
 msgstr "Deze opslag gebruiken"
 
+msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
+msgstr "Gebruikt als het serveradres niet meer antwoordt, zoals buitenshuis; zodra het weer antwoordt, wordt het serveradres weer gebruikt."
+
 msgid "User"
 msgstr "Gebruiker"
 
@@ -11509,6 +11605,9 @@ msgstr "het is niet geïnstalleerd"
 msgid "it is not where it was"
 msgstr "het staat niet meer waar het stond"
 
+msgid "it is too long to be converted whole"
+msgstr "het is te lang om helemaal om te zetten"
+
 msgid "it says it handles its own account, but only a separate process plugin can do that: in WASM there are no sockets and no disk of its own"
 msgstr "het zegt zijn eigen account af te handelen, maar dat kan alleen een plug-in met een apart proces: in WASM zijn er geen sockets en geen eigen schijf"
 
@@ -11565,6 +11664,9 @@ msgstr "er zijn geen hoezen gevonden"
 msgid "no pulse"
 msgstr "geen puls"
 
+msgid "no server answered with its stations"
+msgstr "geen server antwoordde met zijn zenders"
+
 msgid "no server is answering the PulseAudio protocol"
 msgstr "geen enkele server antwoordt op het PulseAudio-protocol"
 
@@ -11615,6 +11717,9 @@ msgstr "in een of meer bestanden kan niet worden geschreven"
 
 msgid "one or more files cannot take tags"
 msgstr "een of meer bestanden kunnen geen tags opslaan"
+
+msgid "only an administrator of the server may ask it to read its library again"
+msgstr "alleen een beheerder van de server mag hem zijn bibliotheek opnieuw laten inlezen"
 
 msgid "only an administrator of this server can change its metadata"
 msgstr "alleen een beheerder van deze server kan de metadata ervan wijzigen"
@@ -11957,6 +12062,15 @@ msgstr "de verbinding is mislukt: onderbroken"
 msgid "the connection failed: {}"
 msgstr "de verbinding is mislukt: {}"
 
+msgid "the conversion could not be written: {}"
+msgstr "de omzetting kon niet worden geschreven: {}"
+
+msgid "the conversion does not read whole: {}"
+msgstr "de omzetting is niet volledig leesbaar: {}"
+
+msgid "the conversion took too long"
+msgstr "de omzetting duurde te lang"
+
 msgid "the cover could not be kept: {}"
 msgstr "de hoes kon niet worden bewaard: {}"
 
@@ -12062,6 +12176,9 @@ msgstr "de graph draait op {} Hz"
 msgid "the groups go too deep"
 msgstr "de groepen zijn te diep genest"
 
+msgid "the headers could not be read"
+msgstr "de headers konden niet worden gelezen"
+
 msgid "the host could not serve it"
 msgstr "de host kon het niet aanbieden"
 
@@ -12155,6 +12272,12 @@ msgstr "het volgende deel van het nummer kon niet worden geopend: {}"
 msgid "the output does not accept 16 bit at 44,100 Hz, which is what a CD carries"
 msgstr "de uitvoer accepteert geen 16 bit op 44.100 Hz, wat een cd bevat"
 
+msgid "the output took no audio for {} seconds"
+msgstr "de uitvoer heeft {} seconden lang geen audio aangenomen"
+
+msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+msgstr "de uitvoer heeft {} seconden lang geen audio aangenomen. Dit kan gebeuren als een ander programma dezelfde uitvoer op een andere rate bezet terwijl resampling voor Chilpa is uitgeschakeld, zoals de bit-perfect-per-app-regel van de HiFi-wizard doet: stop dat programma of verwijder de regel (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+
 msgid "the playlist is longer than Chilpa reads; change its order on the server"
 msgstr "de afspeellijst is langer dan Chilpa inleest; wijzig de volgorde op de server"
 
@@ -12176,6 +12299,9 @@ msgstr "de plug-in-sandbox is niet gestart"
 msgid "the query has too many conditions"
 msgstr "de zoekopdracht heeft te veel voorwaarden"
 
+msgid "the queue has none of this server's tracks"
+msgstr "de wachtrij bevat geen nummers van deze server"
+
 msgid "the queue is empty"
 msgstr "de wachtrij is leeg"
 
@@ -12193,6 +12319,9 @@ msgstr "het album heeft geen artiest"
 
 msgid "the record has no title"
 msgstr "het album heeft geen titel"
+
+msgid "the relay for this plugin's audio could not start"
+msgstr "de doorgifte van de audio van deze plug-in kon niet starten"
 
 msgid "the removal stopped on an error"
 msgstr "het verwijderen stopte door een fout"
@@ -12268,6 +12397,9 @@ msgstr ""
 
 msgid "the server did not say how long the file is"
 msgstr "de server zei niet hoe lang het bestand is"
+
+msgid "the server did not send the track converted"
+msgstr "de server stuurde het nummer niet omgezet"
 
 msgid "the server did not take the change (HTTP {})"
 msgstr "de server heeft de wijziging niet geaccepteerd (HTTP {})"
@@ -12482,6 +12614,9 @@ msgstr "dit deel van de bron is er nu niet"
 msgid "this plugin declared no network permission"
 msgstr "deze plug-in heeft geen netwerktoestemming opgegeven"
 
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr "deze plug-in levert het nummer vanuit zijn sandbox, waar Chilpa het op dit systeem niet kan lezen: werk de plug-in bij, of kies in de instellingen ervan een kwaliteit die hij niet op die manier levert"
+
 msgid "this record has no sidecar"
 msgstr "dit album heeft geen sidecar"
 
@@ -12491,6 +12626,9 @@ msgstr "deze run: {} tokens in, {} uit"
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "deze server kan geen nummer verplaatsen dat meer dan eens in de afspeellijst staat"
 
+msgid "this server does not convert tracks for Chilpa"
+msgstr "deze server zet geen nummers om voor Chilpa"
+
 msgid "this server does not keep this field; save it to the sidecar on this device, or put it back"
 msgstr "deze server bewaart dit veld niet; sla het op in de sidecar op dit apparaat, of zet het terug"
 
@@ -12499,6 +12637,9 @@ msgstr ""
 
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr "deze server neemt de beschrijving van een afspeellijst niet over van Chilpa"
+
+msgid "this server does not take a request to read its library again"
+msgstr "deze server neemt geen verzoek aan om zijn bibliotheek opnieuw in te lezen"
 
 msgid "this server keeps no favorites Chilpa can change"
 msgstr "deze server bewaart geen favorieten die Chilpa kan wijzigen"
@@ -12687,6 +12828,12 @@ msgid_plural "{} conditions"
 msgstr[0] "{} voorwaarde"
 msgstr[1] "{} voorwaarden"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "{} kon niet worden gevraagd: de aanmelding kon niet worden geopend."
+
+msgid "{} could not be asked: {}"
+msgstr "{} kon niet worden gevraagd: {}"
+
 msgid "{} could not be copied: {}"
 msgstr "{} kon niet worden gekopieerd: {}"
 
@@ -12874,6 +13021,9 @@ msgstr ""
 msgid "{} is now visible"
 msgstr ""
 
+msgid "{} is reading its library again; the sync follows."
+msgstr "{} leest zijn bibliotheek opnieuw in; daarna volgt de synchronisatie."
+
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} synchroniseert zijn bibliotheek nog voor het eerst. Probeer het opnieuw als dat klaar is."
 
@@ -12898,8 +13048,14 @@ msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "{} item vereist aandacht voordat bit-perfecte weergave werkt."
 msgstr[1] "{} items vereisen aandacht voordat bit-perfecte weergave werkt."
 
+msgid "{} kbps"
+msgstr "{} kbps"
+
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} houdt geen afspeellijsten bij; maak deze in Chilpa."
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} bewaart geen wachtrij van jou met nummers uit je bibliotheek."
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} houdt deze kopie van Chilpa up-to-date. Werk haar bij via je softwarecentrum."
@@ -13035,6 +13191,9 @@ msgid "{} playlist"
 msgid_plural "{} playlists"
 msgstr[0] "{} afspeellijst"
 msgstr[1] "{} afspeellijsten"
+
+msgid "{} plays as it is, not converted: {}"
+msgstr "{} speelt zoals het is, niet omgezet: {}"
 
 msgid "{} protected by the library"
 msgstr "{} beschermd door de bibliotheek"
@@ -13238,6 +13397,9 @@ msgstr "{} {} {}"
 msgid "{} {}, {}"
 msgstr "{2} {1} {3}"
 
+msgid "{} · converted by the server to Opus at {} kbps"
+msgstr "{} · door de server omgezet naar Opus op {} kbps"
+
 msgid "{} · disc {}"
 msgstr ""
 
@@ -13273,6 +13435,9 @@ msgstr "Etude"
 
 msgid "“{}”"
 msgstr "“{}”"
+
+msgid "“{}” cannot be the name of a header."
+msgstr "‘{}’ kan geen naam van een header zijn."
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "‘{}' heeft niet-opgeslagen wijzigingen. Als je dit album opent, gaan ze verloren."

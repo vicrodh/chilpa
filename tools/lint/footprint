@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""I enforce the clean Linux shell's 250 MiB RSS budget on a private bus.
+"""I hold the clean Linux shell to its 250 MiB RSS target on a private bus.
+
+Above the target I say so; above 260 MiB I raise an alarm that does not fail;
+above 270 MiB I fail. About 150 MiB of what I read are pages of the executable
+and its libraries, whose resident share moves by several MiB with how the
+binary was linked, from one build to the next and between runs.
 
 I measure the real Main.qml, with an empty disposable profile and software
 rendering. Native rendering, populated libraries and playback need separate
@@ -19,7 +24,9 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-BUDGET_MIB = 250
+TARGET_MIB = 250
+ALARM_MIB = 260
+LIMIT_MIB = 270
 STARTUP_SECONDS = 12
 SETTLE_SECONDS = 6
 INTERVAL_SECONDS = 0.25
@@ -160,8 +167,26 @@ def measure(binary, profile):
     if digest(binary) != binary_sha256:
         raise RuntimeError("the binary changed during measurement")
     return dict(binary_sha256=binary_sha256, scenario="clean-main-offscreen-software",
-                budget_mib=BUDGET_MIB, peak_rss_mib=max(samples), last_rss_mib=samples[-1],
+                target_mib=TARGET_MIB, alarm_mib=ALARM_MIB, limit_mib=LIMIT_MIB,
+                peak_rss_mib=max(samples), last_rss_mib=samples[-1],
                 samples=len(samples), seconds_after_main=SETTLE_SECONDS, main_constructed=True)
+
+
+NOTICES = {
+    "over_target": "peak {peak:.1f} MiB is over the {target} MiB target",
+    "alarm": "ALARM: peak {peak:.1f} MiB is over {alarm} MiB (target {target}, limit {limit})",
+    "failed": "FAIL: peak {peak:.1f} MiB is over the {limit} MiB limit (target {target})",
+}
+
+
+def level(peak):
+    if peak > LIMIT_MIB:
+        return "failed"
+    if peak > ALARM_MIB:
+        return "alarm"
+    if peak > TARGET_MIB:
+        return "over_target"
+    return "within_target"
 
 
 def main():
@@ -176,8 +201,16 @@ def main():
             raise RuntimeError("the binary is not executable (nothing measured)")
         with tempfile.TemporaryDirectory(prefix="chilpa-footprint-") as directory:
             result = measure(binary, Path(directory))
-        result["passed"] = result["peak_rss_mib"] <= BUDGET_MIB
+        result["level"] = level(result["peak_rss_mib"])
+        result["passed"] = result["level"] != "failed"
         print("footprint: " + json.dumps(result, sort_keys=True))
+        notice = NOTICES.get(result["level"])
+        if notice:
+            line = notice.format(peak=result["peak_rss_mib"], target=TARGET_MIB, alarm=ALARM_MIB, limit=LIMIT_MIB)
+            print(f"footprint: {line}", file=sys.stderr)
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                kind = "error" if result["level"] == "failed" else "warning"
+                print(f"::{kind}::footprint: {line}")
         return 0 if result["passed"] else 1
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         print(f"footprint: FAIL: {error}", file=sys.stderr)

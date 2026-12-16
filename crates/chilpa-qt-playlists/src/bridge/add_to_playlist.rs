@@ -26,12 +26,13 @@ pub mod qobject {
         #[qsignal]
         fn asked(self: Pin<&mut AddToPlaylist>, tracks: QString);
 
-        /// Opens "Save queue as playlist": the whole form, its name given.
+        /// Opens "Save queue as playlist": the whole form, its name given, for
+        /// `queue`, a tab of the Queues screen; 0 is the live queue.
         #[qinvokable]
-        fn save_queue(self: Pin<&mut AddToPlaylist>, name: &QString);
+        fn save_queue(self: Pin<&mut AddToPlaylist>, name: &QString, queue: i64);
 
         #[qsignal]
-        fn queue_asked(self: Pin<&mut AddToPlaylist>, name: QString);
+        fn queue_asked(self: Pin<&mut AddToPlaylist>, name: QString, queue: i64);
     }
 }
 
@@ -51,5 +52,5 @@ impl qobject::AddToPlaylist {
         self.asked(tracks.clone());
     }
     pub fn finish(self: Pin<&mut Self>) { self.rust_mut().hold = None; }
-    pub fn save_queue(self: Pin<&mut Self>, name: &QString) { self.queue_asked(name.clone()); }
+    pub fn save_queue(self: Pin<&mut Self>, name: &QString, queue: i64) { self.queue_asked(name.clone(), queue); }
 }

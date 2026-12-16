@@ -21,6 +21,7 @@ TestCase {
     function init() {
         Playlists.fail = false
         Playlists.created = []
+        Playlists.savedQueue = -1
         Playlists.added = ""
         Playlists.repeated = false
         Playlists.lastTarget = 0
@@ -161,7 +162,7 @@ TestCase {
     // and description, picture, tags and folder before anything is saved.
     function test_the_queue_is_saved_only_after_its_form() {
         Playlists.catalog = {folders: [{id: 4, name: "Evenings"}], playlists: []}
-        AddToPlaylist.saveQueue("Queue · today")
+        AddToPlaylist.saveQueue("Queue · today", 0)
         tryCompare(picker, "opened", true)
         verify(picker.queueing && picker.creating)
         compare(Playlists.created, [], "nothing is saved on opening")
@@ -171,12 +172,40 @@ TestCase {
         folder.picked("4")
         child("createPlaylist").clicked()
         compare(Playlists.created, ["Queue · today", "", "", "", 4])
+        compare(Playlists.savedQueue, 0, "no id is the live queue")
         tryCompare(picker, "visible", false)
+    }
+
+    // A tab of the Queues screen, which may not be the one playing, asks for
+    // the same form; the form saves that tab, by its id, as written in it.
+    function test_a_queue_tab_is_saved_by_its_id_under_its_form() {
+        Playlists.catalog = {folders: [{id: 4, name: "Evenings"}], playlists: []}
+        AddToPlaylist.saveQueue("Other", 7)
+        tryCompare(picker, "opened", true)
+        verify(picker.queueing && picker.creating)
+        compare(findChild(picker.contentItem, "playlistName").text, "Other")
+        findChild(picker.contentItem, "playlistName").text = "Road trip"
+        child("playlistFolder").picked("4")
+        child("createPlaylist").clicked()
+        compare(Playlists.created, ["Road trip", "", "", "", 4])
+        compare(Playlists.savedQueue, 7)
+        tryCompare(picker, "visible", false)
+    }
+
+    function test_a_plain_form_after_a_queue_tab_forgets_its_id() {
+        AddToPlaylist.saveQueue("Other", 7)
+        tryCompare(picker, "opened", true)
+        picker.close()
+        tryCompare(picker, "visible", false)
+        picker.show("[]")
+        tryCompare(picker, "opened", true)
+        verify(!picker.queueing)
+        compare(picker.queueId, 0)
     }
 
     function test_a_queue_that_could_not_be_saved_says_so_and_stays() {
         Playlists.fail = true
-        AddToPlaylist.saveQueue("Queue · today")
+        AddToPlaylist.saveQueue("Queue · today", 0)
         tryCompare(picker, "opened", true)
         child("createPlaylist").clicked()
         verify(picker.visible)

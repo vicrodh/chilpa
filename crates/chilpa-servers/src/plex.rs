@@ -220,6 +220,38 @@ pub fn ping(net: &dyn Net, server: &Server, key: &Credential) -> Result<(), Fail
     ask(net, Request::get(format!("{}/library/sections", server.address), headers(&server.client, server_token(key)))).map(|_| ())
 }
 
+/// The music sections that come in: the chosen ones, or all of them.
+fn sections(net: &dyn Net, server: &Server, key: &Credential) -> Result<Vec<String>, Failure> {
+    if server.libraries.is_empty() {
+        Ok(libraries(net, server, key)?.into_iter().map(|library| library.id).collect())
+    } else {
+        Ok(server.libraries.clone())
+    }
+}
+
+/// Asks the server to read each music section that comes in again. A
+/// shared account may not: a 403 here is the account, not the session.
+pub(crate) fn rescan(net: &dyn Net, server: &Server, key: &Credential) -> Result<(), Failure> {
+    for section in sections(net, server, key)? {
+        let url = format!("{}/library/sections/{}/refresh", server.address, encode(&section));
+        let reply = net.send(&Request::get(url, headers(&server.client, server_token(key)))).map_err(Failure::Unreachable)?;
+        if reply.status == 403 {
+            return Err(crate::rescan::administrators_only());
+        }
+        read(&reply)?;
+    }
+    Ok(())
+}
+
+/// Whether any music section that comes in is being read now.
+pub(crate) fn scanning(net: &dyn Net, server: &Server, key: &Credential) -> Result<Option<bool>, Failure> {
+    let chosen = sections(net, server, key)?;
+    let found = ask(net, Request::get(format!("{}/library/sections", server.address), headers(&server.client, server_token(key))))?;
+    let directories = found.get("MediaContainer").and_then(|c| c.get("Directory")).and_then(Value::as_array).cloned().unwrap_or_default();
+    let refreshing = |d: &Value| d.get("refreshing").and_then(|r| r.as_bool().or_else(|| r.as_i64().map(|n| n != 0))).unwrap_or(false);
+    Ok(Some(directories.iter().any(|d| id(d, "key").is_some_and(|key| chosen.contains(&key)) && refreshing(d))))
+}
+
 pub fn libraries(net: &dyn Net, server: &Server, key: &Credential) -> Result<Vec<Library>, Failure> {
     let found = ask(net, Request::get(format!("{}/library/sections", server.address), headers(&server.client, server_token(key))))?;
     Ok(found

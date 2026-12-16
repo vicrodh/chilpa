@@ -2,7 +2,10 @@
 //! `plex-tracks-rated.json` and `subsonic-album-0-rated.json` are the saved
 //! listings with `userRating` added where each server writes it;
 //! `plex-albums-rated.json` is a records listing written by hand in the
-//! shape of the saved ones.
+//! shape of the saved ones. `jellyfin-items-rated.json` is the saved
+//! listing with the user data `EnableUserData=true` adds, two of them rated
+//! (one as Jellyfin's own dislike writes it), and `jellyfin-albums-rated.json`
+//! its four records in the shape of a `MusicAlbum` listing.
 
 use super::*;
 use crate::model::Client;
@@ -24,6 +27,10 @@ fn query(url: &str, name: &str) -> Option<String> {
     url.split('?').nth(1)?.split('&').find_map(|pair| pair.strip_prefix(&format!("{name}=")).map(str::to_string))
 }
 
+fn jellyfin() -> (Server, Credential) {
+    (crate::jellyfin::server("http://jf.lan:8096", client(), vec!["view-1".into()], "user 1"), Credential::Token { token: "t".into() })
+}
+
 fn later() -> Instant {
     Instant::now() + Duration::from_secs(60)
 }
@@ -32,7 +39,7 @@ fn later() -> Instant {
 fn only_the_kinds_that_keep_ratings_have_a_scale() {
     assert_eq!(Kind::Subsonic.rating_scale(), Some(Scale { min: 1.0, max: 5.0, step: 1.0 }));
     assert_eq!(Kind::Plex.rating_scale(), Some(Scale { min: 1.0, max: 10.0, step: 1.0 }));
-    assert_eq!(Kind::Jellyfin.rating_scale(), None, "its Rating number has no scale said");
+    assert_eq!(Kind::Jellyfin.rating_scale(), Some(Scale { min: 1.0, max: 10.0, step: 1.0 }), "its server says 0-10");
     assert_eq!(Kind::Dlna.rating_scale(), None);
 }
 
@@ -69,11 +76,51 @@ fn a_subsonic_page_carries_record_and_song_ratings() {
 }
 
 #[test]
-fn a_jellyfin_page_carries_no_rating() {
-    let server = crate::jellyfin::server("http://jf.lan:8096", client(), vec!["view-1".into()], "user");
-    let page = crate::page(&Canned::new().file("jellyfin/jellyfin-items.json"), &server, &Credential::Token { token: "t".into() }, None).unwrap();
+fn a_jellyfin_page_carries_each_track_s_rating_from_its_user_data() {
+    let (server, key) = jellyfin();
+    let net = Canned::new().file("jellyfin/jellyfin-items-rated.json");
+    let page = crate::page(&net, &server, &key, None).unwrap();
     assert_eq!(page.tracks.len(), 12);
-    assert!(page.ratings.is_empty(), "its Rating number has no scale said");
+    assert_eq!(page.ratings.len(), 12, "unrated is a 0, so a rating taken off there is seen");
+    let rated: Vec<(&str, f64)> = page.ratings.iter().filter(|r| r.value > 0.0).map(|r| (r.id.as_str(), r.value)).collect();
+    assert_eq!(rated, [("5d0a04cb4d421afbbd017f0be4168548", 8.0), ("d29818a3701ef1b2d7fb8c90e2c0f2b2", 1.0)]);
+    assert!(page.ratings.iter().all(|r| r.rated == Rated::Track));
+    assert!(net.asked()[0].url.contains("&EnableUserData=true&"), "{}", net.asked()[0].url);
+}
+
+#[test]
+fn jellyfin_takes_a_rating_in_its_user_data_and_delete_takes_it_off() {
+    let (server, key) = jellyfin();
+    let net = Canned::new().answer(200, br#"{"Rating":8}"#).answer(200, b"{}").answer(404, b"").answer(401, b"");
+    rate(&net, &server, &key, Rated::Track, "5d0a04cb", Some(8.0)).unwrap();
+    rate(&net, &server, &key, Rated::Album, "e9103354", None).unwrap();
+    assert!(matches!(rate(&net, &server, &key, Rated::Track, "gone", Some(2.0)), Err(Failure::Gone(_))));
+    assert!(matches!(rate(&net, &server, &key, Rated::Track, "x", Some(2.0)), Err(Failure::Refused(_))), "the session, not the item");
+    let asked = net.asked();
+    assert_eq!((asked[0].method, asked[0].url.as_str()), ("POST", "http://jf.lan:8096/UserItems/5d0a04cb/UserData?userId=user%201"));
+    let (kind, body) = asked[0].body.clone().unwrap();
+    assert_eq!(kind, "application/json");
+    assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), serde_json::json!({"Rating": 8.0}), "only the rating: favorites and plays stay");
+    assert_eq!((asked[1].method, asked[1].url.as_str()), ("DELETE", "http://jf.lan:8096/UserItems/e9103354/Rating?userId=user%201"));
+    assert!(asked[0].timeout <= Duration::from_secs(15));
+    let net = Canned::new().answer(200, br#"{"Rating":6,"IsFavorite":true}"#).answer(200, br#"{"IsFavorite":false}"#);
+    assert_eq!(held(&net, &server, &key, Rated::Album, "e9103354").unwrap(), Held { value: 6.0, library: None });
+    assert_eq!(held(&net, &server, &key, Rated::Track, "5d0a04cb").unwrap().value, 0.0);
+    assert!(net.asked()[0].url.ends_with("/UserItems/e9103354/UserData?userId=user%201"));
+}
+
+#[test]
+fn jellyfin_records_are_listed_apart_with_their_ratings() {
+    let (server, key) = jellyfin();
+    let net = Canned::new().file("jellyfin/jellyfin-albums-rated.json");
+    let listed = album_ratings(&net, &server, &key, 10, later()).unwrap();
+    assert!(listed.whole);
+    let values: Vec<f64> = listed.found.iter().map(|r| r.value).collect();
+    assert_eq!(values, [6.0, 10.0, 0.0, 0.0]);
+    assert!(listed.found.iter().all(|r| r.rated == Rated::Album));
+    let url = &net.asked()[0].url;
+    assert!(url.contains("parentId=view-1&IncludeItemTypes=MusicAlbum&") && url.contains("&EnableUserData=true&"), "{url}");
+    assert!(Kind::Jellyfin.lists_record_ratings_apart(), "a track's user data is the track's alone");
 }
 
 #[test]
@@ -114,11 +161,11 @@ fn subsonic_takes_a_rating_with_set_rating_and_zero_takes_it_off() {
 
 #[test]
 fn a_kind_without_ratings_is_never_asked() {
-    let server = crate::jellyfin::server("http://jf.lan:8096", client(), Vec::new(), "user");
+    let server = crate::dlna::server("http://192.168.0.20:8200/rootDesc.xml", client(), Vec::new(), Default::default());
     let net = Canned::new();
-    assert!(rate(&net, &server, &Credential::Token { token: "t".into() }, Rated::Track, "1", Some(4.0)).is_err());
+    assert!(rate(&net, &server, &Credential::Anonymous, Rated::Track, "1", Some(4.0)).is_err());
     assert!(net.asked().is_empty());
-    let listed = album_ratings(&net, &server, &Credential::Token { token: "t".into() }, 10, later()).unwrap();
+    let listed = album_ratings(&net, &server, &Credential::Anonymous, 10, later()).unwrap();
     assert_eq!(listed, Listed { found: Vec::new(), whole: true });
 }
 

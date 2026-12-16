@@ -15,7 +15,8 @@ import "../Components"
 // some of them asks first whether to add the repeats. Chilpa's own: the
 // mark of each playlist, and only the playlists of the tracks' own source
 // when asked. Opened without tracks it is "New playlist", with the whole form;
-// opened for the queue it is the same form, saving what plays now and next.
+// opened for a queue it is the same form, saving the live queue from what
+// plays now, or a tab of the Queues screen whole.
 Modal {
     id: dialog
     objectName: "playlistPickerModal"
@@ -27,6 +28,8 @@ Modal {
     property bool creating: false
     // The queue's own: Chilpa's playlist, with the queue as it stands on saving.
     property bool queueing: false
+    // The tab of the Queues screen being saved; 0 is the live queue.
+    property int queueId: 0
     property string trackIdsJson: "[]"
     readonly property int trackCount: JSON.parse(trackIdsJson).length
     // What the search leaves, and every playlist the tracks can go to.
@@ -61,7 +64,7 @@ Modal {
         sourceId = ""; sourceName = ""
         sourceRows = JSON.parse(Playlists.sourcesJson(trackIdsJson))
         creating = trackCount === 0
-        queueing = false
+        queueing = false; queueId = 0
         chosen = null; naming = false; listOpen = false; repeatsFor = null
         search.text = ""; name.text = ""; search.release()
         form.reset()
@@ -74,9 +77,10 @@ Modal {
         Qt.callLater(function() { if (dialog.creating) form.focusInput() })
     }
     function beginCreate() { show("[]") }
-    function showQueue(named) {
+    function showQueue(named, queue) {
         show("[]")
         queueing = true
+        queueId = queue || 0
         sourceRows = []
         form.name = named
     }
@@ -97,7 +101,7 @@ Modal {
         }
     }
     function saveQueue() {
-        if (Playlists.saveQueue(form.name, form.description, form.artwork, form.tags, form.folderId) > 0) return close()
+        if (Playlists.saveQueue(form.name, form.description, form.artwork, form.tags, form.folderId, queueId) > 0) return close()
         warning = true
         notice = I18n.tr("Could not save the queue as a playlist. Please try again.", I18n.rev)
     }
@@ -128,7 +132,7 @@ Modal {
     Connections {
         target: AddToPlaylist
         function onAsked(tracks) { dialog.show(tracks) }
-        function onQueueAsked(named) { dialog.showQueue(named) }
+        function onQueueAsked(named, queue) { dialog.showQueue(named, queue) }
     }
 
     Column {

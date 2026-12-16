@@ -7,6 +7,8 @@ mod snapshot;
 mod snapshot_tests;
 #[cfg(test)]
 mod reset_tests;
+#[cfg(test)]
+mod save_tests;
 
 use crate::plays::{Fate, Replaced};
 use crate::{Chilpa, NowPlaying, QueueGroup, QueuePlacement, Repeat};
@@ -270,9 +272,15 @@ impl Chilpa {
     }
     pub fn listen_save(&mut self, id: u64) -> Option<i64> { self.listen_save_named(id, "") }
     pub fn listen_save_named(&mut self, id: u64, name: &str) -> Option<i64> {
+        let name = if name.trim().is_empty() { self.listen.buffers.iter().find(|b| b.id == id)?.name.clone() } else { name.to_string() };
+        self.listen_save_with(id, &chilpa_library::PlaylistEdit { name, ..Default::default() })
+    }
+    /// Saves that queue as a playlist under the whole form: its live tracks,
+    /// played ones included, in its order. It need not be the one that plays.
+    pub(crate) fn listen_save_with(&mut self, id: u64, edit: &chilpa_library::PlaylistEdit) -> Option<i64> {
         let b = self.buffer_snapshot(id)?;
         let paths: Vec<_> = b.order.iter().filter(|&&i| b.live(i)).map(|&i| b.paths[i].clone()).collect();
-        self.save_paths_as(if name.trim().is_empty() { &b.name } else { name.trim() }, &paths)
+        self.save_paths_with(edit, &paths)
     }
     pub fn listen_selected(&self) -> u64 { self.listen.selected }
 }

@@ -21,13 +21,14 @@ use serde_json::Value;
 
 use crate::model::{extension_of, image, Client, Credential, Failure, Kind, Library, Page, Probe, Server, Stream, Track};
 use crate::net::{Net, Reply, Request};
+use crate::rating::{user_data_rating, RatingRead, Rated};
 use crate::text::{artist_line, encode, number, string, unix_time};
 
 pub mod playlists;
 pub(crate) mod media;
 
 /// Tracks per page.
-const PAGE: u64 = 250;
+pub(crate) const PAGE: u64 = 250;
 
 const LISTED: &str = "Etag,ProviderIds,Genres,DateCreated,ParentId";
 
@@ -156,6 +157,30 @@ pub fn ping(net: &dyn Net, server: &Server, key: &Credential) -> Result<(), Fail
     ask(net, Request::get(format!("{}/System/Info", server.address), headers(&server.client, Some(key)))).map(|_| ())
 }
 
+/// Asks the server to read its libraries again (`/Library/Refresh`), which
+/// only an administrator may: a 403 here is the account, not the session.
+pub(crate) fn rescan(net: &dyn Net, server: &Server, key: &Credential) -> Result<(), Failure> {
+    let request = Request::post(format!("{}/Library/Refresh", server.address), headers(&server.client, Some(key)), None);
+    let reply = net.send(&request).map_err(Failure::Unreachable)?;
+    if reply.status == 403 {
+        return Err(crate::rescan::administrators_only());
+    }
+    read(&reply).map(|_| ())
+}
+
+/// Whether its library task runs now, as its scheduled tasks say; `None`
+/// when they are kept from this account or name no such task.
+pub(crate) fn scanning(net: &dyn Net, server: &Server, key: &Credential) -> Result<Option<bool>, Failure> {
+    let request = Request::get(format!("{}/ScheduledTasks?isHidden=false", server.address), headers(&server.client, Some(key)));
+    let reply = net.send(&request).map_err(Failure::Unreachable)?;
+    if reply.status == 403 {
+        return Ok(None);
+    }
+    let tasks = read(&reply)?;
+    let task = tasks.as_array().and_then(|tasks| tasks.iter().find(|task| string(task, "Key").as_deref() == Some("RefreshLibrary")));
+    Ok(task.map(|task| string(task, "State").as_deref() == Some("Running")))
+}
+
 pub fn libraries(net: &dyn Net, server: &Server, key: &Credential) -> Result<Vec<Library>, Failure> {
     let url = format!("{}/UserViews?userId={}", server.address, encode(&server.details.user_id));
     let views = ask(net, Request::get(url, headers(&server.client, Some(key))))?;
@@ -194,7 +219,7 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
     let url = format!(
         "{}/Items?userId={}&parentId={}&IncludeItemTypes=Audio&Recursive=true&StartIndex={}&Limit={PAGE}\
          &SortBy=SortName,DateCreated&SortOrder=Ascending,Ascending&Fields={LISTED}\
-         &EnableImages=true&ImageTypeLimit=1&EnableUserData=false&EnableTotalRecordCount=true",
+         &EnableImages=true&ImageTypeLimit=1&EnableUserData=true&EnableTotalRecordCount=true",
         server.address,
         encode(&server.details.user_id),
         encode(&view),
@@ -204,6 +229,11 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
     let items = found.get("Items").and_then(Value::as_array).cloned().unwrap_or_default();
     let total = found.get("TotalRecordCount").and_then(Value::as_u64);
     let tracks: Vec<Track> = items.iter().filter_map(track).collect();
+    // The listener's own data comes with each track: its rating, 0 when none.
+    let ratings = items
+        .iter()
+        .filter_map(|item| Some(RatingRead { rated: Rated::Track, id: string(item, "Id")?, value: user_data_rating(item) }))
+        .collect();
     let partial = tracks.len() < items.len() || total.is_none();
     let read = cursor.offset + items.len() as u64;
     let next = if !items.is_empty() && total.is_some_and(|t| read < t) {
@@ -213,7 +243,7 @@ pub fn page(net: &dyn Net, server: &Server, key: &Credential, cursor: Option<&st
     } else {
         None
     };
-    Ok(Page { tracks, next: next.map(|c| serde_json::to_string(&c).unwrap_or_default()), total, scope: view.clone(), partial, skipped: 0, ratings: Vec::new(), counted: None })
+    Ok(Page { tracks, next: next.map(|c| serde_json::to_string(&c).unwrap_or_default()), total, scope: view.clone(), partial, skipped: 0, ratings, counted: None })
 }
 
 pub fn details(net: &dyn Net, server: &Server, key: &Credential, ids: &[String]) -> Result<Vec<Track>, Failure> {
@@ -288,6 +318,39 @@ fn track(item: &Value) -> Option<Track> {
         },
         folder: Vec::new(),
     })
+}
+
+/// What a search of the network sends: a Jellyfin server on it answers
+/// with a datagram that says where it takes requests (`announced`).
+pub const WHO: &[u8] = b"who is JellyfinServer?";
+/// The UDP port a Jellyfin server listens for that search on.
+pub const ANSWERS_ON: u16 = 7359;
+
+/// A Jellyfin server that answered a search of the network.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Announced {
+    /// Scheme, host and port, as the server gives it.
+    pub address: String,
+    pub name: String,
+    /// The server's own id, to list it once.
+    pub id: String,
+}
+
+/// The server one answer to `WHO` names, if it is one: an http or https
+/// address, at most `ANNOUNCED` bytes.
+pub fn announced(datagram: &[u8]) -> Option<Announced> {
+    const ANNOUNCED: usize = 4096;
+    if datagram.len() > ANNOUNCED {
+        return None;
+    }
+    let said: Value = serde_json::from_slice(datagram).ok()?;
+    let address = string(&said, "Address")?.trim().trim_end_matches('/').to_string();
+    let scheme = address.get(..8).unwrap_or(&address).to_ascii_lowercase();
+    if !(scheme.starts_with("http://") || scheme.starts_with("https://")) || address.contains(char::is_whitespace) {
+        return None;
+    }
+    let name = string(&said, "Name").unwrap_or_default();
+    Some(Announced { id: string(&said, "Id").unwrap_or_else(|| address.clone()), address, name })
 }
 
 pub fn stream(server: &Server, key: &Credential, id: &str, codec: Option<&str>) -> Stream {

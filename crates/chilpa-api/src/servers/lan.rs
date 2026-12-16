@@ -5,10 +5,15 @@
 //! `LISTEN`; the descriptions are read one at a time, at most `DESCRIBED` of
 //! them and for at most `DESCRIBING` in all, and only the servers they
 //! describe are kept.
+//!
+//! Jellyfin servers are found their own way: one broadcast to the port they
+//! listen on, and their answers for `LISTEN`, at most `DESCRIBED` of them.
 
 use super::net::Network;
 use chilpa_servers::dlna::{self, Found};
+use chilpa_servers::jellyfin::{self, Announced};
 use chilpa_servers::{Failure, Net};
+use std::net::UdpSocket;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
@@ -31,6 +36,53 @@ pub(crate) fn media_servers() -> Result<Vec<Found>, Failure> {
             Failure::Unreachable(chilpa_i18n::t("this computer could not search the network"))
         })?;
     Ok(described(&Network, &locations))
+}
+
+/// The Jellyfin servers that answer a search on this network, each once.
+pub(crate) fn jellyfin_servers() -> Result<Vec<Announced>, Failure> {
+    // UDP, where the network policy does not look: offline, nothing goes out.
+    if chilpa_core::network::current().offline {
+        return Err(Failure::Unreachable(chilpa_core::network::blocked()));
+    }
+    let could_not = || Failure::Unreachable(chilpa_i18n::t("this computer could not search the network"));
+    let socket = UdpSocket::bind(("0.0.0.0", 0)).map_err(|_| could_not())?;
+    socket.set_broadcast(true).map_err(|_| could_not())?;
+    // The loopback broadcast reaches a server on this same computer.
+    let sent = ["255.255.255.255", "127.255.255.255"]
+        .into_iter()
+        .filter(|to| socket.send_to(jellyfin::WHO, (*to, jellyfin::ANSWERS_ON)).is_ok())
+        .count();
+    if sent == 0 {
+        return Err(could_not());
+    }
+    Ok(answers(&socket, LISTEN))
+}
+
+/// The servers whose answers reach `socket` within `time`, in the order
+/// they came, each once.
+fn answers(socket: &UdpSocket, time: Duration) -> Vec<Announced> {
+    let until = Instant::now() + time;
+    let mut found: Vec<Announced> = Vec::new();
+    // One more byte than an answer may have, so a longer one is seen whole and refused.
+    let mut datagram = [0u8; 4097];
+    while found.len() < DESCRIBED {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() || socket.set_read_timeout(Some(left)).is_err() {
+            break;
+        }
+        let size = match socket.recv_from(&mut datagram) {
+            Ok((size, _)) => size,
+            // Windows hands back a port no one listened on as an error of the next read.
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset => continue,
+            Err(_) => break,
+        };
+        if let Some(server) = jellyfin::announced(&datagram[..size]) {
+            if !found.iter().any(|f| f.id == server.id) {
+                found.push(server);
+            }
+        }
+    }
+    found
 }
 
 /// What the locations describe, in the order they came. A device that is
@@ -81,6 +133,21 @@ mod tests {
                 ..Reply::default()
             })
         }
+    }
+
+    #[test]
+    fn each_jellyfin_server_that_answers_is_listed_once() {
+        let listening = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let at = listening.local_addr().unwrap();
+        let server = UdpSocket::bind(("127.0.0.1", 0)).unwrap();
+        let lab = br#"{"Address":"http://192.168.0.69:8096","Id":"lab","Name":"Lab"}"#;
+        let other = br#"{"Address":"http://192.168.0.70:8096","Id":"den","Name":"Den"}"#;
+        for datagram in [&lab[..], b"not an answer", lab, other] {
+            server.send_to(datagram, at).unwrap();
+        }
+        let found = answers(&listening, Duration::from_millis(300));
+        let names: Vec<&str> = found.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["Lab", "Den"], "the same server answering twice is listed once");
     }
 
     #[test]

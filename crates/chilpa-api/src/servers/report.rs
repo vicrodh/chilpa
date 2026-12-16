@@ -9,10 +9,14 @@
 //!
 //! Nothing here waits on a server. A thread of its own sends, and when it
 //! falls behind what was not sent yet is let go: a report is worth nothing
-//! late, and playback never hears about any of it.
+//! late, and playback never hears about any of it. A count is the exception:
+//! one the server could not take waits on disk and goes when it answers
+//! (`waiting`).
+
+mod waiting;
 
 use std::path::Path;
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -77,33 +81,71 @@ impl Reporter {
     }
 }
 
-fn deliver(keys: Arc<Keys>, waiting: Receiver<Order>) {
+/// The server an entry is on, as a request is built for it, its key and the
+/// track's id there; none when it was removed or turned off.
+fn find(lib: &chilpa_library::Library, keys: &Keys, entry: &str) -> Option<(String, chilpa_servers::Server, chilpa_servers::Credential, String)> {
+    let remote = chilpa_models::RemoteEntry::parse(entry)?;
+    let stored = lib.find_source(&remote.source.provider, &remote.source.instance).ok().flatten()
+        .and_then(|source| lib.server(source).ok().flatten()).filter(|stored| stored.enabled)?;
+    let (server, credential) = (super::net::server(&stored)?, super::net::key(keys, &stored)?);
+    Some((stored.instance, server, credential, remote.external_id))
+}
+
+fn deliver(keys: Arc<Keys>, orders: Receiver<Order>) {
     let mut library: Option<chilpa_library::Library> = None;
-    while let Ok(order) = waiting.recv() {
+    let mut waiting = waiting::Waiting::open();
+    loop {
+        // Only while counts wait does the thread wake by itself.
+        let order = if waiting.is_empty() {
+            match orders.recv() {
+                Ok(order) => Some(order),
+                Err(_) => return,
+            }
+        } else {
+            match orders.recv_timeout(waiting::RETRY) {
+                Ok(order) => Some(order),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        };
         if chilpa_core::network::current().offline {
+            if let Some(Order::Count { entry, started_ms }) = order {
+                waiting.keep(waiting::Count { entry, started_ms });
+            }
             continue;
         }
         if library.is_none() {
             library = chilpa_library::Library::open_read_only(&chilpa_library::Library::default_path()).ok();
         }
         let Some(lib) = library.as_ref() else { continue };
-        let entry = match &order {
-            Order::Report { entry, .. } | Order::Count { entry, .. } => entry,
-        };
-        let Some(remote) = chilpa_models::RemoteEntry::parse(entry) else { continue };
-        let Some(stored) = lib.find_source(&remote.source.provider, &remote.source.instance).ok().flatten()
-            .and_then(|source| lib.server(source).ok().flatten()).filter(|stored| stored.enabled) else { continue };
-        let (Some(server), Some(credential)) = (super::net::server(&stored), super::net::key(&keys, &stored)) else { continue };
         let net = super::net::Network;
+        let Some(order) = order else {
+            waiting.send(&net, None, |entry| find(lib, &keys, entry));
+            continue;
+        };
+        let entry = match &order {
+            Order::Report { entry, .. } | Order::Count { entry, .. } => entry.clone(),
+        };
+        let Some((instance, server, credential, id)) = find(lib, &keys, &entry) else { continue };
         // A server that does not answer or refuses is not playback's
-        // business: it is said in the trace and let go.
+        // business: it is said in the trace and let go, but for a count it
+        // did not hear, which waits.
         let sent = match order {
             Order::Report { state, position_ms, duration_ms, .. } => chilpa_servers::report::report(&net, &server, &credential,
-                &Report { id: &remote.external_id, state, position_ms, duration_ms }),
-            Order::Count { started_ms, .. } => chilpa_servers::report::count(&net, &server, &credential, &remote.external_id, started_ms),
+                &Report { id: &id, state, position_ms, duration_ms }),
+            Order::Count { started_ms, .. } => {
+                let sent = chilpa_servers::report::count(&net, &server, &credential, &id, started_ms);
+                if matches!(sent, Err(chilpa_servers::Failure::Unreachable(_) | chilpa_servers::Failure::Busy(_))) {
+                    waiting.keep(waiting::Count { entry, started_ms });
+                }
+                sent
+            }
         };
-        if let Err(error) = sent {
-            chilpa_core::trace_playback("servers", "report_failed", format_args!("server={} error={error:?}", stored.source_id));
+        match sent {
+            // It answers again: what it could not take before goes now.
+            Ok(()) if waiting.holds_server(&instance) => waiting.send(&net, Some(&instance), |entry| find(lib, &keys, entry)),
+            Ok(()) => {}
+            Err(error) => chilpa_core::trace_playback("servers", "report_failed", format_args!("server={instance} error={error:?}")),
         }
     }
 }
@@ -214,28 +256,41 @@ impl crate::Chilpa {
     pub fn server_playback_json(&mut self, source: i64) -> String {
         let Some(stored) = self.library().and_then(|lib| lib.server(source).ok().flatten()) else { return "{}".into() };
         let Some(kind) = Kind::from_provider(&stored.provider) else { return "{}".into() };
-        let telling = Telling::read(&chilpa_core::settings::load().window, source);
+        let settings = chilpa_core::settings::load().window;
+        let telling = Telling::read(&settings, source);
+        let conversion = super::convert::Conversion::read(&settings, source);
+        let addresses = super::net::server(&stored).map_or(0, |server| server.details.connections.len());
         json!({
             "id": source, "name": stored.label, "kind": stored.provider,
             "reports": reports(kind), "counts_apart": counts_apart(kind),
             "report": telling.report, "count": telling.count, "mark": telling.mark,
+            "converts": chilpa_servers::convert::offered(kind), "convert": conversion.when.name(),
+            "bitrate": conversion.kbps, "bitrates": chilpa_servers::convert::BITRATES, "away": addresses >= 2,
         })
         .to_string()
     }
 
     /// Changes one of a server's playback settings: `reportPlayback` or
     /// `countPlays` to "true" or "false", `playMark` to a percent from 10 to
-    /// 100. Anything else is refused.
+    /// 100, `convert` to "never", "away" or "always" and `bitrate` to one of
+    /// `chilpa_servers::convert::BITRATES`, on a server that converts.
+    /// Anything else is refused.
     pub fn set_server_playback(&mut self, source: i64, name: &str, value: &str) -> bool {
+        let Some(stored) = self.library().and_then(|lib| lib.server(source).ok().flatten()) else { return false };
+        let converts = Kind::from_provider(&stored.provider).is_some_and(chilpa_servers::convert::offered);
         let valid = match name {
             REPORT | COUNT => matches!(value, "true" | "false"),
             MARK => value.parse::<u8>().is_ok_and(|mark| MARK_RANGE.contains(&mark)),
+            super::convert::CONVERT | super::convert::BITRATE => converts && super::convert::Conversion::valid(name, value),
             _ => false,
         };
-        if !valid || self.library().and_then(|lib| lib.server(source).ok().flatten()).is_none() {
+        if !valid {
             return false;
         }
         self.remember_preference(&key(source, name), value);
+        if let Some(opener) = &self.servers.opener {
+            opener.converter.set(super::convert::Conversion::read_all(&chilpa_core::settings::load().window));
+        }
         true
     }
 }
@@ -317,7 +372,7 @@ mod tests {
         let keys = Keys::derived(chilpa_dirs::data().join("servers"));
         let ready = super::super::setup::Ready { kind: Kind::Subsonic, instance: super::super::keys::mint(), label: "Lab".into(), offline_folder: String::new(),
             address: "http://fixture.invalid".into(), account: "lab".into(), identity: "lab-server".into(), product: "Fixture".into(), libraries: vec![],
-            details: Default::default(), key: chilpa_servers::Credential::Password { user: "lab".into(), password: "pw".into(), legacy: false } };
+            details: Default::default(), key: chilpa_servers::Credential::Password { user: "lab".into(), password: "pw".into(), legacy: false }, headers: Vec::new() };
         let path = chilpa_library::Library::default_path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let _library = chilpa_library::Library::open(&path).unwrap();
@@ -354,5 +409,13 @@ mod tests {
         assert_eq!((shown["report"].as_bool(), shown["count"].as_bool(), shown["counts_apart"].as_bool(), shown["mark"].as_u64()),
             (Some(false), Some(false), Some(true), Some(70)));
         assert_eq!(api.server_listen_started(Path::new("/music/a.flac"), 1, true), None, "a file is on no server");
+
+        assert!(api.set_server_playback(source, "convert", "always"));
+        assert!(api.set_server_playback(source, "bitrate", "128"));
+        assert!(!api.set_server_playback(source, "bitrate", "100"), "not a bitrate it is asked at");
+        assert!(!api.set_server_playback(source, "convert", "sometimes"));
+        let shown: serde_json::Value = serde_json::from_str(&api.server_playback_json(source)).unwrap();
+        assert_eq!((shown["converts"].as_bool(), shown["convert"].as_str(), shown["bitrate"].as_u64(), shown["away"].as_bool()),
+            (Some(true), Some("always"), Some(128), Some(false)));
     }
 }

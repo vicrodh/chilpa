@@ -11,6 +11,8 @@
 //!   an API key, or Jellyfin's Quick Connect), then which libraries.
 //! - **Plex:** a PIN confirmed at plex.tv/link, then which server when the
 //!   account reaches more than one, then which music sections.
+//! - **Jellyfin** also lists the servers that answer a search of this
+//!   network, chosen by a click into the address, or typed.
 //! - **DLNA / UPnP:** the media servers a search of the network finds, or
 //!   the address of a description, then the containers that hold the music,
 //!   opened one level at a time and chosen by the person: no guess at which
@@ -33,7 +35,12 @@ pub struct ServerSetup {
     pub step: String,
     /// The provider being added: `subsonic`, `jellyfin`, `plex`, `dlna`.
     pub kind: String,
+    /// OpenSubsonic and Jellyfin: the one at home, and the one away from it
+    /// when given (`Details::connections`).
     pub address: String,
+    pub away: String,
+    /// What a proxy in front of the server asks for (`proxy_headers`).
+    pub headers: Vec<(String, String)>,
     pub label: String,
     pub offline_folder: String,
     pub editing: bool,
@@ -107,6 +114,7 @@ pub(crate) struct Ready {
     pub(crate) libraries: Vec<String>,
     pub(crate) details: Details,
     pub(crate) key: Credential,
+    pub(crate) headers: Vec<(String, String)>,
 }
 
 enum Outcome {
@@ -127,6 +135,8 @@ enum Outcome {
     Libraries(Result<Vec<Library>, Failure>),
     /// DLNA: the media servers a search found.
     Found(Result<Vec<dlna::Found>, Failure>),
+    /// Jellyfin: the servers that answered a search.
+    Announced(Result<Vec<jellyfin::Announced>, Failure>),
     /// DLNA: what an address describes.
     Described(Result<dlna::Found, Failure>),
     /// DLNA: the containers in one, with the way down to it, what each
@@ -247,7 +257,7 @@ impl Setup {
                 let who = client(&self.instance);
                 self.run(move || Outcome::Pin(plex::pin_start(&Network, &who)));
             }
-            Kind::Dlna => {
+            Kind::Dlna | Kind::Jellyfin => {
                 self.view.step = "address".into();
                 self.search();
             }
@@ -255,13 +265,18 @@ impl Setup {
         }
     }
 
-    /// DLNA: searches the network for media servers, at the address step.
-    /// What it finds replaces the list; nothing else of the setup changes.
+    /// DLNA and Jellyfin: searches the network for servers of the kind, at
+    /// the address step. What it finds replaces the list; nothing else of
+    /// the setup changes.
     fn search(&mut self) {
-        if self.kind != Some(Kind::Dlna) || self.view.busy || self.view.step != "address" {
+        if self.view.busy || self.view.step != "address" {
             return;
         }
-        self.run(|| Outcome::Found(super::lan::media_servers()));
+        match self.kind {
+            Some(Kind::Dlna) => self.run(|| Outcome::Found(super::lan::media_servers())),
+            Some(Kind::Jellyfin) => self.run(|| Outcome::Announced(super::lan::jellyfin_servers())),
+            _ => return,
+        }
         self.view.searching = true;
     }
 
@@ -274,10 +289,16 @@ impl Setup {
         self.edit_id = Some(stored.source_id);
         self.instance = stored.instance.clone();
         self.edited_account = stored.account.clone();
-        self.signed_at = stored.address.clone();
         self.label = stored.label.clone();
         self.view.offline_folder = stored.offline_folder.clone();
         self.edited = serde_json::from_str(&stored.details).unwrap_or_default();
+        // Away from home it is in use at the other address: the form shows
+        // home first, where it was signed in.
+        let (home, away) = match (kind, self.edited.connections.as_slice()) {
+            (Kind::Subsonic | Kind::Jellyfin, [home, away]) => (home.clone(), away.clone()),
+            _ => (stored.address.clone(), String::new()),
+        };
+        self.signed_at = home.clone();
         self.token_kept = matches!(key, Credential::Password { legacy: false, .. });
         self.signed = Some(Signed {
             key,
@@ -287,7 +308,7 @@ impl Setup {
             details: self.edited.clone(),
         });
         self.view = ServerSetup {
-            step: "address".into(), kind: stored.provider.clone(), address: stored.address.clone(),
+            step: "address".into(), kind: stored.provider.clone(), address: home, away,
             label: stored.label.clone(), product: stored.product.clone(), editing: true,
             selected_libraries: serde_json::from_str(&stored.libraries).unwrap_or_default(),
             ..ServerSetup::default()
@@ -397,6 +418,33 @@ impl Setup {
         }
     }
 
+    /// What goes with the address, before it is tried: the address away
+    /// from home, for a kind that keeps one, and a proxy's headers.
+    /// `false` when either is wrong, and the step says why.
+    pub(crate) fn extras(&mut self, away: &str, headers: &str) -> bool {
+        let Some(kind) = self.kind else { return false };
+        let headers = match super::proxy_headers::read(kind, headers) {
+            Ok(headers) => headers,
+            Err(why) => {
+                self.view.error = why;
+                return false;
+            }
+        };
+        let away = match (kind, away.trim()) {
+            (Kind::Subsonic | Kind::Jellyfin, typed) if !typed.is_empty() => match chilpa_servers::normalize(typed) {
+                Ok(away) => away,
+                Err(failure) => {
+                    self.view.error = chilpa_i18n::t_args("The address away from home: {}", &[&failure.to_string()]);
+                    return false;
+                }
+            },
+            _ => String::new(),
+        };
+        self.view.error.clear();
+        (self.view.away, self.view.headers) = (away, headers);
+        true
+    }
+
     /// The address was typed: see what answers there.
     pub(crate) fn address(&mut self, text: &str) {
         let Some(kind) = self.kind else { return };
@@ -409,7 +457,12 @@ impl Setup {
             Ok(a) => a,
             Err(f) => return self.fail(f),
         };
+        if address == self.view.away {
+            return self.fail(Failure::Unexpected(chilpa_i18n::t("The address away from home is the server address itself.")));
+        }
         self.view.address = address.clone();
+        // The proxy's headers go with what is asked from here on.
+        super::net::carry([address.as_str(), self.view.away.as_str()], &self.view.headers);
         // Another address is signed in to again, however its probe goes:
         // the only place the address of a sign-in that sends the password
         // itself changes, and never while a probe or a sign-in runs.
@@ -625,6 +678,10 @@ impl Setup {
         // A media server's folders keep the way down to each, to be named
         // again when the server is edited.
         let mut details = signed.details.clone();
+        // Home first, then away: the watcher moves between them.
+        if matches!(kind, Kind::Subsonic | Kind::Jellyfin) {
+            details.connections = if self.view.away.is_empty() { Vec::new() } else { vec![self.view.address.clone(), self.view.away.clone()] };
+        }
         if kind == Kind::Dlna {
             details.folders = chosen.iter().map(|id| Library { id: id.clone(), name: self.known.get(id).cloned().unwrap_or_default() }).collect();
         }
@@ -644,6 +701,7 @@ impl Setup {
             libraries,
             details,
             key: signed.key.clone(),
+            headers: self.view.headers.clone(),
         })
     }
 
@@ -946,6 +1004,16 @@ impl Setup {
             Outcome::Found(Ok(found)) => {
                 self.view.searching = false;
                 self.view.choices = found.into_iter().map(|f| (f.location, f.name, f.product)).collect();
+            }
+            Outcome::Announced(found) => {
+                self.view.searching = false;
+                // A Jellyfin server is usually typed: a search that could not
+                // go out lists nothing and says nothing.
+                let found = found.unwrap_or_else(|f| {
+                    eprintln!("chilpa-servers: the search for Jellyfin servers did not go out: {f}");
+                    Vec::new()
+                });
+                self.view.choices = found.into_iter().map(|a| (a.address.clone(), a.name, a.address)).collect();
             }
             Outcome::Described(Ok(found)) => {
                 if self.edit_id.is_some() && self.signed.as_ref().is_some_and(|signed| signed.identity != found.identity) {

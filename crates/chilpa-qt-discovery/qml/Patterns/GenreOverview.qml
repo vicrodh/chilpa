@@ -22,6 +22,8 @@ Item {
     // The page whose margin holds the scrollbar: hover reaches it there.
     property Item scrollbarOverlay: null
     property Component artistsContent
+    // The Customize dialog, handed in by the screen (GenreSectionChoices).
+    property Component customizer
     readonly property bool ready: !loading && layoutReady
     readonly property alias scrollView: view
     readonly property var summary: about.summary || ({})
@@ -31,7 +33,10 @@ Item {
     readonly property var art: about.art || ({})
     readonly property bool defaultImage: !customImage && headerArt.source !== ""
     property bool layoutReady: false
-    function settleLayout() { subgenreGrid.forceLayout(); body.forceLayout(); layoutReady = true }
+    function settleLayout() {
+        for (const slot of body.children) if (slot.settle) slot.settle()
+        body.forceLayout(); layoutReady = true
+    }
     Component.onCompleted: Qt.callLater(settleLayout)
     onAboutChanged: { layoutReady = false; Qt.callLater(settleLayout) }
     onWidthChanged: { layoutReady = false; Qt.callLater(settleLayout) }
@@ -48,6 +53,38 @@ Item {
         const top = Viewport.topIn(item, view.contentItem)
         return layoutReady && visible && top + item.height > view.contentY && top < view.contentY + view.height
     }
+    // The sections between the description and the genre tags, in the
+    // order chosen in Customize. Rows are patched by id, so a move or a
+    // toggle keeps every other section mounted.
+    GenreSectionChoices { id: choices; dialog: overview.customizer }
+    function customize() { choices.customize() }
+    KeyedModel { id: shownSections; items: choices.shown }
+    // A Column leaves an empty item unplaced, at a stale y: it would start
+    // where the last placed item before it ends. The body is the content's top.
+    function startOf(item) {
+        let start = 0
+        for (const child of body.children) {
+            if (child === item) break
+            if (child.visible && child.width > 0 && child.height > 0) start = child.y + child.height + body.spacing
+        }
+        return item.visible && item.height > 0 ? item.y : start
+    }
+    // A plugin section placed within a card's height of the viewport, even
+    // one still empty because nothing was read yet.
+    function pluginsNear() {
+        for (const slot of body.children) {
+            if (slot.plugin !== true) continue
+            const start = startOf(slot)
+            if (start <= view.contentY + view.height + Metrics.sceneCardHeight && start + slot.height + Metrics.sceneCardHeight >= view.contentY) return true
+        }
+        return false
+    }
+    GenrePluginShelves {
+        id: plugins
+        genreKey: overview.key
+        viewport: view
+        nearViewport: overview.layoutReady && overview.visible && overview.pluginsNear()
+    }
 
     Flickable {
         id: view
@@ -57,6 +94,7 @@ Item {
         ScrollBar.vertical: ViewportScrollBar { objectName: "genreOverviewScrollbar"; gutter: Metrics.pageGutter; overlayParent: overview.scrollbarOverlay }
         Column {
             id: body
+            objectName: "genreOverviewBody"
             width: view.width
             spacing: Metrics.gap24
             Item {
@@ -100,10 +138,41 @@ Item {
                 }
             }
             Text {
+                objectName: "genreDescription"
                 width: parent.width; visible: text !== ""
                 text: overview.about.description || ""; textFormat: Text.PlainText; wrapMode: Text.WordWrap
                 font.pointSize: Type.body; color: Theme.color.textSecondary
             }
+            Repeater {
+                model: shownSections
+                onItemRemoved: (index, item) => shelfLifetime.cancel(item)
+                Loader {
+                    required property string key
+                    readonly property bool plugin: key === "releases" || key === "discovery"
+                    objectName: "genreSection:" + key
+                    width: body.width
+                    // An empty section takes no room. Its own `visible` would read back the page's while the page waits hidden.
+                    readonly property bool shown: !!item && !item.empty
+                    visible: shown
+                    height: shown ? item.implicitHeight : 0
+                    sourceComponent: ({albums: albumSection, artists: artistSection, releases: plugins.releases, discovery: plugins.artists, subgenres: subgenreSection})[key] || null
+                    function settle() { if (item && item.settle) item.settle() }
+                }
+            }
+            Text {
+                objectName: "genreTags"
+                width: parent.width; visible: (overview.about.resolutions || []).length > 0
+                text: I18n.tr("Your genre tags", I18n.rev) + ": " + (overview.about.resolutions || []).map(record => record.original).join(" · ")
+                textFormat:Text.PlainText; wrapMode:Text.WordWrap; maximumLineCount:2; elide:Text.ElideRight
+                font.pointSize:Type.meta; color:Theme.color.textTertiary
+            }
+        }
+    }
+    Component {
+        id: albumSection
+        Column {
+            readonly property bool empty: false
+            spacing: Metrics.gap24
             Row {
                 width: parent.width; spacing: Metrics.gap12
                 Text { width: Math.max(0, parent.width - allAlbums.width - parent.spacing); anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Albums in your library", I18n.rev); elide: Text.ElideRight; font.pointSize: Type.section; font.weight: Type.semibold; color: Theme.color.textPrimary }
@@ -129,6 +198,13 @@ Item {
                     }
                 }
             }
+        }
+    }
+    Component {
+        id: artistSection
+        Column {
+            readonly property bool empty: false
+            spacing: Metrics.gap24
             Row {
                 width: parent.width; spacing: Metrics.gap12
                 Text { width: Math.max(0, parent.width - allArtists.width - parent.spacing); anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Artists in your library", I18n.rev); elide: Text.ElideRight; font.pointSize: Type.section; font.weight: Type.semibold; color: Theme.color.textPrimary }
@@ -143,25 +219,23 @@ Item {
                 onWantedActiveChanged:overview.showShelf(artists,wantedActive)
                 sourceComponent: overview.artistsContent
             }
-            GenrePluginShelves {
-                id: plugins
-                width: parent.width
-                genreKey: overview.key
-                viewport: view
-                // The column does not position an empty shelf. Use the preceding row while results are still unknown.
-                readonly property real shelfStart: artists.y + artists.height
-                nearViewport: overview.layoutReady && overview.visible && shelfStart <= view.contentY + view.height + Metrics.sceneCardHeight
-                    && shelfStart + height + Metrics.sceneCardHeight >= view.contentY
-            }
+        }
+    }
+    Component {
+        id: subgenreSection
+        Column {
+            id: subgenrePart
+            readonly property bool empty: overview.subgenres.length === 0
+            function settle() { subgenreGrid.forceLayout(); subgenrePart.forceLayout() }
+            spacing: Metrics.gap24
             Row {
-                width: parent.width; spacing: Metrics.gap12; visible: overview.subgenres.length > 0
+                width: parent.width; spacing: Metrics.gap12
                 Text { width: Math.max(0, parent.width - allSubgenres.width - parent.spacing); anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Subgenres", I18n.rev); elide: Text.ElideRight; font.pointSize: Type.section; font.weight: Type.semibold; color: Theme.color.textPrimary }
                 PillButton { id:allSubgenres; text:I18n.tr("See all", I18n.rev); kind:"ghost"; onClicked:overview.browseRequested("subgenres") }
             }
             Flow {
                 id: subgenreGrid
                 width: parent.width; spacing: Metrics.gap12
-                visible: overview.subgenres.length > 0
                 readonly property int columns: Math.max(1, Math.floor((width + spacing) / Metrics.sceneCardWidth))
                 Repeater {
                     model: overview.subgenres
@@ -175,12 +249,6 @@ Item {
                         onClicked: overview.activated(modelData)
                     }
                 }
-            }
-            Text {
-                width: parent.width; visible: (overview.about.resolutions || []).length > 0
-                text: I18n.tr("Your genre tags", I18n.rev) + ": " + (overview.about.resolutions || []).map(record => record.original).join(" · ")
-                textFormat:Text.PlainText; wrapMode:Text.WordWrap; maximumLineCount:2; elide:Text.ElideRight
-                font.pointSize:Type.meta; color:Theme.color.textTertiary
             }
         }
     }

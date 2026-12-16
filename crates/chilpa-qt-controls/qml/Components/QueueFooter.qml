@@ -4,19 +4,23 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // The foot of the side queue, as QBZ draws it: icons to empty it, keep it
-// as a playlist and set the timer that stops playback, lit while it runs,
-// and at the right end the search, a magnifier that opens to the left over
-// them. Escape or its clear button empties it and folds it back.
+// as a playlist, set the timer that stops playback and turn on infinite
+// play, each lit while it is on, and at the right end the search, a
+// magnifier that opens to the left over them. Escape or its clear button
+// empties it and folds it back.
 Item {
     id: foot
 
     signal clear()
     signal save()
     signal timer()
+    signal infiniteToggled()
     // What is typed in the search, as it is typed.
     signal searched(string text)
     // What is left of the timer, or empty while it is off.
     property string sleepLeft
+    // More like the end of the queue comes in when it runs out.
+    property bool infinite: false
     property bool searching: false
 
     function openSearch() {
@@ -73,6 +77,16 @@ Item {
             tone: foot.sleepLeft !== "" ? "accent" : "secondary"
             tip: foot.sleepLeft !== "" ? I18n.trArgs("Stops in {}", [foot.sleepLeft], I18n.rev) : I18n.tr("Sleep timer", I18n.rev)
             onClicked: foot.timer()
+        }
+        IconButton {
+            objectName: "queueInfinite"
+            size: Metrics.button30
+            glyph: SourceGlyphs.infinity
+            iconFamily: SourceGlyphs.font
+            tone: foot.infinite ? "accent" : "secondary"
+            tip: foot.infinite ? I18n.tr("Infinite play is on: more like the end of the queue comes in when it runs out", I18n.rev)
+                : I18n.tr("Infinite play", I18n.rev)
+            onClicked: foot.infiniteToggled()
         }
     }
 

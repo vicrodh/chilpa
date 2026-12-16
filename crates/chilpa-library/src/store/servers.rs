@@ -158,6 +158,12 @@ impl Library {
         self.read_servers("ORDER BY v.added_at, v.source_id", params![])
     }
 
+    /// Whether an enabled server of that kind (its provider) is kept: a
+    /// look at the sources alone, cheap enough for the window's thread.
+    pub fn has_enabled_server(&self, provider: &str) -> rusqlite::Result<bool> {
+        self.db.query_row("SELECT EXISTS(SELECT 1 FROM sources WHERE kind = 'server' AND enabled = 1 AND provider = ?1)", [provider], |row| row.get(0))
+    }
+
     pub fn server(&self, source_id: i64) -> rusqlite::Result<Option<StoredServer>> {
         Ok(self.read_servers("WHERE v.source_id = ?1", params![source_id])?.pop())
     }
@@ -462,6 +468,19 @@ impl Library {
             }
         }
         tx.execute("UPDATE server_covers SET fetched = 1 WHERE album_id = ?1", params![album_id])?;
+        tx.finish()
+    }
+
+    /// Covers of a server's records that were kept on disk but cannot be
+    /// shown, each by its record and the path it was kept at: each is asked
+    /// for again at the next run of covers, and a record that points at it
+    /// no longer does. A cover chosen for the record here (`overlay`) stays.
+    pub fn refetch_server_covers(&self, kept: &[(i64, String)]) -> rusqlite::Result<()> {
+        let tx = self.own_transaction()?;
+        for (album_id, path) in kept {
+            tx.execute("UPDATE albums SET artwork_path = NULL WHERE id = ?1 AND artwork_path = ?2", params![album_id, path])?;
+            tx.execute("UPDATE server_covers SET fetched = 0 WHERE album_id = ?1", params![album_id])?;
+        }
         tx.finish()
     }
 

@@ -97,6 +97,8 @@ Modal {
         if (kind === "plex" && !editing) { if (failed || step === "idle") Servers.begin("plex"); return }
         if (editing && typed.changeSignIn) Servers.begin("reauth")
         if (kind === "plex" && editing && typed.changeSignIn) return
+        // What goes with the address first: wrong, the step says why.
+        if (!Servers.extras(typed.away, JSON.stringify(typed.headers))) return
         Servers.address(typed.address)
     }
     function primary() {

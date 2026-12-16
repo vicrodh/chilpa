@@ -60,16 +60,42 @@ class FootprintTests(unittest.TestCase):
             gate.stop_owned(Mock(), {123: "before"})
             kill.assert_not_called()
 
-    def test_exceeding_budget_is_a_failure(self):
-        result = dict(peak_rss_mib=251, budget_mib=250, main_constructed=True)
+    def gate_on(self, peak):
+        """The exit code, the result and what went to stderr for a measured peak."""
+        result = dict(peak_rss_mib=peak, main_constructed=True)
         with tempfile.TemporaryDirectory() as directory:
             executable = Path(directory) / "fixture"
             executable.touch(mode=0o700)
+            errors = io.StringIO()
             with patch.object(sys, "argv", ["footprint", "--binary", str(executable)]):
                 with patch.object(gate.sys, "platform", "linux"), patch.object(gate.shutil, "which", return_value="dbus-run-session"):
-                    with patch.object(gate, "measure", return_value=result), contextlib.redirect_stdout(io.StringIO()):
-                        self.assertEqual(gate.main(), 1)
-                        self.assertFalse(result["passed"])
+                    with patch.object(gate, "measure", return_value=result), patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
+                        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+                            code = gate.main()
+        return code, result, errors.getvalue()
+
+    def test_over_the_limit_is_a_failure(self):
+        code, result, errors = self.gate_on(270.1)
+        self.assertEqual((code, result["passed"], result["level"]), (1, False, "failed"))
+        self.assertIn("FAIL", errors)
+
+    def test_over_the_alarm_is_said_and_does_not_fail(self):
+        for peak in (260.1, 270):
+            with self.subTest(peak=peak):
+                code, result, errors = self.gate_on(peak)
+                self.assertEqual((code, result["passed"], result["level"]), (0, True, "alarm"))
+                self.assertIn("ALARM", errors)
+
+    def test_over_the_target_is_said(self):
+        for peak in (250.1, 260):
+            with self.subTest(peak=peak):
+                code, result, errors = self.gate_on(peak)
+                self.assertEqual((code, result["passed"], result["level"]), (0, True, "over_target"))
+                self.assertIn("250 MiB target", errors)
+
+    def test_within_the_target_says_nothing(self):
+        code, result, errors = self.gate_on(250)
+        self.assertEqual((code, result["passed"], result["level"], errors), (0, True, "within_target", ""))
 
     @unittest.skipUnless(LINUX_BUS, "I require Linux /proc and dbus-run-session")
     def test_live_rss_comes_from_the_owned_process(self):

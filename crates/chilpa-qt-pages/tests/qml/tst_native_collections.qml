@@ -820,6 +820,18 @@ TestCase {
         mouseClick(title,title.width/2,title.height/2)
         tryCompare(asked,"count",1)
     }
+    function test_a_list_row_opens_its_artist_page_data() {
+        return [{tag:"track",kinds:["track"]},{tag:"feed",kinds:["album","track"]}]
+    }
+    function test_a_list_row_opens_its_artist_page(data) {
+        SettingsModel.keep(viewKey,"list")
+        const page=openList({knownCount:1,kinds:data.kinds,items:[
+            {rowToken:"row:0",kind:"track",ref:"track:1",title:"First song",artist:"Singer",artist_ref:"artist:9"}]})
+        tryVerify(()=>listRow(page,0) !== null)
+        const artist=findChild(listRow(page,0),"collectionArtist")
+        mouseClick(artist,2,artist.height/2)
+        compare(Navigation.went,["source","fixture native:artist:9"])
+    }
     function test_a_first_visit_shows_its_skeleton_before_any_view() {
         Sources.pages={"fixture native:saved:all":document({knownCount:20,kinds:["track"],items:[]})}
         const page=createTemporaryObject(watchedFactory,test,{visible:false})

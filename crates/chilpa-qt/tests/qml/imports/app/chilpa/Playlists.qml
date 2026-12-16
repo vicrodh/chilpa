@@ -6,6 +6,7 @@ QtObject {
     function recent(allSources, limit, revision) { return JSON.stringify(recentRows.filter(row => allSources || row.mixed).slice(0, limit)) }
     property var rows: []
     property var created: []
+    property int savedQueue: -1
     property string added: ""
     property bool fail: false
     property var sourceChoices: []
@@ -29,7 +30,7 @@ QtObject {
     property int lastTarget: 0
     property bool repeated: false
     function addTrackIds(id, ids, repeats) { added = ids; repeated = repeats; if (!fail) lastTarget = id; return JSON.stringify({ added: 0, exact: 1, similar: 1, rejected: fail }) }
-    function saveQueue(name, description, artwork, tags, folder) { created = [name, description, artwork, tags, folder]; return fail ? 0 : 9 }
+    function saveQueue(name, description, artwork, tags, folder, queue) { created = [name, description, artwork, tags, folder]; savedQueue = queue; return fail ? 0 : 9 }
     function createFull(name, description, artwork, tags, folder, ids) { created = [name, description, artwork, tags, folder, ids]; return fail ? 0 : 7 }
     function folderId(id, revision) { return 4 }
     function name(id, revision) { return "Stored playlist" }

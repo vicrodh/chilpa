@@ -241,6 +241,11 @@ msgstr ""
 msgid "A server deletion is still in progress."
 msgstr ""
 
+msgid "A server takes up to {} header."
+msgid_plural "A server takes up to {} headers."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "A sidecar sets this, not the file. Click to use the file's value."
 msgstr ""
 
@@ -370,6 +375,9 @@ msgstr ""
 msgid "Add a folder to the library"
 msgstr ""
 
+msgid "Add a header"
+msgstr ""
+
 msgid "Add a new server"
 msgstr "Add a new server"
 
@@ -475,6 +483,9 @@ msgid "Adding..."
 msgstr ""
 
 msgid "Address"
+msgstr ""
+
+msgid "Address away from home (optional)"
 msgstr ""
 
 msgid "Address of the media server, or of its description"
@@ -720,6 +731,9 @@ msgstr "Also remove music files no longer selected"
 msgid "Also write the other tag layers"
 msgstr ""
 
+msgid "Always converted"
+msgstr ""
+
 msgid "Always go to the previous track"
 msgstr "Always go to the previous track"
 
@@ -901,6 +915,9 @@ msgid "Artwork view"
 msgstr ""
 
 msgid "Artwork, generated images, plugin data and other temporary files."
+msgstr ""
+
+msgid "As they are"
 msgstr ""
 
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
@@ -1089,6 +1106,12 @@ msgstr ""
 msgid "Awaiting approval"
 msgstr ""
 
+msgid "Away from home"
+msgstr ""
+
+msgid "Away from home is offered once the server has an address away from home, in Edit."
+msgstr ""
+
 msgid "BORN"
 msgstr ""
 
@@ -1174,6 +1197,9 @@ msgid "Bit perfect"
 msgstr ""
 
 msgid "Bit-perfect"
+msgstr ""
+
+msgid "Bitrate"
 msgstr ""
 
 msgid "Bits"
@@ -1659,6 +1685,9 @@ msgid "Chilpa sends no telemetry. When enabled, artist and release searches make
 msgstr ""
 
 msgid "Chilpa sends the original audio to the receiver."
+msgstr ""
+
+msgid "Chilpa sends the {} header itself."
 msgstr ""
 
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
@@ -3568,6 +3597,9 @@ msgstr ""
 msgid "For a long while"
 msgstr ""
 
+msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
+msgstr ""
+
 msgid "Forget a device"
 msgstr ""
 
@@ -3763,6 +3795,9 @@ msgstr ""
 msgid "Give the list a name."
 msgstr ""
 
+msgid "Give the server an address away from home first."
+msgstr ""
+
 msgid "Global offline folder"
 msgstr "Global offline folder"
 
@@ -3873,6 +3908,9 @@ msgstr ""
 
 msgid "Header image"
 msgstr "Header image"
+
+msgid "Headers for a proxy (optional)"
+msgstr ""
 
 msgid "Headphones"
 msgstr ""
@@ -4202,6 +4240,12 @@ msgid "Include source albums in Albums"
 msgstr "Include source albums in Albums"
 
 msgid "Includes downloaded plugin models, waveform data and server caches."
+msgstr ""
+
+msgid "Infinite play"
+msgstr ""
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
 msgstr ""
 
 msgid "Influences"
@@ -4926,6 +4970,9 @@ msgid "Lookup cancelled."
 msgstr ""
 
 msgid "Lossless"
+msgstr ""
+
+msgid "Lossless files"
 msgstr ""
 
 msgid "Lossless only"
@@ -6059,6 +6106,9 @@ msgstr ""
 msgid "On app startup"
 msgstr "On app startup"
 
+msgid "On my servers"
+msgstr ""
+
 msgid "On the sidebar's destinations."
 msgstr ""
 
@@ -6551,6 +6601,9 @@ msgstr ""
 msgid "Play / Pause"
 msgstr ""
 
+msgid "Play a mix like this"
+msgstr ""
+
 msgid "Play all"
 msgstr ""
 
@@ -6603,6 +6656,9 @@ msgid "Play random"
 msgstr ""
 
 msgid "Play test"
+msgstr ""
+
+msgid "Play the queue saved on this server"
 msgstr ""
 
 msgid "Play this group"
@@ -6658,6 +6714,11 @@ msgstr ""
 
 msgid "Playing"
 msgstr ""
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Playlist"
 msgstr ""
@@ -7567,6 +7628,9 @@ msgstr ""
 msgid "Rescan"
 msgstr ""
 
+msgid "Rescan the server's library"
+msgstr ""
+
 msgid "Reset"
 msgstr ""
 
@@ -7813,6 +7877,9 @@ msgstr ""
 msgid "Save the image"
 msgstr ""
 
+msgid "Save the queue to this server"
+msgstr ""
+
 msgid "Save to"
 msgstr ""
 
@@ -7854,6 +7921,11 @@ msgstr ""
 
 msgid "Saved to {} and read back from it."
 msgstr ""
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Saving a copy of the library first…"
 msgstr ""
@@ -8966,6 +9038,12 @@ msgstr ""
 msgid "The account expired; connect it again."
 msgstr ""
 
+msgid "The address away from home is the server address itself."
+msgstr ""
+
+msgid "The address away from home: {}"
+msgstr ""
+
 msgid "The address changed, so sign in again."
 msgstr ""
 
@@ -9427,6 +9505,9 @@ msgstr ""
 msgid "The publisher did not return the episode audio."
 msgstr ""
 
+msgid "The queue has no track of {}."
+msgstr ""
+
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr ""
 
@@ -9568,6 +9649,9 @@ msgstr ""
 msgid "The server answered, and Chilpa can read its music."
 msgstr ""
 
+msgid "The server can convert them to Opus before they play, for a network that does not carry them well. A converted track is fetched whole first, and is never bit-perfect."
+msgstr ""
+
 msgid "The server cannot take the changes: {}. Choose Sidecar to keep them on this device."
 msgstr ""
 
@@ -9636,10 +9720,19 @@ msgstr ""
 msgid "The update is ready. Restart Chilpa to use it."
 msgstr ""
 
+msgid "The value of {} cannot hold a line break or a tab."
+msgstr ""
+
+msgid "The value of {} is too long."
+msgstr ""
+
 msgid "The view the immersive view opens with. Remember keeps the one it was last on."
 msgstr ""
 
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
+msgstr ""
+
+msgid "The {} header is there twice."
 msgstr ""
 
 msgid "Their music joins yours. With all of them chosen, a library added later on the server comes in too."
@@ -10590,6 +10683,9 @@ msgstr ""
 msgid "Use this storage"
 msgstr ""
 
+msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
+msgstr ""
+
 msgid "User"
 msgstr ""
 
@@ -11509,6 +11605,9 @@ msgstr ""
 msgid "it is not where it was"
 msgstr ""
 
+msgid "it is too long to be converted whole"
+msgstr ""
+
 msgid "it says it handles its own account, but only a separate process plugin can do that: in WASM there are no sockets and no disk of its own"
 msgstr ""
 
@@ -11565,6 +11664,9 @@ msgstr ""
 msgid "no pulse"
 msgstr ""
 
+msgid "no server answered with its stations"
+msgstr ""
+
 msgid "no server is answering the PulseAudio protocol"
 msgstr ""
 
@@ -11614,6 +11716,9 @@ msgid "one or more files cannot be written to"
 msgstr ""
 
 msgid "one or more files cannot take tags"
+msgstr ""
+
+msgid "only an administrator of the server may ask it to read its library again"
 msgstr ""
 
 msgid "only an administrator of this server can change its metadata"
@@ -11957,6 +12062,15 @@ msgstr ""
 msgid "the connection failed: {}"
 msgstr ""
 
+msgid "the conversion could not be written: {}"
+msgstr ""
+
+msgid "the conversion does not read whole: {}"
+msgstr ""
+
+msgid "the conversion took too long"
+msgstr ""
+
 msgid "the cover could not be kept: {}"
 msgstr ""
 
@@ -12062,6 +12176,9 @@ msgstr ""
 msgid "the groups go too deep"
 msgstr ""
 
+msgid "the headers could not be read"
+msgstr ""
+
 msgid "the host could not serve it"
 msgstr ""
 
@@ -12155,6 +12272,12 @@ msgstr ""
 msgid "the output does not accept 16 bit at 44,100 Hz, which is what a CD carries"
 msgstr ""
 
+msgid "the output took no audio for {} seconds"
+msgstr ""
+
+msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+msgstr ""
+
 msgid "the playlist is longer than Chilpa reads; change its order on the server"
 msgstr ""
 
@@ -12176,6 +12299,9 @@ msgstr ""
 msgid "the query has too many conditions"
 msgstr ""
 
+msgid "the queue has none of this server's tracks"
+msgstr ""
+
 msgid "the queue is empty"
 msgstr "the queue is empty"
 
@@ -12192,6 +12318,9 @@ msgid "the record has no artist"
 msgstr ""
 
 msgid "the record has no title"
+msgstr ""
+
+msgid "the relay for this plugin's audio could not start"
 msgstr ""
 
 msgid "the removal stopped on an error"
@@ -12267,6 +12396,9 @@ msgid "the server did not describe the selected music item"
 msgstr ""
 
 msgid "the server did not say how long the file is"
+msgstr ""
+
+msgid "the server did not send the track converted"
 msgstr ""
 
 msgid "the server did not take the change (HTTP {})"
@@ -12482,6 +12614,9 @@ msgstr ""
 msgid "this plugin declared no network permission"
 msgstr ""
 
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr ""
+
 msgid "this record has no sidecar"
 msgstr ""
 
@@ -12491,6 +12626,9 @@ msgstr ""
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr ""
 
+msgid "this server does not convert tracks for Chilpa"
+msgstr ""
+
 msgid "this server does not keep this field; save it to the sidecar on this device, or put it back"
 msgstr ""
 
@@ -12498,6 +12636,9 @@ msgid "this server does not support deleting music from Chilpa"
 msgstr ""
 
 msgid "this server does not take a playlist's description from Chilpa"
+msgstr ""
+
+msgid "this server does not take a request to read its library again"
 msgstr ""
 
 msgid "this server keeps no favorites Chilpa can change"
@@ -12687,6 +12828,12 @@ msgid_plural "{} conditions"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr ""
+
+msgid "{} could not be asked: {}"
+msgstr ""
+
 msgid "{} could not be copied: {}"
 msgstr ""
 
@@ -12874,6 +13021,9 @@ msgstr ""
 msgid "{} is now visible"
 msgstr ""
 
+msgid "{} is reading its library again; the sync follows."
+msgstr ""
+
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr ""
 
@@ -12898,7 +13048,13 @@ msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} kbps"
+msgstr ""
+
 msgid "{} keeps no playlists; make this one in Chilpa."
+msgstr ""
+
+msgid "{} keeps no queue of yours with tracks of your library."
 msgstr ""
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
@@ -13035,6 +13191,9 @@ msgid "{} playlist"
 msgid_plural "{} playlists"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} plays as it is, not converted: {}"
+msgstr ""
 
 msgid "{} protected by the library"
 msgstr ""
@@ -13238,6 +13397,9 @@ msgstr ""
 msgid "{} {}, {}"
 msgstr ""
 
+msgid "{} · converted by the server to Opus at {} kbps"
+msgstr ""
+
 msgid "{} · disc {}"
 msgstr ""
 
@@ -13272,6 +13434,9 @@ msgid "Étude"
 msgstr ""
 
 msgid "“{}”"
+msgstr ""
+
+msgid "“{}” cannot be the name of a header."
 msgstr ""
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."

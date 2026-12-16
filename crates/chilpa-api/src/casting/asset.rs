@@ -100,7 +100,7 @@ pub(super) fn presented(described: chilpa_core::remote::Described, playback: Opt
 }
 pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentation), Error> {
     if let Some(entry) = chilpa_models::RemoteEntry::parse(path) {
-        let (located, described) = chilpa_core::remote::external(&entry).map_err(|_| Error::Asset)?;
+        let (located, described) = crate::servers::convert::as_originals(|| chilpa_core::remote::external(&entry)).map_err(|_| Error::Asset)?;
         let mime = mime(located.extension.as_deref().unwrap_or_default());
         let (metadata, presentation) = presented(described, located.playback);
         if let chilpa_core::remote::Media::File {file,lease}=located.media {

@@ -25,21 +25,36 @@
 //! - the listener's ratings and favorites of tracks and records, read and
 //!   written (`rating`, `favorite`), on the kinds that keep them;
 //! - what a record, a track or an artist says, and changing it, with its
-//!   image, on the kinds that take such changes (`edit`).
+//!   image, on the kinds that take such changes (`edit`);
+//! - asking a server to read its own library again, and whether it is
+//!   reading it (`rescan`);
+//! - what a server knows of an artist: its biography and the artists it
+//!   holds alike (`artist`);
+//! - the play queue a server keeps for its user (`play_queue`);
+//! - the internet radio stations a server keeps (`station`);
+//! - which of a server's addresses to use from here (`reach`);
+//! - a lossless track converted by the server, taken whole (`convert`).
 
+pub mod artist;
+pub mod convert;
 pub mod dlna;
 pub mod edit;
 pub mod favorite;
 pub mod jellyfin;
 pub mod lyrics;
+pub mod mix;
 pub mod model;
 pub mod media;
 pub mod net;
 pub mod network_mark;
+pub mod play_queue;
 pub mod playlist;
 pub mod plex;
 pub mod rating;
+pub mod reach;
 pub mod report;
+pub mod rescan;
+pub mod station;
 pub mod subsonic;
 mod text;
 

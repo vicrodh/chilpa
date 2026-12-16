@@ -1,12 +1,15 @@
 //! Medium navigation names destinations, never the entries currently being browsed.
 use super::*;
 
-pub(super) fn media_children(medium: &str) -> Option<Vec<PanelChild>> {
-    let sections = match medium {
+/// `stations`: a server keeps internet radio stations, which Radio lists as
+/// a place of its own.
+pub(super) fn media_children(medium: &str, stations: bool) -> Option<Vec<PanelChild>> {
+    let mut sections = match medium {
         "podcasts" => vec![("home","Home","home"),("explore","Explore","search"),("saved","Subscriptions","heart"),("continue","Continue listening","playerTrackNext"),("categories","Categories","layoutGrid")],
         "radio" => vec![("home","Home","home"),("explore","Explore","search"),("saved","My stations","heart"),("genres","Genres","layoutGrid"),("countries","Countries","list")],
         _ => return None,
     };
+    if medium == "radio" && stations { sections.push(("servers", super::stations::TITLE, "server")); }
     Some(sections.into_iter().map(|(id,title,icon)| PanelChild {id:format!("media:{id}"),title:chilpa_i18n::t(title),icon:icon.into(),route:String::new(),children:Vec::new()}).collect())
 }
 
@@ -35,8 +38,9 @@ impl Chilpa {
         self.sources.trail.clear();
         if switched { self.sources.attribution.clear(); self.sources.columns.clear(); self.sources.picks.clear(); }
         self.read_saved();
-        if let Some(id) = match section {"saved"=>Some(SAVED),"continue"=>Some(UNFINISHED),_=>None} {
-            self.sources.trail.push(Crumb { id:id.into(),title:chilpa_i18n::t(if section == "saved" { "Saved" } else { "Continue listening" }),entry:None,presentation:None });
+        if let Some(id) = match section {"saved"=>Some(SAVED),"continue"=>Some(UNFINISHED),"servers"=>Some(super::stations::AT),_=>None} {
+            let title = match section { "saved" => "Saved", "servers" => super::stations::TITLE, _ => "Continue listening" };
+            self.sources.trail.push(Crumb { id:id.into(),title:chilpa_i18n::t(title),entry:None,presentation:None });
             self.load_listing();
         } else if !was_root { self.load_listing(); }
     }
@@ -47,11 +51,13 @@ mod tests {
     use super::*;
     #[test]
     fn medium_menus_are_destinations_not_results() {
-        let podcasts=media_children("podcasts").unwrap();
+        let podcasts=media_children("podcasts",true).unwrap();
         assert_eq!(podcasts.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),vec!["media:home","media:explore","media:saved","media:continue","media:categories"]);
-        let radio=media_children("radio").unwrap();
+        let radio=media_children("radio",false).unwrap();
         assert_eq!(radio.last().unwrap().id,"media:countries");
         assert!(!radio.iter().any(|p| p.id=="media:continue"));
-        assert!(media_children("music").is_none());
+        let kept=media_children("radio",true).unwrap();
+        assert_eq!((kept.last().unwrap().id.as_str(),kept.last().unwrap().icon.as_str()),("media:servers","server"),"a server's stations, last");
+        assert!(media_children("music",true).is_none());
     }
 }

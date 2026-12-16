@@ -218,12 +218,15 @@ impl Openers {
         let url = answer.get("url").and_then(serde_json::Value::as_str)
             .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
             .ok_or_else(|| chilpa_i18n::t("the source gave no address to play"))?;
+        // A stream the plugin serves where its sandbox keeps the engine off
+        // goes through the relay, or fails now instead of at a timeout.
+        let url = crate::stream_relay::playable(natives, plugin, url)?;
         Ok(Located {
             normalization: answer["normalization"]["gain_db"].as_f64().map(|gain| chilpa_core::remote::Normalization::track(
                 chilpa_core::loudness::Loudness::from_replaygain(gain as f32, answer["normalization"]["peak"].as_f64().map(|p| p as f32)),
             )).and_then(chilpa_core::remote::Normalization::valid),
             playback: answer.get("resolution_id").and_then(serde_json::Value::as_str).and_then(|id| natives.playback(plugin, id)),
-            media: chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url: url.to_string(), headers: Vec::new() }),
+            media: chilpa_core::remote::Media::Remote(chilpa_core::RangedRequest { url, headers: Vec::new() }),
             extension: answer.pointer("/format/codec").and_then(serde_json::Value::as_str).filter(|c| !c.is_empty() && *c != "unknown").map(str::to_string),
             server: self.catalog.name(plugin).unwrap_or_else(|| plugin.to_string()),
         })

@@ -24,7 +24,33 @@ TestCase {
 
     readonly property var twoSections: [{id: "local", title: "Local", enabled: true},
                                         {id: "source", title: "Source", sourceId: "fixture", enabled: true}]
-    function cleanup() { customizer.close(); customizer.sections = twoSections; backgroundClicks = 0 }
+    function cleanup() { customizer.close(); customizer.sections = twoSections; customizer.grouped = true; customizer.sizeChoice = true; backgroundClicks = 0 }
+
+    // A page whose sections have no count (a genre's): each row keeps its
+    // toggle and its order, and the label takes the room the count left.
+    function test_a_list_without_counts_offers_the_toggle_and_the_order() {
+        customizer.grouped = false
+        customizer.sections = [{id: "a", title: "A"}, {id: "b", title: "B", enabled: false}]
+        customizer.open()
+        tryVerify(() => customizer.opened)
+        tryVerify(() => findChild(customizer.contentItem, "sectionCount_a") !== null && findChild(customizer.contentItem, "sectionToggle_b") !== null)
+        verify(findChild(customizer.contentItem, "sectionCount_a").visible, "counts show by default")
+        customizer.sizeChoice = false
+        const count = findChild(customizer.contentItem, "sectionCount_a")
+        verify(!count.visible)
+        compare(count.width, 0)
+        verify(findChild(customizer.contentItem, "sectionToggle_b").visible)
+        const down = findChild(customizer.contentItem, "sectionMoveDown_a")
+        verify(down.visible && down.enabled)
+        let moved = []
+        const record = (index, delta) => moved = [index, delta]
+        customizer.moved.connect(record)
+        waitForRendering(down)
+        mouseClick(down, down.width / 2, down.height / 2)
+        customizer.moved.disconnect(record)
+        compare(moved, [0, 1])
+        compare(backgroundClicks, 0)
+    }
 
     function test_source_tab_keeps_dialog_open_without_clicking_the_page() {
         customizer.open()

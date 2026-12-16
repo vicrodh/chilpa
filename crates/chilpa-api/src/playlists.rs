@@ -344,21 +344,20 @@ impl Chilpa {
     /// It returns the list's id. Whatever is not in the library is saved
     /// anyway, by its path: the list holds even with the scan still pending.
     pub fn save_queue_as(&mut self, name: &str) -> Option<i64> {
-        self.save_queue_with(name, "", None, &[], None)
+        self.save_queue_with(0, name, "", None, &[], None)
     }
 
     /// The same, with the whole form: description, picture, tags and folder.
-    pub fn save_queue_with(&mut self, name: &str, description: &str, artwork_path: Option<&str>, tags: &[String], folder_id: Option<i64>) -> Option<i64> {
-        let paths: Vec<String> = self.queue_order().into_iter().map(|i| self.queue[i].clone()).collect();
+    /// `queue` 0 is the live queue, as above; any other is that tab of the
+    /// Queues screen, saved whole (`listen_save_with`).
+    pub fn save_queue_with(&mut self, queue: u64, name: &str, description: &str, artwork_path: Option<&str>, tags: &[String], folder_id: Option<i64>) -> Option<i64> {
         let edit = chilpa_library::PlaylistEdit { name: name.to_string(), description: description.to_string(), artwork_path: artwork_path.map(str::to_string), tags: tags.to_vec(), folder_id };
+        if queue != 0 { return self.listen_save_with(queue, &edit); }
+        let paths: Vec<String> = self.queue_order().into_iter().map(|i| self.queue[i].clone()).collect();
         self.save_paths_with(&edit, &paths)
     }
 
-    pub(crate) fn save_paths_as(&mut self, name: &str, paths: &[String]) -> Option<i64> {
-        self.save_paths_with(&chilpa_library::PlaylistEdit { name: name.to_string(), ..Default::default() }, paths)
-    }
-
-    fn save_paths_with(&mut self, edit: &chilpa_library::PlaylistEdit, paths: &[String]) -> Option<i64> {
+    pub(crate) fn save_paths_with(&mut self, edit: &chilpa_library::PlaylistEdit, paths: &[String]) -> Option<i64> {
         let name = edit.name.trim();
         if name.is_empty() { self.now.error = chilpa_i18n::t("a list needs a name"); return None; }
         if paths.is_empty() { self.now.error = chilpa_i18n::t("the queue is empty"); return None; }

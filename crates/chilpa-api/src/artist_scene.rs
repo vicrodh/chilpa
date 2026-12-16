@@ -256,7 +256,7 @@ impl crate::Chilpa {
 
     pub fn artist_scene_open(&mut self, name: &str, include_sources: bool) {
         if !self.musicbrainz_enabled() { self.artist_scene.close(); return; }
-        let known = self.artist_network.of(name, &[], true);
+        let known = self.artist_network.of(name, &[], true, self.servers.keys.clone());
         if let Some(origin) = known.origin.filter(|o| !o.place.is_empty()) {
             self.artist_scene.start(origin, include_sources, self.natives.clone(), self.catalog.clone(), false);
         }

@@ -241,6 +241,10 @@ msgstr "選択したキューは利用できなくなりました。"
 msgid "A server deletion is still in progress."
 msgstr ""
 
+msgid "A server takes up to {} header."
+msgid_plural "A server takes up to {} headers."
+msgstr[0] "1 つのサーバーに設定できるヘッダーは {} 個までです。"
+
 msgid "A sidecar sets this, not the file. Click to use the file's value."
 msgstr "これはファイルではなくサイドカーが設定しています。クリックするとファイルの値を使います。"
 
@@ -370,6 +374,9 @@ msgstr "フォルダーを追加"
 msgid "Add a folder to the library"
 msgstr "ライブラリにフォルダーを追加"
 
+msgid "Add a header"
+msgstr "ヘッダーを追加"
+
 msgid "Add a new server"
 msgstr "サーバーを追加"
 
@@ -475,6 +482,9 @@ msgstr "追加中..."
 
 msgid "Address"
 msgstr "アドレス"
+
+msgid "Address away from home (optional)"
+msgstr "外出先からのアドレス（任意）"
 
 msgid "Address of the media server, or of its description"
 msgstr "メディアサーバーまたはその説明のアドレス"
@@ -719,6 +729,9 @@ msgstr "選択を解除した音楽ファイルも削除"
 msgid "Also write the other tag layers"
 msgstr "ほかのタグレイヤーにも書き込む"
 
+msgid "Always converted"
+msgstr "常に変換"
+
 msgid "Always go to the previous track"
 msgstr "常に前のトラックへ戻る"
 
@@ -901,6 +914,9 @@ msgstr "アートワーク表示"
 
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "アートワーク、生成された画像、プラグインのデータ、その他の一時ファイル。"
+
+msgid "As they are"
+msgstr "そのまま"
 
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "お使いの言語の翻訳がない歌詞を、Chilpaの歌詞APIに翻訳させます。トラックの歌詞の行が送信されます。既定ではオンで、オフにもできます。"
@@ -1088,6 +1104,12 @@ msgstr "利用可能なバージョン"
 msgid "Awaiting approval"
 msgstr "承認待ち"
 
+msgid "Away from home"
+msgstr "外出先で"
+
+msgid "Away from home is offered once the server has an address away from home, in Edit."
+msgstr "「外出先で」は、「編集」でサーバーに外出先からのアドレスを設定すると選べるようになります。"
+
 msgid "BORN"
 msgstr "生年月日"
 
@@ -1174,6 +1196,9 @@ msgstr "ビットパーフェクト"
 
 msgid "Bit-perfect"
 msgstr "ビットパーフェクト"
+
+msgid "Bitrate"
+msgstr "ビットレート"
 
 msgid "Bits"
 msgstr "ビット"
@@ -1658,6 +1683,9 @@ msgstr "Chilpaはテレメトリーを送信しません。有効にすると、
 
 msgid "Chilpa sends the original audio to the receiver."
 msgstr "Chilpaは元の音声を受信機に送信します。"
+
+msgid "Chilpa sends the {} header itself."
+msgstr "{} ヘッダーは Chilpa 自身が送信します。"
 
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
 msgstr "Chilpaはデバイスを各トラックのレートに設定します。排他モードがオンの間は、トラックの再生中デバイスがChilpaだけのものになり、Mac上のほかのものは使えません。共有するには排他モードをオフにしてください。Macはほかの再生音もミックスします。"
@@ -3565,6 +3593,9 @@ msgstr "フォント"
 msgid "For a long while"
 msgstr "じっくり長く"
 
+msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
+msgstr "サーバーの前でプロキシが独自のキー（アクセストークンや Cookie など）を求める場合に使います。このサーバーへのすべてのリクエストに付けて送られ、サインイン情報と同じく安全に保管されます。"
+
 msgid "Forget a device"
 msgstr "デバイスを削除"
 
@@ -3760,6 +3791,9 @@ msgstr "このネットワークからのリクエストはGitHubによって制
 msgid "Give the list a name."
 msgstr "リストに名前を付けてください。"
 
+msgid "Give the server an address away from home first."
+msgstr "先にサーバーに外出先からのアドレスを設定してください。"
+
 msgid "Global offline folder"
 msgstr "共通のオフライン用フォルダー"
 
@@ -3870,6 +3904,9 @@ msgstr "ハードウェア音量コントロール"
 
 msgid "Header image"
 msgstr "ヘッダー画像"
+
+msgid "Headers for a proxy (optional)"
+msgstr "プロキシ用のヘッダー（任意）"
 
 msgid "Headphones"
 msgstr ""
@@ -4197,6 +4234,12 @@ msgstr "「アルバム」にソースのアルバムを含める"
 
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "ダウンロード済みのプラグインモデル、波形データ、サーバーのキャッシュを含みます。"
+
+msgid "Infinite play"
+msgstr "無限再生"
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr "無限再生がオンです。キューが終わりそうになると、最後の曲に似た曲が追加されます"
 
 msgid "Influences"
 msgstr "影響を受けたアーティスト"
@@ -4919,6 +4962,9 @@ msgstr ""
 
 msgid "Lossless"
 msgstr "ロスレス"
+
+msgid "Lossless files"
+msgstr "ロスレスファイル"
 
 msgid "Lossless only"
 msgstr "ロスレスのみ"
@@ -6051,6 +6097,9 @@ msgstr "放送中"
 msgid "On app startup"
 msgstr "アプリ起動時"
 
+msgid "On my servers"
+msgstr "マイサーバー"
+
 msgid "On the sidebar's destinations."
 msgstr "サイドバーの各項目で有効です。"
 
@@ -6543,6 +6592,9 @@ msgstr "再生"
 msgid "Play / Pause"
 msgstr "再生 / 一時停止"
 
+msgid "Play a mix like this"
+msgstr "この曲に似たミックスを再生"
+
 msgid "Play all"
 msgstr "すべて再生"
 
@@ -6597,6 +6649,9 @@ msgstr "ランダム再生"
 msgid "Play test"
 msgstr "テストを再生"
 
+msgid "Play the queue saved on this server"
+msgstr "このサーバーに保存されたキューを再生"
+
 msgid "Play this group"
 msgstr "このグループを再生"
 
@@ -6650,6 +6705,10 @@ msgstr "プレーヤー音量 {}%"
 
 msgid "Playing"
 msgstr "再生中"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "{2} に保存されたキューの {1} 曲を再生中。"
 
 msgid "Playlist"
 msgstr "プレイリスト"
@@ -7555,6 +7614,9 @@ msgstr "レクイエム"
 msgid "Rescan"
 msgstr "再スキャン"
 
+msgid "Rescan the server's library"
+msgstr "サーバーのライブラリを再スキャン"
+
 msgid "Reset"
 msgstr "リセット"
 
@@ -7801,6 +7863,9 @@ msgstr "カバーを保存"
 msgid "Save the image"
 msgstr "画像を保存"
 
+msgid "Save the queue to this server"
+msgstr "キューをこのサーバーに保存"
+
 msgid "Save to"
 msgstr "保存先"
 
@@ -7842,6 +7907,10 @@ msgstr "保存した結果は、セッションをまたいで利用できます
 
 msgid "Saved to {} and read back from it."
 msgstr "{} に保存し、そこから読み直します。"
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "キューの {} 曲を {} に保存しました。"
 
 msgid "Saving a copy of the library first…"
 msgstr "まずライブラリのコピーを保存しています…"
@@ -8949,6 +9018,12 @@ msgstr "アカウントに接続できませんでした。このタブは閉じ
 msgid "The account expired; connect it again."
 msgstr "アカウントの有効期限が切れました。もう一度接続してください。"
 
+msgid "The address away from home is the server address itself."
+msgstr "外出先からのアドレスがサーバーのアドレスと同じです。"
+
+msgid "The address away from home: {}"
+msgstr "外出先からのアドレス: {}"
+
 msgid "The address changed, so sign in again."
 msgstr "アドレスが変わったので、もう一度サインインしてください。"
 
@@ -9409,6 +9484,9 @@ msgstr ""
 msgid "The publisher did not return the episode audio."
 msgstr ""
 
+msgid "The queue has no track of {}."
+msgstr "キューに {} の曲がありません。"
+
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "キューがセッションの上限である100,000トラックを超えています。"
 
@@ -9550,6 +9628,9 @@ msgstr ""
 msgid "The server answered, and Chilpa can read its music."
 msgstr "サーバーが応答し、Chilpa は音楽を読み込めます。"
 
+msgid "The server can convert them to Opus before they play, for a network that does not carry them well. A converted track is fetched whole first, and is never bit-perfect."
+msgstr "ネットワークで十分に送れない場合、再生前にサーバーが Opus に変換できます。変換したトラックは先に全体を取得し、ビットパーフェクトにはなりません。"
+
 msgid "The server cannot take the changes: {}. Choose Sidecar to keep them on this device."
 msgstr "サーバーは変更を受け付けられません: {}。このデバイスに残すには「サイドカー」を選んでください。"
 
@@ -9617,11 +9698,20 @@ msgstr "アップデートを完了できませんでした。現在のバージ
 msgid "The update is ready. Restart Chilpa to use it."
 msgstr "アップデートの準備ができました。使用するにはChilpaを再起動してください。"
 
+msgid "The value of {} cannot hold a line break or a tab."
+msgstr "{} の値に改行やタブは使えません。"
+
+msgid "The value of {} is too long."
+msgstr "{} の値が長すぎます。"
+
 msgid "The view the immersive view opens with. Remember keeps the one it was last on."
 msgstr "没入表示が開くときの表示です。「前回のまま」を選ぶと、最後に表示していたものが維持されます。"
 
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "ミニプレーヤーが開くときの表示です。「前回のまま」を選ぶと、最後に表示していたものが維持されます。"
+
+msgid "The {} header is there twice."
+msgstr "{} ヘッダーが 2 回あります。"
 
 msgid "Their music joins yours. With all of them chosen, a library added later on the server comes in too."
 msgstr "その音楽があなたのライブラリに加わります。すべて選ぶと、後でサーバーに追加されたライブラリも取り込まれます。"
@@ -10571,6 +10661,9 @@ msgstr "この出力を使用"
 msgid "Use this storage"
 msgstr "このストレージを使う"
 
+msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
+msgstr "外出先などでサーバーのアドレスが応答しなくなったときに使います。サーバーのアドレスが再び応答すると、すぐにそちらに戻ります。"
+
 msgid "User"
 msgstr "ユーザー"
 
@@ -11488,6 +11581,9 @@ msgstr "インストールされていません"
 msgid "it is not where it was"
 msgstr "元の場所にありません"
 
+msgid "it is too long to be converted whole"
+msgstr "長すぎて全体を変換できません"
+
 msgid "it says it handles its own account, but only a separate process plugin can do that: in WASM there are no sockets and no disk of its own"
 msgstr "自分のアカウントを自分で扱うと宣言していますが、それができるのは独立したプロセスのプラグインだけです。WASMにはソケットも専用のディスクもありません"
 
@@ -11543,6 +11639,9 @@ msgstr "カバーが見つかりませんでした"
 msgid "no pulse"
 msgstr "ビートなし"
 
+msgid "no server answered with its stations"
+msgstr "どのサーバーからもステーションの応答がありません"
+
 msgid "no server is answering the PulseAudio protocol"
 msgstr "PulseAudioプロトコルに応答するサーバーがありません"
 
@@ -11593,6 +11692,9 @@ msgstr "1つ以上のファイルに書き込めません"
 
 msgid "one or more files cannot take tags"
 msgstr "1つ以上のファイルにタグを付けられません"
+
+msgid "only an administrator of the server may ask it to read its library again"
+msgstr "ライブラリの読み直しを依頼できるのはサーバーの管理者だけです"
 
 msgid "only an administrator of this server can change its metadata"
 msgstr "このサーバーのメタデータを変更できるのは管理者だけです"
@@ -11934,6 +12036,15 @@ msgstr "接続に失敗しました: 中断されました"
 msgid "the connection failed: {}"
 msgstr "接続に失敗しました: {}"
 
+msgid "the conversion could not be written: {}"
+msgstr "変換したファイルを書き込めませんでした: {}"
+
+msgid "the conversion does not read whole: {}"
+msgstr "変換したファイルを最後まで読み取れません: {}"
+
+msgid "the conversion took too long"
+msgstr "変換に時間がかかりすぎました"
+
 msgid "the cover could not be kept: {}"
 msgstr "カバーを保持できませんでした: {}"
 
@@ -12039,6 +12150,9 @@ msgstr "グラフは{} Hzで動作しています"
 msgid "the groups go too deep"
 msgstr "グループの入れ子が深すぎます"
 
+msgid "the headers could not be read"
+msgstr "ヘッダーを読み取れませんでした"
+
 msgid "the host could not serve it"
 msgstr "ホストが処理できませんでした"
 
@@ -12132,6 +12246,12 @@ msgstr "トラックの次のパートを開けませんでした: {}"
 msgid "the output does not accept 16 bit at 44,100 Hz, which is what a CD carries"
 msgstr "出力が、CDの16 bit・44,100 Hzに対応していません"
 
+msgid "the output took no audio for {} seconds"
+msgstr "出力が{}秒間オーディオを受け取りませんでした"
+
+msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+msgstr "出力が{}秒間オーディオを受け取りませんでした。HiFiウィザードのアプリごとのビットパーフェクトのルールのようにChilpaのリサンプリングが無効になっているとき、別のプログラムが同じ出力を異なるレートで使用していると、こうなることがあります。そのプログラムを停止するか、ルールを削除してください（~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf）"
+
 msgid "the playlist is longer than Chilpa reads; change its order on the server"
 msgstr "プレイリストがChilpaで読み込める長さを超えています。並び順はサーバーで変更してください"
 
@@ -12153,6 +12273,9 @@ msgstr "プラグインのサンドボックスが起動していません"
 msgid "the query has too many conditions"
 msgstr "条件が多すぎます"
 
+msgid "the queue has none of this server's tracks"
+msgstr "キューにこのサーバーの曲がありません"
+
 msgid "the queue is empty"
 msgstr "キューが空です"
 
@@ -12170,6 +12293,9 @@ msgstr "アルバムにアーティストがありません"
 
 msgid "the record has no title"
 msgstr "アルバムにタイトルがありません"
+
+msgid "the relay for this plugin's audio could not start"
+msgstr "このプラグインの音声の中継を開始できませんでした"
 
 msgid "the removal stopped on an error"
 msgstr "エラーのため削除が停止しました"
@@ -12245,6 +12371,9 @@ msgstr ""
 
 msgid "the server did not say how long the file is"
 msgstr "サーバーがファイルの長さを返しませんでした"
+
+msgid "the server did not send the track converted"
+msgstr "サーバーが変換したトラックを送ってきませんでした"
 
 msgid "the server did not take the change (HTTP {})"
 msgstr "サーバーが変更を受け付けませんでした (HTTP {})"
@@ -12459,6 +12588,9 @@ msgstr "ソースのこの部分は現在ありません"
 msgid "this plugin declared no network permission"
 msgstr "このプラグインはネットワーク権限を宣言していません"
 
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr "このプラグインはサンドボックスの中からトラックを配信しており、このシステムではChilpaがそれを読み取れません。プラグインを更新するか、その設定でこの方法では配信されない音質を選んでください"
+
 msgid "this record has no sidecar"
 msgstr "このアルバムにはサイドカーがありません"
 
@@ -12468,6 +12600,9 @@ msgstr "今回: 入力 {} トークン、出力 {}"
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "このサーバーでは、プレイリストに複数回入っているトラックは移動できません"
 
+msgid "this server does not convert tracks for Chilpa"
+msgstr "このサーバーは Chilpa 向けにトラックを変換しません"
+
 msgid "this server does not keep this field; save it to the sidecar on this device, or put it back"
 msgstr "このサーバーはこの項目を保持しません。このデバイスのサイドカーに保存するか、元に戻してください"
 
@@ -12476,6 +12611,9 @@ msgstr ""
 
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr "このサーバーはChilpaからプレイリストの説明を受け付けません"
+
+msgid "this server does not take a request to read its library again"
+msgstr "このサーバーはライブラリの読み直しの依頼を受け付けません"
 
 msgid "this server keeps no favorites Chilpa can change"
 msgstr "このサーバーにはChilpaが変更できるお気に入りがありません"
@@ -12653,6 +12791,12 @@ msgid "{} condition"
 msgid_plural "{} conditions"
 msgstr[0] "{} 件の条件"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "{} に問い合わせできませんでした。サインイン情報を開けませんでした。"
+
+msgid "{} could not be asked: {}"
+msgstr "{} に問い合わせできませんでした: {}"
+
 msgid "{} could not be copied: {}"
 msgstr "{}をコピーできませんでした: {}"
 
@@ -12820,6 +12964,9 @@ msgstr ""
 msgid "{} is now visible"
 msgstr ""
 
+msgid "{} is reading its library again; the sync follows."
+msgstr "{}がライブラリを読み直しています。終わると同期します。"
+
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{}はライブラリを初めて同期しています。終わってからもう一度お試しください。"
 
@@ -12841,8 +12988,14 @@ msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "ビットパーフェクト再生を有効にするには{}項目の対応が必要です。"
 
+msgid "{} kbps"
+msgstr "{} kbps"
+
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} にはプレイリストがありません。このプレイリストは Chilpa で作成してください。"
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} には、ライブラリの曲を含むあなたのキューが保存されていません。"
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "{} がこの Chilpa を最新の状態に保ちます。ソフトウェアセンターから更新してください。"
@@ -12966,6 +13119,9 @@ msgstr[0] "{}回再生"
 msgid "{} playlist"
 msgid_plural "{} playlists"
 msgstr[0] "{}プレイリスト"
+
+msgid "{} plays as it is, not converted: {}"
+msgstr "{} は変換せずにそのまま再生します: {}"
 
 msgid "{} protected by the library"
 msgstr "{}はライブラリによって保護されています"
@@ -13146,6 +13302,9 @@ msgstr "{3}年{2}{1}日"
 msgid "{} {}, {}"
 msgstr "{3}年{1}{2}日"
 
+msgid "{} · converted by the server to Opus at {} kbps"
+msgstr "{} · サーバーが {} kbps の Opus に変換"
+
 msgid "{} · disc {}"
 msgstr ""
 
@@ -13181,6 +13340,9 @@ msgstr "練習曲"
 
 msgid "“{}”"
 msgstr "「{}」"
+
+msgid "“{}” cannot be the name of a header."
+msgstr "「{}」はヘッダー名として使えません。"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "「{}」には保存されていない変更があります。このアルバムを開くと失われます。"

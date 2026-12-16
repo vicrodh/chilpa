@@ -1188,3 +1188,123 @@ fn a_stream_whose_output_will_not_open_announces_nothing() {
     assert!(!events.iter().any(|e| matches!(e, PlayerEvent::Started { .. })), "{events:?}");
     assert!(matches!(events.last(), Some(PlayerEvent::Failed { .. })), "{events:?}");
 }
+
+/// A PCM the server started and never runs: no room, ever. Handed more than
+/// fits, alsa-lib waits for room with no limit, and so does this, until the
+/// test is over.
+#[cfg(target_os = "linux")]
+struct NeverRuns(Arc<AtomicBool>);
+
+#[cfg(target_os = "linux")]
+impl chilpa_alsa::stall::Writable for NeverRuns {
+    fn current_state(&self) -> chilpa_alsa::stall::State {
+        chilpa_alsa::stall::State::Running
+    }
+    fn room(&self) -> Result<chilpa_alsa::stall::Frames, chilpa_alsa::stall::Error> {
+        Ok(0)
+    }
+    fn room_as_known(&self) -> Result<chilpa_alsa::stall::Frames, chilpa_alsa::stall::Error> {
+        Ok(0)
+    }
+    fn wait_for_room(&self, timeout_ms: u32) -> Result<bool, chilpa_alsa::stall::Error> {
+        std::thread::sleep(Duration::from_millis(u64::from(timeout_ms)));
+        Ok(false)
+    }
+    fn write_bytes(&self, _: &[u8]) -> Result<usize, chilpa_alsa::stall::Error> {
+        while !self.0.load(Ordering::Acquire) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(0)
+    }
+}
+
+/// The output the system stack opens, over that PCM, written to the way the
+/// ALSA sink writes to a PCM ALSA's plugins carry.
+#[cfg(target_os = "linux")]
+struct StalledOutput {
+    stream: StreamFormat,
+    pcm: NeverRuns,
+}
+
+#[cfg(target_os = "linux")]
+impl AudioSink for StalledOutput {
+    fn format(&self) -> StreamFormat {
+        self.stream
+    }
+    fn write(&mut self, frames: &[u8]) -> Result<usize, SinkError> {
+        use chilpa_alsa::stall;
+        let limit = Duration::from_millis(300);
+        match stall::write_within(&self.pcm, frames, self.stream.frame_bytes(), limit) {
+            Ok(written) => Ok(written),
+            Err(stall::Fault::Stalled(waited)) => Err(stall::stalled(chilpa_alsa::SYSTEM_DEFAULT, waited)),
+            Err(stall::Fault::Alsa(e)) => Err(SinkError::Backend(e.to_string())),
+        }
+    }
+    fn close(&mut self) -> Result<(), SinkError> {
+        Ok(())
+    }
+}
+
+/// Lets a write held for good go when the test ends, passing or not.
+#[cfg(target_os = "linux")]
+struct LetGo(Arc<AtomicBool>);
+
+#[cfg(target_os = "linux")]
+impl Drop for LetGo {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_output_that_never_takes_audio_fails_the_track_and_the_next_order_plays() {
+    // A per-app rule forbids resampling and another program holds the output
+    // at another rate: the stream starts and the server never runs it. The
+    // player waited on it for good, and every order after it queued behind.
+    let released = Arc::new(AtomicBool::new(false));
+    let opened = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let written = Arc::new(AtomicU64::new(0));
+    let (gate, count, out) = (Arc::clone(&released), Arc::clone(&opened), Arc::clone(&written));
+    let p = Player::spawn(
+        Box::new(|_| {
+            Ok(DeviceCaps { sample_rates: vec![44_100], formats: vec![SampleFormat::S16], channels: vec![2], probed: true })
+        }),
+        Box::new(move |_, stream, _| {
+            Ok(if count.fetch_add(1, Ordering::AcqRel) == 0 {
+                Box::new(StalledOutput { stream, pcm: NeverRuns(Arc::clone(&gate)) }) as Box<dyn AudioSink + Send>
+            } else {
+                Box::new(NullSink { stream, written: Arc::clone(&out) }) as Box<dyn AudioSink + Send>
+            })
+        }),
+    );
+    // Dropped before the player, so a run that fails still ends.
+    let _let_go = LetGo(Arc::clone(&released));
+    let stalled = wav("never-runs-stalled", 88_200);
+    let next = wav("never-runs-next", 1_000);
+
+    let asked = Instant::now();
+    p.play(&stalled, "fake");
+    let events = wait(&p, |e| e.iter().any(|x| matches!(x, PlayerEvent::Failed { .. })));
+    let failed_after = asked.elapsed();
+    let reason = events.iter().find_map(|e| match e {
+        PlayerEvent::Failed { message } => Some(message.clone()),
+        _ => None,
+    });
+    let reason = reason.unwrap_or_else(|| panic!("the player was still waiting on the output after {failed_after:?}: {events:?}"));
+    assert!(reason.contains("took no audio"), "it says why: {reason}");
+    assert!(failed_after < Duration::from_secs(3), "within the limit: {failed_after:?}");
+
+    p.play(&next, "fake");
+    let events = wait(&p, |e| e.iter().any(|x| matches!(x, PlayerEvent::Finished { .. })));
+    assert!(
+        events.iter().any(|e| matches!(e, PlayerEvent::Started { path, .. } if path == &next)),
+        "the next order was taken: {events:?}"
+    );
+    assert!(matches!(events.last(), Some(PlayerEvent::Finished { frames: 1_000 })), "{events:?}");
+    assert_eq!(written.load(Ordering::Relaxed), 1_000);
+    assert_eq!(opened.load(Ordering::Acquire), 2, "one output for each order");
+    for path in [stalled, next] {
+        let _ = std::fs::remove_file(path);
+    }
+}

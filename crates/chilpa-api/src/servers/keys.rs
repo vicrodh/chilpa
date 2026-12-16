@@ -16,6 +16,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
+mod headers;
+
 pub(crate) struct Keys {
     root: PathBuf,
     /// Opened on a thread of its own. Reading the keyring can wait on a
@@ -31,6 +33,8 @@ pub(crate) struct Keys {
     /// The last step each instance failed at, so the watcher's minute does
     /// not repeat it.
     reported: Mutex<HashMap<String, String>>,
+    /// Each server's proxy headers, once read (`headers`).
+    headers: RwLock<HashMap<String, Vec<(String, String)>>>,
 }
 
 impl Keys {
@@ -40,7 +44,7 @@ impl Keys {
         let secrets = Arc::new(OnceLock::new());
         let lazy=chilpa_core::network::current().offline;
         if lazy {
-            return Self {root,secrets,lazy,open:RwLock::new(HashMap::new()),editing:Mutex::new(()),reported:Mutex::new(HashMap::new())};
+            return Self {root,secrets,lazy,open:RwLock::new(HashMap::new()),editing:Mutex::new(()),reported:Mutex::new(HashMap::new()),headers:RwLock::new(HashMap::new())};
         }
         let (cell, dir) = (Arc::clone(&secrets), root.clone());
         let opened = std::thread::Builder::new()
@@ -50,7 +54,7 @@ impl Keys {
             // No thread to wait on: opened here, rather than never.
             let _ = secrets.set(open_box(&root));
         }
-        Self { root, secrets, lazy, open: RwLock::new(HashMap::new()), editing:Mutex::new(()), reported: Mutex::new(HashMap::new()) }
+        Self { root, secrets, lazy, open: RwLock::new(HashMap::new()), editing:Mutex::new(()), reported: Mutex::new(HashMap::new()), headers: RwLock::new(HashMap::new()) }
     }
 
     /// Keys sealed with a key derived from this machine only, for tests: the
@@ -58,7 +62,7 @@ impl Keys {
     #[cfg(test)]
     pub(crate) fn derived(root: PathBuf) -> Self {
         let secrets = Arc::new(OnceLock::from(SecretBox::derived_only("chilpa", &root).ok()));
-        Self { root, secrets, lazy:false, open: RwLock::new(HashMap::new()), editing:Mutex::new(()), reported: Mutex::new(HashMap::new()) }
+        Self { root, secrets, lazy:false, open: RwLock::new(HashMap::new()), editing:Mutex::new(()), reported: Mutex::new(HashMap::new()), headers: RwLock::new(HashMap::new()) }
     }
 
     pub(crate) fn session(&self) -> std::sync::MutexGuard<'_,()> {
@@ -151,9 +155,14 @@ impl Keys {
     /// Seals and writes it; otherwise the step that failed.
     fn write(&self, instance: &str, key: &Credential) -> Result<(), &'static str> {
         let file = self.file(instance).ok_or("bad-instance")?;
-        let secrets = self.secrets().ok_or("no-box")?;
         let plain = serde_json::to_vec(key).map_err(|_| "serialize")?;
-        let sealed = secrets.seal(&plain).map_err(|e| e.kind())?;
+        self.seal_to(&file, &plain)
+    }
+
+    /// Seals `plain` into `file`, whole or not at all.
+    fn seal_to(&self, file: &Path, plain: &[u8]) -> Result<(), &'static str> {
+        let secrets = self.secrets().ok_or("no-box")?;
+        let sealed = secrets.seal(plain).map_err(|e| e.kind())?;
         let dir = file.parent().ok_or("bad-instance")?;
         std::fs::create_dir_all(dir).map_err(|_| "unwritable-folder")?;
         let mut temporary = tempfile::NamedTempFile::new_in(dir).map_err(|_| "unwritable-file")?;
@@ -168,6 +177,9 @@ impl Keys {
     pub(crate) fn forget(&self, instance: &str) -> bool {
         if let Ok(mut open) = self.open.write() {
             open.remove(instance);
+        }
+        if let Ok(mut headers) = self.headers.write() {
+            headers.remove(instance);
         }
         let Some(dir) = self.file(instance).and_then(|file| file.parent().map(Path::to_path_buf)) else { return true };
         match std::fs::remove_dir_all(&dir) {

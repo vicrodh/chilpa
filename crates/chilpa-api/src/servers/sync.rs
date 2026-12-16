@@ -87,6 +87,8 @@ pub(crate) struct Reading {
     pub(crate) wrote: bool,
     /// The server stopped answering and the sync waits for it to come back.
     pub(crate) waiting: bool,
+    /// The server reads its own library, asked to, and the sync waits for it.
+    pub(crate) scanning: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -119,11 +121,13 @@ pub(crate) struct Running {
     pub(crate) beat: Instant,
     /// Waiting for its server to come back (`Reading::waiting`).
     pub(crate) waiting: bool,
+    /// Waiting for its server to read its library (`Reading::scanning`).
+    pub(crate) scanning: bool,
 }
 
 impl Running {
     pub(crate) fn asked() -> Self {
-        Self { done: 0, pages: 0, started: None, beat: Instant::now(), waiting: false }
+        Self { done: 0, pages: 0, started: None, beat: Instant::now(), waiting: false, scanning: false }
     }
 
     /// Begun, and no word from its thread for `STUCK`.
@@ -189,6 +193,11 @@ pub(crate) struct Syncer {
     covering: HashMap<i64, i64>,
     /// When a thread last took the place of one gone or stuck.
     replaced_at: Option<Instant>,
+    /// Servers asked to read their library again, each waited for on a
+    /// thread of its own (`rescan`) so the shared one goes on with the
+    /// rest; its sync is ordered when it says.
+    scanning: HashSet<i64>,
+    waited: (Sender<super::rescan::Waited>, Receiver<super::rescan::Waited>),
 }
 
 impl Syncer {
@@ -211,6 +220,8 @@ impl Syncer {
             again: HashSet::new(),
             covering: HashMap::new(),
             replaced_at: None,
+            scanning: HashSet::new(),
+            waited: std::sync::mpsc::channel(),
         }
     }
 
@@ -243,6 +254,28 @@ impl Syncer {
         if self.orders.send(Order::Catalogue(source)).is_err() {
             self.replace_thread("the sync thread is gone");
         }
+    }
+
+    /// Asks the server to read its own library again, on a thread of its
+    /// own, and orders its sync when it is done. Not while a sync of it is
+    /// queued or runs: that one goes on.
+    pub(crate) fn ask_rescan(&mut self, source: i64) {
+        if self.queued.contains(&source) {
+            eprintln!("chilpa-servers: rescan of source {source} asked while its sync is queued or runs; that sync goes on");
+            return;
+        }
+        let (tools, cancel, said) = (self.tools.clone(), Arc::clone(&self.cancel), self.waited.0.clone());
+        let spawned = std::thread::Builder::new().name("chilpa-server-rescan".into()).spawn(move || {
+            let stopped = || cancel.lock().map(|s| s.contains(&source)).unwrap_or(false);
+            super::rescan::run(source, (tools.open)(), tools.net.as_ref(), &tools.keys, super::rescan::PACE, &said, &stopped);
+        });
+        if spawned.is_err() {
+            eprintln!("chilpa-servers: rescan of source {source} not asked: no thread to wait on it; it syncs as it is");
+            return self.ask(source);
+        }
+        self.queued.insert(source);
+        self.scanning.insert(source);
+        self.running.insert(source, Running::asked());
     }
 
     /// Queues a reading of the server's playlists, unless a sync, which
@@ -291,6 +324,8 @@ impl Syncer {
         self.orders = orders;
         self.events = events;
         self.again.clear();
+        // Their syncs are ordered below; the waits, stopped, order none.
+        self.scanning.clear();
         for source in self.queued.clone() {
             self.running.insert(source, Running::asked());
             let _ = self.orders.send(Order::Catalogue(source));
@@ -305,6 +340,23 @@ impl Syncer {
 
     pub(crate) fn poll(&mut self) -> Vec<Event> {
         let mut events: Vec<Event> = Vec::new();
+        while let Ok(waited) = self.waited.1.try_recv() {
+            use super::rescan::Waited;
+            match waited {
+                Waited::Reading(source) if self.scanning.contains(&source) => {
+                    events.push(Event::Progress { source, reading: Reading { scanning: true, ..Reading::default() } });
+                }
+                Waited::Done(source) if self.scanning.remove(&source) => {
+                    if self.orders.send(Order::Catalogue(source)).is_err() {
+                        self.replace_thread("the sync thread is gone");
+                    }
+                }
+                Waited::Refused(source, failure) if self.scanning.remove(&source) => {
+                    events.push(Event::Failed { source, unreachable: failure.is_unreachable(), why: failure.to_string() });
+                }
+                _ => {}
+            }
+        }
         loop {
             match self.events.try_recv() {
                 Ok(event) => events.push(event),
@@ -330,6 +382,7 @@ impl Syncer {
                         running.done = reading.done;
                         running.pages = reading.pages;
                         running.waiting = reading.waiting;
+                        running.scanning = reading.scanning;
                         running.beat = Instant::now();
                     }
                 }
@@ -630,7 +683,7 @@ fn catalogue(
                     return unwritten();
                 }
                 wrote = Instant::now();
-                let reading = |waiting: bool| Reading { done: seen.len() as u64, pages, wrote: true, waiting };
+                let reading = |waiting: bool| Reading { done: seen.len() as u64, pages, wrote: true, waiting, scanning: false };
                 progress(reading(true));
                 if !back(net, &server, stopped, &|| progress(reading(true))) {
                     if stopped() {
@@ -759,10 +812,10 @@ fn catalogue(
             }
             wrote = Instant::now();
             beat = Instant::now();
-            progress(Reading { done: seen.len() as u64, pages, wrote: true, waiting: false });
+            progress(Reading { done: seen.len() as u64, pages, wrote: true, waiting: false, scanning: false });
         } else if beat.elapsed() >= BEAT {
             beat = Instant::now();
-            progress(Reading { done: seen.len() as u64, pages, wrote: false, waiting: false });
+            progress(Reading { done: seen.len() as u64, pages, wrote: false, waiting: false, scanning: false });
         }
         if logged.elapsed() >= LOG_EVERY {
             logged = Instant::now();
@@ -926,18 +979,30 @@ pub(crate) fn covers_dir(instance: &str) -> std::path::PathBuf {
 /// `COVERS_TIME`. Where the next run starts, or `None` when none is left
 /// to ask for this time.
 ///
-/// A cover the server says it does not have (404, 410), or that is not an
-/// image, is not asked for again until the server names another. One it
-/// could not give now (another status, no answer) is asked for again at a
-/// later sync, up to `COVER_TRIES` times.
+/// A cover the server says it does not have (404, 410), or that is not a
+/// picture the window draws, is not asked for again until the server names
+/// another. One it could not give now (another status, no answer) is asked
+/// for again at a later sync, up to `COVER_TRIES` times. What a cover is
+/// kept as goes by its bytes (`cover_file::kept`): an AVIF one as a JPEG.
+///
+/// The first run after a sync also asks again, once per folder, for the
+/// covers kept before that, that the window cannot draw (`cover_file::heal`).
 pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, gate: &Mutex<()>, source: i64, after: i64, stopped: &dyn Fn() -> bool) -> Option<i64> {
     let opening = gate.lock().unwrap_or_else(|error| error.into_inner());
     let stored = lib.server(source).ok().flatten().filter(|s| s.enabled)?;
     let (server, key) = (net::server(&stored)?, net::key(keys, &stored)?);
     let session = super::session::Scope::of(&stored);
     drop(opening);
+    // Asked with the gate held, before each write.
+    let gone = || stopped() || lib.server(source).ok().flatten().is_none_or(|now| !now.enabled || !session.matches(&now));
     let dir = covers_dir(&stored.instance);
     let _ = std::fs::create_dir_all(&dir);
+    if after == 0 {
+        let healed = super::cover_file::heal(lib, gate, &dir, stopped, &gone);
+        if healed > 0 {
+            eprintln!("chilpa-servers: covers of source {source}: {healed} kept in a form the window cannot draw, asked again");
+        }
+    }
     let pending = lib.pending_server_covers_after(source, after, COVERS_PER_RUN).unwrap_or_default();
     let (began, full) = (Instant::now(), pending.len() >= COVERS_PER_RUN);
     let (mut last, mut missed) = (after, 0);
@@ -953,19 +1018,24 @@ pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, 
         // A credential that may not go to the server's address holds back
         // every cover: none is asked, and none is marked missed.
         let Ok(request) = chilpa_servers::cover(&server, &key, &cover, COVER) else { return None };
-        let reply = net.send(&request);
+        // What the server gave, worked out before the library is held: an
+        // AVIF cover is decoded here. `None` is a cover it could not give
+        // now; `Some(None)`, one it has not, or that is no picture.
+        let given = match net.send(&request) {
+            Ok(reply) if reply.status == 200 => Some(super::cover_file::kept(reply.body)),
+            Ok(reply) if matches!(reply.status, 404 | 410) => Some(None),
+            Ok(_) | Err(_) => None,
+        };
         let _publishing = gate.lock().unwrap_or_else(|error| error.into_inner());
-        if stopped() || lib.server(source).ok().flatten().is_none_or(|now| !now.enabled || !session.matches(&now)) { return None; }
-        let _ = match reply {
-            Ok(reply) if reply.status == 200 => {
-                let kind = reply.headers.get("content-type").cloned().unwrap_or_default();
-                let ext = image_kind(&kind, &reply.body);
+        if gone() { return None; }
+        let _ = match given {
+            Some(Some((bytes, ext))) => {
                 let path = dir.join(format!("{album}.{ext}"));
-                let saved = (!ext.is_empty() && std::fs::write(&path, &reply.body).is_ok()).then(|| path.display().to_string());
+                let saved = std::fs::write(&path, &bytes).is_ok().then(|| path.display().to_string());
                 lib.set_server_cover(album, saved.as_deref())
             }
-            Ok(reply) if matches!(reply.status, 404 | 410) => lib.set_server_cover(album, None),
-            Ok(_) | Err(_) => {
+            Some(None) => lib.set_server_cover(album, None),
+            None => {
                 missed += 1;
                 lib.missed_server_cover(album)
             }
@@ -975,19 +1045,6 @@ pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, 
         eprintln!("chilpa-servers: covers of source {source}: {missed} not given now, asked again at a later sync");
     }
     full.then_some(last)
-}
-
-/// The extension a cover is kept with: from its type, or, when a server
-/// sends none or a generic one (some media servers do), from its first
-/// bytes. Empty when it is not an image.
-fn image_kind(kind: &str, body: &[u8]) -> &'static str {
-    if body.starts_with(&[0x89, b'P', b'N', b'G']) || kind.contains("png") {
-        "png"
-    } else if body.starts_with(&[0xFF, 0xD8, 0xFF]) || kind.starts_with("image/") {
-        "jpg"
-    } else {
-        ""
-    }
 }
 
 mod pace;

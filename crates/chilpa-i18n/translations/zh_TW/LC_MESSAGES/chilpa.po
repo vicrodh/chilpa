@@ -249,6 +249,10 @@ msgstr "所選的播放佇列已無法使用。"
 msgid "A server deletion is still in progress."
 msgstr "伺服器刪除作業仍在進行中。"
 
+msgid "A server takes up to {} header."
+msgid_plural "A server takes up to {} headers."
+msgstr[0] "一部伺服器最多接受 {} 個標頭。"
+
 msgid "A sidecar sets this, not the file. Click to use the file's value."
 msgstr "此值由附屬檔案設定，而非檔案本身。點一下即可改用檔案中的值。"
 
@@ -378,6 +382,9 @@ msgstr "新增資料夾"
 msgid "Add a folder to the library"
 msgstr "將資料夾加入音樂庫"
 
+msgid "Add a header"
+msgstr "新增標頭"
+
 msgid "Add a new server"
 msgstr "新增伺服器"
 
@@ -483,6 +490,9 @@ msgstr "正在加入..."
 
 msgid "Address"
 msgstr "位址"
+
+msgid "Address away from home (optional)"
+msgstr "外出時的位址（選填）"
 
 msgid "Address of the media server, or of its description"
 msgstr "媒體伺服器的位址或其描述"
@@ -727,6 +737,9 @@ msgstr "同時移除不再選取的音樂檔案"
 msgid "Also write the other tag layers"
 msgstr "同時寫入其他標籤層"
 
+msgid "Always converted"
+msgstr "一律轉換"
+
 msgid "Always go to the previous track"
 msgstr "一律跳至上一首"
 
@@ -909,6 +922,9 @@ msgstr "封面檢視"
 
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "封面、產生的圖片、外掛資料與其他暫存檔案。"
+
+msgid "As they are"
+msgstr "保持原樣"
 
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "請 Chilpa 歌詞 API 翻譯尚未有你語言版本的歌詞。曲目的歌詞行會傳送過去。預設開啟，可自行關閉。"
@@ -1096,6 +1112,12 @@ msgstr "可用版本"
 msgid "Awaiting approval"
 msgstr "等待核准"
 
+msgid "Away from home"
+msgstr "外出時"
+
+msgid "Away from home is offered once the server has an address away from home, in Edit."
+msgstr "在「編輯」中為伺服器設定外出時的位址後，即可選擇「外出時」。"
+
 msgid "BORN"
 msgstr "出生"
 
@@ -1182,6 +1204,9 @@ msgstr "位元完美"
 
 msgid "Bit-perfect"
 msgstr "位元完美"
+
+msgid "Bitrate"
+msgstr "位元率"
 
 msgid "Bits"
 msgstr "位元"
@@ -1666,6 +1691,9 @@ msgstr "Chilpa 不傳送任何遙測資料。啟用後，演出者與發行搜�
 
 msgid "Chilpa sends the original audio to the receiver."
 msgstr "Chilpa 會將原始音訊傳送至接收端。"
+
+msgid "Chilpa sends the {} header itself."
+msgstr "Chilpa 會自行傳送 {} 標頭。"
 
 msgid "Chilpa sets the device to each track's rate. With exclusive mode on, the device is also Chilpa's alone while a track plays, so nothing else on the Mac can use it meanwhile. Turn exclusive mode off to share it; the Mac mixes in whatever else plays."
 msgstr "Chilpa 會將裝置設定為每首曲目的取樣率。啟用獨佔模式時，播放期間裝置僅供 Chilpa 使用，Mac 上其他程式無法同時使用。關閉獨佔模式即可共享；Mac 會混入其他正在播放的音訊。"
@@ -3573,6 +3601,9 @@ msgstr "字型"
 msgid "For a long while"
 msgstr "長期以來"
 
+msgid "For a proxy that asks for its own key before the server, such as an access token or a cookie. They go with every request to this server and are kept as safely as its sign-in."
+msgstr "適用於在伺服器前要求自己金鑰的代理伺服器，例如存取權杖或 Cookie。它們會隨每個傳往此伺服器的請求送出，並與登入資訊一樣安全地保存。"
+
 msgid "Forget a device"
 msgstr "忘記裝置"
 
@@ -3768,6 +3799,9 @@ msgstr "GitHub 目前限制來自此網路的請求。請稍後再試。"
 msgid "Give the list a name."
 msgstr "請為清單取個名稱。"
 
+msgid "Give the server an address away from home first."
+msgstr "請先為伺服器設定外出時的位址。"
+
 msgid "Global offline folder"
 msgstr "全域離線資料夾"
 
@@ -3878,6 +3912,9 @@ msgstr "硬體音量控制"
 
 msgid "Header image"
 msgstr "頂部橫幅圖片"
+
+msgid "Headers for a proxy (optional)"
+msgstr "代理伺服器的標頭（選填）"
 
 msgid "Headphones"
 msgstr "耳機"
@@ -4205,6 +4242,12 @@ msgstr "在「專輯」中包含來源專輯"
 
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "包含已下載的外掛模型、波形資料與伺服器快取。"
+
+msgid "Infinite play"
+msgstr "無限播放"
+
+msgid "Infinite play is on: more like the end of the queue comes in when it runs out"
+msgstr "無限播放已開啟：佇列快播完時，會加入與結尾相似的曲目"
 
 msgid "Influences"
 msgstr "受其影響"
@@ -4927,6 +4970,9 @@ msgstr "已取消查詢。"
 
 msgid "Lossless"
 msgstr "無損"
+
+msgid "Lossless files"
+msgstr "無損檔案"
 
 msgid "Lossless only"
 msgstr "僅限無損"
@@ -6059,6 +6105,9 @@ msgstr "播送中"
 msgid "On app startup"
 msgstr "應用程式啟動時"
 
+msgid "On my servers"
+msgstr "我的伺服器"
+
 msgid "On the sidebar's destinations."
 msgstr "於側邊欄的目的地。"
 
@@ -6551,6 +6600,9 @@ msgstr "播放"
 msgid "Play / Pause"
 msgstr "播放 / 暫停"
 
+msgid "Play a mix like this"
+msgstr "播放與此相似的混合"
+
 msgid "Play all"
 msgstr "全部播放"
 
@@ -6605,6 +6657,9 @@ msgstr "隨機播放"
 msgid "Play test"
 msgstr "播放測試音"
 
+msgid "Play the queue saved on this server"
+msgstr "播放儲存在此伺服器上的佇列"
+
 msgid "Play this group"
 msgstr "播放此群組"
 
@@ -6658,6 +6713,10 @@ msgstr "播放器音量 {}%"
 
 msgid "Playing"
 msgstr "播放中"
+
+msgid "Playing {} track of the queue kept on {}."
+msgid_plural "Playing {} tracks of the queue kept on {}."
+msgstr[0] "正在播放 {2} 上保存佇列的 {1} 首曲目。"
 
 msgid "Playlist"
 msgstr "播放清單"
@@ -7563,6 +7622,9 @@ msgstr "安魂曲"
 msgid "Rescan"
 msgstr "重新掃描"
 
+msgid "Rescan the server's library"
+msgstr "重新掃描伺服器的音樂庫"
+
 msgid "Reset"
 msgstr "重設"
 
@@ -7809,6 +7871,9 @@ msgstr "儲存封面"
 msgid "Save the image"
 msgstr "儲存圖片"
 
+msgid "Save the queue to this server"
+msgstr "將佇列儲存到此伺服器"
+
 msgid "Save to"
 msgstr "儲存至"
 
@@ -7850,6 +7915,10 @@ msgstr "已儲存的結果在不同工作階段間仍可使用。"
 
 msgid "Saved to {} and read back from it."
 msgstr "已儲存至 {} 並重新讀回確認。"
+
+msgid "Saved {} track of the queue to {}."
+msgid_plural "Saved {} tracks of the queue to {}."
+msgstr[0] "已將佇列中的 {} 首曲目儲存到 {}。"
 
 msgid "Saving a copy of the library first…"
 msgstr "正在先儲存音樂庫的副本…"
@@ -8957,6 +9026,12 @@ msgstr "帳號未連線。您可以關閉此分頁。"
 msgid "The account expired; connect it again."
 msgstr "帳號已過期；請重新連線。"
 
+msgid "The address away from home is the server address itself."
+msgstr "外出時的位址與伺服器位址相同。"
+
+msgid "The address away from home: {}"
+msgstr "外出時的位址：{}"
+
 msgid "The address changed, so sign in again."
 msgstr "位址已變更，請重新登入。"
 
@@ -9417,6 +9492,9 @@ msgstr "發佈者未回傳音訊檔案。"
 msgid "The publisher did not return the episode audio."
 msgstr "發佈者未回傳單集音訊。"
 
+msgid "The queue has no track of {}."
+msgstr "佇列中沒有 {} 的曲目。"
+
 msgid "The queues exceed the session limit of 100,000 tracks."
 msgstr "佇列超過工作階段 100,000 首曲目的限制。"
 
@@ -9558,6 +9636,9 @@ msgstr "選取範圍已變更，準備此建議前請先檢視目前的中繼資
 msgid "The server answered, and Chilpa can read its music."
 msgstr "伺服器已回應，Chilpa 可以讀取其音樂。"
 
+msgid "The server can convert them to Opus before they play, for a network that does not carry them well. A converted track is fetched whole first, and is never bit-perfect."
+msgstr "當網路無法順暢傳送時，伺服器可在播放前將它們轉換為 Opus。轉換後的曲目會先完整取得，且絕不會是位元完美。"
+
 msgid "The server cannot take the changes: {}. Choose Sidecar to keep them on this device."
 msgstr "伺服器無法接受這些變更：{}。請選擇「附屬檔案」以將變更保留在此裝置上。"
 
@@ -9625,11 +9706,20 @@ msgstr "無法完成更新。你目前的版本是安全的。請稍後再試。
 msgid "The update is ready. Restart Chilpa to use it."
 msgstr "更新已就緒。重新啟動 Chilpa 即可使用。"
 
+msgid "The value of {} cannot hold a line break or a tab."
+msgstr "{} 的值不能包含換行或定位字元。"
+
+msgid "The value of {} is too long."
+msgstr "{} 的值太長。"
+
 msgid "The view the immersive view opens with. Remember keeps the one it was last on."
 msgstr "沉浸式檢視開啟時顯示的頁面。「記住設定」會保留上次離開時的檢視。"
 
 msgid "The view the mini player opens with. Remember keeps the one it was last on."
 msgstr "迷你播放器開啟時顯示的頁面。「記住設定」會保留上次離開時的檢視。"
+
+msgid "The {} header is there twice."
+msgstr "{} 標頭出現了兩次。"
 
 msgid "Their music joins yours. With all of them chosen, a library added later on the server comes in too."
 msgstr "它們的音樂會加入你的音樂庫。全選時，伺服器日後新增的音樂庫也會自動加入。"
@@ -10579,6 +10669,9 @@ msgstr "使用此輸出"
 msgid "Use this storage"
 msgstr "使用此儲存空間"
 
+msgid "Used when the server address stops answering, as away from home; the server address is used again as soon as it answers."
+msgstr "當伺服器位址沒有回應時（例如外出時）使用；伺服器位址一恢復回應，就會改回使用它。"
+
 msgid "User"
 msgstr "使用者"
 
@@ -11496,6 +11589,9 @@ msgstr "未安裝"
 msgid "it is not where it was"
 msgstr "不在原位置"
 
+msgid "it is too long to be converted whole"
+msgstr "曲目太長，無法完整轉換"
+
 msgid "it says it handles its own account, but only a separate process plugin can do that: in WASM there are no sockets and no disk of its own"
 msgstr "它表示可自行處理帳號，但僅有獨立程序外掛能執行此操作：WASM 中沒有通訊埠與專屬磁碟空間"
 
@@ -11551,6 +11647,9 @@ msgstr "未找到封面"
 msgid "no pulse"
 msgstr "無節拍"
 
+msgid "no server answered with its stations"
+msgstr "沒有伺服器回覆其電台"
+
 msgid "no server is answering the PulseAudio protocol"
 msgstr "沒有伺服器回應 PulseAudio 協定"
 
@@ -11601,6 +11700,9 @@ msgstr "一個或多個檔案無法寫入"
 
 msgid "one or more files cannot take tags"
 msgstr "一個或多個檔案無法寫入標籤"
+
+msgid "only an administrator of the server may ask it to read its library again"
+msgstr "只有伺服器的管理員才能要求它重新讀取音樂庫"
 
 msgid "only an administrator of this server can change its metadata"
 msgstr "只有此伺服器的管理員才能變更其中繼資料"
@@ -11942,6 +12044,15 @@ msgstr "連線失敗：已中斷"
 msgid "the connection failed: {}"
 msgstr "連線失敗：{}"
 
+msgid "the conversion could not be written: {}"
+msgstr "無法寫入轉換結果：{}"
+
+msgid "the conversion does not read whole: {}"
+msgstr "轉換結果無法完整讀取：{}"
+
+msgid "the conversion took too long"
+msgstr "轉換耗時過久"
+
 msgid "the cover could not be kept: {}"
 msgstr "無法保留封面：{}"
 
@@ -12047,6 +12158,9 @@ msgstr "音訊圖以 {} Hz 運行"
 msgid "the groups go too deep"
 msgstr "群組巢狀層級過深"
 
+msgid "the headers could not be read"
+msgstr "無法讀取標頭"
+
 msgid "the host could not serve it"
 msgstr "主機無法提供該服務"
 
@@ -12140,6 +12254,12 @@ msgstr "無法開啟曲目的下一部分：{}"
 msgid "the output does not accept 16 bit at 44,100 Hz, which is what a CD carries"
 msgstr "輸出不接受 16 位元 / 44,100 Hz（CD 標準格式）"
 
+msgid "the output took no audio for {} seconds"
+msgstr "輸出已有 {} 秒未接收任何音訊"
+
+msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+msgstr "輸出已有 {} 秒未接收任何音訊。當其他程式以不同的取樣率佔用同一個輸出，而 Chilpa 的重新取樣已被關閉時（HiFi 精靈的獨立應用程式位元完美規則就會這樣做），就可能發生這種情況：請停止該程式，或移除該規則（~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf）"
+
 msgid "the playlist is longer than Chilpa reads; change its order on the server"
 msgstr "播放清單長度超過 Chilpa 的讀取限制；請在伺服器上調整其順序"
 
@@ -12161,6 +12281,9 @@ msgstr "外掛沙盒未啟動"
 msgid "the query has too many conditions"
 msgstr "查詢包含過多條件"
 
+msgid "the queue has none of this server's tracks"
+msgstr "佇列中沒有此伺服器的曲目"
+
 msgid "the queue is empty"
 msgstr "佇列為空"
 
@@ -12178,6 +12301,9 @@ msgstr "該紀錄無演出者"
 
 msgid "the record has no title"
 msgstr "該紀錄無標題"
+
+msgid "the relay for this plugin's audio could not start"
+msgstr "無法啟動此外掛音訊的中繼"
 
 msgid "the removal stopped on an error"
 msgstr "移除程序因發生錯誤而停止"
@@ -12253,6 +12379,9 @@ msgstr "伺服器未提供所選音樂項目的描述資訊"
 
 msgid "the server did not say how long the file is"
 msgstr "伺服器未提供檔案長度"
+
+msgid "the server did not send the track converted"
+msgstr "伺服器沒有傳送轉換後的曲目"
 
 msgid "the server did not take the change (HTTP {})"
 msgstr "伺服器未接受此變更（HTTP {}）"
@@ -12467,6 +12596,9 @@ msgstr "來源的此部分目前不存在"
 msgid "this plugin declared no network permission"
 msgstr "此外掛未宣告網路權限"
 
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr "此外掛從自身的沙盒內提供曲目，在此系統上 Chilpa 無法讀取：請更新外掛，或在其設定中選擇不以這種方式提供的音質"
+
 msgid "this record has no sidecar"
 msgstr "這張專輯沒有附屬檔案"
 
@@ -12476,6 +12608,9 @@ msgstr "本次執行：輸入 {} token，輸出 {}"
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "此伺服器無法移動在播放清單中出現超過一次的曲目"
 
+msgid "this server does not convert tracks for Chilpa"
+msgstr "此伺服器不會為 Chilpa 轉換曲目"
+
 msgid "this server does not keep this field; save it to the sidecar on this device, or put it back"
 msgstr "此伺服器不會保存此欄位；請將其儲存至此裝置上的附屬檔案，或還原變更"
 
@@ -12484,6 +12619,9 @@ msgstr "此伺服器不支援從 Chilpa 刪除音樂"
 
 msgid "this server does not take a playlist's description from Chilpa"
 msgstr "此伺服器不接受來自 Chilpa 的播放清單說明"
+
+msgid "this server does not take a request to read its library again"
+msgstr "這台伺服器不接受重新讀取音樂庫的要求"
 
 msgid "this server keeps no favorites Chilpa can change"
 msgstr "此伺服器沒有可供 Chilpa 變更的最愛項目"
@@ -12661,6 +12799,12 @@ msgid "{} condition"
 msgid_plural "{} conditions"
 msgstr[0] "{} 個條件"
 
+msgid "{} could not be asked: its sign-in could not be opened."
+msgstr "無法詢問 {}：無法開啟其登入資訊。"
+
+msgid "{} could not be asked: {}"
+msgstr "無法詢問 {}：{}"
+
 msgid "{} could not be copied: {}"
 msgstr "無法複製 {}：{}"
 
@@ -12828,6 +12972,9 @@ msgstr ""
 msgid "{} is now visible"
 msgstr ""
 
+msgid "{} is reading its library again; the sync follows."
+msgstr "{} 正在重新讀取音樂庫，完成後會同步。"
+
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"
 
@@ -12849,8 +12996,14 @@ msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "在位元完美播放生效前，有 {} 個項目需要注意。"
 
+msgid "{} kbps"
+msgstr "{} kbps"
+
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} 不保留播放清單；請在 Chilpa 中建立此播放清單。"
+
+msgid "{} keeps no queue of yours with tracks of your library."
+msgstr "{} 沒有保存含有你資料庫曲目的佇列。"
 
 msgid "{} keeps this copy of Chilpa up to date. Update it from your software center."
 msgstr "此 Chilpa 複本由 {} 負責更新。請透過您的軟體中心進行更新。"
@@ -12974,6 +13127,9 @@ msgstr[0] "{} 次播放"
 msgid "{} playlist"
 msgid_plural "{} playlists"
 msgstr[0] "{} 個播放清單"
+
+msgid "{} plays as it is, not converted: {}"
+msgstr "{} 以原樣播放，未經轉換：{}"
 
 msgid "{} protected by the library"
 msgstr "{} 個受音樂庫保護"
@@ -13154,6 +13310,9 @@ msgstr "{} {} {}"
 msgid "{} {}, {}"
 msgstr "{} {}, {}"
 
+msgid "{} · converted by the server to Opus at {} kbps"
+msgstr "{} · 由伺服器轉換為 {} kbps 的 Opus"
+
 msgid "{} · disc {}"
 msgstr "{} · 第 {} 碟"
 
@@ -13189,6 +13348,9 @@ msgstr "練習曲"
 
 msgid "“{}”"
 msgstr "「{}」"
+
+msgid "“{}” cannot be the name of a header."
+msgstr "「{}」不能作為標頭名稱。"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "「{}」有未儲存的變更。開啟此紀錄將會遺失這些變更。"

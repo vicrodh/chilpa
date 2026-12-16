@@ -132,6 +132,12 @@ impl NativeLauncher for AppContainer {
         }
     }
 
+    /// Windows keeps an AppContainer off the loopback: a connection to a
+    /// port the plugin listens on is dropped without an answer.
+    fn reaches_loopback(&self) -> bool {
+        false
+    }
+
     fn launch(&self, paths: &NativePaths, name: &str, memory_bytes: usize, network: bool, notice: Notice)
         -> Result<LaunchedNative, BridgeError> {
         if memory_bytes < 64 * 1024 * 1024 || elevated() { return Err(BridgeError::Denied); }

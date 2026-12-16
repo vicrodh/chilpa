@@ -47,6 +47,18 @@ fn kind(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// The bytes kept for a picture and their extension: an AVIF one as a JPEG
+/// (`covers::avif`), any other the window draws as it came, checked to
+/// decode.
+fn drawable(bytes: Vec<u8>) -> Option<(Vec<u8>, &'static str)> {
+    if crate::covers::avif::is_avif(&bytes) {
+        return crate::covers::avif::to_jpeg(&bytes).map(|jpeg| (jpeg, "jpg"));
+    }
+    let extension = kind(&bytes)?;
+    validate(&bytes)?;
+    Some((bytes, extension))
+}
+
 fn validate(bytes: &[u8]) -> Option<()> {
     let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = image::Limits::default();
@@ -117,9 +129,8 @@ fn keep_matching(address: &str, timeout: Duration, wanted: impl Fn(&[u8]) -> boo
         authorization: None,
     };
     let got = chilpa_core::fetch(&asked).ok().filter(|reply| reply.status == 200 && wanted(&reply.body))?;
-    let extension = kind(&got.body)?;
-    validate(&got.body)?;
-    store(address, extension, &got.body)
+    let (bytes, extension) = drawable(got.body)?;
+    store(address, extension, &bytes)
 }
 
 /// Guest artwork obeys the installation's domain permissions on every hop.
@@ -138,9 +149,8 @@ pub(crate) fn keep_approved(address: &str, domains: &[String]) -> Option<String>
             continue;
         }
         if reply.status != 200 { return None; }
-        let extension = kind(&reply.body)?;
-        validate(&reply.body)?;
-        return store(address, extension, &reply.body);
+        let (bytes, extension) = drawable(reply.body)?;
+        return store(address, extension, &bytes);
     }
     None
 }
@@ -173,6 +183,15 @@ mod tests {
         picture.write_to(&mut bytes, image::ImageFormat::WebP).unwrap();
         assert_eq!(kind(bytes.get_ref()), Some("webp"));
         assert!(validate(bytes.get_ref()).is_some());
+    }
+
+    #[test]
+    fn an_avif_picture_is_kept_as_a_jpeg() {
+        let avif = include_bytes!("covers/avif/fixtures/quadrants-420-limited.avif");
+        assert_eq!(kind(avif), None, "as it comes, the window does not draw it");
+        let (bytes, extension) = drawable(avif.to_vec()).expect("converted");
+        assert_eq!((extension, kind(&bytes)), ("jpg", Some("jpg")));
+        assert_eq!(drawable(avif[..40].to_vec()), None, "one that does not decode is not kept");
     }
 
     #[test]

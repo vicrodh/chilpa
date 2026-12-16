@@ -41,7 +41,7 @@ fn takes_forms(server: &Server) -> bool {
 
 /// A request to an endpoint with its parameters (`&name=value...`): in the
 /// body when the server takes a form, in the address otherwise.
-fn request(server: &Server, key: &Credential, endpoint: &str, params: &str) -> Result<Request, Failure> {
+pub(crate) fn request(server: &Server, key: &Credential, endpoint: &str, params: &str) -> Result<Request, Failure> {
     let base = url(server, endpoint, Some(key), "")?;
     if takes_forms(server) {
         let form = params.trim_start_matches('&').as_bytes().to_vec();
@@ -55,7 +55,7 @@ fn request(server: &Server, key: &Credential, endpoint: &str, params: &str) -> R
 }
 
 /// One parameter for each value.
-fn each(name: &str, values: &[String]) -> String {
+pub(crate) fn each(name: &str, values: &[String]) -> String {
     values.iter().map(|value| format!("&{name}={}", encode(value))).collect()
 }
 

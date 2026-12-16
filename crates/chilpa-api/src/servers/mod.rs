@@ -9,6 +9,8 @@
 //! what came back.
 
 pub(crate) mod background;
+pub(crate) mod convert;
+pub(crate) mod cover_file;
 pub(crate) mod keys;
 mod lan;
 pub(crate) mod net;
@@ -18,16 +20,19 @@ pub(crate) mod favorites;
 pub(crate) mod playlists;
 pub(crate) mod ratings;
 mod reading;
+mod rescan;
 mod media;
 mod setup;
 mod sync;
 mod untagged;
 mod offer;
+mod proxy_headers;
 pub(crate) use sync::covers_dir;
 mod watch;
 pub(crate) mod writing;
 mod session;
 mod offline;
+mod play_queue;
 
 use crate::Chilpa;
 use chilpa_models::RemoteEntry;
@@ -120,6 +125,8 @@ pub(crate) struct Servers {
     /// The listener's rating changes on their way to servers and plugins
     /// (`crate::ratings::sync`).
     pub(crate) ratings: crate::ratings::sync::State,
+    /// A queue being kept on a server or taken from it (`play_queue`).
+    queue_job: Option<play_queue::Job>,
 }
 
 /// A server being written into the library, away from the window: the
@@ -154,6 +161,7 @@ impl Chilpa {
         }
         let keys = Arc::new(Keys::new(chilpa_dirs::data().join("servers")));
         let opener = Arc::new(opener::Opener::new(Arc::clone(&keys), Arc::clone(&self.servers.failures),self.servers.invalid_copies.clone()));
+        opener.converter.set(convert::Conversion::read_all(&chilpa_core::settings::load().window));
         self.servers.opener = Some(Arc::clone(&opener));
         self.sources.servers_opener = Some(opener);
         self.install_openers();
@@ -299,10 +307,16 @@ impl Chilpa {
                 else { vec!["edit".into(), "enable".into(), "remove".into()] };
             let mut options = if server.enabled { vec![chilpa_i18n::t("Edit…"), chilpa_i18n::t("Disable"), chilpa_i18n::t("Sync now"), chilpa_i18n::t("Remove…")] }
                 else { vec![chilpa_i18n::t("Edit…"), chilpa_i18n::t("Enable"), chilpa_i18n::t("Remove…")] };
+            // Asking the server to read its library again waits while a sync of it runs.
+            if server.enabled && !server.syncing && chilpa_servers::Kind::from_provider(&server.provider).is_some_and(chilpa_servers::rescan::offered) {
+                values.insert(3, "rescan".into());
+                options.insert(3, chilpa_i18n::t("Rescan the server's library"));
+            }
             self.server_rating_row(server.id, &mut description, &mut values, &mut options);
             self.server_favorite_row(server.id, &mut description, &mut values, &mut options);
             if server.enabled {
                 self.server_playback_row(server.id, &mut description, &mut values, &mut options);
+                self.server_queue_row(&server.provider, &mut values, &mut options);
             }
             rows.push(crate::SettingsRow {
                 kind: 1,
@@ -345,7 +359,8 @@ impl Chilpa {
         let folder_url = |path: &std::path::Path| url::Url::from_file_path(path).ok().map(String::from).unwrap_or_default();
         let password = self.servers.setup.password_networks();
         serde_json::json!({
-            "step": v.step, "kind": v.kind, "address": v.address, "product": v.product,
+            "step": v.step, "kind": v.kind, "address": v.address, "product": v.product, "away": v.away,
+            "headers": v.headers.iter().map(|(name, value)| serde_json::json!({"name": name, "value": value})).collect::<Vec<_>>(),
             "label": v.label, "editing": v.editing, "selectedLibraries": v.selected_libraries,
             "offlineFolder":v.offline_folder,
             "offlineRoot":root.as_ref().ok().map(|path| folder_url(path)),
@@ -388,6 +403,8 @@ impl Chilpa {
             return;
         };
         self.servers.setup.begin_edit(&stored, key);
+        // Its proxy's headers are shown as they were kept.
+        self.servers.setup.view.headers = self.servers.keys.as_ref().map(|keys| keys.headers(&stored.instance)).unwrap_or_default();
     }
 
     pub fn setup_reauthenticate(&mut self) { self.servers.setup.reauthenticate(); }
@@ -398,6 +415,13 @@ impl Chilpa {
 
     pub fn setup_address(&mut self, address: &str) {
         self.servers.setup.address(address);
+    }
+
+    /// What goes with the address before it is tried (`setup::extras`):
+    /// the address away from home and a proxy's headers as JSON. `false`
+    /// when either is wrong; the setup says why.
+    pub fn setup_extras(&mut self, away: &str, headers: &str) -> bool {
+        self.servers.setup.extras(away, headers)
     }
 
     pub fn setup_sign_in(&mut self, user: &str, secret: &str, as_key: bool) {
@@ -511,6 +535,32 @@ impl Chilpa {
     /// Whether a server's catalogue is queued or being read now.
     pub(crate) fn server_syncing(&self) -> bool {
         self.servers.syncer.as_ref().is_some_and(|s| !s.running.is_empty())
+    }
+
+    /// A server row's choice the window passes on as it came: "rescan" has
+    /// the server read its own library first, "queue_save" and "queue_load"
+    /// keep the queue there or play the one kept, anything else syncs.
+    pub fn server_choice(&mut self, id: i64, choice: &str) {
+        match choice {
+            "rescan" => self.rescan_server(id),
+            "queue_save" => self.save_queue_to_server(id),
+            "queue_load" => self.play_queue_from_server(id),
+            _ => self.sync_server(id),
+        }
+    }
+
+    /// Asks the server to read its own library again, then syncs what it
+    /// found. Not while a sync of it is queued or runs.
+    pub fn rescan_server(&mut self, id: i64) {
+        if self.servers.media.affects(id) { return; }
+        if self.removing_server(id) || !self.library().and_then(|lib| lib.server(id).ok().flatten()).is_some_and(|s| s.enabled) {
+            eprintln!("chilpa-servers: rescan of source {id} not asked: the server is disabled, being removed or no longer in the library");
+            return;
+        }
+        self.servers.errors.remove(&id);
+        if let Some(syncer) = self.servers.syncer.as_mut() {
+            syncer.ask_rescan(id);
+        }
     }
 
     /// Reads the server's catalogue again.
@@ -720,6 +770,7 @@ impl Chilpa {
         self.poll_adding();
         self.poll_background();
         self.poll_server_changes();
+        self.poll_server_queue();
         let events = self.servers.syncer.as_mut().map(|s| s.poll()).unwrap_or_default();
         for event in events {
             match event {
@@ -815,13 +866,25 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
     let sealed = ready.kind.signs_in();
     if let Some(id) = edit {
         let old_key = if sealed { keys.get(&ready.instance) } else { None };
+        let old_headers = if sealed { keys.headers(&ready.instance) } else { Vec::new() };
         if sealed && !keys.put(&ready.instance, &ready.key) {
+            return Err(unkept());
+        }
+        if sealed && !keys.put_headers(&ready.instance, &ready.headers) {
+            if let Some(key) = old_key { keys.put(&ready.instance, &key); }
             return Err(unkept());
         }
         if lib.edit_server(id, &new).is_err() {
             if let Some(key) = old_key { keys.put(&ready.instance, &key); }
+            if sealed { keys.put_headers(&ready.instance, &old_headers); }
             return Err(unwritten());
         }
+        // The addresses it no longer has carry nothing; the ones it has,
+        // what was kept.
+        if let Some(stored) = previous.as_ref() {
+            net::carry(net::addresses(stored).iter().map(String::as_str), &[]);
+        }
+        net::carry(std::iter::once(ready.address.as_str()).chain(details.connections.iter().map(String::as_str)), &ready.headers);
         // A stream of it playing, or paused, follows what was kept.
         for address in previous.iter().map(|stored| stored.address.as_str()).chain([ready.address.as_str()]) {
             chilpa_servers::subsonic::settings_changed(address, &ready.account, &details);
@@ -830,7 +893,8 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
     }
     // The credential first: a server whose key could not be kept would
     // not sign in again after a restart.
-    if sealed && !keys.put(&ready.instance, &ready.key) {
+    if sealed && !(keys.put(&ready.instance, &ready.key) && keys.put_headers(&ready.instance, &ready.headers)) {
+        keys.forget(&ready.instance);
         return Err(unkept());
     }
     let id = lib.add_server(&new).map_err(|_| {
@@ -846,6 +910,9 @@ fn write_server(path: &std::path::Path, keys: &Keys, edit: Option<i64>, ready: &
 /// or, when its thread has said nothing for a while, that Sync now starts
 /// it again.
 fn sync_state(run: &sync::Running, name: &str) -> String {
+    if run.scanning && !run.stuck() {
+        return chilpa_i18n::t_args("{} is reading its library again; the sync follows.", &[name]);
+    }
     if run.stuck() {
         let quiet = run.beat.elapsed().as_secs() / 60;
         let n = quiet.to_string();
@@ -933,7 +1000,7 @@ mod tests {
         let original = setup::Ready { kind:chilpa_servers::Kind::Jellyfin, instance:keys::mint(), label:"Fixture".into(), offline_folder:String::new(),
             address:"http://fixture.invalid".into(), account:"first-user".into(), identity:"fixture-server".into(),
             product:"Fixture".into(), libraries:vec![], details:Default::default(),
-            key:chilpa_servers::Credential::Token {token:"first-session".into()} };
+            key:chilpa_servers::Credential::Token {token:"first-session".into()}, headers:Vec::new() };
         let first = write_server(&path,&keys,None,&original).unwrap();
         let mut other = original.clone();
         other.account = "second-user".into();
@@ -959,7 +1026,7 @@ mod tests {
             product:"Fixture".into(), libraries:vec![], details:chilpa_servers::Details {
                 extensions:vec!["songLyrics".into()],extension_versions:std::collections::BTreeMap::from([("songLyrics".into(),vec![1,2])]),
                 extension_status:chilpa_servers::ExtensionStatus::Known,..Default::default() },
-            key:chilpa_servers::Credential::Password {user:"fixture-user".into(),password:"fixture-password".into(),legacy:false} };
+            key:chilpa_servers::Credential::Password {user:"fixture-user".into(),password:"fixture-password".into(),legacy:false}, headers:Vec::new() };
         let source = write_server(&path,&keys,None,&ready).unwrap();
         ready.details = chilpa_servers::Details {extension_status:chilpa_servers::ExtensionStatus::Unavailable,..Default::default()};
         write_server(&path,&keys,Some(source),&ready).unwrap();
