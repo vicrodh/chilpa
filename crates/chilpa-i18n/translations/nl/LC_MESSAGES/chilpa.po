@@ -12660,12 +12660,6 @@ msgstr[1] "{} artiesten"
 msgid "{} artists"
 msgstr "{} artiesten"
 
-msgid "{} artists, {} albums, {} genres blocked"
-msgstr ""
-
-msgid "{} artists, {} albums, {} genres blocked (disabled)"
-msgstr ""
-
 msgid "{} available of {}"
 msgstr "{} van {} beschikbaar"
 
@@ -13258,6 +13252,12 @@ msgstr "{} · {} Hz · {}/{} bits · {} kanalen"
 
 msgid "{}, on another copy"
 msgstr "{}, op een andere kopie"
+
+msgid "{}, {}, {} blocked"
+msgstr ""
+
+msgid "{}, {}, {} blocked (disabled)"
+msgstr ""
 
 msgid "{}-bit / {}"
 msgstr "{}-bit / {}"

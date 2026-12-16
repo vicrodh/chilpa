@@ -1,6 +1,7 @@
 //! The entries the blacklist puts in other menus: an album's and a
 //! genre's, and the album entry of search results.
 
+use super::change::Change;
 use super::manager::{ALBUM_ORIGIN, SOURCE_ORIGIN};
 use chilpa_library::store::blacklist::{BlacklistEntry, BlacklistKind};
 use chilpa_library::store::versions::album_group;
@@ -97,7 +98,10 @@ impl crate::Chilpa {
             return "[]".into();
         };
         let key = album_group(&album.title, &album.artist);
-        let entry = if self.blacklist_listed(BlacklistKind::Album, &key) {
+        let listed = self
+            .blacklist_photo()
+            .is_some_and(|list| list.lists(BlacklistKind::Album, &key));
+        let entry = if listed {
             json!({"act": UNBLOCK, "text": chilpa_i18n::t("Unblock album")})
         } else {
             block_entry()
@@ -106,7 +110,8 @@ impl crate::Chilpa {
     }
 
     /// Does what the entry says: blocks or unblocks every copy of the album.
-    /// `None` when the act is not the blacklist's or nothing changed.
+    /// `None` when the act is not the blacklist's or the list could not be
+    /// changed.
     pub fn blacklist_album_call(&mut self, act: &str, album_id: i64) -> Option<bool> {
         let block = match act {
             BLOCK => true,
@@ -115,40 +120,34 @@ impl crate::Chilpa {
         };
         let album = self.blacklist_album(album_id)?;
         let key = album_group(&album.title, &album.artist);
-        let written = self.library().map(|lib| {
-            if block {
-                lib.blacklist_add(&BlacklistEntry {
-                    kind: BlacklistKind::Album,
-                    key: key.clone(),
-                    name: album.title.clone(),
-                    artist: album.artist.clone(),
-                    artwork: album.artwork.clone(),
-                    origin: album.origin.clone(),
-                    added_at: crate::now_unix(),
-                })
-            } else {
-                lib.blacklist_remove(BlacklistKind::Album, &key)
-            }
-        });
-        match written {
-            Some(Ok(_)) => {
-                let said = if block {
-                    chilpa_i18n::t_args("Album \"{}\" blocked", &[&album.title])
-                } else {
-                    chilpa_i18n::t_args("Album \"{}\" unblocked", &[&album.title])
-                };
-                self.after_blacklist_change(said);
-                Some(block)
-            }
-            _ => {
-                self.now.error = if block {
-                    chilpa_i18n::t("Failed to block album")
-                } else {
-                    chilpa_i18n::t("Failed to unblock album")
-                };
-                None
-            }
+        let failed = if block {
+            chilpa_i18n::t("Failed to block album")
+        } else {
+            chilpa_i18n::t("Failed to unblock album")
+        };
+        let change = if block {
+            Change::add(BlacklistEntry {
+                kind: BlacklistKind::Album,
+                key,
+                name: album.title.clone(),
+                artist: album.artist.clone(),
+                artwork: album.artwork.clone(),
+                origin: album.origin.clone(),
+                added_at: crate::now_unix(),
+            })
+        } else {
+            Change::remove(BlacklistKind::Album, &key)
+        };
+        if self.change_blacklist(change, failed.clone()).is_none() {
+            self.now.error = failed;
+            return None;
         }
+        self.now.error = if block {
+            chilpa_i18n::t_args("Album \"{}\" blocked", &[&album.title])
+        } else {
+            chilpa_i18n::t_args("Album \"{}\" unblocked", &[&album.title])
+        };
+        Some(block)
     }
 
     /// What the genre menu and its confirmation need:
@@ -160,7 +159,9 @@ impl crate::Chilpa {
             return "{}".into();
         };
         let identity = crate::discovery::genre_identity(&name);
-        let blocked = self.blacklist_listed(BlacklistKind::Genre, &identity);
+        let blocked = self
+            .blacklist_photo()
+            .is_some_and(|list| list.lists(BlacklistKind::Genre, &identity));
         let subgenres = crate::discovery::genre_subgenres(&identity);
         json!({
             "blocked": blocked,
@@ -177,36 +178,34 @@ impl crate::Chilpa {
     pub fn blacklist_toggle_genre(&mut self, genre: &str) -> Option<bool> {
         let (name, origin) = genre_of(genre)?;
         let identity = crate::discovery::genre_identity(&name);
-        let blocked = self.blacklist_listed(BlacklistKind::Genre, &identity);
-        let written = self.library().map(|lib| {
-            if blocked {
-                lib.blacklist_remove(BlacklistKind::Genre, &identity)
-            } else {
-                lib.blacklist_add(&BlacklistEntry {
-                    kind: BlacklistKind::Genre,
-                    key: identity.clone(),
-                    name: name.clone(),
-                    artist: String::new(),
-                    artwork: String::new(),
-                    origin: origin.clone(),
-                    added_at: crate::now_unix(),
-                })
-            }
-        });
-        match written {
-            Some(Ok(_)) => {
-                let said = if blocked {
-                    chilpa_i18n::t_args("{} is now visible", &[&name])
-                } else {
-                    chilpa_i18n::t_args("{} is now hidden", &[&name])
-                };
-                self.after_blacklist_change(said);
-                Some(!blocked)
-            }
-            _ => {
-                self.now.error = chilpa_i18n::t("Failed to update genre visibility");
-                None
-            }
+        let failed = chilpa_i18n::t("Failed to update genre visibility");
+        let Some(list) = self.blacklist_photo() else {
+            self.now.error = failed;
+            return None;
+        };
+        let blocked = list.lists(BlacklistKind::Genre, &identity);
+        let change = if blocked {
+            Change::remove(BlacklistKind::Genre, &identity)
+        } else {
+            Change::add(BlacklistEntry {
+                kind: BlacklistKind::Genre,
+                key: identity,
+                name: name.clone(),
+                artist: String::new(),
+                artwork: String::new(),
+                origin,
+                added_at: crate::now_unix(),
+            })
+        };
+        if self.change_blacklist(change, failed.clone()).is_none() {
+            self.now.error = failed;
+            return None;
         }
+        self.now.error = if blocked {
+            chilpa_i18n::t_args("{} is now visible", &[&name])
+        } else {
+            chilpa_i18n::t_args("{} is now hidden", &[&name])
+        };
+        Some(!blocked)
     }
 }

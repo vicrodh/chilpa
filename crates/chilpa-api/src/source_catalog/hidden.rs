@@ -17,12 +17,22 @@ impl Catalog {
             .clone()
     }
 
-    /// A new photo: the integrated index is built again and every listing
-    /// reads again.
-    pub(crate) fn set_blacklist(&self, photo: Arc<Blacklist>) {
-        *self.blacklist.write().unwrap_or_else(|e| e.into_inner()) = photo;
-        self.clear_integrated_index();
-        self.changed();
+    /// A new photo. When it hides something else than the one before, the
+    /// integrated index is built again and every listing reads again, and
+    /// it says so. One that hides the same (the first read of an empty
+    /// list, a change of a list that is off) is kept without a word.
+    pub(crate) fn set_blacklist(&self, photo: Arc<Blacklist>) -> bool {
+        let moved = {
+            let mut kept = self.blacklist.write().unwrap_or_else(|e| e.into_inner());
+            let moved = kept.revision != photo.revision;
+            *kept = photo;
+            moved
+        };
+        if moved {
+            self.clear_integrated_index();
+            self.changed();
+        }
+        moved
     }
 
     /// Those cards, without the ones the list hides.

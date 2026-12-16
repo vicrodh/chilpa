@@ -12691,12 +12691,6 @@ msgstr[2] "{} исполнителей"
 msgid "{} artists"
 msgstr "Исполнителей: {}"
 
-msgid "{} artists, {} albums, {} genres blocked"
-msgstr ""
-
-msgid "{} artists, {} albums, {} genres blocked (disabled)"
-msgstr ""
-
 msgid "{} available of {}"
 msgstr "Доступно {} из {}"
 
@@ -13350,6 +13344,12 @@ msgstr "{} · {} Гц · {}/{} бит · каналов: {}"
 
 msgid "{}, on another copy"
 msgstr "{}, в другой копии"
+
+msgid "{}, {}, {} blocked"
+msgstr ""
+
+msgid "{}, {}, {} blocked (disabled)"
+msgstr ""
 
 msgid "{}-bit / {}"
 msgstr "{} бит / {}"

@@ -12637,12 +12637,6 @@ msgstr[0] "{} 位演出者"
 msgid "{} artists"
 msgstr "{} 位演出者"
 
-msgid "{} artists, {} albums, {} genres blocked"
-msgstr ""
-
-msgid "{} artists, {} albums, {} genres blocked (disabled)"
-msgstr ""
-
 msgid "{} available of {}"
 msgstr "{}（共 {}）"
 
@@ -13174,6 +13168,12 @@ msgstr "{} · {} Hz · {}/{} bits · {} 聲道"
 
 msgid "{}, on another copy"
 msgstr "{}，在其他副本上"
+
+msgid "{}, {}, {} blocked"
+msgstr ""
+
+msgid "{}, {}, {} blocked (disabled)"
+msgstr ""
 
 msgid "{}-bit / {}"
 msgstr "{}-bit / {}"

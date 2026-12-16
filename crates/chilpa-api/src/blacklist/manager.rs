@@ -1,12 +1,13 @@
 //! The manager: the list as a document for its three tabs, and what its rows
 //! do (remove one, clear a tab, open where it was blocked).
 
-use super::kind_of;
+use super::change::Change;
+use super::{kind_of, Blacklist};
 use chilpa_library::store::blacklist::{BlacklistEntry, BlacklistKind};
 use chilpa_library::store::query::fold;
 use chilpa_library::store::versions::album_group;
-use chilpa_library::Library;
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 /// How the origin of a blocked album names the copy it was blocked on.
 pub(super) const ALBUM_ORIGIN: &str = "album:";
@@ -24,12 +25,14 @@ fn shown_art(artwork: &str) -> String {
 
 /// The manager's document: every tab's total, and the rows of each that
 /// match the search, without case or accents, ordered by name.
-pub(super) fn document(lib: &Library, tab: u8, query: &str) -> Value {
-    let enabled = lib.blacklist_enabled().unwrap_or(true);
-    let entries = lib.blacklist_entries().unwrap_or_default();
+fn document(list: &Blacklist, tab: u8, query: &str) -> Value {
     let needle = fold(query.trim());
     let tab_of = |kind: BlacklistKind| {
-        let all: Vec<&BlacklistEntry> = entries.iter().filter(|entry| entry.kind == kind).collect();
+        let all: Vec<&BlacklistEntry> = list
+            .entries()
+            .iter()
+            .filter(|entry| entry.kind == kind)
+            .collect();
         let mut shown: Vec<&BlacklistEntry> = all
             .iter()
             .copied()
@@ -54,7 +57,7 @@ pub(super) fn document(lib: &Library, tab: u8, query: &str) -> Value {
     };
     json!({
         "tab": tab.min(2),
-        "enabled": enabled,
+        "enabled": list.enabled(),
         "query": query,
         "artists": tab_of(BlacklistKind::Artist),
         "albums": tab_of(BlacklistKind::Album),
@@ -69,26 +72,38 @@ fn empty(tab: u8, query: &str) -> Value {
 }
 
 impl crate::Reader {
-    /// The manager's document, on the queries thread.
+    /// The manager's document, on the queries thread: from the window's copy
+    /// of the list when the catalog holds it, so a change not written yet
+    /// shows at once; from the library before the window has read it.
     pub fn blacklist_json(&self, tab: u8, query: &str) -> String {
-        document(&self.lib, tab, query).to_string()
+        let copy = self
+            .catalog
+            .as_ref()
+            .map(|catalog| catalog.blacklist())
+            .filter(|list| list.loaded());
+        let list = match copy {
+            Some(list) => list,
+            None => match Blacklist::read(&self.lib) {
+                Ok(list) => Arc::new(list),
+                Err(_) => return empty(tab, query).to_string(),
+            },
+        };
+        document(&list, tab, query).to_string()
     }
 }
 
 impl crate::Chilpa {
-    /// The manager's document, on the window's thread.
+    /// The manager's document, on the window's thread, from its copy.
     pub fn blacklist_json(&mut self, tab: u8, query: &str) -> String {
-        match self.library() {
-            Some(lib) => document(lib, tab, query).to_string(),
+        match self.blacklist_photo() {
+            Some(list) => document(&list, tab, query).to_string(),
             None => empty(tab, query).to_string(),
         }
     }
 
     fn blacklist_entry(&mut self, kind: BlacklistKind, key: &str) -> Option<BlacklistEntry> {
-        let entries = self.library()?.blacklist_entries().ok()?;
-        entries
-            .into_iter()
-            .find(|entry| entry.kind == kind && entry.key == key)
+        let list = self.blacklist_photo()?;
+        list.entry(kind, key).cloned()
     }
 
     /// A row's "x": takes it off the list.
@@ -100,9 +115,14 @@ impl crate::Chilpa {
             .blacklist_entry(kind, key)
             .map(|entry| entry.name)
             .filter(|name| !name.is_empty());
-        match self.library().map(|lib| lib.blacklist_remove(kind, key)) {
-            Some(Ok(true)) => {
-                let said = match kind {
+        let failed = match kind {
+            BlacklistKind::Artist => chilpa_i18n::t("Failed to remove artist"),
+            BlacklistKind::Album => chilpa_i18n::t("Failed to unblock album"),
+            BlacklistKind::Genre => chilpa_i18n::t("Failed to update genre visibility"),
+        };
+        match self.change_blacklist(Change::remove(kind, key), failed.clone()) {
+            Some(true) => {
+                self.now.error = match kind {
                     BlacklistKind::Artist => {
                         let name = name.unwrap_or_else(|| chilpa_i18n::t("Artist"));
                         chilpa_i18n::t_args("{} removed from blacklist", &[&name])
@@ -116,16 +136,11 @@ impl crate::Chilpa {
                         chilpa_i18n::t_args("{} is now visible", &[&name])
                     }
                 };
-                self.after_blacklist_change(said);
                 true
             }
-            Some(Ok(false)) => false,
-            _ => {
-                self.now.error = match kind {
-                    BlacklistKind::Artist => chilpa_i18n::t("Failed to remove artist"),
-                    BlacklistKind::Album => chilpa_i18n::t("Failed to unblock album"),
-                    BlacklistKind::Genre => chilpa_i18n::t("Failed to update genre visibility"),
-                };
+            Some(false) => false,
+            None => {
+                self.now.error = failed;
                 false
             }
         }
@@ -134,42 +149,49 @@ impl crate::Chilpa {
     /// "Clear All" of a tab: how many it took off.
     pub fn blacklist_clear(&mut self, kind: &str) -> usize {
         let Some(kind) = kind_of(kind) else { return 0 };
-        match self.library().map(|lib| lib.blacklist_clear(kind)) {
-            Some(Ok(0)) => 0,
-            Some(Ok(taken)) => {
-                let n = taken.to_string();
-                let said = match kind {
-                    BlacklistKind::Artist => chilpa_i18n::tf(
-                        "Removed {} artist from blacklist",
-                        "Removed {} artists from blacklist",
-                        taken as i64,
-                        &[&n],
-                    ),
-                    BlacklistKind::Album => chilpa_i18n::tf(
-                        "Removed {} album from blacklist",
-                        "Removed {} albums from blacklist",
-                        taken as i64,
-                        &[&n],
-                    ),
-                    BlacklistKind::Genre => chilpa_i18n::tf(
-                        "Removed {} genre from blacklist",
-                        "Removed {} genres from blacklist",
-                        taken as i64,
-                        &[&n],
-                    ),
-                };
-                self.after_blacklist_change(said);
-                taken
-            }
-            _ => {
-                self.now.error = match kind {
-                    BlacklistKind::Artist => chilpa_i18n::t("Failed to clear blacklist"),
-                    BlacklistKind::Album => chilpa_i18n::t("Failed to clear album blacklist"),
-                    BlacklistKind::Genre => chilpa_i18n::t("Failed to clear genre blacklist"),
-                };
-                0
-            }
+        let failed = match kind {
+            BlacklistKind::Artist => chilpa_i18n::t("Failed to clear blacklist"),
+            BlacklistKind::Album => chilpa_i18n::t("Failed to clear album blacklist"),
+            BlacklistKind::Genre => chilpa_i18n::t("Failed to clear genre blacklist"),
+        };
+        let Some(list) = self.blacklist_photo() else {
+            self.now.error = failed;
+            return 0;
+        };
+        let taken = list
+            .entries()
+            .iter()
+            .filter(|entry| entry.kind == kind)
+            .count();
+        if taken == 0 {
+            return 0;
         }
+        if self.change_blacklist(Change::Clear(kind), failed.clone()) != Some(true) {
+            self.now.error = failed;
+            return 0;
+        }
+        let n = taken.to_string();
+        self.now.error = match kind {
+            BlacklistKind::Artist => chilpa_i18n::tf(
+                "Removed {} artist from blacklist",
+                "Removed {} artists from blacklist",
+                taken as i64,
+                &[&n],
+            ),
+            BlacklistKind::Album => chilpa_i18n::tf(
+                "Removed {} album from blacklist",
+                "Removed {} albums from blacklist",
+                taken as i64,
+                &[&n],
+            ),
+            BlacklistKind::Genre => chilpa_i18n::tf(
+                "Removed {} genre from blacklist",
+                "Removed {} genres from blacklist",
+                taken as i64,
+                &[&n],
+            ),
+        };
+        taken
     }
 
     /// Where a row opens: the copy an album was blocked on, the source page
