@@ -32,6 +32,7 @@ pub(crate) mod genre_discovery;
 pub(crate) mod integrated_index;
 pub(crate) mod genres;
 mod composers;
+mod hidden;
 pub(crate) use library_index::SourceRecord;
 mod pages;
 mod collection_page;
@@ -188,6 +189,9 @@ pub(crate) struct Catalog {
     /// again is judged old against it, so an open page reads nothing again
     /// while it stays open (ADR-018).
     paged_at: AtomicU64,
+    /// The blacklist's photo listings filter with; the facade replaces it
+    /// after every change of the list.
+    blacklist: std::sync::RwLock<Arc<crate::blacklist::Blacklist>>,
 }
 
 fn now() -> u64 {
@@ -229,6 +233,7 @@ impl Catalog {
             page_reads: Mutex::new(HashMap::new()),
             last_personal_refresh: Mutex::new(Instant::now()),
             paged_at: AtomicU64::new(now()),
+            blacklist: Default::default(),
         })
     }
 
@@ -454,13 +459,18 @@ impl Catalog {
     /// I read a shelf's rows and completion state from one catalog revision.
     fn shelf_snapshot(&self, key: &str, membership: &str) -> (Vec<store::Card>, usize, bool, String) {
         self.shelf(key);
+        let blacklist = self.blacklist();
         let inner = self.lock();
         let shelf = inner.store.shelves.get(key);
         let cards = shelf.into_iter().flat_map(|s| &s.cards)
             .filter(|id| membership.is_empty() || shelf.is_some_and(|s| s.membership.get(*id).is_some_and(|m| m.split(',').any(|m| m == membership))))
             .filter_map(|id| inner.store.cards.get(id)).cloned()
-            .map(|card| { let mut card = inner.genres.card(card, now()); card.art = inner.store.shown_art(&card); card }).collect();
-        let tracks = shelf.map_or(0, |s| s.tracks.len());
+            .map(|card| { let mut card = inner.genres.card(card, now()); card.art = inner.store.shown_art(&card); card })
+            .filter(|card| !blacklist.hides_card(card)).collect();
+        let tracks = shelf.map_or(0, |s| if !blacklist.active() { s.tracks.len() } else {
+            s.tracks.iter().filter_map(|id| inner.store.tracks.get(id))
+                .filter(|track| !blacklist.hides_source_track(track, inner.store.cards.get(&track.album_id))).count()
+        });
         let loading = revalidation::loading(&inner, key);
         let error = inner.shelf_errors.get(key).cloned().unwrap_or_default();
         (cards, tracks, loading, error)
@@ -896,7 +906,11 @@ impl Catalog {
     /// The track ids of a listing, for its track list.
     pub fn shelf_tracks(&self, key: &str) -> Vec<(store::Track, String)> {
         let ids = self.lock().store.shelves.get(key).map(|s| s.tracks.clone()).unwrap_or_default();
-        self.tracks_by_ids(&ids)
+        let tracks = self.tracks_by_ids(&ids);
+        let blacklist = self.blacklist();
+        if !blacklist.active() { return tracks; }
+        let inner = self.lock();
+        tracks.into_iter().filter(|(track, _)| !blacklist.hides_source_track(track, inner.store.cards.get(&track.album_id))).collect()
     }
 
     pub(crate) fn saved_playlist_summaries(&self) -> Vec<store::PlaylistSummary> {

@@ -55,6 +55,8 @@ pub enum Screen {
     Tags,
     /// Playlists and recommendations a model makes (the AI Lists plugin).
     SlopLists,
+    /// The artists, albums and genres the listener hid.
+    Blacklist,
     ListeningHistory,
     /// A month or a year gone by, as a card to look back at.
     ListeningRecap,
@@ -98,6 +100,7 @@ impl Screen {
             Screen::Stats => "stats",
             Screen::Tags => "tags",
             Screen::SlopLists => "slopLists",
+            Screen::Blacklist => "blacklist",
             Screen::ListeningHistory => "listeningHistory",
             Screen::ListeningRecap => "listeningRecap",
             Screen::ListeningRanking => "listeningRanking",
@@ -108,7 +111,20 @@ impl Screen {
     }
 
     pub fn from_name(name: &str) -> Option<Screen> {
-        [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Composers, Screen::Compositions, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)
+        [Screen::Home, Screen::Library, Screen::Artists, Screen::Genres, Screen::Composers, Screen::Compositions, Screen::Albums, Screen::Tracks, Screen::Album, Screen::Artist, Screen::ArtistScene, Screen::Settings, Screen::PluginDownloads, Screen::LibraryFolders, Screen::OfflineMusic, Screen::DeviceSync, Screen::Folders, Screen::OpenMedia, Screen::Playlist, Screen::PlaylistManager, Screen::PlaylistImport, Screen::Metadata, Screen::FolderMetadata, Screen::ListenList, Screen::Stats, Screen::Tags, Screen::SlopLists, Screen::Blacklist, Screen::ListeningHistory, Screen::ListeningRecap, Screen::ListeningRanking, Screen::Search, Screen::Source, Screen::SourceEntry].into_iter().find(|s| s.name() == name)
+    }
+}
+
+impl crate::Chilpa {
+    /// A Settings button asks for a page; the window goes there once it
+    /// takes the request.
+    pub(crate) fn request_route(&mut self, screen: Screen) {
+        self.route_request = Some(screen.name());
+    }
+
+    /// The page a button asked for, once.
+    pub fn take_route_request(&mut self) -> Option<&'static str> {
+        self.route_request.take()
     }
 }
 
@@ -384,6 +400,7 @@ impl crate::Chilpa {
             Screen::Stats => (self.t("Listening stats"), "chartBar"),
             Screen::Tags => (self.t("Tags"), "tag"),
             Screen::SlopLists => (self.t("AI Lists"), "lucide:botMessageSquare"),
+            Screen::Blacklist => (self.t("Blacklist"), "blind-eye"),
             Screen::ListeningHistory => (self.t("Listening history"), "history"),
             Screen::ListeningRecap => (self.t("Recap"), "calendar"),
             Screen::ListeningRanking => (match r.key.split('/').next().unwrap_or_default() {

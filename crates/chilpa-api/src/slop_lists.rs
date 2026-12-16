@@ -279,12 +279,25 @@ impl Chilpa {
         let mut library: std::collections::HashMap<i64, crate::TrackRow> = self.library()
             .and_then(|lib| lib.tracks_by_ids(&ids).ok()).unwrap_or_default().into_iter()
             .map(|track| (track.id, crate::browse::row_of(track))).collect();
+        let hidden = self.library().and_then(|lib| lib.blacklist_hidden_tracks(&ids).ok()).unwrap_or_default();
+        let blacklist = self.catalog.blacklist();
         let mut entries = Vec::with_capacity(rows.len());
         let mut keys = Vec::with_capacity(rows.len());
         let mut paths = Vec::with_capacity(rows.len());
         for (index, row) in rows.iter().enumerate() {
-            let own = number(&row["ref"]).filter(|_| row["source"] == "local").and_then(|id| library.remove(&id));
+            let local = number(&row["ref"]).filter(|_| row["source"] == "local");
+            let own = local.and_then(|id| library.remove(&id));
             let track = own.unwrap_or_else(|| source_row(row));
+            let blocked = match local {
+                Some(id) => hidden.contains(&id),
+                None => blacklist.hides_track(&crate::blacklist::TrackFacts { artist: &track.artist, composers: &[],
+                    album_title: &track.album, album_artist: "", genres: &[] }),
+            };
+            if blocked {
+                // Its place stays, so a key still names the row it was made for.
+                paths.push(String::new());
+                continue;
+            }
             paths.push(track.path.clone());
             entries.push(crate::TrackEntry::Track(track));
             keys.push(format!("{ROW_KEY}{index}"));
@@ -305,8 +318,9 @@ impl Chilpa {
         let Some(index) = row_index(key) else { return false };
         match action {
             "play" => {
-                let paths: Vec<(usize, String)> = self.slop_lists_rows().0.into_iter().enumerate()
-                    .filter_map(|(at, entry)| match entry { crate::TrackEntry::Track(t) if t.available && !t.path.is_empty() => Some((at, t.path)), _ => None }).collect();
+                let (entries, keys) = self.slop_lists_rows();
+                let paths: Vec<(usize, String)> = entries.into_iter().zip(keys.iter().map(|key| row_index(key).unwrap_or_default()))
+                    .filter_map(|(entry, at)| match entry { crate::TrackEntry::Track(t) if t.available && !t.path.is_empty() => Some((at, t.path)), _ => None }).collect();
                 let Some(start) = paths.iter().position(|(at, _)| *at >= index) else { return false };
                 let paths: Vec<String> = paths.into_iter().map(|(_, path)| path).collect();
                 self.play_from(&paths, start);
@@ -383,6 +397,23 @@ fn ai_lists_folder() -> Result<i64, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rows_the_blacklist_hides_leave_the_list_and_keys_keep_their_rows() {
+        let mut api = crate::Chilpa::new();
+        // Opening the library reads its list into the catalog: do it first.
+        assert!(api.library().is_some());
+        api.catalog.set_blacklist(std::sync::Arc::new(crate::blacklist::Blacklist::of(&["Blocked"], &[], &[])));
+        api.slop_lists.snapshot = json!({"rows": [
+            {"source": "fixture", "ref": "track:1", "title": "One", "artist": "Kept"},
+            {"source": "fixture", "ref": "track:2", "title": "Two", "artist": "Blocked"},
+            {"source": "fixture", "ref": "track:3", "title": "Three", "artist": "Kept", "album": "Record"},
+        ]});
+        let (entries, keys) = api.slop_lists_rows();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(keys, [format!("{ROW_KEY}0"), format!("{ROW_KEY}2")]);
+        assert_eq!(api.slop_lists.paths.len(), 3, "a hidden row keeps its place");
+        assert!(api.slop_lists.paths[1].is_empty());
+    }
     fn reply(method: &str, value: Value) -> Reply {
         let (tx, rx) = mpsc::channel();
         tx.send((method.into(), Ok(value))).unwrap();

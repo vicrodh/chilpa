@@ -152,6 +152,7 @@ mod player_events;
 mod plays;
 mod queue;
 mod removed_albums;
+mod blacklist;
 mod listen;
 mod mood;
 pub mod discs;
@@ -675,6 +676,10 @@ pub struct Chilpa {
     resume_offer: Option<queue::resume::Offer>,
     /// Settings > Library asked for the list of removed albums.
     removed_albums_requested: bool,
+    /// What the blacklist's last refresh left.
+    blacklist: blacklist::State,
+    /// A page a Settings button asked for, until the window takes it.
+    route_request: Option<&'static str>,
     /// The page shown, to tell a change of page from a redraw.
     browse_route: Option<navigation::Route>,
     listen: listen::Workspace,
@@ -839,6 +844,8 @@ impl Chilpa {
             resume_places: None,
             resume_offer: None,
             removed_albums_requested: false,
+            blacklist: Default::default(),
+            route_request: None,
             browse_origin: None,
             browse_route: None,
             listen: listen::Workspace::default(),
@@ -932,6 +939,7 @@ impl Chilpa {
                 Ok(lib) => {
                     self.library = Some(lib);
                     self.load_chosen_remote_art();
+                    self.refresh_blacklist();
                 }
                 Err(e) => {
                     // Said even when it is older: an upgrade under way never
@@ -1385,6 +1393,7 @@ impl Chilpa {
         self.advance_connect();
         self.poll_servers();
         self.poll_grouping();
+        self.poll_blacklist();
         self.poll_cast();
         if let Some(player) = &self.player {
             self.now.paused = player.is_paused();

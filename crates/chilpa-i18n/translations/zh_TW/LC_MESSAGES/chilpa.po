@@ -502,6 +502,12 @@ msgstr "之後"
 msgid "Album"
 msgstr "專輯"
 
+msgid "Album \"{}\" blocked"
+msgstr ""
+
+msgid "Album \"{}\" unblocked"
+msgstr ""
+
 msgid "Album Reactive"
 msgstr "專輯反應"
 
@@ -1180,8 +1186,20 @@ msgstr "位元完美"
 msgid "Bits"
 msgstr "位元"
 
+msgid "Blacklist"
+msgstr ""
+
+msgid "Blacklist disabled"
+msgstr ""
+
+msgid "Blacklist enabled"
+msgstr ""
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "封鎖網路存取，包括外掛、線上封面、更新與 scrobbling。本機播放、快取內容與已安裝的心情模型仍可使用。演出者網路會被隱藏。"
+
+msgid "Block this album"
+msgstr ""
 
 msgid "Blurred art"
 msgstr "模糊封面"
@@ -2255,6 +2273,9 @@ msgstr "當代"
 msgid "Content advisory"
 msgstr "內容分級"
 
+msgid "Content filtering"
+msgstr ""
+
 msgid "Continue"
 msgstr "繼續"
 
@@ -3278,8 +3299,35 @@ msgstr "本次執行失敗"
 msgid "Failed only"
 msgstr "僅顯示失敗項目"
 
+msgid "Failed to block album"
+msgstr ""
+
+msgid "Failed to clear album blacklist"
+msgstr ""
+
+msgid "Failed to clear blacklist"
+msgstr ""
+
+msgid "Failed to clear genre blacklist"
+msgstr ""
+
 msgid "Failed to load albums"
 msgstr "無法載入專輯"
+
+msgid "Failed to remove artist"
+msgstr ""
+
+msgid "Failed to toggle blacklist"
+msgstr ""
+
+msgid "Failed to unblock album"
+msgstr ""
+
+msgid "Failed to update artist visibility"
+msgstr ""
+
+msgid "Failed to update genre visibility"
+msgstr ""
 
 msgid "Fantasia"
 msgstr "幻想曲"
@@ -7383,6 +7431,18 @@ msgstr "要將「{}」從音樂庫移除嗎？"
 msgid "Removed albums"
 msgstr "已移除的專輯"
 
+msgid "Removed {} album from blacklist"
+msgid_plural "Removed {} albums from blacklist"
+msgstr[0] ""
+
+msgid "Removed {} artist from blacklist"
+msgid_plural "Removed {} artists from blacklist"
+msgstr[0] ""
+
+msgid "Removed {} genre from blacklist"
+msgid_plural "Removed {} genres from blacklist"
+msgstr[0] ""
+
 msgid "Remove…"
 msgstr "移除…"
 
@@ -10261,6 +10321,9 @@ msgstr "未分配"
 msgid "Unavailable"
 msgstr "無法使用"
 
+msgid "Unblock album"
+msgstr ""
+
 msgid "Uncategorized"
 msgstr "未分類"
 
@@ -11500,6 +11563,9 @@ msgstr "沒有音訊伺服器回應；請安裝 pipewire 與 pipewire-pulse"
 msgid "none of that can be played now: its folder is not mounted or its server does not answer"
 msgstr "目前無法播放其中的任何內容：資料夾未掛載或伺服器未回應"
 
+msgid "none of that can be played: the blacklist hides it"
+msgstr ""
+
 msgid "none of that record's files are here now"
 msgstr "該紀錄的檔案目前皆不在此處"
 
@@ -12571,6 +12637,12 @@ msgstr[0] "{} 位演出者"
 msgid "{} artists"
 msgstr "{} 位演出者"
 
+msgid "{} artists, {} albums, {} genres blocked"
+msgstr ""
+
+msgid "{} artists, {} albums, {} genres blocked (disabled)"
+msgstr ""
+
 msgid "{} available of {}"
 msgstr "{}（共 {}）"
 
@@ -12756,6 +12828,12 @@ msgstr "{} 尚未就緒：{}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} 無法使用。恢復後將開啟該紀錄。"
 
+msgid "{} is now hidden"
+msgstr ""
+
+msgid "{} is now visible"
+msgstr ""
+
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} 仍在進行首次音樂庫同步。請待其完成後再試。"
 
@@ -12933,6 +13011,9 @@ msgstr[0] "在此編輯的 {} 筆專輯或曲目已不在伺服器的清單中�
 msgid "{} recording"
 msgid_plural "{} recordings"
 msgstr[0] "{} 個錄音項目"
+
+msgid "{} removed from blacklist"
+msgstr ""
 
 msgid "{} required"
 msgstr "需要 {}"

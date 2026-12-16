@@ -703,7 +703,13 @@ impl Chilpa {
     pub fn mark_library_changed(&mut self) { self.home.clear(); self.invalidate_artist_collections(); self.servers.changed = true; }
 
     pub fn library_changed(&mut self) -> bool {
-        std::mem::take(&mut self.servers.changed)
+        let changed = std::mem::take(&mut self.servers.changed);
+        // What the blacklist hides follows the library: its refresh is only
+        // asked here and runs off the window; when it lands, the window
+        // reads again (`poll_blacklist`).
+        self.refresh_blacklist_if_stale(changed);
+        let landed = self.blacklist_landed();
+        changed || landed
     }
 
     /// What came back from the servers' threads. `poll` calls it.

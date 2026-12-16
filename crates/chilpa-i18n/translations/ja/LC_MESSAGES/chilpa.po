@@ -494,6 +494,12 @@ msgstr ""
 msgid "Album"
 msgstr "アルバム"
 
+msgid "Album \"{}\" blocked"
+msgstr ""
+
+msgid "Album \"{}\" unblocked"
+msgstr ""
+
 msgid "Album Reactive"
 msgstr "アルバム連動"
 
@@ -1172,8 +1178,20 @@ msgstr "ビットパーフェクト"
 msgid "Bits"
 msgstr "ビット"
 
+msgid "Blacklist"
+msgstr ""
+
+msgid "Blacklist disabled"
+msgstr ""
+
+msgid "Blacklist enabled"
+msgstr ""
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "プラグイン、オンラインのアートワーク、アップデート、スクロブルを含むネットワークアクセスをブロックします。ローカル再生、キャッシュ済みコンテンツ、インストール済みのムードモデルは引き続き使えます。アーティストの「ネットワーク」は非表示になります。"
+
+msgid "Block this album"
+msgstr ""
 
 msgid "Blurred art"
 msgstr "ぼかしアートワーク"
@@ -2247,6 +2265,9 @@ msgstr "現代"
 msgid "Content advisory"
 msgstr "コンテンツの分類"
 
+msgid "Content filtering"
+msgstr ""
+
 msgid "Continue"
 msgstr "続ける"
 
@@ -3270,8 +3291,35 @@ msgstr "今回の実行で失敗"
 msgid "Failed only"
 msgstr "失敗のみ"
 
+msgid "Failed to block album"
+msgstr ""
+
+msgid "Failed to clear album blacklist"
+msgstr ""
+
+msgid "Failed to clear blacklist"
+msgstr ""
+
+msgid "Failed to clear genre blacklist"
+msgstr ""
+
 msgid "Failed to load albums"
 msgstr "アルバムを読み込めませんでした"
+
+msgid "Failed to remove artist"
+msgstr ""
+
+msgid "Failed to toggle blacklist"
+msgstr ""
+
+msgid "Failed to unblock album"
+msgstr ""
+
+msgid "Failed to update artist visibility"
+msgstr ""
+
+msgid "Failed to update genre visibility"
+msgstr ""
 
 msgid "Fantasia"
 msgstr "幻想曲"
@@ -7375,6 +7423,18 @@ msgstr "「{}」をライブラリから外しますか？"
 msgid "Removed albums"
 msgstr "外したアルバム"
 
+msgid "Removed {} album from blacklist"
+msgid_plural "Removed {} albums from blacklist"
+msgstr[0] ""
+
+msgid "Removed {} artist from blacklist"
+msgid_plural "Removed {} artists from blacklist"
+msgstr[0] ""
+
+msgid "Removed {} genre from blacklist"
+msgid_plural "Removed {} genres from blacklist"
+msgstr[0] ""
+
 msgid "Remove…"
 msgstr "削除…"
 
@@ -10253,6 +10313,9 @@ msgstr "未割り当て"
 msgid "Unavailable"
 msgstr "利用不可"
 
+msgid "Unblock album"
+msgstr ""
+
 msgid "Uncategorized"
 msgstr "未分類"
 
@@ -11492,6 +11555,9 @@ msgstr "応答したサウンドサーバーがありません。pipewireとpipe
 msgid "none of that can be played now: its folder is not mounted or its server does not answer"
 msgstr "現在どれも再生できません。フォルダーがマウントされていないか、サーバーが応答しません"
 
+msgid "none of that can be played: the blacklist hides it"
+msgstr ""
+
 msgid "none of that record's files are here now"
 msgstr "そのアルバムのファイルは現在どれもここにありません"
 
@@ -12563,6 +12629,12 @@ msgstr[0] "{}アーティスト"
 msgid "{} artists"
 msgstr "{}アーティスト"
 
+msgid "{} artists, {} albums, {} genres blocked"
+msgstr ""
+
+msgid "{} artists, {} albums, {} genres blocked (disabled)"
+msgstr ""
+
 msgid "{} available of {}"
 msgstr "{2}のうち{1}が利用可能"
 
@@ -12748,6 +12820,12 @@ msgstr "{}はまだ利用できません: {}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{}は利用できません。戻り次第、アルバムが開きます。"
 
+msgid "{} is now hidden"
+msgstr ""
+
+msgid "{} is now visible"
+msgstr ""
+
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{}はライブラリを初めて同期しています。終わってからもう一度お試しください。"
 
@@ -12925,6 +13003,9 @@ msgstr[0] "ここで編集した{}件のアルバムまたはトラックはサ�
 msgid "{} recording"
 msgid_plural "{} recordings"
 msgstr[0] ""
+
+msgid "{} removed from blacklist"
+msgstr ""
 
 msgid "{} required"
 msgstr "{}が必要"

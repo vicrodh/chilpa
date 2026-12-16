@@ -27,6 +27,31 @@ pub(super) fn link(original: &str) -> (String, &str) {
     }
 }
 
+/// Every identity a tag counts under, as the inventory groups it: its node
+/// and the node's ancestors, and its own identity. A genre blocked under any
+/// of them hides the tag.
+pub(super) fn lineage(original: &str) -> Vec<String> {
+    let graph = graph();
+    let mut found: Vec<String> = resolve(original).node.map(|id| graph.walk(id, true)).unwrap_or_default()
+        .into_iter().map(|node| format!("known:{}", graph.nodes[node].name)).collect();
+    found.push(strong_identity(original));
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// The names under a known genre, every level down, by name.
+pub(super) fn subgenres(identity: &str) -> Vec<&'static str> {
+    let Some(name) = identity.strip_prefix("known:") else { return Vec::new() };
+    let graph = graph();
+    let Some(id) = graph.nodes.iter().position(|node| node.name == name) else { return Vec::new() };
+    let mut names: Vec<&'static str> = graph.walk(id, false).into_iter().filter(|node| *node != id)
+        .map(|node| graph.nodes[node].name).collect();
+    names.sort_unstable_by_key(|name| name.to_lowercase());
+    names.dedup();
+    names
+}
+
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(super) enum Identity { Known(usize), Literal(String) }
 impl Identity {

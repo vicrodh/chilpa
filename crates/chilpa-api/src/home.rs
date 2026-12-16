@@ -178,10 +178,12 @@ impl Reader {
             let ids: Vec<_> = releases.iter().filter_map(|release| release.album_id).collect();
             let local: HashMap<_, _> = self.lib.albums_by_ids(&ids).unwrap_or_default().into_iter()
                 .map(crate::browse::album_of).map(|album| (album.id, album)).collect();
+            let blacklist = self.catalog.as_ref().map(|catalog| catalog.blacklist()).unwrap_or_default();
             return HomeRows::Albums(releases.iter().filter_map(|release| match release.album_id {
                 Some(id) => local.get(&id).cloned(),
                 None if release.provider == crate::source_opener::PROVIDER => self.catalog.as_ref()?
-                    .card_by_identity(&release.instance, &release.album_external_id).map(|card| crate::source_catalog::view::album_of(&card)),
+                    .card_by_identity(&release.instance, &release.album_external_id).filter(|card| !blacklist.hides_card(card))
+                    .map(|card| crate::source_catalog::view::album_of(&card)),
                 None => None,
             }).take(limit).collect());
         }

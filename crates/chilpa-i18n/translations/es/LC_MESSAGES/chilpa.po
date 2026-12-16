@@ -495,6 +495,12 @@ msgstr "Después"
 msgid "Album"
 msgstr "Álbum"
 
+msgid "Album \"{}\" blocked"
+msgstr ""
+
+msgid "Album \"{}\" unblocked"
+msgstr ""
+
 msgid "Album Reactive"
 msgstr "Portada reactiva"
 
@@ -1173,8 +1179,20 @@ msgstr "Bit-perfect"
 msgid "Bits"
 msgstr "Bits"
 
+msgid "Blacklist"
+msgstr ""
+
+msgid "Blacklist disabled"
+msgstr ""
+
+msgid "Blacklist enabled"
+msgstr ""
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "Bloquea el acceso a la red, incluidos plugins, imágenes online, actualizaciones y scrobbling. La reproducción local, el contenido en caché y los modelos de Mood instalados siguen disponibles. Se oculta Artist Network."
+
+msgid "Block this album"
+msgstr ""
 
 msgid "Blurred art"
 msgstr "Portada difuminada"
@@ -2249,6 +2267,9 @@ msgstr "Contemporáneo"
 msgid "Content advisory"
 msgstr "Clasificación de contenido"
 
+msgid "Content filtering"
+msgstr ""
+
 msgid "Continue"
 msgstr "Continuar"
 
@@ -3272,8 +3293,35 @@ msgstr "Fallaron en esta sesión"
 msgid "Failed only"
 msgstr "Solo con error"
 
+msgid "Failed to block album"
+msgstr ""
+
+msgid "Failed to clear album blacklist"
+msgstr ""
+
+msgid "Failed to clear blacklist"
+msgstr ""
+
+msgid "Failed to clear genre blacklist"
+msgstr ""
+
 msgid "Failed to load albums"
 msgstr "No se pudieron cargar los álbumes"
+
+msgid "Failed to remove artist"
+msgstr ""
+
+msgid "Failed to toggle blacklist"
+msgstr ""
+
+msgid "Failed to unblock album"
+msgstr ""
+
+msgid "Failed to update artist visibility"
+msgstr ""
+
+msgid "Failed to update genre visibility"
+msgstr ""
 
 msgid "Fantasia"
 msgstr "Fantasía"
@@ -7384,6 +7432,21 @@ msgstr "¿Quitar “{}” de la biblioteca?"
 msgid "Removed albums"
 msgstr "Álbumes quitados"
 
+msgid "Removed {} album from blacklist"
+msgid_plural "Removed {} albums from blacklist"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Removed {} artist from blacklist"
+msgid_plural "Removed {} artists from blacklist"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Removed {} genre from blacklist"
+msgid_plural "Removed {} genres from blacklist"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Remove…"
 msgstr "Quitar…"
 
@@ -10269,6 +10332,9 @@ msgstr "Sin asignar"
 msgid "Unavailable"
 msgstr "No disponible"
 
+msgid "Unblock album"
+msgstr ""
+
 msgid "Uncategorized"
 msgstr "Sin categoría"
 
@@ -11511,6 +11577,9 @@ msgstr "ningún servidor de sonido contestó; instala pipewire y pipewire-pulse"
 msgid "none of that can be played now: its folder is not mounted or its server does not answer"
 msgstr "nada de eso se puede reproducir ahora: su carpeta no está montada o su servidor no responde"
 
+msgid "none of that can be played: the blacklist hides it"
+msgstr ""
+
 msgid "none of that record's files are here now"
 msgstr "ninguno de los archivos de ese disco está aquí ahorita"
 
@@ -12591,6 +12660,12 @@ msgstr[1] "{} artistas"
 msgid "{} artists"
 msgstr "{} artistas"
 
+msgid "{} artists, {} albums, {} genres blocked"
+msgstr ""
+
+msgid "{} artists, {} albums, {} genres blocked (disabled)"
+msgstr ""
+
 msgid "{} available of {}"
 msgstr "{} disponibles de {}"
 
@@ -12799,6 +12874,12 @@ msgstr "{} todavía no está disponible: {}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} no está disponible. El disco se abrirá cuando regrese."
 
+msgid "{} is now hidden"
+msgstr ""
+
+msgid "{} is now visible"
+msgstr ""
+
 msgid "{} is still syncing its library for the first time. Try again when it finishes."
 msgstr "{} todavía está sincronizando su biblioteca por primera vez. Vuelve a intentarlo cuando termine."
 
@@ -12995,6 +13076,9 @@ msgid "{} recording"
 msgid_plural "{} recordings"
 msgstr[0] "{} grabación"
 msgstr[1] "{} grabaciones"
+
+msgid "{} removed from blacklist"
+msgstr ""
 
 msgid "{} required"
 msgstr "{} necesarios"
