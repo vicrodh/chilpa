@@ -40,6 +40,8 @@ Item {
     signal played()
     signal menuRequested(real x, real y)
     signal favoriteRequested(bool on)
+    // The artist's page, from its name.
+    signal referenceRequested(string reference)
 
     // A track's length as Tracks writes it (chilpa-api format::clock):
     // "3:32", or "1:02:03" past the hour.
@@ -133,6 +135,7 @@ Item {
         }
     }
     Text {
+        objectName: "collectionArtist"
         x: track.cols.artistX
         width: track.cols.artistW - Metrics.gap12
         visible: width > 0
@@ -141,7 +144,18 @@ Item {
         textFormat: Text.PlainText
         elide: Text.ElideRight
         font.pointSize: Type.row
+        font.underline: artistLink.containsMouse
         color: Theme.color.textPrimary
+        // The painted name only; without a ref its clicks go to the row.
+        MouseArea {
+            id: artistLink
+            width: Math.min(parent.contentWidth, parent.width)
+            height: parent.height
+            enabled: !!track.entry.artist_ref
+            hoverEnabled: enabled
+            cursorShape: Qt.PointingHandCursor
+            onClicked: track.referenceRequested(track.entry.artist_ref)
+        }
     }
     Text {
         objectName: "collectionAlbum"

@@ -75,6 +75,7 @@ Item {
     // The field a column filters, where the copy can filter it.
     // Only once the route is ready: before, the copy has nothing to filter.
     function filterOf(field) { return filtering && filtering.ready ? field : "" }
+    function follow(reference) { if (plugin) Navigation.goKey("source", plugin + " native:" + reference) }
 
     // The row is the one playing when its queue entry is the player's.
     function isPlaying(entry) { return entry.kind === "track" && !!entry.path && entry.path === Player.path }
@@ -253,6 +254,7 @@ Item {
             onPlayed: list.actions.playList(entry, index)
             onMenuRequested: (x, y) => list.menu(row, entry, x, y, index)
             onFavoriteRequested: on => list.actions.requestAction(entry, "favorite", 0, 0, on, index)
+            onReferenceRequested: reference => list.follow(reference)
         }
     }
     Component {
@@ -302,6 +304,7 @@ Item {
             onActivated: list.activate(entry, index)
             onPlayed: list.actions.requestAction(entry, "play", 0, 0, false, index)
             onMenuRequested: (x, y) => list.menu(row, entry, x, y, index)
+            onReferenceRequested: reference => list.follow(reference)
         }
     }
 }
