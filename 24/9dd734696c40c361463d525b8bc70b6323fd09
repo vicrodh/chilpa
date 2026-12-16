@@ -1,0 +1,4 @@
+review: claude opus subagent A (2026-12-16): round 1 not safe (unknown card rates forced; system default with exclusive on forced), round 2 not safe (unknown rates still forced under the rule), closed with None => false; round 3 safe
+review: claude opus subagent B (2026-12-16): round 1 not safe (last writer wins between two programs forcing the graph; crash leftovers; wake not deciding again), closed in the same commit; round 2 safe
+test: a_shared_stream_that_follows_the_track_moves_the_graph fails against 05e02178 (left Ok(None), right Ok(Some(0))) and passes with it; chilpa-pipewire --lib 51/51, alsa 75, core 205, dirs 21, chilpa-api --lib isolated 2174/0
+smoke: owner 2026-12-16, release binary of 88cef12a (20261216-88cef12ab, sha256 985a6e8a7574a932ad8685e7226844db38db94b8cfda0058c2496f8a8a98031a), wizard rule in place, another player at 48 kHz through PipeWire and a 96 kHz track in Chilpa: "Listo, probado :)"
