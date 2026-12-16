@@ -3250,8 +3250,8 @@ msgstr "Каждые 24 часа"
 msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
 msgstr "Все запросы из «Недавних» будут удалены вместе с их списками. Сохранённые плейлисты останутся."
 
-msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
-msgstr "Все треки играют через этот вывод, из какого бы источника они ни были, даже если меняется вывод системы по умолчанию. Если его отключить, Chilpa играет через вывод по умолчанию и сообщает об этом."
+msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so. In shared mode, PipeWire follows each track's rate while Chilpa plays, and other programs are converted to it."
+msgstr "Все треки играют через этот вывод, из какого бы источника они ни были, даже если меняется вывод системы по умолчанию. Если его отключить, Chilpa играет через вывод по умолчанию и сообщает об этом. В общем режиме PipeWire переходит на частоту каждого трека, пока играет Chilpa, а звук других программ преобразуется под неё."
 
 msgid "Every week"
 msgstr "Каждую неделю"

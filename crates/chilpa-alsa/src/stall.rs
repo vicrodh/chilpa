@@ -192,8 +192,17 @@ fn cut(done: usize, e: alsa::Error) -> Result<usize, Fault> {
 /// rate other than the one another program holds the output at.
 pub fn stalled(device: &str, waited: Duration) -> SinkError {
     let carried = device == crate::SYSTEM_DEFAULT || device.starts_with("pipewire");
-    let folder = chilpa_dirs::config_base().join("pipewire").join("client.conf.d");
-    reason(waited, carried && rule_in(&folder))
+    reason(waited, carried && wizard_rule())
+}
+
+/// Whether the HiFi Wizard's per-app bit-perfect rule is in place for this
+/// user, in PipeWire's client rules: with it PipeWire does not resample
+/// Chilpa's streams, so a stream runs only at the rate the graph runs at.
+pub fn wizard_rule() -> bool {
+    let folder = chilpa_dirs::config_base()
+        .join("pipewire")
+        .join("client.conf.d");
+    rule_in(&folder)
 }
 
 /// Whether `folder` holds one of the HiFi Wizard's per-app bit-perfect

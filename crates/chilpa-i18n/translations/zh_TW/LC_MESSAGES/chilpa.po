@@ -3252,8 +3252,8 @@ msgstr "每 24 小時"
 msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
 msgstr "「近期」中的所有請求及其清單都會刪除。已儲存的播放清單會保留。"
 
-msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
-msgstr "無論來源為何，所有曲目都會透過此輸出裝置播放，即使系統預設輸出變更也不受影響。若裝置已拔除，Chilpa 會改用系統預設輸出並顯示提示。"
+msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so. In shared mode, PipeWire follows each track's rate while Chilpa plays, and other programs are converted to it."
+msgstr "無論來源為何，所有曲目都會透過此輸出裝置播放，即使系統預設輸出變更也不受影響。若裝置已拔除，Chilpa 會改用系統預設輸出並顯示提示。在共用模式下，Chilpa 播放時 PipeWire 會跟隨每首曲目的取樣率，其他程式的音訊則會轉換為該取樣率。"
 
 msgid "Every week"
 msgstr "每週"

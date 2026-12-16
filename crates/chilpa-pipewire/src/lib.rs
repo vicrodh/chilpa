@@ -28,8 +28,13 @@ mod busy;
 pub mod setup;
 #[cfg(target_os = "linux")]
 mod dsd;
+mod shared_rate;
+
+pub use shared_rate::open_default;
+use shared_rate::{hold_for, release, shared_hold, Shared, NOTE};
 
 static FORCING: AtomicBool = AtomicBool::new(false);
+static LOCKED: AtomicBool = AtomicBool::new(false);
 
 /// Whether the graph is set to each track's rate while Chilpa has a sink
 /// alone, instead of refusing a rate the graph does not allow: the DAC then
@@ -37,6 +42,13 @@ static FORCING: AtomicBool = AtomicBool::new(false);
 /// as they are.
 pub fn set_forcing_rate(on: bool) {
     FORCING.store(on, Ordering::Relaxed);
+}
+
+/// Whether the output is locked. A shared stream then moves the graph to
+/// its rate as well, as it does with the HiFi Wizard's per-app rule in
+/// place (`moves_graph`).
+pub fn set_output_locked(on: bool) {
+    LOCKED.store(on, Ordering::Relaxed);
 }
 
 /// How long a question to the server may take before it is given up on.
@@ -180,6 +192,11 @@ trait Clock {
     fn settings(&self) -> Option<String>;
     /// Writes `clock.force-rate`.
     fn force(&self, rate: u32);
+    /// Where the rate set for a shared stream is noted ([`NOTE`]); `None`
+    /// keeps no note.
+    fn note(&self) -> Option<std::path::PathBuf> {
+        None
+    }
 }
 
 /// The running graph's clock, through `pw-metadata`.
@@ -193,13 +210,19 @@ impl Clock for Graph {
     fn force(&self, rate: u32) {
         force_rate(rate)
     }
+
+    fn note(&self) -> Option<std::path::PathBuf> {
+        chilpa_dirs::runtime().map(|dir| dir.join(NOTE))
+    }
 }
 
-/// Holds the graph at `rate` when a stream is asked for alone and forcing
-/// is on, and says whether a stream at that rate reaches the device
-/// untouched. `Ok` carries the rate to put back when the stream closes, if
-/// one was set; `Err` says why the stream would be resampled, with whatever
-/// was set already put back.
+/// Holds the graph at `rate` when `forcing` (`moves_graph`), and says
+/// whether a stream asked for alone reaches the device untouched. `Ok`
+/// carries the rate to put back when the stream closes, if one was set;
+/// `Err` says why the stream would be resampled, with whatever was set
+/// already put back.
+///
+/// A shared stream is never refused, and is held by [`shared_hold`].
 ///
 /// A stream asked for alone passes through untouched only if the graph can
 /// run at the stream's rate, and the graph switches only to the rates in
@@ -225,7 +248,11 @@ fn held_at(
     sandboxed: bool,
 ) -> Result<Option<u32>, String> {
     if !exclusive {
-        return Ok(None);
+        return Ok(if forcing {
+            shared_hold(clock, rate, sandboxed)
+        } else {
+            None
+        });
     }
     let was = forcing.then(|| clock.settings().as_deref().map(forced_in).unwrap_or(0));
     if was.is_some() {
@@ -282,26 +309,67 @@ fn no_native_socket() -> String {
 /// A sink with the graph held at its rate. The rate that was set before
 /// goes back when the stream closes, and while it lets go of the device in
 /// a long pause.
-struct AtRate {
+struct AtRate<S, C: Clock = Graph> {
     // Option so Drop can close the PCM before giving the graph clock back.
     // Rust otherwise runs this type's Drop body before dropping its fields.
-    inner: Option<chilpa_alsa::AlsaSink>,
+    inner: Option<S>,
+    clock: C,
     rate: u32,
     before: u32,
     holding: bool,
+    /// A shared stream's; `None` for one asked for alone, which holds the
+    /// graph as it always has.
+    shared: Option<Shared>,
 }
 
-impl AtRate {
-    fn inner(&self) -> &chilpa_alsa::AlsaSink {
+impl<S> AtRate<S> {
+    fn new(inner: S, rate: u32, before: u32, shared: Option<Shared>) -> Self {
+        AtRate {
+            inner: Some(inner),
+            clock: Graph,
+            rate,
+            before,
+            holding: true,
+            shared,
+        }
+    }
+}
+
+impl<S, C: Clock> AtRate<S, C> {
+    fn inner(&self) -> &S {
         self.inner.as_ref().expect("the sink exists until drop")
     }
 
-    fn inner_mut(&mut self) -> &mut chilpa_alsa::AlsaSink {
+    fn inner_mut(&mut self) -> &mut S {
         self.inner.as_mut().expect("the sink exists until drop")
+    }
+
+    /// Gives the graph back: what was there, for a stream asked for alone;
+    /// for a shared one, only while it holds the graph, and by [`release`].
+    fn let_go(&mut self) {
+        match self.shared {
+            None => self.clock.force(self.before),
+            Some(_) if self.holding => release(&self.clock, self.rate, self.before),
+            Some(_) => {}
+        }
+        self.holding = false;
+    }
+
+    /// Takes the graph again after a pause. A shared stream decides again
+    /// and holds it as it did when it opened ([`Shared::hold`]).
+    fn hold_again(&mut self) {
+        let Some(shared) = &self.shared else {
+            self.clock.force(self.rate);
+            self.holding = true;
+            return;
+        };
+        let held = shared.hold(&self.clock, self.rate);
+        self.holding = held.is_some();
+        self.before = held.unwrap_or(self.before);
     }
 }
 
-impl AudioSink for AtRate {
+impl<S: AudioSink, C: Clock> AudioSink for AtRate<S, C> {
     fn format(&self) -> StreamFormat {
         self.inner().format()
     }
@@ -328,25 +396,23 @@ impl AudioSink for AtRate {
     }
     fn suspend(&mut self) -> Result<(), SinkError> {
         self.inner_mut().suspend()?;
-        force_rate(self.before);
-        self.holding = false;
+        self.let_go();
         Ok(())
     }
     fn wake(&mut self) -> Result<(), SinkError> {
-        force_rate(self.rate);
-        self.holding = true;
+        self.hold_again();
         self.inner_mut().wake()
     }
 }
 
-impl Drop for AtRate {
+impl<S, C: Clock> Drop for AtRate<S, C> {
     fn drop(&mut self) {
         // The card must no longer be running on this graph before its forced
         // rate is removed.  Resetting first leaves a live 176.4 kHz PCM on a
         // graph that is already free to switch back to 48 kHz.
         drop(self.inner.take());
         if self.holding {
-            force_rate(self.before);
+            self.let_go();
         }
     }
 }
@@ -504,6 +570,36 @@ impl OutputBackend for PipeWire {
         format: StreamFormat,
         exclusive: bool,
     ) -> Result<Box<dyn AudioSink + Send>, SinkError> {
+        self.open_following(id, format, exclusive, true)
+    }
+
+    /// The default check, through a sink that leaves a shared graph alone
+    /// whatever the lock and the rule say: checking every format an output
+    /// takes moved the desktop's rate once for each.
+    fn check(
+        &self,
+        id: &str,
+        format: StreamFormat,
+        exclusive: bool,
+    ) -> Result<(StreamFormat, chilpa_audio::evidence::Observation), SinkError> {
+        let mut sink = self.open_following(id, format, exclusive, false)?;
+        let opened = sink.format();
+        let observation = self.observation(id);
+        sink.close()?;
+        Ok((opened, observation))
+    }
+}
+
+impl PipeWire {
+    /// [`OutputBackend::open`]; with `follow` false a shared stream never
+    /// moves the graph. A stream asked for alone is the same either way.
+    fn open_following(
+        &self,
+        id: &str,
+        format: StreamFormat,
+        exclusive: bool,
+        follow: bool,
+    ) -> Result<Box<dyn AudioSink + Send>, SinkError> {
         // What `info` checks inside a Flatpak, checked again for an output
         // remembered from before: without PipeWire's own socket the PCM
         // fails, and its error reads as another program holding the output.
@@ -526,15 +622,29 @@ impl OutputBackend for PipeWire {
             )));
         }
         // Held at the track's rate, when asked to: set before the check, so
-        // the check reads what the graph really took.
+        // the check reads what the graph really took. Shared, when the graph
+        // follows the track.
         let rate = format.sample_rate_hz;
         let sandboxed = chilpa_dirs::sandbox() == chilpa_dirs::Sandbox::Flatpak;
-        let before = held_at(&Graph, rate, exclusive, FORCING.load(Ordering::Relaxed), sandboxed)
-            .map_err(SinkError::Backend)?;
-        let give_back = || {
-            if let Some(before) = before {
-                force_rate(before);
-            }
+        let passthrough = FORCING.load(Ordering::Relaxed);
+        let locked = follow && LOCKED.load(Ordering::Relaxed);
+        let rule = || follow && chilpa_alsa::stall::wizard_rule();
+        let rates = || setup::sink_rates(id);
+        let (held, rates) = hold_for(
+            &Graph,
+            rate,
+            exclusive,
+            passthrough,
+            locked,
+            rule,
+            rates,
+            sandboxed,
+        );
+        let before = held.map_err(SinkError::Backend)?;
+        let give_back = || match before {
+            Some(before) if exclusive => force_rate(before),
+            Some(before) => release(&Graph, rate, before),
+            None => {}
         };
         let pcm = if exclusive {
             format!("pipewire:NODE={id},EXCLUSIVE=1")
@@ -547,7 +657,10 @@ impl OutputBackend for PipeWire {
         }
         match opened {
             Ok(inner) => Ok(match before {
-                Some(before) => Box::new(AtRate { inner: Some(inner), rate, before, holding: true }),
+                Some(before) => {
+                    let shared = (!exclusive).then(|| Shared::new(rate, rates, sandboxed));
+                    Box::new(AtRate::new(inner, rate, before, shared))
+                }
                 None => Box::new(inner),
             }),
             // The sink is still listed and it would not open, which on an
@@ -591,17 +704,24 @@ mod tests {
     /// A graph's clock kept in memory: `writable` false is a Flatpak's
     /// program, whose writes WirePlumber drops without a word.
     /// `deaf_after_write` is a `pw-metadata` that fails or runs out of time
-    /// on every read after the first write.
-    struct Fake {
-        settings: std::cell::RefCell<String>,
-        writable: bool,
-        deaf_after_write: bool,
-        written: std::cell::RefCell<Vec<u32>>,
+    /// on every read after the first write. `note` is where its note goes.
+    pub(crate) struct Fake {
+        pub(crate) settings: std::cell::RefCell<String>,
+        pub(crate) writable: bool,
+        pub(crate) deaf_after_write: bool,
+        pub(crate) written: std::cell::RefCell<Vec<u32>>,
+        pub(crate) note: Option<std::path::PathBuf>,
     }
 
     impl Fake {
-        fn new(writable: bool) -> Self {
-            Fake { settings: SETTINGS.to_string().into(), writable, deaf_after_write: false, written: Vec::new().into() }
+        pub(crate) fn new(writable: bool) -> Self {
+            Fake {
+                settings: SETTINGS.to_string().into(),
+                writable,
+                deaf_after_write: false,
+                written: Vec::new().into(),
+                note: None,
+            }
         }
     }
 
@@ -621,6 +741,10 @@ mod tests {
                 let replaced = self.settings.borrow().replace(&now, &next);
                 *self.settings.borrow_mut() = replaced;
             }
+        }
+
+        fn note(&self) -> Option<std::path::PathBuf> {
+            self.note.clone()
         }
     }
 
@@ -680,8 +804,45 @@ mod tests {
         let clock = Fake::new(true);
         let why = held_at(&clock, 176_400, true, false, true).expect_err("the graph cannot switch to it");
         assert!(why.contains("default.clock.allowed-rates") && !why.contains("could not set"), "{why}");
-        assert_eq!(held_at(&clock, 176_400, false, true, true), Ok(None), "shared: nothing is asked of the graph");
+        assert_eq!(held_at(&clock, 176_400, false, false, true), Ok(None), "shared: nothing is asked of the graph");
         assert!(clock.written.borrow().is_empty());
+    }
+
+    /// A machine where `pw-metadata` is missing or PipeWire does not run:
+    /// nothing answers, and every write goes nowhere.
+    pub(crate) struct NoGraph(pub(crate) std::cell::RefCell<Vec<u32>>);
+
+    impl Clock for NoGraph {
+        fn settings(&self) -> Option<String> {
+            None
+        }
+
+        fn force(&self, rate: u32) {
+            self.0.borrow_mut().push(rate);
+        }
+    }
+
+    /// What a test answers when it must not be asked.
+    pub(crate) fn unasked<T>() -> T {
+        panic!("asked although nothing depends on it")
+    }
+
+    #[test]
+    fn a_shared_stream_that_follows_the_track_moves_the_graph() {
+        // Issue #87: with the HiFi Wizard's per-app rule PipeWire does not
+        // resample Chilpa, and a 96 kHz track shared with a program holding
+        // the output at 48 kHz never ran. A shared stream asked to follow
+        // the track was never moved: `held_at` answered `Ok(None)` for any
+        // shared stream and wrote nothing.
+        for sandboxed in [false, true] {
+            let clock = Fake::new(true);
+            let held = held_at(&clock, 96_000, false, true, sandboxed);
+            assert_eq!(held, Ok(Some(0)), "sandboxed={sandboxed}: 0 to put back");
+            let now = forced_in(&clock.settings().unwrap());
+            assert_eq!(now, 96_000, "the graph runs at the track's rate");
+            let written = clock.written.borrow().clone();
+            assert_eq!(written, [96_000], "set once, nothing put back yet");
+        }
     }
 
     #[test]
@@ -719,7 +880,7 @@ mod tests {
     }
 
     /// What `pw-metadata -n settings` printed on the machine this was found on.
-    const SETTINGS: &str = "Found \"settings\" metadata 32
+    pub(crate) const SETTINGS: &str = "Found \"settings\" metadata 32
 update: id:0 key:'log.level' value:'2' type:''
 update: id:0 key:'clock.rate' value:'48000' type:''
 update: id:0 key:'clock.allowed-rates' value:'[ 44100, 48000, 88200, 96000, 192000 ]' type:''

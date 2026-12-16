@@ -3244,8 +3244,8 @@ msgstr "24時間ごと"
 msgid "Every request in Recent goes, with the lists it kept. Saved playlists stay."
 msgstr "「最近」のリクエストとそのリストをすべて削除します。保存したプレイリストは残ります。"
 
-msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so."
-msgstr "どのソースのトラックも、システムの既定の出力が変わってもこの出力で再生します。取り外されたときは既定の出力で再生し、そのことを知らせます。"
+msgid "Every track plays on this output, whatever its source, even when the system default changes. If it is unplugged, Chilpa plays on the default and says so. In shared mode, PipeWire follows each track's rate while Chilpa plays, and other programs are converted to it."
+msgstr "どのソースのトラックも、システムの既定の出力が変わってもこの出力で再生します。取り外されたときは既定の出力で再生し、そのことを知らせます。共有モードでは、Chilpaの再生中はPipeWireが各トラックのレートに合わせ、他のプログラムの音声はそのレートに変換されます。"
 
 msgid "Every week"
 msgstr "毎週"

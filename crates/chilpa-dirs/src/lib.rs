@@ -90,6 +90,15 @@ pub fn cache() -> PathBuf {
         .join(NAME)
 }
 
+/// The session's runtime folder (`XDG_RUNTIME_DIR`): the user's own, and
+/// emptied when the session ends. `None` where there is none.
+pub fn runtime() -> Option<PathBuf> {
+    if !cfg!(unix) {
+        return None;
+    }
+    from_env("XDG_RUNTIME_DIR")
+}
+
 /// Environment overrides for launching a child process with its own profile.
 /// I leave the parent's environment alone so parallel tests remain independent.
 pub fn profile_environment(root: &std::path::Path) -> [(&'static str, PathBuf); 3] {
