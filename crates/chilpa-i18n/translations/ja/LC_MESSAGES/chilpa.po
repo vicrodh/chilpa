@@ -12120,6 +12120,9 @@ msgstr "アルバムにアーティストがありません"
 msgid "the record has no title"
 msgstr "アルバムにタイトルがありません"
 
+msgid "the relay for this plugin's audio could not start"
+msgstr "このプラグインの音声の中継を開始できませんでした"
+
 msgid "the removal stopped on an error"
 msgstr "エラーのため削除が停止しました"
 
@@ -12407,6 +12410,9 @@ msgstr "ソースのこの部分は現在ありません"
 
 msgid "this plugin declared no network permission"
 msgstr "このプラグインはネットワーク権限を宣言していません"
+
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr "このプラグインはサンドボックスの中からトラックを配信しており、このシステムではChilpaがそれを読み取れません。プラグインを更新するか、その設定でこの方法では配信されない音質を選んでください"
 
 msgid "this record has no sidecar"
 msgstr "このアルバムにはサイドカーがありません"

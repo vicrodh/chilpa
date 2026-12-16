@@ -12160,6 +12160,9 @@ msgstr "у записи нет исполнителя"
 msgid "the record has no title"
 msgstr "у записи нет названия"
 
+msgid "the relay for this plugin's audio could not start"
+msgstr "не удалось запустить ретрансляцию звука этого плагина"
+
 msgid "the removal stopped on an error"
 msgstr "удаление остановлено из-за ошибки"
 
@@ -12447,6 +12450,9 @@ msgstr "этой части источника сейчас нет"
 
 msgid "this plugin declared no network permission"
 msgstr "этот плагин не объявил сетевого разрешения"
+
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr "этот плагин отдаёт трек изнутри своей песочницы, где Chilpa не может его прочитать в этой системе: обновите плагин или выберите в его настройках качество, которое он отдаёт иначе"
 
 msgid "this record has no sidecar"
 msgstr "у этого альбома нет вспомогательного файла"

@@ -31,6 +31,9 @@ pub(crate) struct Natives {
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     companions: Mutex<HashMap<String, chilpa_bwrap::desktop::Companion>>,
     pub(crate) broker: crate::plugin_broker::Broker,
+    /// Where the engine reads a stream a plugin serves on a loopback port
+    /// that its sandbox keeps Chilpa off.
+    pub(crate) relay: crate::stream_relay::Relay,
     personal_changed: Mutex<std::collections::HashSet<String>>,
     reports: std::sync::OnceLock<Arc<crate::native_reporting::Reports>>,
     live: RwLock<HashMap<String, Arc<NativeClient>>>,
@@ -151,6 +154,25 @@ impl Natives {
     pub(crate) fn tells_purposes(&self, id: &str) -> bool {
         self.known.lock().unwrap_or_else(|error| error.into_inner()).get(id)
             .is_some_and(|known| known.capabilities["resolve_purpose"] == 1)
+    }
+
+    /// Whether the plugin answers `stream.read` for the loopback addresses
+    /// its `track.resolve` returns.
+    pub(crate) fn reads_streams(&self, id: &str) -> bool {
+        self.known.lock().unwrap_or_else(|error| error.into_inner()).get(id)
+            .is_some_and(|known| known.capabilities["stream_read"] == 1)
+    }
+
+    /// The loopback port of a plugin's running desktop companion, which runs
+    /// outside the sandbox: the engine reaches it on any system.
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+    pub(crate) fn companion_port(&self, id: &str) -> Option<u16> {
+        self.companions.lock().unwrap_or_else(|e| e.into_inner()).get(id).map(|companion| companion.endpoint().0)
+    }
+
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+    pub(crate) fn companion_port(&self, _: &str) -> Option<u16> {
+        None
     }
 
     pub(crate) fn delivers_audio(&self, id: &str) -> bool {
@@ -330,6 +352,7 @@ impl Natives {
     pub(crate) fn stop(&self, id: &str) {
         let _guard = self.lifecycle.lock().unwrap_or_else(|e| e.into_inner());
         self.broker.revoke(id);
+        self.relay.forget(id);
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         self.known.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
@@ -345,6 +368,8 @@ impl Natives {
         self.start_locked(manifest, folder)
     }
     fn start_locked(self: &Arc<Self>, manifest: &Manifest, folder: &Path) -> Result<Arc<NativeClient>, PluginError> {
+        // A stream the process before this one served is gone with it.
+        self.relay.forget(&manifest.id);
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         self.companions.lock().unwrap_or_else(|e| e.into_inner()).remove(&manifest.id);
         // Said before any folder is made or any process spawned: first for
@@ -525,7 +550,7 @@ fn greeting(launched: &Launched, network: bool) -> Value {
         "protocol": PROTOCOL,
         "playback_events": 1,
         "host": {"name": "chilpa", "version": env!("CARGO_PKG_VERSION")},
-        "features": {"source_navigation": 1, "collection_pages": 1, "article_pages": 1, "page_subtabs": 1, "settings_path_picker": 1, "settings_refresh": 1, "resolve_purpose": 1},
+        "features": {"source_navigation": 1, "collection_pages": 1, "article_pages": 1, "page_subtabs": 1, "settings_path_picker": 1, "settings_refresh": 1, "resolve_purpose": 1, "stream_read": 1},
         "data_dir": launched.data,
         "cache_dir": launched.cache,
         "locale": chilpa_i18n::current_language(),
@@ -577,6 +602,13 @@ impl Natives {
         self.launcher.get_or_init(chilpa_bwrap::launcher)
     }
 
+    /// Whether the engine can connect to a port a plugin listens on at the
+    /// loopback. `CHILPA_STREAM_RELAY=1` answers no on any system, to read
+    /// such streams through the relay where the sandbox would allow them.
+    pub(crate) fn reaches_loopback(&self) -> bool {
+        self.launcher().reaches_loopback() && !crate::stream_relay::forced()
+    }
+
     /// Whether process plugins can start here. The reason is for the user,
     /// in their language, and is found without starting anything.
     pub(crate) fn availability(&self) -> Result<(), String> {
@@ -626,6 +658,11 @@ fn unsupported() -> String {
 impl Natives {
     pub(crate) fn availability(&self) -> Result<(), String> {
         Err(unsupported())
+    }
+
+    /// No process plugin runs here, so none serves anything.
+    pub(crate) fn reaches_loopback(&self) -> bool {
+        true
     }
 
     fn preflight(&self, _: &Path) -> Result<(), String> {
@@ -728,6 +765,13 @@ pub(crate) mod tests {
         assert!(process_network(false, &named));
         assert!(!process_network(true, &named), "offline mode takes it away");
         assert!(!process_network(false, &unnamed), "online, but a process that names no domain has no network");
+    }
+
+    #[test]
+    fn initialize_says_this_host_reads_a_stream_through_the_channel() {
+        let (client, _ends) = channel();
+        let launched = Launched { client, data: "/guest/data".into(), cache: "/guest/cache".into(), export: None };
+        assert_eq!(greeting(&launched, true)["features"]["stream_read"], 1);
     }
 
     #[test]

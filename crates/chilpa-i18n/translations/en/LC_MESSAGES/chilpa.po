@@ -12140,6 +12140,9 @@ msgstr ""
 msgid "the record has no title"
 msgstr ""
 
+msgid "the relay for this plugin's audio could not start"
+msgstr ""
+
 msgid "the removal stopped on an error"
 msgstr ""
 
@@ -12426,6 +12429,9 @@ msgid "this part of the source is not there now"
 msgstr ""
 
 msgid "this plugin declared no network permission"
+msgstr ""
+
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
 msgstr ""
 
 msgid "this record has no sidecar"

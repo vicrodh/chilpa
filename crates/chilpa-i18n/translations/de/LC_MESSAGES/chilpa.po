@@ -12140,6 +12140,9 @@ msgstr "das Album hat keinen Künstler"
 msgid "the record has no title"
 msgstr "das Album hat keinen Titel"
 
+msgid "the relay for this plugin's audio could not start"
+msgstr "die Weiterleitung für das Audio dieses Plugins konnte nicht gestartet werden"
+
 msgid "the removal stopped on an error"
 msgstr "das Entfernen wurde durch einen Fehler gestoppt"
 
@@ -12427,6 +12430,9 @@ msgstr "dieser Teil der Quelle ist gerade nicht da"
 
 msgid "this plugin declared no network permission"
 msgstr "dieses Plugin hat keine Netzwerkberechtigung deklariert"
+
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr "dieses Plugin liefert den Titel aus seiner Sandbox heraus, wo Chilpa ihn auf diesem System nicht lesen kann: aktualisiere das Plugin oder wähle in seinen Einstellungen eine Qualität, die es nicht auf diese Weise liefert"
 
 msgid "this record has no sidecar"
 msgstr "dieses Album hat keine Begleitdatei"

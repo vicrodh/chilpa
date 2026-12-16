@@ -12140,6 +12140,9 @@ msgstr "het album heeft geen artiest"
 msgid "the record has no title"
 msgstr "het album heeft geen titel"
 
+msgid "the relay for this plugin's audio could not start"
+msgstr "de doorgifte van de audio van deze plug-in kon niet starten"
+
 msgid "the removal stopped on an error"
 msgstr "het verwijderen stopte door een fout"
 
@@ -12427,6 +12430,9 @@ msgstr "dit deel van de bron is er nu niet"
 
 msgid "this plugin declared no network permission"
 msgstr "deze plug-in heeft geen netwerktoestemming opgegeven"
+
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr "deze plug-in levert het nummer vanuit zijn sandbox, waar Chilpa het op dit systeem niet kan lezen: werk de plug-in bij, of kies in de instellingen ervan een kwaliteit die hij niet op die manier levert"
 
 msgid "this record has no sidecar"
 msgstr "dit album heeft geen sidecar"
