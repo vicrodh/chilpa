@@ -284,3 +284,27 @@ fn a_refresh_goes_through_rows_that_point_at_nothing() {
     assert_eq!(hidden_tracks(&lib), [1, 2, 3, 4]);
     assert_eq!(hidden_albums(&lib), [1], "the real record has nothing left to show; the missing one is not a row");
 }
+
+#[test]
+fn the_digest_of_what_is_hidden_moves_only_when_a_refresh_changes_it() {
+    let (lib, source) = library();
+    track(&lib, source, 1, None, "Band");
+    track(&lib, source, 2, None, "Other");
+    assert_eq!(lib.blacklist_hidden_digest().unwrap(), None, "nothing hidden is no number");
+    assert!(!lib.blacklist_hides_anything().unwrap());
+    lib.blacklist_add(&entry(BlacklistKind::Artist, "Band")).unwrap();
+    lib.refresh_blacklist(&[]).unwrap();
+    let first = lib.blacklist_hidden_digest().unwrap();
+    assert!(first.is_some());
+    assert!(lib.blacklist_hides_anything().unwrap());
+    lib.refresh_blacklist(&[]).unwrap();
+    assert_eq!(lib.blacklist_hidden_digest().unwrap(), first, "the same list over the same library hides the same");
+    lib.blacklist_add(&entry(BlacklistKind::Artist, "Other")).unwrap();
+    lib.refresh_blacklist(&[]).unwrap();
+    assert_ne!(lib.blacklist_hidden_digest().unwrap(), first);
+    lib.set_blacklist_enabled(false).unwrap();
+    lib.refresh_blacklist(&[]).unwrap();
+    assert_eq!(lib.blacklist_hidden_digest().unwrap(), None, "off, the tables empty");
+    assert!(!lib.blacklist_hides_anything().unwrap());
+    assert_eq!(BlacklistKind::Artist.stored("  BEYONCÉ "), name_key("Beyoncé"), "a copy keys an artist as the library does");
+}

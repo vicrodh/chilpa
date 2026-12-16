@@ -53,7 +53,8 @@ impl BlacklistKind {
 
     /// The key as it is kept. An artist's is `name_key`, so any spelling of
     /// the name finds the entry; a record's and a genre's come computed.
-    fn stored(self, key: &str) -> String {
+    /// Public so a copy of the list kept elsewhere keys entries the same way.
+    pub fn stored(self, key: &str) -> String {
         match self {
             BlacklistKind::Artist => name_key(key),
             BlacklistKind::Album | BlacklistKind::Genre => key.trim().to_string(),
@@ -373,6 +374,40 @@ impl Library {
             }
         }
         Ok(out)
+    }
+
+    /// Whether the derived tables hold anything: what a start with the list
+    /// off or empty asks, to know whether an earlier run left rows behind.
+    pub fn blacklist_hides_anything(&self) -> rusqlite::Result<bool> {
+        let shown = self.blacklist_shown()?;
+        let genres: bool = self.db.query_row("SELECT EXISTS (SELECT 1 FROM blacklist_genre_names)", [], |r| r.get(0))?;
+        Ok(shown.tracks || shown.albums || shown.names || genres)
+    }
+
+    /// What the derived tables hold now, as one number; `None` when they hold
+    /// nothing. Read before and after a refresh, it says whether the refresh
+    /// changed what is hidden, so the window reads again only then.
+    pub fn blacklist_hidden_digest(&self) -> rusqlite::Result<Option<u64>> {
+        use std::hash::{Hash, Hasher};
+        let mut digest = std::collections::hash_map::DefaultHasher::new();
+        let mut rows = 0usize;
+        for (table, column) in [("blacklist_genre_names", "name"), ("blacklist_hidden_names", "name")] {
+            table.hash(&mut digest);
+            let mut stmt = self.db.prepare(&format!("SELECT {column} FROM {table} ORDER BY {column}"))?;
+            for name in stmt.query_map([], |r| r.get::<_, String>(0))? {
+                name?.hash(&mut digest);
+                rows += 1;
+            }
+        }
+        for (table, column) in [("blacklist_hidden_tracks", "track_id"), ("blacklist_hidden_albums", "album_id")] {
+            table.hash(&mut digest);
+            let mut stmt = self.db.prepare(&format!("SELECT {column} FROM {table} ORDER BY {column}"))?;
+            for id in stmt.query_map([], |r| r.get::<_, i64>(0))? {
+                id?.hash(&mut digest);
+                rows += 1;
+            }
+        }
+        Ok((rows > 0).then(|| digest.finish()))
     }
 
     /// The records the blacklist hides whole, for counts kept outside SQL.
