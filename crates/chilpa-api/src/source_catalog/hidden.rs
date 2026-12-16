@@ -6,6 +6,7 @@ use super::{composers, genres, Catalog};
 use crate::blacklist::{Blacklist, TrackFacts};
 use crate::credits::TrackCredits;
 use crate::library_sources::SourceItem;
+use serde_json::Value;
 use std::sync::Arc;
 
 impl Catalog {
@@ -66,16 +67,37 @@ impl Blacklist {
         }
         match card.kind {
             CardKind::Artist => self.hides_artist(&card.title),
-            CardKind::Album => {
-                let (artist, _) = split_year(&card.artist);
-                let credits = TrackCredits::source(&artist, &card.metadata, &card.plugin);
-                let credited: Vec<&str> = names(&credits).collect();
-                let genres = genres::own_genres(&card.metadata, &card.genre);
-                let genres: Vec<&str> = genres.iter().map(String::as_str).collect();
-                self.hides_album(&card.title, &artist, &credited, &genres)
-            }
+            CardKind::Album => self.hides_said_record(
+                &card.title,
+                &card.artist,
+                &card.metadata,
+                &card.genre,
+                &card.plugin,
+            ),
             _ => false,
         }
+    }
+
+    /// A source's record by what it says of itself: its title, its artist (a
+    /// year may follow it), its credits and its own genres. A listing's card
+    /// and a search result are judged the same way.
+    pub(crate) fn hides_said_record(
+        &self,
+        title: &str,
+        artist: &str,
+        metadata: &Value,
+        genre: &str,
+        plugin: &str,
+    ) -> bool {
+        if !self.active() {
+            return false;
+        }
+        let (artist, _) = split_year(artist);
+        let credits = TrackCredits::source(&artist, metadata, plugin);
+        let credited: Vec<&str> = names(&credits).collect();
+        let genres = genres::own_genres(metadata, genre);
+        let genres: Vec<&str> = genres.iter().map(String::as_str).collect();
+        self.hides_album(title, &artist, &credited, &genres)
     }
 
     /// A source's track by its own credits and genres, and by its record.
@@ -86,24 +108,47 @@ impl Blacklist {
         if card.is_some_and(|card| self.hides_card(card)) {
             return true;
         }
-        let credits = TrackCredits::source(&track.artist, &track.metadata, &track.plugin);
-        if names(&credits).any(|name| self.hides_artist(name)) {
-            return true;
-        }
-        let mut composers = composers::own_composers(&track.metadata);
-        composers.extend(credits.composers.iter().map(|person| person.name.clone()));
-        let composers: Vec<&str> = composers.iter().map(String::as_str).collect();
-        let genres = genres::own_genres(&track.metadata, "");
-        let genres: Vec<&str> = genres.iter().map(String::as_str).collect();
         let (album_artist, album_title) = match card {
             Some(card) => (split_year(&card.artist).0, card.title.clone()),
             None => (String::new(), track.album.clone()),
         };
+        self.hides_said_track(
+            &track.artist,
+            &track.metadata,
+            &track.plugin,
+            &album_title,
+            &album_artist,
+        )
+    }
+
+    /// A source's track by what it says of itself: its performer, its
+    /// credits, composers and genres, and its record's title and artist. A
+    /// listing's track and a search result are judged the same way.
+    pub(crate) fn hides_said_track(
+        &self,
+        artist: &str,
+        metadata: &Value,
+        plugin: &str,
+        album_title: &str,
+        album_artist: &str,
+    ) -> bool {
+        if !self.active() {
+            return false;
+        }
+        let credits = TrackCredits::source(artist, metadata, plugin);
+        if names(&credits).any(|name| self.hides_artist(name)) {
+            return true;
+        }
+        let mut composers = composers::own_composers(metadata);
+        composers.extend(credits.composers.iter().map(|person| person.name.clone()));
+        let composers: Vec<&str> = composers.iter().map(String::as_str).collect();
+        let genres = genres::own_genres(metadata, "");
+        let genres: Vec<&str> = genres.iter().map(String::as_str).collect();
         self.hides_track(&TrackFacts {
-            artist: &track.artist,
+            artist,
             composers: &composers,
-            album_title: &album_title,
-            album_artist: &album_artist,
+            album_title,
+            album_artist,
             genres: &genres,
         })
     }

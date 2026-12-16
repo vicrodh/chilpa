@@ -277,23 +277,18 @@ impl Blacklist {
             return false;
         }
         let text = |key: &str| item[key].as_str().unwrap_or_default();
-        let genres: Vec<&str> = item["genres"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|g| g.as_str())
-            .chain(item["genre"].as_str())
-            .collect();
+        // An item says of itself what a listing keeps of a source's record
+        // or track, and is read the same way: credits, composers and genres.
         match text("kind") {
             "artist" => self.hides_artist(text("title")),
-            "album" => self.hides_album(text("title"), text("artist"), &[], &genres),
-            "track" => self.hides_track(&TrackFacts {
-                artist: text("artist"),
-                composers: &[],
-                album_title: text("album"),
-                album_artist: text("album_artist"),
-                genres: &genres,
-            }),
+            "album" => self.hides_said_record(text("title"), text("artist"), item, "", ""),
+            "track" => self.hides_said_track(
+                text("artist"),
+                item,
+                "",
+                text("album"),
+                text("album_artist"),
+            ),
             _ => false,
         }
     }

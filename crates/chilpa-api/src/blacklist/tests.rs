@@ -922,3 +922,33 @@ fn playing_skips_what_the_list_hides_without_a_word_and_the_start_moves_on() {
     settle(&mut api);
     assert_eq!(api.playable(&paths), paths, "off, nothing is skipped");
 }
+
+#[test]
+fn a_search_result_is_judged_as_a_listing_judges_it() {
+    let photo = Blacklist::of(&["Guest", "Writer"], &[], &[]);
+    let guest = json!([
+        {"name": "Band", "roles": ["MainArtist"]},
+        {"name": "Guest", "roles": ["FeaturedArtist"]}
+    ]);
+    let credited = json!({"kind": "album", "title": "Record", "artist": "Band", "artists": guest});
+    assert!(
+        photo.hides_item(&credited),
+        "a record that credits a blocked guest"
+    );
+    assert!(
+        photo.hides_item(&json!({"kind": "track", "title": "Song", "artist": "Band", "album": "Record", "artists": guest})),
+        "a track with a blocked guest"
+    );
+    assert!(
+        photo.hides_item(&json!({"kind": "track", "title": "Song", "artist": "Band", "album": "Record", "composers": ["Writer"]})),
+        "a track a blocked composer wrote"
+    );
+    assert!(
+        !photo.hides_item(&json!({"kind": "album", "title": "Record", "artist": "Band"})),
+        "the record without them stays"
+    );
+    assert!(
+        !Blacklist::default().hides_item(&credited),
+        "an empty list hides nothing"
+    );
+}
