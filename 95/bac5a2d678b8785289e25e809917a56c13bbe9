@@ -1,0 +1,4 @@
+review: claude opus subagent C (2026-12-16): safe on the final diff (third attempt; the second was discarded after an unsafe from A and a safe from B)
+review: claude opus subagent D (2026-12-16): safe on the final diff; its test notes applied, then one trace line only
+test: dsd_pcm unit test, playback_events (Closed), release.rs PCM ("written to a device that was let go") and dsd_queue ([484692, 88200]) fail against the code before these commits and pass with them; chilpa-core --lib 205, chilpa-api --lib isolated 2131/0
+smoke: owner 2026-12-16, a release binary containing 16a9dddb (he ran 20261216-199fc0216 and 20261216-88cef12ab that day), DFF converted to PCM: "DSD(DFF de hecho) por PCM, pausa, next, play, sin problemas."
