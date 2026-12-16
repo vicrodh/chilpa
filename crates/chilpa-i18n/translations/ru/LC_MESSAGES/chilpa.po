@@ -715,6 +715,9 @@ msgstr "Также удалять музыкальные файлы, сняты�
 msgid "Also write the other tag layers"
 msgstr "Записывать также в другие слои тегов"
 
+msgid "Always converted"
+msgstr "Всегда конвертировать"
+
 msgid "Always go to the previous track"
 msgstr "Всегда переходить к предыдущему треку"
 
@@ -897,6 +900,9 @@ msgstr "Вид обложки"
 
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "Обложки, созданные изображения, данные плагинов и другие временные файлы."
+
+msgid "As they are"
+msgstr "Как есть"
 
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "Просить API текстов песен Chilpa переводить тексты, у которых нет перевода на ваш язык. Строки трека отправляются в него. Включено по умолчанию; можно выключить."
@@ -1084,6 +1090,12 @@ msgstr "Доступная версия"
 msgid "Awaiting approval"
 msgstr "Ожидает одобрения"
 
+msgid "Away from home"
+msgstr "Вне дома"
+
+msgid "Away from home is offered once the server has an address away from home, in Edit."
+msgstr "Вариант «Вне дома» появится, когда у сервера будет адрес вне дома (в разделе «Изменить»)."
+
 msgid "BORN"
 msgstr "РОЖДЕНИЕ"
 
@@ -1170,6 +1182,9 @@ msgstr "Bit-perfect"
 
 msgid "Bit-perfect"
 msgstr "Bit-perfect"
+
+msgid "Bitrate"
+msgstr "Битрейт"
 
 msgid "Bits"
 msgstr "Биты"
@@ -3718,6 +3733,9 @@ msgstr "GitHub ограничивает запросы из этой сети. �
 msgid "Give the list a name."
 msgstr "Дайте списку название."
 
+msgid "Give the server an address away from home first."
+msgstr "Сначала укажите для сервера адрес вне дома."
+
 msgid "Global offline folder"
 msgstr "Общая папка офлайн-музыки"
 
@@ -4887,6 +4905,9 @@ msgstr ""
 
 msgid "Lossless"
 msgstr "Lossless"
+
+msgid "Lossless files"
+msgstr "Файлы без потерь"
 
 msgid "Lossless only"
 msgstr "Только Lossless"
@@ -9523,6 +9544,9 @@ msgstr ""
 msgid "The server answered, and Chilpa can read its music."
 msgstr "Сервер ответил, и Chilpa может читать его музыку."
 
+msgid "The server can convert them to Opus before they play, for a network that does not carry them well. A converted track is fetched whole first, and is never bit-perfect."
+msgstr "Сервер может перед воспроизведением конвертировать их в Opus — для сети, которая плохо их передаёт. Конвертированный трек сначала загружается целиком и никогда не бывает bit-perfect."
+
 msgid "The server cannot take the changes: {}. Choose Sidecar to keep them on this device."
 msgstr "Сервер не может принять изменения: {}. Выберите «Вспомогательный файл», чтобы сохранить их на этом устройстве."
 
@@ -11464,6 +11488,9 @@ msgstr "не установлен"
 msgid "it is not where it was"
 msgstr "его нет на прежнем месте"
 
+msgid "it is too long to be converted whole"
+msgstr "он слишком длинный, чтобы конвертировать его целиком"
+
 msgid "it says it handles its own account, but only a separate process plugin can do that: in WASM there are no sockets and no disk of its own"
 msgstr "заявляет, что сам управляет своей учётной записью, но это может только отдельный процессный плагин: в WASM нет сокетов и собственного диска"
 
@@ -11914,6 +11941,15 @@ msgstr "сбой соединения: прервано"
 msgid "the connection failed: {}"
 msgstr "сбой соединения: {}"
 
+msgid "the conversion could not be written: {}"
+msgstr "не удалось записать конвертированный файл: {}"
+
+msgid "the conversion does not read whole: {}"
+msgstr "конвертированный файл не читается целиком: {}"
+
+msgid "the conversion took too long"
+msgstr "конвертация заняла слишком много времени"
+
 msgid "the cover could not be kept: {}"
 msgstr "не удалось сохранить обложку: {}"
 
@@ -12226,6 +12262,9 @@ msgstr ""
 msgid "the server did not say how long the file is"
 msgstr "сервер не сообщил длину файла"
 
+msgid "the server did not send the track converted"
+msgstr "сервер не прислал конвертированный трек"
+
 msgid "the server did not take the change (HTTP {})"
 msgstr "сервер не принял изменение (HTTP {})"
 
@@ -12447,6 +12486,9 @@ msgstr "токены за этот запуск: вход {}, выход {}"
 
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "этот сервер не может переместить трек, который есть в плейлисте больше одного раза"
+
+msgid "this server does not convert tracks for Chilpa"
+msgstr "этот сервер не конвертирует треки для Chilpa"
 
 msgid "this server does not keep this field; save it to the sidecar on this device, or put it back"
 msgstr "этот сервер не хранит это поле; сохраните его во вспомогательный файл на этом устройстве или верните как было"
@@ -12889,6 +12931,9 @@ msgstr[0] "{} элемент требует внимания, прежде че�
 msgstr[1] "{} элемента требуют внимания, прежде чем заработает bit-perfect."
 msgstr[2] "{} элементов требуют внимания, прежде чем заработает bit-perfect."
 
+msgid "{} kbps"
+msgstr "{} кбит/с"
+
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} не хранит плейлисты; создайте этот плейлист в Chilpa."
 
@@ -13038,6 +13083,9 @@ msgid_plural "{} playlists"
 msgstr[0] "{} плейлист"
 msgstr[1] "{} плейлиста"
 msgstr[2] "{} плейлистов"
+
+msgid "{} plays as it is, not converted: {}"
+msgstr "{} воспроизводится как есть, без конвертации: {}"
 
 msgid "{} protected by the library"
 msgstr "Защищено библиотекой: {}"
@@ -13260,6 +13308,9 @@ msgstr "{} {} {}"
 
 msgid "{} {}, {}"
 msgstr "{2} {1} {3}"
+
+msgid "{} · converted by the server to Opus at {} kbps"
+msgstr "{} · сервер конвертировал в Opus {} кбит/с"
 
 msgid "{} · disc {}"
 msgstr ""

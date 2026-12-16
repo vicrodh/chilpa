@@ -16,6 +16,9 @@ pub(crate) struct Opener {
     /// Sources whose track failed to open, for the facade to check.
     pub(crate) failures: Arc<Mutex<Vec<i64>>>,
     invalid:super::offline::InvalidCopies,
+    /// Lossless tracks converted before they play, as each server's
+    /// settings say.
+    pub(crate) converter: super::convert::Converter,
 }
 
 impl Opener {
@@ -24,13 +27,13 @@ impl Opener {
         if failures.len()<64 && !failures.contains(&source) {failures.push(source);}
     }
     pub(in crate::servers) fn new(keys: Arc<Keys>, failures: Arc<Mutex<Vec<i64>>>,invalid:super::offline::InvalidCopies) -> Self {
-        Self { keys, library: Mutex::new(None), failures,invalid }
+        Self { keys, library: Mutex::new(None), failures,invalid, converter: converter() }
     }
 
     /// An opener on a library of the test's own.
     #[cfg(test)]
     pub(in crate::servers) fn on(keys: Arc<Keys>, library: chilpa_library::Library, invalid: super::offline::InvalidCopies) -> Self {
-        Self { keys, library: Mutex::new(Some(library)), failures: Arc::default(), invalid }
+        Self { keys, library: Mutex::new(Some(library)), failures: Arc::default(), invalid, converter: converter() }
     }
 
     fn stored(&self, entry: &RemoteEntry) -> Option<chilpa_library::StoredServer> {
@@ -63,6 +66,10 @@ impl Opener {
         }
         f(library.as_ref()?)
     }
+}
+
+fn converter() -> super::convert::Converter {
+    super::convert::Converter::new(chilpa_dirs::cache().join("servers").join("converted"))
 }
 
 impl crate::casting::Originals for Opener {
@@ -107,9 +114,10 @@ impl RemoteOpener for Opener {
             let (codec, revision) = lib.server_track(source, &written).ok()??;
             let copy=lib.offline_copy(source,&stored.account,&stored.identity,&written).ok().flatten();
             let loudness = lib.server_track_loudness(source, &written).ok().flatten().unwrap_or_default();
-            Some((stored, codec, revision, copy, loudness))
+            let duration_ms = lib.server_track_card(&written).ok().flatten().map_or(0, |card| card.5);
+            Some((stored, codec, revision, copy, loudness, duration_ms))
         });
-        let Some((stored, codec, revision, copy, loudness)) = found else {
+        let Some((stored, codec, revision, copy, loudness, duration_ms)) = found else {
             return Err(chilpa_i18n::t("that track is no longer in the library"));
         };
         if !stored.enabled {
@@ -155,6 +163,12 @@ impl RemoteOpener for Opener {
         }
         let server = super::net::server(&stored).ok_or_else(|| chilpa_i18n::t("that track is no longer in the library"))?;
         let key = super::net::key(&self.keys, &stored).ok_or_else(|| chilpa_i18n::t_args("sign in to {} again", &[&stored.label]))?;
+        // Asked converted, it plays as a file once it is here whole; the
+        // original stands in when it is not.
+        if let Some(file) = self.converter.converted(&super::net::Network, stored.source_id, &server, &key, &written, &entry.external_id, codec.as_deref(), revision.as_deref(), duration_ms) {
+            let lease: Arc<dyn Send + Sync> = Arc::new(());
+            return Ok(Located { normalization: told(loudness), playback: None, media: Media::File { file, lease }, extension: Some("opus".into()), server: stored.label });
+        }
         let stream = chilpa_servers::stream(&server, &key, &entry.external_id, codec.as_deref(), revision.as_deref()).map_err(|failure| failure.to_string())?;
         Ok(Located {
             normalization: told(loudness),

@@ -154,7 +154,7 @@ pub(crate) fn send(net: &dyn Net, request: Request, error: fn(&Value) -> Failure
 }
 
 /// What is inside one reply's `subsonic-response`, or why not.
-fn answer(reply: &Reply, error: fn(&Value) -> Failure) -> Result<Value, Failure> {
+pub(crate) fn answer(reply: &Reply, error: fn(&Value) -> Failure) -> Result<Value, Failure> {
     verdict(envelope(reply)?, reply.status, error)
 }
 

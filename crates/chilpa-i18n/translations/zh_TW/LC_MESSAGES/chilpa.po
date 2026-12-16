@@ -721,6 +721,9 @@ msgstr "同時移除不再選取的音樂檔案"
 msgid "Also write the other tag layers"
 msgstr "同時寫入其他標籤層"
 
+msgid "Always converted"
+msgstr "一律轉換"
+
 msgid "Always go to the previous track"
 msgstr "一律跳至上一首"
 
@@ -903,6 +906,9 @@ msgstr "封面檢視"
 
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "封面、產生的圖片、外掛資料與其他暫存檔案。"
+
+msgid "As they are"
+msgstr "保持原樣"
 
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "請 Chilpa 歌詞 API 翻譯尚未有你語言版本的歌詞。曲目的歌詞行會傳送過去。預設開啟，可自行關閉。"
@@ -1090,6 +1096,12 @@ msgstr "可用版本"
 msgid "Awaiting approval"
 msgstr "等待核准"
 
+msgid "Away from home"
+msgstr "外出時"
+
+msgid "Away from home is offered once the server has an address away from home, in Edit."
+msgstr "在「編輯」中為伺服器設定外出時的位址後，即可選擇「外出時」。"
+
 msgid "BORN"
 msgstr "出生"
 
@@ -1176,6 +1188,9 @@ msgstr "位元完美"
 
 msgid "Bit-perfect"
 msgstr "位元完美"
+
+msgid "Bitrate"
+msgstr "位元率"
 
 msgid "Bits"
 msgstr "位元"
@@ -3720,6 +3735,9 @@ msgstr "GitHub 目前限制來自此網路的請求。請稍後再試。"
 msgid "Give the list a name."
 msgstr "請為清單取個名稱。"
 
+msgid "Give the server an address away from home first."
+msgstr "請先為伺服器設定外出時的位址。"
+
 msgid "Global offline folder"
 msgstr "全域離線資料夾"
 
@@ -4879,6 +4897,9 @@ msgstr "已取消查詢。"
 
 msgid "Lossless"
 msgstr "無損"
+
+msgid "Lossless files"
+msgstr "無損檔案"
 
 msgid "Lossless only"
 msgstr "僅限無損"
@@ -9501,6 +9522,9 @@ msgstr "選取範圍已變更，準備此建議前請先檢視目前的中繼資
 msgid "The server answered, and Chilpa can read its music."
 msgstr "伺服器已回應，Chilpa 可以讀取其音樂。"
 
+msgid "The server can convert them to Opus before they play, for a network that does not carry them well. A converted track is fetched whole first, and is never bit-perfect."
+msgstr "當網路無法順暢傳送時，伺服器可在播放前將它們轉換為 Opus。轉換後的曲目會先完整取得，且絕不會是位元完美。"
+
 msgid "The server cannot take the changes: {}. Choose Sidecar to keep them on this device."
 msgstr "伺服器無法接受這些變更：{}。請選擇「附屬檔案」以將變更保留在此裝置上。"
 
@@ -11436,6 +11460,9 @@ msgstr "未安裝"
 msgid "it is not where it was"
 msgstr "不在原位置"
 
+msgid "it is too long to be converted whole"
+msgstr "曲目太長，無法完整轉換"
+
 msgid "it says it handles its own account, but only a separate process plugin can do that: in WASM there are no sockets and no disk of its own"
 msgstr "它表示可自行處理帳號，但僅有獨立程序外掛能執行此操作：WASM 中沒有通訊埠與專屬磁碟空間"
 
@@ -11882,6 +11909,15 @@ msgstr "連線失敗：已中斷"
 msgid "the connection failed: {}"
 msgstr "連線失敗：{}"
 
+msgid "the conversion could not be written: {}"
+msgstr "無法寫入轉換結果：{}"
+
+msgid "the conversion does not read whole: {}"
+msgstr "轉換結果無法完整讀取：{}"
+
+msgid "the conversion took too long"
+msgstr "轉換耗時過久"
+
 msgid "the cover could not be kept: {}"
 msgstr "無法保留封面：{}"
 
@@ -12194,6 +12230,9 @@ msgstr "伺服器未提供所選音樂項目的描述資訊"
 msgid "the server did not say how long the file is"
 msgstr "伺服器未提供檔案長度"
 
+msgid "the server did not send the track converted"
+msgstr "伺服器沒有傳送轉換後的曲目"
+
 msgid "the server did not take the change (HTTP {})"
 msgstr "伺服器未接受此變更（HTTP {}）"
 
@@ -12415,6 +12454,9 @@ msgstr "本次執行：輸入 {} token，輸出 {}"
 
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "此伺服器無法移動在播放清單中出現超過一次的曲目"
+
+msgid "this server does not convert tracks for Chilpa"
+msgstr "此伺服器不會為 Chilpa 轉換曲目"
 
 msgid "this server does not keep this field; save it to the sidecar on this device, or put it back"
 msgstr "此伺服器不會保存此欄位；請將其儲存至此裝置上的附屬檔案，或還原變更"
@@ -12789,6 +12831,9 @@ msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "在位元完美播放生效前，有 {} 個項目需要注意。"
 
+msgid "{} kbps"
+msgstr "{} kbps"
+
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} 不保留播放清單；請在 Chilpa 中建立此播放清單。"
 
@@ -12914,6 +12959,9 @@ msgstr[0] "{} 次播放"
 msgid "{} playlist"
 msgid_plural "{} playlists"
 msgstr[0] "{} 個播放清單"
+
+msgid "{} plays as it is, not converted: {}"
+msgstr "{} 以原樣播放，未經轉換：{}"
 
 msgid "{} protected by the library"
 msgstr "{} 個受音樂庫保護"
@@ -13090,6 +13138,9 @@ msgstr "{} {} {}"
 
 msgid "{} {}, {}"
 msgstr "{} {}, {}"
+
+msgid "{} · converted by the server to Opus at {} kbps"
+msgstr "{} · 由伺服器轉換為 {} kbps 的 Opus"
 
 msgid "{} · disc {}"
 msgstr "{} · 第 {} 碟"

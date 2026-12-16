@@ -9,4 +9,8 @@ TitledFlow {
     title: "Server playback"
     PillButton { text: "Playback settings…"; onClicked: settings.show(7) }
     ServerPlaybackDialog { id: settings }
+    ServerConversion {
+        width: Metrics.confirmWidth
+        state: ({converts: true, convert: "away", bitrate: 192, bitrates: [96, 128, 192, 256, 320], away: true})
+    }
 }

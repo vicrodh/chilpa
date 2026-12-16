@@ -713,6 +713,9 @@ msgstr "選択を解除した音楽ファイルも削除"
 msgid "Also write the other tag layers"
 msgstr "ほかのタグレイヤーにも書き込む"
 
+msgid "Always converted"
+msgstr "常に変換"
+
 msgid "Always go to the previous track"
 msgstr "常に前のトラックへ戻る"
 
@@ -895,6 +898,9 @@ msgstr "アートワーク表示"
 
 msgid "Artwork, generated images, plugin data and other temporary files."
 msgstr "アートワーク、生成された画像、プラグインのデータ、その他の一時ファイル。"
+
+msgid "As they are"
+msgstr "そのまま"
 
 msgid "Ask Chilpa's lyrics API to translate lyrics that carry no translation in your language. The lines of the track are sent to it. On by default; you can turn it off."
 msgstr "お使いの言語の翻訳がない歌詞を、Chilpaの歌詞APIに翻訳させます。トラックの歌詞の行が送信されます。既定ではオンで、オフにもできます。"
@@ -1082,6 +1088,12 @@ msgstr "利用可能なバージョン"
 msgid "Awaiting approval"
 msgstr "承認待ち"
 
+msgid "Away from home"
+msgstr "外出先で"
+
+msgid "Away from home is offered once the server has an address away from home, in Edit."
+msgstr "「外出先で」は、「編集」でサーバーに外出先からのアドレスを設定すると選べるようになります。"
+
 msgid "BORN"
 msgstr "生年月日"
 
@@ -1168,6 +1180,9 @@ msgstr "ビットパーフェクト"
 
 msgid "Bit-perfect"
 msgstr "ビットパーフェクト"
+
+msgid "Bitrate"
+msgstr "ビットレート"
 
 msgid "Bits"
 msgstr "ビット"
@@ -3712,6 +3727,9 @@ msgstr "このネットワークからのリクエストはGitHubによって制
 msgid "Give the list a name."
 msgstr "リストに名前を付けてください。"
 
+msgid "Give the server an address away from home first."
+msgstr "先にサーバーに外出先からのアドレスを設定してください。"
+
 msgid "Global offline folder"
 msgstr "共通のオフライン用フォルダー"
 
@@ -4871,6 +4889,9 @@ msgstr ""
 
 msgid "Lossless"
 msgstr "ロスレス"
+
+msgid "Lossless files"
+msgstr "ロスレスファイル"
 
 msgid "Lossless only"
 msgstr "ロスレスのみ"
@@ -9493,6 +9514,9 @@ msgstr ""
 msgid "The server answered, and Chilpa can read its music."
 msgstr "サーバーが応答し、Chilpa は音楽を読み込めます。"
 
+msgid "The server can convert them to Opus before they play, for a network that does not carry them well. A converted track is fetched whole first, and is never bit-perfect."
+msgstr "ネットワークで十分に送れない場合、再生前にサーバーが Opus に変換できます。変換したトラックは先に全体を取得し、ビットパーフェクトにはなりません。"
+
 msgid "The server cannot take the changes: {}. Choose Sidecar to keep them on this device."
 msgstr "サーバーは変更を受け付けられません: {}。このデバイスに残すには「サイドカー」を選んでください。"
 
@@ -11428,6 +11452,9 @@ msgstr "インストールされていません"
 msgid "it is not where it was"
 msgstr "元の場所にありません"
 
+msgid "it is too long to be converted whole"
+msgstr "長すぎて全体を変換できません"
+
 msgid "it says it handles its own account, but only a separate process plugin can do that: in WASM there are no sockets and no disk of its own"
 msgstr "自分のアカウントを自分で扱うと宣言していますが、それができるのは独立したプロセスのプラグインだけです。WASMにはソケットも専用のディスクもありません"
 
@@ -11874,6 +11901,15 @@ msgstr "接続に失敗しました: 中断されました"
 msgid "the connection failed: {}"
 msgstr "接続に失敗しました: {}"
 
+msgid "the conversion could not be written: {}"
+msgstr "変換したファイルを書き込めませんでした: {}"
+
+msgid "the conversion does not read whole: {}"
+msgstr "変換したファイルを最後まで読み取れません: {}"
+
+msgid "the conversion took too long"
+msgstr "変換に時間がかかりすぎました"
+
 msgid "the cover could not be kept: {}"
 msgstr "カバーを保持できませんでした: {}"
 
@@ -12186,6 +12222,9 @@ msgstr ""
 msgid "the server did not say how long the file is"
 msgstr "サーバーがファイルの長さを返しませんでした"
 
+msgid "the server did not send the track converted"
+msgstr "サーバーが変換したトラックを送ってきませんでした"
+
 msgid "the server did not take the change (HTTP {})"
 msgstr "サーバーが変更を受け付けませんでした (HTTP {})"
 
@@ -12407,6 +12446,9 @@ msgstr "今回: 入力 {} トークン、出力 {}"
 
 msgid "this server cannot move a track that is in the playlist more than once"
 msgstr "このサーバーでは、プレイリストに複数回入っているトラックは移動できません"
+
+msgid "this server does not convert tracks for Chilpa"
+msgstr "このサーバーは Chilpa 向けにトラックを変換しません"
 
 msgid "this server does not keep this field; save it to the sidecar on this device, or put it back"
 msgstr "このサーバーはこの項目を保持しません。このデバイスのサイドカーに保存するか、元に戻してください"
@@ -12781,6 +12823,9 @@ msgid "{} item needs attention before bit-perfect playback will work."
 msgid_plural "{} items need attention before bit-perfect playback will work."
 msgstr[0] "ビットパーフェクト再生を有効にするには{}項目の対応が必要です。"
 
+msgid "{} kbps"
+msgstr "{} kbps"
+
 msgid "{} keeps no playlists; make this one in Chilpa."
 msgstr "{} にはプレイリストがありません。このプレイリストは Chilpa で作成してください。"
 
@@ -12906,6 +12951,9 @@ msgstr[0] "{}回再生"
 msgid "{} playlist"
 msgid_plural "{} playlists"
 msgstr[0] "{}プレイリスト"
+
+msgid "{} plays as it is, not converted: {}"
+msgstr "{} は変換せずにそのまま再生します: {}"
 
 msgid "{} protected by the library"
 msgstr "{}はライブラリによって保護されています"
@@ -13082,6 +13130,9 @@ msgstr "{3}年{2}{1}日"
 
 msgid "{} {}, {}"
 msgstr "{3}年{1}{2}日"
+
+msgid "{} · converted by the server to Opus at {} kbps"
+msgstr "{} · サーバーが {} kbps の Opus に変換"
 
 msgid "{} · disc {}"
 msgstr ""

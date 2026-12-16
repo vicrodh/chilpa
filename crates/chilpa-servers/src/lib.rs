@@ -28,7 +28,9 @@
 //!   image, on the kinds that take such changes (`edit`);
 //! - asking a server to read its own library again, and whether it is
 //!   reading it (`rescan`).
+//! - a lossless track converted by the server, taken whole (`convert`).
 
+pub mod convert;
 pub mod dlna;
 pub mod edit;
 pub mod favorite;
