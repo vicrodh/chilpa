@@ -460,10 +460,10 @@ impl Library {
             "SELECT g.name, count(t.id)
              FROM genres g
              JOIN track_genres tg ON tg.genre_id = g.id
-             JOIN tracks t ON t.id = tg.track_id AND t.present = 1 AND {}
+             JOIN tracks t ON t.id = tg.track_id AND t.present = 1{}
              GROUP BY g.id
              ORDER BY count(t.id) DESC, g.name COLLATE NOCASE",
-            blacklist::shown_track("t")
+            self.blacklist_shown()?.track("t")
         ))?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?;
         rows.collect()
@@ -556,10 +556,10 @@ impl Library {
              FROM (SELECT rowid FROM track_search WHERE track_search MATCH ?1 LIMIT ?3) s
              JOIN tracks t ON t.id = s.rowid
              LEFT JOIN albums a ON a.id = t.album_id
-             WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1) AND {}
+             WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1){}
              ORDER BY t.artist COLLATE NOCASE, t.title COLLATE NOCASE
              LIMIT ?2",
-            blacklist::shown_track("t")
+            self.blacklist_shown()?.track("t")
         ))?;
         let rows = stmt.query_map(params![query, limit as i64, CONSIDERED as i64], row_to_track)?;
         rows.collect()

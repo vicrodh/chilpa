@@ -165,7 +165,7 @@ impl Library {
         let order = if field == "bits" || field == "rate" { format!("CAST(({name}) AS INTEGER)") } else { format!("({name}) COLLATE BINARY") };
         let mut filter = filter.clone();
         filter.sheet.without(field);
-        let (mut clause, mut args) = super::browse::clause(&filter);
+        let (mut clause, mut args) = super::browse::clause(&filter, self.blacklist_shown()?);
         if !search.is_empty() {
             if field == "source" {
                 let label = "CASE WHEN label<>'' THEN label WHEN instance='default' THEN provider ELSE instance END";
@@ -191,7 +191,7 @@ impl Library {
     fn track_sheet_artists(&self, filter: &Filter, search: &str, after: Option<&str>) -> rusqlite::Result<Vec<(String,usize)>> {
         let mut filter = filter.clone();
         filter.sheet.without("artist");
-        let (clause, own) = super::browse::clause(&filter);
+        let (clause, own) = super::browse::clause(&filter, self.blacklist_shown()?);
         let mut args: Vec<Box<dyn ToSql>> = vec![Box::new(super::query::fold(search))];
         let cursor = if let Some(after) = after {
             args.push(Box::new(after.to_string())); " AND name COLLATE BINARY > ?"

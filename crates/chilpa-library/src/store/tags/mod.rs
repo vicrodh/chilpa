@@ -153,7 +153,7 @@ impl Library {
     /// key of Chilpa's word when it is one (shown translated). Names that
     /// differ only in case are one entry.
     pub fn facet_tags(&self, filter: &super::Filter) -> rusqlite::Result<Vec<(super::FacetEntry, Option<String>)>> {
-        let (condition, args) = self.browse_clause(filter);
+        let (condition, args) = self.browse_clause(filter)?;
         let mut stmt = self.db.prepare(&format!(
             "SELECT min(g.name), max(g.word_key), count(DISTINCT coalesce(a.id, -t.id))
              FROM tracks t LEFT JOIN albums a ON a.id = t.album_id

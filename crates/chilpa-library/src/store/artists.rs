@@ -73,45 +73,46 @@ impl Library {
     /// The same, from only the records in `within` when it is given: those a
     /// filter of sources, qualities or formats leaves.
     pub fn artists_by_role_within(&self, role: ArtistRole, within: Option<&HashSet<i64>>) -> rusqlite::Result<Vec<StoredArtist>> {
-        self.artists_by_role_counted(role, within, None)
+        self.artists_by_role_counted(self.blacklist_shown()?, role, within, None)
     }
 
     /// Discovery keeps the selected albums and counts only their allowed sources.
     pub fn album_artists_excluding(&self, within: &HashSet<i64>, excluded: &[String]) -> rusqlite::Result<Vec<StoredArtist>> {
         if within.is_empty() { return Ok(Vec::new()); }
         if excluded.is_empty() { return self.artists_by_role_within(ArtistRole::Album, Some(within)); }
-        let (clause, args) = super::browse::clause(&super::browse::Filter { excluded_sources:excluded.to_vec(), ..Default::default() });
+        let shown = self.blacklist_shown()?;
+        let (clause, args) = super::browse::clause(&super::browse::Filter { excluded_sources:excluded.to_vec(), ..Default::default() }, shown);
         let counts = self.db.prepare(&format!("SELECT t.album_id,count(*) FROM tracks t {clause} AND t.album_id IS NOT NULL GROUP BY t.album_id"))?
             .query_map(rusqlite::params_from_iter(args.iter().map(|arg| arg.as_ref())), |row| Ok((row.get(0)?, row.get::<_, i64>(1)? as usize)))?
             .collect::<rusqlite::Result<HashMap<i64, usize>>>()?;
-        self.artists_by_role_counted(ArtistRole::Album, Some(within), Some(&counts))
+        self.artists_by_role_counted(shown, ArtistRole::Album, Some(within), Some(&counts))
     }
 
-    fn artists_by_role_counted(&self, role: ArtistRole, within: Option<&HashSet<i64>>, counts: Option<&HashMap<i64, usize>>) -> rusqlite::Result<Vec<StoredArtist>> {
+    fn artists_by_role_counted(&self, shown: super::blacklist::Shown, role: ArtistRole, within: Option<&HashSet<i64>>, counts: Option<&HashMap<i64, usize>>) -> rusqlite::Result<Vec<StoredArtist>> {
         let sql = match role {
             ArtistRole::Album => format!(
                 concat!("SELECT a.id, coalesce(p.name, trim(a.album_artist)), r.present_tracks, ", album_art!("a"), ", a.album_artist
                  FROM albums a
                  JOIN album_rollup r ON r.album_id = a.id AND r.present_tracks > 0
                  LEFT JOIN credit_parts p ON p.credit = trim(a.album_artist)
-                 WHERE trim(a.album_artist) <> '' AND {shown_album}
+                 WHERE trim(a.album_artist) <> ''{shown_album}
                    AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                               WHERE t.album_id = a.id AND t.present = 1 AND {shown_track})"),
-                shown_album = super::blacklist::shown_album("a"),
-                shown_track = super::blacklist::shown_track("t")
+                               WHERE t.album_id = a.id AND t.present = 1{shown_track})"),
+                shown_album = shown.album("a"),
+                shown_track = shown.track("t")
             ),
             ArtistRole::Any => format!(
                 concat!("SELECT m.album_id, m.artist, m.tracks, ", album_art!("a"), ", a.album_artist
                  FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
-                 WHERE {shown_name} AND {shown_album} AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                               WHERE t.album_id = a.id AND t.present = 1 AND {shown_track}
+                 WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                               WHERE t.album_id = a.id AND t.present = 1{shown_track}
                                  AND (t.artist = m.artist COLLATE NOCASE OR t.album_credit = m.artist COLLATE NOCASE
                                       OR a.album_artist = m.artist COLLATE NOCASE
                                       OR EXISTS (SELECT 1 FROM credit_parts p WHERE p.name = m.artist
-                                                 AND p.credit IN (trim(t.artist), trim(t.album_credit), trim(a.album_artist)))))"),
-                shown_name = super::blacklist::shown_name("m.artist"),
-                shown_album = super::blacklist::shown_album("a"),
-                shown_track = super::blacklist::shown_track("t")
+                                                 AND p.credit IN (trim(t.artist), trim(t.album_credit), trim(a.album_artist))))){shown_name}{shown_album}"),
+                shown_track = shown.track("t"),
+                shown_name = shown.name("m.artist"),
+                shown_album = shown.album("a")
             ),
         };
         let mut found: BTreeMap<String, Entry> = BTreeMap::new();

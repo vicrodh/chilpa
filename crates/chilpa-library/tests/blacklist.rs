@@ -107,6 +107,18 @@ fn a_compilation_with_one_blocked_track_shows_the_other_eleven() {
 }
 
 #[test]
+fn a_record_opened_by_itself_shows_all_of_it_under_a_source_filter_too() {
+    let lib = library();
+    block(&lib, BlacklistKind::Artist, "Bad Bunny");
+    lib.refresh_blacklist(&[]).unwrap();
+    let record = Filter { album: Some(1), ..Filter::default() };
+    let opened = lib.with_browse_candidates(&record, || lib.browse_tracks(&record, TrackOrder::Disc, 100).unwrap().len()).unwrap();
+    assert_eq!(opened, 12, "the candidates carry sources, qualities and formats, not the blacklist");
+    let listed = lib.with_browse_candidates(&Filter::default(), || every_track(&lib).ids).unwrap();
+    assert!(!listed.contains(&7), "a list still hides it");
+}
+
+#[test]
 fn a_blocked_artist_leaves_albums_artists_tracks_and_search() {
     let lib = library();
     block(&lib, BlacklistKind::Artist, "Bad Bunny");

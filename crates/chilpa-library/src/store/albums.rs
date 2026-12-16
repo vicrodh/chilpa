@@ -173,17 +173,17 @@ impl Library {
     /// One query with a `GROUP BY`: in QBZ every page aggregated the whole
     /// library again, and that was the audit's high finding.
         pub fn albums(&self, limit: usize, offset: usize) -> rusqlite::Result<Vec<StoredAlbum>> {
+        let shown = self.blacklist_shown()?;
         let mut stmt = self.db.prepare(&format!(
             concat!("SELECT a.id, a.title, a.album_artist, a.year, ", album_art!("a"), ", count(t.id), ", album_advisory!("a"), "
              FROM albums a
-             JOIN tracks t ON t.album_id = a.id AND t.present = 1 AND {}
+             JOIN tracks t ON t.album_id = a.id AND t.present = 1{}{}
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-             WHERE {}
              GROUP BY a.id
              ORDER BY a.album_artist COLLATE NOCASE, a.year, a.title COLLATE NOCASE
              LIMIT ?1 OFFSET ?2"),
-            super::blacklist::shown_track("t"),
-            super::blacklist::shown_album("a")
+            shown.track("t"),
+            shown.album("a")
         ))?;
         let rows = stmt.query_map(params![limit as i64, offset as i64], |r| {
             Ok(StoredAlbum {
@@ -236,21 +236,22 @@ impl Library {
     /// The records by someone else that an artist plays on -- the
     /// compilations they are on -- newest first, with their play counts.
     pub fn albums_appearing(&self, artist: &str) -> rusqlite::Result<Vec<(StoredAlbum, usize)>> {
+        let shown = self.blacklist_shown()?;
         let mut stmt = self.db.prepare(&format!(
             concat!("SELECT a.id, a.title, a.album_artist, a.year, ", album_art!("a"), ", r.present_tracks, r.plays, ", album_advisory!("a"), "
              FROM albums a
              JOIN album_rollup r ON r.album_id = a.id AND r.present_tracks > 0
-             WHERE a.album_artist <> ?1 COLLATE NOCASE AND {}
+             WHERE a.album_artist <> ?1 COLLATE NOCASE{}
                AND NOT EXISTS (SELECT 1 FROM credit_parts p WHERE p.credit = trim(a.album_artist) AND p.name = ?1)
                AND EXISTS (SELECT 1 FROM tracks t
                            JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                           WHERE t.album_id = a.id AND t.present = 1 AND {} AND
+                           WHERE t.album_id = a.id AND t.present = 1{} AND
                            (t.artist = ?1 COLLATE NOCASE OR t.album_credit = ?1 COLLATE NOCASE
                             OR EXISTS (SELECT 1 FROM credit_parts p
                                        WHERE p.name = ?1 AND p.credit IN (trim(t.artist), trim(t.album_credit)))))
              ORDER BY a.year DESC, a.title COLLATE NOCASE"),
-            super::blacklist::shown_album("a"),
-            super::blacklist::shown_track("t")
+            shown.album("a"),
+            shown.track("t")
         ))?;
         let rows = stmt.query_map(params![artist], |r| {
             Ok((
@@ -293,13 +294,14 @@ impl Library {
         //
         // The filter goes as a parameter, never interpolated: a name with
         // quotes in it has no business breaking a query.
+        let shown = self.blacklist_shown()?;
         let sql = format!(
             concat!("WITH page AS MATERIALIZED (
                  SELECT a.id AS id
                  FROM albums a
                  JOIN album_rollup r ON r.album_id = a.id AND likely(r.present_tracks > 0)
-                 WHERE {} AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                               WHERE t.album_id = a.id AND t.present = 1 AND {})
+                 WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                               WHERE t.album_id = a.id AND t.present = 1{}){}
                    AND (?3 IS NULL OR a.album_artist = ?3 COLLATE NOCASE
                         OR EXISTS (SELECT 1 FROM credit_parts p WHERE p.credit = trim(a.album_artist) AND p.name = ?3))
                  ORDER BY {}
@@ -312,8 +314,8 @@ impl Library {
              JOIN albums a ON a.id = g.id
              JOIN album_rollup r ON r.album_id = a.id
              ORDER BY {}"),
-            super::blacklist::shown_album("a"),
-            super::blacklist::shown_track("t"),
+            shown.track("t"),
+            shown.album("a"),
             order.order_by(),
             order.order_by()
         );
@@ -339,14 +341,15 @@ impl Library {
     /// grid of the whole library scrolls over, as with the tracks. Ids only,
     /// so ten thousand albums are one query and 80 KB.
     pub fn album_ids(&self, order: AlbumSort) -> rusqlite::Result<Vec<i64>> {
+        let shown = self.blacklist_shown()?;
         let sql = format!(
             "SELECT a.id FROM albums a
              JOIN album_rollup r ON r.album_id = a.id AND likely(r.present_tracks > 0)
-             WHERE {} AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                           WHERE t.album_id = a.id AND t.present = 1 AND {})
+             WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                           WHERE t.album_id = a.id AND t.present = 1{}){}
              ORDER BY {}",
-            super::blacklist::shown_album("a"),
-            super::blacklist::shown_track("t"),
+            shown.track("t"),
+            shown.album("a"),
             order.order_by()
         );
         let mut stmt = self.db.prepare(&sql)?;
@@ -361,18 +364,19 @@ impl Library {
         if words.is_empty() {
             return self.album_ids(order);
         }
+        let shown = self.blacklist_shown()?;
         let clause = format!(" AND (a.title LIKE ? ESCAPE '\\' OR a.album_artist LIKE ? ESCAPE '\\'
-            OR EXISTS (SELECT 1 FROM tracks member WHERE member.album_id = a.id AND member.present = 1 AND {}
+            OR EXISTS (SELECT 1 FROM tracks member WHERE member.album_id = a.id AND member.present = 1{}
             AND (member.artist LIKE ? ESCAPE '\\' OR member.album_credit LIKE ? ESCAPE '\\')))",
-            super::blacklist::shown_track("member")).repeat(words.len());
+            shown.track("member")).repeat(words.len());
         let sql = format!(
             "SELECT a.id FROM albums a
              JOIN album_rollup r ON r.album_id = a.id AND likely(r.present_tracks > 0)
-             WHERE {} AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                           WHERE t.album_id = a.id AND t.present = 1 AND {}) {clause}
+             WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                           WHERE t.album_id = a.id AND t.present = 1{}){} {clause}
              ORDER BY {}",
-            super::blacklist::shown_album("a"),
-            super::blacklist::shown_track("t"),
+            shown.track("t"),
+            shown.album("a"),
             order.order_by()
         );
         let args: Vec<&String> = words.iter().flat_map(|w| [w, w, w, w]).collect();
@@ -468,17 +472,23 @@ impl Library {
     /// An artist with no present tracks does not show up: the view shows what
     /// can be played, not what was once there.
     pub fn artists(&self, limit: usize, offset: usize) -> rusqlite::Result<Vec<StoredArtist>> {
+        self.artists_shown(self.blacklist_shown()?, limit, offset)
+    }
+
+    /// `artists` with the blacklist already read, for a caller that reads it
+    /// once for more than this (`presented_artists`).
+    pub(crate) fn artists_shown(&self, shown: super::blacklist::Shown, limit: usize, offset: usize) -> rusqlite::Result<Vec<StoredArtist>> {
         let mut stmt = self.db.prepare(&format!(
             concat!("SELECT min(m.artist), count(m.album_id), sum(m.tracks), max(", album_art!("a"), ")
              FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
-             WHERE {} AND {} AND EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                           WHERE t.album_id = a.id AND t.present = 1 AND {})
+             WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                           WHERE t.album_id = a.id AND t.present = 1{}){}{}
              GROUP BY m.artist COLLATE NOCASE
              ORDER BY m.artist COLLATE NOCASE
              LIMIT ?1 OFFSET ?2"),
-            super::blacklist::shown_name("m.artist"),
-            super::blacklist::shown_album("a"),
-            super::blacklist::shown_track("t")
+            shown.track("t"),
+            shown.name("m.artist"),
+            shown.album("a")
         ))?;
         let rows = stmt.query_map(params![limit as i64, offset as i64], |r| {
             Ok(StoredArtist {

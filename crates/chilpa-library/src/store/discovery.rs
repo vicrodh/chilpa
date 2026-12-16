@@ -16,8 +16,8 @@ const GENRE_RELEASES: &str = "SELECT DISTINCT t.album_id IS NULL, coalesce(t.alb
     JOIN track_genres tg ON tg.track_id=t.id JOIN genres g ON g.id=tg.genre_id
     WHERE t.present=1 /* scope */ ORDER BY 1,2,3";
 
-fn scoped(sql: &str, excluded: &[String]) -> String {
-    let mut clause = format!(" AND {}", super::blacklist::shown_track("t"));
+fn scoped(sql: &str, excluded: &[String], shown: super::blacklist::Shown) -> String {
+    let mut clause = shown.track("t");
     if !excluded.is_empty() {
         clause.push_str(&format!(" AND (s.provider || ':' || s.instance) NOT IN ({})", vec!["?"; excluded.len()].join(",")));
     }
@@ -70,14 +70,14 @@ impl Library {
 
     /// Apply the same source keys as browsing, before recognizing any tag.
     pub fn genre_names_excluding(&self, excluded: &[String]) -> rusqlite::Result<Vec<String>> {
-        self.db.prepare(&scoped(GENRE_NAMES, excluded))?.query_map(rusqlite::params_from_iter(excluded), |row| row.get(0))?.collect()
+        self.db.prepare(&scoped(GENRE_NAMES, excluded, self.blacklist_shown()?))?.query_map(rusqlite::params_from_iter(excluded), |row| row.get(0))?.collect()
     }
 
     /// Stream populated album tags for navigation eligibility. The existence
     /// lookup stops at one album-bearing track and retains no second tag list.
     pub fn visit_album_genre_names_excluding(&self, excluded: &[String], mut visit: impl FnMut(&str)) -> rusqlite::Result<()> {
         let sql = GENRE_NAMES.replace("/* scope */", "AND t.album_id IS NOT NULL /* scope */");
-        let mut statement = self.db.prepare(&scoped(&sql, excluded))?;
+        let mut statement = self.db.prepare(&scoped(&sql, excluded, self.blacklist_shown()?))?;
         let mut rows = statement.query(rusqlite::params_from_iter(excluded))?;
         while let Some(row) = rows.next()? {
             let name = row.get_ref(0)?.as_str().map_err(|error|
@@ -109,7 +109,7 @@ impl Library {
 
     /// Restrict tracks before release deduplication, including shared albums.
     pub fn visit_genre_releases_excluding(&self, excluded: &[String], mut visit: impl FnMut(bool, i64, &str, &str)) -> rusqlite::Result<()> {
-        let mut statement = self.db.prepare(&scoped(GENRE_RELEASES, excluded))?;
+        let mut statement = self.db.prepare(&scoped(GENRE_RELEASES, excluded, self.blacklist_shown()?))?;
         let mut rows = statement.query(rusqlite::params_from_iter(excluded))?;
         while let Some(row) = rows.next()? {
             let tag: String = row.get(2)?;

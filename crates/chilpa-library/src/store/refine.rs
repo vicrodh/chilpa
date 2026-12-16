@@ -5,7 +5,7 @@ use rusqlite::params_from_iter;
 impl Library {
     /// Counts tracks, using the same eligibility clause as the Library.
     pub fn query_count(&self, filter: &Filter) -> rusqlite::Result<usize> {
-        let (clause,args) = browse::clause(filter);
+        let (clause,args) = browse::clause(filter, self.blacklist_shown()?);
         self.connection().query_row(&format!("SELECT count(*) FROM tracks t LEFT JOIN albums a ON a.id=t.album_id {clause}"),
             params_from_iter(args.iter()), |r| r.get::<_,i64>(0).map(|n| n as usize))
     }
@@ -14,11 +14,12 @@ impl Library {
     pub fn query_vocabulary(&self) -> rusqlite::Result<Vec<(Field,Vec<String>)>> {
         let fields = [Field::Artist,Field::Composer,Field::Genre,Field::Label,Field::Tag];
         let mut out: Vec<_> = fields.into_iter().map(|f| (f,Vec::new())).collect();
-        let eligible = format!("t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1) AND {}", super::blacklist::shown_track("t"));
-        let shown = super::blacklist::shown_name("r.artist");
+        let shown = self.blacklist_shown()?;
+        let eligible = format!("t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1){}", shown.track("t"));
+        let named = shown.name("r.artist");
         let loose_artists = super::albumless::ARTISTS;
-        let sql = format!("SELECT 0, min(r.artist) FROM album_artist_rollup r WHERE {shown} AND EXISTS
-            (SELECT 1 FROM tracks t WHERE t.album_id=r.album_id AND {eligible}) GROUP BY r.artist COLLATE NOCASE
+        let sql = format!("SELECT 0, min(r.artist) FROM album_artist_rollup r WHERE EXISTS
+            (SELECT 1 FROM tracks t WHERE t.album_id=r.album_id AND {eligible}){named} GROUP BY r.artist COLLATE NOCASE
             UNION SELECT 0, min(credits.artist) FROM ({loose_artists}) credits JOIN tracks t ON t.id=credits.track_id
             WHERE {eligible} GROUP BY credits.artist COLLATE NOCASE
             UNION SELECT 1, c.name FROM composers c JOIN track_composers tc ON tc.composer_id=c.id
@@ -43,8 +44,9 @@ impl Library {
         // not once per filter.
         const BASE: &str = "t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1)";
         let mut columns = Vec::new(); let mut args = Vec::new();
+        let shown = self.blacklist_shown()?;
         for filter in filters {
-            let (clause,own) = browse::clause(filter);
+            let (clause,own) = browse::clause(filter, shown);
             let rest = condition(&clause).strip_prefix(BASE).map(|rest| rest.trim_start_matches(" AND ").trim()).unwrap_or(condition(&clause));
             columns.push(format!("count(*) FILTER (WHERE {})", if rest.is_empty() { "1" } else { rest }));
             args.extend(own);
@@ -72,7 +74,8 @@ impl Library {
                 JOIN tracks tr ON tr.album_id=atg.album_id) tx ON tx.track_id=t.id JOIN tags tg ON tg.id=tx.tag_id"),
             _ => return Ok((0,Vec::new())),
         };
-        let eligible=format!("t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1) AND {}", super::blacklist::shown_track("t"));
+        let shown = self.blacklist_shown()?;
+        let eligible=format!("t.present=1 AND t.source_id IN (SELECT id FROM sources WHERE enabled=1){}", shown.track("t"));
         // The names that match what was typed come first and in order. An
         // artist or a label is spelled several ways, and the one shown is the
         // least among the rows a listener can reach, as `query_vocabulary`
@@ -83,7 +86,7 @@ impl Library {
             Field::Artist => (format!("SELECT min(artist) AS name FROM (
                 SELECT artist FROM album_artist_rollup WHERE album_id IN (SELECT t.album_id FROM tracks t WHERE {eligible})
                 UNION ALL SELECT credits.artist FROM ({loose_artists}) credits JOIN tracks t ON t.id=credits.track_id WHERE {eligible}
-                ) WHERE instr(chilpa_fold(artist),?)>0 AND {shown} GROUP BY artist COLLATE NOCASE", shown = super::blacklist::shown_name("artist")), "1".to_string()),
+                ) WHERE instr(chilpa_fold(artist),?)>0{named} GROUP BY artist COLLATE NOCASE", named = shown.name("artist")), "1".to_string()),
             Field::Composer => ("SELECT name FROM composers WHERE instr(chilpa_fold(name),?)>0".to_string(),
                 format!("EXISTS (SELECT 1 FROM track_composers tc JOIN tracks t ON t.id=tc.track_id WHERE tc.composer_id=(SELECT id FROM composers WHERE name=cand.name) AND {eligible})")),
             Field::Genre => ("SELECT name FROM genres WHERE instr(chilpa_fold(name),?)>0".to_string(),
@@ -94,18 +97,18 @@ impl Library {
             _ => (format!("SELECT min(t.label) AS name FROM tracks t WHERE {eligible} AND coalesce(t.label,'')<>'' AND instr(chilpa_fold(t.label),?)>0 GROUP BY t.label COLLATE NOCASE"), "1".to_string()),
         };
         let mut args: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(super::query::fold(typed))];
-        let (high_clause,high_args) = browse::clause(high); args.extend(high_args);
+        let (high_clause,high_args) = browse::clause(high, shown); args.extend(high_args);
         // A value already left in by the filter is counted under `low`; none
         // is, when nothing the filter says leaves it in.
         let (low_not,low_total) = match low {
             Some(low) => {
-                let (clause,low_args) = browse::clause(low); args.extend(low_args);
+                let (clause,low_args) = browse::clause(low, shown); args.extend(low_args);
                 (format!("AND NOT ({})",condition(&clause)),format!("SELECT count(*) FROM tracks t LEFT JOIN albums a ON a.id=t.album_id {clause}"))
             }
             None => (String::new(),"SELECT 0".to_string()),
         };
         // The same filter is in the statement twice, under the counts and as the baseline.
-        if let Some(low) = low { args.extend(browse::clause(low).1); }
+        if let Some(low) = low { args.extend(browse::clause(low, shown).1); }
         let sql = format!("WITH cand AS MATERIALIZED (SELECT name FROM ({names}) ORDER BY chilpa_fold(name),name),
             choices AS MATERIALIZED (SELECT name FROM cand WHERE {holds} LIMIT 3),
             counts AS (SELECT choices.name, count(DISTINCT t.id) AS n FROM choices

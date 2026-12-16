@@ -397,10 +397,11 @@ impl Library {
     }
 
     pub fn presented_artists(&self, limit: usize, offset: usize) -> rusqlite::Result<Vec<super::StoredArtist>> {
-        let mut artists = self.artists(limit, offset)?;
+        let shown = self.blacklist_shown()?;
+        let mut artists = self.artists_shown(shown, limit, offset)?;
         if !self.group_album_versions() { return Ok(artists); }
         let catalog = self.version_catalog()?;
-        let hidden = self.blacklist_hidden_albums()?;
+        let hidden = if shown.albums { self.blacklist_hidden_albums()? } else { HashSet::new() };
         for artist in &mut artists {
             let contributions: HashMap<i64, usize> = catalog.artists.iter().filter_map(|(id, members)|
                 members.iter().find(|(name, _)| name.eq_ignore_ascii_case(&artist.name)).map(|(_, tracks)| (*id, *tracks))).collect();

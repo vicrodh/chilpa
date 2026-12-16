@@ -342,8 +342,8 @@ fn a_keystroke_of_search_answers_before_the_next_one() {
 /// The blacklist at twice the size of the rest: ten artists, five records
 /// and three genres over a hundred thousand tracks. Writing out what they
 /// hide runs off the window's thread, when a list or the library changes;
-/// the grid and the snapshot with the lists full have to cost what they
-/// cost with them empty.
+/// each read below costs, with the lists full, at most twice what it costs
+/// with them empty, plus two milliseconds.
 ///
 /// Not measured yet: the ceilings are estimates until the first run here,
 /// and then ten times what it measures.
@@ -367,6 +367,16 @@ fn a_full_blacklist_leaves_a_hundred_thousand_tracks_as_fast() {
     let (empty, t) = how_long(|| lib.album_ids(AlbumSort::Artist).unwrap());
     assert_eq!(empty.len(), records);
     within("albums, the lists empty", t, Duration::from_millis(400));
+    let reads = |lib: &Library| -> Vec<(&'static str, Duration)> {
+        vec![
+            ("search \"t\"", how_long(|| lib.find("t", 12).unwrap()).1),
+            ("artists", how_long(|| lib.artists(500, 0).unwrap()).1),
+            ("years", how_long(|| lib.facet_years().unwrap()).1),
+            ("snapshot of the grid", how_long(|| lib.album_ids(AlbumSort::Artist).unwrap()).1),
+            ("snapshot of the tracks", how_long(|| lib.browse_ids(&Filter::default(), TrackOrder::Artist).unwrap()).1),
+        ]
+    };
+    let with_none = reads(&lib);
 
     let block = |kind: BlacklistKind, key: String| {
         let entry = BlacklistEntry {
@@ -401,6 +411,9 @@ fn a_full_blacklist_leaves_a_hundred_thousand_tracks_as_fast() {
     let (snapshot, t) = how_long(|| lib.browse_ids(&Filter::default(), TrackOrder::Artist).unwrap());
     assert_eq!(snapshot.totals.tracks, tracks - 19_292);
     within("snapshot, the lists full", t, Duration::from_millis(1000));
+    for ((name, none), (_, full)) in with_none.iter().zip(reads(&lib)) {
+        within(&format!("{name}, the lists full (empty: {none:?})"), full, *none * 2 + Duration::from_millis(2));
+    }
 
     lib.blacklist_clear(BlacklistKind::Artist).unwrap();
     lib.blacklist_clear(BlacklistKind::Album).unwrap();

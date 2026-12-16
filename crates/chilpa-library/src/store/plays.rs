@@ -167,22 +167,27 @@ impl Library {
     /// The records played last, wherever they played, the latest first:
     /// one line per record, not per play.
     pub fn recent_releases(&self, limit: usize) -> rusqlite::Result<Vec<RecentRelease>> {
-        let mut stmt = self.db.prepare(
+        // Without a hidden record the statement is the one it always was.
+        let (open, hidden) = if self.blacklist_shown()?.albums {
+            ("(", ")\n               AND coalesce(t.album_id, c.album_id, 0) NOT IN (SELECT album_id FROM blacklist_hidden_albums)")
+        } else {
+            ("", "")
+        };
+        let mut stmt = self.db.prepare(&format!(
             "SELECT coalesce(t.album_id, c.album_id), coalesce(s.provider, ''), coalesce(s.instance, ''),
                     coalesce(c.album_external_id, ''), max(p.started_at) AS last
              FROM play_events p
              LEFT JOIN play_context c ON c.event_id = p.id
              LEFT JOIN tracks t ON t.id = p.track_id
              LEFT JOIN sources s ON s.id = p.source_id
-             WHERE (coalesce(t.album_id, c.album_id) IS NOT NULL
-                OR (c.album_external_id <> '' AND p.source_id IS NOT NULL))
-               AND coalesce(t.album_id, c.album_id, 0) NOT IN (SELECT album_id FROM blacklist_hidden_albums)
+             WHERE {open}coalesce(t.album_id, c.album_id) IS NOT NULL
+                OR (c.album_external_id <> '' AND p.source_id IS NOT NULL){hidden}
              GROUP BY CASE WHEN coalesce(t.album_id, c.album_id) IS NOT NULL
                            THEN 'album:' || coalesce(t.album_id, c.album_id)
                            ELSE p.source_id || ':' || c.album_external_id END
              ORDER BY last DESC
-             LIMIT ?1",
-        )?;
+             LIMIT ?1"
+        ))?;
         let rows = stmt.query_map(params![limit as i64], |r| {
             Ok(RecentRelease { album_id: r.get(0)?, provider: r.get(1)?, instance: r.get(2)?, album_external_id: r.get(3)?, last_played: r.get(4)? })
         })?;

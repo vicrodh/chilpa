@@ -224,10 +224,39 @@ fn every_way_of_opening_a_library_knows_the_two_functions() {
 }
 
 #[test]
-fn the_fragments_name_the_derived_tables() {
-    assert_eq!(shown_track("t"), "t.id NOT IN (SELECT track_id FROM blacklist_hidden_tracks)");
-    assert_eq!(shown_album("a"), "a.id NOT IN (SELECT album_id FROM blacklist_hidden_albums)");
-    assert_eq!(shown_name("m.artist"), "m.artist NOT IN (SELECT name FROM blacklist_hidden_names)");
+fn a_fragment_is_written_only_when_its_table_holds_a_row() {
+    let none = Shown::default();
+    assert_eq!((none.track("t"), none.album("a"), none.name("m.artist")), (String::new(), String::new(), String::new()));
+    let all = Shown { tracks: true, albums: true, names: true };
+    assert_eq!(all.track("t"), " AND t.id NOT IN (SELECT track_id FROM blacklist_hidden_tracks)");
+    assert_eq!(all.album("a"), " AND a.id NOT IN (SELECT album_id FROM blacklist_hidden_albums)");
+    assert_eq!(all.name("m.artist"), " AND m.artist NOT IN (SELECT name FROM blacklist_hidden_names)");
+}
+
+#[test]
+fn an_empty_blacklist_leaves_the_browse_clause_as_it_was() {
+    let (clause, args) = crate::store::browse::clause(&crate::store::Filter::default(), Shown::default());
+    assert_eq!(clause, "WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1)");
+    assert!(args.is_empty());
+}
+
+#[test]
+fn a_reader_sees_what_a_refresh_on_another_connection_hides() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let writer = Library::open(&path).unwrap();
+    let reader = Library::open_read_only(&path).unwrap();
+    let source = writer.source_id("local", "default").unwrap();
+    album(&writer, 1, "Hits", "Band");
+    track(&writer, source, 1, Some(1), "Bad Bunny");
+    track(&writer, source, 2, Some(1), "Band");
+    assert_eq!(reader.blacklist_shown().unwrap(), Shown::default());
+    writer.blacklist_add(&entry(BlacklistKind::Artist, "Bad Bunny")).unwrap();
+    writer.refresh_blacklist(&[]).unwrap();
+    assert_eq!(reader.blacklist_shown().unwrap(), Shown { tracks: true, albums: false, names: true }, "the record keeps a track");
+    writer.blacklist_clear(BlacklistKind::Artist).unwrap();
+    writer.refresh_blacklist(&[]).unwrap();
+    assert_eq!(reader.blacklist_shown().unwrap(), Shown::default(), "nothing is kept between calls");
 }
 
 #[test]

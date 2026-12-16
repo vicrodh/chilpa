@@ -4,9 +4,8 @@
 //! The lists live in three tables, one per kind. What they hide is written
 //! out into four more (`refresh_blacklist`) when a list, the switch or the
 //! library changes, and each listing leaves those rows out with a `NOT IN`
-//! (`shown_track`, `shown_album`, `shown_name`): no read matches names. Off,
-//! or with nothing listed, the four are empty and every listing shows
-//! everything.
+//! (`Shown`): no read matches names. Off, or with nothing listed, the four
+//! are empty, and a listing that finds them so writes no `NOT IN` at all.
 //!
 //! A record hides by facts of the record: its edition group, its album
 //! artist or an artist that credit names, or no track of it left to show.
@@ -95,21 +94,44 @@ pub fn name_key(name: &str) -> String {
     super::query::fold(name).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The condition a listing adds for its tracks. A constant that cannot call
-/// it writes the same text out (`compositions::WORKS`).
-pub(crate) fn shown_track(alias: &str) -> String {
-    format!("{alias}.id NOT IN (SELECT track_id FROM blacklist_hidden_tracks)")
+/// Which derived tables hold a row, read once per listing call
+/// (`Library::blacklist_shown`). A table without rows adds nothing, so with
+/// the lists empty or off every listing runs the SQL it ran before the
+/// blacklist existed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Shown {
+    pub(crate) tracks: bool,
+    pub(crate) albums: bool,
+    pub(crate) names: bool,
 }
 
-/// The condition a listing adds for its records.
-pub(crate) fn shown_album(alias: &str) -> String {
-    format!("{alias}.id NOT IN (SELECT album_id FROM blacklist_hidden_albums)")
-}
+impl Shown {
+    /// ` AND` and the condition a listing adds for its tracks, or nothing.
+    /// A constant marks where it goes with `/* shown */` (`compositions::WORKS`).
+    pub(crate) fn track(self, alias: &str) -> String {
+        if !self.tracks {
+            return String::new();
+        }
+        format!(" AND {alias}.id NOT IN (SELECT track_id FROM blacklist_hidden_tracks)")
+    }
 
-/// The condition a listing adds for a column of artist names. A column that
-/// compares without case keeps doing so: `NOT IN` takes its collation.
-pub(crate) fn shown_name(column: &str) -> String {
-    format!("{column} NOT IN (SELECT name FROM blacklist_hidden_names)")
+    /// ` AND` and the condition a listing adds for its records, or nothing.
+    pub(crate) fn album(self, alias: &str) -> String {
+        if !self.albums {
+            return String::new();
+        }
+        format!(" AND {alias}.id NOT IN (SELECT album_id FROM blacklist_hidden_albums)")
+    }
+
+    /// ` AND` and the condition a listing adds for a column of artist names,
+    /// or nothing. A column that compares without case keeps doing so:
+    /// `NOT IN` takes its collation.
+    pub(crate) fn name(self, column: &str) -> String {
+        if !self.names {
+            return String::new();
+        }
+        format!(" AND {column} NOT IN (SELECT name FROM blacklist_hidden_names)")
+    }
 }
 
 /// The two functions `refresh_blacklist` matches with, on every connection
@@ -326,6 +348,17 @@ impl Library {
         )?;
         tx.finish()?;
         Ok(counts)
+    }
+
+    /// Which derived tables hold a row now, in one cached statement on this
+    /// connection: what a listing reads before it writes its SQL. Nothing is
+    /// kept between calls, because the refresh commits on another connection.
+    pub(crate) fn blacklist_shown(&self) -> rusqlite::Result<Shown> {
+        let mut stmt = self.db.prepare_cached(
+            "SELECT EXISTS (SELECT 1 FROM blacklist_hidden_tracks), EXISTS (SELECT 1 FROM blacklist_hidden_albums),
+                    EXISTS (SELECT 1 FROM blacklist_hidden_names)",
+        )?;
+        stmt.query_row([], |r| Ok(Shown { tracks: r.get(0)?, albums: r.get(1)?, names: r.get(2)? }))
     }
 
     /// Of these tracks, the ones the blacklist hides now.
