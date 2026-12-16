@@ -979,18 +979,30 @@ pub(crate) fn covers_dir(instance: &str) -> std::path::PathBuf {
 /// `COVERS_TIME`. Where the next run starts, or `None` when none is left
 /// to ask for this time.
 ///
-/// A cover the server says it does not have (404, 410), or that is not an
-/// image, is not asked for again until the server names another. One it
-/// could not give now (another status, no answer) is asked for again at a
-/// later sync, up to `COVER_TRIES` times.
+/// A cover the server says it does not have (404, 410), or that is not a
+/// picture the window draws, is not asked for again until the server names
+/// another. One it could not give now (another status, no answer) is asked
+/// for again at a later sync, up to `COVER_TRIES` times. What a cover is
+/// kept as goes by its bytes (`cover_file::kept`): an AVIF one as a JPEG.
+///
+/// The first run after a sync also asks again, once per folder, for the
+/// covers kept before that, that the window cannot draw (`cover_file::heal`).
 pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, gate: &Mutex<()>, source: i64, after: i64, stopped: &dyn Fn() -> bool) -> Option<i64> {
     let opening = gate.lock().unwrap_or_else(|error| error.into_inner());
     let stored = lib.server(source).ok().flatten().filter(|s| s.enabled)?;
     let (server, key) = (net::server(&stored)?, net::key(keys, &stored)?);
     let session = super::session::Scope::of(&stored);
     drop(opening);
+    // Asked with the gate held, before each write.
+    let gone = || stopped() || lib.server(source).ok().flatten().is_none_or(|now| !now.enabled || !session.matches(&now));
     let dir = covers_dir(&stored.instance);
     let _ = std::fs::create_dir_all(&dir);
+    if after == 0 {
+        let healed = super::cover_file::heal(lib, gate, &dir, stopped, &gone);
+        if healed > 0 {
+            eprintln!("chilpa-servers: covers of source {source}: {healed} kept in a form the window cannot draw, asked again");
+        }
+    }
     let pending = lib.pending_server_covers_after(source, after, COVERS_PER_RUN).unwrap_or_default();
     let (began, full) = (Instant::now(), pending.len() >= COVERS_PER_RUN);
     let (mut last, mut missed) = (after, 0);
@@ -1006,19 +1018,24 @@ pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, 
         // A credential that may not go to the server's address holds back
         // every cover: none is asked, and none is marked missed.
         let Ok(request) = chilpa_servers::cover(&server, &key, &cover, COVER) else { return None };
-        let reply = net.send(&request);
+        // What the server gave, worked out before the library is held: an
+        // AVIF cover is decoded here. `None` is a cover it could not give
+        // now; `Some(None)`, one it has not, or that is no picture.
+        let given = match net.send(&request) {
+            Ok(reply) if reply.status == 200 => Some(super::cover_file::kept(reply.body)),
+            Ok(reply) if matches!(reply.status, 404 | 410) => Some(None),
+            Ok(_) | Err(_) => None,
+        };
         let _publishing = gate.lock().unwrap_or_else(|error| error.into_inner());
-        if stopped() || lib.server(source).ok().flatten().is_none_or(|now| !now.enabled || !session.matches(&now)) { return None; }
-        let _ = match reply {
-            Ok(reply) if reply.status == 200 => {
-                let kind = reply.headers.get("content-type").cloned().unwrap_or_default();
-                let ext = image_kind(&kind, &reply.body);
+        if gone() { return None; }
+        let _ = match given {
+            Some(Some((bytes, ext))) => {
                 let path = dir.join(format!("{album}.{ext}"));
-                let saved = (!ext.is_empty() && std::fs::write(&path, &reply.body).is_ok()).then(|| path.display().to_string());
+                let saved = std::fs::write(&path, &bytes).is_ok().then(|| path.display().to_string());
                 lib.set_server_cover(album, saved.as_deref())
             }
-            Ok(reply) if matches!(reply.status, 404 | 410) => lib.set_server_cover(album, None),
-            Ok(_) | Err(_) => {
+            Some(None) => lib.set_server_cover(album, None),
+            None => {
                 missed += 1;
                 lib.missed_server_cover(album)
             }
@@ -1028,19 +1045,6 @@ pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, 
         eprintln!("chilpa-servers: covers of source {source}: {missed} not given now, asked again at a later sync");
     }
     full.then_some(last)
-}
-
-/// The extension a cover is kept with: from its type, or, when a server
-/// sends none or a generic one (some media servers do), from its first
-/// bytes. Empty when it is not an image.
-fn image_kind(kind: &str, body: &[u8]) -> &'static str {
-    if body.starts_with(&[0x89, b'P', b'N', b'G']) || kind.contains("png") {
-        "png"
-    } else if body.starts_with(&[0xFF, 0xD8, 0xFF]) || kind.starts_with("image/") {
-        "jpg"
-    } else {
-        ""
-    }
 }
 
 mod pace;

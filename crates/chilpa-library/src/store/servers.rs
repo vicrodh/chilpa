@@ -465,6 +465,19 @@ impl Library {
         tx.finish()
     }
 
+    /// Covers of a server's records that were kept on disk but cannot be
+    /// shown, each by its record and the path it was kept at: each is asked
+    /// for again at the next run of covers, and a record that points at it
+    /// no longer does. A cover chosen for the record here (`overlay`) stays.
+    pub fn refetch_server_covers(&self, kept: &[(i64, String)]) -> rusqlite::Result<()> {
+        let tx = self.own_transaction()?;
+        for (album_id, path) in kept {
+            tx.execute("UPDATE albums SET artwork_path = NULL WHERE id = ?1 AND artwork_path = ?2", params![album_id, path])?;
+            tx.execute("UPDATE server_covers SET fetched = 0 WHERE album_id = ?1", params![album_id])?;
+        }
+        tx.finish()
+    }
+
     /// A cover read from a server's track itself, as its file's tag carries
     /// it, for the track's record when the record has none: one the server
     /// gave, or one chosen here (`overlay`), stays.

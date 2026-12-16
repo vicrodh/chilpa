@@ -9,6 +9,7 @@
 //! what came back.
 
 pub(crate) mod background;
+pub(crate) mod cover_file;
 pub(crate) mod keys;
 mod lan;
 pub(crate) mod net;

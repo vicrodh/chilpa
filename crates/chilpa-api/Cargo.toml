@@ -39,6 +39,12 @@ base64 = "0.22"
 # built in.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
 turbojpeg = { version = "1.5.1", default-features = false, features = ["cmake"] }
+# An AVIF cover is made JPEG as it arrives (`covers::avif`): its container
+# reader and an AV1 decoder, both Rust. Without its default `asm` the
+# decoder needs no assembler and links no system library on any platform
+# (ADR-010); `image`'s own AVIF decoding links the system's libdav1d.
+avif-parse = "2.1"
+rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
 # A new server's instance id, which nobody can guess.
 rand = "0.10"
 tempfile = "3"
