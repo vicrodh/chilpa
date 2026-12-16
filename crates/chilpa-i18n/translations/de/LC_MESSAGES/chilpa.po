@@ -469,7 +469,7 @@ msgid "Added this month"
 msgstr "Diesen Monat hinzugefügt"
 
 msgid "Added {}"
-msgstr ""
+msgstr "{} hinzugefügt"
 
 msgid "Adding storage…"
 msgstr "Speicher wird hinzugefügt…"
@@ -510,10 +510,10 @@ msgid "Album"
 msgstr "Album"
 
 msgid "Album \"{}\" blocked"
-msgstr ""
+msgstr "Album „{}“ blockiert"
 
 msgid "Album \"{}\" unblocked"
-msgstr ""
+msgstr "Album „{}“ freigegeben"
 
 msgid "Album Reactive"
 msgstr "Reaktives Cover"
@@ -1209,43 +1209,43 @@ msgid "Bits"
 msgstr "Bits"
 
 msgid "Blacklist"
-msgstr ""
+msgstr "Sperrliste"
 
 msgid "Blacklist artist"
-msgstr ""
+msgstr "Künstler sperren"
 
 msgid "Blacklist disabled"
-msgstr ""
+msgstr "Sperrliste deaktiviert"
 
 msgid "Blacklist enabled"
-msgstr ""
+msgstr "Sperrliste aktiviert"
 
 msgid "Blacklist filtering is disabled. Blacklisted artists are shown everywhere until you re-enable it."
-msgstr ""
+msgstr "Die Sperrlisten-Filterung ist deaktiviert. Gesperrte Künstler werden überall angezeigt, bis du sie wieder aktivierst."
 
 msgid "Blacklisted artists are hidden from search results, radio, suggestions, and similar artists."
-msgstr ""
+msgstr "Gesperrte Künstler sind in Suchergebnissen, Radio, Empfehlungen und ähnlichen Künstlern verborgen."
 
 msgid "Block"
-msgstr ""
+msgstr "Blockieren"
 
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "Netzwerkzugriff sperren, auch für Plugins, Online-Artwork, Updates und Scrobbling. Lokale Wiedergabe, zwischengespeicherte Inhalte und installierte Stimmungsmodelle bleiben verfügbar. Das Künstler-Netzwerk wird ausgeblendet."
 
 msgid "Block this album"
-msgstr ""
+msgstr "Dieses Album blockieren"
 
 msgid "Block this genre"
-msgstr ""
+msgstr "Dieses Genre blockieren"
 
 msgid "Block {}?"
-msgstr ""
+msgstr "{} blockieren?"
 
 msgid "Blocked albums are hidden from search, discovery, and listings — even when their artist is allowed."
-msgstr ""
+msgstr "Blockierte Alben werden in Suche, Entdecken und Listen ausgeblendet — auch wenn ihr Künstler erlaubt ist."
 
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
-msgstr ""
+msgstr "Blockierte Genres werden in Suche, Entdecken und Listen ausgeblendet — zusammen mit ihren Subgenres."
 
 msgid "Blurred art"
 msgstr "Weichgezeichnetes Cover"
@@ -2009,10 +2009,10 @@ msgid "Clear"
 msgstr "Leeren"
 
 msgid "Clear All"
-msgstr ""
+msgstr "Alles löschen"
 
 msgid "Clear Blacklist?"
-msgstr ""
+msgstr "Sperrliste löschen?"
 
 msgid "Clear after this track"
 msgstr "Nach diesem Titel leeren"
@@ -2330,7 +2330,7 @@ msgid "Content advisory"
 msgstr "Inhaltskennzeichnung"
 
 msgid "Content filtering"
-msgstr ""
+msgstr "Inhaltsfilter"
 
 msgid "Continue"
 msgstr "Weiter"
@@ -3188,7 +3188,7 @@ msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "{} unter Einstellungen › Musikserver aktivieren, um dieses Album abzuspielen."
 
 msgid "Enabled"
-msgstr ""
+msgstr "Aktiviert"
 
 msgid "Endpoint readback"
 msgstr "Rückmeldung des Endpunkts"
@@ -3359,34 +3359,34 @@ msgid "Failed only"
 msgstr "Nur fehlgeschlagene"
 
 msgid "Failed to block album"
-msgstr ""
+msgstr "Album konnte nicht blockiert werden"
 
 msgid "Failed to clear album blacklist"
-msgstr ""
+msgstr "Album-Sperrliste konnte nicht geleert werden"
 
 msgid "Failed to clear blacklist"
-msgstr ""
+msgstr "Sperrliste konnte nicht geleert werden"
 
 msgid "Failed to clear genre blacklist"
-msgstr ""
+msgstr "Genre-Sperrliste konnte nicht geleert werden"
 
 msgid "Failed to load albums"
 msgstr "Alben konnten nicht geladen werden"
 
 msgid "Failed to remove artist"
-msgstr ""
+msgstr "Künstler konnte nicht entfernt werden"
 
 msgid "Failed to toggle blacklist"
-msgstr ""
+msgstr "Sperrliste konnte nicht umgeschaltet werden"
 
 msgid "Failed to unblock album"
-msgstr ""
+msgstr "Album konnte nicht freigegeben werden"
 
 msgid "Failed to update artist visibility"
-msgstr ""
+msgstr "Sichtbarkeit des Künstlers konnte nicht geändert werden"
 
 msgid "Failed to update genre visibility"
-msgstr ""
+msgstr "Sichtbarkeit des Genres konnte nicht geändert werden"
 
 msgid "Fantasia"
 msgstr "Fantasie"
@@ -4280,8 +4280,8 @@ msgstr "Enthält heruntergeladene Plugin-Modelle, Wellenformdaten und Server-Cac
 
 msgid "Includes {} subgenre"
 msgid_plural "Includes {} subgenres"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Enthält {} Subgenre"
+msgstr[1] "Enthält {} Subgenres"
 
 msgid "Infinite play"
 msgstr "Endlose Wiedergabe"
@@ -4576,7 +4576,7 @@ msgid "Its songs, albums and playlists are leaving your library. This can take a
 msgstr "Seine Titel, Alben und Playlists verlassen deine Bibliothek. Das kann einen Moment dauern; du kannst Chilpa währenddessen weiter benutzen."
 
 msgid "Its subgenres are hidden too: {}."
-msgstr ""
+msgstr "Seine Subgenres werden ebenfalls ausgeblendet: {}."
 
 msgid "Its tags choose what it holds."
 msgstr "Ihre Tags bestimmen, was sie enthält."
@@ -4906,7 +4906,7 @@ msgid "Loading albums…"
 msgstr "Alben werden geladen…"
 
 msgid "Loading blacklist…"
-msgstr ""
+msgstr "Sperrliste wird geladen…"
 
 msgid "Loading device profiles…"
 msgstr "Geräteprofile werden geladen…"
@@ -5644,13 +5644,13 @@ msgid "No audio output is known yet; try again in a moment."
 msgstr "Noch ist keine Audioausgabe bekannt; versuche es gleich noch einmal."
 
 msgid "No blacklisted artists"
-msgstr ""
+msgstr "Keine gesperrten Künstler"
 
 msgid "No blocked albums"
-msgstr ""
+msgstr "Keine blockierten Alben"
 
 msgid "No blocked genres"
-msgstr ""
+msgstr "Keine blockierten Genres"
 
 msgid "No changes to apply."
 msgstr ""
@@ -5812,7 +5812,7 @@ msgid "No results for"
 msgstr "Keine Ergebnisse für"
 
 msgid "No results for \"{}\""
-msgstr ""
+msgstr "Keine Ergebnisse für „{}“"
 
 msgid "No results found"
 msgstr "Keine Ergebnisse gefunden"
@@ -7554,18 +7554,18 @@ msgstr "Entfernte Alben"
 
 msgid "Removed {} album from blacklist"
 msgid_plural "Removed {} albums from blacklist"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Album aus der Sperrliste entfernt"
+msgstr[1] "{} Alben aus der Sperrliste entfernt"
 
 msgid "Removed {} artist from blacklist"
 msgid_plural "Removed {} artists from blacklist"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Künstler aus der Sperrliste entfernt"
+msgstr[1] "{} Künstler aus der Sperrliste entfernt"
 
 msgid "Removed {} genre from blacklist"
 msgid_plural "Removed {} genres from blacklist"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{} Genre aus der Sperrliste entfernt"
+msgstr[1] "{} Genres aus der Sperrliste entfernt"
 
 msgid "Remove…"
 msgstr "Entfernen…"
@@ -8391,7 +8391,7 @@ msgid "Show Shortcuts"
 msgstr "Tastenkürzel anzeigen"
 
 msgid "Show artist"
-msgstr ""
+msgstr "Künstler anzeigen"
 
 msgid "Show artwork"
 msgstr "Artwork anzeigen"
@@ -8415,7 +8415,7 @@ msgid "Show each playlist folder in its chosen color."
 msgstr "Zeigt jeden Playlist-Ordner in der gewählten Farbe an."
 
 msgid "Show genre"
-msgstr ""
+msgstr "Genre anzeigen"
 
 msgid "Show imported albums and tracks"
 msgstr "Importierte Alben und Titel anzeigen"
@@ -9858,7 +9858,7 @@ msgid "This album is no longer in the current view."
 msgstr "Dieses Album ist nicht mehr in der aktuellen Ansicht."
 
 msgid "This artist is hidden from discovery"
-msgstr ""
+msgstr "Dieser Künstler ist von der Entdeckung ausgeblendet"
 
 msgid "This build can query the output but cannot render audio through it yet."
 msgstr "Diese Version kann die Ausgabe abfragen, aber noch kein Audio darüber wiedergeben."
@@ -9948,7 +9948,7 @@ msgid "This format cannot be read from character {}, so Discord gets an empty li
 msgstr "Dieses Format ist ab Zeichen {} nicht lesbar, daher bekommt Discord eine leere Zeile. Schließe jedes %, [, ( und Anführungszeichen und verwende nur die unter Titel aufgeführten Funktionen."
 
 msgid "This genre is hidden from discovery"
-msgstr ""
+msgstr "Dieses Genre ist von der Entdeckung ausgeblendet"
 
 msgid "This genre is no longer available."
 msgstr ""
@@ -10212,13 +10212,13 @@ msgid "This week vs Last week"
 msgstr "Diese Woche vs. letzte Woche"
 
 msgid "This will remove all {} blacklisted artists. This cannot be undone."
-msgstr ""
+msgstr "Dadurch werden alle {} gesperrten Künstler entfernt. Dies kann nicht rückgängig gemacht werden."
 
 msgid "This will remove all {} blocked albums. This cannot be undone."
-msgstr ""
+msgstr "Dadurch werden alle {} blockierten Alben entfernt. Dies kann nicht rückgängig gemacht werden."
 
 msgid "This will remove all {} blocked genres. This cannot be undone."
-msgstr ""
+msgstr "Dadurch werden alle {} blockierten Genres entfernt. Dies kann nicht rückgängig gemacht werden."
 
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
 msgstr "Dieser Assistent hilft dir, deinen DAC für die Bit-perfect-Wiedergabe unter Linux einzurichten. Chilpa ändert dein System nie automatisch – es erkennt deine DACs automatisch, zeigt dir die genauen Befehle und Konfigurationen zum Kopieren und lässt dich die Wiedergabe gleich hier testen."
@@ -10254,13 +10254,13 @@ msgid "To"
 msgstr "Bis"
 
 msgid "To block a genre, open its menu and choose Block this genre."
-msgstr ""
+msgstr "Um ein Genre zu blockieren, öffne sein Menü und wähle Dieses Genre blockieren."
 
 msgid "To block an album, open its menu and choose Block this album."
-msgstr ""
+msgstr "Um ein Album zu blockieren, öffne sein Menü und wähle Dieses Album blockieren."
 
 msgid "To hide an artist, go to their page and use the menu."
-msgstr ""
+msgstr "Um einen Künstler auszublenden, öffne seine Seite und verwende das Menü."
 
 msgid "To move to"
 msgstr "Zum Bewegen"
@@ -10515,7 +10515,7 @@ msgid "Unavailable"
 msgstr "Nicht verfügbar"
 
 msgid "Unblock album"
-msgstr ""
+msgstr "Album freigeben"
 
 msgid "Uncategorized"
 msgstr "Ohne Kategorie"
@@ -11769,7 +11769,7 @@ msgid "none of that can be played now: its folder is not mounted or its server d
 msgstr "Wiedergabe nicht möglich: Der übergeordnete Ordner ist nicht eingehängt oder der Server antwortet nicht"
 
 msgid "none of that can be played: the blacklist hides it"
-msgstr ""
+msgstr "Wiedergabe nicht möglich: Die Sperrliste blendet es aus"
 
 msgid "none of that record's files are here now"
 msgstr "keine der Dateien dieses Albums ist jetzt hier"
@@ -12877,7 +12877,7 @@ msgid "{} and {} leave your library."
 msgstr "{} und {} verlassen deine Bibliothek."
 
 msgid "{} and {} more"
-msgstr ""
+msgstr "{} und {} weitere"
 
 msgid "{} answered something Chilpa did not expect: {}"
 msgstr "{} hat mit etwas geantwortet, das Chilpa nicht erwartet hat: {}"
@@ -13108,10 +13108,10 @@ msgid "{} is not available. The record will open when it is back."
 msgstr "{} ist nicht verfügbar. Das Album öffnet sich, sobald es wieder da ist."
 
 msgid "{} is now hidden"
-msgstr ""
+msgstr "{} ist jetzt ausgeblendet"
 
 msgid "{} is now visible"
-msgstr ""
+msgstr "{} ist jetzt sichtbar"
 
 msgid "{} is reading its library again; the sync follows."
 msgstr "{} liest seine Bibliothek neu ein; danach wird synchronisiert."
@@ -13323,7 +13323,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} removed from blacklist"
-msgstr ""
+msgstr "{} von der Sperrliste entfernt"
 
 msgid "{} required"
 msgstr "{} erforderlich"
@@ -13508,10 +13508,10 @@ msgid "{}, on another copy"
 msgstr "{}, auf einer anderen Kopie"
 
 msgid "{}, {}, {} blocked"
-msgstr ""
+msgstr "{}, {}, {} blockiert"
 
 msgid "{}, {}, {} blocked (disabled)"
-msgstr ""
+msgstr "{}, {}, {} blockiert (deaktiviert)"
 
 msgid "{}-bit / {}"
 msgstr "{}-Bit / {}"

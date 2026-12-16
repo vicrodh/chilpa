@@ -476,7 +476,7 @@ msgid "Added this month"
 msgstr "本月新增"
 
 msgid "Added {}"
-msgstr ""
+msgstr "加入於 {}"
 
 msgid "Adding storage…"
 msgstr "正在新增儲存空間…"
@@ -516,10 +516,10 @@ msgid "Album"
 msgstr "專輯"
 
 msgid "Album \"{}\" blocked"
-msgstr ""
+msgstr "已封鎖專輯「{}」"
 
 msgid "Album \"{}\" unblocked"
-msgstr ""
+msgstr "已解除封鎖專輯「{}」"
 
 msgid "Album Reactive"
 msgstr "專輯反應"
@@ -1215,43 +1215,43 @@ msgid "Bits"
 msgstr "位元"
 
 msgid "Blacklist"
-msgstr ""
+msgstr "黑名單"
 
 msgid "Blacklist artist"
-msgstr ""
+msgstr "將演出者加入黑名單"
 
 msgid "Blacklist disabled"
-msgstr ""
+msgstr "已停用黑名單"
 
 msgid "Blacklist enabled"
-msgstr ""
+msgstr "已啟用黑名單"
 
 msgid "Blacklist filtering is disabled. Blacklisted artists are shown everywhere until you re-enable it."
-msgstr ""
+msgstr "黑名單篩選已停用。在你重新啟用之前，黑名單中的演出者會在所有地方顯示。"
 
 msgid "Blacklisted artists are hidden from search results, radio, suggestions, and similar artists."
-msgstr ""
+msgstr "黑名單中的演出者不會出現在搜尋結果、電台、建議與相似演出者中。"
 
 msgid "Block"
-msgstr ""
+msgstr "封鎖"
 
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "封鎖網路存取，包括外掛、線上封面、更新與 scrobbling。本機播放、快取內容與已安裝的心情模型仍可使用。演出者網路會被隱藏。"
 
 msgid "Block this album"
-msgstr ""
+msgstr "封鎖這張專輯"
 
 msgid "Block this genre"
-msgstr ""
+msgstr "封鎖這個類型"
 
 msgid "Block {}?"
-msgstr ""
+msgstr "要封鎖「{}」嗎？"
 
 msgid "Blocked albums are hidden from search, discovery, and listings — even when their artist is allowed."
-msgstr ""
+msgstr "已封鎖的專輯不會出現在搜尋、探索與清單中，即使其演出者未被封鎖。"
 
 msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
-msgstr ""
+msgstr "已封鎖的類型及其子類型不會出現在搜尋、探索與清單中。"
 
 msgid "Blurred art"
 msgstr "模糊封面"
@@ -2014,10 +2014,10 @@ msgid "Clear"
 msgstr "清除"
 
 msgid "Clear All"
-msgstr ""
+msgstr "全部清除"
 
 msgid "Clear Blacklist?"
-msgstr ""
+msgstr "要清除黑名單嗎？"
 
 msgid "Clear after this track"
 msgstr "此曲目後清除"
@@ -2335,7 +2335,7 @@ msgid "Content advisory"
 msgstr "內容分級"
 
 msgid "Content filtering"
-msgstr ""
+msgstr "內容篩選"
 
 msgid "Continue"
 msgstr "繼續"
@@ -3193,7 +3193,7 @@ msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "請在「設定 › 音樂伺服器」中啟用 {} 以播放此項目。"
 
 msgid "Enabled"
-msgstr ""
+msgstr "已啟用"
 
 msgid "Endpoint readback"
 msgstr "端點讀回"
@@ -3364,34 +3364,34 @@ msgid "Failed only"
 msgstr "僅顯示失敗項目"
 
 msgid "Failed to block album"
-msgstr ""
+msgstr "無法封鎖專輯"
 
 msgid "Failed to clear album blacklist"
-msgstr ""
+msgstr "無法清除專輯黑名單"
 
 msgid "Failed to clear blacklist"
-msgstr ""
+msgstr "無法清除黑名單"
 
 msgid "Failed to clear genre blacklist"
-msgstr ""
+msgstr "無法清除類型黑名單"
 
 msgid "Failed to load albums"
 msgstr "無法載入專輯"
 
 msgid "Failed to remove artist"
-msgstr ""
+msgstr "無法移除演出者"
 
 msgid "Failed to toggle blacklist"
-msgstr ""
+msgstr "無法切換黑名單"
 
 msgid "Failed to unblock album"
-msgstr ""
+msgstr "無法解除封鎖專輯"
 
 msgid "Failed to update artist visibility"
-msgstr ""
+msgstr "無法變更演出者的顯示狀態"
 
 msgid "Failed to update genre visibility"
-msgstr ""
+msgstr "無法變更類型的顯示狀態"
 
 msgid "Fantasia"
 msgstr "幻想曲"
@@ -4281,7 +4281,7 @@ msgstr "包含已下載的外掛模型、波形資料與伺服器快取。"
 
 msgid "Includes {} subgenre"
 msgid_plural "Includes {} subgenres"
-msgstr[0] ""
+msgstr[0] "包含 {} 個子類型"
 
 msgid "Infinite play"
 msgstr "無限播放"
@@ -4574,7 +4574,7 @@ msgid "Its songs, albums and playlists are leaving your library. This can take a
 msgstr "其歌曲、專輯與播放清單正在從你的音樂庫中移除。這可能需要一點時間，期間你可以繼續使用 Chilpa。"
 
 msgid "Its subgenres are hidden too: {}."
-msgstr ""
+msgstr "其子類型也會一併隱藏：{}。"
 
 msgid "Its tags choose what it holds."
 msgstr "由標籤決定其中的內容。"
@@ -4904,7 +4904,7 @@ msgid "Loading albums…"
 msgstr "正在載入專輯…"
 
 msgid "Loading blacklist…"
-msgstr ""
+msgstr "黑名單載入中…"
 
 msgid "Loading device profiles…"
 msgstr "正在載入裝置設定檔…"
@@ -5642,13 +5642,13 @@ msgid "No audio output is known yet; try again in a moment."
 msgstr "尚未知曉音訊輸出；請稍後再試。"
 
 msgid "No blacklisted artists"
-msgstr ""
+msgstr "黑名單中沒有演出者"
 
 msgid "No blocked albums"
-msgstr ""
+msgstr "沒有已封鎖的專輯"
 
 msgid "No blocked genres"
-msgstr ""
+msgstr "沒有已封鎖的類型"
 
 msgid "No changes to apply."
 msgstr "沒有可套用的變更。"
@@ -5810,7 +5810,7 @@ msgid "No results for"
 msgstr "無結果的"
 
 msgid "No results for \"{}\""
-msgstr ""
+msgstr "沒有「{}」的結果"
 
 msgid "No results found"
 msgstr "未找到結果"
@@ -7550,15 +7550,15 @@ msgstr "已移除的專輯"
 
 msgid "Removed {} album from blacklist"
 msgid_plural "Removed {} albums from blacklist"
-msgstr[0] ""
+msgstr[0] "已從黑名單移除 {} 張專輯"
 
 msgid "Removed {} artist from blacklist"
 msgid_plural "Removed {} artists from blacklist"
-msgstr[0] ""
+msgstr[0] "已從黑名單移除 {} 位演出者"
 
 msgid "Removed {} genre from blacklist"
 msgid_plural "Removed {} genres from blacklist"
-msgstr[0] ""
+msgstr[0] "已從黑名單移除 {} 種類型"
 
 msgid "Remove…"
 msgstr "移除…"
@@ -8382,7 +8382,7 @@ msgid "Show Shortcuts"
 msgstr "顯示捷徑"
 
 msgid "Show artist"
-msgstr ""
+msgstr "顯示演出者"
 
 msgid "Show artwork"
 msgstr "顯示封面圖"
@@ -8406,7 +8406,7 @@ msgid "Show each playlist folder in its chosen color."
 msgstr "以選取的顏色顯示每個播放清單資料夾。"
 
 msgid "Show genre"
-msgstr ""
+msgstr "顯示類型"
 
 msgid "Show imported albums and tracks"
 msgstr "顯示匯入的專輯與曲目"
@@ -9843,7 +9843,7 @@ msgid "This album is no longer in the current view."
 msgstr "此專輯已不在目前檢視中。"
 
 msgid "This artist is hidden from discovery"
-msgstr ""
+msgstr "此演出者不會出現在探索中"
 
 msgid "This build can query the output but cannot render audio through it yet."
 msgstr "此建置版本可查詢輸出，但尚無法透過其算繪播放音訊。"
@@ -9933,7 +9933,7 @@ msgid "This format cannot be read from character {}, so Discord gets an empty li
 msgstr "從第 {} 個字元起無法解析此格式，因此 Discord 將顯示空白行。請確保所有 %、[、( 與引號皆已成對閉合，且僅使用「標題」下方列出的函式。"
 
 msgid "This genre is hidden from discovery"
-msgstr ""
+msgstr "此類型不會出現在探索中"
 
 msgid "This genre is no longer available."
 msgstr "此類型已無法使用。"
@@ -10197,13 +10197,13 @@ msgid "This week vs Last week"
 msgstr "本週與上週對比"
 
 msgid "This will remove all {} blacklisted artists. This cannot be undone."
-msgstr ""
+msgstr "這會移除黑名單中的全部 {} 位演出者。此動作無法復原。"
 
 msgid "This will remove all {} blocked albums. This cannot be undone."
-msgstr ""
+msgstr "這會移除全部 {} 張已封鎖的專輯。此動作無法復原。"
 
 msgid "This will remove all {} blocked genres. This cannot be undone."
-msgstr ""
+msgstr "這會移除全部 {} 種已封鎖的類型。此動作無法復原。"
 
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
 msgstr "此精靈協助您在 Linux 上設定 DAC 以實現位元完美播放。Chilpa 絕不會自動變更您的系統設定——它會自動偵測您的 DAC、顯示確切指令與可供複製的設定，並讓您在此直接測試播放。"
@@ -10239,13 +10239,13 @@ msgid "To"
 msgstr "至"
 
 msgid "To block a genre, open its menu and choose Block this genre."
-msgstr ""
+msgstr "若要封鎖類型，請開啟其選單並選擇「封鎖這個類型」。"
 
 msgid "To block an album, open its menu and choose Block this album."
-msgstr ""
+msgstr "若要封鎖專輯，請開啟其選單並選擇「封鎖這張專輯」。"
 
 msgid "To hide an artist, go to their page and use the menu."
-msgstr ""
+msgstr "若要隱藏演出者，請前往其頁面並使用選單。"
 
 msgid "To move to"
 msgstr "移動至"
@@ -10500,7 +10500,7 @@ msgid "Unavailable"
 msgstr "無法使用"
 
 msgid "Unblock album"
-msgstr ""
+msgstr "解除封鎖專輯"
 
 msgid "Uncategorized"
 msgstr "未分類"
@@ -11751,7 +11751,7 @@ msgid "none of that can be played now: its folder is not mounted or its server d
 msgstr "目前無法播放其中的任何內容：資料夾未掛載或伺服器未回應"
 
 msgid "none of that can be played: the blacklist hides it"
-msgstr ""
+msgstr "無法播放其中的任何內容：已被黑名單隱藏"
 
 msgid "none of that record's files are here now"
 msgstr "該紀錄的檔案目前皆不在此處"
@@ -12851,7 +12851,7 @@ msgid "{} and {} leave your library."
 msgstr "{} 與 {} 將從您的音樂庫中移除。"
 
 msgid "{} and {} more"
-msgstr ""
+msgstr "{} 及另外 {} 個"
 
 msgid "{} answered something Chilpa did not expect: {}"
 msgstr "{} 回應了 Chilpa 未預期的內容：{}"
@@ -13058,10 +13058,10 @@ msgid "{} is not available. The record will open when it is back."
 msgstr "{} 無法使用。恢復後將開啟該紀錄。"
 
 msgid "{} is now hidden"
-msgstr ""
+msgstr "{} 已隱藏"
 
 msgid "{} is now visible"
-msgstr ""
+msgstr "{} 已取消隱藏"
 
 msgid "{} is reading its library again; the sync follows."
 msgstr "{} 正在重新讀取音樂庫，完成後會同步。"
@@ -13254,7 +13254,7 @@ msgid_plural "{} recordings"
 msgstr[0] "{} 個錄音項目"
 
 msgid "{} removed from blacklist"
-msgstr ""
+msgstr "已將 {} 從黑名單移除"
 
 msgid "{} required"
 msgstr "需要 {}"
@@ -13420,10 +13420,10 @@ msgid "{}, on another copy"
 msgstr "{}，在其他副本上"
 
 msgid "{}, {}, {} blocked"
-msgstr ""
+msgstr "已封鎖 {}、{}、{}"
 
 msgid "{}, {}, {} blocked (disabled)"
-msgstr ""
+msgstr "已封鎖 {}、{}、{}（已停用）"
 
 msgid "{}-bit / {}"
 msgstr "{}-bit / {}"
