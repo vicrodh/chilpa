@@ -468,6 +468,9 @@ msgstr "Toegevoegd in de laatste 30 dagen: d, w, m of y"
 msgid "Added this month"
 msgstr "Deze maand toegevoegd"
 
+msgid "Added {}"
+msgstr ""
+
 msgid "Adding storage…"
 msgstr "Opslag wordt toegevoegd…"
 
@@ -1214,10 +1217,31 @@ msgstr ""
 msgid "Blacklist enabled"
 msgstr ""
 
+msgid "Blacklist filtering is disabled. Blacklisted artists are shown everywhere until you re-enable it."
+msgstr ""
+
+msgid "Blacklisted artists are hidden from search results, radio, suggestions, and similar artists."
+msgstr ""
+
+msgid "Block"
+msgstr ""
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "Blokkeer netwerktoegang, inclusief plug-ins, online albumhoezen, updates en scrobbling. Lokale weergave, gecachete inhoud en geïnstalleerde stemmingsmodellen blijven beschikbaar. Het artiestennetwerk wordt verborgen."
 
 msgid "Block this album"
+msgstr ""
+
+msgid "Block this genre"
+msgstr ""
+
+msgid "Block {}?"
+msgstr ""
+
+msgid "Blocked albums are hidden from search, discovery, and listings — even when their artist is allowed."
+msgstr ""
+
+msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr ""
 
 msgid "Blurred art"
@@ -1980,6 +2004,12 @@ msgstr "Geen expliciete inhoud"
 
 msgid "Clear"
 msgstr "Wissen"
+
+msgid "Clear All"
+msgstr ""
+
+msgid "Clear Blacklist?"
+msgstr ""
 
 msgid "Clear after this track"
 msgstr "Wissen na dit nummer"
@@ -3154,6 +3184,9 @@ msgstr "Schakel de optionele stemmingsplug-in in en beheer de download van het m
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Schakel {} in bij Instellingen › Muziekservers om dit album af te spelen."
 
+msgid "Enabled"
+msgstr ""
+
 msgid "Endpoint readback"
 msgstr "Teruggelezen eindpuntgegevens"
 
@@ -4242,6 +4275,11 @@ msgstr "Bronalbums opnemen in Albums"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "Bevat gedownloade plug-inmodellen, golfvormdata en servercaches."
 
+msgid "Includes {} subgenre"
+msgid_plural "Includes {} subgenres"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Infinite play"
 msgstr "Oneindig afspelen"
 
@@ -4533,6 +4571,9 @@ msgstr "De afspeellijsten van de server konden niet worden gelezen: {}."
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "De nummers, albums en playlists ervan verdwijnen uit je bibliotheek. Dit kan even duren; je kunt Chilpa intussen gewoon gebruiken."
+
+msgid "Its subgenres are hidden too: {}."
+msgstr ""
 
 msgid "Its tags choose what it holds."
 msgstr "De tags bepalen wat erin staat."
@@ -4860,6 +4901,9 @@ msgstr "Meer laden"
 
 msgid "Loading albums…"
 msgstr "Albums laden…"
+
+msgid "Loading blacklist…"
+msgstr ""
 
 msgid "Loading device profiles…"
 msgstr "Apparaatprofielen laden…"
@@ -5596,6 +5640,15 @@ msgstr ""
 msgid "No audio output is known yet; try again in a moment."
 msgstr "Er is nog geen audio-uitvoer bekend; probeer het zo nog eens."
 
+msgid "No blacklisted artists"
+msgstr ""
+
+msgid "No blocked albums"
+msgstr ""
+
+msgid "No blocked genres"
+msgstr ""
+
 msgid "No changes to apply."
 msgstr ""
 
@@ -5754,6 +5807,9 @@ msgstr ""
 
 msgid "No results for"
 msgstr "Geen resultaten voor"
+
+msgid "No results for \"{}\""
+msgstr ""
 
 msgid "No results found"
 msgstr "Geen resultaten gevonden"
@@ -8331,6 +8387,9 @@ msgstr "Tonen"
 msgid "Show Shortcuts"
 msgstr "Sneltoetsen tonen"
 
+msgid "Show artist"
+msgstr ""
+
 msgid "Show artwork"
 msgstr "Albumhoes tonen"
 
@@ -8351,6 +8410,9 @@ msgstr "Componisten tonen"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Toon elke afspeellijstmap in de gekozen kleur."
+
+msgid "Show genre"
+msgstr ""
 
 msgid "Show imported albums and tracks"
 msgstr "Geïmporteerde albums en nummers tonen"
@@ -9792,6 +9854,9 @@ msgstr ""
 msgid "This album is no longer in the current view."
 msgstr "Dit album staat niet meer in de huidige weergave."
 
+msgid "This artist is hidden from discovery"
+msgstr ""
+
 msgid "This build can query the output but cannot render audio through it yet."
 msgstr "Deze versie kan de uitvoer bevragen, maar er nog geen audio door afspelen."
 
@@ -9878,6 +9943,9 @@ msgstr ""
 
 msgid "This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title."
 msgstr "Dit formaat is vanaf teken {} niet leesbaar, dus Discord krijgt een lege regel. Sluit elke %, [, ( en elk aanhalingsteken, en gebruik alleen de functies die onder Titel staan."
+
+msgid "This genre is hidden from discovery"
+msgstr ""
 
 msgid "This genre is no longer available."
 msgstr ""
@@ -10140,6 +10208,15 @@ msgstr "Deze week"
 msgid "This week vs Last week"
 msgstr "Deze week vs vorige week"
 
+msgid "This will remove all {} blacklisted artists. This cannot be undone."
+msgstr ""
+
+msgid "This will remove all {} blocked albums. This cannot be undone."
+msgstr ""
+
+msgid "This will remove all {} blocked genres. This cannot be undone."
+msgstr ""
+
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
 msgstr "Deze wizard helpt je je DAC in te stellen voor bit-perfecte weergave op Linux. Chilpa wijzigt je systeem nooit automatisch — het detecteert je DAC's, toont de exacte opdrachten en configuratie om te kopiëren en laat je hier meteen de weergave testen."
 
@@ -10172,6 +10249,15 @@ msgstr "Titel bevat"
 
 msgid "To"
 msgstr "Tot"
+
+msgid "To block a genre, open its menu and choose Block this genre."
+msgstr ""
+
+msgid "To block an album, open its menu and choose Block this album."
+msgstr ""
+
+msgid "To hide an artist, go to their page and use the menu."
+msgstr ""
 
 msgid "To move to"
 msgstr "Om op te bewegen"
@@ -12786,6 +12872,9 @@ msgstr "{} geanalyseerd, {} zonder puls, {} onleesbaar"
 
 msgid "{} and {} leave your library."
 msgstr "{} en {} verdwijnen uit je bibliotheek."
+
+msgid "{} and {} more"
+msgstr ""
 
 msgid "{} answered something Chilpa did not expect: {}"
 msgstr "{} antwoordde met iets wat Chilpa niet verwachtte: {}"

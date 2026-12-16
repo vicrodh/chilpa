@@ -468,6 +468,9 @@ msgstr ""
 msgid "Added this month"
 msgstr ""
 
+msgid "Added {}"
+msgstr ""
+
 msgid "Adding storage…"
 msgstr "Adding storage…"
 
@@ -1214,10 +1217,31 @@ msgstr ""
 msgid "Blacklist enabled"
 msgstr ""
 
+msgid "Blacklist filtering is disabled. Blacklisted artists are shown everywhere until you re-enable it."
+msgstr ""
+
+msgid "Blacklisted artists are hidden from search results, radio, suggestions, and similar artists."
+msgstr ""
+
+msgid "Block"
+msgstr ""
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr ""
 
 msgid "Block this album"
+msgstr ""
+
+msgid "Block this genre"
+msgstr ""
+
+msgid "Block {}?"
+msgstr ""
+
+msgid "Blocked albums are hidden from search, discovery, and listings — even when their artist is allowed."
+msgstr ""
+
+msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr ""
 
 msgid "Blurred art"
@@ -1979,6 +2003,12 @@ msgid "Clean"
 msgstr "Clean"
 
 msgid "Clear"
+msgstr ""
+
+msgid "Clear All"
+msgstr ""
+
+msgid "Clear Blacklist?"
 msgstr ""
 
 msgid "Clear after this track"
@@ -3154,6 +3184,9 @@ msgstr ""
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Enable {} in Settings › Music servers to play this record."
 
+msgid "Enabled"
+msgstr ""
+
 msgid "Endpoint readback"
 msgstr ""
 
@@ -4242,6 +4275,11 @@ msgstr "Include source albums in Albums"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr ""
 
+msgid "Includes {} subgenre"
+msgid_plural "Includes {} subgenres"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Infinite play"
 msgstr ""
 
@@ -4532,6 +4570,9 @@ msgid "Its playlists could not be read: {}."
 msgstr ""
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
+msgstr ""
+
+msgid "Its subgenres are hidden too: {}."
 msgstr ""
 
 msgid "Its tags choose what it holds."
@@ -4859,6 +4900,9 @@ msgid "Load more"
 msgstr ""
 
 msgid "Loading albums…"
+msgstr ""
+
+msgid "Loading blacklist…"
 msgstr ""
 
 msgid "Loading device profiles…"
@@ -5596,6 +5640,15 @@ msgstr ""
 msgid "No audio output is known yet; try again in a moment."
 msgstr ""
 
+msgid "No blacklisted artists"
+msgstr ""
+
+msgid "No blocked albums"
+msgstr ""
+
+msgid "No blocked genres"
+msgstr ""
+
 msgid "No changes to apply."
 msgstr ""
 
@@ -5753,6 +5806,9 @@ msgid "No results"
 msgstr ""
 
 msgid "No results for"
+msgstr ""
+
+msgid "No results for \"{}\""
 msgstr ""
 
 msgid "No results found"
@@ -8331,6 +8387,9 @@ msgstr ""
 msgid "Show Shortcuts"
 msgstr ""
 
+msgid "Show artist"
+msgstr ""
+
 msgid "Show artwork"
 msgstr "Show artwork"
 
@@ -8350,6 +8409,9 @@ msgid "Show composers"
 msgstr "Show composers"
 
 msgid "Show each playlist folder in its chosen color."
+msgstr ""
+
+msgid "Show genre"
 msgstr ""
 
 msgid "Show imported albums and tracks"
@@ -9792,6 +9854,9 @@ msgstr ""
 msgid "This album is no longer in the current view."
 msgstr "This album is no longer in the current view."
 
+msgid "This artist is hidden from discovery"
+msgstr ""
+
 msgid "This build can query the output but cannot render audio through it yet."
 msgstr ""
 
@@ -9878,6 +9943,9 @@ msgstr ""
 
 msgid "This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title."
 msgstr "This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title."
+
+msgid "This genre is hidden from discovery"
+msgstr ""
 
 msgid "This genre is no longer available."
 msgstr ""
@@ -10140,6 +10208,15 @@ msgstr ""
 msgid "This week vs Last week"
 msgstr ""
 
+msgid "This will remove all {} blacklisted artists. This cannot be undone."
+msgstr ""
+
+msgid "This will remove all {} blocked albums. This cannot be undone."
+msgstr ""
+
+msgid "This will remove all {} blocked genres. This cannot be undone."
+msgstr ""
+
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
 msgstr ""
 
@@ -10171,6 +10248,15 @@ msgid "Title contains"
 msgstr ""
 
 msgid "To"
+msgstr ""
+
+msgid "To block a genre, open its menu and choose Block this genre."
+msgstr ""
+
+msgid "To block an album, open its menu and choose Block this album."
+msgstr ""
+
+msgid "To hide an artist, go to their page and use the menu."
 msgstr ""
 
 msgid "To move to"
@@ -12785,6 +12871,9 @@ msgid "{} analyzed, {} without pulse, {} unreadable"
 msgstr ""
 
 msgid "{} and {} leave your library."
+msgstr ""
+
+msgid "{} and {} more"
 msgstr ""
 
 msgid "{} answered something Chilpa did not expect: {}"

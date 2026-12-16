@@ -31,6 +31,7 @@ chilpa-qt-artwork.workspace = true
 chilpa-qt-about.workspace = true
 chilpa-qt-stats.workspace = true
 chilpa-qt-tags.workspace = true
+chilpa-qt-blacklist.workspace = true
 chilpa-qt-slop-lists.workspace = true
 chilpa-qt-folders.workspace = true
 chilpa-qt-gallery.workspace = true

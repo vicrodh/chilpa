@@ -475,6 +475,9 @@ msgstr "最近 30 天內新增：d、w、m 或 y"
 msgid "Added this month"
 msgstr "本月新增"
 
+msgid "Added {}"
+msgstr ""
+
 msgid "Adding storage…"
 msgstr "正在新增儲存空間…"
 
@@ -1220,10 +1223,31 @@ msgstr ""
 msgid "Blacklist enabled"
 msgstr ""
 
+msgid "Blacklist filtering is disabled. Blacklisted artists are shown everywhere until you re-enable it."
+msgstr ""
+
+msgid "Blacklisted artists are hidden from search results, radio, suggestions, and similar artists."
+msgstr ""
+
+msgid "Block"
+msgstr ""
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "封鎖網路存取，包括外掛、線上封面、更新與 scrobbling。本機播放、快取內容與已安裝的心情模型仍可使用。演出者網路會被隱藏。"
 
 msgid "Block this album"
+msgstr ""
+
+msgid "Block this genre"
+msgstr ""
+
+msgid "Block {}?"
+msgstr ""
+
+msgid "Blocked albums are hidden from search, discovery, and listings — even when their artist is allowed."
+msgstr ""
+
+msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr ""
 
 msgid "Blurred art"
@@ -1985,6 +2009,12 @@ msgstr "乾淨"
 
 msgid "Clear"
 msgstr "清除"
+
+msgid "Clear All"
+msgstr ""
+
+msgid "Clear Blacklist?"
+msgstr ""
 
 msgid "Clear after this track"
 msgstr "此曲目後清除"
@@ -3159,6 +3189,9 @@ msgstr "啟用選用的「心情」外掛並管理其模型下載。"
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "請在「設定 › 音樂伺服器」中啟用 {} 以播放此項目。"
 
+msgid "Enabled"
+msgstr ""
+
 msgid "Endpoint readback"
 msgstr "端點讀回"
 
@@ -4243,6 +4276,10 @@ msgstr "在「專輯」中包含來源專輯"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "包含已下載的外掛模型、波形資料與伺服器快取。"
 
+msgid "Includes {} subgenre"
+msgid_plural "Includes {} subgenres"
+msgstr[0] ""
+
 msgid "Infinite play"
 msgstr "無限播放"
 
@@ -4532,6 +4569,9 @@ msgstr "無法讀取其播放清單：{}。"
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "其歌曲、專輯與播放清單正在從你的音樂庫中移除。這可能需要一點時間，期間你可以繼續使用 Chilpa。"
+
+msgid "Its subgenres are hidden too: {}."
+msgstr ""
 
 msgid "Its tags choose what it holds."
 msgstr "由標籤決定其中的內容。"
@@ -4859,6 +4899,9 @@ msgstr "載入更多"
 
 msgid "Loading albums…"
 msgstr "正在載入專輯…"
+
+msgid "Loading blacklist…"
+msgstr ""
 
 msgid "Loading device profiles…"
 msgstr "正在載入裝置設定檔…"
@@ -5595,6 +5638,15 @@ msgstr "此選取範圍內沒有演出者"
 msgid "No audio output is known yet; try again in a moment."
 msgstr "尚未知曉音訊輸出；請稍後再試。"
 
+msgid "No blacklisted artists"
+msgstr ""
+
+msgid "No blocked albums"
+msgstr ""
+
+msgid "No blocked genres"
+msgstr ""
+
 msgid "No changes to apply."
 msgstr "沒有可套用的變更。"
 
@@ -5753,6 +5805,9 @@ msgstr "沒有結果"
 
 msgid "No results for"
 msgstr "無結果的"
+
+msgid "No results for \"{}\""
+msgstr ""
 
 msgid "No results found"
 msgstr "未找到結果"
@@ -8323,6 +8378,9 @@ msgstr "顯示"
 msgid "Show Shortcuts"
 msgstr "顯示捷徑"
 
+msgid "Show artist"
+msgstr ""
+
 msgid "Show artwork"
 msgstr "顯示封面圖"
 
@@ -8343,6 +8401,9 @@ msgstr "顯示作曲者"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "以選取的顏色顯示每個播放清單資料夾。"
+
+msgid "Show genre"
+msgstr ""
 
 msgid "Show imported albums and tracks"
 msgstr "顯示匯入的專輯與曲目"
@@ -9778,6 +9839,9 @@ msgstr "這會將變更加入檔案預覽中，點選「寫入已檢視的變更
 msgid "This album is no longer in the current view."
 msgstr "此專輯已不在目前檢視中。"
 
+msgid "This artist is hidden from discovery"
+msgstr ""
+
 msgid "This build can query the output but cannot render audio through it yet."
 msgstr "此建置版本可查詢輸出，但尚無法透過其算繪播放音訊。"
 
@@ -9864,6 +9928,9 @@ msgstr "此資料夾樹狀結構超出批次遍歷上限，請選取較小的範
 
 msgid "This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title."
 msgstr "從第 {} 個字元起無法解析此格式，因此 Discord 將顯示空白行。請確保所有 %、[、( 與引號皆已成對閉合，且僅使用「標題」下方列出的函式。"
+
+msgid "This genre is hidden from discovery"
+msgstr ""
 
 msgid "This genre is no longer available."
 msgstr "此類型已無法使用。"
@@ -10126,6 +10193,15 @@ msgstr "本週"
 msgid "This week vs Last week"
 msgstr "本週與上週對比"
 
+msgid "This will remove all {} blacklisted artists. This cannot be undone."
+msgstr ""
+
+msgid "This will remove all {} blocked albums. This cannot be undone."
+msgstr ""
+
+msgid "This will remove all {} blocked genres. This cannot be undone."
+msgstr ""
+
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
 msgstr "此精靈協助您在 Linux 上設定 DAC 以實現位元完美播放。Chilpa 絕不會自動變更您的系統設定——它會自動偵測您的 DAC、顯示確切指令與可供複製的設定，並讓您在此直接測試播放。"
 
@@ -10158,6 +10234,15 @@ msgstr "標題包含"
 
 msgid "To"
 msgstr "至"
+
+msgid "To block a genre, open its menu and choose Block this genre."
+msgstr ""
+
+msgid "To block an album, open its menu and choose Block this album."
+msgstr ""
+
+msgid "To hide an artist, go to their page and use the menu."
+msgstr ""
 
 msgid "To move to"
 msgstr "移動至"
@@ -12761,6 +12846,9 @@ msgstr "已分析 {} 首，{} 首無節拍，{} 首無法讀取"
 
 msgid "{} and {} leave your library."
 msgstr "{} 與 {} 將從您的音樂庫中移除。"
+
+msgid "{} and {} more"
+msgstr ""
 
 msgid "{} answered something Chilpa did not expect: {}"
 msgstr "{} 回應了 Chilpa 未預期的內容：{}"

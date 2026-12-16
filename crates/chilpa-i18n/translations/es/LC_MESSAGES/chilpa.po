@@ -468,6 +468,9 @@ msgstr "Agregados en los últimos 30 días: d, w, m o y"
 msgid "Added this month"
 msgstr "Agregadas este mes"
 
+msgid "Added {}"
+msgstr ""
+
 msgid "Adding storage…"
 msgstr "Agregando memoria…"
 
@@ -1214,10 +1217,31 @@ msgstr ""
 msgid "Blacklist enabled"
 msgstr ""
 
+msgid "Blacklist filtering is disabled. Blacklisted artists are shown everywhere until you re-enable it."
+msgstr ""
+
+msgid "Blacklisted artists are hidden from search results, radio, suggestions, and similar artists."
+msgstr ""
+
+msgid "Block"
+msgstr ""
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "Bloquea el acceso a la red, incluidos plugins, imágenes online, actualizaciones y scrobbling. La reproducción local, el contenido en caché y los modelos de Mood instalados siguen disponibles. Se oculta Artist Network."
 
 msgid "Block this album"
+msgstr ""
+
+msgid "Block this genre"
+msgstr ""
+
+msgid "Block {}?"
+msgstr ""
+
+msgid "Blocked albums are hidden from search, discovery, and listings — even when their artist is allowed."
+msgstr ""
+
+msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
 msgstr ""
 
 msgid "Blurred art"
@@ -1980,6 +2004,12 @@ msgstr "Sin contenido explícito"
 
 msgid "Clear"
 msgstr "Vaciar"
+
+msgid "Clear All"
+msgstr ""
+
+msgid "Clear Blacklist?"
+msgstr ""
 
 msgid "Clear after this track"
 msgstr "Vaciar después de esta pista"
@@ -3154,6 +3184,9 @@ msgstr "Activa el plugin opcional Mood y gestiona la descarga de sus modelos."
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Activa {} en Ajustes › Servidores de música para reproducir este disco."
 
+msgid "Enabled"
+msgstr ""
+
 msgid "Endpoint readback"
 msgstr "Lectura del destino"
 
@@ -4242,6 +4275,11 @@ msgstr "Integrar los álbumes de esta fuente en Álbumes"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "Incluye modelos descargados por plugins, datos de formas de onda y cachés de servidores."
 
+msgid "Includes {} subgenre"
+msgid_plural "Includes {} subgenres"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Infinite play"
 msgstr "Reproducción infinita"
 
@@ -4533,6 +4571,9 @@ msgstr "No se pudieron leer sus playlists: {}."
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "Sus canciones, álbumes y playlists están saliendo de tu biblioteca. Esto puede tardar un momento; mientras tanto puedes seguir usando Chilpa."
+
+msgid "Its subgenres are hidden too: {}."
+msgstr ""
 
 msgid "Its tags choose what it holds."
 msgstr "Sus etiquetas eligen lo que contiene."
@@ -4860,6 +4901,9 @@ msgstr "Cargar más"
 
 msgid "Loading albums…"
 msgstr "Cargando álbumes…"
+
+msgid "Loading blacklist…"
+msgstr ""
 
 msgid "Loading device profiles…"
 msgstr "Cargando perfiles de dispositivos…"
@@ -5596,6 +5640,15 @@ msgstr "No hay artistas en esta selección"
 msgid "No audio output is known yet; try again in a moment."
 msgstr "Todavía no se conoce ninguna salida de audio; inténtalo de nuevo en un momento."
 
+msgid "No blacklisted artists"
+msgstr ""
+
+msgid "No blocked albums"
+msgstr ""
+
+msgid "No blocked genres"
+msgstr ""
+
 msgid "No changes to apply."
 msgstr "No hay cambios que aplicar."
 
@@ -5754,6 +5807,9 @@ msgstr "Sin resultados"
 
 msgid "No results for"
 msgstr "Sin resultados para"
+
+msgid "No results for \"{}\""
+msgstr ""
 
 msgid "No results found"
 msgstr "No se encontraron resultados"
@@ -8331,6 +8387,9 @@ msgstr "Mostrar"
 msgid "Show Shortcuts"
 msgstr "Mostrar atajos"
 
+msgid "Show artist"
+msgstr ""
+
 msgid "Show artwork"
 msgstr "Mostrar portada"
 
@@ -8351,6 +8410,9 @@ msgstr "Mostrar compositores"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Muestra cada folder de playlists con el color elegido."
+
+msgid "Show genre"
+msgstr ""
 
 msgid "Show imported albums and tracks"
 msgstr "Mostrar álbumes y pistas importados"
@@ -9792,6 +9854,9 @@ msgstr "Esto añade los cambios a la vista previa de archivos. Usa Guardar los c
 msgid "This album is no longer in the current view."
 msgstr "Este álbum ya no está en la vista actual."
 
+msgid "This artist is hidden from discovery"
+msgstr ""
+
 msgid "This build can query the output but cannot render audio through it yet."
 msgstr "Esta compilación puede consultar la salida, pero aún no puede reproducir audio por ella."
 
@@ -9878,6 +9943,9 @@ msgstr "Esta estructura de carpetas supera el límite del editor por lotes. Sele
 
 msgid "This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title."
 msgstr "Este formato no se puede leer desde el carácter {}, así que Discord recibe una línea vacía. Cierra cada %, [, ( y comilla, y usa solo las funciones que aparecen en Título."
+
+msgid "This genre is hidden from discovery"
+msgstr ""
 
 msgid "This genre is no longer available."
 msgstr "Este género ya no está disponible."
@@ -10140,6 +10208,15 @@ msgstr "Esta semana"
 msgid "This week vs Last week"
 msgstr "Esta semana vs la semana pasada"
 
+msgid "This will remove all {} blacklisted artists. This cannot be undone."
+msgstr ""
+
+msgid "This will remove all {} blocked albums. This cannot be undone."
+msgstr ""
+
+msgid "This will remove all {} blocked genres. This cannot be undone."
+msgstr ""
+
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
 msgstr "Este asistente te ayuda a configurar tu DAC para reproducción bit-perfect en Linux. Chilpa nunca cambia tu sistema por su cuenta: detecta tus DACs, te muestra los comandos y la configuración exactos para copiar, y te deja probar la reproducción aquí mismo."
 
@@ -10172,6 +10249,15 @@ msgstr "El título contiene"
 
 msgid "To"
 msgstr "Hasta"
+
+msgid "To block a genre, open its menu and choose Block this genre."
+msgstr ""
+
+msgid "To block an album, open its menu and choose Block this album."
+msgstr ""
+
+msgid "To hide an artist, go to their page and use the menu."
+msgstr ""
 
 msgid "To move to"
 msgstr "Para moverse"
@@ -12786,6 +12872,9 @@ msgstr "{} analizadas, {} sin pulso, {} ilegibles"
 
 msgid "{} and {} leave your library."
 msgstr "{} y {} salen de tu biblioteca."
+
+msgid "{} and {} more"
+msgstr ""
 
 msgid "{} answered something Chilpa did not expect: {}"
 msgstr "{} contestó algo que Chilpa no esperaba: {}"

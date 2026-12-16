@@ -1,0 +1,2 @@
+module app.chilpa.blacklist.Theme
+singleton BlacklistTheme 1.0 BlacklistTheme.qml
