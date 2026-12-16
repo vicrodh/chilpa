@@ -1,0 +1,4 @@
+review: claude opus subagent A (2026-12-15): safe, its notes applied before the commit
+review: claude opus subagent B (2026-12-15): safe, its notes applied before the commit
+test: a_pcm_slow_to_start, a_pcm_that_never_plays and the player test an_output_that_never_takes_audio_fails_the_track_and_the_next_order_plays fail against the old write and pass with it; chilpa-alsa 75 (1 ignored), chilpa-core 202/202
+smoke: owner 2026-12-16 on the Fosi ZH3, binary of 199fc021 (20261216-199fc0216, sha256 6a84f684df940231af629d4556c9d7fdee0726315dffdda742e0d5fc4bca8899): with the wizard rule and another player holding the output, Chilpa said the output took no audio after 5 s instead of hanging: "lo probé, no hubo cuelgue"
