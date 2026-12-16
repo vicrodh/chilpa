@@ -279,8 +279,13 @@ impl Chilpa {
         let mut library: std::collections::HashMap<i64, crate::TrackRow> = self.library()
             .and_then(|lib| lib.tracks_by_ids(&ids).ok()).unwrap_or_default().into_iter()
             .map(|track| (track.id, crate::browse::row_of(track))).collect();
-        let hidden = self.library().and_then(|lib| lib.blacklist_hidden_tracks(&ids).ok()).unwrap_or_default();
         let blacklist = self.catalog.blacklist();
+        // A list that is off or empty hides nothing: the library is not asked.
+        let hidden = if blacklist.active() {
+            self.library().and_then(|lib| lib.blacklist_hidden_tracks(&ids).ok()).unwrap_or_default()
+        } else {
+            Default::default()
+        };
         let mut entries = Vec::with_capacity(rows.len());
         let mut keys = Vec::with_capacity(rows.len());
         let mut paths = Vec::with_capacity(rows.len());
@@ -399,9 +404,10 @@ mod tests {
     use super::*;
     #[test]
     fn rows_the_blacklist_hides_leave_the_list_and_keys_keep_their_rows() {
+        let directory = tempfile::tempdir().unwrap();
         let mut api = crate::Chilpa::new();
-        // Opening the library reads its list into the catalog: do it first.
-        assert!(api.library().is_some());
+        // A library of the test's own, never the profile's.
+        api.library = Some(chilpa_library::Library::open(&directory.path().join("library.sqlite3")).unwrap());
         api.catalog.set_blacklist(std::sync::Arc::new(crate::blacklist::Blacklist::of(&["Blocked"], &[], &[])));
         api.slop_lists.snapshot = json!({"rows": [
             {"source": "fixture", "ref": "track:1", "title": "One", "artist": "Kept"},
