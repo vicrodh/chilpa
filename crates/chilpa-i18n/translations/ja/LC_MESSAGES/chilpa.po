@@ -12081,6 +12081,12 @@ msgstr "トラックの次のパートを開けませんでした: {}"
 msgid "the output does not accept 16 bit at 44,100 Hz, which is what a CD carries"
 msgstr "出力が、CDの16 bit・44,100 Hzに対応していません"
 
+msgid "the output took no audio for {} seconds"
+msgstr "出力が{}秒間オーディオを受け取りませんでした"
+
+msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+msgstr "出力が{}秒間オーディオを受け取りませんでした。HiFiウィザードのアプリごとのビットパーフェクトのルールのようにChilpaのリサンプリングが無効になっているとき、別のプログラムが同じ出力を異なるレートで使用していると、こうなることがあります。そのプログラムを停止するか、ルールを削除してください（~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf）"
+
 msgid "the playlist is longer than Chilpa reads; change its order on the server"
 msgstr "プレイリストがChilpaで読み込める長さを超えています。並び順はサーバーで変更してください"
 

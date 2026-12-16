@@ -12101,6 +12101,12 @@ msgstr ""
 msgid "the output does not accept 16 bit at 44,100 Hz, which is what a CD carries"
 msgstr ""
 
+msgid "the output took no audio for {} seconds"
+msgstr ""
+
+msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+msgstr ""
+
 msgid "the playlist is longer than Chilpa reads; change its order on the server"
 msgstr ""
 

@@ -12,6 +12,7 @@ mod pcm_timing;
 pub mod hardware_volume;
 pub mod realtime;
 pub mod reserve;
+pub mod stall;
 pub mod volume;
 
 pub use backends::{Alsa, AlsaPcm, AlsaPlug, System, SYSTEM_DEFAULT};
@@ -262,10 +263,24 @@ impl AudioSink for AlsaSink {
 
     fn write(&mut self, frames: &[u8]) -> Result<usize, SinkError> {
         let pcm = self.pcm()?;
-        let io = pcm.io_bytes();
-        match io.writei(frames) {
+        // The kernel gives up a write to `hw:` that the card stopped taking;
+        // alsa-lib, which carries every other PCM, never does (`stall`).
+        let written = if self.named {
+            stall::write_within(pcm, frames, self.stream.frame_bytes(), stall::LIMIT)
+        } else {
+            pcm.io_bytes().writei(frames).map_err(stall::Fault::Alsa)
+        };
+        match written {
             Ok(written) => Ok(written),
-            Err(e) => match e.errno() {
+            Err(stall::Fault::Stalled(waited)) => {
+                chilpa_audio::diagnostics::trace(
+                    "alsa",
+                    "write_stalled",
+                    format_args!("device={:?} stream={:?} waited={waited:?}", self.device, self.stream),
+                );
+                Err(stall::stalled(&self.device, waited))
+            }
+            Err(stall::Fault::Alsa(e)) => match e.errno() {
                 // The device ran dry: prepare it and carry on.
                 EPIPE => {
                     pcm.prepare().map_err(backend)?;
