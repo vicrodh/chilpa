@@ -181,6 +181,7 @@ mod scrobble;
 mod infinite;
 mod search;
 mod source_opener;
+mod stream_relay;
 mod source_favorites;
 mod sources;
 mod servers;

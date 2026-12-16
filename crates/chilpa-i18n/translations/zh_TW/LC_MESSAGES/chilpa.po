@@ -12236,6 +12236,9 @@ msgstr "該紀錄無演出者"
 msgid "the record has no title"
 msgstr "該紀錄無標題"
 
+msgid "the relay for this plugin's audio could not start"
+msgstr "無法啟動此外掛音訊的中繼"
+
 msgid "the removal stopped on an error"
 msgstr "移除程序因發生錯誤而停止"
 
@@ -12526,6 +12529,9 @@ msgstr "來源的此部分目前不存在"
 
 msgid "this plugin declared no network permission"
 msgstr "此外掛未宣告網路權限"
+
+msgid "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way"
+msgstr "此外掛從自身的沙盒內提供曲目，在此系統上 Chilpa 無法讀取：請更新外掛，或在其設定中選擇不以這種方式提供的音質"
 
 msgid "this record has no sidecar"
 msgstr "這張專輯沒有附屬檔案"
