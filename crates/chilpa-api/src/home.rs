@@ -201,6 +201,33 @@ mod tests {
     use super::*;
     fn empty() -> HomeRows { HomeRows::Albums(Vec::new()) }
     #[test]
+    fn played_everywhere_leaves_out_a_source_record_the_list_hides() {
+        let lib = chilpa_library::Library::in_memory().unwrap();
+        let source = lib.source_id(crate::source_opener::PROVIDER, "fixture").unwrap();
+        for (event, reference, started) in [(1, "album:1", 20), (2, "album:2", 10)] {
+            lib.connection().execute("INSERT INTO play_events (id, source_id, started_at, played_ms) VALUES (?1, ?2, ?3, 1000)",
+                rusqlite::params![event, source, started]).unwrap();
+            lib.connection().execute("INSERT INTO play_context (event_id, album_external_id) VALUES (?1, ?2)",
+                rusqlite::params![event, reference]).unwrap();
+        }
+        let catalog = crate::source_catalog::Catalog::new();
+        for (reference, title, artist) in [("album:1", "Blocked Record", "Blocked Band"), ("album:2", "Kept Record", "Other Band")] {
+            catalog.adopt("fixture", None, &crate::source_search::RemoteFound { source: "fixture".into(), id: reference.into(),
+                title: title.into(), collection: true, entity: "album".into(),
+                item: Some(serde_json::json!({"kind": "album", "ref": reference, "title": title, "artist": artist})),
+                ..Default::default() });
+        }
+        let mut reader = Reader::of(lib);
+        reader.catalog = Some(catalog.clone());
+        let titles = |reader: &Reader| match reader.home_section("recentlyPlayedEverywhere", 10) {
+            HomeRows::Albums(albums) => albums.into_iter().map(|album| album.title).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
+        assert_eq!(titles(&reader), ["Blocked Record", "Kept Record"]);
+        catalog.set_blacklist(Arc::new(crate::blacklist::Blacklist::of(&["Blocked Band"], &[], &[])));
+        assert_eq!(titles(&reader), ["Kept Record"], "a source's record the list hides leaves the row");
+    }
+    #[test]
     fn warm_sections_are_immediate_and_expired_sections_remain_visible_during_refresh() {
         let (mut cache, key, now) = (Cache::default(), Key("recentlyPlayed".into(), 18), Instant::now());
         let (rows, ticket) = cache.ask(&key, (0, 0), now);
