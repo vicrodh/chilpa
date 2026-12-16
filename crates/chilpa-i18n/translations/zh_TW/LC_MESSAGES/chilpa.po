@@ -12188,6 +12188,12 @@ msgstr "無法開啟曲目的下一部分：{}"
 msgid "the output does not accept 16 bit at 44,100 Hz, which is what a CD carries"
 msgstr "輸出不接受 16 位元 / 44,100 Hz（CD 標準格式）"
 
+msgid "the output took no audio for {} seconds"
+msgstr "輸出已有 {} 秒未接收任何音訊"
+
+msgid "the output took no audio for {} seconds. This can happen when another program holds the same output at a different rate while resampling is turned off for Chilpa, as the HiFi Wizard's per-app bit-perfect rule does: stop that program, or remove the rule (~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf)"
+msgstr "輸出已有 {} 秒未接收任何音訊。當其他程式以不同的取樣率佔用同一個輸出，而 Chilpa 的重新取樣已被關閉時（HiFi 精靈的獨立應用程式位元完美規則就會這樣做），就可能發生這種情況：請停止該程式，或移除該規則（~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-*.conf）"
+
 msgid "the playlist is longer than Chilpa reads; change its order on the server"
 msgstr "播放清單長度超過 Chilpa 的讀取限制；請在伺服器上調整其順序"
 
