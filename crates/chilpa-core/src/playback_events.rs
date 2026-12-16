@@ -150,12 +150,33 @@ pub(crate) struct Measured<K: AudioSink> {
     // A drop during unwinding must not call the failed device again.
     rate: u32,
     meter: RefCell<Meter>,
+    /// Let go by a long pause and not taken back yet. A track that ends in
+    /// that pause -- a Next taken in it -- hands the device on like this,
+    /// and the next track's first write takes it back.
+    let_go: bool,
 }
 impl<K: AudioSink> Measured<K> {
-    pub(crate) fn new(inner: K) -> Self { Self { rate: inner.format().sample_rate_hz, inner, meter: RefCell::new(Meter::default()) } }
+    pub(crate) fn new(inner: K) -> Self { Self { rate: inner.format().sample_rate_hz, inner, meter: RefCell::new(Meter::default()), let_go: false } }
     /// The same, saying in `report` which tracks are accounted for.
     pub(crate) fn reporting(inner: K, report: Report) -> Self {
-        Self { rate: inner.format().sample_rate_hz, inner, meter: RefCell::new(Meter { report: Some(report), ..Meter::default() }) }
+        Self { rate: inner.format().sample_rate_hz, inner, meter: RefCell::new(Meter { report: Some(report), ..Meter::default() }), let_go: false }
+    }
+    /// Takes the device back before writing to it, when a long pause let it
+    /// go and the track it was let go in ended before resuming woke it: as
+    /// resuming would have, out of pause too. A device that is closed
+    /// instead, at a change of format or the end of the queue, is never
+    /// opened again for nothing.
+    fn take_back(&mut self) -> Result<(), SinkError> {
+        if !self.let_go {
+            return Ok(());
+        }
+        chilpa_audio::diagnostics::trace("queue", "sink_taken_back", format_args!("rate={}", self.rate));
+        if let Err(error) = self.wake() {
+            chilpa_audio::diagnostics::trace("queue", "sink_take_back_failed", format_args!("error={error}"));
+            return Err(error);
+        }
+        let _ = self.inner.set_paused(false);
+        Ok(())
     }
     fn sample(&self, state: &'static str) {
         if self.meter.borrow().segments.is_empty() { return; }
@@ -208,10 +229,10 @@ impl<K: AudioSink> Measured<K> {
     fn write_measured(&mut self, frames: &[u8], source: Option<Option<chilpa_audio::sink::SourcePcm<'_>>>) -> Result<usize, SinkError> {
         let observed = self.meter.get_mut().observed();
         if observed { self.sample("playing"); }
-        let result = match source {
+        let result = self.take_back().and_then(|()| match source {
             None => self.inner.write(frames),
             Some(source) => self.inner.write_with_source(frames, source),
-        };
+        });
         match result {
             Ok(written) => {
                 if let Some(segment) = self.meter.get_mut().segments.back_mut() {
@@ -301,9 +322,15 @@ impl<K: AudioSink> AudioSink for Measured<K> {
     }
     fn suspend(&mut self) -> Result<(), SinkError> {
         self.sample("paused");
+        // Taken back whatever the answer, as the render does on resume.
+        self.let_go = true;
         self.letting_go("stopped", false, |inner| inner.suspend())
     }
-    fn wake(&mut self) -> Result<(), SinkError> { self.inner.wake() }
+    fn wake(&mut self) -> Result<(), SinkError> {
+        self.inner.wake()?;
+        self.let_go = false;
+        Ok(())
+    }
     fn close(&mut self) -> Result<(), SinkError> {
         self.sample("playing");
         self.letting_go("stopped", true, |inner| inner.close())
@@ -404,6 +431,55 @@ mod tests {
         fn flush(&mut self) -> Result<(), SinkError> { self.held = 0; Ok(()) }
         fn drain(&mut self, give_up: &dyn Fn() -> bool) -> Result<(), SinkError> {
             if !give_up() { self.held = 0; } Ok(())
+        }
+    }
+    /// A device a long pause let go: it refuses to be written to until
+    /// it is taken back, and says what it went through.
+    #[derive(Default)]
+    struct Letting { suspended: bool, paused: bool, wakes: u32, written: usize }
+    impl AudioSink for Letting {
+        fn format(&self) -> StreamFormat { StreamFormat::new(SampleFormat::S16, 1000, 1) }
+        fn write(&mut self, bytes: &[u8]) -> Result<usize, SinkError> {
+            if self.suspended { return Err(SinkError::Closed); }
+            self.written += bytes.len() / 2;
+            Ok(bytes.len() / 2)
+        }
+        fn set_paused(&mut self, paused: bool) -> Result<(), SinkError> { self.paused = paused; Ok(()) }
+        fn suspend(&mut self) -> Result<(), SinkError> { self.suspended = true; Ok(()) }
+        fn wake(&mut self) -> Result<(), SinkError> { self.suspended = false; self.wakes += 1; Ok(()) }
+        fn close(&mut self) -> Result<(), SinkError> { Ok(()) }
+    }
+    #[test]
+    fn a_device_let_go_in_a_pause_the_track_ended_in_is_taken_back_by_the_next_write() {
+        let mut sink = Measured::new(Letting::default());
+        // Paused, let go, and the track ended before resuming woke it.
+        sink.set_paused(true).unwrap();
+        sink.suspend().unwrap();
+        assert_eq!(sink.write(&[0; 8]).unwrap(), 4, "the next track writes to it");
+        assert_eq!((sink.inner.wakes, sink.inner.suspended, sink.inner.paused), (1, false, false));
+        sink.write(&[0; 8]).unwrap();
+        assert_eq!(sink.inner.wakes, 1, "taken back once");
+        // Let go and woken within one track: nothing more to take back.
+        sink.suspend().unwrap();
+        sink.wake().unwrap();
+        sink.write(&[0; 8]).unwrap();
+        assert_eq!((sink.inner.wakes, sink.inner.written), (2, 12));
+    }
+    /// A guard, not a regression: what the queue does to a device between
+    /// tracks, and closing or handing it over at the end, never opens it
+    /// again; only a write does.
+    #[test]
+    fn a_device_let_go_is_taken_back_only_to_be_written_to() {
+        for hand_over in [false, true] {
+            let mut sink = Measured::new(Letting::default());
+            sink.set_paused(true).unwrap();
+            sink.suspend().unwrap();
+            sink.flush().unwrap();
+            let _ = sink.held();
+            sink.set_paused(false).unwrap();
+            sink.drain(&|| false).unwrap();
+            if hand_over { sink.handoff().unwrap() } else { sink.close().unwrap() }
+            assert_eq!(sink.inner.wakes, 0, "handed over: {hand_over}");
         }
     }
     #[test]
