@@ -38,6 +38,9 @@ impl Chilpa {
         match event {
             PlayerEvent::Started { path, opened, route, channels: music_channels, bits, bit_perfect, total_frames, tags, artwork, attempt, index, queue_len, dsd_multiple, dsd_passthrough } => {
                 let rate = opened.sample_rate_hz;
+                // A conversion is never bit-perfect, whatever the output did.
+                let converted = self.server_conversion_started(&path);
+                let bit_perfect = bit_perfect && converted.is_none();
                 // One face for the window and for the listen.
                 let face = self.face_of(id, &path, tags.as_ref(), artwork.as_deref());
                 if shown {
@@ -53,6 +56,9 @@ impl Chilpa {
                         openers.started(&path.to_string_lossy());
                     }
                     self.show_started(&path, &face, opened, route, music_channels, bits, bit_perfect, total_frames, index, queue_len, dsd_multiple, dsd_passthrough);
+                    if let Some(kbps) = converted {
+                        self.now.format = chilpa_i18n::t_args("{} · converted by the server to Opus at {} kbps", &[&self.now.format, &kbps.to_string()]);
+                    }
                 } else {
                     chilpa_core::trace_playback("facade", "started_behind_the_window", format_args!("play={id} fate={fate:?} index={index}"));
                 }

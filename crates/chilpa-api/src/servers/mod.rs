@@ -9,6 +9,7 @@
 //! what came back.
 
 pub(crate) mod background;
+pub(crate) mod convert;
 pub(crate) mod keys;
 mod lan;
 pub(crate) mod net;
@@ -159,6 +160,7 @@ impl Chilpa {
         }
         let keys = Arc::new(Keys::new(chilpa_dirs::data().join("servers")));
         let opener = Arc::new(opener::Opener::new(Arc::clone(&keys), Arc::clone(&self.servers.failures),self.servers.invalid_copies.clone()));
+        opener.converter.set(convert::Conversion::read_all(&chilpa_core::settings::load().window));
         self.servers.opener = Some(Arc::clone(&opener));
         self.sources.servers_opener = Some(opener);
         self.install_openers();

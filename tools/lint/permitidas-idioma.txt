@@ -1262,3 +1262,5 @@ appledouble
 # Unicode normalization: the icu_normalizer crate and its NFC form.
 icu
 nfc
+# Rust standard library: Iterator::rposition, the last match from the end.
+rposition

@@ -256,28 +256,41 @@ impl crate::Chilpa {
     pub fn server_playback_json(&mut self, source: i64) -> String {
         let Some(stored) = self.library().and_then(|lib| lib.server(source).ok().flatten()) else { return "{}".into() };
         let Some(kind) = Kind::from_provider(&stored.provider) else { return "{}".into() };
-        let telling = Telling::read(&chilpa_core::settings::load().window, source);
+        let settings = chilpa_core::settings::load().window;
+        let telling = Telling::read(&settings, source);
+        let conversion = super::convert::Conversion::read(&settings, source);
+        let addresses = super::net::server(&stored).map_or(0, |server| server.details.connections.len());
         json!({
             "id": source, "name": stored.label, "kind": stored.provider,
             "reports": reports(kind), "counts_apart": counts_apart(kind),
             "report": telling.report, "count": telling.count, "mark": telling.mark,
+            "converts": chilpa_servers::convert::offered(kind), "convert": conversion.when.name(),
+            "bitrate": conversion.kbps, "bitrates": chilpa_servers::convert::BITRATES, "away": addresses >= 2,
         })
         .to_string()
     }
 
     /// Changes one of a server's playback settings: `reportPlayback` or
     /// `countPlays` to "true" or "false", `playMark` to a percent from 10 to
-    /// 100. Anything else is refused.
+    /// 100, `convert` to "never", "away" or "always" and `bitrate` to one of
+    /// `chilpa_servers::convert::BITRATES`, on a server that converts.
+    /// Anything else is refused.
     pub fn set_server_playback(&mut self, source: i64, name: &str, value: &str) -> bool {
+        let Some(stored) = self.library().and_then(|lib| lib.server(source).ok().flatten()) else { return false };
+        let converts = Kind::from_provider(&stored.provider).is_some_and(chilpa_servers::convert::offered);
         let valid = match name {
             REPORT | COUNT => matches!(value, "true" | "false"),
             MARK => value.parse::<u8>().is_ok_and(|mark| MARK_RANGE.contains(&mark)),
+            super::convert::CONVERT | super::convert::BITRATE => converts && super::convert::Conversion::valid(name, value),
             _ => false,
         };
-        if !valid || self.library().and_then(|lib| lib.server(source).ok().flatten()).is_none() {
+        if !valid {
             return false;
         }
         self.remember_preference(&key(source, name), value);
+        if let Some(opener) = &self.servers.opener {
+            opener.converter.set(super::convert::Conversion::read_all(&chilpa_core::settings::load().window));
+        }
         true
     }
 }
@@ -396,5 +409,13 @@ mod tests {
         assert_eq!((shown["report"].as_bool(), shown["count"].as_bool(), shown["counts_apart"].as_bool(), shown["mark"].as_u64()),
             (Some(false), Some(false), Some(true), Some(70)));
         assert_eq!(api.server_listen_started(Path::new("/music/a.flac"), 1, true), None, "a file is on no server");
+
+        assert!(api.set_server_playback(source, "convert", "always"));
+        assert!(api.set_server_playback(source, "bitrate", "128"));
+        assert!(!api.set_server_playback(source, "bitrate", "100"), "not a bitrate it is asked at");
+        assert!(!api.set_server_playback(source, "convert", "sometimes"));
+        let shown: serde_json::Value = serde_json::from_str(&api.server_playback_json(source)).unwrap();
+        assert_eq!((shown["converts"].as_bool(), shown["convert"].as_str(), shown["bitrate"].as_u64(), shown["away"].as_bool()),
+            (Some(true), Some("always"), Some(128), Some(false)));
     }
 }

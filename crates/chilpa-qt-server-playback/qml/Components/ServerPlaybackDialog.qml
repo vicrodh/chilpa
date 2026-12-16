@@ -10,7 +10,8 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 // What one server is told of what plays from it: that it plays, and the
 // play counted once enough of it was heard. Each is turned off on its own;
 // a server whose reports already count the play has no count apart, and
-// says so. Every change is kept at once: closing only closes.
+// says so. A server that converts also says whether its lossless tracks
+// come converted. Every change is kept at once: closing only closes.
 Modal {
     id: dialog
     property int serverId: -1
@@ -139,6 +140,12 @@ Modal {
                 onMoved: level => value = dialog.markOf(level)
                 onReleased: level => dialog.keep("playMark", dialog.markOf(level))
             }
+        }
+
+        ServerConversion {
+            width: parent.width
+            state: dialog.state
+            onKeep: (name, value) => dialog.keep(name, value)
         }
 
         Row {

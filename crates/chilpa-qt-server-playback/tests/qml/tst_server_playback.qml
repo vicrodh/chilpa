@@ -49,4 +49,39 @@ TestCase {
         verify(!field("serverPlayMark").visible)
         verify(field("serverReportPlayback").checked)
     }
+
+    function test_lossless_files_come_converted_away_from_home_or_always_at_a_bitrate() {
+        ServerPlayback.state = { name: "Navidrome lab", kind: "subsonic", reports: true, counts_apart: true, report: true, count: true, mark: 50,
+            converts: true, convert: "never", bitrate: 192, bitrates: [96, 128, 192, 256, 320], away: false }
+        dialog.show(3)
+        tryCompare(dialog, "opened", true)
+        const convert = field("serverConvert")
+        verify(convert.visible)
+        compare(convert.current, 0)
+        verify(convert.options[1].disabled, "away from home needs an address away from home")
+        verify(field("serverConvertAway").visible)
+        verify(!field("serverBitrate").parent.visible, "no bitrate while nothing is converted")
+        convert.activated(2)
+        compare(ServerPlayback.calls, [[3, "convert", "always"]])
+        compare(convert.current, 2, "read back from the facade")
+        const bitrate = field("serverBitrate")
+        verify(bitrate.parent.visible)
+        compare(bitrate.current, 2)
+        compare(bitrate.options[2].text, "192 kbps")
+        bitrate.activated(1)
+        compare(ServerPlayback.calls[1], [3, "bitrate", "128"])
+        compare(bitrate.current, 1)
+    }
+
+    function test_a_server_that_does_not_convert_does_not_offer_it() {
+        ServerPlayback.state = { name: "Plex lab", kind: "plex", reports: true, counts_apart: true, report: true, count: true, mark: 50, converts: false }
+        dialog.show(5)
+        tryCompare(dialog, "opened", true)
+        verify(!field("serverConvert").parent.visible)
+        ServerPlayback.state = Object.assign({}, ServerPlayback.state, {kind: "subsonic", converts: true, convert: "away", bitrate: 256, bitrates: [96, 128, 192, 256, 320], away: true})
+        dialog.reload()
+        verify(field("serverConvert").parent.visible)
+        compare(field("serverConvert").current, 1)
+        verify(!field("serverConvertAway").visible)
+    }
 }

@@ -32,9 +32,11 @@
 //!   holds alike (`artist`);
 //! - the play queue a server keeps for its user (`play_queue`);
 //! - the internet radio stations a server keeps (`station`);
-//! - which of a server's addresses to use from here (`reach`).
+//! - which of a server's addresses to use from here (`reach`);
+//! - a lossless track converted by the server, taken whole (`convert`).
 
 pub mod artist;
+pub mod convert;
 pub mod dlna;
 pub mod edit;
 pub mod favorite;
