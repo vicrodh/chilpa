@@ -89,7 +89,11 @@ impl FrameSource for DsdPcmFrames<'_> {
     }
 
     fn next_block(&mut self) -> Result<Option<Vec<u8>>, String> {
-        if self.skip.take() {
+        // A skipped track stays over. The rewind of a pause that let the
+        // device go, or a seek, asked after the Next took the track back
+        // to what was heard and played it on; a second Next is the next
+        // track's.
+        if self.skipped || self.skip.take() {
             self.skipped = true;
             return Ok(None);
         }
@@ -205,5 +209,44 @@ mod tests {
         assert!(frames.moved());
         assert_eq!(frames.position_at_move(), Some(22_700));
         assert_eq!(frames.heard_at_move(), Some(700));
+    }
+
+    #[test]
+    fn a_skipped_track_stays_over_after_a_rewind_or_a_seek() {
+        let source = Source {
+            info: DsdInfo {
+                dsd_rate_hz: 2_822_400,
+                channels: 2,
+                samples: 2_822_400 * 2,
+            },
+            byte: 0,
+        };
+        let mut converter = DsdPcmConverter::new(Box::new(source), 0.0).unwrap();
+        let skip = SkipSignal::new();
+        let seek = SeekSignal::new();
+        let mut frames = DsdPcmFrames::new(
+            &mut converter,
+            StreamFormat::new(chilpa_audio::format::SampleFormat::F32, 88_200, 2),
+            skip.clone(),
+            seek.clone(),
+            crate::loudness::level::Leveler::volume_only(None),
+            None,
+        );
+        assert!(frames.next_block().unwrap().is_some());
+        // A Next taken by the reader while paused, then a pause long enough
+        // to let the device go.
+        skip.skip();
+        assert!(frames.next_block().unwrap().is_none());
+        assert!(frames.ended_early());
+        frames.delivered.store(700, Ordering::Relaxed);
+        frames.rewind();
+        assert!(frames.next_block().unwrap().is_none(), "the rewind of a long pause does not bring a skipped track back");
+        assert!(!frames.moved());
+        seek.request(std::time::Duration::from_millis(250));
+        assert!(frames.next_block().unwrap().is_none(), "nor does a seek");
+        assert!(!frames.moved());
+        skip.skip();
+        assert!(frames.next_block().unwrap().is_none());
+        assert!(skip.take(), "a second Next is left for the track after it");
     }
 }

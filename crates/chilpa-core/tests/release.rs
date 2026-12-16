@@ -77,7 +77,11 @@ impl AudioSink for Holding {
 
 /// A WAV where the left channel's sample says its own frame number.
 fn ramp(frames: u32) -> PathBuf {
-    let p = std::env::temp_dir().join("chilpa-release-ramp.wav");
+    ramp_named("chilpa-release-ramp.wav", frames)
+}
+
+fn ramp_named(name: &str, frames: u32) -> PathBuf {
+    let p = std::env::temp_dir().join(name);
     let data = frames * 4;
     let mut f = std::fs::File::create(&p).unwrap();
     f.write_all(b"RIFF").unwrap();
@@ -140,4 +144,55 @@ fn a_long_pause_lets_the_device_go_and_goes_on_from_what_was_heard() {
     assert!(seen.sent[at..].windows(2).all(|w| w[1] == w[0] + 1), "no gap after resuming");
     assert_eq!(*seen.sent.last().unwrap(), 19_999);
     assert!(results[0].outcome.may_advance_queue());
+}
+
+#[test]
+fn a_track_that_ends_while_its_device_is_let_go_hands_it_on_to_be_taken_back() {
+    // A Next taken while paused, and the pause let the device go: the track
+    // ends there, and the next one writes to the same device once resumed.
+    let (first, second) = (ramp_named("chilpa-release-next-first.wav", 20_000), ramp_named("chilpa-release-next-second.wav", 5_000));
+    let controls = Controls::new();
+    let seen = Rc::new(RefCell::new(Seen::default()));
+    let sink = Holding {
+        seen: Rc::clone(&seen),
+        suspended: Rc::new(RefCell::new(false)),
+        pause_at: 8_000,
+        pause: controls.pause.clone(),
+    };
+    let caps = DeviceCaps { sample_rates: vec![44_100], formats: vec![SampleFormat::S16], channels: vec![2], probed: true };
+    let (pause, skip) = (controls.pause.clone(), controls.skip.clone());
+    let user = std::thread::spawn(move || {
+        while !pause.is_paused() {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        skip.skip();
+        // Resumed after the device was let go, well before the next track
+        // would let it go again.
+        std::thread::sleep(RELEASE_AFTER + Duration::from_millis(300));
+        pause.set(false);
+    });
+    let results = play_queue_with(
+        &SharedQueue::new(vec![first.clone(), second.clone()]),
+        &caps,
+        Policy::BitPerfect,
+        &controls,
+        |_| Ok(sink.clone()),
+        &mut |_, _, _| {},
+        &mut |_, _| {},
+    )
+    .expect("it played");
+    user.join().unwrap();
+
+    let seen = seen.borrow();
+    assert_eq!((seen.suspends, seen.wakes), (1, 1), "let go once, taken back once");
+    let at = seen.at_wake.expect("taken back");
+    assert_eq!(seen.sent[at], 0, "taken back for the next track, from its start");
+    assert_eq!(seen.sent.len() - at, 5_000, "the next track whole");
+    let frames: Vec<u64> = results.iter().map(|result| result.frames()).collect();
+    assert_eq!(frames.len(), 2, "each track had its turn: {frames:?}");
+    assert!(frames[0] < 20_000, "the first ended at its Next: {frames:?}");
+    for track in [first, second] {
+        let _ = std::fs::remove_file(track);
+    }
 }

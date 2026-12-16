@@ -863,3 +863,123 @@ fn dop_goes_only_where_the_wire_takes_the_carrier_untouched() {
         let _ = std::fs::remove_file(track);
     }
 }
+
+/// What a device that holds what it was sent went through.
+#[derive(Default)]
+struct Held {
+    sent: u64,
+    paused: bool,
+    suspended: bool,
+    suspends: u32,
+    wakes: u32,
+}
+
+/// A device that holds the last `HELD` frames it was sent until it is let
+/// go: more than the two seconds read ahead. Once `pause_at` frames went
+/// out it pauses, and a Next comes while paused.
+struct Holding {
+    format: StreamFormat,
+    held: Arc<Mutex<Held>>,
+    pause_at: u64,
+    pause: chilpa_audio::sink::PauseSignal,
+    skip: chilpa_audio::sink::SkipSignal,
+    listener: Arc<Mutex<Option<std::thread::JoinHandle<()>>>>,
+}
+
+const HELD: u64 = 220_500;
+
+impl AudioSink for Holding {
+    fn format(&self) -> StreamFormat {
+        self.format
+    }
+    fn write(&mut self, bytes: &[u8]) -> Result<usize, SinkError> {
+        let frames = bytes.len() / self.format.frame_bytes();
+        let mut held = self.held.lock().unwrap();
+        assert!(!held.suspended, "written to a device that was let go");
+        held.sent += frames as u64;
+        if held.sent >= self.pause_at && !held.paused {
+            held.paused = true;
+            self.pause.set(true);
+            let (pause, skip, device) = (self.pause.clone(), self.skip.clone(), Arc::clone(&self.held));
+            *self.listener.lock().unwrap() = Some(std::thread::spawn(move || {
+                // By then the source was read to its end: the reader takes
+                // the Next while paused, well before the device is let go.
+                std::thread::sleep(Duration::from_millis(300));
+                skip.skip();
+                // Resumed as soon as the device is let go: the next track,
+                // which starts paused, has no time to let it go again.
+                let since = std::time::Instant::now();
+                while device.lock().unwrap().suspends == 0 && since.elapsed() < Duration::from_secs(10) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                pause.set(false);
+            }));
+        }
+        Ok(frames)
+    }
+    fn held(&self) -> u64 {
+        let held = self.held.lock().unwrap();
+        if held.suspended { 0 } else { HELD.min(held.sent) }
+    }
+    fn suspend(&mut self) -> Result<(), SinkError> {
+        let mut held = self.held.lock().unwrap();
+        held.suspended = true;
+        held.suspends += 1;
+        Ok(())
+    }
+    fn wake(&mut self) -> Result<(), SinkError> {
+        let mut held = self.held.lock().unwrap();
+        held.suspended = false;
+        held.wakes += 1;
+        Ok(())
+    }
+    fn close(&mut self) -> Result<(), SinkError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_next_while_paused_in_the_last_seconds_of_converted_dsd_leaves_the_track() {
+    // The reader took the Next and then the pause let the device go: the
+    // track went back to what was heard and played on after resuming.
+    let (first, second) = (dsf("paused-next-first", 3), dsf("paused-next-second", 1));
+    let controls = Controls::new();
+    controls.dsd_mode.set(DsdMode::Pcm);
+    controls.direct_dsd.set(true);
+    let caps = DeviceCaps { sample_rates: vec![88_200], formats: vec![SampleFormat::S24In32], channels: vec![2], probed: true };
+    let length = 3 * 88_200;
+    let held = Arc::new(Mutex::new(Held::default()));
+    let listener = Arc::new(Mutex::new(None));
+    let results = play_queue_with(
+        &SharedQueue::new(vec![first.clone(), second.clone()]),
+        &caps,
+        Policy::AllowAnything,
+        &controls,
+        |opened| {
+            Ok(Holding {
+                format: opened,
+                held: Arc::clone(&held),
+                // A quarter second before the end, read to it long before.
+                pause_at: length - 22_050,
+                pause: controls.pause.clone(),
+                skip: controls.skip.clone(),
+                listener: Arc::clone(&listener),
+            })
+        },
+        &mut |_, _, _| {},
+        &mut |_, _| {},
+    )
+    .expect("the queue reports each track");
+    listener.lock().unwrap().take().expect("it paused").join().unwrap();
+
+    let frames: Vec<u64> = results.iter().map(|result| result.frames()).collect();
+    assert_eq!(frames.len(), 2, "each track had its turn: {frames:?}");
+    assert!(frames[0] >= length - 22_050, "the first went out up to the pause: {frames:?}");
+    assert!(frames[0] <= length, "nothing of the first after resuming: {frames:?}");
+    assert_eq!(frames[1], 88_200, "the second plays whole: {frames:?}");
+    let held = held.lock().unwrap();
+    assert_eq!((held.suspends, held.wakes), (1, 1), "the pause let the device go and resuming took it back");
+    for track in [first, second] {
+        let _ = std::fs::remove_file(track);
+    }
+}
