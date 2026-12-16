@@ -1,7 +1,7 @@
 //! What the blacklist hides among what sources list. A listing leaves it
 //! out; a record or a page opened directly still opens.
 
-use super::store::{split_year, Card, CardKind, Track};
+use super::store::{split_year, Card, CardKind, Store, Track};
 use super::{composers, genres, Catalog};
 use crate::blacklist::{Blacklist, TrackFacts};
 use crate::credits::TrackCredits;
@@ -48,6 +48,45 @@ impl Catalog {
             .filter(|card| !blacklist.hides_card(card))
             .collect()
     }
+}
+
+/// Whether `key` is the track list of a record or a playlist opened by
+/// itself: its page's own tracks, or the first track shelf of a page whose
+/// header is the record or the playlist, the one its header plays. Such a
+/// list shows every track, the blocked ones too; playing it skips them
+/// (`Chilpa::playable`). Every other listing stays cut.
+pub(super) fn opened_record(store: &Store, key: &str) -> bool {
+    let (page, shelf) = match key.split_once('|') {
+        Some((page, _)) => (page, Some(key)),
+        None => (key, None),
+    };
+    let Some(stored) = store.shelves.get(page) else {
+        return false;
+    };
+    let document = &stored.document;
+    let header = if document["header"].is_object() {
+        &document["header"]
+    } else {
+        document
+    };
+    if !matches!(header["kind"].as_str(), Some("album" | "playlist")) {
+        return false;
+    }
+    let Some(shelf) = shelf else {
+        return true;
+    };
+    document["shelves"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|row| row["kind"] == "track")
+        .and_then(|row| row["key"].as_str())
+        .is_some_and(|own| {
+            shelf == own
+                || shelf
+                    .strip_prefix(own)
+                    .is_some_and(|tag| tag.starts_with('#'))
+        })
 }
 
 fn names(credits: &TrackCredits) -> impl Iterator<Item = &str> {
@@ -363,5 +402,105 @@ mod tests {
             8,
         );
         assert_eq!(shelf.iter().map(|album| album.id).collect::<Vec<_>>(), [-1]);
+    }
+
+    fn shelf_ids(catalog: &Catalog, key: &str) -> Vec<i64> {
+        catalog
+            .shelf_tracks(key)
+            .iter()
+            .map(|(track, _)| track.id)
+            .collect()
+    }
+
+    #[test]
+    fn a_record_or_a_playlist_opened_by_itself_shows_every_track_and_playing_skips_the_blocked() {
+        let mut api = crate::Chilpa::new();
+        api.library = Some(chilpa_library::Library::in_memory().unwrap());
+        let guest = json!({"artists": [{"name": "Band", "roles": ["MainArtist"]}, {"name": "Guest", "roles": ["FeaturedArtist"]}]});
+        let track = |id: i64, album_id: i64, album: &str, metadata: serde_json::Value| Track {
+            id,
+            path: crate::source_opener::entry_of("fixture", &format!("track:{}", -id)),
+            plugin: "fixture".into(),
+            title: format!("Song {id}"),
+            artist: "Band".into(),
+            album: album.into(),
+            album_id,
+            metadata,
+            playable: true,
+            ..Default::default()
+        };
+        let (record_page, list_page) = ("fixture native:album:7", "fixture native:playlist:9");
+        let record_tracks = format!("{record_page}|tracks");
+        let list_tracks = format!("{list_page}|tracks");
+        let listing = "fixture route:discover:0";
+        {
+            let mut inner = api.catalog.lock();
+            inner.loaded = true;
+            inner.store.cards.insert(-1, record(-1, "Record", "Band"));
+            for row in [
+                track(-11, -1, "Record", json!({})),
+                track(-12, -1, "Record", json!({})),
+                track(-21, 0, "Mix", json!({})),
+                track(-22, 0, "Mix", guest),
+            ] {
+                inner.store.tracks.insert(row.id, row);
+            }
+            let shelf = |tracks: Vec<i64>, document: serde_json::Value| Shelf {
+                tracks,
+                document,
+                epoch: 1,
+                read_at: super::super::now(),
+                ..Default::default()
+            };
+            inner.queue.queued.clear();
+            let shelves = &mut inner.store.shelves;
+            for (page, kind, own) in [
+                (record_page, "album", &record_tracks),
+                (list_page, "playlist", &list_tracks),
+            ] {
+                let document = json!({"header": {"kind": kind}, "shelves": [
+                    {"id": "more", "kind": "album", "key": format!("{page}|more")},
+                    {"id": "tracks", "kind": "track", "key": own},
+                ]});
+                shelves.insert(page.into(), shelf(Vec::new(), document));
+            }
+            shelves.insert(record_tracks.clone(), shelf(vec![-11, -12], json!({})));
+            shelves.insert(list_tracks.clone(), shelf(vec![-21, -22], json!({})));
+            shelves.insert(listing.into(), shelf(vec![-11, -12, -21, -22], json!({})));
+        }
+        api.catalog.set_blacklist(Arc::new(Blacklist::of(
+            &["Guest"],
+            &[("Record", "Band")],
+            &[],
+        )));
+        assert_eq!(
+            shelf_ids(&api.catalog, &record_tracks),
+            [-11, -12],
+            "a blocked record opened by itself shows its tracks"
+        );
+        assert_eq!(
+            shelf_ids(&api.catalog, &list_tracks),
+            [-21, -22],
+            "a playlist shows the track of a blocked guest"
+        );
+        assert_eq!(
+            shelf_ids(&api.catalog, listing),
+            [-21],
+            "a listing still leaves them out"
+        );
+        assert_eq!(
+            api.catalog.shelf_snapshot(&record_tracks, "").1,
+            2,
+            "the record's count says what it shows"
+        );
+        let paths: Vec<String> = [-11, -12, -21, -22]
+            .into_iter()
+            .map(|id: i64| crate::source_opener::entry_of("fixture", &format!("track:{}", -id)))
+            .collect();
+        assert_eq!(
+            api.playable(&paths),
+            [paths[2].clone()],
+            "playing them skips what the list hides"
+        );
     }
 }

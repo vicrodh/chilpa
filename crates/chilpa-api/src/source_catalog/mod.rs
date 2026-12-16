@@ -467,7 +467,8 @@ impl Catalog {
             .filter_map(|id| inner.store.cards.get(id)).cloned()
             .map(|card| { let mut card = inner.genres.card(card, now()); card.art = inner.store.shown_art(&card); card })
             .filter(|card| !blacklist.hides_card(card)).collect();
-        let tracks = shelf.map_or(0, |s| if !blacklist.active() { s.tracks.len() } else {
+        // A record or a playlist opened by itself counts every track it shows.
+        let tracks = shelf.map_or(0, |s| if !blacklist.active() || hidden::opened_record(&inner.store, key) { s.tracks.len() } else {
             s.tracks.iter().filter_map(|id| inner.store.tracks.get(id))
                 .filter(|track| !blacklist.hides_source_track(track, inner.store.cards.get(&track.album_id))).count()
         });
@@ -910,6 +911,9 @@ impl Catalog {
         let blacklist = self.blacklist();
         if !blacklist.active() { return tracks; }
         let inner = self.lock();
+        // A record or a playlist opened by itself shows every track; playing
+        // it skips the blocked ones (`Chilpa::playable`).
+        if hidden::opened_record(&inner.store, key) { return tracks; }
         tracks.into_iter().filter(|(track, _)| !blacklist.hides_source_track(track, inner.store.cards.get(&track.album_id))).collect()
     }
 
