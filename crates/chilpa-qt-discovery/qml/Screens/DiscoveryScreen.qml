@@ -166,6 +166,7 @@ Item {
                 discoveryPage.remember(); discoveryPage.schedule()
             }
             onQueryChanged: { discoveryPage.restoring = false; discoveryPage.positions[discoveryPage.tab] = 0; discoveryPage.schedule() }
+            onCustomizeRequested: if (content.item?.customize) content.item.customize()
         }
         DiscoveryActions {
             width: parent.width
@@ -200,6 +201,7 @@ Item {
             key:discoveryPage.collectionKey; filter:find.text; order:find.order; name:discoveryPage.selected.name || ""; about:discoveryPage.about; loading:discoveryPage.queryPending; scrollbarOverlay:discoveryPage
             artistsContent: Component { GenreArtistShelf { key:discoveryPage.collectionKey; filter:find.text; order:find.order
                 cards: Component { ArtistUi.ArtistCardGrid { anchors.fill:parent; artists:parent.artists; visible:parent.shown; flow:GridView.FlowTopToBottom; flickableDirection:Flickable.HorizontalFlick } } } }
+            customizer: Component { ArtistUi.SectionsCustomizer { objectName:"genreCustomizer"; sizeChoice:false } }
             onActivated: entry => discoveryPage.open(entry)
             onBrowseRequested: section => { discoveryPage.playSelection = false; discoveryPage.changeTab(({albums:1,artists:2,tracks:3,subgenres:4})[section] || 0) }
             onPlayRequested: { discoveryPage.playSelection = true; discoveryPage.changeTab(3) }

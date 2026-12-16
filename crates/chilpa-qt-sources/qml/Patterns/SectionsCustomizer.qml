@@ -27,6 +27,8 @@ Modal {
     readonly property var gridSizes: sizes.filter(size => size.value !== "0")
     readonly property int gridRows: Metrics.slimColumns * Metrics.slimRows * Metrics.slimPages
     property bool grouped: false
+    // A page whose sections have no count (a genre's) offers only the toggle and the order.
+    property bool sizeChoice: true
     property string activeGroup: "chilpa"
     readonly property var groups: {
         const rows = [{id: "chilpa", name: "Chilpa", icon: ""}]
@@ -206,6 +208,7 @@ Modal {
                                 }
                             }
                             Item {
+                                visible: customization.sizeChoice
                                 width: customization.sizeSlot; height: activeCount.height
                                 SortButton {
                                     id: activeCount; objectName: "activeCount_" + modelData.id
@@ -231,13 +234,13 @@ Modal {
                 required property int index
                 readonly property int sectionIndex: modelData.sectionIndex
                 width: choices.width - Metrics.gap16; spacing: Metrics.gap8
-                Toggle { id: enabledToggle; checked: modelData.enabled !== false; onToggled: on => customization.toggled(sectionIndex, on) }
+                Toggle { id: enabledToggle; objectName: "sectionToggle_" + modelData.id; checked: modelData.enabled !== false; onToggled: on => customization.toggled(sectionIndex, on) }
                 SourceIcon { id: sourceLogo; anchors.verticalCenter: parent.verticalCenter; visible: !!modelData.sourceIcon; sourceInfo: ({icon: modelData.sourceIcon || ""}); width: visible ? Metrics.iconSm : 0; height: Metrics.iconSm }
-                Text { width: parent.width - enabledToggle.width - sourceLogo.width - up.width - down.width - countCell.width - parent.spacing * 5; text: modelData.configTitle || modelData.title || ""; elide: Text.ElideRight; color: Theme.color.textPrimary; font.pointSize: Type.body; height: count.height; verticalAlignment: Text.AlignVCenter } // derived: flexible label between fixed controls
-                IconButton { id: up; glyph: Icons.chevronUp; tip: I18n.tr("Move up", I18n.rev); enabled: index > 0; onClicked: customization.moved(sectionIndex, customization.visibleRows[index - 1].sectionIndex - sectionIndex) }
-                IconButton { id: down; glyph: Icons.chevronDown; tip: I18n.tr("Move down", I18n.rev); enabled: index < customization.visibleRows.length - 1; onClicked: customization.moved(sectionIndex, customization.visibleRows[index + 1].sectionIndex - sectionIndex) }
+                Text { width: parent.width - enabledToggle.width - sourceLogo.width - up.width - down.width - countCell.width - parent.spacing * (customization.sizeChoice ? 5 : 4); text: modelData.configTitle || modelData.title || ""; elide: Text.ElideRight; color: Theme.color.textPrimary; font.pointSize: Type.body; height: count.height; verticalAlignment: Text.AlignVCenter } // derived: flexible label between fixed controls
+                IconButton { id: up; objectName: "sectionMoveUp_" + modelData.id; glyph: Icons.chevronUp; tip: I18n.tr("Move up", I18n.rev); enabled: index > 0; onClicked: customization.moved(sectionIndex, customization.visibleRows[index - 1].sectionIndex - sectionIndex) }
+                IconButton { id: down; objectName: "sectionMoveDown_" + modelData.id; glyph: Icons.chevronDown; tip: I18n.tr("Move down", I18n.rev); enabled: index < customization.visibleRows.length - 1; onClicked: customization.moved(sectionIndex, customization.visibleRows[index + 1].sectionIndex - sectionIndex) }
                 Item {
-                    id: countCell; width: customization.sizeSlot; height: count.height
+                    id: countCell; objectName: "sectionCount_" + modelData.id; visible: customization.sizeChoice; width: customization.sizeChoice ? customization.sizeSlot : 0; height: count.height
                     SortButton { id: count; directed: false; value: String(modelData.size || customization.defaultSize); options: customization.sizes; onPicked: value => customization.sized(sectionIndex, Number(value)) }
                 }
             }

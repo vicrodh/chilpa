@@ -19,7 +19,17 @@ TestCase {
     width: 1100; height: 820
     Component { id: maker; DiscoveryScreen { width: 1100; height: 820 } }
     Component { id: genreBrowserMaker; AlbumGenreBrowser {} }
-    Component { id: genrePluginMaker; GenrePluginShelves { width: 800; nearViewport: true } }
+    // The overview places each plugin section; here both stand under the shared read.
+    Component {
+        id: genrePluginMaker
+        Column {
+            property alias genreKey: feed.genreKey
+            width: 800
+            GenrePluginShelves { id: feed; nearViewport: true }
+            Loader { width: parent.width; sourceComponent: feed.releases }
+            Loader { width: parent.width; sourceComponent: feed.artists }
+        }
+    }
     Component {
         id: albumHeroMaker
         AlbumHero {
@@ -49,7 +59,7 @@ TestCase {
 
     function test_plugin_discovery_groups_albums_and_artists_by_source_and_omits_empty_sections() {
         const shelves = createTemporaryObject(genrePluginMaker, this, {genreKey:'{"kind":"genre","name":"Rock"}'})
-        const feed = findChild(shelves, "genrePluginModel")
+        const feed = findChild(findChild(shelves, "genrePluginShelves"), "genrePluginModel")
         tryVerify(() => feed.requests.length > 0)
         compare(feed.requests[0].kind, "genre_plugins")
         verify(!findChild(shelves, "genrePluginReleases").visible)
@@ -152,7 +162,8 @@ TestCase {
         const page=createTemporaryObject(maker,this,{height:1100,routeKey:JSON.stringify({kind:"genre",name:"Asian"})})
         findChild(page,"discoveryModel").document=JSON.stringify({items:[],total:0,summary:{albums:6,images:[]}})
         let records
-        tryVerify(()=>{records=findChild(page,"genreAlbumModel");return !!records})
+        // A placed section is a Repeater delegate with its own QObject owner: the model is reached through its shelf.
+        tryVerify(()=>{const shelf=findChild(page,"genreAlbumShelf");records=shelf && shelf.item ? findChild(shelf.item,"genreAlbumModel") : null;return !!records})
         records.ready=false
         verify(findChild(page,"genreAlbumsLoading").visible)
         verify(!findChild(page,"genreAlbumsMessage").visible)

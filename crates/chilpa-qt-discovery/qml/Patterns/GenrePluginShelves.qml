@@ -7,7 +7,11 @@ import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 
-Column {
+// What a genre's plugins add, read once for its two sections: new releases
+// and artist discovery. The overview places each section where the listener
+// ordered it and says when a placed one nears the viewport; only then is the
+// read made (ADR-018). A hidden section is never placed.
+Item {
     id: shelves
     objectName: "genrePluginShelves"
     property string genreKey: ""
@@ -19,7 +23,21 @@ Column {
     }
     readonly property string releaseIds: JSON.stringify(rows.filter(row => row.newReleases?.length).map(row => row.id))
     readonly property string artistIds: JSON.stringify(rows.filter(row => row.artists?.length).map(row => row.id))
-    spacing: Metrics.gap24
+    readonly property Component releases: Component {
+        PluginSection {
+            objectName: "genrePluginReleases"
+            title: I18n.tr("New releases from your plugins", I18n.rev)
+            plugins: JSON.parse(shelves.releaseIds)
+        }
+    }
+    readonly property Component artists: Component {
+        PluginSection {
+            objectName: "genrePluginArtists"
+            title: I18n.tr("Artist discovery", I18n.rev)
+            plugins: JSON.parse(shelves.artistIds)
+            artistsOnly: true
+        }
+    }
 
     PageLifetime { id: rowLifetime }
     DiscoveryModel { id: feed; objectName: "genrePluginModel" }
@@ -37,26 +55,14 @@ Column {
         function onRemoteArtRevChanged() { shelves.request() }
     }
 
-    PluginSection {
-        objectName: "genrePluginReleases"
-        width: parent.width
-        title: I18n.tr("New releases from your plugins", I18n.rev)
-        plugins: JSON.parse(shelves.releaseIds)
-    }
-    PluginSection {
-        objectName: "genrePluginArtists"
-        width: parent.width
-        title: I18n.tr("Artist discovery", I18n.rev)
-        plugins: JSON.parse(shelves.artistIds)
-        artistsOnly: true
-    }
-
     component PluginSection: Column {
         id: pluginSection
         required property string title
         required property var plugins
         property bool artistsOnly: false
-        visible: plugins.length > 0
+        // No plugin has anything for it: the overview gives it no room.
+        readonly property bool empty: plugins.length === 0
+        visible: !empty
         spacing: Metrics.gap12
         Text { width: parent.width; text: pluginSection.title; elide: Text.ElideRight; font.pointSize: Type.section; font.weight: Type.semibold; color: Theme.color.textPrimary }
         Repeater {
