@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
 import app.chilpa.artwork
+import app.chilpa.blacklist
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
@@ -26,6 +27,9 @@ Item {
     signal toggleNetwork()
     signal sceneRequested()
     property bool sceneAvailable: false
+    // The page's own key: where the artist was hidden from.
+    property string pageKey: ""
+    readonly property bool blacklisted: Blacklist.artistBlocked(info.title || "", Blacklist.rev)
     signal libraryChosen(bool on)
     function showPicture() { lightbox.active = true; lightbox.item.show(portrait.source) }
     function showBiography() { biography.active = true; biography.item.open() }
@@ -165,15 +169,20 @@ Item {
                 objectName: "networkAction"; visible: header.networkEnabled; round: true; size: Metrics.button32; glyph: SourceGlyphs.spiderWeb; iconFamily: SourceGlyphs.font; checked: header.networkOpen
                 tip: I18n.tr("About & connections", I18n.rev); onClicked: header.toggleNetwork()
             }
-            // The scene and the artist's own links share the overflow menu.
+            // The scene and the artist's own links share the overflow menu;
+            // hiding the artist, or showing it again, comes last.
             IconButton {
-                id: more; objectName: "moreAction"; visible: header.sceneAvailable || header.validLinks.length > 0; round: true; size: Metrics.button32; glyph: Icons.dots; tip: I18n.tr("More", I18n.rev)
-                onClicked: { moreMenu.active = true; moreMenu.item.entries = (header.sceneAvailable ? [{text:I18n.tr("Artists from this scene", I18n.rev), scene:true}] : []).concat(header.validLinks.map(l => ({ text: l.title || l.url, url: l.url }))); moreMenu.item.open() }
+                id: more; objectName: "moreAction"; visible: header.sceneAvailable || header.validLinks.length > 0 || (header.info.title || "") !== ""; round: true; size: Metrics.button32; glyph: Icons.dots; tip: I18n.tr("More", I18n.rev)
+                onClicked: {
+                    const lead = (header.sceneAvailable ? [{text:I18n.tr("Artists from this scene", I18n.rev), scene:true}] : []).concat(header.validLinks.map(l => ({ text: l.title || l.url, url: l.url })))
+                    const hide = {text: header.blacklisted ? I18n.tr("Show artist", I18n.rev) : I18n.tr("Blacklist artist", I18n.rev), glyph: SourceGlyphs.blindEye, family: SourceGlyphs.font, blacklist: true}
+                    moreMenu.active = true; moreMenu.item.entries = lead.concat(lead.length > 0 ? [{separator: true}] : [], [hide]); moreMenu.item.open()
+                }
                 Loader {
-                    id: moreMenu; active: false
+                    id: moreMenu; objectName: "artistMoreMenu"; active: false
                     sourceComponent: Component { Menu {
                     parent: more; y: more.height + Metrics.gap4
-                    onChosen: (index) => { if (entries[index].scene) header.sceneRequested(); else { const url = entries[index].url; if (url) Qt.openUrlExternally(url) } }
+                    onChosen: (index) => { if (entries[index].blacklist) Blacklist.toggleArtist(header.info.title || "", header.pageKey); else if (entries[index].scene) header.sceneRequested(); else { const url = entries[index].url; if (url) Qt.openUrlExternally(url) } }
                     } }
                 }
             }

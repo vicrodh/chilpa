@@ -11,6 +11,7 @@ import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "../Components"
 import "../Patterns"
 import "qrc:/qt/qml/app/chilpa/pages/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/blacklist/qml/Components"
 
 // An artist's page, one for every source and for the library (ui/adr:
 // artist page): the header, a jump bar that sticks, then the blocks in
@@ -108,10 +109,11 @@ Item {
                 height: Math.max(Metrics.artistPortrait, item ? item.implicitHeight : 0)
                 active: page.presented
                 asynchronous: true
-                sourceComponent: Component { ArtistHeader { activeImages:page.visible && head.y + column.y + head.height > flick.contentY && head.y + column.y < flick.contentY + flick.height; info: page.header; local: page.local; networkOpen: page.networkOpen; networkEnabled: page.networkEnabled; sceneAvailable: page.networkEnabled && !!page.network.origin?.place && (page.network.origin?.tags || []).length > 0; onToggleNetwork: page.toggleNetwork(); onSceneRequested: page.askScene(); inLibrary: page.inLibrary; onLibraryChosen: (on) => page.inLibrary = on } }
+                sourceComponent: Component { ArtistHeader { activeImages:page.visible && head.y + column.y + head.height > flick.contentY && head.y + column.y < flick.contentY + flick.height; info: page.header; local: page.local; networkOpen: page.networkOpen; networkEnabled: page.networkEnabled; sceneAvailable: page.networkEnabled && !!page.network.origin?.place && (page.network.origin?.tags || []).length > 0; onToggleNetwork: page.toggleNetwork(); onSceneRequested: page.askScene(); inLibrary: page.inLibrary; pageKey: page.key.startsWith("local artist:") ? "" : page.key; onLibraryChosen: (on) => page.inLibrary = on } }
                 ArtTile { id: preview; visible: !head.item; width: Math.min(Metrics.artistPortrait, head.width / 3); height: width; radius: width / 2; source: !page.local && page.header.plugin && page.header.image ? Sources.art(page.header.plugin,page.header.image,Library.remoteArtRev) : "" } // derived: one third of the header and a circular crop
                 Text { visible: !head.item; x: preview.width + Metrics.blockGap; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x; text: page.header.title || ""; font.pointSize: Type.display; font.weight: Type.bold; color: Theme.color.textPrimary }
             }
+            BlacklistBanner { objectName: "artistBlacklistBanner"; width: parent.width; key: page.name; origin: page.key.startsWith("local artist:") ? "" : page.key }
             ArtistContext { width: parent.width; info: page.header; networkEnabled: page.networkEnabled; onAboutRequested: page.toggleNetwork() }
             // Where the jump bar sits when the page is at the top.
             Item { id: jumpSlot; width: parent.width; height: Metrics.jumpBar }

@@ -7,6 +7,7 @@ import app.chilpa.offline
 import app.chilpa.tags
 import app.chilpa.folders
 import app.chilpa.playlists
+import app.chilpa.blacklist
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
@@ -68,7 +69,7 @@ CascadingMenu {
         const offline = one && id > 0 ? JSON.parse(Offline.menu("album", JSON.stringify([id]))) : []
         if (offline.length > 0) all.push({separator:true}, ...offline)
         // The extra queues come from the facade, as they do for a track.
-        entries = extraEntries.concat(all.filter(e => e.when === undefined || e.when)).concat(JSON.parse(AlbumActions.listenTargetsJson()))
+        entries = extraEntries.concat(all.filter(e => e.when === undefined || e.when)).concat(JSON.parse(AlbumActions.listenTargetsJson())).concat(one ? JSON.parse(Blacklist.albumMenu(id, Blacklist.rev)).map(e => e.act ? Object.assign(e, {glyph: SourceGlyphs.blindEye, family: SourceGlyphs.font}) : e) : [])
         // Tags, one submenu after "Add to playlist", or before the first line when there is none.
         const tagged = one ? JSON.parse(Tags.menu("album", JSON.stringify([id]))) : []
         if (tagged.length > 0) { tagged[0].glyph = Icons.tag; const pick = entries.findIndex(e => e.act === "pick"); const at = pick >= 0 ? pick + 1 : Math.max(0, entries.findIndex(e => e.separator)); entries = entries.slice(0, at).concat(tagged, entries.slice(at)) }
@@ -83,6 +84,7 @@ CascadingMenu {
         if (act.startsWith("offline:")) { Offline.call(act.split(":")[1], "album", JSON.stringify([albumId])); return }
         if (act.startsWith("tags:")) { Tags.call(act, "album", JSON.stringify([albumId])); if (entry.keepOpen) refreshBranch(JSON.parse(Tags.menu("album", JSON.stringify([albumId])))[0]?.children || []); return }
         if (act.startsWith("buffer:")) { AlbumActions.listAction(albumId, act); ListenList.refresh(); if (act === "buffer:new") Navigation.go("listenlist", 0); return }
+        if (act.startsWith("blacklist:")) { Blacklist.call(act, albumId); return }
         switch (act) {
         case "server_delete": Sources.serverMediaRequested("album", albumId); break;
         case "remove": RemovedAlbums.ask(albumId, title); break

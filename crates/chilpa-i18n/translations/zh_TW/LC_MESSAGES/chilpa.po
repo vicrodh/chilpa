@@ -1217,6 +1217,9 @@ msgstr "位元"
 msgid "Blacklist"
 msgstr ""
 
+msgid "Blacklist artist"
+msgstr ""
+
 msgid "Blacklist disabled"
 msgstr ""
 

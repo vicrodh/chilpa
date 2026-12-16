@@ -1213,6 +1213,9 @@ msgstr "Биты"
 msgid "Blacklist"
 msgstr ""
 
+msgid "Blacklist artist"
+msgstr ""
+
 msgid "Blacklist disabled"
 msgstr ""
 

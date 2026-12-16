@@ -71,7 +71,7 @@ PageTransition {
         case "search": return searchResults
         case "stats": return stats
         case "tags": return tags
-        case "slopLists": return slopLists
+        case "slopLists": case "blacklist": return loadedScreen
         case "listeningHistory": case "listeningRecap": case "listeningRanking": return listening
         case "source": return source
         case "sourceEntry": return medium ? mediaDetail : sourceEntry
@@ -109,9 +109,9 @@ PageTransition {
     Component { id: folderMetadata; FolderMetadataScreen { routeKey:host.routeKeyOf(parent) } }
     Component { id: stats; StatsScreen {} }
     Component { id: tags; TagsScreen {} }
-    // AI Lists is read from its file on its route: it exists only while its
-    // plugin runs, and the window does not compile it at start (ADR-018).
-    Component { id: slopLists; Loader { readonly property var scrollView: item ? item.scrollView : null; source: "qrc:/qt/qml/app/chilpa/slop/lists/qml/Screens/SlopListsScreen.qml" } }
+    // AI Lists and the blacklist are read from their files on their routes: the window does not
+    // compile them at start (ADR-018), and AI Lists exists only while its plugin runs.
+    Component { id: loadedScreen; Loader { readonly property var scrollView: item ? item.scrollView : null; source: ({ slopLists: "qrc:/qt/qml/app/chilpa/slop/lists/qml/Screens/SlopListsScreen.qml", blacklist: "qrc:/qt/qml/app/chilpa/blacklist/qml/Screens/BlacklistScreen.qml" })[(parent?.pageRoute || "").split("\u001f")[1]] || "" } }
     Component { id: listening; ListeningPage { page: parent?.pageRoute || ""; routeKey: host.routeKeyOf(parent) } }
     Component { id: source; SourceScreen { routeKey: host.routeKeyOf(parent) } }
     Component { id: mediaSource; MediaSourceScreen { routeKey: host.routeKeyOf(parent) } }

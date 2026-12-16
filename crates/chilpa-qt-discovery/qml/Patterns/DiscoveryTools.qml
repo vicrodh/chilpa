@@ -5,6 +5,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "../Components"
+import "qrc:/qt/qml/app/chilpa/blacklist/qml/Components"
 
 ScreenHead {
     id: tools
@@ -25,6 +26,8 @@ ScreenHead {
     // opens them; the other choice shows every one.
     property bool classical: true
     property bool composer: false
+    // A genre's own page: its route key, for its More; empty elsewhere.
+    property string genreKey: ""
     readonly property bool classicalChoice: (mode === "compositions" || mode === "composers") && listing && !detail
     // What an empty listing says, for the search, the switch and the mode.
     readonly property string emptyText: text !== "" ? I18n.tr("No matches. Try another search.", I18n.rev)
@@ -81,6 +84,7 @@ ScreenHead {
         sources: tools.sources; excluded: tools.excludedSources
         onChosen: excluded => tools.sourcesChosen(excluded)
     }
+    GenreBlockButton { anchors.verticalCenter: parent.verticalCenter; genre: tools.genreKey }
     // A genre's sections, ordered as the Home's: the same button at the end of the title line.
     IconButton {
         objectName: "genreCustomize"
