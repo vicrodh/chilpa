@@ -308,3 +308,21 @@ fn the_digest_of_what_is_hidden_moves_only_when_a_refresh_changes_it() {
     assert!(!lib.blacklist_hides_anything().unwrap());
     assert_eq!(BlacklistKind::Artist.stored("  BEYONCÉ "), name_key("Beyoncé"), "a copy keys an artist as the library does");
 }
+
+#[test]
+fn a_lookup_answers_what_is_hidden_and_nothing_while_no_track_is() {
+    let (lib, source) = library();
+    album(&lib, 1, "Record", "Band");
+    for (id, artist) in [(1, "Band"), (2, "Blocked"), (3, "Band")] {
+        track(&lib, source, id, Some(1), artist);
+    }
+    let ids: Vec<i64> = (1..=1_200).collect();
+    assert!(lib.blacklist_hidden_tracks(&ids).unwrap().is_empty(), "an empty list");
+    lib.blacklist_add(&entry(BlacklistKind::Artist, "Blocked")).unwrap();
+    lib.refresh_blacklist(&[]).unwrap();
+    assert_eq!(lib.blacklist_hidden_tracks(&ids).unwrap(), HashSet::from([2]), "past the first 500 ids too");
+    assert!(lib.blacklist_hidden_tracks(&[]).unwrap().is_empty(), "no ids");
+    lib.set_blacklist_enabled(false).unwrap();
+    lib.refresh_blacklist(&[]).unwrap();
+    assert!(lib.blacklist_hidden_tracks(&ids).unwrap().is_empty(), "a list switched off");
+}

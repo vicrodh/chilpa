@@ -362,9 +362,14 @@ impl Library {
         stmt.query_row([], |r| Ok(Shown { tracks: r.get(0)?, albums: r.get(1)?, names: r.get(2)? }))
     }
 
-    /// Of these tracks, the ones the blacklist hides now.
+    /// Of these tracks, the ones the blacklist hides now. While it hides no
+    /// track, the one cached `EXISTS` every listing reads answers, and no id
+    /// is looked up (ADR-018).
     pub fn blacklist_hidden_tracks(&self, ids: &[i64]) -> rusqlite::Result<HashSet<i64>> {
         let mut out = HashSet::new();
+        if ids.is_empty() || !self.blacklist_shown()?.tracks {
+            return Ok(out);
+        }
         for chunk in ids.chunks(500) {
             let marks = vec!["?"; chunk.len()].join(",");
             let mut stmt =
