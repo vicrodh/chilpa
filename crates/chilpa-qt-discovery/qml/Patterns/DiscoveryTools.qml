@@ -35,6 +35,7 @@ ScreenHead {
         : I18n.tr("No work tags in this selection. Composer credits are still available under Albums and Tracks.", I18n.rev)
     signal sourcesChosen(var excluded)
     signal queryChanged()
+    signal customizeRequested()
     flexible: find
     SearchField {
         id: find
@@ -79,5 +80,16 @@ ScreenHead {
         visible: tools.mode === "genres"
         sources: tools.sources; excluded: tools.excludedSources
         onChosen: excluded => tools.sourcesChosen(excluded)
+    }
+    // A genre's sections, ordered as the Home's: the same button at the end of the title line.
+    IconButton {
+        objectName: "genreCustomize"
+        anchors.verticalCenter: parent.verticalCenter
+        visible: tools.overview
+        size: Metrics.button32
+        round: true
+        glyph: Icons.settings
+        tip: I18n.tr("Customize", I18n.rev)
+        onClicked: tools.customizeRequested()
     }
 }
