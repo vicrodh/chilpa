@@ -1,0 +1,4 @@
+review: claude opus subagent A (2026-12-15): safe; its notes (NaN, the test through take_output().packed(), an old GainFrom::Live comment) applied before the commit
+review: claude opus subagent B (2026-12-15): safe
+test: the_first_measurement_replaces_the_cautious_start and the cautious start test fail against the code before 6afbe5ae and pass with it
+smoke: owner 2026-12-15, release binary of c0bbfa1b (20261215-c0bbfa1b7, sha256 8f543273725bdab335184b8f17c792224a12cab8d1701f7a940caf8e89af6b06): "Smoke de los 7 puntos en verde"; later the same day he heard a volume step about 10 s into a track with normalization on ("a los 10 segundos parece que subi o baje el volumen con una perilla"), open in docs borradores/normalizacion-salto-a-los-10s-2026-12-15.md
