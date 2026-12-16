@@ -13,8 +13,8 @@
 //! The first of them that brings tracks of the seed's own origin (this
 //! computer, that server) is what comes in; only when none does are the
 //! others' tracks taken. Nothing already queued comes in again, nor what
-//! played lately while something else can. A seed that brought nothing is
-//! not asked about again.
+//! the blacklist hides, nor what played lately while something else can. A
+//! seed that brought nothing is not asked about again.
 //!
 //! "Play a mix like this" in a track's menu plays it and asks the same for
 //! it at once, switch or not.
@@ -69,6 +69,9 @@ pub(crate) struct Seed {
     pub(crate) server: Option<(Server, Credential, String)>,
     /// Everything queued now.
     pub(crate) queued: HashSet<String>,
+    /// The blacklist hides something: what it hides is left out here, so a
+    /// batch fills with what can play.
+    pub(crate) hiding: bool,
 }
 
 /// Where a queue entry comes from: this computer, one server, one source.
@@ -110,10 +113,19 @@ pub(crate) fn more(seed: &Seed, net: &dyn Net, lib: &Library, like: &dyn Fn(&str
     if fresh.is_empty() { lately } else { fresh }.into_iter().take(BATCH).collect()
 }
 
-/// The library's playable entries of these ids, in their order.
-fn playable(lib: &Library, ids: &[i64]) -> Vec<String> {
+/// The library's playable entries of these ids, in their order. While the
+/// blacklist hides something, what it hides is left out.
+fn playable(lib: &Library, ids: &[i64], hiding: bool) -> Vec<String> {
     let paths = lib.playable_track_paths(ids).unwrap_or_default();
-    ids.iter().filter_map(|id| paths.get(id).cloned()).collect()
+    let hidden = if hiding {
+        lib.blacklist_hidden_tracks(ids).unwrap_or_default()
+    } else {
+        HashSet::new()
+    };
+    ids.iter()
+        .filter(|&id| !hidden.contains(id))
+        .filter_map(|id| paths.get(id).cloned())
+        .collect()
 }
 
 fn from_server(seed: &Seed, net: &dyn Net, lib: &Library) -> Vec<String> {
@@ -130,7 +142,7 @@ fn from_server(seed: &Seed, net: &dyn Net, lib: &Library) -> Vec<String> {
         .into_iter()
         .filter_map(|id| lib.track_by_entry(&RemoteEntry::new(entry.source.clone(), id).to_entry()).ok().flatten().map(|(track, _)| track))
         .collect();
-    playable(lib, &tracks)
+    playable(lib, &tracks, seed.hiding)
 }
 
 fn from_lastfm(seed: &Seed, lib: &Library, like: &dyn Fn(&str, &str) -> Option<Vec<(String, String)>>) -> Vec<String> {
@@ -141,13 +153,13 @@ fn from_lastfm(seed: &Seed, lib: &Library, like: &dyn Fn(&str, &str) -> Option<V
     let items: Vec<MatchItem> = songs.iter().map(|(artist, title)| MatchItem { title, artist, album: "", isrc: "" }).collect();
     let rows = lib.match_tracks(&items, 1).unwrap_or_default();
     let ids: Vec<i64> = rows.into_iter().filter_map(|found| found.into_iter().next()).map(|row| row.id).collect();
-    playable(lib, &ids)
+    playable(lib, &ids, seed.hiding)
 }
 
 fn from_analysis(seed: &Seed, lib: &Library) -> Vec<String> {
     let Some(id) = library_id(lib, &seed.path) else { return Vec::new() };
     match lib.similar_to(&[id], None, &HashSet::from([id]), BATCH * 2) {
-        Ok(Some((_, found))) => playable(lib, &found.into_iter().map(|(id, _)| id).collect::<Vec<_>>()),
+        Ok(Some((_, found))) => playable(lib, &found.into_iter().map(|(id, _)| id).collect::<Vec<_>>(), seed.hiding),
         _ => Vec::new(),
     }
 }
@@ -255,7 +267,8 @@ impl crate::Chilpa {
     fn infinite_seed(&mut self, path: String) -> Seed {
         let row = self.rows_for_paths(std::slice::from_ref(&path)).into_iter().next();
         let (title, artist) = row.map(|r| (r.title, r.artist)).unwrap_or_default();
-        Seed { server: self.mixing_server(&path), title, artist, queued: self.queue.iter().cloned().collect(), path }
+        let hiding = self.catalog.blacklist().active();
+        Seed { server: self.mixing_server(&path), title, artist, queued: self.queue.iter().cloned().collect(), hiding, path }
     }
 
     fn mixing_server(&mut self, path: &str) -> Option<(Server, Credential, String)> {
@@ -277,8 +290,12 @@ impl crate::Chilpa {
         // What cannot play now (an unmounted folder, a server that does not
         // answer) stays out, as `enqueue` keeps it out, without its error.
         let refused = self.library().and_then(|lib| lib.unplayable_entries(&found).ok()).unwrap_or_default();
+        // What the blacklist hides stays out too, as `playable` keeps it out
+        // of every other queue: the list may have changed while the thread
+        // was asking.
+        let hidden = self.blacklisted_entries(&found);
         let queued: HashSet<&String> = self.queue.iter().collect();
-        let fresh: Vec<String> = found.into_iter().filter(|p| !queued.contains(p) && !refused.contains(p)).collect();
+        let fresh: Vec<String> = found.into_iter().filter(|p| !queued.contains(p) && !refused.contains(p) && !hidden.contains(p)).collect();
         let wanted = if mix { queued.contains(&seed) } else { self.infinite.on && !self.queue.is_empty() };
         if !wanted {
             return;
