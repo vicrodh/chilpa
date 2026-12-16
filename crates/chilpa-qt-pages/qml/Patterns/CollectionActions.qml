@@ -195,6 +195,16 @@ Item {
         quickIndex=at
     }
     function showMenu(item,x,y,at) { requestAction(item,"menu",x,y,false,at) }
+    // A name in a row opens its page: a record its album page, as the record's own
+    // row does, and an artist or a label the source's page.
+    function follow(reference) {
+        const plugin=about.plugin || ""
+        if (!plugin) return
+        if (/^(album|playlist):[^:]+/.test(reference)) {
+            const card=Sources.referenceCard(plugin,reference)
+            if (card) Navigation.go("album",card)
+        } else Navigation.goKey("source",plugin+" native:"+reference)
+    }
     function releaseAction() {
         if (!albumsMenu.visible && !tracksMenu.visible && !pendingAction) { window.releaseAction(); refreshIfNeeded() }
     }
