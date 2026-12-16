@@ -28,7 +28,8 @@ Column {
     }
     Repeater {
         model: sourceShelves
-        SourceShelf { required property var entry; viewport: recommendations.viewport; width: recommendations.width; section: entry }
+        // The source's suggestions take two rows of the rail (#84).
+        SourceShelf { required property var entry; viewport: recommendations.viewport; width: recommendations.width; section: entry; railRows: 2 }
     }
     AlbumCarousel { viewport: recommendations.viewport; width: parent.width; title: I18n.tr("Similar albums", I18n.rev); model: related }
 }

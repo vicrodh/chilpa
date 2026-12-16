@@ -49,6 +49,11 @@ Column {
     readonly property int viewportColumns: CardLayout.columns(rail.width)
     readonly property real viewportCardWidth: CardLayout.cardWidth
     readonly property int railCards: Math.max(1, Math.min(section.size || (oneRow ? viewportColumns : Metrics.shelfItems), cards.albums))
+    // Rows of the rail, which scroll together: a second one only for cards
+    // past one view. Its cards follow the first row's, in the model's order.
+    property int railRows: 1
+    readonly property int railColumns: Math.ceil(railCards / (oneRow || wrap || grid.list || railCards <= viewportColumns ? 1 : Math.max(1, railRows)))
+    readonly property int railRowsShown: Math.ceil(railCards / railColumns)
     readonly property real step: viewportColumns * (viewportCardWidth + Metrics.gridGap) // derived: whole library-sized cards and their gaps
     readonly property var horizontalView: trackSection && oneRow ? trackContent.item?.scrollView || null : oneRow ? grid.scrollView : rail
     readonly property real farthest: horizontalView ? Math.max(0, horizontalView.contentWidth - horizontalView.width) : 0
@@ -98,17 +103,17 @@ Column {
         id: rail
         objectName: shelf.oneRow ? "sourceShelfContainer" : "sourceShelfRail"
         width: parent.width
-        height: Math.max(grid.list ? Metrics.rowRich : CardLayout.cardHeight + Metrics.cardRing * 2, grid.implicitHeight) + Metrics.gap8 // derived: reserve the card or ranked row before its view is polished
+        height: Math.max(grid.list ? Metrics.rowRich : shelf.railRowsShown * (CardLayout.cardHeight + Metrics.gridGap) - Metrics.gridGap + Metrics.cardRing * 2, grid.implicitHeight) + Metrics.gap8 // derived: reserve the card rows, rings included, or the ranked row before its view is polished
         visible: !shelf.trackSection && cards.albums > 0; contentWidth: grid.width; contentHeight: height
         interactive: !shelf.wrap && contentWidth > width; flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds; clip: true
         ScrollBar.horizontal: ViewportScrollBar {}
         AlbumGrid {
             id: grid
             // I keep a one-row shelf inside its horizontal viewport.
-            width: shelf.oneRow || shelf.wrap || list ? rail.width : Metrics.cardRing * 2 + shelf.railCards * shelf.viewportCardWidth + (shelf.railCards - 1) * Metrics.gridGap // derived: one row of the same cards as the library grid
+            width: shelf.oneRow || shelf.wrap || list ? rail.width : Metrics.cardRing * 2 + shelf.railColumns * shelf.viewportCardWidth + (shelf.railColumns - 1) * Metrics.gridGap // derived: the rail's columns of the same cards as the library grid
             height: implicitHeight; fitContent: true
             viewport: shelf.viewport
-            fixedColumns: shelf.wrap || list ? 0 : shelf.oneRow ? shelf.section.size || shelf.viewportColumns : shelf.railCards
+            fixedColumns: shelf.wrap || list ? 0 : shelf.oneRow ? shelf.section.size || shelf.viewportColumns : shelf.railColumns
             viewportX: rail.contentX; viewportWidth: rail.width
             round: shelf.section.round === true; roundIds: shelf.section.artist_cards || []; list: !shelf.oneRow && shelf.section.presentation === "ranked"
             Binding { target: grid.scrollView; property: "objectName"; value: shelf.oneRow ? "sourceShelfRail" : "albumGridView" }
