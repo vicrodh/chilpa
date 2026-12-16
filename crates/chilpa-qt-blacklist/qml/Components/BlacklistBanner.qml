@@ -1,4 +1,5 @@
 import QtQuick
+import app.chilpa
 import app.chilpa.kit
 import app.chilpa.blacklist
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
@@ -22,8 +23,8 @@ Item {
     property string origin: ""
     property bool preview: false
     readonly property bool notice: kind === "notice"
-    readonly property bool hidden: notice || key !== "" && (kind === "artist" ? Blacklist.artistBlocked(key, Blacklist.rev)
-        : (JSON.parse(Blacklist.genre(key, Blacklist.rev) || "{}").blocked === true))
+    readonly property bool hidden: notice || key !== "" && (kind === "artist" ? Blacklist.artistBlocked(key, Blacklist.rev + Library.contentRev)
+        : (JSON.parse(Blacklist.genre(key, Blacklist.rev + Library.contentRev) || "{}").blocked === true))
 
     visible: preview || hidden
     implicitHeight: Metrics.gap24 + Math.max(BlacklistTheme.bannerGlyph, copy.implicitHeight, notice ? 0 : Metrics.button28) // derived: 12 of padding above and below

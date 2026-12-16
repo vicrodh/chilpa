@@ -23,19 +23,21 @@ Item {
     readonly property int branch: doc.tab !== Blacklist.tab ? 1 : count === 0 ? 2 : rows.length === 0 ? 3 : 4
     readonly property alias scrollView: body.list
 
-    // The rows are read when the page opens, after each of the bridge's own
-    // actions, when the page is shown again and when the library says its
+    // The rows are read when the page is shown, after each of the bridge's
+    // own actions and, while the page is in sight, when the library says its
     // content moved (a rewrite of what is hidden landed): the catalog's
-    // revision does not move for a change that hides nothing new.
-    Component.onCompleted: Blacklist.reload()
+    // revision does not move for a change that hides nothing new. A page out
+    // of sight reads nothing until it is shown again.
+    Component.onCompleted: if (visible) Blacklist.reload()
     onVisibleChanged: if (visible) Blacklist.reload()
     Connections {
         target: Blacklist
         function onChanged(what, hidden) { body.settled(what, hidden) }
+        function onArrived() { if (Object.keys(body.gone).length > 0) body.gone = ({}) }
     }
     Connections {
         target: Library
-        function onContentRevChanged() { Blacklist.reload() }
+        function onContentRevChanged() { if (page.visible) Blacklist.reload() }
     }
 
     BlacklistHead {

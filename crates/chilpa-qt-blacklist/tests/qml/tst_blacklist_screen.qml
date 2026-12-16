@@ -128,6 +128,17 @@ TestCase {
         verify(row.visible, "the blacklist kept it, so it comes back")
     }
 
+    function test_a_row_taken_off_comes_back_when_the_same_rows_arrive_again() {
+        const page = createTemporaryObject(screenOf, test)
+        Blacklist.document = documentOf(0, 1, [test.artist])
+        tryVerify(() => findChild(page, "blacklistRowRemove") !== null)
+        const row = findChild(page, "blacklistRowRemove").parent
+        mouseClick(findChild(page, "blacklistRowRemove"))
+        verify(!row.visible, "the row leaves before the answer")
+        Blacklist.arrived()
+        verify(row.visible, "a change the list refused reads back the same rows, and the row returns")
+    }
+
     function test_the_rows_are_read_again_when_the_library_moves_or_the_page_is_shown_again() {
         const page = createTemporaryObject(screenOf, test)
         const reads = () => Blacklist.asked.filter(what => what === "reload").length
@@ -136,11 +147,13 @@ TestCase {
         compare(reads(), first + 1, "a landed rewrite or a library change reads the document again")
         page.visible = false
         compare(reads(), first + 1, "a page that is hidden reads nothing")
+        Library.contentRev++
+        compare(reads(), first + 1, "a page out of sight reads nothing when the library moves")
         page.visible = true
         compare(reads(), first + 2, "a page shown again reads again, whether or not the revision moved")
     }
 
-    function test_an_entry_added_while_switched_off_shows_its_row() {
+    function test_the_rows_show_while_the_switch_is_off() {
         const page = createTemporaryObject(screenOf, test)
         Blacklist.document = documentOf(0, 0, [], false)
         compare(shown(page), ["blacklistEmpty"])

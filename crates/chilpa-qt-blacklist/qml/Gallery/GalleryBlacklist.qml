@@ -24,8 +24,8 @@ TitledFlow {
         spacing: Metrics.gap12
         BlacklistChip { glyph: Icons.eye; text: "Enabled"; tint: Theme.color.accent; ink: tint }
         BlacklistChip { glyph: Icons.trash; text: "Clear All"; tint: Theme.color.favorite; ink: Theme.color.statusNegative; danger: true }
-        GenreBlockButton { genre: "genre:jazz" }
-        // Closed until a genre asks for it; the button above opens one.
+        GenreBlockButton { preview: true }
+        // Closed; the button above is drawn only and opens nothing.
         GenreBlockMenu { width: 1; height: 1 }
     }
     BlacklistBanner { width: Metrics.settingsMaxWidth; kind: "artist"; preview: true }

@@ -86,6 +86,10 @@ pub mod qobject {
         /// it back when the answer says otherwise.
         #[qsignal]
         fn changed(self: Pin<&mut Blacklist>, what: QString, hidden: bool);
+
+        /// A read of the document arrived, whether or not its text changed.
+        #[qsignal]
+        fn arrived(self: Pin<&mut Blacklist>);
     }
 
     impl cxx_qt::Threading for Blacklist {}
@@ -147,6 +151,10 @@ impl qobject::Blacklist {
         }
         if let Some(doc) = doc {
             self.as_mut().set_document(QString::from(&doc));
+            // Every arrival settles the rows taken off, even one that reads
+            // back the same rows: a change the list refused leaves them as
+            // they were, and the setter says nothing for an equal text.
+            self.as_mut().arrived();
         }
         self.as_mut().set_loading(false);
     }

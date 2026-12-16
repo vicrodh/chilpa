@@ -29,7 +29,7 @@ Item {
     property bool sceneAvailable: false
     // The page's own key: where the artist was hidden from.
     property string pageKey: ""
-    readonly property bool blacklisted: Blacklist.artistBlocked(info.title || "", Blacklist.rev)
+    readonly property bool blacklisted: Blacklist.artistBlocked(info.title || "", Blacklist.rev + Library.contentRev)
     signal libraryChosen(bool on)
     function showPicture() { lightbox.active = true; lightbox.item.show(portrait.source) }
     function showBiography() { biography.active = true; biography.item.open() }

@@ -17,6 +17,7 @@ QtObject {
     property var albumEntries: []
     property var targets: ({})
     signal changed(string what, bool hidden)
+    signal arrived()
 
     function note(what) { asked = asked.concat([what]) }
     function reload() { note("reload") }

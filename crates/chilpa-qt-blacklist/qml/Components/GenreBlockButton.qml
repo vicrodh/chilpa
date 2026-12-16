@@ -10,7 +10,9 @@ Item {
     id: block
     // The genre's route key, as Discovery navigates to it.
     property string genre: ""
-    visible: genre !== "" && JSON.parse(Blacklist.genre(genre, Blacklist.rev) || "{}").blocked !== undefined
+    // Drawn without asking the list, and inert, for the Gallery.
+    property bool preview: false
+    visible: preview || genre !== "" && JSON.parse(Blacklist.genre(genre, Blacklist.rev) || "{}").blocked !== undefined
     implicitWidth: more.width
     implicitHeight: more.height
 
@@ -21,7 +23,7 @@ Item {
         size: Metrics.button32
         glyph: Icons.dots
         tip: I18n.tr("More", I18n.rev)
-        onClicked: menu.popupAt(block.genre, 0, more.height + Metrics.gap4)
+        onClicked: if (!block.preview) menu.popupAt(block.genre, 0, more.height + Metrics.gap4)
     }
     GenreBlockMenu {
         id: menu
