@@ -17,6 +17,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 use image::ImageDecoder;
 
+pub(crate) mod avif;
+
 /// JPEG quality of a derivative: indistinguishable at the size it is drawn.
 const QUALITY: u8 = 88;
 // I limit encoded originals separately: the JPEG decoder buffers its input.
@@ -132,6 +134,15 @@ pub(crate) fn with_decoded<R: std::io::BufRead + std::io::Seek, T>(
 ) -> Option<T> {
     let mut permit = DECODE_BUDGET.acquire();
     decode_image(reader, limits, &mut permit, false, use_picture)
+}
+
+/// Runs `work` holding `bytes` of the same raster budget, for a decoder that
+/// is not `image`'s (`avif`). `None`, without running it, when that is more
+/// than the whole budget.
+fn with_budget<T>(bytes: u64, work: impl FnOnce() -> T) -> Option<T> {
+    let mut permit = DECODE_BUDGET.acquire();
+    permit.reserve(bytes)?;
+    Some(work())
 }
 
 fn decode_image<R: std::io::BufRead + std::io::Seek, T>(

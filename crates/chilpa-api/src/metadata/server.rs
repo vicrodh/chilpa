@@ -370,7 +370,8 @@ pub(crate) struct Outcome {
     pub unread: Option<String>,
     /// The fields the server says otherwise than they were sent.
     pub unlike: usize,
-    /// The record's cover as the server gives it now, and its extension.
+    /// The record's cover as the server gives it now, as it is kept
+    /// (`servers::cover_file::kept`), and its extension.
     pub cover: Option<(Vec<u8>, &'static str)>,
 }
 
@@ -439,10 +440,8 @@ pub(crate) fn run(session: u64, plan: ServerPlan, reach: Reach) -> Done {
         if let Some(name) = named {
             let request = chilpa_servers::cover(&server, &key, &name, COVER_SIZE);
             if let Ok(reply) = request.map_err(|failure| failure.to_string()).and_then(|request| net.send(&request)) {
-                let kind = reply.headers.get("content-type").cloned().unwrap_or_default();
-                let ext = image_kind(&kind, &reply.body);
-                if reply.status == 200 && !ext.is_empty() {
-                    outcome.cover = Some((reply.body, ext));
+                if reply.status == 200 {
+                    outcome.cover = crate::servers::cover_file::kept(reply.body);
                 }
             }
         }
@@ -480,18 +479,6 @@ fn unlike(net: &dyn Net, server: &Server, key: &Credential, asked: &[Asked]) -> 
         }
     }
     count
-}
-
-/// The extension a cover is kept with, by its type or its first bytes.
-/// Empty when it is not an image.
-fn image_kind(kind: &str, body: &[u8]) -> &'static str {
-    if body.starts_with(&[0x89, b'P', b'N', b'G']) || kind.contains("png") {
-        "png"
-    } else if body.starts_with(&[0xFF, 0xD8, 0xFF]) || kind.contains("jpeg") || kind.contains("jpg") {
-        "jpg"
-    } else {
-        ""
-    }
 }
 
 impl Chilpa {
@@ -612,8 +599,9 @@ impl Chilpa {
                     let dir = crate::servers::covers_dir(&stored.instance);
                     let path = dir.join(format!("{album_id}.{ext}"));
                     if std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, bytes)).is_ok() {
-                        let other = dir.join(format!("{album_id}.{}", if *ext == "png" { "jpg" } else { "png" }));
-                        let _ = std::fs::remove_file(other);
+                        for other in crate::servers::cover_file::EXTENSIONS.into_iter().filter(|other| other != ext) {
+                            let _ = std::fs::remove_file(dir.join(format!("{album_id}.{other}")));
+                        }
                         let _ = lib.set_server_cover(album_id, Some(&path.display().to_string()));
                     }
                 }

@@ -209,6 +209,30 @@ fn a_sync_mirrors_tracks_records_genres_and_covers_into_the_library() {
 }
 
 #[test]
+fn a_kept_cover_that_cannot_be_shown_is_asked_for_again() {
+    let lib = Library::in_memory().unwrap();
+    let source = lib.add_server(&new_server("aaaa", "")).unwrap();
+    synced(&lib, source, &[track("1", "One"), track("2", "Two"), track("3", "Three")]);
+    let albums: Vec<i64> = lib.pending_server_covers(source, 10).unwrap().into_iter().map(|(album, _)| album).collect();
+    let kept = |album: i64| format!("/cache/servers/aaaa/{album}.jpg");
+    for album in &albums {
+        lib.set_server_cover(*album, Some(&kept(*album))).unwrap();
+    }
+    assert!(lib.pending_server_covers(source, 10).unwrap().is_empty());
+    // The third record shows a cover chosen for it, not the server's.
+    lib.db.execute("UPDATE albums SET artwork_path = '/covers/chosen.jpg' WHERE id = ?1", [albums[2]]).unwrap();
+
+    lib.refetch_server_covers(&[(albums[0], kept(albums[0])), (albums[2], kept(albums[2]))]).unwrap();
+
+    let pending: Vec<i64> = lib.pending_server_covers(source, 10).unwrap().into_iter().map(|(album, _)| album).collect();
+    assert_eq!(pending, [albums[0], albums[2]], "only those are asked for again");
+    let art = |album: i64| lib.db.query_row("SELECT artwork_path FROM albums WHERE id = ?1", [album], |r| r.get::<_, Option<String>>(0)).unwrap();
+    assert_eq!(art(albums[0]), None, "its record no longer points at it");
+    assert_eq!(art(albums[1]), Some(kept(albums[1])), "the others keep theirs");
+    assert_eq!(art(albums[2]).as_deref(), Some("/covers/chosen.jpg"), "a cover chosen here stays");
+}
+
+#[test]
 fn a_finished_sync_takes_out_what_the_server_no_longer_has_and_a_cut_one_takes_nothing() {
     let lib = Library::in_memory().unwrap();
     let source = lib.add_server(&new_server("aaaa", "")).unwrap();

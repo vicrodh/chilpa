@@ -10,6 +10,7 @@
 
 pub(crate) mod background;
 pub(crate) mod convert;
+pub(crate) mod cover_file;
 pub(crate) mod keys;
 mod lan;
 pub(crate) mod net;

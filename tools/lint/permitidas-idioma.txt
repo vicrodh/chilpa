@@ -1264,3 +1264,21 @@ icu
 nfc
 # Rust standard library: Iterator::rposition, the last match from the end.
 rposition
+# AVIF covers: the ISO media boxes read (ftyp, iprp, ipco, colr and its nclx
+# kind), the H.273 matrix names (BT, FCC, NCL), and the AV1 decoder crate,
+# dav1d's API names it keeps (unref, mtrx, bpc) and its bitdepth features.
+avif
+bitdepth
+bpc
+bt
+colr
+dav
+fcc
+ftyp
+ipco
+iprp
+mtrx
+ncl
+nclx
+rav
+unref
