@@ -138,9 +138,16 @@ impl crate::Chilpa {
         } else {
             Change::remove(BlacklistKind::Album, &key)
         };
-        if self.change_blacklist(change, failed.clone()).is_none() {
-            self.now.error = failed;
-            return None;
+        match self.change_blacklist(change, failed.clone()) {
+            None => {
+                self.now.error = failed;
+                return None;
+            }
+            // Listed already, or not listed: nothing changed, so nothing is
+            // said. With the list off a blocked record still shows and offers
+            // to be blocked, and "blocked" would not be true.
+            Some(false) => return Some(block),
+            Some(true) => {}
         }
         self.now.error = if block {
             chilpa_i18n::t_args("Album \"{}\" blocked", &[&album.title])

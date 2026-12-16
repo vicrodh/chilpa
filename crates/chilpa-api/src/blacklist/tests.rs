@@ -924,6 +924,42 @@ fn playing_skips_what_the_list_hides_without_a_word_and_the_start_moves_on() {
 }
 
 #[test]
+fn an_album_call_that_changes_nothing_says_nothing() {
+    let (_directory, mut api) = with_library();
+    let id = record(&mut api, "Record", "Band");
+    assert_eq!(
+        api.blacklist_album_call(super::menus::BLOCK, id),
+        Some(true)
+    );
+    api.blacklist_set_enabled(false);
+    api.now.error.clear();
+    assert_eq!(
+        api.blacklist_album_call(super::menus::BLOCK, id),
+        Some(true),
+        "off, a listed record still offers to be blocked"
+    );
+    assert!(
+        api.now.error.is_empty(),
+        "nothing changed, nothing is said: {}",
+        api.now.error
+    );
+    assert_eq!(
+        api.blacklist_album_call(super::menus::UNBLOCK, id),
+        Some(false)
+    );
+    assert!(!api.now.error.is_empty(), "taking it off the list is said");
+    api.now.error.clear();
+    assert_eq!(
+        api.blacklist_album_call(super::menus::UNBLOCK, id),
+        Some(false)
+    );
+    assert!(
+        api.now.error.is_empty(),
+        "nor is unblocking a record not listed"
+    );
+}
+
+#[test]
 fn a_search_result_is_judged_as_a_listing_judges_it() {
     let photo = Blacklist::of(&["Guest", "Writer"], &[], &[]);
     let guest = json!([
