@@ -67,12 +67,22 @@ fn save_the_queue_play_it_and_delete_it() {
     // The whole form goes with the queue: description, tags and folder.
     let folder = chilpa.create_playlist_folder("Evenings", "accent").expect("a folder");
     let tags = vec!["night".to_string()];
-    let full = chilpa.save_queue_with("Full form", "  For the drive ", None, &tags, Some(folder)).expect("it was saved");
+    let full = chilpa.save_queue_with(0, "Full form", "  For the drive ", None, &tags, Some(folder)).expect("it was saved");
     let saved = chilpa.playlist(full).expect("it is there");
     assert_eq!((saved.description.as_str(), saved.folder_id, saved.track_count), ("For the drive", Some(folder), 3));
     assert_eq!(saved.tags, tags);
-    assert!(chilpa.save_queue_with(" ", "", None, &[], Some(folder)).is_none(), "the form still needs a name");
+    assert!(chilpa.save_queue_with(0, " ", "", None, &[], Some(folder)).is_none(), "the form still needs a name");
     chilpa.delete_playlist(full);
+
+    // A Queues tab that is not the one playing goes whole, in its order,
+    // under the same form.
+    let tab = chilpa.listen_create("Tab", &[paths[2].clone(), paths[0].clone()]);
+    let from_tab = chilpa.save_queue_with(tab, "From a tab", "", None, &[], Some(folder)).expect("it was saved");
+    let rows: Vec<String> = chilpa.playlist_rows(from_tab).into_iter().map(|row| row.path).collect();
+    assert_eq!(rows, vec![paths[2].clone(), paths[0].clone()]);
+    assert_eq!(chilpa.playlist(from_tab).expect("it is there").folder_id, Some(folder));
+    assert_eq!(chilpa.queue_paths().len(), 3, "the live queue is left as it was");
+    chilpa.delete_playlist(from_tab);
 
     let titles = chilpa.play_saved_playlist(id, OUTPUT, true);
     assert_eq!(titles.len(), 3, "it plays whole again");

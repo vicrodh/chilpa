@@ -41,7 +41,7 @@ pub mod qobject {
         fn queue(self: Pin<&mut Playlists>, id: i64);
 
         #[qinvokable]
-        fn save_queue(self: Pin<&mut Playlists>, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64) -> i64;
+        fn save_queue(self: Pin<&mut Playlists>, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64, queue_id: i64) -> i64;
 
         #[qinvokable]
         fn name(self: &Playlists, id: i64, rev: i32) -> QString;
@@ -185,10 +185,9 @@ impl qobject::Playlists {
         app::with(|api| api.enqueue_here(&paths));
     }
 
-    pub fn save_queue(self: Pin<&mut Self>, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64) -> i64 {
-        let tags = tags_from(tags);
-        let artwork = artwork.to_string();
-        let id = app::with(|api| api.save_queue_with(&name.to_string(), &description.to_string(), Some(artwork.as_str()), &tags, Some(folder_id))).unwrap_or(0);
+    pub fn save_queue(self: Pin<&mut Self>, name: &QString, description: &QString, artwork: &QString, tags: &QString, folder_id: i64, queue_id: i64) -> i64 {
+        let (tags, artwork) = (tags_from(tags), artwork.to_string());
+        let id = app::with(|api| api.save_queue_with(queue_id.max(0) as u64, &name.to_string(), &description.to_string(), Some(artwork.as_str()), &tags, Some(folder_id))).unwrap_or(0);
         if id != 0 {
             self.changed();
         }
