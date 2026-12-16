@@ -316,6 +316,19 @@ mod tests {
     }
 
     #[test]
+    fn a_word_may_end_before_the_next_one_starts() {
+        // How a music server's word timing reaches this parser.
+        let l = parse("[00:06.840]<00:06.840>Every<00:07.200> <00:07.560>night<00:07.870> <00:08.190>between<00:09.590>\n");
+        assert_eq!(l.timing, Timing::Word);
+        let line = &l.lines[0];
+        assert_eq!(line.text, "Every night between");
+        let times: Vec<(u32, Option<u32>)> = line.segments.iter().map(|s| (s.start_ms, s.end_ms)).collect();
+        assert_eq!(times, vec![(6_840, Some(7_200)), (7_560, Some(7_870)), (8_190, Some(9_590))]);
+        assert!(line.segments[0].space_after && line.segments[1].space_after, "the gap after an end is still a space");
+        assert_eq!(line.end_ms, Some(9_590));
+    }
+
+    #[test]
     fn the_first_word_may_go_without_a_stamp() {
         let l = parse("[00:20.00]Hello <00:20.50>there\n");
         let s = &l.lines[0].segments;

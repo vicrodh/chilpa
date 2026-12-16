@@ -1,0 +1,13 @@
+{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.64.2 (10114574)","openSubsonic":true,"lyricsList":{"structuredLyrics":[
+{"displayArtist":"Lab Artist","displayTitle":"Lab Song","kind":"translation","lang":"spa","offset":0,"synced":true,"line":[{"start":12000,"value":"Lab translation"},{"start":15000,"value":"Lab translation two"}]},
+{"displayArtist":"Lab Artist","displayTitle":"Lab Song","kind":"main","lang":"eng","offset":-100,"synced":true,
+"agents":[{"id":"main","role":"main"},{"id":"bg","role":"bg"}],
+"line":[{"start":12000,"value":"Stay until morning"},{"start":15000,"value":"A naïve heart (oh)"},{"start":18000,"value":"A line timed as a whole"},{"start":21000,"value":"These cues do not fit"},{"start":24000,"value":"夜明けまで"}],
+"cueLine":[
+{"index":0,"start":12000,"value":"Stay until morning","agentId":"main","cue":[{"start":12000,"value":"Stay ","byteStart":0,"byteEnd":4},{"start":12600,"value":"until ","byteStart":5,"byteEnd":10},{"start":13200,"value":"morning","byteStart":11,"byteEnd":17}]},
+{"index":1,"start":15000,"end":17000,"value":"A naïve heart","agentId":"main","cue":[{"start":15000,"end":15300,"value":"A","byteStart":0,"byteEnd":0},{"start":15300,"end":15900,"value":"naïve","byteStart":2,"byteEnd":7},{"start":16100,"end":17000,"value":"heart","byteStart":9,"byteEnd":13}]},
+{"index":1,"start":15000,"end":17000,"value":"(oh)","agentId":"bg","cue":[{"start":16500,"end":17000,"value":"(oh)","byteStart":0,"byteEnd":3}]},
+{"index":3,"start":21000,"value":"These cues do not fit","agentId":"main","cue":[{"start":21000,"value":"These ","byteStart":0,"byteEnd":5},{"start":21500,"value":"cues","byteStart":6,"byteEnd":40}]},
+{"index":4,"start":24000,"value":"夜明けまで","agentId":"main","cue":[{"start":24000,"value":"夜明け","byteStart":0,"byteEnd":8},{"start":24600,"value":"まで","byteStart":9,"byteEnd":14}]}
+]}
+]}}}
