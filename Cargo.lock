@@ -854,6 +854,7 @@ dependencies = [
  "chilpa-qt-about",
  "chilpa-qt-ambient",
  "chilpa-qt-artwork",
+ "chilpa-qt-blacklist",
  "chilpa-qt-controls",
  "chilpa-qt-devices",
  "chilpa-qt-discovery",
@@ -914,6 +915,18 @@ dependencies = [
 
 [[package]]
 name = "chilpa-qt-artwork"
+version = "0.1.5"
+dependencies = [
+ "chilpa-api",
+ "chilpa-qt-kit",
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+]
+
+[[package]]
+name = "chilpa-qt-blacklist"
 version = "0.1.5"
 dependencies = [
  "chilpa-api",

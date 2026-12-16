@@ -141,7 +141,7 @@ impl Chilpa {
         if let Some(said) = self.library_maintenance(key) {
             return Some(said);
         }
-        self.beets_maintenance(key).or_else(|| self.lyrics_maintenance(key)).or_else(|| self.updates_maintenance(key)).or_else(|| self.wizard_maintenance(key)).or_else(|| self.audio_output_maintenance(key)).or_else(|| self.removed_albums_maintenance(key)).or_else(||self.discogs_maintenance(key)).or_else(|| self.scrobble_maintenance(key))
+        self.beets_maintenance(key).or_else(|| self.lyrics_maintenance(key)).or_else(|| self.updates_maintenance(key)).or_else(|| self.wizard_maintenance(key)).or_else(|| self.audio_output_maintenance(key)).or_else(|| self.removed_albums_maintenance(key)).or_else(||self.discogs_maintenance(key)).or_else(|| self.scrobble_maintenance(key)).or_else(|| self.blacklist_maintenance(key))
     }
 
     /// A setting's new value, for the feature it belongs to. Like
@@ -250,7 +250,7 @@ impl Chilpa {
 
     /// The value, the options and anything the row says about its state.
     fn fill(&mut self, row: &mut Row, output: &str, notes: &RowNotes) {
-        if self.beets_settings_row(row) || self.discogs_row(row) || self.scrobble_row(row) || self.updates_settings_row(row) || self.discord_row(row) || self.rating_switch_row(row) || self.sidebar_entries_row(row) || self.library_protection_row(row) {return;}
+        if self.beets_settings_row(row) || self.discogs_row(row) || self.scrobble_row(row) || self.updates_settings_row(row) || self.discord_row(row) || self.rating_switch_row(row) || self.sidebar_entries_row(row) || self.library_protection_row(row) || self.blacklist_row(row) {return;}
         if self.offline_limit_row(row) || self.graphics_row(row) || self.normalization_row(row) || self.shuffle_row(row) || self.resume_row(row) || self.back_button_row(row) || self.favorites_sync_row(row) || self.device_lock_row(row) || self.channel_mode_row(row) || self.wizard_row(row) || self.theme_row(row) {
             return;
         }

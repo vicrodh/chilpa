@@ -368,6 +368,9 @@ impl qobject::SettingsPage {
                 if !was_running && (status.running || status.playlists_updated) { self.as_mut().watch_analysis(); }
                 // The feature's own objects read again: a button can open one.
                 chilpa_qt_kit::bridge::prefs::changed();
+                if let Some(route) = app::with(|api| api.take_route_request()) {
+                    registry::navigation(move |nav| nav.go(&QString::from(route), 0));
+                }
             }
         }
         self.reload();

@@ -372,9 +372,11 @@ const FROM: &str = "FROM tracks t
      LEFT JOIN albums a ON a.id = t.album_id
      LEFT JOIN track_rollup r ON r.track_id = t.id";
 
-/// The `WHERE` a filter makes, and its parameters in order.
-pub(super) fn clause(f: &Filter) -> (String, Vec<Box<dyn ToSql>>) {
+/// The `WHERE` a filter makes under what `shown` says is hidden, and its parameters in order.
+pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec<Box<dyn ToSql>>) {
     let mut sql = String::from("WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1)");
+    // A record opened by itself shows all of it; every list hides what the blacklist hides.
+    if f.album.is_none() { sql.push_str(&shown.track("t")); }
     let mut args: Vec<Box<dyn ToSql>> = Vec::new();
     if f.albumless { sql.push_str(" AND t.album_id IS NULL"); }
     for (column, query) in f.queries.iter().enumerate() {
@@ -500,10 +502,11 @@ pub(super) fn clause(f: &Filter) -> (String, Vec<Box<dyn ToSql>>) {
 impl Library {
     /// Sources that currently contribute tracks to Library Explorer.
     pub fn facet_sources(&self) -> rusqlite::Result<Vec<FacetEntry>> {
-        let mut stmt = self.db.prepare(
+        let mut stmt = self.db.prepare(&format!(
             "SELECT s.provider, s.instance, count(*), s.label, s.icon FROM tracks t JOIN sources s ON s.id = t.source_id
-             WHERE t.present = 1 AND s.enabled = 1 GROUP BY s.id ORDER BY s.provider COLLATE NOCASE, s.instance COLLATE NOCASE",
-        )?;
+             WHERE t.present = 1 AND s.enabled = 1{} GROUP BY s.id ORDER BY s.provider COLLATE NOCASE, s.instance COLLATE NOCASE",
+            self.blacklist_shown()?.track("t")
+        ))?;
         let rows = stmt.query_map([], |r| {
             let provider: String = r.get(0)?;
             let instance: String = r.get(1)?;
@@ -541,7 +544,7 @@ impl Library {
         };
         let mut filter = filter.clone();
         filter.queries[index].clear();
-        let (condition, args) = self.browse_clause(&filter);
+        let (condition, args) = self.browse_clause(&filter)?;
         let sql = format!("SELECT {column}, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM} {condition}
             AND {column} > 0 GROUP BY {column} ORDER BY {column} LIMIT 4096");
         let mut statement = self.db.prepare(&sql)?;
@@ -554,7 +557,7 @@ impl Library {
 
     /// I count years under the other fields' conditions.
     pub fn facet_years_matching(&self, filter: &Filter) -> rusqlite::Result<Vec<FacetEntry>> {
-        let (filter, args) = self.browse_clause(filter);
+        let (filter, args) = self.browse_clause(filter)?;
         let sql = format!("SELECT CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM} {filter}
             AND CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IS NOT NULL GROUP BY CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END ORDER BY CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END DESC");
         let mut stmt = self.db.prepare(&sql)?;
@@ -583,7 +586,7 @@ impl Library {
         left.artists.clear();
         left.album = None;
         left.albums.clear();
-        let (filter, args) = self.browse_clause(&left);
+        let (filter, args) = self.browse_clause(&left)?;
         let sql = format!(
             "SELECT g.name, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM}
              JOIN track_genres tg ON tg.track_id = t.id
@@ -598,7 +601,7 @@ impl Library {
         let mut left = f.clone();
         left.choose(2, &[]);
         left.queries[2..].fill(String::new());
-        let (filter, args) = self.browse_clause(&left);
+        let (filter, args) = self.browse_clause(&left)?;
         let sql = format!(
             "SELECT min(t.label), count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM}
              {filter} AND t.label IS NOT NULL AND t.label <> ''
@@ -612,7 +615,7 @@ impl Library {
         let mut left = f.clone();
         left.choose(3, &[]);
         left.queries[3..].fill(String::new());
-        let (filter, args) = self.browse_clause(&left);
+        let (filter, args) = self.browse_clause(&left)?;
         let sql = format!(
             "SELECT c.name, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM}
              JOIN track_composers tc ON tc.track_id = t.id
@@ -629,7 +632,7 @@ impl Library {
         let mut left = f.clone();
         left.choose(4, &[]);
         left.queries[4..].fill(String::new());
-        let (filter, args) = self.browse_clause(&left);
+        let (filter, args) = self.browse_clause(&left)?;
         let sql = format!(
             "SELECT COALESCE(ra.stars, 0) AS stars, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM}
              LEFT JOIN album_ratings ra ON ra.album_id = a.id
@@ -657,11 +660,13 @@ impl Library {
         left.album = None;
         left.albums.clear();
         if left == Filter::default() {
-            return self.named_facet("SELECT min(m.artist), count(m.album_id)
+            let shown = self.blacklist_shown()?;
+            return self.named_facet(&format!("SELECT min(m.artist), count(m.album_id)
                 FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
                 WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id
-                              WHERE t.album_id = a.id AND t.present = 1 AND s.enabled = 1)
-                GROUP BY m.artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE", Vec::new());
+                              WHERE t.album_id = a.id AND t.present = 1 AND s.enabled = 1{}){}
+                GROUP BY m.artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE",
+                shown.track("t"), shown.name("m.artist")), Vec::new());
         }
         let albums: Vec<i64> = self.facet_albums(&left)?.iter().filter_map(|a| a.key.parse().ok()).collect();
         self.facet_artists_for_albums(&albums)
@@ -684,7 +689,8 @@ impl Library {
         if albums.is_empty() { return Ok(Vec::new()); }
         let placeholders = vec!["?"; albums.len()].join(",");
         let sql = format!("SELECT min(artist), count(album_id) FROM album_artist_rollup
-            WHERE album_id IN ({placeholders}) GROUP BY artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE");
+            WHERE album_id IN ({placeholders}){shown} GROUP BY artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE",
+            shown = self.blacklist_shown()?.name("artist"));
         let args = albums.iter().map(|id| Box::new(*id) as Box<dyn ToSql>).collect();
         self.named_facet(&sql, args)
     }
@@ -693,7 +699,7 @@ impl Library {
     pub fn facet_albums(&self, f: &Filter) -> rusqlite::Result<Vec<FacetEntry>> {
         let mut left = Filter { album: None, albums: Vec::new(), ..f.clone() };
         left.queries[6].clear();
-        let (filter, args) = self.browse_clause(&left);
+        let (filter, args) = self.browse_clause(&left)?;
         let sql = format!(
             "SELECT a.id, a.title, a.year, count(t.id) {FACET_FROM} {filter} AND a.id IS NOT NULL
              GROUP BY a.id ORDER BY a.title COLLATE NOCASE, a.album_artist COLLATE NOCASE, a.year"
@@ -758,7 +764,7 @@ impl Library {
     /// aligned with its ids: what a merge with rows from outside needs.
     pub fn browse_rows(&self, f: &Filter, order: TrackOrder, keyed: bool) -> rusqlite::Result<(Snapshot, Vec<super::order_keys::OrderKey>)> {
         use super::order_keys::{group_join, GROUP_LABEL, GROUP_YEAR};
-        let (filter, args) = self.browse_clause(f);
+        let (filter, args) = self.browse_clause(f)?;
         let (from, plays) = if matches!(order, TrackOrder::Plays | TrackOrder::PlaysAscending) {
             (FROM, ", COALESCE(r.plays, 0) AS plays")
         } else { (FACET_FROM, ", 0") };
@@ -976,7 +982,7 @@ impl Library {
     /// All the tracks a small filter leaves, in one go: one record, one
     /// shelf of a home screen. For the whole library, the snapshot.
     pub fn browse_tracks(&self, f: &Filter, order: TrackOrder, limit: usize) -> rusqlite::Result<Vec<BrowseTrack>> {
-        let (filter, mut args) = self.browse_clause(f);
+        let (filter, mut args) = self.browse_clause(f)?;
         let sql = format!("{ROW} {FROM} {filter} ORDER BY {} LIMIT ?", order.keys());
         args.push(Box::new(limit as i64));
         let mut stmt = self.db.prepare(&sql)?;

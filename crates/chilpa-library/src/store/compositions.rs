@@ -61,7 +61,8 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
 }
 
 // Display credits stay separate from the normalized comparison key. Unknown
-// authors cannot make unrelated records share an identity.
+// authors cannot make unrelated records share an identity. `works` puts the
+// blacklist's condition where `/* shown */` stands, or nothing.
 const WORKS: &str = "WITH tagged AS (
     SELECT t.id, t.album_id, t.title AS track_title, trim(coalesce(t.work, '')) AS work, t.artist, t.duration_ms,
         CASE WHEN s.provider = 'local' THEN '' ELSE coalesce(nullif(s.label, ''), s.provider) END AS source,
@@ -71,7 +72,7 @@ const WORKS: &str = "WITH tagged AS (
         EXISTS (SELECT 1 FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
             WHERE tg.track_id = t.id AND g.name IN (SELECT value FROM json_each(?3))) AS classical
     FROM tracks t JOIN sources s ON s.id = t.source_id
-    WHERE t.present = 1 AND s.enabled = 1 AND (trim(coalesce(t.work, '')) <> ''
+    WHERE t.present = 1 AND s.enabled = 1/* shown */ AND (trim(coalesce(t.work, '')) <> ''
         OR (instr(t.title, ': ') > 0 OR instr(t.title, ' - ') > 0 OR instr(t.title, ' – ') > 0)
             AND EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
 ), credited AS (
@@ -82,6 +83,11 @@ const WORKS: &str = "WITH tagged AS (
     SELECT *, chilpa_work_key(title, composers, coalesce(album_id, -id)) AS work_key
     FROM credited WHERE title <> ''
 ) ";
+
+/// `WORKS` with the blacklist's condition where `/* shown */` stands.
+fn works(shown: super::blacklist::Shown) -> String {
+    WORKS.replacen("/* shown */", &shown.track("t"), 1)
+}
 
 const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE chilpa_work_sort(value) = chilpa_work_sort(?1)))
     AND (?2 = '' OR instr(chilpa_fold(title), chilpa_fold(?2)) > 0 OR EXISTS
@@ -103,7 +109,11 @@ fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
 impl Library {
     /// A header count does not materialize or sort a page of work cards.
     pub fn composition_count(&self, composer: &str, text: &str) -> rusqlite::Result<usize> {
-        self.db.query_row(&format!("{WORKS} SELECT count(DISTINCT work_key) FROM identified{CONDITION}"),
+        self.composition_count_shown(self.blacklist_shown()?, composer, text)
+    }
+
+    fn composition_count_shown(&self, shown: super::blacklist::Shown, composer: &str, text: &str) -> rusqlite::Result<usize> {
+        self.db.query_row(&format!("{} SELECT count(DISTINCT work_key) FROM identified{CONDITION}", works(shown)),
             params![composer, text.trim(), "[]"], |row| row.get::<_, i64>(0).map(|total| total as usize))
     }
 
@@ -111,9 +121,10 @@ impl Library {
     /// SQLite owns grouping temporaries; only the requested page crosses here.
     pub fn compositions(&self, composer: &str, text: &str, page: usize) -> rusqlite::Result<(Vec<Composition>, usize)> {
         let condition = CONDITION;
-        let total = self.composition_count(composer, text)?;
-        let sql = format!("{WORKS} {SUMMARY}{condition}
-            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY, work_key LIMIT ?4 OFFSET ?5");
+        let shown = self.blacklist_shown()?;
+        let total = self.composition_count_shown(shown, composer, text)?;
+        let sql = format!("{} {SUMMARY}{condition}
+            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY, work_key LIMIT ?4 OFFSET ?5", works(shown));
         let mut statement = self.db.prepare(&sql)?;
         let rows = statement.query_map(params![composer, text.trim(), "[]", PAGE_SIZE as i64, page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64], composition)?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok((rows, total))
@@ -128,8 +139,9 @@ impl Library {
     /// `classical` names the genres whose tracks mark a work as classical.
     pub fn visit_compositions_ordered(&self, composer: &str, text: &str, descending: bool, classical: &[String], mut visit: impl FnMut(Composition)) -> rusqlite::Result<()> {
         let direction = if descending { "DESC" } else { "ASC" };
-        let sql = format!("{WORKS} {SUMMARY}{CONDITION}
-            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY {direction}, work_key {direction}");
+        let sql = format!("{} {SUMMARY}{CONDITION}
+            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY {direction}, work_key {direction}",
+            works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
         for row in statement.query_map(params![composer, text.trim(), genres], composition)? { visit(row?); }
@@ -138,10 +150,10 @@ impl Library {
 
     /// Composers with a track in one of the `classical` genres, folded.
     pub fn composers_in_genres(&self, classical: &[String]) -> rusqlite::Result<Vec<String>> {
-        let mut statement = self.db.prepare("SELECT DISTINCT c.name FROM composers c
-            JOIN track_composers tc ON tc.composer_id = c.id JOIN tracks t ON t.id = tc.track_id AND t.present = 1
+        let mut statement = self.db.prepare(&format!("SELECT DISTINCT c.name FROM composers c
+            JOIN track_composers tc ON tc.composer_id = c.id JOIN tracks t ON t.id = tc.track_id AND t.present = 1{}
             JOIN track_genres tg ON tg.track_id = t.id JOIN genres g ON g.id = tg.genre_id
-            WHERE g.name IN (SELECT value FROM json_each(?1))")?;
+            WHERE g.name IN (SELECT value FROM json_each(?1))", self.blacklist_shown()?.track("t")))?;
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
         let rows = statement.query_map([genres], |row| row.get::<_, String>(0))?.collect();
         rows
@@ -149,12 +161,12 @@ impl Library {
 
     /// Every part of the selected work, in recording/disc/track order.
     pub fn composition_parts(&self, key: &str) -> rusqlite::Result<Vec<CompositionPart>> {
-        let sql = format!("{WORKS} SELECT t.id, coalesce(t.album_id, 0), coalesce(nullif(a.title, ''), t.title),
+        let sql = format!("{} SELECT t.id, coalesce(t.album_id, 0), coalesce(nullif(a.title, ''), t.title),
             t.artist, coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0), max(0, t.duration_ms), w.source, a.year
             FROM identified w JOIN tracks t ON t.id = w.id
             LEFT JOIN albums a ON a.id = t.album_id WHERE w.work_key = ?1
             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
-                coalesce(t.release_disc, t.disc_number), t.track_number, t.id");
+                coalesce(t.release_disc, t.disc_number), t.track_number, t.id", works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;
         // ?2 is unused here; ?3 is the classical genre list the shared CTE reads.
         let rows = statement.query_map(params![key, "", "[]"], |row| Ok(CompositionPart {
@@ -180,6 +192,14 @@ mod tests {
             (3,1,'/3','I',2,'Sonata',1), (4,1,'/4','Unrelated',2,NULL,1);
             INSERT INTO track_composers(track_id,composer_id) VALUES (1,1),(2,1),(3,2);").unwrap();
         lib
+    }
+
+    #[test]
+    fn the_blacklist_has_one_place_in_the_works() {
+        use crate::store::blacklist::Shown;
+        assert_eq!(WORKS.matches("/* shown */").count(), 1);
+        assert_eq!(works(Shown::default()), WORKS.replacen("/* shown */", "", 1), "nothing hidden, nothing added");
+        assert!(works(Shown { tracks: true, ..Shown::default() }).contains("s.enabled = 1 AND t.id NOT IN (SELECT track_id FROM blacklist_hidden_tracks) AND (trim("));
     }
 
     #[test]

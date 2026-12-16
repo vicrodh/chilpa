@@ -204,6 +204,10 @@ pub fn found_menu(row: &FoundRow, names: Vec<String>, favorite: bool) -> Vec<Val
                 if metadata["artist_ref"].as_str().is_some_and(|reference| !reference.is_empty()) {
                     entries.push(item("artist", i18n::mark("Go to artist")));
                 }
+                if row.entity == "album" && !row.title.trim().is_empty() {
+                    entries.push(json!({"separator": true}));
+                    entries.push(crate::blacklist::block_entry());
+                }
                 return entries;
             }
             let mut entries = track_menu(TrackMenuContext {
@@ -248,6 +252,10 @@ pub fn found_menu(row: &FoundRow, names: Vec<String>, favorite: bool) -> Vec<Val
             }
             entries.push(json!({"separator": true}));
             entries.push(mark("album", a.id.to_string()));
+            if !a.title.trim().is_empty() {
+                entries.push(json!({"separator": true}));
+                entries.push(crate::blacklist::block_entry());
+            }
         }
         FoundRow::Top(a) | FoundRow::Artist(a) => {
             entries.push(item("open", i18n::mark("Go to artist")));
@@ -348,6 +356,9 @@ impl Chilpa {
                 let dir = std::path::Path::new(&t.path).parent().map(|d| d.display().to_string());
                 return dir.map(Leads::Folder).unwrap_or(Leads::Nowhere);
             }
+            ("blacklist", FoundRow::Album(a)) => {
+                self.blacklist_album_call(act, a.id);
+            }
             ("play" | "queue" | "next" | "later", row) => {
                 let paths: Vec<String> = self.found_tracks(row).into_iter().map(|t| t.path).collect();
                 match act {
@@ -430,8 +441,8 @@ mod tests {
     #[test]
     fn a_record_and_an_artist_offer_to_play_to_go_and_to_be_a_favorite() {
         let menu = found_menu(&FoundRow::Album(album(7, "A")), Vec::new(), false);
-        assert_eq!(acts(&menu), ["play", "queue", "next", "later", "pick", "open", "tab", "artist", "mark"]);
-        let mark = menu.last().unwrap();
+        assert_eq!(acts(&menu), ["play", "queue", "next", "later", "pick", "open", "tab", "artist", "mark", "blacklist:block"]);
+        let mark = menu.iter().find(|entry| entry["act"] == "mark").unwrap();
         assert_eq!((mark["kind"].as_str(), mark["key"].as_str(), mark["on"].as_bool()), (Some("album"), Some("7"), Some(true)));
 
         let menu = found_menu(&FoundRow::Top(artist("A")), Vec::new(), true);

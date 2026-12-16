@@ -469,6 +469,9 @@ msgstr "Добавлены за последние 30 дней: d, w, m или y
 msgid "Added this month"
 msgstr "Добавлено в этом месяце"
 
+msgid "Added {}"
+msgstr "Добавлено {}"
+
 msgid "Adding storage…"
 msgstr "Добавление накопителя…"
 
@@ -507,6 +510,12 @@ msgstr ""
 
 msgid "Album"
 msgstr "Альбом"
+
+msgid "Album \"{}\" blocked"
+msgstr "Альбом «{}» заблокирован"
+
+msgid "Album \"{}\" unblocked"
+msgstr "Альбом «{}» разблокирован"
 
 msgid "Album Reactive"
 msgstr "Реакция на альбом"
@@ -1201,8 +1210,44 @@ msgstr "Битрейт"
 msgid "Bits"
 msgstr "Биты"
 
+msgid "Blacklist"
+msgstr "Чёрный список"
+
+msgid "Blacklist artist"
+msgstr "Добавить в чёрный список"
+
+msgid "Blacklist disabled"
+msgstr "Чёрный список отключён"
+
+msgid "Blacklist enabled"
+msgstr "Чёрный список включён"
+
+msgid "Blacklist filtering is disabled. Blacklisted artists are shown everywhere until you re-enable it."
+msgstr "Фильтрация по чёрному списку отключена. Исполнители из чёрного списка показываются везде, пока вы её снова не включите."
+
+msgid "Blacklisted artists are hidden from search results, radio, suggestions, and similar artists."
+msgstr "Исполнители из чёрного списка скрыты из результатов поиска, радио, рекомендаций и похожих исполнителей."
+
+msgid "Block"
+msgstr "Заблокировать"
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "Блокировать доступ к сети, включая плагины, онлайн-обложки, обновления и скробблинг. Локальное воспроизведение, кэшированное содержимое и установленные модели настроения остаются доступными. Сеть исполнителей скрыта."
+
+msgid "Block this album"
+msgstr "Заблокировать этот альбом"
+
+msgid "Block this genre"
+msgstr "Заблокировать этот жанр"
+
+msgid "Block {}?"
+msgstr "Заблокировать {}?"
+
+msgid "Blocked albums are hidden from search, discovery, and listings — even when their artist is allowed."
+msgstr "Заблокированные альбомы скрываются из поиска, рекомендаций и списков — даже если их исполнитель разрешён."
+
+msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
+msgstr "Заблокированные жанры скрываются из поиска, рекомендаций и списков — вместе с их поджанрами."
 
 msgid "Blurred art"
 msgstr "Размытая обложка"
@@ -1966,6 +2011,12 @@ msgstr "Без откровенного содержания"
 msgid "Clear"
 msgstr "Очистить"
 
+msgid "Clear All"
+msgstr "Очистить всё"
+
+msgid "Clear Blacklist?"
+msgstr "Очистить чёрный список?"
+
 msgid "Clear after this track"
 msgstr "Очистить после этого трека"
 
@@ -2280,6 +2331,9 @@ msgstr "Современность"
 
 msgid "Content advisory"
 msgstr "Классификация содержания"
+
+msgid "Content filtering"
+msgstr "Фильтрация контента"
 
 msgid "Continue"
 msgstr "Продолжить"
@@ -3136,6 +3190,9 @@ msgstr "Включите необязательный плагин настро�
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Включите {} в разделе «Настройки › Музыкальные серверы», чтобы воспроизвести этот альбом."
 
+msgid "Enabled"
+msgstr "Включено"
+
 msgid "Endpoint readback"
 msgstr "Считанные параметры конечного устройства"
 
@@ -3304,8 +3361,35 @@ msgstr "Сбои в этом запуске"
 msgid "Failed only"
 msgstr "Только с ошибкой"
 
+msgid "Failed to block album"
+msgstr "Не удалось заблокировать альбом"
+
+msgid "Failed to clear album blacklist"
+msgstr "Не удалось очистить чёрный список альбомов"
+
+msgid "Failed to clear blacklist"
+msgstr "Не удалось очистить чёрный список"
+
+msgid "Failed to clear genre blacklist"
+msgstr "Не удалось очистить чёрный список жанров"
+
 msgid "Failed to load albums"
 msgstr "Не удалось загрузить альбомы"
+
+msgid "Failed to remove artist"
+msgstr "Не удалось удалить исполнителя"
+
+msgid "Failed to toggle blacklist"
+msgstr "Не удалось переключить чёрный список"
+
+msgid "Failed to unblock album"
+msgstr "Не удалось разблокировать альбом"
+
+msgid "Failed to update artist visibility"
+msgstr "Не удалось изменить видимость исполнителя"
+
+msgid "Failed to update genre visibility"
+msgstr "Не удалось изменить видимость жанра"
 
 msgid "Fantasia"
 msgstr "Фантазия"
@@ -4201,6 +4285,12 @@ msgstr "Включать альбомы источников в «Альбомы
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "Включает загруженные модели плагинов, данные формы волны и кэши серверов."
 
+msgid "Includes {} subgenre"
+msgid_plural "Includes {} subgenres"
+msgstr[0] "Включает {} поджанр"
+msgstr[1] "Включает {} поджанра"
+msgstr[2] "Включает {} поджанров"
+
 msgid "Infinite play"
 msgstr "Бесконечное воспроизведение"
 
@@ -4494,6 +4584,9 @@ msgstr "Не удалось прочитать его плейлисты: {}."
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "Его песни, альбомы и плейлисты удаляются из вашей библиотеки. Это может занять некоторое время; пока можно пользоваться Chilpa."
+
+msgid "Its subgenres are hidden too: {}."
+msgstr "Его поджанры тоже скрываются: {}."
 
 msgid "Its tags choose what it holds."
 msgstr "Её содержимое выбирают теги."
@@ -4821,6 +4914,9 @@ msgstr "Загрузить ещё"
 
 msgid "Loading albums…"
 msgstr "Загрузка альбомов…"
+
+msgid "Loading blacklist…"
+msgstr "Загрузка чёрного списка…"
 
 msgid "Loading device profiles…"
 msgstr "Загрузка профилей устройств…"
@@ -5557,6 +5653,15 @@ msgstr ""
 msgid "No audio output is known yet; try again in a moment."
 msgstr "Аудиовывод пока неизвестен; попробуйте ещё раз через мгновение."
 
+msgid "No blacklisted artists"
+msgstr "Нет заблокированных исполнителей"
+
+msgid "No blocked albums"
+msgstr "Нет заблокированных альбомов"
+
+msgid "No blocked genres"
+msgstr "Нет заблокированных жанров"
+
 msgid "No changes to apply."
 msgstr ""
 
@@ -5715,6 +5820,9 @@ msgstr ""
 
 msgid "No results for"
 msgstr "Ничего не найдено по запросу"
+
+msgid "No results for \"{}\""
+msgstr "Нет результатов для «{}»"
 
 msgid "No results found"
 msgstr "Ничего не найдено"
@@ -7456,6 +7564,24 @@ msgstr "Убрать «{}» из библиотеки?"
 msgid "Removed albums"
 msgstr "Убранные альбомы"
 
+msgid "Removed {} album from blacklist"
+msgid_plural "Removed {} albums from blacklist"
+msgstr[0] "Удалён {} альбом из чёрного списка"
+msgstr[1] "Удалено {} альбома из чёрного списка"
+msgstr[2] "Удалено {} альбомов из чёрного списка"
+
+msgid "Removed {} artist from blacklist"
+msgid_plural "Removed {} artists from blacklist"
+msgstr[0] "Удалён {} исполнитель из чёрного списка"
+msgstr[1] "Удалено {} исполнителя из чёрного списка"
+msgstr[2] "Удалено {} исполнителей из чёрного списка"
+
+msgid "Removed {} genre from blacklist"
+msgid_plural "Removed {} genres from blacklist"
+msgstr[0] "Удалён {} жанр из чёрного списка"
+msgstr[1] "Удалено {} жанра из чёрного списка"
+msgstr[2] "Удалено {} жанров из чёрного списка"
+
 msgid "Remove…"
 msgstr "Удалить…"
 
@@ -8281,6 +8407,9 @@ msgstr "Показать"
 msgid "Show Shortcuts"
 msgstr "Показать сочетания клавиш"
 
+msgid "Show artist"
+msgstr "Показать исполнителя"
+
 msgid "Show artwork"
 msgstr "Показывать обложку"
 
@@ -8301,6 +8430,9 @@ msgstr "Показывать композиторов"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Показывать каждую папку плейлистов выбранным для неё цветом."
+
+msgid "Show genre"
+msgstr "Показать жанр"
 
 msgid "Show imported albums and tracks"
 msgstr "Показывать импортированные альбомы и треки"
@@ -9748,6 +9880,9 @@ msgstr ""
 msgid "This album is no longer in the current view."
 msgstr "Этого альбома больше нет в текущем представлении."
 
+msgid "This artist is hidden from discovery"
+msgstr "Этот исполнитель скрыт из обзора"
+
 msgid "This build can query the output but cannot render audio through it yet."
 msgstr "Эта сборка может запрашивать данные выхода, но ещё не может воспроизводить через него звук."
 
@@ -9834,6 +9969,9 @@ msgstr ""
 
 msgid "This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title."
 msgstr "Этот формат не читается начиная с символа {}, поэтому Discord получает пустую строку. Закройте каждый %, [, ( и кавычку и используйте только функции, перечисленные в поле «Название»."
+
+msgid "This genre is hidden from discovery"
+msgstr "Этот жанр скрыт из обзора"
 
 msgid "This genre is no longer available."
 msgstr ""
@@ -10096,6 +10234,15 @@ msgstr "На этой неделе"
 msgid "This week vs Last week"
 msgstr "Эта неделя и прошлая"
 
+msgid "This will remove all {} blacklisted artists. This cannot be undone."
+msgstr "Это удалит все {} заблокированных исполнителей. Это нельзя отменить."
+
+msgid "This will remove all {} blocked albums. This cannot be undone."
+msgstr "Будут удалены все заблокированные альбомы ({}). Это действие нельзя отменить."
+
+msgid "This will remove all {} blocked genres. This cannot be undone."
+msgstr "Будут удалены все заблокированные жанры ({}). Это действие нельзя отменить."
+
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
 msgstr "Этот мастер поможет настроить DAC для воспроизведения bit-perfect в Linux. Chilpa никогда не меняет вашу систему автоматически: он находит ваши DAC, показывает точные команды и настройки для копирования и позволяет проверить воспроизведение прямо здесь."
 
@@ -10128,6 +10275,15 @@ msgstr "Название содержит"
 
 msgid "To"
 msgstr "По"
+
+msgid "To block a genre, open its menu and choose Block this genre."
+msgstr "Чтобы заблокировать жанр, откройте его меню и выберите «Заблокировать этот жанр»."
+
+msgid "To block an album, open its menu and choose Block this album."
+msgstr "Чтобы заблокировать альбом, откройте его меню и выберите «Заблокировать этот альбом»."
+
+msgid "To hide an artist, go to their page and use the menu."
+msgstr "Чтобы скрыть исполнителя, перейдите на его страницу и используйте меню."
 
 msgid "To move to"
 msgstr "Для движения"
@@ -10380,6 +10536,9 @@ msgstr "Не назначено"
 
 msgid "Unavailable"
 msgstr "Недоступно"
+
+msgid "Unblock album"
+msgstr "Разблокировать альбом"
 
 msgid "Uncategorized"
 msgstr "Без категории"
@@ -11635,6 +11794,9 @@ msgstr "ни один звуковой сервер не ответил; уст�
 msgid "none of that can be played now: its folder is not mounted or its server does not answer"
 msgstr "ничего из этого сейчас нельзя воспроизвести: папка не подключена или сервер не отвечает"
 
+msgid "none of that can be played: the blacklist hides it"
+msgstr "ничего из этого нельзя воспроизвести: всё скрыто чёрным списком"
+
 msgid "none of that record's files are here now"
 msgstr "ни одного файла этой записи сейчас нет"
 
@@ -12748,6 +12910,9 @@ msgstr "Проанализировано: {}, без пульса: {}, нечи�
 msgid "{} and {} leave your library."
 msgstr "{} и {} удаляются из вашей библиотеки."
 
+msgid "{} and {} more"
+msgstr "{} и ещё {}"
+
 msgid "{} answered something Chilpa did not expect: {}"
 msgstr "{} ответил неожиданным для Chilpa образом: {}"
 
@@ -13000,6 +13165,12 @@ msgstr "{} пока недоступен: {}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} недоступен. Запись откроется, когда он вернётся."
 
+msgid "{} is now hidden"
+msgstr "{} теперь скрыт"
+
+msgid "{} is now visible"
+msgstr "{} теперь виден"
+
 msgid "{} is reading its library again; the sync follows."
 msgstr "{} заново читает свою библиотеку; затем последует синхронизация."
 
@@ -13228,6 +13399,9 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
+msgid "{} removed from blacklist"
+msgstr "{} удалён из чёрного списка"
+
 msgid "{} required"
 msgstr "Требуется {}"
 
@@ -13428,6 +13602,12 @@ msgstr "{} · {} Гц · {}/{} бит · каналов: {}"
 
 msgid "{}, on another copy"
 msgstr "{}, в другой копии"
+
+msgid "{}, {}, {} blocked"
+msgstr "Заблокировано: {}, {}, {}"
+
+msgid "{}, {}, {} blocked (disabled)"
+msgstr "Заблокировано: {}, {}, {} (отключено)"
 
 msgid "{}-bit / {}"
 msgstr "{} бит / {}"

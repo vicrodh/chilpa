@@ -468,6 +468,9 @@ msgstr "Agregados en los últimos 30 días: d, w, m o y"
 msgid "Added this month"
 msgstr "Agregadas este mes"
 
+msgid "Added {}"
+msgstr "Agregado {}"
+
 msgid "Adding storage…"
 msgstr "Agregando memoria…"
 
@@ -505,6 +508,12 @@ msgstr "Después"
 
 msgid "Album"
 msgstr "Álbum"
+
+msgid "Album \"{}\" blocked"
+msgstr "Álbum \"{}\" bloqueado"
+
+msgid "Album \"{}\" unblocked"
+msgstr "Álbum \"{}\" desbloqueado"
 
 msgid "Album Reactive"
 msgstr "Portada reactiva"
@@ -1199,8 +1208,44 @@ msgstr "Tasa de bits"
 msgid "Bits"
 msgstr "Bits"
 
+msgid "Blacklist"
+msgstr "Lista negra"
+
+msgid "Blacklist artist"
+msgstr "Bloquear artista"
+
+msgid "Blacklist disabled"
+msgstr "Lista negra desactivada"
+
+msgid "Blacklist enabled"
+msgstr "Lista negra activada"
+
+msgid "Blacklist filtering is disabled. Blacklisted artists are shown everywhere until you re-enable it."
+msgstr "El filtrado de la lista negra está desactivado. Los artistas en la lista negra se muestran en todas partes hasta que lo vuelvas a activar."
+
+msgid "Blacklisted artists are hidden from search results, radio, suggestions, and similar artists."
+msgstr "Los artistas en la lista negra están ocultos en resultados de búsqueda, radio, sugerencias y artistas similares."
+
+msgid "Block"
+msgstr "Bloquear"
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "Bloquea el acceso a la red, incluidos plugins, imágenes online, actualizaciones y scrobbling. La reproducción local, el contenido en caché y los modelos de Mood instalados siguen disponibles. Se oculta Artist Network."
+
+msgid "Block this album"
+msgstr "Bloquear este álbum"
+
+msgid "Block this genre"
+msgstr "Bloquear este género"
+
+msgid "Block {}?"
+msgstr "¿Bloquear {}?"
+
+msgid "Blocked albums are hidden from search, discovery, and listings — even when their artist is allowed."
+msgstr "Los álbumes bloqueados se ocultan de la búsqueda, el descubrimiento y los listados, aunque su artista esté permitido."
+
+msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
+msgstr "Los géneros bloqueados se ocultan de la búsqueda, el descubrimiento y los listados, junto con sus subgéneros."
 
 msgid "Blurred art"
 msgstr "Portada difuminada"
@@ -1963,6 +2008,12 @@ msgstr "Sin contenido explícito"
 msgid "Clear"
 msgstr "Vaciar"
 
+msgid "Clear All"
+msgstr "Limpiar todo"
+
+msgid "Clear Blacklist?"
+msgstr "¿Limpiar lista negra?"
+
 msgid "Clear after this track"
 msgstr "Vaciar después de esta pista"
 
@@ -2277,6 +2328,9 @@ msgstr "Contemporáneo"
 
 msgid "Content advisory"
 msgstr "Clasificación de contenido"
+
+msgid "Content filtering"
+msgstr "Filtrado de contenido"
 
 msgid "Continue"
 msgstr "Continuar"
@@ -3133,6 +3187,9 @@ msgstr "Activa el plugin opcional Mood y gestiona la descarga de sus modelos."
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "Activa {} en Ajustes › Servidores de música para reproducir este disco."
 
+msgid "Enabled"
+msgstr "Activada"
+
 msgid "Endpoint readback"
 msgstr "Lectura del destino"
 
@@ -3301,8 +3358,35 @@ msgstr "Fallaron en esta sesión"
 msgid "Failed only"
 msgstr "Solo con error"
 
+msgid "Failed to block album"
+msgstr "No se pudo bloquear el álbum"
+
+msgid "Failed to clear album blacklist"
+msgstr "No se pudo limpiar la lista de álbumes bloqueados"
+
+msgid "Failed to clear blacklist"
+msgstr "No se pudo borrar la lista negra"
+
+msgid "Failed to clear genre blacklist"
+msgstr "No se pudo limpiar la lista de géneros bloqueados"
+
 msgid "Failed to load albums"
 msgstr "No se pudieron cargar los álbumes"
+
+msgid "Failed to remove artist"
+msgstr "No se pudo quitar el artista"
+
+msgid "Failed to toggle blacklist"
+msgstr "No se pudo cambiar la lista negra"
+
+msgid "Failed to unblock album"
+msgstr "No se pudo desbloquear el álbum"
+
+msgid "Failed to update artist visibility"
+msgstr "No se pudo cambiar la visibilidad del artista"
+
+msgid "Failed to update genre visibility"
+msgstr "No se pudo cambiar la visibilidad del género"
 
 msgid "Fantasia"
 msgstr "Fantasía"
@@ -4194,6 +4278,11 @@ msgstr "Integrar los álbumes de esta fuente en Álbumes"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "Incluye modelos descargados por plugins, datos de formas de onda y cachés de servidores."
 
+msgid "Includes {} subgenre"
+msgid_plural "Includes {} subgenres"
+msgstr[0] "Incluye {} subgénero"
+msgstr[1] "Incluye {} subgéneros"
+
 msgid "Infinite play"
 msgstr "Reproducción infinita"
 
@@ -4485,6 +4574,9 @@ msgstr "No se pudieron leer sus playlists: {}."
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "Sus canciones, álbumes y playlists están saliendo de tu biblioteca. Esto puede tardar un momento; mientras tanto puedes seguir usando Chilpa."
+
+msgid "Its subgenres are hidden too: {}."
+msgstr "Sus subgéneros también se ocultan: {}."
 
 msgid "Its tags choose what it holds."
 msgstr "Sus etiquetas eligen lo que contiene."
@@ -4812,6 +4904,9 @@ msgstr "Cargar más"
 
 msgid "Loading albums…"
 msgstr "Cargando álbumes…"
+
+msgid "Loading blacklist…"
+msgstr "Cargando lista negra…"
 
 msgid "Loading device profiles…"
 msgstr "Cargando perfiles de dispositivos…"
@@ -5548,6 +5643,15 @@ msgstr "No hay artistas en esta selección"
 msgid "No audio output is known yet; try again in a moment."
 msgstr "Todavía no se conoce ninguna salida de audio; inténtalo de nuevo en un momento."
 
+msgid "No blacklisted artists"
+msgstr "No hay artistas en la lista negra"
+
+msgid "No blocked albums"
+msgstr "No hay álbumes bloqueados"
+
+msgid "No blocked genres"
+msgstr "No hay géneros bloqueados"
+
 msgid "No changes to apply."
 msgstr "No hay cambios que aplicar."
 
@@ -5706,6 +5810,9 @@ msgstr "Sin resultados"
 
 msgid "No results for"
 msgstr "Sin resultados para"
+
+msgid "No results for \"{}\""
+msgstr "Sin resultados para \"{}\""
 
 msgid "No results found"
 msgstr "No se encontraron resultados"
@@ -7445,6 +7552,21 @@ msgstr "¿Quitar “{}” de la biblioteca?"
 msgid "Removed albums"
 msgstr "Álbumes quitados"
 
+msgid "Removed {} album from blacklist"
+msgid_plural "Removed {} albums from blacklist"
+msgstr[0] "Se eliminó {} álbum de la lista negra"
+msgstr[1] "Se eliminaron {} álbumes de la lista negra"
+
+msgid "Removed {} artist from blacklist"
+msgid_plural "Removed {} artists from blacklist"
+msgstr[0] "Se eliminó {} artista de la lista negra"
+msgstr[1] "Se eliminaron {} artistas de la lista negra"
+
+msgid "Removed {} genre from blacklist"
+msgid_plural "Removed {} genres from blacklist"
+msgstr[0] "Se eliminó {} género de la lista negra"
+msgstr[1] "Se eliminaron {} géneros de la lista negra"
+
 msgid "Remove…"
 msgstr "Quitar…"
 
@@ -8268,6 +8390,9 @@ msgstr "Mostrar"
 msgid "Show Shortcuts"
 msgstr "Mostrar atajos"
 
+msgid "Show artist"
+msgstr "Mostrar artista"
+
 msgid "Show artwork"
 msgstr "Mostrar portada"
 
@@ -8288,6 +8413,9 @@ msgstr "Mostrar compositores"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Muestra cada folder de playlists con el color elegido."
+
+msgid "Show genre"
+msgstr "Mostrar género"
 
 msgid "Show imported albums and tracks"
 msgstr "Mostrar álbumes y pistas importados"
@@ -9729,6 +9857,9 @@ msgstr "Esto añade los cambios a la vista previa de archivos. Usa Guardar los c
 msgid "This album is no longer in the current view."
 msgstr "Este álbum ya no está en la vista actual."
 
+msgid "This artist is hidden from discovery"
+msgstr "Este artista está oculto del descubrimiento"
+
 msgid "This build can query the output but cannot render audio through it yet."
 msgstr "Esta compilación puede consultar la salida, pero aún no puede reproducir audio por ella."
 
@@ -9815,6 +9946,9 @@ msgstr "Esta estructura de carpetas supera el límite del editor por lotes. Sele
 
 msgid "This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title."
 msgstr "Este formato no se puede leer desde el carácter {}, así que Discord recibe una línea vacía. Cierra cada %, [, ( y comilla, y usa solo las funciones que aparecen en Título."
+
+msgid "This genre is hidden from discovery"
+msgstr "Este género está oculto del descubrimiento"
 
 msgid "This genre is no longer available."
 msgstr "Este género ya no está disponible."
@@ -10077,6 +10211,15 @@ msgstr "Esta semana"
 msgid "This week vs Last week"
 msgstr "Esta semana vs la semana pasada"
 
+msgid "This will remove all {} blacklisted artists. This cannot be undone."
+msgstr "Esto quitará los {} artistas de la lista negra. Esta acción no se puede deshacer."
+
+msgid "This will remove all {} blocked albums. This cannot be undone."
+msgstr "Esto quitará los {} álbumes bloqueados. No se puede deshacer."
+
+msgid "This will remove all {} blocked genres. This cannot be undone."
+msgstr "Esto quitará los {} géneros bloqueados. No se puede deshacer."
+
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
 msgstr "Este asistente te ayuda a configurar tu DAC para reproducción bit-perfect en Linux. Chilpa nunca cambia tu sistema por su cuenta: detecta tus DACs, te muestra los comandos y la configuración exactos para copiar, y te deja probar la reproducción aquí mismo."
 
@@ -10109,6 +10252,15 @@ msgstr "El título contiene"
 
 msgid "To"
 msgstr "Hasta"
+
+msgid "To block a genre, open its menu and choose Block this genre."
+msgstr "Para bloquear un género, abre su menú y elige Bloquear este género."
+
+msgid "To block an album, open its menu and choose Block this album."
+msgstr "Para bloquear un álbum, abre su menú y elige Bloquear este álbum."
+
+msgid "To hide an artist, go to their page and use the menu."
+msgstr "Para ocultar un artista, ve a su página y usa el menú."
 
 msgid "To move to"
 msgstr "Para moverse"
@@ -10361,6 +10513,9 @@ msgstr "Sin asignar"
 
 msgid "Unavailable"
 msgstr "No disponible"
+
+msgid "Unblock album"
+msgstr "Desbloquear álbum"
 
 msgid "Uncategorized"
 msgstr "Sin categoría"
@@ -11613,6 +11768,9 @@ msgstr "ningún servidor de sonido contestó; instala pipewire y pipewire-pulse"
 msgid "none of that can be played now: its folder is not mounted or its server does not answer"
 msgstr "nada de eso se puede reproducir ahora: su carpeta no está montada o su servidor no responde"
 
+msgid "none of that can be played: the blacklist hides it"
+msgstr "nada de eso se puede reproducir: la lista negra lo oculta"
+
 msgid "none of that record's files are here now"
 msgstr "ninguno de los archivos de ese disco está aquí ahorita"
 
@@ -12718,6 +12876,9 @@ msgstr "{} analizadas, {} sin pulso, {} ilegibles"
 msgid "{} and {} leave your library."
 msgstr "{} y {} salen de tu biblioteca."
 
+msgid "{} and {} more"
+msgstr "{} y {} más"
+
 msgid "{} answered something Chilpa did not expect: {}"
 msgstr "{} contestó algo que Chilpa no esperaba: {}"
 
@@ -12946,6 +13107,12 @@ msgstr "{} todavía no está disponible: {}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} no está disponible. El disco se abrirá cuando regrese."
 
+msgid "{} is now hidden"
+msgstr "{} ahora está oculto"
+
+msgid "{} is now visible"
+msgstr "{} ahora está visible"
+
 msgid "{} is reading its library again; the sync follows."
 msgstr "{} está leyendo de nuevo su biblioteca; después sigue la sincronización."
 
@@ -13155,6 +13322,9 @@ msgid_plural "{} recordings"
 msgstr[0] "{} grabación"
 msgstr[1] "{} grabaciones"
 
+msgid "{} removed from blacklist"
+msgstr "{} eliminado de la lista negra"
+
 msgid "{} required"
 msgstr "{} necesarios"
 
@@ -13336,6 +13506,12 @@ msgstr "{} · {} Hz · {}/{} bits · {} canales"
 
 msgid "{}, on another copy"
 msgstr "{}, en otra copia"
+
+msgid "{}, {}, {} blocked"
+msgstr "{}, {}, {} bloqueados"
+
+msgid "{}, {}, {} blocked (disabled)"
+msgstr "{}, {}, {} bloqueados (desactivado)"
 
 msgid "{}-bit / {}"
 msgstr "{} bits / {}"

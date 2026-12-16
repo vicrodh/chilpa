@@ -1229,18 +1229,24 @@ impl Chilpa {
         }
         // What cannot play now stays out, and the start moves with it: the
         // track asked for, or the next one that can play.
-        let chosen = &paths[start];
         let kept = self.playable(paths);
-        let Some(start) = kept.iter().position(|p| p == chosen).or_else(|| {
-            let before = paths[..start].iter().filter(|p| kept.contains(p)).count();
-            (before < kept.len()).then_some(before)
-        }) else {
+        let Some(start) = kept_start(paths, start, &kept) else {
             return;
         };
         let (device, bit_perfect) = self.chosen_output();
         self.replace_queue_from(kept, Some(start));
         self.spawn(start, &device, bit_perfect);
     }
+}
+
+/// Where a list starts once what cannot play is out: the track asked for,
+/// or the next one that can play.
+pub(crate) fn kept_start(paths: &[String], start: usize, kept: &[String]) -> Option<usize> {
+    let chosen = paths.get(start)?;
+    kept.iter().position(|p| p == chosen).or_else(|| {
+        let before = paths[..start].iter().filter(|p| kept.contains(p)).count();
+        (before < kept.len()).then_some(before)
+    })
 }
 
 #[cfg(test)]

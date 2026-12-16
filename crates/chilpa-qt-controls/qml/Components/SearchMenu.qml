@@ -1,6 +1,7 @@
 import QtQuick
 import app.chilpa
 import app.chilpa.controls
+import app.chilpa.blacklist
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 
@@ -23,14 +24,14 @@ Menu {
             play: Icons.playerPlayFilled, queue: Lucide.listEnd,
             next: Lucide.listStart, later: Lucide.listPlus,
             pick: Icons.playlistAdd, album: Icons.disc, artist: SourceGlyphs.musicArtist,
-            folder: Icons.folder, info: Icons.infoCircle
+            folder: Icons.folder, info: Icons.infoCircle, blacklist: SourceGlyphs.blindEye
         }
         entries = JSON.parse(search.menuJson(row)).map(function(entry) {
             const act = (entry.act || "").split(":")[0]
             const favorite = act === "mark" || act === "favorite" || act === "unfavorite"
             const marked = act === "unfavorite" || act === "mark" && !entry.on
             entry.glyph = favorite ? (marked ? Icons.heartFilled : Icons.heart) : icons[act] || ""
-            if (act === "artist") entry.family = SourceGlyphs.font
+            if (act === "artist" || act === "blacklist") entry.family = SourceGlyphs.font
             else if (["queue", "next", "later"].includes(act)) entry.family = Lucide.font
             entry.filled = act === "play" || marked
             return entry
@@ -52,9 +53,12 @@ Menu {
         } else if (entry.act === "pick") {
             search.pickMenu()
         } else {
-            if (!["play", "queue", "next", "later", "favorite", "unfavorite"].includes(entry.act))
+            const hiding = entry.act.startsWith("blacklist:")
+            if (!hiding && !["play", "queue", "next", "later", "favorite", "unfavorite"].includes(entry.act))
                 menu.left()
             search.menuAct(entry.act)
+            // The facade hid it; what reads the blacklist reads again.
+            if (hiding) { Blacklist.rev++; Blacklist.reload() }
             if (navigation) navigation.flush()
         }
     }

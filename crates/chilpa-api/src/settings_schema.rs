@@ -452,6 +452,11 @@ pub const SECTIONS: &[Section] = &[
             action("updates.changelog", Chilpa::mark("Show changelog for current version"), "", Control::Button, Chilpa::mark("Show")),
         ] },
     ] },
+    Section { id: "blacklist", label: Chilpa::mark("Blacklist"), icon: "blind-eye", groups: &[
+        Group { title: Chilpa::mark("Content filtering"), settings: &[
+            action(crate::blacklist::MANAGE, Chilpa::mark("Blacklist"), "", Control::Link, Chilpa::mark("Manage")),
+        ] },
+    ] },
     Section { id: "developers", label: Chilpa::mark("Developers"), icon: "lucide:bug", groups: &[] },
 ];
 

@@ -5,6 +5,7 @@ import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Components"
+import "qrc:/qt/qml/app/chilpa/blacklist/qml/Components"
 
 Item {
     id: parentView
@@ -71,10 +72,12 @@ Item {
                 onClicked: parentView.activated(modelData)
                 onMenuRequested: (x, y) => {
                     const at = mapToItem(parentView, x, y)
-                    pictureMenu.popupAt(cell.modelData.name || "", picture, at.x, at.y)
+                    if (genre) genreMenu.popupAt(cell.modelData.key || "", at.x, at.y)
+                    else pictureMenu.popupAt(cell.modelData.name || "", picture, at.x, at.y)
                 }
             }
         }
     }
     ComposerPictureMenu { id: pictureMenu; anchors.fill: parent }
+    GenreBlockMenu { id: genreMenu; anchors.fill: parent }
 }

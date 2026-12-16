@@ -18,6 +18,8 @@ pub(super) struct Inputs {
     composers: composers::State,
     at: u64,
     hint: Hint,
+    /// The blacklist's photo the index is built with.
+    blacklist: Arc<crate::blacklist::Blacklist>,
 }
 
 impl Inputs {
@@ -26,6 +28,7 @@ impl Inputs {
         let requested = sources.to_vec();
         #[cfg(test)]
         catalog.index_captures.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let blacklist = catalog.blacklist();
         let mut shelves = Vec::new();
         let mut card_ids = HashSet::new();
         let mut track_ids = HashSet::new();
@@ -53,7 +56,7 @@ impl Inputs {
             (sources, cards, tracks, inner.genres.clone(), inner.composers.clone(), hint)
         };
         hint.until = genres.next_change(at).min(composers.next_change(at));
-        Self { #[cfg(test)] requested, sources, shelves, cards, tracks, genres, composers, at, hint }
+        Self { #[cfg(test)] requested, sources, shelves, cards, tracks, genres, composers, at, hint, blacklist }
     }
 
     #[cfg(test)]
@@ -80,6 +83,7 @@ impl Inputs {
                 track.disc, track.number, track.duration_ms, &track.format, track.playable, metadata));
         }
         write(&mut writer, &(self.genres.signature(self.at), self.composers.signature(self.at)));
+        write(&mut writer, &self.blacklist.revision);
         writer.0.finalize().into()
     }
 
@@ -91,7 +95,8 @@ impl Inputs {
         let albums = self.sources.iter().filter(|source| source.albums).map(|source| source.id.clone()).collect::<Vec<_>>();
         let tracks = self.sources.iter().filter(|source| source.tracks).map(|source| source.id.clone()).collect::<Vec<_>>();
         let chosen = self.sources.iter().map(|source| (source.id.clone(), source.albums, source.tracks)).collect::<Vec<_>>();
-        let items = library_index::items_of(&store, &albums, &tracks, &self.genres, &self.composers, self.at);
+        let mut items = library_index::items_of(&store, &albums, &tracks, &self.genres, &self.composers, self.at);
+        items.retain(|item| !self.blacklist.hides_source_item(item));
         let records = library_index::records_of(&store, &chosen);
         let mut sources: Vec<FacetEntry> = Vec::new();
         for item in &items {

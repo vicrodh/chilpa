@@ -32,7 +32,7 @@ pub(super) fn ids(library: &Library, pick: &Pick) -> Result<Vec<i64>, UiError> {
                 .map(|rows| rows.into_iter().map(|r| r.id).collect())
         }
     };
-    let ids = result.map_err(|e| {
+    let mut ids = result.map_err(|e| {
         failure(
             chilpa_i18n::mark(
                 "Some selected Library tracks are missing. I kept the device unchanged.",
@@ -40,6 +40,12 @@ pub(super) fn ids(library: &Library, pick: &Pick) -> Result<Vec<i64>, UiError> {
             e,
         )
     })?;
+    // A playlist and a choice of tracks name what the blacklist hides too; a
+    // query reads the library's listings, which leave it out already.
+    if !matches!(pick, Pick::Query { .. }) {
+        let hidden = library.blacklist_hidden_tracks(&ids).unwrap_or_default();
+        ids.retain(|id| !hidden.contains(id));
+    }
     if ids.len() > MAX_ASSETS {
         return Err(failure(
             chilpa_i18n::mark("A device selection can contain at most 50,000 files and playlists."),
@@ -246,5 +252,23 @@ mod tests {
         }).collect();
         assert_eq!(cards, [("Blue", vec!["key-1".to_string(), "key-3".to_string()]), ("Red", vec!["key-2".to_string()])]);
         assert_ne!(rows[0].id, rows[1].id);
+    }
+
+    #[test]
+    fn a_device_never_gets_what_the_blacklist_hides() {
+        use chilpa_library::store::blacklist::{BlacklistEntry, BlacklistKind};
+        let directory = tempfile::tempdir().unwrap();
+        let library = Library::open(&directory.path().join("library.sqlite3")).unwrap();
+        let source = library.source_id("local", "default").unwrap();
+        library.connection().execute("INSERT INTO tracks(id,source_id,external_id,title,artist,added_at) VALUES (1,?1,'/m/one.flac','One','Kept',1),(2,?1,'/m/two.flac','Two','Hidden',1)", [source]).unwrap();
+        library.blacklist_add(&BlacklistEntry { kind: BlacklistKind::Artist, key: chilpa_library::store::blacklist::name_key("Hidden"),
+            name: "Hidden".into(), artist: String::new(), artwork: String::new(), origin: String::new(), added_at: 1 }).unwrap();
+        library.refresh_blacklist(&[]).unwrap();
+        let key = |external: &str| serde_json::to_string(&("local", "default", external)).unwrap();
+        let pick = Pick::Tracks { id: "chosen".into(), name: "Chosen".into(), keys: vec![key("/m/one.flac"), key("/m/two.flac")] };
+        assert_eq!(ids(&library, &pick).unwrap(), [1]);
+        library.set_blacklist_enabled(false).unwrap();
+        library.refresh_blacklist(&[]).unwrap();
+        assert_eq!(ids(&library, &pick).unwrap(), [1, 2], "off, the device gets the whole choice");
     }
 }

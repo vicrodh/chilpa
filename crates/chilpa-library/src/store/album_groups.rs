@@ -67,7 +67,7 @@ impl Library {
     pub fn album_quality(&self, album: i64) -> rusqlite::Result<crate::quality::Quality> {
         use super::{Filter, TrackOrder};
         use crate::quality::Quality;
-        let (filter, args) = self.browse_clause(&Filter { album: Some(album), ..Default::default() });
+        let (filter, args) = self.browse_clause(&Filter { album: Some(album), ..Default::default() })?;
         let sql = format!("SELECT t.external_id, t.codec, t.bit_depth, t.sample_rate_hz
             FROM tracks t LEFT JOIN albums a ON a.id = t.album_id {filter}
             ORDER BY {} LIMIT 10000", TrackOrder::Disc.keys());

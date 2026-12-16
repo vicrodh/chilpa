@@ -56,6 +56,9 @@ impl Chilpa {
     /// Remote entities retain source identity while sharing the local sections.
     pub fn source_found_rows(&self, scope: &str) -> Vec<FoundRow> {
         let mut rows = Vec::new();
+        // What the blacklist hides is left out here, so the totals and
+        // "more" that count these rows count only what shows.
+        let blacklist = self.catalog.blacklist();
         for reply in &self.search.replies {
             let mut group = Vec::new();
             // The cover on disk once it is there; until then it is asked for.
@@ -70,6 +73,7 @@ impl Chilpa {
                 for album in &reply.results.albums {
                     // Described as a record of the library is: kind, artist, year.
                     let (artist, said) = crate::source_catalog::store::split_year(&album.artist);
+                    if blacklist.hides_album(&album.title, &artist, &[], &[]) { continue; }
                     let mut detail = vec![chilpa_i18n::t(chilpa_i18n::mark("Album")), artist];
                     detail.extend(album.year.or(said).map(|y| y.to_string()));
                     detail.retain(|part| !part.is_empty());
@@ -78,6 +82,8 @@ impl Chilpa {
             }
             if reply.entities.is_empty() && matches!(scope, "all" | "songs") {
                 for track in &reply.results.tracks {
+                    let facts = crate::blacklist::TrackFacts { artist: &track.artist, composers: &[], album_title: &track.album, album_artist: "", genres: &[] };
+                    if blacklist.hides_track(&facts) { continue; }
                     group.push(entry(track.external_id.clone(), track.title.clone(), [track.artist.clone(), track.album.clone(), track.quality.describe()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "), track.artwork_url.clone().unwrap_or_default(), track.duration_ms, false));
                 }
             }
@@ -92,6 +98,7 @@ impl Chilpa {
                 let kind = item["kind"].as_str().unwrap_or_default();
                 let wanted = match kind { "artist" => "artists", "album" => "albums", "track" => "songs", "playlist" => "playlists", _ => continue };
                 if scope != "all" && scope != wanted { continue; }
+                if blacklist.hides_item(item) { continue; }
                 let image = item["image"].as_str().unwrap_or_default();
                 group.push(FoundRow::Remote(RemoteFound {
                     source: reply.source.clone(), name: reply.source_name.clone(),
@@ -215,6 +222,7 @@ impl Chilpa {
                 "tab" => return Leads::Tab("album", adopted),
                 "play" | "queue" | "next" if matches!(row.entity.as_str(), "" | "album" | "playlist") => self.album_action(&[adopted], action, false),
                 "later" if matches!(row.entity.as_str(), "" | "album" | "playlist") => self.album_later(&[adopted], &row.title),
+                crate::blacklist::BLOCK => { self.blacklist_album_call(action, adopted); }
                 _ => {}
             }
         } else if action == "album" {

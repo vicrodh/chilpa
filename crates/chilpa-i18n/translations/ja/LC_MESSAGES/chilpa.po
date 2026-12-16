@@ -467,6 +467,9 @@ msgstr "過去30日に追加：d、w、m、y"
 msgid "Added this month"
 msgstr "今月追加"
 
+msgid "Added {}"
+msgstr "{}に追加"
+
 msgid "Adding storage…"
 msgstr "ストレージを追加中…"
 
@@ -503,6 +506,12 @@ msgstr ""
 
 msgid "Album"
 msgstr "アルバム"
+
+msgid "Album \"{}\" blocked"
+msgstr "アルバム「{}」をブロックしました"
+
+msgid "Album \"{}\" unblocked"
+msgstr "アルバム「{}」のブロックを解除しました"
 
 msgid "Album Reactive"
 msgstr "アルバム連動"
@@ -1197,8 +1206,44 @@ msgstr "ビットレート"
 msgid "Bits"
 msgstr "ビット"
 
+msgid "Blacklist"
+msgstr "ブラックリスト"
+
+msgid "Blacklist artist"
+msgstr "アーティストをブラックリストに追加"
+
+msgid "Blacklist disabled"
+msgstr "ブラックリストを無効にしました"
+
+msgid "Blacklist enabled"
+msgstr "ブラックリストを有効にしました"
+
+msgid "Blacklist filtering is disabled. Blacklisted artists are shown everywhere until you re-enable it."
+msgstr "ブラックリストフィルタリングは無効です。再度有効にするまで、ブラックリストに登録されたアーティストはあらゆる場所に表示されます。"
+
+msgid "Blacklisted artists are hidden from search results, radio, suggestions, and similar artists."
+msgstr "ブラックリストに登録されたアーティストは、検索結果、ラジオ、提案、類似アーティストから非表示になります。"
+
+msgid "Block"
+msgstr "ブロック"
+
 msgid "Block network access, including plugins, online artwork, updates and scrobbling. Local playback, cached content and installed Mood models stay available. Artist Network is hidden."
 msgstr "プラグイン、オンラインのアートワーク、アップデート、スクロブルを含むネットワークアクセスをブロックします。ローカル再生、キャッシュ済みコンテンツ、インストール済みのムードモデルは引き続き使えます。アーティストの「ネットワーク」は非表示になります。"
+
+msgid "Block this album"
+msgstr "このアルバムをブロック"
+
+msgid "Block this genre"
+msgstr "このジャンルをブロック"
+
+msgid "Block {}?"
+msgstr "{}をブロックしますか？"
+
+msgid "Blocked albums are hidden from search, discovery, and listings — even when their artist is allowed."
+msgstr "ブロックしたアルバムは、アーティストが許可されていても、検索・ディスカバー・一覧に表示されません。"
+
+msgid "Blocked genres are hidden from search, discovery, and listings — along with their subgenres."
+msgstr "ブロックしたジャンルは、そのサブジャンルとともに、検索・ディスカバー・一覧に表示されません。"
 
 msgid "Blurred art"
 msgstr "ぼかしアートワーク"
@@ -1960,6 +2005,12 @@ msgstr "露骨な表現なし"
 msgid "Clear"
 msgstr "クリア"
 
+msgid "Clear All"
+msgstr "すべて消去"
+
+msgid "Clear Blacklist?"
+msgstr "ブラックリストを消去しますか？"
+
 msgid "Clear after this track"
 msgstr "このトラックの後でクリア"
 
@@ -2274,6 +2325,9 @@ msgstr "現代"
 
 msgid "Content advisory"
 msgstr "コンテンツの分類"
+
+msgid "Content filtering"
+msgstr "コンテンツのフィルタリング"
 
 msgid "Continue"
 msgstr "続ける"
@@ -3130,6 +3184,9 @@ msgstr "オプションのムードプラグインを有効にして、そのモ
 msgid "Enable {} in Settings › Music servers to play this record."
 msgstr "このアルバムを再生するには、設定 › 音楽サーバーで{}を有効にしてください。"
 
+msgid "Enabled"
+msgstr "有効"
+
 msgid "Endpoint readback"
 msgstr "出力先から読み取った値"
 
@@ -3298,8 +3355,35 @@ msgstr "今回の実行で失敗"
 msgid "Failed only"
 msgstr "失敗のみ"
 
+msgid "Failed to block album"
+msgstr "アルバムのブロックに失敗しました"
+
+msgid "Failed to clear album blacklist"
+msgstr "アルバムのブラックリストのクリアに失敗しました"
+
+msgid "Failed to clear blacklist"
+msgstr "ブラックリストのクリアに失敗しました"
+
+msgid "Failed to clear genre blacklist"
+msgstr "ジャンルのブラックリストのクリアに失敗しました"
+
 msgid "Failed to load albums"
 msgstr "アルバムを読み込めませんでした"
+
+msgid "Failed to remove artist"
+msgstr "アーティストの削除に失敗しました"
+
+msgid "Failed to toggle blacklist"
+msgstr "ブラックリストの切り替えに失敗しました"
+
+msgid "Failed to unblock album"
+msgstr "アルバムのブロック解除に失敗しました"
+
+msgid "Failed to update artist visibility"
+msgstr "アーティストの表示設定の変更に失敗しました"
+
+msgid "Failed to update genre visibility"
+msgstr "ジャンルの表示設定の変更に失敗しました"
 
 msgid "Fantasia"
 msgstr "幻想曲"
@@ -4187,6 +4271,10 @@ msgstr "「アルバム」にソースのアルバムを含める"
 msgid "Includes downloaded plugin models, waveform data and server caches."
 msgstr "ダウンロード済みのプラグインモデル、波形データ、サーバーのキャッシュを含みます。"
 
+msgid "Includes {} subgenre"
+msgid_plural "Includes {} subgenres"
+msgstr[0] "{}件のサブジャンルを含む"
+
 msgid "Infinite play"
 msgstr "無限再生"
 
@@ -4476,6 +4564,9 @@ msgstr "プレイリストを読み込めませんでした: {}。"
 
 msgid "Its songs, albums and playlists are leaving your library. This can take a moment; you can keep using Chilpa meanwhile."
 msgstr "曲、アルバム、プレイリストをライブラリから取り除いています。しばらくかかることがありますが、その間も Chilpa を使えます。"
+
+msgid "Its subgenres are hidden too: {}."
+msgstr "サブジャンルも非表示になります: {}。"
 
 msgid "Its tags choose what it holds."
 msgstr "タグが中身を決めます。"
@@ -4803,6 +4894,9 @@ msgstr "さらに読み込む"
 
 msgid "Loading albums…"
 msgstr "アルバムを読み込み中…"
+
+msgid "Loading blacklist…"
+msgstr "ブラックリストを読み込み中…"
 
 msgid "Loading device profiles…"
 msgstr "デバイスプロファイルを読み込み中…"
@@ -5539,6 +5633,15 @@ msgstr ""
 msgid "No audio output is known yet; try again in a moment."
 msgstr "まだ音声出力が見つかりません。少し待ってからもう一度お試しください。"
 
+msgid "No blacklisted artists"
+msgstr "ブラックリストに登録されたアーティストはありません"
+
+msgid "No blocked albums"
+msgstr "ブロック中のアルバムはありません"
+
+msgid "No blocked genres"
+msgstr "ブロック中のジャンルはありません"
+
 msgid "No changes to apply."
 msgstr ""
 
@@ -5697,6 +5800,9 @@ msgstr ""
 
 msgid "No results for"
 msgstr "検索結果なし:"
+
+msgid "No results for \"{}\""
+msgstr "「{}」の結果がありません"
 
 msgid "No results found"
 msgstr "結果が見つかりません"
@@ -7434,6 +7540,18 @@ msgstr "「{}」をライブラリから外しますか？"
 msgid "Removed albums"
 msgstr "外したアルバム"
 
+msgid "Removed {} album from blacklist"
+msgid_plural "Removed {} albums from blacklist"
+msgstr[0] "ブラックリストから{}枚のアルバムを削除しました"
+
+msgid "Removed {} artist from blacklist"
+msgid_plural "Removed {} artists from blacklist"
+msgstr[0] "ブラックリストから{}人のアーティストを削除しました"
+
+msgid "Removed {} genre from blacklist"
+msgid_plural "Removed {} genres from blacklist"
+msgstr[0] "ブラックリストから{}件のジャンルを削除しました"
+
 msgid "Remove…"
 msgstr "削除…"
 
@@ -8255,6 +8373,9 @@ msgstr "表示"
 msgid "Show Shortcuts"
 msgstr "ショートカットを表示"
 
+msgid "Show artist"
+msgstr "アーティストを表示"
+
 msgid "Show artwork"
 msgstr "アートワークを表示"
 
@@ -8275,6 +8396,9 @@ msgstr "作曲者を表示"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "各プレイリストフォルダーを、選んだ色で表示します。"
+
+msgid "Show genre"
+msgstr "ジャンルを表示"
 
 msgid "Show imported albums and tracks"
 msgstr "インポートしたアルバムとトラックを表示"
@@ -9710,6 +9834,9 @@ msgstr ""
 msgid "This album is no longer in the current view."
 msgstr "このアルバムは現在の表示にありません。"
 
+msgid "This artist is hidden from discovery"
+msgstr "このアーティストは「見つける」に表示されません"
+
 msgid "This build can query the output but cannot render audio through it yet."
 msgstr "このビルドでは出力情報を問い合わせできますが、その出力での再生はまだ利用できません。"
 
@@ -9796,6 +9923,9 @@ msgstr ""
 
 msgid "This format cannot be read from character {}, so Discord gets an empty line. Close every %, [, ( and quote, and use only the functions listed under Title."
 msgstr "このフォーマットは {} 文字目から読み取れないため、Discord には空の行が送られます。%、[、( と引用符をすべて閉じ、「タイトル」に記載された関数だけを使ってください。"
+
+msgid "This genre is hidden from discovery"
+msgstr "このジャンルは「見つける」に表示されません"
 
 msgid "This genre is no longer available."
 msgstr ""
@@ -10058,6 +10188,15 @@ msgstr "今週"
 msgid "This week vs Last week"
 msgstr "今週 vs 先週"
 
+msgid "This will remove all {} blacklisted artists. This cannot be undone."
+msgstr "ブラックリストの{}人のアーティストをすべて削除します。この操作は取り消せません。"
+
+msgid "This will remove all {} blocked albums. This cannot be undone."
+msgstr "{}件のブロック中アルバムをすべて解除します。この操作は元に戻せません。"
+
+msgid "This will remove all {} blocked genres. This cannot be undone."
+msgstr "{}件のブロック中ジャンルをすべて解除します。この操作は元に戻せません。"
+
 msgid "This wizard helps you configure your DAC for bit-perfect playback on Linux. Chilpa never changes your system automatically — it auto-detects your DACs, shows you the exact commands and config to copy, and lets you test playback right here."
 msgstr "このウィザードは、Linuxでビットパーフェクト再生を行うためのDACの設定をお手伝いします。Chilpaがシステムを自動的に変更することはありません。DACを自動検出し、コピーするコマンドと設定をそのまま示し、ここで再生テストを行えます。"
 
@@ -10090,6 +10229,15 @@ msgstr "曲名に含む"
 
 msgid "To"
 msgstr "終了"
+
+msgid "To block a genre, open its menu and choose Block this genre."
+msgstr "ジャンルをブロックするには、メニューから「このジャンルをブロック」を選択してください。"
+
+msgid "To block an album, open its menu and choose Block this album."
+msgstr "アルバムをブロックするには、メニューから「このアルバムをブロック」を選択してください。"
+
+msgid "To hide an artist, go to their page and use the menu."
+msgstr "アーティストを非表示にするには、そのページでメニューを使用してください。"
 
 msgid "To move to"
 msgstr "動きたいときに"
@@ -10342,6 +10490,9 @@ msgstr "未割り当て"
 
 msgid "Unavailable"
 msgstr "利用不可"
+
+msgid "Unblock album"
+msgstr "アルバムのブロックを解除"
 
 msgid "Uncategorized"
 msgstr "未分類"
@@ -11591,6 +11742,9 @@ msgstr "応答したサウンドサーバーがありません。pipewireとpipe
 msgid "none of that can be played now: its folder is not mounted or its server does not answer"
 msgstr "現在どれも再生できません。フォルダーがマウントされていないか、サーバーが応答しません"
 
+msgid "none of that can be played: the blacklist hides it"
+msgstr "どれも再生できません。ブラックリストで非表示になっています"
+
 msgid "none of that record's files are here now"
 msgstr "そのアルバムのファイルは現在どれもここにありません"
 
@@ -12688,6 +12842,9 @@ msgstr "解析済み{}件、ビートなし{}件、読み取り不可{}件"
 msgid "{} and {} leave your library."
 msgstr "{}と{}がライブラリから取り除かれます。"
 
+msgid "{} and {} more"
+msgstr "{}ほか{}件"
+
 msgid "{} answered something Chilpa did not expect: {}"
 msgstr "{}がChilpaの想定外の応答を返しました: {}"
 
@@ -12892,6 +13049,12 @@ msgstr "{}はまだ利用できません: {}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{}は利用できません。戻り次第、アルバムが開きます。"
 
+msgid "{} is now hidden"
+msgstr "{}を非表示にしました"
+
+msgid "{} is now visible"
+msgstr "{}の非表示を解除しました"
+
 msgid "{} is reading its library again; the sync follows."
 msgstr "{}がライブラリを読み直しています。終わると同期します。"
 
@@ -13082,6 +13245,9 @@ msgid "{} recording"
 msgid_plural "{} recordings"
 msgstr[0] ""
 
+msgid "{} removed from blacklist"
+msgstr "{}をブラックリストから削除しました"
+
 msgid "{} required"
 msgstr "{}が必要"
 
@@ -13244,6 +13410,12 @@ msgstr "{} · {} Hz · {}/{}ビット · {}チャンネル"
 
 msgid "{}, on another copy"
 msgstr "{}、別のコピー上"
+
+msgid "{}, {}, {} blocked"
+msgstr "{}、{}、{}をブロック中"
+
+msgid "{}, {}, {} blocked (disabled)"
+msgstr "{}、{}、{}をブロック中（無効）"
 
 msgid "{}-bit / {}"
 msgstr "{}ビット / {}"

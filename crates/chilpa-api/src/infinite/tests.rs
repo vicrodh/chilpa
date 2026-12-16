@@ -59,7 +59,7 @@ fn seed(path: &str, title: &str, artist: &str, server: bool) -> Seed {
         let at = chilpa_servers::subsonic::server("http://nd.lan:4533", client, Vec::new(), Vec::new());
         (at, Credential::Password { user: "lab".into(), password: "pw".into(), legacy: false }, path.trim_start_matches(SERVER).to_string())
     });
-    Seed { path: path.into(), title: title.into(), artist: artist.into(), server, queued: HashSet::from([path.to_string()]) }
+    Seed { path: path.into(), title: title.into(), artist: artist.into(), server, queued: HashSet::from([path.to_string()]), hiding: false }
 }
 
 fn nothing_alike(_: &str, _: &str) -> Option<Vec<(String, String)>> {
@@ -134,4 +134,75 @@ fn more_is_asked_for_with_fewer_than_two_left_after_the_playing_one() {
     assert_eq!(seed_at(&[0, 1, 2, 3], 1, &[false, false, false, true]), Some(2), "a removed one is not left, nor a seed");
     assert_eq!(seed_at(&[3, 0, 2, 1], 2, &[]), Some(1), "in the order the queue is walked, shuffled too");
     assert_eq!(seed_at(&[0, 1], 7, &[]), None, "nothing playing in it");
+}
+
+/// The blacklist blocks `artist` in the library's tables, as a refresh of
+/// the list leaves them.
+fn blocking(lib: &Library, artist: &str) {
+    use chilpa_library::store::blacklist::{name_key, BlacklistEntry, BlacklistKind};
+    let entry = BlacklistEntry {
+        kind: BlacklistKind::Artist,
+        key: name_key(artist),
+        name: artist.into(),
+        artist: String::new(),
+        artwork: String::new(),
+        origin: String::new(),
+        added_at: 1,
+    };
+    assert!(lib.blacklist_add(&entry).unwrap());
+    lib.refresh_blacklist(&[]).unwrap();
+}
+
+#[test]
+fn what_the_blacklist_hides_never_comes_in() {
+    let lib = library();
+    blocking(&lib, "Kenshi Yonezu");
+    let mut hiding = seed("/m/brave.flac", "Brave Shine", "Aimer", false);
+    hiding.hiding = true;
+    assert_eq!(more(&hiding, &Saved::default(), &lib, &aimer_alike), ["/m/kataomoi.flac"]);
+    let shown = seed("/m/brave.flac", "Brave Shine", "Aimer", false);
+    assert_eq!(
+        more(&shown, &Saved::default(), &lib, &aimer_alike),
+        ["/m/kataomoi.flac", "/m/lemon.flac"],
+        "a list that hides nothing leaves everything in"
+    );
+}
+
+#[test]
+fn a_finder_whose_tracks_the_blacklist_hides_leaves_the_next_its_turn() {
+    let lib = library();
+    blocking(&lib, "Band");
+    blocking(&lib, "Other Band");
+    let net = Saved::default();
+    net.replies.lock().unwrap().push(br#"{"subsonic-response":{"status":"ok","version":"1.16.1","similarSongs":{"song":[{"id":"s3"},{"id":"s2"}]}}}"#.to_vec());
+    let mut hiding = seed("remote:subsonic/home/seed", "Brave Shine", "Aimer", true);
+    hiding.hiding = true;
+    assert_eq!(
+        more(&hiding, &net, &lib, &aimer_alike),
+        ["/m/kataomoi.flac", "/m/lemon.flac"],
+        "the server's songs are hidden: the scrobbler's come in"
+    );
+}
+
+/// A facade on that library, its list blocking `artist` in the window's
+/// copy as in the library's tables.
+fn facade_blocking(lib: Library, artist: &str) -> crate::Chilpa {
+    blocking(&lib, artist);
+    let mut api = crate::Chilpa::new();
+    api.library = Some(lib);
+    api.catalog.set_blacklist(std::sync::Arc::new(crate::blacklist::Blacklist::of(&[artist], &[], &[])));
+    api
+}
+
+#[test]
+fn infinite_play_and_a_mix_never_queue_what_the_blacklist_hides() {
+    for mix in [false, true] {
+        let mut api = facade_blocking(library(), "Kenshi Yonezu");
+        api.queue = vec!["/m/brave.flac".into()];
+        api.infinite.on = !mix;
+        // What the thread found before the list changed.
+        let found = vec!["/m/lemon.flac".to_string(), "/m/kataomoi.flac".to_string()];
+        api.take_infinite("/m/brave.flac".into(), mix, found);
+        assert_eq!(api.queue, ["/m/brave.flac", "/m/kataomoi.flac"], "mix: {mix}");
+    }
 }

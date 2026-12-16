@@ -53,8 +53,33 @@ impl GenrePlugin {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+    use crate::source_catalog::store::Shelf;
+
+    /// A catalog with one source that answers a genre's page with these
+    /// artists, and what keeps that source alive while the test runs.
+    pub(crate) fn catalog_with_rails(genre: &str, artists: &[&str]) -> (std::sync::Arc<Catalog>, Box<dyn std::any::Any>) {
+        let catalog = Catalog::new();
+        let natives = std::sync::Arc::new(crate::natives::Natives::default());
+        let plugin = "fixture.genre-rails";
+        let manifest: chilpa_plugin::Manifest = serde_json::from_value(json!({"id": plugin, "name": "Fixture",
+            "version": "1.0.0", "api_version": 1, "kind": "source"})).unwrap();
+        let (client, ends) = crate::natives::tests::channel();
+        crate::natives::tests::started(&natives, manifest.clone(), std::path::Path::new("/nonexistent"), &client);
+        crate::natives::tests::remember_source(&natives, manifest, json!({"pages": true, "genre_discovery": 1}));
+        *catalog.natives.lock().unwrap() = Some(natives);
+        let key = crate::native_page_request::route(plugin, "genre-discovery", json!({"filters": {"genre": genre}, "limit": 60}), "");
+        {
+            let mut inner = catalog.lock();
+            let cards = artists.iter().enumerate()
+                .filter_map(|(at, name)| inner.store.take_item(plugin, &json!({"kind": "artist", "ref": format!("artist:{at}"), "title": name}), 1))
+                .collect();
+            inner.store.shelves.insert(key.clone(), Shelf { document: json!({"shelves": [{"id": "artists"}]}), ..Default::default() });
+            inner.store.shelves.insert(format!("{key}|artists"), Shelf { cards, ..Default::default() });
+        }
+        (catalog, Box::new((client, ends)))
+    }
 
     #[test]
     fn genre_plugin_rails_exclude_known_artists_and_require_three_distinct_items() {

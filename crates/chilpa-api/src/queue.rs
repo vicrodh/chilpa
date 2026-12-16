@@ -374,12 +374,19 @@ impl Chilpa {
     /// radio -- goes in as it is.
     pub(crate) fn playable(&mut self, paths: &[String]) -> Vec<String> {
         let refused = self.library().and_then(|lib| lib.unplayable_entries(paths).ok()).unwrap_or_default();
-        if refused.is_empty() {
+        // What the blacklist hides is skipped without a word; what is queued
+        // already stays.
+        let hidden = self.blacklisted_entries(paths);
+        if refused.is_empty() && hidden.is_empty() {
             return paths.to_vec();
         }
-        let kept: Vec<String> = paths.iter().filter(|p| !refused.contains(*p)).cloned().collect();
+        let kept: Vec<String> = paths.iter().filter(|p| !refused.contains(*p) && !hidden.contains(*p)).cloned().collect();
         if kept.is_empty() {
-            self.now.error = chilpa_i18n::t("none of that can be played now: its folder is not mounted or its server does not answer");
+            self.now.error = if refused.is_empty() {
+                chilpa_i18n::t("none of that can be played: the blacklist hides it")
+            } else {
+                chilpa_i18n::t("none of that can be played now: its folder is not mounted or its server does not answer")
+            };
         }
         kept
     }

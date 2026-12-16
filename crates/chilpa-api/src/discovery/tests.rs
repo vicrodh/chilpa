@@ -306,3 +306,23 @@ fn recognized_genre_selection_combines_local_and_source_spellings_once_per_recor
     assert_eq!(index.items.iter().map(|item| item.genres.clone()).collect::<Vec<_>>(), originals);
     assert_eq!(reader.lib.read_revision().unwrap(),revision);
 }
+
+#[test]
+fn a_blocked_genre_page_shows_nothing_the_sources_hold_of_it() {
+    let (catalog, _source) = crate::source_catalog::genre_discovery::tests::catalog_with_rails("Rock", &["First", "Second", "Third"]);
+    let mut reader = reader();
+    reader.catalog = Some(catalog.clone());
+    let key = json!({"kind": "genre", "name": "Rock"}).to_string();
+    let selected = Selection::parse(&key).unwrap();
+    let names = |page: &serde_json::Value| -> Vec<String> {
+        page["plugins"].as_array().into_iter().flatten()
+            .flat_map(|plugin| plugin["artists"].as_array().cloned().unwrap_or_default())
+            .map(|artist| artist["name"].as_str().unwrap_or_default().to_string()).collect()
+    };
+    assert_eq!(names(&reader.genre_plugin_page(&key, &selected, 0)), ["First", "Second", "Third"]);
+    catalog.set_blacklist(std::sync::Arc::new(crate::blacklist::Blacklist::of(&[], &[], &["Jazz"])));
+    assert_eq!(names(&reader.genre_plugin_page(&key, &selected, 0)), ["First", "Second", "Third"], "another genre blocked leaves it");
+    catalog.set_blacklist(std::sync::Arc::new(crate::blacklist::Blacklist::of(&[], &[], &["Rock"])));
+    assert_eq!(reader.genre_plugin_page(&key, &selected, 0), json!({"items": [], "total": 0, "plugins": []}),
+        "a blocked genre's page opens without what the sources hold of it");
+}

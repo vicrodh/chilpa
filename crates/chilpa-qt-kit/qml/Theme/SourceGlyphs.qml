@@ -44,4 +44,5 @@ QtObject {
     readonly property string compositions: "\ue01c"
     readonly property string composers: "\ue01d"
     readonly property string genresTree: "\ue01e"
+    readonly property string blindEye: "\ue01f"
 }

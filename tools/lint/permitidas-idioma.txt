@@ -1282,3 +1282,5 @@ ncl
 nclx
 rav
 unref
+# Genre name used by the blacklist tests.
+reggaeton

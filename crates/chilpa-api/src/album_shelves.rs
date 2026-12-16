@@ -38,7 +38,7 @@ pub(crate) fn same_artist(album: &Album, local: Vec<Album>, catalog: Option<&Cat
     if let Some(catalog) = catalog {
         for source in sources {
             if let Some(shelf) = catalog.shelf(&format!("{source} matching-artist-v3:{}", album.artist)) {
-                groups.push(catalog.cards(&shelf.cards).iter().map(crate::source_catalog::view::album_of).collect());
+                groups.push(catalog.shown_cards(&shelf.cards).iter().map(crate::source_catalog::view::album_of).collect());
             }
         }
     }

@@ -120,8 +120,15 @@ pub(crate) struct Known {
     pub similar: Vec<String>,
 }
 
+/// The artists held alike that a page shows: none the blacklist hides.
+/// They are left out as the page is written and never where they are kept,
+/// so unblocking one brings it back without asking the network again.
+fn shown_similar(similar: &[String], blacklist: &crate::blacklist::Blacklist) -> Vec<String> {
+    similar.iter().filter(|name| !blacklist.hides_artist(name)).cloned().collect()
+}
+
 impl Known {
-    fn json(&self, has_sources: bool) -> Value {
+    fn json(&self, has_sources: bool, blacklist: &crate::blacklist::Blacklist) -> Value {
         let origin = self.origin.as_ref().map(|origin| {
             let person = origin.person;
             json!({
@@ -162,7 +169,7 @@ impl Known {
             "bio": self.bio,
             "bio_url": self.bio_url,
             "bio_source": self.bio_source,
-            "similar": self.similar,
+            "similar": shown_similar(&self.similar, blacklist),
             "resolves": has_sources,
         })
     }
@@ -219,7 +226,7 @@ impl Network {
     }
 
     pub(crate) fn json(&self, name: &str, mbids: &[String], has_sources: bool, musicbrainz: bool, keys: Option<Arc<crate::servers::keys::Keys>>) -> Value {
-        let mut document = self.of(name, mbids, musicbrainz, keys).json(has_sources);
+        let mut document = self.of(name, mbids, musicbrainz, keys).json(has_sources, &self.catalog.blacklist());
         document["enabled"] = json!(chilpa_core::network::current().artist_network());
         document
     }
@@ -333,7 +340,7 @@ impl crate::Chilpa {
             .and_then(|path| url::Url::from_file_path(path).ok()).map(|u| u.to_string()).unwrap_or_default();
         let known = self.artist_network.peek(name, self.musicbrainz_enabled());
         // The labels its records' tracks name, which the sidebar lists.
-        let similar: Vec<Value> = known.similar.iter().take(12).cloned().collect::<Vec<_>>().into_iter()
+        let similar: Vec<Value> = shown_similar(&known.similar, &self.catalog.blacklist()).into_iter().take(12)
             .map(|n| { let local = self.has_artist(&n); json!({"kind": "artist", "title": n, "local": local}) }).collect();
         // `model` names the window's model for the library ("artist",
         // "artistTop"...), which reads by the artist's name: `model_key`.
@@ -485,5 +492,16 @@ mod tests {
         assert_eq!(date_label(&Date { year: 1990, month: 0, day: 0 }), "1990");
         assert_eq!(date_label(&Date { year: 1990, month: 5, day: 0 }), "May 1990");
         assert_eq!(date_label(&Date { year: 1990, month: 5, day: 14 }), "14 May 1990");
+    }
+
+    #[test]
+    fn artists_alike_leave_out_the_blocked_and_come_back_unblocked() {
+        let known = Known { similar: vec!["Uru".into(), "Eve".into()], ..Default::default() };
+        let blocking = crate::blacklist::Blacklist::of(&["uru"], &[], &[]);
+        assert_eq!(known.json(false, &blocking)["similar"], json!(["Eve"]), "YOU MAY ALSO LIKE");
+        assert_eq!(shown_similar(&known.similar, &blocking), ["Eve"], "the library page's shelf");
+        assert_eq!(known.similar, ["Uru", "Eve"], "what is kept stays whole");
+        let open = crate::blacklist::Blacklist::default();
+        assert_eq!(known.json(false, &open)["similar"], json!(["Uru", "Eve"]), "unblocked, it is back");
     }
 }

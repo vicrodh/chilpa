@@ -12,7 +12,9 @@ impl Library {
             excluded_sources: filter.excluded_sources.clone(), qualities: filter.qualities.clone(),
             formats: filter.formats.clone(), ..Default::default()
         };
-        let (clause, args) = super::browse::clause(&extra);
+        // Only what these columns say: each listing's own clause hides what the
+        // blacklist hides, and a record opened by itself still shows all of it.
+        let (clause, args) = super::browse::clause(&extra, super::blacklist::Shown::default());
         let before = self.db.total_changes();
         let prepared = (|| {
             self.db.execute_batch("CREATE TEMP TABLE IF NOT EXISTS browse_candidates(id INTEGER PRIMARY KEY);
@@ -38,17 +40,19 @@ impl Library {
         Ok((external, self.db.total_changes().saturating_sub(self.candidate_changes.get())))
     }
 
-    pub(super) fn browse_clause(&self, filter: &Filter) -> (String, Vec<Box<dyn ToSql>>) {
+    /// A record opened by itself hides nothing, so it reads nothing.
+    pub(super) fn browse_clause(&self, filter: &Filter) -> rusqlite::Result<(String, Vec<Box<dyn ToSql>>)> {
+        let shown = if filter.album.is_none() { self.blacklist_shown()? } else { super::blacklist::Shown::default() };
         let prepared = self.extra_candidates.borrow();
         if prepared.as_ref().is_some_and(|extra| extra.excluded_sources == filter.excluded_sources
             && extra.qualities == filter.qualities && extra.formats == filter.formats) {
             let mut columns = filter.clone();
             columns.reset_extra();
-            let (mut sql, args) = super::browse::clause(&columns);
+            let (mut sql, args) = super::browse::clause(&columns, shown);
             sql.push_str(" AND t.id IN (SELECT id FROM temp.browse_candidates)");
-            (sql, args)
+            Ok((sql, args))
         } else {
-            super::browse::clause(filter)
+            Ok(super::browse::clause(filter, shown))
         }
     }
 }

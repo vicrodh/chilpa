@@ -11,6 +11,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "../Patterns"
 import "../Components"
+import "qrc:/qt/qml/app/chilpa/blacklist/qml/Components"
 
 Item {
     id: discoveryPage
@@ -156,7 +157,7 @@ Item {
             width: parent.width
             title: discoveryPage.composer ? "" : discoveryPage.detail ? discoveryPage.selected.name || discoveryPage.rootTitle : discoveryPage.rootTitle
             mode: discoveryPage.mode; listing: discoveryPage.listing; work: discoveryPage.work; detail: discoveryPage.detail; composer: discoveryPage.composer
-            overview: discoveryPage.overview; recording: !!discoveryPage.selected.recording
+            overview: discoveryPage.overview; recording: !!discoveryPage.selected.recording; genreKey: discoveryPage.genre && !discoveryPage.selected.recording ? discoveryPage.routeKey : ""
             tracks: discoveryPage.detail && discoveryPage.tab === (discoveryPage.genre ? 3 : 2)
             sources: discoveryPage.about.sources || []
             onSourcesChosen: excluded => {
@@ -168,6 +169,7 @@ Item {
             onQueryChanged: { discoveryPage.restoring = false; discoveryPage.positions[discoveryPage.tab] = 0; discoveryPage.schedule() }
             onCustomizeRequested: if (content.item?.customize) content.item.customize()
         }
+        BlacklistBanner { objectName: "genreBlacklistBanner"; width: parent.width; kind: "genre"; key: find.genreKey }
         DiscoveryActions {
             width: parent.width
             mode: discoveryPage.mode

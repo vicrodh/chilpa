@@ -252,7 +252,7 @@ impl Scene {
 }
 
 impl crate::Chilpa {
-    pub fn artist_scene_json(&self) -> String { self.artist_scene.json() }
+    pub fn artist_scene_json(&self) -> String { crate::blacklist::shown_scene(self.artist_scene.json(), &self.catalog.blacklist()) }
 
     pub fn artist_scene_open(&mut self, name: &str, include_sources: bool) {
         if !self.musicbrainz_enabled() { self.artist_scene.close(); return; }

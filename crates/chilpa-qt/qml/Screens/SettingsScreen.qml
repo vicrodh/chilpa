@@ -83,8 +83,8 @@ Item {
                 readonly property string sectionGlyph: SettingsModel.sectionIcons[index] || ""
                 width: nav.width
                 text: I18n.tr(SettingsModel.sectionLabels[index], I18n.rev)
-                glyph: sectionGlyph.startsWith("lucide:") ? Lucide[sectionGlyph.substring(7)] || "" : Icons[sectionGlyph] || ""
-                iconFamily: sectionGlyph.startsWith("lucide:") ? Lucide.font : ""
+                glyph: sectionGlyph.startsWith("lucide:") ? Lucide[sectionGlyph.substring(7)] || "" : Icons[sectionGlyph] || SourceGlyphs.of(sectionGlyph)
+                iconFamily: sectionGlyph.startsWith("lucide:") ? Lucide.font : Icons[sectionGlyph] ? "" : SourceGlyphs.font
                 active: modelData === page.section
                 onClicked: Navigation.openSection(modelData)
             }

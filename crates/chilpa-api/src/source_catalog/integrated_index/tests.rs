@@ -290,3 +290,21 @@ fn hints_cover_whole_store_replacement_missing_rows_and_clock_rollback() {
     assert!(!missing.is_current(&catalog.lock(), 101));
     assert_eq!(catalog.integrated_index_with_clock(&sources, catalog.integration_epoch(), || 101).1.items[0].title, "Arrived");
 }
+
+#[test]
+fn a_blocked_record_leaves_the_integrated_index_and_a_new_photo_builds_it_again() {
+    let (catalog, _, _) = fixture();
+    let sources = [source()];
+    let index = || catalog.integrated_index_with_clock(&sources, catalog.integration_epoch(), || 101).1;
+    let titles = |items: &[crate::library_sources::SourceItem]| items.iter().map(|item| item.title.clone()).collect::<Vec<_>>();
+    let before = index();
+    assert!(titles(&before.items).contains(&"Track".to_string()), "the fixture's track is in the index");
+    catalog.set_blacklist(std::sync::Arc::new(crate::blacklist::Blacklist::of(&[], &[("Album", "Artist")], &[])));
+    assert!(index().items.is_empty(), "the record and its saved track go");
+    catalog.set_blacklist(std::sync::Arc::new(crate::blacklist::Blacklist::of(&["Guest"], &[], &[])));
+    let guest = index();
+    assert_eq!(guest.items.len(), before.items.len() - 1, "only the guest's track goes; the record is Artist's");
+    assert!(!titles(&guest.items).contains(&"Track".to_string()));
+    catalog.set_blacklist(std::sync::Arc::new(crate::blacklist::Blacklist::default()));
+    assert_eq!(index().items.len(), before.items.len(), "an empty list gives everything back");
+}

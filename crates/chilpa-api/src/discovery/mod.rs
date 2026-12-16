@@ -31,6 +31,8 @@ use std::collections::{BTreeMap, HashSet};
 const PAGE: usize = 60;
 
 pub(crate) fn genre_identity(name: &str) -> String { genres::strong_identity(name) }
+pub(crate) fn genre_lineage(name: &str) -> Vec<String> { genres::lineage(name) }
+pub(crate) fn genre_subgenres(identity: &str) -> Vec<&'static str> { genres::subgenres(identity) }
 pub(crate) use genres::art_digest as genre_art_digest;
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -202,6 +204,8 @@ impl Reader {
         let empty = || json!({"items": [], "total": 0, "plugins": []});
         if page != 0 || selected.kind != "genre" || selected.name.trim().is_empty() { return empty(); }
         let Some(catalog) = &self.catalog else { return empty(); };
+        // A blocked genre's page opens, without what the sources hold of it.
+        if catalog.blacklist().hides_genre(&selected.name) { return empty(); }
         let plugins = catalog.genre_plugin_cards(&selected.name);
         let in_library = if plugins.iter().any(|plugin| !plugin.artists.is_empty()) {
             self.discovery_artists(key).into_iter().map(|entry| chilpa_library::store::query::fold(&entry.artist.name)).collect()

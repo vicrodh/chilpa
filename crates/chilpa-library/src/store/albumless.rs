@@ -23,7 +23,7 @@ impl Library {
         left.choose(5, &[]);
         left.queries[5..].fill(String::new());
         left.albumless = true;
-        let (clause, args) = self.browse_clause(&left);
+        let (clause, args) = self.browse_clause(&left)?;
         let sql = format!("SELECT min(credits.artist), count(DISTINCT t.id)
             FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
             JOIN ({ARTISTS}) credits ON credits.track_id = t.id {clause}
