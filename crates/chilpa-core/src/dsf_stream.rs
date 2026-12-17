@@ -29,8 +29,8 @@ pub struct DsfStream {
 
 impl DsfStream {
     /// Opens a track of a SACD image (`sacd:<image>#<number>`) or a DSDIFF
-    /// file as DSF. A DSDIFF that carries DST is refused, with the reason the
-    /// DSDIFF reader gives.
+    /// file as DSF. A DSDIFF that carries DST is laid out from the bits its
+    /// frames decode to, as a disc track is.
     pub fn open(path: &Path) -> Result<Self, String> {
         if let Some((image, number)) = crate::sacd_tracks::parse(path) {
             let (tags, _) = crate::sacd_tracks::about(&image, number)
@@ -554,8 +554,6 @@ mod tests {
         for (start, length) in [(HEADER + group + 5, 3 * BLOCK as u64), (stream.length() - 9, 9), (10, HEADER)] {
             assert_eq!(all(&stream, start, length), &file[start as usize..(start + length) as usize], "start {start}");
         }
-        let dst = dff("dsdiff-dst", 64, b"DST ");
-        assert!(DsfStream::open(&dst).is_err(), "a DST DSDIFF cannot be laid out again");
         let four = dff_of("dsdiff-four", 64, b"DSD ", b"MLFTMRGTC   LFE ", 2_822_400);
         assert!(chilpa_dsd::DffReader::open(&four).is_ok(), "the reader takes it");
         assert!(DsfStream::open(&four).is_err(), "four channels are not stereo");
@@ -584,7 +582,74 @@ mod tests {
         assert!(DsfStream::open(&after).is_err(), "a CHNL after the samples contradicts the first one too");
         let trailing = dff_with("dsdiff-trailing", 64, b"DSD ", b"SLFTSRGT", 2_822_400, &[], b"DIIN\0\0\0\0\0\0\0\0");
         assert!(DsfStream::open(&trailing).is_ok(), "a chunk after the samples that states no layout changes nothing");
-        for p in [path, out, dst, four, center, fast, mono, main, twice, after, trailing] { let _ = std::fs::remove_file(p); }
+        for p in [path, out, four, center, fast, mono, main, twice, after, trailing] { let _ = std::fs::remove_file(p); }
+    }
+
+    /// A stereo DSDIFF compressed with DST whose `frames` frames are not
+    /// coded (a first byte of zero, then the DSD as it plays), so the bits
+    /// that must come out are known: the bytes of each channel, in order.
+    fn dst_dff(name: &str, frames: usize) -> (std::path::PathBuf, Vec<Vec<u8>>) {
+        fn chunk(id: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+            let mut out = id.to_vec();
+            out.extend_from_slice(&(payload.len() as u64).to_be_bytes());
+            out.extend_from_slice(payload);
+            if payload.len() % 2 == 1 { out.push(0); }
+            out
+        }
+        // Bytes of one channel in a DSD64 frame, 1/75 of a second.
+        const FRAME: usize = 4704;
+        let mut prop = b"SND ".to_vec();
+        prop.extend(chunk(b"FS  ", &2_822_400u32.to_be_bytes()));
+        prop.extend(chunk(b"CHNL", &[&2u16.to_be_bytes()[..], b"SLFTSRGT"].concat()));
+        prop.extend(chunk(b"CMPR", b"DST \x0ecompressed....."));
+        let mut count = (frames as u32).to_be_bytes().to_vec();
+        count.extend_from_slice(&75u16.to_be_bytes());
+        let mut audio = chunk(b"FRTE", &count);
+        let mut expected = vec![Vec::new(); 2];
+        for f in 0..frames {
+            let mut payload = vec![0u8];
+            for i in 0..FRAME {
+                for (c, bytes) in expected.iter_mut().enumerate() {
+                    let b = ((f * 31 + i * 7 + c * 101 + 5) % 251) as u8;
+                    payload.push(b);
+                    bytes.push(b);
+                }
+            }
+            audio.extend(chunk(b"DSTF", &payload));
+        }
+        let mut form = b"DSD ".to_vec();
+        form.extend(chunk(b"FVER", &0x0105_0000u32.to_be_bytes()));
+        form.extend(chunk(b"PROP", &prop));
+        form.extend(chunk(b"DST ", &audio));
+        let path = std::env::temp_dir().join(format!("chilpa-dsf-stream-{name}.dff"));
+        std::fs::write(&path, chunk(b"FRM8", &form)).unwrap();
+        (path, expected)
+    }
+
+    #[test]
+    fn a_dst_dsdiff_goes_out_with_the_bits_its_frames_decode_to_and_any_range_matches() {
+        let (path, expected) = dst_dff("dsdiff-dst", 5);
+        let stream = DsfStream::open(&path).expect("a DST DSDIFF is laid out as DSF");
+        assert_eq!(stream.rate_hz(), 2_822_400);
+        assert!((stream.seconds() - 5.0 / 75.0).abs() < 1e-9, "the length is the frames' and not the chunk's");
+        // 5 frames of 4704 bytes a channel are 6 blocks of 4096, the last one padded.
+        assert_eq!(stream.length(), HEADER + 6 * 2 * BLOCK as u64);
+        let file = all(&stream, 0, stream.length());
+        let out = std::env::temp_dir().join("chilpa-dsf-stream-dsdiff-dst.dsf");
+        std::fs::write(&out, &file).unwrap();
+        let mut reader = chilpa_dsd::DsfReader::open(&out).unwrap();
+        let mut got = vec![Vec::new(); 2];
+        while let Some(blocks) = reader.next_block().unwrap() {
+            for (c, block) in blocks.into_iter().enumerate() { got[c].extend(block); }
+        }
+        for c in 0..2 { assert_eq!(&got[c][..expected[c].len()], &expected[c][..], "channel {c}"); }
+        // Ranges that start inside a frame: the source lands on the frame
+        // before and what lies between is dropped.
+        let group = 2 * BLOCK as u64;
+        for (start, length) in [(HEADER + 3 * group + 1, 2 * group), (HEADER + group + 5, 3 * BLOCK as u64), (stream.length() - 9, 9), (10, HEADER)] {
+            assert_eq!(all(&stream, start, length), &file[start as usize..(start + length) as usize], "start {start}");
+        }
+        for p in [path, out] { let _ = std::fs::remove_file(p); }
     }
 
     #[test]
