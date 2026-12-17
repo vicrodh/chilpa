@@ -206,6 +206,8 @@ pub struct BrowseTrack {
     pub album_id: Option<i64>,
     pub disc_number: Option<u16>,
     pub track_number: Option<u16>,
+    /// Its side and place, "A1", shown where a number would be.
+    pub position: Option<String>,
     pub duration_ms: u64,
     /// The file's own, not what the device was opened with.
     pub sample_rate_hz: Option<u32>,
@@ -333,7 +335,7 @@ const ROW: &str = concat!("SELECT t.id, t.external_id, t.title, t.artist, a.titl
             t.track_number, t.duration_ms, t.sample_rate_hz, t.bit_depth,
             COALESCE(r.plays, 0) AS plays, ", track_art!("t", "a"), ", (t.present = 1 AND t.reachable = 1), t.codec,
             (SELECT group_concat(c.name, ', ') FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = t.id),
-            t.disc_subtitle, t.work, t.explicit");
+            t.disc_subtitle, t.work, t.explicit, t.position");
 
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<BrowseTrack> {
     Ok(BrowseTrack {
@@ -356,6 +358,7 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<BrowseTrack> {
         disc_subtitle: r.get(16)?,
         work: r.get(17)?,
         explicit: r.get(18)?,
+        position: r.get(19)?,
     })
 }
 

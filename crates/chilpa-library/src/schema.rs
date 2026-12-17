@@ -31,6 +31,7 @@ mod tags;
 mod server_loudness;
 mod blacklist;
 mod container_claims;
+mod positions;
 mod rebuild;
 mod track_ids;
 #[cfg(test)]
@@ -45,7 +46,7 @@ use later::*;
 use steps::*;
 
 /// The schema version this code understands.
-pub const VERSION: i64 = 62;
+pub const VERSION: i64 = 63;
 
 /// The steps, in order. The index is the version they lead to: the first
 /// goes from 0 to 1, the second from 1 to 2.
@@ -53,7 +54,7 @@ pub const VERSION: i64 = 62;
 /// Each step runs once and is never edited after shipping: a database that
 /// already applied it will not apply it again, so changing it would only
 /// create two different shapes of the same version.
-const STEPS: &[Step] = &[Step::Sql(SCHEMA_V1), Step::Sql(MIGRATION_V2), Step::Sql(MIGRATION_V3), Step::Sql(MIGRATION_V4), Step::Sql(MIGRATION_V5), Step::Sql(MIGRATION_V6), Step::Sql(MIGRATION_V7), Step::Sql(MIGRATION_V8), Step::Sql(MIGRATION_V9), Step::Sql(MIGRATION_V10), Step::Sql(MIGRATION_V11), Step::Sql(MIGRATION_V12), Step::Sql(MIGRATION_V13), Step::Sql(MIGRATION_V14), Step::Sql(MIGRATION_V15), Step::Sql(MIGRATION_V16), Step::Sql(MIGRATION_V17), Step::Sql(MIGRATION_V18), Step::Sql(MIGRATION_V19), Step::Sql(MIGRATION_V20), Step::Sql(MIGRATION_V21), Step::Sql(MIGRATION_V22), Step::Sql(MIGRATION_V23), Step::Sql(MIGRATION_V24), Step::Sql(MIGRATION_V25), Step::Sql(MIGRATION_V26), Step::Sql(MIGRATION_V27), Step::Sql(MIGRATION_V28), Step::Sql(MIGRATION_V29), Step::Sql(MIGRATION_V30), Step::Sql(MIGRATION_V31), Step::Sql(MIGRATION_V32), Step::Sql(MIGRATION_V33), Step::Sql(MIGRATION_V34), Step::Sql(MIGRATION_V35), Step::Sql(MIGRATION_V36), Step::Sql(MIGRATION_V37), Step::Sql(MIGRATION_V38), Step::Sql(MIGRATION_V39), Step::Sql(MIGRATION_V40), Step::Sql(MIGRATION_V41), Step::Sql(MIGRATION_V42), Step::Sql(revisions::MIGRATION_V43), Step::Sql(metadata::MIGRATION_V44), Step::Sql(device_sync::MIGRATION_V45), Step::Sql(revisions::MIGRATION_V46), Step::Sql(MIGRATION_V47), Step::Sql(MIGRATION_V48), Step::Sql(MIGRATION_V49), Step::Sql(MIGRATION_V50), Step::Sql(server_sessions::MIGRATION_V51), Step::Sql(server_storage::MIGRATION_V52), Step::Sql(offline_audio::MIGRATION_V53), Step::Sql(rating_sync::MIGRATION_V54), Step::Sql(favorite_sync::MIGRATION_V55), Step::Sql(local_presentation::MIGRATION_V56), Step::Rebuild(&track_ids::TRACKS), Step::Sql(removed_albums::MIGRATION_V58), Step::Sql(tags::MIGRATION_V59), Step::Sql(server_loudness::MIGRATION_V60), Step::Sql(blacklist::MIGRATION_V61), Step::Sql(container_claims::MIGRATION_V62)];
+const STEPS: &[Step] = &[Step::Sql(SCHEMA_V1), Step::Sql(MIGRATION_V2), Step::Sql(MIGRATION_V3), Step::Sql(MIGRATION_V4), Step::Sql(MIGRATION_V5), Step::Sql(MIGRATION_V6), Step::Sql(MIGRATION_V7), Step::Sql(MIGRATION_V8), Step::Sql(MIGRATION_V9), Step::Sql(MIGRATION_V10), Step::Sql(MIGRATION_V11), Step::Sql(MIGRATION_V12), Step::Sql(MIGRATION_V13), Step::Sql(MIGRATION_V14), Step::Sql(MIGRATION_V15), Step::Sql(MIGRATION_V16), Step::Sql(MIGRATION_V17), Step::Sql(MIGRATION_V18), Step::Sql(MIGRATION_V19), Step::Sql(MIGRATION_V20), Step::Sql(MIGRATION_V21), Step::Sql(MIGRATION_V22), Step::Sql(MIGRATION_V23), Step::Sql(MIGRATION_V24), Step::Sql(MIGRATION_V25), Step::Sql(MIGRATION_V26), Step::Sql(MIGRATION_V27), Step::Sql(MIGRATION_V28), Step::Sql(MIGRATION_V29), Step::Sql(MIGRATION_V30), Step::Sql(MIGRATION_V31), Step::Sql(MIGRATION_V32), Step::Sql(MIGRATION_V33), Step::Sql(MIGRATION_V34), Step::Sql(MIGRATION_V35), Step::Sql(MIGRATION_V36), Step::Sql(MIGRATION_V37), Step::Sql(MIGRATION_V38), Step::Sql(MIGRATION_V39), Step::Sql(MIGRATION_V40), Step::Sql(MIGRATION_V41), Step::Sql(MIGRATION_V42), Step::Sql(revisions::MIGRATION_V43), Step::Sql(metadata::MIGRATION_V44), Step::Sql(device_sync::MIGRATION_V45), Step::Sql(revisions::MIGRATION_V46), Step::Sql(MIGRATION_V47), Step::Sql(MIGRATION_V48), Step::Sql(MIGRATION_V49), Step::Sql(MIGRATION_V50), Step::Sql(server_sessions::MIGRATION_V51), Step::Sql(server_storage::MIGRATION_V52), Step::Sql(offline_audio::MIGRATION_V53), Step::Sql(rating_sync::MIGRATION_V54), Step::Sql(favorite_sync::MIGRATION_V55), Step::Sql(local_presentation::MIGRATION_V56), Step::Rebuild(&track_ids::TRACKS), Step::Sql(removed_albums::MIGRATION_V58), Step::Sql(tags::MIGRATION_V59), Step::Sql(server_loudness::MIGRATION_V60), Step::Sql(blacklist::MIGRATION_V61), Step::Sql(container_claims::MIGRATION_V62), Step::Sql(positions::MIGRATION_V63)];
 
 /// One step: SQL run in a transaction of its own, or a table rebuilt
 /// (`rebuild`), which needs settings a transaction cannot change.
@@ -618,6 +619,31 @@ mod tests {
         assert_eq!(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), VERSION);
         let (name, left_out): (String, i64) = db.query_row("SELECT name, left_out FROM playlists WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         assert_eq!((name.as_str(), left_out), ("Road", 0), "the playlist is there, with nothing left out yet");
+    }
+
+    #[test]
+    fn a_library_at_sixty_two_gains_the_side_and_place_and_reads_its_unnumbered_files_again() {
+        let db = Connection::open_in_memory().unwrap();
+        stop_at(&db, 62);
+        db.execute_batch("INSERT INTO sources(id, provider, instance) VALUES (1, 'local', 'default'), (2, 'example-server', 'aaaa');
+            INSERT INTO roots(id, source_id, path) VALUES (1, 1, '/music');
+            INSERT INTO albums(id, title, album_artist) VALUES (1, 'Fused', 'Tony Iommi');
+            INSERT INTO tracks(id, source_id, external_id, title, album_id, track_number, release_evidence_read, added_at)
+            VALUES (1, 1, '/music/A1. Dopamine.dff', 'Dopamine', 1, NULL, 1, 0), (2, 1, '/music/03 Grace.dff', 'Grace', 1, 3, 1, 0),
+                   (3, 2, 'server-track', 'Remote', NULL, NULL, 1, 0);
+            INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at)
+            VALUES (1, '/music/A1. Dopamine.dff', 1, 1, 1, 0), (1, '/music/03 Grace.dff', 1, 1, 2, 0);").unwrap();
+        let columns = |db: &Connection| db.prepare("PRAGMA table_info(tracks)").unwrap().query_map([], |r| r.get::<_, String>(1)).unwrap().map(|r| r.unwrap()).collect::<Vec<_>>();
+        assert!(!columns(&db).iter().any(|c| c == "position"), "version 62 did not have it");
+        migrate(&db).unwrap();
+        assert_eq!(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), VERSION);
+        let rows: Vec<(i64, String, Option<i64>, Option<String>, bool)> = db.prepare("SELECT id, title, track_number, position, release_evidence_read FROM tracks ORDER BY id").unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).unwrap().map(|r| r.unwrap()).collect();
+        assert_eq!(rows, vec![
+            (1, "Dopamine".into(), None, None, false),
+            (2, "Grace".into(), Some(3), None, true),
+            (3, "Remote".into(), None, None, true),
+        ], "the tracks are kept; only the scanned file with no number is read again");
     }
 
     #[test]

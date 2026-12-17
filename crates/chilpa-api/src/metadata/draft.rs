@@ -306,6 +306,7 @@ pub(crate) mod testing {
             title: format!("Track {number}"),
             artist: "Someone".into(),
             track_number: Some(number),
+            position: None,
             disc_number: None,
             disc_subtitle: String::new(),
             work: String::new(),

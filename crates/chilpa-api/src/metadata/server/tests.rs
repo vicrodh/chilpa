@@ -81,6 +81,7 @@ fn tracks(provider: &str) -> Vec<EditTrack> {
             title: format!("Song {n}"),
             artist: "Band".into(),
             track_number: Some(n as u16),
+            position: None,
             disc_number: Some(1),
             disc_subtitle: String::new(),
             work: String::new(),

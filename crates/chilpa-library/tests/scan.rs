@@ -1133,3 +1133,63 @@ fn a_removed_album_stays_out_through_scans_until_it_is_brought_back() {
     assert_eq!(lib.albums(10, 0).unwrap().len(), 1);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A vinyl rip: one FLAC per track, whose track field is the sleeve's side
+/// and place. Neither the file names nor the titles give the order.
+fn sides(name: &str) -> Option<PathBuf> {
+    if !have_ffmpeg() {
+        return None;
+    }
+    let dir = std::env::temp_dir().join(format!("chilpa-scan-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).ok()?;
+    for (file, title, place) in [("e", "Zebra", "A1"), ("d", "Yak", "a2"), ("c", "Xenon", "B1"), ("b", "Walrus", "C1"), ("a", "Apple", "D3")] {
+        let ok = Command::new("ffmpeg")
+            .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "flac"])
+            .args(["-metadata", &format!("title={title}"), "-metadata", "artist=Artist", "-metadata", "album=Sides"])
+            .args(["-metadata", &format!("track={place}")])
+            .arg(dir.join(format!("{file}.flac")))
+            .output()
+            .ok()?
+            .status
+            .success();
+        if !ok {
+            return None;
+        }
+    }
+    Some(dir)
+}
+
+#[test]
+fn a_vinyl_rip_comes_out_side_by_side_with_its_sides_and_places() {
+    let Some(dir) = sides("vinyl-sides") else {
+        eprintln!("no ffmpeg: skipped");
+        return;
+    };
+    let lib = Library::in_memory().unwrap();
+    let listed = |lib: &Library| {
+        let albums = lib.albums(10, 0).unwrap();
+        assert_eq!(albums.len(), 1, "one record");
+        let tracks = lib.album_tracks(albums[0].id).unwrap();
+        let ids: Vec<i64> = tracks.iter().map(|t| t.id).collect();
+        let rows = lib.tracks_by_ids(&ids).unwrap();
+        tracks
+            .iter()
+            .map(|t| (t.title.clone(), t.track_number, rows.iter().find(|r| r.id == t.id).and_then(|r| r.position.clone())))
+            .collect::<Vec<_>>()
+    };
+    let expected: Vec<(String, Option<u16>, Option<String>)> = [("Zebra", 101, "A1"), ("Yak", 102, "A2"), ("Xenon", 201, "B1"), ("Walrus", 301, "C1"), ("Apple", 403, "D3")]
+        .into_iter()
+        .map(|(title, order, label)| (title.to_string(), Some(order), Some(label.to_string())))
+        .collect();
+    scan_root(&lib, &dir).unwrap();
+    assert_eq!(listed(&lib), expected, "sides in turn, each labelled as its sleeve says");
+
+    // A library scanned before sides were read had no number and no label,
+    // and the files have not changed since. Marked to be read again, as the
+    // schema step marks them, the next scan reads them.
+    lib.connection().execute("UPDATE tracks SET track_number = NULL, position = NULL, release_evidence_read = 0", []).unwrap();
+    scan_root(&lib, &dir).unwrap();
+    assert_eq!(listed(&lib), expected, "an unchanged file marked to be read again is read again");
+    let _ = std::fs::remove_dir_all(dir);
+}

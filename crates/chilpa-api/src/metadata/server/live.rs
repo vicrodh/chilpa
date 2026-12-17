@@ -262,6 +262,7 @@ fn edit_tracks(provider: &str, album: &str, ids: &[String]) -> Vec<EditTrack> {
             title: String::new(),
             artist: String::new(),
             track_number: None,
+            position: None,
             disc_number: None,
             disc_subtitle: String::new(),
             work: String::new(),
