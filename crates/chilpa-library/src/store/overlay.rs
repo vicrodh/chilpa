@@ -276,6 +276,7 @@ impl Library {
         let Some((source, scope, key)) = parts(home) else { return Ok(Vec::new()) };
         let tx = self.own_transaction()?;
         let mut reached = Vec::new();
+        let mut unnamed = false;
         match scope {
             Scope::Album => {
                 let album: Option<i64> = tx
@@ -289,7 +290,7 @@ impl Library {
                 };
                 self.lay_album(home, &sidecar.album, album)?;
                 for (id, external_id) in tracks {
-                    self.lay_track(&sidecar.album, sidecar.tracks.get(&home.key(&external_id)), id)?;
+                    unnamed |= self.lay_track(&sidecar.album, sidecar.tracks.get(&home.key(&external_id)), id, false)?;
                     reached.push(id);
                 }
             }
@@ -299,10 +300,13 @@ impl Library {
                 let track: Option<i64> =
                     tx.query_row("SELECT id FROM tracks WHERE source_id = ?1 AND external_id = ?2", params![source, entry], |r| r.get(0)).optional()?;
                 if let Some(id) = track {
-                    self.lay_track(&sidecar.album, sidecar.tracks.get(key), id)?;
+                    unnamed |= self.lay_track(&sidecar.album, sidecar.tracks.get(key), id, false)?;
                     reached.push(id);
                 }
             }
+        }
+        if unnamed {
+            self.match_credits()?;
         }
         tx.finish()?;
         Ok(reached)
@@ -334,7 +338,8 @@ impl Library {
                     self.lay_album(&home, &sidecar.album, *album)?;
                 }
             }
-            self.lay_track(&sidecar.album, sidecar.tracks.get(&home.key(external_id)), *track_id)?;
+            // The sync matches credits again when it ends.
+            self.lay_track(&sidecar.album, sidecar.tracks.get(&home.key(external_id)), *track_id, true)?;
         }
         Ok(())
     }
@@ -377,8 +382,11 @@ impl Library {
     }
 
     /// What the overlay says of one track: the record's fields the library
-    /// keeps per track, and the track's own.
-    fn lay_track(&self, album: &Album, track: Option<&Track>, id: i64) -> rusqlite::Result<()> {
+    /// keeps per track, and the track's own. Returns whether a credit lost
+    /// the names it laid (`name_track`). Right after a sync, `synced`: the
+    /// row carries the server's credit again, and the names it keeps were
+    /// laid for the overlay's.
+    fn lay_track(&self, album: &Album, track: Option<&Track>, id: i64, synced: bool) -> rusqlite::Result<bool> {
         match &album.genres {
             Override::Absent => {}
             Override::Cleared => self.set_track_genres(id, &[])?,
@@ -387,17 +395,23 @@ impl Library {
         if let Some(label) = nullable(&album.label) {
             self.db.execute("UPDATE tracks SET label = ?2 WHERE id = ?1", params![id, label.filter(|l| !l.trim().is_empty())])?;
         }
-        let Some(track) = track else { return Ok(()) };
+        let Some(track) = track else { return Ok(false) };
+        let mut before = self.naming_of(id)?;
+        if let Some(credit) = text(&track.artist_credit).filter(|_| synced) {
+            before.credit = credit.trim().to_string();
+        }
         if let Some(title) = text(&track.title) {
             self.db.execute("UPDATE tracks SET title = ?2 WHERE id = ?1", params![id, title.trim()])?;
         }
         if let Some(artist) = text(&track.artist_credit) {
             self.db.execute("UPDATE tracks SET artist = ?2 WHERE id = ?1", params![id, artist.trim()])?;
         }
-        if let Override::Value(names) = &track.artists {
-            let credit: String = self.db.query_row("SELECT artist FROM tracks WHERE id = ?1", params![id], |r| r.get(0))?;
-            self.state_credit(&credit, names)?;
-        }
+        let names = match &track.artists {
+            Override::Absent => before.names.clone(),
+            Override::Cleared => Vec::new(),
+            Override::Value(names) => names.clone(),
+        };
+        let unnamed = self.name_track(id, &before, &names)?;
         if let Some(n) = number(&track.track_number) {
             self.db.execute("UPDATE tracks SET track_number = ?2 WHERE id = ?1", params![id, n])?;
         }
@@ -427,7 +441,7 @@ impl Library {
                 self.db.execute("UPDATE tracks SET explicit = ?2 WHERE id = ?1", params![id, flag])?;
             }
         }
-        Ok(())
+        Ok(unnamed)
     }
 
     /// The cover an overlay keeps for a record, when the record is a

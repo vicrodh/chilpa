@@ -156,6 +156,13 @@ fn an_overlay_s_artists_are_who_its_track_is_filed_under_through_a_sync() {
     assert_eq!(lib.credit_names("Band feat. Guest").unwrap(), ["Band"]);
     synced(&lib, source, &[track("1", "One"), track("2", "One")]);
     assert_eq!(lib.credit_names("Band feat. Guest").unwrap(), ["Band"], "a sync lays it again");
+
+    // an_overlay_whose_artists_are_cleared_leaves_the_credit_whole_again
+    sidecar.track_mut("1").artists = Override::Cleared;
+    lib.store_overlay(&home(source), &sidecar, None, 6).unwrap();
+    assert_eq!(lib.credit_names("Band feat. Guest").unwrap(), ["Band feat. Guest"]);
+    synced(&lib, source, &[track("1", "One"), track("2", "One")]);
+    assert_eq!(lib.credit_names("Band feat. Guest").unwrap(), ["Band feat. Guest"], "and a sync does not bring them back");
 }
 
 #[test]

@@ -7,8 +7,48 @@
 //! credit itself stays as its tag wrote it, and is what is shown.
 
 use super::Library;
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use std::collections::{HashMap, HashSet};
+
+/// What joins the names a track states on its row.
+const APART: &str = "\u{1f}";
+
+/// A track's credit and the names it states for it: the artists its file,
+/// its sidecar, a server's overlay or the editor gave apart from the
+/// credit. Empty names: it states none.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Naming {
+    pub credit: String,
+    pub names: Vec<String>,
+}
+
+impl Naming {
+    fn of(credit: String, names: &str) -> Self {
+        Self { credit, names: names.split(APART).filter(|name| !name.is_empty()).map(str::to_string).collect() }
+    }
+
+    /// Whether, going to `now`, the track stops naming its old credit
+    /// apart: its names emptied, or its credit another.
+    pub(crate) fn left_by(&self, now: &Naming) -> bool {
+        !self.names.is_empty() && (now.names.is_empty() || key(&self.credit) != key(&now.credit))
+    }
+}
+
+/// The names that take `credit` apart, each once and with its spaces
+/// collapsed. None when the credit is one of them: taken apart, every track
+/// of that artist would be filed under the others too.
+fn statable(credit: &str, names: &[String]) -> Vec<String> {
+    let mut kept: Vec<String> = Vec::new();
+    for name in names.iter().map(|n| n.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|n| !n.is_empty()) {
+        if !kept.iter().any(|seen| key(seen) == key(&name)) {
+            kept.push(name);
+        }
+    }
+    if credit.trim().is_empty() || kept.iter().any(|name| key(name) == key(credit)) {
+        return Vec::new();
+    }
+    kept
+}
 
 /// What joins artists for certain when it joins them at all.
 const STRONG: &[&str] = &[",", ";", "\u{3001}", " feat. ", " feat ", " ft. ", " ft ", " featuring "];
@@ -94,14 +134,8 @@ impl Library {
     /// filed under the others too.
     pub fn state_credit(&self, credit: &str, names: &[String]) -> rusqlite::Result<()> {
         let credit = credit.trim();
-        let mut kept: Vec<String> = Vec::new();
-        for name in names.iter().map(|n| n.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|n| !n.is_empty()) {
-            if !kept.iter().any(|seen| key(seen) == key(&name)) {
-                kept.push(name);
-            }
-        }
-        let names = kept;
-        if credit.is_empty() || names.is_empty() || names.iter().any(|name| key(name) == key(credit)) {
+        let names = statable(credit, names);
+        if names.is_empty() {
             return Ok(());
         }
         let stored: Vec<(String, String)> = {
@@ -116,6 +150,82 @@ impl Library {
         let tx = self.own_transaction()?;
         self.put_parts(credit, &names, "stated")?;
         tx.finish()
+    }
+
+    /// The credit a track carries and the names it states for it, as its
+    /// row has them. Nothing for a track the library does not have yet.
+    pub(crate) fn naming_at(&self, source: i64, external_id: &str) -> rusqlite::Result<Naming> {
+        let row = self
+            .db
+            .prepare_cached("SELECT trim(artist), artist_names FROM tracks WHERE source_id = ?1 AND external_id = ?2")?
+            .query_row(params![source, external_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .optional()?;
+        Ok(row.map(|(credit, names)| Naming::of(credit, &names)).unwrap_or_default())
+    }
+
+    /// The same, by the track's id.
+    pub(crate) fn naming_of(&self, track_id: i64) -> rusqlite::Result<Naming> {
+        let row = self
+            .db
+            .prepare_cached("SELECT trim(artist), artist_names FROM tracks WHERE id = ?1")?
+            .query_row(params![track_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+            .optional()?;
+        Ok(row.map(|(credit, names)| Naming::of(credit, &names)).unwrap_or_default())
+    }
+
+    /// Keeps the names a track states for the credit it carries now, and
+    /// files the credit by them. `before` is what it carried until now.
+    ///
+    /// A track that stops naming a credit apart leaves it as another track
+    /// still names it, or as it was before any did: the parts it stated go,
+    /// and the credit is filed whole until `match_credits` matches it again.
+    /// Parts another source stated over them since are its own and stay.
+    /// Returns whether parts went, so the caller can match.
+    pub(crate) fn name_track(&self, track_id: i64, before: &Naming, names: &[String]) -> rusqlite::Result<bool> {
+        let credit: String = self.db.prepare_cached("SELECT trim(artist) FROM tracks WHERE id = ?1")?.query_row(params![track_id], |r| r.get(0))?;
+        let now = Naming { names: statable(&credit, names), credit };
+        self.db
+            .prepare_cached("UPDATE tracks SET artist_names = ?2 WHERE id = ?1 AND artist_names <> ?2")?
+            .execute(params![track_id, now.names.join(APART)])?;
+        if !now.names.is_empty() {
+            self.state_credit(&now.credit, &now.names)?;
+        }
+        if !before.left_by(&now) {
+            return Ok(false);
+        }
+        self.take_back(&before.credit, &before.names)
+    }
+
+    /// Takes back what `names` stated for `credit`, when the credit is
+    /// still filed by them: parts another source stated over them since are
+    /// its word, not the track's. While another track names the credit
+    /// apart, it is filed by that track's names; once none does, whole.
+    fn take_back(&self, credit: &str, names: &[String]) -> rusqlite::Result<bool> {
+        let stored: Vec<(String, String)> = {
+            let mut stmt = self.db.prepare_cached("SELECT name, origin FROM credit_parts WHERE credit = ?1 ORDER BY position")?;
+            let rows = stmt.query_map(params![credit], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        let ours = stored.len() == names.len() && stored.iter().zip(names).all(|((name, origin), mine)| origin == "stated" && key(name) == key(mine));
+        if !ours {
+            return Ok(false);
+        }
+        let others: Vec<String> = {
+            let mut stmt = self
+                .db
+                .prepare_cached("SELECT artist_names FROM tracks WHERE artist_names <> '' AND trim(artist) = ?1 COLLATE NOCASE ORDER BY id")?;
+            let rows = stmt.query_map(params![credit], |r| r.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        if let Some(other) = others.iter().map(|names| statable(credit, &Naming::of(String::new(), names).names)).find(|names| !names.is_empty()) {
+            self.state_credit(credit, &other)?;
+            return Ok(false);
+        }
+        let tx = self.own_transaction()?;
+        self.db.execute("DELETE FROM credit_parts WHERE credit = ?1", params![credit])?;
+        self.file_again(credit)?;
+        tx.finish()?;
+        Ok(true)
     }
 
     /// Finds the credits whose every part is an artist the library has on

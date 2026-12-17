@@ -473,11 +473,16 @@ fn chunk(id: &[u8; 4], payload: &[u8]) -> Vec<u8> {
 /// A DSDIFF file with a little DSD and its ID3 tag after it, where taggers
 /// put it.
 fn dsdiff(target: &Path, title: &str, track: u32) {
+    dsdiff_by(target, title, track, "Lead feat. Guest", "Fused");
+}
+
+/// The same, credited to `artist` on `album`.
+fn dsdiff_by(target: &Path, title: &str, track: u32, artist: &str, album: &str) {
     let tag = id3(&[
         (b"TIT2", title),
-        (b"TPE1", "Lead feat. Guest"),
-        (b"TPE2", "Lead feat. Guest"),
-        (b"TALB", "Fused"),
+        (b"TPE1", artist),
+        (b"TPE2", artist),
+        (b"TALB", album),
         (b"TRCK", &track.to_string()),
     ]);
     let mut prop = b"SND ".to_vec();
@@ -698,6 +703,16 @@ fn the_artists_the_editor_writes_into_a_file_are_who_its_credit_names() {
     let file = file.to_string_lossy();
     assert_eq!(credit_of(&lib, &file), ("Lead feat. Guest".to_string(), vec!["Lead".to_string(), "Guest".to_string()]));
     assert_eq!(filed_under(&lib, &file), ["Guest", "Lead"]);
+
+    // the_artists_taken_off_the_file_leave_its_credit_whole_again
+    let path = std::path::PathBuf::from(file.as_ref());
+    let mut changes = chilpa_tags::edit::FileChanges::none(path);
+    changes.artists = chilpa_tags::edit::Change::Clear;
+    chilpa_tags::edit::stage(&[changes], Default::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+    lib.connection().execute("UPDATE scanned_files SET mtime = 0", []).unwrap();
+    scan_root(&lib, &dir).unwrap();
+    assert_eq!(credit_of(&lib, &file), ("Lead feat. Guest".to_string(), vec!["Lead feat. Guest".to_string()]));
+    assert_eq!(filed_under(&lib, &file), ["Lead feat. Guest"]);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -726,5 +741,93 @@ fn a_sidecar_s_composers_and_label_hold_when_the_file_is_read_again() {
     lib.connection().execute("UPDATE scanned_files SET mtime = 0", []).unwrap();
     scan_root(&lib, &dir).unwrap();
     assert_eq!(said(), (Some("Sidecar label".to_string()), vec!["Writer".to_string()]), "and a rescan keeps them");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The editor's sidecar for the two DSDIFF tracks of `Fused`, with the
+/// Artists field emptied on every track not in `keep`.
+fn naming(dsd: &Path, keep: &[&str], at: i64) {
+    let keys = ["A1. Dopamine.dff", "A2. Wasted Again.dff"];
+    let mut sidecar = named_apart(&keys);
+    for key in keys.iter().filter(|key| !keep.contains(key)) {
+        sidecar.track_mut(key).artists = Override::Cleared;
+    }
+    store(&Home::Folder(dsd.to_path_buf()), &sidecar, at).unwrap();
+}
+
+/// Every file read again, as a rescan of changed files would.
+fn read_again(lib: &Library, dir: &Path) {
+    lib.connection().execute("UPDATE scanned_files SET mtime = 0", []).unwrap();
+    scan_root(lib, dir).unwrap();
+}
+
+#[test]
+fn a_credit_nobody_names_apart_any_more_is_filed_whole_again() {
+    let dir = folder("unnamed");
+    let dsd = dir.join("Fused");
+    let (one, two) = ("A1. Dopamine.dff", "A2. Wasted Again.dff");
+    dsdiff(&dsd.join(one), "Dopamine", 1);
+    dsdiff(&dsd.join(two), "Wasted Again", 2);
+    let path = |name: &str| dsd.join(name).to_string_lossy().into_owned();
+    let lib = Library::in_memory().unwrap();
+
+    naming(&dsd, &[one, two], 1);
+    read_again(&lib, &dir);
+    assert_eq!(credit_of(&lib, &path(one)).1, ["Lead"]);
+    // One track stops naming the lead, read before and then after the
+    // other: the other still names it, either way.
+    naming(&dsd, &[two], 2);
+    read_again(&lib, &dir);
+    assert_eq!(credit_of(&lib, &path(one)).1, ["Lead"], "the track read after it still names the lead");
+    naming(&dsd, &[one], 3);
+    read_again(&lib, &dir);
+    assert_eq!(credit_of(&lib, &path(two)).1, ["Lead"], "the track read before it still names the lead");
+
+    naming(&dsd, &[], 4);
+    read_again(&lib, &dir);
+    for name in [one, two] {
+        assert_eq!(credit_of(&lib, &path(name)), ("Lead feat. Guest".to_string(), vec!["Lead feat. Guest".to_string()]), "nobody names it apart: {name}");
+        assert_eq!(filed_under(&lib, &path(name)), ["Lead", "Lead feat. Guest"], "under its credit, and its record's artist: {name}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_credit_nobody_names_apart_any_more_is_matched_again() {
+    let dir = folder("matched-again");
+    let dsd = dir.join("Fused");
+    dsdiff(&dsd.join("A1. Dopamine.dff"), "Dopamine", 1);
+    dsdiff(&dsd.join("A2. Wasted Again.dff"), "Wasted Again", 2);
+    dsdiff_by(&dir.join("Solo/01.dff"), "Alone", 1, "Lead", "Solo");
+    dsdiff_by(&dir.join("Guested/01.dff"), "Visit", 1, "Guest", "Guested");
+    let lib = Library::in_memory().unwrap();
+    scan_root(&lib, &dir).unwrap();
+    assert_eq!(lib.credit_names("Lead feat. Guest").unwrap(), ["Lead", "Guest"], "both are artists of their own");
+
+    naming(&dsd, &["A1. Dopamine.dff", "A2. Wasted Again.dff"], 1);
+    read_again(&lib, &dir);
+    assert_eq!(lib.credit_names("Lead feat. Guest").unwrap(), ["Lead"], "what the tracks name wins");
+    naming(&dsd, &[], 2);
+    read_again(&lib, &dir);
+    assert_eq!(lib.credit_names("Lead feat. Guest").unwrap(), ["Lead", "Guest"], "and once nobody does, as it was before");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn what_another_source_states_for_a_credit_is_not_taken_back_with_a_track_s_names() {
+    let dir = folder("stated-elsewhere");
+    let dsd = dir.join("Fused");
+    dsdiff(&dsd.join("A1. Dopamine.dff"), "Dopamine", 1);
+    dsdiff(&dsd.join("A2. Wasted Again.dff"), "Wasted Again", 2);
+    let lib = Library::in_memory().unwrap();
+    naming(&dsd, &["A1. Dopamine.dff", "A2. Wasted Again.dff"], 1);
+    read_again(&lib, &dir);
+    assert_eq!(lib.credit_names("Lead feat. Guest").unwrap(), ["Lead"]);
+    // A server lists the same credit with its artists apart, after the
+    // files named theirs.
+    lib.state_credit("Lead feat. Guest", &["Lead".into(), "Guest".into()]).unwrap();
+    naming(&dsd, &[], 2);
+    read_again(&lib, &dir);
+    assert_eq!(lib.credit_names("Lead feat. Guest").unwrap(), ["Lead", "Guest"], "the server's word stays");
     let _ = std::fs::remove_dir_all(dir);
 }

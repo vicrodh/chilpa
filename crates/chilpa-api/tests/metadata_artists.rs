@@ -1,5 +1,6 @@
 //! The editor's Artists field, saved to a sidecar: the library files the
 //! track under those names as soon as the save lands, and a scan keeps it.
+//! Emptied, the track is filed under its credit again, the same way.
 //!
 //! One test on purpose: it points the library, the settings and the cache
 //! at a temporary directory, and those belong to the whole process. Nothing
@@ -167,6 +168,21 @@ fn the_artists_field_saved_to_a_sidecar_files_the_track_under_them() {
     assert!(report.read >= 4, "every track read again: {report:?}");
     assert_eq!(chilpa.credit_names("Lead feat. Guest"), ["Lead"]);
     assert_eq!(chilpa.credit_names("Singer feat. Band"), ["Singer"]);
+
+    // an_emptied_artists_field_leaves_the_credit_whole_when_the_save_lands
+    say_artists(&mut chilpa, fused, "", "");
+    assert_eq!(chilpa.credit_names("Lead feat. Guest"), ["Lead feat. Guest"], "no scan in between");
+    say_artists(&mut chilpa, image, "", "");
+    assert_eq!(chilpa.credit_names("Singer feat. Band"), ["Singer feat. Band"]);
+
+    // and_a_scan_that_reads_them_again_keeps_it_whole
+    touch(&dsd.join("A1. Dopamine.dff"));
+    touch(&dsd.join("A2. Wasted Again.dff"));
+    touch(&sheet);
+    let report = chilpa.scan(&music);
+    assert!(report.read >= 4, "every track read again: {report:?}");
+    assert_eq!(chilpa.credit_names("Lead feat. Guest"), ["Lead feat. Guest"]);
+    assert_eq!(chilpa.credit_names("Singer feat. Band"), ["Singer feat. Band"]);
 
     let _ = std::fs::remove_dir_all(dir);
 }
