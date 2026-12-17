@@ -2584,9 +2584,6 @@ msgstr ""
 msgid "DSD64 over DoP"
 msgstr ""
 
-msgid "DSDIFF compressed with DST"
-msgstr ""
-
 msgid "DSD{} · DoP at {} Hz · {}"
 msgstr ""
 
@@ -2648,6 +2645,12 @@ msgid "DSP supports PCM up to 1536 kHz; higher rates bypass processing."
 msgstr ""
 
 msgid "DSP · Equalizer and presets"
+msgstr ""
+
+msgid "DST at {} Hz"
+msgstr ""
+
+msgid "DST at {} frames a second"
 msgstr ""
 
 msgid "Danger"
@@ -11239,16 +11242,25 @@ msgstr ""
 msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr ""
 
+msgid "a DST frame decoded to {} bytes and not {}"
+msgstr ""
+
 msgid "a DST frame does not decode: {}"
 msgstr ""
 
 msgid "a DST frame ends before all its packets came"
 msgstr ""
 
+msgid "a DST frame has a size no frame has"
+msgstr ""
+
 msgid "a DST frame has no timecode"
 msgstr ""
 
 msgid "a DST frame is larger than 64 KiB"
+msgstr ""
+
+msgid "a DST frame is not where the index says"
 msgstr ""
 
 msgid "a DST frame says it spans no packets"
@@ -12061,10 +12073,25 @@ msgstr ""
 msgid "the DSD chunk is missing"
 msgstr ""
 
+msgid "the DST chunk is missing"
+msgstr ""
+
+msgid "the DST frame count is zero but there are frames"
+msgstr ""
+
+msgid "the DST frame rate is zero"
+msgstr ""
+
+msgid "the DST frames end before the count the file gives"
+msgstr ""
+
 msgid "the DST frames jump from {} to {}"
 msgstr ""
 
 msgid "the FRM8 chunk does not hold DSD"
+msgstr ""
+
+msgid "the FRTE chunk is missing"
 msgstr ""
 
 msgid "the FS chunk is missing"
@@ -12143,6 +12170,9 @@ msgid "the client_id came in empty"
 msgstr ""
 
 msgid "the code expired; start again"
+msgstr ""
+
+msgid "the compression and the audio chunk disagree"
 msgstr ""
 
 msgid "the connection failed: interrupted"

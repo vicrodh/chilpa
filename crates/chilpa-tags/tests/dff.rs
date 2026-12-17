@@ -127,3 +127,61 @@ fn a_tag_fetched_alone_reads_as_it_does_inside_its_file() {
     assert!(chilpa_tags::read_id3(b"not a tag".to_vec()).is_none());
     let _ = std::fs::remove_file(path);
 }
+
+/// A DSDIFF with `CMPR` "DST " whose `DST ` chunk holds an `FRTE` of
+/// `frames` at `frame_rate`, then two small frames: far less than the raw
+/// DSD the duration stands for.
+fn dst_dff(name: &str, frames: u32, frame_rate: u16, extra: Vec<u8>) -> PathBuf {
+    let mut prop = b"SND ".to_vec();
+    prop.extend(chunk(b"FS  ", &RATE.to_be_bytes()));
+    let mut channel_ids = 2u16.to_be_bytes().to_vec();
+    channel_ids.extend_from_slice(b"SLFTSRGT");
+    prop.extend(chunk(b"CHNL", &channel_ids));
+    prop.extend(chunk(b"CMPR", b"DST \x0ecompressed....."));
+    let mut count = frames.to_be_bytes().to_vec();
+    count.extend_from_slice(&frame_rate.to_be_bytes());
+    let mut dst = chunk(b"FRTE", &count);
+    dst.extend(chunk(b"DSTF", &[1, 2, 3, 4]));
+    dst.extend(chunk(b"DSTF", &[5, 6, 7, 8]));
+    let mut form = b"DSD ".to_vec();
+    form.extend(chunk(b"FVER", &0x0105_0000u32.to_be_bytes()));
+    form.extend(chunk(b"PROP", &prop));
+    form.extend(chunk(b"DST ", &dst));
+    form.extend(extra);
+    let path = std::env::temp_dir().join(format!("chilpa-tags-{name}.dff"));
+    std::fs::write(&path, chunk(b"FRM8", &form)).unwrap();
+    path
+}
+
+#[test]
+fn a_dst_dsdiff_lasts_as_many_frames_as_its_frame_count_says() {
+    let path = dst_dff("dst-length", 7_500, 75, Vec::new());
+    let info = read(&path).expect("a DST DSDIFF can be read");
+    assert_eq!(info.duration, std::time::Duration::from_secs(100), "7,500 frames at 75 a second");
+    assert_eq!(info.sample_rate_hz, Some(RATE));
+    assert_eq!(info.channels, Some(2));
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn a_dst_dsdiff_keeps_its_tags() {
+    let mut tag = Tag::new(TagType::Id3v2);
+    tag.set_title("Compressed".into());
+    let mut id3 = Vec::new();
+    tag.dump_to(&mut id3, WriteOptions::default()).unwrap();
+    let path = dst_dff("dst-tags", 150, 75, chunk(b"ID3 ", &id3));
+    let info = read(&path).expect("the file can be read");
+    assert_eq!(info.tags.title.as_deref(), Some("Compressed"));
+    assert_eq!(info.duration.as_secs(), 2);
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn a_dst_dsdiff_with_a_useless_frame_count_has_no_length_and_still_reads() {
+    for (name, frames, rate) in [("dst-zero-rate", 150, 0u16), ("dst-no-frames", 0, 75)] {
+        let path = dst_dff(name, frames, rate, Vec::new());
+        let info = read(&path).expect("the file can be read");
+        assert_eq!(info.duration, std::time::Duration::ZERO, "{name}");
+        let _ = std::fs::remove_file(path);
+    }
+}

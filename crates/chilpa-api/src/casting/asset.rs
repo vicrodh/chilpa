@@ -136,8 +136,9 @@ pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentati
         bits: tags.as_ref().and_then(|t| t.bit_depth), rate: tags.as_ref().and_then(|t| t.sample_rate_hz),
         repackaged: false,
     };
-    // A DSDIFF goes out as DSF too, which more renderers read. One that
-    // carries DST cannot be laid out again and goes out as it is.
+    // A DSDIFF goes out as DSF too, which more renderers read, one that
+    // carries DST decoded first. One DSF cannot state (its layout or rate)
+    // goes out as it is.
     if mime == "audio/x-dff" {
         if let Ok(stream) = chilpa_core::dsf_stream::DsfStream::open(path) {
             let presentation = Presentation { bits: Some(1), rate: Some(stream.rate_hz()), repackaged: true, ..presentation };
@@ -219,7 +220,17 @@ mod tests {
         let mut form = b"DSD ".to_vec();
         form.extend(chunk(b"FVER", &0x0105_0000u32.to_be_bytes()));
         form.extend(chunk(b"PROP", &prop));
-        form.extend(chunk(if compression == b"DST " { b"DST " } else { b"DSD " }, &vec![0x69; 2 * 9000]));
+        if compression == b"DST " {
+            // Four frames that are not coded: a first byte of zero, then the
+            // DSD of 1/75 of a second as it plays.
+            let mut count = 4u32.to_be_bytes().to_vec();
+            count.extend_from_slice(&75u16.to_be_bytes());
+            let mut audio = chunk(b"FRTE", &count);
+            for _ in 0..4 { audio.extend(chunk(b"DSTF", &[&[0u8][..], &vec![0x69; 9408]].concat())); }
+            form.extend(chunk(b"DST ", &audio));
+        } else {
+            form.extend(chunk(b"DSD ", &vec![0x69; 2 * 9000]));
+        }
         let path = std::env::temp_dir().join(format!("chilpa-cast-asset-{name}.dff"));
         std::fs::write(&path, chunk(b"FRM8", &form)).unwrap();
         path
@@ -329,16 +340,22 @@ mod tests {
     }
 
     #[test]
-    fn a_dsdiff_is_cast_as_dsf_unless_it_carries_dst() {
+    fn a_dsdiff_is_cast_as_dsf_also_when_it_carries_dst() {
         let plain = dff("plain", b"DSD ");
         let (asset, _, presentation) = resolve(plain.to_str().unwrap()).unwrap_or_else(|_| panic!("a DSDIFF resolves"));
         assert_eq!(asset.mime, "audio/x-dsf");
         assert_eq!(asset.length, chilpa_core::dsf_stream::DsfStream::open(&plain).unwrap().length());
         assert!(presentation.repackaged);
         let dst = dff("dst", b"DST ");
-        let (asset, _, presentation) = resolve(dst.to_str().unwrap()).unwrap_or_else(|_| panic!("a DST DSDIFF still resolves"));
-        assert_eq!((asset.mime.as_str(), asset.length), ("audio/x-dff", std::fs::metadata(&dst).unwrap().len()), "it goes out as it is");
-        assert!(!presentation.repackaged);
+        let (asset, metadata, presentation) = resolve(dst.to_str().unwrap()).unwrap_or_else(|_| panic!("a DST DSDIFF resolves"));
+        assert_eq!(asset.mime, "audio/x-dsf", "it goes out decoded, as a disc track does");
+        assert_eq!(asset.length, chilpa_core::dsf_stream::DsfStream::open(&dst).unwrap().length());
+        assert!(presentation.repackaged);
+        assert_eq!((presentation.bits, presentation.rate), (Some(1), Some(2_822_400)));
+        assert!((metadata.duration - 4.0 / 75.0).abs() < 1e-9, "the length is the frames', not the chunk's: {}", metadata.duration);
+        let mut head = Vec::new();
+        asset.source.open(0, 4).unwrap().read_to_end(&mut head).unwrap();
+        assert_eq!(head, b"DSD ");
         for p in [plain, dst] { let _ = std::fs::remove_file(p); }
     }
 

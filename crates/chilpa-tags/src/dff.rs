@@ -31,6 +31,7 @@ pub(crate) fn open(path: &Path) -> Result<Opened, TagError> {
     let form_end = 12u64.checked_add(form_len).filter(|_| form_len >= 4).ok_or_else(invalid_chunk)?;
     let file_len = file.get_ref().metadata().map_err(TagError::Open)?.len();
     let (mut rate, mut channels, mut samples_len, mut tag) = (None, None, None, None);
+    let mut dst_duration = None;
     let (mut artist, mut title) = (None, None);
     while let Some(chunk) = next_chunk(&mut file, form_end)? {
         let len = chunk.len;
@@ -69,7 +70,8 @@ pub(crate) fn open(path: &Path) -> Result<Opened, TagError> {
                     }
                 }
             }
-            b"DSD " | b"DST " => samples_len = Some(len),
+            b"DSD " => samples_len = Some(len),
+            b"DST " => dst_duration = frame_count_duration(&mut file, &chunk, file_len),
             b"ID3 " if len <= LARGEST_TAG => {
                 let mut bytes = vec![0u8; len as usize];
                 file.read_exact(&mut bytes).map_err(TagError::Open)?;
@@ -98,10 +100,11 @@ pub(crate) fn open(path: &Path) -> Result<Opened, TagError> {
     }
     let rate = rate.filter(|r| *r > 0);
     // Eight one-bit samples a byte, one byte of each channel in turn. A DST
-    // file's chunk holds frames and not bytes of samples, so its length is
-    // not known here.
-    let duration = match (rate, channels, samples_len) {
-        (Some(rate), Some(channels), Some(len)) if channels > 0 => {
+    // file's chunk holds compressed frames and not bytes of samples, so its
+    // length comes from the frame count in `FRTE` instead.
+    let duration = match (dst_duration, rate, channels, samples_len) {
+        (Some(duration), ..) => duration,
+        (None, Some(rate), Some(channels), Some(len)) if channels > 0 => {
             Duration::try_from_secs_f64((len / u64::from(channels)) as f64 * 8.0 / f64::from(rate))
                 .map_err(|_| invalid_chunk())?
         }
@@ -116,9 +119,41 @@ pub(crate) fn open(path: &Path) -> Result<Opened, TagError> {
     })
 }
 
+/// Most sub-chunks looked at in a `DST ` chunk for its `FRTE`, which the
+/// format puts first.
+const CHUNKS_SEARCHED: usize = 8;
+
+/// The length of a DST file: the frame count of its `FRTE` chunk over the
+/// frame rate. Best effort: a missing or damaged `FRTE`, or a `DST ` chunk
+/// cut short before it, leaves the duration unknown and not an error, as the
+/// playback reader diagnoses the audio itself.
+fn frame_count_duration(file: &mut BufReader<std::fs::File>, dst: &Chunk, file_len: u64) -> Option<Duration> {
+    let limit = dst.end.min(file_len);
+    file.seek(SeekFrom::Start(dst.start)).ok()?;
+    for _ in 0..CHUNKS_SEARCHED {
+        let sub = next_chunk(file, limit).ok()??;
+        if &sub.id == b"FRTE" {
+            if sub.len < 6 {
+                return None;
+            }
+            let mut bytes = [0u8; 6];
+            file.read_exact(&mut bytes).ok()?;
+            let frames = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+            let rate = u16::from_be_bytes([bytes[4], bytes[5]]);
+            if rate == 0 {
+                return None;
+            }
+            return Duration::try_from_secs_f64(f64::from(frames) / f64::from(rate)).ok();
+        }
+        file.seek(SeekFrom::Start(sub.next)).ok()?;
+    }
+    None
+}
+
 struct Chunk {
     id: [u8; 4],
     len: u64,
+    start: u64,
     end: u64,
     next: u64,
 }
@@ -141,7 +176,7 @@ fn next_chunk(file: &mut BufReader<std::fs::File>, limit: u64) -> Result<Option<
     let end = start.checked_add(len).ok_or_else(invalid_chunk)?;
     let next = end.checked_add(len & 1).filter(|end| *end <= limit && *end > position)
         .ok_or_else(invalid_chunk)?;
-    Ok(Some(Chunk { id, len, end, next }))
+    Ok(Some(Chunk { id, len, start, end, next }))
 }
 
 /// A `DIAR` or `DITI` chunk: a count, then that many bytes of text. Read as

@@ -2584,9 +2584,6 @@ msgstr "DSD128 über DoP"
 msgid "DSD64 over DoP"
 msgstr "DSD64 über DoP"
 
-msgid "DSDIFF compressed with DST"
-msgstr "DSDIFF mit DST komprimiert"
-
 msgid "DSD{} · DoP at {} Hz · {}"
 msgstr "DSD{} · DoP bei {} Hz · {}"
 
@@ -2649,6 +2646,12 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Equalizer und Presets"
+
+msgid "DST at {} Hz"
+msgstr ""
+
+msgid "DST at {} frames a second"
+msgstr ""
 
 msgid "Danger"
 msgstr "Gefahr"
@@ -11239,17 +11242,26 @@ msgstr "ein DLNA-/UPnP-Server hat keine Playlists"
 msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr "ein DST-Frame wurde zu {} Bytes decodiert statt zu 9408"
 
+msgid "a DST frame decoded to {} bytes and not {}"
+msgstr ""
+
 msgid "a DST frame does not decode: {}"
 msgstr "ein DST-Frame lässt sich nicht decodieren: {}"
 
 msgid "a DST frame ends before all its packets came"
 msgstr "ein DST-Frame endet, bevor alle seine Pakete eingetroffen sind"
 
+msgid "a DST frame has a size no frame has"
+msgstr ""
+
 msgid "a DST frame has no timecode"
 msgstr "ein DST-Frame hat keinen Timecode"
 
 msgid "a DST frame is larger than 64 KiB"
 msgstr "ein DST-Frame ist größer als 64 KiB"
+
+msgid "a DST frame is not where the index says"
+msgstr ""
 
 msgid "a DST frame says it spans no packets"
 msgstr "ein DST-Frame gibt an, keine Pakete zu umfassen"
@@ -12061,11 +12073,26 @@ msgstr "die Anzahl der DSD-Kanäle hat sich während der Wiedergabe geändert"
 msgid "the DSD chunk is missing"
 msgstr "der DSD-Chunk fehlt"
 
+msgid "the DST chunk is missing"
+msgstr ""
+
+msgid "the DST frame count is zero but there are frames"
+msgstr ""
+
+msgid "the DST frame rate is zero"
+msgstr ""
+
+msgid "the DST frames end before the count the file gives"
+msgstr ""
+
 msgid "the DST frames jump from {} to {}"
 msgstr "die DST-Frames springen von {} auf {}"
 
 msgid "the FRM8 chunk does not hold DSD"
 msgstr "der FRM8-Chunk enthält kein DSD"
+
+msgid "the FRTE chunk is missing"
+msgstr ""
 
 msgid "the FS chunk is missing"
 msgstr "der FS-Chunk fehlt"
@@ -12144,6 +12171,9 @@ msgstr "die client_id kam leer an"
 
 msgid "the code expired; start again"
 msgstr "der Code ist abgelaufen; fange von vorn an"
+
+msgid "the compression and the audio chunk disagree"
+msgstr ""
 
 msgid "the connection failed: interrupted"
 msgstr "die Verbindung ist fehlgeschlagen: unterbrochen"

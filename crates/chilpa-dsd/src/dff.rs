@@ -8,9 +8,10 @@
 //! is no padding at the end of the music and no bit order to reverse.
 //!
 //! A DSDIFF can carry DST instead (`CMPR` "DST ", the frames in a `DST `
-//! chunk). QBZ refused those, and none of the files this was written against
-//! are one; it is refused with the reason, not read as noise.
+//! chunk, see `dff_dst`): its frames are decoded here, and what comes out is
+//! the DSD of the file, as for the other kind.
 
+use crate::dff_dst::{DstBody, Found};
 use crate::{is_supported_rate, DsdError, DsdInfo, DsdSource, Media};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
@@ -20,8 +21,18 @@ use std::path::Path;
 const BLOCK: usize = 4096;
 
 pub struct DffReader {
-    file: BufReader<Box<dyn Media>>,
     info: DsdInfo,
+    body: Body,
+}
+
+enum Body {
+    Raw(Raw),
+    Dst(Box<DstBody>),
+}
+
+/// Samples as they are in a `DSD ` chunk.
+struct Raw {
+    file: BufReader<Box<dyn Media>>,
     /// Where the samples start, and how many bytes of them there are, all
     /// channels together.
     data_start: u64,
@@ -50,8 +61,9 @@ impl DffReader {
         }
 
         let (mut rate, mut channels, mut data) = (None, None, None);
+        let (mut compression, mut dst, mut listing) = (None, None, None);
         while let Some(chunk) = next_chunk(&mut file, form_end)? {
-            if &chunk.id != b"DSD " && chunk.next > file_len {
+            if !matches!(&chunk.id, b"DSD " | b"DST " | b"DSTI") && chunk.next > file_len {
                 return Err(invalid_chunk());
             }
             match &chunk.id {
@@ -81,12 +93,8 @@ impl DffReader {
                                     return Err(invalid_chunk());
                                 }
                                 match &read_id(&mut file)? {
-                                    b"DSD " => {}
-                                    b"DST " => {
-                                        return Err(DsdError::Unsupported(
-                                            chilpa_i18n::mark("DSDIFF compressed with DST").into(),
-                                        ))
-                                    }
+                                    b"DSD " => compression = Some(false),
+                                    b"DST " => compression = Some(true),
                                     other => {
                                         return Err(DsdError::Unsupported(format!(
                                             "DSDIFF compression {}",
@@ -108,7 +116,19 @@ impl DffReader {
                     }
                 }
                 b"DST " => {
-                    return Err(DsdError::Unsupported(chilpa_i18n::mark("DSDIFF compressed with DST").into()))
+                    dst = Some((chunk.start, chunk.end));
+                    // The index, when there is one, comes after the frames.
+                    if chunk.next > file_len {
+                        break;
+                    }
+                }
+                b"DSTI" => {
+                    // Whatever is wrong with an index leaves the frames to
+                    // be found by their headers, and is no reason to refuse.
+                    if chunk.next > file_len {
+                        break;
+                    }
+                    listing = Some((chunk.start, chunk.len));
                 }
                 _ => {}
             }
@@ -118,26 +138,50 @@ impl DffReader {
         let rate = rate.ok_or_else(|| DsdError::Corrupt(chilpa_i18n::mark("the FS chunk is missing").into()))?;
         let channels =
             channels.ok_or_else(|| DsdError::Corrupt(chilpa_i18n::mark("the CHNL chunk is missing").into()))?;
-        let (data_start, data_len) =
-            data.ok_or_else(|| DsdError::Corrupt(chilpa_i18n::mark("the DSD chunk is missing").into()))?;
+        // What CMPR says and the chunk that holds the audio must be the
+        // same thing; a file that disagrees with itself is not played as
+        // either.
+        let disagree = || DsdError::Corrupt(chilpa_i18n::mark("the compression and the audio chunk disagree").into());
+        match (dst.is_some(), data.is_some(), compression) {
+            (true, true, _) | (true, false, Some(false)) | (false, true, Some(true)) => return Err(disagree()),
+            (false, false, Some(true)) => {
+                return Err(DsdError::Corrupt(chilpa_i18n::mark("the DST chunk is missing").into()))
+            }
+            _ => {}
+        }
         if !is_supported_rate(rate) {
             return Err(DsdError::Unsupported(format!("{rate} Hz")));
         }
         if !(1..=6).contains(&channels) {
             return Err(DsdError::Unsupported(format!("{channels} channels")));
         }
+        if let Some((start, end)) = dst {
+            let found = Found { rate, channels, start, end, index: listing };
+            let (body, info) = DstBody::open(file, found)?;
+            return Ok(Self { info, body: Body::Dst(Box::new(body)) });
+        }
+        let (data_start, data_len) =
+            data.ok_or_else(|| DsdError::Corrupt(chilpa_i18n::mark("the DSD chunk is missing").into()))?;
         // Whole rounds of one byte per channel; a stray byte at the end is
         // not a sample of every channel.
         let data_len = data_len - data_len % u64::from(channels);
         let samples = (data_len / u64::from(channels)).checked_mul(8).ok_or_else(invalid_chunk)?;
         file.seek(SeekFrom::Start(data_start))?;
         Ok(Self {
-            file,
             info: DsdInfo { dsd_rate_hz: rate, channels, samples },
-            data_start,
-            data_len,
-            remaining: data_len,
+            body: Body::Raw(Raw { file, data_start, data_len, remaining: data_len }),
         })
+    }
+}
+
+impl DffReader {
+    /// How long one seek may spend walking the headers of a DST file to find
+    /// a frame, instead of the default. For tests.
+    #[doc(hidden)]
+    pub fn set_walk_budget(&mut self, budget: std::time::Duration) {
+        if let Body::Dst(dst) = &mut self.body {
+            dst.set_budget(budget);
+        }
     }
 }
 
@@ -147,7 +191,22 @@ impl DsdSource for DffReader {
     }
 
     fn next_block(&mut self) -> Result<Option<Vec<Vec<u8>>>, DsdError> {
-        let channels = usize::from(self.info.channels);
+        match &mut self.body {
+            Body::Raw(raw) => raw.next_block(usize::from(self.info.channels)),
+            Body::Dst(dst) => dst.next_block(),
+        }
+    }
+
+    fn seek(&mut self, sample: u64) -> Result<Option<u64>, DsdError> {
+        match &mut self.body {
+            Body::Raw(raw) => raw.seek(sample, u64::from(self.info.channels)),
+            Body::Dst(dst) => dst.seek(sample),
+        }
+    }
+}
+
+impl Raw {
+    fn next_block(&mut self, channels: usize) -> Result<Option<Vec<Vec<u8>>>, DsdError> {
         let take = (BLOCK * channels).min(self.remaining as usize);
         if take == 0 {
             return Ok(None);
@@ -168,8 +227,7 @@ impl DsdSource for DffReader {
 
     /// Lands on the byte the sample is in: the samples are not in blocks, so
     /// any byte of a channel can be reached.
-    fn seek(&mut self, sample: u64) -> Result<Option<u64>, DsdError> {
-        let channels = u64::from(self.info.channels);
+    fn seek(&mut self, sample: u64, channels: u64) -> Result<Option<u64>, DsdError> {
         let byte = (sample / 8).min(self.data_len / channels);
         self.file.seek(SeekFrom::Start(self.data_start + byte * channels))?;
         self.remaining = self.data_len - byte * channels;
@@ -177,21 +235,27 @@ impl DsdSource for DffReader {
     }
 }
 
-struct Chunk {
-    id: [u8; 4],
-    len: u64,
-    start: u64,
-    end: u64,
-    next: u64,
+pub(crate) struct Chunk {
+    pub id: [u8; 4],
+    pub len: u64,
+    pub start: u64,
+    pub end: u64,
+    pub next: u64,
 }
 
-fn invalid_chunk() -> DsdError {
+pub(crate) fn invalid_chunk() -> DsdError {
     DsdError::Corrupt(chilpa_i18n::mark("invalid DSDIFF chunk bounds").into())
 }
 
 /// Read a complete header and bound its payload and padding to its container.
-fn next_chunk(file: &mut (impl Read + Seek), limit: u64) -> Result<Option<Chunk>, DsdError> {
+pub(crate) fn next_chunk(file: &mut (impl Read + Seek), limit: u64) -> Result<Option<Chunk>, DsdError> {
     let position = file.stream_position()?;
+    chunk_at(file, position, limit)
+}
+
+/// The same for a reader that is known to be at `position`, which saves
+/// asking it: a buffered reader asks the medium underneath.
+pub(crate) fn chunk_at(file: &mut impl Read, position: u64, limit: u64) -> Result<Option<Chunk>, DsdError> {
     if position == limit {
         return Ok(None);
     }
@@ -203,6 +267,23 @@ fn next_chunk(file: &mut (impl Read + Seek), limit: u64) -> Result<Option<Chunk>
     let end = start.checked_add(len).ok_or_else(invalid_chunk)?;
     let next = end.checked_add(len & 1).filter(|end| *end <= limit && *end > position)
         .ok_or_else(invalid_chunk)?;
+    Ok(Some(Chunk { id, len, start, end, next }))
+}
+
+/// A chunk inside a chunk, as the frames of a `DST ` chunk are: the payload
+/// must end inside `limit`, and its pad byte may lie one past it, as it does
+/// when a program counted the container's length without it.
+pub(crate) fn sub_chunk_at(file: &mut impl Read, position: u64, limit: u64) -> Result<Option<Chunk>, DsdError> {
+    if position >= limit {
+        return Ok(None);
+    }
+    let start = position.checked_add(12).filter(|end| *end <= limit).ok_or_else(invalid_chunk)?;
+    let mut head = [0u8; 12];
+    file.read_exact(&mut head)?;
+    let id = head[..4].try_into().unwrap();
+    let len = u64::from_be_bytes(head[4..].try_into().unwrap());
+    let end = start.checked_add(len).filter(|end| *end <= limit).ok_or_else(invalid_chunk)?;
+    let next = end.checked_add(len & 1).ok_or_else(invalid_chunk)?;
     Ok(Some(Chunk { id, len, start, end, next }))
 }
 

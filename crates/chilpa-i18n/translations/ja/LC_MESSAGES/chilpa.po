@@ -2581,9 +2581,6 @@ msgstr "DoP経由のDSD128"
 msgid "DSD64 over DoP"
 msgstr "DoP経由のDSD64"
 
-msgid "DSDIFF compressed with DST"
-msgstr "DSTで圧縮されたDSDIFF"
-
 msgid "DSD{} · DoP at {} Hz · {}"
 msgstr "DSD{} · DoP {} Hz · {}"
 
@@ -2646,6 +2643,12 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · イコライザーとプリセット"
+
+msgid "DST at {} Hz"
+msgstr ""
+
+msgid "DST at {} frames a second"
+msgstr ""
 
 msgid "Danger"
 msgstr "危険"
@@ -11215,17 +11218,26 @@ msgstr "DLNA / UPnP サーバーにはプレイリストがありません"
 msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr "DSTフレームが{}バイトにデコードされました（9408バイトではありません）"
 
+msgid "a DST frame decoded to {} bytes and not {}"
+msgstr ""
+
 msgid "a DST frame does not decode: {}"
 msgstr "DSTフレームをデコードできません: {}"
 
 msgid "a DST frame ends before all its packets came"
 msgstr "DSTフレームがすべてのパケットが届く前に終わっています"
 
+msgid "a DST frame has a size no frame has"
+msgstr ""
+
 msgid "a DST frame has no timecode"
 msgstr "DSTフレームにタイムコードがありません"
 
 msgid "a DST frame is larger than 64 KiB"
 msgstr "DSTフレームが64 KiBを超えています"
+
+msgid "a DST frame is not where the index says"
+msgstr ""
 
 msgid "a DST frame says it spans no packets"
 msgstr "DSTフレームがパケットを含まないと宣言しています"
@@ -12034,11 +12046,26 @@ msgstr "再生中にDSDのチャンネル数が変わりました"
 msgid "the DSD chunk is missing"
 msgstr "DSDチャンクがありません"
 
+msgid "the DST chunk is missing"
+msgstr ""
+
+msgid "the DST frame count is zero but there are frames"
+msgstr ""
+
+msgid "the DST frame rate is zero"
+msgstr ""
+
+msgid "the DST frames end before the count the file gives"
+msgstr ""
+
 msgid "the DST frames jump from {} to {}"
 msgstr "DSTフレームが{}から{}に飛んでいます"
 
 msgid "the FRM8 chunk does not hold DSD"
 msgstr "FRM8チャンクにDSDが含まれていません"
+
+msgid "the FRTE chunk is missing"
+msgstr ""
 
 msgid "the FS chunk is missing"
 msgstr "FSチャンクがありません"
@@ -12117,6 +12144,9 @@ msgstr "client_idが空でした"
 
 msgid "the code expired; start again"
 msgstr "コードの有効期限が切れました。最初からやり直してください"
+
+msgid "the compression and the audio chunk disagree"
+msgstr ""
 
 msgid "the connection failed: interrupted"
 msgstr "接続に失敗しました: 中断されました"

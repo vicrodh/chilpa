@@ -2589,9 +2589,6 @@ msgstr "透過 DoP 播放 DSD128"
 msgid "DSD64 over DoP"
 msgstr "透過 DoP 播放 DSD64"
 
-msgid "DSDIFF compressed with DST"
-msgstr "使用 DST 壓縮的 DSDIFF"
-
 msgid "DSD{} · DoP at {} Hz · {}"
 msgstr "DSD{} · DoP 於 {} Hz · {}"
 
@@ -2654,6 +2651,12 @@ msgstr "DSP 最高支援 1536 kHz 的 PCM；更高的取樣率將略過處理。
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · 等化器與預設"
+
+msgid "DST at {} Hz"
+msgstr ""
+
+msgid "DST at {} frames a second"
+msgstr ""
 
 msgid "Danger"
 msgstr "危險"
@@ -11223,17 +11226,26 @@ msgstr "DLNA / UPnP 伺服器不保留播放清單"
 msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr "DST 訊框解碼為 {} 位元組而非 9408"
 
+msgid "a DST frame decoded to {} bytes and not {}"
+msgstr ""
+
 msgid "a DST frame does not decode: {}"
 msgstr "DST 訊框無法解碼：{}"
 
 msgid "a DST frame ends before all its packets came"
 msgstr "DST 訊框在其所有封包到達前即結束"
 
+msgid "a DST frame has a size no frame has"
+msgstr ""
+
 msgid "a DST frame has no timecode"
 msgstr "DST 訊框無時間碼"
 
 msgid "a DST frame is larger than 64 KiB"
 msgstr "DST 訊框大於 64 KiB"
+
+msgid "a DST frame is not where the index says"
+msgstr ""
 
 msgid "a DST frame says it spans no packets"
 msgstr "DST 訊框表示其未跨越任何封包"
@@ -12042,11 +12054,26 @@ msgstr "播放時 DSD 聲道數發生變更"
 msgid "the DSD chunk is missing"
 msgstr "缺少 DSD 區塊"
 
+msgid "the DST chunk is missing"
+msgstr ""
+
+msgid "the DST frame count is zero but there are frames"
+msgstr ""
+
+msgid "the DST frame rate is zero"
+msgstr ""
+
+msgid "the DST frames end before the count the file gives"
+msgstr ""
+
 msgid "the DST frames jump from {} to {}"
 msgstr "DST 訊框從 {} 跳躍至 {}"
 
 msgid "the FRM8 chunk does not hold DSD"
 msgstr "FRM8 區塊未包含 DSD"
+
+msgid "the FRTE chunk is missing"
+msgstr ""
 
 msgid "the FS chunk is missing"
 msgstr "缺少 FS 區塊"
@@ -12125,6 +12152,9 @@ msgstr "client_id 傳入為空"
 
 msgid "the code expired; start again"
 msgstr "代碼已過期；請重新開始"
+
+msgid "the compression and the audio chunk disagree"
+msgstr ""
 
 msgid "the connection failed: interrupted"
 msgstr "連線失敗：已中斷"
