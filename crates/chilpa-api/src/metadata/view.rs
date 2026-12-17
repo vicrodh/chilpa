@@ -175,7 +175,9 @@ fn field_view(field: &Field, cell: &Cell, of_a_track: bool, editable: bool, bene
         dirty: cell.dirty(),
         overridden: cell.overridden,
         editable,
-        invalid: if cell.mixed { String::new() } else { fields::invalid(field, of_a_track, &cell.now) },
+        // What cannot be changed is not asked to be valid: a side and place
+        // ("A1") is no number, and it stays as the file says it.
+        invalid: if cell.mixed || !editable { String::new() } else { fields::invalid(field, of_a_track, &cell.now) },
         beneath: if cell.overridden { beneath.to_string() } else { String::new() },
     }
 }
@@ -295,7 +297,7 @@ impl Editor {
                         .enumerate()
                         .zip(&row.cells)
                         .map(|((at, f), cell)| {
-                            let view = field_view(f, cell, true, !(f.name == "track_number" && row.inside_a_disc()), &row.file[at]);
+                            let view = field_view(f, cell, true, !(f.name == "track_number" && row.number_locked()), &row.file[at]);
                             if to_server { server_field(view, state.keeps(true, f.name)) } else { view }
                         })
                         .collect(),

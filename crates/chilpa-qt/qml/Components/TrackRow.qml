@@ -11,6 +11,7 @@ TrackRowSlot {
     required property int index
     required property int rowKind
     required property int number
+    property string position: ""
     required property string title
     required property string artist
     required property string album
@@ -59,6 +60,7 @@ TrackRowSlot {
 
     // A header: a divider (1), or one that stands for a record (2).
     header: rowKind !== 0
+    canRate: trackId !== 0
     readonly property bool record: rowKind === 2
     readonly property bool rich: cols.rich
 
@@ -117,6 +119,7 @@ TrackRowSlot {
                 gutter: row.cols.move
                 stacked: row.rich
                 number: row.number
+                position: row.position
                 showNumber: row.cols.showIndex
                 columns: row.cols
                 playing: row.playing

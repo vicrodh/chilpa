@@ -892,6 +892,13 @@ fn save_track(
     cache: Option<&Path>,
 ) -> rusqlite::Result<(i64, bool)> {
     let mut tags = info.map(|i| i.tags.clone()).unwrap_or_default();
+    // A side and place, "A1", stands for the number the track field does
+    // not give, and sorts the record side by side. A number set over it --
+    // a sheet's, a sidecar's -- wins, and the label goes.
+    let position = tags.position.take().filter(|_| tags.track_number.is_none());
+    if let Some(label) = &position {
+        tags.track_number = chilpa_tags::position(label).map(|place| place.order);
+    }
     let mut joined = None;
     let mut from_folder = false;
     if let Some(root) = root {
@@ -965,10 +972,10 @@ fn save_track(
             duration_ms, sample_rate_hz, bit_depth, channels, isrc, recording_mbid,
             present, added_at, label, explicit,
             album_credit, album_title, disc_total, release_part, release_year, release_artwork,
-            release_date, disc_subtitle, work, release_evidence_read)
+            release_date, disc_subtitle, work, release_evidence_read, position)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 1, ?14, ?15, ?16,
                  ?17, ?18, ?19, ?20, ?21, (SELECT artwork_path FROM albums WHERE id = ?5),
-                 ?22, ?23, ?24, 1)
+                 ?22, ?23, ?24, 1, ?25)
          ON CONFLICT(source_id, external_id) DO UPDATE SET
            title = excluded.title, artist = excluded.artist, album_id = excluded.album_id,
            track_number = excluded.track_number, disc_number = excluded.disc_number,
@@ -982,7 +989,7 @@ fn save_track(
            release_year = excluded.release_year,
            release_artwork = coalesce(tracks.release_artwork, excluded.release_artwork),
            release_date = excluded.release_date, disc_subtitle = excluded.disc_subtitle,
-           work = excluded.work, release_evidence_read = 1",
+           work = excluded.work, release_evidence_read = 1, position = excluded.position",
     )?.execute(
         params![
             source,
@@ -1008,7 +1015,8 @@ fn save_track(
             tags.year(),
             whole_date(tags.date.as_deref()),
             tags.disc_subtitle,
-            tags.work
+            tags.work,
+            position
         ],
     )?;
     let track_id: i64 = lib.db.prepare_cached(

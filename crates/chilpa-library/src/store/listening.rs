@@ -49,6 +49,8 @@ pub struct Shelved {
     pub album: String,
     /// The cover chosen for its record, else empty.
     pub cover: String,
+    /// None for a track numbered by side and place: its number is only
+    /// what it sorts by, no number a listen should carry.
     pub track_number: Option<u16>,
     pub recording_mbid: Option<String>,
     pub isrc: Option<String>,
@@ -60,7 +62,7 @@ impl Library {
     pub fn shelved(&self, external_id: &str) -> rusqlite::Result<Option<Shelved>> {
         self.db.query_row(
             "SELECT t.title, t.artist, coalesce(a.title, ''), coalesce(nullif(t.release_artwork, ''), a.artwork_path, ''),
-            t.track_number, t.recording_mbid, t.isrc
+            CASE WHEN t.position IS NULL THEN t.track_number END, t.recording_mbid, t.isrc
             FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
             WHERE t.external_id = ?1 AND t.present = 1 ORDER BY t.id LIMIT 1",
             [external_id],

@@ -9,7 +9,8 @@ use super::inspect::{inspect, Refusal};
 use super::read::{of_tag, Snapshot};
 use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
-use lofty::id3::v2::Id3v2Tag;
+use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, TextInformationFrame};
+use lofty::TextEncoding;
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::prelude::ItemKey;
 use lofty::probe::Probe;
@@ -602,6 +603,13 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     } else {
         Vec::new()
     };
+    // A side and place, "A1", is not a number, and lofty's ID3 writer leaves
+    // out a track field that is not one. A save that keeps it puts it back
+    // as the file had it, and the read back checks it is there.
+    let sided = match changes.track_number {
+        Change::Keep => file.tag(primary).and_then(crate::track_text).filter(|text| crate::position(text).is_some()).map(str::to_string),
+        _ => None,
+    };
     match file.tag_mut(primary) {
         Some(tag) => apply(tag, changes, true).map_err(|field| WriteError::NoPlace { path: path.clone(), field })?,
         None => return Err(failed("the canonical tag could not be made".to_string())),
@@ -651,12 +659,17 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         }
         comments.save_to_path(copy, write).map_err(|error| failed(error.to_string()))?;
     }
-    if primary == TagType::Id3v2 && (id3_work.is_some() || !changes.work.is_keep()
+    if primary == TagType::Id3v2 && (id3_work.is_some() || !changes.work.is_keep() || sided.is_some()
         || options.id3 == Id3Version::V23 && (id3_subtitle.is_some() || !changes.disc_subtitle.is_keep())) {
         let fresh = read_copy(copy).map_err(&failed)?;
         let mut id3 = fresh.tag(primary).cloned().map(Id3v2Tag::from).unwrap_or_default();
         id3.remove_user_text("WORK");
         if let Some(work) = id3_work { id3.insert_user_text("WORK".to_string(), work); }
+        if let Some(text) = &sided {
+            // Latin-1 or UTF-16: both versions of ID3 take them.
+            let encoding = if text.is_ascii() { TextEncoding::Latin1 } else { TextEncoding::UTF16 };
+            id3.insert(Frame::Text(TextInformationFrame::new(FrameId::Valid("TRCK".into()), encoding, text.clone())));
+        }
         if options.id3 == Id3Version::V23 {
             // TSST is a v2.4 frame. In v2.3 a user text frame named TSST
             // keeps the subtitle legal and maps back to SetSubtitle.
@@ -679,6 +692,9 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     let tag = after.tag(primary);
     let picture = tag.and_then(|t| t.pictures().first()).map(Picture::data);
     verify(&said, picture, changes).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
+    if sided.is_some_and(|text| said.track_position != crate::position(&text).map(|place| place.label)) {
+        return Err(WriteError::Verify { path: path.clone(), field: "track_number" });
+    }
 
     // On disk before it is moved over the original: a copy still in a cache
     // when the power goes is an original replaced by half a file.

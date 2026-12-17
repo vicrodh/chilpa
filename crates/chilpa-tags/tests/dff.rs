@@ -185,3 +185,22 @@ fn a_dst_dsdiff_with_a_useless_frame_count_has_no_length_and_still_reads() {
         let _ = std::fs::remove_file(path);
     }
 }
+
+#[test]
+fn a_vinyl_rip_says_its_side_and_place_and_no_number() {
+    // A vinyl rip in DST, as most are: its TRCK is the sleeve's "A1".
+    for (written, label) in [("A1", "A1"), ("b2", "B2"), ("D3/13", "D3")] {
+        let id3 = support::id3_texts(&[(b"TIT2", "Dopamine"), (b"TRCK", written)]);
+        let path = dst_dff(&format!("sided-{label}"), 75, 75, chunk(b"ID3 ", &id3));
+        let tags = read(&path).expect("the file can be read").tags;
+        assert_eq!(tags.title.as_deref(), Some("Dopamine"));
+        assert_eq!((tags.track_number, tags.position.as_deref()), (None, Some(label)), "{written}");
+        let _ = std::fs::remove_file(path);
+    }
+    // Lofty reads no tag from one short frame alone (25 bytes), so a title goes with it.
+    let id3 = support::id3_texts(&[(b"TIT2", "Grace"), (b"TRCK", "3/12")]);
+    let path = dst_dff("numbered", 75, 75, chunk(b"ID3 ", &id3));
+    let tags = read(&path).expect("the file can be read").tags;
+    assert_eq!((tags.track_number, tags.position), (Some(3), None), "a number stays a number");
+    let _ = std::fs::remove_file(path);
+}

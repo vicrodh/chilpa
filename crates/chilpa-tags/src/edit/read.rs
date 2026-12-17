@@ -27,6 +27,9 @@ pub struct Snapshot {
     /// The record label, or the publisher where the file names no label.
     pub label: Option<String>,
     pub track_number: Option<u32>,
+    /// The side and place the track field says instead of a number, "A1",
+    /// in capitals (`crate::position`).
+    pub track_position: Option<String>,
     pub disc_number: Option<u32>,
     pub track_total: Option<u32>,
     pub disc_total: Option<u32>,
@@ -94,6 +97,7 @@ pub(crate) fn of_tag(tag: &Tag) -> Snapshot {
         catalog_number: value(tag, ItemKey::CatalogNumber),
         label: value(tag, ItemKey::Label).or_else(|| value(tag, ItemKey::Publisher)),
         track_number: tag.track(),
+        track_position: if tag.track().is_none() { crate::sided(tag) } else { None },
         disc_number: tag.disk(),
         track_total: tag.track_total(),
         disc_total: tag.disk_total(),

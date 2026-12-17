@@ -18,12 +18,12 @@ TestCase {
 
     function track(i) {
         return { trackId: 42 + i, rowKind: 0, number: i + 1, title: "Track " + i, artist: "Band", album: "Album", duration: "3:00", plays: 2,
-            quality: "FLAC", tier: 2, available: true, playing: i === 0, selected: i === 0, headerLabel: "", headerMeta: "", art: "", missing: false }
+            quality: "FLAC", tier: 2, available: true, playing: i === 0, selected: i === 0, headerLabel: "", headerMeta: "", art: "", position: "", missing: false }
     }
     // What the bridge publishes for a snapshot slot whose track is gone (`track_roles::missing`).
     function hole() {
         return { trackId: 0, rowKind: 0, number: 0, title: "", artist: "", album: "", duration: "", plays: 0, quality: "", tier: 0,
-            available: false, playing: false, selected: false, headerLabel: "", headerMeta: "", art: "", missing: true }
+            available: false, playing: false, selected: false, headerLabel: "", headerMeta: "", art: "", position: "", missing: true }
     }
     function cleanup() { menu.close() }
     function init() {
@@ -106,6 +106,17 @@ TestCase {
         tracks.setProperty(2, "plays", 7)
         wait(30)
         verify(menu.visible, "a value that changes in place keeps the row's track and its menu")
+    }
+    // A vinyl rip's record shows the sleeve's side and place, not the number it sorts by.
+    function test_a_side_and_place_stands_where_the_number_would() {
+        const sided = track(1), plain = track(2)
+        sided.number = 202; sided.position = "B2"
+        tracks.append(sided); tracks.append(plain)
+        wait(30)
+        compare(findChild(list.rows.itemAtIndex(1), "trackNumber").text, "B2")
+        compare(findChild(list.rows.itemAtIndex(2), "trackNumber").text, "3", "a track numbered the usual way keeps its number")
+        tracks.setProperty(1, "position", "")
+        tryCompare(findChild(list.rows.itemAtIndex(1), "trackNumber"), "text", "202")
     }
     function test_the_cursor_follows_the_selected_track_through_a_reset() {
         list.rich = false

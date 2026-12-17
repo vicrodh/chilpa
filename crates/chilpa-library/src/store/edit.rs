@@ -96,6 +96,9 @@ pub struct EditTrack {
     pub title: String,
     pub artist: String,
     pub track_number: Option<u16>,
+    /// Its side and place, "A1", when it has one: `track_number` is then
+    /// only what it sorts by.
+    pub position: Option<String>,
     pub disc_number: Option<u16>,
     pub disc_subtitle: String,
     pub work: String,
@@ -123,7 +126,7 @@ impl Library {
                         (SELECT s.container FROM scanned_files s WHERE s.track_id = t.id LIMIT 1),
                         t.title, t.artist, t.track_number, t.disc_number, t.recording_mbid,
                         t.disc_subtitle, t.work, t.explicit,
-                        t.source_id, s.kind = 'server', a.version_key
+                        t.source_id, s.kind = 'server', a.version_key, t.position
                  FROM tracks t
                  JOIN sources s ON s.id = t.source_id
                  LEFT JOIN albums a ON a.id = t.album_id
@@ -150,6 +153,7 @@ impl Library {
                     disc_subtitle: r.get::<_, Option<String>>(8)?.unwrap_or_default(),
                     work: r.get::<_, Option<String>>(9)?.unwrap_or_default(),
                     explicit: r.get(10)?,
+                    position: r.get(14)?,
                     genres: Vec::new(),
                 })
             })?;
@@ -278,7 +282,8 @@ impl Library {
                 tx.execute("UPDATE tracks SET artist = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
             }
             if let Put::Set(v) = &track.track_number {
-                tx.execute("UPDATE tracks SET track_number = ?2 WHERE id = ?1", params![track.id, v])?;
+                // A number written by hand takes the place of a side and place.
+                tx.execute("UPDATE tracks SET track_number = ?2, position = NULL WHERE id = ?1", params![track.id, v])?;
             }
             if let Put::Set(v) = &track.disc_number {
                 tx.execute("UPDATE tracks SET disc_number = ?2 WHERE id = ?1", params![track.id, v])?;

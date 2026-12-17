@@ -803,6 +803,10 @@ impl Sidecar {
             Override::Cleared => tags.artists.clear(),
             Override::Value(credit) => tags.artists = vec![credit.clone()],
         }
+        // A number laid over the file's side and place takes its place.
+        if !matches!(track.track_number, Override::Absent) {
+            tags.position = None;
+        }
         for (over, onto) in [(&track.track_number, &mut tags.track_number), (&track.disc_number, &mut tags.disc_number), (&track.disc_total, &mut tags.disc_total)] {
             match over {
                 Override::Absent => {}

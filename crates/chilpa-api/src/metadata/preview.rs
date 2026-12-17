@@ -65,7 +65,7 @@ impl Projection {
         if !restore && value.is_empty() { return; }
         let at = if row.is_some() { fields::track(name) } else { fields::album(name) };
         let Some(at) = at else { return };
-        if row.is_some_and(|row| name == "track_number" && draft.rows[row].inside_a_disc()) { return; }
+        if row.is_some_and(|row| name == "track_number" && draft.rows[row].number_locked()) { return; }
         let field = if row.is_some() { &fields::TRACK[at] } else { &fields::ALBUM[at] };
         let value = fields::normalize(field.kind, &value);
         let key = row.map_or_else(|| format!("album:{name}"), |row| format!("track:{}:{name}", draft.rows[row].track.id));

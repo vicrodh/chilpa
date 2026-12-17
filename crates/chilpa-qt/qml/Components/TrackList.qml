@@ -179,6 +179,7 @@ Item {
             resident: !list.fitContent && !list.viewport
             rowKind: list.snapshotRows ? 0 : model.rowKind
             number: list.snapshotRows ? index + 1 : model.number || 0
+            position: list.snapshotRows ? "" : model.position || ""
             headerLabel: list.snapshotRows ? "" : model.headerLabel || ""
             headerMeta: list.snapshotRows ? "" : model.headerMeta || ""
             immediate: visible && y + height > list.visibleTop && y < list.visibleTop + (list.viewport ? list.viewport.height : view.height)
@@ -205,7 +206,6 @@ Item {
             sourceInfo: columns.sourceShown ? JSON.parse(model.sourceInfo || "{}") : ({})
             albumHovered: index === view.albumHovered
             cols: columns
-            canRate: trackId !== 0
             rating: inViewport && columns.ratingShown ? Ratings.stars("track", trackId, Ratings.rev) : 0
             favorite: inViewport && columns.favoriteShown && Ratings.favorite("track", trackId, Ratings.rev)
             ratingPreview: index === view.hovered ? view.ratingHovered : 0

@@ -327,6 +327,7 @@ pub(crate) fn row_of(track: &Track, art: String) -> TrackRow {
         album_id: track.album_id,
         disc: track.disc,
         number: track.number,
+        position: String::new(),
         duration_ms: track.duration_ms,
         plays: track.metadata["plays"].as_i64().filter(|n| *n >= 0).unwrap_or(0) as usize,
         bit_depth: track.format.as_ref().and_then(|f| f.bits),

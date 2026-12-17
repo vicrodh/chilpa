@@ -372,6 +372,7 @@ fn source_row(row: &Value) -> crate::TrackRow {
         album_id: 0,
         disc: 0,
         number: 0,
+        position: String::new(),
         duration_ms: row["duration_ms"].as_u64().unwrap_or(0),
         plays: 0,
         quality: crate::quality::Quality::of_codec(quality["codec"].as_str().unwrap_or_default(),

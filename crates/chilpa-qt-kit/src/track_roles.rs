@@ -27,12 +27,14 @@ pub fn missing(role: i32) -> QVariant {
         9 | 10 | 16 | 21 | 24 | 26 => QVariant::from(&false),
         13 | 14 | 30 => QVariant::from(&0i64),
         15 => QVariant::from(&format::art_url("")),
-        2..=5 | 7 | 11 | 12 | 17..=20 | 22 | 23 | 25 | 27 | 28 => text(),
+        2..=5 | 7 | 11 | 12 | 17..=20 | 22 | 23 | 25 | 27 | 28 | 31 => text(),
         _ => QVariant::default(),
     }
 }
 
-pub fn track(track: &chilpa_api::TrackRow, role: i32, number: i32, playing: bool, selected: bool, group: &str) -> QVariant {
+/// `position` is the side and place shown for the number, "A1"; empty where
+/// the list numbers its rows itself.
+pub fn track(track: &chilpa_api::TrackRow, role: i32, number: i32, position: &str, playing: bool, selected: bool, group: &str) -> QVariant {
     let text = |s: &str| QVariant::from(&QString::from(s));
     match role - 256 {
         0 => QVariant::from(&0i32),
@@ -63,6 +65,7 @@ pub fn track(track: &chilpa_api::TrackRow, role: i32, number: i32, playing: bool
         27 => text(&track.quality.format),
         29 => QVariant::from(&i32::from(track.bit_depth.unwrap_or(0))),
         30 => QVariant::from(&i64::from(track.quality.rate_hz.unwrap_or(0))),
+        31 => text(position),
         28 => {
             let short = track.quality.short();
             let detail = short.strip_prefix(&track.quality.format).unwrap_or(&short).trim();
@@ -78,8 +81,8 @@ pub fn track(track: &chilpa_api::TrackRow, role: i32, number: i32, playing: bool
 mod tests {
     use super::*;
 
-    /// The 31 roles the track list publishes, from `Qt::UserRole`.
-    const ROLES: i32 = 31;
+    /// The 32 roles the track list publishes, from `Qt::UserRole`.
+    const ROLES: i32 = 32;
 
     #[test]
     fn a_missing_row_publishes_a_typed_empty_value_for_every_role() {
