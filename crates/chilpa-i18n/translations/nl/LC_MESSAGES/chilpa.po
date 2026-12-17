@@ -2648,10 +2648,13 @@ msgid "DSP · Equalizer and presets"
 msgstr "DSP · Equalizer en presets"
 
 msgid "DST at {} Hz"
-msgstr ""
+msgstr "DST bij {} Hz"
 
 msgid "DST at {} frames a second"
-msgstr ""
+msgstr "DST met {} frames per seconde"
+
+msgid "DST with {} channels"
+msgstr "DST met {} kanalen"
 
 msgid "Danger"
 msgstr "Gevaar"
@@ -11243,7 +11246,7 @@ msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr "een DST-frame is gedecodeerd naar {} bytes in plaats van 9408"
 
 msgid "a DST frame decoded to {} bytes and not {}"
-msgstr ""
+msgstr "een DST-frame werd gedecodeerd tot {} bytes in plaats van {}"
 
 msgid "a DST frame does not decode: {}"
 msgstr "een DST-frame kan niet worden gedecodeerd: {}"
@@ -11252,7 +11255,7 @@ msgid "a DST frame ends before all its packets came"
 msgstr "een DST-frame eindigt voordat alle pakketten binnen zijn"
 
 msgid "a DST frame has a size no frame has"
-msgstr ""
+msgstr "een DST-frame heeft een grootte die geen frame heeft"
 
 msgid "a DST frame has no timecode"
 msgstr "een DST-frame heeft geen timecode"
@@ -11261,7 +11264,7 @@ msgid "a DST frame is larger than 64 KiB"
 msgstr "een DST-frame is groter dan 64 KiB"
 
 msgid "a DST frame is not where the index says"
-msgstr ""
+msgstr "een DST-frame staat niet waar de index zegt"
 
 msgid "a DST frame says it spans no packets"
 msgstr "een DST-frame zegt dat het geen pakketten omvat"
@@ -12074,16 +12077,16 @@ msgid "the DSD chunk is missing"
 msgstr "de DSD-chunk ontbreekt"
 
 msgid "the DST chunk is missing"
-msgstr ""
+msgstr "de DST-chunk ontbreekt"
 
 msgid "the DST frame count is zero but there are frames"
-msgstr ""
+msgstr "het aantal DST-frames is nul, maar er zijn frames"
 
 msgid "the DST frame rate is zero"
-msgstr ""
+msgstr "de DST-framesnelheid is nul"
 
 msgid "the DST frames end before the count the file gives"
-msgstr ""
+msgstr "de DST-frames eindigen voor het aantal dat het bestand opgeeft"
 
 msgid "the DST frames jump from {} to {}"
 msgstr "de DST-frames springen van {} naar {}"
@@ -12092,7 +12095,7 @@ msgid "the FRM8 chunk does not hold DSD"
 msgstr "de FRM8-chunk bevat geen DSD"
 
 msgid "the FRTE chunk is missing"
-msgstr ""
+msgstr "de FRTE-chunk ontbreekt"
 
 msgid "the FS chunk is missing"
 msgstr "de FS-chunk ontbreekt"
@@ -12173,7 +12176,7 @@ msgid "the code expired; start again"
 msgstr "de code is verlopen; begin opnieuw"
 
 msgid "the compression and the audio chunk disagree"
-msgstr ""
+msgstr "de compressie en de audio-chunk komen niet overeen"
 
 msgid "the connection failed: interrupted"
 msgstr "de verbinding is mislukt: onderbroken"

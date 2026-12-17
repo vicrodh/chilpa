@@ -2645,10 +2645,13 @@ msgid "DSP · Equalizer and presets"
 msgstr "DSP · イコライザーとプリセット"
 
 msgid "DST at {} Hz"
-msgstr ""
+msgstr "{} HzのDST"
 
 msgid "DST at {} frames a second"
-msgstr ""
+msgstr "毎秒{}フレームのDST"
+
+msgid "DST with {} channels"
+msgstr "{}チャンネルのDST"
 
 msgid "Danger"
 msgstr "危険"
@@ -11219,7 +11222,7 @@ msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr "DSTフレームが{}バイトにデコードされました（9408バイトではありません）"
 
 msgid "a DST frame decoded to {} bytes and not {}"
-msgstr ""
+msgstr "DSTフレームが{}バイトにデコードされました（{}バイトのはずです）"
 
 msgid "a DST frame does not decode: {}"
 msgstr "DSTフレームをデコードできません: {}"
@@ -11228,7 +11231,7 @@ msgid "a DST frame ends before all its packets came"
 msgstr "DSTフレームがすべてのパケットが届く前に終わっています"
 
 msgid "a DST frame has a size no frame has"
-msgstr ""
+msgstr "DSTフレームのサイズがフレームとしてありえない値です"
 
 msgid "a DST frame has no timecode"
 msgstr "DSTフレームにタイムコードがありません"
@@ -11237,7 +11240,7 @@ msgid "a DST frame is larger than 64 KiB"
 msgstr "DSTフレームが64 KiBを超えています"
 
 msgid "a DST frame is not where the index says"
-msgstr ""
+msgstr "DSTフレームがインデックスの示す位置にありません"
 
 msgid "a DST frame says it spans no packets"
 msgstr "DSTフレームがパケットを含まないと宣言しています"
@@ -12047,16 +12050,16 @@ msgid "the DSD chunk is missing"
 msgstr "DSDチャンクがありません"
 
 msgid "the DST chunk is missing"
-msgstr ""
+msgstr "DSTチャンクがありません"
 
 msgid "the DST frame count is zero but there are frames"
-msgstr ""
+msgstr "DSTのフレーム数が0ですが、フレームが存在します"
 
 msgid "the DST frame rate is zero"
-msgstr ""
+msgstr "DSTのフレームレートが0です"
 
 msgid "the DST frames end before the count the file gives"
-msgstr ""
+msgstr "DSTフレームがファイルの示す数より前に終わっています"
 
 msgid "the DST frames jump from {} to {}"
 msgstr "DSTフレームが{}から{}に飛んでいます"
@@ -12065,7 +12068,7 @@ msgid "the FRM8 chunk does not hold DSD"
 msgstr "FRM8チャンクにDSDが含まれていません"
 
 msgid "the FRTE chunk is missing"
-msgstr ""
+msgstr "FRTEチャンクがありません"
 
 msgid "the FS chunk is missing"
 msgstr "FSチャンクがありません"
@@ -12146,7 +12149,7 @@ msgid "the code expired; start again"
 msgstr "コードの有効期限が切れました。最初からやり直してください"
 
 msgid "the compression and the audio chunk disagree"
-msgstr ""
+msgstr "圧縮方式とオーディオチャンクが一致しません"
 
 msgid "the connection failed: interrupted"
 msgstr "接続に失敗しました: 中断されました"
