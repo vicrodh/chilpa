@@ -119,8 +119,11 @@ pub(crate) fn open_track_with_channels(
             }
         },
         None => {
-            let decoded = crate::cue_tracks::open_decoder(path).map_err(PlayError::Decode)?;
-            let (tags, artwork) = said_by(path);
+            let (decoded, cut) = crate::cue_tracks::open_with_about(path).map_err(PlayError::Decode)?;
+            let (tags, artwork) = match cut {
+                Some((tags, artwork)) => (Some(tags), artwork),
+                None => said_by(path),
+            };
             let about = TrackAbout { tags, artwork, frames: decoded.frame_count(), dsd: None, bits: None };
             (decoded, None, None, about)
         }
@@ -133,10 +136,6 @@ pub(crate) fn open_track_with_channels(
 
 /// The tags a file carries and its cover, with the time they take.
 fn said_by(path: &Path) -> (Option<chilpa_tags::Tags>, Option<PathBuf>) {
-    // A track of a CUE sheet says what its sheet says.
-    if let Some((tags, artwork)) = crate::cue_tracks::about(path) {
-        return (Some(tags), artwork);
-    }
     let started = std::time::Instant::now();
     let tags = chilpa_tags::read(path).ok().map(|info| info.tags);
     let artwork = chilpa_tags::artwork_for(path, &crate::artwork_cache());

@@ -67,6 +67,15 @@ fn measure(label: &str, audio: &Path, sheet_path: &Path) -> (Duration, Duration)
         open + first_block(d)
     });
     let late = path_of(sheet_path, MINUTES as u16);
+    // The first track started from an image reads its tags; the ones after
+    // it, in the same image, reuse them.
+    let cold = {
+        let t = Instant::now();
+        let d = open_decoder(&late).unwrap();
+        let open = t.elapsed();
+        open + first_block(d)
+    };
+    println!("{label}: first CUE track of an image (tags read) {cold:?}");
     let cue_late = median(|| {
         let t = Instant::now();
         let d = open_decoder(&late).unwrap();

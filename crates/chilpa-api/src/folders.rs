@@ -45,18 +45,18 @@ pub(crate) fn is_cue_sheet(path: &std::path::Path) -> bool {
 pub(crate) fn with_sheets(files: Vec<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
     use chilpa_library::scan::Containers;
     let canonical = |path: &std::path::Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut claimed = std::collections::HashSet::new();
-    let mut cutting = std::collections::HashSet::new();
+    let mut held: Vec<(std::path::PathBuf, std::collections::BTreeSet<String>)> = Vec::new();
     for sheet in files.iter().filter(|file| chilpa_core::cue_tracks::is_sheet(file)) {
-        let held = chilpa_core::track_containers::TrackContainers.claims(sheet).unwrap_or_default();
-        if !held.is_empty() {
-            cutting.insert(sheet.clone());
-        }
-        claimed.extend(held.iter().map(|file| canonical(file)));
+        let said = chilpa_core::track_containers::TrackContainers.claims(sheet).unwrap_or_default();
+        held.push((sheet.clone(), said.iter().map(|file| canonical(file).display().to_string()).collect()));
     }
+    // Two sheets for one audio file list the album once, as the scan does.
+    let ignored = chilpa_library::scan_claims::ignored_containers(&held);
+    let cutting: std::collections::HashSet<_> = held.iter().filter(|(sheet, files)| !files.is_empty() && !ignored.contains(sheet)).map(|(sheet, _)| sheet.clone()).collect();
+    let claimed: std::collections::HashSet<String> = held.iter().filter(|(sheet, _)| cutting.contains(sheet)).flat_map(|(_, files)| files.iter().cloned()).collect();
     files
         .into_iter()
-        .filter(|file| if chilpa_core::cue_tracks::is_sheet(file) { cutting.contains(file) } else { claimed.is_empty() || !claimed.contains(&canonical(file)) })
+        .filter(|file| if chilpa_core::cue_tracks::is_sheet(file) { cutting.contains(file) } else { claimed.is_empty() || !claimed.contains(&canonical(file).display().to_string()) })
         .collect()
 }
 
@@ -135,6 +135,34 @@ mod tests {
             .collect();
         assert_eq!(found, vec!["a.wav", "b.flac", "c.MP3", "d.AAC"], "without the .txt and in order");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn two_sheets_for_one_audio_file_list_the_album_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let rate = 8_000u32;
+        let frames = rate * 3;
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((36 + frames * 2).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16u32.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(rate.to_le_bytes());
+        wav.extend((rate * 2).to_le_bytes());
+        wav.extend(2u16.to_le_bytes());
+        wav.extend(16u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend((frames * 2).to_le_bytes());
+        wav.extend(vec![0u8; (frames * 2) as usize]);
+        std::fs::write(dir.path().join("album.wav"), wav).unwrap();
+        let sheet = "FILE \"album.wav\" WAVE\n TRACK 01 AUDIO\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  INDEX 01 00:01:00\n";
+        std::fs::write(dir.path().join("album.cue"), sheet).unwrap();
+        std::fs::write(dir.path().join("album (UTF-8).cue"), sheet).unwrap();
+        let found: Vec<String> = audio_files_in(dir.path()).iter().map(|p| p.file_name().unwrap().to_string_lossy().to_string()).collect();
+        assert_eq!(found, vec!["album.cue"], "one sheet stands for the album and the audio is not listed");
+        let queued = chilpa_core::track_containers::expand(&audio_files_in(dir.path()));
+        assert_eq!(queued.len(), 2, "two tracks, not four");
     }
 
     #[test]

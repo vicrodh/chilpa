@@ -290,3 +290,133 @@ fn the_audio_of_a_sheet_is_found_whatever_the_case_or_the_slashes() {
     scan(&lib, dir.path());
     assert_eq!(present(&lib), cue_paths(&sheet, &[1, 2, 3]));
 }
+
+/// Scans and stops once `stop_after` files are done; true when it stopped.
+fn scan_stopping(lib: &Library, root: &Path, stop_after: usize) -> bool {
+    use chilpa_library::scan::{scan_controlled, ScanControl};
+    let control = ScanControl::default();
+    let report = scan_controlled(lib, root, None, &|done| if done >= stop_after { control.stop() }, &TrackContainers, &control, &|| {}).unwrap();
+    report.interrupted
+}
+
+/// Nothing lists the album twice: the whole file and its cut tracks are
+/// never both playable, and both albums never exist at once.
+fn assert_one_of_each(lib: &Library, audio: &Path, when: &str) {
+    let now = present(lib);
+    let whole = now.iter().any(|path| path == &audio.display().to_string());
+    let cut = now.iter().any(|path| path.starts_with("cue:"));
+    assert!(!(whole && cut), "{when}: the file and its tracks are both listed: {now:?}");
+    assert!(whole || cut, "{when}: neither is listed: {now:?}");
+    assert!(albums(lib).len() <= 2, "{when}");
+}
+
+fn fillers(dir: &Path, count: usize) {
+    for n in 0..count {
+        write_wav(&dir.join(format!("filler {n:03}.wav")), 100);
+    }
+}
+
+#[test]
+fn a_stopped_scan_never_lists_the_album_twice_after_a_sheet_arrives() {
+    for stop_after in 0..45 {
+        let dir = tempfile::tempdir().unwrap();
+        fillers(dir.path(), 40);
+        let audio = dir.path().join("image.wav");
+        write_wav(&audio, 3 * RATE);
+        let lib = Library::in_memory().unwrap();
+        scan(&lib, dir.path());
+        // The library had the file as an album; now a sheet cuts it.
+        std::fs::write(dir.path().join("image.cue"), THREE).unwrap();
+        scan_stopping(&lib, dir.path(), stop_after);
+        assert_one_of_each(&lib, &audio, &format!("stopped after {stop_after}"));
+        scan(&lib, dir.path());
+        assert_one_of_each(&lib, &audio, "finished");
+    }
+}
+
+#[test]
+fn a_stopped_scan_never_lists_the_album_twice_after_a_sheet_is_deleted() {
+    for stop_after in 0..45 {
+        let dir = tempfile::tempdir().unwrap();
+        fillers(dir.path(), 40);
+        let audio = dir.path().join("image.wav");
+        write_wav(&audio, 3 * RATE);
+        let sheet = dir.path().join("image.cue");
+        std::fs::write(&sheet, THREE).unwrap();
+        let lib = Library::in_memory().unwrap();
+        scan(&lib, dir.path());
+        assert_one_of_each(&lib, &audio, "first scan");
+        std::fs::remove_file(&sheet).unwrap();
+        scan_stopping(&lib, dir.path(), stop_after);
+        assert_one_of_each(&lib, &audio, &format!("stopped after {stop_after}"));
+        scan(&lib, dir.path());
+        assert_one_of_each(&lib, &audio, "finished");
+        assert!(present(&lib).iter().all(|path| !path.starts_with("cue:")));
+    }
+}
+
+#[test]
+fn audio_whose_tags_cannot_be_read_still_gives_its_tracks() {
+    // The data chunk claims more than the file holds: the tag reader refuses
+    // it, the decoder plays what is there. The sheet's tracks must not
+    // vanish with the audio hidden behind them.
+    let dir = tempfile::tempdir().unwrap();
+    let audio = dir.path().join("image.wav");
+    write_wav(&audio, 3 * RATE);
+    let mut bytes = std::fs::read(&audio).unwrap();
+    bytes.truncate(bytes.len() - 20_000);
+    std::fs::write(&audio, bytes).unwrap();
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, THREE).unwrap();
+    if chilpa_tags::read(&audio).is_ok() {
+        eprintln!("the tag reader takes this file; the case is not reachable with it");
+        return;
+    }
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&sheet, &[1, 2, 3]), "the tracks stand, and the audio is not listed beside them");
+}
+
+#[test]
+fn forgetting_a_root_forgets_what_its_sheets_held_and_only_that() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("my_music");
+    std::fs::create_dir(&root).unwrap();
+    write_wav(&root.join("image.wav"), 3 * RATE);
+    std::fs::write(root.join("image.cue"), THREE).unwrap();
+    // A sheet that cuts nothing keeps no scanned rows, but it has claims.
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, &root);
+    let others = [format!("{}/myXmusic/a.cue", dir.path().display()), format!("{}/MY_MUSIC/a.cue", dir.path().display()), format!("{}/my_music2/a.cue", dir.path().display())];
+    for other in &others {
+        lib.connection().execute("INSERT INTO container_claims (container, file) VALUES (?1, '/x')", [other]).unwrap();
+    }
+    lib.connection().execute("INSERT INTO container_claims (container, file) VALUES (?1, '/y')", [root.join("lost.cue").display().to_string()]).unwrap();
+    let count = |lib: &Library| lib.connection().query_row("SELECT COUNT(*) FROM container_claims", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count(&lib), 2 + others.len() as i64, "the sheet's claim, the lost sheet's and the three others");
+    let id = lib.roots().unwrap()[0].id;
+    lib.forget_root(id).unwrap();
+    assert_eq!(count(&lib), others.len() as i64, "the two of this root went; folders that only look like it stayed");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_the_walk_cannot_enter_keeps_the_claims_of_its_sheets() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let sub = dir.path().join("album");
+    std::fs::create_dir(&sub).unwrap();
+    write_wav(&sub.join("image.wav"), 3 * RATE);
+    std::fs::write(sub.join("image.cue"), THREE).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let claims = |lib: &Library| lib.connection().query_row("SELECT COUNT(*) FROM container_claims", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(claims(&lib), 1);
+    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let blocked = std::fs::read_dir(&sub).is_err();
+    scan(&lib, dir.path());
+    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if blocked {
+        assert_eq!(claims(&lib), 1, "the sheet was not seen this time, it was not removed");
+    }
+}

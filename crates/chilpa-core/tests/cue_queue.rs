@@ -17,6 +17,8 @@ use std::rc::Rc;
 const RATE: u32 = 44_100;
 /// Four seconds of ramp.
 const FRAMES: u32 = 176_400;
+/// Where track 2 ends: track 3 starts at 0:02:30, 2.4 s.
+const END_OF_TWO: u64 = 105_840;
 
 #[derive(Clone, Default)]
 struct Capture(Rc<RefCell<Vec<i16>>>);
@@ -139,4 +141,53 @@ fn a_sheet_in_a_queue_becomes_its_tracks() {
     let other = PathBuf::from("/music/other.flac");
     let expanded = chilpa_core::track_containers::expand(&[other.clone(), sheet.clone()]);
     assert_eq!(expanded, vec![other, cue_tracks::path_of(&sheet, 1), cue_tracks::path_of(&sheet, 2), cue_tracks::path_of(&sheet, 3)]);
+}
+
+fn play_with(tracks: &[PathBuf], controls: &Controls, on_progress: &mut dyn FnMut(usize, chilpa_core::queue_playback::Progress)) -> Vec<i16> {
+    let cap = Capture::default();
+    play_queue_with(&SharedQueue::new(tracks.to_vec()), &caps(), Policy::BitPerfect, controls, |_| Ok(cap.clone()), &mut |_, _, _| {}, on_progress)
+        .expect("the queue runs");
+    let samples = cap.0.borrow().clone();
+    samples
+}
+
+#[test]
+fn a_seek_asked_for_before_the_start_counts_from_the_track_not_the_file() {
+    let (_dir, sheet) = album();
+    let controls = Controls::new();
+    controls.seek.request(std::time::Duration::from_millis(300));
+    let samples = play_with(&[cue_tracks::path_of(&sheet, 2)], &controls, &mut |_, _| {});
+    // Track 2 starts at frame 44,100 (INDEX 01); 0.3 s into it is 13,230 on.
+    let from = 44_100 + 13_230;
+    assert_eq!(left(&samples), ramp_of(from, END_OF_TWO), "from 0.3 s of the track to the end of the track");
+}
+
+#[test]
+fn a_seek_in_the_middle_of_a_track_lands_inside_that_track() {
+    let (_dir, sheet) = album();
+    let controls = Controls::new();
+    let asked = controls.seek.clone();
+    let mut sought = false;
+    let samples = play_with(&[cue_tracks::path_of(&sheet, 2)], &controls, &mut |_, progress| {
+        if !sought && progress.delivered > 4_096 {
+            asked.request(std::time::Duration::from_millis(500));
+            sought = true;
+        }
+    });
+    assert!(sought);
+    let heard = left(&samples);
+    let target = 44_100 + 22_050;
+    let tail = ramp_of(target, END_OF_TWO);
+    assert!(heard.ends_with(&tail), "the track's end is what the seek's target leads to, and nothing of track 3 follows");
+    assert!(heard.len() < (END_OF_TWO - 44_100) as usize, "it did not play the stretch the seek skipped");
+}
+
+#[test]
+fn a_cue_track_that_cannot_play_is_passed_over() {
+    let (dir, sheet) = album();
+    // A sheet whose audio is missing, and a number the sheet does not have.
+    let lost = dir.path().join("lost.cue");
+    std::fs::write(&lost, "FILE \"nowhere.wav\" WAVE\n TRACK 01 AUDIO\n  INDEX 01 00:00:00\n").unwrap();
+    let (samples, _) = play(&[cue_tracks::path_of(&lost, 1), cue_tracks::path_of(&sheet, 9), cue_tracks::path_of(&sheet, 1)]);
+    assert_eq!(left(&samples), ramp_of(0, 44_100), "only the track that can play comes out");
 }
