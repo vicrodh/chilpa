@@ -302,11 +302,19 @@ fn scan_stopping(lib: &Library, root: &Path, stop_after: usize) -> bool {
 /// Nothing lists the album twice: the whole file and its cut tracks are
 /// never both playable, and both albums never exist at once.
 fn assert_one_of_each(lib: &Library, audio: &Path, when: &str) {
+    assert_at_most_one(lib, audio, when);
+    let now = present(lib);
+    assert!(now.iter().any(|path| path == &audio.display().to_string()) || now.iter().any(|path| path.starts_with("cue:")), "{when}: neither is listed: {now:?}");
+}
+
+/// The same, where the audio's own row may not be there yet: a sheet that
+/// went away takes its tracks at once, and the audio is listed when the walk
+/// reaches it.
+fn assert_at_most_one(lib: &Library, audio: &Path, when: &str) {
     let now = present(lib);
     let whole = now.iter().any(|path| path == &audio.display().to_string());
     let cut = now.iter().any(|path| path.starts_with("cue:"));
     assert!(!(whole && cut), "{when}: the file and its tracks are both listed: {now:?}");
-    assert!(whole || cut, "{when}: neither is listed: {now:?}");
     assert!(albums(lib).len() <= 2, "{when}");
 }
 
@@ -348,7 +356,7 @@ fn a_stopped_scan_never_lists_the_album_twice_after_a_sheet_is_deleted() {
         assert_one_of_each(&lib, &audio, "first scan");
         std::fs::remove_file(&sheet).unwrap();
         scan_stopping(&lib, dir.path(), stop_after);
-        assert_one_of_each(&lib, &audio, &format!("stopped after {stop_after}"));
+        assert_at_most_one(&lib, &audio, &format!("stopped after {stop_after}"));
         scan(&lib, dir.path());
         assert_one_of_each(&lib, &audio, "finished");
         assert!(present(&lib).iter().all(|path| !path.starts_with("cue:")));
@@ -489,12 +497,27 @@ fn world(layout: Layout, subfolder: Option<&str>) -> World {
     World { _dir: dir, root, folder }
 }
 
+/// The paths and titles of what can be played.
+fn listed(lib: &Library) -> Vec<(String, String)> {
+    let mut stmt = lib.connection().prepare("SELECT external_id, title FROM tracks WHERE present = 1 ORDER BY external_id").unwrap();
+    stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).unwrap().map(Result::unwrap).collect()
+}
+
+/// For each audio file, the whole file and the tracks cut from it (told by
+/// their titles) are never both listed, and two sheets never list the tracks
+/// of the same audio.
 fn invariant(lib: &Library, when: &str) {
-    let now = present(lib);
-    let whole = now.iter().any(|path| !path.starts_with("cue:") && path.ends_with("m.wav"));
-    let sheets: std::collections::BTreeSet<&str> = now.iter().filter(|p| p.starts_with("cue:")).filter_map(|p| p.rsplit_once('#').map(|(s, _)| s)).collect();
-    assert!(!(whole && !sheets.is_empty()), "{when}: the audio and tracks cut from it are both listed: {:?}", now.iter().filter(|p| p.ends_with("m.wav") || p.starts_with("cue:")).collect::<Vec<_>>());
-    assert!(sheets.len() <= 1, "{when}: tracks of two sheets are listed: {sheets:?}");
+    let now = listed(lib);
+    for (file, titles) in [("m.wav", ["One", "Two", "Three"]), ("n.wav", ["Alpha", "Beta", "Gamma"])] {
+        let whole = now.iter().any(|(path, _)| !path.starts_with("cue:") && path.ends_with(&format!("/{file}")));
+        let cut: std::collections::BTreeSet<&str> = now
+            .iter()
+            .filter(|(path, title)| path.starts_with("cue:") && titles.contains(&title.as_str()))
+            .filter_map(|(path, _)| path.rsplit_once('#').map(|(sheet, _)| sheet))
+            .collect();
+        assert!(!(whole && !cut.is_empty()), "{when}: {file} and tracks cut from it are both listed: {now:?}");
+        assert!(cut.len() <= 1, "{when}: tracks of two sheets cut {file}: {now:?}");
+    }
 }
 
 fn settled(lib: &Library, when: &str) {
@@ -503,21 +526,94 @@ fn settled(lib: &Library, when: &str) {
     assert!(now.iter().any(|path| path.ends_with("m.wav") || path.starts_with("cue:")), "{when}: nothing of the audio is listed once the scan finished");
 }
 
-/// Runs `change` on a world scanned in `initial`, then a scan stopped at
-/// every point, checking the invariant after each, and a full scan.
+/// Checks the invariant after every transaction the scan commits.
+struct Probe<'a> {
+    lib: &'a Library,
+    name: String,
+}
+
+impl chilpa_library::scan::ScanWatch for Probe<'_> {
+    fn transaction(&self) {
+        invariant(self.lib, &format!("{} (at a commit)", self.name));
+    }
+}
+
+/// The readers of the library, stopping the scan at the `stop_at`-th time it
+/// asks one of them anything: a stop between any two steps of the scan, not
+/// only at the reports it makes every 25 files.
+struct Tripwire<'a> {
+    calls: std::cell::Cell<usize>,
+    stop_at: usize,
+    control: &'a chilpa_library::scan::ScanControl,
+}
+
+impl Tripwire<'_> {
+    fn step(&self) {
+        let n = self.calls.get() + 1;
+        self.calls.set(n);
+        if n == self.stop_at {
+            self.control.stop();
+        }
+    }
+}
+
+impl chilpa_library::scan::Containers for Tripwire<'_> {
+    fn may_hold(&self, path: &Path) -> bool {
+        self.step();
+        TrackContainers.may_hold(path)
+    }
+    fn tracks(&self, path: &Path) -> Option<Vec<chilpa_library::scan::ContainedTrack>> {
+        TrackContainers.tracks(path)
+    }
+    fn contents(&self, path: &Path) -> chilpa_library::scan::Contents {
+        self.step();
+        TrackContainers.contents(path)
+    }
+    fn evidence_stamp(&self, path: &Path) -> u64 {
+        self.step();
+        TrackContainers.evidence_stamp(path)
+    }
+    fn claims(&self, path: &Path) -> Option<Vec<PathBuf>> {
+        self.step();
+        TrackContainers.claims(path)
+    }
+    fn cover_from(&self, path: &Path) -> Option<PathBuf> {
+        TrackContainers.cover_from(path)
+    }
+}
+
+/// A scan watched at every commit and stopped at the `stop_at`-th step;
+/// true when it was stopped.
+fn scan_probed(lib: &Library, root: &Path, stop_at: usize, name: &str) -> bool {
+    use chilpa_library::scan::{scan_watched, ScanControl};
+    let control = ScanControl::default();
+    let probe = Probe { lib, name: name.to_owned() };
+    let readers = Tripwire { calls: std::cell::Cell::new(0), stop_at, control: &control };
+    scan_watched(lib, root, None, &readers, &control, &probe).unwrap().interrupted
+}
+
+/// Runs `change` on a world scanned after `initial`, then a scan stopped
+/// after each of its commits in turn, with the invariant checked at every
+/// one, then a full scan.
 fn through_every_stop(subfolder: Option<&str>, initial: impl Fn(&World), change: impl Fn(&World), name: &str) {
     for layout in [Layout::Plain, Layout::LinkedRoot, Layout::LinkedFile, Layout::LinkedFolder] {
-        for stop in 0..=7 {
+        let mut stop = 1;
+        loop {
             let w = world(layout, subfolder);
             initial(&w);
             let lib = Library::in_memory().unwrap();
-            scan(&lib, &w.root);
-            invariant(&lib, &format!("{name} {layout:?}: first scan"));
+            scan_probed(&lib, &w.root, usize::MAX, &format!("{name} {layout:?}: first scan"));
             change(&w);
-            scan_stopping(&lib, &w.root, stop);
-            invariant(&lib, &format!("{name} {layout:?}: stopped after {stop}"));
-            scan(&lib, &w.root);
-            settled(&lib, &format!("{name} {layout:?}: finished"));
+            let label = format!("{name} {layout:?}: stopped at step {stop}");
+            let stopped = scan_probed(&lib, &w.root, stop, &label);
+            invariant(&lib, &label);
+            // A second scan, with every commit checked.
+            scan_probed(&lib, &w.root, usize::MAX, &format!("{name} {layout:?}: after stop {stop}"));
+            settled(&lib, &format!("{name} {layout:?}: finished after stop {stop}"));
+            if !stopped {
+                break;
+            }
+            stop += 1;
         }
     }
 }
@@ -564,4 +660,51 @@ fn a_moved_folder_never_lists_two_sets_of_tracks() {
 fn a_new_shorter_named_sheet_takes_over_without_listing_both() {
     through_every_stop(None, |w| put(w, "bbbb.cue"), |w| put(w, "a.cue"), "shorter sheet sorting first");
     through_every_stop(None, |w| put(w, "bbbb.cue"), |w| put(w, "c.cue"), "shorter sheet sorting after");
+}
+
+const SHEET_FOR_N: &str = "PERFORMER \"The Band\"\nTITLE \"Other Album\"\nFILE \"n.wav\" WAVE\n TRACK 01 AUDIO\n  TITLE \"Alpha\"\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  TITLE \"Beta\"\n  INDEX 01 00:01:00\n TRACK 03 AUDIO\n  TITLE \"Gamma\"\n  INDEX 01 00:02:00\n";
+
+#[test]
+fn an_edited_sheet_that_cuts_another_file_hands_the_first_back() {
+    through_every_stop(
+        None,
+        |w| {
+            write_wav(&w.folder.join("n.wav"), 3 * RATE);
+            put(w, "a.cue");
+        },
+        |w| std::fs::write(w.folder.join("a.cue"), SHEET_FOR_N).unwrap(),
+        "edited to another file",
+    );
+}
+
+#[test]
+fn an_edited_sheet_that_stops_cutting_anything_gives_the_audio_back() {
+    let none = "PERFORMER \"The Band\"\nFILE \"m.wav\" WAVE\n";
+    let past_the_end = SHEET_FOR_M.replace("00:00:00", "50:00:00").replace("00:01:00", "51:00:00").replace("00:02:00", "52:00:00");
+    for text in [none.to_owned(), past_the_end] {
+        through_every_stop(None, |w| put(w, "a.cue"), |w| std::fs::write(w.folder.join("a.cue"), &text).unwrap(), "edited to cut nothing");
+    }
+}
+
+#[test]
+fn a_sheet_that_cuts_nothing_is_not_a_claim_and_a_longer_valid_one_is_used() {
+    let none = "PERFORMER \"The Band\"\nFILE \"m.wav\" WAVE\n";
+    for layout in [Layout::Plain, Layout::LinkedRoot, Layout::LinkedFile, Layout::LinkedFolder] {
+        let w = world(layout, None);
+        std::fs::write(w.folder.join("a.cue"), none).unwrap();
+        let lib = Library::in_memory().unwrap();
+        scan_probed(&lib, &w.root, usize::MAX, "empty sheet alone");
+        let now = present(&lib);
+        assert!(now.iter().any(|path| path.ends_with("/m.wav")), "{layout:?}: the audio vanished behind a sheet that cuts nothing: {now:?}");
+        std::fs::write(w.folder.join("album.cue"), SHEET_FOR_M).unwrap();
+        scan_probed(&lib, &w.root, usize::MAX, "empty sheet and a longer valid one");
+        let now = present(&lib);
+        assert_eq!(now.iter().filter(|path| path.starts_with("cue:") && path.contains("album.cue")).count(), 3, "{layout:?}: the valid sheet is used: {now:?}");
+        assert!(!now.iter().any(|path| path.ends_with("/m.wav")), "{layout:?}: {now:?}");
+    }
+}
+
+#[test]
+fn a_file_name_in_another_case_is_found_under_the_name_the_folder_has() {
+    through_every_stop(None, |_| {}, |w| std::fs::write(w.folder.join("a.cue"), SHEET_FOR_M.replace("m.wav", "M.WAV")).unwrap(), "name in another case");
 }

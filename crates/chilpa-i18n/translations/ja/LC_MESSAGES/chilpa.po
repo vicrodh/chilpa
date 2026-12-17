@@ -12040,9 +12040,6 @@ msgstr "CHNLチャンクがありません"
 msgid "the CUE sheet could not be read: {}"
 msgstr "CUE シートを読み込めませんでした: {}"
 
-msgid "the CUE sheet has no playable tracks"
-msgstr "CUE シートに再生できるトラックがありません"
-
 msgid "the CUE sheet has no track {}"
 msgstr "CUE シートにトラック {} がありません"
 

@@ -12067,9 +12067,6 @@ msgstr ""
 msgid "the CUE sheet could not be read: {}"
 msgstr ""
 
-msgid "the CUE sheet has no playable tracks"
-msgstr ""
-
 msgid "the CUE sheet has no track {}"
 msgstr ""
 
