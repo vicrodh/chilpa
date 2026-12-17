@@ -203,7 +203,7 @@ pub(crate) fn files_refused(draft: &Draft, layers: &Layers) -> String {
         return chilpa_i18n::t("a record on a server has no files here to write to");
     }
     if draft.rows.iter().any(|row| row.inside_a_disc()) {
-        return chilpa_i18n::t("tracks inside a disc image keep their changes in a sidecar");
+        return chilpa_i18n::t("tracks inside a disc image or a CUE sheet keep their changes in a sidecar");
     }
     let refused = |why: Refusal| layers.refusals.iter().any(|r| *r == Some(why));
     if refused(Refusal::Dsd) {

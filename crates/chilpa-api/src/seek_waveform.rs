@@ -39,6 +39,11 @@ impl Store {
         if let Some((image, number)) = chilpa_core::sacd_tracks::parse(Path::new(path)) {
             return Self::key(&image.to_string_lossy()).map(|k| format!("{k}-t{number}"));
         }
+        // A track of a CUE sheet: its audio file's content and the frames
+        // the track is of it, so a sheet cut another way reads again.
+        if let Some((audio, start, end)) = chilpa_core::cue_tracks::range_of(Path::new(path)) {
+            return Self::key(&audio.to_string_lossy()).map(|k| format!("{k}-c{start}-{}", end.map_or_else(|| "e".to_owned(), |end| end.to_string())));
+        }
         let file = Path::new(path);
         let meta = std::fs::metadata(file).ok()?;
         if !meta.is_file() {
@@ -92,9 +97,9 @@ fn fnv(bytes: &[u8]) -> u64 {
 }
 
 /// Whether a track can be read apart from playing it: a file on disk, or
-/// a track of an SACD image on disk.
+/// a track of an SACD image or a CUE sheet on disk.
 fn readable_apart(path: &Path) -> bool {
-    path.is_file() || chilpa_core::sacd_tracks::parse(path).is_some()
+    path.is_file() || chilpa_core::sacd_tracks::parse(path).is_some() || chilpa_core::cue_tracks::parse(path).is_some()
 }
 
 struct Job {

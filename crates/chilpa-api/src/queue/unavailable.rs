@@ -63,7 +63,8 @@ pub(crate) fn look(path: &str) -> Look {
     if path.is_empty() || chilpa_models::RemoteEntry::is_remote(path) || path.contains("://") || path.starts_with("cdda:") {
         return Look::Unknown;
     }
-    let file = chilpa_core::sacd_tracks::parse(Path::new(path)).map_or_else(|| PathBuf::from(path), |(image, _)| image);
+    // A track inside a disc image or a CUE sheet is as there as its file.
+    let file = chilpa_models::inside::container_of(path).map_or_else(|| PathBuf::from(path), PathBuf::from);
     let judged = |error: std::io::Error| match error.kind() {
         ErrorKind::NotFound | ErrorKind::NotADirectory => Look::Unavailable(Unavailable::Missing),
         ErrorKind::PermissionDenied => Look::Unavailable(Unavailable::NoAccess),

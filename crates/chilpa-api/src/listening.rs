@@ -89,7 +89,7 @@ impl Chilpa {
         let Some(lib) = self.library() else {
             return context;
         };
-        let local = path.is_absolute() || path.to_string_lossy().starts_with("sacd:");
+        let local = path.is_absolute() || chilpa_models::inside::is_inside(&path.to_string_lossy());
         // A server's track: its entry is its id in the library, and the
         // source it comes from goes with the listen (ADR-017).
         if let Some((track, _)) = lib.track_by_entry(&path.to_string_lossy()).ok().flatten() {

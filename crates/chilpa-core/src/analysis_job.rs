@@ -211,7 +211,7 @@ impl Drop for AnalysisJob {
 /// `None` when the file could not be opened or read. Finding no pulse is not
 /// a failure: it is an answer.
 pub fn analyze_file(path: &Path) -> Option<chilpa_analysis::Analysis> {
-    let mut decoded = chilpa_decode::Decoded::open(path).ok()?;
+    let mut decoded = crate::cue_tracks::open_decoder(path).ok()?;
     let format = decoded.stream_format();
     let channels = format.channels.max(1) as usize;
     let rate = format.sample_rate_hz;
@@ -270,7 +270,7 @@ pub fn analyze_file(path: &Path) -> Option<chilpa_analysis::Analysis> {
 /// A centered excerpt for an analyzer plugin. Chilpa decodes the file; the
 /// plugin receives mono PCM and never needs access to the music folder.
 pub fn mono_excerpt(path: &Path) -> Option<(Vec<f32>, u32)> {
-    let mut decoded = chilpa_decode::Decoded::open(path).ok()?;
+    let mut decoded = crate::cue_tracks::open_decoder(path).ok()?;
     let format = decoded.stream_format();
     let rate = format.sample_rate_hz;
     let channels = format.channels.max(1) as usize;

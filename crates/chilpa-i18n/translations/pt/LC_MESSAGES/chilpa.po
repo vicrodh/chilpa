@@ -10196,6 +10196,9 @@ msgstr "Esta faixa não tem uma cópia offline verificada. Baixe-a enquanto esti
 msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr ""
 
+msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
+msgstr "Esta faixa faz parte de um arquivo maior cortado por uma folha CUE. O Chilpa transmite arquivos originais e não transcodifica, por isso ainda não pode transmiti-la."
+
 msgid "This transcript format is not supported."
 msgstr "Este formato de transcrição não é compatível."
 
@@ -11738,6 +11741,9 @@ msgstr "perto"
 msgid "network"
 msgstr "rede"
 
+msgid "no FILE directive"
+msgstr "nenhuma diretiva FILE"
+
 msgid "no JACK graph answered, and PipeWire's own socket, through which PipeWire answers for JACK, cannot be reached from here; start a JACK graph, or inside a Flatpak allow the socket with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "nenhum grafo JACK respondeu, e o socket próprio do PipeWire, pelo qual o PipeWire responde pelo JACK, não pode ser alcançado daqui; inicie um grafo JACK ou, dentro de um Flatpak, permita o socket com: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 
@@ -11746,6 +11752,9 @@ msgstr "nenhum grafo JACK está em execução"
 
 msgid "no JACK graph is running; start one, or install pipewire-jack to have PipeWire answer for it"
 msgstr "nenhum grafo JACK está em execução; inicie um ou instale o pipewire-jack para que o PipeWire responda por ele"
+
+msgid "no audio tracks"
+msgstr "nenhuma faixa de áudio"
 
 msgid "no covers were found"
 msgstr "nenhuma capa foi encontrada"
@@ -12054,6 +12063,21 @@ msgstr ""
 
 msgid "the CHNL chunk is missing"
 msgstr "o bloco CHNL está ausente"
+
+msgid "the CUE sheet could not be read: {}"
+msgstr "não foi possível ler a folha CUE: {}"
+
+msgid "the CUE sheet has no playable tracks"
+msgstr "a folha CUE não tem faixas reproduzíveis"
+
+msgid "the CUE sheet has no track {}"
+msgstr "a folha CUE não tem a faixa {}"
+
+msgid "the CUE sheet is too large"
+msgstr "a folha CUE é grande demais"
+
+msgid "the CUE sheet no longer cuts an audio file"
+msgstr "a folha CUE já não corta nenhum arquivo de áudio"
 
 msgid "the DSD channel count changed while playing"
 msgstr "o número de canais DSD mudou durante a reprodução"
@@ -12394,6 +12418,9 @@ msgstr "a fila não tem faixas deste servidor"
 msgid "the queue is empty"
 msgstr "a fila está vazia"
 
+msgid "the range ends before it starts"
+msgstr "o intervalo termina antes de começar"
+
 msgid "the rates PipeWire's graph may run at could not be read, so nothing can be promised untouched"
 msgstr "não foi possível ler as taxas em que o grafo do PipeWire pode rodar, então nada pode ser garantido sem alteração"
 
@@ -12607,8 +12634,8 @@ msgstr "o token_url não é https"
 msgid "the track on {} could not be read: {}"
 msgstr "não foi possível ler a faixa em {}: {}"
 
-msgid "the track's number is its place inside the disc image"
-msgstr "o número da faixa é a posição dela dentro da imagem do disco"
+msgid "the track's number is its place inside the disc image or the CUE sheet"
+msgstr "o número da faixa é o seu lugar dentro da imagem de disco ou da folha CUE"
 
 msgid "the version"
 msgstr "a versão"
@@ -12757,14 +12784,20 @@ msgstr "este usuário não pode fazer isso no servidor"
 msgid "through {}"
 msgstr "por {}"
 
+msgid "too many tracks"
+msgstr "faixas demais"
+
 msgid "track {}: {}"
 msgstr "faixa {}: {}"
 
 msgid "tracks"
 msgstr "faixas"
 
-msgid "tracks inside a disc image keep their changes in a sidecar"
-msgstr "as faixas dentro de uma imagem de disco guardam as alterações em um arquivo auxiliar"
+msgid "tracks inside a disc image or a CUE sheet keep their changes in a sidecar"
+msgstr "as faixas dentro de uma imagem de disco ou de uma folha CUE guardam as alterações num sidecar"
+
+msgid "tracks out of order"
+msgstr "faixas fora de ordem"
 
 msgid "type a title, an artist or a catalog number to search"
 msgstr "digite um título, um artista ou um número de catálogo para buscar"

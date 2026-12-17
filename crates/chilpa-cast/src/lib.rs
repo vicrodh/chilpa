@@ -14,6 +14,9 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
     Network, Description, Unsupported, Protocol, Fault(u16), Entropy, Asset,
+    /// A track cut out of a larger file by a CUE sheet: there is no original
+    /// file of its own to send.
+    Part,
     /// The renderer failed a track it never asked this computer for: it
     /// could not reach the port the track is served on.
     NotReached(u16),
@@ -28,6 +31,7 @@ impl std::fmt::Display for Error {
             Self::Protocol | Self::Fault(_) => chilpa_i18n::t("The renderer refused the command."),
             Self::Entropy => chilpa_i18n::t("A secure cast URL could not be created."),
             Self::Asset => chilpa_i18n::t("Casting needs an original file with a known size and byte ranges."),
+            Self::Part => chilpa_i18n::t("This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."),
             Self::NotReached(port) => chilpa_i18n::t_args(
                 "The renderer could not reach this computer to fetch the track. Allow incoming TCP connections on port {} in this computer's firewall.",
                 &[&port.to_string()],

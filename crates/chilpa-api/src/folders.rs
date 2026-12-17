@@ -23,13 +23,41 @@ pub fn audio_files_in(folder: &std::path::Path) -> Vec<std::path::PathBuf> {
         for path in entries.flatten().map(|e| e.path()) {
             if path.is_dir() {
                 pending.push(path);
-            } else if is_audio(&path) {
+            } else if is_audio(&path) || is_cue_sheet(&path) {
                 files.push(path);
             }
         }
     }
+    let mut files = with_sheets(files);
     files.sort_by(|a, b| in_natural_order(a, b));
     files
+}
+
+/// A CUE sheet on disk.
+pub(crate) fn is_cue_sheet(path: &std::path::Path) -> bool {
+    chilpa_core::cue_tracks::is_sheet(path) && path.is_file()
+}
+
+/// The files of a folder as they play: a CUE sheet that cuts an audio file
+/// stands for its tracks, and the audio it cuts is not listed beside them
+/// (a link or a `..` in the sheet cannot dodge that: compared canonical).
+/// A sheet that cuts nothing is not music and leaves the list.
+pub(crate) fn with_sheets(files: Vec<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
+    use chilpa_library::scan::Containers;
+    let canonical = |path: &std::path::Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut claimed = std::collections::HashSet::new();
+    let mut cutting = std::collections::HashSet::new();
+    for sheet in files.iter().filter(|file| chilpa_core::cue_tracks::is_sheet(file)) {
+        let held = chilpa_core::track_containers::TrackContainers.claims(sheet).unwrap_or_default();
+        if !held.is_empty() {
+            cutting.insert(sheet.clone());
+        }
+        claimed.extend(held.iter().map(|file| canonical(file)));
+    }
+    files
+        .into_iter()
+        .filter(|file| if chilpa_core::cue_tracks::is_sheet(file) { cutting.contains(file) } else { claimed.is_empty() || !claimed.contains(&canonical(file)) })
+        .collect()
 }
 
 /// A file Chilpa knows how to open, by its extension.
@@ -162,14 +190,15 @@ pub(crate) fn disk_folder(dir: &std::path::Path) -> crate::FolderView {
                     ..crate::FolderItem::default()
                 });
             }
-        } else if is_audio(&path) {
+        } else if is_audio(&path) || is_cue_sheet(&path) {
             files.push(path);
         }
     }
+    let mut files = with_sheets(files);
     folders.sort_by(|a, b| in_natural_order(std::path::Path::new(&a.name), std::path::Path::new(&b.name)));
     files.sort_by(|a, b| in_natural_order(a, b));
     let tracks: Vec<crate::TrackRow> = files.iter().flat_map(|path| {
-        if chilpa_core::sacd_tracks::is_image(path) {
+        if chilpa_core::sacd_tracks::is_image(path) || chilpa_core::cue_tracks::is_sheet(path) {
             image_rows(path)
         } else {
             vec![crate::browse::file_row(&path.display().to_string())]
@@ -179,10 +208,11 @@ pub(crate) fn disk_folder(dir: &std::path::Path) -> crate::FolderView {
     crate::FolderView { folders, tracks, in_library: false, total }
 }
 
-/// Read an image once for the whole list, including metadata and playable
-/// addresses. A virtual track is available when its image can be read.
+/// Read an image or a CUE sheet once for the whole list, including metadata
+/// and playable addresses. A virtual track is available when its file can be
+/// read.
 pub(crate) fn image_rows(path: &std::path::Path) -> Vec<crate::TrackRow> {
-    chilpa_core::sacd_tracks::disc_images().tracks(path).unwrap_or_default().into_iter().map(|track| {
+    chilpa_core::track_containers::track_containers().tracks(path).unwrap_or_default().into_iter().map(|track| {
         let info = track.info;
         crate::TrackRow {
             id: 0, path: track.path, title: info.tags.title.clone().unwrap_or_default(),

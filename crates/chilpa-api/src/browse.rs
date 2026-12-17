@@ -328,7 +328,7 @@ pub struct FolderItem {
 /// A row for a file the library does not have: its name, and what its
 /// extension says.
 pub(crate) fn file_row(path: &str) -> TrackRow {
-    if let Some((image, _)) = chilpa_core::sacd_tracks::parse(std::path::Path::new(path)) {
+    if let Some(image) = chilpa_models::inside::container_of(path).map(std::path::PathBuf::from) {
         if let Some(row) = crate::folders::image_rows(&image).into_iter().find(|row| row.path == path) {
             return row;
         }
@@ -538,7 +538,7 @@ impl Reader {
     /// The same, with the discs of a box set side by side standing as the
     /// box when `collections` asks for it (Folders' "Group collections").
     pub fn folder_with(&self, dir: &str, collections: bool) -> FolderView {
-        if chilpa_core::sacd_tracks::is_image(std::path::Path::new(dir)) {
+        if chilpa_core::track_containers::holds_tracks(std::path::Path::new(dir)) {
             let mut tracks = crate::folders::image_rows(std::path::Path::new(dir));
             let paths = tracks.iter().map(|row| row.path.clone()).collect::<Vec<_>>();
             let known = self.lib.tracks_by_paths(&paths).unwrap_or_default();
@@ -595,7 +595,7 @@ impl Reader {
             }
         }
         for track in view.tracks {
-            let name = if chilpa_core::sacd_tracks::parse(std::path::Path::new(&track.path)).is_some() {
+            let name = if chilpa_models::inside::is_inside(&track.path) {
                 format!("{:02}. {}", track.number, track.title)
             } else {
                 std::path::Path::new(&track.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(track.title)
@@ -617,8 +617,8 @@ impl Reader {
             let root = root.path;
             paths.insert(root.clone());
             for track in self.lib.folder_paths(&root.to_string_lossy()).unwrap_or_default() {
-                let physical = chilpa_core::sacd_tracks::parse(std::path::Path::new(&track))
-                    .map(|(image, _)| image).unwrap_or_else(|| std::path::PathBuf::from(&track));
+                let physical = chilpa_models::inside::container_of(&track)
+                    .map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(&track));
                 let mut parent = physical.parent();
                 while let Some(dir) = parent.filter(|dir| dir.starts_with(&root)) {
                     paths.insert(dir.to_path_buf());
@@ -643,7 +643,7 @@ impl Reader {
     /// Every playable file under a folder, in order: the library's for one
     /// inside it, the disk's for one outside.
     pub fn folder_files(&self, dir: &str) -> Vec<String> {
-        if chilpa_core::sacd_tracks::is_image(std::path::Path::new(dir)) {
+        if chilpa_core::track_containers::holds_tracks(std::path::Path::new(dir)) {
             return self.folder(dir).tracks.into_iter().filter(|row| row.available).map(|row| row.path).collect();
         }
         let roots = self.lib.roots().unwrap_or_default();
@@ -651,7 +651,7 @@ impl Reader {
             return self.lib.folder_paths(dir).unwrap_or_default();
         }
         let files = crate::folders::audio_files_in(std::path::Path::new(dir));
-        chilpa_core::sacd_tracks::expand(&files).iter().map(|p| p.display().to_string()).collect()
+        chilpa_core::track_containers::expand(&files).iter().map(|p| p.display().to_string()).collect()
     }
 
     /// The names a query's words may be: the artists, composers, genres and

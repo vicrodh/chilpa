@@ -32,7 +32,7 @@ fn launched_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     for path in paths {
         if path.is_dir() {
             files.extend(crate::folders::audio_files_in(path));
-        } else if crate::folders::is_audio(path) {
+        } else if crate::folders::is_audio(path) || crate::folders::is_cue_sheet(path) {
             files.push(path.clone());
         }
     }
@@ -70,7 +70,7 @@ pub fn read(kind: &str, path: &str) -> Result<OpenedMedia, String> {
                 .map(|p| p.display().to_string())
                 .unwrap_or_else(|| cover_in(PathBuf::from(record_folder(&file.to_string_lossy())), &mut covers));
             let mut about = About { own_cover: cover_in(folder, &mut covers), ..About::default() };
-            let mut read = if chilpa_core::sacd_tracks::is_image(&file) {
+            let mut read = if chilpa_core::track_containers::holds_tracks(&file) {
                 crate::folders::image_rows(&file)
             } else {
                 let Ok(info) = chilpa_tags::read(&file) else { continue };

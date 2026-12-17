@@ -363,7 +363,7 @@ impl Player {
         // pause, play next, queue more -- comes after it, and the thread,
         // taking the order later, would have undone it. A disc image goes
         // in as its tracks, one entry each, like any album.
-        let queue = crate::queue_playback::SharedQueue::new(crate::sacd_tracks::expand(&paths));
+        let queue = crate::queue_playback::SharedQueue::new(crate::track_containers::expand(&paths));
         for (index, removed) in removed.iter().enumerate() { if *removed { queue.remove(index); } }
         if let Ok(mut current) = self.queue.lock() {
             *current = queue.clone();

@@ -10196,6 +10196,9 @@ msgstr "Ce titre n’a pas de copie hors ligne vérifiée. Téléchargez-le avec
 msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr ""
 
+msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
+msgstr "Cette piste fait partie d'un fichier plus grand découpé par une feuille CUE. Chilpa diffuse les fichiers originaux et ne transcode pas ; il ne peut donc pas encore la diffuser."
+
 msgid "This transcript format is not supported."
 msgstr "Ce format de transcription n'est pas pris en charge."
 
@@ -11738,6 +11741,9 @@ msgstr "à proximité"
 msgid "network"
 msgstr "réseau"
 
+msgid "no FILE directive"
+msgstr "aucune directive FILE"
+
 msgid "no JACK graph answered, and PipeWire's own socket, through which PipeWire answers for JACK, cannot be reached from here; start a JACK graph, or inside a Flatpak allow the socket with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "aucun graphe JACK n'a répondu, et le socket propre à PipeWire, par lequel PipeWire répond à la place de JACK, est inaccessible d'ici ; lancez un graphe JACK, ou dans un Flatpak autorisez le socket avec : flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 
@@ -11746,6 +11752,9 @@ msgstr "aucun graphe JACK n'est en cours d'exécution"
 
 msgid "no JACK graph is running; start one, or install pipewire-jack to have PipeWire answer for it"
 msgstr "aucun graphe JACK n'est en cours d'exécution ; lancez-en un, ou installez pipewire-jack pour que PipeWire réponde à sa place"
+
+msgid "no audio tracks"
+msgstr "aucune piste audio"
 
 msgid "no covers were found"
 msgstr "aucune pochette trouvée"
@@ -12054,6 +12063,21 @@ msgstr ""
 
 msgid "the CHNL chunk is missing"
 msgstr "le bloc CHNL est manquant"
+
+msgid "the CUE sheet could not be read: {}"
+msgstr "la feuille CUE n'a pas pu être lue : {}"
+
+msgid "the CUE sheet has no playable tracks"
+msgstr "la feuille CUE n'a aucune piste lisible"
+
+msgid "the CUE sheet has no track {}"
+msgstr "la feuille CUE n'a pas de piste {}"
+
+msgid "the CUE sheet is too large"
+msgstr "la feuille CUE est trop volumineuse"
+
+msgid "the CUE sheet no longer cuts an audio file"
+msgstr "la feuille CUE ne découpe plus de fichier audio"
 
 msgid "the DSD channel count changed while playing"
 msgstr "le nombre de canaux DSD a changé pendant la lecture"
@@ -12394,6 +12418,9 @@ msgstr "la file d'attente ne contient aucun titre de ce serveur"
 msgid "the queue is empty"
 msgstr "la file d'attente est vide"
 
+msgid "the range ends before it starts"
+msgstr "la plage se termine avant de commencer"
+
 msgid "the rates PipeWire's graph may run at could not be read, so nothing can be promised untouched"
 msgstr "les fréquences auxquelles le graphe de PipeWire peut tourner n'ont pas pu être lues, donc rien ne peut être garanti intact"
 
@@ -12607,8 +12634,8 @@ msgstr "le token_url n'est pas en https"
 msgid "the track on {} could not be read: {}"
 msgstr "la piste sur {} n'a pas pu être lue : {}"
 
-msgid "the track's number is its place inside the disc image"
-msgstr "le numéro de la piste est sa place dans l'image disque"
+msgid "the track's number is its place inside the disc image or the CUE sheet"
+msgstr "le numéro de la piste est sa place dans l'image de disque ou la feuille CUE"
 
 msgid "the version"
 msgstr "la version"
@@ -12757,14 +12784,20 @@ msgstr "cet utilisateur n'a pas le droit de faire cela sur le serveur"
 msgid "through {}"
 msgstr "via {}"
 
+msgid "too many tracks"
+msgstr "trop de pistes"
+
 msgid "track {}: {}"
 msgstr "piste {} : {}"
 
 msgid "tracks"
 msgstr "pistes"
 
-msgid "tracks inside a disc image keep their changes in a sidecar"
-msgstr "les pistes d'une image disque conservent leurs modifications dans un fichier annexe"
+msgid "tracks inside a disc image or a CUE sheet keep their changes in a sidecar"
+msgstr "les pistes d'une image de disque ou d'une feuille CUE gardent leurs modifications dans un fichier annexe"
+
+msgid "tracks out of order"
+msgstr "pistes dans le désordre"
 
 msgid "type a title, an artist or a catalog number to search"
 msgstr "saisissez un titre, un artiste ou un numéro de catalogue pour rechercher"

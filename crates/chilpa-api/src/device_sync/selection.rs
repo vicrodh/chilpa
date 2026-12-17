@@ -169,6 +169,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_track_of_a_cue_sheet_is_left_out_and_never_sent_as_the_whole_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("library.sqlite3");
+        let library = Library::open(&path).unwrap();
+        let source = library.source_id("local", "default").unwrap();
+        let (audio, sheet) = (directory.path().join("image.flac"), directory.path().join("image.cue"));
+        std::fs::write(&audio, b"audio").unwrap();
+        std::fs::write(&sheet, b"cue").unwrap();
+        let track = chilpa_core::cue_tracks::path_of(&sheet, 1).display().to_string();
+        library.connection().execute_batch("INSERT INTO albums(id,title) VALUES (7,'Album')").unwrap();
+        library.connection().execute("INSERT INTO tracks(id,source_id,external_id,title,album_id,disc_number,track_number,present,added_at) VALUES (1,?1,?2,'Cut',7,1,1,1,1)",
+            rusqlite::params![source, track]).unwrap();
+        drop(library);
+        let key = serde_json::to_string(&("local", "default", track.as_str())).unwrap();
+        let picks = [Pick::Tracks { id: "tracks:x".into(), name: "Album".into(), keys: vec![key.clone()] }];
+        let resolved = resolve_with_progress(&path, &picks, &Cancellation::default(), &mut |_| ()).unwrap();
+        assert!(resolved.inputs.is_empty(), "no copy of the shared file goes out as this track");
+        assert_eq!(resolved.left_out.iter().map(|track| (track.key.as_str(), track.title.as_str())).collect::<Vec<_>>(), [(key.as_str(), "Cut")]);
+    }
+
+    #[test]
     fn a_track_with_no_file_at_hand_is_left_out_and_the_rest_goes_on() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("library.sqlite3");

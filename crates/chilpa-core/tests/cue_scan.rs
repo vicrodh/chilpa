@@ -1,0 +1,292 @@
+//! A scan of CUE sheets: the tracks they cut come in, and the audio they
+//! cut does not come in beside them, whatever order or state things are in.
+//!
+//! The model is QBZ's `cue_changes_remove_obsolete_virtual_tracks_and_parse_failure_never_duplicates_audio`
+//! (qbz-library `scan.rs`), with the rest of what must not show twice.
+
+use chilpa_core::cue_tracks::path_of;
+use chilpa_core::track_containers::TrackContainers;
+use chilpa_library::scan::{scan_root_with, ScanReport};
+use chilpa_library::Library;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+const RATE: u32 = 44_100;
+
+fn write_wav(path: &Path, frames: u32) {
+    let data = frames * 4;
+    let mut f = std::fs::File::create(path).unwrap();
+    f.write_all(b"RIFF").unwrap();
+    f.write_all(&(36 + data).to_le_bytes()).unwrap();
+    f.write_all(b"WAVEfmt ").unwrap();
+    f.write_all(&16u32.to_le_bytes()).unwrap();
+    f.write_all(&1u16.to_le_bytes()).unwrap();
+    f.write_all(&2u16.to_le_bytes()).unwrap();
+    f.write_all(&RATE.to_le_bytes()).unwrap();
+    f.write_all(&(RATE * 4).to_le_bytes()).unwrap();
+    f.write_all(&4u16.to_le_bytes()).unwrap();
+    f.write_all(&16u16.to_le_bytes()).unwrap();
+    f.write_all(b"data").unwrap();
+    f.write_all(&data.to_le_bytes()).unwrap();
+    for i in 0..frames {
+        f.write_all(&((i % 30_000) as i16).to_le_bytes()).unwrap();
+        f.write_all(&0i16.to_le_bytes()).unwrap();
+    }
+}
+
+/// Three seconds, cut at 0:00, 0:01 and 0:02.
+const THREE: &str = "PERFORMER \"The Band\"\nTITLE \"The Album\"\nFILE \"image.wav\" WAVE\n TRACK 01 AUDIO\n  TITLE \"One\"\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  TITLE \"Two\"\n  INDEX 01 00:01:00\n TRACK 03 AUDIO\n  TITLE \"Three\"\n  INDEX 01 00:02:00\n";
+
+fn scan(lib: &Library, root: &Path) -> ScanReport {
+    scan_root_with(lib, root, None, &|_| {}, &TrackContainers).unwrap()
+}
+
+/// Every track of the library that can be played: its path.
+fn present(lib: &Library) -> Vec<String> {
+    let mut stmt = lib.connection().prepare("SELECT external_id FROM tracks WHERE present = 1 ORDER BY external_id").unwrap();
+    stmt.query_map([], |r| r.get::<_, String>(0)).unwrap().map(Result::unwrap).collect()
+}
+
+fn albums(lib: &Library) -> Vec<chilpa_library::StoredAlbum> {
+    lib.albums(100, 0).unwrap()
+}
+
+fn id_of(lib: &Library, path: &str) -> i64 {
+    lib.connection().query_row("SELECT id FROM tracks WHERE external_id = ?1", [path], |r| r.get(0)).unwrap()
+}
+
+fn cue_paths(sheet: &Path, numbers: &[u16]) -> Vec<String> {
+    let mut paths: Vec<String> = numbers.iter().map(|n| path_of(sheet, *n).display().to_string()).collect();
+    paths.sort();
+    paths
+}
+
+#[test]
+fn a_sheet_gives_its_tracks_with_their_words_and_lengths_and_the_audio_is_not_listed() {
+    let dir = tempfile::tempdir().unwrap();
+    write_wav(&dir.path().join("image.wav"), 3 * RATE);
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, THREE).unwrap();
+    let lib = Library::in_memory().unwrap();
+    let report = scan(&lib, dir.path());
+    assert_eq!(report.read, 3);
+    assert_eq!(present(&lib), cue_paths(&sheet, &[1, 2, 3]), "three virtual tracks and no whole file");
+    let rows: Vec<(String, i64, i64)> = lib
+        .connection()
+        .prepare("SELECT title, duration_ms, track_number FROM tracks WHERE present = 1 ORDER BY track_number")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(rows, [("One".to_owned(), 1000, 1), ("Two".to_owned(), 1000, 2), ("Three".to_owned(), 1000, 3)]);
+    let all = albums(&lib);
+    assert_eq!((all.len(), all[0].title.as_str(), all[0].album_artist.as_str(), all[0].track_count), (1, "The Album", "The Band", 3));
+    let again = scan(&lib, dir.path());
+    assert_eq!((again.read, again.unchanged), (0, 3), "a rescan reads nothing");
+    assert_eq!(present(&lib).len(), 3);
+}
+
+#[test]
+fn the_audio_is_skipped_whichever_the_walk_reaches_first() {
+    // The walk is in name order: the audio first, then the sheet; and the
+    // other way round.
+    for (audio, sheet) in [("a.wav", "z.cue"), ("z.wav", "a.cue")] {
+        let dir = tempfile::tempdir().unwrap();
+        write_wav(&dir.path().join(audio), 3 * RATE);
+        let sheet_path = dir.path().join(sheet);
+        std::fs::write(&sheet_path, THREE.replace("image.wav", audio)).unwrap();
+        let lib = Library::in_memory().unwrap();
+        scan(&lib, dir.path());
+        assert_eq!(present(&lib), cue_paths(&sheet_path, &[1, 2, 3]), "{audio} before {sheet}");
+        assert_eq!(albums(&lib).len(), 1);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_or_a_relative_name_does_not_dodge_the_skip() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("sub")).unwrap();
+    write_wav(&dir.path().join("image.wav"), 3 * RATE);
+    std::os::unix::fs::symlink(dir.path().join("image.wav"), dir.path().join("alias.wav")).unwrap();
+    // The sheet names the file through a folder and a `..`.
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, THREE.replace("\"image.wav\"", "\"sub/../image.wav\"")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&sheet, &[1, 2, 3]), "neither the file nor its link is a track");
+}
+
+#[test]
+fn a_sheet_that_does_not_read_this_time_keeps_hiding_its_audio_and_keeps_its_tracks() {
+    let dir = tempfile::tempdir().unwrap();
+    write_wav(&dir.path().join("image.wav"), 3 * RATE);
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, THREE).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let before = present(&lib);
+
+    // Garbage, then nothing at all, then larger than a sheet can be.
+    for broken in [&b"this is not a cue sheet"[..], b"", &vec![b' '; 1_100_000]] {
+        std::fs::write(&sheet, broken).unwrap();
+        let report = scan(&lib, dir.path());
+        assert_eq!(report.unreadable, 1, "it is said that the sheet could not be read");
+        assert_eq!(present(&lib), before, "the whole file did not show up beside the tracks, and they did not go");
+        assert_eq!(albums(&lib).len(), 1);
+    }
+    std::fs::write(&sheet, THREE).unwrap();
+    assert_eq!(scan(&lib, dir.path()).unreadable, 0);
+    assert_eq!(present(&lib), before);
+}
+
+#[test]
+fn a_changed_sheet_drops_the_tracks_it_lost_and_the_others_keep_their_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    write_wav(&dir.path().join("image.wav"), 3 * RATE);
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, THREE).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let (one, three) = (id_of(&lib, &path_of(&sheet, 1).display().to_string()), id_of(&lib, &path_of(&sheet, 3).display().to_string()));
+
+    // Track 2 is gone from the sheet; track 3 now starts earlier.
+    std::fs::write(&sheet, THREE.replace(" TRACK 02 AUDIO\n  TITLE \"Two\"\n  INDEX 01 00:01:00\n", "").replace("00:02:00", "00:01:00")).unwrap();
+    let report = scan(&lib, dir.path());
+    assert_eq!(report.missing, 1);
+    assert_eq!(present(&lib), cue_paths(&sheet, &[1, 3]));
+    assert_eq!((id_of(&lib, &path_of(&sheet, 1).display().to_string()), id_of(&lib, &path_of(&sheet, 3).display().to_string())), (one, three));
+    let ms: Vec<i64> = lib.connection().prepare("SELECT duration_ms FROM tracks WHERE present = 1 ORDER BY track_number").unwrap()
+        .query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    assert_eq!(ms, [1000, 2000], "track 1 ends where track 3 starts now");
+    assert_eq!(albums(&lib).len(), 1);
+}
+
+#[test]
+fn a_sheet_of_several_files_holds_nothing_and_clears_what_it_held() {
+    let dir = tempfile::tempdir().unwrap();
+    write_wav(&dir.path().join("image.wav"), 2 * RATE);
+    write_wav(&dir.path().join("two.wav"), RATE);
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, THREE.replace(" TRACK 03 AUDIO\n  TITLE \"Three\"\n  INDEX 01 00:02:00\n", "")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let mut with_two = cue_paths(&sheet, &[1, 2]);
+    with_two.push(dir.path().join("two.wav").display().to_string());
+    with_two.sort();
+    assert_eq!(present(&lib), with_two, "two.wav is no part of this sheet's image and is a track as ever");
+
+    // Now the sheet describes two files that are already split.
+    std::fs::write(&sheet, "FILE \"image.wav\" WAVE\n TRACK 01 AUDIO\n  INDEX 01 00:00:00\nFILE \"two.wav\" WAVE\n TRACK 02 AUDIO\n  INDEX 01 00:00:00\n").unwrap();
+    scan(&lib, dir.path());
+    let mut files = vec![dir.path().join("image.wav").display().to_string(), dir.path().join("two.wav").display().to_string()];
+    files.sort();
+    assert_eq!(present(&lib), files, "the virtual tracks are gone and the split files index as usual");
+}
+
+#[test]
+fn an_audio_file_already_in_the_library_leaves_when_a_sheet_claims_it_and_comes_back_with_it_gone() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path().join("The Band").join("The Album");
+    std::fs::create_dir_all(&dir).unwrap();
+    let audio = dir.join("image.wav");
+    write_wav(&audio, 3 * RATE);
+    let lib = Library::in_memory().unwrap();
+    // Before there was a sheet, or before there was this feature.
+    scan(&lib, root.path());
+    assert_eq!(present(&lib), [audio.display().to_string()]);
+    assert_eq!(albums(&lib).len(), 1);
+    let before = id_of(&lib, &audio.display().to_string());
+
+    let sheet = dir.join("image.cue");
+    std::fs::write(&sheet, THREE).unwrap();
+    let report = scan(&lib, root.path());
+    assert!(report.missing >= 1);
+    assert_eq!(present(&lib), cue_paths(&sheet, &[1, 2, 3]), "the album does not show twice");
+    assert_eq!(albums(&lib).len(), 1);
+
+    std::fs::remove_file(&sheet).unwrap();
+    scan(&lib, root.path());
+    assert_eq!(present(&lib), [audio.display().to_string()], "the file is a track again");
+    assert_eq!(id_of(&lib, &audio.display().to_string()), before, "the same one");
+    assert_eq!(albums(&lib).len(), 1);
+}
+
+#[test]
+fn two_sheets_for_one_audio_file_use_exactly_one() {
+    let dir = tempfile::tempdir().unwrap();
+    write_wav(&dir.path().join("album.wav"), 3 * RATE);
+    let plain = dir.path().join("album.cue");
+    let utf8 = dir.path().join("album (UTF-8).cue");
+    std::fs::write(&plain, THREE.replace("image.wav", "album.wav")).unwrap();
+    std::fs::write(&utf8, THREE.replace("image.wav", "album.wav").replace("The Album", "The Album (utf8)")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&plain, &[1, 2, 3]), "the shorter name wins, on every scan");
+    assert_eq!(albums(&lib).len(), 1);
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&plain, &[1, 2, 3]));
+
+    // The one that is not used goes: nothing changes.
+    std::fs::remove_file(&utf8).unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&plain, &[1, 2, 3]));
+    assert_eq!(albums(&lib).len(), 1);
+
+    // The one that is used goes: the other takes over, and the album stays.
+    std::fs::write(&utf8, THREE.replace("image.wav", "album.wav")).unwrap();
+    std::fs::remove_file(&plain).unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&utf8, &[1, 2, 3]));
+    assert_eq!(albums(&lib).len(), 1);
+}
+
+#[test]
+fn the_tracks_of_one_sheet_are_one_album_even_when_each_has_its_own_performer() {
+    let dir = tempfile::tempdir().unwrap();
+    write_wav(&dir.path().join("image.wav"), 3 * RATE);
+    let sheet = dir.path().join("image.cue");
+    let compilation = "PERFORMER \"Various Artists\"\nTITLE \"Now That's Music\"\nFILE \"image.wav\" WAVE\n TRACK 01 AUDIO\n  TITLE \"A\"\n  PERFORMER \"Alice\"\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  TITLE \"B\"\n  PERFORMER \"Bob\"\n  INDEX 01 00:01:00\n TRACK 03 AUDIO\n  TITLE \"C\"\n  PERFORMER \"Carol\"\n  INDEX 01 00:02:00\n";
+    std::fs::write(&sheet, compilation).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let all = albums(&lib);
+    assert_eq!((all.len(), all[0].title.as_str(), all[0].album_artist.as_str(), all[0].track_count), (1, "Now That's Music", "Various Artists", 3));
+
+    // No header performer at all: still one album, credited to many.
+    std::fs::write(&sheet, compilation.replace("PERFORMER \"Various Artists\"\n", "")).unwrap();
+    scan(&lib, dir.path());
+    let all = albums(&lib);
+    assert_eq!((all.len(), all[0].track_count), (1, 3));
+    assert_eq!(all[0].album_artist, "Various Artists");
+
+    // A header performer over tracks that differ from it: the header is the album artist.
+    std::fs::write(&sheet, compilation.replace("\"Various Artists\"", "\"The Label\"")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let all = albums(&lib);
+    assert_eq!((all.len(), all[0].album_artist.as_str(), all[0].track_count), (1, "The Label", 3));
+}
+
+#[test]
+fn a_sheet_over_one_bit_audio_or_with_no_audio_holds_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("image.dsf"), b"not really dsd").unwrap();
+    std::fs::write(dir.path().join("image.cue"), THREE.replace("image.wav", "image.dsf")).unwrap();
+    std::fs::write(dir.path().join("lost.cue"), THREE.replace("image.wav", "nowhere.wav")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert!(present(&lib).iter().all(|path| !path.starts_with("cue:")), "{:?}", present(&lib));
+}
+
+#[test]
+fn the_audio_of_a_sheet_is_found_whatever_the_case_or_the_slashes() {
+    let dir = tempfile::tempdir().unwrap();
+    write_wav(&dir.path().join("Image.WAV"), 3 * RATE);
+    let sheet: PathBuf = dir.path().join("image.cue");
+    std::fs::write(&sheet, THREE.replace("image.wav", "C:\\rips\\image.wav")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&sheet, &[1, 2, 3]));
+}

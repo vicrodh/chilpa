@@ -148,7 +148,7 @@ pub(crate) fn add_own_releases(http: &dyn chilpa_meta::Http, request: &mut Reque
 /// A file of an SACD: a DSD file, or a track inside an image.
 pub(crate) fn is_dsd(path: &str) -> bool {
     let path = path.to_ascii_lowercase();
-    path.starts_with("sacd:") || path.ends_with(".dsf") || path.ends_with(".dff") || path.ends_with(".iso")
+    path.starts_with(chilpa_models::inside::SACD) || path.ends_with(".dsf") || path.ends_with(".dff") || path.ends_with(".iso")
 }
 
 fn request(draft: &Draft, durations: &HashMap<i64,u64>) -> Request {

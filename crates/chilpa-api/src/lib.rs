@@ -420,7 +420,7 @@ fn track_of(t: chilpa_library::StoredTrack) -> LibraryTrack {
 
 /// The title a queue shows: the tag's, or the file's name.
 fn title_of(path: &std::path::Path) -> String {
-    if let Some(title) = chilpa_core::sacd_tracks::title(path) {
+    if let Some(title) = chilpa_core::sacd_tracks::title(path).or_else(|| chilpa_core::cue_tracks::title(path)) {
         return title;
     }
     // A server's track has no file here to read a title from.
@@ -1124,7 +1124,7 @@ impl Chilpa {
         // A lone file is a one track queue too: that way it goes down the
         // same path and inherits the tap, the repeat and the order.
         // A disc image goes in as its tracks, one entry each.
-        let tracks = chilpa_core::sacd_tracks::expand(&[path.to_path_buf()]);
+        let tracks = chilpa_core::track_containers::expand(&[path.to_path_buf()]);
         self.replace_queue(tracks.iter().map(|p| p.display().to_string()).collect());
         self.spawn(0, device, bit_perfect);
         self.now.path = self.queue[0].clone();
@@ -1240,7 +1240,7 @@ impl Chilpa {
     /// It returns the queued titles: the tag's when the file carries one,
     /// and the file's name otherwise.
     pub fn play_folder(&mut self, folder: &std::path::Path, device: &str, bit_perfect: bool) -> Vec<String> {
-        let tracks = chilpa_core::sacd_tracks::expand(&audio_files_in(folder));
+        let tracks = chilpa_core::track_containers::expand(&audio_files_in(folder));
         if tracks.is_empty() {
             self.now.error = chilpa_i18n::t_args("there is nothing Chilpa can play in {}", &[&folder.display().to_string()]);
             return Vec::new();

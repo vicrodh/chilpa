@@ -171,7 +171,7 @@ fn open(session: u64, tracks: Vec<EditTrack>, hosted: Vec<HomeState>, reach: Opt
             _ if track.hosted.is_some() => from_server[at].take().unwrap_or_default(),
             Some(container) => {
                 let (inside, xml) = containers.entry(container.clone()).or_insert_with(|| {
-                    let inside = chilpa_core::sacd_tracks::disc_images().tracks(Path::new(container));
+                    let inside = chilpa_core::track_containers::track_containers().tracks(Path::new(container));
                     let expected: Vec<_> = inside.as_ref().into_iter().flatten()
                         .filter_map(|track| chilpa_core::sacd_tracks::parse(Path::new(&track.path)).map(|(_, number)| number))
                         .collect();
