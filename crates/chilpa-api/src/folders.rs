@@ -279,7 +279,7 @@ pub(crate) fn image_rows(path: &std::path::Path) -> Vec<crate::TrackRow> {
             id: 0, path: track.path, title: info.tags.title.clone().unwrap_or_default(),
             artist: info.tags.artist_line(), album: info.tags.album.clone().unwrap_or_default(),
             album_id: 0, disc: info.tags.disc_number.unwrap_or(0),
-            number: info.tags.track_number.unwrap_or(0), duration_ms: info.duration.as_millis() as u64,
+            number: info.tags.track_number.unwrap_or(0), position: String::new(), duration_ms: info.duration.as_millis() as u64,
             plays: 0, artwork_path: String::new(), available: true, composer: String::new(),
             disc_subtitle: info.tags.disc_subtitle.unwrap_or_default(), work: info.tags.work.unwrap_or_default(),
             composer_target: String::new(),

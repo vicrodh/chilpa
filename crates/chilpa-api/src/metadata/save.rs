@@ -630,6 +630,36 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_side_and_place_is_shown_as_the_file_says_it_and_never_written_as_a_number() {
+        // A vinyl rip's track field says "A1", which the library sorts as 101.
+        let mut sided = read(1);
+        sided.said.track_number = None;
+        sided.said.track_position = Some("A1".into());
+        let mut stored = track(1, 101);
+        stored.position = Some("A1".into());
+        let at = fields::track("track_number").unwrap();
+        let mut draft = Draft::open(&album(), vec![stored.clone(), track(2, 2)], vec![sided, read(2)], vec![home(None)]);
+        assert_eq!(draft.rows[0].cells[at].now, "A1", "the side and place, not the number it sorts by");
+        assert!(!draft.set_track(1, "track_number", "7"), "it is not typed over");
+        assert!(draft.set_track(1, "title", "Renamed"));
+        assert!(draft.set_album("date", "1984"));
+        assert_eq!(draft.first_invalid(), None, "a side and place is no invalid number");
+        let key = draft.rows[0].key.clone();
+        for mode in [Mode::Files, Mode::Sidecar] {
+            let made = plan(&draft, mode, options(), None, 5);
+            assert_eq!(made.files[0].track_number, Change::Keep, "the file keeps its A1");
+            for laid in made.homes.iter().filter_map(|home| home.sidecar.tracks.get(&key)) {
+                assert!(laid.track_number.is_absent(), "and no number is laid over it");
+            }
+        }
+        assert_eq!(project(&draft, &[1], "").tracks[0].track_number, Put::Keep, "nor does the library get one");
+        // A file that cannot be read now shows what the library keeps.
+        let unread = Draft::open(&album(), vec![stored], vec![super::super::draft::Read::default()], vec![home(None)]);
+        assert_eq!(unread.rows[0].cells[at].now, "A1");
+        assert!(unread.rows[0].number_locked());
+    }
+
     fn options() -> Options {
         Options::default()
     }

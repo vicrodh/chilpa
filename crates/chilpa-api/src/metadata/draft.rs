@@ -102,6 +102,13 @@ impl Row {
         self.track.container.is_some()
     }
 
+    /// Its number is not one to type: its place inside a disc, or a side
+    /// and place, "A1", which the number field cannot write back and is
+    /// shown as the file says it.
+    pub fn number_locked(&self) -> bool {
+        self.inside_a_disc() || fields::track("track_number").is_some_and(|at| chilpa_tags::position(&self.file[at]).is_some())
+    }
+
     /// On a server of mine: nothing of it is a file of this machine.
     pub fn hosted(&self) -> bool {
         self.track.hosted.is_some()
@@ -142,8 +149,8 @@ fn track_file(field: &Field, read: &Read, track: &EditTrack) -> String {
         "artist_credit" if said.artist_credit.is_empty() => track.artist.clone(),
         "artist_credit" => said.artist_credit.join(", "),
         "artists" => join(&said.artists),
-        "track_number" if read.known => digits(said.track_number),
-        "track_number" => digits(track.track_number.map(u32::from)),
+        "track_number" if read.known => said.track_position.clone().unwrap_or_else(|| digits(said.track_number)),
+        "track_number" => track.position.clone().unwrap_or_else(|| digits(track.track_number.map(u32::from))),
         "disc_number" if read.known => digits(said.disc_number.or(track.disc_number.map(u32::from))),
         "disc_number" => digits(track.disc_number.map(u32::from)),
         "disc_subtitle" if read.known => said.disc_subtitle.clone().unwrap_or_default(),
@@ -259,10 +266,10 @@ impl Draft {
     }
 
     /// Sets one of a track's. False for a track or a name that is not one,
-    /// and for the number of a track inside a disc.
+    /// and for a number that is locked (`Row::number_locked`).
     pub fn set_track(&mut self, track_id: i64, name: &str, value: &str) -> bool {
         let (Some(row), Some(at)) = (self.row(track_id), fields::track(name)) else { return false };
-        if name == "track_number" && self.rows[row].inside_a_disc() {
+        if name == "track_number" && self.rows[row].number_locked() {
             return false;
         }
         self.rows[row].cells[at].set(fields::normalize(TRACK[at].kind, value));
@@ -284,7 +291,8 @@ impl Draft {
     /// The first field that cannot be saved, in the user's language.
     pub fn first_invalid(&self) -> Option<String> {
         let of_the_record = ALBUM.iter().zip(&self.album).filter(|(_, cell)| !cell.mixed).map(|(f, cell)| fields::invalid(f, false, &cell.now));
-        let of_the_tracks = self.rows.iter().flat_map(|row| TRACK.iter().zip(&row.cells).map(|(f, cell)| fields::invalid(f, true, &cell.now)));
+        let of_the_tracks = self.rows.iter().flat_map(|row| TRACK.iter().zip(&row.cells)
+            .filter(|(f, _)| !(f.name == "track_number" && row.number_locked())).map(|(f, cell)| fields::invalid(f, true, &cell.now)));
         of_the_record.chain(of_the_tracks).find(|why| !why.is_empty())
     }
 }

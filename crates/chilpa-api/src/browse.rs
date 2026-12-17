@@ -40,6 +40,10 @@ pub struct TrackRow {
     /// Zero when the file does not say.
     pub disc: u16,
     pub number: u16,
+    /// Its side and place, "A1", which a record's list shows for the
+    /// number; empty for a track numbered the usual way. `number` is then
+    /// only what it sorts by.
+    pub position: String,
     pub duration_ms: u64,
     pub plays: usize,
     pub quality: Quality,
@@ -122,6 +126,7 @@ pub(crate) fn row_of(t: chilpa_library::BrowseTrack) -> TrackRow {
         album_id: t.album_id.unwrap_or(0),
         disc: t.disc_number.unwrap_or(0),
         number: t.track_number.unwrap_or(0),
+        position: t.position.unwrap_or_default(),
         duration_ms: t.duration_ms,
         plays: t.plays,
         artwork_path: t.artwork_path.unwrap_or_default(),
@@ -336,7 +341,7 @@ pub(crate) fn file_row(path: &str) -> TrackRow {
     // Not in the library: a file opened from a folder plays if it is there;
     // a server's track the library no longer holds does not.
     let available = !chilpa_models::RemoteEntry::is_remote(path) && std::path::Path::new(path).exists();
-    TrackRow { bit_depth: None, title: crate::title_of(std::path::Path::new(path)), quality: Quality::of_file(path, None, None), id: 0, path: path.to_string(), artist: String::new(), album: String::new(), album_id: 0, disc: 0, number: 0, duration_ms: 0, plays: 0, artwork_path: String::new(), available, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, ai_generated: None, explicit: None, credits: None }
+    TrackRow { bit_depth: None, title: crate::title_of(std::path::Path::new(path)), quality: Quality::of_file(path, None, None), id: 0, path: path.to_string(), artist: String::new(), album: String::new(), album_id: 0, disc: 0, number: 0, position: String::new(), duration_ms: 0, plays: 0, artwork_path: String::new(), available, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, ai_generated: None, explicit: None, credits: None }
 }
 
 /// A record as its page shows it.
@@ -1269,6 +1274,20 @@ mod tests {
         let refreshed = GroupHeader { art: "cover.jpg".into(), ..old.clone() };
         assert!(TrackEntry::Header(old.clone()).same_row(&TrackEntry::Header(refreshed)));
         assert!(!TrackEntry::Header(old).same_row(&TrackEntry::header("Disc 2".into(), String::new())));
+    }
+
+    #[test]
+    fn a_record_row_shows_its_side_and_place_and_sorts_by_its_number() {
+        let track = |number: u16, position: Option<&str>| chilpa_library::BrowseTrack {
+            id: 1, external_id: "/m/a.dff".into(), title: "Dopamine".into(), artist: "Artist".into(), album: "Fused".into(),
+            album_id: Some(1), disc_number: None, track_number: Some(number), position: position.map(String::from), duration_ms: 1000,
+            sample_rate_hz: None, bit_depth: None, plays: 0, artwork_path: None, available: true, codec: None, composers: String::new(),
+            disc_subtitle: None, work: None, explicit: None,
+        };
+        let sided = row_of(track(403, Some("D3")));
+        assert_eq!((sided.number, sided.position.as_str()), (403, "D3"));
+        let plain = row_of(track(3, None));
+        assert_eq!((plain.number, plain.position.as_str()), (3, ""), "a track numbered the usual way has no label");
     }
 
     fn entry(label: &str) -> FacetEntry {

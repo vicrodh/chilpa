@@ -51,7 +51,7 @@ mod tests {
     fn track(duration_ms: u64) -> TrackEntry {
         TrackEntry::Track(TrackRow {
             id: duration_ms as i64, path: String::new(), title: String::new(), artist: String::new(),
-            album: String::new(), album_id: 1, disc: 1, number: 1, duration_ms, plays: 0,
+            album: String::new(), album_id: 1, disc: 1, number: 1, position: String::new(), duration_ms, plays: 0,
             bit_depth: None, quality: Quality::default(), artwork_path: String::new(), available: true,
             composer: String::new(), disc_subtitle: String::new(), work: String::new(),
             composer_target: String::new(),

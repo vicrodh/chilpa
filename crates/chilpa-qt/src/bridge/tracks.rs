@@ -190,7 +190,7 @@ use std::rc::Rc;
 use chilpa_qt_kit::bridge::queue_activity;
 
 /// The roles, in order from `Qt::UserRole`.
-const ROLES: &[&str] = &["rowKind", "number", "title", "artist", "album", "duration", "plays", "quality", "tier", "playing", "selected", "headerLabel", "headerMeta", "trackId", "albumId", "art", "available", "group", "sourceName", "sourceInfo", "composer", "headerWork", "headerComposer", "headerComposerTarget", "explicitContent", "credits", "aiGenerated", "format", "qualityDetail", "bitDepth", "sampleRate"];
+const ROLES: &[&str] = &["rowKind", "number", "title", "artist", "album", "duration", "plays", "quality", "tier", "playing", "selected", "headerLabel", "headerMeta", "trackId", "albumId", "art", "available", "group", "sourceName", "sourceInfo", "composer", "headerWork", "headerComposer", "headerComposerTarget", "explicitContent", "credits", "aiGenerated", "format", "qualityDetail", "bitDepth", "sampleRate", "position"];
 const USER_ROLE: i32 = 256;
 const ROLE_PLAYING: i32 = USER_ROLE + 9;
 const ROLE_SELECTED: i32 = USER_ROLE + 10;
@@ -299,9 +299,10 @@ fn role_value(list: &TrackListRust, row: usize, role: i32) -> QVariant {
         At::Missing => return chilpa_qt_kit::track_roles::missing(role),
     };
     let number = if list.by_track_number { i32::from(track.number) } else { list.queue_numbers.get(row).copied().unwrap_or(row as i32 + 1) };
+    let position = if list.by_track_number { track.position.as_str() } else { "" };
     let playing = role == ROLE_PLAYING && if let Some(key) = list.queue_keys.get(row) { app::with(|api| api.listen_is_playing(key)) } else { !list.playing.is_empty() && track.path == list.playing };
     let selected = if list.queue_keys.is_empty() { list.selected.contains(&track.id) } else { list.anchor == Some(row) };
-    chilpa_qt_kit::track_roles::track(track, role, number, playing, selected, &list.group)
+    chilpa_qt_kit::track_roles::track(track, role, number, position, playing, selected, &list.group)
 }
 
 impl qobject::TrackListModel {
