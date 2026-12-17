@@ -320,6 +320,11 @@ pub fn scan_watched(
     // recorded as scanned, so the next scan reads them again.
     const BATCH: usize = 200;
     let mut tx = lib.write_transaction()?;
+    // Containers whose folder moved or went: their tracks are not listed
+    // beside the ones the walk finds in the new place.
+    for container in claims.orphans() {
+        report.changed |= hide_container(lib, container)?;
+    }
     // What could be read. Only these are present at the end: a path that is
     // listed but cannot be opened is not a track anybody can play.
     let mut readable: HashSet<String> = HashSet::with_capacity(files.len());
@@ -353,14 +358,22 @@ pub fn scan_watched(
             }
             let found = Found { lib, source, root_id, now, cache };
             found.container(file, containers, &mut report, &mut readable, &mut unread, &mut homes)?;
-            // The audio this container cuts stops being a track of its own in
-            // the batch that holds the tracks cut from it, so no view lists
-            // the album twice at any commit, a stopped scan included.
+            // What this container holds now replaces what was listed for it:
+            // the audio's own track, by every path the walk names it, and the
+            // tracks of any other container that held it, go in this batch,
+            // which holds the tracks cut from it. Nothing commits between.
             if !claims.files_of(file).is_empty() {
                 let cut = file.display().to_string();
                 if has_present_tracks(lib, &cut)? {
-                    for audio in claims.files_of(file) {
-                        report.changed |= lib.db.prepare_cached("UPDATE tracks SET present = 0 WHERE source_id = ?1 AND external_id = ?2 AND present = 1")?.execute(params![source, audio])? > 0;
+                    for audio in claims.walked_of(file) {
+                        report.changed |= hide_track(lib, source, audio)?;
+                    }
+                    for canonical in claims.files_of(file) {
+                        for rival in claims.rivals_of(canonical) {
+                            if *rival != cut {
+                                report.changed |= hide_container(lib, rival)?;
+                            }
+                        }
                     }
                     cut_done.insert(cut);
                 }
@@ -368,15 +381,15 @@ pub fn scan_watched(
             continue;
         }
         if let Some(owner) = claims.owner(file) {
-            // The walk reached the audio after its sheet: a link to it, named
-            // otherwise, is hidden here as the canonical name was there.
+            // Held by a container: not a track of its own. Hidden here too,
+            // for a file whose container was done before it.
             if cut_done.contains(&owner.display().to_string()) {
-                report.changed |= lib.db.prepare_cached("UPDATE tracks SET present = 0 WHERE source_id = ?1 AND external_id = ?2 AND present = 1")?.execute(params![source, file.display().to_string()])? > 0;
+                report.changed |= hide_track(lib, source, &file.display().to_string())?;
             }
             continue;
         }
-        // A container that let this file go: what it cut from it goes in the
-        // same batch that lists the file again.
+        // A file nothing holds now: what a container cut from it before goes
+        // in the same batch that lists the file again.
         for container in claims.released_by(file) {
             report.changed |= hide_container(lib, container)?;
         }
@@ -1177,4 +1190,9 @@ fn hide_container(lib: &Library, container: &str) -> rusqlite::Result<bool> {
         .prepare_cached("UPDATE tracks SET present = 0 WHERE present = 1 AND id IN (SELECT track_id FROM scanned_files WHERE container = ?1 AND track_id IS NOT NULL)")?
         .execute(params![container])?
         > 0)
+}
+
+/// Hides the track listed at a path.
+fn hide_track(lib: &Library, source: i64, path: &str) -> rusqlite::Result<bool> {
+    Ok(lib.db.prepare_cached("UPDATE tracks SET present = 0 WHERE source_id = ?1 AND external_id = ?2 AND present = 1")?.execute(params![source, path])? > 0)
 }

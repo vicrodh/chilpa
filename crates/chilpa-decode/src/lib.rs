@@ -600,6 +600,8 @@ impl Decoded {
 
     fn seek_audible(&mut self, frame: u64) -> Result<chilpa_audio::seek::SeekPlan, DecodeError> {
         self.pending = None;
+        // Packets skipped before the seek are not time that passed after it.
+        self.lost = 0;
         // The queue requests audible frames. Ogg Opus timestamps include the
         // encoder pre-skip, which the initial outer trim already consumed.
         let frame = if self.codec == "opus" { frame.saturating_add(self.delay) } else { frame };
