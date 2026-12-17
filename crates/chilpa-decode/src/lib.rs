@@ -228,6 +228,9 @@ pub struct Decoded {
     _lease: Option<std::sync::Arc<dyn Send+Sync>>,
     /// The part of the file this plays, when it is not all of it.
     range: Option<Range>,
+    /// Frames of damaged packets skipped since the last block, so a range is
+    /// bounded by where the file is and not by what was delivered.
+    lost: u64,
 }
 
 /// A frame range of a file, played as if it were the whole of it.
@@ -253,6 +256,12 @@ impl Range {
         self.end.map(|end| end - self.start)
     }
 }
+
+/// Frames decoded and dropped ahead of a seek in an MP3: four MPEG frames,
+/// more than the bit reservoir and the transform's overlap reach back.
+const MP3_PREROLL: u64 = 4 * 1152;
+/// The same for AAC: four frames of 1024.
+const AAC_PREROLL: u64 = 4 * 1024;
 
 /// The library's name for a codec, empty for one it does not name.
 fn codec_name(codec: symphonia::core::codecs::CodecType) -> &'static str {
@@ -458,6 +467,7 @@ impl Decoded {
             pending,
             codec,
             range: None,
+            lost: 0,
         })
     }
 
@@ -510,7 +520,15 @@ impl Decoded {
                 return Ok(None);
             }
             let Some(block) = self.next_whole()? else { return Ok(None) };
+            let lost = std::mem::take(&mut self.lost);
             let range = self.range.as_mut().expect("a range is set");
+            // A skipped packet is time that passed in the file.
+            let from_before = range.discard.min(lost);
+            range.discard -= from_before;
+            range.remaining = range.remaining.saturating_sub(lost - from_before);
+            if range.remaining == 0 {
+                return Ok(None);
+            }
             let frames = block.frames(channels as u16) as u64;
             let skip = range.discard.min(frames);
             range.discard -= skip;
@@ -548,14 +566,19 @@ impl Decoded {
 
     /// Trailing frames the encoder added.
     pub fn encoder_padding(&self) -> u32 {
-        if self.range.is_some() { 0 } else { self.padding }
+        // A range that runs to the end of the file ends in the encoder's
+        // padding, and the caller trims it as it does of a whole file.
+        match &self.range {
+            Some(range) if range.end.is_some() => 0,
+            _ => self.padding,
+        }
     }
 
     /// How many frames the track has, when the container says so. Of a
     /// range, the frames it delivers.
     pub fn frame_count(&self) -> Option<u64> {
         match &self.range {
-            Some(range) => range.length().or_else(|| self.frames.map(|frames| frames.saturating_sub(range.start))),
+            Some(range) => range.length().or_else(|| self.frames.map(|frames| frames.saturating_sub(range.start + self.delay))),
             None => self.frames,
         }
     }
@@ -584,6 +607,12 @@ impl Decoded {
             "vorbis" => frame.saturating_sub(vorbis::SEEK_WINDOW),
             "opus" => frame.saturating_sub(opus::SEEK_WINDOW),
             "ac3" | "eac3" => frame.saturating_sub(a52::SEEK_WINDOW),
+            // Their frames lean on the ones before (the bit reservoir, the
+            // overlap of the transform): decoded from a few frames ahead and
+            // dropped, the first frame played is the one a straight decode
+            // gives, not one starved of its past.
+            "mp3" => frame.saturating_sub(MP3_PREROLL),
+            "aac" => frame.saturating_sub(AAC_PREROLL),
             _ => frame,
         };
         let ts = self.a52_clock.map_or(ts, |clock| clock.to_ticks(ts));
@@ -650,7 +679,12 @@ impl Decoded {
                     return Ok(Some(match &self.stereo { Some(matrix) => matrix.convert(block), None => block }));
                 }
                 // A damaged packet does not bring the track down: it is skipped.
-                Err(SymphoniaError::DecodeError(_)) => continue,
+                Err(SymphoniaError::DecodeError(_)) => {
+                    if self.a52_clock.is_none() {
+                        self.lost += packet.dur;
+                    }
+                    continue;
+                }
                 Err(e) => return Err(DecodeError::Corrupt(e.to_string())),
             }
         }

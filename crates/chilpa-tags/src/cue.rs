@@ -202,7 +202,9 @@ pub fn parse(bytes: &[u8]) -> Result<CueSheet, CueError> {
     let mut current_file: Option<usize> = None;
     let finish = |open: &mut Option<(CueTrack, bool, bool)>, tracks: &mut Vec<CueTrack>| {
         if let Some((track, audio, started)) = open.take() {
-            if audio && started {
+            // A number that came before is kept; the second one is a mistake
+            // that would give two tracks one path.
+            if audio && started && !tracks.iter().any(|kept| kept.number == track.number) {
                 tracks.push(track);
             }
         }
@@ -232,14 +234,18 @@ pub fn parse(bytes: &[u8]) -> Result<CueSheet, CueError> {
                 }
                 let mut words = rest.split_whitespace();
                 let number = words.next().and_then(|n| n.parse::<u16>().ok());
+                let words_ok = number.is_some();
                 let audio = words.next().is_some_and(|kind| kind.eq_ignore_ascii_case("AUDIO"));
-                if let (Some(number), Some(file)) = (number, current_file) {
-                    open = Some((
-                        CueTrack { number, file, title: None, performer: None, songwriter: None, index_zero: None, start: CueTime { minutes: 0, seconds: 0, frames: 0 } },
-                        audio,
-                        false,
-                    ));
-                }
+                // A TRACK that cannot be used (no number, or before any FILE) is
+                // still a track: what follows it is its own and never the
+                // album's.
+                let (number, file) = (number.unwrap_or(0), current_file.unwrap_or(0));
+                let usable = words_ok && current_file.is_some();
+                open = Some((
+                    CueTrack { number, file, title: None, performer: None, songwriter: None, index_zero: None, start: CueTime { minutes: 0, seconds: 0, frames: 0 } },
+                    audio && usable,
+                    false,
+                ));
             }
             "TITLE" | "PERFORMER" | "SONGWRITER" => {
                 let value = unquoted(rest);
@@ -393,6 +399,25 @@ mod tests {
     fn data_tracks_and_tracks_without_a_start_are_left_out() {
         let sheet = parse(b"FILE \"a.bin\" BINARY\n TRACK 01 MODE1/2352\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  TITLE \"none\"\n TRACK 03 AUDIO\n  INDEX 01 05:00:00\n").unwrap();
         assert_eq!(sheet.tracks.iter().map(|t| t.number).collect::<Vec<_>>(), [3]);
+    }
+
+    #[test]
+    fn a_track_that_cannot_be_used_does_not_write_over_the_albums_words() {
+        // No number, and a TRACK before any FILE: their TITLE and PERFORMER
+        // are theirs, not the album's.
+        let text = "TITLE \"The Album\"\nPERFORMER \"The Band\"\n TRACK 01 AUDIO\n  TITLE \"Orphan\"\n  PERFORMER \"Nobody\"\nFILE \"a.wav\" WAVE\n TRACK xx AUDIO\n  TITLE \"No number\"\n  PERFORMER \"Somebody\"\n  INDEX 01 00:05:00\n TRACK 02 AUDIO\n  TITLE \"Two\"\n  INDEX 01 00:10:00\n";
+        let sheet = parse(text.as_bytes()).unwrap();
+        assert_eq!((sheet.title.as_deref(), sheet.performer.as_deref()), (Some("The Album"), Some("The Band")));
+        assert_eq!(sheet.tracks.iter().map(|t| t.number).collect::<Vec<_>>(), vec![2]);
+    }
+
+    #[test]
+    fn a_track_number_given_twice_keeps_the_first() {
+        let text = "FILE \"a.wav\" WAVE\n TRACK 01 AUDIO\n  TITLE \"First\"\n  INDEX 01 00:00:00\n TRACK 01 AUDIO\n  TITLE \"Again\"\n  INDEX 01 00:10:00\n TRACK 02 AUDIO\n  INDEX 01 00:20:00\n";
+        let sheet = parse(text.as_bytes()).unwrap();
+        let numbers: Vec<u16> = sheet.tracks.iter().map(|t| t.number).collect();
+        assert_eq!(numbers, vec![1, 2], "one row for each path");
+        assert_eq!(sheet.tracks[0].title.as_deref(), Some("First"));
     }
 
     #[test]
