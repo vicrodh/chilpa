@@ -419,7 +419,27 @@ pub fn cover_beside(path: &Path) -> Option<PathBuf> {
         })
         .collect();
     loose.sort();
-    loose.into_iter().next()
+    loose.into_iter().next().or_else(|| cover_in_subfolder(dir))
+}
+
+/// The folders an album keeps its pictures in, by name, in any case.
+const COVER_FOLDERS: &[&str] = &["covers", "cover", "artwork", "art", "scans", "scan", "images"];
+
+/// The cover in a child folder named for pictures, when the album's own
+/// folder has none: judged by the same naming rule as a folder's own
+/// ([`cover_in`]), so `front.jpg` wins there and a back, a disc or a booklet
+/// page never does.
+fn cover_in_subfolder(dir: &Path) -> Option<PathBuf> {
+    let mut folders: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_dir() && path.file_name().and_then(|n| n.to_str()).is_some_and(|n| COVER_FOLDERS.contains(&n.to_lowercase().as_str()))
+        })
+        .collect();
+    folders.sort();
+    folders.iter().find_map(|folder| cover_in_own(folder))
 }
 
 /// The cover in this folder and no other, as QBZ's `folder_artwork_in_dir`
@@ -429,6 +449,11 @@ pub fn cover_beside(path: &Path) -> Option<PathBuf> {
 /// box set whose discs each have a cover of their own showed the box's, or
 /// the first disc's, on every one.
 pub fn cover_in(dir: &Path) -> Option<PathBuf> {
+    cover_in_own(dir).or_else(|| cover_in_subfolder(dir))
+}
+
+/// [`cover_in`] without looking into child folders.
+fn cover_in_own(dir: &Path) -> Option<PathBuf> {
     const NAMES: &[&str] = &["cover", "folder", "front", "album", "artwork", "art"];
     let mut pictures: Vec<PathBuf> = std::fs::read_dir(dir)
         .ok()?
@@ -566,6 +591,42 @@ mod tests {
         std::fs::write(dir.join("Cover.JPG"), b"x").unwrap();
         assert_eq!(cover_in(&dir), Some(dir.join("Cover.JPG")), "a cover's own name wins");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_cover_in_a_covers_folder_is_found_when_the_folder_has_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let album = dir.path();
+        std::fs::write(album.join("x.flac"), b"x").unwrap();
+        std::fs::write(album.join("x.cue"), b"x").unwrap();
+        assert_eq!(cover_beside(&album.join("x.flac")), None, "no folder, no cover");
+        // His layout: front.jpg wins over the other pictures of the folder.
+        let covers = album.join("Covers");
+        std::fs::create_dir(&covers).unwrap();
+        for name in ["back.png", "disc.png", "front-inside1.png", "front-inside2.png", "front.jpg", "front.png"] {
+            std::fs::write(covers.join(name), b"x").unwrap();
+        }
+        assert_eq!(cover_beside(&album.join("x.flac")), Some(covers.join("front.jpg")));
+        assert_eq!(cover_in(album), Some(covers.join("front.jpg")), "the scan finds it too");
+        // Only back, disc and inside pictures: none is the cover.
+        std::fs::remove_file(covers.join("front.jpg")).unwrap();
+        std::fs::remove_file(covers.join("front.png")).unwrap();
+        assert_ne!(cover_in(album), Some(covers.join("back.png")));
+        assert_ne!(cover_in(album), Some(covers.join("disc.png")));
+        // The folder's own picture comes first, and other folder names count.
+        std::fs::write(album.join("cover.jpg"), b"x").unwrap();
+        assert_eq!(cover_beside(&album.join("x.flac")), Some(album.join("cover.jpg")));
+        assert_eq!(cover_in(album), Some(album.join("cover.jpg")));
+        std::fs::remove_file(album.join("cover.jpg")).unwrap();
+        std::fs::remove_dir_all(&covers).unwrap();
+        let scans = album.join("SCANS");
+        std::fs::create_dir(&scans).unwrap();
+        std::fs::write(scans.join("front.jpg"), b"x").unwrap();
+        assert_eq!(cover_in(album), Some(scans.join("front.jpg")), "any case");
+        let other = tempfile::tempdir().unwrap();
+        std::fs::create_dir(other.path().join("Booklet")).unwrap();
+        std::fs::write(other.path().join("Booklet").join("front.jpg"), b"x").unwrap();
+        assert_eq!(cover_in(other.path()), None, "a folder with another name is not looked into");
     }
 
     #[test]
