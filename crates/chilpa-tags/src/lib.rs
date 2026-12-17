@@ -53,6 +53,9 @@ pub struct Tags {
     pub title: Option<String>,
     /// Every artist it declares, in order.
     pub artists: Vec<String>,
+    /// The artists its credit names, given apart from it (`ARTISTS`): a
+    /// file credited "A feat. B" says here that it is by A and by B.
+    pub artist_names: Vec<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
     /// Every genre, without joining them into one string.
@@ -271,6 +274,11 @@ fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {
                 all
             }
         },
+        artist_names: several(ItemKey::TrackArtists)
+            .into_iter()
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .collect(),
         album: tag.album().map(|a| a.to_string()),
         album_artist: tag.get_string(ItemKey::AlbumArtist).map(str::to_string),
         genres: {
@@ -717,6 +725,19 @@ mod tests {
         let tags = Tags { artists: vec!["One".into(), "Two".into()], ..Tags::default() };
         assert_eq!(tags.artist_line(), "One, Two");
         assert_eq!(tags.artists.len(), 2, "they are still two, not one string");
+    }
+
+    #[test]
+    fn the_names_a_credit_is_made_of_are_read_apart_from_it() {
+        let mut tag = lofty::tag::Tag::new(lofty::tag::TagType::VorbisComments);
+        let text = |key: ItemKey, value: &str| lofty::tag::TagItem::new(key, lofty::tag::ItemValue::Text(value.into()));
+        assert!(tag.push(text(ItemKey::TrackArtist, "One feat. Two")));
+        for name in ["One", " Two ", ""] {
+            tag.push(text(ItemKey::TrackArtists, name));
+        }
+        let tags = tags_of(&tag, None);
+        assert_eq!(tags.artists, ["One feat. Two"], "the credit is what the artist field says");
+        assert_eq!(tags.artist_names, ["One", "Two"]);
     }
 
     #[test]

@@ -394,6 +394,10 @@ impl Library {
         if let Some(artist) = text(&track.artist_credit) {
             self.db.execute("UPDATE tracks SET artist = ?2 WHERE id = ?1", params![id, artist.trim()])?;
         }
+        if let Override::Value(names) = &track.artists {
+            let credit: String = self.db.query_row("SELECT artist FROM tracks WHERE id = ?1", params![id], |r| r.get(0))?;
+            self.state_credit(&credit, names)?;
+        }
         if let Some(n) = number(&track.track_number) {
             self.db.execute("UPDATE tracks SET track_number = ?2 WHERE id = ?1", params![id, n])?;
         }

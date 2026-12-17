@@ -438,3 +438,293 @@ fn a_deleted_sidecar_read_back_file_by_file_leaves_the_files_title_and_the_folde
     assert!(albums(&lib).iter().any(|album| album.3.as_deref().is_some_and(|cover| cover.ends_with("Record/cover.jpg"))), "the folder's cover again: {:?}", albums(&lib));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+fn synchsafe(n: usize) -> [u8; 4] {
+    [(n >> 21) as u8 & 0x7f, (n >> 14) as u8 & 0x7f, (n >> 7) as u8 & 0x7f, n as u8 & 0x7f]
+}
+
+/// An ID3v2.4 tag of text frames.
+fn id3(frames: &[(&[u8; 4], &str)]) -> Vec<u8> {
+    let mut body = Vec::new();
+    for (id, value) in frames {
+        let mut text = vec![3];
+        text.extend(value.as_bytes());
+        body.extend(id.iter());
+        body.extend(synchsafe(text.len()));
+        body.extend([0, 0]);
+        body.extend(text);
+    }
+    let mut tag = b"ID3\x04\x00\x00".to_vec();
+    tag.extend(synchsafe(body.len()));
+    tag.extend(body);
+    tag
+}
+
+fn chunk(id: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+    let mut out = id.to_vec();
+    out.extend((payload.len() as u64).to_be_bytes());
+    out.extend(payload);
+    if payload.len() % 2 == 1 {
+        out.push(0);
+    }
+    out
+}
+
+/// A DSDIFF file with a little DSD and its ID3 tag after it, where taggers
+/// put it.
+fn dsdiff(target: &Path, title: &str, track: u32) {
+    let tag = id3(&[
+        (b"TIT2", title),
+        (b"TPE1", "Lead feat. Guest"),
+        (b"TPE2", "Lead feat. Guest"),
+        (b"TALB", "Fused"),
+        (b"TRCK", &track.to_string()),
+    ]);
+    let mut prop = b"SND ".to_vec();
+    prop.extend(chunk(b"FS  ", &2_822_400u32.to_be_bytes()));
+    prop.extend(chunk(b"CHNL", b"\x00\x02SLFTSRGT"));
+    let mut form = b"DSD ".to_vec();
+    form.extend(chunk(b"FVER", &0x0105_0000u32.to_be_bytes()));
+    form.extend(chunk(b"PROP", &prop));
+    form.extend(chunk(b"DSD ", &[0x69; 4096]));
+    form.extend(chunk(b"ID3 ", &tag));
+    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    std::fs::write(target, chunk(b"FRM8", &form)).unwrap();
+}
+
+/// A FLAC credited to two, that nobody may write to. False without ffmpeg.
+fn read_only_flac(target: &Path, title: &str, track: u32) -> bool {
+    let _ = std::fs::create_dir_all(target.parent().unwrap());
+    let made = Command::new("ffmpeg")
+        .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "flac"])
+        .args(["-metadata", &format!("title={title}")])
+        .args(["-metadata", "artist=Lead feat. Guest"])
+        .args(["-metadata", "album_artist=Lead feat. Guest"])
+        .args(["-metadata", "album=Fused"])
+        .args(["-metadata", &format!("track={track}")])
+        .arg(target)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    let Some(mut permissions) = made.then(|| std::fs::metadata(target).ok()).flatten().map(|m| m.permissions()) else { return false };
+    permissions.set_readonly(true);
+    std::fs::set_permissions(target, permissions).is_ok()
+}
+
+/// What the editor leaves for a record it cannot write into: the record is
+/// the lead's, both are its artists, and each track is by the lead, played
+/// by both.
+fn named_apart(keys: &[&str]) -> Sidecar {
+    let mut s = Sidecar::new(0);
+    s.album.album_artist = Override::Value("Lead".into());
+    s.album.album_artists = Override::Value(vec!["Lead".into(), "Guest".into()]);
+    for key in keys {
+        let track = s.track_mut(key);
+        track.artists = Override::Value(vec!["Lead".into()]);
+        track.performers = Override::Value(vec!["Lead".into(), "Guest".into()]);
+    }
+    s
+}
+
+/// The artists a track is filed under, by its path.
+fn filed_under(lib: &Library, external_id: &str) -> Vec<String> {
+    let mut stmt = lib
+        .connection()
+        .prepare("SELECT m.artist FROM album_members m JOIN tracks t ON t.id = m.track_id WHERE t.external_id = ?1 ORDER BY m.artist")
+        .unwrap();
+    let rows = stmt.query_map([external_id], |r| r.get(0)).unwrap();
+    rows.map(|r| r.unwrap()).collect()
+}
+
+/// The track's credit, as the Artist field says it, and who it names.
+fn credit_of(lib: &Library, external_id: &str) -> (String, Vec<String>) {
+    let credit: String = lib.connection().query_row("SELECT artist FROM tracks WHERE external_id = ?1", [external_id], |r| r.get(0)).unwrap();
+    let names = lib.credit_names(&credit).unwrap();
+    (credit, names)
+}
+
+#[test]
+fn a_sidecar_s_artists_are_who_its_dsdiff_and_read_only_tracks_are_filed_under() {
+    let dir = folder("artists");
+    let dsd = dir.join("DSD/Fused");
+    dsdiff(&dsd.join("A1. Dopamine.dff"), "Dopamine", 1);
+    dsdiff(&dsd.join("A2. Wasted Again.dff"), "Wasted Again", 2);
+    store(&Home::Folder(dsd.clone()), &named_apart(&["A1. Dopamine.dff", "A2. Wasted Again.dff"]), 1).unwrap();
+    let mut files = vec![dsd.join("A1. Dopamine.dff"), dsd.join("A2. Wasted Again.dff")];
+    let flac = dir.join("FLAC/Fused");
+    if read_only_flac(&flac.join("01.flac"), "Dopamine", 1) {
+        store(&Home::Folder(flac.clone()), &named_apart(&["01.flac"]), 1).unwrap();
+        files.push(flac.join("01.flac"));
+    } else {
+        eprintln!("no ffmpeg: the read-only FLAC is skipped");
+    }
+
+    let lib = Library::in_memory().unwrap();
+    let check = |when: &str| {
+        for file in &files {
+            let file = file.to_string_lossy();
+            let (credit, names) = credit_of(&lib, &file);
+            assert_eq!(credit, "Lead feat. Guest", "{when}: the credit is what the Artist field says: {file}");
+            assert_eq!(names, ["Lead"], "{when}: the sidecar's artists are who it names: {file}");
+            assert_eq!(filed_under(&lib, &file), ["Lead"], "{when}: and the track is filed under them alone: {file}");
+        }
+    };
+    let report = scan_root(&lib, &dir).unwrap();
+    assert_eq!(report.read, files.len());
+    check("the first scan");
+
+    // Every file read again, as a rescan of changed files would.
+    lib.connection().execute("UPDATE scanned_files SET mtime = 0", []).unwrap();
+    let report = scan_root(&lib, &dir).unwrap();
+    assert_eq!(report.read, files.len());
+    check("a rescan");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A sheet over one audio file, as the library sees one: two tracks by the
+/// sheet's performer.
+struct Sheets;
+
+impl Containers for Sheets {
+    fn may_hold(&self, path: &Path) -> bool {
+        path.extension().is_some_and(|e| e == "sheet")
+    }
+
+    fn tracks(&self, path: &Path) -> Option<Vec<ContainedTrack>> {
+        Some(
+            (1..=2u16)
+                .map(|n| ContainedTrack {
+                    path: format!("sheet:{}#{n}", path.display()),
+                    info: chilpa_tags::FileInfo {
+                        tags: chilpa_tags::Tags {
+                            title: Some(format!("Part {n}")),
+                            artists: vec!["Lead feat. Guest".into()],
+                            album: Some("Fused".into()),
+                            album_artist: Some("Lead feat. Guest".into()),
+                            track_number: Some(n),
+                            ..chilpa_tags::Tags::default()
+                        },
+                        duration: std::time::Duration::from_secs(60),
+                        sample_rate_hz: Some(44_100),
+                        bit_depth: Some(16),
+                        channels: Some(2),
+                    },
+                    codec: None,
+                })
+                .collect(),
+        )
+    }
+}
+
+#[test]
+fn a_sheet_s_sidecar_files_its_tracks_under_their_artists() {
+    let dir = folder("sheet-artists");
+    let sheet = dir.join("Fused.sheet");
+    std::fs::write(&sheet, b"sheet").unwrap();
+    let home = Home::of("", Some(&sheet.to_string_lossy()));
+    let held = |n: u16| format!("sheet:{}#{n}", sheet.display());
+    assert_eq!(home.key(&held(1)), "#1");
+    store(&home, &named_apart(&["#1"]), 1).unwrap();
+
+    let lib = Library::in_memory().unwrap();
+    scan_root_with(&lib, &dir, None, &|_| {}, &Sheets).unwrap();
+    assert_eq!(credit_of(&lib, &held(1)), ("Lead feat. Guest".to_string(), vec!["Lead".to_string()]));
+    assert_eq!(filed_under(&lib, &held(1)), ["Lead"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A disc image whose file names its artists apart, as a sheet's audio does
+/// for the whole image.
+struct Image;
+
+impl Containers for Image {
+    fn may_hold(&self, path: &Path) -> bool {
+        path.extension().is_some_and(|e| e == "image")
+    }
+
+    fn tracks(&self, path: &Path) -> Option<Vec<ContainedTrack>> {
+        Some(vec![ContainedTrack {
+            path: format!("image:{}#1", path.display()),
+            info: chilpa_tags::FileInfo {
+                tags: chilpa_tags::Tags {
+                    title: Some("Only".into()),
+                    artists: vec!["Performer".into()],
+                    artist_names: vec!["Image A".into(), "Image B".into()],
+                    album: Some("Image".into()),
+                    track_number: Some(1),
+                    ..chilpa_tags::Tags::default()
+                },
+                duration: std::time::Duration::from_secs(60),
+                sample_rate_hz: Some(44_100),
+                bit_depth: Some(16),
+                channels: Some(2),
+            },
+            codec: None,
+        }])
+    }
+}
+
+#[test]
+fn the_names_a_holding_file_gives_are_not_its_tracks() {
+    let dir = folder("image-names");
+    std::fs::write(dir.join("whole.image"), b"image").unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan_root_with(&lib, &dir, None, &|_| {}, &Image).unwrap();
+    assert_eq!(lib.credit_names("Performer").unwrap(), ["Performer"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_artists_the_editor_writes_into_a_file_are_who_its_credit_names() {
+    let dir = folder("written-names");
+    let file = dir.join("Record/01.flac");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let made = Command::new("ffmpeg")
+        .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "flac"])
+        .args(["-metadata", "title=One", "-metadata", "artist=Lead feat. Guest", "-metadata", "album=Fused"])
+        .arg(&file)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !made {
+        eprintln!("no ffmpeg: skipped");
+        return;
+    }
+    let mut changes = chilpa_tags::edit::FileChanges::none(file.clone());
+    changes.artists = chilpa_tags::edit::Change::Set(vec!["Lead".into(), "Guest".into()]);
+    chilpa_tags::edit::stage(&[changes], Default::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan_root(&lib, &dir).unwrap();
+    let file = file.to_string_lossy();
+    assert_eq!(credit_of(&lib, &file), ("Lead feat. Guest".to_string(), vec!["Lead".to_string(), "Guest".to_string()]));
+    assert_eq!(filed_under(&lib, &file), ["Guest", "Lead"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_sidecar_s_composers_and_label_hold_when_the_file_is_read_again() {
+    let Some(dir) = record("composers") else {
+        eprintln!("no ffmpeg: skipped");
+        return;
+    };
+    let (home, file) = home_of(&dir);
+    let mut sidecar = Sidecar::new(0);
+    sidecar.album.label = Override::Value("Sidecar label".into());
+    sidecar.track_mut("01.flac").composers = Override::Value(vec!["Writer".into()]);
+    store(&home, &sidecar, 1).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan_root(&lib, &dir).unwrap();
+    let said = || -> (Option<String>, Vec<String>) {
+        let label = lib.connection().query_row("SELECT label FROM tracks WHERE external_id = ?1", [&file], |r| r.get(0)).unwrap();
+        let mut stmt = lib.connection().prepare(
+            "SELECT c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id
+             JOIN tracks t ON t.id = tc.track_id WHERE t.external_id = ?1").unwrap();
+        let composers = stmt.query_map([&file], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        (label, composers)
+    };
+    assert_eq!(said(), (Some("Sidecar label".to_string()), vec!["Writer".to_string()]));
+    lib.connection().execute("UPDATE scanned_files SET mtime = 0", []).unwrap();
+    scan_root(&lib, &dir).unwrap();
+    assert_eq!(said(), (Some("Sidecar label".to_string()), vec!["Writer".to_string()]), "and a rescan keeps them");
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -87,12 +87,21 @@ impl Library {
         Ok(if names.is_empty() && !credit.is_empty() { vec![credit.to_string()] } else { names })
     }
 
-    /// Keeps the artists a source gave apart for a credit it joined. What
-    /// a source states wins over what was matched here.
+    /// Keeps the artists a source gave apart for a credit. What a source
+    /// states wins over what was matched here. One name is enough: "A feat.
+    /// B" said to be by A is filed under A. A credit that is one of the
+    /// names says nothing: taken apart, every track of that artist would be
+    /// filed under the others too.
     pub fn state_credit(&self, credit: &str, names: &[String]) -> rusqlite::Result<()> {
         let credit = credit.trim();
-        let names: Vec<String> = names.iter().map(|n| n.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|n| !n.is_empty()).collect();
-        if credit.is_empty() || names.len() < 2 {
+        let mut kept: Vec<String> = Vec::new();
+        for name in names.iter().map(|n| n.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|n| !n.is_empty()) {
+            if !kept.iter().any(|seen| key(seen) == key(&name)) {
+                kept.push(name);
+            }
+        }
+        let names = kept;
+        if credit.is_empty() || names.is_empty() || names.iter().any(|name| key(name) == key(credit)) {
             return Ok(());
         }
         let stored: Vec<(String, String)> = {

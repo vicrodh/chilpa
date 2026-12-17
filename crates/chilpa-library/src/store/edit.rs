@@ -20,6 +20,8 @@ pub struct TrackEdit {
     pub id: i64,
     pub title: Put<String>,
     pub artist: Put<String>,
+    /// Who its credit names, given apart from it.
+    pub artists: Put<Vec<String>>,
     pub track_number: Put<Option<u16>>,
     pub disc_number: Put<Option<u16>>,
     pub disc_subtitle: Put<String>,
@@ -37,6 +39,7 @@ impl TrackEdit {
             id,
             title: Put::Keep,
             artist: Put::Keep,
+            artists: Put::Keep,
             track_number: Put::Keep,
             disc_number: Put::Keep,
             disc_subtitle: Put::Keep,
@@ -280,6 +283,10 @@ impl Library {
             }
             if let Put::Set(v) = &track.artist {
                 tx.execute("UPDATE tracks SET artist = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
+            }
+            if let Put::Set(names) = &track.artists {
+                let credit: String = tx.query_row("SELECT artist FROM tracks WHERE id = ?1", params![track.id], |r| r.get(0))?;
+                self.state_credit(&credit, names)?;
             }
             if let Put::Set(v) = &track.track_number {
                 // A number written by hand takes the place of a side and place.

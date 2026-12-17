@@ -145,6 +145,20 @@ fn an_overlay_survives_a_sync_that_changes_the_server_s_title() {
 }
 
 #[test]
+fn an_overlay_s_artists_are_who_its_track_is_filed_under_through_a_sync() {
+    let (lib, source) = shelf();
+    let mut sidecar = Sidecar::new(0);
+    let first = sidecar.track_mut("1");
+    first.artist_credit = Override::Value("Band feat. Guest".into());
+    first.artists = Override::Value(vec!["Band".into()]);
+    lib.store_overlay(&home(source), &sidecar, None, 5).unwrap();
+    assert_eq!(row(&lib, "1").2, "Band feat. Guest");
+    assert_eq!(lib.credit_names("Band feat. Guest").unwrap(), ["Band"]);
+    synced(&lib, source, &[track("1", "One"), track("2", "One")]);
+    assert_eq!(lib.credit_names("Band feat. Guest").unwrap(), ["Band"], "a sync lays it again");
+}
+
+#[test]
 fn an_overlay_survives_a_sweep_that_marks_its_track_absent_and_is_laid_again_when_it_is_back() {
     let (lib, source) = shelf();
     let mut sidecar = Sidecar::new(0);

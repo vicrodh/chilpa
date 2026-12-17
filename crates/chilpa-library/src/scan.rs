@@ -687,7 +687,11 @@ impl Found<'_> {
         for track in &tracks {
             report.seen += 1;
             let seen = homes.of(lib, &home, &container);
-            let info = overlaid(Some(track.info.clone()), seen, &home.key(&track.path));
+            // The names the holding file gives apart are its own, like its
+            // title: a track inside it is named apart only by its sidecar.
+            let mut info = track.info.clone();
+            info.tags.artist_names.clear();
+            let info = overlaid(Some(info), seen, &home.key(&track.path));
             let (track_id, _) = save_track(
                 lib,
                 self.source,
@@ -930,10 +934,10 @@ fn save_track(
     }
     let title = tags.title.clone().unwrap_or_else(|| name.to_string());
     let artist = tags.artist_line();
-    // A file with a field for each artist says who they are.
-    if tags.artists.len() > 1 {
-        lib.state_credit(&artist, &tags.artists)?;
-    }
+    // Who the credit names: what the file or its sidecar gives apart from
+    // it, or the artists of a file with a field for each.
+    let names = if tags.artist_names.is_empty() { &tags.artists } else { &tags.artist_names };
+    lib.state_credit(&artist, names)?;
     let album_id = match &tags.album {
         Some(album_title) => {
             // An empty tag names nobody: it is no album artist, and keying a
