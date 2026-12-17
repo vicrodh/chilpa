@@ -1,0 +1,4 @@
+review: claude subagent A (Opus, 2026-12-17), read only: safe; re-review safe after c164ea31; its last items closed in a92f42a8
+review: claude subagent B (Opus, 2026-12-17), read only: safe; same re-review, same verdict
+test: a_dst_compressed_dsdiff_plays_byte_exact and the core DSF layout test fail on b8592ae9 ("Unsupported(DSDIFF compressed with DST)") and pass here; dsd 57, core 206, api 2,174
+smoke: owner 2026-12-17, Fosi Audio ZH3 over ALSA direct, release 20261217-f9a2dd5b3 (sha256 8154bb249b6407b800eb878aee21e0e915d02f5abd87dc488a09f67d82c0faa8), Tony Iommi "Fused" (DST DSDIFF, DSD128): native DSD128, bit-perfect per the window; "funciona la reproducción con native seek y todo"; again 4/4 green on 20261217-ae1ebe4b6 (68b30197cc79bf04596dd0138fd9d839ee349b25001765a04deb14012ec92eff)
