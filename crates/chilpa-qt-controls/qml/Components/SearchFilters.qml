@@ -14,6 +14,9 @@ Column {
     required property SearchModel search
     // The sources a search asks, kept between runs: all of them to begin with.
     readonly property var chosen: search.source.split(",").filter(s => s !== "")
+    // Only the sources a search asks get a chip: a visualizer has a place
+    // in the sidebar, but nothing to find.
+    property var panels: JSON.parse(Sources.snapshot || "{}").panels || []
     function toggle(id) {
         let now = id === "all" ? (chosen.indexOf("all") >= 0 ? ["local"] : ["all"])
             : chosen.filter(s => s !== "all")
@@ -34,7 +37,7 @@ Column {
             id: sources
             spacing: Metrics.gap6
             Repeater {
-                model: [{id: "all", name: I18n.tr("All sources", I18n.rev)}, {id: "local", name: I18n.tr("Local", I18n.rev)}].concat(JSON.parse(Sources.snapshot || "{}").panels || [])
+                model: [{id: "all", name: I18n.tr("All sources", I18n.rev)}, {id: "local", name: I18n.tr("Local", I18n.rev)}].concat(filters.panels.filter(panel => panel.searches))
                 Chip {
                     required property var modelData
                     text: modelData.name
