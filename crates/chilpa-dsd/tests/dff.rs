@@ -1,5 +1,7 @@
 //! A synthetic DSDIFF read end to end.
 
+mod dst_fixture;
+
 use chilpa_dsd::{DffReader, DsdError, DsdSource};
 use std::path::PathBuf;
 
@@ -81,14 +83,19 @@ fn a_seek_lands_on_the_byte_it_asks_for() {
 }
 
 #[test]
-fn a_dst_compressed_dsdiff_is_refused_with_the_reason() {
-    let path = write_dff("dst", 100, b"DST ");
-    match DffReader::open(&path) {
-        Err(DsdError::Unsupported(why)) => assert!(why.contains("DST"), "{why}"),
-        Err(other) => panic!("refused for another reason: {other}"),
-        Ok(_) => panic!("a DST DSDIFF was opened as if it were plain DSD"),
+fn a_dst_compressed_dsdiff_plays_byte_exact() {
+    let build = dst_fixture::Build::stereo(4);
+    let (bytes, _) = dst_fixture::bytes(&build);
+    let fixture = dst_fixture::Fixture::new("plays", &bytes);
+    let mut reader = DffReader::open(&fixture.0).expect("a DST DSDIFF opens");
+    assert_eq!((reader.info().dsd_rate_hz, reader.info().channels), (RATE, 2));
+    let (mut left, mut right) = (Vec::new(), Vec::new());
+    while let Some(block) = reader.next_block().unwrap() {
+        left.extend_from_slice(&block[0]);
+        right.extend_from_slice(&block[1]);
     }
-    let _ = std::fs::remove_file(path);
+    assert_eq!(left, dst_fixture::channel_bytes(&build, 0), "left, byte for byte");
+    assert_eq!(right, dst_fixture::channel_bytes(&build, 1), "right, byte for byte");
 }
 
 #[test]

@@ -2587,9 +2587,6 @@ msgstr "DSD128 через DoP"
 msgid "DSD64 over DoP"
 msgstr "DSD64 через DoP"
 
-msgid "DSDIFF compressed with DST"
-msgstr "DSDIFF, сжатый с помощью DST"
-
 msgid "DSD{} · DoP at {} Hz · {}"
 msgstr "DSD{} · DoP на {} Hz · {}"
 
@@ -2652,6 +2649,9 @@ msgstr ""
 
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Эквалайзер и пресеты"
+
+msgid "DST at {} frames a second"
+msgstr ""
 
 msgid "Danger"
 msgstr "Опасность"
@@ -11263,17 +11263,26 @@ msgstr "сервер DLNA / UPnP не хранит плейлисты"
 msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr "кадр DST декодирован в {} байт, а не в 9408"
 
+msgid "a DST frame decoded to {} bytes and not {}"
+msgstr ""
+
 msgid "a DST frame does not decode: {}"
 msgstr "кадр DST не декодируется: {}"
 
 msgid "a DST frame ends before all its packets came"
 msgstr "кадр DST обрывается раньше, чем пришли все его пакеты"
 
+msgid "a DST frame has a size no frame has"
+msgstr ""
+
 msgid "a DST frame has no timecode"
 msgstr "у кадра DST нет временного кода"
 
 msgid "a DST frame is larger than 64 KiB"
 msgstr "кадр DST больше 64 KiB"
+
+msgid "a DST frame is not where the index says"
+msgstr ""
 
 msgid "a DST frame says it spans no packets"
 msgstr "кадр DST сообщает, что не занимает ни одного пакета"
@@ -12088,11 +12097,23 @@ msgstr "число каналов DSD изменилось во время во�
 msgid "the DSD chunk is missing"
 msgstr "отсутствует блок DSD"
 
+msgid "the DST chunk is missing"
+msgstr ""
+
+msgid "the DST frame rate is zero"
+msgstr ""
+
+msgid "the DST frames end before the count the file gives"
+msgstr ""
+
 msgid "the DST frames jump from {} to {}"
 msgstr "кадры DST перескакивают с {} на {}"
 
 msgid "the FRM8 chunk does not hold DSD"
 msgstr "блок FRM8 не содержит DSD"
+
+msgid "the FRTE chunk is missing"
+msgstr ""
 
 msgid "the FS chunk is missing"
 msgstr "отсутствует блок FS"
@@ -12171,6 +12192,9 @@ msgstr "client_id пришёл пустым"
 
 msgid "the code expired; start again"
 msgstr "срок действия кода истёк; начните заново"
+
+msgid "the compression and the audio chunk disagree"
+msgstr ""
 
 msgid "the connection failed: interrupted"
 msgstr "сбой соединения: прервано"

@@ -12,6 +12,7 @@
 
 mod convert;
 pub mod dff;
+mod dff_dst;
 pub mod dsf;
 
 pub use convert::{DsdPcmConverter, DEFAULT_GAIN_DB, OUTPUT_RATE};
