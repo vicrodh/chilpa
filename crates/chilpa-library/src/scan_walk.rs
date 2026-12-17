@@ -98,7 +98,7 @@ where
     listing
 }
 
-pub(crate) fn is_audio(path: &Path) -> bool {
+pub fn is_audio(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
         .map(|e| EXTENSIONS.contains(&e.to_lowercase().as_str()))

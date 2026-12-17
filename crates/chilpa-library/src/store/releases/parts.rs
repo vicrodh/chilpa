@@ -7,8 +7,8 @@ use crate::album_folder::disc_folder;
 pub(super) fn folded(text: &str) -> String { text.trim().to_lowercase() }
 
 pub(crate) fn location(path: &str) -> String {
-    if let Some(image) = path.strip_prefix("sacd:") {
-        image.rsplit_once('#').map_or(image, |(file, _)| file).to_owned()
+    if let Some(file) = chilpa_models::inside::container_of(path) {
+        file.to_owned()
     } else {
         Path::new(path).parent().unwrap_or(Path::new("")).display().to_string()
     }
@@ -51,7 +51,7 @@ impl Part {
     pub fn first_disc(&self) -> u16 { self.discs.first().copied().unwrap_or(u16::MAX) }
     fn folder(&self) -> &Path {
         let path = Path::new(&self.location);
-        if self.tracks[0].path.starts_with("sacd:") { path.parent().unwrap_or(path) } else { path }
+        if chilpa_models::inside::is_inside(&self.tracks[0].path) { path.parent().unwrap_or(path) } else { path }
     }
 }
 
@@ -93,7 +93,7 @@ pub(super) fn collect(tracks: Vec<Track>) -> Vec<Part> {
                     *source == p.source && container == parent && *title == folded(&p.title) &&
                     *style == disc.style && *number != disc.number)
         });
-        p.container = if confirmed.is_some() || !p.tracks[0].path.starts_with("sacd:") {
+        p.container = if confirmed.is_some() || !chilpa_models::inside::is_inside(&p.tracks[0].path) {
             parent.display().to_string()
         } else { folder.display().to_string() };
         if confirmed.is_some() {
@@ -108,7 +108,7 @@ pub(super) fn collect(tracks: Vec<Track>) -> Vec<Part> {
             p.confirmed_folder = true;
             // I retain the raw TOC. A confirmed image folder can supply the set
             // position when independently authored images each report 1/1.
-            let image_singleton = p.tracks[0].path.starts_with("sacd:") &&
+            let image_singleton = p.tracks[0].path.starts_with(chilpa_models::inside::SACD) &&
                 p.discs == BTreeSet::from([1]) && p.totals == BTreeSet::from([1]);
             if (!p.complete && p.discs.iter().all(|n| *n == disc.number)) || image_singleton {
                 p.discs = BTreeSet::from([disc.number]);

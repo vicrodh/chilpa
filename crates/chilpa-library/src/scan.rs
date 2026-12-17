@@ -73,6 +73,24 @@ pub trait Containers {
 
     /// A side file's change marker, folded into the container's scan stamp.
     fn evidence_stamp(&self, _: &Path) -> u64 { 0 }
+
+    /// The audio files this container holds the tracks of: a CUE sheet
+    /// holds the image it cuts. They are listed by the container's tracks
+    /// and not as tracks of their own, and are scanned as before once the
+    /// container is gone.
+    ///
+    /// `Some(list)` is the answer for this scan, an empty one included (a
+    /// sheet of several files holds none). `None` is "could not tell this
+    /// time", a sheet that does not read: what it held before stays held,
+    /// so the whole file never shows next to tracks that are still there.
+    /// Asked of every container of the walk before any file is read, so it
+    /// must agree with `contents`: a container that holds a file yields
+    /// tracks or says it could not. A disc image holds no other file.
+    fn claims(&self, _: &Path) -> Option<Vec<PathBuf>> { Some(Vec::new()) }
+
+    /// The file whose embedded cover stands for the container's tracks,
+    /// when it is not the container itself.
+    fn cover_from(&self, _: &Path) -> Option<PathBuf> { None }
 }
 
 /// What a file that may hold tracks was found to hold.
@@ -275,6 +293,11 @@ pub fn scan_watched(
         return Ok(report);
     }
     watch.listed(files.len());
+    // The audio files a container holds the tracks of. They are not tracks
+    // of their own while it is there, and what was recorded for them is taken
+    // for gone with the files that are not found, the way a deleted file is;
+    // taken out of the container's way, they come back as they were read.
+    let claims = crate::scan_claims::resolve(lib, root, &files, containers)?;
     // The tracks whose record was named by their folder this time.
     let mut from_place: Vec<i64> = Vec::new();
 
@@ -321,8 +344,16 @@ pub fn scan_watched(
             tx = lib.write_transaction()?;
         }
         if containers.may_hold(file) {
+            // A second sheet for the same audio is ignored, as a sidecar
+            // would be; what it had recorded goes with the missing.
+            if claims.ignores(file) {
+                continue;
+            }
             let found = Found { lib, source, root_id, now, cache };
             found.container(file, containers, &mut report, &mut readable, &mut unread, &mut homes)?;
+            continue;
+        }
+        if claims.holds(file) {
             continue;
         }
         report.seen += 1;
@@ -549,6 +580,7 @@ impl Found<'_> {
             }
         };
         let name = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let cover_file = containers.cover_from(file);
         for track in &tracks {
             report.seen += 1;
             let seen = homes.of(lib, &home, &container);
@@ -559,7 +591,7 @@ impl Found<'_> {
                 &track.path,
                 info.as_ref(),
                 &name,
-                file,
+                cover_file.as_deref().unwrap_or(file),
                 None,
                 self.now,
                 self.cache,

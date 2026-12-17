@@ -508,6 +508,12 @@ impl Library {
              (SELECT track_id FROM scanned_files WHERE root_id = ?1 AND track_id IS NOT NULL)",
             params![root_id],
         )?;
+        // What the containers of this root held goes with them.
+        self.db.execute(
+            "DELETE FROM container_claims WHERE container IN
+             (SELECT container FROM scanned_files WHERE root_id = ?1 AND container IS NOT NULL)",
+            params![root_id],
+        )?;
         self.db.execute("DELETE FROM scanned_files WHERE root_id = ?1", params![root_id])?;
         self.db.execute("DELETE FROM roots WHERE id = ?1", params![root_id])?;
         Ok(())

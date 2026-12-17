@@ -36,7 +36,7 @@ impl Library {
                 present: r.get(9)?, year: r.get(10)?, artwork: r.get(11)?,
                 local:r.get::<_,Option<String>>(12)?.map(|key| Ok::<_,rusqlite::Error>((key,r.get::<_,String>(13)?,r.get::<_,String>(14)?))).transpose()? }))?
                 .collect::<rusqlite::Result<Vec<_>>>()?.into_iter()
-                .filter(|t| t.path.starts_with("sacd:") || Path::new(&t.path).is_absolute()).collect();
+                .filter(|t| chilpa_models::inside::is_inside(&t.path) || Path::new(&t.path).is_absolute()).collect();
             rows
         };
         let (parts,releases,local_keys) = presentation::release_parts(tracks);
