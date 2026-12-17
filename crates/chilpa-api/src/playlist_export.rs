@@ -29,12 +29,12 @@ impl Exported {
 }
 
 /// The file a row plays from, when it is one on this computer: not a
-/// server's, not a source's, not a track inside a disc image.
+/// server's, not a source's, not a track inside a disc image or a CUE sheet.
 fn file_of(row: &TrackRow) -> Option<PathBuf> {
     let path = Path::new(&row.path);
     let file = path.is_absolute()
         && !chilpa_models::RemoteEntry::is_remote(&row.path)
-        && chilpa_core::sacd_tracks::parse(path).is_none();
+        && !chilpa_models::inside::is_inside(&row.path);
     file.then(|| path.to_path_buf())
 }
 

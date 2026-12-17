@@ -32,7 +32,7 @@ pub(super) fn file_hint(path: &str, hint: &mut Hint, library: Option<&Library>) 
     let laid = if chilpa_models::RemoteEntry::parse(path).is_some() {
         library.and_then(|library| library.overlay_of_entry(path).ok().flatten())
     } else {
-        let container = chilpa_core::sacd_tracks::parse(std::path::Path::new(path)).map(|(file, _)| file.display().to_string());
+        let container = chilpa_models::inside::container_of(path).map(str::to_owned);
         let home = chilpa_library::sidecar::Home::of(path, container.as_deref());
         if container.is_none() {
             if let Ok(snapshot) = chilpa_tags::edit::snapshot(std::path::Path::new(path)) {

@@ -10176,6 +10176,9 @@ msgstr "この曲には検証済みのオフラインコピーがありません
 msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr ""
 
+msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
+msgstr "このトラックは CUE シートで分割された大きなファイルの一部です。Chilpa は元のファイルをキャストし、トランスコードしないため、まだキャストできません。"
+
 msgid "This transcript format is not supported."
 msgstr "この文字起こし形式には対応していません。"
 
@@ -11724,6 +11727,9 @@ msgstr "近く"
 msgid "network"
 msgstr "ネットワーク"
 
+msgid "no FILE directive"
+msgstr "FILE 指定がありません"
+
 msgid "no JACK graph answered, and PipeWire's own socket, through which PipeWire answers for JACK, cannot be reached from here; start a JACK graph, or inside a Flatpak allow the socket with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "JACKグラフが応答せず、PipeWireがJACKを代行するときに使うPipeWire自身のソケットにもここからは接続できません。JACKグラフを起動するか、Flatpak内では次のコマンドでソケットを許可してください: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 
@@ -11732,6 +11738,9 @@ msgstr "JACKグラフが動作していません"
 
 msgid "no JACK graph is running; start one, or install pipewire-jack to have PipeWire answer for it"
 msgstr "JACKグラフが動作していません。起動するか、pipewire-jackをインストールしてPipeWireに代行させてください"
+
+msgid "no audio tracks"
+msgstr "オーディオトラックがありません"
 
 msgid "no covers were found"
 msgstr "カバーが見つかりませんでした"
@@ -12039,6 +12048,21 @@ msgstr ""
 
 msgid "the CHNL chunk is missing"
 msgstr "CHNLチャンクがありません"
+
+msgid "the CUE sheet could not be read: {}"
+msgstr "CUE シートを読み込めませんでした: {}"
+
+msgid "the CUE sheet has no playable tracks"
+msgstr "CUE シートに再生できるトラックがありません"
+
+msgid "the CUE sheet has no track {}"
+msgstr "CUE シートにトラック {} がありません"
+
+msgid "the CUE sheet is too large"
+msgstr "CUE シートが大きすぎます"
+
+msgid "the CUE sheet no longer cuts an audio file"
+msgstr "CUE シートはもうオーディオファイルを分割していません"
 
 msgid "the DSD channel count changed while playing"
 msgstr "再生中にDSDのチャンネル数が変わりました"
@@ -12397,6 +12421,9 @@ msgstr "キューにこのサーバーの曲がありません"
 msgid "the queue is empty"
 msgstr "キューが空です"
 
+msgid "the range ends before it starts"
+msgstr "範囲が始まる前に終わっています"
+
 msgid "the rates PipeWire's graph may run at could not be read, so nothing can be promised untouched"
 msgstr "PipeWireのグラフが動作できるレートを読み取れなかったため、そのまま届くことは保証できません"
 
@@ -12610,8 +12637,8 @@ msgstr "token_urlがhttpsではありません"
 msgid "the track on {} could not be read: {}"
 msgstr "{}のトラックを読み取れませんでした: {}"
 
-msgid "the track's number is its place inside the disc image"
-msgstr "トラック番号は、ディスクイメージ内での位置です"
+msgid "the track's number is its place inside the disc image or the CUE sheet"
+msgstr "トラック番号は、ディスクイメージまたは CUE シート内での位置です"
 
 msgid "the version"
 msgstr "バージョン"
@@ -12760,14 +12787,20 @@ msgstr "このユーザーには、サーバー上でその操作は許可され
 msgid "through {}"
 msgstr "{}経由"
 
+msgid "too many tracks"
+msgstr "トラックが多すぎます"
+
 msgid "track {}: {}"
 msgstr "トラック{}: {}"
 
 msgid "tracks"
 msgstr "トラック"
 
-msgid "tracks inside a disc image keep their changes in a sidecar"
-msgstr "ディスクイメージ内のトラックは、変更をサイドカーファイルに保存します"
+msgid "tracks inside a disc image or a CUE sheet keep their changes in a sidecar"
+msgstr "ディスクイメージまたは CUE シート内のトラックは、変更をサイドカーに保存します"
+
+msgid "tracks out of order"
+msgstr "トラックの順序が正しくありません"
 
 msgid "type a title, an artist or a catalog number to search"
 msgstr "検索するには、タイトル、アーティスト、またはカタログ番号を入力してください"

@@ -61,7 +61,9 @@ fn key_of(path: &str) -> String {
     path.rsplit(['/', '\\']).next().unwrap_or(path).to_string()
 }
 
-/// A track QBZ cut out of a CUE sheet. Chilpa has no such tracks.
+/// A track QBZ cut out of a CUE sheet. QBZ named it by its audio file and
+/// start time, Chilpa by its sheet and track number (`cue:<sheet>#<n>`), so
+/// what a QBZ sidecar says of one is not carried over.
 fn from_a_cue(entry: &Value) -> bool {
     !entry["cueStartSecs"].is_null()
 }

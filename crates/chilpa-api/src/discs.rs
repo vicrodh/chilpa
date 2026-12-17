@@ -12,9 +12,10 @@ use chilpa_library::album_folder::{album_folder, disc_title, without_disc};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// The file a track is in: itself, or the disc image it is a track of.
+/// The file a track is in: itself, or the disc image or CUE sheet it is a
+/// track of.
 fn file_of(path: &str) -> &Path {
-    Path::new(path.strip_prefix("sacd:").map_or(path, |image| image.rsplit_once('#').map_or(image, |(file, _)| file)))
+    Path::new(chilpa_models::inside::container_of(path).unwrap_or(path))
 }
 
 /// The folder a track's file sits in.

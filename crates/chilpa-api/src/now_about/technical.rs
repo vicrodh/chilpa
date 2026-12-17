@@ -15,14 +15,15 @@ pub(super) struct Technical {
 
 impl Technical {
     /// What the file says of itself, over what was stored. A disc image's
-    /// size is the whole disc's, not the track's, so it is not taken.
+    /// or a CUE sheet's audio size is the whole file's, not the track's, so it
+    /// is not taken.
     pub(super) fn read_file(&mut self, path: &str, file: &chilpa_tags::FileInfo) {
         let quality = Quality::of_file(path, file.bit_depth, file.sample_rate_hz);
         if !quality.format.is_empty() || quality.rate_hz.is_some() { self.quality = quality; }
         if file.channels.is_some_and(|channels| channels > 0) { self.channels = file.channels; }
         let duration = u64::try_from(file.duration.as_millis()).unwrap_or(u64::MAX);
         if duration > 0 { self.duration_ms = duration; }
-        if !path.starts_with("sacd:") {
+        if !chilpa_models::inside::is_inside(path) {
             if let Some(size) = std::fs::metadata(path).ok().filter(std::fs::Metadata::is_file) { self.bytes = Some(size.len()); }
         }
     }

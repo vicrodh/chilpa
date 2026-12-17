@@ -332,7 +332,7 @@ impl Chilpa {
         let Some(draft) = editor.draft.as_mut() else { return false };
         let inside = draft.row(track_id).is_some_and(|row| draft.rows[row].inside_a_disc());
         if name == "track_number" && inside {
-            return editor.refuse(chilpa_i18n::t("the track's number is its place inside the disc image"));
+            return editor.refuse(chilpa_i18n::t("the track's number is its place inside the disc image or the CUE sheet"));
         }
         let set = draft.set_track(track_id, name, value);
         if set {

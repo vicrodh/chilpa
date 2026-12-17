@@ -10222,6 +10222,9 @@ msgstr "У этого трека нет проверенной офлайн-ко
 msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr ""
 
+msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
+msgstr "Этот трек — часть более крупного файла, разрезанного CUE-листом. Chilpa передаёт исходные файлы и не перекодирует, поэтому пока не может его передать."
+
 msgid "This transcript format is not supported."
 msgstr "Этот формат расшифровки не поддерживается."
 
@@ -11776,6 +11779,9 @@ msgstr "по соседству"
 msgid "network"
 msgstr "сеть"
 
+msgid "no FILE directive"
+msgstr "нет директивы FILE"
+
 msgid "no JACK graph answered, and PipeWire's own socket, through which PipeWire answers for JACK, cannot be reached from here; start a JACK graph, or inside a Flatpak allow the socket with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "ни один граф JACK не ответил, а собственный сокет PipeWire, через который PipeWire отвечает вместо JACK, отсюда недоступен; запустите граф JACK или внутри Flatpak разрешите сокет командой: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 
@@ -11784,6 +11790,9 @@ msgstr "граф JACK не запущен"
 
 msgid "no JACK graph is running; start one, or install pipewire-jack to have PipeWire answer for it"
 msgstr "граф JACK не запущен; запустите его или установите pipewire-jack, чтобы PipeWire отвечал вместо него"
+
+msgid "no audio tracks"
+msgstr "нет аудиотреков"
 
 msgid "no covers were found"
 msgstr "обложки не найдены"
@@ -12093,6 +12102,21 @@ msgstr ""
 
 msgid "the CHNL chunk is missing"
 msgstr "отсутствует блок CHNL"
+
+msgid "the CUE sheet could not be read: {}"
+msgstr "не удалось прочитать CUE-лист: {}"
+
+msgid "the CUE sheet has no playable tracks"
+msgstr "в CUE-листе нет воспроизводимых треков"
+
+msgid "the CUE sheet has no track {}"
+msgstr "в CUE-листе нет трека {}"
+
+msgid "the CUE sheet is too large"
+msgstr "CUE-лист слишком велик"
+
+msgid "the CUE sheet no longer cuts an audio file"
+msgstr "CUE-лист больше не разрезает аудиофайл"
 
 msgid "the DSD channel count changed while playing"
 msgstr "число каналов DSD изменилось во время воспроизведения"
@@ -12451,6 +12475,9 @@ msgstr "в очереди нет треков с этого сервера"
 msgid "the queue is empty"
 msgstr "очередь пуста"
 
+msgid "the range ends before it starts"
+msgstr "диапазон заканчивается до начала"
+
 msgid "the rates PipeWire's graph may run at could not be read, so nothing can be promised untouched"
 msgstr "не удалось прочитать частоты, на которых может работать граф PipeWire, поэтому нельзя ничего обещать без изменений"
 
@@ -12664,8 +12691,8 @@ msgstr "token_url не https"
 msgid "the track on {} could not be read: {}"
 msgstr "не удалось прочитать трек на {}: {}"
 
-msgid "the track's number is its place inside the disc image"
-msgstr "номер трека — его место внутри образа диска"
+msgid "the track's number is its place inside the disc image or the CUE sheet"
+msgstr "номер трека — его место внутри образа диска или CUE-листа"
 
 msgid "the version"
 msgstr "версия"
@@ -12814,14 +12841,20 @@ msgstr "этому пользователю это не разрешено на 
 msgid "through {}"
 msgstr "через {}"
 
+msgid "too many tracks"
+msgstr "слишком много треков"
+
 msgid "track {}: {}"
 msgstr "трек {}: {}"
 
 msgid "tracks"
 msgstr "треков"
 
-msgid "tracks inside a disc image keep their changes in a sidecar"
-msgstr "изменения треков внутри образа диска хранятся во вспомогательном файле"
+msgid "tracks inside a disc image or a CUE sheet keep their changes in a sidecar"
+msgstr "треки внутри образа диска или CUE-листа хранят изменения в sidecar-файле"
+
+msgid "tracks out of order"
+msgstr "треки идут не по порядку"
 
 msgid "type a title, an artist or a catalog number to search"
 msgstr "введите название, исполнителя или каталожный номер для поиска"

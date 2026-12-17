@@ -1336,7 +1336,9 @@ version = "0.1.5"
 dependencies = [
  "chilpa-i18n",
  "chilpa-models",
+ "encoding_rs",
  "lofty",
+ "tempfile",
 ]
 
 [[package]]

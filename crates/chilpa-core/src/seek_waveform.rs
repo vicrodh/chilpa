@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub use chilpa_audio::seek_waveform::{columns, Accumulator, Feed, Snapshot, BINS};
-use chilpa_decode::{Block, Decoded};
+use chilpa_decode::Block;
 
 /// How often a growing document is handed out.
 const PUBLISH_EVERY: Duration = Duration::from_millis(100);
@@ -27,7 +27,7 @@ pub fn analyze_file(path: &Path, stop: &AtomicBool, publish: &mut dyn FnMut(&Sna
         let source = crate::dsd_playback::open_dsd_file(path).map_err(|e| e.to_string())?;
         return analyze_dsd(source, stop, publish);
     }
-    let mut decoded = Decoded::open(path).map_err(|e| e.to_string())?;
+    let mut decoded = crate::cue_tracks::open_decoder(path).map_err(|e| e.to_string())?;
     let format = decoded.stream_format();
     let total = decoded.frame_count().ok_or_else(|| chilpa_i18n::t("the length of the track is not known"))?;
     let mut accumulator = Accumulator::new(format.channels, total);

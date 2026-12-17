@@ -100,8 +100,9 @@ fn file_where(path: &str, from_source: bool) -> Value {
             "value": format!("{}/{}/{}", entry.source.provider, entry.source.instance, entry.external_id)});
     }
     if from_source || path.is_empty() { return Value::Null; }
-    // A disc image's track is `sacd:<image>#<n>`; the file is the image.
-    let image = path.strip_prefix("sacd:").map_or(path, |rest| rest.split('#').next().unwrap_or(rest));
+    // A disc image's track is `sacd:<image>#<n>` and a CUE sheet's
+    // `cue:<sheet>#<n>`; the file is the image or the sheet.
+    let image = chilpa_models::inside::container_of(path).unwrap_or(path);
     if image.contains("://") { return Value::Null; }
     let note = if std::path::Path::new(image).exists() { "" } else { i18n::mark("Not found on disk") };
     json!({"title": i18n::mark("File"), "value": path, "note": note})

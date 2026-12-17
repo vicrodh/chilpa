@@ -25,7 +25,9 @@ pub mod queue_playback;
 pub mod remote;
 mod preload;
 pub mod playback_events;
+pub mod cue_tracks;
 pub mod sacd_tracks;
+pub mod track_containers;
 pub mod sacd_xml;
 pub mod seek_waveform;
 pub mod loudness;
@@ -161,7 +163,7 @@ pub fn scan_into_library(
     root: &std::path::Path,
 ) -> rusqlite::Result<chilpa_library::ScanReport> {
     let cache = artwork_cache();
-    chilpa_library::scan::scan_root_with(lib, root, Some(&cache), &|_| {}, &sacd_tracks::DiscImages)
+    chilpa_library::scan::scan_root_with(lib, root, Some(&cache), &|_| {}, &track_containers::TrackContainers)
 }
 
 /// Where the covers pulled out of files are kept.

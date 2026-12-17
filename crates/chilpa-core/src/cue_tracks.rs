@@ -1,0 +1,384 @@
+//! The tracks a CUE sheet cuts from its audio file, each addressed on its own.
+//!
+//! A queue, a playlist and the library hold one string per track, and an
+//! image holds many. A track is `cue:<sheet>#<number>`, the sheet being the
+//! `.cue` file and the number the sheet's own TRACK number. This is QBZ's
+//! approach ported (`cue_to_tracks`, and playback seeking to the track's
+//! start inside the shared file, `qbz-source/src/sources/local.rs`): one
+//! audio file, many virtual tracks, each a range of it.
+//!
+//! Only a sheet that names one audio file is expanded, and only when that
+//! file sits next to it and plays as PCM. A sheet of several files describes
+//! files that are already split: it holds nothing and they scan as usual. A
+//! DSD file or disc image named by a sheet keeps scanning as it did.
+
+use chilpa_decode::{DecodeError, Decoded};
+use chilpa_library::scan::{ContainedTrack, Containers, Contents};
+use chilpa_models::inside::CUE;
+use chilpa_tags::cue::{CueSheet, Span};
+use chilpa_tags::{FileInfo, Tags};
+use std::path::{Path, PathBuf};
+
+/// The path of track `number` of `sheet`.
+pub fn path_of(sheet: &Path, number: u16) -> PathBuf {
+    PathBuf::from(format!("{CUE}{}#{number}", sheet.display()))
+}
+
+/// The sheet and the track number a path names, when it names one.
+pub fn parse(path: &Path) -> Option<(PathBuf, u16)> {
+    let rest = path.to_str()?.strip_prefix(CUE)?;
+    let (sheet, number) = rest.rsplit_once('#')?;
+    Some((PathBuf::from(sheet), number.parse().ok()?))
+}
+
+/// True if the file is a CUE sheet, by its extension.
+pub fn is_sheet(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("cue"))
+}
+
+/// An audio file the sheet can cut: one the library scans and the decoder
+/// plays, which leaves out one-bit audio.
+fn cuttable(audio: &Path) -> bool {
+    chilpa_library::scan_walk::is_audio(audio)
+        && !audio.extension().and_then(|e| e.to_str()).is_some_and(|e| ["dsf", "dff", "dsd", "iso"].iter().any(|d| e.eq_ignore_ascii_case(d)))
+}
+
+/// The audio file a FILE directive names, found where the sheet is: by its
+/// path under the sheet's folder, or failing that by its last name there,
+/// whatever the case. Sheets are written on one system and read on another.
+fn find_audio(sheet: &Path, name: &str) -> Option<PathBuf> {
+    let folder = sheet.parent()?;
+    let name = name.replace('\\', "/");
+    let relative = Path::new(&name);
+    if !relative.is_absolute() {
+        let direct = folder.join(relative);
+        if direct.is_file() {
+            return Some(direct);
+        }
+    }
+    let last = name.rsplit('/').next().filter(|last| !last.is_empty())?;
+    let direct = folder.join(last);
+    if direct.is_file() {
+        return Some(direct);
+    }
+    let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_string_lossy().to_lowercase() == last.to_lowercase())
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file())
+        .collect();
+    found.sort();
+    found.into_iter().next()
+}
+
+/// What a sheet is, as far as the library needs to know before it reads
+/// anything.
+enum Target {
+    /// It cuts this file.
+    Cuts(PathBuf),
+    /// It cuts nothing: several files, a missing or one-bit one.
+    Nothing,
+}
+
+/// Reads the sheet and finds what it cuts. `Err` is a sheet that cannot be
+/// read this time.
+fn target(sheet: &Path) -> Result<Target, std::io::Error> {
+    let parsed = chilpa_tags::cue::read(sheet).map_err(|error| match error {
+        chilpa_tags::cue::CueError::Open(e) => e,
+        other => std::io::Error::new(std::io::ErrorKind::InvalidData, other.to_string()),
+    })?;
+    Ok(match parsed.single_file().and_then(|name| find_audio(sheet, name)) {
+        Some(audio) if cuttable(&audio) => Target::Cuts(audio),
+        _ => Target::Nothing,
+    })
+}
+
+/// What the audio file says of itself, read once for the tracks cut from it
+/// in a row: the last file's answer is kept while its size and time stand.
+fn audio_info(audio: &Path) -> Result<FileInfo, std::io::Error> {
+    type Kept = Option<(PathBuf, u64, Option<std::time::SystemTime>, FileInfo)>;
+    static LAST: std::sync::Mutex<Kept> = std::sync::Mutex::new(None);
+    let meta = std::fs::metadata(audio)?;
+    let stamp = (meta.len(), meta.modified().ok());
+    if let Ok(last) = LAST.lock() {
+        if let Some((path, len, time, info)) = last.as_ref() {
+            if path == audio && (*len, *time) == stamp {
+                return Ok(info.clone());
+            }
+        }
+    }
+    let info = chilpa_tags::read(audio).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
+    if let Ok(mut last) = LAST.lock() {
+        *last = Some((audio.to_path_buf(), stamp.0, stamp.1, info.clone()));
+    }
+    Ok(info)
+}
+
+/// A sheet read against its audio: where each track is.
+struct Plan {
+    sheet: CueSheet,
+    audio_info: FileInfo,
+    rate: u32,
+    spans: Vec<Span>,
+}
+
+fn plan(sheet: &Path, audio: &Path) -> Result<Plan, std::io::Error> {
+    let parsed = chilpa_tags::cue::read(sheet).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
+    let decoded = Decoded::open(audio).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
+    let rate = decoded.stream_format().sample_rate_hz;
+    // The audio's tags are a bonus: a file whose tags cannot be read still
+    // plays, and a normal scan lists it. The sheet's words and the decoder's
+    // length are enough.
+    let audio_info = audio_info(audio).unwrap_or_else(|_| FileInfo {
+        tags: Tags::default(),
+        duration: decoded.frame_count().map_or(std::time::Duration::ZERO, |frames| chilpa_audio::seek::position_of(frames, rate)),
+        sample_rate_hz: Some(rate),
+        bit_depth: None,
+        channels: Some(decoded.stream_format().channels as u8),
+    });
+    // The tag's length first: a container's frame count of a lossy file is an
+    // estimate that includes the encoder's padding.
+    let total = Some(chilpa_audio::seek::frames_at(audio_info.duration, rate)).filter(|frames| *frames > 0).or_else(|| decoded.frame_count());
+    let spans = parsed.spans(rate, total);
+    if spans.is_empty() {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, chilpa_i18n::t("the CUE sheet has no playable tracks")));
+    }
+    Ok(Plan { sheet: parsed, audio_info, rate, spans })
+}
+
+/// What a track says about itself: the sheet's words over the audio file's
+/// album-level tags. The ones that describe the whole image and not one
+/// track of it are dropped.
+fn tags_of(sheet_path: &Path, sheet: &CueSheet, audio: &Tags, number: u16) -> Tags {
+    let track = sheet.tracks.iter().find(|track| track.number == number);
+    let mut tags = audio.clone();
+    tags.title = Some(track.and_then(|t| t.title.clone()).unwrap_or_else(|| chilpa_i18n::t_args("Track {}", &[&number.to_string()])));
+    let performer = track.and_then(|t| t.performer.clone()).or_else(|| sheet.performer.clone());
+    if let Some(performer) = performer {
+        tags.artists = vec![performer];
+    }
+    tags.album = sheet
+        .title
+        .clone()
+        .or_else(|| audio.album.clone())
+        .or_else(|| sheet_path.file_stem().map(|s| s.to_string_lossy().to_string()));
+    tags.album_artist = sheet.performer.clone().or_else(|| audio.album_artist.clone());
+    tags.track_number = Some(number);
+    tags.disc_number = sheet.disc_number.or(audio.disc_number);
+    if let Some(genre) = &sheet.genre {
+        tags.genres = vec![genre.clone()];
+    }
+    if sheet.date.is_some() {
+        tags.date = sheet.date.clone();
+    }
+    if let Some(writer) = track.and_then(|t| t.songwriter.clone()).or_else(|| sheet.songwriter.clone()) {
+        tags.composers = vec![writer];
+    }
+    tags.isrc = None;
+    tags.musicbrainz_recording_id = None;
+    tags.work = None;
+    tags.replaygain_track_gain = None;
+    tags.replaygain_track_peak = None;
+    tags.r128_track_gain = None;
+    tags
+}
+
+/// CUE sheets as the library sees them: files that hold tracks, and that
+/// hold the audio file they cut.
+pub struct CueSheets;
+
+impl Containers for CueSheets {
+    fn may_hold(&self, path: &Path) -> bool {
+        is_sheet(path)
+    }
+
+    /// The audio's size and time: a sheet's tracks are as old as the audio
+    /// they cut, which can change without the sheet doing so.
+    fn evidence_stamp(&self, sheet: &Path) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let Ok(Target::Cuts(audio)) = target(sheet) else { return 0 };
+        let Ok(meta) = std::fs::metadata(&audio) else { return 0 };
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        audio.file_name().hash(&mut hash);
+        meta.len().hash(&mut hash);
+        meta.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|time| time.as_nanos()).hash(&mut hash);
+        hash.finish()
+    }
+
+    fn tracks(&self, sheet: &Path) -> Option<Vec<ContainedTrack>> {
+        match self.contents(sheet) {
+            Contents::Tracks(tracks) => Some(tracks),
+            _ => None,
+        }
+    }
+
+    fn contents(&self, sheet: &Path) -> Contents {
+        let audio = match target(sheet) {
+            Ok(Target::Cuts(audio)) => audio,
+            Ok(Target::Nothing) => return Contents::Nothing,
+            Err(error) => return Contents::Unreadable(error),
+        };
+        let plan = match plan(sheet, &audio) {
+            Ok(plan) => plan,
+            Err(error) => return Contents::Unreadable(error),
+        };
+        let length = |frames: u64| chilpa_audio::seek::position_of(frames, plan.rate);
+        let total = plan.spans.last().and_then(|span| span.end);
+        Contents::Tracks(
+            plan.spans
+                .iter()
+                .map(|span| {
+                    let frames = span.end.or(total).map_or(0, |end| end.saturating_sub(span.start));
+                    ContainedTrack {
+                        path: path_of(sheet, span.number).display().to_string(),
+                        info: FileInfo {
+                            tags: tags_of(sheet, &plan.sheet, &plan.audio_info.tags, span.number),
+                            duration: length(frames),
+                            sample_rate_hz: Some(plan.rate),
+                            bit_depth: plan.audio_info.bit_depth,
+                            channels: plan.audio_info.channels,
+                        },
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    fn claims(&self, sheet: &Path) -> Option<Vec<PathBuf>> {
+        match target(sheet) {
+            Ok(Target::Cuts(audio)) => Some(vec![audio]),
+            Ok(Target::Nothing) => Some(Vec::new()),
+            Err(_) => None,
+        }
+    }
+
+    fn cover_from(&self, sheet: &Path) -> Option<PathBuf> {
+        match target(sheet) {
+            Ok(Target::Cuts(audio)) => Some(audio),
+            _ => None,
+        }
+    }
+}
+
+fn unsupported(text: String) -> DecodeError {
+    DecodeError::Unsupported(text)
+}
+
+/// The track a `cue:` path names, found in its sheet: read once, the audio
+/// not opened.
+struct Located {
+    audio: PathBuf,
+    sheet: PathBuf,
+    parsed: CueSheet,
+    number: u16,
+}
+
+fn locate(path: &Path) -> Result<Option<Located>, DecodeError> {
+    let Some((sheet, number)) = parse(path) else { return Ok(None) };
+    let parsed = chilpa_tags::cue::read(&sheet).map_err(|error| match error {
+        chilpa_tags::cue::CueError::Open(e) => DecodeError::Open(e),
+        other => unsupported(other.to_string()),
+    })?;
+    let audio = match parsed.single_file().and_then(|name| find_audio(&sheet, name)) {
+        Some(audio) if cuttable(&audio) => audio,
+        _ => return Err(unsupported(chilpa_i18n::t("the CUE sheet no longer cuts an audio file"))),
+    };
+    Ok(Some(Located { audio, sheet, parsed, number }))
+}
+
+impl Located {
+    /// The track's frames at `rate`. The last runs to the end of the file as
+    /// it is when it plays, not to a length estimated beforehand.
+    fn span(&self, rate: u32) -> Result<Span, DecodeError> {
+        self.parsed
+            .spans(rate, None)
+            .into_iter()
+            .find(|span| span.number == self.number)
+            .ok_or_else(|| unsupported(chilpa_i18n::t_args("the CUE sheet has no track {}", &[&self.number.to_string()])))
+    }
+
+    fn tags(&self) -> Tags {
+        let audio_tags = audio_info(&self.audio).map(|info| info.tags).unwrap_or_default();
+        tags_of(&self.sheet, &self.parsed, &audio_tags, self.number)
+    }
+}
+
+/// What a `cue:` path stands for: its audio file and the frames of it, and
+/// the tags the sheet gives it.
+pub(crate) struct Resolved {
+    pub audio: PathBuf,
+    pub start: u64,
+    pub end: Option<u64>,
+    pub tags: Tags,
+}
+
+/// Finds the track a `cue:` path names in its sheet.
+pub(crate) fn resolve(path: &Path) -> Result<Option<Resolved>, DecodeError> {
+    let Some(found) = locate(path)? else { return Ok(None) };
+    // The rate the tags give, which the decoder agrees with; the audio is
+    // opened for it only when they do not say.
+    let rate = match audio_info(&found.audio).ok().and_then(|info| info.sample_rate_hz) {
+        Some(rate) => rate,
+        None => Decoded::open(&found.audio)?.stream_format().sample_rate_hz,
+    };
+    let span = found.span(rate)?;
+    Ok(Some(Resolved { tags: found.tags(), audio: found.audio, start: span.start, end: span.end }))
+}
+
+/// The decoder for a path: the file itself, or for a `cue:` path its audio
+/// file held to the track's range. Every place that decodes a path asks
+/// here, so a track of a sheet is never decoded as a whole file.
+pub fn open_decoder(path: &Path) -> Result<Decoded, DecodeError> {
+    Ok(open_with_about(path)?.0)
+}
+
+/// [`open_decoder`] with what the track says of itself and its cover, when
+/// it is a track of a sheet: the sheet read once and the audio opened once
+/// for all of it, which is what starting a track costs.
+pub(crate) fn open_with_about(path: &Path) -> Result<(Decoded, Option<(Tags, Option<PathBuf>)>), DecodeError> {
+    let Some(found) = locate(path)? else { return Ok((Decoded::open(path)?, None)) };
+    let mut decoded = Decoded::open(&found.audio)?;
+    let span = found.span(decoded.stream_format().sample_rate_hz)?;
+    decoded.restrict_to(span.start, span.end)?;
+    let artwork = chilpa_tags::artwork_for(&found.audio, &crate::artwork_cache());
+    Ok((decoded, Some((found.tags(), artwork))))
+}
+
+/// The audio file a `cue:` path is cut from and the frames of it, `None`
+/// for a path that is no track of a sheet or whose sheet cannot say.
+pub fn range_of(path: &Path) -> Option<(PathBuf, u64, Option<u64>)> {
+    resolve(path).ok().flatten().map(|track| (track.audio, track.start, track.end))
+}
+
+/// A sheet as the tracks it cuts, one path each; `None` when it cuts
+/// nothing, so it stays what it is.
+pub fn expand_sheet(sheet: &Path) -> Option<Vec<PathBuf>> {
+    let Ok(Target::Cuts(audio)) = target(sheet) else { return None };
+    let plan = plan(sheet, &audio).ok()?;
+    Some(plan.spans.iter().map(|span| path_of(sheet, span.number)).collect())
+}
+
+/// A track's title as its sheet gives it, when the path names a track of a
+/// sheet. The sheet is read, not its audio.
+pub fn title(path: &Path) -> Option<String> {
+    let (sheet, number) = parse(path)?;
+    let parsed = chilpa_tags::cue::read(&sheet).ok()?;
+    parsed.tracks.into_iter().find(|track| track.number == number)?.title
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_track_path_goes_out_and_comes_back() {
+        let sheet = Path::new("/music/Pink Floyd #1/Wish You Were Here.cue");
+        let path = path_of(sheet, 3);
+        assert_eq!(path, PathBuf::from("cue:/music/Pink Floyd #1/Wish You Were Here.cue#3"));
+        assert_eq!(parse(&path), Some((sheet.to_path_buf(), 3)), "a '#' in a folder is not the track's");
+        assert_eq!(parse(Path::new("/music/a.flac")), None);
+        assert_eq!(parse(Path::new("cue:/music/a.cue#x")), None);
+        assert_eq!(parse(Path::new("sacd:/music/a.iso#1")), None);
+    }
+}

@@ -12,6 +12,7 @@
 
 pub mod artwork;
 pub mod credits;
+pub mod inside;
 pub mod quality;
 pub mod queue;
 pub mod remote;

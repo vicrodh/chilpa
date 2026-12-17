@@ -15,6 +15,7 @@ pub mod quality;
 pub mod release_kind;
 pub mod scan;
 mod scan_sidecar;
+pub mod scan_claims;
 pub mod scan_job;
 pub mod scan_walk;
 pub mod schema;

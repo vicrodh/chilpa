@@ -10199,6 +10199,9 @@ msgstr "Dieser Titel hat keine geprüfte Offline-Kopie. Lade ihn bei bestehender
 msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr ""
 
+msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
+msgstr "Dieser Titel ist Teil einer größeren Datei, die ein CUE-Sheet zerlegt. Chilpa überträgt Originaldateien und transkodiert nicht, deshalb kann es ihn noch nicht übertragen."
+
 msgid "This transcript format is not supported."
 msgstr "Dieses Transkriptformat wird nicht unterstützt."
 
@@ -11750,6 +11753,9 @@ msgstr "in der Nähe"
 msgid "network"
 msgstr "Netzwerk"
 
+msgid "no FILE directive"
+msgstr "keine FILE-Anweisung"
+
 msgid "no JACK graph answered, and PipeWire's own socket, through which PipeWire answers for JACK, cannot be reached from here; start a JACK graph, or inside a Flatpak allow the socket with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "kein JACK-Graph hat geantwortet, und der eigene Socket von PipeWire, über den PipeWire für JACK antwortet, ist von hier aus nicht erreichbar; starte einen JACK-Graph oder erlaube den Socket in einem Flatpak mit: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 
@@ -11758,6 +11764,9 @@ msgstr "es läuft kein JACK-Graph"
 
 msgid "no JACK graph is running; start one, or install pipewire-jack to have PipeWire answer for it"
 msgstr "es läuft kein JACK-Graph; starte einen oder installiere pipewire-jack, damit PipeWire für ihn antwortet"
+
+msgid "no audio tracks"
+msgstr "keine Audiotitel"
 
 msgid "no covers were found"
 msgstr "es wurden keine Cover gefunden"
@@ -12066,6 +12075,21 @@ msgstr ""
 
 msgid "the CHNL chunk is missing"
 msgstr "der CHNL-Chunk fehlt"
+
+msgid "the CUE sheet could not be read: {}"
+msgstr "das CUE-Sheet konnte nicht gelesen werden: {}"
+
+msgid "the CUE sheet has no playable tracks"
+msgstr "das CUE-Sheet enthält keine abspielbaren Titel"
+
+msgid "the CUE sheet has no track {}"
+msgstr "das CUE-Sheet hat keinen Titel {}"
+
+msgid "the CUE sheet is too large"
+msgstr "das CUE-Sheet ist zu groß"
+
+msgid "the CUE sheet no longer cuts an audio file"
+msgstr "das CUE-Sheet zerlegt keine Audiodatei mehr"
 
 msgid "the DSD channel count changed while playing"
 msgstr "die Anzahl der DSD-Kanäle hat sich während der Wiedergabe geändert"
@@ -12424,6 +12448,9 @@ msgstr "die Warteschlange enthält keine Titel dieses Servers"
 msgid "the queue is empty"
 msgstr "die Warteschlange ist leer"
 
+msgid "the range ends before it starts"
+msgstr "der Bereich endet, bevor er beginnt"
+
 msgid "the rates PipeWire's graph may run at could not be read, so nothing can be promised untouched"
 msgstr "die Raten, mit denen der Graph von PipeWire laufen darf, konnten nicht gelesen werden, daher lässt sich nichts als unverändert zusichern"
 
@@ -12637,8 +12664,8 @@ msgstr "die token_url ist nicht https"
 msgid "the track on {} could not be read: {}"
 msgstr "der Titel auf {} konnte nicht gelesen werden: {}"
 
-msgid "the track's number is its place inside the disc image"
-msgstr "die Nummer des Titels ist sein Platz im Disc-Image"
+msgid "the track's number is its place inside the disc image or the CUE sheet"
+msgstr "die Titelnummer ist die Position innerhalb des Disc-Images oder des CUE-Sheets"
 
 msgid "the version"
 msgstr "die Version"
@@ -12787,14 +12814,20 @@ msgstr "dieser Benutzer darf das auf dem Server nicht tun"
 msgid "through {}"
 msgstr "über {}"
 
+msgid "too many tracks"
+msgstr "zu viele Titel"
+
 msgid "track {}: {}"
 msgstr "Titel {}: {}"
 
 msgid "tracks"
 msgstr "Titel"
 
-msgid "tracks inside a disc image keep their changes in a sidecar"
-msgstr "Titel in einem Disc-Image speichern ihre Änderungen in einer Begleitdatei"
+msgid "tracks inside a disc image or a CUE sheet keep their changes in a sidecar"
+msgstr "Titel innerhalb eines Disc-Images oder eines CUE-Sheets behalten ihre Änderungen in einer Sidecar-Datei"
+
+msgid "tracks out of order"
+msgstr "Titel in falscher Reihenfolge"
 
 msgid "type a title, an artist or a catalog number to search"
 msgstr "gib einen Titel, einen Künstler oder eine Katalognummer zum Suchen ein"

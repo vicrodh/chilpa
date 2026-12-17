@@ -112,6 +112,10 @@ pub(super) fn resolve(path: &str) -> Result<(ExternalAsset, Metadata, Presentati
         return Ok((ExternalAsset { length, mime: mime.into(), source: Arc::new(ServerSource { request, length }) }, metadata, presentation));
     }
     let path = Path::new(path);
+    // A track of a CUE sheet is a range of a file that is not its own: the
+    // renderer would get the whole file as one track, and Chilpa sends no
+    // decoded audio. Said, not done wrong.
+    if chilpa_core::cue_tracks::parse(path).is_some() { return Err(Error::Part); }
     // A track inside a disc image is no file a renderer can fetch: it goes
     // out as DSF, the same DSD bits repackaged.
     if let Some((image, _)) = chilpa_core::sacd_tracks::parse(path) {
@@ -357,6 +361,17 @@ mod tests {
         asset.source.open(0, 4).unwrap().read_to_end(&mut head).unwrap();
         assert_eq!(head, b"DSD ");
         for p in [plain, dst] { let _ = std::fs::remove_file(p); }
+    }
+
+    #[test]
+    fn a_track_of_a_cue_sheet_is_refused_with_its_own_message_and_never_sent_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("image.flac"), b"not really audio").unwrap();
+        let sheet = dir.path().join("image.cue");
+        std::fs::write(&sheet, "FILE \"image.flac\" WAVE\n TRACK 01 AUDIO\n  INDEX 01 00:00:00\n").unwrap();
+        let track = chilpa_core::cue_tracks::path_of(&sheet, 1);
+        assert!(matches!(resolve(&track.display().to_string()), Err(Error::Part)));
+        assert!(!Error::Part.to_string().is_empty());
     }
 
     #[test]

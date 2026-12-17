@@ -10199,6 +10199,9 @@ msgstr "This track has no verified offline copy. Download it while connected."
 msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr ""
 
+msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
+msgstr ""
+
 msgid "This transcript format is not supported."
 msgstr ""
 
@@ -11750,6 +11753,9 @@ msgstr ""
 msgid "network"
 msgstr ""
 
+msgid "no FILE directive"
+msgstr ""
+
 msgid "no JACK graph answered, and PipeWire's own socket, through which PipeWire answers for JACK, cannot be reached from here; start a JACK graph, or inside a Flatpak allow the socket with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr ""
 
@@ -11757,6 +11763,9 @@ msgid "no JACK graph is running"
 msgstr ""
 
 msgid "no JACK graph is running; start one, or install pipewire-jack to have PipeWire answer for it"
+msgstr ""
+
+msgid "no audio tracks"
 msgstr ""
 
 msgid "no covers were found"
@@ -12065,6 +12074,21 @@ msgid "the ASIO host would not start: {}"
 msgstr ""
 
 msgid "the CHNL chunk is missing"
+msgstr ""
+
+msgid "the CUE sheet could not be read: {}"
+msgstr ""
+
+msgid "the CUE sheet has no playable tracks"
+msgstr ""
+
+msgid "the CUE sheet has no track {}"
+msgstr ""
+
+msgid "the CUE sheet is too large"
+msgstr ""
+
+msgid "the CUE sheet no longer cuts an audio file"
 msgstr ""
 
 msgid "the DSD channel count changed while playing"
@@ -12424,6 +12448,9 @@ msgstr ""
 msgid "the queue is empty"
 msgstr "the queue is empty"
 
+msgid "the range ends before it starts"
+msgstr ""
+
 msgid "the rates PipeWire's graph may run at could not be read, so nothing can be promised untouched"
 msgstr ""
 
@@ -12637,7 +12664,7 @@ msgstr ""
 msgid "the track on {} could not be read: {}"
 msgstr ""
 
-msgid "the track's number is its place inside the disc image"
+msgid "the track's number is its place inside the disc image or the CUE sheet"
 msgstr ""
 
 msgid "the version"
@@ -12787,13 +12814,19 @@ msgstr ""
 msgid "through {}"
 msgstr ""
 
+msgid "too many tracks"
+msgstr ""
+
 msgid "track {}: {}"
 msgstr ""
 
 msgid "tracks"
 msgstr ""
 
-msgid "tracks inside a disc image keep their changes in a sidecar"
+msgid "tracks inside a disc image or a CUE sheet keep their changes in a sidecar"
+msgstr ""
+
+msgid "tracks out of order"
 msgstr ""
 
 msgid "type a title, an artist or a catalog number to search"

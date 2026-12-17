@@ -10,3 +10,7 @@ rust-version.workspace = true
 chilpa-i18n.workspace = true
 chilpa-models.workspace = true
 lofty = "0.25"
+encoding_rs = "0.8"
+
+[dev-dependencies]
+tempfile = "3"

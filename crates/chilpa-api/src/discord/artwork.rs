@@ -55,7 +55,7 @@ pub(crate) fn read_tags(path: &str) -> Tags {
     if path.is_empty() || chilpa_models::RemoteEntry::parse(path).is_some() {
         return tags;
     }
-    let container = chilpa_core::sacd_tracks::parse(std::path::Path::new(path)).map(|(file, _)| file.display().to_string());
+    let container = chilpa_models::inside::container_of(path).map(str::to_owned);
     if container.is_none() {
         if let Ok(read) = chilpa_tags::edit::snapshot(std::path::Path::new(path)) {
             tags = Tags {

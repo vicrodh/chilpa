@@ -10184,6 +10184,9 @@ msgstr "此曲目沒有經過驗證的離線複本，請在連線時下載。"
 msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr "此曲目有 {} 個聲道。要在 {} 上以立體聲播放嗎？"
 
+msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
+msgstr "此曲目屬於由 CUE 檔切割的較大檔案。Chilpa 只投放原始檔案且不轉碼，因此目前無法投放。"
+
 msgid "This transcript format is not supported."
 msgstr "不支援此逐字稿格式。"
 
@@ -11732,6 +11735,9 @@ msgstr "附近"
 msgid "network"
 msgstr "網路"
 
+msgid "no FILE directive"
+msgstr "沒有 FILE 指令"
+
 msgid "no JACK graph answered, and PipeWire's own socket, through which PipeWire answers for JACK, cannot be reached from here; start a JACK graph, or inside a Flatpak allow the socket with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "沒有任何 JACK 音訊圖回應，且目前也無法存取 PipeWire 用於回應 JACK 請求的 socket；請啟動 JACK 音訊圖，或在 Flatpak 中執行以下指令允許存取：flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 
@@ -11740,6 +11746,9 @@ msgstr "沒有正在運行的 JACK 音訊圖"
 
 msgid "no JACK graph is running; start one, or install pipewire-jack to have PipeWire answer for it"
 msgstr "沒有正在運行的 JACK 音訊圖；請啟動一個，或安裝 pipewire-jack 讓 PipeWire 提供支援"
+
+msgid "no audio tracks"
+msgstr "沒有音訊曲目"
 
 msgid "no covers were found"
 msgstr "未找到封面"
@@ -12047,6 +12056,21 @@ msgstr "ASIO 主程式無法啟動：{}"
 
 msgid "the CHNL chunk is missing"
 msgstr "缺少 CHNL 區塊"
+
+msgid "the CUE sheet could not be read: {}"
+msgstr "無法讀取 CUE 檔：{}"
+
+msgid "the CUE sheet has no playable tracks"
+msgstr "CUE 檔中沒有可播放的曲目"
+
+msgid "the CUE sheet has no track {}"
+msgstr "CUE 檔中沒有第 {} 首曲目"
+
+msgid "the CUE sheet is too large"
+msgstr "CUE 檔太大"
+
+msgid "the CUE sheet no longer cuts an audio file"
+msgstr "CUE 檔不再切割任何音訊檔"
 
 msgid "the DSD channel count changed while playing"
 msgstr "播放時 DSD 聲道數發生變更"
@@ -12405,6 +12429,9 @@ msgstr "佇列中沒有此伺服器的曲目"
 msgid "the queue is empty"
 msgstr "佇列為空"
 
+msgid "the range ends before it starts"
+msgstr "範圍在開始之前就結束了"
+
 msgid "the rates PipeWire's graph may run at could not be read, so nothing can be promised untouched"
 msgstr "無法讀取 PipeWire 音訊圖可運行的取樣率，無法保證原始取樣傳輸"
 
@@ -12618,8 +12645,8 @@ msgstr "token_url 不是 https 網址"
 msgid "the track on {} could not be read: {}"
 msgstr "無法讀取 {} 上的曲目：{}"
 
-msgid "the track's number is its place inside the disc image"
-msgstr "曲目編號為其在光碟映像檔內的位置"
+msgid "the track's number is its place inside the disc image or the CUE sheet"
+msgstr "曲目編號是它在光碟映像檔或 CUE 檔中的位置"
 
 msgid "the version"
 msgstr "版本"
@@ -12768,14 +12795,20 @@ msgstr "此使用者無權在伺服器上執行該操作"
 msgid "through {}"
 msgstr "透過 {}"
 
+msgid "too many tracks"
+msgstr "曲目太多"
+
 msgid "track {}: {}"
 msgstr "曲目 {}: {}"
 
 msgid "tracks"
 msgstr "曲目"
 
-msgid "tracks inside a disc image keep their changes in a sidecar"
-msgstr "光碟映像檔內的曲目會將變更保留於附屬檔案中"
+msgid "tracks inside a disc image or a CUE sheet keep their changes in a sidecar"
+msgstr "光碟映像檔或 CUE 檔內的曲目會將變更保存在 sidecar 檔"
+
+msgid "tracks out of order"
+msgstr "曲目順序錯誤"
 
 msgid "type a title, an artist or a catalog number to search"
 msgstr "輸入標題、演出者或目錄編號進行搜尋"

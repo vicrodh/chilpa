@@ -119,8 +119,11 @@ pub(crate) fn open_track_with_channels(
             }
         },
         None => {
-            let decoded = Decoded::open(path).map_err(PlayError::Decode)?;
-            let (tags, artwork) = said_by(path);
+            let (decoded, cut) = crate::cue_tracks::open_with_about(path).map_err(PlayError::Decode)?;
+            let (tags, artwork) = match cut {
+                Some((tags, artwork)) => (Some(tags), artwork),
+                None => said_by(path),
+            };
             let about = TrackAbout { tags, artwork, frames: decoded.frame_count(), dsd: None, bits: None };
             (decoded, None, None, about)
         }

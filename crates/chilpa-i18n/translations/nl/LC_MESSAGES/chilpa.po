@@ -10199,6 +10199,9 @@ msgstr "Dit nummer heeft geen geverifieerde offlinekopie. Download het terwijl j
 msgid "This track has {} channels. Play it in stereo on {}?"
 msgstr ""
 
+msgid "This track is part of a larger file cut by a CUE sheet. Chilpa casts original files and does not transcode, so it cannot cast it yet."
+msgstr "Dit nummer is een deel van een groter bestand dat door een CUE-sheet is opgedeeld. Chilpa cast originele bestanden en transcodeert niet, dus het kan dit nog niet casten."
+
 msgid "This transcript format is not supported."
 msgstr "Dit transcriptieformaat wordt niet ondersteund."
 
@@ -11750,6 +11753,9 @@ msgstr "verwante"
 msgid "network"
 msgstr "netwerk"
 
+msgid "no FILE directive"
+msgstr "geen FILE-opdracht"
+
 msgid "no JACK graph answered, and PipeWire's own socket, through which PipeWire answers for JACK, cannot be reached from here; start a JACK graph, or inside a Flatpak allow the socket with: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 msgstr "er antwoordde geen JACK-graph, en de eigen socket van PipeWire, waarlangs PipeWire de rol van JACK overneemt, is van hieruit niet bereikbaar; start een JACK-graph, of sta de socket in een Flatpak toe met: flatpak override --user --filesystem=xdg-run/pipewire-0 app.chilpa.Chilpa"
 
@@ -11758,6 +11764,9 @@ msgstr "er draait geen JACK-graph"
 
 msgid "no JACK graph is running; start one, or install pipewire-jack to have PipeWire answer for it"
 msgstr "er draait geen JACK-graph; start er een, of installeer pipewire-jack zodat PipeWire die rol overneemt"
+
+msgid "no audio tracks"
+msgstr "geen audionummers"
 
 msgid "no covers were found"
 msgstr "er zijn geen hoezen gevonden"
@@ -12066,6 +12075,21 @@ msgstr ""
 
 msgid "the CHNL chunk is missing"
 msgstr "de CHNL-chunk ontbreekt"
+
+msgid "the CUE sheet could not be read: {}"
+msgstr "het CUE-sheet kon niet worden gelezen: {}"
+
+msgid "the CUE sheet has no playable tracks"
+msgstr "het CUE-sheet heeft geen afspeelbare nummers"
+
+msgid "the CUE sheet has no track {}"
+msgstr "het CUE-sheet heeft geen nummer {}"
+
+msgid "the CUE sheet is too large"
+msgstr "het CUE-sheet is te groot"
+
+msgid "the CUE sheet no longer cuts an audio file"
+msgstr "het CUE-sheet snijdt geen audiobestand meer op"
 
 msgid "the DSD channel count changed while playing"
 msgstr "het aantal DSD-kanalen is tijdens het afspelen veranderd"
@@ -12424,6 +12448,9 @@ msgstr "de wachtrij bevat geen nummers van deze server"
 msgid "the queue is empty"
 msgstr "de wachtrij is leeg"
 
+msgid "the range ends before it starts"
+msgstr "het bereik eindigt voordat het begint"
+
 msgid "the rates PipeWire's graph may run at could not be read, so nothing can be promised untouched"
 msgstr "de samplefrequenties waarop de graph van PipeWire mag draaien konden niet worden gelezen, dus er kan niets ongewijzigd worden beloofd"
 
@@ -12637,8 +12664,8 @@ msgstr "de token_url is geen https"
 msgid "the track on {} could not be read: {}"
 msgstr "het nummer op {} kon niet worden gelezen: {}"
 
-msgid "the track's number is its place inside the disc image"
-msgstr "het tracknummer is de plek binnen de discimage"
+msgid "the track's number is its place inside the disc image or the CUE sheet"
+msgstr "het nummer is zijn plaats binnen het schijfimage of het CUE-sheet"
 
 msgid "the version"
 msgstr "de versie"
@@ -12787,14 +12814,20 @@ msgstr "deze gebruiker mag dat niet doen op de server"
 msgid "through {}"
 msgstr "via {}"
 
+msgid "too many tracks"
+msgstr "te veel nummers"
+
 msgid "track {}: {}"
 msgstr "nummer {}: {}"
 
 msgid "tracks"
 msgstr "nummers"
 
-msgid "tracks inside a disc image keep their changes in a sidecar"
-msgstr "nummers in een discimage bewaren hun wijzigingen in een sidecar-bestand"
+msgid "tracks inside a disc image or a CUE sheet keep their changes in a sidecar"
+msgstr "nummers binnen een schijfimage of een CUE-sheet bewaren hun wijzigingen in een sidecar"
+
+msgid "tracks out of order"
+msgstr "nummers in de verkeerde volgorde"
 
 msgid "type a title, an artist or a catalog number to search"
 msgstr "typ een titel, een artiest of een catalogusnummer om te zoeken"

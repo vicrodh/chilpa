@@ -413,7 +413,7 @@ where
     F: FnOnce(StreamFormat) -> Result<K, SinkError>,
     K: AudioSink,
 {
-    let mut decoded = Decoded::open(path).map_err(PlayError::Decode)?;
+    let mut decoded = crate::cue_tracks::open_decoder(path).map_err(PlayError::Decode)?;
     let total_frames = decoded.frame_count();
     let delivery =
         negotiate_decoded(&decoded, caps, policy).map_err(PlayError::Negotiation)?;

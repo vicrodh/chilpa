@@ -359,7 +359,7 @@ impl Chilpa {
         let tracks: Vec<std::path::PathBuf> =
             paths.iter().map(std::path::PathBuf::from).collect();
         // A disc image goes in as its tracks, one entry each.
-        let tracks = chilpa_core::sacd_tracks::expand(&tracks);
+        let tracks = chilpa_core::track_containers::expand(&tracks);
         if tracks.is_empty() {
             return Vec::new();
         }
@@ -578,7 +578,7 @@ impl Chilpa {
         let tracks: Vec<std::path::PathBuf> =
             paths.iter().map(std::path::PathBuf::from).collect();
         // A disc image goes in as its tracks, one entry each.
-        let tracks = chilpa_core::sacd_tracks::expand(&tracks);
+        let tracks = chilpa_core::track_containers::expand(&tracks);
         if tracks.is_empty() {
             return Vec::new();
         }
@@ -636,7 +636,7 @@ impl Chilpa {
     pub fn play_next(&mut self, paths: &[String], device: &str, bit_perfect: bool) {
         let paths = &self.playable(paths);
         let tracks: Vec<std::path::PathBuf> = paths.iter().map(std::path::PathBuf::from).collect();
-        let tracks = chilpa_core::sacd_tracks::expand(&tracks);
+        let tracks = chilpa_core::track_containers::expand(&tracks);
         if tracks.is_empty() {
             return;
         }
@@ -650,7 +650,7 @@ impl Chilpa {
     pub fn play_later(&mut self, paths: &[String], label: &str, device: &str, bit_perfect: bool) -> Option<u64> {
         let paths = &self.playable(paths);
         let tracks: Vec<std::path::PathBuf> = paths.iter().map(std::path::PathBuf::from).collect();
-        let tracks = chilpa_core::sacd_tracks::expand(&tracks);
+        let tracks = chilpa_core::track_containers::expand(&tracks);
         if tracks.is_empty() {
             return None;
         }

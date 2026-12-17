@@ -58,7 +58,7 @@ impl Chilpa {
 
     fn resume_scan_roots(&mut self, roots: Vec<PathBuf>) -> bool {
         self.start_scan_using(roots, |roots| chilpa_library::ScanJob::try_start_with(
-            chilpa_library::Library::default_path(), roots, Some(chilpa_core::artwork_cache()), chilpa_core::sacd_tracks::disc_images()))
+            chilpa_library::Library::default_path(), roots, Some(chilpa_core::artwork_cache()), chilpa_core::track_containers::track_containers()))
     }
 
     fn start_scan_using(&mut self, roots: Vec<PathBuf>, start: impl FnOnce(Vec<PathBuf>) -> std::io::Result<chilpa_library::ScanJob>) -> bool {
