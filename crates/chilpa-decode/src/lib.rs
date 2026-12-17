@@ -226,6 +226,32 @@ pub struct Decoded {
     codec: &'static str,
     /// Dropped after the format reader has closed the managed file.
     _lease: Option<std::sync::Arc<dyn Send+Sync>>,
+    /// The part of the file this plays, when it is not all of it.
+    range: Option<Range>,
+}
+
+/// A frame range of a file, played as if it were the whole of it.
+///
+/// A CUE sheet cuts one image into tracks. Two ranges that meet at one frame
+/// deliver, one after the other, exactly the frames of the file between
+/// them: the first stops at `end`, the second starts at `start`, and the
+/// queue joins them like any two tracks.
+struct Range {
+    /// The audible frame the range starts at, in the file.
+    start: u64,
+    /// The frame it stops before; `None` is the end of the file.
+    end: Option<u64>,
+    /// Frames the decoder still has to give up before the next one counts:
+    /// what the container landed ahead of `start` by, or the encoder's lead.
+    discard: u64,
+    /// Frames left to deliver; `u64::MAX` when it runs to the end of the file.
+    remaining: u64,
+}
+
+impl Range {
+    fn length(&self) -> Option<u64> {
+        self.end.map(|end| end - self.start)
+    }
 }
 
 /// The library's name for a codec, empty for one it does not name.
@@ -251,6 +277,14 @@ impl Decoded {
     pub fn open(path: &Path) -> Result<Self, DecodeError> {
         let file = File::open(path).map_err(DecodeError::Open)?;
         Self::open_file(file, path.extension().and_then(|e| e.to_str()))
+    }
+
+    /// Opens a file to play only the frames `start..end` of it, `end` being
+    /// the end of the file when `None`. See [`Decoded::restrict_to`].
+    pub fn open_range(path: &Path, start: u64, end: Option<u64>) -> Result<Self, DecodeError> {
+        let mut decoded = Self::open(path)?;
+        decoded.restrict_to(start, end)?;
+        Ok(decoded)
     }
 
     /// Keeps the already opened, verified file alive through decoding and seek.
@@ -423,7 +457,82 @@ impl Decoded {
             declared_bits,
             pending,
             codec,
+            range: None,
         })
+    }
+
+    /// Plays only the frames `start..end` of the file, `end` being its end
+    /// when `None`.
+    ///
+    /// Frames before `start` are decoded and dropped, never delivered, and
+    /// delivery stops exactly at `end`. From here `frame_count` is the
+    /// range's length, `seek_to_frame` counts from `start`, and the encoder's
+    /// delay and padding are the range's business, not the caller's: they
+    /// read as zero. Frames are counted as `seek_to_frame` counts them.
+    pub fn restrict_to(&mut self, start: u64, end: Option<u64>) -> Result<(), DecodeError> {
+        if end.is_some_and(|end| end < start) {
+            return Err(DecodeError::Unsupported(chilpa_i18n::t("the range ends before it starts")));
+        }
+        self.range = Some(Range { start, end, discard: 0, remaining: end.map_or(u64::MAX, |end| end - start) });
+        self.position_range(0, true)
+    }
+
+    /// Lands the reader on the frame `at` of the range: the container is
+    /// moved close to it and the rest is dropped as it is read.
+    ///
+    /// `fresh` is a file nothing has been read from yet: its beginning is
+    /// where it is, and only the encoder's lead is dropped.
+    fn position_range(&mut self, at: u64, fresh: bool) -> Result<(), DecodeError> {
+        let (start, end) = self.range.as_ref().map(|r| (r.start, r.end)).ok_or_else(|| DecodeError::Corrupt(String::new()))?;
+        let target = start + at;
+        let discard = if target == 0 && fresh {
+            self.delay
+        } else {
+            // The queue's frames are audible ones; a codec other than Opus
+            // seeks by packet time, which starts at the encoder's lead.
+            let audible = if self.codec == "opus" { target } else { target + self.delay };
+            self.seek_audible(audible)?.discard
+        };
+        if let Some(range) = &mut self.range {
+            range.discard = discard;
+            range.remaining = end.map_or(u64::MAX, |end| end.saturating_sub(target));
+        }
+        Ok(())
+    }
+
+    /// The next block of a range: what is before its start dropped, and
+    /// what is past its end cut off.
+    fn next_ranged(&mut self) -> Result<Option<Block>, DecodeError> {
+        let channels = usize::from(self.stream.channels.max(1));
+        loop {
+            let Some(range) = &self.range else { return self.next_whole() };
+            if range.remaining == 0 {
+                return Ok(None);
+            }
+            let Some(block) = self.next_whole()? else { return Ok(None) };
+            let range = self.range.as_mut().expect("a range is set");
+            let frames = block.frames(channels as u16) as u64;
+            let skip = range.discard.min(frames);
+            range.discard -= skip;
+            let keep = (frames - skip).min(range.remaining);
+            range.remaining = range.remaining.saturating_sub(keep);
+            if keep == 0 {
+                continue;
+            }
+            let (from, to) = (skip as usize * channels, (skip + keep) as usize * channels);
+            return Ok(Some(match block {
+                Block::Int { mut data, bits } => {
+                    data.truncate(to);
+                    data.drain(..from);
+                    Block::Int { data, bits }
+                }
+                Block::Float(mut data) => {
+                    data.truncate(to);
+                    data.drain(..from);
+                    Block::Float(data)
+                }
+            }));
+        }
     }
 
     /// The codec it decodes ("flac", "aac"), empty when it is not one the
@@ -434,23 +543,39 @@ impl Decoded {
 
     /// Leading frames the encoder added that are not music.
     pub fn encoder_delay(&self) -> u64 {
-        self.delay
+        if self.range.is_some() { 0 } else { self.delay }
     }
 
     /// Trailing frames the encoder added.
     pub fn encoder_padding(&self) -> u32 {
-        self.padding
+        if self.range.is_some() { 0 } else { self.padding }
     }
 
-    /// How many frames the track has, when the container says so.
+    /// How many frames the track has, when the container says so. Of a
+    /// range, the frames it delivers.
     pub fn frame_count(&self) -> Option<u64> {
-        self.frames
+        match &self.range {
+            Some(range) => range.length().or_else(|| self.frames.map(|frames| frames.saturating_sub(range.start))),
+            None => self.frames,
+        }
     }
 
     /// Moves the reader as close as it can to the requested frame and returns
     /// the plan to land exactly there: the container almost always lands
     /// earlier, and those frames are decoded and dropped.
+    ///
+    /// In a range the frame counts from its start, and the frames to drop are
+    /// dropped here: the plan is always exact.
     pub fn seek_to_frame(&mut self, frame: u64) -> Result<chilpa_audio::seek::SeekPlan, DecodeError> {
+        if self.range.is_none() {
+            return self.seek_audible(frame);
+        }
+        let at = self.range.as_ref().and_then(Range::length).map_or(frame, |length| frame.min(length));
+        self.position_range(at, false)?;
+        Ok(chilpa_audio::seek::SeekPlan::after_landing(frame, frame))
+    }
+
+    fn seek_audible(&mut self, frame: u64) -> Result<chilpa_audio::seek::SeekPlan, DecodeError> {
         self.pending = None;
         // The queue requests audible frames. Ogg Opus timestamps include the
         // encoder pre-skip, which the initial outer trim already consumed.
@@ -498,8 +623,12 @@ impl Decoded {
         Ok(())
     }
 
-    /// The next block. `None` when the file is done.
+    /// The next block. `None` when the file is done, or the range.
     pub fn next_block(&mut self) -> Result<Option<Block>, DecodeError> {
+        if self.range.is_some() { self.next_ranged() } else { self.next_whole() }
+    }
+
+    fn next_whole(&mut self) -> Result<Option<Block>, DecodeError> {
         if let Some(block) = self.pending.take() {
             return Ok(Some(block));
         }
