@@ -60,6 +60,9 @@ pub struct Panel {
     pub music: bool,
     /// It has a page for an artist: the artist page offers it as a source.
     pub artists: bool,
+    /// A search asks it, so the search filters offer it: a visualizer or a
+    /// playlist importer has a place in the sidebar but nothing to find.
+    pub searches: bool,
     pub children: Vec<PanelChild>,
 }
 
@@ -338,6 +341,8 @@ impl Chilpa {
             let found: Vec<(String, String, String, bool)> = plugins.panels().into_iter()
                 .map(|(id, name, icon)| { let music = plugins.worker_domains(&id).is_some(); (id, name, icon, music) }).collect();
             self.sources.displays = found.iter().filter_map(|(id, ..)| plugins.trusted_display(id).map(|entry| (id.clone(), entry))).collect();
+            // The same rule a search follows to pick whom it asks.
+            let searchers: std::collections::HashSet<String> = plugins.searchers().into_iter().map(|(id, _)| id).collect();
             drop(plugins);
             self.sources.panels = found.into_iter().map(|(id, name, icon, worker)| {
                     let icon_image = crate::plugin_icons::image_url(&Self::plugins_dir(), &id);
@@ -356,7 +361,8 @@ impl Chilpa {
                     } else { self.sources.roots.get(&id).into_iter().flatten().map(|entry| PanelChild { id: entry.id.clone(), title: entry.title.clone(), icon: String::new(), route: String::new(), children: Vec::new() }).collect() };
                     let children = self.natives.navigation(&id, children);
                     let artists = music && self.natives.has_pages(&id);
-                    Panel { icon_tint: crate::plugin_icons::tint(&Self::plugins_dir(), &id), id, name, icon, icon_image, music, artists, children }
+                    let searches = searchers.contains(&id) && (!self.natives.is_native(&id) || self.natives.searches(&id));
+                    Panel { icon_tint: crate::plugin_icons::tint(&Self::plugins_dir(), &id), id, name, icon, icon_image, music, artists, searches, children }
                 }).collect();
         }
         let order = crate::plugin_sidebar::ordered(&Self::plugins_dir(),self.sources.panels.iter().map(|p|p.id.clone()).collect());
