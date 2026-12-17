@@ -21,40 +21,45 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// What the containers of a walk hold and which of them are used.
+///
+/// The rule the scan keeps with it: for an audio file, identified by its
+/// canonical path, at every committed point at most one thing is listed --
+/// its own track, or the tracks of exactly one container. The scan hides
+/// what loses in the batch where a claim changes, by the paths the walk
+/// names (`walked`), which are not the canonical ones through a link or on
+/// Windows.
 #[derive(Default)]
 pub(crate) struct Claims {
-    /// Each held file and the container that holds it.
+    /// Each held file, canonical, and the container that holds it.
     held: HashMap<PathBuf, PathBuf>,
-    /// What each used container holds, as canonical paths.
+    /// What each used container holds, canonical.
     by_container: HashMap<PathBuf, Vec<String>>,
-    /// Files a container let go of this time (the container is gone, is
-    /// ignored now, or holds nothing now), with the containers that held them.
-    released: HashMap<String, Vec<String>>,
-    /// File names of the held ones, so only a file that could be one is
-    /// looked up on disk.
-    names: HashSet<OsString>,
+    /// The walked path of each held file, and what a held file is named in
+    /// the walk, by container.
+    owner_of: HashMap<PathBuf, PathBuf>,
+    walked: HashMap<PathBuf, Vec<String>>,
+    /// File canonical -> containers that held it last time and do not now
+    /// (gone, ignored, or holding something else): what they cut from it
+    /// must not be listed beside what holds it now, or beside the file.
+    rivals: HashMap<String, Vec<String>>,
+    /// Names of the files in `rivals`, so only such a file is looked up.
+    rival_names: HashSet<OsString>,
+    /// Containers that held files which no longer exist anywhere: a moved
+    /// or deleted folder. Nothing in the walk takes their place directly.
+    orphans: Vec<String>,
     ignored: HashSet<PathBuf>,
 }
 
 impl Claims {
-    /// True when a container held this file and it is not a track of its
-    /// own.
+    /// True when a container holds this walked file and it is not a track of
+    /// its own.
     pub fn holds(&self, file: &Path) -> bool {
         self.owner(file).is_some()
     }
 
-    /// The container that holds this file, when one does.
+    /// The container that holds this walked file, when one does.
     pub fn owner(&self, file: &Path) -> Option<&PathBuf> {
-        if self.held.is_empty() {
-            return None;
-        }
-        // Only a file named like a held one, or a link that can be named
-        // anything, is looked through.
-        let named = file.file_name().is_some_and(|name| self.names.contains(name));
-        if !named && !std::fs::symlink_metadata(file).is_ok_and(|meta| meta.is_symlink()) {
-            return None;
-        }
-        self.held.get(&canonical(file))
+        self.owner_of.get(file)
     }
 
     /// The files a used container holds, canonical.
@@ -62,13 +67,32 @@ impl Claims {
         self.by_container.get(container).map_or(&[], |files| files.as_slice())
     }
 
-    /// The containers that held this file last time and no longer do, so
+    /// How the walk names the files a used container holds.
+    pub fn walked_of(&self, container: &Path) -> &[String] {
+        self.walked.get(container).map_or(&[], |files| files.as_slice())
+    }
+
+    /// The containers that held this canonical file and do not now.
+    pub fn rivals_of(&self, canonical_file: &str) -> &[String] {
+        self.rivals.get(canonical_file).map_or(&[], |list| list.as_slice())
+    }
+
+    /// The containers that held this walked file last time and do not now, so
     /// the file is a track of its own again and what they cut from it is not.
     pub fn released_by(&self, file: &Path) -> &[String] {
-        if self.released.is_empty() {
+        if self.rivals.is_empty() {
             return &[];
         }
-        self.released.get(&canonical(file).display().to_string()).map_or(&[], |list| list.as_slice())
+        let named = file.file_name().is_some_and(|name| self.rival_names.contains(name));
+        if !named && !std::fs::symlink_metadata(file).is_ok_and(|meta| meta.is_symlink()) {
+            return &[];
+        }
+        self.rivals_of(&canonical(file).display().to_string())
+    }
+
+    /// Containers whose files exist nowhere now.
+    pub fn orphans(&self) -> &[String] {
+        &self.orphans
     }
 
     /// True for a container that is left out because another holds the same
@@ -130,34 +154,55 @@ pub(crate) fn resolve(lib: &Library, root: &Path, files: &[PathBuf], blocked: &[
         lib.db.prepare_cached("DELETE FROM container_claims WHERE container = ?1")?.execute(params![container])?;
     }
     let ignored = ignored_containers(&held);
-    let mut claims = Claims { names, ..Claims::default() };
+    let mut claims = Claims::default();
     for (holder, files) in &held {
         if ignored.contains(*holder) {
             claims.ignored.insert((*holder).clone());
             continue;
         }
         for file in files {
-            let path = PathBuf::from(file);
-            if let Some(name) = path.file_name() {
-                claims.names.insert(name.to_os_string());
-            }
-            claims.held.insert(path, (*holder).clone());
+            claims.held.insert(PathBuf::from(file), (*holder).clone());
         }
         claims.by_container.insert((*holder).clone(), files.iter().cloned().collect());
     }
-    // What a container let go of: the file is a track of its own again, and
-    // what the container cut from it must not be listed beside it.
-    for (container, files) in &remembered {
-        let used = held.iter().find(|(holder, _)| holder.display().to_string() == *container).filter(|(holder, files)| {
-            !claims.ignored.contains(*holder) && !files.is_empty()
-        });
-        if used.is_some() {
-            continue;
-        }
+    // How the walk names each held file. A file is looked up only when its
+    // name is one a container gave or it is a link, which can be named
+    // anything.
+    if !claims.held.is_empty() {
+        let mut held_names: HashSet<OsString> = claims.held.keys().filter_map(|file| file.file_name().map(|name| name.to_os_string())).collect();
+        held_names.extend(names.iter().cloned());
         for file in files {
-            if !claims.held.contains_key(Path::new(file)) {
-                claims.released.entry(file.clone()).or_default().push(container.clone());
+            if containers.may_hold(file) {
+                continue;
             }
+            let named = file.file_name().is_some_and(|name| held_names.contains(name));
+            if !named && !std::fs::symlink_metadata(file).is_ok_and(|meta| meta.is_symlink()) {
+                continue;
+            }
+            if let Some(owner) = claims.held.get(&canonical(file)).cloned() {
+                claims.walked.entry(owner.clone()).or_default().push(file.display().to_string());
+                claims.owner_of.insert(file.clone(), owner);
+            }
+        }
+    }
+    // What each container that held a file last time lets go of.
+    for (container, files) in &remembered {
+        let mut still_holds_one = false;
+        for file in files {
+            if claims.held.get(Path::new(file)).is_some_and(|owner| owner.display().to_string() == *container) {
+                still_holds_one = true;
+                continue;
+            }
+            if let Some(name) = Path::new(file).file_name() {
+                claims.rival_names.insert(name.to_os_string());
+            }
+            claims.rivals.entry(file.clone()).or_default().push(container.clone());
+        }
+        // A folder that moved or went: neither the sheet nor its audio is
+        // anywhere, and nothing in the walk takes its place directly.
+        let gone = !listed.contains(container) && !in_blocked(container) && !still_holds_one;
+        if gone && files.iter().all(|file| !claims.held.contains_key(Path::new(file)) && !Path::new(file).exists()) {
+            claims.orphans.push(container.clone());
         }
     }
     Ok(claims)

@@ -420,3 +420,148 @@ fn a_folder_the_walk_cannot_enter_keeps_the_claims_of_its_sheets() {
         assert_eq!(claims(&lib), 1, "the sheet was not seen this time, it was not removed");
     }
 }
+
+// ---------------------------------------------------------------------
+// One invariant: for an audio file, at every committed point, at most one
+// thing is listed -- its own track, or the tracks of exactly one sheet.
+// Checked at every stop point of a scan, through plain, symlinked-root,
+// symlinked-file and symlinked-folder paths.
+// ---------------------------------------------------------------------
+
+#[derive(Clone, Copy, Debug)]
+enum Layout {
+    Plain,
+    LinkedRoot,
+    LinkedFile,
+    LinkedFolder,
+}
+
+struct World {
+    _dir: tempfile::TempDir,
+    /// What is scanned.
+    root: PathBuf,
+    /// Where the audio and its sheets are, as the walk names it.
+    folder: PathBuf,
+}
+
+const SHEET_FOR_M: &str = "PERFORMER \"The Band\"\nTITLE \"The Album\"\nFILE \"m.wav\" WAVE\n TRACK 01 AUDIO\n  TITLE \"One\"\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  TITLE \"Two\"\n  INDEX 01 00:01:00\n TRACK 03 AUDIO\n  TITLE \"Three\"\n  INDEX 01 00:02:00\n";
+
+fn world(layout: Layout, subfolder: Option<&str>) -> World {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().to_path_buf();
+    let (root, mut folder) = match layout {
+        Layout::Plain => {
+            std::fs::create_dir(base.join("root")).unwrap();
+            (base.join("root"), base.join("root"))
+        }
+        Layout::LinkedRoot => {
+            std::fs::create_dir(base.join("real")).unwrap();
+            std::os::unix::fs::symlink(base.join("real"), base.join("link")).unwrap();
+            (base.join("link"), base.join("link"))
+        }
+        Layout::LinkedFile => {
+            std::fs::create_dir(base.join("root")).unwrap();
+            (base.join("root"), base.join("root"))
+        }
+        Layout::LinkedFolder => {
+            std::fs::create_dir(base.join("root")).unwrap();
+            std::fs::create_dir(base.join("store")).unwrap();
+            std::os::unix::fs::symlink(base.join("store"), base.join("root").join("disc")).unwrap();
+            (base.join("root"), base.join("root").join("disc"))
+        }
+    };
+    if let Some(sub) = subfolder {
+        if !matches!(layout, Layout::LinkedFolder) {
+            folder = folder.join(sub);
+            std::fs::create_dir(&folder).unwrap();
+        }
+    }
+    if matches!(layout, Layout::LinkedFile) {
+        std::fs::create_dir(base.join("store")).unwrap();
+        write_wav(&base.join("store").join("m.wav"), 3 * RATE);
+        std::os::unix::fs::symlink(base.join("store").join("m.wav"), folder.join("m.wav")).unwrap();
+    } else {
+        write_wav(&folder.join("m.wav"), 3 * RATE);
+    }
+    for n in 0..4 {
+        write_wav(&root.join(format!("f{n}.wav")), 100);
+    }
+    World { _dir: dir, root, folder }
+}
+
+fn invariant(lib: &Library, when: &str) {
+    let now = present(lib);
+    let whole = now.iter().any(|path| !path.starts_with("cue:") && path.ends_with("m.wav"));
+    let sheets: std::collections::BTreeSet<&str> = now.iter().filter(|p| p.starts_with("cue:")).filter_map(|p| p.rsplit_once('#').map(|(s, _)| s)).collect();
+    assert!(!(whole && !sheets.is_empty()), "{when}: the audio and tracks cut from it are both listed: {:?}", now.iter().filter(|p| p.ends_with("m.wav") || p.starts_with("cue:")).collect::<Vec<_>>());
+    assert!(sheets.len() <= 1, "{when}: tracks of two sheets are listed: {sheets:?}");
+}
+
+fn settled(lib: &Library, when: &str) {
+    invariant(lib, when);
+    let now = present(lib);
+    assert!(now.iter().any(|path| path.ends_with("m.wav") || path.starts_with("cue:")), "{when}: nothing of the audio is listed once the scan finished");
+}
+
+/// Runs `change` on a world scanned in `initial`, then a scan stopped at
+/// every point, checking the invariant after each, and a full scan.
+fn through_every_stop(subfolder: Option<&str>, initial: impl Fn(&World), change: impl Fn(&World), name: &str) {
+    for layout in [Layout::Plain, Layout::LinkedRoot, Layout::LinkedFile, Layout::LinkedFolder] {
+        for stop in 0..=7 {
+            let w = world(layout, subfolder);
+            initial(&w);
+            let lib = Library::in_memory().unwrap();
+            scan(&lib, &w.root);
+            invariant(&lib, &format!("{name} {layout:?}: first scan"));
+            change(&w);
+            scan_stopping(&lib, &w.root, stop);
+            invariant(&lib, &format!("{name} {layout:?}: stopped after {stop}"));
+            scan(&lib, &w.root);
+            settled(&lib, &format!("{name} {layout:?}: finished"));
+        }
+    }
+}
+
+fn put(w: &World, name: &str) {
+    std::fs::write(w.folder.join(name), SHEET_FOR_M).unwrap();
+}
+
+#[test]
+fn a_sheet_arriving_before_or_after_its_audio_never_lists_both() {
+    // "a.cue" sorts before m.wav, "z.cue" after it.
+    through_every_stop(None, |_| {}, |w| put(w, "a.cue"), "sheet before audio");
+    through_every_stop(None, |_| {}, |w| put(w, "z.cue"), "sheet after audio");
+}
+
+#[test]
+fn a_sheet_going_away_before_or_after_its_audio_never_lists_both() {
+    through_every_stop(None, |w| put(w, "a.cue"), |w| std::fs::remove_file(w.folder.join("a.cue")).unwrap(), "sheet before audio");
+    through_every_stop(None, |w| put(w, "z.cue"), |w| std::fs::remove_file(w.folder.join("z.cue")).unwrap(), "sheet after audio");
+}
+
+#[test]
+fn a_renamed_sheet_never_lists_two_sets_of_tracks() {
+    let rename = |from: &'static str, to: &'static str| move |w: &World| std::fs::rename(w.folder.join(from), w.folder.join(to)).unwrap();
+    through_every_stop(None, |w| put(w, "b.cue"), rename("b.cue", "a.cue"), "renamed to sort before");
+    through_every_stop(None, |w| put(w, "b.cue"), rename("b.cue", "z.cue"), "renamed to sort after");
+    through_every_stop(None, |w| put(w, "a.cue"), rename("a.cue", "b.cue"), "renamed within the same side");
+}
+
+#[test]
+fn a_moved_folder_never_lists_two_sets_of_tracks() {
+    through_every_stop(
+        Some("one"),
+        |w| put(w, "album.cue"),
+        |w| {
+            let to = w.folder.parent().unwrap().join("two");
+            std::fs::rename(&w.folder, to).unwrap();
+        },
+        "moved folder",
+    );
+}
+
+#[test]
+fn a_new_shorter_named_sheet_takes_over_without_listing_both() {
+    through_every_stop(None, |w| put(w, "bbbb.cue"), |w| put(w, "a.cue"), "shorter sheet sorting first");
+    through_every_stop(None, |w| put(w, "bbbb.cue"), |w| put(w, "c.cue"), "shorter sheet sorting after");
+}

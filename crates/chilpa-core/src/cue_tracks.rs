@@ -330,17 +330,27 @@ pub(crate) fn resolve(path: &Path) -> Result<Option<Resolved>, DecodeError> {
 /// file held to the track's range. Every place that decodes a path asks
 /// here, so a track of a sheet is never decoded as a whole file.
 pub fn open_decoder(path: &Path) -> Result<Decoded, DecodeError> {
-    Ok(open_with_about(path)?.0)
+    match locate(path)? {
+        Some(found) => open_located(&found),
+        None => Decoded::open(path),
+    }
+}
+
+/// The audio of a located track, held to the track's range.
+fn open_located(found: &Located) -> Result<Decoded, DecodeError> {
+    let mut decoded = Decoded::open(&found.audio)?;
+    let span = found.span(decoded.stream_format().sample_rate_hz)?;
+    decoded.restrict_to(span.start, span.end)?;
+    Ok(decoded)
 }
 
 /// [`open_decoder`] with what the track says of itself and its cover, when
 /// it is a track of a sheet: the sheet read once and the audio opened once
-/// for all of it, which is what starting a track costs.
+/// for all of it, which is what starting a track to play costs. Analysis,
+/// waveforms and the like open with [`open_decoder`] and read no tags.
 pub(crate) fn open_with_about(path: &Path) -> Result<(Decoded, Option<(Tags, Option<PathBuf>)>), DecodeError> {
     let Some(found) = locate(path)? else { return Ok((Decoded::open(path)?, None)) };
-    let mut decoded = Decoded::open(&found.audio)?;
-    let span = found.span(decoded.stream_format().sample_rate_hz)?;
-    decoded.restrict_to(span.start, span.end)?;
+    let decoded = open_located(&found)?;
     let artwork = chilpa_tags::artwork_for(&found.audio, &crate::artwork_cache());
     Ok((decoded, Some((found.tags(), artwork))))
 }
