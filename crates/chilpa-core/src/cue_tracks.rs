@@ -44,13 +44,15 @@ fn cuttable(audio: &Path) -> bool {
 }
 
 /// The entry of `dir` called `name`, spelled as the directory spells it:
-/// the exact name when there is one, else the one that differs only in case.
-/// A file system that ignores case (a share without POSIX extensions, vfat,
-/// exFAT) opens a wrong spelling, and the library must hold the path the
-/// walk names.
+/// the exact name when there is one; else the one that is the same file
+/// (a file system that ignores case or Unicode form -- a share without
+/// POSIX extensions, vfat, exFAT, HFS+, APFS -- opens a wrong spelling, and
+/// the library must hold the path the walk names); else the one that
+/// differs only in case.
 fn real_entry(dir: &Path, name: &std::ffi::OsStr) -> Option<PathBuf> {
     let wanted = name.to_string_lossy().to_lowercase();
     let mut loose: Vec<PathBuf> = Vec::new();
+    let mut entries = Vec::new();
     for entry in std::fs::read_dir(dir).ok()?.filter_map(Result::ok) {
         let found = entry.file_name();
         if found == name {
@@ -59,9 +61,30 @@ fn real_entry(dir: &Path, name: &std::ffi::OsStr) -> Option<PathBuf> {
         if found.to_string_lossy().to_lowercase() == wanted {
             loose.push(entry.path());
         }
+        entries.push(entry.path());
+    }
+    // The wrong spelling opens: the entry that is that file is the name.
+    if let Some(identity) = file_identity(&dir.join(name)) {
+        entries.sort();
+        if let Some(same) = entries.into_iter().find(|entry| file_identity(entry) == Some(identity)) {
+            return Some(same);
+        }
     }
     loose.sort();
     loose.into_iter().next()
+}
+
+/// Which file a path is, whatever it is called: device and inode.
+#[cfg(unix)]
+fn file_identity(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.dev(), meta.ino()))
+}
+
+#[cfg(not(unix))]
+fn file_identity(_: &Path) -> Option<(u64, u64)> {
+    None
 }
 
 /// The audio file a FILE directive names, found where the sheet is: by its

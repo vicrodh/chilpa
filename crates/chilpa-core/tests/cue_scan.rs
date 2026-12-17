@@ -708,3 +708,81 @@ fn a_sheet_that_cuts_nothing_is_not_a_claim_and_a_longer_valid_one_is_used() {
 fn a_file_name_in_another_case_is_found_under_the_name_the_folder_has() {
     through_every_stop(None, |_| {}, |w| std::fs::write(w.folder.join("a.cue"), SHEET_FOR_M.replace("m.wav", "M.WAV")).unwrap(), "name in another case");
 }
+
+const SHEET_FOR_N_TWO: &str = "PERFORMER \"The Band\"\nTITLE \"Other Album\"\nFILE \"n.wav\" WAVE\n TRACK 01 AUDIO\n  TITLE \"Alpha\"\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  TITLE \"Beta\"\n  INDEX 01 00:01:00\n";
+
+#[test]
+fn a_sheet_edited_to_cut_another_file_with_fewer_tracks_leaves_no_old_track() {
+    // The sheet had three tracks of m.wav and now has two of n.wav: its third
+    // row must not stay listed beside the audio it was cut from.
+    through_every_stop(
+        None,
+        |w| {
+            write_wav(&w.folder.join("n.wav"), 3 * RATE);
+            put(w, "a.cue");
+        },
+        |w| std::fs::write(w.folder.join("a.cue"), SHEET_FOR_N_TWO).unwrap(),
+        "edited to another file with fewer tracks",
+    );
+}
+
+#[test]
+fn an_unreadable_sheet_with_nothing_listed_does_not_keep_the_file_from_the_one_that_holds_it() {
+    // album.cue holds m.wav. A shorter-named sheet held it once, cannot be
+    // read now and has no tracks listed: it must not keep the claim and set
+    // album.cue aside, which would list m.wav by nothing.
+    for layout in [Layout::Plain, Layout::LinkedRoot, Layout::LinkedFolder] {
+        let w = world(layout, None);
+        std::fs::write(w.folder.join("album.cue"), SHEET_FOR_M).unwrap();
+        let lib = Library::in_memory().unwrap();
+        scan_probed(&lib, &w.root, usize::MAX, "first");
+        let held = std::fs::canonicalize(w.folder.join("m.wav")).unwrap().display().to_string();
+        let ghost = w.folder.join("a.cue").display().to_string();
+        lib.connection().execute("INSERT INTO container_claims (container, file) VALUES (?1, ?2)", rusqlite::params![ghost, held]).unwrap();
+        std::fs::write(w.folder.join("a.cue"), b"this is not a cue sheet").unwrap();
+        scan_probed(&lib, &w.root, usize::MAX, "with an unreadable one");
+        let now = present(&lib);
+        assert_eq!(now.iter().filter(|p| p.starts_with("cue:") && p.contains("album.cue")).count(), 3, "{layout:?}: {now:?}");
+        assert!(!now.iter().any(|p| p.ends_with("/m.wav")), "{layout:?}: {now:?}");
+    }
+}
+
+#[test]
+fn a_decomposed_file_name_is_found_when_the_directory_ignores_unicode_form() {
+    // On HFS+ and APFS an NFC spelling opens an NFD file. Where this file
+    // system does not do that there is nothing to test.
+    let decomposed = "Cafe\u{301}.wav";
+    let composed = "Caf\u{e9}.wav";
+    let w = world(Layout::Plain, None);
+    write_wav(&w.folder.join(decomposed), 3 * RATE);
+    if !w.folder.join(composed).exists() {
+        return;
+    }
+    std::fs::write(w.folder.join("a.cue"), SHEET_FOR_M.replace("m.wav", composed)).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan_probed(&lib, &w.root, usize::MAX, "decomposed");
+    let now = present(&lib);
+    assert_eq!(now.iter().filter(|p| p.starts_with("cue:")).count(), 3, "{now:?}");
+    assert!(!now.iter().any(|p| p.contains("Cafe")), "the audio is not listed beside its tracks: {now:?}");
+}
+
+#[test]
+fn a_scan_of_sheets_says_how_far_it_is() {
+    use chilpa_library::scan::{scan_watched, ScanControl, ScanWatch};
+    struct Said(std::cell::RefCell<Vec<usize>>);
+    impl ScanWatch for Said {
+        fn advanced(&self, done: usize) {
+            self.0.borrow_mut().push(done);
+        }
+    }
+    let w = world(Layout::Plain, None);
+    for n in 0..60 {
+        std::fs::write(w.folder.join(format!("s{n:02}.cue")), format!("FILE \"none{n}.wav\" WAVE\n TRACK 01 AUDIO\n  INDEX 01 00:00:00\n")).unwrap();
+    }
+    let lib = Library::in_memory().unwrap();
+    let said = Said(Default::default());
+    scan_watched(&lib, &w.root, None, &TrackContainers, &ScanControl::default(), &said).unwrap();
+    let said = said.0.into_inner();
+    assert!(said.windows(2).all(|pair| pair[0] <= pair[1]), "progress never goes back: {said:?}");
+    assert!(said.iter().any(|done| *done >= 50), "the sheets are counted as they are handled: {said:?}");
+}

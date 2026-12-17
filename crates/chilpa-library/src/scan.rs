@@ -335,6 +335,7 @@ pub fn scan_watched(
     // track and whatever else was listed for that audio -- so that a scan
     // stopped anywhere leaves every audio file listed once at most.
     let mut owned: HashSet<String> = HashSet::new();
+    let mut handled = 0usize;
     {
         let found = Found { lib, source, root_id, now, cache };
         for (container, held) in &claims.gone {
@@ -348,6 +349,7 @@ pub fn scan_watched(
             report.changed |= relist_freed(lib, source, &claims, held, &BTreeSet::new())?;
             tx.commit()?;
             watch.transaction();
+            handled += 1;
         }
         for holder in &claims.holders {
             if control.stopped() {
@@ -369,7 +371,15 @@ pub fn scan_watched(
                     Cut::Nothing => BTreeSet::new(),
                     // It could not be read this time, which says nothing of
                     // what it holds.
-                    Cut::Unreadable => holder.remembered.clone(),
+                    // Only what nothing else holds, and only while its tracks
+                    // are listed.
+                    Cut::Unreadable => {
+                        if has_present_tracks(lib, &holder.key)? {
+                            holder.remembered.iter().filter(|file| !owned.contains(*file)).cloned().collect()
+                        } else {
+                            BTreeSet::new()
+                        }
+                    }
                 }
             };
             report.changed |= set_claims(lib, &holder.key, &holds, &holder.remembered)?;
@@ -383,7 +393,17 @@ pub fn scan_watched(
             report.changed |= relist_freed(lib, source, &claims, &holder.remembered, &holds)?;
             tx.commit()?;
             watch.transaction();
+            handled += 1;
+            // Said every 25, like the audio: one by one floods the channel.
+            if handled % 25 == 0 {
+                watch.advanced(handled);
+                watch.committed(handled, written());
+            }
         }
+    }
+    watch.advanced(handled);
+    if handled > 0 {
+        watch.committed(handled, written());
     }
     let claimed: HashSet<PathBuf> = claims.walked_paths(owned.iter());
     let mut tx = lib.write_transaction()?;
@@ -397,7 +417,8 @@ pub fn scan_watched(
         // Reported every 25 files: one by one floods the channel without the
         // interface being able to draw any faster.
         if examined % 25 == 0 {
-            watch.advanced(examined);
+            // Never behind what the first phase already said.
+            watch.advanced(examined.max(handled));
         }
         if examined == FIRST_BATCH || (examined > 0 && examined % BATCH == 0) {
             tx.commit()?;
@@ -654,6 +675,10 @@ impl Found<'_> {
                 return Ok(Cut::Unreadable);
             }
         };
+        // What it listed before goes, and what it lists now comes back in the
+        // same transaction: a track the sheet no longer has must not stay
+        // listed beside the audio it was cut from.
+        report.changed |= hide_container(lib, &container)?;
         let name = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let cover_file = containers.cover_from(file);
         for track in &tracks {
@@ -1212,6 +1237,13 @@ mod tests {
         assert_eq!(whole_date(Some("19ö1-04-26")), None, "no panic on a letter that is two bytes");
         assert_eq!(whole_date(None), None);
     }
+}
+
+/// True when a container has tracks listed.
+fn has_present_tracks(lib: &Library, container: &str) -> rusqlite::Result<bool> {
+    lib.db
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM scanned_files f JOIN tracks t ON t.id = f.track_id WHERE f.container = ?1 AND t.present = 1)")?
+        .query_row(params![container], |r| r.get(0))
 }
 
 /// Hides the tracks a container cut, whole.

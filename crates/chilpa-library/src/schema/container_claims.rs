@@ -12,4 +12,7 @@ CREATE TABLE container_claims (
     file      TEXT NOT NULL,
     PRIMARY KEY (container, file)
 ) WITHOUT ROWID;
+
+-- Which containers held a file: asked for every file a sheet takes.
+CREATE INDEX container_claims_file ON container_claims(file);
 "#;
