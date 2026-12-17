@@ -19,6 +19,7 @@ use lofty::tag::Accessor;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub mod cue;
 mod dff;
 mod dsf;
 pub mod edit;
