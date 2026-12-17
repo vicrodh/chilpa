@@ -12082,9 +12082,6 @@ msgstr "le bloc CHNL est manquant"
 msgid "the CUE sheet could not be read: {}"
 msgstr "la feuille CUE n'a pas pu être lue : {}"
 
-msgid "the CUE sheet has no playable tracks"
-msgstr "la feuille CUE n'a aucune piste lisible"
-
 msgid "the CUE sheet has no track {}"
 msgstr "la feuille CUE n'a pas de piste {}"
 

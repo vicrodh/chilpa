@@ -12082,9 +12082,6 @@ msgstr "de CHNL-chunk ontbreekt"
 msgid "the CUE sheet could not be read: {}"
 msgstr "het CUE-sheet kon niet worden gelezen: {}"
 
-msgid "the CUE sheet has no playable tracks"
-msgstr "het CUE-sheet heeft geen afspeelbare nummers"
-
 msgid "the CUE sheet has no track {}"
 msgstr "het CUE-sheet heeft geen nummer {}"
 

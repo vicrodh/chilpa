@@ -31,6 +31,9 @@ pub enum CueError {
     Open(std::io::Error),
     /// It is not a sheet of audio tracks.
     Malformed(String),
+    /// A sheet that names its file and lists no audio track: it reads, and
+    /// there is nothing to cut.
+    NoTracks,
 }
 
 impl std::fmt::Display for CueError {
@@ -38,6 +41,7 @@ impl std::fmt::Display for CueError {
         match self {
             CueError::TooLarge => write!(f, "{}", chilpa_i18n::t("the CUE sheet is too large")),
             CueError::Open(e) => write!(f, "{}", chilpa_i18n::t_args("could not open: {}", &[&e.to_string()])),
+            CueError::NoTracks => write!(f, "{}", chilpa_i18n::t_args("the CUE sheet could not be read: {}", &[&chilpa_i18n::t("no audio tracks")])),
             CueError::Malformed(s) => write!(f, "{}", chilpa_i18n::t_args("the CUE sheet could not be read: {}", &[s])),
         }
     }
@@ -290,7 +294,7 @@ pub fn parse(bytes: &[u8]) -> Result<CueSheet, CueError> {
         return Err(CueError::Malformed(chilpa_i18n::t("no FILE directive")));
     }
     if sheet.tracks.is_empty() {
-        return Err(CueError::Malformed(chilpa_i18n::t("no audio tracks")));
+        return Err(CueError::NoTracks);
     }
     // A track is taken from where its INDEX 01 is; a sheet that goes back in
     // time inside one file is not one an image can be cut by.

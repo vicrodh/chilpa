@@ -12063,9 +12063,6 @@ msgstr "缺少 CHNL 區塊"
 msgid "the CUE sheet could not be read: {}"
 msgstr "無法讀取 CUE 檔：{}"
 
-msgid "the CUE sheet has no playable tracks"
-msgstr "CUE 檔中沒有可播放的曲目"
-
 msgid "the CUE sheet has no track {}"
 msgstr "CUE 檔中沒有第 {} 首曲目"
 

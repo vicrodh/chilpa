@@ -43,33 +43,60 @@ fn cuttable(audio: &Path) -> bool {
         && !audio.extension().and_then(|e| e.to_str()).is_some_and(|e| ["dsf", "dff", "dsd", "iso"].iter().any(|d| e.eq_ignore_ascii_case(d)))
 }
 
+/// The entry of `dir` called `name`, spelled as the directory spells it:
+/// the exact name when there is one, else the one that differs only in case.
+/// A file system that ignores case (a share without POSIX extensions, vfat,
+/// exFAT) opens a wrong spelling, and the library must hold the path the
+/// walk names.
+fn real_entry(dir: &Path, name: &std::ffi::OsStr) -> Option<PathBuf> {
+    let wanted = name.to_string_lossy().to_lowercase();
+    let mut loose: Vec<PathBuf> = Vec::new();
+    for entry in std::fs::read_dir(dir).ok()?.filter_map(Result::ok) {
+        let found = entry.file_name();
+        if found == name {
+            return Some(entry.path());
+        }
+        if found.to_string_lossy().to_lowercase() == wanted {
+            loose.push(entry.path());
+        }
+    }
+    loose.sort();
+    loose.into_iter().next()
+}
+
 /// The audio file a FILE directive names, found where the sheet is: by its
 /// path under the sheet's folder, or failing that by its last name there,
 /// whatever the case. Sheets are written on one system and read on another.
+/// The path is the one the directory lists.
 fn find_audio(sheet: &Path, name: &str) -> Option<PathBuf> {
     let folder = sheet.parent()?;
     let name = name.replace('\\', "/");
     let relative = Path::new(&name);
     if !relative.is_absolute() {
-        let direct = folder.join(relative);
-        if direct.is_file() {
-            return Some(direct);
+        let mut found = folder.to_path_buf();
+        let mut resolved = true;
+        for part in relative.components() {
+            match part {
+                std::path::Component::Normal(part) => match real_entry(&found, part) {
+                    Some(next) => found = next,
+                    None => {
+                        resolved = false;
+                        break;
+                    }
+                },
+                std::path::Component::CurDir => {}
+                _ => {
+                    resolved = false;
+                    break;
+                }
+            }
+        }
+        if resolved && found != folder && found.is_file() {
+            return Some(found);
         }
     }
     let last = name.rsplit('/').next().filter(|last| !last.is_empty())?;
-    let direct = folder.join(last);
-    if direct.is_file() {
-        return Some(direct);
-    }
-    let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
-        .ok()?
-        .filter_map(Result::ok)
-        .filter(|entry| entry.file_name().to_string_lossy().to_lowercase() == last.to_lowercase())
-        .map(|entry| entry.path())
-        .filter(|path| path.is_file())
-        .collect();
-    found.sort();
-    found.into_iter().next()
+    real_entry(folder, std::ffi::OsStr::new(last)).filter(|path| path.is_file())
 }
 
 /// What a sheet is, as far as the library needs to know before it reads
@@ -84,10 +111,14 @@ enum Target {
 /// Reads the sheet and finds what it cuts. `Err` is a sheet that cannot be
 /// read this time.
 fn target(sheet: &Path) -> Result<Target, std::io::Error> {
-    let parsed = chilpa_tags::cue::read(sheet).map_err(|error| match error {
-        chilpa_tags::cue::CueError::Open(e) => e,
-        other => std::io::Error::new(std::io::ErrorKind::InvalidData, other.to_string()),
-    })?;
+    // A sheet that reads and lists no track cuts nothing; one that could not
+    // be opened or understood is unreadable this time.
+    let parsed = match chilpa_tags::cue::read(sheet) {
+        Ok(parsed) => parsed,
+        Err(chilpa_tags::cue::CueError::Open(e)) => return Err(e),
+        Err(chilpa_tags::cue::CueError::NoTracks) => return Ok(Target::Nothing),
+        Err(other) => return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, other.to_string())),
+    };
     Ok(match parsed.single_file().and_then(|name| find_audio(sheet, name)) {
         Some(audio) if cuttable(&audio) => Target::Cuts(audio),
         _ => Target::Nothing,
@@ -123,7 +154,9 @@ struct Plan {
     spans: Vec<Span>,
 }
 
-fn plan(sheet: &Path, audio: &Path) -> Result<Plan, std::io::Error> {
+/// `None` is a sheet that cuts nothing of this audio: no track, or none that
+/// starts inside it.
+fn plan(sheet: &Path, audio: &Path) -> Result<Option<Plan>, std::io::Error> {
     let parsed = chilpa_tags::cue::read(sheet).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
     let decoded = Decoded::open(audio).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
     let rate = decoded.stream_format().sample_rate_hz;
@@ -142,9 +175,9 @@ fn plan(sheet: &Path, audio: &Path) -> Result<Plan, std::io::Error> {
     let total = Some(chilpa_audio::seek::frames_at(audio_info.duration, rate)).filter(|frames| *frames > 0).or_else(|| decoded.frame_count());
     let spans = parsed.spans(rate, total);
     if spans.is_empty() {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, chilpa_i18n::t("the CUE sheet has no playable tracks")));
+        return Ok(None);
     }
-    Ok(Plan { sheet: parsed, audio_info, rate, spans })
+    Ok(Some(Plan { sheet: parsed, audio_info, rate, spans }))
 }
 
 /// What a track says about itself: the sheet's words over the audio file's
@@ -220,7 +253,8 @@ impl Containers for CueSheets {
             Err(error) => return Contents::Unreadable(error),
         };
         let plan = match plan(sheet, &audio) {
-            Ok(plan) => plan,
+            Ok(Some(plan)) => plan,
+            Ok(None) => return Contents::Nothing,
             Err(error) => return Contents::Unreadable(error),
         };
         let length = |frames: u64| chilpa_audio::seek::position_of(frames, plan.rate);
@@ -365,7 +399,7 @@ pub fn range_of(path: &Path) -> Option<(PathBuf, u64, Option<u64>)> {
 /// nothing, so it stays what it is.
 pub fn expand_sheet(sheet: &Path) -> Option<Vec<PathBuf>> {
     let Ok(Target::Cuts(audio)) = target(sheet) else { return None };
-    let plan = plan(sheet, &audio).ok()?;
+    let plan = plan(sheet, &audio).ok()??;
     Some(plan.spans.iter().map(|span| path_of(sheet, span.number)).collect())
 }
 

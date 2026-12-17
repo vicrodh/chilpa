@@ -12082,9 +12082,6 @@ msgstr "falta el chunk CHNL"
 msgid "the CUE sheet could not be read: {}"
 msgstr "no se pudo leer la hoja CUE: {}"
 
-msgid "the CUE sheet has no playable tracks"
-msgstr "la hoja CUE no tiene pistas reproducibles"
-
 msgid "the CUE sheet has no track {}"
 msgstr "la hoja CUE no tiene la pista {}"
 

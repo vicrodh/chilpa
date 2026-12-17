@@ -13,7 +13,7 @@ use crate::store::Library;
 use crate::scan_sidecar::{overlaid, Homes, Seen};
 use crate::sidecar::Home;
 use rusqlite::{params, OptionalExtension};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -136,6 +136,10 @@ pub trait ScanWatch {
     fn committed(&self, _done: usize, _written: u64) {}
     /// Reading ended and what is gone is being reconciled.
     fn finalizing(&self) {}
+    /// A transaction of the scan was committed: after every container of the
+    /// first phase and every batch of the second. The library is in a state
+    /// a screen can show.
+    fn transaction(&self) {}
 }
 
 /// The two callbacks `scan_controlled` takes, as a watcher.
@@ -319,24 +323,74 @@ pub fn scan_watched(
     // is interrupted loses at most a batch -- the files in it were never
     // recorded as scanned, so the next scan reads them again.
     const BATCH: usize = 200;
-    let mut tx = lib.write_transaction()?;
-    // Containers whose folder moved or went: their tracks are not listed
-    // beside the ones the walk finds in the new place.
-    for container in claims.orphans() {
-        report.changed |= hide_container(lib, container)?;
-    }
     // What could be read. Only these are present at the end: a path that is
     // listed but cannot be opened is not a track anybody can play.
     let mut readable: HashSet<String> = HashSet::with_capacity(files.len());
     // What is listed and could not be looked at.
     let mut unread = Unread::default();
     let mut homes = Homes::new();
-    // The containers whose tracks are listed and whose audio is hidden.
-    let mut cut_done: HashSet<String> = HashSet::new();
 
+    // Phase one: the containers, each in a transaction of its own that does
+    // everything it changes -- what it holds, its tracks, the audio's own
+    // track and whatever else was listed for that audio -- so that a scan
+    // stopped anywhere leaves every audio file listed once at most.
+    let mut owned: HashSet<String> = HashSet::new();
+    {
+        let found = Found { lib, source, root_id, now, cache };
+        for (container, held) in &claims.gone {
+            if control.stopped() {
+                report.interrupted = true;
+                return Ok(report);
+            }
+            let tx = lib.write_transaction()?;
+            report.changed |= hide_container(lib, container)?;
+            report.changed |= set_claims(lib, container, &BTreeSet::new(), held)?;
+            report.changed |= relist_freed(lib, source, &claims, held, &BTreeSet::new())?;
+            tx.commit()?;
+            watch.transaction();
+        }
+        for holder in &claims.holders {
+            if control.stopped() {
+                report.interrupted = true;
+                return Ok(report);
+            }
+            let tx = lib.write_transaction()?;
+            let said = holder.now.clone().unwrap_or_else(|| holder.remembered.clone());
+            let lost = !said.is_empty() && said.iter().all(|file| owned.contains(file));
+            let holds: BTreeSet<String> = if lost {
+                // Another sheet cuts this audio: this one is set aside, as a
+                // sidecar would be.
+                report.changed |= hide_container(lib, &holder.key)?;
+                BTreeSet::new()
+            } else {
+                match found.container(&holder.path, containers, &mut report, &mut readable, &mut unread, &mut homes)? {
+                    Cut::Listed | Cut::Unchanged => said,
+                    // It cuts nothing now: its audio scans as it is.
+                    Cut::Nothing => BTreeSet::new(),
+                    // It could not be read this time, which says nothing of
+                    // what it holds.
+                    Cut::Unreadable => holder.remembered.clone(),
+                }
+            };
+            report.changed |= set_claims(lib, &holder.key, &holds, &holder.remembered)?;
+            for file in &holds {
+                owned.insert(file.clone());
+                for audio in claims.walked_of(file) {
+                    report.changed |= hide_track(lib, source, audio)?;
+                }
+                report.changed |= hide_rivals(lib, &holder.key, file)?;
+            }
+            report.changed |= relist_freed(lib, source, &claims, &holder.remembered, &holds)?;
+            tx.commit()?;
+            watch.transaction();
+        }
+    }
+    let claimed: HashSet<PathBuf> = claims.walked_paths(owned.iter());
+    let mut tx = lib.write_transaction()?;
     for (examined, file) in files.iter().enumerate() {
         if control.stopped() {
             tx.commit()?;
+            watch.transaction();
             report.interrupted = true;
             return Ok(report);
         }
@@ -348,50 +402,16 @@ pub fn scan_watched(
         if examined == FIRST_BATCH || (examined > 0 && examined % BATCH == 0) {
             tx.commit()?;
             watch.committed(examined, written());
+            watch.transaction();
             tx = lib.write_transaction()?;
         }
         if containers.may_hold(file) {
-            // A second sheet for the same audio is ignored, as a sidecar
-            // would be; what it had recorded goes with the missing.
-            if claims.ignores(file) {
-                continue;
-            }
-            let found = Found { lib, source, root_id, now, cache };
-            found.container(file, containers, &mut report, &mut readable, &mut unread, &mut homes)?;
-            // What this container holds now replaces what was listed for it:
-            // the audio's own track, by every path the walk names it, and the
-            // tracks of any other container that held it, go in this batch,
-            // which holds the tracks cut from it. Nothing commits between.
-            if !claims.files_of(file).is_empty() {
-                let cut = file.display().to_string();
-                if has_present_tracks(lib, &cut)? {
-                    for audio in claims.walked_of(file) {
-                        report.changed |= hide_track(lib, source, audio)?;
-                    }
-                    for canonical in claims.files_of(file) {
-                        for rival in claims.rivals_of(canonical) {
-                            if *rival != cut {
-                                report.changed |= hide_container(lib, rival)?;
-                            }
-                        }
-                    }
-                    cut_done.insert(cut);
-                }
-            }
+            // Handled in the first phase.
             continue;
         }
-        if let Some(owner) = claims.owner(file) {
-            // Held by a container: not a track of its own. Hidden here too,
-            // for a file whose container was done before it.
-            if cut_done.contains(&owner.display().to_string()) {
-                report.changed |= hide_track(lib, source, &file.display().to_string())?;
-            }
+        if claimed.contains(file) {
+            // Held by a container: not a track of its own.
             continue;
-        }
-        // A file nothing holds now: what a container cut from it before goes
-        // in the same batch that lists the file again.
-        for container in claims.released_by(file) {
-            report.changed |= hide_container(lib, container)?;
         }
         report.seen += 1;
         let meta = match std::fs::metadata(file) {
@@ -496,6 +516,7 @@ pub fn scan_watched(
     }
 
     tx.commit()?;
+    watch.transaction();
     watch.advanced(files.len());
     // The last batch, and the only one of a root under `FIRST_BATCH` files.
     watch.committed(files.len(), written());
@@ -545,6 +566,18 @@ pub fn scan_watched(
     Ok(report)
 }
 
+/// What reading a container came to.
+enum Cut {
+    /// Its tracks were written.
+    Listed,
+    /// Its tracks are as they were.
+    Unchanged,
+    /// It holds no tracks.
+    Nothing,
+    /// It could not be read this time.
+    Unreadable,
+}
+
 /// What a scan needs to record a track, carried together.
 struct Found<'a> {
     lib: &'a Library,
@@ -569,7 +602,7 @@ impl Found<'_> {
         readable: &mut HashSet<String>,
         unread: &mut Unread,
         homes: &mut Homes,
-    ) -> rusqlite::Result<()> {
+    ) -> rusqlite::Result<Cut> {
         let lib = self.lib;
         let meta = match std::fs::metadata(file) {
             Ok(meta) => meta,
@@ -577,7 +610,7 @@ impl Found<'_> {
                 report.seen += 1;
                 report.unreadable += 1;
                 unread.note(file, &error);
-                return Ok(());
+                return Ok(Cut::Unreadable);
             }
         };
         let mtime = meta
@@ -603,17 +636,22 @@ impl Found<'_> {
             }
             report.seen += known.len();
             report.unchanged += known.len();
-            return Ok(());
+            return Ok(Cut::Unchanged);
         }
 
         let tracks = match containers.contents(file) {
             Contents::Tracks(tracks) => tracks,
-            Contents::Nothing => return Ok(()),
+            Contents::Nothing => {
+                // What was listed from it is not any more; the end of the
+                // scan takes the rows for missing.
+                report.changed |= hide_container(lib, &container)?;
+                return Ok(Cut::Nothing);
+            }
             Contents::Unreadable(error) => {
                 report.seen += 1;
                 report.unreadable += 1;
                 unread.note(file, &error);
-                return Ok(());
+                return Ok(Cut::Unreadable);
             }
         };
         let name = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
@@ -650,7 +688,7 @@ impl Found<'_> {
             readable.insert(track.path.clone());
             report.read += 1;
         }
-        Ok(())
+        Ok(Cut::Listed)
     }
 }
 
@@ -1176,13 +1214,6 @@ mod tests {
     }
 }
 
-/// True when a container has tracks listed.
-fn has_present_tracks(lib: &Library, container: &str) -> rusqlite::Result<bool> {
-    lib.db
-        .prepare_cached("SELECT EXISTS (SELECT 1 FROM scanned_files f JOIN tracks t ON t.id = f.track_id WHERE f.container = ?1 AND t.present = 1)")?
-        .query_row(params![container], |r| r.get(0))
-}
-
 /// Hides the tracks a container cut, whole.
 fn hide_container(lib: &Library, container: &str) -> rusqlite::Result<bool> {
     Ok(lib
@@ -1195,4 +1226,53 @@ fn hide_container(lib: &Library, container: &str) -> rusqlite::Result<bool> {
 /// Hides the track listed at a path.
 fn hide_track(lib: &Library, source: i64, path: &str) -> rusqlite::Result<bool> {
     Ok(lib.db.prepare_cached("UPDATE tracks SET present = 0 WHERE source_id = ?1 AND external_id = ?2 AND present = 1")?.execute(params![source, path])? > 0)
+}
+
+/// Writes what a container holds when it differs from what was remembered.
+fn set_claims(lib: &Library, container: &str, holds: &BTreeSet<String>, remembered: &BTreeSet<String>) -> rusqlite::Result<bool> {
+    if holds == remembered {
+        return Ok(false);
+    }
+    lib.db.prepare_cached("DELETE FROM container_claims WHERE container = ?1")?.execute(params![container])?;
+    for file in holds {
+        lib.db.prepare_cached("INSERT INTO container_claims (container, file) VALUES (?1, ?2)")?.execute(params![container, file])?;
+    }
+    Ok(true)
+}
+
+/// Hides what any other container had listed for a file this one holds now.
+fn hide_rivals(lib: &Library, holder: &str, file: &str) -> rusqlite::Result<bool> {
+    let rivals: Vec<String> = lib
+        .db
+        .prepare_cached("SELECT container FROM container_claims WHERE file = ?1 AND container <> ?2")?
+        .query_map(params![file, holder], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut changed = false;
+    for rival in rivals {
+        changed |= hide_container(lib, &rival)?;
+    }
+    Ok(changed)
+}
+
+/// Lists again the audio a container let go of, when nothing else holds it:
+/// in the same transaction that takes the container's tracks away.
+fn relist_freed(lib: &Library, source: i64, claims: &crate::scan_claims::Claims, before: &BTreeSet<String>, now: &BTreeSet<String>) -> rusqlite::Result<bool> {
+    let mut changed = false;
+    for file in before.difference(now) {
+        let held: bool = lib.db.prepare_cached("SELECT EXISTS (SELECT 1 FROM container_claims WHERE file = ?1)")?.query_row(params![file], |r| r.get(0))?;
+        if held {
+            continue;
+        }
+        for audio in claims.walked_of(file) {
+            changed |= lib
+                .db
+                .prepare_cached(
+                    "UPDATE tracks SET present = 1 WHERE source_id = ?1 AND external_id = ?2 AND present = 0
+                     AND NOT EXISTS (SELECT 1 FROM removed_tracks WHERE track_id = tracks.id)",
+                )?
+                .execute(params![source, audio])?
+                > 0;
+        }
+    }
+    Ok(changed)
 }

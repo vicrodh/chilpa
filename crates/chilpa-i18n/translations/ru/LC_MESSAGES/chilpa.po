@@ -12109,9 +12109,6 @@ msgstr "отсутствует блок CHNL"
 msgid "the CUE sheet could not be read: {}"
 msgstr "не удалось прочитать CUE-лист: {}"
 
-msgid "the CUE sheet has no playable tracks"
-msgstr "в CUE-листе нет воспроизводимых треков"
-
 msgid "the CUE sheet has no track {}"
 msgstr "в CUE-листе нет трека {}"
 
