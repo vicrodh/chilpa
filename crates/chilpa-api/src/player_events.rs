@@ -300,7 +300,7 @@ impl Chilpa {
             Some(multiple) => multiple * 44_100,
             None => requested_rate,
         };
-        let codec = self.remote_codec(&self.now.path.clone());
+        let codec = self.remote_codec(&self.now.path.clone()).or_else(|| chilpa_core::cue_tracks::audio_codec(std::path::Path::new(&self.now.path)));
         self.now.quality = Quality::of_track(&self.now.path, codec.as_deref(), bits, Some(rate));
         self.load_lyrics(path, lyrics_service::length_ms(total_frames, opened.sample_rate_hz));
         self.load_analysis(path);

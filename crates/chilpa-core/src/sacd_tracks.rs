@@ -93,6 +93,7 @@ impl chilpa_library::scan::Containers for DiscImages {
                         bit_depth: Some(1),
                         channels: Some(2),
                     },
+                    codec: None,
                 }})
                 .collect(),
         )

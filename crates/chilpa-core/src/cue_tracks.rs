@@ -240,6 +240,17 @@ fn tags_of(sheet_path: &Path, sheet: &CueSheet, audio: &Tags, number: u16) -> Ta
     tags
 }
 
+/// What the audio is encoded as, told by its extension: what a quality label
+/// says for a track cut from it.
+fn codec_of(audio: &Path) -> Option<String> {
+    audio.extension().map(|extension| extension.to_string_lossy().to_ascii_lowercase()).filter(|extension| !extension.is_empty())
+}
+
+/// The codec of the audio a `cue:` path is cut from, for what plays.
+pub fn audio_codec(path: &Path) -> Option<String> {
+    locate(path).ok().flatten().and_then(|found| codec_of(&found.audio))
+}
+
 /// CUE sheets as the library sees them: files that hold tracks, and that
 /// hold the audio file they cut.
 pub struct CueSheets;
@@ -256,6 +267,9 @@ impl Containers for CueSheets {
         let Ok(Target::Cuts(audio)) = target(sheet) else { return 0 };
         let Ok(meta) = std::fs::metadata(&audio) else { return 0 };
         let mut hash = std::collections::hash_map::DefaultHasher::new();
+        // Bumped when what is stored for a sheet's tracks gains something, so
+        // a sheet that did not change is read again once (2: the codec).
+        2u8.hash(&mut hash);
         audio.file_name().hash(&mut hash);
         meta.len().hash(&mut hash);
         meta.modified().ok().and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|time| time.as_nanos()).hash(&mut hash);
@@ -282,6 +296,7 @@ impl Containers for CueSheets {
         };
         let length = |frames: u64| chilpa_audio::seek::position_of(frames, plan.rate);
         let total = plan.spans.last().and_then(|span| span.end);
+        let codec = codec_of(&audio);
         Contents::Tracks(
             plan.spans
                 .iter()
@@ -296,6 +311,7 @@ impl Containers for CueSheets {
                             bit_depth: plan.audio_info.bit_depth,
                             channels: plan.audio_info.channels,
                         },
+                        codec: codec.clone(),
                     }
                 })
                 .collect(),

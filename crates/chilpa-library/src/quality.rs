@@ -89,7 +89,10 @@ impl Quality {
     /// is named by its queue entry, which has no extension; its codec says
     /// what the extension would (ADR-017).
     pub fn of_track(path: &str, codec: Option<&str>, bits: Option<u8>, rate_hz: Option<u32>) -> Quality {
-        if !chilpa_models::RemoteEntry::is_remote(path) {
+        // A track cut from a file by a sheet has no extension of its own: the
+        // codec of the file it is cut from names it.
+        let cut = chilpa_models::inside::is_cue(path) && codec.is_some_and(|codec| !codec.is_empty());
+        if !cut && !chilpa_models::RemoteEntry::is_remote(path) {
             return Self::of_file(path, bits, rate_hz);
         }
         Self::of_codec(codec.unwrap_or(""), bits, rate_hz)
@@ -336,6 +339,14 @@ mod remote_tests {
         assert_eq!(Quality::of_track(entry, Some("alac"), Some(16), Some(48_000)).short(), "ALAC 16/48");
         assert_eq!(Quality::of_track(entry, Some("opus"), None, Some(48_000)).tier, Tier::Lossy);
         assert_eq!(Quality::of_track("/m/a.flac", Some("mp3"), Some(16), Some(44_100)).format, "FLAC", "a file is named by its extension");
+    }
+
+    #[test]
+    fn a_track_cut_from_a_sheet_is_labelled_by_the_codec_of_its_audio() {
+        let cut = "cue:/m/album.cue#1";
+        assert_eq!(Quality::of_track(cut, Some("flac"), Some(16), Some(44_100)).short(), "FLAC 16/44.1");
+        assert_eq!(Quality::of_track(cut, Some("mp3"), None, Some(44_100)).tier, Tier::Lossy);
+        assert_eq!(Quality::of_track(cut, None, Some(16), Some(44_100)).format, "", "no codec, nothing to say");
     }
 
     #[test]
