@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.controls
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/LocalPaths.js" as LocalPaths
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/Viewport.js" as Viewport
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
@@ -53,7 +54,7 @@ Flickable {
     function play(at) { results.act(at, "play"); navigation.flush() }
     function menu(at, item, x, y) { const point = item.mapToItem(column, x, y); hitMenu.show(at, point.x, point.y) }
     function show(id) { Visit.moved(page); tab = id; shown = Metrics.searchPage; songsShown = Metrics.searchSongs; contentY = 0; chosen.stop() }
-    function artUrl(art) { return !art ? "" : art.startsWith("https://") ? art : "file://" + art.split("/").map(encodeURIComponent).join("/") }
+    function artUrl(art) { return !art ? "" : art.startsWith("https://") ? art : LocalPaths.toUrl(art) }
     // Whose a row is: a source names itself, and the library's own are Chilpa's.
     function mine(row) { return (row.sourceName || "") === "" }
     function origin(row) { return mine(row) ? ({chilpa: true}) : ({icon: row.sourceIcon || ""}) }

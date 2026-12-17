@@ -83,6 +83,12 @@ TestCase {
     }
 
     // Records page three rows at a time, read across and down, by the arrows.
+    function test_a_cover_kept_on_a_windows_disk_is_a_file_address() {
+        compare(decodeURIComponent(page.artUrl("C:\\kept\\a b.jpg")), "file:///C:/kept/a b.jpg")
+        compare(page.artUrl("/kept/a b.jpg"), "file:///kept/a%20b.jpg")
+        compare(page.artUrl("https://a.example/c.jpg"), "https://a.example/c.jpg")
+    }
+
     function test_records_page_up_to_three_rows() {
         const rail = findChild(page.contentItem, "searchAlbumsRail")
         const pages = findChild(rail, "searchRailPages")
