@@ -47,7 +47,12 @@ pub(crate) fn with_sheets(files: Vec<std::path::PathBuf>) -> Vec<std::path::Path
     let canonical = |path: &std::path::Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let mut held: Vec<(std::path::PathBuf, std::collections::BTreeSet<String>)> = Vec::new();
     for sheet in files.iter().filter(|file| chilpa_core::cue_tracks::is_sheet(file)) {
-        let said = chilpa_core::track_containers::TrackContainers.claims(sheet).unwrap_or_default();
+        // A sheet that cuts nothing holds nothing, as in the scan: it does not
+        // win the audio over a longer-named sheet that does cut it.
+        let said = match chilpa_core::track_containers::TrackContainers.contents(sheet) {
+            chilpa_library::scan::Contents::Nothing => Vec::new(),
+            _ => chilpa_core::track_containers::TrackContainers.claims(sheet).unwrap_or_default(),
+        };
         held.push((sheet.clone(), said.iter().map(|file| canonical(file).display().to_string()).collect()));
     }
     // Two sheets for one audio file list the album once, as the scan does.
@@ -163,6 +168,34 @@ mod tests {
         assert_eq!(found, vec!["album.cue"], "one sheet stands for the album and the audio is not listed");
         let queued = chilpa_core::track_containers::expand(&audio_files_in(dir.path()));
         assert_eq!(queued.len(), 2, "two tracks, not four");
+    }
+
+    #[test]
+    fn a_sheet_that_cuts_nothing_does_not_win_the_audio_from_one_that_does() {
+        let dir = tempfile::tempdir().unwrap();
+        let rate = 8_000u32;
+        let frames = rate * 3;
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((36 + frames * 2).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16u32.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(rate.to_le_bytes());
+        wav.extend((rate * 2).to_le_bytes());
+        wav.extend(2u16.to_le_bytes());
+        wav.extend(16u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend((frames * 2).to_le_bytes());
+        wav.extend(vec![0u8; (frames * 2) as usize]);
+        std::fs::write(dir.path().join("album.wav"), wav).unwrap();
+        // The shorter name starts every track after the end of the audio.
+        let past = "FILE \"album.wav\" WAVE\n TRACK 01 AUDIO\n  INDEX 01 50:00:00\n";
+        let good = "FILE \"album.wav\" WAVE\n TRACK 01 AUDIO\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  INDEX 01 00:01:00\n";
+        std::fs::write(dir.path().join("a.cue"), past).unwrap();
+        std::fs::write(dir.path().join("album (UTF-8).cue"), good).unwrap();
+        let found: Vec<String> = audio_files_in(dir.path()).iter().map(|p| p.file_name().unwrap().to_string_lossy().to_string()).collect();
+        assert_eq!(found, vec!["album (UTF-8).cue"], "the sheet that cuts the audio stands for it");
     }
 
     #[test]
