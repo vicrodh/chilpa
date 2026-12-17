@@ -2647,8 +2647,11 @@ msgstr "El DSP admite PCM hasta 1536 kHz; las frecuencias mayores omiten el proc
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Ecualizador y presets"
 
+msgid "DST at {} Hz"
+msgstr "DST a {} Hz"
+
 msgid "DST at {} frames a second"
-msgstr "DST a {} cuadros por segundo"
+msgstr "DST a {} frames por segundo"
 
 msgid "Danger"
 msgstr "Peligro"
@@ -11240,7 +11243,7 @@ msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr "un frame DST se decodificó en {} bytes y no en 9408"
 
 msgid "a DST frame decoded to {} bytes and not {}"
-msgstr "un cuadro DST se decodificó en {} bytes y no en {}"
+msgstr "un frame DST se decodificó en {} bytes y no en {}"
 
 msgid "a DST frame does not decode: {}"
 msgstr "un frame DST no se pudo decodificar: {}"
@@ -11249,7 +11252,7 @@ msgid "a DST frame ends before all its packets came"
 msgstr "un frame DST termina antes de que llegaran todos sus paquetes"
 
 msgid "a DST frame has a size no frame has"
-msgstr "un cuadro DST tiene un tamaño que ningún cuadro tiene"
+msgstr "un frame DST tiene un tamaño que ningún frame tiene"
 
 msgid "a DST frame has no timecode"
 msgstr "un frame DST no tiene código de tiempo"
@@ -11258,7 +11261,7 @@ msgid "a DST frame is larger than 64 KiB"
 msgstr "un frame DST mide más de 64 KiB"
 
 msgid "a DST frame is not where the index says"
-msgstr "un cuadro DST no está donde dice el índice"
+msgstr "un frame DST no está donde dice el índice"
 
 msgid "a DST frame says it spans no packets"
 msgstr "un frame DST dice que no ocupa ningún paquete"
@@ -12071,13 +12074,16 @@ msgid "the DSD chunk is missing"
 msgstr "falta el chunk DSD"
 
 msgid "the DST chunk is missing"
-msgstr "falta el bloque DST"
+msgstr "falta el chunk DST"
+
+msgid "the DST frame count is zero but there are frames"
+msgstr "la cuenta de frames DST es cero pero hay frames"
 
 msgid "the DST frame rate is zero"
-msgstr "la tasa de cuadros DST es cero"
+msgstr "la tasa de frames DST es cero"
 
 msgid "the DST frames end before the count the file gives"
-msgstr "los cuadros DST terminan antes de la cuenta que da el archivo"
+msgstr "los frames DST terminan antes de la cuenta que da el archivo"
 
 msgid "the DST frames jump from {} to {}"
 msgstr "los frames DST saltan de {} a {}"
@@ -12086,7 +12092,7 @@ msgid "the FRM8 chunk does not hold DSD"
 msgstr "el chunk FRM8 no contiene DSD"
 
 msgid "the FRTE chunk is missing"
-msgstr "falta el bloque FRTE"
+msgstr "falta el chunk FRTE"
 
 msgid "the FS chunk is missing"
 msgstr "falta el chunk FS"
@@ -12167,7 +12173,7 @@ msgid "the code expired; start again"
 msgstr "el código venció; empieza de nuevo"
 
 msgid "the compression and the audio chunk disagree"
-msgstr "la compresión y el bloque de audio no concuerdan"
+msgstr "la compresión y el chunk de audio no concuerdan"
 
 msgid "the connection failed: interrupted"
 msgstr "la conexión falló: se interrumpió"

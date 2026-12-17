@@ -53,6 +53,9 @@ pub struct Build {
     pub audio: [u8; 4],
     /// The payloads of the `DSTF` chunks, when they are not the frames.
     pub payloads: Option<Vec<Vec<u8>>>,
+    /// The last frame's pad byte left out of the `DST ` chunk, as a program
+    /// that counted the chunk without it writes it.
+    pub bare_last_pad: bool,
 }
 
 impl Build {
@@ -68,6 +71,7 @@ impl Build {
             compression: *b"DST ",
             audio: *b"DST ",
             payloads: None,
+            bare_last_pad: false,
         }
     }
 }
@@ -133,6 +137,9 @@ pub fn bytes(build: &Build) -> (Vec<u8>, Vec<usize>) {
         if build.crc {
             audio.extend(chunk(b"DSTC", &[1, 2, 3, 4]));
         }
+    }
+    if build.bare_last_pad {
+        audio.pop();
     }
     let mut form = head;
     form.extend(chunk(&build.audio, &audio));

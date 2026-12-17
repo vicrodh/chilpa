@@ -174,6 +174,17 @@ impl DffReader {
     }
 }
 
+impl DffReader {
+    /// How long one seek may spend walking the headers of a DST file to find
+    /// a frame, instead of the default. For tests.
+    #[doc(hidden)]
+    pub fn set_walk_budget(&mut self, budget: std::time::Duration) {
+        if let Body::Dst(dst) = &mut self.body {
+            dst.set_budget(budget);
+        }
+    }
+}
+
 impl DsdSource for DffReader {
     fn info(&self) -> &DsdInfo {
         &self.info
@@ -256,6 +267,23 @@ pub(crate) fn chunk_at(file: &mut impl Read, position: u64, limit: u64) -> Resul
     let end = start.checked_add(len).ok_or_else(invalid_chunk)?;
     let next = end.checked_add(len & 1).filter(|end| *end <= limit && *end > position)
         .ok_or_else(invalid_chunk)?;
+    Ok(Some(Chunk { id, len, start, end, next }))
+}
+
+/// A chunk inside a chunk, as the frames of a `DST ` chunk are: the payload
+/// must end inside `limit`, and its pad byte may lie one past it, as it does
+/// when a program counted the container's length without it.
+pub(crate) fn sub_chunk_at(file: &mut impl Read, position: u64, limit: u64) -> Result<Option<Chunk>, DsdError> {
+    if position >= limit {
+        return Ok(None);
+    }
+    let start = position.checked_add(12).filter(|end| *end <= limit).ok_or_else(invalid_chunk)?;
+    let mut head = [0u8; 12];
+    file.read_exact(&mut head)?;
+    let id = head[..4].try_into().unwrap();
+    let len = u64::from_be_bytes(head[4..].try_into().unwrap());
+    let end = start.checked_add(len).filter(|end| *end <= limit).ok_or_else(invalid_chunk)?;
+    let next = end.checked_add(len & 1).ok_or_else(invalid_chunk)?;
     Ok(Some(Chunk { id, len, start, end, next }))
 }
 

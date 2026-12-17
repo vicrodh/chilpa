@@ -315,3 +315,65 @@ fn a_dst_chunk_with_no_frames_is_a_track_with_no_samples() {
     assert_eq!(reader.info().samples, 0);
     assert!(reader.next_block().unwrap().is_none());
 }
+
+#[test]
+fn a_count_of_zero_over_frames_that_are_there_is_damage() {
+    let build = Build { counted_frames: Some(0), ..Build::stereo(3) };
+    assert!(matches!(refused(&build, "zero-over-frames"), DsdError::Corrupt(_)));
+}
+
+#[test]
+fn a_last_frame_whose_pad_byte_is_outside_the_chunk_still_ends_cleanly() {
+    for index in [Index::None, Index::Payload] {
+        let build = Build { bare_last_pad: true, index, ..Build::stereo(4) };
+        let (mut reader, _file) = open(&build, "bare-pad");
+        let got = drain(&mut reader);
+        for c in 0..2 {
+            assert_eq!(got[c], channel_bytes(&build, c), "channel {c}");
+        }
+        assert_eq!(reader.seek(3 * PER_FRAME).unwrap(), Some(3 * PER_FRAME));
+        let block = reader.next_block().unwrap().unwrap();
+        assert_eq!(block[0], channel_bytes(&build, 0)[3 * FRAME_BYTES..]);
+        assert!(reader.next_block().unwrap().is_none());
+    }
+}
+
+#[test]
+fn a_walk_out_of_time_leaves_the_source_where_it_was_and_keeps_what_it_passed() {
+    let build = Build::stereo(40);
+    let (mut reader, _file) = open(&build, "budget");
+    let frame = |n: usize, c: usize| channel_bytes(&build, c)[n * FRAME_BYTES..(n + 1) * FRAME_BYTES].to_vec();
+    for n in 0..2 {
+        assert_eq!(reader.next_block().unwrap().unwrap()[0], frame(n, 0));
+    }
+    reader.set_walk_budget(std::time::Duration::ZERO);
+    assert_eq!(reader.seek(30 * PER_FRAME).unwrap(), None, "it cannot move: it goes on from where it was");
+    let block = reader.next_block().unwrap().unwrap();
+    assert_eq!((block[0].clone(), block[1].clone()), (frame(2, 0), frame(2, 1)), "playing goes on at the next frame");
+    // Indexed ground is still a lookup without time.
+    assert_eq!(reader.seek(PER_FRAME).unwrap(), Some(PER_FRAME));
+    assert_eq!(reader.next_block().unwrap().unwrap()[0], frame(1, 0));
+    reader.set_walk_budget(std::time::Duration::from_secs(5));
+    assert_eq!(reader.seek(30 * PER_FRAME).unwrap(), Some(30 * PER_FRAME));
+    assert_eq!(reader.next_block().unwrap().unwrap()[0], frame(30, 0));
+}
+
+#[test]
+fn a_frame_refused_midway_is_refused_again_and_never_read_as_a_header() {
+    let mut payloads = vec![vec![0u8; 9409]; 3];
+    payloads[1] = vec![0u8; 100_000];
+    let build = Build { payloads: Some(payloads), ..Build::stereo(3) };
+    let (mut reader, _file) = open(&build, "refused-twice");
+    assert!(reader.next_block().unwrap().is_some());
+    for _ in 0..3 {
+        assert!(matches!(reader.next_block(), Err(DsdError::Corrupt(_))));
+    }
+}
+
+#[test]
+fn a_rate_the_decoder_does_not_read_is_refused_in_the_window_s_language() {
+    let build = Build { rate: RATE * 8, ..Build::stereo(2) };
+    let error = refused(&build, "dsd512");
+    assert!(matches!(error, DsdError::Unsupported(_)));
+    assert!(!error.to_string().contains("Unsupported sample rate"), "{error}");
+}

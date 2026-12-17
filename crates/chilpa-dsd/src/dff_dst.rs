@@ -13,7 +13,7 @@
 //! through a buffer, a header at a time, with a time budget, because over a
 //! network each read outside the window in hand is a request of its own.
 
-use crate::dff::{chunk_at, invalid_chunk, next_chunk};
+use crate::dff::{invalid_chunk, sub_chunk_at};
 use crate::{DsdError, DsdInfo, Media};
 use dst_decoder::decoder::DstDecoder;
 use std::io::{BufReader, Read, Seek, SeekFrom};
@@ -34,8 +34,12 @@ const LARGEST_INDEX: u64 = 64 * 1024 * 1024;
 const ENTRY: u64 = 12;
 /// The most frames kept in the index: six hours.
 const MOST_INDEXED: usize = 75 * 3600 * 6;
-/// How long one seek may spend walking headers it has not been past.
-const WALK_BUDGET: Duration = Duration::from_secs(30);
+/// How long one seek may spend walking headers it has not been past. The
+/// walk runs on the thread that reads ahead of the device, which holds a
+/// couple of seconds of music: past a second it would run the device dry and
+/// keep a Next or a Stop waiting. What was walked stays indexed, so the
+/// next seek goes on from there.
+const WALK_BUDGET: Duration = Duration::from_secs(1);
 /// Sub-chunks of the `DST ` chunk looked at for its `FRTE`.
 const CHUNKS_SEARCHED: usize = 8;
 /// Bytes of a chunk header.
@@ -101,7 +105,7 @@ impl DstBody {
         let per_frame = u64::from(found.rate / u32::from(frame_rate));
         let samples = u64::from(frames).checked_mul(per_frame).ok_or_else(invalid_chunk)?;
         let channels = usize::from(found.channels);
-        let decoder = DstDecoder::new(channels, found.rate as usize).map_err(|e| DsdError::Unsupported(e.to_string()))?;
+        let decoder = new_decoder(channels, found.rate)?;
         let decoded_len = decoder.dsd_frame_bytes();
         if decoded_len != (bytes / u32::from(frame_rate)) as usize * channels {
             return Err(invalid_chunk());
@@ -129,15 +133,33 @@ impl DstBody {
         };
         let info = DsdInfo { dsd_rate_hz: found.rate, channels: found.channels, samples };
         let mut body = body;
+        if frames == 0 {
+            // A count of nothing over frames that are there is a damaged
+            // count, not an empty track.
+            if let Ok(Some(_)) = body.walk_to(0) {
+                return Err(DsdError::Corrupt(chilpa_i18n::mark("the DST frame count is zero but there are frames").into()));
+            }
+            body.index.clear();
+            body.walked_to = found.start;
+        }
         body.file.seek(SeekFrom::Start(found.start))?;
         Ok((body, info))
+    }
+
+    pub(crate) fn set_budget(&mut self, budget: Duration) {
+        self.budget = budget;
     }
 
     pub(crate) fn next_block(&mut self) -> Result<Option<Vec<Vec<u8>>>, DsdError> {
         if self.current >= self.frames {
             return Ok(None);
         }
-        self.read_frame()?;
+        if let Err(e) = self.read_frame() {
+            // Back at the frame it failed on, so that a later call fails the
+            // same way and never reads a payload as a header.
+            let _ = self.file.seek(SeekFrom::Start(self.cursor));
+            return Err(e);
+        }
         self.current += 1;
         // Nothing of a frame that did not decode whole is kept: on an error
         // the decoder fills it with 0x55, which is silence that would reach
@@ -168,7 +190,7 @@ impl DstBody {
     /// is passed over.
     fn read_frame(&mut self) -> Result<(), DsdError> {
         loop {
-            let Some(chunk) = chunk_at(&mut self.file, self.cursor, self.end)? else {
+            let Some(chunk) = sub_chunk_at(&mut self.file, self.cursor, self.end)? else {
                 return Err(too_few());
             };
             if &chunk.id != b"DSTF" {
@@ -221,7 +243,7 @@ impl DstBody {
             }
         };
         // Nothing of the frames before carries over.
-        self.decoder = DstDecoder::new(self.channels, self.rate as usize).map_err(|e| DsdError::Unsupported(e.to_string()))?;
+        self.decoder = new_decoder(self.channels, self.rate)?;
         self.file.seek(SeekFrom::Start(at))?;
         self.current = target;
         self.cursor = at;
@@ -237,7 +259,7 @@ impl DstBody {
         if let Some(listed) = self.listed.take() {
             // A read that fails here is no reason to lose the seek: the
             // headers say the same.
-            self.stored = self.read_listing(listed).unwrap_or(None);
+            self.stored = self.read_listing(listed, Instant::now()).unwrap_or(None);
         }
         if let Some(stored) = &self.stored {
             if let Some(at) = stored.get(target as usize).copied() {
@@ -258,7 +280,7 @@ impl DstBody {
             return Ok(false);
         }
         self.file.seek(SeekFrom::Start(at))?;
-        Ok(match next_chunk(&mut self.file, self.end) {
+        Ok(match sub_chunk_at(&mut self.file, at, self.end) {
             Ok(Some(chunk)) => &chunk.id == b"DSTF" && chunk.len > 0 && chunk.len <= self.max_frame,
             _ => false,
         })
@@ -269,16 +291,14 @@ impl DstBody {
     fn walk_to(&mut self, target: u32) -> Result<Option<u64>, DsdError> {
         let began = Instant::now();
         self.file.seek(SeekFrom::Start(self.walked_to))?;
-        let mut steps = 0u32;
         while self.index.len() <= target as usize {
             if self.index.len() >= MOST_INDEXED {
                 return Ok(None);
             }
-            steps += 1;
-            if steps % 64 == 0 && began.elapsed() >= self.budget {
+            if began.elapsed() >= self.budget {
                 return Ok(None);
             }
-            let Some(chunk) = chunk_at(&mut self.file, self.walked_to, self.end)? else {
+            let Some(chunk) = sub_chunk_at(&mut self.file, self.walked_to, self.end)? else {
                 return Err(too_few());
             };
             if &chunk.id == b"DSTF" {
@@ -295,8 +315,11 @@ impl DstBody {
     /// one where the first frame is. DSDIFF 1.5 has the entry point at the
     /// frame's data, and some programs at its `DSTF` header: both are
     /// taken. `None` for anything else, which leaves the walk to do it.
-    fn read_listing(&mut self, (at, len): (u64, u64)) -> Result<Option<Vec<u64>>, DsdError> {
-        if len % ENTRY != 0 || len > LARGEST_INDEX || len / ENTRY != u64::from(self.frames) || len == 0 {
+    fn read_listing(&mut self, (at, len): (u64, u64), began: Instant) -> Result<Option<Vec<u64>>, DsdError> {
+        if len % ENTRY != 0 || len > LARGEST_INDEX || len == 0 || len / ENTRY != u64::from(self.frames) {
+            return Ok(None);
+        }
+        if self.frames as usize > MOST_INDEXED {
             return Ok(None);
         }
         // The first frame, which the entries are checked against.
@@ -305,46 +328,65 @@ impl DstBody {
         }
         let Some(first) = self.index.first().copied() else { return Ok(None) };
         self.file.seek(SeekFrom::Start(first))?;
-        let Some(head) = next_chunk(&mut self.file, self.end)? else { return Ok(None) };
+        let Some(head) = sub_chunk_at(&mut self.file, first, self.end)? else { return Ok(None) };
         let first_len = head.len;
         self.file.seek(SeekFrom::Start(at))?;
-        let mut raw = vec![0u8; len as usize];
-        self.file.read_exact(&mut raw)?;
-        let mut entries = Vec::with_capacity(raw.len() / ENTRY as usize);
-        for entry in raw.chunks_exact(ENTRY as usize) {
-            let mut offset = [0u8; 8];
-            let mut length = [0u8; 4];
-            offset.copy_from_slice(&entry[..8]);
-            length.copy_from_slice(&entry[8..]);
-            entries.push((u64::from_be_bytes(offset), u64::from(u32::from_be_bytes(length))));
-        }
-        let Some(&(first_offset, first_length)) = entries.first() else { return Ok(None) };
-        let shift = if first_offset == first + HEADER && first_length == first_len {
-            HEADER
-        } else if first_offset == first {
-            0
-        } else {
-            return Ok(None);
-        };
-        let mut headers = Vec::with_capacity(entries.len());
-        let mut after = self.start;
-        for (offset, length) in entries {
-            let Some(header) = offset.checked_sub(shift) else { return Ok(None) };
-            if header < after || header >= self.end || length > self.max_frame {
+        // Parsed as it is read, straight into the offsets of the headers.
+        let mut headers: Vec<u64> = Vec::with_capacity(len as usize / ENTRY as usize);
+        let mut piece = vec![0u8; ENTRY as usize * 4096];
+        let (mut left, mut shift, mut after) = (len, None, self.start);
+        while left > 0 {
+            if began.elapsed() >= self.budget {
                 return Ok(None);
             }
-            after = header + 1;
-            headers.push(header);
+            let take = left.min(piece.len() as u64) as usize;
+            self.file.read_exact(&mut piece[..take])?;
+            for entry in piece[..take].chunks_exact(ENTRY as usize) {
+                let mut offset = [0u8; 8];
+                let mut length = [0u8; 4];
+                offset.copy_from_slice(&entry[..8]);
+                length.copy_from_slice(&entry[8..]);
+                let (offset, length) = (u64::from_be_bytes(offset), u64::from(u32::from_be_bytes(length)));
+                let shift = match shift {
+                    Some(shift) => shift,
+                    None => {
+                        let found = if offset == first + HEADER && length == first_len {
+                            HEADER
+                        } else if offset == first {
+                            0
+                        } else {
+                            return Ok(None);
+                        };
+                        shift = Some(found);
+                        found
+                    }
+                };
+                let Some(header) = offset.checked_sub(shift) else { return Ok(None) };
+                if header < after || header >= self.end || length > self.max_frame {
+                    return Ok(None);
+                }
+                after = header + 1;
+                headers.push(header);
+            }
+            left -= take as u64;
         }
         Ok(Some(headers))
     }
 }
 
+/// The decoder reads the DSD64, DSD128 and DSD256 rates and not the
+/// DSD512 that the containers can hold.
+fn new_decoder(channels: usize, rate: u32) -> Result<DstDecoder, DsdError> {
+    DstDecoder::new(channels, rate as usize)
+        .map_err(|_| DsdError::Unsupported(chilpa_i18n::t_args("DST at {} Hz", &[&rate.to_string()])))
+}
+
 /// The frame count and rate of the `FRTE` chunk, first in the `DST ` chunk.
 fn frame_count(file: &mut BufReader<Box<dyn Media>>, start: u64, end: u64) -> Result<(u32, u16), DsdError> {
     file.seek(SeekFrom::Start(start))?;
+    let mut at = start;
     for _ in 0..CHUNKS_SEARCHED {
-        let Some(sub) = next_chunk(file, end)? else { break };
+        let Some(sub) = sub_chunk_at(file, at, end)? else { break };
         if &sub.id == b"FRTE" {
             if sub.len < 6 {
                 return Err(invalid_chunk());
@@ -354,6 +396,7 @@ fn frame_count(file: &mut BufReader<Box<dyn Media>>, start: u64, end: u64) -> Re
             return Ok((u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]), u16::from_be_bytes([bytes[4], bytes[5]])));
         }
         skip(file, sub.next - sub.start)?;
+        at = sub.next;
     }
     Err(DsdError::Corrupt(chilpa_i18n::mark("the FRTE chunk is missing").into()))
 }
@@ -373,4 +416,42 @@ fn too_few() -> DsdError {
 
 fn not_there() -> DsdError {
     DsdError::Corrupt(chilpa_i18n::mark("a DST frame is not where the index says").into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    /// A chunk whose pad byte, when it needs one, is `pad` and not a zero,
+    /// so that a pad byte that was read as data would show.
+    fn chunk(id: &[u8; 4], payload: &[u8], pad: u8) -> Vec<u8> {
+        let mut out = id.to_vec();
+        out.extend_from_slice(&(payload.len() as u64).to_be_bytes());
+        out.extend_from_slice(payload);
+        if payload.len() % 2 == 1 {
+            out.push(pad);
+        }
+        out
+    }
+
+    #[test]
+    fn the_decoder_is_given_the_frame_payload_and_never_its_pad_byte() {
+        let mut area = chunk(b"FRTE", &[0, 0, 0, 2, 0, 75], 0);
+        for _ in 0..2 {
+            let mut frame = vec![0u8];
+            frame.extend(vec![7u8; 9408]);
+            area.extend(chunk(b"DSTF", &frame, 0xAA));
+            area.extend(chunk(b"DSTC", &[1, 2, 3], 0xBB));
+        }
+        let found = Found { rate: 2_822_400, channels: 2, start: 0, end: area.len() as u64, index: None };
+        let media: Box<dyn Media> = Box::new(Cursor::new(area));
+        let (mut body, _) = DstBody::open(BufReader::new(media), found).unwrap();
+        for _ in 0..2 {
+            body.read_frame().unwrap();
+            assert_eq!(body.payload.len(), 9409, "the frame's own bytes: the pad and the CRC chunk are not in it");
+            assert!(body.payload[1..].iter().all(|b| *b == 7));
+            body.current += 1;
+        }
+    }
 }

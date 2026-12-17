@@ -2652,6 +2652,9 @@ msgstr "DSP 最高支援 1536 kHz 的 PCM；更高的取樣率將略過處理。
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · 等化器與預設"
 
+msgid "DST at {} Hz"
+msgstr ""
+
 msgid "DST at {} frames a second"
 msgstr ""
 
@@ -12052,6 +12055,9 @@ msgid "the DSD chunk is missing"
 msgstr "缺少 DSD 區塊"
 
 msgid "the DST chunk is missing"
+msgstr ""
+
+msgid "the DST frame count is zero but there are frames"
 msgstr ""
 
 msgid "the DST frame rate is zero"

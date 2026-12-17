@@ -2647,6 +2647,9 @@ msgstr ""
 msgid "DSP · Equalizer and presets"
 msgstr "DSP · Equalizer en presets"
 
+msgid "DST at {} Hz"
+msgstr ""
+
 msgid "DST at {} frames a second"
 msgstr ""
 
@@ -12071,6 +12074,9 @@ msgid "the DSD chunk is missing"
 msgstr "de DSD-chunk ontbreekt"
 
 msgid "the DST chunk is missing"
+msgstr ""
+
+msgid "the DST frame count is zero but there are frames"
 msgstr ""
 
 msgid "the DST frame rate is zero"
