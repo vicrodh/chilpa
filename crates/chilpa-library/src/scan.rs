@@ -297,7 +297,7 @@ pub fn scan_watched(
     // of their own while it is there, and what was recorded for them is taken
     // for gone with the files that are not found, the way a deleted file is;
     // taken out of the container's way, they come back as they were read.
-    let claims = crate::scan_claims::resolve(lib, root, &files, containers)?;
+    let claims = crate::scan_claims::resolve(lib, root, &files, &blocked, containers)?;
     // The tracks whose record was named by their folder this time.
     let mut from_place: Vec<i64> = Vec::new();
 
@@ -326,6 +326,8 @@ pub fn scan_watched(
     // What is listed and could not be looked at.
     let mut unread = Unread::default();
     let mut homes = Homes::new();
+    // The containers whose tracks are listed and whose audio is hidden.
+    let mut cut_done: HashSet<String> = HashSet::new();
 
     for (examined, file) in files.iter().enumerate() {
         if control.stopped() {
@@ -351,10 +353,32 @@ pub fn scan_watched(
             }
             let found = Found { lib, source, root_id, now, cache };
             found.container(file, containers, &mut report, &mut readable, &mut unread, &mut homes)?;
+            // The audio this container cuts stops being a track of its own in
+            // the batch that holds the tracks cut from it, so no view lists
+            // the album twice at any commit, a stopped scan included.
+            if !claims.files_of(file).is_empty() {
+                let cut = file.display().to_string();
+                if has_present_tracks(lib, &cut)? {
+                    for audio in claims.files_of(file) {
+                        report.changed |= lib.db.prepare_cached("UPDATE tracks SET present = 0 WHERE source_id = ?1 AND external_id = ?2 AND present = 1")?.execute(params![source, audio])? > 0;
+                    }
+                    cut_done.insert(cut);
+                }
+            }
             continue;
         }
-        if claims.holds(file) {
+        if let Some(owner) = claims.owner(file) {
+            // The walk reached the audio after its sheet: a link to it, named
+            // otherwise, is hidden here as the canonical name was there.
+            if cut_done.contains(&owner.display().to_string()) {
+                report.changed |= lib.db.prepare_cached("UPDATE tracks SET present = 0 WHERE source_id = ?1 AND external_id = ?2 AND present = 1")?.execute(params![source, file.display().to_string()])? > 0;
+            }
             continue;
+        }
+        // A container that let this file go: what it cut from it goes in the
+        // same batch that lists the file again.
+        for container in claims.released_by(file) {
+            report.changed |= hide_container(lib, container)?;
         }
         report.seen += 1;
         let meta = match std::fs::metadata(file) {
@@ -1137,4 +1161,20 @@ mod tests {
         assert_eq!(whole_date(Some("19ö1-04-26")), None, "no panic on a letter that is two bytes");
         assert_eq!(whole_date(None), None);
     }
+}
+
+/// True when a container has tracks listed.
+fn has_present_tracks(lib: &Library, container: &str) -> rusqlite::Result<bool> {
+    lib.db
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM scanned_files f JOIN tracks t ON t.id = f.track_id WHERE f.container = ?1 AND t.present = 1)")?
+        .query_row(params![container], |r| r.get(0))
+}
+
+/// Hides the tracks a container cut, whole.
+fn hide_container(lib: &Library, container: &str) -> rusqlite::Result<bool> {
+    Ok(lib
+        .db
+        .prepare_cached("UPDATE tracks SET present = 0 WHERE present = 1 AND id IN (SELECT track_id FROM scanned_files WHERE container = ?1 AND track_id IS NOT NULL)")?
+        .execute(params![container])?
+        > 0)
 }

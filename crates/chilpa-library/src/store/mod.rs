@@ -509,6 +509,12 @@ impl Library {
             params![root_id],
         )?;
         // What the containers of this root held goes with them.
+        // A sheet that cuts nothing has no scanned rows but still has claims.
+        let path: Option<String> = self.db.query_row("SELECT path FROM roots WHERE id = ?1", params![root_id], |r| r.get(0)).optional()?;
+        if let Some(path) = path {
+            let under = browse::folder_prefix(&path);
+            self.db.execute("DELETE FROM container_claims WHERE substr(container, 1, length(?1)) = ?1", params![under])?;
+        }
         self.db.execute(
             "DELETE FROM container_claims WHERE container IN
              (SELECT container FROM scanned_files WHERE root_id = ?1 AND container IS NOT NULL)",

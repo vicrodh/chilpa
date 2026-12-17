@@ -23,7 +23,13 @@ use std::path::{Path, PathBuf};
 /// What the containers of a walk hold and which of them are used.
 #[derive(Default)]
 pub(crate) struct Claims {
-    held: HashSet<PathBuf>,
+    /// Each held file and the container that holds it.
+    held: HashMap<PathBuf, PathBuf>,
+    /// What each used container holds, as canonical paths.
+    by_container: HashMap<PathBuf, Vec<String>>,
+    /// Files a container let go of this time (the container is gone, is
+    /// ignored now, or holds nothing now), with the containers that held them.
+    released: HashMap<String, Vec<String>>,
     /// File names of the held ones, so only a file that could be one is
     /// looked up on disk.
     names: HashSet<OsString>,
@@ -34,16 +40,35 @@ impl Claims {
     /// True when a container held this file and it is not a track of its
     /// own.
     pub fn holds(&self, file: &Path) -> bool {
+        self.owner(file).is_some()
+    }
+
+    /// The container that holds this file, when one does.
+    pub fn owner(&self, file: &Path) -> Option<&PathBuf> {
         if self.held.is_empty() {
-            return false;
+            return None;
         }
         // Only a file named like a held one, or a link that can be named
         // anything, is looked through.
         let named = file.file_name().is_some_and(|name| self.names.contains(name));
         if !named && !std::fs::symlink_metadata(file).is_ok_and(|meta| meta.is_symlink()) {
-            return false;
+            return None;
         }
-        self.held.contains(&canonical(file))
+        self.held.get(&canonical(file))
+    }
+
+    /// The files a used container holds, canonical.
+    pub fn files_of(&self, container: &Path) -> &[String] {
+        self.by_container.get(container).map_or(&[], |files| files.as_slice())
+    }
+
+    /// The containers that held this file last time and no longer do, so
+    /// the file is a track of its own again and what they cut from it is not.
+    pub fn released_by(&self, file: &Path) -> &[String] {
+        if self.released.is_empty() {
+            return &[];
+        }
+        self.released.get(&canonical(file).display().to_string()).map_or(&[], |list| list.as_slice())
     }
 
     /// True for a container that is left out because another holds the same
@@ -58,12 +83,12 @@ fn canonical(path: &Path) -> PathBuf {
 }
 
 /// Asks every container of the listing what it holds.
-pub(crate) fn resolve(lib: &Library, root: &Path, files: &[PathBuf], containers: &dyn Containers) -> rusqlite::Result<Claims> {
+pub(crate) fn resolve(lib: &Library, root: &Path, files: &[PathBuf], blocked: &[PathBuf], containers: &dyn Containers) -> rusqlite::Result<Claims> {
     let holders: Vec<&PathBuf> = files.iter().filter(|file| containers.may_hold(file)).collect();
-    let under = format!("{}%", crate::store::browse::folder_prefix(&root.display().to_string()));
+    let under = crate::store::browse::folder_prefix(&root.display().to_string());
     let mut remembered: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     {
-        let mut stmt = lib.db.prepare_cached("SELECT container, file FROM container_claims WHERE container LIKE ?1")?;
+        let mut stmt = lib.db.prepare_cached("SELECT container, file FROM container_claims WHERE substr(container, 1, length(?1)) = ?1")?;
         for row in stmt.query_map(params![under], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
             let (container, file) = row?;
             remembered.entry(container).or_default().insert(file);
@@ -98,27 +123,16 @@ pub(crate) fn resolve(lib: &Library, root: &Path, files: &[PathBuf], containers:
     // Containers that are not in the walk any more take what they held with
     // them.
     let listed: HashSet<String> = holders.iter().map(|holder| holder.display().to_string()).collect();
-    for container in remembered.keys().filter(|container| !listed.contains(*container)) {
+    // A folder the walk could not enter is not a folder without sheets: what
+    // they held is kept until it can be read.
+    let in_blocked = |container: &str| blocked.iter().any(|folder| Path::new(container).starts_with(folder));
+    for container in remembered.keys().filter(|container| !listed.contains(*container) && !in_blocked(container)) {
         lib.db.prepare_cached("DELETE FROM container_claims WHERE container = ?1")?.execute(params![container])?;
     }
-    // One container per file.
-    let mut owners: HashMap<&str, &PathBuf> = HashMap::new();
-    for (holder, files) in &held {
-        for file in files {
-            owners
-                .entry(file)
-                .and_modify(|best| {
-                    if rank(holder) < rank(best) {
-                        *best = holder;
-                    }
-                })
-                .or_insert(holder);
-        }
-    }
+    let ignored = ignored_containers(&held);
     let mut claims = Claims { names, ..Claims::default() };
     for (holder, files) in &held {
-        let lost = !files.is_empty() && files.iter().all(|file| owners[file.as_str()] != *holder);
-        if lost {
+        if ignored.contains(*holder) {
             claims.ignored.insert((*holder).clone());
             continue;
         }
@@ -127,7 +141,23 @@ pub(crate) fn resolve(lib: &Library, root: &Path, files: &[PathBuf], containers:
             if let Some(name) = path.file_name() {
                 claims.names.insert(name.to_os_string());
             }
-            claims.held.insert(path);
+            claims.held.insert(path, (*holder).clone());
+        }
+        claims.by_container.insert((*holder).clone(), files.iter().cloned().collect());
+    }
+    // What a container let go of: the file is a track of its own again, and
+    // what the container cut from it must not be listed beside it.
+    for (container, files) in &remembered {
+        let used = held.iter().find(|(holder, _)| holder.display().to_string() == *container).filter(|(holder, files)| {
+            !claims.ignored.contains(*holder) && !files.is_empty()
+        });
+        if used.is_some() {
+            continue;
+        }
+        for file in files {
+            if !claims.held.contains_key(Path::new(file)) {
+                claims.released.entry(file.clone()).or_default().push(container.clone());
+            }
         }
     }
     Ok(claims)
@@ -137,4 +167,29 @@ pub(crate) fn resolve(lib: &Library, root: &Path, files: &[PathBuf], containers:
 /// before its `album (UTF-8).cue`.
 fn rank(path: &&PathBuf) -> (usize, PathBuf) {
     (path.file_name().map_or(0, |name| name.len()), (*path).clone())
+}
+
+/// The containers left out because another holds the same files: for each
+/// file the one with the shortest name wins, then the first by path, and a
+/// container that wins nothing is ignored. Folder listings use the same rule
+/// as the scan.
+pub fn ignored_containers<P: std::borrow::Borrow<PathBuf>>(held: &[(P, BTreeSet<String>)]) -> HashSet<PathBuf> {
+    let mut owners: HashMap<&str, &PathBuf> = HashMap::new();
+    for (holder, files) in held {
+        let holder: &PathBuf = holder.borrow();
+        for file in files {
+            owners
+                .entry(file)
+                .and_modify(|best| {
+                    if rank(&holder) < rank(best) {
+                        *best = holder;
+                    }
+                })
+                .or_insert(holder);
+        }
+    }
+    held.iter()
+        .filter(|(holder, files)| !files.is_empty() && files.iter().all(|file| owners[file.as_str()] != holder.borrow()))
+        .map(|(holder, _)| holder.borrow().clone())
+        .collect()
 }
