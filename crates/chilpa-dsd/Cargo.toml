@@ -9,3 +9,5 @@ rust-version.workspace = true
 # Why a DSD file could not be opened is read by the user.
 chilpa-i18n.workspace = true
 chilpa-audio.workspace = true
+# DST, the lossless compression a DSDIFF can carry. Pinned in the workspace.
+dst-decoder.workspace = true

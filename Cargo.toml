@@ -98,6 +98,9 @@ chilpa-cast = { path = "crates/chilpa-cast" }
 chilpa-servers = { path = "crates/chilpa-servers" }
 chilpa-i18n = { path = "crates/chilpa-i18n" }
 chilpa-library = { path = "crates/chilpa-library" }
+# DST, shared by the SACD image reader and the loose DSDIFF reader. Pinned:
+# a decoder that changes changes what reaches the DAC.
+dst-decoder = "=0.1.2"
 chilpa-stream = { path = "crates/chilpa-stream" }
 chilpa-decode = { path = "crates/chilpa-decode" }
 chilpa-dsd = { path = "crates/chilpa-dsd" }
