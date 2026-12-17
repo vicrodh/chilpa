@@ -199,6 +199,32 @@ mod tests {
     }
 
     #[test]
+    fn the_rows_of_a_sheet_say_the_format_of_the_audio_it_cuts() {
+        let dir = tempfile::tempdir().unwrap();
+        let rate = 8_000u32;
+        let frames = rate * 3;
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((36 + frames * 2).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16u32.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(rate.to_le_bytes());
+        wav.extend((rate * 2).to_le_bytes());
+        wav.extend(2u16.to_le_bytes());
+        wav.extend(16u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend((frames * 2).to_le_bytes());
+        wav.extend(vec![0u8; (frames * 2) as usize]);
+        std::fs::write(dir.path().join("album.wav"), wav).unwrap();
+        let sheet = dir.path().join("album.cue");
+        std::fs::write(&sheet, "FILE \"album.wav\" WAVE\n TRACK 01 AUDIO\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  INDEX 01 00:01:00\n").unwrap();
+        let rows = image_rows(&sheet);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|row| row.quality.format == "WAV"), "{:?}", rows.iter().map(|r| r.quality.format.clone()).collect::<Vec<_>>());
+    }
+
+    #[test]
     fn a_box_set_folder_yields_every_disc_in_order() {
         // "Open folder" on a box set -- a disc a subfolder -- found nothing to
         // play. Disc 10 goes after disc 9, not after disc 1.
@@ -275,6 +301,7 @@ pub(crate) fn disk_folder(dir: &std::path::Path) -> crate::FolderView {
 pub(crate) fn image_rows(path: &std::path::Path) -> Vec<crate::TrackRow> {
     chilpa_core::track_containers::track_containers().tracks(path).unwrap_or_default().into_iter().map(|track| {
         let info = track.info;
+        let (codec, own) = (track.codec, track.path.clone());
         crate::TrackRow {
             id: 0, path: track.path, title: info.tags.title.clone().unwrap_or_default(),
             artist: info.tags.artist_line(), album: info.tags.album.clone().unwrap_or_default(),
@@ -288,7 +315,10 @@ pub(crate) fn image_rows(path: &std::path::Path) -> Vec<crate::TrackRow> {
             explicit: info.tags.explicit,
             credits: None,
             bit_depth: info.bit_depth,
-            quality: crate::Quality::of_file(&path.to_string_lossy(), info.bit_depth, info.sample_rate_hz),
+            quality: match &codec {
+                Some(codec) => crate::Quality::of_track(&own, Some(codec), info.bit_depth, info.sample_rate_hz),
+                None => crate::Quality::of_file(&path.to_string_lossy(), info.bit_depth, info.sample_rate_hz),
+            },
         }
     }).collect()
 }

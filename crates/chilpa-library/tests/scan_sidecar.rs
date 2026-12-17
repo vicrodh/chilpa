@@ -279,6 +279,7 @@ impl Containers for Boxes {
                         bit_depth: Some(1),
                         channels: Some(2),
                     },
+                    codec: None,
                 })
                 .collect(),
         )

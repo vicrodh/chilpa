@@ -786,3 +786,23 @@ fn a_scan_of_sheets_says_how_far_it_is() {
     assert!(said.windows(2).all(|pair| pair[0] <= pair[1]), "progress never goes back: {said:?}");
     assert!(said.iter().any(|done| *done >= 50), "the sheets are counted as they are handled: {said:?}");
 }
+
+fn codecs(lib: &Library) -> Vec<Option<String>> {
+    lib.connection().prepare("SELECT codec FROM tracks WHERE present = 1 ORDER BY external_id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+}
+
+#[test]
+fn the_tracks_cut_from_a_file_carry_its_codec_and_an_old_library_gets_it_on_rescan() {
+    let dir = tempfile::tempdir().unwrap();
+    write_wav(&dir.path().join("image.wav"), 3 * RATE);
+    std::fs::write(dir.path().join("image.cue"), THREE).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(codecs(&lib), vec![Some("wav".to_owned()); 3]);
+    // A library scanned before the codec was kept: no codec, and rows from a
+    // reading that did not know it.
+    lib.connection().execute("UPDATE tracks SET codec = NULL", []).unwrap();
+    lib.connection().execute("UPDATE scanned_files SET size = size + 1 WHERE container IS NOT NULL", []).unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(codecs(&lib), vec![Some("wav".to_owned()); 3], "the next scan fills it in");
+}

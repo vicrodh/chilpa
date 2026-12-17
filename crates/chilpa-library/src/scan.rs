@@ -48,6 +48,9 @@ pub struct ScanReport {
 pub struct ContainedTrack {
     pub path: String,
     pub info: chilpa_tags::FileInfo,
+    /// What the tracks are encoded as ("flac", "wav"), when the container
+    /// cuts them from a file that says so; a disc image says nothing here.
+    pub codec: Option<String>,
 }
 
 /// Files that hold several tracks -- a disc image -- read by whoever knows
@@ -697,6 +700,9 @@ impl Found<'_> {
                 self.cache,
             )?;
             seen.cover_onto(lib, &home, track_id)?;
+            if let Some(codec) = &track.codec {
+                lib.db.prepare_cached("UPDATE tracks SET codec = ?2 WHERE id = ?1 AND codec IS NOT ?2")?.execute(params![track_id, codec])?;
+            }
             // No inode: every track of a container shares the file's, and a
             // move is told by the inode, so they would be taken for each
             // other. A container that moves comes back as new tracks.
