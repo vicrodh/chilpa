@@ -28,6 +28,8 @@ pub struct CompositionPart {
     pub album: i64,
     pub name: String,
     pub artist: String,
+    pub album_artist: String,
+    pub track_title: String,
     pub disc: i64,
     pub number: i64,
     pub duration_ms: u64,
@@ -94,7 +96,7 @@ const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(comp
         (SELECT 1 FROM json_each(composers) WHERE instr(chilpa_fold(value), chilpa_fold(?2)) > 0))";
 
 const SUMMARY: &str = "SELECT work_key, min(title), composers, count(DISTINCT coalesce(album_id, -id)), count(*),
-    count(DISTINCT json_array(coalesce(album_id, -id), chilpa_work_sort(artist))),
+    count(DISTINCT coalesce(album_id, -id)),
     sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical) FROM identified";
 
 fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
@@ -162,7 +164,7 @@ impl Library {
     /// Every part of the selected work, in recording/disc/track order.
     pub fn composition_parts(&self, key: &str) -> rusqlite::Result<Vec<CompositionPart>> {
         let sql = format!("{} SELECT t.id, coalesce(t.album_id, 0), coalesce(nullif(a.title, ''), t.title),
-            t.artist, coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0), max(0, t.duration_ms), w.source, a.year
+            t.artist, coalesce(a.album_artist, ''), t.title, coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0), max(0, t.duration_ms), w.source, a.year
             FROM identified w JOIN tracks t ON t.id = w.id
             LEFT JOIN albums a ON a.id = t.album_id WHERE w.work_key = ?1
             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
@@ -171,8 +173,9 @@ impl Library {
         // ?2 is unused here; ?3 is the classical genre list the shared CTE reads.
         let rows = statement.query_map(params![key, "", "[]"], |row| Ok(CompositionPart {
             id: row.get(0)?, album: row.get(1)?, name: row.get(2)?, artist: row.get(3)?,
-            disc: row.get(4)?, number: row.get(5)?, duration_ms: row.get::<_, i64>(6)?.max(0) as u64,
-            source: row.get(7)?, year: row.get(8)?,
+            album_artist: row.get(4)?, track_title: row.get(5)?,
+            disc: row.get(6)?, number: row.get(7)?, duration_ms: row.get::<_, i64>(8)?.max(0) as u64,
+            source: row.get(9)?, year: row.get(10)?,
         }))?.collect();
         rows
     }

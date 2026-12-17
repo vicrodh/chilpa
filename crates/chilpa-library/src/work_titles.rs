@@ -16,25 +16,43 @@ const NUMBERED_PREFIXES: &[&str] = &[
     "sz", "l", "jlb", "wq", "h", "b", "z", "p", "t", "fwv", "swv", "mwv", "anh", "bb", "ms", "trv",
 ];
 
-fn is_letter_numeral(word: &str) -> bool {
-    !word.is_empty() && word.len() <= 7 && word.chars().all(|c| matches!(c, 'I' | 'V' | 'X' | 'L'))
+fn roman_value(word: &str) -> Option<u32> {
+    if word.is_empty() || word.len() > 7 || !word.bytes().all(|b| matches!(b, b'I' | b'V' | b'X' | b'L')) { return None; }
+    let val = |b: u8| match b { b'I' => 1u32, b'V' => 5, b'X' => 10, b'L' => 50, _ => 0 };
+    let bytes = word.as_bytes();
+    let (mut total, mut i) = (0u32, 0);
+    while i < bytes.len() {
+        let cur = val(bytes[i]);
+        if i + 1 < bytes.len() && cur < val(bytes[i + 1]) {
+            total += val(bytes[i + 1]) - cur;
+            i += 2;
+        } else {
+            total += cur;
+            i += 1;
+        }
+    }
+    Some(total)
 }
 
-fn numeral(word: &str) -> bool {
-    is_letter_numeral(word) || (!word.is_empty() && word.len() <= 3 && word.chars().all(|c| c.is_ascii_digit()))
+fn numeral(word: &str) -> Option<u32> {
+    if !word.is_empty() && word.len() <= 3 && word.chars().all(|c| c.is_ascii_digit()) {
+        return word.parse::<u32>().ok().filter(|n| *n > 0);
+    }
+    roman_value(word)
 }
 
-/// Whether `text` starts with a part marker: "I. ", "IV) ", "12. ",
-/// "No. 2", "Act I", "Scene 3".
-fn opens_part(text: &str) -> bool {
+/// The 1-based ordinal when `text` starts with a part marker: "I. ", "IV) ",
+/// "12. ", "No. 2", "Act I", "Scene 3".
+fn part_ordinal(text: &str) -> Option<u32> {
     let head: String = text.chars().take_while(|c| c.is_alphanumeric() || matches!(c, 'º' | '°')).collect();
     let rest = &text[head.len()..];
-    if numeral(&head) {
+    if let Some(n) = numeral(&head) {
         // A bare numeral needs its punctuation: "I." or "3)", not "I Want".
-        return rest.starts_with(['.', ')', ':']) || rest.starts_with(" -") || rest.starts_with(" –");
+        let punctuated = rest.starts_with(['.', ')', ':']) || rest.starts_with(" -") || rest.starts_with(" –");
+        return punctuated.then_some(n);
     }
     let lower = head.to_lowercase();
-    if !PART_WORDS.contains(&lower.as_str()) { return false; }
+    if !PART_WORDS.contains(&lower.as_str()) { return None; }
     let after = rest.trim_start_matches('.').trim_start();
     let next: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
     numeral(&next)
@@ -42,24 +60,30 @@ fn opens_part(text: &str) -> bool {
 
 const SEPARATORS: &[&str] = &[": ", " - ", " – ", " — "];
 
-/// The work a part title names before its first part marker.
-pub fn work_of_part(title: &str) -> Option<&str> {
-    let mut best: Option<usize> = None;
+fn split_of_part(title: &str) -> Option<(&str, u32)> {
+    let mut best: Option<(usize, u32)> = None;
     for separator in SEPARATORS {
         let mut from = 0;
         while let Some(at) = title[from..].find(separator) {
             let at = from + at;
             let part = title[at + separator.len()..].trim_start();
-            if opens_part(part) {
-                best = Some(best.map_or(at, |seen| seen.min(at)));
+            if let Some(ord) = part_ordinal(part) {
+                if best.is_none_or(|(seen, _)| at < seen) { best = Some((at, ord)); }
                 break;
             }
             from = at + separator.len();
         }
     }
-    let work = title[..best?].trim().trim_end_matches([',', ';']).trim();
-    (work.chars().filter(|c| c.is_alphabetic()).count() >= 3).then_some(work)
+    let (at, ord) = best?;
+    let work = title[..at].trim().trim_end_matches([',', ';']).trim();
+    (work.chars().filter(|c| c.is_alphabetic()).count() >= 3).then_some((work, ord))
 }
+
+/// The work a part title names before its first part marker.
+pub fn work_of_part(title: &str) -> Option<&str> { split_of_part(title).map(|(work, _)| work) }
+
+/// Top-level 1-based part ordinal right after the first part marker.
+pub fn top_level_part_ordinal(title: &str) -> Option<u32> { split_of_part(title).map(|(_, ord)| ord) }
 
 fn folded_words(text: &str) -> String {
     text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
