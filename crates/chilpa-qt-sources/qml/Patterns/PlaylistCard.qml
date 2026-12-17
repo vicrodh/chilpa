@@ -3,6 +3,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/LocalPaths.js" as LocalPaths
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 
@@ -39,7 +40,7 @@ Item {
         visible: !card.folder
         // Only a picture the listener chose, a file on disk, is shown whole.
         contain: !!card.art && card.art.indexOf("://") < 0
-        source: !card.art ? "" : card.art.indexOf("://") >= 0 ? card.art : "file://" + card.art.split("/").map(encodeURIComponent).join("/")
+        source: !card.art ? "" : card.art.indexOf("://") >= 0 ? card.art : LocalPaths.toUrl(card.art)
     }
     PlaylistCollage {
         anchors.fill: cover

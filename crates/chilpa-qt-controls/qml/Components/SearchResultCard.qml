@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/LocalPaths.js" as LocalPaths
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 
 // The top result of the results page, at the library's card size: its
@@ -23,7 +24,7 @@ Item {
         width: parent.width; height: width
         radius: card.person ? width / 2 : Metrics.radiusCard // derived: a round portrait
         path: (card.row.art || "").startsWith("https://") ? "" : card.row.art || ""
-        source: (card.row.art || "").startsWith("https://") ? card.row.art : path === "" ? "" : "file://" + path.split("/").map(encodeURIComponent).join("/")
+        source: (card.row.art || "").startsWith("https://") ? card.row.art : LocalPaths.toUrl(path)
     }
     // Whose it is: the source's icon, or Chilpa's mark for the library's own.
     Rectangle {

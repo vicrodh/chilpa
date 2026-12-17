@@ -25,6 +25,13 @@ TestCase {
         compare(LocalPaths.fromUrl("file:///home/me/100%.flac", "linux"), "/home/me/100%.flac", "a stray percent stays")
     }
 
+    function test_a_path_becomes_a_url_with_its_drive_after_the_third_slash() {
+        compare(LocalPaths.toUrl("/covers/a b#1.jpg"), "file:///covers/a%20b%231.jpg")
+        compare(LocalPaths.toUrl("C:\\Users\\me\\a b.jpg"), "file:///C%3A/Users/me/a%20b.jpg")
+        compare(LocalPaths.fromUrl(LocalPaths.toUrl("C:\\Users\\me\\a b.jpg"), "windows"), "C:/Users/me/a b.jpg")
+        compare(LocalPaths.toUrl(""), "")
+    }
+
     function test_the_platform_is_the_window_s_own_when_not_given() {
         compare(LocalPaths.fromUrl("file:///home/me"), "/home/me")
         compare(LocalPaths.fromUrl("file:///D:/x"), Qt.platform.os === "windows" ? "D:/x" : "/D:/x")
