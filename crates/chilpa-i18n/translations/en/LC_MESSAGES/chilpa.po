@@ -2653,6 +2653,9 @@ msgstr ""
 msgid "DST at {} frames a second"
 msgstr ""
 
+msgid "DST with {} channels"
+msgstr ""
+
 msgid "Danger"
 msgstr ""
 

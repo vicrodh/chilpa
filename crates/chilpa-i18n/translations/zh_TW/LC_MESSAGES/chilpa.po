@@ -2653,10 +2653,13 @@ msgid "DSP · Equalizer and presets"
 msgstr "DSP · 等化器與預設"
 
 msgid "DST at {} Hz"
-msgstr ""
+msgstr "{} Hz 的 DST"
 
 msgid "DST at {} frames a second"
-msgstr ""
+msgstr "每秒 {} 訊框的 DST"
+
+msgid "DST with {} channels"
+msgstr "{} 聲道的 DST"
 
 msgid "Danger"
 msgstr "危險"
@@ -11230,7 +11233,7 @@ msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr "DST 訊框解碼為 {} 位元組而非 9408"
 
 msgid "a DST frame decoded to {} bytes and not {}"
-msgstr ""
+msgstr "DST 訊框解碼為 {} 位元組，而非 {} 位元組"
 
 msgid "a DST frame does not decode: {}"
 msgstr "DST 訊框無法解碼：{}"
@@ -11239,7 +11242,7 @@ msgid "a DST frame ends before all its packets came"
 msgstr "DST 訊框在其所有封包到達前即結束"
 
 msgid "a DST frame has a size no frame has"
-msgstr ""
+msgstr "DST 訊框的大小不是任何訊框應有的大小"
 
 msgid "a DST frame has no timecode"
 msgstr "DST 訊框無時間碼"
@@ -11248,7 +11251,7 @@ msgid "a DST frame is larger than 64 KiB"
 msgstr "DST 訊框大於 64 KiB"
 
 msgid "a DST frame is not where the index says"
-msgstr ""
+msgstr "DST 訊框不在索引所指的位置"
 
 msgid "a DST frame says it spans no packets"
 msgstr "DST 訊框表示其未跨越任何封包"
@@ -12079,16 +12082,16 @@ msgid "the DSD chunk is missing"
 msgstr "缺少 DSD 區塊"
 
 msgid "the DST chunk is missing"
-msgstr ""
+msgstr "缺少 DST 區塊"
 
 msgid "the DST frame count is zero but there are frames"
-msgstr ""
+msgstr "DST 訊框數為零，但存在訊框"
 
 msgid "the DST frame rate is zero"
-msgstr ""
+msgstr "DST 訊框率為零"
 
 msgid "the DST frames end before the count the file gives"
-msgstr ""
+msgstr "DST 訊框在檔案所述數量之前就結束"
 
 msgid "the DST frames jump from {} to {}"
 msgstr "DST 訊框從 {} 跳躍至 {}"
@@ -12097,7 +12100,7 @@ msgid "the FRM8 chunk does not hold DSD"
 msgstr "FRM8 區塊未包含 DSD"
 
 msgid "the FRTE chunk is missing"
-msgstr ""
+msgstr "缺少 FRTE 區塊"
 
 msgid "the FS chunk is missing"
 msgstr "缺少 FS 區塊"
@@ -12178,7 +12181,7 @@ msgid "the code expired; start again"
 msgstr "代碼已過期；請重新開始"
 
 msgid "the compression and the audio chunk disagree"
-msgstr ""
+msgstr "壓縮方式與音訊區塊不一致"
 
 msgid "the connection failed: interrupted"
 msgstr "連線失敗：已中斷"

@@ -45,6 +45,26 @@ const CHUNKS_SEARCHED: usize = 8;
 /// Bytes of a chunk header.
 const HEADER: u64 = 12;
 
+/// A `DSTI` being read: where it is, how much is read, and the headers its
+/// entries gave so far. A read that runs out of time is kept, and goes on
+/// at the next seek.
+struct Listing {
+    at: u64,
+    len: u64,
+    done: u64,
+    headers: Vec<u64>,
+    shift: Option<u64>,
+    after: u64,
+}
+
+enum Progress {
+    Done(Vec<u64>),
+    /// Out of time.
+    Pending,
+    /// Not an index worth keeping.
+    Refused,
+}
+
 /// What the container reader found around the frames.
 pub(crate) struct Found {
     pub rate: u32,
@@ -75,8 +95,9 @@ pub(crate) struct DstBody {
     index: Vec<u64>,
     /// Where the walk goes on: the end of the last frame indexed.
     walked_to: u64,
-    /// The `DSTI` chunk, until it is tried.
-    listed: Option<(u64, u64)>,
+    /// The `DSTI` chunk and how far it has been read, until it is read
+    /// through.
+    listed: Option<Listing>,
     /// What the `DSTI` said, once it held up: where each frame's header is.
     stored: Option<Vec<u64>>,
     /// The frame to hand out next, and where to read from to get it.
@@ -125,7 +146,7 @@ impl DstBody {
             end: found.end,
             index: Vec::new(),
             walked_to: found.start,
-            listed: found.index,
+            listed: found.index.map(|(at, len)| Listing { at, len, done: 0, headers: Vec::new(), shift: None, after: found.start }),
             stored: None,
             current: 0,
             cursor: found.start,
@@ -136,7 +157,7 @@ impl DstBody {
         if frames == 0 {
             // A count of nothing over frames that are there is a damaged
             // count, not an empty track.
-            if let Ok(Some(_)) = body.walk_to(0) {
+            if let Ok(Some(_)) = body.walk_to(0, Instant::now()) {
                 return Err(DsdError::Corrupt(chilpa_i18n::mark("the DST frame count is zero but there are frames").into()));
             }
             body.index.clear();
@@ -256,10 +277,16 @@ impl DstBody {
         if let Some(at) = self.index.get(target as usize) {
             return Ok(Some(*at));
         }
-        if let Some(listed) = self.listed.take() {
+        // One budget for the whole seek, shared by the index and the walk.
+        let began = Instant::now();
+        if self.listed.is_some() {
             // A read that fails here is no reason to lose the seek: the
             // headers say the same.
-            self.stored = self.read_listing(listed, Instant::now()).unwrap_or(None);
+            match self.continue_listing(began).unwrap_or(Progress::Refused) {
+                Progress::Done(headers) => self.stored = Some(headers),
+                Progress::Pending => return Ok(None),
+                Progress::Refused => {}
+            }
         }
         if let Some(stored) = &self.stored {
             if let Some(at) = stored.get(target as usize).copied() {
@@ -271,7 +298,7 @@ impl DstBody {
             // not trusted again.
             self.stored = None;
         }
-        self.walk_to(target)
+        self.walk_to(target, began)
     }
 
     /// Whether a `DSTF` chunk of a size a frame can be starts at `at`.
@@ -288,8 +315,7 @@ impl DstBody {
 
     /// Walks the headers from where the walk stopped last time until frame
     /// `target` is indexed, reading forward through the buffer.
-    fn walk_to(&mut self, target: u32) -> Result<Option<u64>, DsdError> {
-        let began = Instant::now();
+    fn walk_to(&mut self, target: u32, began: Instant) -> Result<Option<u64>, DsdError> {
         self.file.seek(SeekFrom::Start(self.walked_to))?;
         while self.index.len() <= target as usize {
             if self.index.len() >= MOST_INDEXED {
@@ -314,32 +340,39 @@ impl DstBody {
     /// in order, inside the frames, of sizes a frame can be, and the first
     /// one where the first frame is. DSDIFF 1.5 has the entry point at the
     /// frame's data, and some programs at its `DSTF` header: both are
-    /// taken. `None` for anything else, which leaves the walk to do it.
-    fn read_listing(&mut self, (at, len): (u64, u64), began: Instant) -> Result<Option<Vec<u64>>, DsdError> {
-        if len % ENTRY != 0 || len > LARGEST_INDEX || len == 0 || len / ENTRY != u64::from(self.frames) {
-            return Ok(None);
-        }
-        if self.frames as usize > MOST_INDEXED {
-            return Ok(None);
+    /// taken. Anything else is refused, which leaves the walk to do it. The
+    /// entries are parsed as they are read, straight into the offsets of the
+    /// headers; out of time, what was read is kept for the next seek.
+    fn continue_listing(&mut self, began: Instant) -> Result<Progress, DsdError> {
+        let Some(mut list) = self.listed.take() else { return Ok(Progress::Refused) };
+        if list.len % ENTRY != 0
+            || list.len > LARGEST_INDEX
+            || list.len == 0
+            || list.len / ENTRY != u64::from(self.frames)
+            || self.frames as usize > MOST_INDEXED
+        {
+            return Ok(Progress::Refused);
         }
         // The first frame, which the entries are checked against.
-        if self.walk_to(0)?.is_none() {
-            return Ok(None);
+        if self.walk_to(0, began)?.is_none() {
+            self.listed = Some(list);
+            return Ok(Progress::Pending);
         }
-        let Some(first) = self.index.first().copied() else { return Ok(None) };
+        let Some(first) = self.index.first().copied() else { return Ok(Progress::Refused) };
         self.file.seek(SeekFrom::Start(first))?;
-        let Some(head) = sub_chunk_at(&mut self.file, first, self.end)? else { return Ok(None) };
+        let Some(head) = sub_chunk_at(&mut self.file, first, self.end)? else { return Ok(Progress::Refused) };
         let first_len = head.len;
-        self.file.seek(SeekFrom::Start(at))?;
-        // Parsed as it is read, straight into the offsets of the headers.
-        let mut headers: Vec<u64> = Vec::with_capacity(len as usize / ENTRY as usize);
+        if list.headers.capacity() == 0 {
+            list.headers.reserve_exact(list.len as usize / ENTRY as usize);
+        }
+        self.file.seek(SeekFrom::Start(list.at + list.done))?;
         let mut piece = vec![0u8; ENTRY as usize * 4096];
-        let (mut left, mut shift, mut after) = (len, None, self.start);
-        while left > 0 {
+        while list.done < list.len {
             if began.elapsed() >= self.budget {
-                return Ok(None);
+                self.listed = Some(list);
+                return Ok(Progress::Pending);
             }
-            let take = left.min(piece.len() as u64) as usize;
+            let take = (list.len - list.done).min(piece.len() as u64) as usize;
             self.file.read_exact(&mut piece[..take])?;
             for entry in piece[..take].chunks_exact(ENTRY as usize) {
                 let mut offset = [0u8; 8];
@@ -347,7 +380,7 @@ impl DstBody {
                 offset.copy_from_slice(&entry[..8]);
                 length.copy_from_slice(&entry[8..]);
                 let (offset, length) = (u64::from_be_bytes(offset), u64::from(u32::from_be_bytes(length)));
-                let shift = match shift {
+                let shift = match list.shift {
                     Some(shift) => shift,
                     None => {
                         let found = if offset == first + HEADER && length == first_len {
@@ -355,30 +388,35 @@ impl DstBody {
                         } else if offset == first {
                             0
                         } else {
-                            return Ok(None);
+                            return Ok(Progress::Refused);
                         };
-                        shift = Some(found);
+                        list.shift = Some(found);
                         found
                     }
                 };
-                let Some(header) = offset.checked_sub(shift) else { return Ok(None) };
-                if header < after || header >= self.end || length > self.max_frame {
-                    return Ok(None);
+                let Some(header) = offset.checked_sub(shift) else { return Ok(Progress::Refused) };
+                if header < list.after || header >= self.end || length > self.max_frame {
+                    return Ok(Progress::Refused);
                 }
-                after = header + 1;
-                headers.push(header);
+                list.after = header + 1;
+                list.headers.push(header);
             }
-            left -= take as u64;
+            list.done += take as u64;
         }
-        Ok(Some(headers))
+        Ok(Progress::Done(list.headers))
     }
 }
 
-/// The decoder reads the DSD64, DSD128 and DSD256 rates and not the
-/// DSD512 that the containers can hold.
+/// The decoder reads the DSD64, DSD128 and DSD256 rates, not the DSD512
+/// that the containers can hold, and one to six channels.
 fn new_decoder(channels: usize, rate: u32) -> Result<DstDecoder, DsdError> {
-    DstDecoder::new(channels, rate as usize)
-        .map_err(|_| DsdError::Unsupported(chilpa_i18n::t_args("DST at {} Hz", &[&rate.to_string()])))
+    DstDecoder::new(channels, rate as usize).map_err(|_| {
+        DsdError::Unsupported(if (1..=6).contains(&channels) {
+            chilpa_i18n::t_args("DST at {} Hz", &[&rate.to_string()])
+        } else {
+            chilpa_i18n::t_args("DST with {} channels", &[&channels.to_string()])
+        })
+    })
 }
 
 /// The frame count and rate of the `FRTE` chunk, first in the `DST ` chunk.
@@ -453,5 +491,15 @@ mod tests {
             assert!(body.payload[1..].iter().all(|b| *b == 7));
             body.current += 1;
         }
+    }
+
+    #[test]
+    fn a_channel_count_the_decoder_refuses_says_channels_and_not_a_rate() {
+        for channels in [0usize, 7] {
+            let Err(DsdError::Unsupported(why)) = new_decoder(channels, 2_822_400) else { panic!("{channels} channels were taken") };
+            assert!(why.contains("channels") && !why.contains("Hz"), "{why}");
+        }
+        let Err(DsdError::Unsupported(why)) = new_decoder(2, 22_579_200) else { panic!("DSD512 was taken") };
+        assert!(why.contains("Hz"), "{why}");
     }
 }

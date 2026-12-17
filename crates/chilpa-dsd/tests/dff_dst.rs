@@ -377,3 +377,29 @@ fn a_rate_the_decoder_does_not_read_is_refused_in_the_window_s_language() {
     assert!(matches!(error, DsdError::Unsupported(_)));
     assert!(!error.to_string().contains("Unsupported sample rate"), "{error}");
 }
+
+#[test]
+fn an_index_that_ran_out_of_time_is_tried_again_at_the_next_seek() {
+    let build = Build { index: Index::Payload, ..Build::stereo(300) };
+    let (bytes, _) = bytes(&build);
+    let file_len = bytes.len();
+    let spent = Arc::new(AtomicUsize::new(0));
+    let media: Box<dyn Media> = Box::new(Counting {
+        inner: Cursor::new(bytes),
+        reads: Arc::new(AtomicUsize::new(0)),
+        bytes: spent.clone(),
+        seeks: Arc::new(AtomicUsize::new(0)),
+    });
+    let mut reader = DffReader::read(media).unwrap();
+    reader.set_walk_budget(std::time::Duration::ZERO);
+    for _ in 0..2 {
+        assert_eq!(reader.seek(290 * PER_FRAME).unwrap(), None, "out of time for the index and the walk alike");
+    }
+    reader.set_walk_budget(std::time::Duration::from_secs(5));
+    let before = spent.load(Ordering::Relaxed);
+    assert_eq!(reader.seek(290 * PER_FRAME).unwrap(), Some(290 * PER_FRAME));
+    let used = spent.load(Ordering::Relaxed) - before;
+    assert!(used < file_len / 8, "{used} of {file_len} bytes: the index was read, not the headers walked");
+    let block = reader.next_block().unwrap().unwrap();
+    assert_eq!(block[0], channel_bytes(&build, 0)[290 * FRAME_BYTES..291 * FRAME_BYTES]);
+}

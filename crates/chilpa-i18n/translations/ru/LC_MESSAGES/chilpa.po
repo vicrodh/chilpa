@@ -2651,10 +2651,13 @@ msgid "DSP · Equalizer and presets"
 msgstr "DSP · Эквалайзер и пресеты"
 
 msgid "DST at {} Hz"
-msgstr ""
+msgstr "DST на {} Гц"
 
 msgid "DST at {} frames a second"
-msgstr ""
+msgstr "DST с {} кадр/с"
+
+msgid "DST with {} channels"
+msgstr "DST с числом каналов: {}"
 
 msgid "Danger"
 msgstr "Опасность"
@@ -11270,7 +11273,7 @@ msgid "a DST frame decoded to {} bytes and not 9408"
 msgstr "кадр DST декодирован в {} байт, а не в 9408"
 
 msgid "a DST frame decoded to {} bytes and not {}"
-msgstr ""
+msgstr "кадр DST декодирован в {} байт вместо {}"
 
 msgid "a DST frame does not decode: {}"
 msgstr "кадр DST не декодируется: {}"
@@ -11279,7 +11282,7 @@ msgid "a DST frame ends before all its packets came"
 msgstr "кадр DST обрывается раньше, чем пришли все его пакеты"
 
 msgid "a DST frame has a size no frame has"
-msgstr ""
+msgstr "кадр DST имеет размер, невозможный для кадра"
 
 msgid "a DST frame has no timecode"
 msgstr "у кадра DST нет временного кода"
@@ -11288,7 +11291,7 @@ msgid "a DST frame is larger than 64 KiB"
 msgstr "кадр DST больше 64 KiB"
 
 msgid "a DST frame is not where the index says"
-msgstr ""
+msgstr "кадр DST находится не там, где указывает индекс"
 
 msgid "a DST frame says it spans no packets"
 msgstr "кадр DST сообщает, что не занимает ни одного пакета"
@@ -12125,16 +12128,16 @@ msgid "the DSD chunk is missing"
 msgstr "отсутствует блок DSD"
 
 msgid "the DST chunk is missing"
-msgstr ""
+msgstr "отсутствует блок DST"
 
 msgid "the DST frame count is zero but there are frames"
-msgstr ""
+msgstr "число кадров DST равно нулю, но кадры есть"
 
 msgid "the DST frame rate is zero"
-msgstr ""
+msgstr "частота кадров DST равна нулю"
 
 msgid "the DST frames end before the count the file gives"
-msgstr ""
+msgstr "кадры DST заканчиваются раньше, чем указано в файле"
 
 msgid "the DST frames jump from {} to {}"
 msgstr "кадры DST перескакивают с {} на {}"
@@ -12143,7 +12146,7 @@ msgid "the FRM8 chunk does not hold DSD"
 msgstr "блок FRM8 не содержит DSD"
 
 msgid "the FRTE chunk is missing"
-msgstr ""
+msgstr "отсутствует блок FRTE"
 
 msgid "the FS chunk is missing"
 msgstr "отсутствует блок FS"
@@ -12224,7 +12227,7 @@ msgid "the code expired; start again"
 msgstr "срок действия кода истёк; начните заново"
 
 msgid "the compression and the audio chunk disagree"
-msgstr ""
+msgstr "сжатие и блок аудио не совпадают"
 
 msgid "the connection failed: interrupted"
 msgstr "сбой соединения: прервано"
