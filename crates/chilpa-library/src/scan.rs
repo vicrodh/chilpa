@@ -191,8 +191,13 @@ pub fn reconcile_metadata_file(lib: &Library, id: i64, expected: &str, path: &Pa
     }
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64;
+    let before = lib.naming_of(id).map_err(|error| error.to_string())?;
     save_track(lib,source,&external,Some(&info),&name,path,root.as_deref().map(Path::new),now,None)
         .map_err(|error| error.to_string())?;
+    // A credit it stopped naming apart is matched again, as a scan would.
+    if before.left_by(&lib.naming_of(id).map_err(|error| error.to_string())?) {
+        lib.match_credits().map_err(|error| error.to_string())?;
+    }
     lib.set_file_presentation(id,presentation.as_ref()).map_err(|error| error.to_string())?;
     lib.metadata_release_changed(id).map_err(|error| error.to_string())?;
     tx.commit().map_err(|error| error.to_string())
@@ -687,7 +692,11 @@ impl Found<'_> {
         for track in &tracks {
             report.seen += 1;
             let seen = homes.of(lib, &home, &container);
-            let info = overlaid(Some(track.info.clone()), seen, &home.key(&track.path));
+            // The names the holding file gives apart are its own, like its
+            // title: a track inside it is named apart only by its sidecar.
+            let mut info = track.info.clone();
+            info.tags.artist_names.clear();
+            let info = overlaid(Some(info), seen, &home.key(&track.path));
             let (track_id, _) = save_track(
                 lib,
                 self.source,
@@ -930,10 +939,11 @@ fn save_track(
     }
     let title = tags.title.clone().unwrap_or_else(|| name.to_string());
     let artist = tags.artist_line();
-    // A file with a field for each artist says who they are.
-    if tags.artists.len() > 1 {
-        lib.state_credit(&artist, &tags.artists)?;
-    }
+    // Who the credit names: what the file or its sidecar gives apart from
+    // it, or the artists of a file with a field for each.
+    let names = if tags.artist_names.is_empty() { &tags.artists } else { &tags.artist_names };
+    let before = lib.naming_at(source, external_id)?;
+    lib.state_credit(&artist, names)?;
     let album_id = match &tags.album {
         Some(album_title) => {
             // An empty tag names nobody: it is no album artist, and keying a
@@ -1022,6 +1032,9 @@ fn save_track(
     let track_id: i64 = lib.db.prepare_cached(
         "SELECT id FROM tracks WHERE source_id = ?1 AND external_id = ?2",
     )?.query_row(params![source, external_id], |r| r.get(0))?;
+    // What it names now, and a credit it stopped naming taken back. The
+    // scan matches credits again when it ends.
+    lib.name_track(track_id, &before, names)?;
     // Genres go in their own table: a file declares several, and joining
     // them into one string makes none of them usable for filtering.
     lib.set_track_genres(track_id, &tags.genres)?;

@@ -106,6 +106,20 @@ fn what_a_source_states_needs_no_match_and_is_not_undone() {
 }
 
 #[test]
+fn one_stated_name_files_a_credit_and_a_credit_is_never_its_own_part() {
+    let lib = Library::in_memory().unwrap();
+    track(&lib, 1, 1, "Lead feat. Guest");
+    track(&lib, 2, 2, "Lead");
+    lib.state_credit("Lead feat. Guest", &["Lead".into(), " lead ".into()]).unwrap();
+    assert_eq!(lib.credit_names("Lead feat. Guest").unwrap(), ["Lead"], "said once, whatever its case and spaces");
+    assert_eq!(filed_under(&lib, 1), ["Lead"]);
+    assert_eq!(lib.match_credits().unwrap(), 0, "what was stated is not matched again");
+    lib.state_credit("Lead", &["Lead".into(), "Guest".into()]).unwrap();
+    assert_eq!(lib.credit_names("Lead").unwrap(), ["Lead"], "or every record of the lead would be the guest's too");
+    assert_eq!(filed_under(&lib, 2), ["Lead"]);
+}
+
+#[test]
 fn a_record_credited_to_several_is_on_the_page_of_each() {
     let lib = Library::in_memory().unwrap();
     track(&lib, 1, 1, "A");

@@ -789,6 +789,11 @@ impl Sidecar {
             Override::Cleared => tags.genres.clear(),
             Override::Value(genres) => tags.genres = genres.clone(),
         }
+        match &album.label {
+            Override::Absent => {}
+            Override::Cleared => tags.label = None,
+            Override::Value(label) => tags.label = Some(label.trim().to_string()).filter(|label| !label.is_empty()),
+        }
         let Some(track) = self.effective_track(key) else { return };
         match track.explicit {
             Override::Absent => {}
@@ -802,6 +807,17 @@ impl Sidecar {
             Override::Absent => {}
             Override::Cleared => tags.artists.clear(),
             Override::Value(credit) => tags.artists = vec![credit.clone()],
+        }
+        // Who the credit names, which is who the track is filed under.
+        match &track.artists {
+            Override::Absent => {}
+            Override::Cleared => tags.artist_names.clear(),
+            Override::Value(names) => tags.artist_names = names.clone(),
+        }
+        match &track.composers {
+            Override::Absent => {}
+            Override::Cleared => tags.composers.clear(),
+            Override::Value(composers) => tags.composers = composers.clone(),
         }
         // A number laid over the file's side and place takes its place.
         if !matches!(track.track_number, Override::Absent) {
@@ -974,6 +990,8 @@ mod tests {
             album: Some("File album".into()),
             album_artist: Some("File artist".into()),
             genres: vec!["Rock".into()],
+            composers: vec!["File composer".into()],
+            label: Some("File label".into()),
             date: Some("2019-03-15".into()),
             track_number: Some(3),
             disc_number: Some(1),
@@ -989,12 +1007,17 @@ mod tests {
         track.disc_number = Override::Cleared;
         track.disc_subtitle = Override::Value("Scene One".into());
         track.work = Override::Value("Das Rheingold".into());
-        track.composers = Override::Value(vec!["Nobody the library keeps".into()]);
+        track.composers = Override::Value(vec!["Sidecar composer".into()]);
+        track.artists = Override::Value(vec!["One".into()]);
+        s.album.label = Override::Cleared;
 
         s.overlay(&mut tags, "a.flac");
         assert_eq!(tags.album.as_deref(), Some("Another album"));
         assert!(tags.genres.is_empty());
+        assert_eq!(tags.label, None);
         assert_eq!(tags.artists, ["One feat. Two"]);
+        assert_eq!(tags.artist_names, ["One"], "who the credit names");
+        assert_eq!(tags.composers, ["Sidecar composer"]);
         assert_eq!(tags.disc_number, None);
         assert_eq!(tags.disc_subtitle.as_deref(), Some("Scene One"));
         assert_eq!(tags.work.as_deref(), Some("Das Rheingold"));
@@ -1009,6 +1032,8 @@ mod tests {
         s.overlay(&mut other, "b.flac");
         assert_eq!(other.album.as_deref(), Some("Another album"));
         assert_eq!(other.artists, before.artists);
+        assert!(other.artist_names.is_empty());
+        assert_eq!(other.composers, before.composers);
     }
 }
 

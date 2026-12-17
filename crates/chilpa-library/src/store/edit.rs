@@ -20,6 +20,8 @@ pub struct TrackEdit {
     pub id: i64,
     pub title: Put<String>,
     pub artist: Put<String>,
+    /// Who its credit names, given apart from it.
+    pub artists: Put<Vec<String>>,
     pub track_number: Put<Option<u16>>,
     pub disc_number: Put<Option<u16>>,
     pub disc_subtitle: Put<String>,
@@ -37,6 +39,7 @@ impl TrackEdit {
             id,
             title: Put::Keep,
             artist: Put::Keep,
+            artists: Put::Keep,
             track_number: Put::Keep,
             disc_number: Put::Keep,
             disc_subtitle: Put::Keep,
@@ -173,8 +176,10 @@ impl Library {
 
     /// Leaves in the library what an edit left on disk.
     ///
-    /// One transaction. Nothing in it walks the library: it runs on the
-    /// thread that draws the window.
+    /// One transaction. It runs on the thread that draws the window, so
+    /// nothing in it walks the library but the credits its tracks name:
+    /// filed again when their parts change, and matched again when the
+    /// save empties the last names that took one apart.
     pub fn apply_edit(&self, edit: &AlbumEdit) -> rusqlite::Result<Edited> {
         let title = edit.title.trim();
         let artist = edit.album_artist.trim();
@@ -258,7 +263,9 @@ impl Library {
             tx.execute("UPDATE albums SET artwork_path = ?2 WHERE id = ?1", params![to, path])?;
         }
 
+        let mut unnamed = false;
         for track in &edit.tracks {
+            let before = self.naming_of(track.id)?;
             if let Put::Set(value) = track.explicit {
                 tx.execute("UPDATE tracks SET explicit = ?2 WHERE id = ?1", params![track.id, value])?;
             }
@@ -280,6 +287,14 @@ impl Library {
             }
             if let Put::Set(v) = &track.artist {
                 tx.execute("UPDATE tracks SET artist = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
+            }
+            // The names it states, emptied or for a credit it changed to.
+            if track.artist != Put::Keep || track.artists != Put::Keep {
+                let names = match &track.artists {
+                    Put::Set(names) => names.clone(),
+                    Put::Keep => before.names.clone(),
+                };
+                unnamed |= self.name_track(track.id, &before, &names)?;
             }
             if let Put::Set(v) = &track.track_number {
                 // A number written by hand takes the place of a side and place.
@@ -322,6 +337,11 @@ impl Library {
                   WHERE album_id IN (?1, ?2)",
                 params![from, to],
             )?;
+        }
+        // A credit nobody names apart any more is matched again. A walk of
+        // the library, paid only by the save that empties the last names.
+        if unnamed {
+            self.match_credits()?;
         }
         tx.finish()?;
         Ok(Edited { album_id: to, moved })

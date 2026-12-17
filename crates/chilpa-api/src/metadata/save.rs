@@ -412,12 +412,14 @@ pub(crate) fn project(draft: &Draft, reached: &[i64], cover: &str) -> AlbumEdit 
         .filter(|row| reached.contains(&row.track.id))
         .map(|row| {
             let recording = track_cell(row, "musicbrainz_recording_id");
+            let artists = track_cell(row, "artists");
             let composers = track_cell(row, "composers");
             let explicit = track_cell(row, "explicit");
             TrackEdit {
                 id: row.track.id,
                 title: set(&track_cell(row, "title")),
                 artist: set(&track_cell(row, "artist_credit")),
+                artists: if went(&artists) { Put::Set(split(&artists.now)) } else { Put::Keep },
                 track_number: number(&track_cell(row, "track_number")),
                 disc_number: number(&track_cell(row, "disc_number")),
                 disc_subtitle: set(&track_cell(row, "disc_subtitle")),
@@ -846,6 +848,7 @@ mod tests {
         draft.set_album("date", "1984-09-03");
         draft.set_track(1, "title", "Another");
         draft.set_track(1, "disc_number", "2");
+        draft.set_track(1, "artists", "One; Two");
         let edit = project(&draft, &[1, 2], "");
         assert_eq!((edit.title.as_str(), edit.album_artist.as_str()), ("A record", "Someone"));
         assert_eq!(edit.year, Put::Set(Some(1984)));
@@ -854,8 +857,10 @@ mod tests {
         assert_eq!(edit.tracks[0].title, Put::Set("Another".into()));
         assert_eq!(edit.tracks[0].disc_number, Put::Set(Some(2)));
         assert_eq!(edit.tracks[0].artist, Put::Keep);
+        assert_eq!(edit.tracks[0].artists, Put::Set(vec!["One".into(), "Two".into()]));
         assert_eq!(edit.tracks[0].genres, Put::Keep);
         assert_eq!(edit.tracks[1].title, Put::Keep);
+        assert_eq!(edit.tracks[1].artists, Put::Keep);
 
         let only = project(&draft, &[2], "/covers/new.png");
         assert_eq!(only.tracks.len(), 1, "a track the save did not reach is not told");
