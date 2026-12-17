@@ -1284,3 +1284,5 @@ rav
 unref
 # Genre name used by the blacklist tests.
 reggaeton
+# Latin-1, an ID3 text encoding (lofty TextEncoding::Latin1).
+latin

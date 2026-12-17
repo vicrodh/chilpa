@@ -23,7 +23,7 @@ pub fn id3v2_bytes(tags: &Tags) -> Result<Vec<u8>, String> {
         (b"TDRC", one(&tags.date)),
         (b"TCON", tags.genres.clone()),
         (b"TCOM", tags.composers.clone()),
-        (b"TRCK", number(tags.track_number).into_iter().collect()),
+        (b"TRCK", number(tags.track_number).or_else(|| tags.position.clone()).into_iter().collect()),
         (b"TPOS", disc.into_iter().collect()),
     ];
     let mut body = Vec::new();
@@ -100,5 +100,16 @@ mod tests {
         assert_eq!(read.album.as_deref(), Some("Symphonic Suite AKIRA"));
         assert_eq!(read.album_artist.as_deref(), Some("芸能山城組"));
         assert_eq!((read.track_number, read.disc_number), (Some(1), Some(2)));
+    }
+
+    #[test]
+    fn a_side_and_place_go_into_the_made_tag_and_come_back() {
+        let tags = Tags { title: Some("Dopamine".into()), position: Some("A1".into()), ..Tags::default() };
+        let path = std::env::temp_dir().join(format!("chilpa-tags-made-sided-{}.dsf", std::process::id()));
+        std::fs::write(&path, dsf_with(&id3v2_bytes(&tags).unwrap())).unwrap();
+        let read = crate::read(&path);
+        let _ = std::fs::remove_file(&path);
+        let read = read.unwrap().tags;
+        assert_eq!((read.track_number, read.position.as_deref()), (None, Some("A1")));
     }
 }

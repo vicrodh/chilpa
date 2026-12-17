@@ -46,6 +46,7 @@ fn the_basic_fields_and_the_duration_are_read() {
     assert_eq!(info.tags.artist_line(), "Artist");
     assert_eq!(info.tags.album.as_deref(), Some("Album"));
     assert_eq!(info.tags.track_number, Some(3));
+    assert_eq!(info.tags.position, None, "a number is no side");
     assert_eq!(info.tags.disc_number, Some(2));
     assert_eq!(info.tags.disc_total, Some(3));
     assert_eq!(info.tags.date.as_deref(), Some("2019-03-15"), "the date is not truncated");
@@ -146,4 +147,20 @@ fn an_opus_gives_its_own_r128_gains() {
     assert!((track.lufs() - (-23.0 + 2283.0 / 256.0)).abs() < 0.001);
     assert_eq!(tags.album_gain().map(|gain| gain.db), Some(-7.0));
     let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn a_flac_of_a_vinyl_rip_says_its_side_and_place() {
+    for (written, position) in [("B1", Some("B1")), ("c4", Some("C4")), ("3/12", None), ("Track 3", None)] {
+        let Some(path) = file(&format!("sided-{}", written.replace(['/', ' '], "-")), &[("TRACKNUMBER", written)]) else {
+            eprintln!("no ffmpeg: skipped");
+            return;
+        };
+        let tags = read(&path).unwrap().tags;
+        assert_eq!(tags.position.as_deref(), position, "{written}");
+        if position.is_some() {
+            assert_eq!(tags.track_number, None, "{written}: a side is not a number");
+        }
+        let _ = std::fs::remove_file(path);
+    }
 }

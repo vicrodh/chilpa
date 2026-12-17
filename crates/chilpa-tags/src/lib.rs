@@ -25,6 +25,8 @@ mod dsf;
 pub mod edit;
 mod id3_bytes;
 pub use id3_bytes::id3v2_bytes;
+mod position;
+pub use position::{position, Position};
 
 #[derive(Debug)]
 pub enum TagError {
@@ -64,6 +66,9 @@ pub struct Tags {
     /// The date as it comes: it may be `2019` or `2019-03-15`.
     pub date: Option<String>,
     pub track_number: Option<u16>,
+    /// A side and a place on it, "A1", when the track field says that and
+    /// not a number (`position`). `track_number` is then empty.
+    pub position: Option<String>,
     pub disc_number: Option<u16>,
     pub disc_total: Option<u16>,
     pub disc_subtitle: Option<String>,
@@ -255,6 +260,7 @@ fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {
         tag.get_strings(key).map(str::to_string).collect()
     };
 
+    let track_number = tag.track().map(|n| n as u16);
     Tags {
         title: tag.title().map(|t| t.to_string()),
         artists: {
@@ -288,7 +294,8 @@ fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {
             .or_else(|| tag.get_string(ItemKey::ReleaseDate))
             .map(str::to_string)
             .or_else(|| tag.get_string(ItemKey::Year).map(str::to_string)),
-        track_number: tag.track().map(|n| n as u16),
+        track_number,
+        position: if track_number.is_none() { sided(tag) } else { None },
         disc_number: tag.disk().and_then(disc_index),
         disc_total: tag.disk_total().and_then(disc_index),
         disc_subtitle: tag.get_string(ItemKey::SetSubtitle).map(str::trim).filter(|value| !value.is_empty()).map(str::to_string),
@@ -329,6 +336,21 @@ pub fn read_id3(bytes: Vec<u8>) -> Option<LooseTag> {
         (picture.data().to_vec(), extension)
     });
     Some(LooseTag { tags: tags_of(&tag, explicit), cover })
+}
+
+/// The track field's side and place, "A1", read from its text.
+pub(crate) fn sided(tag: &lofty::tag::Tag) -> Option<String> {
+    track_text(tag).and_then(position).map(|place| place.label)
+}
+
+/// The track field's text as the file has it. Vorbis's TRACKNUMBER is kept
+/// as written. An ID3 TRCK that is not "n" or "n/total" lofty 0.25 files
+/// under the track total: its key map names TRCK twice and the later name,
+/// the total, wins.
+pub(crate) fn track_text(tag: &lofty::tag::Tag) -> Option<&str> {
+    tag.get_string(ItemKey::TrackNumber).or_else(|| {
+        (tag.tag_type() == lofty::tag::TagType::Id3v2).then(|| tag.get_string(ItemKey::TrackTotal)).flatten()
+    })
 }
 
 fn disc_index(value: u32) -> Option<u16> {

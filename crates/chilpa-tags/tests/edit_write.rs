@@ -8,6 +8,8 @@ use chilpa_tags::edit::{inspect, placed, snapshot, stage, Change, Cover, FileCha
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod support;
+
 /// Extension and ffmpeg's encoder.
 const FORMATS: &[(&str, &str)] =
     &[("flac", "flac"), ("m4a", "aac"), ("ogg", "libvorbis"), ("wav", "pcm_s16le"), ("aiff", "pcm_s16be")];
@@ -736,4 +738,41 @@ fn concurrent_staging_refuses_held_target_and_releases_on_drop() {
     write(&[changes]).unwrap();
     assert_eq!(snapshot(&path).unwrap().title.as_deref(),Some("First"));
     assert!(!std::fs::read_dir(&directory).unwrap().any(|item|item.unwrap().file_name().to_string_lossy().ends_with(".chilpa-tmp")));
+}
+
+#[test]
+fn a_side_and_place_survive_a_save_that_did_not_touch_the_number() {
+    // A vinyl rip's track field is the sleeve's "A1". Lofty's ID3 writer
+    // leaves out a track field that is not a number, so a title change
+    // used to take it away.
+    let dir = folder("sided");
+    let mut files: Vec<PathBuf> = [("flac", "flac"), ("ogg", "libvorbis"), ("aiff", "pcm_s16be")]
+        .iter()
+        .filter_map(|format| tone(&dir, format.0, format, &[("title", "A song"), ("track", "A1")]))
+        .collect();
+    let made = mp3(&dir, "mp3");
+    let mut bytes = support::id3_texts(&[(b"TIT2", "A song"), (b"TRCK", "A1")]);
+    bytes.extend(std::fs::read(&made).unwrap());
+    std::fs::write(&made, bytes).unwrap();
+    files.push(made);
+    let mut tried = 0;
+    for path in files {
+        if snapshot(&path).unwrap().track_position.as_deref() != Some("A1") {
+            eprintln!("{} was not made with a side: skipped", path.display());
+            continue;
+        }
+        tried += 1;
+        let mut change = FileChanges::none(path.clone());
+        change.title = Change::Set("Another song".into());
+        write(&[change]).unwrap_or_else(|error| panic!("{}: {error:?}", path.display()));
+        let after = snapshot(&path).unwrap();
+        assert_eq!(
+            (after.title.as_deref(), after.track_number, after.track_position.as_deref()),
+            (Some("Another song"), None, Some("A1")),
+            "{}",
+            path.display()
+        );
+    }
+    assert!(tried > 0, "at least the MP3 made by hand carries a side");
+    let _ = std::fs::remove_dir_all(dir);
 }
