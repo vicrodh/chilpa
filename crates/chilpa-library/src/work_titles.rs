@@ -16,7 +16,7 @@ const NUMBERED_PREFIXES: &[&str] = &[
     "sz", "l", "jlb", "wq", "h", "b", "z", "p", "t", "fwv", "swv", "mwv", "anh", "bb", "ms", "trv",
 ];
 
-fn roman_value(word: &str) -> Option<u32> {
+fn letter_numeral_value(word: &str) -> Option<u32> {
     if word.is_empty() || word.len() > 7 || !word.bytes().all(|b| matches!(b, b'I' | b'V' | b'X' | b'L')) { return None; }
     let val = |b: u8| match b { b'I' => 1u32, b'V' => 5, b'X' => 10, b'L' => 50, _ => 0 };
     let bytes = word.as_bytes();
@@ -38,7 +38,7 @@ fn numeral(word: &str) -> Option<u32> {
     if !word.is_empty() && word.len() <= 3 && word.chars().all(|c| c.is_ascii_digit()) {
         return word.parse::<u32>().ok().filter(|n| *n > 0);
     }
-    roman_value(word)
+    letter_numeral_value(word)
 }
 
 /// The 1-based ordinal when `text` starts with a part marker: "I. ", "IV) ",

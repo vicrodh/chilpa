@@ -133,10 +133,10 @@ fn soloists_varying_by_movement_stay_in_one_recording_and_preserve_track_order()
     let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index);
     assert_eq!((page["total"].as_u64(), page["items"][0]["tracks"].as_u64(), page["items"][0]["recordings"].as_u64()), (Some(1), Some(5), Some(1)));
     let mut selection = Selection { kind: "work".into(), work: page["items"][0]["work"].as_str().unwrap().into(), composers: vec!["Gustav Mahler".into()], ..Default::default() };
-    let recs = reader.recordings_page_ordered(&selection, "", 0, false, &index);
-    assert_eq!((recs["total"].as_u64(), recs["items"][0]["tracks"].as_u64()), (Some(1), Some(5)));
-    assert_eq!(recs["items"][0]["artist"], "Berliner Philharmoniker, Gerd Seifert");
-    selection.recording = recs["items"][0]["recording"].as_str().unwrap().into();
+    let found = reader.recordings_page_ordered(&selection, "", 0, false, &index);
+    assert_eq!((found["total"].as_u64(), found["items"][0]["tracks"].as_u64()), (Some(1), Some(5)));
+    assert_eq!(found["items"][0]["artist"], "Berliner Philharmoniker, Gerd Seifert");
+    selection.recording = found["items"][0]["recording"].as_str().unwrap().into();
     assert_eq!(snapshot(reader.work_parts_using(&selection, &index).unwrap()).ids, [-1, -2, -3, -4, -5]);
 }
 
@@ -155,8 +155,8 @@ fn multi_part_work_with_varying_soloists_stays_one_recording() {
     let page = reader.compositions_page("Johann Sebastian Bach", "", 0, false, true, &index);
     assert_eq!((page["total"].as_u64(), page["items"][0]["recordings"].as_u64()), (Some(1), Some(1)));
     let selection = Selection { kind: "work".into(), work: page["items"][0]["work"].as_str().unwrap().into(), composers: vec!["Johann Sebastian Bach".into()], ..Default::default() };
-    let recs = reader.recordings_page_ordered(&selection, "", 0, false, &index);
-    assert_eq!(recs["items"][0]["artist"], "Martin Flämig, Dresdner Kreuzchor, Peter Schreier");
+    let found = reader.recordings_page_ordered(&selection, "", 0, false, &index);
+    assert_eq!(found["items"][0]["artist"], "Martin Flämig, Dresdner Kreuzchor, Peter Schreier");
 }
 
 #[test]
@@ -188,6 +188,6 @@ fn local_recording_with_varying_track_artists_stays_one_recording() {
     let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index);
     assert_eq!((page["items"][0]["tracks"].as_u64(), page["items"][0]["recordings"].as_u64()), (Some(3), Some(1)));
     let selection = Selection { kind: "work".into(), work: page["items"][0]["work"].as_str().unwrap().into(), composers: vec!["Gustav Mahler".into()], ..Default::default() };
-    let recs = reader.recordings_page_ordered(&selection, "", 0, false, &index);
-    assert_eq!((recs["total"].as_u64(), recs["items"][0]["artist"].as_str()), (Some(1), Some("Orchestra, Soloist")));
+    let found = reader.recordings_page_ordered(&selection, "", 0, false, &index);
+    assert_eq!((found["total"].as_u64(), found["items"][0]["artist"].as_str()), (Some(1), Some("Orchestra, Soloist")));
 }

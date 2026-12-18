@@ -50,6 +50,9 @@ pub fn work_key(title: &str, composers: &[String], unknown: Value) -> String {
 pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
     let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
     db.create_scalar_function("chilpa_work_sort", 1, flags, |ctx| Ok(ctx.get::<String>(0)?.to_lowercase()))?;
+    db.create_scalar_function("chilpa_part_ordinal", 1, flags, |ctx| {
+        Ok(crate::work_titles::top_level_part_ordinal(&ctx.get::<String>(0)?).map(i64::from))
+    })?;
     db.create_scalar_function("chilpa_title_work", 2, flags, |ctx| {
         let authors: String = ctx.get(1)?;
         let authors: Vec<String> = serde_json::from_str(&authors).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
@@ -66,7 +69,8 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
 // authors cannot make unrelated records share an identity. `works` puts the
 // blacklist's condition where `/* shown */` stands, or nothing.
 const WORKS: &str = "WITH tagged AS (
-    SELECT t.id, t.album_id, t.title AS track_title, trim(coalesce(t.work, '')) AS work, t.artist, t.duration_ms,
+    SELECT t.id, t.album_id, t.title AS track_title, coalesce(t.release_disc, t.disc_number, 0) AS disc,
+        coalesce(t.track_number, 0) AS number, trim(coalesce(t.work, '')) AS work, t.artist, t.duration_ms,
         CASE WHEN s.provider = 'local' THEN '' ELSE coalesce(nullif(s.label, ''), s.provider) END AS source,
         (SELECT json_group_array(name) FROM (SELECT c.name FROM composers c
             JOIN track_composers tc ON tc.composer_id = c.id
@@ -78,7 +82,7 @@ const WORKS: &str = "WITH tagged AS (
         OR (instr(t.title, ': ') > 0 OR instr(t.title, ' - ') > 0 OR instr(t.title, ' – ') > 0)
             AND EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
 ), credited AS (
-    SELECT id, album_id, CASE WHEN work <> '' THEN work ELSE chilpa_title_work(track_title, composers) END AS title,
+    SELECT id, album_id, track_title, disc, number, CASE WHEN work <> '' THEN work ELSE chilpa_title_work(track_title, composers) END AS title,
         artist, duration_ms, source, composers, classical
     FROM tagged
 ), identified AS (
@@ -91,13 +95,29 @@ fn works(shown: super::blacklist::Shown) -> String {
     WORKS.replacen("/* shown */", &shown.track("t"), 1)
 }
 
+// A local album holds one recording per run of parts: the part ordinal
+// starting again at 1 after a higher one opens the next. This is the rule
+// `assign_recording_runs` applies to the recordings page. A part without an
+// ordinal never opens a run; the first part of an album always does.
+const RUNS: &str = ", sequenced AS (
+    SELECT id, work_key, coalesce(album_id, -id) AS recording_album, disc, number, chilpa_part_ordinal(track_title) AS ord,
+        row_number() OVER (PARTITION BY work_key, coalesce(album_id, -id) ORDER BY disc, number, id) AS pos
+    FROM identified
+), turns AS (
+    SELECT id, CASE WHEN ord = 1 AND lag(ord) OVER (PARTITION BY work_key, recording_album ORDER BY disc, number, id) > 1
+        THEN 1 ELSE 0 END AS turn
+    FROM sequenced WHERE ord IS NOT NULL
+), run_starts AS (
+    SELECT s.id AS rid, (s.pos = 1) + coalesce(t.turn, 0) AS new_run FROM sequenced s LEFT JOIN turns t ON t.id = s.id
+) ";
+
 const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE chilpa_work_sort(value) = chilpa_work_sort(?1)))
     AND (?2 = '' OR instr(chilpa_fold(title), chilpa_fold(?2)) > 0 OR EXISTS
         (SELECT 1 FROM json_each(composers) WHERE instr(chilpa_fold(value), chilpa_fold(?2)) > 0))";
 
 const SUMMARY: &str = "SELECT work_key, min(title), composers, count(DISTINCT coalesce(album_id, -id)), count(*),
-    count(DISTINCT coalesce(album_id, -id)),
-    sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical) FROM identified";
+    sum(new_run),
+    sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical) FROM identified JOIN run_starts ON rid = id";
 
 fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
     let composers: String = row.get(2)?;
@@ -125,7 +145,7 @@ impl Library {
         let condition = CONDITION;
         let shown = self.blacklist_shown()?;
         let total = self.composition_count_shown(shown, composer, text)?;
-        let sql = format!("{} {SUMMARY}{condition}
+        let sql = format!("{}{RUNS} {SUMMARY}{condition}
             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY, work_key LIMIT ?4 OFFSET ?5", works(shown));
         let mut statement = self.db.prepare(&sql)?;
         let rows = statement.query_map(params![composer, text.trim(), "[]", PAGE_SIZE as i64, page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64], composition)?.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -141,7 +161,7 @@ impl Library {
     /// `classical` names the genres whose tracks mark a work as classical.
     pub fn visit_compositions_ordered(&self, composer: &str, text: &str, descending: bool, classical: &[String], mut visit: impl FnMut(Composition)) -> rusqlite::Result<()> {
         let direction = if descending { "DESC" } else { "ASC" };
-        let sql = format!("{} {SUMMARY}{CONDITION}
+        let sql = format!("{}{RUNS} {SUMMARY}{CONDITION}
             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY {direction}, work_key {direction}",
             works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;
@@ -285,5 +305,24 @@ mod tests {
         assert!(seen.contains(&(vec!["First writer".into()], true)));
         assert!(seen.contains(&(vec!["Second writer".into()], false)));
         assert_eq!(lib.composers_in_genres(&["Baroque".into()]).unwrap(), ["First writer"]);
+    }
+
+    #[test]
+    fn a_local_album_with_two_performances_counts_two_recordings() {
+        let lib = Library::in_memory().unwrap();
+        lib.db.execute_batch("INSERT INTO sources(id, provider, instance) VALUES (1, 'local', 'default');
+            INSERT INTO albums(id,title,album_artist) VALUES (1,'Twice',''), (2,'Once','');
+            INSERT INTO composers(id,name) VALUES (1,'Writer');
+            INSERT INTO tracks(id,source_id,external_id,title,album_id,track_number,work,added_at) VALUES
+            (1,1,'/1','Mass: I. Kyrie',1,1,'Mass',1), (2,1,'/2','Mass: II. Gloria',1,2,'Mass',1),
+            (3,1,'/3','Mass: I. Kyrie',1,3,'Mass',1), (4,1,'/4','Mass: II. Gloria',1,4,'Mass',1),
+            (5,1,'/5','Hymn: I. Open',2,1,'Hymn',1), (6,1,'/6','Hymn: II. Close',2,2,'Hymn',1);
+            INSERT INTO track_composers(track_id,composer_id) VALUES (1,1),(2,1),(3,1),(4,1),(5,1),(6,1);").unwrap();
+        let (works, _) = lib.compositions("", "", 0).unwrap();
+        let by = |title: &str| works.iter().find(|work| work.title == title).unwrap().recordings;
+        assert_eq!((by("Mass"), by("Hymn")), (2, 1));
+        let mut streamed = Vec::new();
+        lib.visit_compositions_ordered("", "", false, &[], |work| streamed.push((work.title, work.recordings))).unwrap();
+        assert_eq!(streamed, [("Hymn".to_string(), 1), ("Mass".to_string(), 2)]);
     }
 }
