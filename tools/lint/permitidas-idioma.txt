@@ -1289,3 +1289,6 @@ unref
 reggaeton
 # Latin-1, an ID3 text encoding (lofty TextEncoding::Latin1).
 latin
+# Lofty MP4 AtomIdent::Freeform and container module lofty::iff.
+freeform
+iff

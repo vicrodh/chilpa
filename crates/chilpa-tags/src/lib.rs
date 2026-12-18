@@ -25,6 +25,7 @@ mod dsf;
 pub mod edit;
 mod id3_bytes;
 pub use id3_bytes::id3v2_bytes;
+pub(crate) mod native;
 mod position;
 pub use position::{position, Position};
 mod roles;
@@ -80,6 +81,20 @@ pub struct Tags {
     pub disc_total: Option<u16>,
     pub disc_subtitle: Option<String>,
     pub work: Option<String>,
+    pub section: Option<String>,
+    pub movement: Option<String>,
+    pub movement_number: Option<u16>,
+    pub movement_total: Option<u16>,
+    pub work_type: Option<String>,
+    pub opus: Option<String>,
+    pub musicbrainz_work_id: Option<String>,
+    pub musicbrainz_recording_work_id: Option<String>,
+    pub composer_sort: Vec<String>,
+    pub musicbrainz_composer_ids: Vec<String>,
+    pub album_composers: Vec<String>,
+    pub lyricists: Vec<String>,
+    pub arrangers: Vec<String>,
+    pub performers: Vec<String>,
     pub isrc: Option<String>,
     pub musicbrainz_recording_id: Option<String>,
     /// How many covers it carries inside.
@@ -234,10 +249,13 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
         return Ok(info);
     };
 
+    let extras = native::read(path);
     let explicit = if tag.tag_type() == lofty::tag::TagType::VorbisComments {
-        edit::advisory::read(path).map_err(TagError::Unreadable)?
-    } else { tag.get_string(ItemKey::ParentalAdvisory).and_then(advisory) };
-    info.tags = tags_of(tag, explicit);
+        extras.explicit
+    } else {
+        tag.get_string(ItemKey::ParentalAdvisory).and_then(advisory)
+    };
+    info.tags = tags_of_with_extras(tag, explicit, &extras);
     Ok(info)
 }
 
@@ -246,7 +264,7 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
 /// file. The parental advisory is not read.
 pub fn tags_only(path: &Path) -> Result<Tags, TagError> {
     if dsf::is_dsf(path) || dff::is_dff(path) {
-        return Ok(open(path)?.tag.as_ref().map(|tag| tags_of(tag, None)).unwrap_or_default());
+        return Ok(open(path)?.tag.as_ref().map(|tag| tags_of_with_extras(tag, None, &native::Extras::default())).unwrap_or_default());
     }
     let probe = |mode: lofty::config::ParsingMode| {
         Probe::open(path)
@@ -257,15 +275,22 @@ pub fn tags_only(path: &Path) -> Result<Tags, TagError> {
     };
     let file = probe(lofty::config::ParsingMode::BestAttempt).or_else(|_| probe(lofty::config::ParsingMode::Relaxed))?;
     let tag = file.primary_tag().or_else(|| file.first_tag());
-    Ok(tag.map(|tag| tags_of(tag, None)).unwrap_or_default())
+    let extras = native::read(path);
+    Ok(tag.map(|tag| tags_of_with_extras(tag, None, &extras)).unwrap_or_default())
 }
 
 /// What a tag says, as `read` keeps it. `explicit` is its parental advisory,
 /// read apart: Vorbis comments keep it where lofty does not look.
+#[cfg(test)]
 fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {
+    tags_of_with_extras(tag, explicit, &native::Extras::default())
+}
+
+fn tags_of_with_extras(tag: &lofty::tag::Tag, explicit: Option<bool>, extras: &native::Extras) -> Tags {
     let several = |key: ItemKey| -> Vec<String> {
         tag.get_strings(key).map(str::to_string).collect()
     };
+    let work_levels = native::resolve_work(tag, extras);
 
     let track_number = tag.track().map(|n| n as u16);
     Tags {
@@ -294,7 +319,7 @@ fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {
             }
         },
         composers: several(ItemKey::Composer),
-        roles: roles::read(tag),
+        roles: roles::read_with_extras(tag, extras),
         label: tag
             .get_string(ItemKey::Label)
             .or_else(|| tag.get_string(ItemKey::Publisher))
@@ -312,10 +337,24 @@ fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {
         disc_number: tag.disk().and_then(disc_index),
         disc_total: tag.disk_total().and_then(disc_index),
         disc_subtitle: tag.get_string(ItemKey::SetSubtitle).map(str::trim).filter(|value| !value.is_empty()).map(str::to_string),
-        work: tag.get_string(ItemKey::Work).or_else(|| {
-            (tag.get_string(ItemKey::Movement).is_some() || tag.get_string(ItemKey::MovementNumber).is_some())
-                .then(|| tag.get_string(ItemKey::ContentGroup)).flatten()
-        }).map(str::trim).filter(|value| !value.is_empty()).map(str::to_string),
+        work: work_levels.work,
+        section: work_levels.section,
+        movement: work_levels.movement,
+        movement_number: work_levels.movement_number,
+        movement_total: work_levels.movement_total,
+        work_type: extras.work_type.clone(),
+        opus: extras.opus.clone(),
+        musicbrainz_work_id: extras
+            .musicbrainz_work_id
+            .clone()
+            .or_else(|| tag.get_string(ItemKey::MusicBrainzWorkId).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)),
+        musicbrainz_recording_work_id: extras.musicbrainz_recording_work_id.clone(),
+        composer_sort: native::merge_strings(tag, ItemKey::ComposerSortOrder, &extras.composer_sort),
+        musicbrainz_composer_ids: extras.musicbrainz_composer_ids.clone(),
+        album_composers: extras.album_composers.clone(),
+        lyricists: native::merge_strings(tag, ItemKey::Lyricist, &extras.lyricists),
+        arrangers: native::merge_strings(tag, ItemKey::Arranger, &extras.arrangers),
+        performers: native::merge_strings(tag, ItemKey::Performer, &extras.performers),
         isrc: tag.get_string(ItemKey::Isrc).map(str::to_string),
         musicbrainz_recording_id: tag
             .get_string(ItemKey::MusicBrainzRecordingId)
@@ -342,6 +381,7 @@ pub struct LooseTag {
 /// DSDIFF file: for a file whose tag is fetched alone, as a media server's
 /// DSD file is, from its end. `None` when the bytes are not a tag.
 pub fn read_id3(bytes: Vec<u8>) -> Option<LooseTag> {
+    let extras = native::read_id3_bytes(&bytes);
     let tag = dsf::id3(bytes)?;
     let explicit = tag.get_string(ItemKey::ParentalAdvisory).and_then(advisory);
     let cover = tag.pictures().first().map(|picture| {
@@ -351,7 +391,7 @@ pub fn read_id3(bytes: Vec<u8>) -> Option<LooseTag> {
         };
         (picture.data().to_vec(), extension)
     });
-    Some(LooseTag { tags: tags_of(&tag, explicit), cover })
+    Some(LooseTag { tags: tags_of_with_extras(&tag, explicit, &extras), cover })
 }
 
 /// The track field's side and place, "A1", read from its text.

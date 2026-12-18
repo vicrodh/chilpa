@@ -38,12 +38,47 @@ fn performer(value: &str) -> Option<RoleCredit> {
 /// Every role a tag credits, in the order it names them, each person once
 /// per role.
 pub(crate) fn read(tag: &Tag) -> Vec<RoleCredit> {
+    read_with_extras(tag, &crate::native::Extras::default())
+}
+
+/// Every role credited by either the generic tag or native container fields
+/// (`ORCHESTRA`, `ENSEMBLE`, `CHOIR`, `CONDUCTOR`, `PERFORMER`).
+pub(crate) fn read_with_extras(tag: &Tag, extras: &crate::native::Extras) -> Vec<RoleCredit> {
     let mut found: Vec<RoleCredit> = Vec::new();
-    let conductors = tag.get_strings(ItemKey::Conductor).map(str::trim).filter(|name| !name.is_empty())
-        .map(|name| RoleCredit { role: "conductor", name: name.to_string() });
-    let performers = tag.get_strings(ItemKey::Performer).filter_map(performer);
-    for credit in conductors.chain(performers) {
-        if !found.contains(&credit) { found.push(credit); }
+    let mut push = |role: &'static str, name: &str| {
+        let name = name.trim();
+        if name.is_empty() {
+            return;
+        }
+        let credit = RoleCredit { role, name: name.to_string() };
+        if !found.contains(&credit) {
+            found.push(credit);
+        }
+    };
+    for name in tag.get_strings(ItemKey::Conductor) {
+        push("conductor", name);
+    }
+    for name in &extras.conductors {
+        push("conductor", name);
+    }
+    for name in &extras.orchestras {
+        push("orchestra", name);
+    }
+    for name in &extras.ensembles {
+        push("ensemble", name);
+    }
+    for name in &extras.choirs {
+        push("choir", name);
+    }
+    for credit in tag.get_strings(ItemKey::Performer).filter_map(performer) {
+        if !found.contains(&credit) {
+            found.push(credit);
+        }
+    }
+    for credit in extras.performers.iter().filter_map(|v| performer(v)) {
+        if !found.contains(&credit) {
+            found.push(credit);
+        }
     }
     found
 }
