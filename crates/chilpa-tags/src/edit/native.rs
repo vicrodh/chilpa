@@ -1,0 +1,336 @@
+//! Native classical field writers for Vorbis comments, ID3v2, and MP4 ilst.
+//!
+//! Lofty's generic `Tag` drops loose classical tags and conflates Vorbis
+//! `MOVEMENT` with `MOVEMENTNUMBER`. Writing these fields directly through
+//! each container's native tag layer keeps the standard names intact.
+
+use super::write::{Change, FileChanges};
+use lofty::config::WriteOptions;
+use lofty::file::{AudioFile, FileType};
+use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, TextInformationFrame};
+use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst, Mp4File};
+use lofty::ogg::tag::VorbisComments;
+use lofty::tag::{TagExt, TagType};
+use lofty::TextEncoding;
+use std::path::Path;
+
+/// Classical fields supported natively across Vorbis, ID3v2, and MP4.
+pub(super) const CLASSICAL_FIELDS: [&str; 17] = [
+    "section",
+    "movement",
+    "movement_number",
+    "movement_total",
+    "work_type",
+    "opus",
+    "composer_sort",
+    "musicbrainz_composer_ids",
+    "musicbrainz_work_id",
+    "musicbrainz_recording_work_id",
+    "album_composers",
+    "lyricists",
+    "arrangers",
+    "conductors",
+    "orchestras",
+    "ensembles",
+    "choirs",
+];
+
+pub(super) fn supports_classical(kind: TagType) -> bool {
+    matches!(kind, TagType::VorbisComments | TagType::Id3v2 | TagType::Mp4Ilst)
+}
+
+pub(super) fn has_changes(changes: &FileChanges) -> bool {
+    !changes.section.is_keep()
+        || !changes.movement.is_keep()
+        || !changes.movement_number.is_keep()
+        || !changes.movement_total.is_keep()
+        || !changes.work_type.is_keep()
+        || !changes.opus.is_keep()
+        || !changes.composer_sort.is_keep()
+        || !changes.musicbrainz_composer_ids.is_keep()
+        || !changes.musicbrainz_work_id.is_keep()
+        || !changes.musicbrainz_recording_work_id.is_keep()
+        || !changes.album_composers.is_keep()
+        || !changes.lyricists.is_keep()
+        || !changes.arrangers.is_keep()
+        || !changes.conductors.is_keep()
+        || !changes.orchestras.is_keep()
+        || !changes.ensembles.is_keep()
+        || !changes.choirs.is_keep()
+}
+
+fn set_vorbis_text(comments: &mut VorbisComments, key: &str, change: &Change<String>) {
+    if change.is_keep() {
+        return;
+    }
+    let _ = comments.remove(key).count();
+    if let Change::Set(value) = change {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            comments.insert(key.to_string(), trimmed.to_string());
+        }
+    }
+}
+
+fn set_vorbis_list(comments: &mut VorbisComments, key: &str, change: &Change<Vec<String>>) {
+    if change.is_keep() {
+        return;
+    }
+    let _ = comments.remove(key).count();
+    if let Change::Set(values) = change {
+        for value in values {
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                comments.push(key.to_string(), trimmed.to_string());
+            }
+        }
+    }
+}
+
+fn set_vorbis_number(comments: &mut VorbisComments, key: &str, change: &Change<u32>) {
+    if change.is_keep() {
+        return;
+    }
+    let _ = comments.remove(key).count();
+    if let Change::Set(number) = change {
+        comments.insert(key.to_string(), number.to_string());
+    }
+}
+
+/// Applies classical fields to Vorbis comments before saving.
+pub(super) fn apply_vorbis(comments: &mut VorbisComments, changes: &FileChanges) {
+    set_vorbis_text(comments, "SECTION", &changes.section);
+    if !changes.movement.is_keep() {
+        // Remove MOVEMENTNAME and non-numeric MOVEMENT without disturbing numeric MOVEMENT.
+        let _ = comments.remove("MOVEMENTNAME").count();
+        let kept_numeric: Vec<String> = comments
+            .items()
+            .filter(|(key, value)| key.eq_ignore_ascii_case("MOVEMENT") && value.trim().parse::<u16>().is_ok())
+            .map(|(_, value)| value.to_string())
+            .collect();
+        let _ = comments.remove("MOVEMENT").count();
+        for value in kept_numeric {
+            comments.push("MOVEMENT".to_string(), value);
+        }
+        if let Change::Set(value) = &changes.movement {
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                comments.push("MOVEMENT".to_string(), trimmed.to_string());
+            }
+        }
+    }
+    set_vorbis_number(comments, "MOVEMENTNUMBER", &changes.movement_number);
+    set_vorbis_number(comments, "MOVEMENTTOTAL", &changes.movement_total);
+    set_vorbis_text(comments, "WORK_TYPE", &changes.work_type);
+    set_vorbis_text(comments, "OPUS", &changes.opus);
+    set_vorbis_text(comments, "MUSICBRAINZ_WORKID", &changes.musicbrainz_work_id);
+    set_vorbis_text(comments, "MUSICBRAINZ_RECORDING_WORK_ID", &changes.musicbrainz_recording_work_id);
+    set_vorbis_list(comments, "COMPOSERSORT", &changes.composer_sort);
+    set_vorbis_list(comments, "MUSICBRAINZ_COMPOSERID", &changes.musicbrainz_composer_ids);
+    set_vorbis_list(comments, "ALBUM_COMPOSER", &changes.album_composers);
+    set_vorbis_list(comments, "LYRICIST", &changes.lyricists);
+    set_vorbis_list(comments, "ARRANGER", &changes.arrangers);
+    set_vorbis_list(comments, "CONDUCTOR", &changes.conductors);
+    set_vorbis_list(comments, "ORCHESTRA", &changes.orchestras);
+    set_vorbis_list(comments, "ENSEMBLE", &changes.ensembles);
+    set_vorbis_list(comments, "CHOIR", &changes.choirs);
+}
+
+fn remove_id3_user_text(id3: &mut Id3v2Tag, description: &str) {
+    id3.retain(|frame| match frame {
+        Frame::UserText(user_text) => !user_text.description.eq_ignore_ascii_case(description),
+        _ => true,
+    });
+}
+
+fn set_id3_user_text(id3: &mut Id3v2Tag, description: &str, change: &Change<String>) {
+    if change.is_keep() {
+        return;
+    }
+    remove_id3_user_text(id3, description);
+    if let Change::Set(value) = change {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            id3.insert_user_text(description.to_string(), trimmed.to_string());
+        }
+    }
+}
+
+fn set_id3_user_list(id3: &mut Id3v2Tag, description: &str, change: &Change<Vec<String>>) {
+    if change.is_keep() {
+        return;
+    }
+    remove_id3_user_text(id3, description);
+    if let Change::Set(values) = change {
+        let joined: Vec<&str> = values.iter().map(|v| v.trim()).filter(|v| !v.is_empty()).collect();
+        if !joined.is_empty() {
+            id3.insert_user_text(description.to_string(), joined.join("\0"));
+        }
+    }
+}
+
+fn set_id3_text_list(id3: &mut Id3v2Tag, frame_id: &'static str, change: &Change<Vec<String>>) {
+    if change.is_keep() {
+        return;
+    }
+    let id = FrameId::Valid(frame_id.into());
+    let _ = id3.remove(&id).count();
+    if let Change::Set(values) = change {
+        let joined: Vec<&str> = values.iter().map(|v| v.trim()).filter(|v| !v.is_empty()).collect();
+        if !joined.is_empty() {
+            let content = joined.join("\0");
+            id3.insert(Frame::Text(TextInformationFrame::new(id, TextEncoding::UTF8, content)));
+        }
+    }
+}
+
+fn set_id3_text(id3: &mut Id3v2Tag, frame_id: &'static str, change: &Change<String>) {
+    if change.is_keep() {
+        return;
+    }
+    let id = FrameId::Valid(frame_id.into());
+    let _ = id3.remove(&id).count();
+    if let Change::Set(value) = change {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            id3.insert(Frame::Text(TextInformationFrame::new(id, TextEncoding::UTF8, trimmed.to_string())));
+        }
+    }
+}
+
+/// Applies classical fields to an ID3v2 tag before saving.
+/// `previous_movement_index` preserves the untouched half of `MVIN` when only one of
+/// `movement_number` or `movement_total` changes.
+pub(super) fn apply_id3(id3: &mut Id3v2Tag, changes: &FileChanges, previous_movement_index: Option<&str>) {
+    set_id3_user_text(id3, "SECTION", &changes.section);
+    set_id3_text(id3, "MVNM", &changes.movement);
+    if !changes.movement_number.is_keep() || !changes.movement_total.is_keep() {
+        let movement_index_id = FrameId::Valid("MVIN".into());
+        let existing = previous_movement_index.map(str::to_string).or_else(|| id3.get_text(&movement_index_id).map(str::to_string));
+        let (old_num, old_total) = match existing.as_deref() {
+            Some(text) => match text.trim().split_once('/') {
+                Some((n, t)) => (n.trim().parse::<u32>().ok().filter(|v| *v > 0), t.trim().parse::<u32>().ok().filter(|v| *v > 0)),
+                None => (text.trim().parse::<u32>().ok().filter(|v| *v > 0), None),
+            },
+            None => (None, None),
+        };
+        let num = match changes.movement_number {
+            Change::Keep => old_num,
+            Change::Set(n) => Some(n),
+            Change::Clear => None,
+        };
+        let total = match changes.movement_total {
+            Change::Keep => old_total,
+            Change::Set(t) => Some(t),
+            Change::Clear => None,
+        };
+        let _ = id3.remove(&movement_index_id).count();
+        let formatted = match (num, total) {
+            (Some(n), Some(t)) => Some(format!("{n}/{t}")),
+            (Some(n), None) => Some(n.to_string()),
+            (None, Some(t)) => Some(format!("0/{t}")),
+            (None, None) => None,
+        };
+        if let Some(value) = formatted {
+            id3.insert(Frame::Text(TextInformationFrame::new(movement_index_id, TextEncoding::UTF8, value)));
+        }
+    }
+    set_id3_user_text(id3, "WORK_TYPE", &changes.work_type);
+    set_id3_user_text(id3, "OPUS", &changes.opus);
+    set_id3_user_text(id3, "MusicBrainz Work Id", &changes.musicbrainz_work_id);
+    set_id3_user_text(id3, "MusicBrainz Recording Work Id", &changes.musicbrainz_recording_work_id);
+    set_id3_text_list(id3, "TSOC", &changes.composer_sort);
+    set_id3_user_list(id3, "MusicBrainz Composer Id", &changes.musicbrainz_composer_ids);
+    set_id3_user_list(id3, "ALBUM_COMPOSER", &changes.album_composers);
+    set_id3_text_list(id3, "TEXT", &changes.lyricists);
+    set_id3_text_list(id3, "TPE4", &changes.arrangers);
+    set_id3_text_list(id3, "TPE3", &changes.conductors);
+    set_id3_user_list(id3, "ORCHESTRA", &changes.orchestras);
+    set_id3_user_list(id3, "ENSEMBLE", &changes.ensembles);
+    set_id3_user_list(id3, "CHOIR", &changes.choirs);
+}
+
+fn freeform_ident(name: &'static str) -> AtomIdent<'static> {
+    AtomIdent::Freeform { mean: "com.apple.iTunes".into(), name: name.into() }
+}
+
+fn set_mp4_text(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<String>) {
+    if change.is_keep() {
+        return;
+    }
+    let _ = ilst.remove(&ident).count();
+    if let Change::Set(value) = change {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            ilst.insert(Atom::new(ident, AtomData::UTF8(trimmed.to_string())));
+        }
+    }
+}
+
+fn set_mp4_list(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<Vec<String>>) {
+    if change.is_keep() {
+        return;
+    }
+    let _ = ilst.remove(&ident).count();
+    if let Change::Set(values) = change {
+        let data: Vec<AtomData> = values
+            .iter()
+            .map(|v| v.trim())
+            .filter(|v| !v.is_empty())
+            .map(|v| AtomData::UTF8(v.to_string()))
+            .collect();
+        if let Some(atom) = Atom::from_collection(ident, data) {
+            ilst.insert(atom);
+        }
+    }
+}
+
+fn set_mp4_number(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<u32>) {
+    if change.is_keep() {
+        return;
+    }
+    let _ = ilst.remove(&ident).count();
+    if let Change::Set(number) = change {
+        if let Ok(value) = i32::try_from(*number) {
+            ilst.insert(Atom::new(ident, AtomData::SignedInteger(value)));
+        }
+    }
+}
+
+/// Applies and writes classical fields for an MP4 file.
+pub(super) fn write_mp4(copy: &Path, changes: &FileChanges, write: WriteOptions) -> Result<(), String> {
+    let mut reader = std::fs::File::open(copy).map_err(|e| e.to_string())?;
+    let kind = lofty::probe::Probe::open(copy)
+        .map_err(|e| e.to_string())?
+        .guess_file_type()
+        .map_err(|e| e.to_string())?
+        .file_type();
+    if kind != Some(FileType::Mp4) {
+        return Ok(());
+    }
+    let mut ilst = Mp4File::read_from(&mut reader, lofty::config::ParseOptions::new().read_properties(false).read_cover_art(false))
+        .map_err(|e| e.to_string())?
+        .remove_ilst()
+        .unwrap_or_default();
+    drop(reader);
+
+    set_mp4_text(&mut ilst, freeform_ident("SECTION"), &changes.section);
+    set_mp4_text(&mut ilst, AtomIdent::Fourcc(*b"\xa9mvn"), &changes.movement);
+    set_mp4_number(&mut ilst, AtomIdent::Fourcc(*b"\xa9mvi"), &changes.movement_number);
+    set_mp4_number(&mut ilst, AtomIdent::Fourcc(*b"\xa9mvc"), &changes.movement_total);
+    set_mp4_text(&mut ilst, freeform_ident("WORK_TYPE"), &changes.work_type);
+    set_mp4_text(&mut ilst, freeform_ident("OPUS"), &changes.opus);
+    set_mp4_text(&mut ilst, freeform_ident("MusicBrainz Work Id"), &changes.musicbrainz_work_id);
+    set_mp4_text(&mut ilst, freeform_ident("MusicBrainz Recording Work Id"), &changes.musicbrainz_recording_work_id);
+    set_mp4_list(&mut ilst, AtomIdent::Fourcc(*b"soco"), &changes.composer_sort);
+    set_mp4_list(&mut ilst, freeform_ident("MusicBrainz Composer Id"), &changes.musicbrainz_composer_ids);
+    set_mp4_list(&mut ilst, freeform_ident("ALBUM_COMPOSER"), &changes.album_composers);
+    set_mp4_list(&mut ilst, freeform_ident("LYRICIST"), &changes.lyricists);
+    set_mp4_list(&mut ilst, freeform_ident("ARRANGER"), &changes.arrangers);
+    set_mp4_list(&mut ilst, freeform_ident("CONDUCTOR"), &changes.conductors);
+    set_mp4_list(&mut ilst, freeform_ident("ORCHESTRA"), &changes.orchestras);
+    set_mp4_list(&mut ilst, freeform_ident("ENSEMBLE"), &changes.ensembles);
+    set_mp4_list(&mut ilst, freeform_ident("CHOIR"), &changes.choirs);
+
+    ilst.save_to_path(copy, write).map_err(|e| e.to_string())
+}

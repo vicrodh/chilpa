@@ -6,7 +6,8 @@
 //! failure before that leaves every original as it was.
 
 use super::inspect::{inspect, Refusal};
-use super::read::{of_tag, Snapshot};
+use super::native;
+use super::read::{of_tag_with_extras, Snapshot};
 use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
 use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, TextInformationFrame};
@@ -80,7 +81,24 @@ pub struct FileChanges {
     pub disc_total: Change<u32>,
     pub disc_subtitle: Change<String>,
     pub work: Change<String>,
+    pub section: Change<String>,
+    pub movement: Change<String>,
+    pub movement_number: Change<u32>,
+    pub movement_total: Change<u32>,
+    pub work_type: Change<String>,
+    pub opus: Change<String>,
     pub composers: Change<Vec<String>>,
+    pub composer_sort: Change<Vec<String>>,
+    pub musicbrainz_composer_ids: Change<Vec<String>>,
+    pub musicbrainz_work_id: Change<String>,
+    pub musicbrainz_recording_work_id: Change<String>,
+    pub album_composers: Change<Vec<String>>,
+    pub lyricists: Change<Vec<String>>,
+    pub arrangers: Change<Vec<String>>,
+    pub conductors: Change<Vec<String>>,
+    pub orchestras: Change<Vec<String>>,
+    pub ensembles: Change<Vec<String>>,
+    pub choirs: Change<Vec<String>>,
     pub performers: Change<Vec<String>>,
     pub musicbrainz_release_id: Change<String>,
     pub musicbrainz_release_group_id: Change<String>,
@@ -151,7 +169,24 @@ impl FileChanges {
             disc_total: Change::Keep,
             disc_subtitle: Change::Keep,
             work: Change::Keep,
+            section: Change::Keep,
+            movement: Change::Keep,
+            movement_number: Change::Keep,
+            movement_total: Change::Keep,
+            work_type: Change::Keep,
+            opus: Change::Keep,
             composers: Change::Keep,
+            composer_sort: Change::Keep,
+            musicbrainz_composer_ids: Change::Keep,
+            musicbrainz_work_id: Change::Keep,
+            musicbrainz_recording_work_id: Change::Keep,
+            album_composers: Change::Keep,
+            lyricists: Change::Keep,
+            arrangers: Change::Keep,
+            conductors: Change::Keep,
+            orchestras: Change::Keep,
+            ensembles: Change::Keep,
+            choirs: Change::Keep,
             performers: Change::Keep,
             musicbrainz_release_id: Change::Keep,
             musicbrainz_release_group_id: Change::Keep,
@@ -179,6 +214,7 @@ impl FileChanges {
             && self.track_total.is_keep()
             && self.disc_total.is_keep()
             && self.cover.is_keep()
+            && !native::has_changes(self)
             && TEXTS.iter().all(|(name, _)| self.text(name).is_keep())
             && LISTS.iter().all(|(name, _)| self.list(name).is_keep())
     }
@@ -560,6 +596,44 @@ fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges) 
     if !number(changes.disc_number.clone(), said.disc_number) {
         return Err("disc_number");
     }
+    for (field, change, now) in [
+        ("section", &changes.section, said.section.as_deref()),
+        ("movement", &changes.movement, said.movement.as_deref()),
+        ("work_type", &changes.work_type, said.work_type.as_deref()),
+        ("opus", &changes.opus, said.opus.as_deref()),
+        ("musicbrainz_work_id", &changes.musicbrainz_work_id, said.musicbrainz_work_id.as_deref()),
+        ("musicbrainz_recording_work_id", &changes.musicbrainz_recording_work_id, said.musicbrainz_recording_work_id.as_deref()),
+    ] {
+        if !text(change, now) {
+            return Err(field);
+        }
+    }
+    if !number(changes.movement_number.clone(), said.movement_number) {
+        return Err("movement_number");
+    }
+    if !number(changes.movement_total.clone(), said.movement_total) {
+        return Err("movement_total");
+    }
+    for (field, change, now) in [
+        ("composer_sort", &changes.composer_sort, said.composer_sort.as_slice()),
+        ("musicbrainz_composer_ids", &changes.musicbrainz_composer_ids, said.musicbrainz_composer_ids.as_slice()),
+        ("album_composers", &changes.album_composers, said.album_composers.as_slice()),
+        ("lyricists", &changes.lyricists, said.lyricists.as_slice()),
+        ("arrangers", &changes.arrangers, said.arrangers.as_slice()),
+        ("conductors", &changes.conductors, said.conductors.as_slice()),
+        ("orchestras", &changes.orchestras, said.orchestras.as_slice()),
+        ("ensembles", &changes.ensembles, said.ensembles.as_slice()),
+        ("choirs", &changes.choirs, said.choirs.as_slice()),
+    ] {
+        let same = match change {
+            Change::Keep => true,
+            Change::Set(values) => now == values.as_slice(),
+            Change::Clear => now.is_empty(),
+        };
+        if !same {
+            return Err(field);
+        }
+    }
     let cover = match &changes.cover {
         Change::Keep => true,
         Change::Set(c) => first_picture == Some(c.bytes.as_slice()),
@@ -586,6 +660,17 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     let mut file = read_copy(copy).map_err(&failed)?;
     let primary = file.primary_tag_type();
     let native_comments = if primary == TagType::VorbisComments { Some(super::advisory::comments(copy).map_err(&failed)?) } else { None };
+    let previous_movement_index = if primary == TagType::Id3v2 {
+        let before = crate::native::read(copy);
+        match (before.movement_number, before.movement_total) {
+            (Some(n), Some(t)) => Some(format!("{n}/{t}")),
+            (Some(n), None) => Some(n.to_string()),
+            (None, Some(t)) => Some(format!("0/{t}")),
+            (None, None) => None,
+        }
+    } else {
+        None
+    };
     if file.tag(primary).is_none() {
         // A file whose only tag is of another kind is read through that one.
         // The canonical tag starts as its copy, or what was not changed
@@ -610,6 +695,32 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         Change::Keep => file.tag(primary).and_then(crate::track_text).filter(|text| crate::position(text).is_some()).map(str::to_string),
         _ => None,
     };
+    let file_has_classical = native::has_changes(changes);
+    if file_has_classical && !native::supports_classical(primary) {
+        let field = [
+            ("section", !changes.section.is_keep()),
+            ("movement", !changes.movement.is_keep()),
+            ("movement_number", !changes.movement_number.is_keep()),
+            ("movement_total", !changes.movement_total.is_keep()),
+            ("work_type", !changes.work_type.is_keep()),
+            ("opus", !changes.opus.is_keep()),
+            ("composer_sort", !changes.composer_sort.is_keep()),
+            ("musicbrainz_composer_ids", !changes.musicbrainz_composer_ids.is_keep()),
+            ("musicbrainz_work_id", !changes.musicbrainz_work_id.is_keep()),
+            ("musicbrainz_recording_work_id", !changes.musicbrainz_recording_work_id.is_keep()),
+            ("album_composers", !changes.album_composers.is_keep()),
+            ("lyricists", !changes.lyricists.is_keep()),
+            ("arrangers", !changes.arrangers.is_keep()),
+            ("conductors", !changes.conductors.is_keep()),
+            ("orchestras", !changes.orchestras.is_keep()),
+            ("ensembles", !changes.ensembles.is_keep()),
+            ("choirs", !changes.choirs.is_keep()),
+        ]
+        .into_iter()
+        .find_map(|(name, changed)| changed.then_some(name))
+        .unwrap_or("section");
+        return Err(WriteError::NoPlace { path: path.clone(), field });
+    }
     match file.tag_mut(primary) {
         Some(tag) => apply(tag, changes, true).map_err(|field| WriteError::NoPlace { path: path.clone(), field })?,
         None => return Err(failed("the canonical tag could not be made".to_string())),
@@ -657,9 +768,11 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         if let Change::Set(value) = changes.explicit {
             comments.insert("ITUNESADVISORY".into(), if value { "1" } else { "2" }.into());
         }
+        native::apply_vorbis(&mut comments, changes);
         comments.save_to_path(copy, write).map_err(|error| failed(error.to_string()))?;
     }
     if primary == TagType::Id3v2 && (id3_work.is_some() || !changes.work.is_keep() || sided.is_some()
+        || file_has_classical
         || options.id3 == Id3Version::V23 && (id3_subtitle.is_some() || !changes.disc_subtitle.is_keep())) {
         let fresh = read_copy(copy).map_err(&failed)?;
         let mut id3 = fresh.tag(primary).cloned().map(Id3v2Tag::from).unwrap_or_default();
@@ -676,10 +789,14 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
             id3.remove_user_text("TSST");
             if let Some(subtitle) = id3_subtitle { id3.insert_user_text("TSST".to_string(), subtitle); }
         }
+        native::apply_id3(&mut id3, changes, previous_movement_index.as_deref());
         let mut write = WriteOptions::new();
         write.use_id3v23(options.id3 == Id3Version::V23);
         write.lossy_text_encoding(false);
         id3.save_to_path(copy, write).map_err(|e| failed(e.to_string()))?;
+    }
+    if primary == TagType::Mp4Ilst && file_has_classical {
+        native::write_mp4(copy, changes, write).map_err(failed)?;
     }
 
     let after = read_copy(copy).map_err(&failed)?;
@@ -687,8 +804,9 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         return Err(WriteError::Audio { path: path.clone() });
     }
     let primary = after.primary_tag_type();
-    let mut said = after.tag(primary).map(of_tag).unwrap_or_default();
-    if primary == TagType::VorbisComments { said.explicit = super::advisory::read(copy).map_err(&failed)?; }
+    let extras = crate::native::read(copy);
+    let mut said = after.tag(primary).map(|tag| of_tag_with_extras(tag, &extras)).unwrap_or_default();
+    if primary == TagType::VorbisComments { said.explicit = extras.explicit; }
     let tag = after.tag(primary);
     let picture = tag.and_then(|t| t.pictures().first()).map(Picture::data);
     verify(&said, picture, changes).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
@@ -766,6 +884,9 @@ pub fn placed(path: &Path) -> Result<Vec<&'static str>, WriteError> {
     }
     if kind == TagType::VorbisComments || ItemKey::ParentalAdvisory.map_key(kind).is_some() {
         out.push("explicit");
+    }
+    if native::supports_classical(kind) {
+        out.extend_from_slice(&native::CLASSICAL_FIELDS);
     }
     Ok(out)
 }

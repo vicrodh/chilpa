@@ -24,7 +24,3 @@ pub(crate) fn comments(path: &Path) -> Result<VorbisComments, String> {
         _ => return Err("The file does not contain Vorbis comments".into()),
     }.map_err(|error| error.to_string())
 }
-
-pub(crate) fn read(path: &Path) -> Result<Option<bool>, String> {
-    Ok(comments(path)?.get("ITUNESADVISORY").and_then(crate::advisory))
-}

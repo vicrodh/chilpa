@@ -37,6 +37,7 @@ fn performer(value: &str) -> Option<RoleCredit> {
 
 /// Every role a tag credits, in the order it names them, each person once
 /// per role.
+#[cfg(test)]
 pub(crate) fn read(tag: &Tag) -> Vec<RoleCredit> {
     read_with_extras(tag, &crate::native::Extras::default())
 }
