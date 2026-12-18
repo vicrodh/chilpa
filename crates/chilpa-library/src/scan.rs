@@ -982,10 +982,10 @@ fn save_track(
             duration_ms, sample_rate_hz, bit_depth, channels, isrc, recording_mbid,
             present, added_at, label, explicit,
             album_credit, album_title, disc_total, release_part, release_year, release_artwork,
-            release_date, disc_subtitle, work, release_evidence_read, position)
+            release_date, disc_subtitle, work, release_evidence_read, position, credit_roles)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 1, ?14, ?15, ?16,
                  ?17, ?18, ?19, ?20, ?21, (SELECT artwork_path FROM albums WHERE id = ?5),
-                 ?22, ?23, ?24, 1, ?25)
+                 ?22, ?23, ?24, 1, ?25, ?26)
          ON CONFLICT(source_id, external_id) DO UPDATE SET
            title = excluded.title, artist = excluded.artist, album_id = excluded.album_id,
            track_number = excluded.track_number, disc_number = excluded.disc_number,
@@ -999,7 +999,8 @@ fn save_track(
            release_year = excluded.release_year,
            release_artwork = coalesce(tracks.release_artwork, excluded.release_artwork),
            release_date = excluded.release_date, disc_subtitle = excluded.disc_subtitle,
-           work = excluded.work, release_evidence_read = 1, position = excluded.position",
+           work = excluded.work, release_evidence_read = 1, position = excluded.position,
+           credit_roles = excluded.credit_roles",
     )?.execute(
         params![
             source,
@@ -1026,7 +1027,8 @@ fn save_track(
             whole_date(tags.date.as_deref()),
             tags.disc_subtitle,
             tags.work,
-            position
+            position,
+            tags.roles.iter().map(|credit| format!("{}\t{}", credit.role, credit.name)).collect::<Vec<_>>().join("\n")
         ],
     )?;
     let track_id: i64 = lib.db.prepare_cached(

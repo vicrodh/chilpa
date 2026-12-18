@@ -27,6 +27,8 @@ mod id3_bytes;
 pub use id3_bytes::id3v2_bytes;
 mod position;
 pub use position::{position, Position};
+mod roles;
+pub use roles::{role_of, RoleCredit};
 
 #[derive(Debug)]
 pub enum TagError {
@@ -62,6 +64,8 @@ pub struct Tags {
     pub genres: Vec<String>,
     /// Who wrote the music, each value as the file keeps it.
     pub composers: Vec<String>,
+    /// The conductor, orchestra, ensemble, choir and soloists it credits.
+    pub roles: Vec<RoleCredit>,
     /// The record label, or the publisher where the file names no label.
     pub label: Option<String>,
     /// What the file's parental advisory says: explicit, clean, or nothing.
@@ -290,6 +294,7 @@ fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {
             }
         },
         composers: several(ItemKey::Composer),
+        roles: roles::read(tag),
         label: tag
             .get_string(ItemKey::Label)
             .or_else(|| tag.get_string(ItemKey::Publisher))
