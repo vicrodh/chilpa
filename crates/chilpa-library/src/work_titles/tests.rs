@@ -54,3 +54,11 @@ fn catalogue_numbers_are_read_in_their_printed_forms() {
         assert!(!has_catalogue(work), "{work}");
     }
 }
+
+#[test]
+fn top_level_part_ordinal_reads_digit_and_letter_markers() {
+    assert_eq!(top_level_part_ordinal("Symphony No. 5: I. Allegro"), Some(1));
+    assert_eq!(top_level_part_ordinal("Symphony No. 5: III. Scherzo"), Some(3));
+    assert_eq!(top_level_part_ordinal("Weihnachtsoratorium, BWV 248 - Teil 2: I. Sinfonia"), Some(2));
+    assert_eq!(top_level_part_ordinal("Song - Live"), None);
+}

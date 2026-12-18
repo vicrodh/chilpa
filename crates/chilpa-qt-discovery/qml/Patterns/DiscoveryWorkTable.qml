@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "../Components"
 
 // Works as Roon lays them out: the work, its composers as links, then its
 // date, period, form and instrumentation, and how many recordings the
@@ -98,6 +99,8 @@ Item {
             required property int index
             readonly property var modelData: table.dataSource ? table.decoded(table.dataSource.entry(index, table.dataSource.revision)) : table.entries[index] || ({})
             readonly property var composers: modelData.composers || []
+            readonly property var performers: modelData.performers || []
+            property bool namesOpen: false
             readonly property string credit: table.recordings ? modelData.artist || ""
                 : composers.join(" · ") || I18n.tr("Composer not tagged", I18n.rev)
             readonly property string length: table.duration(modelData.duration)
@@ -186,6 +189,12 @@ Item {
                         color: Theme.color.textSecondary; font.pointSize: Type.body
                         onLinkActivated: link => table.activated({kind:"composer", name:row.composers[Number(link)] || ""})
                         HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                        // A recording's performers, all of them when the line is cut short.
+                        CutNamesTip {
+                            names: modelData.key === "credit" && table.recordings ? row.performers : []
+                            onOpenedChanged: if (modelData.key === "credit") row.namesOpen = opened
+                            onChosen: name => table.activated({kind:"performer", name:name})
+                        }
                     }
                 }
                 Item {
@@ -193,7 +202,7 @@ Item {
                     Icon { anchors.centerIn: parent; glyph: Icons.chevronRight; size: Metrics.iconSm; color: Theme.color.textTertiary }
                 }
             }
-            ToolTip.visible: hovered && (modelData.name || "").length > 0
+            ToolTip.visible: hovered && !namesOpen && (modelData.name || "").length > 0
             ToolTip.text: (modelData.name || "") + "\n" + Accessible.description
         }
     }

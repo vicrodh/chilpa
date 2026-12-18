@@ -30,11 +30,29 @@ struct Remote<'a> {
     first: &'a SourceItem,
     title: String,
     albums: HashSet<i64>,
-    recordings: HashSet<(&'a str, i64, String)>,
+    part_refs: Vec<(&'a str, i64, i64, i64, i64, &'a str)>,
     sources: BTreeSet<&'a str>,
     tracks: usize,
     duration_ms: u64,
     classical_genre: bool,
+}
+
+fn count_recording_runs(parts: &mut [(&str, i64, i64, i64, i64, &str)]) -> usize {
+    parts.sort_by_key(|(plugin, album, disc, number, id, _)| (*plugin, if *album != 0 { *album } else { -*id }, *disc, *number, *id));
+    let (mut total, mut idx) = (0usize, 0usize);
+    while idx < parts.len() {
+        let (plugin, album) = (parts[idx].0, parts[idx].1);
+        if album == 0 { total += 1; idx += 1; continue; }
+        total += 1;
+        let mut max_ordinal = 0u32;
+        while idx < parts.len() && parts[idx].0 == plugin && parts[idx].1 == album {
+            if let Some(ord) = chilpa_library::work_titles::top_level_part_ordinal(parts[idx].5) {
+                if ord == 1 && max_ordinal > 1 { total += 1; max_ordinal = 1; } else { max_ordinal = max_ordinal.max(ord); }
+            }
+            idx += 1;
+        }
+    }
+    total
 }
 
 fn source_labels(index: &SourceIndex) -> HashMap<&str, &str> {
@@ -54,12 +72,11 @@ fn remote<'a>(index: &'a SourceIndex, composer: &str, text: &str, classical: &Cl
         let Some(title) = work_of(item) else { continue };
         if !fold(&title).contains(&text) && !item.composers.iter().any(|name| fold(name).contains(&text)) { continue; }
         let at = rank(&title, &key_of(item, &title));
-        let work = works.entry(at).or_insert_with(|| Remote { first: item, title: title.clone(), albums: HashSet::new(), recordings: HashSet::new(),
+        let work = works.entry(at).or_insert_with(|| Remote { first: item, title: title.clone(), albums: HashSet::new(), part_refs: Vec::new(),
             sources: BTreeSet::new(), tracks: 0, duration_ms: 0, classical_genre: false });
         if title < work.title { work.first = item; work.title = title; }
         if item.album != 0 { work.albums.insert(item.album); }
-        let recording_album = if item.album != 0 { item.album } else { -item.track };
-        work.recordings.insert((&item.plugin, recording_album, item.artists.first().map_or_else(String::new, |artist| artist.to_lowercase())));
+        work.part_refs.push((&item.plugin, item.album, item.disc.unwrap_or(0), item.number.unwrap_or(0), item.track, item.title.as_str()));
         work.sources.insert(&item.plugin);
         work.tracks += 1;
         work.duration_ms += item.duration_ms;
@@ -68,9 +85,10 @@ fn remote<'a>(index: &'a SourceIndex, composer: &str, text: &str, classical: &Cl
     works
 }
 
-fn owned(((_, key), work): ((String, String), Remote<'_>), labels: &HashMap<&str, &str>) -> Composition {
+fn owned(((_, key), mut work): ((String, String), Remote<'_>), labels: &HashMap<&str, &str>) -> Composition {
+    let recordings = count_recording_runs(&mut work.part_refs);
     Composition { key, title: work.title, composers: work.first.composers.clone(),
-        albums: work.albums.len(), tracks: work.tracks, recordings: work.recordings.len(), duration_ms: work.duration_ms,
+        albums: work.albums.len(), tracks: work.tracks, recordings, duration_ms: work.duration_ms,
         example_track: work.first.track, sources: work.sources.into_iter().map(|plugin| source_label(labels, plugin).to_owned()).collect(),
         classical_genre: work.classical_genre }
 }
@@ -167,10 +185,10 @@ impl Reader {
             let at = rank(&local.title, &local.key);
             while extra.peek().is_some_and(|(remote, _)| if descending { *remote > at } else { *remote < at }) { take(owned(extra.next().unwrap(), &labels)); }
             if extra.peek().is_some_and(|(remote, _)| *remote == at) {
-                let remote = extra.next().unwrap().1;
+                let mut remote = extra.next().unwrap().1;
                 local.albums += remote.albums.len();
                 local.tracks += remote.tracks;
-                local.recordings += remote.recordings.len();
+                local.recordings += count_recording_runs(&mut remote.part_refs);
                 local.duration_ms += remote.duration_ms;
                 local.classical_genre |= remote.classical_genre;
                 local.sources.extend(remote.sources.into_iter().map(|plugin| source_label(&labels, plugin).to_owned()));
@@ -189,19 +207,28 @@ impl Reader {
         let local = chilpa_i18n::t("Local");
         let labels = source_labels(index);
         let mut parts: Vec<_> = self.lib.composition_parts(&selected.work).map_err(|error| error.to_string())?.into_iter().map(|row| Part {
-            id: row.id, album: row.album, name: row.name, artist: row.artist, disc: row.disc, number: row.number,
-            duration: row.duration_ms, source: "library".into(),
-            source_name: if row.source.is_empty() { local.clone() } else { row.source },
-            year: row.year,
+            id: row.id, album: row.album, name: row.name, artist: row.artist.clone(), album_artist: row.album_artist,
+            track_artists: (!row.artist.trim().is_empty()).then(|| vec![row.artist]).unwrap_or_default(),
+            track_title: row.track_title, disc: row.disc, number: row.number, duration: row.duration_ms,
+            source: "library".into(), source_name: if row.source.is_empty() { local.clone() } else { row.source },
+            year: row.year, recording_key: String::new(),
         }).collect();
         for item in index.items.iter().filter(|item| item.track != 0 && work_of(item).is_some_and(|work| key_of(item, &work) == selected.work)) {
             parts.push(Part { id:item.track, album:item.album, name:if item.album_title.is_empty() { item.title.clone() } else { item.album_title.clone() },
-                artist:item.artists.first().cloned().unwrap_or_default(), disc:item.disc.unwrap_or(0), number:item.number.unwrap_or(0),
+                artist:item.artists.first().cloned().unwrap_or_default(), album_artist:item.album_artist.clone(),
+                track_artists:item.artists.clone(), track_title:item.title.clone(), disc:item.disc.unwrap_or(0), number:item.number.unwrap_or(0),
                 duration:item.duration_ms, source:format!("source:{}", item.plugin),
-                source_name:source_label(&labels, &item.plugin).to_owned(), year:item.year });
+                source_name:source_label(&labels, &item.plugin).to_owned(), year:item.year, recording_key:String::new() });
         }
-        parts.retain(|part| selected.recording.is_empty() || part.recording() == selected.recording);
-        parts.sort_by_cached_key(|part| (part.name.to_ascii_lowercase(), part.album, part.artist.to_ascii_lowercase(), part.disc, part.number, part.id));
+        assign_recording_runs(&mut parts);
+        // A key saved by an older version ends in the artist's name: it names the album alone.
+        let old_key = serde_json::from_str::<Vec<Value>>(&selected.recording).ok()
+            .filter(|key| key.len() == 3 && key[2].is_string() && key[0].is_string() && key[1].is_i64());
+        parts.retain(|part| match &old_key {
+            Some(key) => key[0].as_str() == Some(part.source.as_str()) && key[1].as_i64() == Some(if part.album != 0 { part.album } else { -part.id }),
+            None => selected.recording.is_empty() || part.recording() == selected.recording,
+        });
+        parts.sort_by_cached_key(|part| (part.name.to_ascii_lowercase(), part.album, part.disc, part.number, part.id));
         Ok(parts)
     }
 
@@ -214,11 +241,12 @@ impl Reader {
             Ok(parts) => parts,
             Err(error) => return json!({"error":error,"items":[],"total":0}),
         };
-        let (rows, total) = recordings_ordered(parts, text, page, descending);
+        let (rows, total) = recordings_ordered(parts, text, page, descending, &selected.composers);
         let artwork = self.composition_artwork(rows.iter().map(|(_, row)| row.first.id));
         let items: Vec<_> = rows.into_iter().map(|(key, row)| {
             let first = row.first;
-            json!({"kind":"recording","recording":key,"name":first.name,"artist":first.artist,"album":first.album,
+            let performers = recording_performers(&first.album_artist, &row.track_artists, &selected.composers);
+            json!({"kind":"recording","recording":key,"name":first.name,"artist":performers.join(", "),"performers":performers,"album":first.album,
                 "source":row.sources.into_iter().collect::<Vec<_>>().join(", "),"year":first.year,"tracks":row.tracks,
                 "duration":row.duration,"artwork":artwork.get(&first.id)})
         }).collect();
@@ -227,10 +255,57 @@ impl Reader {
 }
 
 struct Part {
-    id:i64, album:i64, name:String, artist:String, disc:i64, number:i64, duration:u64, source:String, source_name:String, year:Option<i32>,
+    id:i64, album:i64, name:String, artist:String, album_artist:String, track_artists:Vec<String>, track_title:String,
+    disc:i64, number:i64, duration:u64, source:String, source_name:String, year:Option<i32>, recording_key:String,
 }
 impl Part {
-    fn recording(&self) -> String { json!([self.source, if self.album != 0 { self.album } else { -self.id }, self.artist.to_lowercase()]).to_string() }
+    fn recording(&self) -> &str { &self.recording_key }
+}
+
+fn assign_recording_runs(parts: &mut [Part]) {
+    parts.sort_by(|a, b| {
+        let (aa, ba) = (if a.album != 0 { a.album } else { -a.id }, if b.album != 0 { b.album } else { -b.id });
+        a.source.cmp(&b.source).then(aa.cmp(&ba)).then(a.disc.cmp(&b.disc)).then(a.number.cmp(&b.number)).then(a.id.cmp(&b.id))
+    });
+    let mut idx = 0;
+    while idx < parts.len() {
+        let (source, album) = (parts[idx].source.clone(), parts[idx].album);
+        if album == 0 {
+            let id = parts[idx].id;
+            parts[idx].recording_key = json!([source, -id, 0]).to_string();
+            idx += 1;
+            continue;
+        }
+        let (mut run, mut max_ordinal) = (0usize, 0u32);
+        while idx < parts.len() && parts[idx].source == source && parts[idx].album == album {
+            if let Some(ord) = chilpa_library::work_titles::top_level_part_ordinal(&parts[idx].track_title) {
+                if ord == 1 && max_ordinal > 1 { run += 1; max_ordinal = 1; } else { max_ordinal = max_ordinal.max(ord); }
+            }
+            parts[idx].recording_key = json!([source, album, run]).to_string();
+            idx += 1;
+        }
+    }
+}
+
+fn recording_performers(album_artist: &str, track_artists: &[String], composers: &[String]) -> Vec<String> {
+    let is_composer = |name: &str| composers.iter().any(|c| c.trim().eq_ignore_ascii_case(name));
+    let mut list = Vec::new();
+    let mut seen = HashSet::new();
+    for candidate in std::iter::once(album_artist).chain(track_artists.iter().map(String::as_str)) {
+        let trimmed = candidate.trim();
+        if !trimmed.is_empty() && !is_composer(trimmed) && seen.insert(trimmed.to_lowercase()) {
+            list.push(trimmed.to_string());
+        }
+    }
+    if list.is_empty() {
+        return std::iter::once(album_artist).chain(track_artists.iter().map(String::as_str))
+            .map(str::trim).find(|name| !name.is_empty()).map(str::to_string).into_iter().collect();
+    }
+    list
+}
+
+fn format_recording_performers(album_artist: &str, track_artists: &[String], composers: &[String]) -> String {
+    recording_performers(album_artist, track_artists, composers).join(", ")
 }
 
 fn snapshot(parts: Vec<Part>) -> Snapshot {
@@ -242,25 +317,28 @@ fn snapshot(parts: Vec<Part>) -> Snapshot {
 
 struct Recording {
     first: Part,
+    track_artists: Vec<String>,
     sources: BTreeSet<String>,
     tracks: usize,
     duration: u64,
 }
 
-fn recordings_ordered(parts: Vec<Part>, text: &str, page: usize, descending: bool) -> (Vec<(String, Recording)>, usize) {
+fn recordings_ordered(parts: Vec<Part>, text: &str, page: usize, descending: bool, composers: &[String]) -> (Vec<(String, Recording)>, usize) {
     use std::collections::btree_map::Entry;
     let mut found = BTreeMap::<String, Recording>::new();
     for mut part in parts {
         let source = std::mem::take(&mut part.source_name);
-        match found.entry(part.recording()) {
+        let artists = std::mem::take(&mut part.track_artists);
+        match found.entry(part.recording().to_string()) {
             Entry::Occupied(mut entry) => {
                 let row = entry.get_mut();
                 row.tracks += 1;
                 row.duration += part.duration;
                 row.sources.insert(source);
+                row.track_artists.extend(artists);
             }
             Entry::Vacant(entry) => {
-                entry.insert(Recording { duration:part.duration, first:part, sources:BTreeSet::from([source]), tracks:1 });
+                entry.insert(Recording { duration:part.duration, first:part, track_artists:artists, sources:BTreeSet::from([source]), tracks:1 });
             }
         }
     }
@@ -268,7 +346,8 @@ fn recordings_ordered(parts: Vec<Part>, text: &str, page: usize, descending: boo
         if text.is_empty() { return true; }
         let first = &row.first;
         let year = first.year.map(|year| year.to_string()).unwrap_or_default();
-        fold(&format!("{} {} {year}", first.name, first.artist)).contains(text)
+        let performers = format_recording_performers(&first.album_artist, &row.track_artists, composers);
+        fold(&format!("{} {} {} {year}", first.name, first.artist, performers)).contains(text)
             || row.sources.iter().any(|source| fold(source).contains(text))
     }).collect();
     // The BTreeMap already uses the recording identity to break title ties.

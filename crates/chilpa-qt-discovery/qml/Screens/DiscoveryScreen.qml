@@ -126,6 +126,7 @@ Item {
         }
     }
     function open(entry) {
+        if (entry.kind === "performer") { Navigation.openArtist(entry.name); return }
         if (entry.kind === "recording") {
             const next = Object.assign({}, selected, {recording:entry.recording, recordingTitle:entry.name, performer:entry.artist, album:entry.album})
             Navigation.goKey("compositions", JSON.stringify(next))

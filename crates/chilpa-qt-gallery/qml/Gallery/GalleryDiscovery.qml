@@ -17,6 +17,14 @@ TitledFlow {
     PillButton { text:"Album genres"; onClicked:{ browser.active = true; browser.item.open() } }
     PillButton { text:"Genre images"; onClicked:artwork.open() }
     GenreArtworkEditor { id:artwork; key:'{"kind":"genre","name":"Jazz"}' }
+    // A credit cut short opens the whole list on a hover or a click; the button opens the same list.
+    Text {
+        width:Metrics.menuWidth; text:"Orchestra, Choir, First soloist, Second soloist"; elide:Text.ElideRight
+        color:Theme.color.textSecondary; font.pointSize:Type.body
+        CutNamesTip { names:["Orchestra","Choir","First soloist","Second soloist"] }
+    }
+    PillButton { id:namesButton; text:"Name list"; onClicked:sampleNames.open() }
+    NameListTip { id:sampleNames; title:"Performers"; names:["Orchestra","Choir","First soloist"]; anchor:namesButton }
     Loader { id:browser; active:false; sourceComponent:AlbumGenreBrowser { albumId:1; onFinished:browser.active = false } }
     LibraryDestinations {}
     SidebarEntryChoices { width:Metrics.settingsMaxWidth; value:"home,-library,artists" }
