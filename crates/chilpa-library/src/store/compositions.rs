@@ -40,7 +40,11 @@ pub struct CompositionPart {
 /// Work tags share an identity only with the same stated composers. Unicode
 /// casing is defined here, rather than by the host's SQLite extensions.
 pub fn work_key(title: &str, composers: &[String], unknown: Value) -> String {
-    let mut authors: Vec<_> = composers.iter().map(|name| name.trim().to_lowercase()).collect();
+    let mut authors: Vec<_> = composers
+        .iter()
+        .map(|name| crate::classical::canonical_composer_key(name))
+        .filter(|key| !key.is_empty())
+        .collect();
     authors.sort();
     authors.dedup();
     let unknown = if authors.is_empty() { unknown } else { Value::Null };
@@ -52,6 +56,9 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("chilpa_work_sort", 1, flags, |ctx| Ok(ctx.get::<String>(0)?.to_lowercase()))?;
     db.create_scalar_function("chilpa_part_ordinal", 1, flags, |ctx| {
         Ok(crate::work_titles::top_level_part_ordinal(&ctx.get::<String>(0)?).map(i64::from))
+    })?;
+    db.create_scalar_function("chilpa_composer_key", 1, flags, |ctx| {
+        Ok(crate::classical::canonical_composer_key(&ctx.get::<String>(0)?))
     })?;
     db.create_scalar_function("chilpa_title_work", 2, flags, |ctx| {
         let authors: String = ctx.get(1)?;
@@ -111,7 +118,7 @@ const RUNS: &str = ", sequenced AS (
     SELECT s.id AS rid, (s.pos = 1) + coalesce(t.turn, 0) AS new_run FROM sequenced s LEFT JOIN turns t ON t.id = s.id
 ) ";
 
-const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE chilpa_work_sort(value) = chilpa_work_sort(?1)))
+const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE chilpa_composer_key(value) = chilpa_composer_key(?1)))
     AND (?2 = '' OR instr(chilpa_fold(title), chilpa_fold(?2)) > 0 OR EXISTS
         (SELECT 1 FROM json_each(composers) WHERE instr(chilpa_fold(value), chilpa_fold(?2)) > 0))";
 
@@ -324,5 +331,17 @@ mod tests {
         let mut streamed = Vec::new();
         lib.visit_compositions_ordered("", "", false, &[], |work| streamed.push((work.title, work.recordings))).unwrap();
         assert_eq!(streamed, [("Hymn".to_string(), 1), ("Mass".to_string(), 2)]);
+    }
+
+    #[test]
+    fn composer_aliases_join_identical_work_titles_and_filter_by_canonical_key() {
+        let lib = library();
+        lib.db.execute_batch("INSERT INTO composers(id,name) VALUES (3,'J.S. Bach'), (4,'Bach, Johann Sebastian');
+            INSERT INTO tracks(id,source_id,external_id,title,album_id,work,added_at) VALUES
+            (30,1,'/30','I',1,'Mass in B minor',1), (31,1,'/31','I',2,'Mass in B minor',1);
+            INSERT INTO track_composers(track_id,composer_id) VALUES (30,3),(31,4);").unwrap();
+        let (works, total) = lib.compositions("Johann Sebastian Bach", "", 0).unwrap();
+        assert_eq!(total, 1);
+        assert_eq!(works[0].tracks, 2);
     }
 }
