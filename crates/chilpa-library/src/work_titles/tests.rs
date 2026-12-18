@@ -60,6 +60,8 @@ fn top_level_part_ordinal_reads_digit_and_letter_markers() {
     assert_eq!(top_level_part_ordinal("Symphony No. 5: I. Allegro"), Some(1));
     assert_eq!(top_level_part_ordinal("Symphony No. 5: III. Scherzo"), Some(3));
     assert_eq!(top_level_part_ordinal("Weihnachtsoratorium, BWV 248 - Teil 2: I. Sinfonia"), Some(2));
+    assert_eq!(top_level_part_ordinal("St Matthew Passion, BWV 244, Pt. 2: No. 1, Chorus"), Some(2));
+    assert_eq!(top_level_part_ordinal("Symphony No. 8 - Part Two: I. Poco adagio"), Some(2));
     assert_eq!(top_level_part_ordinal("Song - Live"), None);
 }
 
@@ -69,11 +71,8 @@ fn classical_sections_subletters_spelled_parts_and_initials_are_parsed() {
     assert_eq!(work_of_part("Symphony No. 3: VIf. Tempo I"), Some("Symphony No. 3"));
     assert_eq!(work_of_part("I Want: Next"), None);
     assert_eq!(work_of_part("In. Context: Next"), None);
-    assert_eq!(work_of_part("Mass in B minor, BWV 232, I. Kyrie: No. 1, Kyrie eleison"), Some("Mass in B minor, BWV 232"));
-    assert_eq!(work_of_part("St Matthew Passion, BWV 244, Pt. 1: No. 1, Chorus"), Some("St Matthew Passion, BWV 244"));
     assert_eq!(work_of_part("Nocturne, Op. 9, No. 2"), None);
     assert_eq!(work_of_part("Christmas Oratorio, BWV 248 - Teil 1: I. Chorus"), Some("Christmas Oratorio, BWV 248"));
-    assert_eq!(work_of_part("Symphony No. 8 - Part One: Hymnus"), Some("Symphony No. 8"));
     assert_eq!(
         work_from_title("J.S. Bach: Brandenburg Concerto No. 2 in F Major, BWV 1047: III. Allegro assai", &names(&["Johann Sebastian Bach"])).as_deref(),
         Some("Brandenburg Concerto No. 2 in F Major, BWV 1047")
@@ -82,23 +81,37 @@ fn classical_sections_subletters_spelled_parts_and_initials_are_parsed() {
         work_from_title("L. v. Beethoven - Symphony No. 5, Op. 67: I. Allegro con brio", &names(&["Ludwig van Beethoven"])).as_deref(),
         Some("Symphony No. 5, Op. 67")
     );
-    assert_eq!(
-        work_of_part("Symphony No. 3 in D Minor, Erste Abteilung: I. Kräftig. Entschieden"),
-        Some("Symphony No. 3 in D Minor")
-    );
-    assert_eq!(
-        work_of_part("Symphony No. 3 in D Minor, Zweite Abteilung: II. Tempo di Menuetto"),
-        Some("Symphony No. 3 in D Minor")
-    );
-    assert_eq!(work_of_part("Die Schöpfung, Erster Teil: I. Einleitung"), Some("Die Schöpfung"));
-    assert_eq!(work_of_part("Messiah, First Part: I. Sinfony"), Some("Messiah"));
-    assert_eq!(work_of_part("Lohengrin, WWV 75, Act I: Prelude"), Some("Lohengrin, WWV 75"));
-    assert_eq!(
-        work_of_part("Lohengrin, WWV 75, Act II Scene 2: Euch Lüften, die mein Klagen"),
-        Some("Lohengrin, WWV 75")
-    );
-    assert_eq!(work_of_part("Die Zauberflöte, Akt 2: March of the Priests"), Some("Die Zauberflöte"));
-    assert_eq!(work_of_part("Parsifal, Erster Aufzug: Vorspiel"), Some("Parsifal"));
+
+    let classical = names(&["Classical Composer"]);
+    for (title, expected) in [
+        ("Mass in B minor, BWV 232, I. Kyrie: No. 1, Kyrie eleison", "Mass in B minor, BWV 232"),
+        ("St Matthew Passion, BWV 244, Pt. 1: No. 1, Chorus", "St Matthew Passion, BWV 244"),
+        ("Symphony No. 8 - Part One: Hymnus", "Symphony No. 8"),
+        ("Symphony No. 3 in D Minor, Erste Abteilung: I. Kräftig. Entschieden", "Symphony No. 3 in D Minor"),
+        ("Symphony No. 3 in D Minor, Zweite Abteilung: II. Tempo di Menuetto", "Symphony No. 3 in D Minor"),
+        ("Die Schöpfung, Erster Teil: I. Einleitung", "Die Schöpfung"),
+        ("Messiah, First Part: I. Sinfony", "Messiah"),
+        ("Lohengrin, WWV 75, Act I: Prelude", "Lohengrin, WWV 75"),
+        ("Lohengrin, WWV 75, Act II Scene 2: Euch Lüften, die mein Klagen", "Lohengrin, WWV 75"),
+        ("Die Zauberflöte, Akt 2: March of the Priests", "Die Zauberflöte"),
+        ("Parsifal, Erster Aufzug: Vorspiel", "Parsifal"),
+    ] {
+        assert_eq!(work_from_part_or_movement(title, &classical, true).as_deref(), Some(expected), "{title}");
+    }
+
+    let artist = names(&["Pop Artist"]);
+    for title in [
+        "Song: Part One",
+        "Cocaine, Part 2",
+        "Hello, Act I",
+        "Song, First Part",
+        "Song: Erste Abteilung",
+        "Symphony No. 8 - Part One: Hymnus",
+        "Lohengrin, WWV 75, Act I: Prelude",
+    ] {
+        assert_eq!(work_of_part(title), None, "{title}");
+        assert_eq!(work_from_title_classical(title, &artist, false), None, "{title}");
+    }
 }
 
 #[test]

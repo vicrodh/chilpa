@@ -102,22 +102,26 @@ const SINGLE_FORMS: &[(&str, &[&str])] = &[
     ("capriccio", &["capriccio", "caprice"]),
 ];
 
-fn form_words(text: &str) -> Vec<String> {
-    fold(text).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
-}
-
-fn found_at(haystack: &[String], phrase: &str) -> Option<usize> {
-    let needle: Vec<&str> = phrase.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
-    (needle.len() <= haystack.len()).then(|| (0..=haystack.len() - needle.len())
-        .find(|at| needle.iter().enumerate().all(|(n, word)| haystack[at + n] == *word))).flatten()
+fn found_phrase(haystack: &[&str], phrase: &str) -> Option<usize> {
+    let count = phrase.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).count();
+    if count == 0 || count > haystack.len() { return None; }
+    (0..=haystack.len() - count).find(|&at| {
+        phrase.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty())
+            .enumerate().all(|(n, word)| haystack[at + n] == word)
+    })
 }
 
 /// The form a title or a catalogue's work type names, as a stable key.
 pub fn form_of(text: &str) -> Option<&'static str> {
-    let haystack = form_words(text);
-    if let Some((form, _)) = COMPOUND_FORMS.iter().find(|(_, names)| names.iter().any(|name| found_at(&haystack, name).is_some())) { return Some(form); }
-    SINGLE_FORMS.iter().filter_map(|(form, names)| names.iter().filter_map(|name| found_at(&haystack, name)).min().map(|at| (at, *form)))
-        .min().map(|(_, form)| form)
+    let folded = fold(text);
+    let haystack: Vec<&str> = folded.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    if haystack.is_empty() { return None; }
+    if let Some((form, _)) = COMPOUND_FORMS.iter().find(|(_, names)| names.iter().any(|name| found_phrase(&haystack, name).is_some())) {
+        return Some(form);
+    }
+    haystack.iter().find_map(|word| {
+        SINGLE_FORMS.iter().find_map(|(form, names)| names.contains(word).then_some(*form))
+    })
 }
 
 fn letter_numeral_value(word: &str) -> Option<u32> {
@@ -187,7 +191,7 @@ fn ordinal_word(word: &str) -> Option<u32> {
 
 /// The 1-based ordinal when `text` starts with a part marker: "I. ", "IVa. ",
 /// "IV) ", "12. ", "No. 2", "Act I", "Part One", "Erste Abteilung", "Scene 3".
-fn part_ordinal(text: &str) -> Option<u32> {
+fn part_ordinal(text: &str, is_classical: bool) -> Option<u32> {
     let head: String = text.chars().take_while(|c| c.is_alphanumeric() || matches!(c, 'º' | '°')).collect();
     let rest = &text[head.len()..];
     if let Some(n) = numeral(&head) {
@@ -199,12 +203,14 @@ fn part_ordinal(text: &str) -> Option<u32> {
     if PART_WORDS.contains(&lower.as_str()) {
         let after = rest.trim_start_matches('.').trim_start();
         let next: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
-        return numeral(&next).or_else(|| spelled_number(&next));
+        return numeral(&next).or_else(|| is_classical.then(|| spelled_number(&next)).flatten());
     }
-    if let Some(ord) = ordinal_word(&head) {
-        let after = rest.trim_start();
-        let next: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
-        return SECTION_WORDS.contains(&next.to_lowercase().as_str()).then_some(ord);
+    if is_classical {
+        if let Some(ord) = ordinal_word(&head) {
+            let after = rest.trim_start();
+            let next: String = after.chars().take_while(|c| c.is_alphanumeric()).collect();
+            return SECTION_WORDS.contains(&next.to_lowercase().as_str()).then_some(ord);
+        }
     }
     None
 }
@@ -232,29 +238,31 @@ fn comma_section_ordinal(text: &str) -> Option<u32> {
 
 const SEPARATORS: &[&str] = &[": ", " - ", " – ", " — "];
 
-fn split_of_part(title: &str) -> Option<(&str, u32)> {
+fn split_of_part(title: &str, is_classical: bool) -> Option<(&str, u32)> {
     let mut best: Option<(usize, u32)> = None;
     for separator in SEPARATORS {
         let mut from = 0;
         while let Some(at) = title[from..].find(separator) {
             let at = from + at;
             let part = title[at + separator.len()..].trim_start();
-            if let Some(ord) = part_ordinal(part) {
+            if let Some(ord) = part_ordinal(part, is_classical) {
                 if best.is_none_or(|(seen, _)| at < seen) { best = Some((at, ord)); }
                 break;
             }
             from = at + separator.len();
         }
     }
-    let mut from = 0;
-    while let Some(at) = title[from..].find(", ") {
-        let at = from + at;
-        let part = title[at + 2..].trim_start();
-        if let Some(ord) = comma_section_ordinal(part) {
-            if best.is_none_or(|(seen, _)| at < seen) { best = Some((at, ord)); }
-            break;
+    if is_classical {
+        let mut from = 0;
+        while let Some(at) = title[from..].find(", ") {
+            let at = from + at;
+            let part = title[at + 2..].trim_start();
+            if let Some(ord) = comma_section_ordinal(part) {
+                if best.is_none_or(|(seen, _)| at < seen) { best = Some((at, ord)); }
+                break;
+            }
+            from = at + 2;
         }
-        from = at + 2;
     }
     let (at, ord) = best?;
     let work = title[..at].trim().trim_end_matches([',', ';']).trim();
@@ -262,10 +270,10 @@ fn split_of_part(title: &str) -> Option<(&str, u32)> {
 }
 
 /// The work a part title names before its first part marker.
-pub fn work_of_part(title: &str) -> Option<&str> { split_of_part(title).map(|(work, _)| work) }
+pub fn work_of_part(title: &str) -> Option<&str> { split_of_part(title, false).map(|(work, _)| work) }
 
 /// Top-level 1-based part ordinal right after the first part marker.
-pub fn top_level_part_ordinal(title: &str) -> Option<u32> { split_of_part(title).map(|(_, ord)| ord) }
+pub fn top_level_part_ordinal(title: &str) -> Option<u32> { split_of_part(title, true).map(|(_, ord)| ord) }
 
 fn folded_words(text: &str) -> String {
     fold(text).chars().filter(|c| c.is_alphanumeric()).collect()
@@ -342,7 +350,9 @@ fn opens_tempo_or_movement(text: &str) -> bool {
 /// from a classical tempo/movement separator without standalone fallback.
 pub fn work_from_part_or_movement(title: &str, composers: &[String], is_classical: bool) -> Option<String> {
     if composers.iter().all(|name| name.trim().is_empty()) { return None; }
-    if let Some(work) = work_from_title(title, composers) { return Some(work); }
+    if let Some((work, _)) = split_of_part(title, is_classical) {
+        return Some(strip_leading_composer(work, composers).to_string());
+    }
     if !is_classical { return None; }
     let mut best: Option<usize> = None;
     for separator in SEPARATORS {
@@ -448,11 +458,22 @@ fn without_qualifiers(text: &str) -> &str {
 
 /// Whether a work carries a catalogue number: "Op. 67", "BWV 887", "K. 618".
 pub fn has_catalogue(work: &str) -> bool {
-    let catalogue = |name: &str| NUMBERED_PREFIXES.contains(&name.trim_end_matches('.').to_lowercase().as_str());
+    let catalogue = |name: &str| {
+        let trimmed = name.trim_end_matches('.');
+        !trimmed.is_empty() && trimmed.len() <= 5
+            && NUMBERED_PREFIXES.iter().any(|prefix| prefix.eq_ignore_ascii_case(trimmed))
+    };
     let number = |text: &str| text.chars().next().is_some_and(|c| c.is_ascii_digit() || matches!(c, 'I' | 'V' | 'X'));
-    let words: Vec<&str> = work.split(|c: char| c.is_whitespace() || matches!(c, ',' | '(' | ')')).filter(|w| !w.is_empty()).collect();
-    words.iter().any(|word| word.split_once('.').is_some_and(|(name, rest)| catalogue(name) && number(rest)))
-        || words.windows(2).any(|pair| catalogue(pair[0]) && number(pair[1]))
+    let mut previous: Option<&str> = None;
+    for word in work.split(|c: char| c.is_whitespace() || matches!(c, ',' | '(' | ')')).filter(|w| !w.is_empty()) {
+        if word.split_once('.').is_some_and(|(name, rest)| catalogue(name) && number(rest))
+            || previous.is_some_and(|prev| catalogue(prev) && number(word))
+        {
+            return true;
+        }
+        previous = Some(word);
+    }
+    false
 }
 
 /// Whether a work only repeats the track's own title, as every song of a

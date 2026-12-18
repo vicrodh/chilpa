@@ -57,8 +57,14 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
         let title: String = ctx.get(0)?;
         let authors: String = ctx.get(1)?;
         let classical_flag: i64 = ctx.get(2)?;
+        if classical_flag == 0 {
+            let Some(work) = crate::work_titles::work_of_part(&title) else { return Ok(String::new()); };
+            let authors: Vec<String> = serde_json::from_str(&authors).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
+            if authors.iter().all(|name| name.trim().is_empty()) { return Ok(String::new()); }
+            return Ok(crate::work_titles::strip_leading_composer(work, &authors).to_string());
+        }
         let authors: Vec<String> = serde_json::from_str(&authors).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
-        Ok(crate::work_titles::work_from_title_classical(&title, &authors, classical_flag != 0).unwrap_or_default())
+        Ok(crate::work_titles::work_from_title_classical(&title, &authors, true).unwrap_or_default())
     })?;
     db.create_scalar_function("chilpa_work_key", 3, flags, |ctx| {
         let authors: String = ctx.get(1)?;
@@ -70,18 +76,23 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
 // Display credits stay separate from the normalized comparison key. Unknown
 // authors cannot make unrelated records share an identity. `works` puts the
 // blacklist's condition where `/* shown */` stands, or nothing.
-const WORKS: &str = "WITH tagged AS (
+const WORKS: &str = "WITH classical_tracks(track_id) AS (
+    SELECT DISTINCT tg.track_id FROM track_genres tg
+    JOIN genres g ON g.id = tg.genre_id
+    WHERE g.name IN (SELECT value FROM json_each(?3))
+), tagged AS (
     SELECT t.id, t.album_id, t.title AS track_title, coalesce(t.release_disc, t.disc_number, 0) AS disc,
         coalesce(t.track_number, 0) AS number, trim(coalesce(t.work, '')) AS work, t.artist, t.duration_ms,
         CASE WHEN s.provider = 'local' THEN '' ELSE coalesce(nullif(s.label, ''), s.provider) END AS source,
         (SELECT json_group_array(name) FROM (SELECT c.name FROM composers c
             JOIN track_composers tc ON tc.composer_id = c.id
             WHERE tc.track_id = t.id ORDER BY c.name COLLATE NOCASE, c.id)) AS composers,
-        EXISTS (SELECT 1 FROM track_genres tg JOIN genres g ON g.id = tg.genre_id
-            WHERE tg.track_id = t.id AND g.name IN (SELECT value FROM json_each(?3))) AS classical
+        t.id IN (SELECT track_id FROM classical_tracks) AS classical
     FROM tracks t JOIN sources s ON s.id = t.source_id
     WHERE t.present = 1 AND s.enabled = 1/* shown */ AND (trim(coalesce(t.work, '')) <> ''
-        OR EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
+        OR (instr(t.title, ': ') > 0 OR instr(t.title, ' - ') > 0 OR instr(t.title, ' – ') > 0 OR instr(t.title, ' — ') > 0
+            OR t.id IN (SELECT track_id FROM classical_tracks))
+            AND EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
 ), credited AS (
     SELECT id, album_id, track_title, disc, number, CASE WHEN work <> '' THEN work ELSE chilpa_title_work(track_title, composers, classical) END AS title,
         artist, duration_ms, source, composers, classical
@@ -101,24 +112,25 @@ fn works(shown: super::blacklist::Shown) -> String {
 // `assign_recording_runs` applies to the recordings page. A part without an
 // ordinal never opens a run; the first part of an album always does.
 const RUNS: &str = ", sequenced AS (
-    SELECT id, work_key, coalesce(album_id, -id) AS recording_album, disc, number, chilpa_part_ordinal(track_title) AS ord,
+    SELECT id, album_id, title, duration_ms, source, composers, classical, work_key,
+        coalesce(album_id, -id) AS recording_album, disc, number, chilpa_part_ordinal(track_title) AS ord,
         row_number() OVER (PARTITION BY work_key, coalesce(album_id, -id) ORDER BY disc, number, id) AS pos
     FROM identified
-), turns AS (
-    SELECT id, CASE WHEN ord = 1 AND lag(ord) OVER (PARTITION BY work_key, recording_album ORDER BY disc, number, id) > 1
-        THEN 1 ELSE 0 END AS turn
-    FROM sequenced WHERE ord IS NOT NULL
-), run_starts AS (
-    SELECT s.id AS rid, (s.pos = 1) + coalesce(t.turn, 0) AS new_run FROM sequenced s LEFT JOIN turns t ON t.id = s.id
+), turns(id) AS (
+    SELECT id FROM (
+        SELECT id, ord, lag(ord) OVER (PARTITION BY work_key, recording_album ORDER BY disc, number, id) AS previous_ordinal
+        FROM sequenced WHERE ord IS NOT NULL
+    ) WHERE ord = 1 AND previous_ordinal > 1
 ) ";
 
 const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE chilpa_work_sort(value) = chilpa_work_sort(?1)))
     AND (?2 = '' OR instr(chilpa_fold(title), chilpa_fold(?2)) > 0 OR EXISTS
         (SELECT 1 FROM json_each(composers) WHERE instr(chilpa_fold(value), chilpa_fold(?2)) > 0))";
 
-const SUMMARY: &str = "SELECT work_key, min(title), composers, count(DISTINCT coalesce(album_id, -id)), count(*),
-    sum(new_run),
-    sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical) FROM identified JOIN run_starts ON rid = id";
+const SUMMARY: &str = "SELECT work_key, min(title), composers, count(DISTINCT recording_album), count(*),
+    sum((pos = 1) + (id IN (SELECT id FROM turns))),
+    sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical)
+    FROM sequenced";
 
 fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
     let composers: String = row.get(2)?;
@@ -343,17 +355,28 @@ mod tests {
             INSERT INTO tracks(id,source_id,external_id,title,album_id,added_at) VALUES
             (20,1,'/20','Partita No. 1, BWV 825: Allemande',5,1),
             (21,1,'/21','Nocturne in C minor',5,1),
-            (22,1,'/22','Ballad: Allegro',5,1);
-            INSERT INTO track_composers(track_id,composer_id) VALUES (20,5),(21,5),(22,6);
-            INSERT INTO track_genres(track_id,genre_id) VALUES (20,2),(21,2);").unwrap();
+            (22,1,'/22','Symphony No. 8 - Part One: Hymnus',5,1),
+            (23,1,'/23','Lohengrin, WWV 75, Act I: Prelude',5,1),
+            (24,1,'/24','Ballad: Allegro',5,1),
+            (25,1,'/25','Song: Part One',5,1),
+            (26,1,'/26','Cocaine, Part 2',5,1),
+            (27,1,'/27','Hello, Act I',5,1);
+            INSERT INTO track_composers(track_id,composer_id) VALUES (20,5),(21,5),(22,5),(23,5),(24,6),(25,6),(26,6),(27,6);
+            INSERT INTO track_genres(track_id,genre_id) VALUES (20,2),(21,2),(22,2),(23,2);").unwrap();
         let genres = vec!["Classical".to_string()];
         let mut found = Vec::new();
         lib.visit_compositions_ordered("", "", false, &genres, |work| found.push(work)).unwrap();
         let suite = found.iter().find(|w| w.title == "Partita No. 1, BWV 825").expect("suite");
         let nocturne = found.iter().find(|w| w.title == "Nocturne in C minor").expect("nocturne");
-        assert!(found.iter().all(|w| w.title != "Ballad"));
+        let symphony = found.iter().find(|w| w.title == "Symphony No. 8").expect("symphony");
+        let opera = found.iter().find(|w| w.title == "Lohengrin, WWV 75").expect("opera");
+        for rejected in ["Ballad", "Song", "Cocaine", "Hello"] {
+            assert!(found.iter().all(|w| w.title != rejected), "{rejected}");
+        }
         assert_eq!(lib.composition_parts_in_genres(&suite.key, &genres).unwrap().len(), 1);
         assert_eq!(lib.composition_parts_in_genres(&nocturne.key, &genres).unwrap().len(), 1);
+        assert_eq!(lib.composition_parts_in_genres(&symphony.key, &genres).unwrap().len(), 1);
+        assert_eq!(lib.composition_parts_in_genres(&opera.key, &genres).unwrap().len(), 1);
         assert!(lib.composition_parts(&suite.key).unwrap().is_empty());
     }
 }

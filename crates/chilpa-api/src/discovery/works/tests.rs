@@ -283,6 +283,9 @@ fn classical_album_prefixes_group_adjacent_tracks_and_ignore_non_classical_track
             make(-2, -20, 2, "Pictures at an Exhibition: Gnomus", "Modest Mussorgsky"),
             make(-3, -21, 1, "Album Track: Intro", "Pop Writer"),
             make(-4, -21, 2, "Album Track: Outro", "Pop Writer"),
+            make(-5, -22, 1, "Song: Part One", "Pop Writer"),
+            make(-6, -22, 2, "Cocaine, Part 2", "Pop Writer"),
+            make(-7, -22, 3, "Hello, Act I", "Pop Writer"),
         ],
         vec![],
     );
@@ -290,7 +293,9 @@ fn classical_album_prefixes_group_adjacent_tracks_and_ignore_non_classical_track
     let items = page["items"].as_array().unwrap();
     let pictures = items.iter().find(|r| r["name"].as_str() == Some("Pictures at an Exhibition")).expect("pictures");
     assert_eq!(pictures["tracks"].as_u64(), Some(2));
-    assert!(items.iter().all(|r| r["name"].as_str() != Some("Album Track")));
+    for rejected in ["Album Track", "Song", "Cocaine", "Hello"] {
+        assert!(items.iter().all(|r| r["name"].as_str() != Some(rejected)), "{rejected}");
+    }
     let selection = Selection { kind: "work".into(), work: pictures["work"].as_str().unwrap().into(), ..Default::default() };
     assert_eq!(snapshot(reader.work_parts_using(&selection, &index).unwrap()).ids, [-1, -2]);
 }
