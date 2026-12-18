@@ -6,15 +6,67 @@
 use super::{classical::{self, Classical}, Selection, PAGE};
 use crate::{library_sources::{SourceIndex, SourceItem}, Reader, Snapshot, Totals};
 use chilpa_library::store::{compositions::{Composition, work_key}, query::fold};
+use chilpa_library::work_titles::{common_album_work_prefixes, standalone_classical_work, work_from_part_or_movement};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-/// The work a source track names: its tag, or the work its title prints
-/// before a part marker when it has a composer.
+#[cfg(test)]
 fn work_of(item: &SourceItem) -> Option<String> {
     let tagged = item.work.trim_matches(' ');
     if !tagged.trim().is_empty() { return Some(tagged.to_string()); }
     chilpa_library::work_titles::work_from_title(&item.title, &item.composers)
+}
+
+fn resolve_source_works(index: &SourceIndex, classical: &Classical) -> HashMap<usize, String> {
+    let mut resolved = HashMap::new();
+    let mut pending_by_album: HashMap<(&str, i64), Vec<(usize, &SourceItem)>> = HashMap::new();
+    let mut all_by_album: HashMap<(&str, i64), Vec<(usize, &SourceItem)>> = HashMap::new();
+    for (idx, item) in index.items.iter().enumerate().filter(|(_, item)| item.track != 0) {
+        if item.album != 0 { all_by_album.entry((item.plugin.as_str(), item.album)).or_default().push((idx, item)); }
+        let tagged = item.work.trim();
+        if !tagged.is_empty() {
+            resolved.insert(idx, tagged.to_string());
+            continue;
+        }
+        let is_classical = classical.work(&item.composers, classical.genre(&item.genres));
+        if let Some(work) = work_from_part_or_movement(&item.title, &item.composers, is_classical) {
+            resolved.insert(idx, work);
+            continue;
+        }
+        if is_classical && !item.composers.is_empty() {
+            pending_by_album.entry((item.plugin.as_str(), item.album)).or_default().push((idx, item));
+        }
+    }
+    for ((plugin, album), group) in pending_by_album {
+        let prefixes = if album != 0 {
+            let mut full = all_by_album.remove(&(plugin, album)).unwrap_or_default();
+            if full.len() >= 2 {
+                full.sort_by_key(|(_, item)| (item.disc.unwrap_or(0), item.number.unwrap_or(0), item.track));
+                let mut album_composers = Vec::new();
+                for (_, item) in &full {
+                    for name in &item.composers {
+                        if !name.trim().is_empty() && !album_composers.iter().any(|seen: &String| seen.eq_ignore_ascii_case(name)) {
+                            album_composers.push(name.clone());
+                        }
+                    }
+                }
+                let titles: Vec<(i64, &str)> = full.iter().map(|(idx, item)| (*idx as i64, item.title.as_str())).collect();
+                common_album_work_prefixes(&titles, &album_composers)
+            } else {
+                HashMap::new()
+            }
+        } else {
+            HashMap::new()
+        };
+        for (idx, item) in group {
+            if let Some(prefix) = prefixes.get(&(idx as i64)) {
+                resolved.insert(idx, prefix.clone());
+            } else if let Some(work) = standalone_classical_work(&item.title, &item.composers) {
+                resolved.insert(idx, work);
+            }
+        }
+    }
+    resolved
 }
 
 fn key_of(item: &SourceItem, work: &str) -> String {
@@ -66,10 +118,11 @@ fn source_label<'a>(labels: &HashMap<&str, &'a str>, plugin: &'a str) -> &'a str
 fn remote<'a>(index: &'a SourceIndex, composer: &str, text: &str, classical: &Classical) -> BTreeMap<(String, String), Remote<'a>> {
     let text = fold(text);
     let composer = composer.to_lowercase();
+    let resolved = resolve_source_works(index, classical);
     let mut works = BTreeMap::<(String, String), Remote<'a>>::new();
-    for item in index.items.iter().filter(|item| item.track != 0) {
+    for (idx, item) in index.items.iter().enumerate().filter(|(_, item)| item.track != 0) {
         if !composer.is_empty() && !item.composers.iter().any(|name| name.to_lowercase() == composer) { continue; }
-        let Some(title) = work_of(item) else { continue };
+        let Some(title) = resolved.get(&idx).cloned() else { continue };
         if !fold(&title).contains(&text) && !item.composers.iter().any(|name| fold(name).contains(&text)) { continue; }
         let at = rank(&title, &key_of(item, &title));
         let work = works.entry(at).or_insert_with(|| Remote { first: item, title: title.clone(), albums: HashSet::new(), part_refs: Vec::new(),
@@ -206,14 +259,18 @@ impl Reader {
     fn work_parts_using(&self, selected: &Selection, index: &SourceIndex) -> Result<Vec<Part>, String> {
         let local = chilpa_i18n::t("Local");
         let labels = source_labels(index);
-        let mut parts: Vec<_> = self.lib.composition_parts(&selected.work).map_err(|error| error.to_string())?.into_iter().map(|row| Part {
+        let (genres, classical) = self.classical_using(index);
+        let resolved = resolve_source_works(index, &classical);
+        let mut parts: Vec<_> = self.lib.composition_parts_in_genres(&selected.work, &genres).map_err(|error| error.to_string())?.into_iter().map(|row| Part {
             id: row.id, album: row.album, name: row.name, artist: row.artist.clone(), album_artist: row.album_artist,
             track_artists: (!row.artist.trim().is_empty()).then(|| vec![row.artist]).unwrap_or_default(),
             track_title: row.track_title, disc: row.disc, number: row.number, duration: row.duration_ms,
             source: "library".into(), source_name: if row.source.is_empty() { local.clone() } else { row.source },
             year: row.year, recording_key: String::new(),
         }).collect();
-        for item in index.items.iter().filter(|item| item.track != 0 && work_of(item).is_some_and(|work| key_of(item, &work) == selected.work)) {
+        for (_, item) in index.items.iter().enumerate().filter(|(idx, item)| {
+            item.track != 0 && resolved.get(idx).is_some_and(|work| key_of(item, work) == selected.work)
+        }) {
             parts.push(Part { id:item.track, album:item.album, name:if item.album_title.is_empty() { item.title.clone() } else { item.album_title.clone() },
                 artist:item.artists.first().cloned().unwrap_or_default(), album_artist:item.album_artist.clone(),
                 track_artists:item.artists.clone(), track_title:item.title.clone(), disc:item.disc.unwrap_or(0), number:item.number.unwrap_or(0),

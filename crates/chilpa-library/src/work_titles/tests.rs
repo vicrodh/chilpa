@@ -60,5 +60,114 @@ fn top_level_part_ordinal_reads_digit_and_letter_markers() {
     assert_eq!(top_level_part_ordinal("Symphony No. 5: I. Allegro"), Some(1));
     assert_eq!(top_level_part_ordinal("Symphony No. 5: III. Scherzo"), Some(3));
     assert_eq!(top_level_part_ordinal("Weihnachtsoratorium, BWV 248 - Teil 2: I. Sinfonia"), Some(2));
+    assert_eq!(top_level_part_ordinal("St Matthew Passion, BWV 244, Pt. 2: No. 1, Chorus"), Some(2));
+    assert_eq!(top_level_part_ordinal("Symphony No. 8 - Part Two: I. Poco adagio"), Some(2));
     assert_eq!(top_level_part_ordinal("Song - Live"), None);
+}
+
+#[test]
+fn classical_sections_subletters_spelled_parts_and_initials_are_parsed() {
+    assert_eq!(work_of_part("Symphony No. 3: IVa. Very slow"), Some("Symphony No. 3"));
+    assert_eq!(work_of_part("Symphony No. 3: VIf. Tempo I"), Some("Symphony No. 3"));
+    assert_eq!(work_of_part("I Want: Next"), None);
+    assert_eq!(work_of_part("In. Context: Next"), None);
+    assert_eq!(work_of_part("Nocturne, Op. 9, No. 2"), None);
+    assert_eq!(work_of_part("Christmas Oratorio, BWV 248 - Teil 1: I. Chorus"), Some("Christmas Oratorio, BWV 248"));
+    assert_eq!(
+        work_from_title("J.S. Bach: Brandenburg Concerto No. 2 in F Major, BWV 1047: III. Allegro assai", &names(&["Johann Sebastian Bach"])).as_deref(),
+        Some("Brandenburg Concerto No. 2 in F Major, BWV 1047")
+    );
+    assert_eq!(
+        work_from_title("L. v. Beethoven - Symphony No. 5, Op. 67: I. Allegro con brio", &names(&["Ludwig van Beethoven"])).as_deref(),
+        Some("Symphony No. 5, Op. 67")
+    );
+
+    let classical = names(&["Classical Composer"]);
+    for (title, expected) in [
+        ("Mass in B minor, BWV 232, I. Kyrie: No. 1, Kyrie eleison", "Mass in B minor, BWV 232"),
+        ("St Matthew Passion, BWV 244, Pt. 1: No. 1, Chorus", "St Matthew Passion, BWV 244"),
+        ("Symphony No. 8 - Part One: Hymnus", "Symphony No. 8"),
+        ("Symphony No. 3 in D Minor, Erste Abteilung: I. Kräftig. Entschieden", "Symphony No. 3 in D Minor"),
+        ("Symphony No. 3 in D Minor, Zweite Abteilung: II. Tempo di Menuetto", "Symphony No. 3 in D Minor"),
+        ("Die Schöpfung, Erster Teil: I. Einleitung", "Die Schöpfung"),
+        ("Messiah, First Part: I. Sinfony", "Messiah"),
+        ("Lohengrin, WWV 75, Act I: Prelude", "Lohengrin, WWV 75"),
+        ("Lohengrin, WWV 75, Act II Scene 2: Euch Lüften, die mein Klagen", "Lohengrin, WWV 75"),
+        ("Die Zauberflöte, Akt 2: March of the Priests", "Die Zauberflöte"),
+        ("Parsifal, Erster Aufzug: Vorspiel", "Parsifal"),
+    ] {
+        assert_eq!(work_from_part_or_movement(title, &classical, true).as_deref(), Some(expected), "{title}");
+    }
+
+    let artist = names(&["Pop Artist"]);
+    for title in [
+        "Song: Part One",
+        "Cocaine, Part 2",
+        "Hello, Act I",
+        "Song, First Part",
+        "Song: Erste Abteilung",
+        "Symphony No. 8 - Part One: Hymnus",
+        "Lohengrin, WWV 75, Act I: Prelude",
+    ] {
+        assert_eq!(work_of_part(title), None, "{title}");
+        assert_eq!(work_from_title_classical(title, &artist, false), None, "{title}");
+    }
+}
+
+#[test]
+fn classical_tempo_standalone_and_album_prefix_ignore_non_classical_tracks() {
+    assert_eq!(
+        work_from_title_classical("Partita No. 1, BWV 825: Allemande", &names(&["Johann Sebastian Bach"]), true).as_deref(),
+        Some("Partita No. 1, BWV 825")
+    );
+    assert_eq!(
+        work_from_title_classical("Nocturne in C minor", &names(&["Frédéric Chopin"]), true).as_deref(),
+        Some("Nocturne in C minor")
+    );
+    assert_eq!(work_from_title_classical("Nocturne in C minor", &names(&["Pop Artist"]), false), None);
+    assert_eq!(work_from_title_classical("Applause (Live at Hall, 2004)", &names(&["Gustav Mahler"]), true), None);
+
+    let prefixes = common_album_work_prefixes(
+        &[
+            (1, "Pictures at an Exhibition: Promenade"),
+            (2, "Pictures at an Exhibition: Gnomus"),
+            (3, "Isolated Piece: Prelude"),
+            (4, "Encore - Live"),
+        ],
+        &names(&["Modest Mussorgsky"]),
+    );
+    assert_eq!(prefixes.get(&1).map(String::as_str), Some("Pictures at an Exhibition"));
+    assert_eq!(prefixes.get(&2).map(String::as_str), Some("Pictures at an Exhibition"));
+    assert!(!prefixes.contains_key(&3));
+    assert!(!prefixes.contains_key(&4));
+
+    let live_prefixes = common_album_work_prefixes(
+        &[
+            (10, "Eine Alpensinfonie, Op. 64, TrV 233: Night (1) (Live)"),
+            (11, "Eine Alpensinfonie, Op. 64, TrV 233: Sunrise (Live)"),
+            (12, "Eine Alpensinfonie, Op. 64, Trv 233: Through Thickets (Live)"),
+        ],
+        &names(&["Richard Strauss"]),
+    );
+    assert_eq!(live_prefixes.get(&10).map(String::as_str), Some("Eine Alpensinfonie, Op. 64, TrV 233"));
+    assert_eq!(live_prefixes.get(&11).map(String::as_str), Some("Eine Alpensinfonie, Op. 64, TrV 233"));
+    assert_eq!(live_prefixes.get(&12).map(String::as_str), Some("Eine Alpensinfonie, Op. 64, TrV 233"));
+}
+
+#[test]
+fn non_ascii_words_after_commas_do_not_panic() {
+    assert_eq!(roman_with_sub_letter("daß", true), None);
+    assert_eq!(roman_with_sub_letter("Buß", true), None);
+    assert_eq!(roman_with_sub_letter("Grüße", true), None);
+    assert_eq!(work_from_title("Dank, König, dir, daß du zu richten kamst!", &[]), None);
+    assert_eq!(work_from_title("Lohengrin: Dank, König, dir, daß du zu richten kamst!", &[]), None);
+    assert_eq!(work_from_title("Work: Buß und Reu", &[]), None);
+    assert_eq!(
+        work_from_title_classical(
+            "Wagner: Lohengrin, WWV 75, Act I Scene 1: Dank, König, dir, daß du zu richten kamst!",
+            &names(&["Richard Wagner"]),
+            true,
+        ).as_deref(),
+        Some("Lohengrin, WWV 75")
+    );
 }

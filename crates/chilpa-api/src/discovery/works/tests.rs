@@ -226,3 +226,101 @@ fn a_recording_lists_its_performers_beside_the_joined_text() {
     assert_eq!(found["items"][0]["performers"], json!(["Orchestra", "Soloist"]));
     assert_eq!(found["items"][0]["artist"], "Orchestra, Soloist");
 }
+
+#[test]
+fn classical_source_tracks_resolve_tempo_comma_sections_subletters_and_standalone_works() {
+    let reader = reader();
+    let make = |track: i64, album: i64, number: i64, title: &str, composer: &str| {
+        let mut item = source(track, number);
+        item.album = album;
+        item.work.clear();
+        item.title = title.into();
+        item.composers = vec![composer.into()];
+        item
+    };
+    let index = SourceIndex::new(
+        vec![
+            make(-1, -11, 1, "Partita No. 1, BWV 825: Allemande", "Johann Sebastian Bach"),
+            make(-2, -12, 1, "St Matthew Passion, BWV 244, Pt. 1: No. 1, Chorus", "Johann Sebastian Bach"),
+            make(-3, -13, 1, "Mass in B minor, BWV 232, I. Kyrie: No. 1, Kyrie eleison", "Johann Sebastian Bach"),
+            make(-4, -14, 1, "Symphony No. 3: IVa. Very slow", "Gustav Mahler"),
+            make(-5, -14, 2, "Symphony No. 3: VIf. Tempo I", "Gustav Mahler"),
+            make(-6, -15, 1, "Nocturne in C minor", "Frédéric Chopin"),
+        ],
+        vec![],
+    );
+    let only = reader.compositions_page("", "", 0, false, true, &index);
+    assert_eq!(only["total"], 5);
+    let items = only["items"].as_array().unwrap();
+    for (name, expected_tracks) in [
+        ("Partita No. 1, BWV 825", 1u64),
+        ("St Matthew Passion, BWV 244", 1),
+        ("Mass in B minor, BWV 232", 1),
+        ("Symphony No. 3", 2),
+        ("Nocturne in C minor", 1),
+    ] {
+        let row = items.iter().find(|r| r["name"].as_str() == Some(name)).unwrap_or_else(|| panic!("missing {name}"));
+        assert_eq!(row["tracks"].as_u64(), Some(expected_tracks), "{name}");
+        let selection = Selection { kind: "work".into(), work: row["work"].as_str().unwrap().into(), ..Default::default() };
+        assert_eq!(reader.work_parts_using(&selection, &index).unwrap().len(), expected_tracks as usize, "{name}");
+    }
+}
+
+#[test]
+fn classical_album_prefixes_group_adjacent_tracks_and_ignore_non_classical_tracks() {
+    let reader = reader();
+    let make = |track: i64, album: i64, number: i64, title: &str, composer: &str| {
+        let mut item = source(track, number);
+        item.album = album;
+        item.work.clear();
+        item.title = title.into();
+        item.composers = vec![composer.into()];
+        item
+    };
+    let index = SourceIndex::new(
+        vec![
+            make(-1, -20, 1, "Pictures at an Exhibition: Promenade", "Modest Mussorgsky"),
+            make(-2, -20, 2, "Pictures at an Exhibition: Gnomus", "Modest Mussorgsky"),
+            make(-3, -21, 1, "Album Track: Intro", "Pop Writer"),
+            make(-4, -21, 2, "Album Track: Outro", "Pop Writer"),
+            make(-5, -22, 1, "Song: Part One", "Pop Writer"),
+            make(-6, -22, 2, "Cocaine, Part 2", "Pop Writer"),
+            make(-7, -22, 3, "Hello, Act I", "Pop Writer"),
+        ],
+        vec![],
+    );
+    let page = reader.compositions_page("", "", 0, false, false, &index);
+    let items = page["items"].as_array().unwrap();
+    let pictures = items.iter().find(|r| r["name"].as_str() == Some("Pictures at an Exhibition")).expect("pictures");
+    assert_eq!(pictures["tracks"].as_u64(), Some(2));
+    for rejected in ["Album Track", "Song", "Cocaine", "Hello"] {
+        assert!(items.iter().all(|r| r["name"].as_str() != Some(rejected)), "{rejected}");
+    }
+    let selection = Selection { kind: "work".into(), work: pictures["work"].as_str().unwrap().into(), ..Default::default() };
+    assert_eq!(snapshot(reader.work_parts_using(&selection, &index).unwrap()).ids, [-1, -2]);
+}
+
+#[test]
+fn live_classical_album_movements_keep_adjacency_across_tempo_words() {
+    let reader = reader();
+    let make = |track: i64, number: i64, title: &str| {
+        let mut item = source(track, number);
+        item.album = -30;
+        item.work.clear();
+        item.title = title.into();
+        item.composers = vec!["Richard Strauss".into()];
+        item
+    };
+    let index = SourceIndex::new(
+        vec![
+            make(-1, 1, "Eine Alpensinfonie, Op. 64, TrV 233: Night (1) (Live)"),
+            make(-2, 2, "Eine Alpensinfonie, Op. 64, Trv 233: Elegy (Live)"),
+            make(-3, 3, "Eine Alpensinfonie, Op. 64, TrV 233: Sunset (Live)"),
+        ],
+        vec![],
+    );
+    let page = reader.compositions_page("Richard Strauss", "", 0, false, true, &index);
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["items"][0]["name"], "Eine Alpensinfonie, Op. 64, TrV 233");
+    assert_eq!(page["items"][0]["tracks"], 3);
+}

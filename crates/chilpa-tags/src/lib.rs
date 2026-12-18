@@ -307,7 +307,10 @@ fn tags_of(tag: &lofty::tag::Tag, explicit: Option<bool>) -> Tags {
         disc_number: tag.disk().and_then(disc_index),
         disc_total: tag.disk_total().and_then(disc_index),
         disc_subtitle: tag.get_string(ItemKey::SetSubtitle).map(str::trim).filter(|value| !value.is_empty()).map(str::to_string),
-        work: tag.get_string(ItemKey::Work).map(str::trim).filter(|value| !value.is_empty()).map(str::to_string),
+        work: tag.get_string(ItemKey::Work).or_else(|| {
+            (tag.get_string(ItemKey::Movement).is_some() || tag.get_string(ItemKey::MovementNumber).is_some())
+                .then(|| tag.get_string(ItemKey::ContentGroup)).flatten()
+        }).map(str::trim).filter(|value| !value.is_empty()).map(str::to_string),
         isrc: tag.get_string(ItemKey::Isrc).map(str::to_string),
         musicbrainz_recording_id: tag
             .get_string(ItemKey::MusicBrainzRecordingId)
@@ -750,5 +753,24 @@ mod tests {
     #[test]
     fn a_file_that_does_not_exist_is_reported() {
         assert!(read(Path::new("/does/not/exist.flac")).is_err());
+    }
+
+    #[test]
+    fn content_group_fills_work_only_when_a_movement_tag_is_present() {
+        use lofty::tag::{Tag, TagType};
+        let mut without_movement = Tag::new(TagType::Id3v2);
+        without_movement.insert_text(ItemKey::ContentGroup, "Workout Mix".into());
+        assert_eq!(tags_of(&without_movement, None).work, None);
+
+        let mut with_movement = Tag::new(TagType::Id3v2);
+        with_movement.insert_text(ItemKey::ContentGroup, "Symphony No. 5".into());
+        with_movement.insert_text(ItemKey::Movement, "Allegro con brio".into());
+        assert_eq!(tags_of(&with_movement, None).work.as_deref(), Some("Symphony No. 5"));
+
+        let mut explicit_work = Tag::new(TagType::Id3v2);
+        explicit_work.insert_text(ItemKey::Work, "Symphony No. 5, Op. 67".into());
+        explicit_work.insert_text(ItemKey::ContentGroup, "Symphony No. 5".into());
+        explicit_work.insert_text(ItemKey::MovementNumber, "1".into());
+        assert_eq!(tags_of(&explicit_work, None).work.as_deref(), Some("Symphony No. 5, Op. 67"));
     }
 }
