@@ -15,7 +15,7 @@ fn composers_match_their_names_aliases_and_inverted_names() {
 
 #[test]
 fn every_table_row_has_a_known_period_and_ordered_years() {
-    let (list, _) = table();
+    let list = table();
     assert!(list.len() > 250 && list.len() < 512);
     for known in list {
         assert!(!period_label(known.period).is_empty(), "{}", known.name);

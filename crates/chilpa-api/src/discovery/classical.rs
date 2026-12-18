@@ -4,57 +4,14 @@
 //! (dates, instrumentation, a form stated by a catalogue) can join under the
 //! same fields with their own source. The table is parsed once, on the first
 //! composer or composition page, and holds under 512 entries.
+pub(crate) use chilpa_library::classical::{canonical_composer_key, composer};
+#[cfg(test)]
+use chilpa_library::classical::composers as table;
 use chilpa_library::store::query::fold;
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
-use std::sync::OnceLock;
+use std::collections::HashSet;
 
-const COMPOSERS: &str = include_str!("../../data/classical-composers.tsv");
-
-pub(crate) struct Composer {
-    pub name: &'static str,
-    pub born: Option<i32>,
-    pub died: Option<i32>,
-    pub period: &'static str,
-}
-
-impl Composer {
-    /// "1685–1750", "1935–" for a living composer, "–1201" with no birth year.
-    pub fn years(&self) -> String {
-        match (self.born, self.died) {
-            (None, None) => String::new(),
-            (born, died) => format!("{}–{}", born.map(|y| y.to_string()).unwrap_or_default(), died.map(|y| y.to_string()).unwrap_or_default()),
-        }
-    }
-}
-
-fn key(name: &str) -> String { fold(name).chars().filter(|c| c.is_alphanumeric()).collect() }
-
-fn table() -> &'static (Vec<Composer>, HashMap<String, usize>) {
-    static TABLE: OnceLock<(Vec<Composer>, HashMap<String, usize>)> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        let mut list = Vec::new();
-        let mut keys = HashMap::new();
-        for line in COMPOSERS.lines().filter(|line| !line.starts_with('#') && !line.trim().is_empty()) {
-            let mut cells = line.split('\t');
-            let (Some(name), Some(born), Some(died), Some(period)) = (cells.next(), cells.next(), cells.next(), cells.next()) else { continue };
-            let at = list.len();
-            for alias in std::iter::once(name).chain(cells.next().unwrap_or("").split('|')).filter(|alias| !alias.is_empty()) {
-                keys.entry(key(alias)).or_insert(at);
-            }
-            list.push(Composer { name, born: born.parse().ok(), died: died.parse().ok(), period });
-        }
-        (list, keys)
-    })
-}
-
-/// The table's composer for a credited name, also when printed "Last, First".
-pub(crate) fn composer(name: &str) -> Option<&'static Composer> {
-    let (list, keys) = table();
-    keys.get(&key(name))
-        .or_else(|| name.split_once(',').and_then(|(last, first)| keys.get(&key(&format!("{} {}", first.trim(), last.trim())))))
-        .map(|at| &list[*at])
-}
+fn key(name: &str) -> String { canonical_composer_key(name) }
 
 pub(crate) fn period_label(period: &str) -> String {
     match period {

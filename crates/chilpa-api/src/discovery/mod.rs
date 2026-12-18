@@ -120,23 +120,39 @@ impl Reader {
     }
 
     fn discovery_names_checked(&self, composers: bool, excluded: &[String], index: &crate::library_sources::SourceIndex) -> Result<Vec<(String, usize)>, String> {
-        // Genre spellings remain separate inputs to the derived index. SQL's
-        // NOCASE does not equate every Unicode case variant when filtering.
-        let key = |name: &str| if composers { name.to_lowercase() } else { name.to_string() };
-        let local: Vec<_> = if composers { self.lib.facet_composers(&Filter::default()).map_err(|error|error.to_string())?.into_iter().map(|row| (row.label,row.albums)).collect() }
-            else { self.lib.genre_names_excluding(excluded).map_err(|error|error.to_string())?.into_iter().map(|name| (name,0)).collect() };
-        let mut names: BTreeMap<String, (String, usize)> = local.into_iter()
-            .map(|(name, albums)| (key(&name), (name, albums))).collect();
+        use chilpa_library::classical::{canonical_composer_key, canonical_composer_name, known_composers_in_artists};
+        if !composers {
+            let local = self.lib.genre_names_excluding(excluded).map_err(|error| error.to_string())?;
+            let mut names: BTreeMap<String, (String, usize)> = local.into_iter().map(|name| (name.clone(), (name, 0))).collect();
+            let through = sources::through(excluded);
+            let stars = crate::library_sources::Stars::default();
+            for item in index.items.iter().filter(|item| through.passes(item, &stars)) {
+                for tag in item.genres.iter().filter(|tag| !tag.trim().is_empty()) {
+                    names.entry(tag.clone()).or_insert_with(|| (tag.clone(), 0));
+                }
+            }
+            return Ok(names.into_values().collect());
+        }
+        let local = self.lib.facet_composers(&Filter::default()).map_err(|error| error.to_string())?;
+        let mut names = BTreeMap::<String, (String, usize)>::new();
+        for row in local {
+            let key = canonical_composer_key(&row.label);
+            if key.is_empty() { continue; }
+            let display = canonical_composer_name(&row.label);
+            names.entry(key).or_insert_with(|| (display, 0)).1 += row.albums;
+        }
         let through = sources::through(excluded);
         let stars = crate::library_sources::Stars::default();
         let mut counted = HashSet::new();
         for item in index.items.iter().filter(|item| through.passes(item, &stars)) {
-            let tags = if composers { &item.composers } else { &item.genres };
+            let inferred;
+            let tags: &[String] = if !item.composers.is_empty() { &item.composers } else { inferred = known_composers_in_artists(&item.artists); &inferred };
             for tag in tags.iter().filter(|tag| !tag.trim().is_empty()) {
-                let key = key(tag);
-                if !composers { names.entry(key).or_insert_with(|| (tag.clone(),0)); continue; }
+                let key = canonical_composer_key(tag);
+                if key.is_empty() { continue; }
+                let display = canonical_composer_name(tag);
                 if counted.insert((key.clone(), if item.album != 0 { item.album } else { item.track })) {
-                    names.entry(key).or_insert_with(|| (tag.clone(), 0)).1 += 1;
+                    names.entry(key).or_insert_with(|| (display, 0)).1 += 1;
                 }
             }
         }
@@ -152,7 +168,29 @@ impl Reader {
         match selected.kind.as_str() {
             "genre" => Filter { genres: genres::Inventory::new(
                 &self.discovery_names_using(false, &selected.excluded_sources, index).into_iter().map(|(name, _)| name).collect::<Vec<_>>()).matching(&selected.name), excluded_sources:selected.excluded_sources.clone(), ..Default::default() },
-            "composer" => Filter { composers: vec![selected.name.clone()], ..Default::default() },
+            "composer" => {
+                use chilpa_library::classical::canonical_composer_key;
+                let target = canonical_composer_key(&selected.name);
+                let mut expanded = vec![selected.name.clone()];
+                let mut seen = HashSet::from([selected.name.to_lowercase()]);
+                if !target.is_empty() {
+                    if let Ok(local) = self.lib.facet_composers(&Filter::default()) {
+                        for row in local {
+                            if canonical_composer_key(&row.label) == target && seen.insert(row.label.to_lowercase()) {
+                                expanded.push(row.label);
+                            }
+                        }
+                    }
+                    for item in &index.items {
+                        for name in &item.composers {
+                            if canonical_composer_key(name) == target && seen.insert(name.to_lowercase()) {
+                                expanded.push(name.clone());
+                            }
+                        }
+                    }
+                }
+                Filter { composers: expanded, ..Default::default() }
+            }
             _ => Filter::default(),
         }
     }

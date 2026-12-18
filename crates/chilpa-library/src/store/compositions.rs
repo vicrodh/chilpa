@@ -40,11 +40,32 @@ pub struct CompositionPart {
 /// Work tags share an identity only with the same stated composers. Unicode
 /// casing is defined here, rather than by the host's SQLite extensions.
 pub fn work_key(title: &str, composers: &[String], unknown: Value) -> String {
-    let mut authors: Vec<_> = composers.iter().map(|name| name.trim().to_lowercase()).collect();
+    let mut authors: Vec<_> = composers
+        .iter()
+        .map(|name| crate::classical::canonical_composer_key(name))
+        .filter(|key| !key.is_empty())
+        .collect();
     authors.sort();
     authors.dedup();
     let unknown = if authors.is_empty() { unknown } else { Value::Null };
     json!([title.trim().to_lowercase(), authors, unknown]).to_string()
+}
+
+/// Upgrades a persisted work key whose composer entries used raw lowercase
+/// names (for example from a saved open tab or queue origin) to canonical
+/// composer keys. Already-canonical and non-array keys pass through unchanged.
+pub fn canonical_work_key(key: &str) -> String {
+    let Ok(Value::Array(mut parts)) = serde_json::from_str::<Value>(key) else {
+        return key.to_string();
+    };
+    if parts.len() != 3 { return key.to_string(); }
+    let Some(title) = parts[0].as_str().map(str::to_string) else { return key.to_string(); };
+    let Some(authors) = parts[1].as_array().and_then(|list| {
+        list.iter().map(|value| value.as_str().map(str::to_string)).collect::<Option<Vec<_>>>()
+    }) else {
+        return key.to_string();
+    };
+    work_key(&title, &authors, parts.pop().unwrap_or(Value::Null))
 }
 
 pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
@@ -52,6 +73,9 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("chilpa_work_sort", 1, flags, |ctx| Ok(ctx.get::<String>(0)?.to_lowercase()))?;
     db.create_scalar_function("chilpa_part_ordinal", 1, flags, |ctx| {
         Ok(crate::work_titles::top_level_part_ordinal(&ctx.get::<String>(0)?).map(i64::from))
+    })?;
+    db.create_scalar_function("chilpa_composer_key", 1, flags, |ctx| {
+        Ok(crate::classical::canonical_composer_key(&ctx.get::<String>(0)?))
     })?;
     db.create_scalar_function("chilpa_title_work", 3, flags, |ctx| {
         let title: String = ctx.get(0)?;
@@ -123,7 +147,7 @@ const RUNS: &str = ", sequenced AS (
     ) WHERE ord = 1 AND previous_ordinal > 1
 ) ";
 
-const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE chilpa_work_sort(value) = chilpa_work_sort(?1)))
+const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE chilpa_composer_key(value) = chilpa_composer_key(?1)))
     AND (?2 = '' OR instr(chilpa_fold(title), chilpa_fold(?2)) > 0 OR EXISTS
         (SELECT 1 FROM json_each(composers) WHERE instr(chilpa_fold(value), chilpa_fold(?2)) > 0))";
 
@@ -209,9 +233,10 @@ impl Library {
             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id", works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;
+        let work_id = canonical_work_key(key);
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
         // ?2 is unused here; ?3 is the classical genre list the shared CTE reads.
-        let rows = statement.query_map(params![key, "", genres], |row| Ok(CompositionPart {
+        let rows = statement.query_map(params![work_id, "", genres], |row| Ok(CompositionPart {
             id: row.get(0)?, album: row.get(1)?, name: row.get(2)?, artist: row.get(3)?,
             album_artist: row.get(4)?, track_title: row.get(5)?,
             disc: row.get(6)?, number: row.get(7)?, duration_ms: row.get::<_, i64>(8)?.max(0) as u64,
@@ -378,5 +403,19 @@ mod tests {
         assert_eq!(lib.composition_parts_in_genres(&symphony.key, &genres).unwrap().len(), 1);
         assert_eq!(lib.composition_parts_in_genres(&opera.key, &genres).unwrap().len(), 1);
         assert!(lib.composition_parts(&suite.key).unwrap().is_empty());
+    }
+
+    #[test]
+    fn composer_aliases_join_identical_work_titles_and_filter_by_canonical_key() {
+        let lib = library();
+        lib.db.execute_batch("INSERT INTO composers(id,name) VALUES (3,'J.S. Bach'), (4,'Bach, Johann Sebastian');
+            INSERT INTO tracks(id,source_id,external_id,title,album_id,work,added_at) VALUES
+            (30,1,'/30','I',1,'Mass in B minor',1), (31,1,'/31','I',2,'Mass in B minor',1);
+            INSERT INTO track_composers(track_id,composer_id) VALUES (30,3),(31,4);").unwrap();
+        let (works, total) = lib.compositions("Johann Sebastian Bach", "", 0).unwrap();
+        assert_eq!(total, 1);
+        assert_eq!(works[0].tracks, 2);
+        let legacy_key = json!(["mass in b minor", ["j.s. bach"], null]).to_string();
+        assert_eq!(lib.composition_parts(&legacy_key).unwrap().len(), 2);
     }
 }

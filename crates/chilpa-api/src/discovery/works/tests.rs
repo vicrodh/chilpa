@@ -324,3 +324,27 @@ fn live_classical_album_movements_keep_adjacency_across_tempo_words() {
     assert_eq!(page["items"][0]["name"], "Eine Alpensinfonie, Op. 64, TrV 233");
     assert_eq!(page["items"][0]["tracks"], 3);
 }
+
+#[test]
+fn canonical_composer_filter_matches_aliased_source_items_and_legacy_work_keys() {
+    let reader = reader();
+    reader.lib.connection().execute_batch("
+        INSERT INTO albums(id, title, album_artist) VALUES (2, 'Local Mass', 'Choir');
+        INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, work, added_at) VALUES
+        (10, 1, '/10', 'I. Kyrie', 'Choir', 2, 'Mass in B minor', 1);
+        INSERT INTO composers(id, name) VALUES (2, 'J.S. Bach');
+        INSERT INTO track_composers(track_id, composer_id) VALUES (10, 2);").unwrap();
+    let mut remote_part = source(-10, 1);
+    remote_part.work = "Mass in B minor".into();
+    remote_part.composers = vec!["Bach, J.S.".into()];
+    let index = SourceIndex::new(vec![remote_part], vec![]);
+    let page = reader.compositions_page("Johann Sebastian Bach", "", 0, false, true, &index);
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["items"][0]["tracks"], 2);
+    let legacy_selection = Selection {
+        kind: "work".into(),
+        work: json!(["mass in b minor", ["bach, j.s."], null]).to_string(),
+        ..Default::default()
+    };
+    assert_eq!(snapshot(reader.work_parts_using(&legacy_selection, &index).unwrap()).ids, [10, -10]);
+}

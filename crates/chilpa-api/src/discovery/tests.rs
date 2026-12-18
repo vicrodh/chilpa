@@ -326,3 +326,39 @@ fn a_blocked_genre_page_shows_nothing_the_sources_hold_of_it() {
     assert_eq!(reader.genre_plugin_page(&key, &selected, 0), json!({"items": [], "total": 0, "plugins": []}),
         "a blocked genre's page opens without what the sources hold of it");
 }
+
+#[test]
+fn composer_aliases_merge_in_composers_view_and_expand_filters() {
+    let reader = reader();
+    let index = crate::library_sources::SourceIndex::new(
+        vec![
+            crate::library_sources::SourceItem {
+                track: -101, album: -100, plugin: "guest".into(), album_title: "Brandenburg Concertos".into(),
+                title: "Brandenburg Concerto No. 2, BWV 1047: I. Allegro".into(),
+                composers: vec!["J.S. Bach".into()], saved_album: true, playable: true, ..Default::default()
+            },
+            crate::library_sources::SourceItem {
+                track: -102, album: -101, plugin: "guest".into(), album_title: "Mass in B Minor".into(),
+                title: "Messe h-Moll, BWV 232, I. Kyrie: No. 1, Kyrie eleison".into(),
+                composers: vec!["Bach, Johann Sebastian".into()], saved_album: true, playable: true, ..Default::default()
+            },
+            crate::library_sources::SourceItem {
+                track: 0, album: -102, plugin: "guest".into(), album_title: "Baroque Banquet".into(),
+                title: "Baroque Banquet".into(), artists: vec!["Johann Sebastian Bach".into()], saved_album: true, ..Default::default()
+            },
+        ],
+        Vec::new(),
+    );
+    let composers = reader.discovery_names_using(true, &[], &index);
+    let bach: Vec<_> = composers.iter().filter(|(name, _)| name.contains("Bach")).collect();
+    assert_eq!(bach.len(), 1);
+    assert_eq!(bach[0].0, "Johann Sebastian Bach");
+    assert_eq!(bach[0].1, 3);
+
+    let filter = reader.discovery_filter_using(
+        &Selection { kind: "composer".into(), name: "Johann Sebastian Bach".into(), ..Default::default() },
+        &index,
+    );
+    assert!(filter.composers.contains(&"J.S. Bach".into()));
+    assert!(filter.composers.contains(&"Bach, Johann Sebastian".into()));
+}

@@ -117,11 +117,11 @@ fn source_label<'a>(labels: &HashMap<&str, &'a str>, plugin: &'a str) -> &'a str
 
 fn remote<'a>(index: &'a SourceIndex, composer: &str, text: &str, classical: &Classical) -> BTreeMap<(String, String), Remote<'a>> {
     let text = fold(text);
-    let composer = composer.to_lowercase();
+    let composer = classical::canonical_composer_key(composer);
     let resolved = resolve_source_works(index, classical);
     let mut works = BTreeMap::<(String, String), Remote<'a>>::new();
     for (idx, item) in index.items.iter().enumerate().filter(|(_, item)| item.track != 0) {
-        if !composer.is_empty() && !item.composers.iter().any(|name| name.to_lowercase() == composer) { continue; }
+        if !composer.is_empty() && !item.composers.iter().any(|name| classical::canonical_composer_key(name) == composer) { continue; }
         let Some(title) = resolved.get(&idx).cloned() else { continue };
         if !fold(&title).contains(&text) && !item.composers.iter().any(|name| fold(name).contains(&text)) { continue; }
         let at = rank(&title, &key_of(item, &title));
@@ -259,9 +259,10 @@ impl Reader {
     fn work_parts_using(&self, selected: &Selection, index: &SourceIndex) -> Result<Vec<Part>, String> {
         let local = chilpa_i18n::t("Local");
         let labels = source_labels(index);
+        let work_id = chilpa_library::store::compositions::canonical_work_key(&selected.work);
         let (genres, classical) = self.classical_using(index);
         let resolved = resolve_source_works(index, &classical);
-        let mut parts: Vec<_> = self.lib.composition_parts_in_genres(&selected.work, &genres).map_err(|error| error.to_string())?.into_iter().map(|row| Part {
+        let mut parts: Vec<_> = self.lib.composition_parts_in_genres(&work_id, &genres).map_err(|error| error.to_string())?.into_iter().map(|row| Part {
             id: row.id, album: row.album, name: row.name, artist: row.artist.clone(), album_artist: row.album_artist,
             track_artists: (!row.artist.trim().is_empty()).then(|| vec![row.artist]).unwrap_or_default(),
             track_title: row.track_title, disc: row.disc, number: row.number, duration: row.duration_ms,
@@ -269,7 +270,7 @@ impl Reader {
             year: row.year, recording_key: String::new(),
         }).collect();
         for (_, item) in index.items.iter().enumerate().filter(|(idx, item)| {
-            item.track != 0 && resolved.get(idx).is_some_and(|work| key_of(item, work) == selected.work)
+            item.track != 0 && resolved.get(idx).is_some_and(|work| key_of(item, work) == work_id)
         }) {
             parts.push(Part { id:item.track, album:item.album, name:if item.album_title.is_empty() { item.title.clone() } else { item.album_title.clone() },
                 artist:item.artists.first().cloned().unwrap_or_default(), album_artist:item.album_artist.clone(),
