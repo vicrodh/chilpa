@@ -51,6 +51,7 @@ mod refine;
 mod browse_candidates;
 pub mod track_sheet;
 pub mod credits;
+mod credit_roles;
 pub mod metadata;
 pub mod compositions;
 mod discovery;

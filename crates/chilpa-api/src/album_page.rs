@@ -32,7 +32,9 @@ impl Reader {
             let heading = crate::album_versions::heading(&detail, &crate::format::span(detail.duration_ms),
                 self.lib.album_release_date(id).ok().flatten(), chilpa_i18n::t("Album").to_uppercase(), String::new());
             let (artist_information, genre_links) = if credits {
-                let info = serde_json::json!({"track_credits": rows.iter().map(|row| serde_json::json!({"artist":row.artist})).collect::<Vec<_>>()});
+                let mut info = serde_json::json!({"track_credits": rows.iter().map(|row| serde_json::json!({"artist":row.artist})).collect::<Vec<_>>()});
+                let (roles, genres, composers) = crate::album_roles::local_inputs(&self.lib, id);
+                crate::album_roles::lay(&mut info, &roles, &genres, &composers);
                 let artists = crate::album_information::artist_document(&detail.album.artist, &info, &rows,
                     |credit| self.lib.credit_names(credit).unwrap_or_else(|_| vec![credit.to_string()]),
                     |path| self.catalog.as_ref().and_then(|catalog| catalog.track_by_path(path)).map(|(track, _)| track.metadata).unwrap_or(serde_json::Value::Null));
@@ -40,7 +42,8 @@ impl Reader {
             } else { Default::default() };
             let versions = crate::album_versions::version_labels(self.lib.version_catalog().ok()?.choices(id));
             let discs = if crate::discs::several(&rows) { self.lib.album_discs(id).ok()? } else { Vec::new() };
-            let entries = entries(rows, discs, |name| self.lib.has_artist(name).unwrap_or(false));
+            let (_, genres, composers) = crate::album_roles::local_inputs(&self.lib, id);
+            let entries = entries(rows, discs, crate::discovery::album_is_classical(&genres, &composers), |name| self.lib.has_artist(name).unwrap_or(false));
             Some(AlbumPage { detail, heading, versions, entries, artist_information, genre_links })
         }).map_err(|error| eprintln!("chilpa-queries: album page failed: {error}")).ok().flatten()
     }
@@ -66,6 +69,8 @@ impl Chilpa {
             card.format.as_ref().map(|format| format.quality()));
         let heading = self.album_heading(&detail, &crate::format::span(detail.duration_ms));
         let versions = self.source_album_versions_for(&detail);
+        let (_, genres, composers) = self.role_inputs(id, &rows);
+        let classical = crate::discovery::album_is_classical(&genres, &composers);
         let artist_information = if credits {
             let mut info = card.metadata;
             if !info.is_object() { info = serde_json::json!({}); }
@@ -73,9 +78,9 @@ impl Chilpa {
             if info["track_credits"].as_array().is_none_or(Vec::is_empty) {
                 info["track_credits"] = serde_json::json!(rows.iter().map(|row| serde_json::json!({"artist":row.artist})).collect::<Vec<_>>());
             }
-            self.album_artist_document(&detail.album.artist, &info, &rows).to_string()
+            self.album_artist_document(id, &detail.album.artist, &info, &rows).to_string()
         } else { String::new() };
-        Some(AlbumPage { detail, heading, versions, artist_information, genre_links:String::new(), entries: entries(rows, Vec::new(), |_| false) })
+        Some(AlbumPage { detail, heading, versions, artist_information, genre_links:String::new(), entries: entries(rows, Vec::new(), classical, |_| false) })
     }
 }
 
@@ -86,7 +91,8 @@ fn detail(album: crate::Album, genre: String, label: String, rows: &[TrackRow], 
     AlbumDetail { album, genre, label, discs: discs.len().max(1), quality, duration_ms: rows.iter().map(|row| row.duration_ms).sum() }
 }
 
-pub(crate) fn entries(rows: Vec<TrackRow>, said: Vec<chilpa_library::AlbumDisc>, mut has_artist: impl FnMut(&str) -> bool) -> Vec<TrackEntry> {
+/// `classical` is whether the record is one: only then does a work's header name its composer, under the composer table's name.
+pub(crate) fn entries(rows: Vec<TrackRow>, said: Vec<chilpa_library::AlbumDisc>, classical: bool, mut has_artist: impl FnMut(&str) -> bool) -> Vec<TrackEntry> {
     use crate::discs::{named, only_distinct_art, several, with_headers, Disc};
     if rows.is_empty() { return Vec::new(); }
     let multi = several(&rows);
@@ -98,6 +104,8 @@ pub(crate) fn entries(rows: Vec<TrackRow>, said: Vec<chilpa_library::AlbumDisc>,
     let mut composers = std::collections::HashMap::new();
     for entry in &mut entries {
         if let TrackEntry::Header(header) = entry {
+            if header.work && !classical { header.composer.clear(); header.composer_target.clear(); }
+            if header.work && classical { header.composer = chilpa_library::classical::canonical_composer_name(&header.composer); }
             if header.work && !header.composer.is_empty() && header.composer_target.is_empty() {
                 if *composers.entry(header.composer.clone()).or_insert_with(|| has_artist(&header.composer)) {
                     header.composer_target = format!("artist:{}", header.composer);

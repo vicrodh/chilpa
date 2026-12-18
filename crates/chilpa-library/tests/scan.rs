@@ -1194,3 +1194,29 @@ fn a_vinyl_rip_comes_out_side_by_side_with_its_sides_and_places() {
     assert_eq!(listed(&lib), expected, "an unchanged file marked to be read again is read again");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_scan_keeps_the_conductor_and_the_players_a_file_credits() {
+    if !have_ffmpeg() {
+        eprintln!("no ffmpeg: skipped");
+        return;
+    }
+    let dir = std::env::temp_dir().join("chilpa-scan-roles");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let made = Command::new("ffmpeg")
+        .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "flac"])
+        .args(["-metadata", "title=Overture", "-metadata", "artist=Sir Georg Solti", "-metadata", "album=Tannhauser"])
+        .args(["-metadata", "composer=Richard Wagner", "-metadata", "genre=Classical"])
+        .args(["-metadata", "conductor=Sir Georg Solti", "-metadata", "performer=Wiener Philharmoniker (orchestra)"])
+        .arg(dir.join("01.flac"))
+        .output()
+        .unwrap();
+    assert!(made.status.success());
+    let lib = Library::in_memory().unwrap();
+    scan_root(&lib, &dir).unwrap();
+    let album = lib.albums(10, 0).unwrap().into_iter().find(|a| a.title == "Tannhauser").unwrap().id;
+    assert_eq!(lib.album_role_credits(album).unwrap(), [("conductor".to_string(), "Sir Georg Solti".to_string()), ("orchestra".to_string(), "Wiener Philharmoniker".to_string())]);
+    assert_eq!(lib.album_composers(album).unwrap(), ["Richard Wagner"]);
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -1450,6 +1450,9 @@ msgstr "Techo"
 msgid "Chaconne"
 msgstr "Chacona"
 
+msgid "Chamber Orchestra"
+msgstr "Orquesta de cámara"
+
 msgid "Change cover"
 msgstr "Cambiar carátula"
 
@@ -1746,6 +1749,12 @@ msgstr "Chilpatl es avispón en náhuatl. Chilpa es un reproductor de música de
 
 msgid "Chinese"
 msgstr "Chino"
+
+msgid "Choir"
+msgstr "Coro"
+
+msgid "Choir Conductor"
+msgstr "Director de coro"
 
 msgid "Choose"
 msgstr "Elegir"
@@ -2256,6 +2265,9 @@ msgstr "Umbral del compresor · −60–0 dB"
 
 msgid "Concerto"
 msgstr "Concierto"
+
+msgid "Conductor"
+msgstr "Director"
 
 msgid "Config files you can create:"
 msgstr "Archivos de configuración que puedes crear:"
@@ -3207,6 +3219,9 @@ msgstr "Ingeniero de sonido"
 
 msgid "English"
 msgstr "Inglés"
+
+msgid "Ensemble"
+msgstr "Conjunto"
 
 msgid "Enter"
 msgstr "Enter"
@@ -6414,6 +6429,9 @@ msgstr "Ganancia de pista Opus"
 msgid "Oratorio"
 msgstr "Oratorio"
 
+msgid "Orchestra"
+msgstr "Orquesta"
+
 msgid "Origin"
 msgstr "Origen"
 
@@ -8634,6 +8652,9 @@ msgstr "Software"
 
 msgid "Software volume"
 msgstr "Volumen por software"
+
+msgid "Soloist"
+msgstr "Solista"
 
 msgid "Some endpoint streams could not be read."
 msgstr "No se pudieron leer todos los streams del destino."

@@ -85,5 +85,14 @@ impl Classical {
     pub fn work(&self, composers: &[String], genre: bool) -> bool { genre || composers.iter().any(|name| self.composer(name)) }
 }
 
+/// Whether a record is of the classical tradition, by the rule the
+/// compositions use for a work: one of its genre tags is in the classical
+/// family, or it names a composer of the bundled table.
+pub(crate) fn album_is_classical(genres: &[String], composers: &[String]) -> bool {
+    let family = super::genres::Inventory::new(genres).matching("Classical");
+    let classical = Classical::new(&family, std::iter::empty());
+    classical.work(composers, classical.genre(genres))
+}
+
 #[cfg(test)]
 mod tests;

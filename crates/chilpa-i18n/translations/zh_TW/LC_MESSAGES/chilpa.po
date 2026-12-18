@@ -1455,6 +1455,9 @@ msgstr "上限值"
 msgid "Chaconne"
 msgstr "夏康舞曲"
 
+msgid "Chamber Orchestra"
+msgstr "室內樂團"
+
 msgid "Change cover"
 msgstr "變更封面"
 
@@ -1751,6 +1754,12 @@ msgstr "Chilpatl 在納瓦特語中意為黃蜂。Chilpa 是一款桌面音樂�
 
 msgid "Chinese"
 msgstr "中文"
+
+msgid "Choir"
+msgstr "合唱團"
+
+msgid "Choir Conductor"
+msgstr "合唱指揮"
 
 msgid "Choose"
 msgstr "選擇"
@@ -2261,6 +2270,9 @@ msgstr "壓縮器臨界值 · −60–0 dB"
 
 msgid "Concerto"
 msgstr "協奏曲"
+
+msgid "Conductor"
+msgstr "指揮"
 
 msgid "Config files you can create:"
 msgstr "您可以建立的設定檔："
@@ -3212,6 +3224,9 @@ msgstr "工程師"
 
 msgid "English"
 msgstr "英文"
+
+msgid "Ensemble"
+msgstr "合奏團"
 
 msgid "Enter"
 msgstr "Enter"
@@ -6412,6 +6427,9 @@ msgstr "Opus 曲目增益"
 msgid "Oratorio"
 msgstr "神劇"
 
+msgid "Orchestra"
+msgstr "管弦樂團"
+
 msgid "Origin"
 msgstr "來源"
 
@@ -8624,6 +8642,9 @@ msgstr "軟體"
 
 msgid "Software volume"
 msgstr "軟體音量"
+
+msgid "Soloist"
+msgstr "獨奏家"
 
 msgid "Some endpoint streams could not be read."
 msgstr "無法讀取部分端點串流。"

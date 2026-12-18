@@ -1450,6 +1450,9 @@ msgstr ""
 msgid "Chaconne"
 msgstr "Chaconne"
 
+msgid "Chamber Orchestra"
+msgstr "Kammerorchester"
+
 msgid "Change cover"
 msgstr "Cover ändern"
 
@@ -1746,6 +1749,12 @@ msgstr "Chilpatl ist Nahuatl für Hornisse. Chilpa ist ein Musikplayer für den 
 
 msgid "Chinese"
 msgstr "Chinesisch"
+
+msgid "Choir"
+msgstr "Chor"
+
+msgid "Choir Conductor"
+msgstr "Chorleiter"
 
 msgid "Choose"
 msgstr "Auswählen"
@@ -2256,6 +2265,9 @@ msgstr "Kompressor-Schwelle · −60–0 dB"
 
 msgid "Concerto"
 msgstr "Konzert"
+
+msgid "Conductor"
+msgstr "Dirigent"
 
 msgid "Config files you can create:"
 msgstr "Konfigurationsdateien, die du erstellen kannst:"
@@ -3207,6 +3219,9 @@ msgstr "Toningenieur"
 
 msgid "English"
 msgstr "Englisch"
+
+msgid "Ensemble"
+msgstr "Ensemble"
 
 msgid "Enter"
 msgstr "Eingabetaste"
@@ -6414,6 +6429,9 @@ msgstr "Opus-Titel-Gain"
 msgid "Oratorio"
 msgstr "Oratorium"
 
+msgid "Orchestra"
+msgstr "Orchester"
+
 msgid "Origin"
 msgstr "Herkunft"
 
@@ -8634,6 +8652,9 @@ msgstr "Software"
 
 msgid "Software volume"
 msgstr "Softwarelautstärke"
+
+msgid "Soloist"
+msgstr "Solist"
 
 msgid "Some endpoint streams could not be read."
 msgstr "Einige Streams des Endpunkts konnten nicht gelesen werden."

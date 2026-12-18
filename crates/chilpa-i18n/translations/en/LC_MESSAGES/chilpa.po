@@ -1450,6 +1450,9 @@ msgstr ""
 msgid "Chaconne"
 msgstr ""
 
+msgid "Chamber Orchestra"
+msgstr ""
+
 msgid "Change cover"
 msgstr ""
 
@@ -1745,6 +1748,12 @@ msgid "Chilpatl is Nahuatl for hornet. Chilpa is a music player for the desktop,
 msgstr ""
 
 msgid "Chinese"
+msgstr ""
+
+msgid "Choir"
+msgstr ""
+
+msgid "Choir Conductor"
 msgstr ""
 
 msgid "Choose"
@@ -2255,6 +2264,9 @@ msgid "Compressor threshold · −60–0 dB"
 msgstr ""
 
 msgid "Concerto"
+msgstr ""
+
+msgid "Conductor"
 msgstr ""
 
 msgid "Config files you can create:"
@@ -3206,6 +3218,9 @@ msgid "Engineer"
 msgstr ""
 
 msgid "English"
+msgstr ""
+
+msgid "Ensemble"
 msgstr ""
 
 msgid "Enter"
@@ -6414,6 +6429,9 @@ msgstr ""
 msgid "Oratorio"
 msgstr ""
 
+msgid "Orchestra"
+msgstr ""
+
 msgid "Origin"
 msgstr "Origin"
 
@@ -8634,6 +8652,9 @@ msgstr ""
 
 msgid "Software volume"
 msgstr "Software volume"
+
+msgid "Soloist"
+msgstr ""
 
 msgid "Some endpoint streams could not be read."
 msgstr "Some endpoint streams could not be read."
