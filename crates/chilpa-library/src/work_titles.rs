@@ -15,9 +15,10 @@ const PART_WORDS: &[&str] = &[
     "variation", "var",
 ];
 
-/// Section words that may follow a comma (", Pt. 1", ", Part Two", ", Teil 3").
+/// Section words that may follow a comma (", Pt. 1", ", Part Two", ", Teil 3", ", Act I").
 const SECTION_WORDS: &[&str] = &[
     "part", "pt", "teil", "partie", "parte", "abteilung", "book", "buch", "livre", "libro",
+    "act", "akt", "acte", "atto", "acto", "aufzug",
 ];
 
 /// Catalogue prefixes that identify a classical work by number.

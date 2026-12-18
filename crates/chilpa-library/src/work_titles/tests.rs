@@ -92,6 +92,13 @@ fn classical_sections_subletters_spelled_parts_and_initials_are_parsed() {
     );
     assert_eq!(work_of_part("Die Schöpfung, Erster Teil: I. Einleitung"), Some("Die Schöpfung"));
     assert_eq!(work_of_part("Messiah, First Part: I. Sinfony"), Some("Messiah"));
+    assert_eq!(work_of_part("Lohengrin, WWV 75, Act I: Prelude"), Some("Lohengrin, WWV 75"));
+    assert_eq!(
+        work_of_part("Lohengrin, WWV 75, Act II Scene 2: Euch Lüften, die mein Klagen"),
+        Some("Lohengrin, WWV 75")
+    );
+    assert_eq!(work_of_part("Die Zauberflöte, Akt 2: March of the Priests"), Some("Die Zauberflöte"));
+    assert_eq!(work_of_part("Parsifal, Erster Aufzug: Vorspiel"), Some("Parsifal"));
 }
 
 #[test]
@@ -148,6 +155,6 @@ fn non_ascii_words_after_commas_do_not_panic() {
             &names(&["Richard Wagner"]),
             true,
         ).as_deref(),
-        Some("Lohengrin, WWV 75, Act I Scene 1: Dank, König, dir, daß du zu richten kamst!")
+        Some("Lohengrin, WWV 75")
     );
 }
