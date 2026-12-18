@@ -171,3 +171,14 @@ fn non_ascii_words_after_commas_do_not_panic() {
         Some("Lohengrin, WWV 75")
     );
 }
+
+#[test]
+fn non_classical_titles_with_a_songwriter_credit_name_no_work() {
+    let pop = names(&["Jane Writer"]);
+    for title in [
+        "Album - Intro", "Track (Live)", "Interlude: Allegro", "J.J. Cale - Cocaine",
+        "Kill Em All: Intro", "Dreams - Live", "Song: Part One", "Cocaine, Part 2", "Hello, Act I",
+    ] {
+        assert_eq!(work_from_title_classical(title, &pop, false), None, "{title}");
+    }
+}
