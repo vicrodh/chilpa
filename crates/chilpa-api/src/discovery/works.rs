@@ -245,8 +245,8 @@ impl Reader {
         let artwork = self.composition_artwork(rows.iter().map(|(_, row)| row.first.id));
         let items: Vec<_> = rows.into_iter().map(|(key, row)| {
             let first = row.first;
-            let artist = format_recording_performers(&first.album_artist, &row.track_artists, &selected.composers);
-            json!({"kind":"recording","recording":key,"name":first.name,"artist":artist,"album":first.album,
+            let performers = recording_performers(&first.album_artist, &row.track_artists, &selected.composers);
+            json!({"kind":"recording","recording":key,"name":first.name,"artist":performers.join(", "),"performers":performers,"album":first.album,
                 "source":row.sources.into_iter().collect::<Vec<_>>().join(", "),"year":first.year,"tracks":row.tracks,
                 "duration":row.duration,"artwork":artwork.get(&first.id)})
         }).collect();
@@ -287,7 +287,7 @@ fn assign_recording_runs(parts: &mut [Part]) {
     }
 }
 
-fn format_recording_performers(album_artist: &str, track_artists: &[String], composers: &[String]) -> String {
+fn recording_performers(album_artist: &str, track_artists: &[String], composers: &[String]) -> Vec<String> {
     let is_composer = |name: &str| composers.iter().any(|c| c.trim().eq_ignore_ascii_case(name));
     let mut list = Vec::new();
     let mut seen = HashSet::new();
@@ -299,9 +299,13 @@ fn format_recording_performers(album_artist: &str, track_artists: &[String], com
     }
     if list.is_empty() {
         return std::iter::once(album_artist).chain(track_artists.iter().map(String::as_str))
-            .map(str::trim).find(|name| !name.is_empty()).unwrap_or_default().to_string();
+            .map(str::trim).find(|name| !name.is_empty()).map(str::to_string).into_iter().collect();
     }
-    list.join(", ")
+    list
+}
+
+fn format_recording_performers(album_artist: &str, track_artists: &[String], composers: &[String]) -> String {
+    recording_performers(album_artist, track_artists, composers).join(", ")
 }
 
 fn snapshot(parts: Vec<Part>) -> Snapshot {
