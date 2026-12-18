@@ -1453,6 +1453,9 @@ msgstr ""
 msgid "Chaconne"
 msgstr "Чакона"
 
+msgid "Chamber Orchestra"
+msgstr "Камерный оркестр"
+
 msgid "Change cover"
 msgstr "Изменить обложку"
 
@@ -1749,6 +1752,12 @@ msgstr "Chilpatl на науатль означает «шершень». Chilpa
 
 msgid "Chinese"
 msgstr "Китайский"
+
+msgid "Choir"
+msgstr "Хор"
+
+msgid "Choir Conductor"
+msgstr "Хормейстер"
 
 msgid "Choose"
 msgstr "Выбрать"
@@ -2259,6 +2268,9 @@ msgstr "Порог компрессора · −60–0 dB"
 
 msgid "Concerto"
 msgstr "Концерт"
+
+msgid "Conductor"
+msgstr "Дирижёр"
 
 msgid "Config files you can create:"
 msgstr "Файлы конфигурации, которые можно создать:"
@@ -3210,6 +3222,9 @@ msgstr "Звукорежиссёр"
 
 msgid "English"
 msgstr "Английский"
+
+msgid "Ensemble"
+msgstr "Ансамбль"
 
 msgid "Enter"
 msgstr "Enter"
@@ -6424,6 +6439,9 @@ msgstr "Усиление трека Opus"
 msgid "Oratorio"
 msgstr "Оратория"
 
+msgid "Orchestra"
+msgstr "Оркестр"
+
 msgid "Origin"
 msgstr "Источник"
 
@@ -8652,6 +8670,9 @@ msgstr "Программный"
 
 msgid "Software volume"
 msgstr "Программная громкость"
+
+msgid "Soloist"
+msgstr "Солист"
 
 msgid "Some endpoint streams could not be read."
 msgstr "Не удалось прочитать параметры некоторых потоков конечного устройства."

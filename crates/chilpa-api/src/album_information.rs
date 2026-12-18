@@ -35,12 +35,25 @@ impl Chilpa {
         if info["track_credits"].as_array().is_none_or(Vec::is_empty) {
             info["track_credits"] = json!(rows.iter().map(|row| json!({"artist":row.artist})).collect::<Vec<_>>());
         }
-        self.album_artist_document(&album.artist, &info, &rows).to_string()
+        self.album_artist_document(id, &album.artist, &info, &rows).to_string()
     }
 
-    pub(crate) fn album_artist_document(&mut self, artist: &str, info: &Value, rows: &[crate::TrackRow]) -> Value {
+    /// What an album's roles and its classical standing are read from: the
+    /// roles its files credit, its genre tags and the composers it names.
+    pub(crate) fn role_inputs(&mut self, id: i64, rows: &[crate::TrackRow]) -> (Vec<(String, String)>, Vec<String>, Vec<String>) {
+        if let Some(lib) = self.library().filter(|_| id > 0) { return crate::album_roles::local_inputs(lib, id); }
+        let genres = self.catalog.card(id).map(|card| crate::source_catalog::genres::own_genres(&card.metadata, &card.genre)).unwrap_or_default();
+        let fetched;
+        let rows = if rows.is_empty() && id < 0 { fetched = self.source_album_rows(id); &fetched[..] } else { rows };
+        (Vec::new(), genres, crate::album_roles::composers_of(rows))
+    }
+
+    pub(crate) fn album_artist_document(&mut self, id: i64, artist: &str, info: &Value, rows: &[crate::TrackRow]) -> Value {
         let catalog = self.catalog.clone();
-        artist_document(artist, info, rows, |credit| self.credit_names(credit),
+        let mut info = info.clone();
+        let (local, genres, composers) = self.role_inputs(id, rows);
+        crate::album_roles::lay(&mut info, &local, &genres, &composers);
+        artist_document(artist, &info, rows, |credit| self.credit_names(credit),
             |path| catalog.track_by_path(path).map(|(track, _)| track.metadata).unwrap_or(Value::Null))
     }
 
@@ -85,7 +98,7 @@ impl Chilpa {
                 json!({"title":track.title,"artist":track.artist,"number":track.number,"performers":metadata["performers"],"copyright":metadata["copyright"]})
             }).collect::<Vec<_>>());
         }
-        let artists = self.album_artist_document(&detail.album.artist, &info, &rows);
+        let artists = self.album_artist_document(id, &detail.album.artist, &info, &rows);
         info["artist_html"] = artists["artist_html"].clone();
         info["artist_links"] = artists["artist_links"].clone();
         let mut tracks = info["track_credits"].as_array().cloned().unwrap_or_default();
@@ -144,7 +157,9 @@ pub(crate) fn artist_document(artist: &str, info: &Value, rows: &[crate::TrackRo
         for credit in info["credits"].as_array().into_iter().flatten() {
             let name = credit["name"].as_str().unwrap_or("");
             let reference = credit["ref"].as_str().map(str::to_owned).unwrap_or_else(|| credit["id"].as_i64().map(|id| format!("artist:{id}")).unwrap_or_default());
-            add_artist(&mut artists, person(name, &reference, info));
+            let mut who = person(name, &reference, info);
+            if let Some(role) = crate::album_roles::role_of(credit) { who["role"] = json!(crate::album_roles::label(&role)); }
+            add_artist(&mut artists, who);
         }
         if chilpa_library::is_various(artist) {
             for row in rows {
@@ -171,10 +186,19 @@ fn person(name: &str, reference: &str, info: &Value) -> Value {
 }
 fn add_artist(artists: &mut Vec<Value>, artist: Value) {
     let name = artist["name"].as_str().unwrap_or("");
-    if !name.is_empty() && !chilpa_library::is_various(name) && !artists.iter().any(|item| item["name"].as_str().unwrap_or("").to_lowercase() == name.to_lowercase()) { artists.push(artist); }
+    if name.is_empty() || chilpa_library::is_various(name) { return; }
+    match artists.iter_mut().find(|item| item["name"].as_str().unwrap_or("").to_lowercase() == name.to_lowercase()) {
+        // The same person named again with a role takes the role.
+        Some(seen) => if seen["role"].is_null() && !artist["role"].is_null() { seen["role"] = artist["role"].clone(); },
+        None => artists.push(artist),
+    }
 }
 fn linked_names(artists: &[Value]) -> String {
-    artists.iter().enumerate().map(|(index, artist)| format!("<a href=\"{index}\">{}</a>", escape(artist["name"].as_str().unwrap_or("")))).collect::<Vec<_>>().join(", ")
+    let separator = if artists.iter().any(|artist| artist["role"].is_string()) { " \u{b7} " } else { ", " };
+    artists.iter().enumerate().map(|(index, artist)| {
+        let role = artist["role"].as_str().map(|role| format!(" ({})", escape(role))).unwrap_or_default();
+        format!("<a href=\"{index}\">{}</a>{role}", escape(artist["name"].as_str().unwrap_or("")))
+    }).collect::<Vec<_>>().join(separator)
 }
 fn role_label(role: &str) -> String {
     let mut label = String::new();

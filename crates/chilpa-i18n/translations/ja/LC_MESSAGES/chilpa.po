@@ -1447,6 +1447,9 @@ msgstr ""
 msgid "Chaconne"
 msgstr "シャコンヌ"
 
+msgid "Chamber Orchestra"
+msgstr "室内管弦楽団"
+
 msgid "Change cover"
 msgstr "カバーを変更"
 
@@ -1743,6 +1746,12 @@ msgstr "Chilpatlはナワトル語でスズメバチのことです。Chilpaは�
 
 msgid "Chinese"
 msgstr "中国語"
+
+msgid "Choir"
+msgstr "合唱"
+
+msgid "Choir Conductor"
+msgstr "合唱指揮"
 
 msgid "Choose"
 msgstr "選択"
@@ -2253,6 +2262,9 @@ msgstr "コンプレッサーのスレッショルド · −60–0 dB"
 
 msgid "Concerto"
 msgstr "協奏曲"
+
+msgid "Conductor"
+msgstr "指揮者"
 
 msgid "Config files you can create:"
 msgstr "作成できる設定ファイル："
@@ -3204,6 +3216,9 @@ msgstr "エンジニア"
 
 msgid "English"
 msgstr "英語"
+
+msgid "Ensemble"
+msgstr "アンサンブル"
 
 msgid "Enter"
 msgstr "Enter"
@@ -6404,6 +6419,9 @@ msgstr "Opus トラックゲイン"
 msgid "Oratorio"
 msgstr "オラトリオ"
 
+msgid "Orchestra"
+msgstr "管弦楽団"
+
 msgid "Origin"
 msgstr "取り込み元"
 
@@ -8616,6 +8634,9 @@ msgstr "ソフトウェア"
 
 msgid "Software volume"
 msgstr "ソフトウェア音量"
+
+msgid "Soloist"
+msgstr "ソリスト"
 
 msgid "Some endpoint streams could not be read."
 msgstr "出力先の一部のストリーム情報を読み取れませんでした。"

@@ -7,6 +7,7 @@ mod genre_summary;
 mod album_population;
 mod works;
 mod classical;
+pub(crate) use classical::album_is_classical;
 mod options;
 mod sources;
 mod presentation;
