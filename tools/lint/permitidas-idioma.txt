@@ -92,6 +92,7 @@ alloc
 alsa
 alsas
 api
+arabic
 arg
 argmax
 args
@@ -283,6 +284,7 @@ qsignal
 rc
 readonly
 rect
+recs
 recv
 repr
 req
@@ -290,6 +292,7 @@ rfc
 rgba
 rlen
 rms
+roman
 rng
 rollup
 rollups
