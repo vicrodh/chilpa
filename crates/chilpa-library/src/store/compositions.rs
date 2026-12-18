@@ -53,10 +53,12 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
     db.create_scalar_function("chilpa_part_ordinal", 1, flags, |ctx| {
         Ok(crate::work_titles::top_level_part_ordinal(&ctx.get::<String>(0)?).map(i64::from))
     })?;
-    db.create_scalar_function("chilpa_title_work", 2, flags, |ctx| {
+    db.create_scalar_function("chilpa_title_work", 3, flags, |ctx| {
+        let title: String = ctx.get(0)?;
         let authors: String = ctx.get(1)?;
+        let classical_flag: i64 = ctx.get(2)?;
         let authors: Vec<String> = serde_json::from_str(&authors).map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
-        Ok(crate::work_titles::work_from_title(&ctx.get::<String>(0)?, &authors).unwrap_or_default())
+        Ok(crate::work_titles::work_from_title_classical(&title, &authors, classical_flag != 0).unwrap_or_default())
     })?;
     db.create_scalar_function("chilpa_work_key", 3, flags, |ctx| {
         let authors: String = ctx.get(1)?;
@@ -79,10 +81,9 @@ const WORKS: &str = "WITH tagged AS (
             WHERE tg.track_id = t.id AND g.name IN (SELECT value FROM json_each(?3))) AS classical
     FROM tracks t JOIN sources s ON s.id = t.source_id
     WHERE t.present = 1 AND s.enabled = 1/* shown */ AND (trim(coalesce(t.work, '')) <> ''
-        OR (instr(t.title, ': ') > 0 OR instr(t.title, ' - ') > 0 OR instr(t.title, ' – ') > 0)
-            AND EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
+        OR EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
 ), credited AS (
-    SELECT id, album_id, track_title, disc, number, CASE WHEN work <> '' THEN work ELSE chilpa_title_work(track_title, composers) END AS title,
+    SELECT id, album_id, track_title, disc, number, CASE WHEN work <> '' THEN work ELSE chilpa_title_work(track_title, composers, classical) END AS title,
         artist, duration_ms, source, composers, classical
     FROM tagged
 ), identified AS (
@@ -183,6 +184,12 @@ impl Library {
 
     /// Every part of the selected work, in recording/disc/track order.
     pub fn composition_parts(&self, key: &str) -> rusqlite::Result<Vec<CompositionPart>> {
+        self.composition_parts_in_genres(key, &[])
+    }
+
+    /// Every part of the selected work, with `classical` genres evaluated for
+    /// title-parsed works.
+    pub fn composition_parts_in_genres(&self, key: &str, classical: &[String]) -> rusqlite::Result<Vec<CompositionPart>> {
         let sql = format!("{} SELECT t.id, coalesce(t.album_id, 0), coalesce(nullif(a.title, ''), t.title),
             t.artist, coalesce(a.album_artist, ''), t.title, coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0), max(0, t.duration_ms), w.source, a.year
             FROM identified w JOIN tracks t ON t.id = w.id
@@ -190,8 +197,9 @@ impl Library {
             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id", works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;
+        let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
         // ?2 is unused here; ?3 is the classical genre list the shared CTE reads.
-        let rows = statement.query_map(params![key, "", "[]"], |row| Ok(CompositionPart {
+        let rows = statement.query_map(params![key, "", genres], |row| Ok(CompositionPart {
             id: row.get(0)?, album: row.get(1)?, name: row.get(2)?, artist: row.get(3)?,
             album_artist: row.get(4)?, track_title: row.get(5)?,
             disc: row.get(6)?, number: row.get(7)?, duration_ms: row.get::<_, i64>(8)?.max(0) as u64,
@@ -324,5 +332,28 @@ mod tests {
         let mut streamed = Vec::new();
         lib.visit_compositions_ordered("", "", false, &[], |work| streamed.push((work.title, work.recordings))).unwrap();
         assert_eq!(streamed, [("Hymn".to_string(), 1), ("Mass".to_string(), 2)]);
+    }
+
+    #[test]
+    fn classical_tempo_and_standalone_titles_are_parsed_only_with_classical_genre() {
+        let lib = library();
+        lib.db.execute_batch("INSERT INTO albums(id,title,album_artist) VALUES (5,'Suites','Soloist');
+            INSERT INTO composers(id,name) VALUES (5,'Classical Composer'), (6,'Pop Writer');
+            INSERT INTO genres(id,name) VALUES (2,'Classical');
+            INSERT INTO tracks(id,source_id,external_id,title,album_id,added_at) VALUES
+            (20,1,'/20','Partita No. 1, BWV 825: Allemande',5,1),
+            (21,1,'/21','Nocturne in C minor',5,1),
+            (22,1,'/22','Ballad: Allegro',5,1);
+            INSERT INTO track_composers(track_id,composer_id) VALUES (20,5),(21,5),(22,6);
+            INSERT INTO track_genres(track_id,genre_id) VALUES (20,2),(21,2);").unwrap();
+        let genres = vec!["Classical".to_string()];
+        let mut found = Vec::new();
+        lib.visit_compositions_ordered("", "", false, &genres, |work| found.push(work)).unwrap();
+        let suite = found.iter().find(|w| w.title == "Partita No. 1, BWV 825").expect("suite");
+        let nocturne = found.iter().find(|w| w.title == "Nocturne in C minor").expect("nocturne");
+        assert!(found.iter().all(|w| w.title != "Ballad"));
+        assert_eq!(lib.composition_parts_in_genres(&suite.key, &genres).unwrap().len(), 1);
+        assert_eq!(lib.composition_parts_in_genres(&nocturne.key, &genres).unwrap().len(), 1);
+        assert!(lib.composition_parts(&suite.key).unwrap().is_empty());
     }
 }
