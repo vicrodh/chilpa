@@ -529,6 +529,9 @@ msgstr "Исполнитель альбома"
 msgid "Album artists"
 msgstr "Исполнители альбома"
 
+msgid "Album composers"
+msgstr ""
+
 msgid "Album contains"
 msgstr "Альбом содержит"
 
@@ -885,6 +888,9 @@ msgstr "Ария"
 
 msgid "Arranger"
 msgstr "Аранжировщик"
+
+msgid "Arrangers"
+msgstr ""
 
 msgid "Artist"
 msgstr "Исполнитель"
@@ -1759,6 +1765,9 @@ msgstr "Хор"
 msgid "Choir Conductor"
 msgstr "Хормейстер"
 
+msgid "Choirs"
+msgstr ""
+
 msgid "Choose"
 msgstr "Выбрать"
 
@@ -2245,6 +2254,9 @@ msgstr "Композитор"
 msgid "Composer not tagged"
 msgstr ""
 
+msgid "Composer sort"
+msgstr ""
+
 msgid "Composers"
 msgstr "Композиторы"
 
@@ -2271,6 +2283,9 @@ msgstr "Концерт"
 
 msgid "Conductor"
 msgstr "Дирижёр"
+
+msgid "Conductors"
+msgstr ""
 
 msgid "Config files you can create:"
 msgstr "Файлы конфигурации, которые можно создать:"
@@ -3225,6 +3240,9 @@ msgstr "Английский"
 
 msgid "Ensemble"
 msgstr "Ансамбль"
+
+msgid "Ensembles"
+msgstr ""
 
 msgid "Enter"
 msgstr "Enter"
@@ -5083,6 +5101,9 @@ msgstr ""
 msgid "Lyricist"
 msgstr "Автор текста"
 
+msgid "Lyricists"
+msgstr ""
+
 msgid "Lyrics"
 msgstr "Текст песни"
 
@@ -5419,6 +5440,15 @@ msgstr "Переместить в корень"
 msgid "Move up"
 msgstr "Переместить вверх"
 
+msgid "Movement"
+msgstr ""
+
+msgid "Movement number"
+msgstr ""
+
+msgid "Movement total"
+msgstr ""
+
 msgid "Music"
 msgstr "Музыка"
 
@@ -5443,11 +5473,17 @@ msgstr "Исполнители альбома MusicBrainz"
 msgid "MusicBrainz artists"
 msgstr "Исполнители MusicBrainz"
 
+msgid "MusicBrainz composers"
+msgstr ""
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "MusicBrainz отключён в разделе «Интеграции»"
 
 msgid "MusicBrainz recording"
 msgstr "Запись MusicBrainz"
+
+msgid "MusicBrainz recording work"
+msgstr ""
 
 msgid "MusicBrainz release"
 msgstr "Релиз MusicBrainz"
@@ -5457,6 +5493,9 @@ msgstr "Группа релизов MusicBrainz"
 
 msgid "MusicBrainz track"
 msgstr "Трек MusicBrainz"
+
+msgid "MusicBrainz work"
+msgstr ""
 
 msgid "Musical source"
 msgstr "Музыкальный источник"
@@ -6430,6 +6469,9 @@ msgstr "Оперетта"
 msgid "Optional access token for private playlists"
 msgstr "Необязательный токен доступа для закрытых плейлистов"
 
+msgid "Opus"
+msgstr ""
+
 msgid "Opus album gain"
 msgstr "Усиление альбома Opus"
 
@@ -6441,6 +6483,9 @@ msgstr "Оратория"
 
 msgid "Orchestra"
 msgstr "Оркестр"
+
+msgid "Orchestras"
+msgstr ""
 
 msgid "Origin"
 msgstr "Источник"
@@ -8193,6 +8238,9 @@ msgstr "Вторая строка статуса, записывается та�
 
 msgid "Secondary text"
 msgstr "Вторичный текст"
+
+msgid "Section"
+msgstr ""
 
 msgid "See all"
 msgstr "Показать все"
@@ -11136,6 +11184,9 @@ msgstr "Слова в названии альбома и в названии т�
 
 msgid "Work"
 msgstr "Произведение"
+
+msgid "Work type"
+msgstr ""
 
 msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
 msgstr "Произведения по тегам произведения или по названиям их частей, с композиторами. Записи сохраняют альбом и исполнителей."

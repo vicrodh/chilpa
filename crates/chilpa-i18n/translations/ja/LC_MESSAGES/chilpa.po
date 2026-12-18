@@ -525,6 +525,9 @@ msgstr "アルバムアーティスト"
 msgid "Album artists"
 msgstr "アルバムアーティスト"
 
+msgid "Album composers"
+msgstr ""
+
 msgid "Album contains"
 msgstr "アルバム名に含む"
 
@@ -881,6 +884,9 @@ msgstr "アリア"
 
 msgid "Arranger"
 msgstr "編曲者"
+
+msgid "Arrangers"
+msgstr ""
 
 msgid "Artist"
 msgstr "アーティスト"
@@ -1753,6 +1759,9 @@ msgstr "合唱"
 msgid "Choir Conductor"
 msgstr "合唱指揮"
 
+msgid "Choirs"
+msgstr ""
+
 msgid "Choose"
 msgstr "選択"
 
@@ -2239,6 +2248,9 @@ msgstr "作曲者"
 msgid "Composer not tagged"
 msgstr ""
 
+msgid "Composer sort"
+msgstr ""
+
 msgid "Composers"
 msgstr "作曲者"
 
@@ -2265,6 +2277,9 @@ msgstr "協奏曲"
 
 msgid "Conductor"
 msgstr "指揮者"
+
+msgid "Conductors"
+msgstr ""
 
 msgid "Config files you can create:"
 msgstr "作成できる設定ファイル："
@@ -3219,6 +3234,9 @@ msgstr "英語"
 
 msgid "Ensemble"
 msgstr "アンサンブル"
+
+msgid "Ensembles"
+msgstr ""
 
 msgid "Enter"
 msgstr "Enter"
@@ -5063,6 +5081,9 @@ msgstr ""
 msgid "Lyricist"
 msgstr "作詞"
 
+msgid "Lyricists"
+msgstr ""
+
 msgid "Lyrics"
 msgstr "歌詞"
 
@@ -5399,6 +5420,15 @@ msgstr "ルートへ移動"
 msgid "Move up"
 msgstr "上に移動"
 
+msgid "Movement"
+msgstr ""
+
+msgid "Movement number"
+msgstr ""
+
+msgid "Movement total"
+msgstr ""
+
 msgid "Music"
 msgstr "音楽"
 
@@ -5423,11 +5453,17 @@ msgstr "MusicBrainzのアルバムアーティスト"
 msgid "MusicBrainz artists"
 msgstr "MusicBrainzのアーティスト"
 
+msgid "MusicBrainz composers"
+msgstr ""
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "MusicBrainzは連携でオフになっています"
 
 msgid "MusicBrainz recording"
 msgstr "MusicBrainzのレコーディング"
+
+msgid "MusicBrainz recording work"
+msgstr ""
 
 msgid "MusicBrainz release"
 msgstr "MusicBrainzのリリース"
@@ -5437,6 +5473,9 @@ msgstr "MusicBrainzのリリースグループ"
 
 msgid "MusicBrainz track"
 msgstr "MusicBrainzのトラック"
+
+msgid "MusicBrainz work"
+msgstr ""
 
 msgid "Musical source"
 msgstr "音源"
@@ -6410,6 +6449,9 @@ msgstr "オペレッタ"
 msgid "Optional access token for private playlists"
 msgstr "非公開プレイリスト用の任意のアクセストークン"
 
+msgid "Opus"
+msgstr ""
+
 msgid "Opus album gain"
 msgstr "Opus アルバムゲイン"
 
@@ -6421,6 +6463,9 @@ msgstr "オラトリオ"
 
 msgid "Orchestra"
 msgstr "管弦楽団"
+
+msgid "Orchestras"
+msgstr ""
 
 msgid "Origin"
 msgstr "取り込み元"
@@ -8161,6 +8206,9 @@ msgstr "ステータスの2行目。タイトルと同じ書き方です。"
 
 msgid "Secondary text"
 msgstr "セカンダリテキスト"
+
+msgid "Section"
+msgstr ""
 
 msgid "See all"
 msgstr "すべて表示"
@@ -11088,6 +11136,9 @@ msgstr "アルバム名とトラック名に含まれる語"
 
 msgid "Work"
 msgstr "作品"
+
+msgid "Work type"
+msgstr ""
 
 msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
 msgstr "作品タグまたはパートのタイトルから名付けられた作品と、その作曲者。録音はアルバムと演奏者の情報を保ちます。"

@@ -10,10 +10,11 @@ pub const FORMAT: &str = "chilpa-sidecar";
 pub const VERSION: u32 = 3;
 
 /// An album's fields, by the names the editor gives them, in its order.
-pub const ALBUM_FIELDS: [&str; 14] = [
+pub const ALBUM_FIELDS: [&str; 15] = [
     "title",
     "album_artist",
     "album_artists",
+    "album_composers",
     "compilation",
     "date",
     "genres",
@@ -28,7 +29,7 @@ pub const ALBUM_FIELDS: [&str; 14] = [
 ];
 
 /// A track's.
-pub const TRACK_FIELDS: [&str; 15] = [
+pub const TRACK_FIELDS: [&str; 31] = [
     "title",
     "artist_credit",
     "artists",
@@ -36,7 +37,23 @@ pub const TRACK_FIELDS: [&str; 15] = [
     "disc_number",
     "disc_subtitle",
     "work",
+    "section",
+    "movement",
+    "movement_number",
+    "movement_total",
+    "work_type",
+    "opus",
     "composers",
+    "composer_sort",
+    "musicbrainz_composer_ids",
+    "musicbrainz_work_id",
+    "musicbrainz_recording_work_id",
+    "lyricists",
+    "arrangers",
+    "conductors",
+    "orchestras",
+    "ensembles",
+    "choirs",
     "performers",
     "musicbrainz_recording_id",
     "musicbrainz_track_id",
@@ -248,6 +265,7 @@ pub struct Album {
     pub title: Override<String>,
     pub album_artist: Override<String>,
     pub album_artists: Override<Vec<String>>,
+    pub album_composers: Override<Vec<String>>,
     pub compilation: Override<bool>,
     pub date: Override<String>,
     pub genres: Override<Vec<String>>,
@@ -280,7 +298,7 @@ impl Album {
         "replaygain_album_peak",
         "cover",
     ];
-    const LISTS: [&'static str; 3] = ["album_artists", "genres", "musicbrainz_album_artist_ids"];
+    const LISTS: [&'static str; 4] = ["album_artists", "album_composers", "genres", "musicbrainz_album_artist_ids"];
 
     fn text(&self, name: &str) -> Option<&Override<String>> {
         Some(match name {
@@ -319,6 +337,7 @@ impl Album {
     fn list(&self, name: &str) -> Option<&Override<Vec<String>>> {
         Some(match name {
             "album_artists" => &self.album_artists,
+            "album_composers" => &self.album_composers,
             "genres" => &self.genres,
             "musicbrainz_album_artist_ids" => &self.musicbrainz_album_artist_ids,
             _ => return None,
@@ -328,6 +347,7 @@ impl Album {
     fn list_mut(&mut self, name: &str) -> Option<&mut Override<Vec<String>>> {
         Some(match name {
             "album_artists" => &mut self.album_artists,
+            "album_composers" => &mut self.album_composers,
             "genres" => &mut self.genres,
             "musicbrainz_album_artist_ids" => &mut self.musicbrainz_album_artist_ids,
             _ => return None,
@@ -425,7 +445,23 @@ pub struct Track {
     pub disc_total: Override<u32>,
     pub disc_subtitle: Override<String>,
     pub work: Override<String>,
+    pub section: Override<String>,
+    pub movement: Override<String>,
+    pub movement_number: Override<u32>,
+    pub movement_total: Override<u32>,
+    pub work_type: Override<String>,
+    pub opus: Override<String>,
     pub composers: Override<Vec<String>>,
+    pub composer_sort: Override<Vec<String>>,
+    pub musicbrainz_composer_ids: Override<Vec<String>>,
+    pub musicbrainz_work_id: Override<String>,
+    pub musicbrainz_recording_work_id: Override<String>,
+    pub lyricists: Override<Vec<String>>,
+    pub arrangers: Override<Vec<String>>,
+    pub conductors: Override<Vec<String>>,
+    pub orchestras: Override<Vec<String>>,
+    pub ensembles: Override<Vec<String>>,
+    pub choirs: Override<Vec<String>>,
     pub performers: Override<Vec<String>>,
     pub musicbrainz_recording_id: Override<String>,
     pub musicbrainz_track_id: Override<String>,
@@ -437,10 +473,21 @@ pub struct Track {
 }
 
 impl Track {
-    const TEXTS: [&'static str; 8] = ["title", "artist_credit", "disc_subtitle", "work", "musicbrainz_recording_id", "musicbrainz_track_id",
-        "replaygain_track_gain", "replaygain_track_peak"];
-    const LISTS: [&'static str; 4] = ["artists", "composers", "performers", "musicbrainz_artist_ids"];
-    const NUMBERS: [&'static str; 4] = ["track_number", "disc_number", "track_total", "disc_total"];
+    const TEXTS: [&'static str; 14] = [
+        "title", "artist_credit", "disc_subtitle", "work", "section", "movement",
+        "work_type", "opus", "musicbrainz_work_id", "musicbrainz_recording_work_id",
+        "musicbrainz_recording_id", "musicbrainz_track_id",
+        "replaygain_track_gain", "replaygain_track_peak",
+    ];
+    const LISTS: [&'static str; 12] = [
+        "artists", "composers", "composer_sort", "musicbrainz_composer_ids",
+        "lyricists", "arrangers", "conductors", "orchestras", "ensembles", "choirs",
+        "performers", "musicbrainz_artist_ids",
+    ];
+    const NUMBERS: [&'static str; 6] = [
+        "track_number", "disc_number", "track_total", "disc_total",
+        "movement_number", "movement_total",
+    ];
 
     fn text(&self, name: &str) -> Option<&Override<String>> {
         Some(match name {
@@ -448,6 +495,12 @@ impl Track {
             "artist_credit" => &self.artist_credit,
             "disc_subtitle" => &self.disc_subtitle,
             "work" => &self.work,
+            "section" => &self.section,
+            "movement" => &self.movement,
+            "work_type" => &self.work_type,
+            "opus" => &self.opus,
+            "musicbrainz_work_id" => &self.musicbrainz_work_id,
+            "musicbrainz_recording_work_id" => &self.musicbrainz_recording_work_id,
             "musicbrainz_recording_id" => &self.musicbrainz_recording_id,
             "musicbrainz_track_id" => &self.musicbrainz_track_id,
             "replaygain_track_gain" => &self.replaygain_track_gain,
@@ -462,6 +515,12 @@ impl Track {
             "artist_credit" => &mut self.artist_credit,
             "disc_subtitle" => &mut self.disc_subtitle,
             "work" => &mut self.work,
+            "section" => &mut self.section,
+            "movement" => &mut self.movement,
+            "work_type" => &mut self.work_type,
+            "opus" => &mut self.opus,
+            "musicbrainz_work_id" => &mut self.musicbrainz_work_id,
+            "musicbrainz_recording_work_id" => &mut self.musicbrainz_recording_work_id,
             "musicbrainz_recording_id" => &mut self.musicbrainz_recording_id,
             "musicbrainz_track_id" => &mut self.musicbrainz_track_id,
             "replaygain_track_gain" => &mut self.replaygain_track_gain,
@@ -474,6 +533,14 @@ impl Track {
         Some(match name {
             "artists" => &self.artists,
             "composers" => &self.composers,
+            "composer_sort" => &self.composer_sort,
+            "musicbrainz_composer_ids" => &self.musicbrainz_composer_ids,
+            "lyricists" => &self.lyricists,
+            "arrangers" => &self.arrangers,
+            "conductors" => &self.conductors,
+            "orchestras" => &self.orchestras,
+            "ensembles" => &self.ensembles,
+            "choirs" => &self.choirs,
             "performers" => &self.performers,
             "musicbrainz_artist_ids" => &self.musicbrainz_artist_ids,
             _ => return None,
@@ -484,6 +551,14 @@ impl Track {
         Some(match name {
             "artists" => &mut self.artists,
             "composers" => &mut self.composers,
+            "composer_sort" => &mut self.composer_sort,
+            "musicbrainz_composer_ids" => &mut self.musicbrainz_composer_ids,
+            "lyricists" => &mut self.lyricists,
+            "arrangers" => &mut self.arrangers,
+            "conductors" => &mut self.conductors,
+            "orchestras" => &mut self.orchestras,
+            "ensembles" => &mut self.ensembles,
+            "choirs" => &mut self.choirs,
             "performers" => &mut self.performers,
             "musicbrainz_artist_ids" => &mut self.musicbrainz_artist_ids,
             _ => return None,
@@ -496,6 +571,8 @@ impl Track {
             "disc_number" => &self.disc_number,
             "track_total" => &self.track_total,
             "disc_total" => &self.disc_total,
+            "movement_number" => &self.movement_number,
+            "movement_total" => &self.movement_total,
             _ => return None,
         })
     }
@@ -506,6 +583,8 @@ impl Track {
             "disc_number" => &mut self.disc_number,
             "track_total" => &mut self.track_total,
             "disc_total" => &mut self.disc_total,
+            "movement_number" => &mut self.movement_number,
+            "movement_total" => &mut self.movement_total,
             _ => return None,
         })
     }
@@ -794,6 +873,11 @@ impl Sidecar {
             Override::Cleared => tags.label = None,
             Override::Value(label) => tags.label = Some(label.trim().to_string()).filter(|label| !label.is_empty()),
         }
+        match &album.album_composers {
+            Override::Absent => {}
+            Override::Cleared => tags.album_composers.clear(),
+            Override::Value(composers) => tags.album_composers = composers.clone(),
+        }
         let Some(track) = self.effective_track(key) else { return };
         match track.explicit {
             Override::Absent => {}
@@ -803,6 +887,12 @@ impl Sidecar {
         lay(&track.title, &mut tags.title);
         lay(&track.disc_subtitle, &mut tags.disc_subtitle);
         lay(&track.work, &mut tags.work);
+        lay(&track.section, &mut tags.section);
+        lay(&track.movement, &mut tags.movement);
+        lay(&track.work_type, &mut tags.work_type);
+        lay(&track.opus, &mut tags.opus);
+        lay(&track.musicbrainz_work_id, &mut tags.musicbrainz_work_id);
+        lay(&track.musicbrainz_recording_work_id, &mut tags.musicbrainz_recording_work_id);
         match &track.artist_credit {
             Override::Absent => {}
             Override::Cleared => tags.artists.clear(),
@@ -814,16 +904,72 @@ impl Sidecar {
             Override::Cleared => tags.artist_names.clear(),
             Override::Value(names) => tags.artist_names = names.clone(),
         }
-        match &track.composers {
-            Override::Absent => {}
-            Override::Cleared => tags.composers.clear(),
-            Override::Value(composers) => tags.composers = composers.clone(),
+        for (over, onto) in [
+            (&track.composers, &mut tags.composers),
+            (&track.composer_sort, &mut tags.composer_sort),
+            (&track.musicbrainz_composer_ids, &mut tags.musicbrainz_composer_ids),
+            (&track.lyricists, &mut tags.lyricists),
+            (&track.arrangers, &mut tags.arrangers),
+            (&track.performers, &mut tags.performers),
+        ] {
+            match over {
+                Override::Absent => {}
+                Override::Cleared => onto.clear(),
+                Override::Value(values) => *onto = values.clone(),
+            }
+        }
+        // Apply structured role overrides cleanly over tags.roles.
+        if !matches!(track.performers, Override::Absent) {
+            tags.roles.retain(|credit| credit.role != "soloist");
+            if let Override::Value(values) = &track.performers {
+                for entry in values {
+                    let Some(trimmed) = entry.trim().strip_suffix(')') else { continue };
+                    let Some((name, word)) = trimmed.rsplit_once('(') else { continue };
+                    let name = name.trim();
+                    let Some(role) = chilpa_tags::role_of(word) else { continue };
+                    if !name.is_empty() {
+                        let credit = chilpa_tags::RoleCredit { role, name: name.to_string() };
+                        if !tags.roles.contains(&credit) {
+                            tags.roles.push(credit);
+                        }
+                    }
+                }
+            }
+        }
+        for (role, over) in [
+            ("conductor", &track.conductors),
+            ("orchestra", &track.orchestras),
+            ("ensemble", &track.ensembles),
+            ("choir", &track.choirs),
+        ] {
+            match over {
+                Override::Absent => {}
+                Override::Cleared => tags.roles.retain(|credit| credit.role != role),
+                Override::Value(names) => {
+                    tags.roles.retain(|credit| credit.role != role);
+                    for name in names {
+                        let name = name.trim();
+                        if !name.is_empty() {
+                            let credit = chilpa_tags::RoleCredit { role, name: name.to_string() };
+                            if !tags.roles.contains(&credit) {
+                                tags.roles.push(credit);
+                            }
+                        }
+                    }
+                }
+            }
         }
         // A number laid over the file's side and place takes its place.
         if !matches!(track.track_number, Override::Absent) {
             tags.position = None;
         }
-        for (over, onto) in [(&track.track_number, &mut tags.track_number), (&track.disc_number, &mut tags.disc_number), (&track.disc_total, &mut tags.disc_total)] {
+        for (over, onto) in [
+            (&track.track_number, &mut tags.track_number),
+            (&track.disc_number, &mut tags.disc_number),
+            (&track.disc_total, &mut tags.disc_total),
+            (&track.movement_number, &mut tags.movement_number),
+            (&track.movement_total, &mut tags.movement_total),
+        ] {
             match over {
                 Override::Absent => {}
                 Override::Cleared => *onto = None,
@@ -1034,6 +1180,60 @@ mod tests {
         assert_eq!(other.artists, before.artists);
         assert!(other.artist_names.is_empty());
         assert_eq!(other.composers, before.composers);
+    }
+
+    #[test]
+    fn classical_work_and_role_overrides_overlay_tags_and_roundtrip() {
+        let mut s = Sidecar::new(0);
+        s.album.album_composers = Override::Value(vec!["Wolfgang Amadeus Mozart".into()]);
+        let track = s.track_mut("a.flac");
+        track.work = Override::Value("The Marriage of Figaro".into());
+        track.section = Override::Value("Act I".into());
+        track.movement = Override::Value("Duettino".into());
+        track.movement_number = Override::Value(1);
+        track.movement_total = Override::Value(28);
+        track.work_type = Override::Value("Opera".into());
+        track.opus = Override::Value("K. 492".into());
+        track.musicbrainz_work_id = Override::Value("11111111-1111-1111-1111-111111111111".into());
+        track.musicbrainz_recording_work_id = Override::Value("22222222-2222-2222-2222-222222222222".into());
+        track.composer_sort = Override::Value(vec!["Mozart, Wolfgang Amadeus".into()]);
+        track.musicbrainz_composer_ids = Override::Value(vec!["33333333-3333-3333-3333-333333333333".into()]);
+        track.lyricists = Override::Value(vec!["Example Librettist".into()]);
+        track.arrangers = Override::Value(vec!["Example Arranger".into()]);
+        track.conductors = Override::Value(vec!["Sir Georg Solti".into()]);
+        track.orchestras = Override::Cleared;
+        track.ensembles = Override::Value(vec!["Example Ensemble".into()]);
+        track.choirs = Override::Value(vec!["London Opera Chorus".into()]);
+        track.performers = Override::Value(vec!["Example Singer (soloist)".into()]);
+
+        let decoded = Sidecar::from_json(&s.to_json()).unwrap();
+        assert_eq!(decoded, s);
+
+        let mut tags = chilpa_tags::Tags {
+            roles: vec![
+                chilpa_tags::RoleCredit { role: "conductor", name: "Old Conductor".into() },
+                chilpa_tags::RoleCredit { role: "orchestra", name: "Old Orchestra".into() },
+            ],
+            ..Default::default()
+        };
+        decoded.overlay(&mut tags, "a.flac");
+        assert_eq!(tags.album_composers, ["Wolfgang Amadeus Mozart"]);
+        assert_eq!(tags.section.as_deref(), Some("Act I"));
+        assert_eq!(tags.movement.as_deref(), Some("Duettino"));
+        assert_eq!((tags.movement_number, tags.movement_total), (Some(1), Some(28)));
+        assert_eq!(tags.work_type.as_deref(), Some("Opera"));
+        assert_eq!(tags.opus.as_deref(), Some("K. 492"));
+        assert_eq!(tags.composer_sort, ["Mozart, Wolfgang Amadeus"]);
+        assert_eq!(tags.lyricists, ["Example Librettist"]);
+        assert_eq!(tags.arrangers, ["Example Arranger"]);
+        assert_eq!(tags.performers, ["Example Singer (soloist)"]);
+        let roles: Vec<(&str, &str)> = tags.roles.iter().map(|r| (r.role, r.name.as_str())).collect();
+        assert!(!roles.contains(&("orchestra", "Old Orchestra")), "cleared role removed");
+        assert!(!roles.contains(&("conductor", "Old Conductor")), "replaced role removed");
+        assert!(roles.contains(&("conductor", "Sir Georg Solti")));
+        assert!(roles.contains(&("ensemble", "Example Ensemble")));
+        assert!(roles.contains(&("choir", "London Opera Chorus")));
+        assert!(roles.contains(&("soloist", "Example Singer")));
     }
 }
 

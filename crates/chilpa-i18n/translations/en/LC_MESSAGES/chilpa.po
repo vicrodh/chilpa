@@ -527,6 +527,9 @@ msgstr ""
 msgid "Album artists"
 msgstr ""
 
+msgid "Album composers"
+msgstr ""
+
 msgid "Album contains"
 msgstr ""
 
@@ -882,6 +885,9 @@ msgid "Aria"
 msgstr ""
 
 msgid "Arranger"
+msgstr ""
+
+msgid "Arrangers"
 msgstr ""
 
 msgid "Artist"
@@ -1756,6 +1762,9 @@ msgstr ""
 msgid "Choir Conductor"
 msgstr ""
 
+msgid "Choirs"
+msgstr ""
+
 msgid "Choose"
 msgstr ""
 
@@ -2242,6 +2251,9 @@ msgstr ""
 msgid "Composer not tagged"
 msgstr ""
 
+msgid "Composer sort"
+msgstr ""
+
 msgid "Composers"
 msgstr ""
 
@@ -2267,6 +2279,9 @@ msgid "Concerto"
 msgstr ""
 
 msgid "Conductor"
+msgstr ""
+
+msgid "Conductors"
 msgstr ""
 
 msgid "Config files you can create:"
@@ -3221,6 +3236,9 @@ msgid "English"
 msgstr ""
 
 msgid "Ensemble"
+msgstr ""
+
+msgid "Ensembles"
 msgstr ""
 
 msgid "Enter"
@@ -5073,6 +5091,9 @@ msgstr ""
 msgid "Lyricist"
 msgstr "Lyricist"
 
+msgid "Lyricists"
+msgstr ""
+
 msgid "Lyrics"
 msgstr ""
 
@@ -5409,6 +5430,15 @@ msgstr ""
 msgid "Move up"
 msgstr ""
 
+msgid "Movement"
+msgstr ""
+
+msgid "Movement number"
+msgstr ""
+
+msgid "Movement total"
+msgstr ""
+
 msgid "Music"
 msgstr "Music"
 
@@ -5433,10 +5463,16 @@ msgstr ""
 msgid "MusicBrainz artists"
 msgstr ""
 
+msgid "MusicBrainz composers"
+msgstr ""
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr ""
 
 msgid "MusicBrainz recording"
+msgstr ""
+
+msgid "MusicBrainz recording work"
 msgstr ""
 
 msgid "MusicBrainz release"
@@ -5446,6 +5482,9 @@ msgid "MusicBrainz release group"
 msgstr ""
 
 msgid "MusicBrainz track"
+msgstr ""
+
+msgid "MusicBrainz work"
 msgstr ""
 
 msgid "Musical source"
@@ -6420,6 +6459,9 @@ msgstr ""
 msgid "Optional access token for private playlists"
 msgstr "Optional access token for private playlists"
 
+msgid "Opus"
+msgstr ""
+
 msgid "Opus album gain"
 msgstr ""
 
@@ -6430,6 +6472,9 @@ msgid "Oratorio"
 msgstr ""
 
 msgid "Orchestra"
+msgstr ""
+
+msgid "Orchestras"
 msgstr ""
 
 msgid "Origin"
@@ -8176,6 +8221,9 @@ msgid "Second line of the status, written like the title."
 msgstr "Second line of the status, written like the title."
 
 msgid "Secondary text"
+msgstr ""
+
+msgid "Section"
 msgstr ""
 
 msgid "See all"
@@ -11111,6 +11159,9 @@ msgid "Words in the record title and in the track title"
 msgstr ""
 
 msgid "Work"
+msgstr ""
+
+msgid "Work type"
 msgstr ""
 
 msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."

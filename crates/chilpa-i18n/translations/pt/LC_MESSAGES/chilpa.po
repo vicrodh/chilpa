@@ -527,6 +527,9 @@ msgstr "Artista do álbum"
 msgid "Album artists"
 msgstr "Artistas do álbum"
 
+msgid "Album composers"
+msgstr ""
+
 msgid "Album contains"
 msgstr "O álbum contém"
 
@@ -883,6 +886,9 @@ msgstr "Ária"
 
 msgid "Arranger"
 msgstr "Arranjador"
+
+msgid "Arrangers"
+msgstr ""
 
 msgid "Artist"
 msgstr "Artista"
@@ -1756,6 +1762,9 @@ msgstr "Coro"
 msgid "Choir Conductor"
 msgstr "Maestro do coro"
 
+msgid "Choirs"
+msgstr ""
+
 msgid "Choose"
 msgstr "Escolher"
 
@@ -2242,6 +2251,9 @@ msgstr "Compositor"
 msgid "Composer not tagged"
 msgstr ""
 
+msgid "Composer sort"
+msgstr ""
+
 msgid "Composers"
 msgstr "Compositores"
 
@@ -2268,6 +2280,9 @@ msgstr "Concerto"
 
 msgid "Conductor"
 msgstr "Maestro"
+
+msgid "Conductors"
+msgstr ""
 
 msgid "Config files you can create:"
 msgstr "Arquivos de configuração que você pode criar:"
@@ -3222,6 +3237,9 @@ msgstr "Inglês"
 
 msgid "Ensemble"
 msgstr "Conjunto"
+
+msgid "Ensembles"
+msgstr ""
 
 msgid "Enter"
 msgstr "Enter"
@@ -5073,6 +5091,9 @@ msgstr ""
 msgid "Lyricist"
 msgstr "Letrista"
 
+msgid "Lyricists"
+msgstr ""
+
 msgid "Lyrics"
 msgstr "Letras"
 
@@ -5409,6 +5430,15 @@ msgstr "Mover para a raiz"
 msgid "Move up"
 msgstr "Mover para cima"
 
+msgid "Movement"
+msgstr ""
+
+msgid "Movement number"
+msgstr ""
+
+msgid "Movement total"
+msgstr ""
+
 msgid "Music"
 msgstr "Música"
 
@@ -5433,11 +5463,17 @@ msgstr "Artistas do álbum no MusicBrainz"
 msgid "MusicBrainz artists"
 msgstr "Artistas no MusicBrainz"
 
+msgid "MusicBrainz composers"
+msgstr ""
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "O MusicBrainz está desativado em Integrações"
 
 msgid "MusicBrainz recording"
 msgstr "Gravação no MusicBrainz"
+
+msgid "MusicBrainz recording work"
+msgstr ""
 
 msgid "MusicBrainz release"
 msgstr "Lançamento no MusicBrainz"
@@ -5447,6 +5483,9 @@ msgstr "Grupo de lançamentos no MusicBrainz"
 
 msgid "MusicBrainz track"
 msgstr "Faixa no MusicBrainz"
+
+msgid "MusicBrainz work"
+msgstr ""
 
 msgid "Musical source"
 msgstr "Fonte musical"
@@ -6420,6 +6459,9 @@ msgstr "Opereta"
 msgid "Optional access token for private playlists"
 msgstr "Token de acesso opcional para playlists privadas"
 
+msgid "Opus"
+msgstr ""
+
 msgid "Opus album gain"
 msgstr "Ganho de álbum Opus"
 
@@ -6431,6 +6473,9 @@ msgstr "Oratório"
 
 msgid "Orchestra"
 msgstr "Orquestra"
+
+msgid "Orchestras"
+msgstr ""
 
 msgid "Origin"
 msgstr "Origem"
@@ -8177,6 +8222,9 @@ msgstr "Segunda linha do status, escrita como o título."
 
 msgid "Secondary text"
 msgstr "Texto secundário"
+
+msgid "Section"
+msgstr ""
 
 msgid "See all"
 msgstr "Ver tudo"
@@ -11112,6 +11160,9 @@ msgstr "Palavras no título do álbum e no da faixa"
 
 msgid "Work"
 msgstr "Obra"
+
+msgid "Work type"
+msgstr ""
 
 msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
 msgstr "Obras nomeadas pela tag de obra ou pelos títulos de suas partes, com seus compositores. As gravações mantêm seu álbum e intérpretes."

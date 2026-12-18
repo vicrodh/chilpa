@@ -104,7 +104,17 @@ pub(super) fn values(said: &Snapshot) -> Map<String, Value> {
         "musicbrainz_track_id":said.musicbrainz_track_id,"musicbrainz_artist_ids":said.musicbrainz_artist_ids})
         .as_object().unwrap().clone();
     for (name, value) in [("replaygain_track_gain", &said.replaygain_track_gain), ("replaygain_track_peak", &said.replaygain_track_peak),
-        ("replaygain_album_gain", &said.replaygain_album_gain), ("replaygain_album_peak", &said.replaygain_album_peak)] {
+        ("replaygain_album_gain", &said.replaygain_album_gain), ("replaygain_album_peak", &said.replaygain_album_peak),
+        ("section", &said.section), ("movement", &said.movement), ("work_type", &said.work_type), ("opus", &said.opus),
+        ("musicbrainz_work_id", &said.musicbrainz_work_id), ("musicbrainz_recording_work_id", &said.musicbrainz_recording_work_id)] {
+        values.insert(name.into(), json!(value));
+    }
+    values.insert("movement_number".into(), json!(said.movement_number));
+    values.insert("movement_total".into(), json!(said.movement_total));
+    for (name, value) in [("album_composers", &said.album_composers), ("composer_sort", &said.composer_sort),
+        ("musicbrainz_composer_ids", &said.musicbrainz_composer_ids), ("lyricists", &said.lyricists),
+        ("arrangers", &said.arrangers), ("conductors", &said.conductors), ("orchestras", &said.orchestras),
+        ("ensembles", &said.ensembles), ("choirs", &said.choirs)] {
         values.insert(name.into(), json!(value));
     }
     values
@@ -290,6 +300,14 @@ pub(super) fn write(path: &Path, changes: &Map<String, Value>) -> Result<FileCha
             "label" => out.label = string(),
             "disc_subtitle" => out.disc_subtitle = string(),
             "work" => out.work = string(),
+            "section" => out.section = string(),
+            "movement" => out.movement = string(),
+            "movement_number" => out.movement_number = number(),
+            "movement_total" => out.movement_total = number(),
+            "work_type" => out.work_type = string(),
+            "opus" => out.opus = string(),
+            "musicbrainz_work_id" => out.musicbrainz_work_id = string(),
+            "musicbrainz_recording_work_id" => out.musicbrainz_recording_work_id = string(),
             "musicbrainz_release_id" => out.musicbrainz_release_id = string(),
             "musicbrainz_release_group_id" => out.musicbrainz_release_group_id = string(),
             "musicbrainz_recording_id" => out.musicbrainz_recording_id = string(),
@@ -300,8 +318,17 @@ pub(super) fn write(path: &Path, changes: &Map<String, Value>) -> Result<FileCha
             "replaygain_album_peak" => out.replaygain_album_peak = measured(Kind::Peak),
             "artists" => out.artists = list(),
             "album_artists" => out.album_artists = list(),
+            "album_composers" => out.album_composers = list(),
             "genres" => out.genres = list(),
             "composers" => out.composers = list(),
+            "composer_sort" => out.composer_sort = list(),
+            "musicbrainz_composer_ids" => out.musicbrainz_composer_ids = list(),
+            "lyricists" => out.lyricists = list(),
+            "arrangers" => out.arrangers = list(),
+            "conductors" => out.conductors = list(),
+            "orchestras" => out.orchestras = list(),
+            "ensembles" => out.ensembles = list(),
+            "choirs" => out.choirs = list(),
             "performers" => out.performers = list(),
             "musicbrainz_album_artist_ids" => out.musicbrainz_album_artist_ids = list(),
             "musicbrainz_artist_ids" => out.musicbrainz_artist_ids = list(),

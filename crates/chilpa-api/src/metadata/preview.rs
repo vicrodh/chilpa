@@ -31,7 +31,7 @@ pub struct ChangeView {
 
 impl Change {
     fn cell<'a>(&self, draft: &'a Draft) -> &'a Cell {
-        self.row.map_or(&draft.album[self.at], |row| &draft.rows[row].cells[self.at])
+        self.row.map_or_else(|| &draft.album[self.at], |row| &draft.rows[row].cells[self.at])
     }
     pub fn differs(&self, draft: &Draft) -> bool {
         let cell = self.cell(draft);
