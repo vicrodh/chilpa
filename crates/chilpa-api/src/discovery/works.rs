@@ -65,10 +65,10 @@ fn source_label<'a>(labels: &HashMap<&str, &'a str>, plugin: &'a str) -> &'a str
 
 fn remote<'a>(index: &'a SourceIndex, composer: &str, text: &str, classical: &Classical) -> BTreeMap<(String, String), Remote<'a>> {
     let text = fold(text);
-    let composer = composer.to_lowercase();
+    let composer = classical::canonical_composer_key(composer);
     let mut works = BTreeMap::<(String, String), Remote<'a>>::new();
     for item in index.items.iter().filter(|item| item.track != 0) {
-        if !composer.is_empty() && !item.composers.iter().any(|name| name.to_lowercase() == composer) { continue; }
+        if !composer.is_empty() && !item.composers.iter().any(|name| classical::canonical_composer_key(name) == composer) { continue; }
         let Some(title) = work_of(item) else { continue };
         if !fold(&title).contains(&text) && !item.composers.iter().any(|name| fold(name).contains(&text)) { continue; }
         let at = rank(&title, &key_of(item, &title));
@@ -206,14 +206,15 @@ impl Reader {
     fn work_parts_using(&self, selected: &Selection, index: &SourceIndex) -> Result<Vec<Part>, String> {
         let local = chilpa_i18n::t("Local");
         let labels = source_labels(index);
-        let mut parts: Vec<_> = self.lib.composition_parts(&selected.work).map_err(|error| error.to_string())?.into_iter().map(|row| Part {
+        let work_id = chilpa_library::store::compositions::canonical_work_key(&selected.work);
+        let mut parts: Vec<_> = self.lib.composition_parts(&work_id).map_err(|error| error.to_string())?.into_iter().map(|row| Part {
             id: row.id, album: row.album, name: row.name, artist: row.artist.clone(), album_artist: row.album_artist,
             track_artists: (!row.artist.trim().is_empty()).then(|| vec![row.artist]).unwrap_or_default(),
             track_title: row.track_title, disc: row.disc, number: row.number, duration: row.duration_ms,
             source: "library".into(), source_name: if row.source.is_empty() { local.clone() } else { row.source },
             year: row.year, recording_key: String::new(),
         }).collect();
-        for item in index.items.iter().filter(|item| item.track != 0 && work_of(item).is_some_and(|work| key_of(item, &work) == selected.work)) {
+        for item in index.items.iter().filter(|item| item.track != 0 && work_of(item).is_some_and(|work| key_of(item, &work) == work_id)) {
             parts.push(Part { id:item.track, album:item.album, name:if item.album_title.is_empty() { item.title.clone() } else { item.album_title.clone() },
                 artist:item.artists.first().cloned().unwrap_or_default(), album_artist:item.album_artist.clone(),
                 track_artists:item.artists.clone(), track_title:item.title.clone(), disc:item.disc.unwrap_or(0), number:item.number.unwrap_or(0),

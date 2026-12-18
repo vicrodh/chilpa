@@ -51,6 +51,23 @@ pub fn work_key(title: &str, composers: &[String], unknown: Value) -> String {
     json!([title.trim().to_lowercase(), authors, unknown]).to_string()
 }
 
+/// Upgrades a persisted work key whose composer entries used raw lowercase
+/// names (for example from a saved open tab or queue origin) to canonical
+/// composer keys. Already-canonical and non-array keys pass through unchanged.
+pub fn canonical_work_key(key: &str) -> String {
+    let Ok(Value::Array(mut parts)) = serde_json::from_str::<Value>(key) else {
+        return key.to_string();
+    };
+    if parts.len() != 3 { return key.to_string(); }
+    let Some(title) = parts[0].as_str().map(str::to_string) else { return key.to_string(); };
+    let Some(authors) = parts[1].as_array().and_then(|list| {
+        list.iter().map(|value| value.as_str().map(str::to_string)).collect::<Option<Vec<_>>>()
+    }) else {
+        return key.to_string();
+    };
+    work_key(&title, &authors, parts.pop().unwrap_or(Value::Null))
+}
+
 pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
     let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
     db.create_scalar_function("chilpa_work_sort", 1, flags, |ctx| Ok(ctx.get::<String>(0)?.to_lowercase()))?;
@@ -197,8 +214,9 @@ impl Library {
             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id", works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;
+        let work_id = canonical_work_key(key);
         // ?2 is unused here; ?3 is the classical genre list the shared CTE reads.
-        let rows = statement.query_map(params![key, "", "[]"], |row| Ok(CompositionPart {
+        let rows = statement.query_map(params![work_id, "", "[]"], |row| Ok(CompositionPart {
             id: row.get(0)?, album: row.get(1)?, name: row.get(2)?, artist: row.get(3)?,
             album_artist: row.get(4)?, track_title: row.get(5)?,
             disc: row.get(6)?, number: row.get(7)?, duration_ms: row.get::<_, i64>(8)?.max(0) as u64,
@@ -343,5 +361,7 @@ mod tests {
         let (works, total) = lib.compositions("Johann Sebastian Bach", "", 0).unwrap();
         assert_eq!(total, 1);
         assert_eq!(works[0].tracks, 2);
+        let legacy_key = json!(["mass in b minor", ["j.s. bach"], null]).to_string();
+        assert_eq!(lib.composition_parts(&legacy_key).unwrap().len(), 2);
     }
 }

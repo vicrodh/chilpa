@@ -3,7 +3,7 @@
 
 use crate::store::query::fold;
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 const COMPOSERS: &str = include_str!("../data/classical-composers.tsv");
 
@@ -32,11 +32,18 @@ fn key(name: &str) -> String {
     fold(name).chars().filter(|c| c.is_alphanumeric()).collect()
 }
 
-fn table() -> &'static (Vec<Composer>, HashMap<String, usize>) {
-    static TABLE: OnceLock<(Vec<Composer>, HashMap<String, usize>)> = OnceLock::new();
+struct ComposerTable {
+    list: Vec<Composer>,
+    keys: HashMap<String, usize>,
+    by_surname: HashMap<String, Vec<(usize, Vec<String>)>>,
+}
+
+fn table() -> &'static ComposerTable {
+    static TABLE: OnceLock<ComposerTable> = OnceLock::new();
     TABLE.get_or_init(|| {
         let mut list = Vec::new();
         let mut keys = HashMap::new();
+        let mut by_surname: HashMap<String, Vec<(usize, Vec<String>)>> = HashMap::new();
         for line in COMPOSERS.lines().filter(|line| !line.starts_with('#') && !line.trim().is_empty()) {
             let mut cells = line.split('\t');
             let (Some(name), Some(born), Some(died), Some(period)) =
@@ -51,14 +58,19 @@ fn table() -> &'static (Vec<Composer>, HashMap<String, usize>) {
             {
                 keys.entry(key(alias)).or_insert(at);
             }
+            let tokens = name_tokens(name);
+            if tokens.len() >= 2 {
+                let surname = tokens[tokens.len() - 1].clone();
+                by_surname.entry(surname).or_default().push((at, tokens[..tokens.len() - 1].to_vec()));
+            }
             list.push(Composer { name, born: born.parse().ok(), died: died.parse().ok(), period });
         }
-        (list, keys)
+        ComposerTable { list, keys, by_surname }
     })
 }
 
 pub fn composers() -> &'static [Composer] {
-    &table().0
+    &table().list
 }
 
 fn is_particle(token: &str, index: usize) -> bool {
@@ -87,7 +99,14 @@ fn name_tokens(raw: &str) -> Vec<String> {
         .collect()
 }
 
-fn match_by_initials(list: &'static [Composer], name: &str) -> Option<&'static Composer> {
+const INITIALS_CACHE_LIMIT: usize = 4096;
+
+fn initials_cache() -> &'static RwLock<HashMap<String, Option<usize>>> {
+    static CACHE: OnceLock<RwLock<HashMap<String, Option<usize>>>> = OnceLock::new();
+    CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn resolve_by_initials(table: &ComposerTable, name: &str) -> Option<usize> {
     let tokens = name_tokens(name);
     if tokens.len() < 2 {
         return None;
@@ -100,13 +119,9 @@ fn match_by_initials(list: &'static [Composer], name: &str) -> Option<&'static C
     if !given.iter().any(|token| token.chars().count() == 1) {
         return None;
     }
-    let mut found: Option<&'static Composer> = None;
-    for candidate in list {
-        let candidate_tokens = name_tokens(candidate.name);
-        if candidate_tokens.len() < 2 || candidate_tokens.last() != Some(surname) {
-            continue;
-        }
-        let candidate_given = &candidate_tokens[..candidate_tokens.len() - 1];
+    let candidates = table.by_surname.get(surname)?;
+    let mut found: Option<usize> = None;
+    for (at, candidate_given) in candidates {
         if given.len() > candidate_given.len() {
             continue;
         }
@@ -121,24 +136,39 @@ fn match_by_initials(list: &'static [Composer], name: &str) -> Option<&'static C
             if found.is_some() {
                 return None;
             }
-            found = Some(candidate);
+            found = Some(*at);
         }
     }
     found
 }
 
+fn match_by_initials(table: &'static ComposerTable, name: &str) -> Option<&'static Composer> {
+    if let Some(cached) = initials_cache().read().unwrap_or_else(|e| e.into_inner()).get(name).copied() {
+        return cached.map(|at| &table.list[at]);
+    }
+    let resolved = resolve_by_initials(table, name);
+    let mut cache = initials_cache().write().unwrap_or_else(|e| e.into_inner());
+    if cache.len() >= INITIALS_CACHE_LIMIT {
+        cache.clear();
+    }
+    cache.insert(name.to_string(), resolved);
+    resolved.map(|at| &table.list[at])
+}
+
 /// The table's composer for a credited name, also when printed "Last, First"
 /// or with unambiguous initials ("G. Mahler", "J.S. Bach").
 pub fn composer(name: &str) -> Option<&'static Composer> {
-    let (list, keys) = table();
-    keys.get(&key(name))
+    let table = table();
+    table
+        .keys
+        .get(&key(name))
         .or_else(|| {
             name.split_once(',')
                 .filter(|(_, first)| !first.contains(','))
-                .and_then(|(last, first)| keys.get(&key(&format!("{} {}", first.trim(), last.trim()))))
+                .and_then(|(last, first)| table.keys.get(&key(&format!("{} {}", first.trim(), last.trim()))))
         })
-        .map(|at| &list[*at])
-        .or_else(|| match_by_initials(list, name))
+        .map(|at| &table.list[*at])
+        .or_else(|| match_by_initials(table, name))
 }
 
 /// Canonical display name for a composer credit: table name when known, else
@@ -210,5 +240,15 @@ mod tests {
             vec!["Gustav Mahler".to_string()]
         );
         assert!(known_composers_in_artists(&["Berliner Philharmoniker".into(), "Steve Harris".into()]).is_empty());
+    }
+
+    #[test]
+    fn repeated_initial_lookups_stay_consistent_across_hits_and_misses() {
+        for _ in 0..3 {
+            assert_eq!(composer("Bach, J.S.").unwrap().name, "Johann Sebastian Bach");
+            assert_eq!(composer("J.S. Bach").unwrap().name, "Johann Sebastian Bach");
+            assert!(composer("J. Bach").is_none());
+            assert!(composer("A. Nobody").is_none());
+        }
     }
 }
