@@ -16,6 +16,10 @@ fn label(role: CreditRole, relation: &str) -> &str {
         CreditRole::Writer => i18n::mark("Writer"),
         CreditRole::Composer => i18n::mark("Composer"),
         CreditRole::Lyricist => i18n::mark("Lyricist"),
+        CreditRole::Conductor => i18n::mark("Conductor"),
+        CreditRole::Orchestra => i18n::mark("Orchestra"),
+        CreditRole::Ensemble => i18n::mark("Ensemble"),
+        CreditRole::Choir => i18n::mark("Choir"),
         CreditRole::Performer if relation == "instrument" => i18n::mark("Instrument"),
         CreditRole::Performer if relation == "vocal" => i18n::mark("Vocals"),
         CreditRole::Performer => i18n::mark("Performer"),
@@ -34,7 +38,11 @@ pub(super) fn stored(credit: &ExternalContribution) -> Contribution {
         "writer" => CreditRole::Writer,
         "composer" => CreditRole::Composer,
         "lyricist" => CreditRole::Lyricist,
-        "instrument" | "vocal" | "performer" | "conductor" => CreditRole::Performer,
+        "conductor" | "chief conductor" => CreditRole::Conductor,
+        "orchestra" | "performing orchestra" => CreditRole::Orchestra,
+        "ensemble" => CreditRole::Ensemble,
+        "choir" | "choir vocals" => CreditRole::Choir,
+        "instrument" | "vocal" | "performer" => CreditRole::Performer,
         _ => CreditRole::Other,
     };
     Contribution { contributor: Contributor { id: credit.id.clone(), name: credit.name.clone() },
@@ -67,4 +75,40 @@ pub(super) fn show(row: &mut Value) {
         if attributes.is_empty() { label } else { format!("{label} ({attributes})") }
     }).collect();
     row["roles"] = json!(roles.join(", "));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ext(relation: &str) -> ExternalContribution {
+        ExternalContribution {
+            id: "00000000-0000-0000-0000-000000000001".into(),
+            name: "Artist".into(),
+            credited_name: "Artist".into(),
+            relation: relation.into(),
+            attributes: Vec::new(),
+            scope: Entity::Recording,
+            entity_id: "00000000-0000-0000-0000-000000000002".into(),
+            entity_title: "Work".into(),
+        }
+    }
+
+    #[test]
+    fn classical_relations_map_to_distinct_credit_roles() {
+        for (relation, expected, expected_label) in [
+            ("conductor", CreditRole::Conductor, "Conductor"),
+            ("chief conductor", CreditRole::Conductor, "Conductor"),
+            ("orchestra", CreditRole::Orchestra, "Orchestra"),
+            ("performing orchestra", CreditRole::Orchestra, "Orchestra"),
+            ("ensemble", CreditRole::Ensemble, "Ensemble"),
+            ("choir", CreditRole::Choir, "Choir"),
+            ("choir vocals", CreditRole::Choir, "Choir"),
+        ] {
+            let credit = stored(&ext(relation));
+            assert_eq!(credit.role, expected, "{relation}");
+            assert_eq!(label(credit.role, relation), expected_label, "{relation}");
+        }
+        assert_eq!(stored(&ext("instrument")).role, CreditRole::Performer);
+    }
 }
