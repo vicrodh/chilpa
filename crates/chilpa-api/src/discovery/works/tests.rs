@@ -191,3 +191,22 @@ fn local_recording_with_varying_track_artists_stays_one_recording() {
     let found = reader.recordings_page_ordered(&selection, "", 0, false, &index);
     assert_eq!((found["total"].as_u64(), found["items"][0]["artist"].as_str()), (Some(1), Some("Orchestra, Soloist")));
 }
+
+#[test]
+fn a_recording_key_saved_with_an_artist_name_still_lists_its_album() {
+    let reader = reader();
+    reader.lib.connection().execute_batch("INSERT INTO albums(id,title,album_artist) VALUES (2,'Local Symphony','Orchestra');
+        INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,disc_number,track_number,work,added_at,duration_ms) VALUES
+        (10,1,'/10','I. Allegro','Orchestra',2,1,1,'Symphony',1,1000),
+        (11,1,'/11','II. Adagio','Orchestra',2,1,2,'Symphony',1,1000);
+        INSERT INTO composers(id,name) VALUES (2,'Gustav Mahler');
+        INSERT INTO track_composers(track_id,composer_id) VALUES (10,2),(11,2);").unwrap();
+    let index = SourceIndex::default();
+    let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index);
+    let mut selection = Selection { kind: "work".into(), work: page["items"][0]["work"].as_str().unwrap().into(), composers: vec!["Gustav Mahler".into()], ..Default::default() };
+    selection.recording = json!(["library", 2, "orchestra"]).to_string();
+    assert_eq!(snapshot(reader.work_parts_using(&selection, &index).unwrap()).ids, [10, 11]);
+    selection.recording = json!(["library", 3, "orchestra"]).to_string();
+    assert!(reader.work_parts_using(&selection, &index).unwrap().is_empty());
+}
+

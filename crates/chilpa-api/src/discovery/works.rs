@@ -221,7 +221,13 @@ impl Reader {
                 source_name:source_label(&labels, &item.plugin).to_owned(), year:item.year, recording_key:String::new() });
         }
         assign_recording_runs(&mut parts);
-        parts.retain(|part| selected.recording.is_empty() || part.recording() == selected.recording);
+        // A key saved by an older version ends in the artist's name: it names the album alone.
+        let old_key = serde_json::from_str::<Vec<Value>>(&selected.recording).ok()
+            .filter(|key| key.len() == 3 && key[2].is_string() && key[0].is_string() && key[1].is_i64());
+        parts.retain(|part| match &old_key {
+            Some(key) => key[0].as_str() == Some(part.source.as_str()) && key[1].as_i64() == Some(if part.album != 0 { part.album } else { -part.id }),
+            None => selected.recording.is_empty() || part.recording() == selected.recording,
+        });
         parts.sort_by_cached_key(|part| (part.name.to_ascii_lowercase(), part.album, part.disc, part.number, part.id));
         Ok(parts)
     }
