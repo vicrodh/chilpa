@@ -99,6 +99,7 @@ pub(crate) struct Editor {
     protection: crate::library_protection::Protection,
     id3: Id3Version,
     secondary_layers: bool,
+    fill_empty_only: bool,
     provider: Provider,
     beets: beets::BeetsState,
     changes: Vec<preview::Change>,
@@ -150,6 +151,7 @@ impl Default for Editor {
             protection: Default::default(),
             id3: Id3Version::V24,
             secondary_layers: false,
+            fill_empty_only: false,
             provider: Provider::MusicBrainz,
             beets: beets::BeetsState::default(),
             changes: Vec::new(),
@@ -410,6 +412,12 @@ impl Chilpa {
 
     pub fn metadata_set_secondary_layers(&mut self, on: bool) {
         self.metadata.secondary_layers = on;
+        self.metadata.refresh();
+    }
+
+    pub fn metadata_set_fill_empty_only(&mut self, on: bool) {
+        self.metadata.fill_empty_only = on;
+        self.metadata.rebuild_preview();
         self.metadata.refresh();
     }
 
