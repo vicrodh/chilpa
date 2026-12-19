@@ -50,6 +50,63 @@ mod tests {
         assert!(host.lock().unwrap().playlists_due(source));
         assert!(!host.lock().unwrap().playlists_due(source));
     }
+
+    fn seeded_source_playlist(editable: bool, with_members: bool) -> (Chilpa, i64, Vec<i64>) {
+        let api = Chilpa::new();
+        let manifest: chilpa_plugin::Manifest = serde_json::from_value(json!({
+            "id": "fixture", "name": "Fixture", "version": "1.0.0", "api_version": 1,
+            "kind": "source", "runtime": "process"
+        })).unwrap();
+        crate::natives::tests::remember_source(&api.natives, manifest, json!({"pages": true, "playlist_edit": true}));
+        let items: Vec<Value> = (0..4).map(|index| {
+            let mut item = json!({
+                "kind": "track", "ref": format!("track:{index}"),
+                "title": format!("Track {index}"), "artist": "Artist"
+            });
+            if with_members { item["member"] = json!(format!("member:{index}")); }
+            item
+        }).collect();
+        let (playlist_id, ids) = api.catalog.seed_playlist_card("fixture", "playlist:10", editable, &items);
+        (api, playlist_id, ids)
+    }
+
+    #[test]
+    fn source_playlist_reorder_computes_before_slot_and_updates_cached_order() {
+        let (mut api, playlist_id, ids) = seeded_source_playlist(true, true);
+        let header: Value = serde_json::from_str(&api.native_card_header(playlist_id)).unwrap();
+        assert_eq!(header["reorderable"], json!(true));
+
+        assert_eq!(source_move_plan(&[2], 0, 4), Some(0));
+        assert_eq!(source_move_plan(&[1], 2, 4), Some(3));
+        assert_eq!(source_move_plan(&[0, 1], 3, 4), Some(4));
+        assert_eq!(source_move_plan(&[2, 3], 0, 4), Some(0));
+
+        assert!(api.move_in_playlist(playlist_id, 0, 2));
+        let after: Vec<i64> = api.catalog.tracks(playlist_id).unwrap().into_iter().map(|t| t.id).collect();
+        assert_eq!(after, vec![ids[1], ids[2], ids[0], ids[3]]);
+        assert_eq!(api.sources.native_actions["fixture"]["pending"], json!(true));
+        assert_eq!(api.sources.native_actions["fixture"]["rollback_ref"], json!("playlist:10"));
+        assert!(!api.move_in_playlist(playlist_id, 2, 0), "cannot overlap while a native move is pending");
+
+        api.sources.native_actions.clear();
+        assert!(api.move_group_in_playlist(playlist_id, &[2, 3], 0));
+        let grouped: Vec<i64> = api.catalog.tracks(playlist_id).unwrap().into_iter().map(|t| t.id).collect();
+        assert_eq!(grouped, vec![ids[0], ids[3], ids[1], ids[2]]);
+        assert!(!api.move_group_in_playlist(playlist_id, &[0, 1], 1), "no-op move is ignored");
+    }
+
+    #[test]
+    fn read_only_or_memberless_source_playlist_cannot_reorder() {
+        let (mut read_only, id, _) = seeded_source_playlist(false, true);
+        let header: Value = serde_json::from_str(&read_only.native_card_header(id)).unwrap();
+        assert_eq!(header["reorderable"], json!(false));
+        assert!(!read_only.move_in_playlist(id, 0, 1));
+
+        let (mut missing_members, id, _) = seeded_source_playlist(true, false);
+        let header: Value = serde_json::from_str(&missing_members.native_card_header(id)).unwrap();
+        assert_eq!(header["reorderable"], json!(false));
+        assert!(!missing_members.move_in_playlist(id, 0, 1));
+    }
 }
 
 impl Chilpa {
@@ -216,4 +273,55 @@ impl Chilpa {
     pub fn order_playlist_folders(&mut self, ids: &[i64]) -> bool {
         self.library().is_some_and(|lib| lib.set_folder_order(ids).is_ok())
     }
+
+    /// Reorders tracks of an editable native source playlist optimistically
+    /// and dispatches `playlist.move` through the plugin action worker.
+    pub(crate) fn move_group_in_source_playlist(&mut self, playlist_id: i64, rows: &[usize], to: usize) -> bool {
+        let Some(card) = self.catalog.card(playlist_id) else { return false };
+        if card.kind != crate::source_catalog::store::CardKind::Playlist || card.metadata["editable"] != true {
+            return false;
+        }
+        if !self.natives.edits_playlists(&card.plugin) {
+            return false;
+        }
+        if self.sources.native_actions.get(&card.plugin).is_some_and(|state| state["pending"] == true) {
+            return false;
+        }
+        let Some(tracks) = self.catalog.tracks(playlist_id) else { return false };
+        let count = tracks.len();
+        if count < 2 || to >= count || rows.is_empty() || rows.iter().any(|&row| row >= count) {
+            return false;
+        }
+        let mut picked = rows.to_vec();
+        picked.sort_unstable();
+        picked.dedup();
+        let Some(before) = source_move_plan(&picked, to, count) else { return false };
+        let members: Option<Vec<String>> = picked.iter().map(|&row| {
+            tracks[row].metadata["member"].as_str().filter(|member| !member.is_empty()).map(str::to_owned)
+        }).collect();
+        let Some(members) = members else { return false };
+        if !self.catalog.reorder_card_tracks(playlist_id, &picked, before) {
+            return false;
+        }
+        let request = format!("move-{playlist_id}-{before}");
+        let input = json!({
+            "action": "playlist.move",
+            "ref": card.identity,
+            "members": members,
+            "before": before,
+            "request_id": request
+        });
+        self.sources_command("native", &card.plugin, &input.to_string());
+        true
+    }
+}
+
+/// Computes the 0-based `before` slot in the pre-move list matching drag-drop
+/// semantics: dragging down inserts after `to` (`to + 1`), dragging up inserts
+/// before `to`.
+fn source_move_plan(rows: &[usize], to: usize, count: usize) -> Option<usize> {
+    if rows.is_empty() || to >= count || rows.iter().any(|&row| row >= count) {
+        return None;
+    }
+    Some(if rows.iter().any(|&row| row < to) { (to + 1).min(count) } else { to })
 }

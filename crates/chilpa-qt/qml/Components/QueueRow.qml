@@ -22,6 +22,7 @@ Item {
     required property bool playing
     required property url art
     required property double trackId
+    property bool reorderable: false
 
     signal play()
     signal menu(real x, real y)
@@ -35,6 +36,8 @@ Item {
         hovered: hover.hovered
         emphasized: row.playing
     }
+
+    Icon { x: Metrics.gap2; anchors.verticalCenter: parent.verticalCenter; visible: !row.playing && row.reorderable; glyph: Icons.gripVertical; size: Metrics.queueGrip; color: Theme.color.textTertiary; opacity: hover.hovered ? 1 : Metrics.disabledOpacity }
 
     ArtTile {
         id: cover
@@ -114,8 +117,5 @@ Item {
     HoverHandler { id: hover }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     TapHandler { onDoubleTapped: row.play() }
-    TapHandler {
-        acceptedButtons: Qt.RightButton
-        onTapped: (point) => row.menu(point.position.x, point.position.y)
-    }
+    TapHandler { acceptedButtons: Qt.RightButton; onTapped: (point) => row.menu(point.position.x, point.position.y) }
 }

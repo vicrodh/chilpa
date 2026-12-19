@@ -46,6 +46,7 @@ Item {
 
     MotionListView {
         id: list
+        objectName: "queuePanelList"
         anchors.top: head.bottom
         anchors.bottom: foot.top
         width: parent.width
@@ -73,6 +74,7 @@ Item {
         delegate: QueueRow {
             width: ListView.view.width - Metrics.gap8
             x: Metrics.gap4
+            reorderable: queue.key === ""
             ListView.onPooled: visible = false; ListView.onReused: visible = true
             onPlay: queue.play(index)
             // `menu` here is the row's own signal: the panel's menu has its own name.
@@ -81,6 +83,17 @@ Item {
                 rowMenu.show(index, p.x, p.y)
             }
         }
+    }
+
+    Parts.QueuePanelDrag {
+        id: drag
+        objectName: "queuePanelDrag"
+        anchors.fill: list
+        anchors.rightMargin: Metrics.gap10
+        rows: list
+        model: queue
+        reorderable: queue.key === ""
+        onPlayRequested: (row) => queue.play(row)
     }
 
     Text {

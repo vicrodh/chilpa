@@ -250,6 +250,10 @@ impl TrackListRust {
         }
     }
 
+    fn is_source_playlist(&self) -> bool {
+        self.kind.to_string() == "album" && self.album_id < 0 && self.playlist_editable
+    }
+
     /// Whether the row's track can play now. Headers remain actionable, but
     /// a missing snapshot slot cannot act as a neighboring track.
     fn available(&self, row: usize) -> bool { match self.at(row) {
@@ -531,23 +535,27 @@ impl qobject::TrackListModel {
         app::with(|api| api.set_tracks_favorite(&ids, favorite));
     }
 
+    fn notify_playlist_change(source_playlist: bool) {
+        if source_playlist {
+            let remote = app::with(|api| api.source_revisions());
+            registry::library(move |mut library| { library.as_mut().set_remote_rev(remote.0); });
+        } else {
+            registry::playlists(|lists| lists.changed());
+        }
+    }
+
     pub fn move_in_playlist(self: Pin<&mut Self>, row: i32, by: i32) {
         if !self.rust().queue_keys.is_empty() {
             let mut to = row + by;
             while to >= 0 && self.rust().queue_keys.get(to as usize).is_some_and(String::is_empty) { to += by; }
             self.list_action(&QString::from("move"), row, to); return;
         }
-        if self.rust().kind.to_string() != "playlist" || !self.rust().key.is_empty() || row < 0 || !self.rust().available(row as usize) {
-            return;
-        }
-        let to = row + by;
-        if to < 0 || to >= self.rust().len() as i32 {
-            return;
-        }
+        let source_playlist = self.rust().is_source_playlist();
+        if (self.rust().kind.to_string() != "playlist" && !source_playlist) || !self.rust().key.is_empty() || row < 0 || !self.rust().available(row as usize) { return; }
+        let Some(to) = self.rust().rows.step_track(row, by) else { return };
+        let (Some(from_pos), Some(to_pos)) = (self.rust().rows.track_position(row as usize), self.rust().rows.track_position(to)) else { return };
         let playlist = self.rust().album_id;
-        if app::with(|api| api.move_in_playlist(playlist, row as usize, to as usize)) {
-            registry::playlists(|lists| lists.changed());
-        }
+        if app::with(|api| api.move_in_playlist(playlist, from_pos, to_pos)) { Self::notify_playlist_change(source_playlist); }
     }
 
     pub fn move_in_playlist_to(self: Pin<&mut Self>, from: i32, to: i32) {
@@ -555,21 +563,18 @@ impl qobject::TrackListModel {
             self.list_action(&QString::from("move"), from, to);
             return;
         }
-        if self.rust().kind.to_string() != "playlist" || !self.rust().key.is_empty() || self.rust().order.to_string() != "custom" || from < 0 || to < 0 || from == to {
-            return;
-        }
-        if !self.rust().available(from as usize) {
-            return;
-        }
+        let source_playlist = self.rust().is_source_playlist();
+        if (self.rust().kind.to_string() != "playlist" && !source_playlist) || !self.rust().key.is_empty() || self.rust().order.to_string() != "custom" || from < 0 || to < 0 || from == to { return; }
+        if !self.rust().available(from as usize) { return; }
         let playlist = self.rust().album_id;
         // A row dragged out of a selection takes the selection with it.
-        let rows: Vec<usize> = if self.in_selection(from) {
+        let visual: Vec<usize> = if self.in_selection(from) {
             let this = self.rust();
             (0..this.len()).filter(|&at| this.track_id(at).is_some_and(|id| this.selected.contains(&id))).collect()
         } else { vec![from as usize] };
-        if app::with(|api| api.move_group_in_playlist(playlist, &rows, to as usize)) {
-            registry::playlists(|lists| lists.changed());
-        }
+        let Some(target) = self.rust().rows.track_position(to as usize) else { return };
+        let rows: Vec<usize> = visual.into_iter().filter_map(|at| self.rust().rows.track_position(at)).collect();
+        if !rows.is_empty() && app::with(|api| api.move_group_in_playlist(playlist, &rows, target)) { Self::notify_playlist_change(source_playlist); }
     }
 
     pub fn is_track(&self, row: i32) -> bool { row >= 0 && self.rust().track(row as usize).is_some() }
@@ -608,6 +613,9 @@ impl qobject::TrackListModel {
         if row < 0 { return QString::from(app::with(|api| api.collection_queue_menu()).to_string()); }
         let this = self.rust();
         let editable = this.kind.to_string() == "playlist" && this.playlist_editable;
+        let reorderable = (editable || this.is_source_playlist()) && this.order.to_string() == "custom" && this.key.is_empty();
+        let position = (row >= 0).then(|| this.rows.track_position(row as usize)).flatten();
+        let total_tracks = this.rows.track_count();
         let chosen = self.chosen_track_ids(row);
         let context = chilpa_api::TrackMenuContext {
             count: if row < 0 { 0 } else { chosen.len() },
@@ -616,8 +624,8 @@ impl qobject::TrackListModel {
             queued: !this.queue_keys.is_empty(),
             editable,
             // Rows found by what is typed are not the whole order to move in.
-            move_up: editable && this.order.to_string() == "custom" && this.key.is_empty() && row > 0,
-            move_down: editable && this.order.to_string() == "custom" && this.key.is_empty() && row < this.len() as i32 - 1,
+            move_up: reorderable && position.is_some_and(|at| at > 0),
+            move_down: reorderable && position.is_some_and(|at| at + 1 < total_tracks),
             album: self.can_go(row, &QString::from("album")),
             artist: self.can_go(row, &QString::from("artist")),
             artists: this.track(row.max(0) as usize).map(|t| t.credits.as_ref().map(|c| c.artists.iter().chain(&c.featured).map(|p| p.name.clone()).collect()).unwrap_or_else(|| app::with(|api| api.credit_names(&t.artist)))).unwrap_or_default(),

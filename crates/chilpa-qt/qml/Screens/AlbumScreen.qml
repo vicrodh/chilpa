@@ -27,6 +27,7 @@ Item {
 
     property bool selectionMode: false
     readonly property bool sourcePlaylist: sourceDetails.info.kind === "playlist"
+    readonly property bool sourcePlaylistReorderable: sourcePlaylist && sourceDetails.info.reorderable === true
     // A source's record has the source's header; without its plugin the hero
     // stands in, with the search and the tags.
     readonly property bool sourceHeader: sourceDetails.active && (!sourceDetails.item || sourceDetails.item.shown)
@@ -72,6 +73,7 @@ Item {
         // A source's playlist shows its tracks in the order kept for it.
         order: page.tools ? page.tools.order : "custom"
         ascending: page.tools ? page.tools.ascending : true
+        playlistEditable: page.sourcePlaylistReorderable
     }
     onAlbumIdChanged: if (tools) tools.clear()
     // The record's tags, after its label among the header's chips.
@@ -171,6 +173,7 @@ Item {
         showArt: sourcePlaylistArt
         model: tracks
         selectionMode: page.selectionMode
+        reorderable: page.sourcePlaylistReorderable && tracks.order === "custom" && !page.selectionMode && tracks.key === ""
 
         footer: Loader {
             objectName: "albumRecommendationsLoader"
@@ -185,6 +188,8 @@ Item {
         }
     }
 
+    Shortcut { sequence: "Alt+Up"; enabled: !InputLayers.blocksShortcuts(page.Window.window) && trackList.reorderable; onActivated: tracks.moveInPlaylist(tracks.selectedRow(), -1) }
+    Shortcut { sequence: "Alt+Down"; enabled: !InputLayers.blocksShortcuts(page.Window.window) && trackList.reorderable; onActivated: tracks.moveInPlaylist(tracks.selectedRow(), 1) }
     Loader { id: albumMenu; objectName: "albumActionMenuLoader"; active: false; sourceComponent: AlbumMenu {} }
     Loader { id: lightbox; active: false; sourceComponent: CoverLightbox {} }
     Loader {

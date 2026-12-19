@@ -623,7 +623,8 @@ impl Chilpa {
                 let serial = self.sources.native_action_serial;
                 // A heart changes one thing: its answer marks it, it reads no page again.
                 let heart = (input["action"] == "favorite").then(|| serde_json::json!({"ref":input["ref"],"on":input["on"] == true}));
-                self.sources.native_actions.insert(id.into(), serde_json::json!({"request_id":request,"pending":true,"serial":serial,"favorite":heart}));
+                let rollback = (input["action"] == "playlist.move").then(|| input["ref"].clone());
+                self.sources.native_actions.insert(id.into(), serde_json::json!({"request_id":request,"pending":true,"serial":serial,"favorite":heart,"rollback_ref":rollback}));
                 let (natives, source, tx) = (self.natives.clone(), id.to_string(), self.sources.tx.clone());
                 std::thread::spawn(move || {
                     let result = crate::playlist_sources::execute(&natives, &source, input);
@@ -1181,8 +1182,13 @@ impl Chilpa {
                     if !self.sources.native_actions.get(&source).is_some_and(|s| s["pending"] == true && s["serial"] == serial) { continue; }
                     if !self.natives.is_native(&source) { self.sources.native_actions.remove(&source); continue; }
                     let heart = self.sources.native_actions[&source]["favorite"].clone();
+                    let rollback = self.sources.native_actions[&source]["rollback_ref"].clone();
                     let state = match result {
-                        Err(error) => { self.now.error = error.clone(); serde_json::json!({"request_id":request,"pending":false,"error":error}) }
+                        Err(error) => {
+                            if rollback.is_string() { self.catalog.invalidate_native_cards(&source, &[rollback]); }
+                            self.now.error = error.clone();
+                            serde_json::json!({"request_id":request,"pending":false,"error":error})
+                        }
                         Ok(value) => {
                             if value["read_only"] != true {
                                 if let Some(reference) = heart["ref"].as_str() { self.catalog.mark_native_favorite(&source, reference, heart["on"] == true); }
