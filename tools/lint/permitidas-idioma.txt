@@ -701,6 +701,9 @@ linebed
 # Digital signal processing and its headphone channel mix.
 dsp
 crossfeed
+# Smooth visual transition between two bitmaps.
+crossfade
+crossfades
 # Qt build tools and DSD analysis terminology.
 basename
 bfd

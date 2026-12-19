@@ -28,6 +28,8 @@ QtObject {
     // starts, how far it swings and how opaque it is), and the plain cover
     // shown while the bitmap is not ready.
     readonly property int atmosphereTick: 33
+    // Slow color-to-color crossfade between covers on track change.
+    readonly property int atmosphereTransition: 1200
     readonly property var layers: [
         { grow: Qt.size(520, 420), origin: Qt.point(-260, -210), swing: Qt.point(132, 58), opacity: 0.95 },
         { grow: Qt.size(620, 500), origin: Qt.point(-310, -250), swing: Qt.point(156, 74), opacity: 0.48 },

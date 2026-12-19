@@ -26,9 +26,13 @@ Item {
     property bool animated: true
 
     property real tick: 0
+    property url shownSource: ""
+    property url prevSource: ""
+    property real blend: 1
+    readonly property bool blending: prevSource.toString() !== "" && blend < 1
     readonly property bool noShaders: GraphicsInfo.api === GraphicsInfo.Software || GraphicsInfo.api === GraphicsInfo.Null
     readonly property bool shaderOk: !noShaders && effect.status !== ShaderEffect.Error
-    readonly property bool ready: source.toString() !== ""
+    readonly property bool ready: shownSource.toString() !== ""
     readonly property bool moving: animated && visible
 
     clip: true
@@ -41,12 +45,53 @@ Item {
         holding = moving
         holding ? Pulse.hold() : Pulse.release()
     }
+    function applySource() {
+        const next = field.visible ? field.source : ""
+        if (next.toString() === "") {
+            crossfade.stop()
+            blend = 1
+            prevSource = ""
+            shownSource = ""
+            return
+        }
+        if (next === shownSource)
+            return
+        if (shownSource.toString() === "" || Motion.reduced || Field.atmosphereTransition <= 0) {
+            crossfade.stop()
+            prevSource = ""
+            shownSource = next
+            blend = 1
+            return
+        }
+        // Keep the previous ready cover if rapid skips arrive before the
+        // incoming bitmap has finished decoding.
+        if (bitmap.status === Image.Ready)
+            prevSource = shownSource
+        crossfade.stop()
+        blend = 0
+        shownSource = next
+        if (bitmap.status === Image.Ready)
+            crossfade.restart()
+    }
     onMovingChanged: sync()
+    onVisibleChanged: applySource()
+    onSourceChanged: applySource()
     onAnimatedChanged: if (!animated) { tick = 0; advance() }
     onWidthChanged: advance()
     onHeightChanged: advance()
-    Component.onCompleted: { sync(); advance() }
-    Component.onDestruction: if (holding) Pulse.release()
+    Component.onCompleted: { applySource(); sync(); advance() }
+    Component.onDestruction: { crossfade.stop(); if (holding) Pulse.release() }
+
+    NumberAnimation {
+        id: crossfade
+        target: field
+        property: "blend"
+        from: 0
+        to: 1
+        duration: Motion.reduced ? 0 : Field.atmosphereTransition
+        easing.type: Easing.InOutSine
+        onFinished: if (field.blend >= 1) field.prevSource = ""
+    }
 
     Connections {
         target: Pulse
@@ -111,13 +156,30 @@ Item {
         color: Theme.color.albumHeaderBase
     }
 
-    // The bitmap as a plain sampler, never shown itself.
+    // The incoming and outgoing bitmaps as plain samplers; prevBitmap is
+    // cleared as soon as the crossfade settles so steady state holds one.
     Image {
         id: bitmap
         visible: false
-        source: field.visible ? field.source : ""
+        source: field.shownSource
         sourceSize: Qt.size(128, 128)
         retainWhileLoading: true
+        smooth: true
+        onStatusChanged: {
+            if (status === Image.Ready && field.prevSource.toString() !== "" && field.blend < 1 && !crossfade.running)
+                crossfade.restart()
+            else if (status === Image.Error && field.prevSource.toString() !== "") {
+                crossfade.stop()
+                field.prevSource = ""
+                field.blend = 1
+            }
+        }
+    }
+    Image {
+        id: prevBitmap
+        visible: false
+        source: field.prevSource
+        sourceSize: Qt.size(128, 128)
         smooth: true
     }
 
@@ -128,9 +190,11 @@ Item {
         blending: false
 
         property var tex: bitmap
+        property var prevTex: field.blending && prevBitmap.status === Image.Ready ? prevBitmap : bitmap
         property real resX: width
         property real resY: height
         property real dim: field.dim
+        property real blend: field.blending && prevBitmap.status === Image.Ready ? field.blend : 1.0
         // Written by advance(), never bound: see the note above it.
         property vector4d l1
         property vector4d l2
@@ -146,7 +210,9 @@ Item {
     AtmosphereLayers {
         anchors.fill: parent
         shown: field.visible && (!field.shaderOk || !field.ready)
-        source: field.source
+        source: field.shownSource
+        prevSource: field.prevSource
+        blend: field.blend
         fallbackSource: field.fallbackSource
         dim: field.dim
         drifts: field.drifts

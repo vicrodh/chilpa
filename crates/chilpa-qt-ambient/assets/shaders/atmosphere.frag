@@ -35,6 +35,7 @@ layout(std140, binding = 0) uniform buf {
     float resX;
     float resY;
     float dim;
+    float blend;
     vec4 l1;   // xy: crop centre in item px, z: cover scale (px per uv), w: opacity
     vec4 l2;
     vec4 l3;
@@ -42,10 +43,15 @@ layout(std140, binding = 0) uniform buf {
 };
 
 layout(binding = 1) uniform sampler2D tex;
+layout(binding = 2) uniform sampler2D prevTex;
 
 vec3 overLayer(vec3 base, vec2 px, vec4 l) {
     vec2 uv = (px - l.xy) / l.z + 0.5;
     vec4 t = texture(tex, uv);
+    if (blend < 0.999) {
+        vec4 p = texture(prevTex, uv);
+        t = mix(p, t, blend);
+    }
     return t.rgb * l.w + base * (1.0 - t.a * l.w);
 }
 
