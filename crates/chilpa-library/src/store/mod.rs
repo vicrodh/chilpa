@@ -52,6 +52,7 @@ mod browse_candidates;
 pub mod track_sheet;
 pub mod credits;
 mod credit_roles;
+mod classical_records;
 pub mod metadata;
 pub mod compositions;
 mod discovery;

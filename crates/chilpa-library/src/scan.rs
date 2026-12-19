@@ -982,10 +982,11 @@ fn save_track(
             duration_ms, sample_rate_hz, bit_depth, channels, isrc, recording_mbid,
             present, added_at, label, explicit,
             album_credit, album_title, disc_total, release_part, release_year, release_artwork,
-            release_date, disc_subtitle, work, release_evidence_read, position, credit_roles)
+            release_date, disc_subtitle, work, release_evidence_read, position, credit_roles,
+            section, movement, movement_number, movement_total, work_type, opus, work_mbid, recording_work_mbid)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 1, ?14, ?15, ?16,
                  ?17, ?18, ?19, ?20, ?21, (SELECT artwork_path FROM albums WHERE id = ?5),
-                 ?22, ?23, ?24, 1, ?25, ?26)
+                 ?22, ?23, ?24, 1, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34)
          ON CONFLICT(source_id, external_id) DO UPDATE SET
            title = excluded.title, artist = excluded.artist, album_id = excluded.album_id,
            track_number = excluded.track_number, disc_number = excluded.disc_number,
@@ -1000,7 +1001,11 @@ fn save_track(
            release_artwork = coalesce(tracks.release_artwork, excluded.release_artwork),
            release_date = excluded.release_date, disc_subtitle = excluded.disc_subtitle,
            work = excluded.work, release_evidence_read = 1, position = excluded.position,
-           credit_roles = excluded.credit_roles",
+           credit_roles = excluded.credit_roles,
+           section = excluded.section, movement = excluded.movement,
+           movement_number = excluded.movement_number, movement_total = excluded.movement_total,
+           work_type = excluded.work_type, opus = excluded.opus,
+           work_mbid = excluded.work_mbid, recording_work_mbid = excluded.recording_work_mbid",
     )?.execute(
         params![
             source,
@@ -1028,7 +1033,15 @@ fn save_track(
             tags.disc_subtitle,
             tags.work,
             position,
-            tags.roles.iter().map(|credit| format!("{}\t{}", credit.role, credit.name)).collect::<Vec<_>>().join("\n")
+            tags.roles.iter().map(|credit| format!("{}\t{}", credit.role, credit.name)).collect::<Vec<_>>().join("\n"),
+            tags.section,
+            tags.movement,
+            tags.movement_number,
+            tags.movement_total,
+            tags.work_type,
+            tags.opus,
+            tags.musicbrainz_work_id,
+            tags.musicbrainz_recording_work_id
         ],
     )?;
     let track_id: i64 = lib.db.prepare_cached(
@@ -1041,6 +1054,17 @@ fn save_track(
     // them into one string makes none of them usable for filtering.
     lib.set_track_genres(track_id, &tags.genres)?;
     lib.set_track_composers(track_id, &tags.composers)?;
+    if tags.work.is_some()
+        || !tags.roles.is_empty()
+        || !tags.performers.is_empty()
+        || !tags.musicbrainz_composer_ids.is_empty()
+        || !tags.composer_sort.is_empty()
+        || !tags.album_composers.is_empty()
+        || !tags.lyricists.is_empty()
+        || !tags.arrangers.is_empty()
+    {
+        lib.save_track_classical_records(track_id, album_id, &tags, "tag")?;
+    }
     Ok((track_id, from_folder))
 }
 
