@@ -86,7 +86,7 @@ mod tests {
     fn track(id: i64) -> TrackRow {
         TrackRow { id, path: format!("source:{id}"), title: "Source track".into(), artist: String::new(), album: String::new(), album_id: 0,
             disc: 0, number: 0, position: String::new(), duration_ms: 0, plays: 0, quality: Default::default(), bit_depth: None, artwork_path: String::new(),
-            available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(),
+            available: true, composer: String::new(), disc_subtitle: String::new(), work: String::new(), section: String::new(), root_work_id: 0, composer_target: String::new(),
             groups: None, explicit: None, ai_generated: None, credits: None }
     }
 

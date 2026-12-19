@@ -207,7 +207,7 @@ impl Reader {
             Ok(page) => page,
             Err(error) => return json!({"error":error,"items":[],"total":0}),
         };
-        let artwork = self.composition_artwork(works.iter().map(|(work, _)| work.example_track));
+        let (artwork, example_albums) = self.composition_examples(works.iter().map(|(work, _)| work.example_track));
         let local = chilpa_i18n::t("Local");
         let items: Vec<_> = works.into_iter().map(|(work, is_classical)| {
             let facts = work_facts(&work);
@@ -215,7 +215,8 @@ impl Reader {
             sources.sort();
             sources.dedup();
             json!({"kind":"work","name":work.title,"work":work.key,"composers":work.composers,
-                "albums":work.albums,"tracks":work.tracks,"recordings":work.recordings,"duration":work.duration_ms,
+                "albums":work.albums,"album":example_albums.get(&work.example_track).copied().unwrap_or(0),
+                "tracks":work.tracks,"recordings":work.recordings,"duration":work.duration_ms,
                 "sources":sources,"artwork":artwork.get(&work.example_track),"classical":is_classical,
                 "form":facts.form,"period":facts.period,"date":facts.date,"instrumentation":facts.instrumentation,
                 "workType":work.work_type,"catalogueNumber":work.catalogue_number,"hasSections":work.has_sections})
@@ -236,15 +237,25 @@ impl Reader {
         if !records.is_empty() { catalog.read_ahead_tracks(&records); }
     }
 
-    fn composition_artwork(&self, ids: impl Iterator<Item = i64>) -> HashMap<i64, String> {
+    fn composition_examples(&self, ids: impl Iterator<Item = i64>) -> (HashMap<i64, String>, HashMap<i64, i64>) {
         let (local, remote): (Vec<_>, _) = ids.partition(|id| *id > 0);
-        let mut covers: HashMap<_, _> = self.lib.tracks_by_ids(&local).unwrap_or_default().into_iter()
-            .filter_map(|track| Some((track.id, track.artwork_path?))).collect();
-        if let Some(catalog) = &self.catalog {
-            covers.extend(catalog.tracks_by_ids(&remote).into_iter().filter(|(_, cover)| !cover.is_empty())
-                .map(|(track, cover)| (track.id, cover)));
+        let mut covers = HashMap::new();
+        let mut albums = HashMap::new();
+        for track in self.lib.tracks_by_ids(&local).unwrap_or_default() {
+            if let Some(cover) = track.artwork_path { covers.insert(track.id, cover); }
+            if let Some(album) = track.album_id.filter(|&id| id != 0) { albums.insert(track.id, album); }
         }
-        covers
+        if let Some(catalog) = &self.catalog {
+            for (track, cover) in catalog.tracks_by_ids(&remote) {
+                if !cover.is_empty() { covers.insert(track.id, cover); }
+                if track.album_id != 0 { albums.insert(track.id, track.album_id); }
+            }
+        }
+        (covers, albums)
+    }
+
+    fn composition_artwork(&self, ids: impl Iterator<Item = i64>) -> HashMap<i64, String> {
+        self.composition_examples(ids).0
     }
 
     #[cfg(test)]
@@ -373,6 +384,54 @@ impl Reader {
 
     pub(super) fn work_snapshot(&self, selected: &Selection) -> Snapshot {
         snapshot(self.work_parts(selected).unwrap_or_default())
+    }
+
+    /// Recording parts for `DiscoveryTracks`, emitting level-2 section headers
+    /// (`depth: 1`) with section duration when parts carry `section_title`.
+    pub(super) fn work_found_tracks(&self, selected: &Selection) -> crate::FoundTracks {
+        let parts = self.work_parts(selected).unwrap_or_default();
+        let has_sections = parts.iter().any(|part| part.section_title.as_deref().is_some_and(|s| !s.trim().is_empty()));
+        if !has_sections {
+            return crate::FoundTracks { snapshot: snapshot(parts), ..Default::default() };
+        }
+        let ids: Vec<i64> = parts.iter().map(|p| p.id).collect();
+        let (local_ids, remote_ids): (Vec<_>, _) = ids.iter().copied().partition(|id| *id > 0);
+        let mut rows: HashMap<i64, crate::TrackRow> = self.lib.tracks_by_ids(&local_ids).unwrap_or_default()
+            .into_iter().map(crate::browse::row_of).map(|row| (row.id, row)).collect();
+        if let Some(catalog) = &self.catalog {
+            rows.extend(catalog.tracks_by_ids(&remote_ids).into_iter()
+                .map(|(track, art)| (track.id, crate::source_catalog::view::row_of(&track, art))));
+        }
+        let mut entries = Vec::with_capacity(parts.len() + 4);
+        let mut previous_section: Option<&str> = None;
+        for (idx, part) in parts.iter().enumerate() {
+            let section = part.section_title.as_deref().map(str::trim).unwrap_or("");
+            if !section.is_empty() && previous_section != Some(section) {
+                let section_ms: u64 = parts[idx..]
+                    .iter()
+                    .take_while(|next| next.section_title.as_deref().map(str::trim).unwrap_or("") == section)
+                    .map(|next| next.duration)
+                    .sum();
+                entries.push(crate::TrackEntry::Header(crate::GroupHeader {
+                    label: section.to_string(),
+                    meta: if section_ms > 0 { crate::format::clock(section_ms) } else { String::new() },
+                    work: true,
+                    depth: 1,
+                    ..Default::default()
+                }));
+                previous_section = Some(section);
+            } else if section.is_empty() {
+                previous_section = None;
+            }
+            if let Some(row) = rows.get(&part.id).cloned() {
+                entries.push(crate::TrackEntry::Track(row));
+            }
+        }
+        crate::FoundTracks {
+            snapshot: snapshot(parts),
+            entries: Some(entries),
+            ..Default::default()
+        }
     }
 
     pub(super) fn recordings_page_ordered(&self, selected: &Selection, text: &str, page: usize, descending: bool, index: &SourceIndex) -> Value {

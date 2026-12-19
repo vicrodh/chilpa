@@ -54,6 +54,7 @@ mod tests {
             album: String::new(), album_id: 1, disc: 1, number: 1, position: String::new(), duration_ms, plays: 0,
             bit_depth: None, quality: Quality::default(), artwork_path: String::new(), available: true,
             composer: String::new(), disc_subtitle: String::new(), work: String::new(),
+            section: String::new(), root_work_id: 0,
             composer_target: String::new(),
             groups: None, ai_generated: None, explicit: None, credits: None,
         })

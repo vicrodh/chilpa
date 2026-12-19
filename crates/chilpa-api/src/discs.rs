@@ -67,18 +67,50 @@ fn label(number: u16, title: &str) -> String {
     if title.is_empty() { disc } else { format!("{disc} \u{2014} {title}") }
 }
 
+fn same_root_work(a: &TrackRow, b: &TrackRow) -> bool {
+    if a.disc.max(1) != b.disc.max(1) { return false; }
+    if a.root_work_id > 0 && b.root_work_id > 0 { return a.root_work_id == b.root_work_id; }
+    let (first_work, second_work) = (a.work.trim(), b.work.trim());
+    !first_work.is_empty() && first_work == second_work
+}
+
+fn composer_keys(composer: &str) -> Vec<String> {
+    let whole = composer.trim();
+    if whole.is_empty() { return Vec::new(); }
+    if chilpa_library::classical::composer(whole).is_some() {
+        let key = chilpa_library::classical::canonical_composer_key(whole);
+        return (!key.is_empty()).then_some(key).into_iter().collect();
+    }
+    whole.split(',')
+        .map(chilpa_library::classical::canonical_composer_key)
+        .filter(|key| !key.is_empty())
+        .collect()
+}
+
+/// Whether contiguous tracks sharing a root work have at most one distinct composer.
+fn single_composer_group(group: &[TrackRow]) -> bool {
+    let mut seen = BTreeSet::new();
+    for track in group {
+        for key in composer_keys(&track.composer) {
+            seen.insert(key);
+            if seen.len() > 1 { return false; }
+        }
+    }
+    true
+}
+
 /// Those tracks, in disc order, with a header before each disc: its
 /// number, its name and its cover when it has them, and how many of its
 /// songs follow.
 pub(crate) fn with_headers(rows: Vec<TrackRow>, discs: &[Disc], show_discs: bool) -> Vec<TrackEntry> {
     let mut entries = Vec::with_capacity(rows.len() + discs.len());
     let mut current = None;
-    let mut previous_work: Option<&str> = None;
-    for (index, track) in rows.iter().enumerate() {
+    let mut index = 0;
+    while index < rows.len() {
+        let track = &rows[index];
         let number = track.disc.max(1);
         if show_discs && current != Some(number) {
             current = Some(number);
-            previous_work = None;
             let songs = rows[index..].iter().take_while(|row| row.disc.max(1) == number).count();
             let disc = discs.iter().find(|disc| disc.number == number);
             entries.push(TrackEntry::Header(GroupHeader {
@@ -89,19 +121,64 @@ pub(crate) fn with_headers(rows: Vec<TrackRow>, discs: &[Disc], show_discs: bool
             }));
         }
         let work = track.work.trim();
+        if work.is_empty() {
+            entries.push(TrackEntry::Track(track.clone()));
+            index += 1;
+            continue;
+        }
+        let mut end = index + 1;
+        while end < rows.len() && same_root_work(track, &rows[end]) {
+            end += 1;
+        }
+        let group = &rows[index..end];
         let same_title = work.eq_ignore_ascii_case(track.title.trim());
-        let shared = rows.get(index + 1).is_some_and(|next| next.disc.max(1) == number && next.work.trim() == work);
-        if previous_work != Some(work) && !work.is_empty() && (!same_title || shared) {
+        let shared = group.len() > 1;
+        let single_composer = single_composer_group(group);
+        if (!same_title || shared) && (single_composer || !shared) {
+            let composer = if chilpa_library::classical::composer(track.composer.trim()).is_some() {
+                track.composer.trim().to_string()
+            } else {
+                track.composer.split(',').next().unwrap_or_default().trim().to_string()
+            };
             entries.push(TrackEntry::Header(GroupHeader {
                 label: work.to_string(),
                 work: true,
-                composer: track.composer.split(',').next().unwrap_or_default().trim().to_string(),
+                depth: 0,
+                composer,
                 composer_target: track.composer_target.clone(),
                 ..GroupHeader::default()
             }));
+            let mut pos = 0;
+            let mut previous_section: Option<&str> = None;
+            while pos < group.len() {
+                let row = &group[pos];
+                let section = row.section.trim();
+                if single_composer && !section.is_empty() && previous_section != Some(section) {
+                    let section_ms: u64 = group[pos..]
+                        .iter()
+                        .take_while(|next| next.section.trim() == section)
+                        .map(|next| next.duration_ms)
+                        .sum();
+                    entries.push(TrackEntry::Header(GroupHeader {
+                        label: section.to_string(),
+                        meta: if section_ms > 0 { crate::format::clock(section_ms) } else { String::new() },
+                        work: true,
+                        depth: 1,
+                        ..GroupHeader::default()
+                    }));
+                    previous_section = Some(section);
+                } else if section.is_empty() {
+                    previous_section = None;
+                }
+                entries.push(TrackEntry::Track(row.clone()));
+                pos += 1;
+            }
+        } else {
+            for row in group {
+                entries.push(TrackEntry::Track(row.clone()));
+            }
         }
-        previous_work = Some(work);
-        entries.push(TrackEntry::Track(track.clone()));
+        index = end;
     }
     entries
 }
@@ -162,9 +239,38 @@ mod tests {
             album: String::new(), album_id: 1, disc, number: 1, position: String::new(), duration_ms: 0, plays: 0,
             bit_depth: None, quality: Quality::default(), artwork_path: String::new(), available: true,
             composer: composer.to_string(), disc_subtitle: String::new(), work: work.to_string(),
+            section: String::new(), root_work_id: 0,
             composer_target: String::new(),
             groups: None, ai_generated: None, explicit: None, credits: None,
         }
+    }
+
+    #[test]
+    fn three_level_works_emit_section_headers_only_for_single_composer_groups() {
+        let mut a1 = row(1, "The Marriage of Figaro", "Wolfgang Amadeus Mozart");
+        a1.root_work_id = 42; a1.section = "Act I".into(); a1.title = "No. 1 Duettino".into(); a1.duration_ms = 180_000;
+        let mut a2 = a1.clone();
+        a2.title = "No. 2 Duettino".into(); a2.duration_ms = 120_000;
+        let mut b1 = a1.clone();
+        b1.section = "Act II".into(); b1.title = "Porgi, amor".into(); b1.duration_ms = 240_000;
+
+        let entries = with_headers(vec![a1, a2, b1], &[], false);
+        let headers: Vec<_> = entries.iter().filter_map(|e| match e {
+            TrackEntry::Header(h) => Some((h.label.as_str(), h.work, h.depth, h.meta.as_str())),
+            _ => None,
+        }).collect();
+        assert_eq!(headers, [
+            ("The Marriage of Figaro", true, 0, ""),
+            ("Act I", true, 1, "5:00"),
+            ("Act II", true, 1, "4:00"),
+        ]);
+
+        let mut mixed1 = row(1, "Anthology", "Composer A");
+        mixed1.root_work_id = 99; mixed1.section = "Part I".into();
+        let mut mixed2 = row(1, "Anthology", "Composer B");
+        mixed2.root_work_id = 99; mixed2.section = "Part II".into();
+        let mixed = with_headers(vec![mixed1, mixed2], &[], false);
+        assert!(mixed.iter().all(|e| !matches!(e, TrackEntry::Header(h) if h.work)), "multi-composer groups do not emit shared work or section headers");
     }
 
     #[test]

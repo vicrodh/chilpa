@@ -23,6 +23,8 @@ pub mod qobject {
         fn entry(self: &DiscoveryModel, index: i32, revision: i32) -> QString;
         #[qinvokable]
         fn cancel(self: Pin<&mut DiscoveryModel>);
+        #[qinvokable]
+        fn queue(self: &DiscoveryModel, key: &QString, action: &QString, label: &QString);
     }
     impl cxx_qt::Threading for DiscoveryModel {}
 }
@@ -86,6 +88,27 @@ impl qobject::DiscoveryModel {
         let index = index as usize;
         self.rust().pages.iter().find(|(page, _)| *page == index / PAGE)
             .and_then(|(_, rows)| rows.get(index % PAGE)).map_or_else(|| QString::from("{}"), |row| QString::from(row.as_str()))
+    }
+    pub fn queue(&self, key: &QString, action: &QString, label: &QString) {
+        let (key, action, label) = (key.to_string(), action.to_string(), label.to_string());
+        if key.is_empty() || key.len() > 65536 { return; }
+        chilpa_qt_kit::worker::submit(move |reader| {
+            let snapshot = reader.discovery_snapshot(&key);
+            if snapshot.ids.is_empty() { return; }
+            let paths = reader.paths(&snapshot.ids);
+            if paths.is_empty() { return; }
+            chilpa_qt_kit::bridge::queue_activity::post(move || {
+                chilpa_qt_kit::app::with(|api| match action.as_str() {
+                    "play" => api.play_from(&paths, 0),
+                    "shuffle" => api.play_list(&paths, true),
+                    "next" => api.play_next_here(&paths),
+                    "queue" => api.enqueue_here(&paths),
+                    "later" => { api.play_later_here(&paths, &label); }
+                    act if act.starts_with("buffer:") => api.listen_paths_action(act, &paths),
+                    _ => {}
+                });
+            });
+        });
     }
     pub fn seek(mut self: Pin<&mut Self>, first: i32, last: i32) {
         if self.rust().query.is_none() || *self.count() == 0 { return; }

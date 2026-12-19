@@ -92,7 +92,7 @@ fn detail(album: crate::Album, genre: String, label: String, rows: &[TrackRow], 
 }
 
 /// `classical` is whether the record is one: only then does a work's header name its composer, under the composer table's name.
-pub(crate) fn entries(rows: Vec<TrackRow>, said: Vec<chilpa_library::AlbumDisc>, classical: bool, mut has_artist: impl FnMut(&str) -> bool) -> Vec<TrackEntry> {
+pub(crate) fn entries(rows: Vec<TrackRow>, said: Vec<chilpa_library::AlbumDisc>, classical: bool, _has_artist: impl FnMut(&str) -> bool) -> Vec<TrackEntry> {
     use crate::discs::{named, only_distinct_art, several, with_headers, Disc};
     if rows.is_empty() { return Vec::new(); }
     let multi = several(&rows);
@@ -101,15 +101,12 @@ pub(crate) fn entries(rows: Vec<TrackRow>, said: Vec<chilpa_library::AlbumDisc>,
     }).collect();
     only_distinct_art(&mut discs);
     let mut entries = with_headers(rows, &discs, multi);
-    let mut composers = std::collections::HashMap::new();
     for entry in &mut entries {
         if let TrackEntry::Header(header) = entry {
             if header.work && !classical { header.composer.clear(); header.composer_target.clear(); }
-            if header.work && classical { header.composer = chilpa_library::classical::canonical_composer_name(&header.composer); }
-            if header.work && !header.composer.is_empty() && header.composer_target.is_empty() {
-                if *composers.entry(header.composer.clone()).or_insert_with(|| has_artist(&header.composer)) {
-                    header.composer_target = format!("artist:{}", header.composer);
-                }
+            if header.work && header.depth == 0 && classical { header.composer = chilpa_library::classical::canonical_composer_name(&header.composer); }
+            if header.work && header.depth == 0 && !header.composer.is_empty() && header.composer_target.is_empty() {
+                header.composer_target = format!("composer:{}", header.composer);
             }
         }
     }
@@ -125,21 +122,26 @@ pub fn entries_matching(entries: Vec<TrackEntry>, typed: &str) -> Vec<TrackEntry
     let words: Vec<String> = folded(typed).split_whitespace().map(str::to_string).collect();
     if words.is_empty() { return entries; }
     let (mut kept, mut pending) = (Vec::new(), Vec::new());
-    let (mut disc, mut work) = (String::new(), String::new());
+    let (mut disc, mut root_work, mut section_work) = (String::new(), String::new(), String::new());
     for entry in entries {
         if let TrackEntry::Header(head) = &entry {
             if head.work {
-                pending.retain(|held| !matches!(held, TrackEntry::Header(h) if h.work));
-                work = folded(&format!("{} {}", head.label, head.composer));
+                pending.retain(|held| !matches!(held, TrackEntry::Header(h) if h.work && h.depth >= head.depth));
+                if head.depth == 0 {
+                    root_work = folded(&format!("{} {}", head.label, head.composer));
+                    section_work.clear();
+                } else {
+                    section_work = folded(&head.label);
+                }
             } else {
                 pending.clear();
-                (disc, work) = (folded(&head.label), String::new());
+                (disc, root_work, section_work) = (folded(&head.label), String::new(), String::new());
             }
             pending.push(entry);
             continue;
         }
         let TrackEntry::Track(row) = &entry else { continue };
-        let text = folded(&[row.title.as_str(), &row.artist, &row.composer, &row.work, &disc, &work].join(" "));
+        let text = folded(&[row.title.as_str(), &row.artist, &row.composer, &row.work, &row.section, &disc, &root_work, &section_work].join(" "));
         if words.iter().all(|word| text.contains(word.as_str())) {
             kept.append(&mut pending);
             kept.push(entry);

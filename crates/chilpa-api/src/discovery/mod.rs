@@ -88,8 +88,16 @@ pub(crate) const SHEET: char = '\u{1e}';
 
 impl Reader {
     pub fn collection_tracks(&self, kind: &str, key: &str, extras: &Filter, mut emit: impl FnMut(crate::FoundTracks)) {
-        if kind == "discovery" { emit(crate::FoundTracks { snapshot: self.discovery_snapshot_with(key, extras), ..Default::default() }); }
-        else { self.tracks_progressive(key, extras, emit); }
+        if kind == "discovery" {
+            let (raw, _) = key.split_once(SHEET).unwrap_or((key, ""));
+            if let Some(selected) = Selection::parse(raw).filter(|sel| sel.kind == "work" && !sel.recording.is_empty()) {
+                emit(self.work_found_tracks(&selected));
+                return;
+            }
+            emit(crate::FoundTracks { snapshot: self.discovery_snapshot_with(key, extras), ..Default::default() });
+        } else {
+            self.tracks_progressive(key, extras, emit);
+        }
     }
 
     /// A genre's or composer's library filter, narrowed by a Tracks query's

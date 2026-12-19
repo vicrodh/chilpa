@@ -158,7 +158,15 @@ pub(crate) fn artist_document(artist: &str, info: &Value, rows: &[crate::TrackRo
             let name = credit["name"].as_str().unwrap_or("");
             let reference = credit["ref"].as_str().map(str::to_owned).unwrap_or_else(|| credit["id"].as_i64().map(|id| format!("artist:{id}")).unwrap_or_default());
             let mut who = person(name, &reference, info);
-            if let Some(role) = crate::album_roles::role_of(credit) { who["role"] = json!(crate::album_roles::label(&role)); }
+            if let Some(role) = crate::album_roles::role_of(credit) {
+                who["role"] = json!(crate::album_roles::label(&role));
+                if info["plugin"].as_str().unwrap_or("").is_empty() {
+                    if let Some((target, route_key)) = crate::album_roles::discovery_target(&role, name) {
+                        who["target"] = json!(target);
+                        who["key"] = json!(route_key);
+                    }
+                }
+            }
             add_artist(&mut artists, who);
         }
         if chilpa_library::is_various(artist) {
@@ -188,8 +196,14 @@ fn add_artist(artists: &mut Vec<Value>, artist: Value) {
     let name = artist["name"].as_str().unwrap_or("");
     if name.is_empty() || chilpa_library::is_various(name) { return; }
     match artists.iter_mut().find(|item| item["name"].as_str().unwrap_or("").to_lowercase() == name.to_lowercase()) {
-        // The same person named again with a role takes the role.
-        Some(seen) => if seen["role"].is_null() && !artist["role"].is_null() { seen["role"] = artist["role"].clone(); },
+        // The same person named again with a role takes the role and its Discovery route.
+        Some(seen) => if seen["role"].is_null() && !artist["role"].is_null() {
+            seen["role"] = artist["role"].clone();
+            if seen["target"] == "artist" && artist["target"] != "artist" {
+                seen["target"] = artist["target"].clone();
+                seen["key"] = artist["key"].clone();
+            }
+        },
         None => artists.push(artist),
     }
 }

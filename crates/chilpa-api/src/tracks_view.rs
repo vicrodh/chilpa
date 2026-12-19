@@ -64,6 +64,8 @@ pub struct FoundTracks {
     pub group: String,
     /// Where each group starts and what it is called, in row order.
     pub sections: Vec<(usize, String)>,
+    /// Optional pre-grouped entries (e.g. level-2 section headers for a work recording).
+    pub entries: Option<Vec<crate::TrackEntry>>,
 }
 
 /// The group a row is in, from where the groups start: what a view asks of
@@ -143,7 +145,7 @@ impl Reader {
             sections = grouped.groups;
         }
         let letters = if query.grouped() { letters_of(&sections, by) } else { String::new() };
-        FoundTracks { snapshot, letters, group: query.group, sections }
+        FoundTracks { snapshot, letters, group: query.group, sections, entries: None }
     }
 
     /// The same, handed over once: the merge reads nothing of the library

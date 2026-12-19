@@ -190,7 +190,7 @@ use std::rc::Rc;
 use chilpa_qt_kit::bridge::queue_activity;
 
 /// The roles, in order from `Qt::UserRole`.
-const ROLES: &[&str] = &["rowKind", "number", "title", "artist", "album", "duration", "plays", "quality", "tier", "playing", "selected", "headerLabel", "headerMeta", "trackId", "albumId", "art", "available", "group", "sourceName", "sourceInfo", "composer", "headerWork", "headerComposer", "headerComposerTarget", "explicitContent", "credits", "aiGenerated", "format", "qualityDetail", "bitDepth", "sampleRate", "position"];
+const ROLES: &[&str] = &["rowKind", "number", "title", "artist", "album", "duration", "plays", "quality", "tier", "playing", "selected", "headerLabel", "headerMeta", "trackId", "albumId", "art", "available", "group", "sourceName", "sourceInfo", "composer", "headerWork", "headerComposer", "headerComposerTarget", "explicitContent", "credits", "aiGenerated", "format", "qualityDetail", "bitDepth", "sampleRate", "position", "headerDepth"];
 const USER_ROLE: i32 = 256;
 const ROLE_PLAYING: i32 = USER_ROLE + 9;
 const ROLE_SELECTED: i32 = USER_ROLE + 10;
@@ -268,14 +268,17 @@ impl TrackListRust {
     }
 
     /// Tracks belonging to a loaded group. A disc includes its work sections;
-    /// a work stops at the next work or disc header.
+    /// a work includes nested sections of greater depth and stops at the next
+    /// sibling work or disc header.
     fn group_paths(&self, row: usize) -> Vec<String> {
         let Rows::Loaded(entries) = &self.rows else {
             return Vec::new();
         };
         let Some(Entry::Header(group)) = entries.get(row) else { return Vec::new() };
         entries[row + 1..].iter().take_while(|entry| match entry {
-            Entry::Header(next) => !group.work && next.work,
+            Entry::Header(next) => {
+                if !group.work { next.work } else { next.work && next.depth > group.depth }
+            }
             Entry::Track(_) => true,
         }).filter_map(|entry| match entry {
             Entry::Track(track) => Some(track.path.clone()),
@@ -1010,7 +1013,11 @@ impl chilpa_qt_kit::track_loading::QueryModel for Collection<'_> {
         let ms = found.snapshot.totals.duration_ms;
         let mut this = self.0.as_mut().rust_mut();
         (this.group, this.letters, this.sections) = (found.group, found.letters, found.sections);
-        self.0.as_mut().show(kind, Rows::Snapshot { ids: Rc::new(found.snapshot), pages: Rc::default() }, Some(ms), Vec::new());
+        let rows = match found.entries {
+            Some(entries) => Rows::Loaded(entries),
+            None => Rows::Snapshot { ids: Rc::new(found.snapshot), pages: Rc::default() },
+        };
+        self.0.as_mut().show(kind, rows, Some(ms), Vec::new());
         timing.published(*self.0.count());
     }
     fn reload(&mut self) { self.0.as_mut().reload(); }

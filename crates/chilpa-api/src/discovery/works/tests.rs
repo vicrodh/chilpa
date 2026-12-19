@@ -471,4 +471,22 @@ fn conductors_ensembles_cross_filters_and_structured_recording_metadata() {
     let c_snap = reader.discovery_snapshot(&conductor_sel);
     assert_eq!(c_snap.ids, [1, 2]);
     assert_eq!(c_snap.album_ids, [album1]);
+
+    // 6. Recording parts with sections emit depth-1 section headers with section duration
+    assert_eq!(works["items"][0]["album"], album1);
+    let recording_key = json!({
+        "kind": "work",
+        "name": "The Marriage of Figaro",
+        "work": work_key,
+        "recording": first_recording["recording"],
+    }).to_string();
+    let mut emitted = Vec::new();
+    reader.collection_tracks("discovery", &recording_key, &crate::Filter::default(), |found| emitted.push(found));
+    assert_eq!(emitted.len(), 1);
+    let entries = emitted[0].entries.as_ref().expect("recording with sections emits grouped entries");
+    let headers: Vec<_> = entries.iter().filter_map(|e| match e {
+        crate::TrackEntry::Header(h) => Some((h.label.as_str(), h.work, h.depth, h.meta.as_str())),
+        _ => None,
+    }).collect();
+    assert_eq!(headers, [("Act I", true, 1, "3:00"), ("Act II", true, 1, "2:40")]);
 }

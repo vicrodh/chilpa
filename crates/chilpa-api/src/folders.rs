@@ -309,6 +309,7 @@ pub(crate) fn image_rows(path: &std::path::Path) -> Vec<crate::TrackRow> {
             number: info.tags.track_number.unwrap_or(0), position: String::new(), duration_ms: info.duration.as_millis() as u64,
             plays: 0, artwork_path: String::new(), available: true, composer: String::new(),
             disc_subtitle: info.tags.disc_subtitle.unwrap_or_default(), work: info.tags.work.unwrap_or_default(),
+            section: info.tags.section.unwrap_or_default(), root_work_id: 0,
             composer_target: String::new(),
             groups: None,
             ai_generated: None,

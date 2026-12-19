@@ -47,6 +47,9 @@ fn a_classical_record_names_its_roles_in_order_and_its_composer_last_and_on_its_
     let (_dir, path, album) = fixture("Sir Georg Solti", "Classical", "Wagner, Richard", "orchestra\tWiener Philharmoniker\nconductor\tSir Georg Solti");
     let (header, works) = read(&path, album);
     assert_eq!(header["artist_html"], "<a href=\"0\">Sir Georg Solti</a> (Conductor) \u{b7} <a href=\"1\">Wiener Philharmoniker</a> (Orchestra) \u{b7} <a href=\"2\">Richard Wagner</a> (Composer)");
+    assert_eq!(header["artist_links"][0]["target"], "conductors");
+    assert_eq!(header["artist_links"][1]["target"], "ensembles");
+    assert_eq!(header["artist_links"][2]["target"], "composers");
     assert_eq!(works, [("Tannhauser, WWV 70".to_string(), "Richard Wagner".to_string())]);
     let mut api = Chilpa::new();
     api.library = Some(Library::open(&path).unwrap());
