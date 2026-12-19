@@ -222,4 +222,39 @@ TestCase {
         compare(field.pickRect([{ x: 1 }], 300, 200), null, "a rectangle without a size is skipped")
         field.destroy()
     }
+
+    Component { id: atmosphereMaker; AtmosphereField { width: 320; height: 200; animated: false } }
+
+    function test_atmosphere_crossfades_on_source_change_and_releases_previous_bitmap() {
+        Motion.reduced = false
+        const atm = createTemporaryObject(atmosphereMaker, test, { source: "qrc:/qt/qml/app/chilpa/kit/assets/logo.png" })
+        waitForRendering(atm)
+        compare(atm.blend, 1)
+        compare(atm.prevSource.toString(), "")
+
+        atm.source = "qrc:/qt/qml/app/chilpa/kit/assets/logo.png?next=1"
+        compare(atm.prevSource.toString(), "qrc:/qt/qml/app/chilpa/kit/assets/logo.png")
+        verify(atm.blend < 1, "a cover change starts a smooth crossfade")
+        tryCompare(atm, "blend", 1, 2500)
+        compare(atm.prevSource.toString(), "", "the outgoing texture is released once settled")
+    }
+
+    function test_atmosphere_cancels_crossfade_when_hidden_or_reduced_motion() {
+        Motion.reduced = false
+        const atm = createTemporaryObject(atmosphereMaker, test, { source: "qrc:/qt/qml/app/chilpa/kit/assets/logo.png" })
+        waitForRendering(atm)
+        atm.source = "qrc:/qt/qml/app/chilpa/kit/assets/logo.png?next=2"
+        verify(atm.blending)
+        atm.visible = false
+        compare(atm.blend, 1)
+        compare(atm.prevSource.toString(), "")
+        compare(atm.shownSource.toString(), "", "hiding stops the crossfade and releases both textures")
+
+        Motion.reduced = true
+        atm.visible = true
+        atm.source = "qrc:/qt/qml/app/chilpa/kit/assets/logo.png?next=3"
+        compare(atm.blend, 1, "reduced motion swaps immediately")
+        compare(atm.prevSource.toString(), "")
+        Motion.reduced = false
+    }
 }

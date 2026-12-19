@@ -10,6 +10,8 @@ Item {
 
     property bool shown: true
     property url source
+    property url prevSource
+    property real blend: 1
     property url fallbackSource
     property real dim: 0
     // Per layer: the drift in x and y (-1..1) and the opacity.
@@ -17,21 +19,47 @@ Item {
     property var opacities: [0.95, 0.48, 0.24, 0.18]
 
     readonly property bool ready: source.toString() !== ""
+    readonly property bool prevReady: prevSource.toString() !== "" && blend < 1
 
-    Repeater {
-        model: layers.shown && layers.ready ? Field.layers : []
-        Image {
-            required property int index
-            required property var modelData
-            source: layers.shown ? layers.source : ""
-            sourceSize: Qt.size(128, 128)
-            retainWhileLoading: true
-            fillMode: Image.PreserveAspectCrop
-            width: layers.width + modelData.grow.width
-            height: layers.height + modelData.grow.height
-            x: modelData.origin.x + layers.drifts[index][0] * modelData.swing.x
-            y: modelData.origin.y + layers.drifts[index][1] * modelData.swing.y
-            opacity: layers.opacities[index]
+    Item {
+        anchors.fill: parent
+        visible: layers.shown && layers.prevReady
+        Repeater {
+            model: layers.shown && layers.prevReady ? Field.layers : []
+            Image {
+                required property int index
+                required property var modelData
+                source: layers.shown && layers.prevReady ? layers.prevSource : ""
+                sourceSize: Qt.size(128, 128)
+                fillMode: Image.PreserveAspectCrop
+                width: layers.width + modelData.grow.width
+                height: layers.height + modelData.grow.height
+                x: modelData.origin.x + layers.drifts[index][0] * modelData.swing.x
+                y: modelData.origin.y + layers.drifts[index][1] * modelData.swing.y
+                opacity: layers.opacities[index]
+            }
+        }
+    }
+
+    Item {
+        anchors.fill: parent
+        visible: layers.shown && layers.ready
+        opacity: layers.prevReady ? layers.blend : 1
+        Repeater {
+            model: layers.shown && layers.ready ? Field.layers : []
+            Image {
+                required property int index
+                required property var modelData
+                source: layers.shown ? layers.source : ""
+                sourceSize: Qt.size(128, 128)
+                retainWhileLoading: true
+                fillMode: Image.PreserveAspectCrop
+                width: layers.width + modelData.grow.width
+                height: layers.height + modelData.grow.height
+                x: modelData.origin.x + layers.drifts[index][0] * modelData.swing.x
+                y: modelData.origin.y + layers.drifts[index][1] * modelData.swing.y
+                opacity: layers.opacities[index]
+            }
         }
     }
 

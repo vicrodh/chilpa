@@ -18,6 +18,14 @@ Item {
     property color primary
     property color secondary
     property color accent
+    // Smoothed colors fed into the shader and Canvas so track changes glide
+    // rather than snap; disabled while hidden or with reduced motion.
+    property color shownPrimary: primary
+    property color shownSecondary: secondary
+    property color shownAccent: accent
+    Behavior on shownPrimary { enabled: field.moving && !Motion.reduced; ColorAnimation { duration: Field.atmosphereTransition; easing.type: Easing.InOutSine } }
+    Behavior on shownSecondary { enabled: field.moving && !Motion.reduced; ColorAnimation { duration: Field.atmosphereTransition; easing.type: Easing.InOutSine } }
+    Behavior on shownAccent { enabled: field.moving && !Motion.reduced; ColorAnimation { duration: Field.atmosphereTransition; easing.type: Easing.InOutSine } }
     // The host freezes the clock while the field cannot be seen.
     property bool running: true
     // The legibility dim, multiplied into the shader toward black: 0 on
@@ -70,9 +78,9 @@ Item {
         blending: false
 
         // Matched BY NAME against the uniform block in ambient.frag.
-        property color primary: field.primary
-        property color secondary: field.secondary
-        property color accent: field.accent
+        property color primary: field.shownPrimary
+        property color secondary: field.shownSecondary
+        property color accent: field.shownAccent
         property real time: field.t
         // The audio breathe is not wired: at 0 the geometry is the reference's.
         property real levelSmooth: 0.0
@@ -94,9 +102,9 @@ Item {
         id: canvas
         anchors.fill: parent
         visible: !field.shaderOk
-        primary: field.primary
-        secondary: field.secondary
-        accent: field.accent
+        primary: field.shownPrimary
+        secondary: field.shownSecondary
+        accent: field.shownAccent
         t: field.t
     }
 }

@@ -14,6 +14,7 @@ layout(std140, binding = 0) uniform buf {
     float resX;
     float resY;
     float dim;
+    float blend;
     vec4 l1;
     vec4 l2;
     vec4 l3;
