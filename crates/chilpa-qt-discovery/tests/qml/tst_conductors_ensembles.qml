@@ -22,6 +22,24 @@ TestCase {
         Navigation.selectedId = 0
     }
 
+    function test_compositions_root_tabs_switch_between_compositions_conductors_and_ensembles() {
+        const page = createTemporaryObject(screenMaker, this, {mode: "compositions"})
+        const model = findChild(page, "discoveryModel")
+        tryVerify(() => model.requests.length > 0)
+        compare(model.requests[0].kind, "compositions")
+        const tabs = findChild(page, "discoveryTabs")
+        verify(tabs.visible)
+        compare(tabs.options.map(option => option.text), ["Compositions", "Conductors", "Orchestras & Ensembles"])
+        compare(tabs.current, 0)
+
+        page.changeTab(1)
+        tryVerify(() => model.requests.some(request => request.kind === "conductors"))
+        compare(findChild(page, "discoveryTools").title, "Compositions")
+
+        page.changeTab(2)
+        tryVerify(() => model.requests.some(request => request.kind === "ensembles"))
+    }
+
     function test_conductors_root_and_detail_tabs() {
         const page = createTemporaryObject(screenMaker, this, {mode: "conductors"})
         const model = findChild(page, "discoveryModel")

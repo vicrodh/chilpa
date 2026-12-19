@@ -13,6 +13,7 @@ Column {
     property int tab: 0
     property bool overview: false
     property bool loading: false
+    property bool rootTabs: false
     readonly property bool detail: !!selected.kind
     readonly property bool work: selected.kind === "work"
     readonly property bool genre: selected.kind === "genre"
@@ -58,7 +59,7 @@ Column {
     }
     SegmentedControl {
         objectName: "discoveryTabs"
-        visible: root.detail && !root.selected.recording
+        visible: (root.detail && !root.selected.recording) || root.rootTabs
         options: root.choices.map(text => ({text:text}))
         current: root.tab
         onActivated: index => root.tabRequested(index)

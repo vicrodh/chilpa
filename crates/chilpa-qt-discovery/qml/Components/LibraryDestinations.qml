@@ -22,8 +22,6 @@ QtObject {
         { screen: "slopLists", glyph: Lucide.botMessageSquare, family: Lucide.font, text: I18n.tr("AI Lists", I18n.rev), when: "slopLists" },
         { screen: "composers", glyph: SourceGlyphs.composers, family: SourceGlyphs.font, text: I18n.tr("Composers", I18n.rev) },
         { screen: "compositions", glyph: SourceGlyphs.compositions, family: SourceGlyphs.font, text: I18n.tr("Compositions", I18n.rev) },
-        { screen: "conductors", glyph: Icons.user, text: I18n.tr("Conductors", I18n.rev) },
-        { screen: "ensembles", glyph: Icons.music, text: I18n.tr("Orchestras & Ensembles", I18n.rev) },
         { screen: "folders", glyph: Icons.folder, text: I18n.tr("Folders", I18n.rev) },
         { screen: "openMedia", glyph: Icons.folderOpen, text: I18n.tr("Open media", I18n.rev) },
         { screen: "deviceSync", glyph: Icons.deviceMobile, text: I18n.tr("Devices", I18n.rev) }

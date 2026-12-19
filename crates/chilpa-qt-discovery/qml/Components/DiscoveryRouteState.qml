@@ -24,10 +24,14 @@ QtObject {
     readonly property bool roleEntity: conductor || ensemble
     readonly property bool genre: selected.kind === "genre"
     readonly property bool overview: genre && tab === 0
+    readonly property bool compositionsFamily: mode === "compositions" || mode === "conductors" || mode === "ensembles"
+    readonly property bool rootTabsVisible: !detail && compositionsFamily
+    readonly property int defaultTab: !detail && mode === "conductors" ? 1 : !detail && mode === "ensembles" ? 2 : 0
+    readonly property string activeMode: rootTabsVisible ? (tab === 1 ? "conductors" : tab === 2 ? "ensembles" : "compositions") : mode
     readonly property string rootTitle: mode === "genres" ? I18n.tr("Genres", I18n.rev)
         : mode === "composers" ? I18n.tr("Composers", I18n.rev)
-        : mode === "conductors" ? I18n.tr("Conductors", I18n.rev)
-        : mode === "ensembles" ? I18n.tr("Orchestras & Ensembles", I18n.rev)
+        : detail && mode === "conductors" ? I18n.tr("Conductors", I18n.rev)
+        : detail && mode === "ensembles" ? I18n.tr("Orchestras & Ensembles", I18n.rev)
         : I18n.tr("Compositions", I18n.rev)
     readonly property string memory: "discovery." + mode + "." + routeKey + (visit ? "\u001f" + visit : "")
     // The reader resolves inherited sources from the album. Its answer updates the picker without changing the requested route.
@@ -37,10 +41,11 @@ QtObject {
     readonly property var breadcrumb: (selected.trail || []).length > 1 ? selected.trail : about.breadcrumb || selected.trail || []
     readonly property bool listing: !detail || composer && tab === 0 || roleEntity && (tab === 0 || tab === 1) || work && tab === 0 || genre && tab === 4
     readonly property bool recordingsListing: work || (roleEntity && tab === 1)
-    readonly property bool workTableListing: mode === "compositions" || composer || work || (roleEntity && (tab === 0 || tab === 1))
-    readonly property string queryKind: recordingsListing ? "recordings" : (roleEntity && tab === 0 ? "compositions" : mode)
+    readonly property bool workTableListing: activeMode === "compositions" || composer || work || (roleEntity && (tab === 0 || tab === 1))
+    readonly property string queryKind: recordingsListing ? "recordings" : (roleEntity && tab === 0 ? "compositions" : activeMode)
     readonly property bool needsMetadata: !selected.recording && (listing || genre)
-    readonly property var choices: composer ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Albums", I18n.rev), I18n.tr("Tracks", I18n.rev)]
+    readonly property var choices: rootTabsVisible ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Conductors", I18n.rev), I18n.tr("Orchestras & Ensembles", I18n.rev)]
+        : composer ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Albums", I18n.rev), I18n.tr("Tracks", I18n.rev)]
         : roleEntity ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Recordings", I18n.rev), I18n.tr("Albums", I18n.rev)]
         : work ? [I18n.tr("Recordings", I18n.rev), I18n.tr("Albums", I18n.rev)]
         : [I18n.tr("Overview", I18n.rev), I18n.tr("Albums", I18n.rev), I18n.tr("Artists", I18n.rev), I18n.tr("Tracks", I18n.rev), I18n.tr("Subgenres", I18n.rev)]
@@ -48,7 +53,7 @@ QtObject {
     function loadVisit() {
         const stored = Visit.recall("discovery.visits", {})[memory] || {}
         const positions = Object.assign({}, stored.positions || {})
-        let activeTab = stored.tab || 0
+        let activeTab = stored.tab !== undefined ? stored.tab : defaultTab
         if (genre && stored.version !== 2 && Object.keys(stored).length > 0) {
             const shifted = {}
             for (const key of Object.keys(positions)) shifted[Number(key) + 1] = positions[key]

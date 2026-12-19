@@ -91,7 +91,7 @@ Item {
     Connections { target: content.item; function onReadyChanged() { Qt.callLater(discoveryPage.restoreViewport) } }
     Component.onCompleted: { restore(); updateContent(); settle.triggered() }
     Component.onDestruction: remember()
-    onRouteKeyChanged: { playSelection = false; sourceOverride = false; tab = 0; find.text = ""; find.excludedSources = route.decode(routeKey).excluded_sources || []; if (results) results.cancel(); schedule() }
+    onRouteKeyChanged: { playSelection = false; sourceOverride = false; tab = route.defaultTab; find.text = ""; find.excludedSources = route.decode(routeKey).excluded_sources || []; if (results) results.cancel(); schedule() }
     onVisibleChanged: {
         if (visible) { restoredPosition = positions[tab] || 0; restoring = restoredPosition > 0 }
         updateContent()
@@ -134,7 +134,7 @@ Item {
             id: find
             width: parent.width
             title: route.composer ? "" : route.detail ? route.selected.name || route.rootTitle : route.rootTitle
-            mode: discoveryPage.mode; listing: route.listing; work: route.recordingsListing; detail: route.detail; composer: route.composer
+            mode: route.activeMode; listing: route.listing; work: route.recordingsListing; detail: route.detail; composer: route.composer
             overview: route.overview; recording: !!route.selected.recording; genreKey: route.genre && !route.selected.recording ? discoveryPage.routeKey : ""
             tracks: route.detail && !route.roleEntity && discoveryPage.tab === (route.genre ? 3 : 2)
             sources: discoveryPage.about.sources || []
@@ -149,7 +149,7 @@ Item {
         }
         BlacklistBanner { objectName: "genreBlacklistBanner"; width: parent.width; kind: "genre"; key: find.genreKey }
         DiscoveryActions {
-            width: parent.width; mode: discoveryPage.mode
+            width: parent.width; mode: route.activeMode; rootTabs: route.rootTabsVisible
             selected: route.selected; about: discoveryPage.about; choices: route.choices
             tab: discoveryPage.tab; overview: route.overview; loading: discoveryPage.queryPending
             onOpenRequested: entry => discoveryPage.open(entry)
@@ -189,7 +189,7 @@ Item {
     Component {
         id: navigationList
         DiscoveryIndex {
-            kind: discoveryPage.mode; scrollbarOverlay: discoveryPage
+            kind: route.activeMode; scrollbarOverlay: discoveryPage
             ready: !results.loading && Array.isArray(discoveryPage.about.items)
             dataSource: results
             onActivated: entry => discoveryPage.open(entry)

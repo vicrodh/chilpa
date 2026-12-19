@@ -146,7 +146,7 @@ Rectangle {
                             tintIcon: group.modelData.tint || false
                             iconSource: group.modelData.image || ""
                             collapsed: side.collapsed
-                            active: Navigation.screen === group.modelData.screen && (!group.modelData.key || Navigation.routeKey === group.modelData.key)
+                            active: (Navigation.screen === group.modelData.screen || (group.modelData.screen === "compositions" && (Navigation.screen === "conductors" || Navigation.screen === "ensembles"))) && (!group.modelData.key || Navigation.routeKey === group.modelData.key)
                             onClicked: {
                                 if (!group.modelData.key) Navigation.go(group.modelData.screen, 0)
                                 else if (group.modelData.download) Navigation.goKey("pluginDownloads", group.modelData.key)
