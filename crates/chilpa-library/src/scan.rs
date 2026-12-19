@@ -982,11 +982,11 @@ fn save_track(
             duration_ms, sample_rate_hz, bit_depth, channels, isrc, recording_mbid,
             present, added_at, label, explicit,
             album_credit, album_title, disc_total, release_part, release_year, release_artwork,
-            release_date, disc_subtitle, work, release_evidence_read, position, credit_roles,
+            release_date, disc_subtitle, work, release_evidence_read, position,
             section, movement, movement_number, movement_total, work_type, opus, work_mbid, recording_work_mbid)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 1, ?14, ?15, ?16,
                  ?17, ?18, ?19, ?20, ?21, (SELECT artwork_path FROM albums WHERE id = ?5),
-                 ?22, ?23, ?24, 1, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34)
+                 ?22, ?23, ?24, 1, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33)
          ON CONFLICT(source_id, external_id) DO UPDATE SET
            title = excluded.title, artist = excluded.artist, album_id = excluded.album_id,
            track_number = excluded.track_number, disc_number = excluded.disc_number,
@@ -1001,7 +1001,6 @@ fn save_track(
            release_artwork = coalesce(tracks.release_artwork, excluded.release_artwork),
            release_date = excluded.release_date, disc_subtitle = excluded.disc_subtitle,
            work = excluded.work, release_evidence_read = 1, position = excluded.position,
-           credit_roles = excluded.credit_roles,
            section = excluded.section, movement = excluded.movement,
            movement_number = excluded.movement_number, movement_total = excluded.movement_total,
            work_type = excluded.work_type, opus = excluded.opus,
@@ -1033,7 +1032,6 @@ fn save_track(
             tags.disc_subtitle,
             tags.work,
             position,
-            tags.roles.iter().map(|credit| format!("{}\t{}", credit.role, credit.name)).collect::<Vec<_>>().join("\n"),
             tags.section,
             tags.movement,
             tags.movement_number,
