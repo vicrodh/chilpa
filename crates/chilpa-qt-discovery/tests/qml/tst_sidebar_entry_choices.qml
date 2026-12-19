@@ -42,7 +42,7 @@ TestCase {
 
     // Must match ENTRIES in crates/chilpa-api/src/sidebar_entries.rs.
     function test_the_ids_match_the_facade_entries() {
-        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync")
+        compare(destinations.all.map(e => e.screen).join(","), "home,library,artists,albums,tracks,genres,tags,slopLists,composers,compositions,conductors,ensembles,folders,openMedia,deviceSync")
     }
 
     // AI Lists is a choice in Settings, and in the sidebar only while its
