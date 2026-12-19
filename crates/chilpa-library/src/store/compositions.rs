@@ -35,6 +35,14 @@ pub struct RoleFacet {
     pub works: usize,
     pub recordings: usize,
     pub albums: usize,
+    pub roles: Vec<String>,
+}
+
+pub struct RoleCompositionPart {
+    pub work_key: String,
+    pub work_title: String,
+    pub composers: Vec<String>,
+    pub part: CompositionPart,
 }
 
 pub struct CompositionPart {
@@ -253,13 +261,38 @@ impl Library {
 
     /// `classical` names the genres whose tracks mark a work as classical.
     pub fn visit_compositions_ordered(&self, composer: &str, text: &str, descending: bool, classical: &[String], mut visit: impl FnMut(Composition)) -> rusqlite::Result<()> {
+        self.visit_compositions_filtered(composer, "", "", text, descending, classical, &mut visit)
+    }
+
+    /// Stream ordered works filtered by composer, conductor, ensemble, and text.
+    #[allow(clippy::too_many_arguments)]
+    pub fn visit_compositions_filtered(
+        &self,
+        composer: &str,
+        conductor: &str,
+        ensemble: &str,
+        text: &str,
+        descending: bool,
+        classical: &[String],
+        mut visit: impl FnMut(Composition),
+    ) -> rusqlite::Result<()> {
         let direction = if descending { "DESC" } else { "ASC" };
-        let sql = format!("{}{RUNS} {SUMMARY}{CONDITION}
+        let role_filter = if conductor.trim().is_empty() && ensemble.trim().is_empty() {
+            ""
+        } else {
+            " AND (?4 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role = 'conductor' AND tc.entity_key = chilpa_fold(?4)))
+              AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))"
+        };
+        let sql = format!("{}{RUNS} {SUMMARY}{CONDITION}{role_filter}
             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY {direction}, work_key {direction}",
             works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
-        for row in statement.query_map(params![composer, text.trim(), genres], composition)? { visit(row?); }
+        if role_filter.is_empty() {
+            for row in statement.query_map(params![composer, text.trim(), genres], composition)? { visit(row?); }
+        } else {
+            for row in statement.query_map(params![composer, text.trim(), genres, conductor.trim(), ensemble.trim()], composition)? { visit(row?); }
+        }
         Ok(())
     }
 
@@ -394,15 +427,25 @@ impl Library {
 
     /// Paginated conductor facet from `track_credits`.
     pub fn facet_conductors(&self, text: &str, page: usize) -> rusqlite::Result<(Vec<RoleFacet>, usize)> {
-        self.facet_roles(&["conductor"], text, page)
+        self.facet_conductors_ordered(text, "name", page)
+    }
+
+    /// Paginated conductor facet ordered by name or album count.
+    pub fn facet_conductors_ordered(&self, text: &str, order: &str, page: usize) -> rusqlite::Result<(Vec<RoleFacet>, usize)> {
+        self.facet_roles(&["conductor"], text, order, page)
     }
 
     /// Paginated orchestra/ensemble/choir facet from `track_credits`.
     pub fn facet_ensembles(&self, text: &str, page: usize) -> rusqlite::Result<(Vec<RoleFacet>, usize)> {
-        self.facet_roles(&["orchestra", "ensemble", "choir"], text, page)
+        self.facet_ensembles_ordered(text, "name", page)
     }
 
-    fn facet_roles(&self, roles: &[&str], text: &str, page: usize) -> rusqlite::Result<(Vec<RoleFacet>, usize)> {
+    /// Paginated orchestra/ensemble/choir facet ordered by name or album count.
+    pub fn facet_ensembles_ordered(&self, text: &str, order: &str, page: usize) -> rusqlite::Result<(Vec<RoleFacet>, usize)> {
+        self.facet_roles(&["orchestra", "ensemble", "choir"], text, order, page)
+    }
+
+    fn facet_roles(&self, roles: &[&str], text: &str, order: &str, page: usize) -> rusqlite::Result<(Vec<RoleFacet>, usize)> {
         let role_list = roles.iter().map(|r| format!("'{r}'")).collect::<Vec<_>>().join(", ");
         let shown = self.blacklist_shown()?.track("t");
         let base = format!(
@@ -418,14 +461,20 @@ impl Library {
             params![text.trim()],
             |row| row.get::<_, i64>(0).map(|n| n as usize),
         )?;
+        let order_sql = match order {
+            "name-desc" => "min(tc.name) COLLATE NOCASE DESC, tc.entity_key DESC",
+            "albums" => "count(DISTINCT coalesce(t.album_id, -t.id)) DESC, min(tc.name) COLLATE NOCASE, tc.entity_key",
+            _ => "min(tc.name) COLLATE NOCASE, tc.entity_key",
+        };
         let sql = format!(
             "SELECT tc.entity_key, min(tc.name),
                     count(DISTINCT tw.root_work_id),
                     count(DISTINCT coalesce(t.album_id, -t.id) || ':' || coalesce(tw.root_work_id, -t.id)),
-                    count(DISTINCT coalesce(t.album_id, -t.id))
+                    count(DISTINCT coalesce(t.album_id, -t.id)),
+                    json_group_array(DISTINCT tc.role)
              {base}
              GROUP BY tc.entity_key
-             ORDER BY min(tc.name) COLLATE NOCASE, tc.entity_key
+             ORDER BY {order_sql}
              LIMIT ?2 OFFSET ?3"
         );
         let mut stmt = self.db.prepare(&sql)?;
@@ -433,17 +482,128 @@ impl Library {
             .query_map(
                 params![text.trim(), PAGE_SIZE as i64, page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64],
                 |row| {
+                    let raw_roles: String = row.get(5)?;
+                    let mut role_kinds: Vec<String> = serde_json::from_str(&raw_roles).unwrap_or_default();
+                    role_kinds.sort();
+                    role_kinds.dedup();
                     Ok(RoleFacet {
                         entity_key: row.get(0)?,
                         name: row.get(1)?,
                         works: row.get::<_, i64>(2)? as usize,
                         recordings: row.get::<_, i64>(3)? as usize,
                         albums: row.get::<_, i64>(4)? as usize,
+                        roles: role_kinds,
                     })
                 },
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok((rows, total))
+    }
+
+    /// All work parts credited to an entity under the given roles (for conductor/ensemble Recordings tab).
+    pub fn role_credit_parts(&self, roles: &[&str], entity: &str, classical: &[String]) -> rusqlite::Result<Vec<RoleCompositionPart>> {
+        let entity = entity.trim();
+        if entity.is_empty() || roles.is_empty() { return Ok(Vec::new()); }
+        let role_list = roles.iter().map(|r| format!("'{r}'")).collect::<Vec<_>>().join(", ");
+        let sql = format!(
+            "{} SELECT w.work_key, w.title, w.composers,
+                t.id, coalesce(t.album_id, 0), coalesce(nullif(a.title, ''), t.title),
+                t.artist, coalesce(a.album_artist, ''), t.title, coalesce(t.release_disc, t.disc_number, 0),
+                coalesce(t.track_number, 0), max(0, t.duration_ms), w.source, a.year,
+                w.section_title, w.section_ordinal, w.movement_number, w.movement_total, w.part_title
+             FROM identified w JOIN tracks t ON t.id = w.id
+             LEFT JOIN albums a ON a.id = t.album_id
+             WHERE EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role IN ({role_list}) AND tc.entity_key = chilpa_fold(?1))
+             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
+                coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
+            works(self.blacklist_shown()?)
+        );
+        let mut statement = self.db.prepare(&sql)?;
+        let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
+        let mut rows: Vec<RoleCompositionPart> = statement.query_map(params![entity, "", genres], |row| {
+            let composers: String = row.get(2)?;
+            Ok(RoleCompositionPart {
+                work_key: row.get(0)?,
+                work_title: row.get(1)?,
+                composers: serde_json::from_str(&composers).unwrap_or_default(),
+                part: CompositionPart {
+                    id: row.get(3)?,
+                    album: row.get(4)?,
+                    name: row.get(5)?,
+                    artist: row.get(6)?,
+                    album_artist: row.get(7)?,
+                    track_title: row.get(8)?,
+                    disc: row.get(9)?,
+                    number: row.get(10)?,
+                    duration_ms: row.get::<_, i64>(11)?.max(0) as u64,
+                    source: row.get(12)?,
+                    year: row.get(13)?,
+                    section_title: row.get(14)?,
+                    section_ordinal: row.get(15)?,
+                    movement_number: row.get(16)?,
+                    movement_total: row.get(17)?,
+                    part_title: row.get(18)?,
+                    conductors: Vec::new(),
+                    ensembles: Vec::new(),
+                    soloists: Vec::new(),
+                },
+            })
+        })?.collect::<rusqlite::Result<_>>()?;
+        if !rows.is_empty() {
+            let mut credit_stmt = self.db.prepare_cached(
+                "SELECT role, name FROM track_credits
+                 WHERE track_id = ?1 AND role IN ('conductor', 'orchestra', 'ensemble', 'choir', 'soloist')
+                 ORDER BY ordering",
+            )?;
+            for item in &mut rows {
+                let credits = credit_stmt.query_map([item.part.id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+                for row in credits {
+                    let (role, name) = row?;
+                    match role.as_str() {
+                        "conductor" if !item.part.conductors.contains(&name) => item.part.conductors.push(name),
+                        "orchestra" | "ensemble" | "choir" if !item.part.ensembles.contains(&name) => item.part.ensembles.push(name),
+                        "soloist" if !item.part.soloists.contains(&name) => item.part.soloists.push(name),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Ok(rows)
+    }
+
+    /// Track and album snapshot for all tracks credited to an entity under the given roles.
+    pub fn role_credit_snapshot(&self, roles: &[&str], entity: &str) -> rusqlite::Result<crate::Snapshot> {
+        let entity = entity.trim();
+        if entity.is_empty() || roles.is_empty() { return Ok(crate::Snapshot::default()); }
+        let role_list = roles.iter().map(|r| format!("'{r}'")).collect::<Vec<_>>().join(", ");
+        let shown = self.blacklist_shown()?.track("t");
+        let sql = format!(
+            "SELECT DISTINCT t.id, coalesce(t.album_id, 0), max(0, t.duration_ms),
+                    a.title, coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0)
+             FROM track_credits tc
+             JOIN tracks t ON t.id = tc.track_id AND t.present = 1{shown}
+             JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+             LEFT JOIN albums a ON a.id = t.album_id
+             WHERE tc.role IN ({role_list}) AND tc.entity_key = chilpa_fold(?1)
+             ORDER BY a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
+                      coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0), t.id"
+        );
+        let mut stmt = self.db.prepare(&sql)?;
+        let mut ids = Vec::new();
+        let mut album_ids = Vec::new();
+        let mut seen_albums = std::collections::HashSet::new();
+        let mut duration_ms = 0u64;
+        for row in stmt.query_map([entity], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?, row.get::<_, i64>(2)?.max(0) as u64)))? {
+            let (id, album, dur) = row?;
+            ids.push(id);
+            duration_ms += dur;
+            if album != 0 && seen_albums.insert(album) { album_ids.push(album); }
+        }
+        Ok(crate::Snapshot {
+            totals: crate::Totals { albums: album_ids.len(), tracks: ids.len(), duration_ms },
+            ids,
+            album_ids,
+        })
     }
 }
 
@@ -675,5 +835,15 @@ mod tests {
         let names: Vec<&str> = ensembles.iter().map(|e| e.name.as_str()).collect();
         assert!(names.contains(&"London Philharmonic Orchestra"));
         assert!(names.contains(&"London Opera Chorus"));
+        let chorus = ensembles.iter().find(|e| e.name == "London Opera Chorus").unwrap();
+        assert_eq!(chorus.roles, ["choir"]);
+
+        let snap = lib.role_credit_snapshot(&["conductor"], "Sir Georg Solti").unwrap();
+        assert_eq!(snap.ids, [1]);
+        assert_eq!(snap.album_ids, [album]);
+        let role_parts = lib.role_credit_parts(&["orchestra", "ensemble", "choir"], "London Opera Chorus", &[]).unwrap();
+        assert_eq!(role_parts.len(), 1);
+        assert_eq!(role_parts[0].work_title, "The Marriage of Figaro");
+        assert_eq!(role_parts[0].part.section_title.as_deref(), Some("Act I"));
     }
 }

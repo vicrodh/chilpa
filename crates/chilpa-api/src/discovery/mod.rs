@@ -58,6 +58,10 @@ pub struct Selection {
     #[serde(rename = "albumScope")]
     pub album_scope: bool,
     pub excluded_sources: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub conductor: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ensemble: String,
 }
 
 impl Selection {
@@ -212,6 +216,12 @@ impl Reader {
             selected
         };
         if selected.kind == "work" { return self.work_snapshot(&selected); }
+        if selected.kind == "conductor" {
+            return self.lib.role_credit_snapshot(&["conductor"], &selected.name).unwrap_or_default();
+        }
+        if selected.kind == "ensemble" {
+            return self.lib.role_credit_snapshot(&["orchestra", "ensemble", "choir"], &selected.name).unwrap_or_default();
+        }
         let Some(filter) = self.discovery_scope_using(&selected, sheet, extras, &self.source_index().1) else { return Snapshot::default() };
         self.refresh(&filter, TrackOrder::Album, || true).map(|(_, snapshot)| snapshot).unwrap_or_default()
     }
@@ -282,9 +292,30 @@ impl Reader {
         };
         if kind == "genre_plugins" { return self.genre_plugin_page(key, &selected, page); }
         if kind == "recordings" { return self.recordings_page_ordered(&selected, &text, page, options.descending(), &index); }
-        if kind == "compositions" || selected.kind == "composer" {
+        if kind == "conductors" && selected.kind.is_empty() {
+            return self.role_facet_page("conductor", &text, &options.order, page);
+        }
+        if kind == "ensembles" && selected.kind.is_empty() {
+            return self.role_facet_page("ensemble", &text, &options.order, page);
+        }
+        if kind == "compositions" || matches!(selected.kind.as_str(), "composer" | "conductor" | "ensemble") {
             let composer = if selected.kind == "composer" { selected.name.as_str() } else { "" };
-            return self.compositions_page(composer, &text, page, options.descending(), options.classical && composer.is_empty(), &index);
+            let conductor = if selected.kind == "conductor" {
+                selected.name.as_str()
+            } else if !options.conductor.is_empty() {
+                options.conductor.as_str()
+            } else {
+                selected.conductor.as_str()
+            };
+            let ensemble = if selected.kind == "ensemble" {
+                selected.name.as_str()
+            } else if !options.ensemble.is_empty() {
+                options.ensemble.as_str()
+            } else {
+                selected.ensemble.as_str()
+            };
+            let classical_only = options.classical && composer.is_empty() && conductor.is_empty() && ensemble.is_empty();
+            return self.compositions_page_filtered(composer, conductor, ensemble, &text, page, options.descending(), classical_only, &index);
         }
         if kind == "composers" {
             let classical = options.classical.then(|| self.classical_using(&index).1);
@@ -351,5 +382,31 @@ impl Reader {
             "breadcrumbTruncated":breadcrumb.iter().map(|label|label.truncated).collect::<Vec<_>>(),
             "breadcrumbChars":breadcrumb.iter().map(|label|label.chars).collect::<Vec<_>>(),
             "summary":if selected.kind == "genre" { summaries.last() } else { None }, "items":items})
+    }
+
+    fn role_facet_page(&self, kind: &str, text: &str, order: &str, page: usize) -> Value {
+        let fetched = if kind == "conductor" {
+            self.lib.facet_conductors_ordered(text, order, page)
+        } else {
+            self.lib.facet_ensembles_ordered(text, order, page)
+        };
+        let (rows, total) = match fetched {
+            Ok(result) => result,
+            Err(error) => return json!({"error": error.to_string(), "items": [], "total": 0}),
+        };
+        let items: Vec<_> = rows.into_iter().map(|row| {
+            let portrait = self.lib.artist_artwork(&row.name).ok().flatten().unwrap_or_default();
+            json!({
+                "kind": kind,
+                "name": row.name,
+                "entityKey": row.entity_key,
+                "works": row.works,
+                "recordings": row.recordings,
+                "albums": row.albums,
+                "roles": row.roles,
+                "portrait": portrait,
+            })
+        }).collect();
+        json!({"total": total, "items": items})
     }
 }
