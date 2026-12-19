@@ -3483,6 +3483,9 @@ msgstr "等待移除的檔案"
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr "此工作階段停止前已有部分檔案變更，已完成儲存 {} 個檔案。請重新開啟選取範圍以檢視剩餘項目。"
 
+msgid "Fill empty fields only"
+msgstr ""
+
 msgid "Fill missing composers from MusicBrainz"
 msgstr "從 MusicBrainz 補全缺少的作曲者"
 

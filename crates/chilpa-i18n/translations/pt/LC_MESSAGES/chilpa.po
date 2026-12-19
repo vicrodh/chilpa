@@ -3478,6 +3478,9 @@ msgstr "Arquivos aguardando remoção"
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr ""
 
+msgid "Fill empty fields only"
+msgstr ""
+
 msgid "Fill missing composers from MusicBrainz"
 msgstr "Preencher os compositores ausentes com dados do MusicBrainz"
 

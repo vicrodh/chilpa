@@ -109,6 +109,7 @@ pub struct SaveView {
     /// "2.4" | "2.3"
     pub id3: &'static str,
     pub secondary_layers: bool,
+    pub fill_empty_only: bool,
     pub done: usize,
     pub total: usize,
 }
@@ -332,6 +333,7 @@ impl Editor {
                 sidecar_kept: draft.homes.iter().any(|state| !state.home.is_hosted() && state.sidecar.is_some()),
                 id3: if self.id3 == Id3Version::V23 { "2.3" } else { "2.4" },
                 secondary_layers: self.secondary_layers,
+                fill_empty_only: self.fill_empty_only,
                 done: self.progress.0,
                 total: self.progress.1,
             };

@@ -3478,6 +3478,9 @@ msgstr "Archivos pendientes de eliminar"
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr "Se modificaron archivos antes de que terminara esta sesión. Se completaron {} guardados. Vuelve a abrir la selección para revisar lo que queda pendiente."
 
+msgid "Fill empty fields only"
+msgstr ""
+
 msgid "Fill missing composers from MusicBrainz"
 msgstr "Completar desde MusicBrainz los compositores que falten"
 

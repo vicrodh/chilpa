@@ -37,7 +37,7 @@ TitledFlow {
                  { id: 2, file: "02 In Bloom.flac", inside_a_disc: false,
                    fields: [field("title", "In Bloom"), field("artist_credit", "Nirvana"), field("track_number", "x", { invalid: "a number from 1 to 9999, or nothing" }), field("disc_number", "1")] }],
         cover: { path: "", waiting: true, width: 1400, height: 1400, from: "musicbrainz" },
-        save: { mode: "files", files_allowed: true, files_refused: "", id3: "2.4", secondary_layers: false, done: 0, total: 0 },
+        save: { mode: "files", files_allowed: true, files_refused: "", id3: "2.4", secondary_layers: false, fill_empty_only: false, done: 0, total: 0 },
         layers: { files: 12, canonical: [{ name: "Vorbis comments", files: 12 }], present: [{ name: "Vorbis comments", files: 12 }, { name: "ID3v2", files: 2 }], conflicting: 2 },
         lookup: { provider: "musicbrainz", engine:"native", searching: false, loading: false, matched: 2,
                   changes:[{key:"album:title",field:"title",label:"Album",current:"Nevermind",proposed:"Nevermind (Remastered)",selected:true},

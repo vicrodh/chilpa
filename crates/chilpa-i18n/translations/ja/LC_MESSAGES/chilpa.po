@@ -3475,6 +3475,9 @@ msgstr "削除待ちのファイル"
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr ""
 
+msgid "Fill empty fields only"
+msgstr ""
+
 msgid "Fill missing composers from MusicBrainz"
 msgstr "不足している作曲者情報をMusicBrainzから補完"
 
