@@ -116,6 +116,14 @@ impl Chilpa {
         self.listen_create(&title, &paths);
     }
 
+    /// Opens temporary media and starts playing it from its first track.
+    /// Used when files are handed over from outside the application (`launch`).
+    pub fn open_media_and_play(&mut self, media: OpenedMedia) -> bool {
+        self.open_media(media);
+        let Some(buffer) = self.media.as_ref().map(|session| session.buffer) else { return false };
+        self.listen_play(buffer, "")
+    }
+
     pub fn close_media(&mut self) {
         if let Some(session) = self.media.take() {
             self.listen_close(session.buffer);

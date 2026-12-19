@@ -71,7 +71,11 @@ impl qobject::OpenMedia {
                 model.as_mut().set_loading(false);
                 match result {
                     Ok(media) => {
-                        crate::app::with(|api| api.open_media(media));
+                        if kind == "launch" {
+                            crate::app::with(|api| { api.open_media_and_play(media); });
+                        } else {
+                            crate::app::with(|api| api.open_media(media));
+                        }
                         model.as_mut().refresh();
                         model.opened();
                     }
