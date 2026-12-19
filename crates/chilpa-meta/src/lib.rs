@@ -24,6 +24,7 @@ pub mod portrait;
 pub mod release;
 pub mod scene;
 pub mod text;
+pub mod work_graph;
 
 pub use http::{user_agent, Failure, Http, Net, Pace, Reply};
 pub use release::{display, Credit, Hit, Provider, Release, ReleaseTrack};

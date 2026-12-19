@@ -58,7 +58,7 @@ pub struct Hit {
     pub discs: Vec<u16>,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize)]
+#[derive(Clone, Default, PartialEq, Eq, Debug, serde::Serialize)]
 pub struct ReleaseTrack {
     pub disc: u16,
     pub number: u16,
@@ -68,9 +68,28 @@ pub struct ReleaseTrack {
     pub credits: Vec<Credit>,
     pub recording_id: String,
     pub track_id: String,
+    pub work: String,
+    pub section: String,
+    pub movement: String,
+    pub movement_number: u16,
+    pub movement_total: u16,
+    pub work_type: String,
+    pub opus: String,
+    pub work_id: String,
+    pub recording_work_id: String,
+    pub composers: Vec<String>,
+    pub composer_sort: Vec<String>,
+    pub composer_ids: Vec<String>,
+    pub lyricists: Vec<String>,
+    pub arrangers: Vec<String>,
+    pub conductors: Vec<String>,
+    pub orchestras: Vec<String>,
+    pub ensembles: Vec<String>,
+    pub choirs: Vec<String>,
+    pub performers: Vec<String>,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize)]
+#[derive(Clone, Default, PartialEq, Eq, Debug, serde::Serialize)]
 pub struct Release {
     pub provider: Provider,
     pub id: String,
@@ -91,7 +110,55 @@ pub struct Release {
     pub release_group_id: String,
     /// Its page, for somebody to open.
     pub url: String,
+    pub album_composers: Vec<String>,
     pub tracks: Vec<ReleaseTrack>,
+}
+
+impl Default for Provider {
+    fn default() -> Self {
+        Provider::MusicBrainz
+    }
+}
+
+/// Computes `album_composers` from a release's tracks: excludes placeholder
+/// names (`[anonymous]`, `[traditional]`, `[unknown]`); if composers appearing
+/// on more than one track cover at least half of all tracks (`covered * 2 >= total`),
+/// keeps only those, otherwise keeps all.
+pub fn rollup_album_composers(tracks: &[ReleaseTrack]) -> Vec<String> {
+    use std::collections::{HashMap, HashSet};
+    let excluded = |name: &str| {
+        matches!(
+            name.trim().to_ascii_lowercase().as_str(),
+            "[anonymous]" | "[traditional]" | "[unknown]" | "anonymous" | "traditional" | "unknown"
+        )
+    };
+    let mut by_key: HashMap<String, (String, HashSet<usize>)> = HashMap::new();
+    let mut all_tracks: HashSet<usize> = HashSet::new();
+    for (index, track) in tracks.iter().enumerate() {
+        for raw in &track.composers {
+            let name = raw.trim();
+            if name.is_empty() || excluded(name) {
+                continue;
+            }
+            all_tracks.insert(index);
+            let key = name.to_lowercase();
+            by_key.entry(key).or_insert_with(|| (name.to_string(), HashSet::new())).1.insert(index);
+        }
+    }
+    let total = all_tracks.len();
+    let multi_tracks: HashSet<usize> = by_key
+        .values()
+        .filter(|(_, seen)| seen.len() > 1)
+        .flat_map(|(_, seen)| seen.iter().copied())
+        .collect();
+    let multi_only = !multi_tracks.is_empty() && multi_tracks.len() * 2 >= total;
+    let mut chosen: Vec<(String, usize)> = by_key
+        .into_values()
+        .filter(|(_, seen)| !multi_only || seen.len() > 1)
+        .map(|(name, seen)| (name, seen.len()))
+        .collect();
+    chosen.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    chosen.into_iter().map(|(name, _)| name).collect()
 }
 
 /// A credit on one line: names and joins, one after another.
