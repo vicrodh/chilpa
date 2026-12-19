@@ -55,6 +55,20 @@ pub(crate) fn role_of(credit: &Value) -> Option<String> {
     roles.find(|role| !key(role).is_empty() && key(role) != "mainartist").map(str::to_string)
 }
 
+/// Discovery route (`screen`, `route_key`) for a classical credit role on a local album.
+pub(crate) fn discovery_target(role: &str, name: &str) -> Option<(&'static str, String)> {
+    let name = name.trim();
+    if name.is_empty() { return None; }
+    match key(role).as_str() {
+        "conductor" => Some(("conductors", json!({"kind": "conductor", "name": name}).to_string())),
+        "orchestra" | "chamberorchestra" | "ensemble" | "choir" | "choirconductor" => {
+            Some(("ensembles", json!({"kind": "ensemble", "name": name}).to_string()))
+        }
+        "composer" => Some(("composers", json!({"kind": "composer", "name": name}).to_string())),
+        _ => None,
+    }
+}
+
 fn rank(role: &str) -> usize {
     ["conductor", "orchestra", "chamberorchestra", "ensemble", "choir", "choirconductor", "soloist"].iter().position(|known| *known == key(role)).unwrap_or(usize::MAX)
 }

@@ -370,6 +370,9 @@ fn track(meta: &Value) -> Option<Track> {
         // server that ran it.
         gain: Default::default(),
         folder: Vec::new(),
+        composers: Vec::new(),
+        conductors: Vec::new(),
+        ensembles: Vec::new(),
     })
 }
 

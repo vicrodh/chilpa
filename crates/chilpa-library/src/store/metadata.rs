@@ -96,6 +96,117 @@ impl Library {
         tx.commit()
     }
 
+    /// Projects cached external contributions into `track_works`, `work_credits`,
+    /// and `track_credits` with `source = 'mb_fallback'` only when the track has
+    /// no `source IN ('tag', 'sidecar')` entries for the corresponding field.
+    pub fn project_cached_contributions_for_track(
+        &self,
+        track_id: i64,
+        contributions: &[Contribution],
+    ) -> rusqlite::Result<()> {
+        use chilpa_models::credits::{CreditRole, CreditScope};
+        if contributions.is_empty() {
+            return Ok(());
+        }
+        let tx = self.own_transaction()?;
+        let has_local_work: i64 = tx.prepare_cached(
+            "SELECT count(*) FROM track_works WHERE track_id = ?1 AND source IN ('tag', 'sidecar')",
+        )?.query_row(params![track_id], |r| r.get(0))?;
+        let album_id: Option<i64> = tx.prepare_cached(
+            "SELECT album_id FROM tracks WHERE id = ?1",
+        )?.query_row(params![track_id], |r| r.get(0)).optional()?.flatten();
+
+        let mut root_work_id: Option<i64> = None;
+        if has_local_work == 0 {
+            if let Some(work_credit) = contributions.iter().find(|c| c.scope == CreditScope::Work && !c.entity_title.trim().is_empty()) {
+                let title = work_credit.entity_title.trim();
+                let composers: Vec<String> = contributions.iter()
+                    .filter(|c| c.role == CreditRole::Composer)
+                    .map(|c| c.contributor.name.clone())
+                    .collect();
+                let key = super::compositions::work_key(title, &composers, json!(album_id.unwrap_or(-track_id)));
+                let mbid = (!work_credit.entity_id.trim().is_empty()).then_some(work_credit.entity_id.as_str());
+                let work_id = super::classical_records::store_work(&tx, title, &key, mbid, None, 0, None, None)?;
+                tx.prepare_cached(
+                    "INSERT OR REPLACE INTO track_works
+                       (track_id, root_work_id, section_work_id, part_work_id, part_title,
+                        movement_number, movement_total, section_ordinal, source, ordinal)
+                     VALUES (?1, ?2, NULL, NULL, NULL, NULL, NULL, NULL, 'mb_fallback', 0)",
+                )?.execute(params![track_id, work_id])?;
+                root_work_id = Some(work_id);
+            }
+        }
+
+        let mut local_roles = std::collections::HashSet::<String>::new();
+        {
+            let mut stmt = tx.prepare_cached(
+                "SELECT DISTINCT role FROM track_credits WHERE track_id = ?1 AND source IN ('tag', 'sidecar')",
+            )?;
+            for role in stmt.query_map(params![track_id], |r| r.get::<_, String>(0))? {
+                local_roles.insert(role?);
+            }
+        }
+
+        for (ordering, credit) in contributions.iter().enumerate() {
+            let name = if credit.credited_name.trim().is_empty() {
+                credit.contributor.name.trim()
+            } else {
+                credit.credited_name.trim()
+            };
+            if name.is_empty() {
+                continue;
+            }
+            let mbid = (!credit.contributor.id.trim().is_empty()).then_some(credit.contributor.id.as_str());
+            match credit.role {
+                CreditRole::Composer | CreditRole::Lyricist | CreditRole::Arranger => {
+                    if let Some(work_id) = root_work_id {
+                        let role = match credit.role {
+                            CreditRole::Composer => "composer",
+                            CreditRole::Lyricist => "lyricist",
+                            _ => "arranger",
+                        };
+                        let person_key = if role == "composer" {
+                            crate::classical::canonical_composer_key(name)
+                        } else {
+                            crate::store::query::fold(name)
+                        };
+                        if !person_key.is_empty() {
+                            tx.prepare_cached(
+                                "INSERT OR IGNORE INTO work_credits
+                                   (work_id, person_key, mbid, name, sort_name, role, attributes, ordering, source)
+                                 VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, 'mb_fallback')",
+                            )?.execute(params![work_id, person_key, mbid, name, role, credit.attributes.join(", "), ordering as i64])?;
+                        }
+                    }
+                }
+                CreditRole::Conductor | CreditRole::Orchestra | CreditRole::Ensemble | CreditRole::Choir | CreditRole::Performer => {
+                    let role = match credit.role {
+                        CreditRole::Conductor => "conductor",
+                        CreditRole::Orchestra => "orchestra",
+                        CreditRole::Ensemble => "ensemble",
+                        CreditRole::Choir => "choir",
+                        _ => "performer",
+                    };
+                    if local_roles.contains(role) {
+                        continue;
+                    }
+                    let entity_key = crate::store::query::fold(name);
+                    if entity_key.is_empty() {
+                        continue;
+                    }
+                    let detail = if role == "performer" { credit.relation.trim() } else { "" };
+                    tx.prepare_cached(
+                        "INSERT OR IGNORE INTO track_credits
+                           (track_id, entity_key, mbid, name, sort_name, role, role_detail, attributes, ordering, source)
+                         VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, ?8, 'mb_fallback')",
+                    )?.execute(params![track_id, entity_key, mbid, name, role, detail, credit.attributes.join(", "), ordering as i64])?;
+                }
+                _ => {}
+            }
+        }
+        tx.finish()
+    }
+
 }
 
 #[cfg(test)]
@@ -132,6 +243,70 @@ mod tests {
         assert!(empty.document.is_null());
         assert!(empty.fresh(100 + FRESH_SECONDS - 1));
         assert!(!empty.fresh(100 + FRESH_SECONDS));
+    }
+
+    #[test]
+    fn cached_contributions_fill_only_missing_local_work_and_roles() {
+        let lib = Library::in_memory().unwrap();
+        let source = lib.source_id("local", "default").unwrap();
+        lib.connection().execute(
+            "INSERT INTO tracks(id, source_id, external_id, title, added_at) VALUES(1, ?1, '/m/1.flac', 'Track', 1)",
+            params![source],
+        ).unwrap();
+        let local_tags = chilpa_tags::Tags {
+            work: Some("Local Work".into()),
+            roles: vec![chilpa_tags::RoleCredit { role: "conductor", name: "Local Conductor".into() }],
+            ..Default::default()
+        };
+        lib.save_track_classical_records(1, None, &local_tags, "tag").unwrap();
+        let credits = vec![
+            Contribution {
+                contributor: Contributor { id: "c1".into(), name: "External Conductor".into() },
+                credited_name: "External Conductor".into(),
+                role: CreditRole::Conductor,
+                relation: "conductor".into(),
+                attributes: vec![],
+                scope: CreditScope::Recording,
+                entity_id: "r1".into(),
+                entity_title: "Track".into(),
+            },
+            Contribution {
+                contributor: Contributor { id: "o1".into(), name: "External Orchestra".into() },
+                credited_name: "External Orchestra".into(),
+                role: CreditRole::Orchestra,
+                relation: "orchestra".into(),
+                attributes: vec![],
+                scope: CreditScope::Recording,
+                entity_id: "r1".into(),
+                entity_title: "Track".into(),
+            },
+            Contribution {
+                contributor: Contributor { id: "w1".into(), name: "External Composer".into() },
+                credited_name: "External Composer".into(),
+                role: CreditRole::Composer,
+                relation: "composer".into(),
+                attributes: vec![],
+                scope: CreditScope::Work,
+                entity_id: "work-mbid".into(),
+                entity_title: "External Work".into(),
+            },
+        ];
+        lib.project_cached_contributions_for_track(1, &credits).unwrap();
+
+        let work_title: String = lib.connection().query_row(
+            "SELECT w.title FROM track_works tw JOIN works w ON w.id = tw.root_work_id WHERE tw.track_id = 1",
+            [],
+            |r| r.get(0),
+        ).unwrap();
+        assert_eq!(work_title, "Local Work", "local tag work is never overwritten");
+
+        let rows: Vec<(String, String, String)> = lib.connection().prepare(
+            "SELECT role, name, source FROM track_credits WHERE track_id = 1 ORDER BY role",
+        ).unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        assert_eq!(rows, [
+            ("conductor".into(), "Local Conductor".into(), "tag".into()),
+            ("orchestra".into(), "External Orchestra".into(), "mb_fallback".into()),
+        ]);
     }
 
     #[test]

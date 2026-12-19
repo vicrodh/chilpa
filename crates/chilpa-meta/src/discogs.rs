@@ -285,7 +285,7 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
         .into_iter()
         .map(|entry| {
             let (disc, number) = position(&text(&entry["position"]));
-            ReleaseTrack {
+            let mut track = ReleaseTrack {
                 disc,
                 number,
                 title: text(&entry["title"]),
@@ -293,12 +293,26 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
                 // Only what Discogs credits on this track. The record's
                 // artist is not every track's: on a compilation it is nobody's.
                 credits: credits_of(&entry["artists"]),
-                recording_id: String::new(),
-                track_id: String::new(),
-            }
+                ..ReleaseTrack::default()
+            };
+            apply_extra_artists(&mut track, &entry["extraartists"]);
+            track
         })
         .collect();
     numbered_in_order(&mut tracks);
+    // Apply release-level extraartists as fill-if-empty defaults for tracks.
+    let mut release_roles = ReleaseTrack::default();
+    apply_extra_artists(&mut release_roles, &value["extraartists"]);
+    for track in &mut tracks {
+        if track.composers.is_empty() { track.composers = release_roles.composers.clone(); }
+        if track.conductors.is_empty() { track.conductors = release_roles.conductors.clone(); }
+        if track.orchestras.is_empty() { track.orchestras = release_roles.orchestras.clone(); }
+        if track.ensembles.is_empty() { track.ensembles = release_roles.ensembles.clone(); }
+        if track.choirs.is_empty() { track.choirs = release_roles.choirs.clone(); }
+        if track.arrangers.is_empty() { track.arrangers = release_roles.arrangers.clone(); }
+        if track.lyricists.is_empty() { track.lyricists = release_roles.lyricists.clone(); }
+    }
+    let album_composers = crate::release::rollup_album_composers(&tracks);
     let label = &value["labels"][0];
     Ok(Release {
         provider: Provider::Discogs,
@@ -316,8 +330,38 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
         media_titles: Vec::new(),
         release_group_id: String::new(),
         url: text(&value["uri"]),
+        album_composers,
         tracks,
     })
+}
+
+fn push_unique(out: &mut Vec<String>, value: &str) {
+    let trimmed = value.trim();
+    if !trimmed.is_empty() && !out.iter().any(|existing| existing.eq_ignore_ascii_case(trimmed)) {
+        out.push(trimmed.to_string());
+    }
+}
+
+fn apply_extra_artists(track: &mut ReleaseTrack, list: &Value) {
+    for entry in list.as_array().into_iter().flatten() {
+        let name = artist_name(&text(&entry["name"]));
+        if name.is_empty() {
+            continue;
+        }
+        let role = text(&entry["role"]);
+        for part in role.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            match part.to_ascii_lowercase().as_str() {
+                "composer" | "composed by" | "written-by" | "written by" => push_unique(&mut track.composers, &name),
+                "conductor" => push_unique(&mut track.conductors, &name),
+                "orchestra" => push_unique(&mut track.orchestras, &name),
+                "ensemble" => push_unique(&mut track.ensembles, &name),
+                "choir" | "chorus" => push_unique(&mut track.choirs, &name),
+                "arranged by" | "arranger" => push_unique(&mut track.arrangers, &name),
+                "lyrics by" | "lyricist" => push_unique(&mut track.lyricists, &name),
+                other => push_unique(&mut track.performers, &format!("{name} ({other})")),
+            }
+        }
+    }
 }
 
 pub fn release(net: &Session, id: &str) -> Result<Release, Failure> {
@@ -604,5 +648,52 @@ mod tests {
         let covers = images(&Session::free(&http), "Nirvana", "Nevermind", "").unwrap();
         assert_eq!(covers.len(), 1);
         assert_eq!(covers[0].url, "https://i.discogs.com/a/three-150.jpeg");
+    }
+
+    #[test]
+    fn extra_artists_populate_classical_roles_and_album_composers_rollup() {
+        let payload = serde_json::json!({
+            "id": 9001,
+            "title": "Classical Album",
+            "year": 1988,
+            "artists": [{ "name": "Sir Georg Solti", "id": 1 }],
+            "extraartists": [
+                { "name": "Sir Georg Solti", "role": "Conductor" },
+                { "name": "London Philharmonic Orchestra", "role": "Orchestra" },
+                { "name": "London Opera Chorus", "role": "Chorus" }
+            ],
+            "tracklist": [
+                {
+                    "type_": "track",
+                    "position": "1",
+                    "title": "Opening",
+                    "duration": "4:00",
+                    "extraartists": [
+                        { "name": "Wolfgang Amadeus Mozart", "role": "Composed By" },
+                        { "name": "Example Librettist", "role": "Lyrics By" },
+                        { "name": "Example Arranger", "role": "Arranged By" },
+                        { "name": "Example Violinist", "role": "Violin" }
+                    ]
+                },
+                {
+                    "type_": "track",
+                    "position": "2",
+                    "title": "Finale",
+                    "duration": "5:00",
+                    "extraartists": [
+                        { "name": "Wolfgang Amadeus Mozart", "role": "Composer" }
+                    ]
+                }
+            ]
+        });
+        let rel = release_of(&payload).unwrap();
+        assert_eq!(rel.album_composers, ["Wolfgang Amadeus Mozart"]);
+        assert_eq!(rel.tracks[0].composers, ["Wolfgang Amadeus Mozart"]);
+        assert_eq!(rel.tracks[0].conductors, ["Sir Georg Solti"]);
+        assert_eq!(rel.tracks[0].orchestras, ["London Philharmonic Orchestra"]);
+        assert_eq!(rel.tracks[0].choirs, ["London Opera Chorus"]);
+        assert_eq!(rel.tracks[0].lyricists, ["Example Librettist"]);
+        assert_eq!(rel.tracks[0].arrangers, ["Example Arranger"]);
+        assert_eq!(rel.tracks[0].performers, ["Example Violinist (violin)"]);
     }
 }

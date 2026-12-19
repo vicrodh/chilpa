@@ -10,12 +10,13 @@ Column {
     property double dataRevision: 0
     property var choices: []
     property string genresOperation: "append_unique"
+    property bool fillEmptyOnly: false
     property string choicePlan: ""
-    readonly property bool fieldsMatch: JSON.stringify(choices.filter(choice=>choice.selected && !choice.invalid).map(choice=>choice.field).sort()) === JSON.stringify((plan.fieldChoices || []).filter(choice=>choice.selected && !choice.invalid).map(choice=>choice.field).sort()) && genresOperation === (plan.genresOperation || "append_unique")
-    signal fieldsChosen(var fields, string genresOperation)
+    readonly property bool fieldsMatch: JSON.stringify(choices.filter(choice=>choice.selected && !choice.invalid).map(choice=>choice.field).sort()) === JSON.stringify((plan.fieldChoices || []).filter(choice=>choice.selected && !choice.invalid).map(choice=>choice.field).sort()) && genresOperation === (plan.genresOperation || "append_unique") && fillEmptyOnly === (plan.fillEmptyOnly === true)
+    signal fieldsChosen(var fields, string genresOperation, bool fillEmptyOnly)
     signal applied(string id)
     spacing:Metrics.gap8
-    onPlanChanged:if (choicePlan !== (plan.id || "")) { choicePlan=plan.id || ""; choices=(plan.fieldChoices || []).map(value=>Object.assign({},value)); genresOperation=plan.genresOperation || "append_unique" }
+    onPlanChanged:if (choicePlan !== (plan.id || "")) { choicePlan=plan.id || ""; choices=(plan.fieldChoices || []).map(value=>Object.assign({},value)); genresOperation=plan.genresOperation || "append_unique"; fillEmptyOnly=plan.fillEmptyOnly === true }
     Text { width:parent.width; text:root.plan.title || I18n.tr("Review proposal",I18n.rev); textFormat:Text.PlainText; wrapMode:Text.Wrap; font.pointSize:Type.section; color:Theme.color.textPrimary }
     Text { width:parent.width; visible:!!root.plan.error; text:root.plan.error || ""; textFormat:Text.PlainText; wrapMode:Text.Wrap; font.pointSize:Type.body; color:Theme.color.statusNegative }
     Text { width:parent.width; visible:(root.plan.requiredFields || []).length > 0; text:I18n.tr("This edition requires these identity fields together:",I18n.rev) + " " + (root.plan.requiredFields || []).map(field=>root.choices.find(choice=>choice.field === field)?.label || field).join(", "); wrapMode:Text.Wrap; font.pointSize:Type.meta; color:Theme.color.statusWarning }
@@ -30,7 +31,24 @@ Column {
         enabled:!root.busy; values:["append_unique","set"]; options:[I18n.tr("Add genres to existing values",I18n.rev),I18n.tr("Replace genres",I18n.rev)];value:root.genresOperation
         onPicked:value=>root.genresOperation=value
     }
-    PillButton { objectName:"batchReviewFields"; text:I18n.tr("Preview selected fields",I18n.rev); visible:root.plan.kind === "candidate"; enabled:!root.busy; onClicked:root.fieldsChosen(root.choices.filter(choice=>choice.selected && !choice.invalid).map(choice=>choice.field),root.genresOperation) }
+    Row {
+        visible: root.plan.kind === "candidate"
+        spacing: Metrics.gap6
+        Toggle {
+            objectName: "batchFillEmptyToggle"
+            anchors.verticalCenter: parent.verticalCenter
+            enabled: !root.busy
+            checked: root.fillEmptyOnly
+            onToggled: (on) => root.fillEmptyOnly = on
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Fill empty fields only", I18n.rev)
+            font.pointSize: Type.meta
+            color: Theme.color.textSecondary
+        }
+    }
+    PillButton { objectName:"batchReviewFields"; text:I18n.tr("Preview selected fields",I18n.rev); visible:root.plan.kind === "candidate"; enabled:!root.busy; onClicked:root.fieldsChosen(root.choices.filter(choice=>choice.selected && !choice.invalid).map(choice=>choice.field),root.genresOperation,root.fillEmptyOnly) }
     Repeater {
         model:(root.plan.resultGroups || []).slice(0,32)
         Text { required property var modelData; width:root.width; text:[modelData.title,modelData.artist,I18n.trArgs("{} files",[modelData.tracks || modelData.files || 0],I18n.rev)].filter(Boolean).join(" · "); textFormat:Text.PlainText; wrapMode:Text.Wrap; font.pointSize:Type.meta; color:Theme.color.textSecondary }

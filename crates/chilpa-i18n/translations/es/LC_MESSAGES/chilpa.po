@@ -527,6 +527,9 @@ msgstr "Artista del álbum"
 msgid "Album artists"
 msgstr "Artistas del álbum"
 
+msgid "Album composers"
+msgstr ""
+
 msgid "Album contains"
 msgstr "El disco contiene"
 
@@ -883,6 +886,9 @@ msgstr "Aria"
 
 msgid "Arranger"
 msgstr "Arreglista"
+
+msgid "Arrangers"
+msgstr ""
 
 msgid "Artist"
 msgstr "Artista"
@@ -1756,6 +1762,9 @@ msgstr "Coro"
 msgid "Choir Conductor"
 msgstr "Director de coro"
 
+msgid "Choirs"
+msgstr ""
+
 msgid "Choose"
 msgstr "Elegir"
 
@@ -2242,6 +2251,9 @@ msgstr "Compositor"
 msgid "Composer not tagged"
 msgstr "Sin etiqueta de compositor"
 
+msgid "Composer sort"
+msgstr ""
+
 msgid "Composers"
 msgstr "Compositores"
 
@@ -2268,6 +2280,12 @@ msgstr "Concierto"
 
 msgid "Conductor"
 msgstr "Director"
+
+msgid "Conductors"
+msgstr ""
+
+msgid "Conductors credited across your recordings and works."
+msgstr ""
 
 msgid "Config files you can create:"
 msgstr "Archivos de configuración que puedes crear:"
@@ -3223,6 +3241,9 @@ msgstr "Inglés"
 msgid "Ensemble"
 msgstr "Conjunto"
 
+msgid "Ensembles"
+msgstr ""
+
 msgid "Enter"
 msgstr "Enter"
 
@@ -3459,6 +3480,9 @@ msgstr "Archivos pendientes de eliminar"
 
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr "Se modificaron archivos antes de que terminara esta sesión. Se completaron {} guardados. Vuelve a abrir la selección para revisar lo que queda pendiente."
+
+msgid "Fill empty fields only"
+msgstr ""
 
 msgid "Fill missing composers from MusicBrainz"
 msgstr "Completar desde MusicBrainz los compositores que falten"
@@ -3875,6 +3899,15 @@ msgstr "Ir al disco"
 
 msgid "Go to artist"
 msgstr "Ir al artista"
+
+msgid "Go to composer"
+msgstr ""
+
+msgid "Go to conductor"
+msgstr ""
+
+msgid "Go to ensemble"
+msgstr ""
 
 msgid "Go to logs"
 msgstr "Ir a los registros"
@@ -5073,6 +5106,9 @@ msgstr "Frecuencia más baja"
 msgid "Lyricist"
 msgstr "Letrista"
 
+msgid "Lyricists"
+msgstr ""
+
 msgid "Lyrics"
 msgstr "Letra"
 
@@ -5409,6 +5445,15 @@ msgstr "Mover a la raíz"
 msgid "Move up"
 msgstr "Subir"
 
+msgid "Movement"
+msgstr ""
+
+msgid "Movement number"
+msgstr ""
+
+msgid "Movement total"
+msgstr ""
+
 msgid "Music"
 msgstr "Música"
 
@@ -5433,11 +5478,17 @@ msgstr "Artistas del álbum en MusicBrainz"
 msgid "MusicBrainz artists"
 msgstr "Artistas en MusicBrainz"
 
+msgid "MusicBrainz composers"
+msgstr ""
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "MusicBrainz está desactivado en Integraciones"
 
 msgid "MusicBrainz recording"
 msgstr "Grabación en MusicBrainz"
+
+msgid "MusicBrainz recording work"
+msgstr ""
 
 msgid "MusicBrainz release"
 msgstr "Release en MusicBrainz"
@@ -5447,6 +5498,9 @@ msgstr "Grupo de releases en MusicBrainz"
 
 msgid "MusicBrainz track"
 msgstr "Pista en MusicBrainz"
+
+msgid "MusicBrainz work"
+msgstr ""
 
 msgid "Musical source"
 msgstr "Origen musical"
@@ -5691,6 +5745,9 @@ msgstr "Todavía no hay créditos de compositor. Agrégalos en el editor de meta
 msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "Aún no hay condiciones. Agrega una abajo o haz clic en valores en Columnas."
 
+msgid "No conductor credits yet."
+msgstr ""
+
 msgid "No connected profiles"
 msgstr "No hay perfiles conectados"
 
@@ -5795,6 +5852,9 @@ msgstr "Todavía no hay música sin conexión"
 
 msgid "No opening was confirmed"
 msgstr "No se confirmó ninguna apertura"
+
+msgid "No orchestra or ensemble credits yet."
+msgstr ""
 
 msgid "No physical readback is available for this route."
 msgstr "No hay una lectura física disponible para esta ruta."
@@ -6420,6 +6480,9 @@ msgstr "Opereta"
 msgid "Optional access token for private playlists"
 msgstr "Token de acceso opcional para playlists privadas"
 
+msgid "Opus"
+msgstr ""
+
 msgid "Opus album gain"
 msgstr "Ganancia de álbum Opus"
 
@@ -6431,6 +6494,15 @@ msgstr "Oratorio"
 
 msgid "Orchestra"
 msgstr "Orquesta"
+
+msgid "Orchestras"
+msgstr ""
+
+msgid "Orchestras & Ensembles"
+msgstr ""
+
+msgid "Orchestras, ensembles, and choirs credited across your library."
+msgstr ""
 
 msgid "Origin"
 msgstr "Origen"
@@ -8177,6 +8249,9 @@ msgstr "Segunda línea del estado, escrita igual que el título."
 
 msgid "Secondary text"
 msgstr "Texto secundario"
+
+msgid "Section"
+msgstr ""
 
 msgid "See all"
 msgstr "Ver todo"
@@ -11113,6 +11188,9 @@ msgstr "Palabras en el título del disco y en el de la pista"
 msgid "Work"
 msgstr "Obra"
 
+msgid "Work type"
+msgstr ""
+
 msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
 msgstr "Obras nombradas por la etiqueta de obra o por los títulos de sus partes, con sus compositores. Las grabaciones conservan su álbum e intérprete."
 
@@ -13558,6 +13636,11 @@ msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{} semana"
 msgstr[1] "{} semanas"
+
+msgid "{} work"
+msgid_plural "{} works"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} year"
 msgid_plural "{} years"

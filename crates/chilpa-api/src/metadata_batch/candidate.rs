@@ -21,6 +21,8 @@ pub(super) struct Request {
     fields: Vec<String>,
     #[serde(default = "add_genres")]
     genres_operation: String,
+    #[serde(default)]
+    fill_empty_only: bool,
 }
 fn add_genres() -> String {
     "append_unique".into()
@@ -291,6 +293,9 @@ impl Session {
                         group_key: None,
                     };
                     let current = before.get(&field).unwrap_or(&Value::Null);
+                    if request.fill_empty_only && has_value(current) {
+                        continue;
+                    }
                     let after = patch.result(current);
                     if after == *current {
                         continue;

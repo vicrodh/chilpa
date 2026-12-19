@@ -42,10 +42,11 @@ const fn field(name: &'static str, kind: Kind, required: bool) -> Field {
 }
 
 /// A record's fields, in the order they are shown.
-pub(crate) const ALBUM: [Field; 14] = [
+pub(crate) const ALBUM: [Field; 15] = [
     field("title", Kind::Text(512), true),
     field("album_artist", Kind::Text(512), true),
     field("album_artists", Kind::List, false),
+    field("album_composers", Kind::List, false),
     field("compilation", Kind::Flag, false),
     field("date", Kind::Date, false),
     field("genres", Kind::List, false),
@@ -60,7 +61,7 @@ pub(crate) const ALBUM: [Field; 14] = [
 ];
 
 /// A track's.
-pub(crate) const TRACK: [Field; 15] = [
+pub(crate) const TRACK: [Field; 31] = [
     field("title", Kind::Text(512), true),
     field("artist_credit", Kind::Text(512), true),
     field("artists", Kind::List, false),
@@ -68,7 +69,23 @@ pub(crate) const TRACK: [Field; 15] = [
     field("disc_number", Kind::Number, false),
     field("disc_subtitle", Kind::Text(512), false),
     field("work", Kind::Text(512), false),
+    field("section", Kind::Text(512), false),
+    field("movement", Kind::Text(512), false),
+    field("movement_number", Kind::Number, false),
+    field("movement_total", Kind::Number, false),
+    field("work_type", Kind::Text(128), false),
+    field("opus", Kind::Text(128), false),
     field("composers", Kind::List, false),
+    field("composer_sort", Kind::List, false),
+    field("musicbrainz_composer_ids", Kind::UuidList, false),
+    field("musicbrainz_work_id", Kind::Uuid, false),
+    field("musicbrainz_recording_work_id", Kind::Uuid, false),
+    field("lyricists", Kind::List, false),
+    field("arrangers", Kind::List, false),
+    field("conductors", Kind::List, false),
+    field("orchestras", Kind::List, false),
+    field("ensembles", Kind::List, false),
+    field("choirs", Kind::List, false),
     field("performers", Kind::List, false),
     field("musicbrainz_recording_id", Kind::Uuid, false),
     field("musicbrainz_track_id", Kind::Uuid, false),
@@ -131,7 +148,18 @@ pub(crate) fn label(name: &str, of_track: bool) -> String {
         "musicbrainz_release_id" => chilpa_i18n::mark("MusicBrainz release"), "musicbrainz_release_group_id" => chilpa_i18n::mark("MusicBrainz release group"),
         "musicbrainz_album_artist_ids" => chilpa_i18n::mark("MusicBrainz album artists"), "discogs_release_id" => chilpa_i18n::mark("Discogs release"),
         "artist_credit" => chilpa_i18n::mark("Artist"), "artists" => chilpa_i18n::mark("Artists"), "track_number" => chilpa_i18n::mark("Track"), "disc_number" => chilpa_i18n::mark("Disc"), "disc_subtitle" => chilpa_i18n::mark("Disc subtitle"),
-        "work" => chilpa_i18n::mark("Work"), "composers" => chilpa_i18n::mark("Composers"), "performers" => chilpa_i18n::mark("Performers"), "musicbrainz_recording_id" => chilpa_i18n::mark("MusicBrainz recording"),
+        "work" => chilpa_i18n::mark("Work"), "section" => chilpa_i18n::mark("Section"),
+        "movement" => chilpa_i18n::mark("Movement"), "movement_number" => chilpa_i18n::mark("Movement number"),
+        "movement_total" => chilpa_i18n::mark("Movement total"), "work_type" => chilpa_i18n::mark("Work type"),
+        "opus" => chilpa_i18n::mark("Opus"), "album_composers" => chilpa_i18n::mark("Album composers"),
+        "composers" => chilpa_i18n::mark("Composers"), "composer_sort" => chilpa_i18n::mark("Composer sort"),
+        "musicbrainz_composer_ids" => chilpa_i18n::mark("MusicBrainz composers"),
+        "musicbrainz_work_id" => chilpa_i18n::mark("MusicBrainz work"),
+        "musicbrainz_recording_work_id" => chilpa_i18n::mark("MusicBrainz recording work"),
+        "lyricists" => chilpa_i18n::mark("Lyricists"), "arrangers" => chilpa_i18n::mark("Arrangers"),
+        "conductors" => chilpa_i18n::mark("Conductors"), "orchestras" => chilpa_i18n::mark("Orchestras"),
+        "ensembles" => chilpa_i18n::mark("Ensembles"), "choirs" => chilpa_i18n::mark("Choirs"),
+        "performers" => chilpa_i18n::mark("Performers"), "musicbrainz_recording_id" => chilpa_i18n::mark("MusicBrainz recording"),
         "musicbrainz_track_id" => chilpa_i18n::mark("MusicBrainz track"), "musicbrainz_artist_ids" => chilpa_i18n::mark("MusicBrainz artists"), "explicit" => chilpa_i18n::mark("Content advisory"),
         "replaygain_album_gain" => chilpa_i18n::mark("Album gain"), "replaygain_album_peak" => chilpa_i18n::mark("Album peak"),
         "replaygain_track_gain" => chilpa_i18n::mark("Track gain"), "replaygain_track_peak" => chilpa_i18n::mark("Track peak"), _ => chilpa_i18n::mark("Metadata"),

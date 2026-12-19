@@ -35,7 +35,24 @@ pub struct Snapshot {
     pub disc_total: Option<u32>,
     pub disc_subtitle: Option<String>,
     pub work: Option<String>,
+    pub section: Option<String>,
+    pub movement: Option<String>,
+    pub movement_number: Option<u32>,
+    pub movement_total: Option<u32>,
+    pub work_type: Option<String>,
+    pub opus: Option<String>,
     pub composers: Vec<String>,
+    pub composer_sort: Vec<String>,
+    pub musicbrainz_composer_ids: Vec<String>,
+    pub musicbrainz_work_id: Option<String>,
+    pub musicbrainz_recording_work_id: Option<String>,
+    pub album_composers: Vec<String>,
+    pub lyricists: Vec<String>,
+    pub arrangers: Vec<String>,
+    pub conductors: Vec<String>,
+    pub orchestras: Vec<String>,
+    pub ensembles: Vec<String>,
+    pub choirs: Vec<String>,
     pub performers: Vec<String>,
     pub musicbrainz_release_id: Option<String>,
     pub musicbrainz_release_group_id: Option<String>,
@@ -70,7 +87,12 @@ fn trimmed(text: Option<std::borrow::Cow<'_, str>>) -> Option<String> {
 }
 
 /// What one tag says.
+#[cfg(test)]
 pub(crate) fn of_tag(tag: &Tag) -> Snapshot {
+    of_tag_with_extras(tag, &crate::native::Extras::default())
+}
+
+pub(crate) fn of_tag_with_extras(tag: &Tag, extras: &crate::native::Extras) -> Snapshot {
     let artist_credit = {
         let all = values(tag, ItemKey::TrackArtist);
         if all.is_empty() { trimmed(tag.artist()).into_iter().collect() } else { all }
@@ -79,6 +101,7 @@ pub(crate) fn of_tag(tag: &Tag) -> Snapshot {
         let all = values(tag, ItemKey::Genre);
         if all.is_empty() { trimmed(tag.genre()).into_iter().collect() } else { all }
     };
+    let work_levels = crate::native::resolve_work(tag, extras);
     Snapshot {
         title: trimmed(tag.title()),
         artist_credit,
@@ -102,9 +125,29 @@ pub(crate) fn of_tag(tag: &Tag) -> Snapshot {
         track_total: tag.track_total(),
         disc_total: tag.disk_total(),
         disc_subtitle: value(tag, ItemKey::SetSubtitle),
-        work: value(tag, ItemKey::Work),
+        work: work_levels.work,
+        section: work_levels.section,
+        movement: work_levels.movement,
+        movement_number: work_levels.movement_number.map(u32::from),
+        movement_total: work_levels.movement_total.map(u32::from),
+        work_type: extras.work_type.clone(),
+        opus: extras.opus.clone(),
         composers: values(tag, ItemKey::Composer),
-        performers: values(tag, ItemKey::Performer),
+        composer_sort: crate::native::merge_strings(tag, ItemKey::ComposerSortOrder, &extras.composer_sort),
+        musicbrainz_composer_ids: extras.musicbrainz_composer_ids.clone(),
+        musicbrainz_work_id: extras
+            .musicbrainz_work_id
+            .clone()
+            .or_else(|| value(tag, ItemKey::MusicBrainzWorkId)),
+        musicbrainz_recording_work_id: extras.musicbrainz_recording_work_id.clone(),
+        album_composers: extras.album_composers.clone(),
+        lyricists: crate::native::merge_strings(tag, ItemKey::Lyricist, &extras.lyricists),
+        arrangers: crate::native::merge_strings(tag, ItemKey::Arranger, &extras.arrangers),
+        conductors: crate::native::merge_strings(tag, ItemKey::Conductor, &extras.conductors),
+        orchestras: extras.orchestras.clone(),
+        ensembles: extras.ensembles.clone(),
+        choirs: extras.choirs.clone(),
+        performers: crate::native::merge_strings(tag, ItemKey::Performer, &extras.performers),
         musicbrainz_release_id: value(tag, ItemKey::MusicBrainzReleaseId),
         musicbrainz_release_group_id: value(tag, ItemKey::MusicBrainzReleaseGroupId),
         musicbrainz_album_artist_ids: values(tag, ItemKey::MusicBrainzReleaseArtistId),
@@ -126,10 +169,17 @@ pub(crate) fn of_tag(tag: &Tag) -> Snapshot {
 /// the canonical tag, or the first one when there is none, and DSF and DFF
 /// through this crate's own readers.
 pub fn snapshot(path: &Path) -> Result<Snapshot, TagError> {
-    let opened = crate::open(path)?;
-    let mut snapshot = opened.tag.as_ref().map(of_tag).unwrap_or_default();
-    if opened.tag.as_ref().is_some_and(|tag| tag.tag_type() == lofty::tag::TagType::VorbisComments) {
-        snapshot.explicit = super::advisory::read(path).map_err(TagError::Unreadable)?;
+    let (tag, extras) = if crate::dsf::is_dsf(path) {
+        (crate::dsf::open(path)?.tag, crate::native::Extras::default())
+    } else if crate::dff::is_dff(path) {
+        (crate::dff::open(path)?.tag, crate::native::Extras::default())
+    } else {
+        let opened = crate::native::read_once(path, true, true)?;
+        (opened.tag, opened.extras)
+    };
+    let mut snapshot = tag.as_ref().map(|tag| of_tag_with_extras(tag, &extras)).unwrap_or_default();
+    if tag.as_ref().is_some_and(|tag| tag.tag_type() == lofty::tag::TagType::VorbisComments) {
+        snapshot.explicit = extras.explicit;
     }
     Ok(snapshot)
 }

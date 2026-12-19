@@ -340,6 +340,8 @@ pub(crate) fn row_of(track: &Track, art: String) -> TrackRow {
         composer: super::composers::own_composers(&track.metadata).join(", "),
         disc_subtitle: track.metadata["disc_subtitle"].as_str().unwrap_or_default().to_string(),
         work: track.metadata["work"].as_str().unwrap_or_default().to_string(),
+        section: track.metadata["section"].as_str().unwrap_or_default().to_string(),
+        root_work_id: 0,
         composer_target: track.metadata["composer_ref"].as_str()
             .filter(|reference| reference.starts_with("artist:") && !track.plugin.is_empty())
             .map(|reference| format!("{} native:{reference}", track.plugin)).unwrap_or_default(),

@@ -348,3 +348,145 @@ fn canonical_composer_filter_matches_aliased_source_items_and_legacy_work_keys()
     };
     assert_eq!(snapshot(reader.work_parts_using(&legacy_selection, &index).unwrap()).ids, [10, -10]);
 }
+
+#[test]
+fn conductors_ensembles_cross_filters_and_structured_recording_metadata() {
+    let lib = chilpa_library::Library::in_memory().unwrap();
+    let source_id = lib.source_id("local", "default").unwrap();
+    let album1 = lib.source_edition(source_id, "figaro-solti", "Figaro (Solti)", "Solti", Some(1982)).unwrap();
+    let album2 = lib.source_edition(source_id, "figaro-kleiber", "Figaro (Kleiber)", "Kleiber", Some(1955)).unwrap();
+    lib.connection().execute_batch(&format!("
+        INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, disc_number, track_number, duration_ms, added_at) VALUES
+        (1, {source_id}, '/m/1.flac', 'No. 1 Duettino', 'Soloist A', {album1}, 1, 1, 180000, 1),
+        (2, {source_id}, '/m/2.flac', 'No. 2 Duettino', 'Soloist B', {album1}, 1, 2, 160000, 1),
+        (3, {source_id}, '/m/3.flac', 'No. 1 Duettino', 'Soloist C', {album2}, 1, 1, 175000, 1);
+    ")).unwrap();
+    let first_tags = chilpa_tags::Tags {
+        work: Some("The Marriage of Figaro".into()),
+        section: Some("Act I".into()),
+        movement: Some("No. 1 Duettino".into()),
+        movement_number: Some(1),
+        movement_total: Some(28),
+        work_type: Some("Opera".into()),
+        opus: Some("K. 492".into()),
+        composers: vec!["Wolfgang Amadeus Mozart".into()],
+        roles: vec![
+            chilpa_tags::RoleCredit { role: "conductor", name: "Sir Georg Solti".into() },
+            chilpa_tags::RoleCredit { role: "orchestra", name: "London Philharmonic Orchestra".into() },
+            chilpa_tags::RoleCredit { role: "choir", name: "London Opera Chorus".into() },
+            chilpa_tags::RoleCredit { role: "soloist", name: "Kiri Te Kanawa".into() },
+        ],
+        ..Default::default()
+    };
+    let mut second_tags = first_tags.clone();
+    second_tags.section = Some("Act II".into());
+    second_tags.movement = Some("No. 2 Duettino".into());
+    second_tags.movement_number = Some(2);
+    let other_tags = chilpa_tags::Tags {
+        work: Some("The Marriage of Figaro".into()),
+        section: Some("Act I".into()),
+        movement: Some("No. 1 Duettino".into()),
+        movement_number: Some(1),
+        movement_total: Some(28),
+        work_type: Some("Opera".into()),
+        opus: Some("K. 492".into()),
+        composers: vec!["Wolfgang Amadeus Mozart".into()],
+        roles: vec![
+            chilpa_tags::RoleCredit { role: "conductor", name: "Erich Kleiber".into() },
+            chilpa_tags::RoleCredit { role: "orchestra", name: "Wiener Philharmoniker".into() },
+        ],
+        ..Default::default()
+    };
+    lib.save_track_classical_records(1, Some(album1), &first_tags, "tag").unwrap();
+    lib.save_track_classical_records(2, Some(album1), &second_tags, "tag").unwrap();
+    lib.save_track_classical_records(3, Some(album2), &other_tags, "tag").unwrap();
+    lib.connection().execute("UPDATE works SET composed_year = 1786, instrumentation = 'Orchestra and voices' WHERE depth = 0", []).unwrap();
+
+    let reader = Reader::of(lib);
+
+    // 1. Conductors & Ensembles root listings
+    let conductors = reader.discovery_page("conductors", "", "", 0);
+    assert_eq!(conductors["total"], 2);
+    assert_eq!(conductors["items"][0]["kind"], "conductor");
+    assert_eq!(conductors["items"][0]["name"], "Erich Kleiber");
+    assert_eq!(conductors["items"][1]["name"], "Sir Georg Solti");
+
+    let ensembles = reader.discovery_page("ensembles", "", "", 0);
+    assert_eq!(ensembles["total"], 3, "orchestras and choir grouped under ensembles");
+    let chorus = ensembles["items"].as_array().unwrap().iter().find(|item| item["name"] == "London Opera Chorus").unwrap();
+    assert_eq!(chorus["kind"], "ensemble");
+    assert_eq!(chorus["roles"], json!(["choir"]));
+
+    // 2. Real date & instrumentation columns on compositions
+    let works = reader.discovery_page("compositions", "", "", 0);
+    assert_eq!(works["total"], 1);
+    assert_eq!(works["columns"]["date"], true);
+    assert_eq!(works["columns"]["instrumentation"], true);
+    assert_eq!(works["items"][0]["date"]["label"], "1786");
+    assert_eq!(works["items"][0]["instrumentation"]["label"], "Orchestra and voices");
+    assert_eq!(works["items"][0]["hasSections"], true);
+    assert_eq!(works["items"][0]["catalogueNumber"], "K. 492");
+
+    // 3. Cross-filter compositions by conductor & ensemble via options
+    let filtered = reader.discovery_page_options(
+        "compositions",
+        "",
+        "",
+        &json!({"conductor": "Sir Georg Solti", "ensemble": "London Opera Chorus"}).to_string(),
+        0,
+    );
+    assert_eq!(filtered["total"], 1);
+    assert_eq!(filtered["items"][0]["recordings"], 1);
+    let mismatched = reader.discovery_page_options(
+        "compositions",
+        "",
+        "",
+        &json!({"conductor": "Erich Kleiber", "ensemble": "London Opera Chorus"}).to_string(),
+        0,
+    );
+    assert_eq!(mismatched["total"], 0);
+
+    // 4. Structured conductors, ensembles, soloists, sections in recordings_page_ordered
+    let work_key = works["items"][0]["work"].as_str().unwrap().to_string();
+    let work_sel = json!({"kind": "work", "name": "The Marriage of Figaro", "work": work_key}).to_string();
+    let recordings = reader.discovery_page("recordings", &work_sel, "", 0);
+    assert_eq!(recordings["total"], 2);
+    let first_recording = recordings["items"].as_array().unwrap().iter().find(|r| r["album"] == album1).unwrap();
+    assert_eq!(first_recording["conductors"], json!(["Sir Georg Solti"]));
+    assert_eq!(first_recording["ensembles"], json!(["London Philharmonic Orchestra", "London Opera Chorus"]));
+    assert_eq!(first_recording["soloists"], json!(["Kiri Te Kanawa"]));
+    assert_eq!(first_recording["section_title"], "Act I");
+    assert_eq!(first_recording["movement_number"], 1);
+    assert_eq!(first_recording["movement_total"], 28);
+    assert_eq!(first_recording["sections"], json!(["Act I", "Act II"]));
+
+    // 5. Conductor detail tabs: Compositions, Recordings, Albums (via snapshot)
+    let conductor_sel = json!({"kind": "conductor", "name": "Sir Georg Solti"}).to_string();
+    let c_works = reader.discovery_page("conductors", &conductor_sel, "", 0);
+    assert_eq!(c_works["total"], 1);
+    let c_recs = reader.discovery_page("recordings", &conductor_sel, "", 0);
+    assert_eq!(c_recs["total"], 1);
+    assert_eq!(c_recs["items"][0]["work"], work_key);
+    assert_eq!(c_recs["items"][0]["workTitle"], "The Marriage of Figaro");
+    let c_snap = reader.discovery_snapshot(&conductor_sel);
+    assert_eq!(c_snap.ids, [1, 2]);
+    assert_eq!(c_snap.album_ids, [album1]);
+
+    // 6. Recording parts with sections emit depth-1 section headers with section duration
+    assert_eq!(works["items"][0]["album"], album1);
+    let recording_key = json!({
+        "kind": "work",
+        "name": "The Marriage of Figaro",
+        "work": work_key,
+        "recording": first_recording["recording"],
+    }).to_string();
+    let mut emitted = Vec::new();
+    reader.collection_tracks("discovery", &recording_key, &crate::Filter::default(), |found| emitted.push(found));
+    assert_eq!(emitted.len(), 1);
+    let entries = emitted[0].entries.as_ref().expect("recording with sections emits grouped entries");
+    let headers: Vec<_> = entries.iter().filter_map(|e| match e {
+        crate::TrackEntry::Header(h) => Some((h.label.as_str(), h.work, h.depth, h.meta.as_str())),
+        _ => None,
+    }).collect();
+    assert_eq!(headers, [("Act I", true, 1, "3:00"), ("Act II", true, 1, "2:40")]);
+}

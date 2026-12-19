@@ -228,7 +228,7 @@ fn run(job: Job, http: &dyn Http, credential: &discogs::CredentialProvider,accou
         }
         Job::Load { session, turn, provider, id } => {
             let release = match provider {
-                Provider::MusicBrainz => musicbrainz::release(&Net::musicbrainz(http), &id),
+                Provider::MusicBrainz => musicbrainz::release_with_works(&Net::musicbrainz(http), &id, &mut chilpa_meta::work_graph::GraphCache::default()),
                 Provider::Discogs => discogs::release(&discogs_session, &id),
             };
             Done::Loaded { session, turn, account_epoch, release }

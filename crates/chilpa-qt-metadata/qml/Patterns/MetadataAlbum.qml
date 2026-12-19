@@ -61,6 +61,7 @@ Rectangle {
             MetadataField { width: parent.width; hosted: root.hosted; field: root.field("title"); onEdited: (n, v) => root.edit(n, v) }
             MetadataField { width: parent.width; hosted: root.hosted; field: root.field("album_artist"); onEdited: (n, v) => root.edit(n, v) }
             MetadataField { width: parent.width; hosted: root.hosted; field: root.field("album_artists"); onEdited: (n, v) => root.edit(n, v) }
+            MetadataField { width: parent.width; hosted: root.hosted; field: root.field("album_composers"); onEdited: (n, v) => root.edit(n, v) }
             MetadataField { width: parent.width; hosted: root.hosted; field: root.field("compilation"); onEdited: (n, v) => root.edit(n, v) }
             MetadataField { width: parent.width; hosted: root.hosted; field: root.field("genres"); onEdited: (n, v) => root.edit(n, v) }
             MetadataField { width: parent.width; hosted: root.hosted; field: root.field("label"); onEdited: (n, v) => root.edit(n, v) }

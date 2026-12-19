@@ -15,22 +15,23 @@ Button {
     signal openAlbum(int album)
     // A right click, or the menu key, on a composer or a genre: where its menu opens.
     signal menuRequested(real x, real y)
-    readonly property url picture: composer && portrait.item && portrait.item.ready ? portrait.item.source : ""
+    readonly property url picture: personCard && portrait.item && portrait.item.ready ? portrait.item.source : ""
     readonly property bool recording: entry.kind === "recording"
     readonly property bool genre: entry.kind === "genre"
     readonly property bool composer: entry.kind === "composer"
+    readonly property bool personCard: composer || entry.kind === "conductor" || entry.kind === "ensemble"
     // A genre without an image is a flat tile in a color of its own name.
     readonly property int tint: Array.from(entry.name || "").reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 65521, 0) // derived: a stable hash
     function initials() { return (entry.name || "").split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join("").toUpperCase() }
-    implicitHeight: genre || composer ? Metrics.sceneCardHeight : Metrics.discoveryEntryHeight
-    padding: genre || composer ? 0 : Metrics.gap16
+    implicitHeight: genre || personCard ? Metrics.sceneCardHeight : Metrics.discoveryEntryHeight
+    padding: genre || personCard ? 0 : Metrics.gap16
     hoverEnabled: true
     Accessible.name: entry.name || ""
     Accessible.description: detail
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
-    Keys.onMenuPressed: if (composer || genre) menuRequested(width / 2, height / 2) // derived: the card's centre
-    TapHandler { acceptedButtons: Qt.RightButton; enabled: card.composer || card.genre; onTapped: point => card.menuRequested(point.position.x, point.position.y) }
+    Keys.onMenuPressed: if (personCard || genre) menuRequested(width / 2, height / 2) // derived: the card's centre
+    TapHandler { acceptedButtons: Qt.RightButton; enabled: card.personCard || card.genre; onTapped: point => card.menuRequested(point.position.x, point.position.y) }
     background: Rectangle {
         radius: Metrics.radiusCard
         color: card.down ? Theme.color.stateSelected : card.hovered ? Theme.color.stateHover : Theme.color.surfacePanel
@@ -42,7 +43,7 @@ Button {
             id: portrait
             width: Math.min(parent.width - Metrics.gap24, parent.height - Metrics.cardTextHeight - Metrics.cardTextGap)
             height: width; anchors.top: parent.top; anchors.topMargin: Metrics.gap12; anchors.horizontalCenter: parent.horizontalCenter
-            active: card.genre || card.composer
+            active: card.genre || card.personCard
             visible: active
             sourceComponent: card.genre ? genrePortrait : composerPortrait
         }
@@ -89,26 +90,26 @@ Button {
         Column {
             anchors.left: parent.left; anchors.right: parent.right; anchors.top: portrait.bottom
             anchors.topMargin: Metrics.cardTextGap; anchors.margins: Metrics.gap8
-            visible: card.genre || card.composer; spacing: Metrics.gap4
+            visible: card.genre || card.personCard; spacing: Metrics.gap4
             Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: card.entry.name || ""; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.body; font.weight: Type.semibold; color: Theme.color.textPrimary }
             Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: card.detail; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.meta; color: Theme.color.textSecondary }
         }
         Icon {
             id: icon
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            glyph: card.entry.kind === "genre" ? Icons.hierarchy2 : card.entry.kind === "composer" ? Icons.pencil : card.recording ? Icons.disc : Icons.music
+            glyph: card.entry.kind === "genre" ? Icons.hierarchy2 : card.entry.kind === "composer" ? Icons.pencil : card.entry.kind === "conductor" ? Icons.user : card.recording ? Icons.disc : Icons.music
             size: Metrics.iconMd; color: Theme.color.accent
-            visible: !card.genre && !card.composer
+            visible: !card.genre && !card.personCard
         }
         Column {
             anchors.left: icon.right; anchors.leftMargin: Metrics.gap12
             anchors.right: arrow.left; anchors.rightMargin: Metrics.gap8
             anchors.verticalCenter: parent.verticalCenter
             spacing: Metrics.gap4
-            visible: !card.genre && !card.composer
+            visible: !card.genre && !card.personCard
             Text { width: parent.width; text: card.entry.name || ""; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.body; font.weight: Type.semibold; color: Theme.color.textPrimary }
             Text { width: parent.width; text: card.detail; textFormat: Text.PlainText; elide: Text.ElideRight; font.pointSize: Type.meta; color: Theme.color.textSecondary }
         }
-        Icon { id: arrow; visible: !card.genre && !card.composer; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; glyph: Icons.chevronRight; size: Metrics.iconSm; color: Theme.color.textTertiary }
+        Icon { id: arrow; visible: !card.genre && !card.personCard; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; glyph: Icons.chevronRight; size: Metrics.iconSm; color: Theme.color.textTertiary }
     }
 }

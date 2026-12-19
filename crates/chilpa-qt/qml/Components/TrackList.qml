@@ -200,7 +200,7 @@ Item {
             aiGenerated: model.aiGenerated === true
             headerGlyph: list.model && list.model.kind === "listenlist" ? (headerLabel === I18n.tr("History", I18n.rev) ? Lucide.rotateCcwClock : headerLabel === I18n.tr("Up next", I18n.rev) ? Lucide.listVideo : "") : ""
             headerIconFamily: headerGlyph !== "" ? Lucide.font : ""
-            headerWork: !list.snapshotRows && (model.headerWork || false)
+            headerWork: !list.snapshotRows && (model.headerWork || false); headerDepth: list.snapshotRows ? 0 : model.headerDepth || 0
             headerComposer: list.snapshotRows ? "" : model.headerComposer || ""
             headerComposerTarget: list.snapshotRows ? "" : model.headerComposerTarget || ""
             sourceInfo: columns.sourceShown ? JSON.parse(model.sourceInfo || "{}") : ({})

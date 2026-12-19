@@ -121,7 +121,7 @@ fn a_record_s_rows_are_found_by_what_is_typed_with_the_headers_they_stand_under(
     let row = |id: i64, title: &str, work: &str| TrackRow {
         id, path: String::new(), title: title.into(), artist: "Haydn Trio Eisenstadt".into(), album: "Songs".into(), album_id: 1,
         disc: 1, number: id as u16, position: String::new(), duration_ms: 1000, plays: 0, bit_depth: None, quality: crate::quality::Quality::default(), artwork_path: String::new(),
-        available: true, composer: "Joseph Haydn".into(), disc_subtitle: String::new(), work: work.into(), composer_target: String::new(), groups: None, ai_generated: None, explicit: None, credits: None,
+        available: true, composer: "Joseph Haydn".into(), disc_subtitle: String::new(), work: work.into(), section: String::new(), root_work_id: 0, composer_target: String::new(), groups: None, ai_generated: None, explicit: None, credits: None,
     };
     let header = |label: &str, work: bool| TrackEntry::Header(crate::GroupHeader { label: label.into(), work, ..Default::default() });
     let entries = vec![header("Disc 1", false), header("Scottish Songs", true), TrackEntry::Track(row(1, "Lizae Baillie", "Scottish Songs")),
@@ -136,4 +136,14 @@ fn a_record_s_rows_are_found_by_what_is_typed_with_the_headers_they_stand_under(
     assert_eq!(titles("ábergeldie"), ["[Disc 1]", "[Scottish Songs]", "The Birks of Abergeldie"], "accents fold");
     assert!(titles("mozart").is_empty());
     assert_eq!(titles("  ").len(), entries.len(), "nothing typed is every row");
+
+    let section_header = |label: &str| TrackEntry::Header(crate::GroupHeader { label: label.into(), work: true, depth: 1, ..Default::default() });
+    let mut r1 = row(10, "Duettino", "Figaro"); r1.section = "Act I".into();
+    let mut r2 = row(11, "Porgi, amor", "Figaro"); r2.section = "Act II".into();
+    let nested = vec![header("Disc 1", false), header("Figaro", true), section_header("Act I"), TrackEntry::Track(r1), section_header("Act II"), TrackEntry::Track(r2)];
+    let matched: Vec<_> = entries_matching(nested, "porgi").iter().map(|e| match e {
+        TrackEntry::Header(h) => format!("[{}:{}]", h.depth, h.label),
+        TrackEntry::Track(t) => t.title.clone(),
+    }).collect();
+    assert_eq!(matched, ["[0:Disc 1]", "[0:Figaro]", "[1:Act II]", "Porgi, amor"]);
 }

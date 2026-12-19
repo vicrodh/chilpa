@@ -7,7 +7,6 @@
 pub(crate) use chilpa_library::classical::{canonical_composer_key, composer};
 #[cfg(test)]
 use chilpa_library::classical::composers as table;
-use chilpa_library::store::query::fold;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 

@@ -180,6 +180,31 @@ pub fn release_url(id: &str) -> Result<String, Failure> {
     Ok(format!("{API}/release/{id}?inc=recordings+artist-credits+labels+genres+release-groups&fmt=json"))
 }
 
+/// Detailed release address including artist and work relationships for the
+/// classical tagger lookup.
+pub fn release_detailed_url(id: &str) -> Result<String, Failure> {
+    let id = id.trim().to_lowercase();
+    if !is_uuid(&id) {
+        return Err(Failure::BadId);
+    }
+    Ok(format!(
+        "{API}/release/{id}?inc=recordings+artist-credits+labels+genres+release-groups+artist-rels+work-rels+recording-level-rels+work-level-rels&fmt=json"
+    ))
+}
+
+/// Fetches a release with full 3-level work hierarchy traversal and classical
+/// role classification.
+pub fn release_with_works(
+    net: &Net,
+    id: &str,
+    cache: &mut crate::work_graph::GraphCache,
+) -> Result<Release, Failure> {
+    let raw = get(net, &release_detailed_url(id)?)?;
+    let mut parsed = release_of(&raw)?;
+    crate::work_graph::enrich_release(net, &mut parsed, &raw, cache);
+    Ok(parsed)
+}
+
 /// Asks, waiting out what MusicBrainz says to wait out: three tries for a
 /// "too many requests", two for a silence.
 pub(crate) fn get(net: &Net, url: &str) -> Result<Value, Failure> {
@@ -347,6 +372,7 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
                 credits: credited,
                 recording_id: text(&recording["id"]),
                 track_id: text(&track["id"]),
+                ..ReleaseTrack::default()
             });
         }
     }
@@ -370,6 +396,7 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
         discs: u16::try_from(media.len()).unwrap_or(1).max(1),
         media_titles: media.iter().map(|medium| text(&medium["title"])).collect(),
         release_group_id: text(&value["release-group"]["id"]),
+        album_composers: Vec::new(),
         tracks,
     })
 }

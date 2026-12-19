@@ -8,12 +8,19 @@ fn record(lib: &Library, artist: &str, genre: &str, composer: &str, roles: &str)
     let album = lib.source_edition(source, "record", "Record", artist, Some(2001)).unwrap();
     for number in 1..=2 {
         lib.connection().execute(
-            "INSERT INTO tracks(source_id, external_id, title, artist, album_id, track_number, added_at, work, credit_roles)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'Tannhauser, WWV 70', ?7)",
-            rusqlite::params![source, format!("/m/{number}.flac"), format!("Part {number}"), artist, album, number, roles]).unwrap();
+            "INSERT INTO tracks(source_id, external_id, title, artist, album_id, track_number, added_at, work)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 'Tannhauser, WWV 70')",
+            rusqlite::params![source, format!("/m/{number}.flac"), format!("Part {number}"), artist, album, number]).unwrap();
         let id = lib.connection().last_insert_rowid();
         lib.set_track_genres(id, &[genre.to_string()]).unwrap();
         lib.set_track_composers(id, &[composer.to_string()]).unwrap();
+        for (ordering, line) in roles.lines().enumerate() {
+            let Some((role, name)) = line.split_once('\t') else { continue };
+            lib.connection().execute(
+                "INSERT INTO track_credits(track_id, entity_key, name, role, ordering, source)
+                 VALUES (?1, ?2, ?3, ?4, ?5, 'tag')",
+                rusqlite::params![id, name.trim().to_lowercase(), name.trim(), role, ordering as i64]).unwrap();
+        }
     }
     album
 }
@@ -40,6 +47,9 @@ fn a_classical_record_names_its_roles_in_order_and_its_composer_last_and_on_its_
     let (_dir, path, album) = fixture("Sir Georg Solti", "Classical", "Wagner, Richard", "orchestra\tWiener Philharmoniker\nconductor\tSir Georg Solti");
     let (header, works) = read(&path, album);
     assert_eq!(header["artist_html"], "<a href=\"0\">Sir Georg Solti</a> (Conductor) \u{b7} <a href=\"1\">Wiener Philharmoniker</a> (Orchestra) \u{b7} <a href=\"2\">Richard Wagner</a> (Composer)");
+    assert_eq!(header["artist_links"][0]["target"], "conductors");
+    assert_eq!(header["artist_links"][1]["target"], "ensembles");
+    assert_eq!(header["artist_links"][2]["target"], "composers");
     assert_eq!(works, [("Tannhauser, WWV 70".to_string(), "Richard Wagner".to_string())]);
     let mut api = Chilpa::new();
     api.library = Some(Library::open(&path).unwrap());

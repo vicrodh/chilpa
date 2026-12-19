@@ -32,6 +32,8 @@ ScreenHead {
     // What an empty listing says, for the search, the switch and the mode.
     readonly property string emptyText: text !== "" ? I18n.tr("No matches. Try another search.", I18n.rev)
         : mode === "genres" ? I18n.tr("No genres with albums in this selection", I18n.rev)
+        : mode === "conductors" && !detail ? I18n.tr("No conductor credits yet.", I18n.rev)
+        : mode === "ensembles" && !detail ? I18n.tr("No orchestra or ensemble credits yet.", I18n.rev)
         : classicalChoice && classical ? (mode === "composers" ? I18n.tr("No classical composers yet. Choose All composers to see every composer credit.", I18n.rev)
             : I18n.tr("No classical compositions yet. Choose All compositions to see every work.", I18n.rev))
         : mode === "composers" && !composer ? I18n.tr("No composer credits yet. Add composers in the metadata editor.", I18n.rev)
@@ -64,7 +66,7 @@ ScreenHead {
         anchors.verticalCenter: parent.verticalCenter
         visible: find.visible
         value: tools.order
-        options: [{value:"name",text:I18n.tr("Name", I18n.rev)}].concat(tools.mode === "composers" && tools.listing && !tools.detail
+        options: [{value:"name",text:I18n.tr("Name", I18n.rev)}].concat((tools.mode === "composers" || tools.mode === "conductors" || tools.mode === "ensembles") && tools.listing && !tools.detail
             ? [{value:"albums",text:I18n.tr("Most albums", I18n.rev),fixed:true}] : [])
         onPicked: value => { tools.order = value; tools.queryChanged() }
     }

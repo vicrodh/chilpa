@@ -147,6 +147,8 @@ TitledFlow {
     }
     ComposerHeader { width:Metrics.settingsMaxWidth; name:"Composer"; about:({years:"1685–1750",period:"Baroque"}); works:12; activeImages:false }
     ComposerPictureMenu { width:Metrics.discoveryEntryWidth; height:Metrics.rowRich }
+    DiscoveryRouteState { mode: "compositions" }
+    WorkContextMenu {}
     GenreArtistShelf { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; key:'{"kind":"genre","name":"Jazz"}'; cards: Component { ArtistCardGrid { anchors.fill:parent; artists:parent.artists } } }
     DiscoveryTracks { width: Metrics.discoveryEntryWidth * 2; height: Metrics.queueMin } // derived: the same two-card preview width
     DiscoveryAlbums { width:Metrics.settingsMaxWidth; height:Metrics.queueMin }

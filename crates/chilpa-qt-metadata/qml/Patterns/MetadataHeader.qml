@@ -195,6 +195,21 @@ Item {
                 color: Theme.color.textSecondary
             }
         }
+        Row {
+            spacing: Metrics.gap6
+            Toggle {
+                objectName: "metadataFillEmptyToggle"
+                anchors.verticalCenter: parent.verticalCenter
+                checked: root.save.fill_empty_only === true
+                onToggled: (on) => MetadataEditor.setFillEmptyOnly(on)
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.tr("Fill empty fields only", I18n.rev)
+                font.pointSize: Type.meta
+                color: Theme.color.textSecondary
+            }
+        }
         Text {
             visible: root.layerLine !== ""
             height: Metrics.segmentHeight

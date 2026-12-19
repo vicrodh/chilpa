@@ -642,7 +642,7 @@ impl Library {
         let albums = column(format!("SELECT DISTINCT album_id FROM tracks WHERE id IN ({list}) AND album_id IS NOT NULL"))?;
         let genres = column(format!("SELECT DISTINCT genre_id FROM track_genres WHERE track_id IN ({list})"))?;
         tx.execute("DELETE FROM source_overlay WHERE source_id = ?1", params![source_id])?;
-        for table in ["play_events", "track_genres", "track_composers", "audio_features", "scanned_files"] {
+        for table in ["play_events", "track_genres", "track_composers", "track_works", "track_credits", "audio_features", "scanned_files"] {
             tx.execute(&format!("DELETE FROM {table} WHERE track_id IN ({list})"), [])?;
         }
         tx.execute(&format!("DELETE FROM tracks WHERE id IN ({list})"), [])?;
@@ -704,6 +704,8 @@ impl Library {
         };
         tx.execute(&format!("DELETE FROM track_genres WHERE track_id IN ({tracks_of})"), params![source_id])?;
         tx.execute(&format!("DELETE FROM track_composers WHERE track_id IN ({tracks_of})"), params![source_id])?;
+        tx.execute(&format!("DELETE FROM track_works WHERE track_id IN ({tracks_of})"), params![source_id])?;
+        tx.execute(&format!("DELETE FROM track_credits WHERE track_id IN ({tracks_of})"), params![source_id])?;
         // A genre only its tracks had leaves with them.
         {
             let mut delete = tx.prepare("DELETE FROM genres WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM track_genres WHERE genre_id = ?1)")?;

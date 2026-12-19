@@ -60,6 +60,10 @@ pub struct TrackRow {
     pub disc_subtitle: String,
     /// The work this track belongs to, when its source names one.
     pub work: String,
+    /// Optional level-2 section/act under the root work.
+    pub section: String,
+    /// Structured root work identifier from `track_works`; zero when absent.
+    pub root_work_id: i64,
     /// A source artist route for the composer; empty for local files.
     pub composer_target: String,
     pub groups: Option<Box<crate::TrackGroups>>,
@@ -82,7 +86,7 @@ impl TrackEntry {
     pub fn same_row(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Track(a), Self::Track(b)) => a.id == b.id && a.path == b.path,
-            (Self::Header(a), Self::Header(b)) => a.label == b.label && a.record == b.record && a.work == b.work,
+            (Self::Header(a), Self::Header(b)) => a.label == b.label && a.record == b.record && a.work == b.work && a.depth == b.depth,
             _ => false,
         }
     }
@@ -106,6 +110,8 @@ pub struct GroupHeader {
     pub record: bool,
     /// A work boundary, drawn as a title with an optional composer.
     pub work: bool,
+    /// Work hierarchy depth: 0 for a root work, 1 for a section or act.
+    pub depth: u8,
     pub composer: String,
     pub composer_target: String,
 }
@@ -133,6 +139,8 @@ pub(crate) fn row_of(t: chilpa_library::BrowseTrack) -> TrackRow {
         composer: t.composers,
         disc_subtitle: t.disc_subtitle.unwrap_or_default(),
         work: t.work.unwrap_or_default(),
+        section: t.section.unwrap_or_default(),
+        root_work_id: t.root_work_id.unwrap_or(0),
         composer_target: String::new(),
         groups: None,
     }
@@ -341,7 +349,7 @@ pub(crate) fn file_row(path: &str) -> TrackRow {
     // Not in the library: a file opened from a folder plays if it is there;
     // a server's track the library no longer holds does not.
     let available = !chilpa_models::RemoteEntry::is_remote(path) && std::path::Path::new(path).exists();
-    TrackRow { bit_depth: None, title: crate::title_of(std::path::Path::new(path)), quality: Quality::of_file(path, None, None), id: 0, path: path.to_string(), artist: String::new(), album: String::new(), album_id: 0, disc: 0, number: 0, position: String::new(), duration_ms: 0, plays: 0, artwork_path: String::new(), available, composer: String::new(), disc_subtitle: String::new(), work: String::new(), composer_target: String::new(), groups: None, ai_generated: None, explicit: None, credits: None }
+    TrackRow { bit_depth: None, title: crate::title_of(std::path::Path::new(path)), quality: Quality::of_file(path, None, None), id: 0, path: path.to_string(), artist: String::new(), album: String::new(), album_id: 0, disc: 0, number: 0, position: String::new(), duration_ms: 0, plays: 0, artwork_path: String::new(), available, composer: String::new(), disc_subtitle: String::new(), work: String::new(), section: String::new(), root_work_id: 0, composer_target: String::new(), groups: None, ai_generated: None, explicit: None, credits: None }
 }
 
 /// A record as its page shows it.
@@ -1283,7 +1291,7 @@ mod tests {
             id: 1, external_id: "/m/a.dff".into(), title: "Dopamine".into(), artist: "Artist".into(), album: "Fused".into(),
             album_id: Some(1), disc_number: None, track_number: Some(number), position: position.map(String::from), duration_ms: 1000,
             sample_rate_hz: None, bit_depth: None, plays: 0, artwork_path: None, available: true, codec: None, composers: String::new(),
-            disc_subtitle: None, work: None, explicit: None,
+            disc_subtitle: None, work: None, section: None, root_work_id: None, explicit: None,
         };
         let sided = row_of(track(403, Some("D3")));
         assert_eq!((sided.number, sided.position.as_str()), (403, "D3"));

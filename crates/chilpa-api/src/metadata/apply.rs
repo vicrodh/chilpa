@@ -244,7 +244,7 @@ mod tests {
     }
 
     fn track(disc: u16, number: u16, title: &str) -> ReleaseTrack {
-        ReleaseTrack { disc, number, title: title.into(), duration_ms: 0, credits: Vec::new(), recording_id: String::new(), track_id: String::new() }
+        ReleaseTrack { disc, number, title: title.into(), ..ReleaseTrack::default() }
     }
 
     fn release(provider: Provider, tracks: Vec<ReleaseTrack>) -> Release {
@@ -262,6 +262,7 @@ mod tests {
             barcode: String::new(),
             discs: 1,
             media_titles: Vec::new(),
+            album_composers: Vec::new(),
             release_group_id: String::new(),
             url: String::new(),
             tracks,

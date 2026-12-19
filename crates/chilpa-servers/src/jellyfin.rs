@@ -317,7 +317,26 @@ fn track(item: &Value) -> Option<Track> {
             ..Default::default()
         },
         folder: Vec::new(),
+        composers: people_with_role(item, &["composer"]),
+        conductors: people_with_role(item, &["conductor"]),
+        ensembles: people_with_role(item, &["orchestra", "ensemble", "choir", "chorus"]),
     })
+}
+
+fn people_with_role(item: &Value, wanted: &[&str]) -> Vec<String> {
+    let mut out = Vec::new();
+    for person in item.get("People").and_then(Value::as_array).into_iter().flatten() {
+        let Some(kind) = string(person, "Type") else { continue };
+        if !wanted.iter().any(|w| w.eq_ignore_ascii_case(&kind)) {
+            continue;
+        }
+        if let Some(name) = string(person, "Name") {
+            if !out.iter().any(|seen: &String| seen == &name) {
+                out.push(name);
+            }
+        }
+    }
+    out
 }
 
 /// What a search of the network sends: a Jellyfin server on it answers

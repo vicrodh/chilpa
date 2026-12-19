@@ -39,6 +39,7 @@ pub mod qobject {
         /// "2.4" | "2.3"
         #[qinvokable] fn set_id3(self: Pin<&mut MetadataEditor>, version: &QString) -> bool;
         #[qinvokable] fn set_secondary_layers(self: Pin<&mut MetadataEditor>, on: bool);
+        #[qinvokable] fn set_fill_empty_only(self: Pin<&mut MetadataEditor>, on: bool);
         /// "musicbrainz" | "discogs"
         #[qinvokable] fn set_provider(self: Pin<&mut MetadataEditor>, provider: &QString) -> bool;
         #[qinvokable] fn set_engine(self: Pin<&mut MetadataEditor>, engine: &QString) -> bool;
@@ -101,6 +102,7 @@ impl qobject::MetadataEditor {
     pub fn set_mode(self: Pin<&mut Self>, mode: &QString) -> bool { let mode = mode.to_string(); self.then(|api| api.metadata_set_mode(&mode)) }
     pub fn set_id3(self: Pin<&mut Self>, version: &QString) -> bool { let version = version.to_string(); self.then(|api| api.metadata_set_id3(&version)) }
     pub fn set_secondary_layers(self: Pin<&mut Self>, on: bool) { self.then(|api| api.metadata_set_secondary_layers(on)) }
+    pub fn set_fill_empty_only(self: Pin<&mut Self>, on: bool) { self.then(|api| api.metadata_set_fill_empty_only(on)) }
     pub fn set_provider(self: Pin<&mut Self>, provider: &QString) -> bool { let provider = provider.to_string(); self.then(|api| api.metadata_set_provider(&provider)) }
     pub fn set_engine(self: Pin<&mut Self>, engine: &QString) -> bool { let engine = engine.to_string(); self.then(|api| api.metadata_set_engine(&engine)) }
     pub fn set_beets_runtime(self: Pin<&mut Self>, runtime: &QString) -> bool { let runtime = runtime.to_string(); self.then(|api| api.metadata_set_beets_runtime(&runtime)) }

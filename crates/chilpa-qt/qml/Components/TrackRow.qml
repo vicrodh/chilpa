@@ -26,6 +26,7 @@ TrackRowSlot {
     property string headerGlyph: ""
     property string headerIconFamily: ""
     property bool headerWork: false
+    property int headerDepth: 0
     property string headerComposer: ""
     property string headerComposerTarget: ""
     required property url art
@@ -65,7 +66,7 @@ TrackRowSlot {
     readonly property bool rich: cols.rich
 
     width: cols.width
-    height: record ? Metrics.rowRecord : headerWork ? Metrics.rowWork : header ? Metrics.rowGroup : rich ? Metrics.rowRich : Metrics.rowCompact
+    height: record ? Metrics.rowRecord : headerWork && headerDepth > 0 ? Metrics.rowGroup : headerWork ? Metrics.rowWork : header ? Metrics.rowGroup : rich ? Metrics.rowRich : Metrics.rowCompact
     readonly property real motionOpacity: available ? 1 : Metrics.disabledOpacity; opacity: motionOpacity // what an arrival fades in to (MotionListView)
 
     content: Item {

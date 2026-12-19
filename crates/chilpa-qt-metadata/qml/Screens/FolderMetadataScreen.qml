@@ -32,9 +32,9 @@ Item {
         }
         groupingError="";grouped=next
     }
-    function chooseCandidate(value,fields,genresOperation) {
+    function chooseCandidate(value,fields,genresOperation,fillEmptyOnly) {
         candidate=value
-        batch.candidate(JSON.stringify({candidateKey:value.key,groupKey:value.groupKey,dataRevision:doc.dataRevision,targets:{mode:"selected"},fields:fields || [],genresOperation:genresOperation || "append_unique"}))
+        batch.candidate(JSON.stringify({candidateKey:value.key,groupKey:value.groupKey,dataRevision:doc.dataRevision,targets:{mode:"selected"},fields:fields || [],genresOperation:genresOperation || "append_unique",fillEmptyOnly:fillEmptyOnly === true}))
     }
     function settled() {
         if (batch.busy) return
@@ -99,7 +99,7 @@ Item {
                 BatchLookup { width:parent.width; visible:batch.kind === "groups"; lookup:page.doc.lookup || ({}); busy:batch.busy || !page.ready; onChosen:value=>page.chooseCandidate(value,[]) }
                 BatchProposal {
                     objectName:"batchProposal";width:parent.width; visible:!!page.doc.plan?.id; plan:page.doc.plan || ({});busy:batch.busy || !page.ready;dataRevision:page.doc.dataRevision || 0
-                    onFieldsChosen:(fields,genresOperation)=>page.chooseCandidate(page.candidate,fields,genresOperation)
+                    onFieldsChosen:(fields,genresOperation,fillEmptyOnly)=>page.chooseCandidate(page.candidate,fields,genresOperation,fillEmptyOnly)
                     onApplied:id=> { page.returnToFiles=batch.applyPlan(id) }
                 }
             }

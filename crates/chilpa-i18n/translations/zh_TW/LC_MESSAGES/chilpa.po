@@ -533,6 +533,9 @@ msgstr "專輯演出者"
 msgid "Album artists"
 msgstr "專輯演出者"
 
+msgid "Album composers"
+msgstr ""
+
 msgid "Album contains"
 msgstr "專輯包含"
 
@@ -889,6 +892,9 @@ msgstr "詠嘆調"
 
 msgid "Arranger"
 msgstr "編曲者"
+
+msgid "Arrangers"
+msgstr ""
 
 msgid "Artist"
 msgstr "演出者"
@@ -1761,6 +1767,9 @@ msgstr "合唱團"
 msgid "Choir Conductor"
 msgstr "合唱指揮"
 
+msgid "Choirs"
+msgstr ""
+
 msgid "Choose"
 msgstr "選擇"
 
@@ -2247,6 +2256,9 @@ msgstr "作曲者"
 msgid "Composer not tagged"
 msgstr "未標記作曲者"
 
+msgid "Composer sort"
+msgstr ""
+
 msgid "Composers"
 msgstr "作曲者"
 
@@ -2273,6 +2285,12 @@ msgstr "協奏曲"
 
 msgid "Conductor"
 msgstr "指揮"
+
+msgid "Conductors"
+msgstr ""
+
+msgid "Conductors credited across your recordings and works."
+msgstr ""
 
 msgid "Config files you can create:"
 msgstr "您可以建立的設定檔："
@@ -3228,6 +3246,9 @@ msgstr "英文"
 msgid "Ensemble"
 msgstr "合奏團"
 
+msgid "Ensembles"
+msgstr ""
+
 msgid "Enter"
 msgstr "Enter"
 
@@ -3464,6 +3485,9 @@ msgstr "等待移除的檔案"
 
 msgid "Files were changed before this session stopped. {} file saves completed. Reopen the selection to review the remaining work."
 msgstr "此工作階段停止前已有部分檔案變更，已完成儲存 {} 個檔案。請重新開啟選取範圍以檢視剩餘項目。"
+
+msgid "Fill empty fields only"
+msgstr ""
 
 msgid "Fill missing composers from MusicBrainz"
 msgstr "從 MusicBrainz 補全缺少的作曲者"
@@ -3879,6 +3903,15 @@ msgstr "前往專輯"
 
 msgid "Go to artist"
 msgstr "前往演出者"
+
+msgid "Go to composer"
+msgstr ""
+
+msgid "Go to conductor"
+msgstr ""
+
+msgid "Go to ensemble"
+msgstr ""
 
 msgid "Go to logs"
 msgstr "前往記錄"
@@ -5071,6 +5104,9 @@ msgstr "最低頻率"
 msgid "Lyricist"
 msgstr "填詞者"
 
+msgid "Lyricists"
+msgstr ""
+
 msgid "Lyrics"
 msgstr "歌詞"
 
@@ -5407,6 +5443,15 @@ msgstr "移動至根目錄"
 msgid "Move up"
 msgstr "向上移動"
 
+msgid "Movement"
+msgstr ""
+
+msgid "Movement number"
+msgstr ""
+
+msgid "Movement total"
+msgstr ""
+
 msgid "Music"
 msgstr "音樂"
 
@@ -5431,11 +5476,17 @@ msgstr "MusicBrainz 專輯演出者"
 msgid "MusicBrainz artists"
 msgstr "MusicBrainz 演出者"
 
+msgid "MusicBrainz composers"
+msgstr ""
+
 msgid "MusicBrainz is turned off in Integrations"
 msgstr "已在「整合」中關閉 MusicBrainz"
 
 msgid "MusicBrainz recording"
 msgstr "MusicBrainz 錄音項目"
+
+msgid "MusicBrainz recording work"
+msgstr ""
 
 msgid "MusicBrainz release"
 msgstr "MusicBrainz 發行版本"
@@ -5445,6 +5496,9 @@ msgstr "MusicBrainz 發行群組"
 
 msgid "MusicBrainz track"
 msgstr "MusicBrainz 曲目"
+
+msgid "MusicBrainz work"
+msgstr ""
 
 msgid "Musical source"
 msgstr "音樂來源"
@@ -5689,6 +5743,9 @@ msgstr "尚無作曲者資訊。請在中繼資料編輯器中新增作曲者。
 msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "尚無條件。請在下方新增，或點選欄位中的數值。"
 
+msgid "No conductor credits yet."
+msgstr ""
+
 msgid "No connected profiles"
 msgstr "無已連線的設定檔"
 
@@ -5793,6 +5850,9 @@ msgstr "尚無離線音樂"
 
 msgid "No opening was confirmed"
 msgstr "未確認開啟"
+
+msgid "No orchestra or ensemble credits yet."
+msgstr ""
 
 msgid "No physical readback is available for this route."
 msgstr "此路徑無可用的實體讀回。"
@@ -6418,6 +6478,9 @@ msgstr "輕歌劇"
 msgid "Optional access token for private playlists"
 msgstr "私人播放清單的選用存取權杖"
 
+msgid "Opus"
+msgstr ""
+
 msgid "Opus album gain"
 msgstr "Opus 專輯增益"
 
@@ -6429,6 +6492,15 @@ msgstr "神劇"
 
 msgid "Orchestra"
 msgstr "管弦樂團"
+
+msgid "Orchestras"
+msgstr ""
+
+msgid "Orchestras & Ensembles"
+msgstr ""
+
+msgid "Orchestras, ensembles, and choirs credited across your library."
+msgstr ""
 
 msgid "Origin"
 msgstr "來源"
@@ -8169,6 +8241,9 @@ msgstr "狀態列第二行文字，撰寫語法與標題列相同。"
 
 msgid "Secondary text"
 msgstr "次要文字"
+
+msgid "Section"
+msgstr ""
 
 msgid "See all"
 msgstr "檢視全部"
@@ -11097,6 +11172,9 @@ msgstr "紀錄標題與曲目標題中的字詞"
 msgid "Work"
 msgstr "作品"
 
+msgid "Work type"
+msgstr ""
+
 msgid "Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context."
 msgstr "依作品標籤或其樂章標題命名的作品及其作曲者。錄音保留其專輯與演出者。"
 
@@ -13471,6 +13549,10 @@ msgstr "{} 已寫入但「{}」中的內容不符合預期；未替換任何內�
 msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{}週"
+
+msgid "{} work"
+msgid_plural "{} works"
+msgstr[0] ""
 
 msgid "{} year"
 msgid_plural "{} years"

@@ -21,6 +21,10 @@ pub enum CreditRole {
     Writer,
     Composer,
     Lyricist,
+    Conductor,
+    Orchestra,
+    Ensemble,
+    Choir,
     Performer,
     Other,
 }

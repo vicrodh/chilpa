@@ -43,6 +43,7 @@ QtObject {
     // Where a save was asked to go, in order.
     property var modes: []
     function setMode(mode) { modes = modes.concat([mode]); return true }
+    function setFillEmptyOnly(on) { show(Object.assign({}, view, { save: Object.assign({}, view.save || {}, { fill_empty_only: on }) })) }
     function revert() {}
     function show(next) { view = next; ++rev }
 }
