@@ -312,6 +312,9 @@ fn track(
         complete: true,
         gain: Default::default(),
         folder,
+        composers: artists_with_role(node, &["composer"]),
+        conductors: artists_with_role(node, &["conductor"]),
+        ensembles: artists_with_role(node, &["orchestra", "ensemble", "choir", "chorus"]),
     };
     let stamp = fingerprint(&format!(
         "{}\u{1f}{:?}\u{1f}{}",
@@ -345,6 +348,26 @@ fn art_of(server: &Server, node: roxmltree::Node<'_, '_>) -> Option<String> {
             .filter_map(|res| res.text())
             .find_map(&on_host)
     })
+}
+
+fn artists_with_role(node: roxmltree::Node<'_, '_>, wanted: &[&str]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for artist in node.children().filter(|n| n.has_tag_name("artist")) {
+        let role = artist
+            .attribute("role")
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        if !wanted.contains(&role.as_str()) {
+            continue;
+        }
+        if let Some(name) = artist.text().map(str::trim).filter(|n| !n.is_empty()) {
+            if !names.iter().any(|known| known == name) {
+                names.push(name.to_string());
+            }
+        }
+    }
+    names
 }
 
 /// The performers an item names: its artists without a role, or with the

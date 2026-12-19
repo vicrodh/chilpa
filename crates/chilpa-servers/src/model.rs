@@ -369,6 +369,9 @@ pub struct Track {
     /// library reads a record from (`chilpa_library::from_path::from_folders`).
     /// Empty otherwise.
     pub folder: Vec<String>,
+    pub composers: Vec<String>,
+    pub conductors: Vec<String>,
+    pub ensembles: Vec<String>,
 }
 
 impl Track {
@@ -377,9 +380,16 @@ impl Track {
     /// has any. Every revision written then stays the same, and so do the
     /// offline copies checked against it.
     pub(crate) fn described(&self) -> String {
-        let bare = Track { gain: ReplayGain::default(), folder: Vec::new(), ..self.clone() };
+        let bare = Track {
+            gain: ReplayGain::default(),
+            folder: Vec::new(),
+            composers: Vec::new(),
+            conductors: Vec::new(),
+            ensembles: Vec::new(),
+            ..self.clone()
+        };
         let whole = format!("{bare:?}");
-        let tail = format!(", gain: {:?}, folder: [] }}", ReplayGain::default());
+        let tail = format!(", gain: {:?}, folder: [], composers: [], conductors: [], ensembles: [] }}", ReplayGain::default());
         let Some(before) = whole.strip_suffix(&tail) else { return whole };
         if self.folder.is_empty() {
             format!("{before} }}")

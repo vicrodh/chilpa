@@ -771,7 +771,26 @@ fn track(song: &Value, album: &Value) -> Option<Track> {
         complete: true,
         gain: replay_gain(song),
         folder: Vec::new(),
+        composers: contributors_with_role(song, &["composer"]),
+        conductors: contributors_with_role(song, &["conductor"]),
+        ensembles: contributors_with_role(song, &["orchestra", "ensemble", "choir", "chorus"]),
     })
+}
+
+fn contributors_with_role(song: &Value, wanted: &[&str]) -> Vec<String> {
+    let mut out = Vec::new();
+    for entry in song.get("contributors").and_then(Value::as_array).into_iter().flatten() {
+        let Some(role) = string(entry, "role") else { continue };
+        if !wanted.iter().any(|w| w.eq_ignore_ascii_case(&role)) {
+            continue;
+        }
+        if let Some(name) = entry.get("artist").and_then(|a| string(a, "name")) {
+            if !out.iter().any(|seen: &String| seen == &name) {
+                out.push(name);
+            }
+        }
+    }
+    out
 }
 
 /// OpenSubsonic's `replayGain`, as the file's tags carry it; empty when
