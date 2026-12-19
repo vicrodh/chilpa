@@ -143,7 +143,8 @@ fn owned(((_, key), mut work): ((String, String), Remote<'_>), labels: &HashMap<
     Composition { key, title: work.title, composers: work.first.composers.clone(),
         albums: work.albums.len(), tracks: work.tracks, recordings, duration_ms: work.duration_ms,
         example_track: work.first.track, sources: work.sources.into_iter().map(|plugin| source_label(labels, plugin).to_owned()).collect(),
-        classical_genre: work.classical_genre }
+        classical_genre: work.classical_genre,
+        work_type: None, catalogue_number: None, composed_year: None, instrumentation: None, has_sections: false }
 }
 
 /// What a page of works reports beside its rows: whether any work of the

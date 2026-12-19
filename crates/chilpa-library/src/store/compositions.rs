@@ -21,6 +21,20 @@ pub struct Composition {
     pub sources: Vec<String>,
     /// Whether one of its tracks has a genre of the classical family asked for.
     pub classical_genre: bool,
+    pub work_type: Option<String>,
+    pub catalogue_number: Option<String>,
+    pub composed_year: Option<i32>,
+    pub instrumentation: Option<String>,
+    pub has_sections: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoleFacet {
+    pub entity_key: String,
+    pub name: String,
+    pub works: usize,
+    pub recordings: usize,
+    pub albums: usize,
 }
 
 pub struct CompositionPart {
@@ -35,6 +49,14 @@ pub struct CompositionPart {
     pub duration_ms: u64,
     pub source: String,
     pub year: Option<i32>,
+    pub section_title: Option<String>,
+    pub section_ordinal: Option<i64>,
+    pub movement_number: Option<i64>,
+    pub movement_total: Option<i64>,
+    pub part_title: Option<String>,
+    pub conductors: Vec<String>,
+    pub ensembles: Vec<String>,
+    pub soloists: Vec<String>,
 }
 
 /// Work tags share an identity only with the same stated composers. Unicode
@@ -106,20 +128,38 @@ const WORKS: &str = "WITH classical_tracks(track_id) AS (
     WHERE g.name IN (SELECT value FROM json_each(?3))
 ), tagged AS (
     SELECT t.id, t.album_id, t.title AS track_title, coalesce(t.release_disc, t.disc_number, 0) AS disc,
-        coalesce(t.track_number, 0) AS number, trim(coalesce(t.work, '')) AS work, t.artist, t.duration_ms,
+        coalesce(t.track_number, 0) AS number,
+        coalesce(nullif(trim(coalesce(rw.title, '')), ''), trim(coalesce(t.work, ''))) AS work,
+        t.artist, t.duration_ms,
         CASE WHEN s.provider = 'local' THEN '' ELSE coalesce(nullif(s.label, ''), s.provider) END AS source,
         (SELECT json_group_array(name) FROM (SELECT c.name FROM composers c
             JOIN track_composers tc ON tc.composer_id = c.id
             WHERE tc.track_id = t.id ORDER BY c.name COLLATE NOCASE, c.id)) AS composers,
-        t.id IN (SELECT track_id FROM classical_tracks) AS classical
-    FROM tracks t JOIN sources s ON s.id = t.source_id
-    WHERE t.present = 1 AND s.enabled = 1/* shown */ AND (trim(coalesce(t.work, '')) <> ''
+        t.id IN (SELECT track_id FROM classical_tracks) AS classical,
+        coalesce(nullif(rw.work_type, ''), nullif(t.work_type, '')) AS work_type,
+        coalesce(nullif(rw.catalogue_number, ''), nullif(rw.opus, ''), nullif(t.opus, '')) AS catalogue_number,
+        rw.composed_year AS composed_year,
+        nullif(rw.instrumentation, '') AS instrumentation,
+        CASE WHEN tw.section_work_id IS NOT NULL OR trim(coalesce(t.section, '')) <> '' THEN 1 ELSE 0 END AS has_section,
+        coalesce(nullif(sw.title, ''), nullif(trim(coalesce(t.section, '')), '')) AS section_title,
+        tw.section_ordinal AS section_ordinal,
+        coalesce(tw.movement_number, t.movement_number) AS movement_number,
+        coalesce(tw.movement_total, t.movement_total) AS movement_total,
+        coalesce(nullif(tw.part_title, ''), nullif(trim(coalesce(t.movement, '')), '')) AS part_title
+    FROM tracks t
+    JOIN sources s ON s.id = t.source_id
+    LEFT JOIN track_works tw ON tw.track_id = t.id AND tw.ordinal = 0
+    LEFT JOIN works rw ON rw.id = tw.root_work_id
+    LEFT JOIN works sw ON sw.id = tw.section_work_id
+    WHERE t.present = 1 AND s.enabled = 1/* shown */ AND (trim(coalesce(t.work, '')) <> '' OR tw.track_id IS NOT NULL
         OR (instr(t.title, ': ') > 0 OR instr(t.title, ' - ') > 0 OR instr(t.title, ' – ') > 0 OR instr(t.title, ' — ') > 0
             OR t.id IN (SELECT track_id FROM classical_tracks))
             AND EXISTS (SELECT 1 FROM track_composers tc WHERE tc.track_id = t.id))
 ), credited AS (
     SELECT id, album_id, track_title, disc, number, CASE WHEN work <> '' THEN work ELSE chilpa_title_work(track_title, composers, classical) END AS title,
-        artist, duration_ms, source, composers, classical
+        artist, duration_ms, source, composers, classical,
+        work_type, catalogue_number, composed_year, instrumentation, has_section,
+        section_title, section_ordinal, movement_number, movement_total, part_title
     FROM tagged
 ), identified AS (
     SELECT *, chilpa_work_key(title, composers, coalesce(album_id, -id)) AS work_key
@@ -137,7 +177,9 @@ fn works(shown: super::blacklist::Shown) -> String {
 // ordinal never opens a run; the first part of an album always does.
 const RUNS: &str = ", sequenced AS (
     SELECT id, album_id, title, duration_ms, source, composers, classical, work_key,
-        coalesce(album_id, -id) AS recording_album, disc, number, chilpa_part_ordinal(track_title) AS ord,
+        work_type, catalogue_number, composed_year, instrumentation, has_section,
+        coalesce(album_id, -id) AS recording_album, disc, number,
+        coalesce(movement_number, chilpa_part_ordinal(track_title)) AS ord,
         row_number() OVER (PARTITION BY work_key, coalesce(album_id, -id) ORDER BY disc, number, id) AS pos
     FROM identified
 ), turns(id) AS (
@@ -153,16 +195,30 @@ const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(comp
 
 const SUMMARY: &str = "SELECT work_key, min(title), composers, count(DISTINCT recording_album), count(*),
     sum((pos = 1) + (id IN (SELECT id FROM turns))),
-    sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical)
+    sum(max(0, duration_ms)), min(id), json_group_array(DISTINCT source), max(classical),
+    max(work_type), max(catalogue_number), max(composed_year), max(instrumentation), max(has_section)
     FROM sequenced";
 
 fn composition(row: &rusqlite::Row<'_>) -> rusqlite::Result<Composition> {
     let composers: String = row.get(2)?;
     let sources: String = row.get(8)?;
-    Ok(Composition { key: row.get(0)?, title: row.get(1)?, composers: serde_json::from_str(&composers).unwrap_or_default(),
-        albums: row.get::<_, i64>(3)? as usize, tracks: row.get::<_, i64>(4)? as usize,
-        recordings: row.get::<_, i64>(5)? as usize, duration_ms: row.get::<_, i64>(6)?.max(0) as u64, example_track: row.get(7)?,
-        sources: serde_json::from_str(&sources).unwrap_or_default(), classical_genre: row.get::<_, i64>(9)? != 0 })
+    Ok(Composition {
+        key: row.get(0)?,
+        title: row.get(1)?,
+        composers: serde_json::from_str(&composers).unwrap_or_default(),
+        albums: row.get::<_, i64>(3)? as usize,
+        tracks: row.get::<_, i64>(4)? as usize,
+        recordings: row.get::<_, i64>(5)? as usize,
+        duration_ms: row.get::<_, i64>(6)?.max(0) as u64,
+        example_track: row.get(7)?,
+        sources: serde_json::from_str(&sources).unwrap_or_default(),
+        classical_genre: row.get::<_, i64>(9)? != 0,
+        work_type: row.get(10)?,
+        catalogue_number: row.get(11)?,
+        composed_year: row.get(12)?,
+        instrumentation: row.get(13)?,
+        has_sections: row.get::<_, i64>(14)? != 0,
+    })
 }
 
 impl Library {
@@ -226,23 +282,168 @@ impl Library {
     /// Every part of the selected work, with `classical` genres evaluated for
     /// title-parsed works.
     pub fn composition_parts_in_genres(&self, key: &str, classical: &[String]) -> rusqlite::Result<Vec<CompositionPart>> {
-        let sql = format!("{} SELECT t.id, coalesce(t.album_id, 0), coalesce(nullif(a.title, ''), t.title),
-            t.artist, coalesce(a.album_artist, ''), t.title, coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0), max(0, t.duration_ms), w.source, a.year
-            FROM identified w JOIN tracks t ON t.id = w.id
-            LEFT JOIN albums a ON a.id = t.album_id WHERE w.work_key = ?1
-            ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
-                coalesce(t.release_disc, t.disc_number), t.track_number, t.id", works(self.blacklist_shown()?));
+        self.composition_parts_filtered(key, classical, "", "")
+    }
+
+    /// Every part of the selected work, optionally filtered by conductor or ensemble key.
+    pub fn composition_parts_filtered(&self, key: &str, classical: &[String], conductor: &str, ensemble: &str) -> rusqlite::Result<Vec<CompositionPart>> {
+        let sql = format!(
+            "{} SELECT t.id, coalesce(t.album_id, 0), coalesce(nullif(a.title, ''), t.title),
+                t.artist, coalesce(a.album_artist, ''), t.title, coalesce(t.release_disc, t.disc_number, 0),
+                coalesce(t.track_number, 0), max(0, t.duration_ms), w.source, a.year,
+                w.section_title, w.section_ordinal, w.movement_number, w.movement_total, w.part_title
+             FROM identified w JOIN tracks t ON t.id = w.id
+             LEFT JOIN albums a ON a.id = t.album_id
+             WHERE w.work_key = ?1
+               AND (?4 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role = 'conductor' AND tc.entity_key = chilpa_fold(?4)))
+               AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))
+             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
+                coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
+            works(self.blacklist_shown()?)
+        );
         let mut statement = self.db.prepare(&sql)?;
         let work_id = canonical_work_key(key);
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
-        // ?2 is unused here; ?3 is the classical genre list the shared CTE reads.
-        let rows = statement.query_map(params![work_id, "", genres], |row| Ok(CompositionPart {
-            id: row.get(0)?, album: row.get(1)?, name: row.get(2)?, artist: row.get(3)?,
-            album_artist: row.get(4)?, track_title: row.get(5)?,
-            disc: row.get(6)?, number: row.get(7)?, duration_ms: row.get::<_, i64>(8)?.max(0) as u64,
-            source: row.get(9)?, year: row.get(10)?,
-        }))?.collect();
-        rows
+        let mut parts: Vec<CompositionPart> = statement.query_map(params![work_id, "", genres, conductor.trim(), ensemble.trim()], |row| {
+            Ok(CompositionPart {
+                id: row.get(0)?,
+                album: row.get(1)?,
+                name: row.get(2)?,
+                artist: row.get(3)?,
+                album_artist: row.get(4)?,
+                track_title: row.get(5)?,
+                disc: row.get(6)?,
+                number: row.get(7)?,
+                duration_ms: row.get::<_, i64>(8)?.max(0) as u64,
+                source: row.get(9)?,
+                year: row.get(10)?,
+                section_title: row.get(11)?,
+                section_ordinal: row.get(12)?,
+                movement_number: row.get(13)?,
+                movement_total: row.get(14)?,
+                part_title: row.get(15)?,
+                conductors: Vec::new(),
+                ensembles: Vec::new(),
+                soloists: Vec::new(),
+            })
+        })?.collect::<rusqlite::Result<_>>()?;
+        if !parts.is_empty() {
+            let mut credit_stmt = self.db.prepare_cached(
+                "SELECT role, name FROM track_credits
+                 WHERE track_id = ?1 AND role IN ('conductor', 'orchestra', 'ensemble', 'choir', 'soloist')
+                 ORDER BY ordering",
+            )?;
+            for part in &mut parts {
+                let rows = credit_stmt.query_map([part.id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+                for row in rows {
+                    let (role, name) = row?;
+                    match role.as_str() {
+                        "conductor" if !part.conductors.contains(&name) => part.conductors.push(name),
+                        "orchestra" | "ensemble" | "choir" if !part.ensembles.contains(&name) => part.ensembles.push(name),
+                        "soloist" if !part.soloists.contains(&name) => part.soloists.push(name),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Ok(parts)
+    }
+
+    /// Compositions filtered by composer, conductor, ensemble, and search text.
+    pub fn compositions_filtered(
+        &self,
+        composer: &str,
+        conductor: &str,
+        ensemble: &str,
+        text: &str,
+        page: usize,
+    ) -> rusqlite::Result<(Vec<Composition>, usize)> {
+        if conductor.trim().is_empty() && ensemble.trim().is_empty() {
+            return self.compositions(composer, text, page);
+        }
+        let shown = self.blacklist_shown()?;
+        let role_filter = " AND (?4 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role = 'conductor' AND tc.entity_key = chilpa_fold(?4)))
+            AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))";
+        let total: usize = self.db.query_row(
+            &format!("{} SELECT count(DISTINCT work_key) FROM identified{CONDITION}{role_filter}", works(shown)),
+            params![composer, text.trim(), "[]", conductor.trim(), ensemble.trim()],
+            |row| row.get::<_, i64>(0).map(|n| n as usize),
+        )?;
+        let sql = format!(
+            "{}{RUNS} {SUMMARY}{CONDITION}{role_filter}
+             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY, work_key LIMIT ?6 OFFSET ?7",
+            works(shown)
+        );
+        let mut statement = self.db.prepare(&sql)?;
+        let rows = statement
+            .query_map(
+                params![
+                    composer,
+                    text.trim(),
+                    "[]",
+                    conductor.trim(),
+                    ensemble.trim(),
+                    PAGE_SIZE as i64,
+                    page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64
+                ],
+                composition,
+            )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok((rows, total))
+    }
+
+    /// Paginated conductor facet from `track_credits`.
+    pub fn facet_conductors(&self, text: &str, page: usize) -> rusqlite::Result<(Vec<RoleFacet>, usize)> {
+        self.facet_roles(&["conductor"], text, page)
+    }
+
+    /// Paginated orchestra/ensemble/choir facet from `track_credits`.
+    pub fn facet_ensembles(&self, text: &str, page: usize) -> rusqlite::Result<(Vec<RoleFacet>, usize)> {
+        self.facet_roles(&["orchestra", "ensemble", "choir"], text, page)
+    }
+
+    fn facet_roles(&self, roles: &[&str], text: &str, page: usize) -> rusqlite::Result<(Vec<RoleFacet>, usize)> {
+        let role_list = roles.iter().map(|r| format!("'{r}'")).collect::<Vec<_>>().join(", ");
+        let shown = self.blacklist_shown()?.track("t");
+        let base = format!(
+            "FROM track_credits tc
+             JOIN tracks t ON t.id = tc.track_id AND t.present = 1{shown}
+             JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+             LEFT JOIN track_works tw ON tw.track_id = t.id AND tw.ordinal = 0
+             WHERE tc.role IN ({role_list})
+               AND (?1 = '' OR instr(tc.entity_key, chilpa_fold(?1)) > 0)"
+        );
+        let total: usize = self.db.query_row(
+            &format!("SELECT count(DISTINCT tc.entity_key) {base}"),
+            params![text.trim()],
+            |row| row.get::<_, i64>(0).map(|n| n as usize),
+        )?;
+        let sql = format!(
+            "SELECT tc.entity_key, min(tc.name),
+                    count(DISTINCT tw.root_work_id),
+                    count(DISTINCT coalesce(t.album_id, -t.id) || ':' || coalesce(tw.root_work_id, -t.id)),
+                    count(DISTINCT coalesce(t.album_id, -t.id))
+             {base}
+             GROUP BY tc.entity_key
+             ORDER BY min(tc.name) COLLATE NOCASE, tc.entity_key
+             LIMIT ?2 OFFSET ?3"
+        );
+        let mut stmt = self.db.prepare(&sql)?;
+        let rows = stmt
+            .query_map(
+                params![text.trim(), PAGE_SIZE as i64, page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64],
+                |row| {
+                    Ok(RoleFacet {
+                        entity_key: row.get(0)?,
+                        name: row.get(1)?,
+                        works: row.get::<_, i64>(2)? as usize,
+                        recordings: row.get::<_, i64>(3)? as usize,
+                        albums: row.get::<_, i64>(4)? as usize,
+                    })
+                },
+            )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok((rows, total))
     }
 }
 
@@ -417,5 +618,62 @@ mod tests {
         assert_eq!(works[0].tracks, 2);
         let legacy_key = json!(["mass in b minor", ["j.s. bach"], null]).to_string();
         assert_eq!(lib.composition_parts(&legacy_key).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn structured_three_level_works_and_role_facets_query_cleanly() {
+        let lib = Library::in_memory().unwrap();
+        let source = lib.source_id("local", "default").unwrap();
+        let album = lib.source_edition(source, "figaro", "Figaro", "Solti", Some(1982)).unwrap();
+        lib.db.execute(
+            "INSERT INTO tracks(id, source_id, external_id, title, album_id, disc_number, track_number, duration_ms, added_at)
+             VALUES (1, ?1, '/m/1.flac', 'Duettino', ?2, 1, 1, 180000, 1)",
+            params![source, album],
+        ).unwrap();
+        let tags = chilpa_tags::Tags {
+            work: Some("The Marriage of Figaro".into()),
+            section: Some("Act I".into()),
+            movement: Some("No. 1 Duettino".into()),
+            movement_number: Some(1),
+            movement_total: Some(28),
+            work_type: Some("Opera".into()),
+            opus: Some("K. 492".into()),
+            composers: vec!["Wolfgang Amadeus Mozart".into()],
+            roles: vec![
+                chilpa_tags::RoleCredit { role: "conductor", name: "Sir Georg Solti".into() },
+                chilpa_tags::RoleCredit { role: "orchestra", name: "London Philharmonic Orchestra".into() },
+                chilpa_tags::RoleCredit { role: "choir", name: "London Opera Chorus".into() },
+                chilpa_tags::RoleCredit { role: "soloist", name: "Example Singer".into() },
+            ],
+            ..Default::default()
+        };
+        lib.save_track_classical_records(1, Some(album), &tags, "tag").unwrap();
+
+        let (works, total) = lib.compositions_filtered("", "Sir Georg Solti", "London Opera Chorus", "", 0).unwrap();
+        assert_eq!(total, 1);
+        assert_eq!(works[0].title, "The Marriage of Figaro");
+        assert_eq!(works[0].work_type.as_deref(), Some("Opera"));
+        assert_eq!(works[0].catalogue_number.as_deref(), Some("K. 492"));
+        assert!(works[0].has_sections);
+
+        let parts = lib.composition_parts_filtered(&works[0].key, &[], "Sir Georg Solti", "").unwrap();
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].section_title.as_deref(), Some("Act I"));
+        assert_eq!(parts[0].part_title.as_deref(), Some("No. 1 Duettino"));
+        assert_eq!((parts[0].movement_number, parts[0].movement_total), (Some(1), Some(28)));
+        assert_eq!(parts[0].conductors, ["Sir Georg Solti"]);
+        assert_eq!(parts[0].ensembles, ["London Philharmonic Orchestra", "London Opera Chorus"]);
+        assert_eq!(parts[0].soloists, ["Example Singer"]);
+
+        let (conductors, c_total) = lib.facet_conductors("", 0).unwrap();
+        assert_eq!(c_total, 1);
+        assert_eq!(conductors[0].name, "Sir Georg Solti");
+        assert_eq!((conductors[0].works, conductors[0].recordings, conductors[0].albums), (1, 1, 1));
+
+        let (ensembles, e_total) = lib.facet_ensembles("", 0).unwrap();
+        assert_eq!(e_total, 2, "orchestra and choir grouped under ensembles facet");
+        let names: Vec<&str> = ensembles.iter().map(|e| e.name.as_str()).collect();
+        assert!(names.contains(&"London Philharmonic Orchestra"));
+        assert!(names.contains(&"London Opera Chorus"));
     }
 }
