@@ -15,6 +15,7 @@ Item {
     property var entries: []
     property var dataSource: null
     property bool recordings: false
+    property var workSelection: ({})
     // {date, instrumentation}: whether the result has any value for them.
     property var columns: ({})
     // The page whose margin holds the scrollbar: hover reaches it there.
@@ -41,6 +42,7 @@ Item {
         : [cell("credit", I18n.tr("Composer", I18n.rev), creditWidth)].concat(facts ? factKeys.map(key => cell(key, factTitle(key), factWidth)) : [])
             .concat([cell("recordings", I18n.tr("Recordings", I18n.rev), countWidth)])
     signal activated(var entry)
+    signal queueRequested(string key, string action, string label)
     function factTitle(key) {
         return key === "date" ? I18n.tr("Date", I18n.rev) : key === "period" ? I18n.tr("Period", I18n.rev)
             : key === "form" ? I18n.tr("Form", I18n.rev) : I18n.tr("Instrumentation", I18n.rev)
@@ -100,6 +102,9 @@ Item {
             readonly property var modelData: table.dataSource ? table.decoded(table.dataSource.entry(index, table.dataSource.revision)) : table.entries[index] || ({})
             readonly property var composers: modelData.composers || []
             readonly property var performers: modelData.performers || []
+            readonly property var structuredCredits: table.recordings ? (modelData.conductors || []).map(name => ({kind: "conductor", name: name}))
+                .concat((modelData.ensembles || []).map(name => ({kind: "ensemble", name: name})))
+                .concat((modelData.soloists || []).map(name => ({kind: "performer", name: name}))) : []
             property bool namesOpen: false
             readonly property string credit: table.recordings ? modelData.artist || ""
                 : composers.join(" · ") || I18n.tr("Composer not tagged", I18n.rev)
@@ -127,6 +132,8 @@ Item {
             onClicked: table.activated(modelData)
             Keys.onReturnPressed: clicked()
             Keys.onEnterPressed: clicked()
+            Keys.onMenuPressed: if (modelData.kind) { const at = row.mapToItem(table, row.width / 2, row.height / 2); contextMenu.show(modelData, table.recordings, table.workSelection, at.x, at.y) }
+            Item { anchors.fill: parent; z: 2; TapHandler { acceptedButtons: Qt.RightButton; enabled: !!row.modelData.kind; onTapped: point => { const at = row.mapToItem(table, point.position.x, point.position.y); contextMenu.show(row.modelData, table.recordings, table.workSelection, at.x, at.y) } } }
             background: Rectangle {
                 objectName: "discoveryWorkStripe"
                 radius: Metrics.radiusRow
@@ -175,25 +182,34 @@ Item {
                     Text {
                         required property var modelData
                         required property int index
-                        readonly property bool links: modelData.key === "credit" && !table.recordings && row.composers.length > 0
+                        readonly property bool composerLinks: modelData.key === "credit" && !table.recordings && row.composers.length > 0
+                        readonly property bool roleLinks: modelData.key === "credit" && table.recordings && row.structuredCredits.length > 0
+                        readonly property bool links: composerLinks || roleLinks
                         objectName: "discoveryWorkCell:" + modelData.key
                         width: modelData.wide
                         height: row.height; verticalAlignment: Text.AlignVCenter
                         leftPadding: table.inset; rightPadding: table.inset
                         horizontalAlignment: modelData.count ? Text.AlignHCenter : Text.AlignLeft
-                        // Each composer opens its own page, as Roon's links do.
-                        text: links ? row.composers.map((name, at) => "<a href=\"" + at + "\">" + table.escaped(name) + "</a>").join(" / ")
+                        // Composers and structured recording roles open their own pages.
+                        text: composerLinks ? row.composers.map((name, at) => "<a href=\"" + at + "\">" + table.escaped(name) + "</a>").join(" / ")
+                            : roleLinks ? row.structuredCredits.map((credit, at) => "<a href=\"" + at + "\">" + table.escaped(credit.name) + "</a>").join(" · ")
                             : modelData.key === "credit" ? row.credit : row.value(modelData.key)
                         textFormat: links ? Text.StyledText : Text.PlainText; elide: Text.ElideRight
                         linkColor: hoveredLink !== "" ? Theme.color.accentHover : Theme.color.accent
                         color: Theme.color.textSecondary; font.pointSize: Type.body
-                        onLinkActivated: link => table.activated({kind:"composer", name:row.composers[Number(link)] || ""})
+                        onLinkActivated: link => {
+                            if (composerLinks) table.activated({kind: "composer", name: row.composers[Number(link)] || ""})
+                            else if (roleLinks) { const chosen = row.structuredCredits[Number(link)]; if (chosen) table.activated(chosen) }
+                        }
                         HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
                         // A recording's performers, all of them when the line is cut short.
                         CutNamesTip {
-                            names: modelData.key === "credit" && table.recordings ? row.performers : []
+                            names: modelData.key === "credit" && table.recordings ? (row.structuredCredits.length > 0 ? row.structuredCredits.map(credit => credit.name) : row.performers) : []
                             onOpenedChanged: if (modelData.key === "credit") row.namesOpen = opened
-                            onChosen: name => table.activated({kind:"performer", name:name})
+                            onChosen: name => {
+                                const match = row.structuredCredits.find(credit => credit.name === name)
+                                table.activated(match || {kind: "performer", name: name})
+                            }
                         }
                     }
                 }
@@ -205,5 +221,11 @@ Item {
             ToolTip.visible: hovered && !namesOpen && (modelData.name || "").length > 0
             ToolTip.text: (modelData.name || "") + "\n" + Accessible.description
         }
+    }
+    WorkContextMenu {
+        id: contextMenu
+        objectName: "workContextMenu"
+        onOpenRequested: entry => table.activated(entry)
+        onQueueRequested: (key, action, label) => table.queueRequested(key, action, label)
     }
 }

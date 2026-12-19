@@ -2284,6 +2284,9 @@ msgstr "Dirigent"
 msgid "Conductors"
 msgstr ""
 
+msgid "Conductors credited across your recordings and works."
+msgstr ""
+
 msgid "Config files you can create:"
 msgstr "Konfigurationsdateien, die du erstellen kannst:"
 
@@ -3896,6 +3899,15 @@ msgstr "Zum Album"
 
 msgid "Go to artist"
 msgstr "Zum Künstler"
+
+msgid "Go to composer"
+msgstr ""
+
+msgid "Go to conductor"
+msgstr ""
+
+msgid "Go to ensemble"
+msgstr ""
 
 msgid "Go to logs"
 msgstr "Zu den Protokollen"
@@ -5733,6 +5745,9 @@ msgstr ""
 msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "Noch keine Bedingungen. Füge unten eine hinzu oder klicke Werte in den Spalten an."
 
+msgid "No conductor credits yet."
+msgstr ""
+
 msgid "No connected profiles"
 msgstr "Keine verbundenen Profile"
 
@@ -5837,6 +5852,9 @@ msgstr "Noch keine Offline-Musik"
 
 msgid "No opening was confirmed"
 msgstr "Kein Öffnen wurde bestätigt"
+
+msgid "No orchestra or ensemble credits yet."
+msgstr ""
 
 msgid "No physical readback is available for this route."
 msgstr "Für diesen Signalweg ist keine Rückmeldung zum physischen Format verfügbar."
@@ -6481,6 +6499,9 @@ msgid "Orchestras"
 msgstr ""
 
 msgid "Orchestras & Ensembles"
+msgstr ""
+
+msgid "Orchestras, ensembles, and choirs credited across your library."
 msgstr ""
 
 msgid "Origin"
@@ -13615,6 +13636,11 @@ msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{} Woche"
 msgstr[1] "{} Wochen"
+
+msgid "{} work"
+msgid_plural "{} works"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "{} year"
 msgid_plural "{} years"

@@ -1,0 +1,87 @@
+import QtQuick
+import app.chilpa
+import app.chilpa.kit
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+
+// Route, tab, title, query-kind, and visit-memory state for DiscoveryScreen.
+QtObject {
+    id: state
+    property string mode: "genres"
+    property string routeKey: ""
+    property string visit: ""
+    property int tab: 0
+    property bool sourceOverride: false
+    property var excludedSources: []
+    property var about: ({})
+
+    function decode(key) { try { return JSON.parse(key || "{}") || {} } catch (_) { return {} } }
+    readonly property var selected: decode(routeKey)
+    readonly property bool detail: !!selected.kind
+    readonly property bool work: selected.kind === "work"
+    readonly property bool composer: selected.kind === "composer"
+    readonly property bool conductor: selected.kind === "conductor"
+    readonly property bool ensemble: selected.kind === "ensemble"
+    readonly property bool roleEntity: conductor || ensemble
+    readonly property bool genre: selected.kind === "genre"
+    readonly property bool overview: genre && tab === 0
+    readonly property string rootTitle: mode === "genres" ? I18n.tr("Genres", I18n.rev)
+        : mode === "composers" ? I18n.tr("Composers", I18n.rev)
+        : mode === "conductors" ? I18n.tr("Conductors", I18n.rev)
+        : mode === "ensembles" ? I18n.tr("Orchestras & Ensembles", I18n.rev)
+        : I18n.tr("Compositions", I18n.rev)
+    readonly property string memory: "discovery." + mode + "." + routeKey + (visit ? "\u001f" + visit : "")
+    // The reader resolves inherited sources from the album. Its answer updates the picker without changing the requested route.
+    readonly property string collectionKey: mode !== "genres" || selected.albumScope === true && !sourceOverride
+        ? routeKey
+        : JSON.stringify(Object.assign({}, selected, {excluded_sources: excludedSources}, selected.albumScope ? {albumScope: false} : {}))
+    readonly property var breadcrumb: (selected.trail || []).length > 1 ? selected.trail : about.breadcrumb || selected.trail || []
+    readonly property bool listing: !detail || composer && tab === 0 || roleEntity && (tab === 0 || tab === 1) || work && tab === 0 || genre && tab === 4
+    readonly property bool recordingsListing: work || (roleEntity && tab === 1)
+    readonly property bool workTableListing: mode === "compositions" || composer || work || (roleEntity && (tab === 0 || tab === 1))
+    readonly property string queryKind: recordingsListing ? "recordings" : (roleEntity && tab === 0 ? "compositions" : mode)
+    readonly property bool needsMetadata: !selected.recording && (listing || genre)
+    readonly property var choices: composer ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Albums", I18n.rev), I18n.tr("Tracks", I18n.rev)]
+        : roleEntity ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Recordings", I18n.rev), I18n.tr("Albums", I18n.rev)]
+        : work ? [I18n.tr("Recordings", I18n.rev), I18n.tr("Albums", I18n.rev)]
+        : [I18n.tr("Overview", I18n.rev), I18n.tr("Albums", I18n.rev), I18n.tr("Artists", I18n.rev), I18n.tr("Tracks", I18n.rev), I18n.tr("Subgenres", I18n.rev)]
+
+    function loadVisit() {
+        const stored = Visit.recall("discovery.visits", {})[memory] || {}
+        const positions = Object.assign({}, stored.positions || {})
+        let activeTab = stored.tab || 0
+        if (genre && stored.version !== 2 && Object.keys(stored).length > 0) {
+            const shifted = {}
+            for (const key of Object.keys(positions)) shifted[Number(key) + 1] = positions[key]
+            return Object.assign({}, stored, {positions: shifted, tab: activeTab + 1})
+        }
+        return Object.assign({}, stored, {positions: positions, tab: activeTab})
+    }
+
+    function saveVisit(payload) {
+        // At most 64 visits per window; long route keys remain bounded by the facade.
+        const previous = Visit.recall("discovery.visits", {})
+        const next = {}
+        for (const key of Object.keys(previous).filter(key => key !== memory).slice(-63)) next[key] = previous[key]
+        next[memory] = payload
+        Visit.keep("discovery.visits", next)
+    }
+
+    function openEntry(entry) {
+        if (!entry || !entry.kind) return
+        if (entry.kind === "performer") { Navigation.openArtist(entry.name); return }
+        if (entry.kind === "conductor") { Navigation.goKey("conductors", JSON.stringify({kind: "conductor", name: entry.name})); return }
+        if (entry.kind === "ensemble") { Navigation.goKey("ensembles", JSON.stringify({kind: "ensemble", name: entry.name})); return }
+        if (entry.kind === "recording") {
+            const base = work ? selected : {kind: "work", name: entry.workTitle || entry.name, work: entry.work || "", composers: entry.composers || []}
+            const next = Object.assign({}, base, {recording: entry.recording, recordingTitle: entry.name, performer: entry.artist, album: entry.album})
+            Navigation.goKey("compositions", JSON.stringify(next))
+            return
+        }
+        const next = entry.kind === "genre" && entry.key ? Object.assign({}, decode(entry.key)) : {kind: entry.kind, name: entry.name, work: entry.work || "", composers: entry.composers || []}
+        if (entry.kind === "genre") {
+            next.trail = (breadcrumb || []).concat([entry.name]); next.excluded_sources = excludedSources
+            if (next.albumScope !== undefined) next.albumScope = false
+        }
+        Navigation.goKey(entry.kind === "genre" ? "genres" : entry.kind === "composer" ? "composers" : "compositions", JSON.stringify(next))
+    }
+}

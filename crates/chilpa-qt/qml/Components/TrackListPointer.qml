@@ -167,8 +167,8 @@ MouseArea {
         if (credit) { Navigation.goKey(credit.target, credit.key); return }
         if (mouse.button === Qt.LeftButton && onHeaderComposer(header, mouse.x, mouse.y)) {
             const target = header.headerComposerTarget
-            if (target.startsWith("artist:")) Navigation.openArtist(target.slice(7))
-            else Navigation.goKey("source", target)
+            if (target.startsWith("composer:")) Navigation.goKey("composers", JSON.stringify({kind: "composer", name: target.slice(9)}))
+            else Navigation.goKey(target.startsWith("artist:") ? "artist" : "source", target.startsWith("artist:") ? target.slice(7) : target)
             return
         }
         if (mouse.button === Qt.RightButton) {

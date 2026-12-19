@@ -2289,6 +2289,9 @@ msgstr "指揮"
 msgid "Conductors"
 msgstr ""
 
+msgid "Conductors credited across your recordings and works."
+msgstr ""
+
 msgid "Config files you can create:"
 msgstr "您可以建立的設定檔："
 
@@ -3900,6 +3903,15 @@ msgstr "前往專輯"
 
 msgid "Go to artist"
 msgstr "前往演出者"
+
+msgid "Go to composer"
+msgstr ""
+
+msgid "Go to conductor"
+msgstr ""
+
+msgid "Go to ensemble"
+msgstr ""
 
 msgid "Go to logs"
 msgstr "前往記錄"
@@ -5731,6 +5743,9 @@ msgstr "尚無作曲者資訊。請在中繼資料編輯器中新增作曲者。
 msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "尚無條件。請在下方新增，或點選欄位中的數值。"
 
+msgid "No conductor credits yet."
+msgstr ""
+
 msgid "No connected profiles"
 msgstr "無已連線的設定檔"
 
@@ -5835,6 +5850,9 @@ msgstr "尚無離線音樂"
 
 msgid "No opening was confirmed"
 msgstr "未確認開啟"
+
+msgid "No orchestra or ensemble credits yet."
+msgstr ""
 
 msgid "No physical readback is available for this route."
 msgstr "此路徑無可用的實體讀回。"
@@ -6479,6 +6497,9 @@ msgid "Orchestras"
 msgstr ""
 
 msgid "Orchestras & Ensembles"
+msgstr ""
+
+msgid "Orchestras, ensembles, and choirs credited across your library."
 msgstr ""
 
 msgid "Origin"
@@ -13528,6 +13549,10 @@ msgstr "{} 已寫入但「{}」中的內容不符合預期；未替換任何內�
 msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{}週"
+
+msgid "{} work"
+msgid_plural "{} works"
+msgstr[0] ""
 
 msgid "{} year"
 msgid_plural "{} years"

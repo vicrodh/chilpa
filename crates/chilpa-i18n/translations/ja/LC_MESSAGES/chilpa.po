@@ -2281,6 +2281,9 @@ msgstr "指揮者"
 msgid "Conductors"
 msgstr ""
 
+msgid "Conductors credited across your recordings and works."
+msgstr ""
+
 msgid "Config files you can create:"
 msgstr "作成できる設定ファイル："
 
@@ -3892,6 +3895,15 @@ msgstr "アルバムへ移動"
 
 msgid "Go to artist"
 msgstr "アーティストへ移動"
+
+msgid "Go to composer"
+msgstr ""
+
+msgid "Go to conductor"
+msgstr ""
+
+msgid "Go to ensemble"
+msgstr ""
 
 msgid "Go to logs"
 msgstr "ログを開く"
@@ -5723,6 +5735,9 @@ msgstr ""
 msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr "条件はまだありません。下で追加するか、列で値をクリックしてください。"
 
+msgid "No conductor credits yet."
+msgstr ""
+
 msgid "No connected profiles"
 msgstr "接続中のプロファイルはありません"
 
@@ -5827,6 +5842,9 @@ msgstr "オフラインの音楽はまだありません"
 
 msgid "No opening was confirmed"
 msgstr "オープンは確認されていません"
+
+msgid "No orchestra or ensemble credits yet."
+msgstr ""
 
 msgid "No physical readback is available for this route."
 msgstr "この経路では物理フォーマットを読み取れません。"
@@ -6471,6 +6489,9 @@ msgid "Orchestras"
 msgstr ""
 
 msgid "Orchestras & Ensembles"
+msgstr ""
+
+msgid "Orchestras, ensembles, and choirs credited across your library."
 msgstr ""
 
 msgid "Origin"
@@ -13520,6 +13541,10 @@ msgstr "{}は書き込まれましたが、「{}」の内容が正しくあり�
 msgid "{} week"
 msgid_plural "{} weeks"
 msgstr[0] "{}週間"
+
+msgid "{} work"
+msgid_plural "{} works"
+msgstr[0] ""
 
 msgid "{} year"
 msgid_plural "{} years"

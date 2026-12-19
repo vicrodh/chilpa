@@ -16,6 +16,7 @@ Item {
     property string iconFamily: of && of.headerIconFamily ? of.headerIconFamily : ""
     property bool record: of ? of.record : false
     property bool work: of ? of.headerWork : false
+    property int depth: of && of.headerDepth !== undefined ? of.headerDepth : 0
     property string label: of ? of.headerLabel : ""
     property string composer: of ? of.headerComposer : ""
     property string composerTarget: of ? of.headerComposerTarget : ""
@@ -28,10 +29,11 @@ Item {
     property int tint: of ? of.index : 0
 
     readonly property bool covered: art.toString() !== ""
+    readonly property bool sectionWork: work && !record && depth > 0
     readonly property Item composerLabel: composerName
     readonly property Item actionArea: discButtons
 
-    implicitHeight: record ? Metrics.rowRecord : work ? Metrics.rowWork : Metrics.rowGroup
+    implicitHeight: record ? Metrics.rowRecord : sectionWork ? Metrics.rowGroup : work ? Metrics.rowWork : Metrics.rowGroup
 
     Row {
         visible: !head.record && !head.work
@@ -105,22 +107,32 @@ Item {
 
     Row {
         visible: head.work && !head.record
-        x: Metrics.gap12
-        y: Metrics.gap14
-        width: parent.width - Metrics.gap12
-        height: Metrics.rowWork - Metrics.gap14 - Metrics.gap4
+        x: head.sectionWork ? Metrics.gap24 : Metrics.gap12
+        y: head.sectionWork ? Metrics.gap6 : Metrics.gap14
+        width: parent.width - x
+        height: (head.sectionWork ? Metrics.rowGroup - Metrics.gap6 : Metrics.rowWork - Metrics.gap14) - Metrics.gap4
         spacing: 0
         Text {
-            width: Math.min(implicitWidth, Math.max(0, parent.width - (head.composer !== "" ? prefix.implicitWidth + composerName.implicitWidth + suffix.implicitWidth : 0)))
+            objectName: "workHeaderTitle"
+            width: Math.min(implicitWidth, Math.max(0, parent.width - (!head.sectionWork && head.composer !== "" ? prefix.implicitWidth + composerName.implicitWidth + suffix.implicitWidth : head.sectionWork && head.meta !== "" ? sectionMeta.implicitWidth + Metrics.gap8 : 0)))
             text: head.label
             elide: Text.ElideRight
-            font.pointSize: Type.body
-            font.weight: Type.bold
-            color: Theme.color.textPrimary
+            font.pointSize: head.sectionWork ? Type.meta : Type.body
+            font.weight: head.sectionWork ? Type.semibold : Type.bold
+            color: head.sectionWork ? Theme.color.textSecondary : Theme.color.textPrimary
+        }
+        Text {
+            id: sectionMeta
+            objectName: "workSectionMeta"
+            visible: head.sectionWork && head.meta !== ""
+            leftPadding: Metrics.gap8
+            text: head.meta
+            font.pointSize: Type.meta
+            color: Theme.color.textTertiary
         }
         Text {
             id: prefix
-            visible: head.composer !== ""
+            visible: !head.sectionWork && head.composer !== ""
             text: "("
             leftPadding: Metrics.gap4
             font.pointSize: Type.body
@@ -129,7 +141,7 @@ Item {
         }
         Text {
             id: composerName
-            visible: head.composer !== ""
+            visible: !head.sectionWork && head.composer !== ""
             text: head.composer
             font.pointSize: Type.body
             font.weight: Type.bold
@@ -137,7 +149,7 @@ Item {
         }
         Text {
             id: suffix
-            visible: head.composer !== ""
+            visible: !head.sectionWork && head.composer !== ""
             text: ")"
             font.pointSize: Type.body
             font.weight: Type.bold

@@ -16,7 +16,7 @@ Item {
     property string kind: "genres"
     // The page whose margin holds the scrollbar: hover reaches it there.
     property Item scrollbarOverlay: null
-    readonly property bool portraits: kind === "composers" || kind === "genres"
+    readonly property bool portraits: kind === "composers" || kind === "genres" || kind === "conductors" || kind === "ensembles"
     readonly property int entryWidth: portraits ? Metrics.sceneCardWidth : Metrics.discoveryEntryWidth
     readonly property int entryHeight: portraits ? Metrics.sceneCardHeight : Metrics.discoveryEntryHeight
     readonly property alias scrollView: grid
@@ -39,6 +39,20 @@ Item {
         }
         if (entry.kind === "work") return (entry.composers || []).join(" · ") || I18n.tr("Composer not tagged", I18n.rev)
         if (entry.kind === "composer" && entry.years) return [entry.years, entry.period].filter(Boolean).join(" · ")
+        if (entry.kind === "conductor") return [
+            (entry.works || 0) > 0 ? I18n.trCount("{} work", "{} works", entry.works, I18n.rev) : "",
+            I18n.trCount("{} album", "{} albums", entry.albums || 0, I18n.rev)
+        ].filter(Boolean).join(" · ")
+        if (entry.kind === "ensemble") {
+            const roles = (entry.roles || []).map(role => role === "choir" ? I18n.tr("Choir", I18n.rev)
+                : role === "orchestra" ? I18n.tr("Orchestra", I18n.rev)
+                : role === "ensemble" ? I18n.tr("Ensemble", I18n.rev) : "").filter(Boolean).join(" · ")
+            return [
+                roles,
+                (entry.works || 0) > 0 ? I18n.trCount("{} work", "{} works", entry.works, I18n.rev) : "",
+                I18n.trCount("{} album", "{} albums", entry.albums || 0, I18n.rev)
+            ].filter(Boolean).join(" · ")
+        }
         return I18n.trCount("{} album", "{} albums", entry.albums || 0, I18n.rev)
     }
     GridView {

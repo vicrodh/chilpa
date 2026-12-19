@@ -2284,6 +2284,9 @@ msgstr ""
 msgid "Conductors"
 msgstr ""
 
+msgid "Conductors credited across your recordings and works."
+msgstr ""
+
 msgid "Config files you can create:"
 msgstr ""
 
@@ -3895,6 +3898,15 @@ msgid "Go to album"
 msgstr ""
 
 msgid "Go to artist"
+msgstr ""
+
+msgid "Go to composer"
+msgstr ""
+
+msgid "Go to conductor"
+msgstr ""
+
+msgid "Go to ensemble"
 msgstr ""
 
 msgid "Go to logs"
@@ -5733,6 +5745,9 @@ msgstr ""
 msgid "No conditions yet. Add one below, or click values in Columns."
 msgstr ""
 
+msgid "No conductor credits yet."
+msgstr ""
+
 msgid "No connected profiles"
 msgstr ""
 
@@ -5836,6 +5851,9 @@ msgid "No offline music yet"
 msgstr ""
 
 msgid "No opening was confirmed"
+msgstr ""
+
+msgid "No orchestra or ensemble credits yet."
 msgstr ""
 
 msgid "No physical readback is available for this route."
@@ -6481,6 +6499,9 @@ msgid "Orchestras"
 msgstr ""
 
 msgid "Orchestras & Ensembles"
+msgstr ""
+
+msgid "Orchestras, ensembles, and choirs credited across your library."
 msgstr ""
 
 msgid "Origin"
@@ -13613,6 +13634,11 @@ msgstr ""
 
 msgid "{} week"
 msgid_plural "{} weeks"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} work"
+msgid_plural "{} works"
 msgstr[0] ""
 msgstr[1] ""
 

@@ -27,6 +27,8 @@ Column {
         text: root.work ? I18n.tr("Available parts, grouped by album and performer. Work tags do not confirm a complete recording.", I18n.rev)
             : root.mode === "genres" ? I18n.tr("Follow a style into its subgenres, or search for one directly.", I18n.rev)
             : root.mode === "composers" ? I18n.tr("The people behind the music in your library.", I18n.rev)
+            : root.mode === "conductors" ? I18n.tr("Conductors credited across your recordings and works.", I18n.rev)
+            : root.mode === "ensembles" ? I18n.tr("Orchestras, ensembles, and choirs credited across your library.", I18n.rev)
             : I18n.tr("Works named by work tags or by the titles of their parts, with their composers. Recordings keep their album and performer context.", I18n.rev)
         wrapMode: Text.WordWrap; textFormat: Text.PlainText
         font.pointSize: Type.body; color: Theme.color.textSecondary
