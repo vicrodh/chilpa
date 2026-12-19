@@ -6,18 +6,21 @@
 //! `©grp`, `soco`) without loading audio properties or cover art.
 
 use lofty::config::{ParseOptions, ParsingMode};
-use lofty::file::{AudioFile, FileType};
+use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
+use lofty::flac::FlacFile;
 use lofty::id3::v2::{Frame, Id3v2Tag};
 use lofty::iff::aiff::AiffFile;
 use lofty::iff::wav::WavFile;
 use lofty::mp4::{AtomData, AtomIdent, Ilst, Mp4File};
 use lofty::mpeg::MpegFile;
 use lofty::ogg::tag::VorbisComments;
+use lofty::ogg::{OpusFile, SpeexFile, VorbisFile};
 use lofty::prelude::ItemKey;
 use lofty::probe::Probe;
 use lofty::tag::Tag;
 use std::io::Cursor;
 use std::path::Path;
+use std::time::Duration;
 
 /// Extra fields read directly from the container's native tag layer.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -270,58 +273,147 @@ pub(crate) fn from_mp4(ilst: &Ilst) -> Extras {
     extras
 }
 
-fn read_id3_from_path(path: &Path, kind: FileType, mode: ParsingMode) -> Option<Id3v2Tag> {
-    let mut reader = std::fs::File::open(path).ok()?;
-    let options = ParseOptions::new().read_properties(false).read_cover_art(false).parsing_mode(mode);
+/// Tag, native extras, and audio properties extracted in a single file pass.
+pub(crate) struct OpenedOnce {
+    pub tag: Option<Tag>,
+    pub extras: Extras,
+    pub duration: Duration,
+    pub sample_rate_hz: Option<u32>,
+    pub bit_depth: Option<u8>,
+    pub channels: Option<u8>,
+}
+
+fn finish_tagged(mut file: TaggedFile, extras: Extras) -> OpenedOnce {
+    let properties = file.properties();
+    let (duration, sample_rate_hz, bit_depth, channels) = (
+        properties.duration(),
+        properties.sample_rate(),
+        properties.bit_depth(),
+        properties.channels(),
+    );
+    let primary = file.primary_tag_type();
+    let tag = file.remove(primary).or_else(|| {
+        let first = file.first_tag()?.tag_type();
+        file.remove(first)
+    });
+    OpenedOnce { tag, extras, duration, sample_rate_hz, bit_depth, channels }
+}
+
+fn read_concrete<R: std::io::Read + std::io::Seek>(
+    mut reader: R,
+    kind: FileType,
+    options: ParseOptions,
+) -> Result<(TaggedFile, Extras), String> {
     match kind {
-        FileType::Mpeg => MpegFile::read_from(&mut reader, options).ok()?.remove_id3v2(),
-        FileType::Aiff => AiffFile::read_from(&mut reader, options).ok()?.remove_id3v2(),
-        FileType::Wav => WavFile::read_from(&mut reader, options).ok()?.remove_id3v2(),
-        _ => None,
+        FileType::Flac => {
+            let file = FlacFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let extras = file
+                .vorbis_comments()
+                .map(from_vorbis)
+                .or_else(|| file.id3v2().map(from_id3v2))
+                .unwrap_or_default();
+            Ok((TaggedFile::from(file), extras))
+        }
+        FileType::Vorbis => {
+            let file = VorbisFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let extras = from_vorbis(file.vorbis_comments());
+            Ok((TaggedFile::from(file), extras))
+        }
+        FileType::Opus => {
+            let file = OpusFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let extras = from_vorbis(file.vorbis_comments());
+            Ok((TaggedFile::from(file), extras))
+        }
+        FileType::Speex => {
+            let file = SpeexFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let extras = from_vorbis(file.vorbis_comments());
+            Ok((TaggedFile::from(file), extras))
+        }
+        FileType::Mpeg => {
+            let file = MpegFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
+            Ok((TaggedFile::from(file), extras))
+        }
+        FileType::Aiff => {
+            let file = AiffFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
+            Ok((TaggedFile::from(file), extras))
+        }
+        FileType::Wav => {
+            let file = WavFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
+            Ok((TaggedFile::from(file), extras))
+        }
+        FileType::Mp4 => {
+            let file = Mp4File::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let extras = file.ilst().map(from_mp4).unwrap_or_default();
+            Ok((TaggedFile::from(file), extras))
+        }
+        other => {
+            let tagged = Probe::new(reader)
+                .set_file_type(other)
+                .options(options)
+                .read()
+                .map_err(|e| e.to_string())?;
+            Ok((tagged, Extras::default()))
+        }
     }
 }
 
-fn read_mp4_from_path(path: &Path, mode: ParsingMode) -> Option<Ilst> {
-    let mut reader = std::fs::File::open(path).ok()?;
-    let options = ParseOptions::new().read_properties(false).read_cover_art(false).parsing_mode(mode);
-    Mp4File::read_from(&mut reader, options).ok()?.remove_ilst()
+/// Opens and parses a file once, returning both the generic `Tag` and native
+/// classical extras from the same concrete lofty object.
+pub(crate) fn open_once(
+    path: &Path,
+    read_properties: bool,
+    read_cover_art: bool,
+) -> Result<(TaggedFile, Extras), crate::TagError> {
+    let parse = |mode: ParsingMode| -> Result<(TaggedFile, Extras), crate::TagError> {
+        let probe = Probe::open(path)
+            .map_err(|e| crate::TagError::Unreadable(e.to_string()))?
+            .guess_file_type()
+            .map_err(|e| crate::TagError::Unreadable(e.to_string()))?;
+        let options = ParseOptions::new()
+            .read_properties(read_properties)
+            .read_cover_art(read_cover_art)
+            .parsing_mode(mode);
+        let Some(kind) = probe.file_type() else {
+            let tagged = probe
+                .options(options)
+                .read()
+                .map_err(|e| crate::TagError::Unreadable(e.to_string()))?;
+            return Ok((tagged, Extras::default()));
+        };
+        read_concrete(probe.into_inner(), kind, options).map_err(crate::TagError::Unreadable)
+    };
+    parse(ParsingMode::BestAttempt).or_else(|_| parse(ParsingMode::Relaxed))
 }
 
-/// Reads native extras from a file without loading audio properties or artwork.
-pub(crate) fn read(path: &Path) -> Extras {
-    let Some(probe) = Probe::open(path).ok().and_then(|p| p.guess_file_type().ok()) else {
-        return Extras::default();
-    };
-    match probe.file_type() {
-        Some(FileType::Flac | FileType::Vorbis | FileType::Opus | FileType::Speex) => {
-            crate::edit::advisory::comments(path).map(|c| from_vorbis(&c)).unwrap_or_default()
-        }
-        Some(kind @ (FileType::Mpeg | FileType::Aiff | FileType::Wav)) => {
-            read_id3_from_path(path, kind, ParsingMode::BestAttempt)
-                .or_else(|| read_id3_from_path(path, kind, ParsingMode::Relaxed))
-                .map(|tag| from_id3v2(&tag))
-                .unwrap_or_default()
-        }
-        Some(FileType::Mp4) => {
-            read_mp4_from_path(path, ParsingMode::BestAttempt)
-                .or_else(|| read_mp4_from_path(path, ParsingMode::Relaxed))
-                .map(|ilst| from_mp4(&ilst))
-                .unwrap_or_default()
-        }
-        _ => Extras::default(),
-    }
+/// Opens a file once and takes its primary (or first) tag and properties.
+pub(crate) fn read_once(
+    path: &Path,
+    read_properties: bool,
+    read_cover_art: bool,
+) -> Result<OpenedOnce, crate::TagError> {
+    let (tagged, extras) = open_once(path, read_properties, read_cover_art)?;
+    Ok(finish_tagged(tagged, extras))
 }
 
-/// Reads native extras from standalone ID3v2 tag bytes (DSF/DSDIFF).
-pub(crate) fn read_id3_bytes(bytes: &[u8]) -> Extras {
-    let read_mode = |mode: ParsingMode| {
-        let options = ParseOptions::new().read_properties(false).read_cover_art(false).parsing_mode(mode);
-        MpegFile::read_from(&mut Cursor::new(bytes), options).ok()?.remove_id3v2()
+/// Parses standalone ID3v2 tag bytes once, returning both the generic `Tag`
+/// and native classical extras.
+pub(crate) fn open_id3_once(bytes: &[u8]) -> Option<(Tag, Extras)> {
+    let parse = |mode: ParsingMode| {
+        let options = ParseOptions::new().read_properties(false).parsing_mode(mode);
+        let file = MpegFile::read_from(&mut Cursor::new(bytes), options).ok()?;
+        let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
+        let mut tagged = TaggedFile::from(file);
+        let primary = tagged.primary_tag_type();
+        let tag = tagged.remove(primary).or_else(|| {
+            let first = tagged.first_tag()?.tag_type();
+            tagged.remove(first)
+        })?;
+        Some((tag, extras))
     };
-    read_mode(ParsingMode::BestAttempt)
-        .or_else(|| read_mode(ParsingMode::Relaxed))
-        .map(|tag| from_id3v2(&tag))
-        .unwrap_or_default()
+    parse(ParsingMode::BestAttempt).or_else(|| parse(ParsingMode::Relaxed))
 }
 
 /// Resolves the 3-level work hierarchy (`Work -> Section -> Movement`)

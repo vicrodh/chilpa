@@ -661,7 +661,7 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     let primary = file.primary_tag_type();
     let native_comments = if primary == TagType::VorbisComments { Some(super::advisory::comments(copy).map_err(&failed)?) } else { None };
     let previous_movement_index = if primary == TagType::Id3v2 {
-        let before = crate::native::read(copy);
+        let before = crate::native::open_once(copy, false, false).map(|(_, extras)| extras).unwrap_or_default();
         match (before.movement_number, before.movement_total) {
             (Some(n), Some(t)) => Some(format!("{n}/{t}")),
             (Some(n), None) => Some(n.to_string()),
@@ -799,12 +799,11 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         native::write_mp4(copy, changes, write).map_err(failed)?;
     }
 
-    let after = read_copy(copy).map_err(&failed)?;
+    let (after, extras) = crate::native::open_once(copy, true, true).map_err(|e| failed(e.to_string()))?;
     if !same_sound(sound(&after), audio) {
         return Err(WriteError::Audio { path: path.clone() });
     }
     let primary = after.primary_tag_type();
-    let extras = crate::native::read(copy);
     let mut said = after.tag(primary).map(|tag| of_tag_with_extras(tag, &extras)).unwrap_or_default();
     if primary == TagType::VorbisComments { said.explicit = extras.explicit; }
     let tag = after.tag(primary);

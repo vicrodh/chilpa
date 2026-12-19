@@ -12,9 +12,7 @@
 //! is in `edit`.
 
 use chilpa_models::{ArtworkRef, Track, TrackRef};
-use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::prelude::ItemKey;
-use lofty::probe::Probe;
 use lofty::tag::Accessor;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -208,35 +206,41 @@ fn open(path: &Path) -> Result<Opened, TagError> {
     // default mode -- a year of four blanks, as KORG AudioGate writes, is
     // enough -- and the file came in under its name. Read again, relaxed,
     // the frame that is wrong is left out and the rest is kept.
-    let probe = |mode: lofty::config::ParsingMode| {
-        Probe::open(path)
-            .map_err(|e| TagError::Unreadable(e.to_string()))?
-            .options(lofty::config::ParseOptions::new().parsing_mode(mode))
-            .read()
-            .map_err(|e| TagError::Unreadable(e.to_string()))
-    };
-    let mut file = probe(lofty::config::ParsingMode::BestAttempt)
-        .or_else(|_| probe(lofty::config::ParsingMode::Relaxed))?;
-    let properties = file.properties();
-    let (duration, sample_rate_hz, bit_depth, channels) = (
-        properties.duration(),
-        properties.sample_rate(),
-        properties.bit_depth(),
-        properties.channels(),
-    );
-    // Taken out of the file rather than borrowed from it, so nothing -- a
-    // cover of several megabytes, say -- is copied to be looked at.
-    let primary = file.primary_tag_type();
-    let tag = file.remove(primary).or_else(|| {
-        let first = file.first_tag()?.tag_type();
-        file.remove(first)
-    });
-    Ok(Opened { tag, duration, sample_rate_hz, bit_depth, channels })
+    let opened = native::read_once(path, true, true)?;
+    Ok(Opened {
+        tag: opened.tag,
+        duration: opened.duration,
+        sample_rate_hz: opened.sample_rate_hz,
+        bit_depth: opened.bit_depth,
+        channels: opened.channels,
+    })
 }
 
 /// Reads a file's tags and properties.
 pub fn read(path: &Path) -> Result<FileInfo, TagError> {
-    let mut opened = open(path)?;
+    let opened = if dsf::is_dsf(path) {
+        let base = dsf::open(path)?;
+        native::OpenedOnce {
+            tag: base.tag,
+            extras: native::Extras::default(),
+            duration: base.duration,
+            sample_rate_hz: base.sample_rate_hz,
+            bit_depth: base.bit_depth,
+            channels: base.channels,
+        }
+    } else if dff::is_dff(path) {
+        let base = dff::open(path)?;
+        native::OpenedOnce {
+            tag: base.tag,
+            extras: native::Extras::default(),
+            duration: base.duration,
+            sample_rate_hz: base.sample_rate_hz,
+            bit_depth: base.bit_depth,
+            channels: base.channels,
+        }
+    } else {
+        native::read_once(path, true, true)?
+    };
     let mut info = FileInfo {
         tags: Tags::default(),
         duration: opened.duration,
@@ -245,17 +249,16 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
         channels: opened.channels,
     };
 
-    let Some(tag) = opened.tag.as_mut() else {
+    let Some(tag) = opened.tag.as_ref() else {
         return Ok(info);
     };
 
-    let extras = native::read(path);
     let explicit = if tag.tag_type() == lofty::tag::TagType::VorbisComments {
-        extras.explicit
+        opened.extras.explicit
     } else {
         tag.get_string(ItemKey::ParentalAdvisory).and_then(advisory)
     };
-    info.tags = tags_of_with_extras(tag, explicit, &extras);
+    info.tags = tags_of_with_extras(tag, explicit, &opened.extras);
     Ok(info)
 }
 
@@ -266,17 +269,8 @@ pub fn tags_only(path: &Path) -> Result<Tags, TagError> {
     if dsf::is_dsf(path) || dff::is_dff(path) {
         return Ok(open(path)?.tag.as_ref().map(|tag| tags_of_with_extras(tag, None, &native::Extras::default())).unwrap_or_default());
     }
-    let probe = |mode: lofty::config::ParsingMode| {
-        Probe::open(path)
-            .map_err(|e| TagError::Unreadable(e.to_string()))?
-            .options(lofty::config::ParseOptions::new().read_properties(false).read_cover_art(false).parsing_mode(mode))
-            .read()
-            .map_err(|e| TagError::Unreadable(e.to_string()))
-    };
-    let file = probe(lofty::config::ParsingMode::BestAttempt).or_else(|_| probe(lofty::config::ParsingMode::Relaxed))?;
-    let tag = file.primary_tag().or_else(|| file.first_tag());
-    let extras = native::read(path);
-    Ok(tag.map(|tag| tags_of_with_extras(tag, None, &extras)).unwrap_or_default())
+    let opened = native::read_once(path, false, false)?;
+    Ok(opened.tag.as_ref().map(|tag| tags_of_with_extras(tag, None, &opened.extras)).unwrap_or_default())
 }
 
 /// What a tag says, as `read` keeps it. `explicit` is its parental advisory,
@@ -381,8 +375,7 @@ pub struct LooseTag {
 /// DSDIFF file: for a file whose tag is fetched alone, as a media server's
 /// DSD file is, from its end. `None` when the bytes are not a tag.
 pub fn read_id3(bytes: Vec<u8>) -> Option<LooseTag> {
-    let extras = native::read_id3_bytes(&bytes);
-    let tag = dsf::id3(bytes)?;
+    let (tag, extras) = native::open_id3_once(&bytes)?;
     let explicit = tag.get_string(ItemKey::ParentalAdvisory).and_then(advisory);
     let cover = tag.pictures().first().map(|picture| {
         let extension = match picture.mime_type().map(|m| m.as_str()) {

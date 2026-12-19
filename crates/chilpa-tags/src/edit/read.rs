@@ -169,10 +169,16 @@ pub(crate) fn of_tag_with_extras(tag: &Tag, extras: &crate::native::Extras) -> S
 /// the canonical tag, or the first one when there is none, and DSF and DFF
 /// through this crate's own readers.
 pub fn snapshot(path: &Path) -> Result<Snapshot, TagError> {
-    let opened = crate::open(path)?;
-    let extras = crate::native::read(path);
-    let mut snapshot = opened.tag.as_ref().map(|tag| of_tag_with_extras(tag, &extras)).unwrap_or_default();
-    if opened.tag.as_ref().is_some_and(|tag| tag.tag_type() == lofty::tag::TagType::VorbisComments) {
+    let (tag, extras) = if crate::dsf::is_dsf(path) {
+        (crate::dsf::open(path)?.tag, crate::native::Extras::default())
+    } else if crate::dff::is_dff(path) {
+        (crate::dff::open(path)?.tag, crate::native::Extras::default())
+    } else {
+        let opened = crate::native::read_once(path, true, true)?;
+        (opened.tag, opened.extras)
+    };
+    let mut snapshot = tag.as_ref().map(|tag| of_tag_with_extras(tag, &extras)).unwrap_or_default();
+    if tag.as_ref().is_some_and(|tag| tag.tag_type() == lofty::tag::TagType::VorbisComments) {
         snapshot.explicit = extras.explicit;
     }
     Ok(snapshot)
