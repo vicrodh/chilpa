@@ -718,3 +718,52 @@ fn a_kill_right_after_the_marker_keeps_both_copies_of_the_library_from_before() 
     assert_eq!(version_of(&path), VERSION);
     assert!(!upgrade::marker_path(&path).exists());
 }
+
+#[test]
+fn v65_with_classical_data_upgrades_additively_to_v66() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("library.db");
+    let db = Connection::open(&path).unwrap();
+    apply_pragmas(&db).unwrap();
+    stop_at(&db, 65);
+    db.execute_batch(
+        "INSERT INTO sources(id, provider, instance) VALUES(1, 'local', 'default');
+         INSERT INTO roots(id, source_id, path) VALUES(1, 1, '/m');
+         INSERT INTO albums(id, title, album_artist) VALUES(1, 'Figaro', 'Mozart');
+         INSERT INTO composers(id, name) VALUES(1, 'Wolfgang Amadeus Mozart');
+         INSERT INTO tracks(id, source_id, external_id, title, album_id, work, credit_roles, release_evidence_read, added_at)
+             VALUES(1, 1, '/m/figaro/01.flac', 'Duettino', 1, 'The Marriage of Figaro', 'conductor\tSir Georg Solti', 1, 1);
+         INSERT INTO tracks(id, source_id, external_id, title, album_id, work, credit_roles, release_evidence_read, added_at)
+             VALUES(2, 1, '/m/pop/01.flac', 'Pop Song', NULL, '', '', 1, 1);
+         INSERT INTO track_composers(track_id, composer_id) VALUES(1, 1);
+         INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES(1, '/m/figaro/01.flac', 1, 1, 1, 1);
+         INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES(1, '/m/pop/01.flac', 1, 1, 2, 1);",
+    ).unwrap();
+    drop(db);
+
+    upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
+    assert_eq!(version_of(&path), 66);
+
+    let db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    // Existing data stays intact.
+    assert_eq!(db.query_row("SELECT name FROM composers WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(), "Wolfgang Amadeus Mozart");
+    assert_eq!(db.query_row("SELECT work FROM tracks WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(), "The Marriage of Figaro");
+    assert_eq!(db.query_row("SELECT credit_roles FROM tracks WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(), "conductor\tSir Georg Solti");
+    // Classical local track marked for re-read; unrelated track untouched.
+    assert_eq!(db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 1", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    assert_eq!(db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 2", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    // New additive tables and columns exist and accept queries.
+    for table in ["composer_aliases", "works", "work_credits", "track_works", "track_credits", "album_composers"] {
+        let count: i64 = db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap();
+        assert_eq!(count, 0, "{table}");
+    }
+    let _: (Option<String>, Option<String>) = db.query_row("SELECT mbid, sort_name FROM composers WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    let _: (Option<String>, Option<String>, Option<i64>, Option<i64>, Option<String>, Option<String>, Option<String>, Option<String>) = db.query_row(
+        "SELECT section, movement, movement_number, movement_total, work_type, opus, work_mbid, recording_work_mbid FROM tracks WHERE id = 1",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
+    ).unwrap();
+    // FTS5 track_search table was not dropped or broken.
+    let _: i64 = db.query_row("SELECT count(*) FROM track_search", [], |r| r.get(0)).unwrap();
+    assert!(intact(&path));
+}
