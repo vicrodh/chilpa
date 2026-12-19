@@ -28,7 +28,8 @@ Item {
     Loader {
         id: mount
         objectName: "pluginDisplayLoader"
-        parent: DisplayMode.active ? stage : DisplayMode.portal
+        parent: DisplayMode.active ? stage : (plain && DisplayMode.portal ? DisplayMode.portal : host)
+        visible: DisplayMode.active || (plain && DisplayMode.portal !== null)
         anchors.fill: parent
         // A surface without the display contract goes while its page is
         // hidden and comes back with it; a display, or any surface while the

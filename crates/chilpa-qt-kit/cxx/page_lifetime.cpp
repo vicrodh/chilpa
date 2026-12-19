@@ -27,7 +27,17 @@ void ownShadowMaterial(QObject *root)
         material->setParent(root);
 }
 
-void cancelTree(QObject *root, QSet<QObject *> &visited)
+bool ownedWithin(const QObject *node, const QObject *scope)
+{
+    const QObject *owner = node->parent();
+    if (!owner) return true;
+    for (const QObject *ancestor = owner; ancestor; ancestor = ancestor->parent()) {
+        if (ancestor == scope) return true;
+    }
+    return false;
+}
+
+void cancelTree(QObject *root, const QObject *scope, QSet<QObject *> &visited)
 {
     if (!root || visited.contains(root)) return;
     visited.insert(root);
@@ -44,8 +54,13 @@ void cancelTree(QObject *root, QSet<QObject *> &visited)
     }
     QList<QPointer<QObject>> children;
     for (QObject *child : root->children()) children.append(child);
-    if (visual)
-        for (QQuickItem *child : static_cast<QQuickItem *>(root)->childItems()) children.append(child);
+    if (visual) {
+        for (QQuickItem *child : static_cast<QQuickItem *>(root)->childItems()) {
+            // Externally owned items visually reparented into a retiring page
+            // (such as PluginViewHost's persistent loader) keep their bindings.
+            if (ownedWithin(child, scope)) children.append(child);
+        }
+    }
     // Repeater delegates are visual siblings, with separate QObject owners.
     // Stop their loaders before clearing the model destroys their contexts.
     if (content == Content::Repeater) {
@@ -54,14 +69,14 @@ void cancelTree(QObject *root, QSet<QObject *> &visited)
             QQuickItem *item = nullptr;
             QMetaObject::invokeMethod(root, "itemAt", Qt::DirectConnection,
                                       Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, index));
-            if (item) children.append(item);
+            if (item && ownedWithin(item, scope)) children.append(item);
         }
     }
     // Cancel from the leaves while creation contexts are still valid.
     // Loader invalidates contexts before deleteLater() destroys children.
     for (const auto &child : children) {
         if (!guard) return;
-        if (child) cancelTree(child, visited);
+        if (child) cancelTree(child, scope, visited);
     }
     if (!guard) return;
     // A C++ setter leaves QML bindings attached; geometry changes could
@@ -89,7 +104,7 @@ void PageLifetime::setOwnMaterial(bool requested)
 void PageLifetime::cancel(QObject *root)
 {
     QSet<QObject *> visited;
-    cancelTree(root, visited);
+    cancelTree(root, root, visited);
 }
 
 extern "C" void chilpa_page_lifetime_register_qml_type()

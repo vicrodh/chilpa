@@ -235,4 +235,10 @@ TestCase {
         compare(owner.item.count, 1)
         owner.sourceComponent = null
     }
+    Loader { id: externalLoader; property bool want: false; active: want; sourceComponent: Rectangle { width: 10; height: 10 } }
+    function test_cancelling_a_page_preserves_externally_owned_visual_children() {
+        owner.sourceComponent = emptyPage; externalLoader.parent = owner.item; externalLoader.want = true
+        lifetime.cancel(owner.item); externalLoader.parent = test; externalLoader.want = false; externalLoader.want = true
+        compare(externalLoader.active, true); externalLoader.want = false; owner.sourceComponent = null
+    }
 }
