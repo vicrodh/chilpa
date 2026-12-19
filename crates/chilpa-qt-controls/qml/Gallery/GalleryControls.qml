@@ -40,6 +40,12 @@ TitledFlow {
     ModelActionConfirmation {}
     QueueFooter { width: Metrics.rightPanel }
     QueueEnds { summary: "12 songs 1 hr 5 min"; remaining: 65 * 60000 } // derived: an hour and five minutes
+    Item {
+        width: Metrics.rightPanel
+        height: Metrics.queueRow * 2 // derived: two queued rows
+        ListView { id: sampleQueueList; anchors.fill: parent; model: 0 }
+        QueuePanelDrag { anchors.fill: parent; rows: sampleQueueList; model: ({ playingRow: () => -1, moveInPlaylistTo: () => {} }) }
+    }
     ShortcutsSheet {}
     TrackInfoModal {}
     Item { width: Metrics.confirmWidth; height: Metrics.button32; TrackInfoLink {} }

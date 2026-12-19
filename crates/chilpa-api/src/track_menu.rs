@@ -103,7 +103,7 @@ pub(crate) fn track_menu_with(context: TrackMenuContext, protection: crate::libr
         entries.push(json!({"separator": true}));
         entries.extend(navigation);
     }
-    if context.editable {
+    if context.editable || (context.count == 1 && (context.move_up || context.move_down)) {
         entries.push(json!({"separator": true}));
         if context.count == 1 {
             if context.move_up {
@@ -113,7 +113,9 @@ pub(crate) fn track_menu_with(context: TrackMenuContext, protection: crate::libr
                 entries.push(json!({"act": "down", "text": i18n::t("Move down"), "hint": "Alt ↓"}));
             }
         }
-        entries.push(item("remove", i18n::mark("Remove from playlist")));
+        if context.editable {
+            entries.push(item("remove", i18n::mark("Remove from playlist")));
+        }
     }
     if context.count == 1 && context.server_delete {
         entries.push(json!({"separator": true}));

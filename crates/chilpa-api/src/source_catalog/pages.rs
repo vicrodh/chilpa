@@ -320,6 +320,12 @@ impl crate::Chilpa {
         // A playlist holds tracks of many qualities: each row says its own, the header says none.
         if card.kind == super::store::CardKind::Playlist {
             for field in ["quality_label", "quality_tier"] { info.as_object_mut().map(|fields| fields.remove(field)); }
+            let reorderable = info["editable"] == true
+                && self.natives.edits_playlists(&card.plugin)
+                && self.catalog.tracks(id).is_some_and(|tracks| {
+                    tracks.len() > 1 && tracks.iter().all(|track| track.metadata["member"].as_str().is_some_and(|member| !member.is_empty()))
+                });
+            info["reorderable"] = json!(reorderable);
         } else {
             let quality = self.album_card_quality(id);
             info["quality_label"] = json!(quality.short()); info["quality_tier"] = json!(quality.tier.rank());

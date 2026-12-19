@@ -54,6 +54,34 @@ impl Rows {
         match self { Self::Loaded(rows) => rows.len(), Self::Snapshot { ids, .. } => ids.ids.len() }
     }
 
+    /// Maps a visual row index to its 0-based track position, skipping headers.
+    pub fn track_position(&self, row: usize) -> Option<usize> {
+        match self {
+            Self::Loaded(rows) => matches!(rows.get(row), Some(Entry::Track(_)))
+                .then(|| rows[..row].iter().filter(|entry| matches!(entry, Entry::Track(_))).count()),
+            Self::Snapshot { ids, .. } => (row < ids.ids.len()).then_some(row),
+        }
+    }
+
+    pub fn track_count(&self) -> usize {
+        match self {
+            Self::Loaded(rows) => rows.iter().filter(|entry| matches!(entry, Entry::Track(_))).count(),
+            Self::Snapshot { ids, .. } => ids.ids.len(),
+        }
+    }
+
+    /// Finds the adjacent track row in `by` direction (-1 or +1), skipping headers.
+    pub fn step_track(&self, row: i32, by: i32) -> Option<usize> {
+        if by == 0 { return None; }
+        let len = self.len() as i32;
+        let mut to = row + by;
+        while to >= 0 && to < len {
+            if self.track_position(to as usize).is_some() { return Some(to as usize); }
+            to += by;
+        }
+        None
+    }
+
     pub fn at(&self, row: usize) -> Option<At<'_>> {
         match self {
             Self::Loaded(rows) => match rows.get(row)? {

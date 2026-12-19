@@ -564,6 +564,9 @@ impl Chilpa {
 
     /// Moves a track of a list from one position to another.
     pub fn move_in_playlist(&mut self, playlist_id: i64, from: usize, to: usize) -> bool {
+        if playlist_id < 0 {
+            return self.move_group_in_source_playlist(playlist_id, &[from], to);
+        }
         if let Some(rows) = crate::servers::playlists::moved(self.server_playlist_len(playlist_id), from, to) {
             if let Some(sent) = self.change_server_playlist(playlist_id, crate::servers::writing::Change::Reorder { rows }) {
                 return sent;
@@ -578,6 +581,9 @@ impl Chilpa {
     /// Moves several tracks of a list, dragged together, to where one was
     /// dropped. True if any of them moved.
     pub fn move_group_in_playlist(&mut self, playlist_id: i64, rows: &[usize], to: usize) -> bool {
+        if playlist_id < 0 {
+            return self.move_group_in_source_playlist(playlist_id, rows, to);
+        }
         // A server's playlist gets its new order as one change.
         if let Some(order) = crate::servers::playlists::moved_group(self.server_playlist_len(playlist_id), rows, to) {
             if let Some(sent) = self.change_server_playlist(playlist_id, crate::servers::writing::Change::Reorder { rows: order }) {

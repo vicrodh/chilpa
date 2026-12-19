@@ -248,6 +248,17 @@ impl Catalog {
         self.lock().loaded
     }
 
+    #[cfg(test)]
+    pub(crate) fn seed_playlist_card(&self, plugin: &str, reference: &str, editable: bool, items: &[serde_json::Value]) -> (i64, Vec<i64>) {
+        let mut inner = self.lock();
+        let ids: Vec<i64> = items.iter().map(|item| inner.store.take_item_track(plugin, item, None, 1).unwrap()).collect();
+        let card_id = inner.store.take_item(plugin, &serde_json::json!({
+            "kind": "playlist", "ref": reference, "title": "Mix", "editable": editable
+        }), 1).unwrap();
+        inner.store.cards.get_mut(&card_id).unwrap().tracks = Some(ids.clone());
+        (card_id, ids)
+    }
+
     /// Hands the catalog the plugin host, and starts its threads the first
     /// time: one that reads the disk and then asks plugins, and the cover
     /// fetchers.
@@ -548,6 +559,35 @@ impl Catalog {
         }
         inner.dirty = true;
         self.changed();
+    }
+
+    /// Reorders a source playlist's cached tracks before a 0-based slot in the
+    /// list as it stood before the move. Returns false when nothing moves.
+    pub(crate) fn reorder_card_tracks(&self, id: i64, rows: &[usize], before: usize) -> bool {
+        let mut inner = self.lock();
+        let Some(card) = inner.store.cards.get_mut(&id) else { return false };
+        let Some(tracks) = card.tracks.as_mut() else { return false };
+        let count = tracks.len();
+        if rows.is_empty() || before > count || rows.iter().any(|&row| row >= count) {
+            return false;
+        }
+        let mut picked = rows.to_vec();
+        picked.sort_unstable();
+        picked.dedup();
+        let selected: HashSet<usize> = picked.iter().copied().collect();
+        let moved: Vec<i64> = picked.iter().map(|&row| tracks[row]).collect();
+        let mut kept: Vec<i64> = tracks.iter().enumerate().filter(|(row, _)| !selected.contains(row)).map(|(_, &track)| track).collect();
+        let removed_before = picked.iter().filter(|&&row| row < before).count();
+        let insert_at = before.saturating_sub(removed_before).min(kept.len());
+        kept.splice(insert_at..insert_at, moved);
+        if *tracks == kept {
+            return false;
+        }
+        *tracks = kept;
+        inner.dirty = true;
+        drop(inner);
+        self.changed();
+        true
     }
 
     pub fn retry(&self, key: &str) {
