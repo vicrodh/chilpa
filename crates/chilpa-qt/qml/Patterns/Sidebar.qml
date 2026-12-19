@@ -1,4 +1,5 @@
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
+import "qrc:/qt/qml/app/chilpa/sources/qml/Components" as Presentation
 import QtQuick
 import QtQuick.Controls.Basic
 import app.chilpa
@@ -48,8 +49,8 @@ Rectangle {
     }
     function deferNavigation(action) { tasks.deferNavigation(action) }
     function openSource(action, id, text) {
+        if (String(Sources.display(id, Sources.revision)) !== "") { Presentation.DisplayMode.ask(id, "enter"); return }
         Navigation.goKey("source", id)
-        if (String(Sources.display(id, Sources.revision)) !== "") return
         if (!router) return
         deferNavigation(function() { Sources.command(action, id, text); side.refreshPending = false })
     }

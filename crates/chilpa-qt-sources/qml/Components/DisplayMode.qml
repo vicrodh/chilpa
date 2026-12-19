@@ -27,7 +27,7 @@ QtObject {
     function contract(item) { return item && item.display && item.display.version === 1 ? item.display : null }
     readonly property bool active: requested && portal !== null && String(entry) !== ""
     readonly property bool customPlayer: active && provider !== null && provider.useCustomPlayer && provider.playerComponent !== null
-    readonly property real playerExtent: customPlayer ? provider.playerExtent || 112 : 0
+    readonly property real playerExtent: customPlayer ? (provider.playerExtent ?? 112) : 0
     readonly property string playerDock: customPlayer ? provider.playerDock || "bottom" : "bottom"
     readonly property var trayTarget: customPlayer && provider.trayTarget ? provider.trayTarget : standardTarget
     // Read when the view menu opens, not on every change of the sources' snapshot.
@@ -55,6 +55,9 @@ QtObject {
             if (action === "enter") requested = true
             else if (action === "leave") leave()
             else provider.command(action)
+        } else if (id === pluginId && portal && action !== "leave") {
+            pendingPlugin = id; pendingAction = action
+            requested = true
         } else {
             pendingPlugin = id; pendingAction = action
             Navigation.goKey("source", id)
@@ -62,11 +65,12 @@ QtObject {
     }
     function leave() {
         const id = pluginId
+        pendingPlugin = ""; pendingAction = ""
         requested = false
         restoreWindow()
         if (Navigation.screen === "source" && Navigation.routeKey === id) {
             Navigation.back()
-            if (Navigation.screen === "source" && Navigation.routeKey === id) Navigation.go("home", 0)
+            if (Navigation.screen === "source" && String(Sources.display(Navigation.routeKey, Sources.revision)) !== "") Navigation.go("home", 0)
         }
         if (window) window.contentItem.forceActiveFocus()
     }

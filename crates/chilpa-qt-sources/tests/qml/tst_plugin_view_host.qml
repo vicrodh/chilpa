@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtTest
+import app.chilpa.kit
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/sources/qml/Components" as Presentation
 
@@ -21,6 +22,7 @@ TestCase {
     }
     Item { id: page; width: 900; height: 700; property string pluginId: "fixture" }
     Item { id: second; width: 900; height: 700; property string pluginId: "second" }
+    PageLifetime { id: lifetime }
     Presentation.PluginViewHost { id: host; width: 900; height: 700; window: owner }
     readonly property var mode: Presentation.DisplayMode
     readonly property string plain: "qrc:/qt/qml/app/chilpa/kit/qml/Primitives/Edge.qml"
@@ -77,5 +79,60 @@ TestCase {
         tryVerify(() => mount.item !== null && mount.item !== old && mode.pluginId === "second" && mode.surface === mount.item)
         compare(String(mount.source), display + "?revision=3")
         verify(mode.active)
+    }
+    function test_leaving_and_retiring_a_display_page_allows_reopening_any_display() {
+        const mount = findChild(host, "pluginDisplayLoader")
+        holdTheWindow(mount)
+        mode.leave()
+        lifetime.cancel(page)
+        mode.unmount(page)
+        tryVerify(() => mount.item === null && !mode.active)
+
+        offer("second", display + "?revision=4")
+        second.visible = true
+        mode.mount(second)
+        tryVerify(() => mount.item !== null && mode.pluginId === "second" && mode.active)
+
+        mode.leave()
+        lifetime.cancel(second)
+        mode.unmount(second)
+        tryVerify(() => mount.item === null && !mode.active)
+
+        page.visible = true
+        mode.mount(page)
+        tryVerify(() => mount.item !== null && mode.pluginId === "fixture" && mode.active)
+    }
+    function test_retiring_a_plain_trusted_ui_page_allows_reopening() {
+        const mount = findChild(host, "pluginDisplayLoader")
+        offer("fixture", plain)
+        mode.mount(page)
+        tryVerify(() => mount.item !== null)
+        lifetime.cancel(page)
+        mode.unmount(page)
+        tryVerify(() => mount.item === null)
+
+        offer("second", display + "?revision=5")
+        mode.mount(second)
+        tryVerify(() => mount.item !== null && mode.pluginId === "second" && mode.active)
+    }
+    Component { id: zeroDeck; Item { property var transport; property var display } }
+    Item {
+        id: zeroSurface
+        property var display: QtObject {
+            property int version: 1; property var host: null
+            property bool useCustomPlayer: true; property Component playerComponent: zeroDeck
+            property real playerExtent: 0; property string playerDock: "bottom"
+            function command(action) {}
+        }
+    }
+    function test_zero_player_extent_and_reentry_while_portal_mounted() {
+        offer("fixture", display + "?revision=6")
+        mode.mount(page); mode.bind(zeroSurface)
+        verify(mode.customPlayer)
+        compare(mode.playerExtent, 0)
+        mode.requested = false
+        mode.surface = null
+        mode.ask("fixture", "enter")
+        verify(mode.requested)
     }
 }
