@@ -7,7 +7,7 @@ use crate::http::{retry_after, Failure, Net};
 use crate::release::{display, Credit, Hit, Provider, Release, ReleaseTrack};
 use crate::text::{encode, is_uuid, query_escape};
 use serde_json::Value;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const API: &str = "https://musicbrainz.org/ws/2";
 
@@ -210,15 +210,27 @@ pub fn release_with_works(
 /// Asks, waiting out what MusicBrainz says to wait out: three tries for a
 /// "too many requests", two for a silence.
 pub(crate) fn get(net: &Net, url: &str) -> Result<Value, Failure> {
+    get_within(net, url, None, &|| false)
+}
+
+/// [`get`] that neither asks, waits nor retries past `until`, nor once
+/// `stopped` says nobody waits for the answer.
+pub(crate) fn get_within(net: &Net, url: &str, until: Option<Instant>, stopped: &dyn Fn() -> bool) -> Result<Value, Failure> {
+    let left = || match until {
+        None => Some(Duration::MAX),
+        Some(until) => until.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()),
+    };
+    let may_wait = |wait: Duration| !stopped() && left().is_some_and(|left| left > wait);
     let mut silences = 0;
     let mut refusals = 0;
     loop {
         // Before every try, not only the first: a retry does not jump the line.
         net.pace.wait();
-        match net.http.get(url, "application/json", TIMEOUT, LARGEST) {
+        let Some(left) = left().filter(|_| !stopped()) else { return Err(Failure::Busy(0)) };
+        match net.http.get(url, "application/json", TIMEOUT.min(left), LARGEST) {
             Err(why) => {
                 silences += 1;
-                if silences >= 2 {
+                if silences >= 2 || !may_wait(Duration::from_secs(1)) {
                     return Err(Failure::Unreachable(why));
                 }
                 (net.nap)(Duration::from_secs(1));
@@ -229,7 +241,7 @@ pub(crate) fn get(net: &Net, url: &str) -> Result<Value, Failure> {
             Ok(reply) if reply.status == 429 || reply.status == 503 => {
                 let wait = retry_after(&reply).unwrap_or(1).min(8);
                 refusals += 1;
-                if refusals >= 3 {
+                if refusals >= 3 || !may_wait(Duration::from_secs(wait)) {
                     return Err(Failure::Busy(wait));
                 }
                 (net.nap)(Duration::from_secs(wait));

@@ -67,10 +67,12 @@ impl GraphCache {
     }
 }
 
-/// Work requests one release may make. At MusicBrainz's pace of one every
-/// 1.1 s that is about 35 s: a symphony or an opera disc, not a whole box.
+/// Work requests one release may make, retries not counted: a symphony or
+/// an opera disc, not a whole box.
 pub const RELEASE_WORK_REQUESTS: usize = 32;
-/// The time one release may spend on its works, waits and retries included.
+/// The time one release may spend on its works. No request, wait or retry
+/// runs past it: at MusicBrainz's pace of one request every 1.1 s, 32
+/// requests take about 35 s, and the rest is room for a short wait.
 pub const RELEASE_WORK_TIME: Duration = Duration::from_secs(40);
 
 /// What one release may still spend on its work graph. Once it is spent,
@@ -90,6 +92,12 @@ impl<'a> Budget<'a> {
     /// when nobody waits for the release any more.
     pub fn per_release(stopped: &'a dyn Fn() -> bool) -> Self {
         Self::new(RELEASE_WORK_REQUESTS, RELEASE_WORK_TIME, stopped)
+    }
+
+    /// Spends what is left: told to wait or met with silence, the release
+    /// asks for no more works.
+    fn exhaust(&mut self) {
+        self.requests = 0;
     }
 
     /// Takes one request, or says the budget is spent.
@@ -246,7 +254,11 @@ fn fetch_work(net: &Net, id: &str, cache: &mut GraphCache, budget: &mut Budget<'
         return Ok(None);
     }
     let url = format!("{}/work/{id}?inc=artist-rels+work-rels&fmt=json", musicbrainz::API);
-    let value = musicbrainz::get(net, &url)?;
+    let value = musicbrainz::get_within(net, &url, Some(budget.until), budget.stopped).inspect_err(|failure| {
+        if matches!(failure, Failure::Busy(_) | Failure::Unreachable(_)) {
+            budget.exhaust();
+        }
+    })?;
     let node = parse_work_node(&value).ok_or_else(|| Failure::Unexpected("invalid work payload".into()))?;
     cache.insert(node.clone());
     Ok(Some(node))
@@ -560,14 +572,17 @@ mod tests {
             self.works.load(std::sync::atomic::Ordering::SeqCst)
         }
     }
+    fn box_release(tracks: usize) -> Value {
+        let tracks: Vec<Value> = (0..tracks)
+            .map(|at| json!({"position": at + 1, "title": format!("Part {at}"), "recording": {"id": format!("30000000-0000-0000-0000-{at:012}"),
+                "title": format!("Part {at}"), "relations": [{"type": "performance", "work": {"id": work_id(at)}}]}}))
+            .collect();
+        json!({"id": BOX_ID, "title": "A box", "media": [{"position": 1, "tracks": tracks}]})
+    }
     impl Http for BoxSet {
         fn get(&self, url: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
             let body = if url.contains("/release/") {
-                let tracks: Vec<Value> = (0..self.tracks)
-                    .map(|at| json!({"position": at + 1, "title": format!("Part {at}"), "recording": {"id": format!("30000000-0000-0000-0000-{at:012}"),
-                        "title": format!("Part {at}"), "relations": [{"type": "performance", "work": {"id": work_id(at)}}]}}))
-                    .collect();
-                json!({"id": BOX_ID, "title": "A box", "media": [{"position": 1, "tracks": tracks}]})
+                box_release(self.tracks)
             } else {
                 self.works.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 let id = url.split("/work/").nth(1).and_then(|rest| rest.split('?').next()).unwrap_or_default();
@@ -617,6 +632,48 @@ mod tests {
         assert_eq!(http.works(), 0);
         assert_eq!(release.tracks.len(), 12);
         assert!(release.tracks.iter().all(|track| track.work.is_empty()));
+    }
+
+    /// A release whose every work request is refused with `retry-after`.
+    struct Refusing {
+        retry: &'static str,
+        works: std::sync::atomic::AtomicUsize,
+    }
+    impl Http for Refusing {
+        fn get(&self, url: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            if url.contains("/release/") {
+                return Ok(Reply { status: 200, body: serde_json::to_vec(&box_release(3)).unwrap(), headers: BTreeMap::new() });
+            }
+            self.works.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let headers = BTreeMap::from([("retry-after".to_string(), self.retry.to_string())]);
+            Ok(Reply { status: 429, body: Vec::new(), headers })
+        }
+    }
+    static NAPPED_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    fn counted_nap(time: Duration) {
+        NAPPED_MS.fetch_add(time.as_millis() as u64, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    #[test]
+    fn refusals_spend_the_budget_and_no_wait_runs_past_its_time() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let pace = Pace::new(Duration::ZERO);
+        let never = || false;
+        let refused = |retry, time| {
+            NAPPED_MS.store(0, SeqCst);
+            let http = Refusing { retry, works: Default::default() };
+            let net = Net { http: &http, pace: &pace, nap: counted_nap };
+            let release = musicbrainz::release_with_works(&net, BOX_ID, &mut GraphCache::default(), &mut Budget::new(100, time, &never)).unwrap();
+            assert_eq!(release.tracks.len(), 3, "the release loads whole");
+            (http.works.load(SeqCst), NAPPED_MS.load(SeqCst))
+        };
+        assert_eq!(refused("8", Duration::from_secs(5)), (1, 0), "an 8 s wait with 5 s left is not waited, and nothing else is asked");
+        assert_eq!(refused("1", Duration::from_secs(60)), (3, 2_000), "three tries for one work, then the budget is spent");
+        let http = Refusing { retry: "1", works: Default::default() };
+        let net = Net { http: &http, pace: &pace, nap: counted_nap };
+        let left = || http.works.load(SeqCst) >= 1;
+        let release = musicbrainz::release_with_works(&net, BOX_ID, &mut GraphCache::default(), &mut Budget::new(100, Duration::from_secs(60), &left)).unwrap();
+        assert_eq!((release.tracks.len(), http.works.load(SeqCst)), (3, 1), "a load nobody waits for is not retried");
     }
 
     #[test]
