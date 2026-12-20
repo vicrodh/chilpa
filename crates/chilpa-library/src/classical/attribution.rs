@@ -1,7 +1,7 @@
 //! Which of an album's composers wrote each of its tracks, read from the
 //! track title: a leading composer prefix, a catalogue number, or a work the
 //! album title assigns to one composer. A title that names none keeps every
-//! composer of the album, unless another title of it named one.
+//! composer of the album.
 
 use super::{canonicalize_composers, composer, key};
 use crate::store::query::fold;
@@ -399,21 +399,19 @@ impl Attribution {
         resolve_by_album_title(title, &self.segments)
     }
 
+    /// The composers of one track of the album, by title: the composer the
+    /// title names, or every composer of the album when the title names none.
+    pub fn of_track(&self, title: &str) -> Vec<String> {
+        match self.named_index(title) {
+            Some(idx) => vec![self.candidates[idx].name.clone()],
+            None => self.candidates.iter().map(|candidate| candidate.name.clone()).collect(),
+        }
+    }
+
     /// The composers of each track of the album, by title: the one a title
-    /// names; every composer of the album when no title names one; none for a
-    /// title that names none when another title named one, since the album
-    /// is then split between them.
+    /// names, or every composer of the album when the title names none.
     pub fn of_tracks(&self, titles: &[&str]) -> Vec<Vec<String>> {
-        let named: Vec<Option<usize>> = titles.iter().map(|title| self.named_index(title)).collect();
-        let split = self.is_shared() && named.iter().any(Option::is_some);
-        named
-            .into_iter()
-            .map(|pick| match pick {
-                Some(idx) => vec![self.candidates[idx].name.clone()],
-                None if split => Vec::new(),
-                None => self.candidates.iter().map(|candidate| candidate.name.clone()).collect(),
-            })
-            .collect()
+        titles.iter().map(|title| self.of_track(title)).collect()
     }
 }
 
@@ -431,7 +429,7 @@ mod tests {
     }
 
     #[test]
-    fn a_title_that_names_no_composer_keeps_the_album_credit_unless_the_album_is_split() {
+    fn a_title_that_names_no_composer_keeps_every_album_composer() {
         let writers = names(&["John Lennon", "Paul McCartney"]);
         let songs = Attribution::new("Songbook", &writers);
         assert_eq!(songs.of_tracks(&["Help!", "Yesterday"]), [writers.clone(), writers]);
@@ -440,20 +438,21 @@ mod tests {
         let requiem = Attribution::new("Requiem in D Minor", &both);
         assert_eq!(
             requiem.of_tracks(&["Requiem in D Minor: I. Introitus", "Requiem in D Minor: II. Kyrie"]),
-            [both.clone(), both]
+            [both.clone(), both.clone()]
         );
         assert_eq!(
             requiem.of_tracks(&["Requiem in D Minor, K. 626: I. Introitus", "Sanctus"]),
-            [names(&["Wolfgang Amadeus Mozart"]), Vec::new()],
-            "a catalogue number names one composer: the album is split"
+            [names(&["Wolfgang Amadeus Mozart"]), both],
+            "an unnamed movement keeps every album composer even when another names one"
         );
 
         let concertos = Attribution::new("Concertos", &names(&["J.S. Bach", "Antonio Vivaldi"]));
+        let pair = names(&["Johann Sebastian Bach", "Antonio Vivaldi"]);
         assert_eq!(
             concertos.of_tracks(&["Bach: Concerto in A Minor: I. Allegro", "Concerto in D Major: II. Largo"]),
-            [names(&["Johann Sebastian Bach"]), Vec::new()]
+            [names(&["Johann Sebastian Bach"]), pair.clone()]
         );
-        assert_eq!(concertos.of_tracks(&["Concerto in D Major: II. Largo"]), [names(&["Johann Sebastian Bach", "Antonio Vivaldi"])]);
+        assert_eq!(concertos.of_tracks(&["Concerto in D Major: II. Largo"]), [pair]);
 
         let symphonies = Attribution::new("Symphonies", &names(&["Beethoven, Ludwig van"]));
         assert!(!symphonies.is_shared());

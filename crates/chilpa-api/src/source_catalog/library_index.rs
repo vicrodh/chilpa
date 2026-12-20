@@ -94,22 +94,16 @@ fn record(card: &Card, enrichment: &super::genres::State, at: u64) -> SourceItem
 /// What each album's record credits its tracks with, read once per album
 /// while the listing is built.
 #[derive(Default)]
-struct AlbumCredits(std::collections::HashMap<i64, (chilpa_library::classical::Attribution, std::collections::HashMap<i64, Vec<String>>)>);
+struct AlbumCredits(std::collections::HashMap<i64, chilpa_library::classical::Attribution>);
 
 impl AlbumCredits {
-    /// The composers `card` credits `track` with, among its listed tracks.
-    fn of(&mut self, store: &Store, card: &Card, track: &Track) -> Vec<String> {
-        let listed = || card.tracks.iter().flatten().filter_map(|id| store.tracks.get(id));
-        let (attribution, tracks) = self.0.entry(card.id).or_insert_with(|| {
-            let attribution = chilpa_library::classical::Attribution::new(&card.title, &names(&card.metadata, "composers", "composer"));
-            let titles: Vec<&str> = listed().map(|t| t.title.as_str()).collect();
-            let tracks = listed().map(|t| t.id).zip(attribution.of_tracks(&titles)).collect();
-            (attribution, tracks)
+    /// The composers `card` credits `track` with, independent of whether
+    /// `card.tracks` is loaded.
+    fn of(&mut self, card: &Card, track: &Track) -> Vec<String> {
+        let attribution = self.0.entry(card.id).or_insert_with(|| {
+            chilpa_library::classical::Attribution::new(&card.title, &names(&card.metadata, "composers", "composer"))
         });
-        if let Some(found) = tracks.get(&track.id) { return found.clone(); }
-        // A track its record does not list is read with the ones it does.
-        let titles: Vec<&str> = listed().map(|t| t.title.as_str()).chain([track.title.as_str()]).collect();
-        attribution.of_tracks(&titles).pop().unwrap_or_default()
+        attribution.of_track(&track.title)
     }
 }
 
@@ -177,7 +171,7 @@ pub(super) fn items_of(store: &Store, albums: &[String], tracks: &[String], enri
                     for track in ids.iter().filter_map(|id| store.tracks.get(id)) {
                         if at.contains_key(&track.id) { continue; }
                         at.insert(track.id, items.len());
-                        let album_credit = album_credits.of(store, card, track);
+                        let album_credit = album_credits.of(card, track);
                         items.push(SourceItem { saved_album: card.metadata["in_library"] != false, ..song(track, Some(card), false, enrichment, credits, album_credit, now) });
                     }
                 }
@@ -194,7 +188,7 @@ pub(super) fn items_of(store: &Store, albums: &[String], tracks: &[String], enri
             }
             at.insert(track.id, items.len());
             let card = store.cards.get(&track.album_id).filter(|c| c.kind == CardKind::Album);
-            let album_credit = card.map(|card| album_credits.of(store, card, track)).unwrap_or_default();
+            let album_credit = card.map(|card| album_credits.of(card, track)).unwrap_or_default();
             items.push(song(track, card, true, enrichment, credits, album_credit, now));
         }
     }
@@ -539,7 +533,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unattributed_track_keeps_every_album_composer_unless_the_album_is_split() {
+    fn an_unattributed_track_keeps_every_album_composer() {
         let mut store = Store::default();
         let album = |store: &mut Store, key: &str, title: &str, composers: serde_json::Value, tracks: &[(&str, &str)]| {
             let card = store.card_id("guest", key);
@@ -577,6 +571,46 @@ mod tests {
             assert_eq!(by_id[&id], ["Wolfgang Amadeus Mozart", "Franz Xaver Süssmayr"], "a part without a catalogue number keeps both");
         }
         assert_eq!(by_id[&split_tracks[0]], ["Johann Sebastian Bach"]);
-        assert!(by_id[&split_tracks[1]].is_empty(), "another track named one composer: the album is split");
+        assert_eq!(by_id[&split_tracks[1]], ["Johann Sebastian Bach", "Antonio Vivaldi"], "an unnamed track keeps every album composer");
+    }
+
+    #[test]
+    fn saved_track_attribution_is_independent_of_whether_album_tracks_are_loaded() {
+        let mut store = Store::default();
+        let card = store.card_id("guest", "album:concertos");
+        {
+            let record = store.cards.get_mut(&card).unwrap();
+            record.kind = CardKind::Album;
+            record.title = "Concertos".into();
+            record.metadata = json!({"composers": ["Johann Sebastian Bach", "Antonio Vivaldi"]});
+        }
+        let make = |store: &mut Store, reference: &str, title: &str| {
+            let id = store.track_id(&format!("plugin:guest:{reference}"));
+            let track = store.tracks.get_mut(&id).unwrap();
+            track.plugin = "guest".into();
+            track.album_id = card;
+            track.title = title.into();
+            track.metadata = json!({});
+            id
+        };
+        let numbered = make(&mut store, "track:rv580", "Concerto in B Minor, RV 580: I. Allegro");
+        let unnamed = make(&mut store, "track:largo", "Concerto in D Major: II. Largo");
+        store.shelves.insert("guest section:tracks".into(), super::super::store::Shelf {
+            tracks: vec![unnamed, numbered], ..Default::default()
+        });
+
+        let before: std::collections::HashMap<_, _> = items_of(&store, &[], &["guest".into()], &Default::default(), &Default::default(), super::super::now())
+            .into_iter().map(|item| (item.track, item.composers)).collect();
+        assert_eq!(before[&numbered], ["Antonio Vivaldi"]);
+        assert_eq!(before[&unnamed], ["Johann Sebastian Bach", "Antonio Vivaldi"]);
+
+        store.cards.get_mut(&card).unwrap().tracks = Some(vec![numbered, unnamed]);
+        store.shelves.insert("guest section:albums".into(), super::super::store::Shelf {
+            cards: vec![card], ..Default::default()
+        });
+        let after: std::collections::HashMap<_, _> = items_of(&store, &["guest".into()], &["guest".into()], &Default::default(), &Default::default(), super::super::now())
+            .into_iter().map(|item| (item.track, item.composers)).collect();
+        assert_eq!(after[&numbered], before[&numbered], "named track keeps the same composer once the album loads");
+        assert_eq!(after[&unnamed], before[&unnamed], "unnamed track keeps the same album composers once the album loads");
     }
 }
