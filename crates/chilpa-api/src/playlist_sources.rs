@@ -51,21 +51,26 @@ mod tests {
         assert!(!host.lock().unwrap().playlists_due(source));
     }
 
-    fn seeded_source_playlist(editable: bool, with_members: bool) -> (Chilpa, i64, Vec<i64>) {
-        let api = Chilpa::new();
-        let manifest: chilpa_plugin::Manifest = serde_json::from_value(json!({
+    fn fixture_manifest() -> chilpa_plugin::Manifest {
+        serde_json::from_value(json!({
             "id": "fixture", "name": "Fixture", "version": "1.0.0", "api_version": 1,
             "kind": "source", "runtime": "process"
-        })).unwrap();
-        crate::natives::tests::remember_source(&api.natives, manifest, json!({"pages": true, "playlist_edit": true}));
-        let items: Vec<Value> = (0..4).map(|index| {
-            let mut item = json!({
-                "kind": "track", "ref": format!("track:{index}"),
-                "title": format!("Track {index}"), "artist": "Artist"
-            });
-            if with_members { item["member"] = json!(format!("member:{index}")); }
-            item
-        }).collect();
+        })).unwrap()
+    }
+
+    fn fixture_track(index: usize, with_members: bool) -> Value {
+        let mut item = json!({
+            "kind": "track", "ref": format!("track:{index}"),
+            "title": format!("Track {index}"), "artist": "Artist"
+        });
+        if with_members { item["member"] = json!(format!("member:{index}")); }
+        item
+    }
+
+    fn seeded_source_playlist(editable: bool, with_members: bool) -> (Chilpa, i64, Vec<i64>) {
+        let api = Chilpa::new();
+        crate::natives::tests::remember_source(&api.natives, fixture_manifest(), json!({"pages": true, "playlist_edit": true}));
+        let items: Vec<Value> = (0..4).map(|index| fixture_track(index, with_members)).collect();
         let (playlist_id, ids) = api.catalog.seed_playlist_card("fixture", "playlist:10", editable, &items);
         (api, playlist_id, ids)
     }
@@ -87,6 +92,7 @@ mod tests {
         assert_eq!(api.sources.native_actions["fixture"]["pending"], json!(true));
         assert_eq!(api.sources.native_actions["fixture"]["rollback_ref"], json!("playlist:10"));
         assert!(!api.move_in_playlist(playlist_id, 2, 0), "cannot overlap while a native move is pending");
+        assert_eq!(order(&api, playlist_id), after, "a refused move shows no order it did not send");
 
         api.sources.native_actions.clear();
         assert!(api.move_group_in_playlist(playlist_id, &[2, 3], 0));
@@ -106,6 +112,88 @@ mod tests {
         let header: Value = serde_json::from_str(&missing_members.native_card_header(id)).unwrap();
         assert_eq!(header["reorderable"], json!(false));
         assert!(!missing_members.move_in_playlist(id, 0, 1));
+    }
+
+    fn order(api: &Chilpa, playlist_id: i64) -> Vec<i64> {
+        api.catalog.tracks(playlist_id).unwrap().into_iter().map(|track| track.id).collect()
+    }
+
+    /// Runs the fixture as a plugin that answers every call with `reply`, a
+    /// JSON-RPC `result` or `error` member, or never when there is none.
+    fn answering(api: &Chilpa, reply: Option<Value>) -> std::sync::Arc<chilpa_plugin::native::NativeClient> {
+        use std::io::{BufRead, Write};
+        let (client, (plugin_reads, mut plugin_writes)) = crate::natives::tests::channel();
+        crate::natives::tests::started(&api.natives, fixture_manifest(), std::path::Path::new("/nonexistent"), &client);
+        crate::natives::tests::remember_source(&api.natives, fixture_manifest(), json!({"pages": true, "playlist_edit": true}));
+        std::thread::spawn(move || {
+            for line in std::io::BufReader::new(plugin_reads).lines().map_while(Result::ok) {
+                let message: Value = serde_json::from_str(&line).unwrap();
+                let Some(mut answer) = reply.clone() else { continue };
+                answer["jsonrpc"] = json!("2.0");
+                answer["id"] = message["id"].clone();
+                if writeln!(plugin_writes, "{answer}").is_err() { break; }
+            }
+        });
+        client
+    }
+
+    /// Takes in the plugin's answer to the action in flight.
+    fn settled(api: &mut Chilpa) -> Value {
+        let started = std::time::Instant::now();
+        while api.sources.native_actions.get("fixture").is_some_and(|state| state["pending"] == true) {
+            assert!(started.elapsed() < std::time::Duration::from_secs(10), "the plugin never answered");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            api.advance_sources();
+        }
+        api.sources.native_actions.get("fixture").cloned().unwrap_or_default()
+    }
+
+    #[test]
+    fn a_source_move_keeps_its_order_only_when_the_source_confirms_it() {
+        let cases = [
+            (json!({"error": {"code": -32000, "message": "Service unavailable"}}), false),
+            (json!({"result": {"read_only": true}}), false),
+            (json!({"result": {"changed_refs": ["playlist:10"]}}), true),
+        ];
+        let mut wrong = Vec::new();
+        for (reply, confirmed) in cases {
+            let (mut api, playlist_id, ids) = seeded_source_playlist(true, true);
+            let client = answering(&api, Some(reply.clone()));
+            let moved = vec![ids[1], ids[2], ids[0], ids[3]];
+            assert!(api.move_in_playlist(playlist_id, 0, 2));
+            assert_eq!(order(&api, playlist_id), moved, "{reply}: the move shows before the answer");
+            assert_eq!(api.catalog.saved_card_tracks(playlist_id), Some(moved.clone()), "{reply}: a save before the answer writes the move");
+            assert_eq!(settled(&mut api)["pending"], json!(false), "{reply}");
+            let (expected, shown) = (if confirmed { &moved } else { &ids }, order(&api, playlist_id));
+            if &shown != expected { wrong.push(format!("{reply}: shows {shown:?}, expected {expected:?}")); }
+            let saved = api.catalog.saved_card_tracks(playlist_id);
+            if !confirmed && saved.as_ref() != Some(&ids) { wrong.push(format!("{reply}: saves {saved:?}, expected {ids:?}")); }
+            client.stop();
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_failed_move_does_not_undo_an_order_read_from_the_source_meanwhile() {
+        let (mut api, playlist_id, ids) = seeded_source_playlist(true, true);
+        let client = answering(&api, Some(json!({"error": {"code": -32000, "message": "Service unavailable"}})));
+        assert!(api.move_in_playlist(playlist_id, 0, 2));
+        let read: Vec<Value> = [3, 0, 1, 2].into_iter().map(|index| fixture_track(index, true)).collect();
+        api.catalog.seed_playlist_card("fixture", "playlist:10", true, &read);
+        settled(&mut api);
+        assert_eq!(order(&api, playlist_id), vec![ids[3], ids[0], ids[1], ids[2]], "the read is newer than the move");
+        client.stop();
+    }
+
+    #[test]
+    fn stopping_the_plugin_before_it_answers_puts_the_previous_order_back() {
+        let (mut api, playlist_id, ids) = seeded_source_playlist(true, true);
+        let client = answering(&api, None);
+        assert!(api.move_in_playlist(playlist_id, 0, 2));
+        assert_ne!(order(&api, playlist_id), ids);
+        api.plugin_center_command("disable", &json!({"id": "fixture"}).to_string());
+        assert_eq!(order(&api, playlist_id), ids, "its answer is discarded, so the move is not confirmed");
+        client.stop();
     }
 }
 
@@ -313,6 +401,18 @@ impl Chilpa {
         });
         self.sources_command("native", &card.plugin, &input.to_string());
         true
+    }
+
+    /// Settles the order a `playlist.move` showed before its answer. Anything
+    /// but a write the source confirms (an error, a timeout, a read-only
+    /// answer, a plugin stopped meanwhile) puts the replaced order back, and
+    /// a running plugin is asked for the list again.
+    pub(crate) fn settle_source_move(&mut self, source: &str, reference: &Value, confirmed: bool) {
+        let Some(identity) = reference.as_str() else { return };
+        self.catalog.settle_card_reorder(source, identity, confirmed);
+        if !confirmed && self.natives.is_native(source) {
+            self.catalog.invalidate_native_cards(source, std::slice::from_ref(reference));
+        }
     }
 }
 
