@@ -74,29 +74,28 @@ fn same_root_work(a: &TrackRow, b: &TrackRow) -> bool {
     !first_work.is_empty() && first_work == second_work
 }
 
-fn composer_keys(composer: &str) -> Vec<String> {
+/// The composers a credit names: the whole credit when the composer table
+/// knows it ("Bach, Johann Sebastian"), else each name between commas.
+pub(crate) fn composer_names(composer: &str) -> Vec<&str> {
     let whole = composer.trim();
     if whole.is_empty() { return Vec::new(); }
-    if chilpa_library::classical::composer(whole).is_some() {
-        let key = chilpa_library::classical::canonical_composer_key(whole);
-        return (!key.is_empty()).then_some(key).into_iter().collect();
-    }
-    whole.split(',')
+    if chilpa_library::classical::composer(whole).is_some() { return vec![whole]; }
+    whole.split(',').map(str::trim).filter(|name| !name.is_empty()).collect()
+}
+
+fn composer_keys(composer: &str) -> BTreeSet<String> {
+    composer_names(composer).into_iter()
         .map(chilpa_library::classical::canonical_composer_key)
         .filter(|key| !key.is_empty())
         .collect()
 }
 
-/// Whether contiguous tracks sharing a root work have at most one distinct composer.
-fn single_composer_group(group: &[TrackRow]) -> bool {
-    let mut seen = BTreeSet::new();
-    for track in group {
-        for key in composer_keys(&track.composer) {
-            seen.insert(key);
-            if seen.len() > 1 { return false; }
-        }
-    }
-    true
+/// Whether the tracks of a work that credit composers all credit the same
+/// ones, in any order: one, or several who wrote it together.
+fn composers_agree(group: &[TrackRow]) -> bool {
+    let mut credited = group.iter().map(|track| composer_keys(&track.composer)).filter(|keys| !keys.is_empty());
+    let Some(first) = credited.next() else { return true };
+    credited.all(|keys| keys == first)
 }
 
 /// Those tracks, in disc order, with a header before each disc: its
@@ -133,19 +132,15 @@ pub(crate) fn with_headers(rows: Vec<TrackRow>, discs: &[Disc], show_discs: bool
         let group = &rows[index..end];
         let same_title = work.eq_ignore_ascii_case(track.title.trim());
         let shared = group.len() > 1;
-        let single_composer = single_composer_group(group);
-        if (!same_title || shared) && (single_composer || !shared) {
-            let composer = if chilpa_library::classical::composer(track.composer.trim()).is_some() {
-                track.composer.trim().to_string()
-            } else {
-                track.composer.split(',').next().unwrap_or_default().trim().to_string()
-            };
+        let agree = composers_agree(group);
+        if (!same_title || shared) && (agree || !shared) {
+            let credited = group.iter().find(|row| !row.composer.trim().is_empty()).unwrap_or(track);
             entries.push(TrackEntry::Header(GroupHeader {
                 label: work.to_string(),
                 work: true,
                 depth: 0,
-                composer,
-                composer_target: track.composer_target.clone(),
+                composer: composer_names(&credited.composer).join(", "),
+                composer_target: credited.composer_target.clone(),
                 ..GroupHeader::default()
             }));
             let mut pos = 0;
@@ -153,7 +148,7 @@ pub(crate) fn with_headers(rows: Vec<TrackRow>, discs: &[Disc], show_discs: bool
             while pos < group.len() {
                 let row = &group[pos];
                 let section = row.section.trim();
-                if single_composer && !section.is_empty() && previous_section != Some(section) {
+                if agree && !section.is_empty() && previous_section != Some(section) {
                     let section_ms: u64 = group[pos..]
                         .iter()
                         .take_while(|next| next.section.trim() == section)
@@ -246,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn three_level_works_emit_section_headers_only_for_single_composer_groups() {
+    fn three_level_works_emit_section_headers_only_when_their_composers_agree() {
         let mut a1 = row(1, "The Marriage of Figaro", "Wolfgang Amadeus Mozart");
         a1.root_work_id = 42; a1.section = "Act I".into(); a1.title = "No. 1 Duettino".into(); a1.duration_ms = 180_000;
         let mut a2 = a1.clone();
@@ -270,7 +265,36 @@ mod tests {
         let mut mixed2 = row(1, "Anthology", "Composer B");
         mixed2.root_work_id = 99; mixed2.section = "Part II".into();
         let mixed = with_headers(vec![mixed1, mixed2], &[], false);
-        assert!(mixed.iter().all(|e| !matches!(e, TrackEntry::Header(h) if h.work)), "multi-composer groups do not emit shared work or section headers");
+        assert!(mixed.iter().all(|e| !matches!(e, TrackEntry::Header(h) if h.work)), "tracks crediting different composers emit no shared work or section headers");
+    }
+
+    #[test]
+    fn a_work_whose_tracks_all_credit_the_same_composers_keeps_its_header_and_names_them_all() {
+        let mut opening = row(1, "Requiem in D minor, K. 626", "Wolfgang Amadeus Mozart, Franz Xaver Süssmayr");
+        opening.root_work_id = 7; opening.section = "Sequentia".into(); opening.title = "Dies irae".into(); opening.duration_ms = 60_000;
+        let mut tuba = opening.clone();
+        tuba.title = "Tuba mirum".into(); tuba.composer = "Franz Xaver Süssmayr,Wolfgang Amadeus Mozart".into();
+        let mut silent = opening.clone();
+        silent.title = "Rex tremendae".into(); silent.composer = String::new();
+        let entries = with_headers(vec![opening, tuba, silent], &[], false);
+        let headers: Vec<_> = entries.iter().filter_map(|e| match e {
+            TrackEntry::Header(h) => Some((h.label.as_str(), h.depth, h.composer.as_str())),
+            _ => None,
+        }).collect();
+        assert_eq!(headers, [
+            ("Requiem in D minor, K. 626", 0, "Wolfgang Amadeus Mozart, Franz Xaver Süssmayr"),
+            ("Sequentia", 1, ""),
+        ], "the same composers in any order, and a track naming none, still agree");
+
+        let transcription = |title: &str| { let mut r = row(1, "Chaconne", "Bach, Busoni"); r.title = title.into(); r };
+        let entries = with_headers(vec![transcription("Part 1"), transcription("Part 2")], &[], false);
+        assert!(matches!(&entries[0], TrackEntry::Header(h) if h.work && h.label == "Chaconne" && h.composer == "Bach, Busoni"));
+        assert_eq!(entries.len(), 3);
+
+        let mut other = transcription("Part 2");
+        other.composer = "Bach".into();
+        let entries = with_headers(vec![transcription("Part 1"), other], &[], false);
+        assert!(entries.iter().all(|e| !matches!(e, TrackEntry::Header(h) if h.work)), "one track crediting fewer composers is a different set");
     }
 
     #[test]
