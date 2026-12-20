@@ -3,6 +3,10 @@
 //! Lofty's generic `Tag` drops loose classical tags and conflates Vorbis
 //! `MOVEMENT` with `MOVEMENTNUMBER`. Writing these fields directly through
 //! each container's native tag layer keeps the standard names intact.
+//!
+//! Fields are taken out with `retain` or `remove_vorbis`, never with lofty's
+//! `remove`: that one swaps each match forward before draining it, which
+//! reorders what stays, the pictures and the values of a list included.
 
 use super::write::{Change, FileChanges};
 use lofty::config::WriteOptions;
@@ -59,11 +63,24 @@ pub(super) fn has_changes(changes: &FileChanges) -> bool {
         || !changes.choirs.is_keep()
 }
 
+/// Removes every comment under `key` and keeps the others in their order.
+/// Lofty's `VorbisComments::remove` swaps each match forward before draining
+/// it, which reverses the values of a field such as ARTIST.
+pub(super) fn remove_vorbis(comments: &mut VorbisComments, key: &str) {
+    if !comments.items().any(|(name, _)| name.eq_ignore_ascii_case(key)) {
+        return;
+    }
+    let kept: Vec<(String, String)> = comments.take_items().filter(|(name, _)| !name.eq_ignore_ascii_case(key)).collect();
+    for (name, value) in kept {
+        comments.push(name, value);
+    }
+}
+
 fn set_vorbis_text(comments: &mut VorbisComments, key: &str, change: &Change<String>) {
     if change.is_keep() {
         return;
     }
-    let _ = comments.remove(key).count();
+    remove_vorbis(comments, key);
     if let Change::Set(value) = change {
         let trimmed = value.trim();
         if !trimmed.is_empty() {
@@ -76,7 +93,7 @@ fn set_vorbis_list(comments: &mut VorbisComments, key: &str, change: &Change<Vec
     if change.is_keep() {
         return;
     }
-    let _ = comments.remove(key).count();
+    remove_vorbis(comments, key);
     if let Change::Set(values) = change {
         for value in values {
             let trimmed = value.trim();
@@ -91,7 +108,7 @@ fn set_vorbis_number(comments: &mut VorbisComments, key: &str, change: &Change<u
     if change.is_keep() {
         return;
     }
-    let _ = comments.remove(key).count();
+    remove_vorbis(comments, key);
     if let Change::Set(number) = change {
         comments.insert(key.to_string(), number.to_string());
     }
@@ -102,13 +119,13 @@ pub(super) fn apply_vorbis(comments: &mut VorbisComments, changes: &FileChanges)
     set_vorbis_text(comments, "SECTION", &changes.section);
     if !changes.movement.is_keep() {
         // Remove MOVEMENTNAME and non-numeric MOVEMENT without disturbing numeric MOVEMENT.
-        let _ = comments.remove("MOVEMENTNAME").count();
+        remove_vorbis(comments, "MOVEMENTNAME");
         let kept_numeric: Vec<String> = comments
             .items()
             .filter(|(key, value)| key.eq_ignore_ascii_case("MOVEMENT") && value.trim().parse::<u16>().is_ok())
             .map(|(_, value)| value.to_string())
             .collect();
-        let _ = comments.remove("MOVEMENT").count();
+        remove_vorbis(comments, "MOVEMENT");
         for value in kept_numeric {
             comments.push("MOVEMENT".to_string(), value);
         }
@@ -174,7 +191,7 @@ fn set_id3_text_list(id3: &mut Id3v2Tag, frame_id: &'static str, change: &Change
         return;
     }
     let id = FrameId::Valid(frame_id.into());
-    let _ = id3.remove(&id).count();
+    id3.retain(|frame| frame.id() != &id);
     if let Change::Set(values) = change {
         let joined: Vec<&str> = values.iter().map(|v| v.trim()).filter(|v| !v.is_empty()).collect();
         if !joined.is_empty() {
@@ -189,7 +206,7 @@ fn set_id3_text(id3: &mut Id3v2Tag, frame_id: &'static str, change: &Change<Stri
         return;
     }
     let id = FrameId::Valid(frame_id.into());
-    let _ = id3.remove(&id).count();
+    id3.retain(|frame| frame.id() != &id);
     if let Change::Set(value) = change {
         let trimmed = value.trim();
         if !trimmed.is_empty() {
@@ -224,7 +241,7 @@ pub(super) fn apply_id3(id3: &mut Id3v2Tag, changes: &FileChanges, previous_move
             Change::Set(t) => Some(t),
             Change::Clear => None,
         };
-        let _ = id3.remove(&movement_index_id).count();
+        id3.retain(|frame| frame.id() != &movement_index_id);
         let formatted = match (num, total) {
             (Some(n), Some(t)) => Some(format!("{n}/{t}")),
             (Some(n), None) => Some(n.to_string()),
@@ -258,7 +275,7 @@ fn set_mp4_text(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<Stri
     if change.is_keep() {
         return;
     }
-    let _ = ilst.remove(&ident).count();
+    ilst.retain(|atom| atom.ident() != &ident);
     if let Change::Set(value) = change {
         let trimmed = value.trim();
         if !trimmed.is_empty() {
@@ -271,7 +288,7 @@ fn set_mp4_list(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<Vec<
     if change.is_keep() {
         return;
     }
-    let _ = ilst.remove(&ident).count();
+    ilst.retain(|atom| atom.ident() != &ident);
     if let Change::Set(values) = change {
         let data: Vec<AtomData> = values
             .iter()
@@ -289,7 +306,7 @@ fn set_mp4_number(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<u3
     if change.is_keep() {
         return;
     }
-    let _ = ilst.remove(&ident).count();
+    ilst.retain(|atom| atom.ident() != &ident);
     if let Change::Set(number) = change {
         if let Ok(value) = i32::try_from(*number) {
             ilst.insert(Atom::new(ident, AtomData::SignedInteger(value)));

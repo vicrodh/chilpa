@@ -776,13 +776,17 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         let encoders: Vec<_> = comments.items().filter(|(key, _)| key.eq_ignore_ascii_case("ENCODER"))
             .map(|(key, value)| (key.to_string(), value.to_string())).collect();
         let mut fresh = read_copy(copy).map_err(&failed)?;
-        let tag = fresh.remove(primary).unwrap_or_else(|| Tag::new(primary));
+        let mut tag = fresh.remove(primary).unwrap_or_else(|| Tag::new(primary));
         drop(fresh);
+        // The vendor and ENCODER are put back from the captured comments.
+        // Left in, EncoderSoftware is taken by the merge with a swap that
+        // moves the tag's first item, and reverses a field such as ARTIST.
+        tag.remove_key(ItemKey::EncoderSoftware);
         let mut comments = comments.split_tag().0.merge_tag(tag);
         comments.set_vendor(vendor);
-        drop(comments.remove("ENCODER"));
+        native::remove_vorbis(&mut comments, "ENCODER");
         for (key, value) in encoders { comments.push(key, value); }
-        if !changes.explicit.is_keep() { drop(comments.remove("ITUNESADVISORY")); }
+        if !changes.explicit.is_keep() { native::remove_vorbis(&mut comments, "ITUNESADVISORY"); }
         if let Change::Set(value) = changes.explicit {
             comments.insert("ITUNESADVISORY".into(), if value { "1" } else { "2" }.into());
         }
