@@ -43,8 +43,12 @@ fn track(catalog: &Catalog, reference: &str, isrc: &str, composers: &[&str]) -> 
 }
 
 fn pending(catalog: &Catalog) -> Vec<(String, String)> {
+    pending_at(catalog, super::super::now())
+}
+
+fn pending_at(catalog: &Catalog, now: u64) -> Vec<(String, String)> {
     let inner = catalog.lock();
-    inner.composers.pending(&inner.store, super::super::now())
+    inner.composers.pending(&inner.store, now)
 }
 
 #[test]
@@ -348,8 +352,134 @@ fn a_malformed_answer_waits_a_day_and_a_server_error_retries_behind_the_queue() 
         assert!(inner.composers.retry_at >= now + RETRY - 1, "a server error delays the next pass");
     }
     assert!(Cache::read(&path, now).get("USABC1200001", now).is_some(), "the day survives a restart");
-    let order: Vec<String> = pending(&catalog).into_iter().map(|(_, isrc)| isrc).collect();
-    assert_eq!(order, ["USABC1200004", "USABC1200002"], "the server error is retried, behind the rest");
+    let order_now: Vec<String> = pending(&catalog).into_iter().map(|(_, isrc)| isrc).collect();
+    assert_eq!(order_now, ["USABC1200004"], "the server error waits before its retry");
+    let order_after: Vec<String> = pending_at(&catalog, now + RETRY).into_iter().map(|(_, isrc)| isrc).collect();
+    assert_eq!(order_after, ["USABC1200004", "USABC1200002"], "the server error is retried, behind the rest");
+}
+
+#[test]
+fn repeated_failures_of_any_kind_stop_the_pass_and_wait_before_retrying() {
+    struct Constant { calls: AtomicUsize, status: u16, body: Vec<u8> }
+    impl Http for Constant {
+        fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            Ok(Reply { status: self.status, headers: Default::default(), body: self.body.clone() })
+        }
+    }
+    for (label, status, body) in [
+        ("400", 400u16, Vec::new()),
+        ("captive portal html", 200u16, b"<html>login</html>".to_vec()),
+        ("502", 502u16, Vec::new()),
+    ] {
+        let catalog = Catalog::new();
+        catalog.composer_source("fixture", true);
+        for n in 1..=10 { track(&catalog, &format!("track:{n}"), &format!("USABC12000{n:02}"), &[]); }
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("composers.json");
+        let http = Constant { calls: AtomicUsize::new(0), status, body };
+        let asked: Vec<(String, String)> = (1..=10).map(|n| ("fixture".into(), format!("USABC12000{n:02}"))).collect();
+        let before = super::super::now();
+        catalog.composer_pass(&asked, &http, &path, false);
+        assert_eq!(http.calls.load(Ordering::Relaxed), 3, "{label}: stop after three consecutive failures");
+        assert!(catalog.lock().composers.retry_at >= before + RETRY, "{label}: wait RETRY before the next pass");
+        catalog.advance_composers();
+        assert!(!catalog.lock().composers.running, "{label}: no next pass starts while waiting");
+    }
+}
+
+#[test]
+fn a_permanent_server_error_is_retried_with_growing_wait_and_dropped() {
+    struct ServerError(AtomicUsize);
+    impl Http for ServerError {
+        fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Ok(Reply { status: 500, headers: Default::default(), body: Vec::new() })
+        }
+    }
+    let catalog = Catalog::new();
+    catalog.composer_source("fixture", true);
+    track(&catalog, "track:1", ISRC, &[]);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("composers.json");
+    let http = ServerError(AtomicUsize::new(0));
+
+    let batch = pending(&catalog);
+    assert_eq!(batch.len(), 1);
+    let before = super::super::now();
+    catalog.composer_pass(&batch, &http, &path, false);
+    let after = super::super::now();
+    assert!(pending_at(&catalog, before + RETRY - 1).is_empty(), "first 5xx waits RETRY");
+    let batch = pending_at(&catalog, after + RETRY);
+    assert_eq!(batch.len(), 1, "first 5xx is retried once RETRY elapses");
+
+    let before = super::super::now();
+    catalog.composer_pass(&batch, &http, &path, false);
+    let after = super::super::now();
+    assert!(pending_at(&catalog, before + RETRY * 2 - 1).is_empty(), "second 5xx waits longer");
+    let batch = pending_at(&catalog, after + RETRY * 2);
+    assert_eq!(batch.len(), 1, "second 5xx is retried once the longer wait elapses");
+
+    let mut t = after + RETRY * 2;
+    for _ in 0..10 {
+        let batch = pending_at(&catalog, t);
+        if batch.is_empty() { break; }
+        catalog.composer_pass(&batch, &http, &path, false);
+        t = super::super::now() + RETRY * 8;
+    }
+    assert_eq!(http.0.load(Ordering::Relaxed), 3, "a permanent 5xx ISRC is asked a bounded number of times");
+    assert!(catalog.lock().composers.deferred.is_empty(), "exhausted 5xx is dropped from deferred");
+    assert!(pending_at(&catalog, super::super::now() + RETRY * 16).is_empty(), "exhausted 5xx is dropped");
+}
+
+#[test]
+fn the_cache_file_is_written_once_per_pass() {
+    struct Observe {
+        path: std::path::PathBuf,
+        calls: AtomicUsize,
+        mid_pass_writes: AtomicUsize,
+        baseline: Option<Vec<u8>>,
+        all_bad_request: bool,
+    }
+    impl Http for Observe {
+        fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            let changed = match &self.baseline {
+                None => self.path.exists(),
+                Some(before) => std::fs::read(&self.path).ok().as_ref() != Some(before),
+            };
+            if changed { self.mid_pass_writes.fetch_add(1, Ordering::Relaxed); }
+            let n = self.calls.fetch_add(1, Ordering::Relaxed);
+            if self.all_bad_request {
+                return Ok(Reply { status: 400, headers: Default::default(), body: Vec::new() });
+            }
+            let body = if n % 2 == 0 { json!({}) } else { json!({"recordings":[]}) };
+            Ok(Reply { status: 200, headers: Default::default(), body: serde_json::to_vec(&body).unwrap() })
+        }
+    }
+    let catalog = Catalog::new();
+    catalog.composer_source("fixture", true);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("composers.json");
+
+    let first: Vec<(String, String)> = (1..=5).map(|n| ("fixture".into(), format!("USABC12000{n:02}"))).collect();
+    let http = Observe { path: path.clone(), calls: AtomicUsize::new(0), mid_pass_writes: AtomicUsize::new(0), baseline: None, all_bad_request: false };
+    catalog.composer_pass(&first, &http, &path, false);
+    assert_eq!(http.calls.load(Ordering::Relaxed), 5);
+    assert_eq!(http.mid_pass_writes.load(Ordering::Relaxed), 0, "do not write the cache file mid-pass");
+    assert!(path.exists(), "write the cache file once at the end of the pass");
+    let now = super::super::now();
+    let saved = Cache::read(&path, now);
+    for (_, isrc) in &first { assert!(saved.get(isrc, now).is_some(), "{isrc} was saved"); }
+
+    let baseline = std::fs::read(&path).unwrap();
+    let second: Vec<(String, String)> = (11..=15).map(|n| ("fixture".into(), format!("USABC12000{n:02}"))).collect();
+    let http = Observe { path: path.clone(), calls: AtomicUsize::new(0), mid_pass_writes: AtomicUsize::new(0), baseline: Some(baseline.clone()), all_bad_request: true };
+    catalog.composer_pass(&second, &http, &path, false);
+    assert_eq!(http.mid_pass_writes.load(Ordering::Relaxed), 0, "do not rewrite the cache file on each failure");
+    assert_ne!(std::fs::read(&path).unwrap(), baseline, "cache file is written once after the pass");
+    let saved = Cache::read(&path, now);
+    for n in 11..=13 { assert!(saved.get(&format!("USABC12000{n:02}"), now).is_some()); }
+    assert!(saved.get("USABC1200014", now).is_none());
 }
 
 /// The cost of choosing a pass on the window thread, over 10,000 source
