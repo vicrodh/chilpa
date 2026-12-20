@@ -1,0 +1,320 @@
+//! Classical composer table and canonicalization shared across local library
+//! queries and discovery without adding crate dependencies or network I/O.
+
+use crate::store::query::fold;
+use std::collections::HashMap;
+use std::sync::{OnceLock, RwLock};
+
+mod attribution;
+pub use attribution::resolve_album_composers;
+
+const COMPOSERS: &str = include_str!("../../data/classical-composers.tsv");
+
+pub struct Composer {
+    pub name: &'static str,
+    pub born: Option<i32>,
+    pub died: Option<i32>,
+    pub period: &'static str,
+}
+
+impl Composer {
+    /// "1685–1750", "1935–" for a living composer, "–1201" with no birth year.
+    pub fn years(&self) -> String {
+        match (self.born, self.died) {
+            (None, None) => String::new(),
+            (born, died) => format!(
+                "{}–{}",
+                born.map(|y| y.to_string()).unwrap_or_default(),
+                died.map(|y| y.to_string()).unwrap_or_default()
+            ),
+        }
+    }
+}
+
+fn key(name: &str) -> String {
+    fold(name).chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+struct ComposerTable {
+    list: Vec<Composer>,
+    keys: HashMap<String, usize>,
+    by_surname: HashMap<String, Vec<(usize, Vec<String>)>>,
+}
+
+fn table() -> &'static ComposerTable {
+    static TABLE: OnceLock<ComposerTable> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut list = Vec::new();
+        let mut keys = HashMap::new();
+        let mut by_surname: HashMap<String, Vec<(usize, Vec<String>)>> = HashMap::new();
+        for line in COMPOSERS.lines().filter(|line| !line.starts_with('#') && !line.trim().is_empty()) {
+            let mut cells = line.split('\t');
+            let (Some(name), Some(born), Some(died), Some(period)) =
+                (cells.next(), cells.next(), cells.next(), cells.next())
+            else {
+                continue;
+            };
+            let at = list.len();
+            for alias in std::iter::once(name)
+                .chain(cells.next().unwrap_or("").split('|'))
+                .filter(|alias| !alias.is_empty())
+            {
+                keys.entry(key(alias)).or_insert(at);
+            }
+            let tokens = name_tokens(name);
+            if tokens.len() >= 2 {
+                let surname = tokens[tokens.len() - 1].clone();
+                by_surname.entry(surname).or_default().push((at, tokens[..tokens.len() - 1].to_vec()));
+            }
+            list.push(Composer { name, born: born.parse().ok(), died: died.parse().ok(), period });
+        }
+        ComposerTable { list, keys, by_surname }
+    })
+}
+
+pub fn composers() -> &'static [Composer] {
+    &table().list
+}
+
+fn is_particle(token: &str, index: usize) -> bool {
+    matches!(token, "von" | "van" | "de" | "di" | "da" | "del" | "della" | "du" | "la" | "le")
+        || (index > 0 && token == "v")
+}
+
+fn name_tokens(raw: &str) -> Vec<String> {
+    let reordered = match raw.split_once(',') {
+        Some((last, first)) if !first.contains(',') && !last.trim().is_empty() && !first.trim().is_empty() => {
+            format!("{} {}", first.trim(), last.trim())
+        }
+        _ => raw.to_string(),
+    };
+    let folded = fold(&reordered);
+    let raw_tokens: Vec<&str> = folded
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let last_idx = raw_tokens.len().saturating_sub(1);
+    raw_tokens
+        .into_iter()
+        .enumerate()
+        .filter(|(idx, token)| *idx == last_idx || !is_particle(token, *idx))
+        .map(|(_, token)| token.to_string())
+        .collect()
+}
+
+const INITIALS_CACHE_LIMIT: usize = 4096;
+
+fn initials_cache() -> &'static RwLock<HashMap<String, Option<usize>>> {
+    static CACHE: OnceLock<RwLock<HashMap<String, Option<usize>>>> = OnceLock::new();
+    CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn resolve_by_initials(table: &ComposerTable, name: &str) -> Option<usize> {
+    let tokens = name_tokens(name);
+    if tokens.len() < 2 {
+        return None;
+    }
+    let surname = tokens.last()?;
+    if surname.chars().count() < 2 {
+        return None;
+    }
+    let given = &tokens[..tokens.len() - 1];
+    if !given.iter().any(|token| token.chars().count() == 1) {
+        return None;
+    }
+    let candidates = table.by_surname.get(surname)?;
+    let mut found: Option<usize> = None;
+    for (at, candidate_given) in candidates {
+        if given.len() > candidate_given.len() {
+            continue;
+        }
+        let matches = given.iter().zip(candidate_given.iter()).all(|(given_part, candidate_part)| {
+            if given_part.chars().count() == 1 {
+                candidate_part.starts_with(given_part.as_str())
+            } else {
+                given_part == candidate_part
+            }
+        });
+        if matches {
+            if found.is_some() {
+                return None;
+            }
+            found = Some(*at);
+        }
+    }
+    found
+}
+
+fn match_by_initials(table: &'static ComposerTable, name: &str) -> Option<&'static Composer> {
+    if let Some(cached) = initials_cache().read().unwrap_or_else(|e| e.into_inner()).get(name).copied() {
+        return cached.map(|at| &table.list[at]);
+    }
+    let resolved = resolve_by_initials(table, name);
+    let mut cache = initials_cache().write().unwrap_or_else(|e| e.into_inner());
+    if cache.len() >= INITIALS_CACHE_LIMIT {
+        cache.clear();
+    }
+    cache.insert(name.to_string(), resolved);
+    resolved.map(|at| &table.list[at])
+}
+
+/// The table's composer for a credited name, also when printed "Last, First"
+/// or with unambiguous initials ("G. Mahler", "J.S. Bach").
+pub fn composer(name: &str) -> Option<&'static Composer> {
+    let table = table();
+    table
+        .keys
+        .get(&key(name))
+        .or_else(|| {
+            name.split_once(',')
+                .filter(|(_, first)| !first.contains(','))
+                .and_then(|(last, first)| table.keys.get(&key(&format!("{} {}", first.trim(), last.trim()))))
+        })
+        .map(|at| &table.list[*at])
+        .or_else(|| match_by_initials(table, name))
+}
+
+/// Canonical display name for a composer credit: table name when known, else
+/// normalized spacing with single-comma "Last, First" inverted.
+pub fn canonical_composer_name(name: &str) -> String {
+    let trimmed = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    if let Some(known) = composer(&trimmed) {
+        return known.name.to_string();
+    }
+    if !trimmed.contains([';', '&', '/']) {
+        if let Some((last, first)) = trimmed.split_once(',') {
+            if !first.contains(',') && !last.trim().is_empty() && !first.trim().is_empty() {
+                return format!("{} {}", first.trim(), last.trim());
+            }
+        }
+    }
+    trimmed
+}
+
+/// Normalized comparison key for composer identity across spellings and aliases.
+pub fn canonical_composer_key(name: &str) -> String {
+    let canonical = canonical_composer_name(name);
+    fold(&canonical)
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Multi-signal classical track check combining genre, work type, work
+/// hierarchy depth, performance roles, and known classical composers.
+pub fn is_classical_track(
+    work_type: Option<&str>,
+    has_hierarchy: bool,
+    has_classical_role: bool,
+    composers: &[String],
+    classical_genre: bool,
+) -> bool {
+    if classical_genre || has_classical_role {
+        return true;
+    }
+    if work_type.is_some_and(|kind| crate::work_titles::form_of(kind).is_some()) {
+        return true;
+    }
+    if has_hierarchy && !composers.is_empty() {
+        return true;
+    }
+    composers.iter().any(|name| composer(name).is_some())
+}
+
+/// Canonicalize credited names using the bundled classical composer table,
+/// deduplicating by canonical composer key while preserving first-seen order.
+/// Names outside the table keep their trimmed spelling.
+pub fn canonicalize_composers(names: Vec<String>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for raw in names {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let name = composer(trimmed)
+            .map_or_else(|| trimmed.to_string(), |known| known.name.to_string());
+        if seen.insert(canonical_composer_key(&name)) {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// Known classical composers named in a track's artist credits.
+pub fn known_composers_in_artists(artists: &[String]) -> Vec<String> {
+    let mut found = Vec::new();
+    for artist in artists {
+        if let Some(known) = composer(artist) {
+            if !found.iter().any(|seen: &String| seen == known.name) {
+                found.push(known.name.to_string());
+            }
+        }
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn composers_resolve_aliases_inverted_names_and_unambiguous_initials() {
+        assert_eq!(composer("Johann Sebastian Bach").unwrap().name, "Johann Sebastian Bach");
+        assert_eq!(composer("Bach, J. S.").unwrap().name, "Johann Sebastian Bach");
+        assert_eq!(composer("J.S. Bach").unwrap().name, "Johann Sebastian Bach");
+        assert_eq!(composer("G. Mahler").unwrap().name, "Gustav Mahler");
+        assert_eq!(composer("A. Bruckner").unwrap().name, "Anton Bruckner");
+        assert_eq!(composer("L. v. Beethoven").unwrap().name, "Ludwig van Beethoven");
+        assert_eq!(composer("C.P.E. Bach").unwrap().name, "Carl Philipp Emanuel Bach");
+        assert!(composer("J. Bach").is_none(), "ambiguous initial must not pick a random Bach");
+        assert_eq!(canonical_composer_name("Bach, J. S."), "Johann Sebastian Bach");
+        assert_eq!(canonical_composer_name("Doe, Jane"), "Jane Doe");
+        assert_eq!(canonical_composer_key("J.S. Bach"), canonical_composer_key("Bach, Johann Sebastian"));
+    }
+
+    #[test]
+    fn known_composers_in_artists_picks_only_table_composers() {
+        assert_eq!(
+            known_composers_in_artists(&["Berliner Philharmoniker".into(), "G. Mahler".into(), "Gustav Mahler".into()]),
+            vec!["Gustav Mahler".to_string()]
+        );
+        assert!(known_composers_in_artists(&["Berliner Philharmoniker".into(), "Steve Harris".into()]).is_empty());
+    }
+
+    #[test]
+    fn multi_signal_classical_classifier_combines_work_role_composer_and_genre() {
+        assert!(is_classical_track(None, false, false, &[], true));
+        assert!(is_classical_track(Some("Symphony"), false, false, &[], false));
+        assert!(is_classical_track(None, true, false, &["Unknown Composer".into()], false));
+        assert!(is_classical_track(None, false, true, &[], false));
+        assert!(is_classical_track(None, false, false, &["J.S. Bach".into()], false));
+        assert!(!is_classical_track(Some("Album track"), false, false, &["Jane Doe".into()], false));
+    }
+
+    #[test]
+    fn repeated_initial_lookups_stay_consistent_across_hits_and_misses() {
+        for _ in 0..3 {
+            assert_eq!(composer("Bach, J.S.").unwrap().name, "Johann Sebastian Bach");
+            assert_eq!(composer("J.S. Bach").unwrap().name, "Johann Sebastian Bach");
+            assert!(composer("J. Bach").is_none());
+            assert!(composer("A. Nobody").is_none());
+        }
+    }
+
+    #[test]
+    fn canonicalize_composers_deduplicates_aliases_and_keeps_unknown_names() {
+        assert_eq!(
+            canonicalize_composers(vec!["Dmitri Shostakovich".into(), "Dmitry Shostakovich".into()]),
+            vec!["Dmitri Shostakovich".to_string()]
+        );
+        assert_eq!(
+            canonicalize_composers(vec!["  Writer ".into(), "writer".into(), "John Coltrane".into(), "".into()]),
+            vec!["Writer".to_string(), "John Coltrane".to_string()]
+        );
+    }
+}
