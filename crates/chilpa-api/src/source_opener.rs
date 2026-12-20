@@ -215,11 +215,10 @@ impl Openers {
         }
         eprintln!("native-resolve: plugin={plugin} purpose={purpose} ok={} elapsed_ms={}", answer.is_ok(), started.elapsed().as_millis());
         let answer = answer?;
-        let url = answer.get("url").and_then(serde_json::Value::as_str)
-            .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
-            .ok_or_else(|| chilpa_i18n::t("the source gave no address to play"))?;
-        // A stream the plugin serves where its sandbox keeps the engine off
-        // goes through the relay, or fails now instead of at a timeout.
+        let url = resolved_address(&answer).ok_or_else(|| chilpa_i18n::t("the source gave no address to play"))?;
+        // A stream the plugin serves where its sandbox keeps the engine off,
+        // or through its channel alone (`stream:`), goes through the relay,
+        // or fails now instead of at a timeout.
         let url = crate::stream_relay::playable(natives, plugin, url)?;
         Ok(Located {
             normalization: answer["normalization"]["gain_db"].as_f64().map(|gain| chilpa_core::remote::Normalization::track(
@@ -317,6 +316,14 @@ fn final_address_with(address: &str, domains: Option<&[String]>, denied: impl Fn
         return Err(chilpa_i18n::t("the stream needs a network domain that this plugin was not granted"));
     }
     Ok(at)
+}
+
+/// The address a process plugin's `track.resolve` answered: one on the
+/// network or its loopback, or a stream it serves through its channel alone
+/// (`stream:`), which `crate::stream_relay` reads.
+fn resolved_address(answer: &serde_json::Value) -> Option<&str> {
+    answer.get("url").and_then(serde_json::Value::as_str)
+        .filter(|url| url.starts_with("https://") || url.starts_with("http://") || url.starts_with(crate::stream_relay::CHANNEL))
 }
 
 /// What `track.resolve` asks of a process plugin. `purpose` is "play" for a
@@ -514,6 +521,21 @@ mod tests {
         let server = RemoteEntry::new(SourceId::new("example-server", "abc"), "tr-1").to_entry();
         assert_eq!(of_plugin(&server), None);
         assert_eq!(of_plugin("/music/a.flac"), None);
+    }
+
+    /// A process plugin hands over a track at an address on the network,
+    /// on its loopback, or through its channel; nothing else, and never a
+    /// path of the host's.
+    #[test]
+    fn a_native_resolve_answers_an_address_or_a_stream_of_its_channel() {
+        let address = |url: serde_json::Value| resolved_address(&serde_json::json!({"url": url})).map(str::to_string);
+        for kept in ["https://cdn.example.org/a.flac", "http://127.0.0.1:5001/t", "stream:track/42"] {
+            assert_eq!(address(kept.into()).as_deref(), Some(kept));
+        }
+        for refused in [serde_json::json!("file:///etc/passwd"), serde_json::json!("/cache/a.flac"), serde_json::json!("unix:/cache/a.sock"), serde_json::json!(42)] {
+            assert_eq!(address(refused.clone()), None, "{refused}");
+        }
+        assert_eq!(resolved_address(&serde_json::json!({})), None);
     }
 
     #[test]

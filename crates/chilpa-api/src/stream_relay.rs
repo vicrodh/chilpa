@@ -9,6 +9,13 @@
 //! server answers it: the same statuses, lengths and `Content-Range`, so the
 //! engine's reader cannot tell the two apart.
 //!
+//! A plugin may also serve a track through its channel alone, with no port
+//! at all: it resolves an address of its own scheme, `stream:` and an id it
+//! chose ([`CHANNEL`]), and every read of it, on any system, goes through
+//! this relay. The id is handed back to the plugin as the `url` of each
+//! `stream.read` and means nothing to Chilpa: no file, socket or port of the
+//! plugin is ever opened for it.
+//!
 //! An address names one resolved track by a token nobody can guess, and any
 //! other path is refused: the port is of no use to another program. The
 //! listener opens with the first relayed track and closes when the last
@@ -47,6 +54,20 @@ const WRITE_WAIT: Duration = Duration::from_secs(60);
 /// The longest line of a request, and the most header lines read.
 const LINE: u64 = 8 * 1024;
 const HEADERS: usize = 64;
+/// The scheme of a stream a plugin serves only through its channel.
+pub(crate) const CHANNEL: &str = "stream:";
+/// The longest id such a stream may carry.
+const CHANNEL_ID: usize = 1024;
+
+/// Whether `url` names a stream a plugin serves only through its channel,
+/// with an id it can be asked for: not empty, not too long, and without
+/// control characters.
+pub(crate) fn through_channel(url: &str) -> bool {
+    url.strip_prefix(CHANNEL).is_some_and(|id| {
+        !id.is_empty() && id.len() <= CHANNEL_ID && !id.chars().any(char::is_control)
+    })
+}
+
 /// What the answer is said to be when the plugin does not say.
 const UNTYPED: &str = "application/octet-stream";
 
@@ -82,6 +103,9 @@ pub(crate) enum Route {
     /// Not at all: the plugin serves it where Chilpa cannot connect, and
     /// cannot hand it over through its channel.
     Unreachable,
+    /// Not at all: the plugin names a stream of its channel, and does not
+    /// answer `stream.read`, or names it with an id it cannot be asked for.
+    Unanswered,
 }
 
 /// Where a plugin's `url` is read from. `reaches_loopback`: Chilpa can
@@ -94,6 +118,14 @@ pub(crate) fn route(
     companion: Option<u16>,
     reads_streams: bool,
 ) -> Route {
+    // A stream of the plugin's channel is read through it on any system.
+    if url.starts_with(CHANNEL) {
+        return if reads_streams && through_channel(url) {
+            Route::Relayed
+        } else {
+            Route::Unanswered
+        };
+    }
     if reaches_loopback {
         return Route::Direct;
     }
@@ -131,6 +163,7 @@ pub(crate) fn playable(natives: &Arc<Natives>, plugin: &str, url: &str) -> Resul
         Route::Unreachable => Err(chilpa_i18n::t(
             "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way",
         )),
+        Route::Unanswered => Err(chilpa_i18n::t("the source gave no address to play")),
     }
 }
 
