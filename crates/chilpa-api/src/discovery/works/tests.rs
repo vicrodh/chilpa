@@ -490,3 +490,33 @@ fn conductors_ensembles_cross_filters_and_structured_recording_metadata() {
     }).collect();
     assert_eq!(headers, [("Act I", true, 1, "3:00"), ("Act II", true, 1, "2:40")]);
 }
+
+#[test]
+fn alias_prefix_is_stripped_and_disambiguated_works_keep_their_own_composer_and_period() {
+    let reader = reader();
+    let mut concerto = source(-1, 1);
+    concerto.work.clear();
+    concerto.title = "Rachmaninov: Piano Concerto No. 3 in D Minor, Op. 30: I. Allegro".into();
+    concerto.composers = vec!["Sergei Rachmaninoff".into()];
+    assert_eq!(work_of(&concerto).as_deref(), Some("Piano Concerto No. 3 in D Minor, Op. 30"));
+
+    let mut classical_symphony = source(-2, 1);
+    classical_symphony.work.clear();
+    classical_symphony.title = "Sinfonia in D Major, Wq. 183/1, H. 663: I. Allegro di molto".into();
+    classical_symphony.composers = vec!["Carl Philipp Emanuel Bach".into()];
+    let mut baroque_symphony = source(-3, 2);
+    baroque_symphony.work.clear();
+    baroque_symphony.title = "Sinfonia in F Major, Fk. 67: I. Vivace".into();
+    baroque_symphony.composers = vec!["Wilhelm Friedemann Bach".into()];
+
+    let index = SourceIndex::new(vec![concerto, classical_symphony, baroque_symphony], vec![]);
+    let classical_page = reader.compositions_page("Carl Philipp Emanuel Bach", "", 0, false, true, &index);
+    assert_eq!(classical_page["total"], 1);
+    assert_eq!(classical_page["items"][0]["name"], "Sinfonia in D Major, Wq. 183/1, H. 663");
+    assert_eq!(classical_page["items"][0]["period"]["value"], "classical");
+
+    let baroque_page = reader.compositions_page("Wilhelm Friedemann Bach", "", 0, false, true, &index);
+    assert_eq!(baroque_page["total"], 1);
+    assert_eq!(baroque_page["items"][0]["name"], "Sinfonia in F Major, Fk. 67");
+    assert_eq!(baroque_page["items"][0]["period"]["value"], "baroque");
+}

@@ -246,3 +246,66 @@ fn cached_composers_reach_rows_facets_queries_and_both_groupings_with_source_cre
     assert_ne!(catalog.entity_revision(album), after[0]);
     assert_eq!(catalog.tracks_by_ids(&[missing])[0].0.metadata["composers"], json!([]));
 }
+
+#[test]
+fn pending_prioritizes_multi_composer_albums_ahead_of_single_composer_ones() {
+    let catalog = Catalog::new();
+    catalog.composer_source("fixture", true);
+    let make_album = |reference: &str, composers: &[&str]| {
+        let mut inner = catalog.lock();
+        let id = inner.store.take_item("fixture", &json!({"kind":"album","ref":reference,"title":reference,"composers":composers}), 1).unwrap();
+        id
+    };
+    let single_album = make_album("album:single", &["Ludwig van Beethoven"]);
+    let multi_album = make_album("album:multi", &["Sergei Rachmaninoff", "Pyotr Ilyich Tchaikovsky"]);
+
+    let attach = |id: i64, album_id: i64, title: &str| {
+        let mut inner = catalog.lock();
+        let row = inner.store.tracks.get_mut(&id).unwrap();
+        row.album_id = album_id;
+        row.title = title.into();
+    };
+    let single = track(&catalog, "track:single", "USAAA0000001", &[]);
+    attach(single, single_album, "Symphony No. 5");
+    let _uncredited = track(&catalog, "track:uncredited", "USAAA0000002", &[]);
+    let resolved_multi = track(&catalog, "track:resolved", "USAAA0000003", &[]);
+    attach(resolved_multi, multi_album, "Tchaikovsky: Piano Concerto No. 1");
+    let unresolved_multi = track(&catalog, "track:unresolved", "USAAA0000004", &[]);
+    attach(unresolved_multi, multi_album, "Piano Concerto");
+
+    let order: Vec<String> = pending(&catalog).into_iter().map(|(_, isrc)| isrc).collect();
+    assert_eq!(order, ["USAAA0000004", "USAAA0000003", "USAAA0000002", "USAAA0000001"]);
+}
+
+#[test]
+fn malformed_single_isrc_does_not_block_later_tracks_while_network_errors_stop_the_pass() {
+    let catalog = Catalog::new();
+    catalog.composer_source("fixture", true);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("composers.json");
+    let mut replies = vec![json!({})];
+    replies.extend(answers());
+    let http = Fixture::new(replies);
+    catalog.composer_pass(&[("fixture".into(), "USABC1200001".into()), ("fixture".into(), "USABC1200002".into())], &http, &path, false);
+    assert_eq!(http.calls.load(Ordering::Relaxed), 4);
+    {
+        let inner = catalog.lock();
+        assert!(inner.composers.retry_at >= super::super::now() + RETRY - 1);
+        let cache = inner.composers.cache.as_ref().unwrap();
+        assert!(cache.get("USABC1200001", super::super::now()).is_none());
+        assert_eq!(cache.get("USABC1200002", super::super::now()).unwrap(), ["Composer"]);
+    }
+
+    struct Silent(AtomicUsize);
+    impl Http for Silent {
+        fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Err("offline".into())
+        }
+    }
+    let catalog = Catalog::new();
+    catalog.composer_source("fixture", true);
+    let silent = Silent(AtomicUsize::new(0));
+    catalog.composer_pass(&[("fixture".into(), "USABC1200001".into()), ("fixture".into(), "USABC1200002".into())], &silent, &directory.path().join("other.json"), false);
+    assert_eq!(silent.0.load(Ordering::Relaxed), 2, "two silences for the first ISRC stop before the second");
+}

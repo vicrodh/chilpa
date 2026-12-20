@@ -25,6 +25,7 @@ const SECTION_WORDS: &[&str] = &[
 const NUMBERED_PREFIXES: &[&str] = &[
     "op", "opus", "bwv", "k", "kv", "hob", "d", "rv", "hwv", "wwv", "buxwv", "twv", "woo", "s",
     "sz", "l", "jlb", "wq", "h", "b", "z", "p", "t", "fwv", "swv", "mwv", "anh", "bb", "ms", "trv",
+    "fk", "th", "zwv", "wab", "lwv",
 ];
 
 const TEMPO_MOVEMENT_WORDS: &[&str] = &[
@@ -307,8 +308,12 @@ fn matches_composer(prefix: &str, composers: &[String]) -> bool {
     let prefix_tokens = composer_tokens(prefix);
     if prefix_tokens.is_empty() { return false; }
     let prefix_folded = folded_words(prefix);
+    let prefix_known = crate::classical::composer(prefix).map(|known| known.name);
     composers.iter().any(|name| {
         if name.trim().is_empty() { return false; }
+        if prefix_known.is_some() && prefix_known == crate::classical::composer(name).map(|known| known.name) {
+            return true;
+        }
         if folded_words(name) == prefix_folded { return true; }
         let name_tokens = composer_tokens(name);
         !name_tokens.is_empty()
