@@ -10,12 +10,13 @@
 //! path, no e-mail; the file is named by its own hash.
 
 use super::artwork::Outcome;
+use crate::Host;
 use sha2::{Digest, Sha256};
 use std::time::Duration;
 
 pub(crate) const ENDPOINT: &str = "https://litterbox.catbox.moe/resources/internals/api.php";
 /// How long the host may be asked to keep a file, in hours (Fooyin's).
-pub(crate) const HOURS: [u32; 4] = [1, 12, 24, 72];
+pub const HOURS: [u32; 4] = [1, 12, 24, 72];
 /// What an upload may take (Fooyin's `UploadTimeoutMs`).
 const WAIT: Duration = Duration::from_secs(15);
 /// An answer is an address: past this it is not one (`MaxResponseBytes`).
@@ -43,8 +44,8 @@ pub(crate) trait Post {
 }
 
 /// The cover as it is sent: JPEG, at most 1200 pixels on its longer side.
-pub(crate) fn jpeg(cover: &str) -> Option<Vec<u8>> {
-    crate::covers::with_cover(std::path::Path::new(cover), |picture| {
+pub(crate) fn jpeg(cover: &str, host: &dyn Host) -> Option<Vec<u8>> {
+    host.with_cover(std::path::Path::new(cover), &mut |picture| {
         let picture = if picture.width() > SIDE || picture.height() > SIDE { picture.resize(SIDE, SIDE, image::imageops::FilterType::Triangle) } else { picture };
         let mut out = Vec::new();
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, QUALITY).encode_image(&picture.to_rgb8()).ok()?;
@@ -86,8 +87,8 @@ pub(crate) fn address(answer: &[u8]) -> Option<String> {
 
 /// Uploads the cover, unless its album stopped playing first. A cover that
 /// cannot be read or sent is none, as in Fooyin.
-pub(crate) fn send(job: &Job, endpoint: &str, http: &dyn Post, wanted: &dyn Fn() -> bool) -> Outcome {
-    let Some((content_type, body)) = jpeg(&job.cover).and_then(|jpeg| form(&jpeg, job.hours)) else { return Outcome::Missing };
+pub(crate) fn send(job: &Job, endpoint: &str, http: &dyn Post, host: &dyn Host, wanted: &dyn Fn() -> bool) -> Outcome {
+    let Some((content_type, body)) = jpeg(&job.cover, host).and_then(|jpeg| form(&jpeg, job.hours)) else { return Outcome::Missing };
     if !wanted() {
         return Outcome::Abandoned;
     }
@@ -111,12 +112,12 @@ pub(crate) fn send(job: &Job, endpoint: &str, http: &dyn Post, wanted: &dyn Fn()
 }
 
 /// The network, with Chilpa's User-Agent and nothing else of the listener's.
-struct Network;
+struct Network<'a>(&'a dyn Host);
 
-impl Post for Network {
+impl Post for Network<'_> {
     fn post(&self, url: &str, content_type: &str, body: &[u8], timeout: Duration, largest: usize) -> Result<(u16, Vec<u8>), String> {
         // Offline mode, and the listener's other network switches.
-        chilpa_core::network::check(url)?;
+        self.0.allows(url)?;
         // This machine, where the tests listen, is the one place plain
         // http is taken.
         let local = url.starts_with("http://127.0.0.1:");
@@ -142,8 +143,8 @@ impl Post for Network {
 }
 
 /// [`send`] to Litterbox.
-pub(crate) fn send_online(job: &Job, wanted: &dyn Fn() -> bool) -> Outcome {
-    send(job, ENDPOINT, &Network, wanted)
+pub(crate) fn send_online(job: &Job, host: &dyn Host, wanted: &dyn Fn() -> bool) -> Outcome {
+    send(job, ENDPOINT, &Network(host), host, wanted)
 }
 
 #[cfg(test)]
@@ -159,32 +160,54 @@ mod tests {
     }
 
     /// Answers as it was told, and keeps what it was sent.
-    struct Host {
+    struct Site {
         answer: Result<(u16, Vec<u8>), String>,
         sent: Mutex<Vec<(String, String, Vec<u8>)>>,
     }
 
-    impl Post for Host {
+    impl Post for Site {
         fn post(&self, url: &str, content_type: &str, body: &[u8], _: Duration, _: usize) -> Result<(u16, Vec<u8>), String> {
             self.sent.lock().unwrap().push((url.into(), content_type.into(), body.to_vec()));
             self.answer.clone()
         }
     }
 
-    fn host(answer: Result<(u16, &str), &str>) -> Host {
-        Host { answer: answer.map(|(status, text)| (status, text.as_bytes().to_vec())).map_err(str::to_string), sent: Mutex::default() }
+    fn host(answer: Result<(u16, &str), &str>) -> Site {
+        Site { answer: answer.map(|(status, text)| (status, text.as_bytes().to_vec())).map_err(str::to_string), sent: Mutex::default() }
+    }
+
+    /// Decodes a cover from disk, lets every address through and has no
+    /// network of its own.
+    struct Disk;
+
+    impl chilpa_meta::Http for Disk {
+        fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<chilpa_meta::Reply, String> {
+            Err("no network here".into())
+        }
+    }
+
+    impl Host for Disk {
+        fn http(&self) -> &dyn chilpa_meta::Http {
+            self
+        }
+        fn allows(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn with_cover(&self, path: &std::path::Path, use_picture: &mut dyn FnMut(image::DynamicImage) -> Option<Vec<u8>>) -> Option<Option<Vec<u8>>> {
+            image::open(path).ok().map(use_picture)
+        }
     }
 
     #[test]
     fn a_cover_is_sent_as_a_jpeg_of_at_most_1200_pixels() {
         let folder = tempfile::tempdir().unwrap();
-        let bytes = jpeg(&cover(folder.path(), 2400, 1200)).unwrap();
+        let bytes = jpeg(&cover(folder.path(), 2400, 1200), &Disk).unwrap();
         let sent = image::load_from_memory(&bytes).unwrap();
         assert_eq!(image::guess_format(&bytes).unwrap(), image::ImageFormat::Jpeg);
         assert_eq!((sent.width(), sent.height()), (1200, 600));
-        let small = jpeg(&cover(folder.path(), 300, 300)).map(|bytes| image::load_from_memory(&bytes).unwrap());
+        let small = jpeg(&cover(folder.path(), 300, 300), &Disk).map(|bytes| image::load_from_memory(&bytes).unwrap());
         assert_eq!(small.map(|small| small.width()), Some(300), "a small cover keeps its size");
-        assert_eq!(jpeg(&folder.path().join("none.jpg").display().to_string()), None);
+        assert_eq!(jpeg(&folder.path().join("none.jpg").display().to_string(), &Disk), None);
     }
 
     #[test]
@@ -218,7 +241,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let job = Job { cover: cover(folder.path(), 64, 64), hours: 1 };
         let site = host(Ok((200, "https://litter.catbox.moe/abc123.jpg")));
-        assert_eq!(send(&job, ENDPOINT, &site, &|| true), Outcome::Uploaded("https://litter.catbox.moe/abc123.jpg".into(), Duration::from_secs(55 * 60)));
+        assert_eq!(send(&job, ENDPOINT, &site, &Disk, &|| true), Outcome::Uploaded("https://litter.catbox.moe/abc123.jpg".into(), Duration::from_secs(55 * 60)));
         let sent = site.sent.lock().unwrap();
         assert_eq!(sent[0].0, ENDPOINT);
         assert!(!String::from_utf8_lossy(&sent[0].2).contains(&job.cover), "the cover's path does not go");
@@ -229,13 +252,13 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let job = Job { cover: cover(folder.path(), 64, 64), hours: 24 };
         for answer in [Ok((413, "too large")), Ok((200, "no address")), Err("timed out")] {
-            assert_eq!(send(&job, ENDPOINT, &host(answer), &|| true), Outcome::Missing);
+            assert_eq!(send(&job, ENDPOINT, &host(answer), &Disk, &|| true), Outcome::Missing);
         }
         let site = host(Ok((200, "https://litter.catbox.moe/abc123.jpg")));
-        assert_eq!(send(&job, ENDPOINT, &site, &|| false), Outcome::Abandoned);
+        assert_eq!(send(&job, ENDPOINT, &site, &Disk, &|| false), Outcome::Abandoned);
         assert!(site.sent.lock().unwrap().is_empty());
         let missing = Job { cover: folder.path().join("gone.jpg").display().to_string(), hours: 24 };
-        assert_eq!(send(&missing, ENDPOINT, &site, &|| true), Outcome::Missing);
+        assert_eq!(send(&missing, ENDPOINT, &site, &Disk, &|| true), Outcome::Missing);
     }
 
     #[test]
@@ -263,7 +286,7 @@ mod tests {
             write!(peer, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len()).unwrap();
             String::from_utf8_lossy(&seen).into_owned()
         });
-        let (status, answer) = Network.post(&url, "multipart/form-data; boundary=b", b"--b--\r\n", Duration::from_secs(5), ANSWER_LARGEST).unwrap();
+        let (status, answer) = Network(&Disk).post(&url, "multipart/form-data; boundary=b", b"--b--\r\n", Duration::from_secs(5), ANSWER_LARGEST).unwrap();
         assert_eq!((status, address(&answer).as_deref()), (200, Some("https://litter.catbox.moe/abc123.jpg")));
         let request = heard.join().unwrap();
         let lower = request.to_lowercase();
@@ -271,6 +294,6 @@ mod tests {
         assert!(lower.contains(&format!("user-agent: chilpa/{} ( https://chilpa.app )", env!("CARGO_PKG_VERSION"))), "{request}");
         assert!(lower.contains("content-type: multipart/form-data; boundary=b"));
         assert!(!lower.contains("cookie:") && !lower.contains("authorization:"));
-        assert!(Network.post("http://example.org/x", "a/b", b"", Duration::from_secs(1), 16).is_err(), "plain http goes nowhere else");
+        assert!(Network(&Disk).post("http://example.org/x", "a/b", b"", Duration::from_secs(1), 16).is_err(), "plain http goes nowhere else");
     }
 }
