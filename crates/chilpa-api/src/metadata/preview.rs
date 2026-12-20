@@ -215,12 +215,13 @@ impl Editor {
     /// Projects the release again for another mode, keeping what was
     /// marked or unmarked by hand.
     pub(crate) fn rebuild_keeping_choices(&mut self) {
-        let chosen: std::collections::HashMap<String, bool> =
-            self.changes.iter().filter(|change| change.chosen).map(|change| (change.key.clone(), change.selected)).collect();
+        let chosen: std::collections::HashMap<(String, String), bool> = self.changes.iter().filter(|change| change.chosen)
+            .map(|change| ((change.key.clone(), change.value.clone()), change.selected)).collect();
         self.rebuild_preview();
         let Some(draft) = &self.draft else { return };
         for change in &mut self.changes {
-            let Some(&selected) = chosen.get(&change.key) else { continue };
+            // Another value is another proposal: the choice was not made on it.
+            let Some(&selected) = chosen.get(&(change.key.clone(), change.value.clone())) else { continue };
             if selected && !change.view(draft).invalid.is_empty() { continue; }
             change.selected = selected;
             change.chosen = true;
@@ -341,6 +342,15 @@ mod tests {
         assert!(selected(&api, "track:1:title"), "the other fields keep their mark");
         assert!(selected(&api, "album:title"));
         assert!(selected(&api, "album:musicbrainz_release_id"));
+    }
+
+    #[test]
+    fn a_choice_by_hand_holds_for_its_value_only() {
+        let mut api = opened();
+        assert!(api.metadata_choose_change("album:musicbrainz_release_id", false));
+        if let Some(release) = api.metadata.release.as_mut() { release.id = "c0ffee00-0000-4000-8000-000000000001".into(); }
+        api.metadata_set_fill_empty_only(true);
+        assert!(selected(&api, "album:musicbrainz_release_id"), "another value is another proposal");
     }
 
     #[test]
