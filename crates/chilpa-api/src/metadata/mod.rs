@@ -417,7 +417,7 @@ impl Chilpa {
 
     pub fn metadata_set_fill_empty_only(&mut self, on: bool) {
         self.metadata.fill_empty_only = on;
-        self.metadata.rebuild_preview();
+        self.metadata.rebuild_keeping_choices();
         self.metadata.refresh();
     }
 
