@@ -742,7 +742,7 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
     drop(db);
 
     upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
-    assert_eq!(version_of(&path), 66);
+    assert_eq!(version_of(&path), VERSION);
 
     let db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     // Existing data stays intact.
@@ -753,10 +753,13 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
     assert_eq!(db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 1", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     assert_eq!(db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 2", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
     // New additive tables and columns exist and accept queries.
-    for table in ["composer_aliases", "works", "work_credits", "track_works", "track_credits", "album_composers"] {
+    for table in ["composer_aliases", "works", "work_credits", "track_works", "album_composers"] {
         let count: i64 = db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap();
         assert_eq!(count, 0, "{table}");
     }
+    // V67 shows the conductor V65 kept until the file is read again.
+    let credited: (String, String) = db.query_row("SELECT role, name FROM track_credits WHERE track_id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!(credited, ("conductor".to_string(), "Sir Georg Solti".to_string()));
     let _: (Option<String>, Option<String>) = db.query_row("SELECT mbid, sort_name FROM composers WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     let _: (Option<String>, Option<String>, Option<i64>, Option<i64>, Option<String>, Option<String>, Option<String>, Option<String>) = db.query_row(
         "SELECT section, movement, movement_number, movement_total, work_type, opus, work_mbid, recording_work_mbid FROM tracks WHERE id = 1",
@@ -765,5 +768,63 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
     ).unwrap();
     // FTS5 track_search table was not dropped or broken.
     let _: i64 = db.query_row("SELECT count(*) FROM track_search", [], |r| r.get(0)).unwrap();
+    assert!(intact(&path));
+}
+
+#[test]
+fn a_v66_library_shows_the_roles_its_last_read_kept_until_the_files_are_read_again() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("library.db");
+    let db = Connection::open(&path).unwrap();
+    apply_pragmas(&db).unwrap();
+    stop_at(&db, 66);
+    db.execute_batch(
+        "INSERT INTO sources(id, provider, instance) VALUES(1, 'local', 'default');
+         INSERT INTO roots(id, source_id, path) VALUES(1, 1, '/m');
+         INSERT INTO albums(id, title, album_artist) VALUES(1, 'Tannhauser', 'Richard Wagner');
+         INSERT INTO composers(id, name) VALUES(1, 'Richard Wagner');
+         INSERT INTO works(id, title, sort_title, work_key) VALUES(1, 'Tannhauser', 'tannhauser', 'tannhauser');
+         -- Marked by V66 and not read since.
+         INSERT INTO tracks(id, source_id, external_id, title, album_id, track_number, work, credit_roles, release_evidence_read, added_at)
+             VALUES(1, 1, '/m/t/01.flac', 'Overture', 1, 1, 'Tannhauser', 'conductor\tSir Georg Solti\norchestra\tWiener Philharmoniker', 0, 1);
+         -- Read since by a build that wrote no classical rows.
+         INSERT INTO tracks(id, source_id, external_id, title, album_id, track_number, work, credit_roles, release_evidence_read, added_at)
+             VALUES(2, 1, '/m/t/02.flac', 'Act I', 1, 2, 'Tannhauser', 'conductor\tAntal Doráti\nchoir\tWiener Staatsopernchor', 1, 1);
+         -- Read by the current code: its file credits no roles any more.
+         INSERT INTO tracks(id, source_id, external_id, title, album_id, track_number, work, credit_roles, release_evidence_read, added_at)
+             VALUES(3, 1, '/m/t/03.flac', 'Act II', 1, 3, 'Tannhauser', 'ensemble\tGone Ensemble', 1, 1);
+         INSERT INTO track_works(track_id, root_work_id, source) VALUES(3, 1, 'tag');
+         -- A song with a composer and nothing classical, linked by its literal name.
+         INSERT INTO tracks(id, source_id, external_id, title, album_id, work, credit_roles, release_evidence_read, added_at)
+             VALUES(4, 1, '/m/pop/01.flac', 'Song', NULL, '', '', 1, 1);
+         -- A song with nothing to read again.
+         INSERT INTO tracks(id, source_id, external_id, title, album_id, work, credit_roles, release_evidence_read, added_at)
+             VALUES(5, 1, '/m/pop/02.flac', 'Other', NULL, '', '', 1, 1);
+         INSERT INTO track_composers(track_id, composer_id) VALUES(1, 1), (2, 1), (3, 1), (4, 1);
+         INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES
+             (1, '/m/t/01.flac', 1, 1, 1, 1), (1, '/m/t/02.flac', 1, 1, 2, 1), (1, '/m/t/03.flac', 1, 1, 3, 1),
+             (1, '/m/pop/01.flac', 1, 1, 4, 1), (1, '/m/pop/02.flac', 1, 1, 5, 1);",
+    ).unwrap();
+    drop(db);
+
+    upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
+    let lib = crate::Library::open(&path).unwrap();
+    let album: i64 = lib.connection().query_row("SELECT album_id FROM tracks WHERE id = 1", [], |r| r.get(0)).unwrap();
+    let roles = lib.album_role_credits(album).unwrap();
+    let roles: Vec<(&str, &str)> = roles.iter().map(|(role, name)| (role.as_str(), name.as_str())).collect();
+    assert_eq!(roles, [
+        ("conductor", "Sir Georg Solti"),
+        ("orchestra", "Wiener Philharmoniker"),
+        ("conductor", "Antal Doráti"),
+        ("choir", "Wiener Staatsopernchor"),
+    ], "the roles a read wrote no rows for are shown; a track read since keeps what its file says");
+    let key: String = lib.connection().query_row("SELECT entity_key FROM track_credits WHERE track_id = 2 AND role = 'conductor'", [], |r| r.get(0)).unwrap();
+    assert_eq!(key, "antal dorati", "the same key a read gives, so the role filters find it");
+    let read: Vec<i64> = lib.connection().prepare("SELECT release_evidence_read FROM tracks ORDER BY id").unwrap()
+        .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+    assert_eq!(read, [0, 0, 1, 0, 1], "files whose classical rows no read wrote are read again");
+    assert_eq!(lib.connection().query_row("SELECT credit_roles FROM tracks WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(),
+        "conductor\tSir Georg Solti\norchestra\tWiener Philharmoniker", "the column stays as it was");
+    drop(lib);
     assert!(intact(&path));
 }
