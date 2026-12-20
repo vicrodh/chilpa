@@ -342,3 +342,31 @@ fn an_m4a_arranger_stored_in_another_case_is_replaced_once() {
     assert_eq!(freeform(&path, "ARRANGER"), [("Arranger".to_string(), "New Arranger".to_string())], "the name keeps the case it had");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_write_that_would_lose_a_picture_is_refused() {
+    use chilpa_tags::edit::WriteError;
+    use lofty::ogg::OggPictureStorage;
+    use lofty::picture::{MimeType, Picture, PictureInformation, PictureType};
+    let dir = folder("lost-picture");
+    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
+    // Under eight bytes lofty cannot read a picture's size, and its Vorbis
+    // merge drops it (picture/mod.rs:332, ogg/tag.rs:676).
+    let tiny = vec![1, 2, 3, 4];
+    let mut file = FlacFile::read_from(&mut std::fs::File::open(&path).unwrap(), Default::default()).unwrap();
+    let picture = Picture::unchecked(tiny.clone()).pic_type(PictureType::CoverFront).mime_type(MimeType::Png).build();
+    file.insert_picture(picture, Some(PictureInformation::default())).unwrap();
+    file.save_to_path(&path, WriteOptions::default()).unwrap();
+    assert_eq!(pictures(&path), [tiny.clone()]);
+    let original = std::fs::read(&path).unwrap();
+
+    let mut changes = FileChanges::none(path.clone());
+    changes.title = Change::Set("Renamed".into());
+    match stage(&[changes], Options::default(), &mut |_, _| {}) {
+        Err(WriteError::Verify { field: "cover", .. }) => {}
+        Err(other) => panic!("refused for another reason: {other:?}"),
+        Ok(_) => panic!("the write that loses the picture went through"),
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), original, "the original is untouched");
+    let _ = std::fs::remove_dir_all(dir);
+}
