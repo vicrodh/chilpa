@@ -146,7 +146,7 @@ mod tests {
         assert_eq!(recording_by_isrc(&net, "usabc1200001").unwrap().as_deref(), Some(RECORDING));
         assert!(recording(&net, RECORDING).unwrap().is_empty());
         assert_eq!(http.asked(), [
-            format!("{API}/isrc/USABC1200001?inc=recordings&fmt=json"),
+            format!("{API}/isrc/USABC1200001?fmt=json"),
             format!("{API}/recording/{RECORDING}?inc=artist-rels+work-rels+work-level-rels&fmt=json"),
         ]);
         assert_eq!(recording(&net, "../x"), Err(Failure::BadId));
