@@ -56,11 +56,17 @@ pub(crate) struct Extras {
 }
 
 impl Extras {
-    /// The movement's number. MOVEMENTNUMBER wins over a numeric MOVEMENT:
-    /// a file that has both was given its number last under MOVEMENTNUMBER,
-    /// with the name under MOVEMENT, by a writer that swapped the keys.
+    /// The movement's number. In Vorbis comments a numeric MOVEMENT is the
+    /// standard place, and it wins. MOVEMENTNUMBER wins only beside a
+    /// MOVEMENT that is not a number: a writer that put the name under
+    /// MOVEMENT put the number under MOVEMENTNUMBER, and a numeric MOVEMENT
+    /// beside them is older.
     pub fn movement_index(&self) -> Option<u16> {
-        self.movement_number.or(self.numeric_movement)
+        if self.movement_text.is_some() {
+            self.movement_number.or(self.numeric_movement)
+        } else {
+            self.numeric_movement.or(self.movement_number)
+        }
     }
 }
 
@@ -542,6 +548,15 @@ mod tests {
         let swapped_levels = resolve_work(&Tag::new(TagType::VorbisComments), &from_vorbis(&swapped));
         assert_eq!(swapped_levels.movement.as_deref(), Some("Finale"));
         assert_eq!(swapped_levels.movement_number, Some(14));
+
+        // Both numbers and no name under MOVEMENT: the standard key wins.
+        let mut both = VorbisComments::default();
+        both.push("MOVEMENTNAME".into(), "Finale".into());
+        both.push("MOVEMENTNUMBER".into(), "5".into());
+        both.push("MOVEMENT".into(), "2".into());
+        let both_levels = resolve_work(&Tag::new(TagType::VorbisComments), &from_vorbis(&both));
+        assert_eq!(both_levels.movement.as_deref(), Some("Finale"));
+        assert_eq!(both_levels.movement_number, Some(2), "a numeric MOVEMENT wins without a name under MOVEMENT");
 
         // WORK + distinct GROUPING + MOVEMENTNAME + numeric MOVEMENT.
         let mut grouped = VorbisComments::default();
