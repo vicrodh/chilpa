@@ -30,9 +30,11 @@ pub(super) struct Buffer {
     pub placement: Vec<QueuePlacement>,
     pub groups: Vec<QueueGroup>,
     pub order: Vec<usize>,
-    /// The order `order` goes back to when shuffle is turned off: the one
-    /// it had when shuffle was turned on. Empty when it is not shuffled, or
-    /// when that was the order things were queued in.
+    /// The order what is left goes back to when shuffle is turned off: the
+    /// one the queue was walked in when shuffle was turned on, or, over a
+    /// mix, the order things were queued in. Empty while it is not
+    /// shuffled, and for a queue that started shuffled: off, it goes back
+    /// to the order things were queued in.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub linear: Vec<usize>,
     pub cursor: usize,

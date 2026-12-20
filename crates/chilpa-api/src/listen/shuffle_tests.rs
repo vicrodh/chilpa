@@ -153,3 +153,14 @@ fn a_purge_while_shuffled_keeps_the_order_shuffle_goes_back_to() {
     api.set_shuffle(false);
     assert_eq!(numbers(&api), [1, 6, 2, 4, 5, 7], "the playing track, then the rest in the dragged order");
 }
+
+#[test]
+fn a_mix_replaces_the_shuffle_and_what_it_would_go_back_to() {
+    let (mut api, id) = queue(4);
+    in_library(&mut api, &["A", "B", "C", "D"], true);
+    api.set_shuffle(true);
+    assert!(!api.buffer_snapshot(id).unwrap().linear.is_empty());
+    assert!(api.automix() > 0);
+    assert!(!api.shuffle());
+    assert!(api.buffer_snapshot(id).unwrap().linear.is_empty(), "nothing is left to go back to");
+}

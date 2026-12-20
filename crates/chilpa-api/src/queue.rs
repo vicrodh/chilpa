@@ -837,8 +837,9 @@ impl Chilpa {
         if self.casting.active() { self.casting.order = order.clone(); }
         self.set_walk_order(order, paths.len());
         // Mixing and shuffling are two forms of the same thing: they cannot
-        // both be on.
+        // both be on, and the mix leaves the shuffle nothing to go back to.
         self.shuffle = false;
+        if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.linear.clear(); }
         with_tempo
     }
 
