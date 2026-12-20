@@ -59,13 +59,49 @@ pub(crate) const CHANNEL: &str = "stream:";
 /// The longest id such a stream may carry.
 const CHANNEL_ID: usize = 1024;
 
+/// Why a stream of a plugin's channel cannot be read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ChannelFault {
+    /// The plugin does not answer `stream.read`.
+    NoStreamRead,
+    /// Nothing follows `stream:`.
+    EmptyId,
+    /// The id is longer than [`CHANNEL_ID`] bytes.
+    LongId,
+    /// The id holds a control character.
+    ControlCharacter,
+}
+
+impl ChannelFault {
+    /// The fault as the log names it. The id itself is never logged.
+    pub(crate) fn reason(self) -> &'static str {
+        match self {
+            Self::NoStreamRead => "no-stream-read",
+            Self::EmptyId => "empty-id",
+            Self::LongId => "id-too-long",
+            Self::ControlCharacter => "control-character-in-id",
+        }
+    }
+}
+
+/// Why `id`, what follows `stream:`, cannot be asked for, if it cannot.
+fn unusable_id(id: &str) -> Option<ChannelFault> {
+    if id.is_empty() {
+        Some(ChannelFault::EmptyId)
+    } else if id.len() > CHANNEL_ID {
+        Some(ChannelFault::LongId)
+    } else if id.chars().any(char::is_control) {
+        Some(ChannelFault::ControlCharacter)
+    } else {
+        None
+    }
+}
+
 /// Whether `url` names a stream a plugin serves only through its channel,
 /// with an id it can be asked for: not empty, not too long, and without
 /// control characters.
 pub(crate) fn through_channel(url: &str) -> bool {
-    url.strip_prefix(CHANNEL).is_some_and(|id| {
-        !id.is_empty() && id.len() <= CHANNEL_ID && !id.chars().any(char::is_control)
-    })
+    url.strip_prefix(CHANNEL).is_some_and(|id| unusable_id(id).is_none())
 }
 
 /// What the answer is said to be when the plugin does not say.
@@ -105,7 +141,7 @@ pub(crate) enum Route {
     Unreachable,
     /// Not at all: the plugin names a stream of its channel, and does not
     /// answer `stream.read`, or names it with an id it cannot be asked for.
-    Unanswered,
+    Unanswered(ChannelFault),
 }
 
 /// Where a plugin's `url` is read from. `reaches_loopback`: Chilpa can
@@ -119,11 +155,11 @@ pub(crate) fn route(
     reads_streams: bool,
 ) -> Route {
     // A stream of the plugin's channel is read through it on any system.
-    if url.starts_with(CHANNEL) {
-        return if reads_streams && through_channel(url) {
-            Route::Relayed
-        } else {
-            Route::Unanswered
+    if let Some(id) = url.strip_prefix(CHANNEL) {
+        return match (reads_streams, unusable_id(id)) {
+            (false, _) => Route::Unanswered(ChannelFault::NoStreamRead),
+            (true, Some(fault)) => Route::Unanswered(fault),
+            (true, None) => Route::Relayed,
         };
     }
     if reaches_loopback {
@@ -163,7 +199,11 @@ pub(crate) fn playable(natives: &Arc<Natives>, plugin: &str, url: &str) -> Resul
         Route::Unreachable => Err(chilpa_i18n::t(
             "this plugin serves the track from inside its sandbox, where Chilpa cannot read it on this system: update the plugin, or choose a quality in its settings that it does not serve that way",
         )),
-        Route::Unanswered => Err(chilpa_i18n::t("the source gave no address to play")),
+        Route::Unanswered(fault) => {
+            // The resolve already logged ok=true: say here why nothing plays.
+            eprintln!("stream-relay: channel stream refused plugin={plugin} reason={}", fault.reason());
+            Err(chilpa_i18n::t("the source gave no address to play"))
+        }
     }
 }
 
