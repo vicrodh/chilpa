@@ -88,3 +88,59 @@ fn a_candidate_plan_says_whether_it_fills_empty_fields_only() {
     }
     assert_ne!(ids[0], ids[1], "the mode is part of what the plan is");
 }
+
+/// Applies the identity fields and the label of track 2 of 5, filling
+/// empty fields only, over a file that says it is `track` of `total`.
+fn fill_identity(track: u32, total: Option<u32>) -> (Value, Map<String, Value>) {
+    let directory = tempfile::tempdir().unwrap();
+    let path = mp3(directory.path(), "one", "Artist A");
+    let mut changes = FileChanges::none(path.clone());
+    changes.track_number = Change::Set(track);
+    if let Some(total) = total {
+        changes.track_total = Change::Set(total);
+    }
+    edit::stage(&[changes], Options::default(), &mut |_, _| {})
+        .unwrap()
+        .commit()
+        .unwrap();
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], true, "{plan}");
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    let entry = session.manifest.next(0).unwrap().unwrap();
+    (plan, Row::read(&entry).unwrap().changes())
+}
+
+#[test]
+fn filling_empty_fields_writes_the_release_identity_whole_or_not_at_all() {
+    let (plan, changes) = fill_identity(1, Some(3));
+    assert_eq!(changes.get("label"), Some(&json!("A label")), "{plan}");
+    for field in &IDENTITY_AND_LABEL[..8] {
+        assert!(
+            !changes.contains_key(*field),
+            "a file that says 1/3 takes no identity of track 2/5, {field}: {changes:?}"
+        );
+    }
+
+    let (plan, changes) = fill_identity(2, None);
+    assert_eq!(
+        changes.get("musicbrainz_recording_id"),
+        Some(&json!("00000000-0000-0000-0000-000000000102")),
+        "{plan}"
+    );
+    assert_eq!(
+        changes.get("musicbrainz_release_id"),
+        Some(&json!("00000000-0000-0000-0000-000000000001"))
+    );
+    assert_eq!(changes.get("track_total"), Some(&json!(5)));
+    assert_eq!(changes.get("disc_number"), Some(&json!(1)));
+    assert!(
+        !changes.contains_key("track_number"),
+        "the position it already has stays"
+    );
+}
