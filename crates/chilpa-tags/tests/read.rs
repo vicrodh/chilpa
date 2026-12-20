@@ -4,13 +4,17 @@ use chilpa_tags::read;
 use std::path::PathBuf;
 use std::process::Command;
 
+mod support;
+
 fn has_ffmpeg() -> bool {
     Command::new("ffmpeg").arg("-version").output().map(|o| o.status.success()).unwrap_or(false)
 }
 
-/// A one-second FLAC carrying whatever tags it is given.
+/// A one-second FLAC carrying whatever tags it is given. `None` without
+/// ffmpeg, which fails under CI.
 fn file(name: &str, tags: &[(&str, &str)]) -> Option<PathBuf> {
     if !has_ffmpeg() {
+        support::without_ffmpeg(name);
         return None;
     }
     let mut target = std::env::temp_dir();
@@ -22,7 +26,11 @@ fn file(name: &str, tags: &[(&str, &str)]) -> Option<PathBuf> {
         cmd.arg("-metadata").arg(format!("{key}={value}"));
     }
     cmd.arg(&target);
-    cmd.output().ok()?.status.success().then_some(target)
+    let made = cmd.output().is_ok_and(|output| output.status.success());
+    if !made {
+        support::without_ffmpeg(name);
+    }
+    made.then_some(target)
 }
 
 #[test]
@@ -95,6 +103,7 @@ fn the_genre_is_read_as_a_list() {
 /// A one-second file of the given kind, carrying whatever tags it is given.
 fn encoded(name: &str, extension: &str, codec: &[&str], tags: &[(&str, &str)]) -> Option<PathBuf> {
     if !has_ffmpeg() {
+        support::without_ffmpeg(name);
         return None;
     }
     let target = std::env::temp_dir().join(format!("chilpa-tags-{name}.{extension}"));
@@ -105,7 +114,11 @@ fn encoded(name: &str, extension: &str, codec: &[&str], tags: &[(&str, &str)]) -
         cmd.arg("-metadata").arg(format!("{key}={value}"));
     }
     cmd.arg(&target);
-    cmd.output().ok()?.status.success().then_some(target)
+    let made = cmd.output().is_ok_and(|output| output.status.success());
+    if !made {
+        support::without_ffmpeg(name);
+    }
+    made.then_some(target)
 }
 
 #[test]

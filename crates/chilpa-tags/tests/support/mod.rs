@@ -53,12 +53,17 @@ pub fn silence(dir: &std::path::Path, name: &str, extension: &str, codec: &str) 
         .arg(&target)
         .output()
         .is_ok_and(|output| output.status.success());
-    if made {
-        return Some(target);
+    if !made {
+        without_ffmpeg(&format!("a {extension} file with {codec}"));
     }
-    assert!(std::env::var_os("CI").is_none(), "ffmpeg could not make a {extension} file with {codec}; CI does not skip it");
-    eprintln!("ffmpeg could not make a {extension} file with {codec}: skipped");
-    None
+    made.then_some(target)
+}
+
+/// What a test does when ffmpeg could not make its file: a local run skips
+/// the case, and CI (`CI` set) fails it.
+pub fn without_ffmpeg(what: &str) {
+    assert!(std::env::var_os("CI").is_none(), "ffmpeg could not make {what}; CI does not skip it");
+    eprintln!("ffmpeg could not make {what}: skipped");
 }
 
 /// Forty frames of silence, 128 kbps at 44.1 kHz: an MP3 with no tag.

@@ -1,39 +1,19 @@
 //! Round-trip tests for standard 3-level classical work tags and roles.
 //!
 //! Uses silent ffmpeg fixtures and synthetic MP3 frames. Nothing plays.
+//! Without ffmpeg a local run skips those formats; under CI it fails.
 
-use chilpa_tags::edit::{placed, snapshot, stage, Change, FileChanges, Id3Version, Options};
+use chilpa_tags::edit::{placed, snapshot, stage, Change, Cover, FileChanges, Id3Version, Options};
+use lofty::file::TaggedFileExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+
+mod support;
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("chilpa-classical-roundtrip-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
-}
-
-fn silent(dir: &Path, name: &str, ext: &str, codec: &str) -> Option<PathBuf> {
-    let target = dir.join(format!("{name}.{ext}"));
-    let output = Command::new("ffmpeg")
-        .args(["-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "0.2", "-c:a", codec])
-        .arg(&target)
-        .output()
-        .ok()?;
-    output.status.success().then_some(target)
-}
-
-fn silent_mp3(dir: &Path, name: &str) -> PathBuf {
-    const FRAME: usize = 417;
-    let mut bytes = Vec::with_capacity(FRAME * 40);
-    for _ in 0..40 {
-        let mut frame = vec![0u8; FRAME];
-        frame[..4].copy_from_slice(&[0xFF, 0xFB, 0x90, 0x00]);
-        bytes.extend_from_slice(&frame);
-    }
-    let target = dir.join(format!("{name}.mp3"));
-    std::fs::write(&target, bytes).unwrap();
-    target
 }
 
 fn classical_changes(path: PathBuf) -> FileChanges {
@@ -53,7 +33,7 @@ fn classical_changes(path: PathBuf) -> FileChanges {
     changes.musicbrainz_recording_work_id = Change::Set("22222222-2222-2222-2222-222222222222".into());
     changes.album_composers = Change::Set(vec!["Wolfgang Amadeus Mozart".into()]);
     changes.lyricists = Change::Set(vec!["Example Librettist".into()]);
-    changes.arrangers = Change::Set(vec!["Example Arranger".into()]);
+    changes.arrangers = Change::Set(vec!["Example Arranger".into(), "Second Arranger".into()]);
     changes.conductors = Change::Set(vec!["Sir Georg Solti".into()]);
     changes.orchestras = Change::Set(vec!["London Philharmonic Orchestra".into()]);
     changes.ensembles = Change::Set(vec!["Example Chamber Ensemble".into()]);
@@ -85,6 +65,11 @@ fn assert_roundtrip(path: &Path, options: Options, check_album_composer: bool) {
         assert!(supported.contains(&field), "missing {field} in placed() for {}", path.display());
     }
 
+    // A cover is there first: every classical write below must keep it.
+    let mut cover = FileChanges::none(path.to_path_buf());
+    cover.cover = Change::Set(Cover { bytes: support::PNG_PIXEL.to_vec(), mime: "image/png" });
+    stage(&[cover], options, &mut |_, _| {}).expect("stage cover").commit().expect("commit cover");
+
     let changes = classical_changes(path.to_path_buf());
     stage(&[changes], options, &mut |_, _| {}).expect("stage classical write").commit().expect("commit classical write");
 
@@ -105,7 +90,7 @@ fn assert_roundtrip(path: &Path, options: Options, check_album_composer: bool) {
         assert_eq!(snap.album_composers, ["Wolfgang Amadeus Mozart"]);
     }
     assert_eq!(snap.lyricists, ["Example Librettist"]);
-    assert_eq!(snap.arrangers, ["Example Arranger"]);
+    assert_eq!(snap.arrangers, ["Example Arranger", "Second Arranger"]);
     assert_eq!(snap.conductors, ["Sir Georg Solti"]);
     assert_eq!(snap.orchestras, ["London Philharmonic Orchestra"]);
     assert_eq!(snap.ensembles, ["Example Chamber Ensemble"]);
@@ -144,23 +129,27 @@ fn assert_roundtrip(path: &Path, options: Options, check_album_composer: bool) {
     assert_eq!(after_clear.ensembles, ["Updated Ensemble"]);
     assert_eq!(after_clear.work.as_deref(), Some("The Marriage of Figaro, K. 492"));
     assert_eq!(after_clear.orchestras, ["London Philharmonic Orchestra"]);
+
+    let file = lofty::read_from_path(path).unwrap();
+    let pictures: Vec<&[u8]> = file.primary_tag().map(|tag| tag.pictures().iter().map(|picture| picture.data()).collect()).unwrap_or_default();
+    assert_eq!(pictures, [support::PNG_PIXEL], "the cover survives classical edits in {}", path.display());
 }
 
 #[test]
 fn standard_classical_fields_roundtrip_across_formats() {
     let dir = temp_dir("formats");
-    if let Some(flac) = silent(&dir, "track", "flac", "flac") {
+    if let Some(flac) = support::silence(&dir, "track", "flac", "flac") {
         assert_roundtrip(&flac, Options::default(), true);
     }
-    if let Some(opus) = silent(&dir, "track", "opus", "libopus") {
+    if let Some(opus) = support::silence(&dir, "track", "opus", "libopus") {
         assert_roundtrip(&opus, Options::default(), true);
     }
-    if let Some(m4a) = silent(&dir, "track", "m4a", "aac") {
+    if let Some(m4a) = support::silence(&dir, "track", "m4a", "aac") {
         assert_roundtrip(&m4a, Options::default(), true);
     }
-    let mp3_24 = silent_mp3(&dir, "track-v24");
+    let mp3_24 = support::silent_mp3(&dir, "track-v24");
     assert_roundtrip(&mp3_24, Options { id3: Id3Version::V24, secondary_layers: false }, true);
-    let mp3_23 = silent_mp3(&dir, "track-v23");
+    let mp3_23 = support::silent_mp3(&dir, "track-v23");
     assert_roundtrip(&mp3_23, Options { id3: Id3Version::V23, secondary_layers: false }, true);
     let _ = std::fs::remove_dir_all(&dir);
 }

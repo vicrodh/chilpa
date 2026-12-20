@@ -31,7 +31,7 @@ fn folder(name: &str) -> PathBuf {
 }
 
 /// One second of a tone in that format, carrying those tags. `None` when
-/// ffmpeg is missing or cannot encode it.
+/// ffmpeg is missing or cannot encode it, which fails under CI.
 fn tone(dir: &Path, name: &str, format: &(&str, &str), tags: &[(&str, &str)]) -> Option<PathBuf> {
     let target = dir.join(format!("{name}.{}", format.0));
     let mut cmd = Command::new("ffmpeg");
@@ -43,7 +43,11 @@ fn tone(dir: &Path, name: &str, format: &(&str, &str), tags: &[(&str, &str)]) ->
         cmd.args(["-write_id3v2", "1"]);
     }
     cmd.arg(&target);
-    cmd.output().ok()?.status.success().then_some(target)
+    let made = cmd.output().is_ok_and(|output| output.status.success());
+    if !made {
+        support::without_ffmpeg(&format!("a {} file", format.0));
+    }
+    made.then_some(target)
 }
 
 /// Forty frames of silence, 128 kbps at 44.1 kHz: an MP3 with no tag.
