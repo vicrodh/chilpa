@@ -1,5 +1,33 @@
 //! How the lines of the lyrics are drawn around the one being sung.
 
+/// Whether synced lyrics show the full text before the first timed line starts.
+/// Off by default: the prelude mark stands in until the first timestamp.
+pub const FULL_BEFORE_SYNC: &str = "integrations.lyrics.fullBeforeSync";
+
+fn accepted(key: &str, value: &str) -> Option<bool> {
+    if key != FULL_BEFORE_SYNC {
+        return None;
+    }
+    match value {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
+}
+
+impl crate::Chilpa {
+    /// Whether synced lyrics show all lines before the first timed line starts.
+    pub fn lyrics_full_before_sync(&self) -> bool {
+        self.preference(FULL_BEFORE_SYNC).as_deref() == Some("true")
+    }
+
+    pub(crate) fn lyrics_view_setting(&mut self, key: &str, value: &str) -> bool {
+        let Some(on) = accepted(key, value) else { return false };
+        self.remember_preference(key, &on.to_string());
+        true
+    }
+}
+
 /// How lit a line of lyrics is, from 0 to 1.
 ///
 /// The sung line is whole. With strong dimming the others fade the further
@@ -49,5 +77,40 @@ mod tests {
     fn with_no_line_to_fade_around_nothing_fades() {
         assert_eq!(lyric_dimming("strong", true, 3, -1), 1.0, "before the first line is sung");
         assert_eq!(lyric_dimming("strong", false, 3, 10), 0.85, "lyrics that do not follow the music");
+    }
+
+    #[test]
+    fn full_before_sync_setting_is_off_by_default_and_persists_booleans() {
+        let mut api = crate::Chilpa::new();
+        let row = |api: &mut crate::Chilpa| {
+            api.settings_rows("integrations", &Default::default())
+                .0
+                .into_iter()
+                .find(|r| r.key == "integrations.lyrics.fullBeforeSync")
+                .expect("the full-before-sync toggle is in Settings")
+        };
+        let initial = row(&mut api);
+        assert_eq!(initial.control, "toggle");
+        assert_eq!(initial.value, "false", "off by default");
+        assert!(!api.lyrics_full_before_sync());
+
+        assert!(api.adjust("integrations.lyrics.fullBeforeSync", "true"));
+        assert_eq!(row(&mut api).value, "true");
+        assert!(api.lyrics_full_before_sync());
+        assert_eq!(api.preference("integrations.lyrics.fullBeforeSync").as_deref(), Some("true"));
+
+        assert!(!api.adjust("integrations.lyrics.fullBeforeSync", "maybe"), "non-boolean values are rejected");
+        assert_eq!(row(&mut api).value, "true");
+
+        assert!(api.adjust("integrations.offline", "true"));
+        assert_eq!(row(&mut api).control, "toggle", "local synced lyrics keep this display toggle offline");
+        assert!(api.adjust("integrations.offline", "false"));
+
+        assert!(api.adjust("integrations.lyrics.enabled", "false"));
+        assert_eq!(row(&mut api).control, "fixed", "disabling lyrics locks its display toggle");
+        assert!(api.adjust("integrations.lyrics.enabled", "true"));
+
+        assert!(api.adjust("integrations.lyrics.fullBeforeSync", "false"));
+        assert_eq!(row(&mut api).value, "false");
     }
 }

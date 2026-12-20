@@ -2989,6 +2989,9 @@ msgstr "スキャンを破棄"
 msgid "Display settings"
 msgstr "表示設定"
 
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "最初のタイムスタンプ付き歌詞が始まるまで待機せず、同期歌詞全体を表示します。初期設定では無効です。"
+
 msgid "Distribution"
 msgstr "ディストリビューション"
 
@@ -8495,6 +8498,9 @@ msgstr "作曲者を表示"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "各プレイリストフォルダーを、選んだ色で表示します。"
+
+msgid "Show full lyrics before sync starts"
+msgstr "同期開始前に歌詞全体を表示"
 
 msgid "Show genre"
 msgstr "ジャンルを表示"

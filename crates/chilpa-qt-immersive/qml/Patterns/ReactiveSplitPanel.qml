@@ -237,8 +237,8 @@ Item {
                     wordByWord: panel.feed ? !panel.feed.lite : true
                     shadowColor: Theme.color.immersiveTextShadow
                 }
-                Text { visible: !panel.hasLine && panel.feed !== null && panel.feed.waiting; anchors.centerIn: parent; text: "♪"; color: Theme.color.immersiveTextDim; font.pointSize: Math.max(Stage.cineLineMin + Stage.menuRowLead, card.height * 0.13) * Type.pointsPerPixel } // derived: pixels to points
-                Text { visible: !panel.hasLine && panel.feed !== null && !panel.feed.waiting && panel.feed.none; anchors.fill: parent; text: I18n.tr("No lyrics", I18n.rev); color: Theme.color.immersiveTextGhost; font.pointSize: Math.max(Stage.cineTimeMax + Stage.chipRound, Math.min(Stage.splitGapMax, card.height * 0.07)) * Type.pointsPerPixel; font.italic: true; wrapMode: Text.WordWrap; verticalAlignment: Text.AlignVCenter } // derived: pixels to points
+                Text { visible: !panel.hasLine && panel.feed !== null && panel.feed.beforeFirstLine; anchors.centerIn: parent; text: "♪"; color: Theme.color.immersiveTextDim; font.pointSize: Math.max(Stage.cineLineMin + Stage.menuRowLead, card.height * 0.13) * Type.pointsPerPixel } // derived: pixels to points
+                Text { visible: !panel.hasLine && panel.feed !== null && !panel.feed.beforeFirstLine && panel.feed.none; anchors.fill: parent; text: I18n.tr("No lyrics", I18n.rev); color: Theme.color.immersiveTextGhost; font.pointSize: Math.max(Stage.cineTimeMax + Stage.chipRound, Math.min(Stage.splitGapMax, card.height * 0.07)) * Type.pointsPerPixel; font.italic: true; wrapMode: Text.WordWrap; verticalAlignment: Text.AlignVCenter } // derived: pixels to points
             }
         }
         Rectangle { anchors.fill: parent; radius: Stage.cineCardRound; color: "transparent"; border.width: Metrics.hairline; border.color: Theme.color.immersiveCardEdge }

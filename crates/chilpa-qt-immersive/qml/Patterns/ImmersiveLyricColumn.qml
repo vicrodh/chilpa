@@ -49,15 +49,15 @@ ListView {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     cacheBuffer: 0
-    header: Item { height: view.synced ? view.anchor : 0 }
-    footer: Item { height: view.synced ? view.height - view.anchor : 0 }
+    header: Item { height: view.synced && view.watched >= 0 ? view.anchor : 0 }
+    footer: Item { height: view.synced && view.watched >= 0 ? view.height - view.anchor : 0 }
     delegate: Item {
         id: row
         required property int index
         required property var modelData
         objectName: "immersiveLyricRow"
         readonly property bool active: view.feed !== null && view.synced && index === view.watched
-        readonly property real distance: !view.synced || !view.follow ? 0 : Math.abs(index - Math.max(0, view.watched))
+        readonly property real distance: !view.synced || !view.follow || view.watched < 0 ? 0 : Math.abs(index - view.watched)
         readonly property real softness: Math.min(Stage.lyricBlurMax, Math.max(0, distance - 1) * Stage.lyricBlurStep)
         width: view.width
         height: words.height

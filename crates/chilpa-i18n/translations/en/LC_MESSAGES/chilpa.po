@@ -2992,6 +2992,9 @@ msgstr "Dismiss scan"
 msgid "Display settings"
 msgstr ""
 
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+
 msgid "Distribution"
 msgstr "Distribution"
 
@@ -8512,6 +8515,9 @@ msgstr "Show composers"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr ""
+
+msgid "Show full lyrics before sync starts"
+msgstr "Show full lyrics before sync starts"
 
 msgid "Show genre"
 msgstr ""

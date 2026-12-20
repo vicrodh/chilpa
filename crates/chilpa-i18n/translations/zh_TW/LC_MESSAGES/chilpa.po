@@ -2997,6 +2997,9 @@ msgstr "關閉掃描"
 msgid "Display settings"
 msgstr "顯示設定"
 
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "在第一句計時歌詞開始前顯示完整的同步歌詞，而不是等待它出現。預設為關閉。"
+
 msgid "Distribution"
 msgstr "發行版"
 
@@ -8503,6 +8506,9 @@ msgstr "顯示作曲者"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "以選取的顏色顯示每個播放清單資料夾。"
+
+msgid "Show full lyrics before sync starts"
+msgstr "在同步開始前顯示完整歌詞"
 
 msgid "Show genre"
 msgstr "顯示類型"

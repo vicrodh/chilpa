@@ -2992,6 +2992,9 @@ msgstr "Ignorer l’analyse"
 msgid "Display settings"
 msgstr "Options d'affichage"
 
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "Affiche l’intégralité des paroles synchronisées avant le début de la première ligne minutée, au lieu d’attendre celle-ci. Désactivé par défaut."
+
 msgid "Distribution"
 msgstr "Distribution"
 
@@ -8512,6 +8515,9 @@ msgstr "Afficher les compositeurs"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Affiche chaque dossier de playlists dans la couleur choisie."
+
+msgid "Show full lyrics before sync starts"
+msgstr "Afficher les paroles complètes avant le début de la synchronisation"
 
 msgid "Show genre"
 msgstr "Afficher le genre"

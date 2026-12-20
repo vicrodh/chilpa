@@ -27,8 +27,10 @@ Item {
     readonly property var lyrics: read(Player.lyricsJson)
     readonly property bool found: lyrics !== null && !!lyrics.document
     readonly property var lines: found ? lyrics.document.lines : []
-    readonly property bool waitingForLyrics: Player.lyricsSynced && options.follow && lines.length > 0
+    readonly property bool fullBeforeSync: Prefs.rev >= 0 && SettingsModel.kept("integrations.lyrics.fullBeforeSync") === "true"
+    readonly property bool beforeFirstLine: Player.lyricsSynced && lines.length > 0
         && lines[0].start_ms !== undefined && nowMs < lines[0].start_ms
+    readonly property bool waitingForLyrics: beforeFirstLine && options.follow && !fullBeforeSync
     readonly property bool wordTimed: found && (lyrics.document.timing === "word" || lyrics.document.timing === "syllable")
     readonly property string playing: Player.artist === "" || Player.title === "" ? Player.title : Player.title + " — " + Player.artist
 
@@ -137,7 +139,7 @@ Item {
         anchors.rightMargin: panel.inset
         lines: panel.lines.length > 0 ? panel.lines : Player.lyrics
         synced: Player.lyricsSynced
-        current: Player.lyricsSynced ? Player.lyricsLine : -1
+        current: Player.lyricsSynced && !panel.beforeFirstLine ? Player.lyricsLine : -1
         follow: options.follow
         nowMs: panel.nowMs
         sungEnd: panel.lineEnd(Player.lyricsLine)
