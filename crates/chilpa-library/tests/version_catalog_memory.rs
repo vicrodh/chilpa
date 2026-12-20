@@ -55,6 +55,13 @@ unsafe impl GlobalAlloc for CountingAllocator {
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
+/// The counters are process-wide: two measuring tests never run at once.
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn serial() -> std::sync::MutexGuard<'static, ()> {
+    SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 fn seed(library: &Library, tracks: usize) -> usize {
     let albums = if tracks == 250 { 25 } else { 4_654 };
     let local = library.source_id("local", "fixture").unwrap();
@@ -166,9 +173,39 @@ fn observe(phase: &str) {
     eprintln!("VERSION_MEMORY_PHASE work");
 }
 
+/// Bytes the connections to one library keep once each has asked for the
+/// catalog and let its own handle go.
+fn retained_by(connections: usize, tracks: usize) -> usize {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("library.db");
+    let writer = Library::open(&path).unwrap();
+    seed(&writer, tracks);
+    drop(writer);
+    let libraries: Vec<_> = (0..connections).map(|_| Library::open_read_only(&path).unwrap()).collect();
+    let before = LIVE.load(Ordering::Relaxed);
+    for library in &libraries { drop(library.version_catalog().unwrap()); }
+    let retained = LIVE.load(Ordering::Relaxed).saturating_sub(before);
+    drop(libraries);
+    retained
+}
+
+#[test]
+fn connections_to_one_library_keep_one_catalog() {
+    let _serial = serial();
+    // What the first lookup in the process sets up is not a catalog.
+    retained_by(1, 250);
+    let one = retained_by(1, 250);
+    let four = retained_by(4, 250);
+    eprintln!("VERSION_SHARED {}", serde_json::json!({"tracks":250,"oneConnection":one,"fourConnections":four,
+        "metric":"requested Rust allocation bytes retained after every connection asked once"}));
+    assert!(one > 0, "one connection keeps a catalog");
+    assert!(four < one + one / 4, "four connections keep {four} bytes where one keeps {one}");
+}
+
 #[test]
 #[ignore = "explicit synthetic allocation and timing comparison"]
 fn measured_catalog_retention() {
+    let _serial = serial();
     let tracks = number("CHILPA_VERSION_SCALE_TRACKS", 67_163);
     let readers = number("CHILPA_VERSION_SCALE_READERS", 1);
     assert!([250, 67_163].contains(&tracks));
@@ -203,7 +240,7 @@ fn measured_catalog_retention() {
     for (library, catalog) in libraries.iter().zip(&catalogs) {
         assert!(std::sync::Arc::ptr_eq(catalog, &library.version_catalog().unwrap()));
     }
-    for pair in catalogs.windows(2) { assert!(!std::sync::Arc::ptr_eq(&pair[0], &pair[1])); }
+    for pair in catalogs.windows(2) { assert!(std::sync::Arc::ptr_eq(&pair[0], &pair[1]), "readers of one library share its catalog"); }
     let active_versions = catalogs[0].versions.len();
     assert!(catalogs.iter().all(|catalog| catalog.versions.len() == seeded_albums), "every Reader must include every populated edition");
     let (grouped_albums, multiple_copy_groups) = {

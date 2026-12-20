@@ -95,6 +95,9 @@ pub mod removed;
 mod compilations;
 pub(crate) mod releases;
 pub mod versions;
+mod shared_versions;
+#[cfg(test)]
+mod shared_versions_tests;
 
 pub use albums::{AlbumDisc, AlbumSort, StoredAlbum, StoredArtist};
 pub use export::ExportTrack;
@@ -141,7 +144,7 @@ pub struct StoredRoot {
 /// The open library.
 pub struct Library {
     pub(crate) db: Connection,
-    versions: std::cell::RefCell<Option<versions::CachedVersions>>,
+    versions: shared_versions::SharedVersions,
     related: std::cell::RefCell<Option<related::Profiles>>,
     extra_candidates: std::cell::RefCell<Option<Filter>>,
     candidate_changes: std::cell::Cell<u64>,

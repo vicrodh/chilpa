@@ -32,11 +32,6 @@ pub struct AlbumVersion {
     rank: (u8, u8, u32, usize, bool),
 }
 
-pub(crate) struct CachedVersions {
-    stamp: i64,
-    catalog: Arc<VersionCatalog>,
-}
-
 /// What a remembered choice's group key starts with when it marks a record
 /// kept apart from the other editions of its name. Such a record is a group
 /// of its own, and the row says its edition is itself; being a remembered
@@ -273,14 +268,31 @@ impl Library {
         Ok(true)
     }
 
-    /// I rebuild only when catalog inputs change, shared by every read on a connection.
-    /// Scroll-page reads never scan the library again.
+    fn catalog_revision(&self) -> rusqlite::Result<i64> {
+        self.db.query_row("SELECT revision FROM version_catalog_revision WHERE id = 1", [], |r| r.get(0))
+    }
+
+    /// Rebuilt only when a catalog input changes, and shared by every
+    /// connection to this library file (`shared_versions`): scroll-page reads
+    /// never scan the library again. Inside a write transaction it is built
+    /// from what that transaction sees and shared with no one.
     pub fn version_catalog(&self) -> rusqlite::Result<Arc<VersionCatalog>> {
-        let stamp = self.db.query_row("SELECT revision FROM version_catalog_revision WHERE id = 1", [], |r| r.get(0))?;
-        let cacheable = self.db.is_autocommit() || self.db.is_readonly("main")?;
-        if let Some(cache) = self.versions.borrow().as_ref().filter(|cache| cacheable && cache.stamp == stamp) {
-            return Ok(Arc::clone(&cache.catalog));
+        if !(self.db.is_autocommit() || self.db.is_readonly("main")?) {
+            return Ok(Arc::new(self.build_version_catalog()?));
         }
+        let revision = self.catalog_revision()?;
+        if let Some(catalog) = self.versions.get(&self.db, revision) { return Ok(catalog); }
+        // The revision and every read under it on one snapshot: a commit
+        // landing halfway would otherwise be published under the older number.
+        let snapshot = if self.db.is_autocommit() { Some(self.db.unchecked_transaction()?) } else { None };
+        let revision = if snapshot.is_some() { self.catalog_revision()? } else { revision };
+        if let Some(catalog) = self.versions.get(&self.db, revision) { return Ok(catalog); }
+        let built = Arc::new(self.build_version_catalog()?);
+        if let Some(snapshot) = snapshot { snapshot.commit()?; }
+        Ok(self.versions.publish(&self.db, revision, built))
+    }
+
+    fn build_version_catalog(&self) -> rusqlite::Result<VersionCatalog> {
         let mut catalog = VersionCatalog::default();
         let mut tracks: Vec<(i64, i64, u64)> = Vec::new();
         let apart: HashSet<i64> = self.db.prepare(&format!("SELECT album_id FROM album_preferences WHERE group_key LIKE '{APART}%' UNION SELECT id FROM albums WHERE version_key LIKE 'local:%'"))?
@@ -358,8 +370,6 @@ impl Library {
             let (album, artist, tracks) = row?;
             catalog.artists.entry(album).or_default().push((artist, tracks));
         }
-        let catalog = Arc::new(catalog);
-        if cacheable { *self.versions.borrow_mut() = Some(CachedVersions { stamp, catalog: Arc::clone(&catalog) }); }
         Ok(catalog)
     }
 
