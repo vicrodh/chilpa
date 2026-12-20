@@ -456,13 +456,13 @@ mod tests {
     fn multi_composer_albums_resolve_per_track_without_blind_inheritance() {
         let mut store = Store::default();
         let prefix_album = store.card_id("guest", "album:prefix");
-        let cat_album = store.card_id("guest", "album:cat");
+        let catalogue_album = store.card_id("guest", "album:cat");
         let alias_album = store.card_id("guest", "album:alias");
         let mixed_album = store.card_id("guest", "album:mixed");
         let split_album = store.card_id("guest", "album:split");
         for (id, title, composers) in [
             (prefix_album, "", json!(["Sergei Rachmaninoff", "Pyotr Ilyich Tchaikovsky"])),
-            (cat_album, "", json!(["Carl Philipp Emanuel Bach", "Wilhelm Friedemann Bach"])),
+            (catalogue_album, "", json!(["Carl Philipp Emanuel Bach", "Wilhelm Friedemann Bach"])),
             (alias_album, "", json!(["Dmitri Shostakovich", "Dmitry Shostakovich"])),
             (mixed_album, "", json!(["Sergei Rachmaninoff", "Pyotr Ilyich Tchaikovsky"])),
             (split_album, "Shostakovich: Chamber Symphony, Op. 110a: Strauss: Metamorphosen for 23 Strings", json!(["Dmitri Shostakovich", "Richard Strauss"])),
@@ -483,36 +483,36 @@ mod tests {
             id
         };
 
-        let rach = make_track(&mut store, "track:1", prefix_album, "Rachmaninov: Piano Concerto No. 3 in D Minor, Op. 30: I. Allegro", json!({"isrc":"NLA509414101"}));
-        let tchaik = make_track(&mut store, "track:2", prefix_album, "Tchaikovsky: Piano Concerto No. 1 in B-Flat Minor, Op. 23: I. Allegro", json!({}));
-        let cpe = make_track(&mut store, "track:3", cat_album, "Sinfonia in D Major, Wq. 183/1, H. 663: I. Allegro di molto", json!({}));
-        let wf = make_track(&mut store, "track:4", cat_album, "Sinfonia in F Major, Fk. 67: I. Vivace", json!({}));
-        let shost = make_track(&mut store, "track:5", alias_album, "Piano Concerto No. 1: I. Allegretto", json!({}));
+        let first_concerto = make_track(&mut store, "track:1", prefix_album, "Rachmaninov: Piano Concerto No. 3 in D Minor, Op. 30: I. Allegro", json!({"isrc":"NLA509414101"}));
+        let second_concerto = make_track(&mut store, "track:2", prefix_album, "Tchaikovsky: Piano Concerto No. 1 in B-Flat Minor, Op. 23: I. Allegro", json!({}));
+        let first_symphony = make_track(&mut store, "track:3", catalogue_album, "Sinfonia in D Major, Wq. 183/1, H. 663: I. Allegro di molto", json!({}));
+        let second_symphony = make_track(&mut store, "track:4", catalogue_album, "Sinfonia in F Major, Fk. 67: I. Vivace", json!({}));
+        let single_work = make_track(&mut store, "track:5", alias_album, "Piano Concerto No. 1: I. Allegretto", json!({}));
         let unknown = make_track(&mut store, "track:6", mixed_album, "Sonata in D Major, Op. 10", json!({}));
         let overridden = make_track(&mut store, "track:7", mixed_album, "Sonata in G Minor, Op. 12", json!({"composers": ["Sergei Rachmaninoff"]}));
-        let split_shost = make_track(&mut store, "track:8", split_album, "Chamber Symphony in C Minor, Op. 110a: I. Largo (Arr. for String Quartet)", json!({}));
-        let split_strauss = make_track(&mut store, "track:9", split_album, "Metamorphosen for 23 Solo Strings", json!({}));
+        let first_split = make_track(&mut store, "track:8", split_album, "Chamber Symphony in C Minor, Op. 110a: I. Largo (Arr. for String Quartet)", json!({}));
+        let second_split = make_track(&mut store, "track:9", split_album, "Metamorphosen for 23 Solo Strings", json!({}));
 
-        store.cards.get_mut(&prefix_album).unwrap().tracks = Some(vec![rach, tchaik]);
-        store.cards.get_mut(&cat_album).unwrap().tracks = Some(vec![cpe, wf]);
-        store.cards.get_mut(&alias_album).unwrap().tracks = Some(vec![shost]);
+        store.cards.get_mut(&prefix_album).unwrap().tracks = Some(vec![first_concerto, second_concerto]);
+        store.cards.get_mut(&catalogue_album).unwrap().tracks = Some(vec![first_symphony, second_symphony]);
+        store.cards.get_mut(&alias_album).unwrap().tracks = Some(vec![single_work]);
         store.cards.get_mut(&mixed_album).unwrap().tracks = Some(vec![unknown, overridden]);
-        store.cards.get_mut(&split_album).unwrap().tracks = Some(vec![split_shost, split_strauss]);
+        store.cards.get_mut(&split_album).unwrap().tracks = Some(vec![first_split, second_split]);
         store.shelves.insert("guest section:albums".into(), super::super::store::Shelf {
-            cards: vec![prefix_album, cat_album, alias_album, mixed_album, split_album], ..Default::default()
+            cards: vec![prefix_album, catalogue_album, alias_album, mixed_album, split_album], ..Default::default()
         });
 
         let credits = super::super::composers::State::fixture("guest", "NLA509414101", vec!["Händel".into()], 100);
         let items = items_of(&store, &["guest".into()], &[], &Default::default(), &credits, 100);
         let by_id: std::collections::HashMap<_, _> = items.into_iter().map(|item| (item.track, item.composers)).collect();
-        assert_eq!(by_id[&rach], vec!["George Frideric Handel"], "cached track credit takes precedence and is canonicalized");
-        assert_eq!(by_id[&tchaik], vec!["Pyotr Ilyich Tchaikovsky"]);
-        assert_eq!(by_id[&cpe], vec!["Carl Philipp Emanuel Bach"]);
-        assert_eq!(by_id[&wf], vec!["Wilhelm Friedemann Bach"]);
-        assert_eq!(by_id[&shost], vec!["Dmitri Shostakovich"]);
+        assert_eq!(by_id[&first_concerto], vec!["George Frideric Handel"], "cached track credit takes precedence and is canonicalized");
+        assert_eq!(by_id[&second_concerto], vec!["Pyotr Ilyich Tchaikovsky"]);
+        assert_eq!(by_id[&first_symphony], vec!["Carl Philipp Emanuel Bach"]);
+        assert_eq!(by_id[&second_symphony], vec!["Wilhelm Friedemann Bach"]);
+        assert_eq!(by_id[&single_work], vec!["Dmitri Shostakovich"]);
         assert!(by_id[&unknown].is_empty(), "unresolved multi-composer tracks do not inherit all composers");
         assert_eq!(by_id[&overridden], vec!["Sergei Rachmaninoff"]);
-        assert_eq!(by_id[&split_shost], vec!["Dmitri Shostakovich"]);
-        assert_eq!(by_id[&split_strauss], vec!["Richard Strauss"]);
+        assert_eq!(by_id[&first_split], vec!["Dmitri Shostakovich"]);
+        assert_eq!(by_id[&second_split], vec!["Richard Strauss"]);
     }
 }
