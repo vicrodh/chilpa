@@ -1062,6 +1062,9 @@ fn save_track(
         || !tags.arrangers.is_empty()
     {
         lib.save_track_classical_records(track_id, album_id, &tags, "tag")?;
+    } else {
+        // A work or a role the file no longer names leaves no row behind.
+        lib.clear_track_classical_records(track_id)?;
     }
     Ok((track_id, from_folder))
 }
@@ -1273,6 +1276,9 @@ fn inode(_: &std::fs::Metadata) -> Option<i64> {
 fn now_unix() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
+
+#[cfg(test)]
+mod classical_tests;
 
 #[cfg(test)]
 mod tests {

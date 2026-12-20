@@ -307,7 +307,11 @@ impl Library {
                 tx.execute("UPDATE tracks SET disc_subtitle = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
             }
             if let Put::Set(v) = &track.work {
-                tx.execute("UPDATE tracks SET work = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
+                // The work a read filed it under is not the one it names now:
+                // the track shows its new work until its file is read again.
+                if tx.execute("UPDATE tracks SET work = ?2 WHERE id = ?1 AND coalesce(work, '') <> ?2", params![track.id, v.trim()])? > 0 {
+                    tx.execute("DELETE FROM track_works WHERE track_id = ?1", params![track.id])?;
+                }
             }
             if let Put::Set(v) = &track.recording_mbid {
                 tx.execute("UPDATE tracks SET recording_mbid = ?2 WHERE id = ?1", params![track.id, v])?;
@@ -502,6 +506,19 @@ mod tests {
         assert_eq!(kept.2, None, "the year was cleared");
         assert_eq!(kept.3.as_deref(), Some("/covers/first.jpg"), "and the cover was left alone");
         assert_eq!(lib.track_genres(1).unwrap(), ["Rock"]);
+    }
+
+    #[test]
+    fn a_work_renamed_in_the_editor_is_the_one_its_compositions_show() {
+        let lib = shelf();
+        let tags = chilpa_tags::Tags { work: Some("Old Work".into()), composers: vec!["Writer".into()], ..Default::default() };
+        lib.save_track_classical_records(1, Some(1), &tags, "tag").unwrap();
+        lib.db.execute("UPDATE tracks SET work = 'Old Work' WHERE id = 1", []).unwrap();
+        let mut e = edit(1, "First", &[1, 2, 3]);
+        e.tracks[0].work = Put::Set("New Work".to_string());
+        lib.apply_edit(&e).unwrap();
+        let titles: Vec<String> = lib.compositions("", "", 0).unwrap().0.into_iter().map(|work| work.title).collect();
+        assert_eq!(titles, ["New Work"]);
     }
 
     #[test]

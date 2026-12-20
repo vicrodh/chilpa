@@ -212,8 +212,7 @@ impl Library {
         }
 
         // Replace existing work/credit rows from tags or sidecars.
-        tx.prepare_cached("DELETE FROM track_works WHERE track_id = ?1")?.execute(params![track_id])?;
-        tx.prepare_cached("DELETE FROM track_credits WHERE track_id = ?1")?.execute(params![track_id])?;
+        clear_classical_rows(&tx, track_id)?;
 
         if let Some(root_title) = tags.work.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             let unknown_scope = json!(album_id.unwrap_or(-track_id));
@@ -363,6 +362,14 @@ impl Library {
         tx.finish()
     }
 
+    /// Takes away the works and the recording credits a track had, for a
+    /// read of its file that finds none of them any more.
+    pub(crate) fn clear_track_classical_records(&self, track_id: i64) -> rusqlite::Result<()> {
+        let tx = self.own_transaction()?;
+        clear_classical_rows(&tx, track_id)?;
+        tx.finish()
+    }
+
     /// Recomputes `album_composers` from its present tracks when no explicit
     /// `ALBUM_COMPOSER` tag exists: excludes `[anonymous]`, `[traditional]`,
     /// `[unknown]`; if composers appearing on more than one track cover at
@@ -372,6 +379,12 @@ impl Library {
         recompute_album_composers_on(&tx, album_id)?;
         tx.finish()
     }
+}
+
+fn clear_classical_rows(conn: &rusqlite::Connection, track_id: i64) -> rusqlite::Result<()> {
+    conn.prepare_cached("DELETE FROM track_works WHERE track_id = ?1")?.execute(params![track_id])?;
+    conn.prepare_cached("DELETE FROM track_credits WHERE track_id = ?1")?.execute(params![track_id])?;
+    Ok(())
 }
 
 fn recompute_album_composers_on(conn: &rusqlite::Connection, album_id: i64) -> rusqlite::Result<()> {
