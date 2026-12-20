@@ -1180,12 +1180,12 @@ impl Chilpa {
                 }
                 Answer::Native { source, serial, request, result } => {
                     if !self.sources.native_actions.get(&source).is_some_and(|s| s["pending"] == true && s["serial"] == serial) { continue; }
-                    if !self.natives.is_native(&source) { self.sources.native_actions.remove(&source); continue; }
+                    if !self.natives.is_native(&source) { let action = self.sources.native_actions.remove(&source).unwrap_or_default(); self.settle_source_move(&source, &action["rollback_ref"], false); continue; }
                     let heart = self.sources.native_actions[&source]["favorite"].clone();
                     let rollback = self.sources.native_actions[&source]["rollback_ref"].clone();
+                    self.settle_source_move(&source, &rollback, result.as_ref().is_ok_and(|value| value["read_only"] != true));
                     let state = match result {
                         Err(error) => {
-                            if rollback.is_string() { self.catalog.invalidate_native_cards(&source, &[rollback]); }
                             self.now.error = error.clone();
                             serde_json::json!({"request_id":request,"pending":false,"error":error})
                         }
