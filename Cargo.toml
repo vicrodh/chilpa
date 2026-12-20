@@ -7,6 +7,7 @@ members = [
     "crates/chilpa-devices",
     "crates/chilpa-dirs",
     "crates/chilpa-theme",
+    "crates/chilpa-output-routing",
     "crates/chilpa-audio",
     "crates/chilpa-tags",
     "crates/chilpa-lyrics",
@@ -85,6 +86,7 @@ chilpa-sync = { path = "crates/chilpa-sync" }
 chilpa-devices = { path = "crates/chilpa-devices" }
 chilpa-dirs = { path = "crates/chilpa-dirs" }
 chilpa-theme = { path = "crates/chilpa-theme" }
+chilpa-output-routing = { path = "crates/chilpa-output-routing" }
 chilpa-audio = { path = "crates/chilpa-audio" }
 chilpa-tags = { path = "crates/chilpa-tags" }
 chilpa-lyrics = { path = "crates/chilpa-lyrics" }

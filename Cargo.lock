@@ -793,6 +793,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-output-routing"
+version = "0.1.5"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "chilpa-pipewire"
 version = "0.1.5"
 dependencies = [
