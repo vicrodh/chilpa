@@ -9,6 +9,8 @@ root=$(git rev-parse --show-toplevel)
 # Settings grow by feature, never in the bridge (frontend ADR-0015).
 "$root/tools/lint/settings-bridge"
 "$root/tools/lint/window-files"
+# A feature is born in its own crate; the facade only composes (AGENTS.md, rule 10).
+"$root/tools/lint/facade-modules"
 # The frontend's layers, budgets, tokens and rows (frontend ADR-0002).
 "$root/tools/lint/qml-budget"
 "$root/tools/lint/qml-literals"
