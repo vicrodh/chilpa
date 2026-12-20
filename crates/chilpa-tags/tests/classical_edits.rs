@@ -270,3 +270,34 @@ fn editing_conductors_keeps_the_artist_order() {
     assert_eq!(said.conductors, ["New Conductor"]);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// An MP3 whose involved people list holds these roles, in this encoding.
+fn mp3_with_people(dir: &Path, name: &str, id3: Id3Version, encoding: TextEncoding, people: &[(&str, &str)]) -> PathBuf {
+    let path = support::silent_mp3(dir, name);
+    let mut tag = Id3v2Tag::new();
+    tag.set_title("Track".into());
+    let people: Vec<(Cow<'static, str>, Cow<'static, str>)> =
+        people.iter().map(|(role, person)| (Cow::Owned(role.to_string()), Cow::Owned(person.to_string()))).collect();
+    tag.insert(Frame::KeyValue(KeyValueFrame::new(FrameId::Valid("TIPL".into()), encoding, people)));
+    let mut options = WriteOptions::new();
+    options.use_id3v23(id3 == Id3Version::V23);
+    tag.save_to_path(&path, options).unwrap();
+    path
+}
+
+#[test]
+fn an_arranger_beside_a_latin1_people_list_keeps_its_letters() {
+    let dir = folder("latin1-people");
+    for (name, id3) in [("v24", Id3Version::V24), ("v23", Id3Version::V23)] {
+        // Lofty does not map "orchestrator", so the list stays in its
+        // companion tag through the generic write, still in Latin-1.
+        let path = mp3_with_people(&dir, name, id3, TextEncoding::Latin1, &[("orchestrator", "Example Orchestrator")]);
+        assert_eq!(snapshot(&path).unwrap().arrangers, ["Example Orchestrator"], "{name}");
+        let mut changes = FileChanges::none(path.clone());
+        changes.arrangers = Change::Set(vec!["Пётр Ильич Чайковский".into()]);
+        write(changes, Options { id3, secondary_layers: false });
+        assert_eq!(snapshot(&path).unwrap().arrangers, ["Пётр Ильич Чайковский"], "{name}");
+        assert_eq!(involved_people(&path), pairs(&[("arranger", "Пётр Ильич Чайковский")]), "{name}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

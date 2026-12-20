@@ -283,7 +283,10 @@ fn set_id3_text(id3: &mut Id3v2Tag, frame_id: &'static str, change: &Change<Stri
 
 /// Arrangers go in the involved people list, TIPL, under the role
 /// "arranger": TPE4 is the remixer and is left alone. The list's other
-/// roles stay, and every arranger role the reader takes is replaced.
+/// roles stay, and every arranger role the reader takes is replaced. A list
+/// that changes is written in UTF-8: one read from Latin-1 keeps that
+/// encoding, and a name outside Latin-1 fails the save (lofty's
+/// key_value_frame.rs:142-153 with lossy encoding off).
 fn set_id3_arrangers(id3: &mut Id3v2Tag, change: &Change<Vec<String>>) {
     if change.is_keep() {
         return;
@@ -305,11 +308,18 @@ fn set_id3_arrangers(id3: &mut Id3v2Tag, change: &Change<Vec<String>>) {
         }
         let involved = id == "TIPL";
         let pairs = list.key_value_pairs.to_mut();
+        let before = pairs.len();
         pairs.retain(|(role, _)| !crate::native::is_arranger_role(role));
-        if involved {
+        let mut changed = pairs.len() != before;
+        if involved && !added.is_empty() {
             pairs.append(&mut added);
+            changed = true;
         }
-        !pairs.is_empty()
+        let kept = !pairs.is_empty();
+        if changed {
+            list.encoding = TextEncoding::UTF8;
+        }
+        kept
     });
     if !added.is_empty() {
         id3.insert(Frame::KeyValue(KeyValueFrame::new(FrameId::Valid("TIPL".into()), TextEncoding::UTF8, added)));
