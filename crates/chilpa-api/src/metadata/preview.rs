@@ -194,18 +194,9 @@ impl Editor {
             for mapping in &candidate.mappings {
                 let Some(row) = draft.row(mapping.track) else { continue };
                 if self.selected_disc > 0 && release.tracks.get(mapping.index).is_none_or(|track| track.disc != self.selected_disc) { continue; }
-                plan.push(draft, Some(row), "composers", join(&mapping.composers), false);
+                plan.propose(draft, Some(row), "composers", join(&mapping.composers));
                 let title = release.tracks.get(mapping.index).map_or("", |track| track.title.as_str());
-                plan.push(draft, Some(row), "work", chilpa_library::work_titles::proposed_work(&mapping.work, title).unwrap_or_default(), false);
-            }
-            if self.fill_empty_only {
-                for change in &mut plan.changes {
-                    if change.restore { continue; }
-                    let cell = change.cell(draft);
-                    if cell.mixed || !cell.now.trim().is_empty() {
-                        change.selected = false;
-                    }
-                }
+                plan.propose(draft, Some(row), "work", chilpa_library::work_titles::proposed_work(&mapping.work, title).unwrap_or_default());
             }
         }
         self.preview_matched = plan.matched;

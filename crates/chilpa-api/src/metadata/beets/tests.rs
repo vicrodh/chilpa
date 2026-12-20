@@ -169,3 +169,18 @@ fn disabling_network_cancels_an_active_lookup_but_keeps_form_values() {
     api.remember_preference_checked("integrations.offline",&previous).unwrap();
     chilpa_core::network::configure(old_policy);
 }
+
+fn ready_with(candidate: Candidate, fill_empty_only: bool) -> Editor {
+    let mut editor = Editor { state:EditorState::Ready, draft:Some(plain()), release:Some(release(&candidate)), fill_empty_only,
+        beets:BeetsState { enabled:true, candidates:vec![candidate], selected:Some(0), ..BeetsState::default() }, ..Editor::default() };
+    editor.rebuild_preview(); editor
+}
+
+#[test]
+fn a_beets_candidate_proposes_composers_and_work_unmarked() {
+    let editor = ready_with(candidate(), false);
+    for key in ["track:1:composers", "track:1:work"] {
+        let change = editor.changes.iter().find(|change| change.key == key).unwrap_or_else(|| panic!("no change {key}"));
+        assert!(!change.selected, "{key} is proposed unmarked");
+    }
+}
