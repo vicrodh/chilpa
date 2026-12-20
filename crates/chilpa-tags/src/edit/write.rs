@@ -674,6 +674,10 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         let tag = before.tag(before.primary_tag_type()).or_else(|| before.first_tag());
         (sound(&before), fingerprints(tag))
     };
+    // A native writer rewrites the movement as one, so the parts of it left
+    // alone are checked against what the file said before.
+    let movement_changed = !changes.movement.is_keep() || !changes.movement_number.is_keep() || !changes.movement_total.is_keep();
+    let movement_before = if movement_changed { Some(super::read::snapshot(path).map_err(|e| failed(e.to_string()))?) } else { None };
 
     let mut file = read_copy(copy).map_err(&failed)?;
     let primary = file.primary_tag_type();
@@ -837,6 +841,18 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         let now = fingerprints(tag);
         if covers.iter().any(|cover| !now.contains(cover)) {
             return Err(WriteError::Verify { path: path.clone(), field: "cover" });
+        }
+    }
+    if let Some(before) = movement_before {
+        let moved = [
+            ("movement", changes.movement.is_keep() && said.movement != before.movement),
+            ("movement_number", changes.movement_number.is_keep() && said.movement_number != before.movement_number),
+            ("movement_total", changes.movement_total.is_keep() && said.movement_total != before.movement_total),
+        ]
+        .into_iter()
+        .find_map(|(field, moved)| moved.then_some(field));
+        if let Some(field) = moved {
+            return Err(WriteError::Verify { path: path.clone(), field });
         }
     }
     if sided.is_some_and(|text| said.track_position != crate::position(&text).map(|place| place.label)) {

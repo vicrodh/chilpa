@@ -115,17 +115,60 @@ fn set_vorbis_number(comments: &mut VorbisComments, key: &str, change: &Change<u
     }
 }
 
+/// The places, by position, of the comments the reader takes the movement
+/// from. The reader is replayed over the comments, so what it takes is told
+/// apart from what it skips.
+#[derive(Default)]
+struct MovementPlaces {
+    /// MOVEMENTNAME, or MVNM.
+    name: Option<usize>,
+    /// The first MOVEMENT that is not a number.
+    text: Option<usize>,
+    /// MOVEMENTNUMBER or MOVEMENT_NUMBER.
+    number: Option<usize>,
+    /// The first MOVEMENT that is a number.
+    numeric: Option<usize>,
+}
+
+fn movement_places(comments: &VorbisComments) -> MovementPlaces {
+    let mut seen = crate::native::Extras::default();
+    let mut places = MovementPlaces::default();
+    for (at, (key, value)) in comments.items().enumerate() {
+        let had = (seen.movement_name.is_some(), seen.movement_text.is_some(), seen.movement_number.is_some(), seen.numeric_movement.is_some());
+        crate::native::apply_field(&mut seen, key, value);
+        if !had.0 && seen.movement_name.is_some() {
+            places.name = Some(at);
+        }
+        if !had.1 && seen.movement_text.is_some() {
+            places.text = Some(at);
+        }
+        let number_key = key.eq_ignore_ascii_case("MOVEMENTNUMBER") || key.eq_ignore_ascii_case("MOVEMENT_NUMBER");
+        if !had.2 && seen.movement_number.is_some() && number_key {
+            places.number = Some(at);
+        }
+        if !had.3 && seen.numeric_movement.is_some() {
+            places.numeric = Some(at);
+        }
+    }
+    places
+}
+
 /// Applies classical fields to Vorbis comments before saving.
 ///
 /// The movement goes under the standard keys: MOVEMENTNAME holds its name,
 /// MOVEMENT its number and MOVEMENTTOTAL the count. When any of the three
-/// changes, a movement stored with the keys swapped, the name under MOVEMENT
-/// and the number under MOVEMENTNUMBER, is rewritten the standard way.
+/// changes, only the comments the reader takes are rewritten, each in its
+/// place: the name, moved to MOVEMENTNAME when it was under MOVEMENT, and
+/// every number it reads, under the key it had, so an existing
+/// MOVEMENTNUMBER takes the new number too. A MOVEMENT is added when none
+/// holds the number. What the reader skips, a second name or a MOVEMENT of
+/// "I", "1/3" or "0", stays as it was.
 pub(super) fn apply_vorbis(comments: &mut VorbisComments, changes: &FileChanges) {
     set_vorbis_text(comments, "SECTION", &changes.section);
     if !changes.movement.is_keep() || !changes.movement_number.is_keep() || !changes.movement_total.is_keep() {
         let said = crate::native::from_vorbis(comments);
-        let name = match &changes.movement {
+        let places = movement_places(comments);
+        let mut name = match &changes.movement {
             Change::Keep => said.movement_name.clone().or_else(|| said.movement_text.clone()),
             Change::Set(value) => Some(value.trim().to_string()).filter(|value| !value.is_empty()),
             Change::Clear => None,
@@ -135,17 +178,29 @@ pub(super) fn apply_vorbis(comments: &mut VorbisComments, changes: &FileChanges)
             Change::Set(number) => Some(number),
             Change::Clear => None,
         };
-        for key in ["MOVEMENTNAME", "MOVEMENT", "MOVEMENTNUMBER", "MOVEMENT_NUMBER"] {
-            remove_vorbis(comments, key);
-        }
-        if !changes.movement_total.is_keep() {
-            remove_vorbis(comments, "MOVEMENT_TOTAL");
+        let name_at = places.name.or(places.text);
+        let items: Vec<(String, String)> = comments.take_items().collect();
+        for (at, (key, value)) in items.into_iter().enumerate() {
+            if Some(at) == name_at {
+                if let Some(name) = name.take() {
+                    comments.push("MOVEMENTNAME".to_string(), name);
+                }
+            } else if Some(at) == places.number || Some(at) == places.numeric {
+                if let Some(number) = number {
+                    comments.push(key, number.to_string());
+                }
+            } else {
+                comments.push(key, value);
+            }
         }
         if let Some(name) = name {
             comments.push("MOVEMENTNAME".to_string(), name);
         }
-        if let Some(number) = number {
+        if let (None, Some(number)) = (places.numeric, number) {
             comments.push("MOVEMENT".to_string(), number.to_string());
+        }
+        if !changes.movement_total.is_keep() {
+            remove_vorbis(comments, "MOVEMENT_TOTAL");
         }
     }
     set_vorbis_number(comments, "MOVEMENTTOTAL", &changes.movement_total);

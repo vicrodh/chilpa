@@ -114,7 +114,7 @@ fn parse_index_pair(text: &str) -> (Option<u16>, Option<u16>) {
     }
 }
 
-fn apply_field(extras: &mut Extras, key: &str, value: &str) {
+pub(crate) fn apply_field(extras: &mut Extras, key: &str, value: &str) {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return;

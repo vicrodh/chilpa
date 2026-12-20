@@ -124,13 +124,72 @@ fn a_movement_written_under_the_swapped_keys_reads_right_and_is_rewritten_standa
     let mut total = FileChanges::none(path.clone());
     total.movement_total = Change::Set(5);
     write(total, Options::default());
-    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENT", "2"), ("MOVEMENTNAME", "Adagio"), ("MOVEMENTTOTAL", "5")]));
+    assert_eq!(
+        movement_keys(&path),
+        pairs(&[("MOVEMENT", "2"), ("MOVEMENTNAME", "Adagio"), ("MOVEMENTNUMBER", "2"), ("MOVEMENTTOTAL", "5")])
+    );
 
     // Without the leftover number.
     let Some(plain) = support::silence(&dir, "plain", "flac", "flac") else { return };
     set_comments(&plain, &[("MOVEMENT", "Scherzo"), ("MOVEMENTNUMBER", "3")]);
     let said = snapshot(&plain).unwrap();
     assert_eq!((said.movement.as_deref(), said.movement_number), (Some("Scherzo"), Some(3)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn movement_values_the_reader_does_not_show_survive_a_movement_edit() {
+    let dir = folder("hidden-movement");
+    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
+    set_comments(&path, &[("TITLE", "Track"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "I"), ("MOVEMENTTOTAL", "3")]);
+    let mut total = FileChanges::none(path.clone());
+    total.movement_total = Change::Set(4);
+    write(total, Options::default());
+    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENT", "I"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENTTOTAL", "4")]));
+
+    // A second name, a fraction, a zero and a number that is not one.
+    let Some(other) = support::silence(&dir, "other", "flac", "flac") else { return };
+    set_comments(&other, &[
+        ("TITLE", "Track"),
+        ("MOVEMENTNAME", "Allegro"),
+        ("MOVEMENTNAME", "Second Name"),
+        ("MOVEMENT", "1/3"),
+        ("MOVEMENT", "0"),
+        ("MOVEMENTNUMBER", "two"),
+        ("MOVEMENTTOTAL", "3"),
+    ]);
+    let hidden = [("MOVEMENT", "0"), ("MOVEMENT", "1/3"), ("MOVEMENTNAME", "Second Name"), ("MOVEMENTNUMBER", "two")];
+    let with = |more: &[(&'static str, &'static str)]| {
+        let mut expected = pairs(&hidden);
+        expected.extend(pairs(more));
+        expected.sort();
+        expected
+    };
+    let mut name = FileChanges::none(other.clone());
+    name.movement = Change::Set("Adagio".into());
+    write(name, Options::default());
+    assert_eq!(movement_keys(&other), with(&[("MOVEMENTNAME", "Adagio"), ("MOVEMENTTOTAL", "3")]));
+
+    let mut number = FileChanges::none(other.clone());
+    number.movement_number = Change::Set(2);
+    write(number, Options::default());
+    assert_eq!(movement_keys(&other), with(&[("MOVEMENT", "2"), ("MOVEMENTNAME", "Adagio"), ("MOVEMENTTOTAL", "3")]));
+    let said = snapshot(&other).unwrap();
+    assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Adagio"), Some(2), Some(3)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_existing_movement_number_key_takes_the_new_number() {
+    let dir = folder("movement-number-key");
+    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
+    set_comments(&path, &[("TITLE", "Track"), ("MOVEMENT", "Scherzo"), ("MOVEMENTNUMBER", "3")]);
+    let mut number = FileChanges::none(path.clone());
+    number.movement_number = Change::Set(4);
+    write(number, Options::default());
+    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENT", "4"), ("MOVEMENTNAME", "Scherzo"), ("MOVEMENTNUMBER", "4")]));
+    let said = snapshot(&path).unwrap();
+    assert_eq!((said.movement.as_deref(), said.movement_number), (Some("Scherzo"), Some(4)));
     let _ = std::fs::remove_dir_all(dir);
 }
 
