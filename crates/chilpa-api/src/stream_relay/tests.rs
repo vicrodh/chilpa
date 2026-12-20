@@ -695,15 +695,28 @@ fn a_stream_of_the_channel_is_relayed_on_any_system_and_only_with_stream_read() 
         assert_eq!(route(served, reaches_loopback, companion, true), Route::Relayed);
         assert_eq!(
             route(served, reaches_loopback, companion, false),
-            Route::Unanswered,
+            Route::Unanswered(ChannelFault::NoStreamRead),
             "a plugin that does not read streams cannot serve one"
         );
     }
     let long = format!("stream:{}", "a".repeat(1025));
-    for unusable in ["stream:", "stream:a\nb", "stream:\u{7f}", long.as_str()] {
+    for (unusable, fault) in [
+        ("stream:", ChannelFault::EmptyId),
+        ("stream:a\nb", ChannelFault::ControlCharacter),
+        ("stream:\u{7f}", ChannelFault::ControlCharacter),
+        (long.as_str(), ChannelFault::LongId),
+    ] {
         assert!(!through_channel(unusable), "{unusable:?}");
-        assert_eq!(route(unusable, true, None, true), Route::Unanswered, "{unusable:?}");
+        assert_eq!(route(unusable, true, None, true), Route::Unanswered(fault), "{unusable:?}");
     }
+    assert_eq!(
+        route("stream:", true, None, false),
+        Route::Unanswered(ChannelFault::NoStreamRead),
+        "the missing capability is named before the id"
+    );
+    let reasons = [ChannelFault::NoStreamRead, ChannelFault::EmptyId, ChannelFault::LongId, ChannelFault::ControlCharacter]
+        .map(ChannelFault::reason);
+    assert_eq!(reasons, ["no-stream-read", "empty-id", "id-too-long", "control-character-in-id"]);
     assert!(through_channel(&format!("stream:{}", "a".repeat(1024))));
     assert!(!through_channel("http://127.0.0.1:9/stream:x"));
     assert!(!through_channel("streams:x"));
