@@ -204,27 +204,6 @@ pub fn canonical_composer_key(name: &str) -> String {
         .join(" ")
 }
 
-/// Multi-signal classical track check combining genre, work type, work
-/// hierarchy depth, performance roles, and known classical composers.
-pub fn is_classical_track(
-    work_type: Option<&str>,
-    has_hierarchy: bool,
-    has_classical_role: bool,
-    composers: &[String],
-    classical_genre: bool,
-) -> bool {
-    if classical_genre || has_classical_role {
-        return true;
-    }
-    if work_type.is_some_and(|kind| crate::work_titles::form_of(kind).is_some()) {
-        return true;
-    }
-    if has_hierarchy && !composers.is_empty() {
-        return true;
-    }
-    composers.iter().any(|name| composer(name).is_some())
-}
-
 /// Canonicalize credited names using the bundled classical composer table,
 /// deduplicating by canonical composer key while preserving first-seen order.
 /// Names outside the table keep their trimmed spelling.
@@ -284,16 +263,6 @@ mod tests {
             vec!["Gustav Mahler".to_string()]
         );
         assert!(known_composers_in_artists(&["Berliner Philharmoniker".into(), "Steve Harris".into()]).is_empty());
-    }
-
-    #[test]
-    fn multi_signal_classical_classifier_combines_work_role_composer_and_genre() {
-        assert!(is_classical_track(None, false, false, &[], true));
-        assert!(is_classical_track(Some("Symphony"), false, false, &[], false));
-        assert!(is_classical_track(None, true, false, &["Unknown Composer".into()], false));
-        assert!(is_classical_track(None, false, true, &[], false));
-        assert!(is_classical_track(None, false, false, &["J.S. Bach".into()], false));
-        assert!(!is_classical_track(Some("Album track"), false, false, &["Jane Doe".into()], false));
     }
 
     #[test]

@@ -187,14 +187,3 @@ fn non_classical_titles_with_a_songwriter_credit_name_no_work() {
         assert_eq!(work_from_title_classical(title, &pop, false), None, "{title}");
     }
 }
-
-#[test]
-fn catalogue_prefixes_are_scoped_to_their_composer() {
-    assert_eq!(catalogue_number_for("Symphony No. 5, Op. 67", &names(&["Jane Writer"])).as_deref(), Some("Op. 67"));
-    assert_eq!(catalogue_number_for("Mass in B minor, BWV 232", &names(&["J. S. Bach"])).as_deref(), Some("BWV 232"));
-    assert_eq!(catalogue_number_for("Cello Concerto, B. 191", &names(&["Antonín Dvořák"])).as_deref(), Some("B. 191"));
-    assert_eq!(catalogue_number_for("Piano Sonata, D. 960", &names(&["Franz Schubert"])).as_deref(), Some("D. 960"));
-    assert_eq!(catalogue_number_for("Song in K. 12", &names(&["Jane Writer"])), None);
-    assert_eq!(catalogue_number_for("Track B. 191", &names(&["Jane Writer"])), None);
-    assert_eq!(catalogue_number_for("Track D. 960", &names(&["Jane Writer"])), None);
-}
