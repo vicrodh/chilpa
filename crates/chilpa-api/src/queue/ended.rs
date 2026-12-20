@@ -30,6 +30,12 @@ impl Chilpa {
         order[at + 1..].iter().any(|&i| !self.removed.get(i).copied().unwrap_or(false) && !self.marked_at(i))
     }
 
+    /// Whether the queue played to its end and nothing stands in front of
+    /// it. Shuffle then leaves nothing behind (`set_shuffle`).
+    pub(crate) fn queue_ran_out(&self) -> bool {
+        !self.now.playing && self.now.path.is_empty()
+    }
+
     /// The window as before anything was played, but for the queue: where
     /// it stands and how long it is. What was skipped on the way is still
     /// said.

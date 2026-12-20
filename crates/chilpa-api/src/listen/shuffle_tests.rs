@@ -60,3 +60,76 @@ fn a_drag_while_shuffled_moves_only_the_shuffle_and_what_is_queued_next_stays_ne
     api.set_shuffle(false);
     assert_eq!(api.full_queue_order(), [0, 1, 5, 3, 2, 4], "the drag while shuffled is the shuffle's; the queue goes back to the dragged order, with what was queued next after the playing track");
 }
+
+/// Puts the queue's tracks in a library of their own, read once, by
+/// `artists`; with `tempo`, each with an analysed one.
+fn in_library(api: &mut Chilpa, artists: &[&str], tempo: bool) {
+    let lib = chilpa_library::Library::in_memory().unwrap();
+    {
+        let source = lib.source_id("local", "default").unwrap();
+        let db = lib.connection();
+        db.execute("INSERT INTO roots(source_id, path, last_scan) VALUES (?1, '/nowhere', 1)", [source]).unwrap();
+        for (n, artist) in artists.iter().enumerate() {
+            let id = n as i64 + 1;
+            db.execute("INSERT INTO tracks(id, source_id, external_id, title, artist, added_at) VALUES (?1, ?2, ?3, 'Song', ?4, 1)",
+                rusqlite::params![id, source, format!("/nowhere/{n}.flac"), artist]).unwrap();
+            if tempo {
+                use chilpa_core::analysis_job::{ANALYZER, VERSION};
+                db.execute("INSERT INTO audio_features(track_id, analyzer, version, bpm, analyzed_at) VALUES (?1, ?2, ?3, ?4, 1)",
+                    rusqlite::params![id, ANALYZER, VERSION, 90.0 + 7.0 * n as f64]).unwrap();
+            }
+        }
+    }
+    api.library = Some(lib);
+}
+
+#[test]
+fn shuffle_over_a_mix_keeps_what_the_mix_walked_behind_the_playing_track() {
+    let (mut api, id) = queue(6);
+    api.listen.buffers.iter_mut().find(|b| b.id == id).unwrap().order = vec![0, 3, 1, 5, 4, 2];
+    api.mix = true;
+    api.now.index = 5;
+    api.set_shuffle(true);
+    assert_eq!(api.full_queue_order()[..4], [0, 3, 1, 5], "what the mix walked stays behind the playing track");
+    assert!(!api.automix_on(), "the shuffle replaces the mix");
+    api.set_shuffle(false);
+    assert_eq!(api.full_queue_order(), [0, 3, 1, 5, 2, 4], "off, what is left goes in the order it was queued in");
+}
+
+#[test]
+fn a_smooth_shuffle_chains_only_what_is_left_to_play() {
+    // Two heard by B, then one by A plays. Four by B and three by A are
+    // left: they can go B, A, B, A... without an artist twice in a row.
+    let artists = ["B", "B", "A", "B", "A", "B", "A", "B", "A", "B"];
+    let (mut api, _) = queue(artists.len());
+    in_library(&mut api, &artists, false);
+    api.now.index = 2;
+    api.remember_preference(crate::queue::shuffle::SMOOTH, "true");
+    for _ in 0..10 {
+        api.set_shuffle(true);
+        let walk = api.full_queue_order();
+        assert_eq!(walk[..3], [0, 1, 2]);
+        let ahead: Vec<&str> = walk[2..].iter().map(|&i| artists[i]).collect();
+        assert!(ahead.windows(2).all(|pair| pair[0] != pair[1]), "no seam where a heard track stood: {ahead:?}");
+        api.set_shuffle(false);
+    }
+    api.remember_preference(crate::queue::shuffle::SMOOTH, "false");
+}
+
+#[test]
+fn a_queue_that_ran_out_is_shuffled_whole_from_the_track_play_starts() {
+    let (mut api, _) = queue(6);
+    api.now.index = 5;
+    api.finish_queue();
+    assert!(api.now.path.is_empty(), "it ran out");
+    let mut varied = false;
+    for _ in 0..10 {
+        api.set_shuffle(true);
+        let walk = api.full_queue_order();
+        assert_eq!(walk[0], 5, "Play starts the last track again, and all the rest follows it");
+        varied |= walk[1..] != [0, 1, 2, 3, 4];
+        api.set_shuffle(false);
+        assert_eq!(api.full_queue_order(), [0, 1, 2, 3, 4, 5], "off, it goes back to the order it was queued in");
+    }
+    assert!(varied, "nothing stays behind: all of it is shuffled");
+}

@@ -948,28 +948,32 @@ impl Chilpa {
     }
 
     /// Shuffles what is still to play, or puts the queue back in order. On,
-    /// what was walked up to the playing track stays behind it. Off, what
-    /// the shuffle walked stays behind it and the rest goes back to the
-    /// order it had before, so a queue reordered by hand keeps that order.
-    /// It takes effect when the playing track ends: shuffling does not cut
-    /// the audio.
+    /// what was walked up to the playing track stays behind it and only
+    /// what is left is shuffled; a queue that ran out is shuffled whole,
+    /// from the track Play starts. Off, what the shuffle walked stays
+    /// behind it and the rest goes back to the order it had before, so a
+    /// queue reordered by hand keeps that order. It takes effect when the
+    /// playing track ends: shuffling does not cut the audio.
     pub fn set_shuffle(&mut self, shuffle: bool) {
         let (was, mixed) = (self.shuffle, self.mix);
         self.shuffle = shuffle;
         // Shuffling and the mix are two orders: one replaces the other.
         self.mix = false;
         let len = self.queue.len();
+        let walk = self.full_queue_order();
+        let current = (!self.queue_ran_out()).then_some(self.now.index);
         let order = match (was, shuffle) {
             (false, true) => {
-                let linear: Vec<usize> = if mixed { (0..len).collect() } else { self.full_queue_order() };
-                let order = shuffle::ahead(&linear, self.now.index, self.shuffle_order(Some(self.now.index), shuffle::seed_now()));
+                let shuffled = self.shuffle_tracks(&shuffle::left(&walk, current), Some(self.now.index), shuffle::seed_now());
+                // Off, a mix goes back to the order things were queued in.
+                let linear = if mixed { (0..len).collect() } else { walk.clone() };
                 if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.linear = linear; }
-                order
+                shuffle::ahead(&walk, current, shuffled)
             }
             (true, false) => {
                 let linear = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active)
                     .map(|b| std::mem::take(&mut b.linear)).unwrap_or_default();
-                shuffle::in_order(&self.full_queue_order(), &linear, self.now.index)
+                shuffle::in_order(&walk, &linear, current)
             }
             (false, false) if mixed => (0..len).collect(),
             // Already walked as asked: an order made by hand stays.

@@ -184,21 +184,32 @@ fn once_each(indices: impl IntoIterator<Item = usize>, len: usize) -> Vec<usize>
     indices.into_iter().filter(|&index| index < len && !std::mem::replace(&mut seen[index], true)).collect()
 }
 
+/// How much of `walk` stands behind the playing track, the track
+/// included: none when nothing plays.
+fn behind(walk: &[usize], current: Option<usize>) -> usize {
+    current.and_then(|current| walk.iter().position(|&index| index == current)).map_or(0, |at| at + 1)
+}
+
+/// What is left to play of `walk`, from the playing track on, in the order
+/// it was queued: all of it when nothing plays.
+pub(crate) fn left(walk: &[usize], current: Option<usize>) -> Vec<usize> {
+    let mut left = walk[behind(walk, current).saturating_sub(1)..].to_vec();
+    left.sort_unstable();
+    left
+}
+
 /// The order shuffle turns on to: the queue as walked up to the playing
-/// track stays behind it, and only what comes after is shuffled.
-pub(crate) fn ahead(linear: &[usize], current: usize, shuffled: Vec<usize>) -> Vec<usize> {
-    let behind = linear.iter().position(|&index| index == current).map_or(0, |at| at + 1);
-    let len = shuffled.len();
-    once_each(linear[..behind].iter().copied().chain(shuffled), len)
+/// track stays behind it, and `shuffled`, what was left, follows.
+pub(crate) fn ahead(walk: &[usize], current: Option<usize>, shuffled: Vec<usize>) -> Vec<usize> {
+    once_each(walk[..behind(walk, current)].iter().copied().chain(shuffled), walk.len())
 }
 
 /// The order shuffle turns off to: what the shuffle walked up to the
 /// playing track stays behind it, and the rest goes back to `linear`, the
 /// order it had before. What `linear` does not hold follows in the order
 /// it was queued.
-pub(crate) fn in_order(walk: &[usize], linear: &[usize], current: usize) -> Vec<usize> {
-    let walked = walk.iter().position(|&index| index == current).map_or(0, |at| at + 1);
-    once_each(walk[..walked].iter().chain(linear).copied().chain(0..walk.len()), walk.len())
+pub(crate) fn in_order(walk: &[usize], linear: &[usize], current: Option<usize>) -> Vec<usize> {
+    once_each(walk[..behind(walk, current)].iter().chain(linear).copied().chain(0..walk.len()), walk.len())
 }
 
 impl Chilpa {
@@ -215,17 +226,27 @@ impl Chilpa {
 
     /// The shuffled order of the queue, `first` first.
     pub(crate) fn shuffle_order(&mut self, first: Option<usize>, seed: u64) -> Vec<usize> {
-        let len = self.queue.len();
+        let all: Vec<usize> = (0..self.queue.len()).collect();
+        self.shuffle_tracks(&all, first, seed)
+    }
+
+    /// `tracks` of the queue shuffled, `first` first. Only they are weighed:
+    /// a smooth chain of what is left to play has no seam where a track
+    /// already heard stood.
+    pub(crate) fn shuffle_tracks(&mut self, tracks: &[usize], first: Option<usize>, seed: u64) -> Vec<usize> {
         let (works, smooth) = (self.shuffle_works(), self.smooth_shuffle() && self.library_read_once());
-        if (!works && !smooth) || len > WEIGHED_AT_MOST {
-            let mut order = chilpa_core::queue_playback::shuffled(len, seed);
-            if let Some(at) = first.and_then(|first| order.iter().position(|&index| index == first)) {
-                order.swap(0, at);
+        let first = first.and_then(|first| tracks.iter().position(|&index| index == first));
+        let positions = if (!works && !smooth) || tracks.len() > WEIGHED_AT_MOST {
+            let mut positions = chilpa_core::queue_playback::shuffled(tracks.len(), seed);
+            if let Some(at) = first.and_then(|first| positions.iter().position(|&at| at == first)) {
+                positions.swap(0, at);
             }
-            return order;
-        }
-        let facts = self.queue_facts(smooth);
-        order(&facts, first, works, smooth, seed)
+            positions
+        } else {
+            let facts = self.queue_facts(tracks, smooth);
+            order(&facts, first, works, smooth, seed)
+        };
+        positions.into_iter().map(|at| tracks[at]).collect()
     }
 
     /// Whether a folder was scanned or a server synced, once.
@@ -235,10 +256,10 @@ impl Chilpa {
             || lib.servers().is_ok_and(|servers| servers.iter().any(|server| server.synced_at.is_some()))
     }
 
-    /// What the order knows of each track of the queue; a track the library
-    /// does not hold has no facts and goes on its own.
-    fn queue_facts(&mut self, smooth: bool) -> Vec<Facts> {
-        let paths = self.queue.clone();
+    /// What the order knows of each of `tracks` of the queue; a track the
+    /// library does not hold has no facts and goes on its own.
+    fn queue_facts(&mut self, tracks: &[usize], smooth: bool) -> Vec<Facts> {
+        let paths: Vec<String> = tracks.iter().map(|&index| self.queue[index].clone()).collect();
         let Some(lib) = self.library() else { return vec![Facts::default(); paths.len()] };
         let found = lib.tracks_by_paths(&paths).unwrap_or_else(|_| vec![None; paths.len()]);
         let ids: Vec<i64> = found.iter().flatten().map(|track| track.id).collect();
