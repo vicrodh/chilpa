@@ -500,6 +500,7 @@ dependencies = [
  "chilpa-core",
  "chilpa-devices",
  "chilpa-dirs",
+ "chilpa-discord",
  "chilpa-i18n",
  "chilpa-library",
  "chilpa-lyrics",
@@ -707,6 +708,23 @@ dependencies = [
 [[package]]
 name = "chilpa-dirs"
 version = "0.1.5"
+
+[[package]]
+name = "chilpa-discord"
+version = "0.1.5"
+dependencies = [
+ "chilpa-dirs",
+ "chilpa-library",
+ "chilpa-meta",
+ "chilpa-models",
+ "chilpa-tags",
+ "image",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "url",
+]
 
 [[package]]
 name = "chilpa-dsd"

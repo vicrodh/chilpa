@@ -10,6 +10,7 @@
 use super::artwork::{self, Covers, Outcome, Query, Step, Tags};
 use super::format::Format;
 use super::ipc::{self, Connection, Failure};
+use crate::Host;
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -39,7 +40,7 @@ const LONGEST: usize = 128;
 
 /// What the settings ask of the status.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Options {
+pub struct Options {
     pub show_state: bool,
     pub clear_on_pause: bool,
     pub title: String,
@@ -60,7 +61,7 @@ pub(crate) struct Options {
 /// Which way to a cover is tried first once uploading is allowed (Fooyin's
 /// `ArtworkMode`; its "MusicBrainz only" is uploading off).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Source {
+pub enum Source {
     SearchThenUpload,
     UploadOnly,
     UploadThenSearch,
@@ -68,7 +69,7 @@ pub(crate) enum Source {
 
 /// What plays, as the window knows it when it changes.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Playing {
+pub struct Playing {
     pub path: String,
     pub title: String,
     pub artist: String,
@@ -94,7 +95,7 @@ pub(crate) struct Playing {
     pub artwork_path: String,
 }
 
-pub(crate) enum Message {
+pub enum Message {
     Show(Box<Playing>, Arc<Options>),
     Clear,
     Cover(String, Outcome),
@@ -479,15 +480,15 @@ impl<R: Rpc> Presenter<R> {
 
 /// The thread's whole life: it ends, clearing the status, when told to
 /// stop.
-pub(crate) fn serve(messages: Receiver<Message>, tell: Sender<Message>) {
+pub fn serve(messages: Receiver<Message>, tell: Sender<Message>, host: Arc<dyn Host>) {
     let wanted = Arc::new(Mutex::new(None));
     let still = wanted.clone();
     let look_up: LookUp = Box::new(move |key, steps| {
-        let (wanted, tell, back) = (still.clone(), tell.clone(), tell.clone());
+        let (wanted, tell, back, host) = (still.clone(), tell.clone(), tell.clone(), host.clone());
         let named = key.clone();
         let started = std::thread::Builder::new().name("chilpa-discord-cover".into()).spawn(move || {
             let current = || wanted.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(key.as_str());
-            let outcome = artwork::find_first(&steps, &current, &artwork::find_step_online);
+            let outcome = artwork::find_first(&steps, &current, &|step: &Step, wanted: &dyn Fn() -> bool| artwork::find_step_online(step, wanted, host.as_ref()));
             let _ = tell.send(Message::Cover(key, outcome));
         });
         if started.is_err() {

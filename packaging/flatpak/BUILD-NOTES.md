@@ -303,7 +303,7 @@ reads `/.flatpak-info` once ([read] `crates/chilpa-dirs/src/lib.rs:148-151`).
   `--filesystem=xdg-run/app/com.discordapp.Discord:create`, the Discord
   Flatpak's folder. Both show inside the sandbox where the presence looks
   for them, so no wrapper links them ([read]
-  `crates/chilpa-api/src/discord/ipc.rs`, `pipe_folders`). Other Discord
+  `crates/chilpa-discord/src/ipc.rs`, `pipe_folders`). Other Discord
   clients in a Flatpak of their own, and a Discord that listens on another
   number than 0, are not reached.
 - Device sync finds memory cards under `/run/media` or `/media`
