@@ -28,7 +28,7 @@ fn all_three_urls_send_only_the_required_identifiers_and_includes() {
         .json(&json!({"relations":[{"type":"composer","artist":{"name":"Composer"}}]}).to_string());
     assert_eq!(composers_by_isrc(&Net::free(&http), "usabc1200001", &mut WorkCache::default()).unwrap(), ["Composer"]);
     assert_eq!(http.asked(), [
-        format!("{API}/isrc/USABC1200001?inc=recordings&fmt=json"),
+        format!("{API}/isrc/USABC1200001?fmt=json"),
         format!("{API}/recording/{RECORDING}?inc=work-rels&fmt=json"),
         format!("{API}/work/{WORK}?inc=artist-rels&fmt=json"),
     ]);

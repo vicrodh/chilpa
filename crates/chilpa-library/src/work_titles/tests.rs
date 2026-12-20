@@ -26,6 +26,10 @@ fn a_title_gives_a_work_only_with_a_composer_and_drops_a_printed_composer_name()
     assert_eq!(work_from_title(title, &names(&["Richard Wagner"])).as_deref(), Some("Das Rheingold, WWV 86A"));
     assert_eq!(work_from_title(title, &[]), None);
     assert_eq!(work_from_title("Ja, mir hast du Arbeit gemacht, JLB 5: II. Der Herr", &names(&["Johann Ludwig Bach"])).as_deref(), Some("Ja, mir hast du Arbeit gemacht, JLB 5"));
+    assert_eq!(
+        work_from_title("Rachmaninov: Piano Concerto No. 3 in D Minor, Op. 30: I. Allegro", &names(&["Sergei Rachmaninoff"])).as_deref(),
+        Some("Piano Concerto No. 3 in D Minor, Op. 30")
+    );
 }
 
 #[test]
@@ -47,7 +51,8 @@ fn a_lookup_proposes_the_whole_work_of_a_part_and_keeps_numbered_works() {
 
 #[test]
 fn catalogue_numbers_are_read_in_their_printed_forms() {
-    for work in ["Symphony No. 5, Op. 67", "Op.67", "BWV 887", "Ave verum corpus, K. 618", "Cello Concerto in B minor, B. 191 (Op. 104)", "Duet, H. 598, Wq. 140"] {
+    for work in ["Symphony No. 5, Op. 67", "Op.67", "BWV 887", "Ave verum corpus, K. 618", "Cello Concerto in B minor, B. 191 (Op. 104)", "Duet, H. 598, Wq. 140",
+        "Sinfonia in F Major, Fk. 67", "Souvenir de Florence, TH 118"] {
         assert!(has_catalogue(work), "{work}");
     }
     for work in ["Wildest Dreams", "No More Lies", "Vol. 2", "Plan 9"] {

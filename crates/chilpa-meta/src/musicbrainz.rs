@@ -30,7 +30,7 @@ pub fn isrc_key(isrc: &str) -> Option<String> {
 }
 
 pub fn isrc_url(isrc: &str) -> Option<String> {
-    Some(format!("{API}/isrc/{}?inc=recordings&fmt=json", isrc_key(isrc)?))
+    Some(format!("{API}/isrc/{}?fmt=json", isrc_key(isrc)?))
 }
 
 fn relation_url(entity: &str, id: &str, include: &str) -> Result<String, Failure> {

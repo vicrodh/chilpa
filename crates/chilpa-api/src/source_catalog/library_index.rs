@@ -42,7 +42,7 @@ pub(super) fn track_groups(track: &Track) -> Option<Box<crate::TrackGroups>> {
         year: year(&track.metadata),
         genre: chilpa_library::first_name(&genres(&track.metadata, "")),
         label: text(&track.metadata, "label"),
-        composer: chilpa_library::first_name(&super::composers::own_composers(&track.metadata)),
+        composer: chilpa_library::first_name(&chilpa_library::classical::canonicalize_composers(super::composers::own_composers(&track.metadata))),
     };
     (groups != crate::TrackGroups::default()).then(|| Box::new(groups))
 }
@@ -81,7 +81,7 @@ fn record(card: &Card, enrichment: &super::genres::State, at: u64) -> SourceItem
         year: card.year.or_else(|| year(&card.metadata)),
         genres: enrichment.of_card(card, at).into_iter().filter(|g| !g.eq_ignore_ascii_case("music")).collect(),
         label: text(&card.metadata, "label"),
-        composers: names(&card.metadata, "composers", "composer"),
+        composers: chilpa_library::classical::canonicalize_composers(names(&card.metadata, "composers", "composer")),
         added_at: card.metadata["added_at"].as_i64().unwrap_or(0),
         release_type: release_type(&card.metadata),
         duration_ms: card.metadata["duration_ms"].as_u64().unwrap_or(0),
@@ -105,8 +105,12 @@ fn song(track: &Track, card: Option<&Card>, saved: bool, enrichment: &super::gen
     let identity = track.metadata["ref"].as_str().filter(|_| track.metadata["kind"] == "track")
         .map(|reference| super::song_of(reference).to_string())
         .unwrap_or_else(|| track.path.clone());
-    let mut composers = credits.of_track(track, at);
-    if composers.is_empty() { composers = album.as_ref().map(|a| a.composers.clone()).unwrap_or_default(); }
+    let mut composers = chilpa_library::classical::canonicalize_composers(credits.of_track(track, at));
+    if composers.is_empty() {
+        if let Some(album) = &album {
+            composers = chilpa_library::classical::resolve_album_composers(&track.title, &album.album_title, &album.composers);
+        }
+    }
     let album_title = album.as_ref().map(|a| a.album_title.clone()).unwrap_or_else(|| track.album.clone());
     let track_names = (artists.first().map(String::as_str).unwrap_or("") != track.artist || album_title != track.album)
         .then(|| Box::new((track.artist.clone(), track.album.clone())));
@@ -446,5 +450,69 @@ mod tests {
         for (group, label) in [("year", "Unknown year"), ("decade", "Unknown year"), ("genre", "No genre"), ("label", "No label"), ("composer", "No composer")] {
             assert_eq!(crate::group_of(group, &row), chilpa_i18n::t(label));
         }
+    }
+
+    #[test]
+    fn multi_composer_albums_resolve_per_track_without_blind_inheritance() {
+        let mut store = Store::default();
+        let prefix_album = store.card_id("guest", "album:prefix");
+        let cat_album = store.card_id("guest", "album:cat");
+        let alias_album = store.card_id("guest", "album:alias");
+        let mixed_album = store.card_id("guest", "album:mixed");
+        let split_album = store.card_id("guest", "album:split");
+        for (id, title, composers) in [
+            (prefix_album, "", json!(["Sergei Rachmaninoff", "Pyotr Ilyich Tchaikovsky"])),
+            (cat_album, "", json!(["Carl Philipp Emanuel Bach", "Wilhelm Friedemann Bach"])),
+            (alias_album, "", json!(["Dmitri Shostakovich", "Dmitry Shostakovich"])),
+            (mixed_album, "", json!(["Sergei Rachmaninoff", "Pyotr Ilyich Tchaikovsky"])),
+            (split_album, "Shostakovich: Chamber Symphony, Op. 110a: Strauss: Metamorphosen for 23 Strings", json!(["Dmitri Shostakovich", "Richard Strauss"])),
+        ] {
+            let card = store.cards.get_mut(&id).unwrap();
+            card.kind = CardKind::Album;
+            card.title = title.into();
+            card.metadata = json!({"composers": composers});
+        }
+
+        let make_track = |store: &mut Store, key: &str, album_id: i64, title: &str, metadata: serde_json::Value| {
+            let id = store.track_id(&format!("plugin:guest:{key}"));
+            let track = store.tracks.get_mut(&id).unwrap();
+            track.plugin = "guest".into();
+            track.album_id = album_id;
+            track.title = title.into();
+            track.metadata = metadata;
+            id
+        };
+
+        let rach = make_track(&mut store, "track:1", prefix_album, "Rachmaninov: Piano Concerto No. 3 in D Minor, Op. 30: I. Allegro", json!({"isrc":"NLA509414101"}));
+        let tchaik = make_track(&mut store, "track:2", prefix_album, "Tchaikovsky: Piano Concerto No. 1 in B-Flat Minor, Op. 23: I. Allegro", json!({}));
+        let cpe = make_track(&mut store, "track:3", cat_album, "Sinfonia in D Major, Wq. 183/1, H. 663: I. Allegro di molto", json!({}));
+        let wf = make_track(&mut store, "track:4", cat_album, "Sinfonia in F Major, Fk. 67: I. Vivace", json!({}));
+        let shost = make_track(&mut store, "track:5", alias_album, "Piano Concerto No. 1: I. Allegretto", json!({}));
+        let unknown = make_track(&mut store, "track:6", mixed_album, "Sonata in D Major, Op. 10", json!({}));
+        let overridden = make_track(&mut store, "track:7", mixed_album, "Sonata in G Minor, Op. 12", json!({"composers": ["Sergei Rachmaninoff"]}));
+        let split_shost = make_track(&mut store, "track:8", split_album, "Chamber Symphony in C Minor, Op. 110a: I. Largo (Arr. for String Quartet)", json!({}));
+        let split_strauss = make_track(&mut store, "track:9", split_album, "Metamorphosen for 23 Solo Strings", json!({}));
+
+        store.cards.get_mut(&prefix_album).unwrap().tracks = Some(vec![rach, tchaik]);
+        store.cards.get_mut(&cat_album).unwrap().tracks = Some(vec![cpe, wf]);
+        store.cards.get_mut(&alias_album).unwrap().tracks = Some(vec![shost]);
+        store.cards.get_mut(&mixed_album).unwrap().tracks = Some(vec![unknown, overridden]);
+        store.cards.get_mut(&split_album).unwrap().tracks = Some(vec![split_shost, split_strauss]);
+        store.shelves.insert("guest section:albums".into(), super::super::store::Shelf {
+            cards: vec![prefix_album, cat_album, alias_album, mixed_album, split_album], ..Default::default()
+        });
+
+        let credits = super::super::composers::State::fixture("guest", "NLA509414101", vec!["Händel".into()], 100);
+        let items = items_of(&store, &["guest".into()], &[], &Default::default(), &credits, 100);
+        let by_id: std::collections::HashMap<_, _> = items.into_iter().map(|item| (item.track, item.composers)).collect();
+        assert_eq!(by_id[&rach], vec!["George Frideric Handel"], "cached track credit takes precedence and is canonicalized");
+        assert_eq!(by_id[&tchaik], vec!["Pyotr Ilyich Tchaikovsky"]);
+        assert_eq!(by_id[&cpe], vec!["Carl Philipp Emanuel Bach"]);
+        assert_eq!(by_id[&wf], vec!["Wilhelm Friedemann Bach"]);
+        assert_eq!(by_id[&shost], vec!["Dmitri Shostakovich"]);
+        assert!(by_id[&unknown].is_empty(), "unresolved multi-composer tracks do not inherit all composers");
+        assert_eq!(by_id[&overridden], vec!["Sergei Rachmaninoff"]);
+        assert_eq!(by_id[&split_shost], vec!["Dmitri Shostakovich"]);
+        assert_eq!(by_id[&split_strauss], vec!["Richard Strauss"]);
     }
 }

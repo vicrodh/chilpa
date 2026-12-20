@@ -109,13 +109,23 @@ impl State {
 
     fn pending(&self, store: &Store, now: u64) -> Vec<(String, String)> {
         if !self.shown || self.enabled.is_empty() || self.cache.as_ref().is_some_and(|cache| cache.full()) { return Vec::new(); }
-        let mut seen = HashSet::new();
-        store.tracks.values().filter(|track| self.enabled.contains(&track.plugin)
+        let mut ranked: Vec<(u8, i64, String, String)> = store.tracks.values().filter(|track| self.enabled.contains(&track.plugin)
             && own_composers(&track.metadata).is_empty()).filter_map(|track| {
                 let key = musicbrainz::isrc_key(track.metadata["isrc"].as_str()?)?;
-                if self.cache.as_ref().is_some_and(|cache| cache.get(&key, now).is_some()) || !seen.insert(key.clone()) { return None; }
-                Some((track.plugin.clone(), key))
-            }).take(PASS).collect()
+                if self.cache.as_ref().is_some_and(|cache| cache.get(&key, now).is_some()) { return None; }
+                let (album_title, album_composers) = store.cards.get(&track.album_id)
+                    .map(|card| (card.title.as_str(), chilpa_library::classical::canonicalize_composers(super::library_index::names(&card.metadata, "composers", "composer"))))
+                    .unwrap_or_default();
+                let priority = if album_composers.len() > 1 {
+                    if chilpa_library::classical::resolve_album_composers(&track.title, album_title, &album_composers).is_empty() { 0 } else { 1 }
+                } else if album_composers.is_empty() { 2 } else { 3 };
+                Some((priority, track.id, track.plugin.clone(), key))
+            }).collect();
+        ranked.sort_by_key(|(priority, id, _, _)| (*priority, *id));
+        let mut seen = HashSet::new();
+        ranked.into_iter().filter_map(|(_, _, plugin, key)| {
+            seen.insert(key.clone()).then_some((plugin, key))
+        }).take(PASS).collect()
     }
 }
 
@@ -231,7 +241,12 @@ impl Catalog {
                         if let Err(error) = snapshot.write(path) { eprintln!("source-composers: {error}"); }
                     }
                 }
-                Err(_) if self.composer_allowed(plugin) => { failed = true; break; }
+                Err(failure) if self.composer_allowed(plugin) => {
+                    failed = true;
+                    if matches!(failure, chilpa_meta::Failure::Unreachable(_) | chilpa_meta::Failure::Busy(_) | chilpa_meta::Failure::Quota(_)) {
+                        break;
+                    }
+                }
                 _ => {}
             }
         }
