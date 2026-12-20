@@ -169,3 +169,36 @@ fn disabling_network_cancels_an_active_lookup_but_keeps_form_values() {
     api.remember_preference_checked("integrations.offline",&previous).unwrap();
     chilpa_core::network::configure(old_policy);
 }
+
+fn ready_with(candidate: Candidate, fill_empty_only: bool) -> Editor {
+    let mut editor = Editor { state:EditorState::Ready, draft:Some(plain()), release:Some(release(&candidate)), fill_empty_only,
+        beets:BeetsState { enabled:true, candidates:vec![candidate], selected:Some(0), ..BeetsState::default() }, ..Editor::default() };
+    editor.rebuild_preview(); editor
+}
+
+#[test]
+fn filling_empty_fields_keeps_the_record_identity_whole() {
+    const IDENTITY: [&str; 6] = ["musicbrainz_release_id", "musicbrainz_release_group_id", "musicbrainz_recording_id",
+        "musicbrainz_track_id", "disc_number", "track_number"];
+    // Row 1 is mapped to track 2 while the record says 1.
+    let editor = ready_with(candidate(), true);
+    assert!(editor.changes.iter().any(|change| change.field == "musicbrainz_recording_id"));
+    for change in editor.changes.iter().filter(|change| IDENTITY.contains(&change.field)) {
+        assert!(!change.selected, "{} is left out: the record holds another position", change.key);
+    }
+    let mut straight = candidate();
+    straight.mappings[0].index = 0;
+    straight.mappings[1].index = 1;
+    let editor = ready_with(straight, true);
+    assert!(editor.changes.iter().any(|change| change.field == "musicbrainz_recording_id" && change.selected),
+        "a record that agrees with the release fills its empty ids");
+}
+
+#[test]
+fn a_beets_candidate_proposes_composers_and_work_unmarked() {
+    let editor = ready_with(candidate(), false);
+    for key in ["track:1:composers", "track:1:work"] {
+        let change = editor.changes.iter().find(|change| change.key == key).unwrap_or_else(|| panic!("no change {key}"));
+        assert!(!change.selected, "{key} is proposed unmarked");
+    }
+}

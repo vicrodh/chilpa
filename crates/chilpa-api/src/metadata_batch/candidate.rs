@@ -37,6 +37,18 @@ const IDENTITY: [&str; 8] = [
     "track_number",
     "track_total",
 ];
+/// What a file takes from its own track of the release: a file that holds
+/// another track's id or position takes none of it.
+const TRACK: [&str; 8] = [
+    "title",
+    "artist_credit",
+    "artists",
+    "composers",
+    "work",
+    "disc_subtitle",
+    "musicbrainz_artist_ids",
+    "musicbrainz_album_artist_ids",
+];
 
 #[derive(Default)]
 struct Choice {
@@ -186,6 +198,9 @@ impl Session {
         let mut changed = 0;
         let mut unmatched = 0;
         let mut errors = BTreeSet::new();
+        // The release each file of the group names once the plan is applied.
+        let mut releases = BTreeSet::new();
+        let mut writes_release = false;
         let operation = || {
             self.manifest
                 .clear_plan()
@@ -205,10 +220,17 @@ impl Session {
                         "Metadata changed after lookup. Look up this group again.",
                     ));
                 }
+                let before = row.proposed();
+                let held_release = before
+                    .get("musicbrainz_release_id")
+                    .and_then(Value::as_str)
+                    .filter(|id| !id.is_empty())
+                    .map(str::to_string);
                 if !targets
                     .as_ref()
                     .map_or(entry.selected, |ids| ids.contains(&id))
                 {
+                    releases.extend(held_release);
                     continue;
                 }
                 files += 1;
@@ -217,6 +239,7 @@ impl Session {
                     .filter(|mapping| mapping.index < candidate.release.tracks.len())
                 else {
                     unmatched += 1;
+                    releases.extend(held_release);
                     let missing = PlanRow {
                         patches: Vec::new(),
                         membership: None,
@@ -232,7 +255,6 @@ impl Session {
                         .map_err(|error| error.to_string())?;
                     continue;
                 };
-                let before = row.proposed();
                 let mut proposed = values(&candidate, mapping.index);
                 if !mapping.composers.is_empty() {
                     proposed.insert("composers".into(), json!(mapping.composers));
@@ -250,6 +272,7 @@ impl Session {
                     .is_some_and(|id| !id.is_empty());
                 let positions = fields.iter().any(|field| IDENTITY.contains(field));
                 let mut identity_kept = false;
+                let mut contradicted = false;
                 if identity_requested || identified && positions {
                     let mut positions = std::collections::HashSet::new();
                     if candidate.release.tracks.iter().any(|track| {
@@ -265,12 +288,20 @@ impl Session {
                     // Filling empty fields only never replaces an id or a
                     // position the file has, and part of an identity names
                     // another track: the group is then left whole.
-                    identity_kept = request.fill_empty_only
-                        && IDENTITY.iter().any(|field| {
+                    let held: Vec<&str> = IDENTITY
+                        .into_iter()
+                        .filter(|field| {
                             let current = before.get(*field).unwrap_or(&Value::Null);
-                            has_value(current)
+                            request.fill_empty_only
+                                && has_value(current)
                                 && proposed.get(*field).unwrap_or(&Value::Null) != current
-                        });
+                        })
+                        .collect();
+                    identity_kept = !held.is_empty();
+                    // Only a total that differs still names the same track.
+                    contradicted = held
+                        .iter()
+                        .any(|field| !matches!(*field, "disc_total" | "track_total"));
                     for field in IDENTITY {
                         let value = proposed.get(field).unwrap_or(&Value::Null);
                         let validation = Patch {
@@ -306,6 +337,7 @@ impl Session {
                     let current = before.get(&field).unwrap_or(&Value::Null);
                     if (request.fill_empty_only && has_value(current))
                         || (identity_kept && IDENTITY.contains(&field.as_str()))
+                        || (contradicted && TRACK.contains(&field.as_str()))
                     {
                         continue;
                     }
@@ -330,6 +362,17 @@ impl Session {
                         }
                         patches.push(patch);
                     }
+                }
+                match patches
+                    .iter()
+                    .find(|patch| patch.field == "musicbrainz_release_id")
+                    .and_then(|patch| patch.value.as_str())
+                {
+                    Some(written) => {
+                        writes_release = true;
+                        releases.insert(written.to_string());
+                    }
+                    None => releases.extend(held_release),
                 }
                 if !patches.is_empty() {
                     changed += 1;
@@ -358,6 +401,9 @@ impl Session {
                 errors.insert(chilpa_i18n::t(
                     "Select the required release identity fields together.",
                 ));
+            }
+            if writes_release && releases.len() > 1 {
+                errors.insert(chilpa_i18n::t("These files identify different releases. Choose a real release match before joining them."));
             }
             let field_choices:Vec<_>=choices.into_iter().map(|(field,choice)| json!({"key":field,"field":field,"label":fields::label(&field),"track":null,"title":"",
                 "current":display(choice.current.as_ref().unwrap_or(&Value::Null)),"current_mixed":choice.current_mixed,

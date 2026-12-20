@@ -19,22 +19,28 @@ const IDENTITY_AND_LABEL: [&str; 9] = [
     "label",
 ];
 
-/// One disc of five tracks with a complete identity.
+const OTHER_RELEASE: &str = "00000000-0000-0000-0000-0000000000aa";
+
+/// One disc of five tracks with a complete identity, credited artists and
+/// a disc title.
 fn five_tracks() -> Value {
+    let credits = json!([{"name":"Artist B","join":"","id":"00000000-0000-0000-0000-0000000000b1"}]);
     let tracks: Vec<Value> = (1..=5u32)
         .map(|number| {
-            json!({"disc":1,"number":number,"title":format!("Part {number}"),"duration_ms":1000,"credits":[],
+            json!({"disc":1,"number":number,"title":format!("Part {number}"),"duration_ms":1000,"credits":credits,
                 "recording_id":format!("00000000-0000-0000-0000-0000000001{number:02}"),
                 "track_id":format!("00000000-0000-0000-0000-0000000002{number:02}")})
         })
         .collect();
-    json!({"provider":"musicbrainz","id":"00000000-0000-0000-0000-000000000001","title":"A record","credits":[],
+    json!({"provider":"musicbrainz","id":"00000000-0000-0000-0000-000000000001","title":"A record","credits":credits,
         "date":"","genres":[],"label":"A label","catalog_number":"","catalog_numbers":[],"country":"","barcode":"",
-        "discs":1,"media_titles":[],"release_group_id":"00000000-0000-0000-0000-000000000002","url":"","tracks":tracks})
+        "discs":1,"media_titles":["Disc one"],"release_group_id":"00000000-0000-0000-0000-000000000002","url":"","tracks":tracks})
 }
 
 /// Saves a lookup that maps every open file to the candidate track at
-/// `index`, and returns the group key a request names.
+/// `index`, with a composer and a work, and returns the group key a request
+/// names. Files of different groups land in one lookup, as a joined group
+/// holds them.
 fn offer(session: &Session, index: usize) -> String {
     let mut evidence = Map::new();
     let mut mappings = Vec::new();
@@ -47,7 +53,7 @@ fn offer(session: &Session, index: usize) -> String {
             entry.id.to_string(),
             json!(super::lookup::evidence(&row).unwrap()),
         );
-        mappings.push(json!({"track":entry.id,"index":index,"composers":[],"work":""}));
+        mappings.push(json!({"track":entry.id,"index":index,"composers":["A Composer"],"work":"A Work"}));
         group = entry.group.clone();
     }
     let candidate = json!({"score":95,"release":five_tracks(),"mappings":mappings});
@@ -143,4 +149,96 @@ fn filling_empty_fields_writes_the_release_identity_whole_or_not_at_all() {
         !changes.contains_key("track_number"),
         "the position it already has stays"
     );
+}
+
+/// A file of the record: `track` of `total`, and the release it names.
+fn record(directory: &std::path::Path, name: &str, track: u32, total: Option<u32>, release: Option<&str>) -> std::path::PathBuf {
+    let path = mp3(directory, name, "Artist A");
+    let mut changes = FileChanges::none(path.clone());
+    changes.track_number = Change::Set(track);
+    if let Some(total) = total {
+        changes.track_total = Change::Set(total);
+    }
+    if let Some(release) = release {
+        changes.musicbrainz_release_id = Change::Set(release.into());
+    }
+    edit::stage(&[changes], Options::default(), &mut |_, _| {})
+        .unwrap()
+        .commit()
+        .unwrap();
+    path
+}
+
+/// The fields each file's preview row would write.
+fn planned(session: &Session) -> Vec<Vec<String>> {
+    let mut rows = Vec::new();
+    let mut after = 0;
+    while let Some((id, body)) = session.manifest.next_plan_entry(after).unwrap() {
+        after = id;
+        let row: Value = serde_json::from_str(&body).unwrap();
+        rows.push(
+            row["patches"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|patch| patch["field"].as_str().unwrap().to_string())
+                .collect(),
+        );
+    }
+    rows
+}
+
+#[test]
+fn filling_empty_fields_refuses_to_leave_two_releases_in_one_group() {
+    let directory = tempfile::tempdir().unwrap();
+    let kept = record(directory.path(), "kept", 2, None, Some(OTHER_RELEASE));
+    let filled = record(directory.path(), "filled", 2, None, None);
+    let session = session(directory.path());
+    session.open(&[kept, filled], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(
+        plan["error"]
+            .as_str()
+            .unwrap()
+            .contains("These files identify different releases"),
+        "{plan}"
+    );
+}
+
+#[test]
+fn a_file_that_keeps_its_identity_takes_nothing_from_a_contradicting_track() {
+    let fields = [
+        &IDENTITY_AND_LABEL[..],
+        &["title", "artist_credit", "artists", "composers", "work", "disc_subtitle", "musicbrainz_artist_ids", "musicbrainz_album_artist_ids"],
+    ]
+    .concat();
+    // Empty in the file, so filling empty fields writes them unless the
+    // track contradicts the file.
+    let mapped = ["composers", "work", "disc_subtitle", "musicbrainz_artist_ids", "musicbrainz_album_artist_ids"];
+    for (track, total, contradicts) in [(1, Some(3), true), (2, Some(3), false)] {
+        let directory = tempfile::tempdir().unwrap();
+        let path = record(directory.path(), "one", track, total, None);
+        let session = session(directory.path());
+        session.open(&[path], &AtomicBool::new(false)).unwrap();
+        let group = offer(&session, 1);
+        session
+            .candidate(&request(&session, &group, &fields, true))
+            .unwrap();
+        let rows = planned(&session);
+        let written = rows.first().cloned().unwrap_or_default();
+        assert!(written.contains(&"label".to_string()), "{written:?}");
+        assert!(!written.iter().any(|field| field.starts_with("musicbrainz_") && !field.ends_with("artist_ids")), "{written:?}");
+        for field in mapped {
+            assert_eq!(
+                written.contains(&field.to_string()),
+                !contradicts,
+                "{track}/{total:?}, {field}: {written:?}"
+            );
+        }
+    }
 }

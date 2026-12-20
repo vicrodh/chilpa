@@ -62,6 +62,11 @@ impl Change {
 
 pub(crate) struct Projection { pub changes:Vec<Change>, pub matched:usize }
 
+/// What names the record a file holds and its place in it: written whole or
+/// not at all when only empty fields are filled.
+const IDENTITY: [&str; 7] = ["musicbrainz_release_id", "musicbrainz_release_group_id", "discogs_release_id",
+    "musicbrainz_recording_id", "musicbrainz_track_id", "disc_number", "track_number"];
+
 /// What the work graph adds to a release. It is proposed for every release,
 /// classical or not, and left unmarked for the listener to choose.
 const CLASSICAL: [&str; 20] = ["album_composers", "work", "section", "movement", "movement_number", "movement_total",
@@ -173,10 +178,14 @@ pub(crate) fn project_with_mode(
         for (name,value) in values { plan.propose(draft, Some(row), name, value); }
     }
     if fill_empty_only {
+        let held = |change: &Change| { let cell = change.cell(draft); cell.mixed || !cell.now.trim().is_empty() };
+        // A change exists only where the release says something else: a
+        // held id or position names another track, so none of the record's
+        // identity is filled in, on any file.
+        let kept = plan.changes.iter().any(|change| !change.restore && IDENTITY.contains(&change.field) && held(change));
         for change in &mut plan.changes {
             if change.restore { continue; }
-            let cell = change.cell(draft);
-            if cell.mixed || !cell.now.trim().is_empty() {
+            if held(change) || kept && IDENTITY.contains(&change.field) {
                 change.selected = false;
             }
         }
@@ -194,18 +203,9 @@ impl Editor {
             for mapping in &candidate.mappings {
                 let Some(row) = draft.row(mapping.track) else { continue };
                 if self.selected_disc > 0 && release.tracks.get(mapping.index).is_none_or(|track| track.disc != self.selected_disc) { continue; }
-                plan.push(draft, Some(row), "composers", join(&mapping.composers), false);
+                plan.propose(draft, Some(row), "composers", join(&mapping.composers));
                 let title = release.tracks.get(mapping.index).map_or("", |track| track.title.as_str());
-                plan.push(draft, Some(row), "work", chilpa_library::work_titles::proposed_work(&mapping.work, title).unwrap_or_default(), false);
-            }
-            if self.fill_empty_only {
-                for change in &mut plan.changes {
-                    if change.restore { continue; }
-                    let cell = change.cell(draft);
-                    if cell.mixed || !cell.now.trim().is_empty() {
-                        change.selected = false;
-                    }
-                }
+                plan.propose(draft, Some(row), "work", chilpa_library::work_titles::proposed_work(&mapping.work, title).unwrap_or_default());
             }
         }
         self.preview_matched = plan.matched;
@@ -215,12 +215,13 @@ impl Editor {
     /// Projects the release again for another mode, keeping what was
     /// marked or unmarked by hand.
     pub(crate) fn rebuild_keeping_choices(&mut self) {
-        let chosen: std::collections::HashMap<String, bool> =
-            self.changes.iter().filter(|change| change.chosen).map(|change| (change.key.clone(), change.selected)).collect();
+        let chosen: std::collections::HashMap<(String, String), bool> = self.changes.iter().filter(|change| change.chosen)
+            .map(|change| ((change.key.clone(), change.value.clone()), change.selected)).collect();
         self.rebuild_preview();
         let Some(draft) = &self.draft else { return };
         for change in &mut self.changes {
-            let Some(&selected) = chosen.get(&change.key) else { continue };
+            // Another value is another proposal: the choice was not made on it.
+            let Some(&selected) = chosen.get(&(change.key.clone(), change.value.clone())) else { continue };
             if selected && !change.view(draft).invalid.is_empty() { continue; }
             change.selected = selected;
             change.chosen = true;
@@ -341,6 +342,15 @@ mod tests {
         assert!(selected(&api, "track:1:title"), "the other fields keep their mark");
         assert!(selected(&api, "album:title"));
         assert!(selected(&api, "album:musicbrainz_release_id"));
+    }
+
+    #[test]
+    fn a_choice_by_hand_holds_for_its_value_only() {
+        let mut api = opened();
+        assert!(api.metadata_choose_change("album:musicbrainz_release_id", false));
+        if let Some(release) = api.metadata.release.as_mut() { release.id = "c0ffee00-0000-4000-8000-000000000001".into(); }
+        api.metadata_set_fill_empty_only(true);
+        assert!(selected(&api, "album:musicbrainz_release_id"), "another value is another proposal");
     }
 
     #[test]
