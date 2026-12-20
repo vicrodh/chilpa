@@ -187,10 +187,11 @@ pub(crate) fn store_work(
                 .is_none(),
             None => false,
         };
+        // A node is never its own parent.
         conn.prepare_cached(
             "UPDATE works SET
                 mbid = CASE WHEN ?2 IS NOT NULL AND ?3 = 1 THEN ?2 ELSE mbid END,
-                parent_work_id = coalesce(parent_work_id, ?4),
+                parent_work_id = CASE WHEN ?4 = ?1 THEN parent_work_id ELSE coalesce(parent_work_id, ?4) END,
                 work_type = coalesce(nullif(work_type, ''), ?5),
                 opus = coalesce(nullif(opus, ''), ?6),
                 title = CASE WHEN ?7 = 1 AND ?8 <> '' THEN ?8 ELSE title END,
@@ -265,7 +266,10 @@ impl Library {
             };
 
             let part_title = tags.movement.as_deref().map(str::trim).filter(|s| !s.is_empty());
-            let part_id = match (part_title, tags.musicbrainz_recording_work_id.as_deref()) {
+            // A recording of the whole work names the work's own id: no part.
+            let whole = |id: &str| tags.musicbrainz_work_id.as_deref().is_some_and(|work| work.trim().eq_ignore_ascii_case(id.trim()));
+            let recorded = tags.musicbrainz_recording_work_id.as_deref().filter(|id| !whole(id));
+            let part_id = match (part_title, recorded) {
                 (Some(title), mbid) => {
                     let parent = section_id.unwrap_or(root_id);
                     let part_key = format!("part:{parent}:{}", title.to_lowercase());
@@ -608,6 +612,23 @@ mod tests {
         tags.movement = None;
         lib.save_track_classical_records(2, Some(album), &tags, "tag").unwrap();
         assert_eq!(titles(&lib).1, "I. Allegro con brio");
+    }
+
+    #[test]
+    fn a_recording_of_the_whole_work_makes_no_work_its_own_parent() {
+        let lib = Library::in_memory().unwrap();
+        let album = one_track_album(&lib, &[1]);
+        let tags = Tags {
+            work: Some("Bolero".into()),
+            composers: vec!["Maurice Ravel".into()],
+            musicbrainz_work_id: Some("55555555-5555-5555-5555-555555555555".into()),
+            musicbrainz_recording_work_id: Some("55555555-5555-5555-5555-555555555555".into()),
+            ..Default::default()
+        };
+        lib.save_track_classical_records(1, Some(album), &tags, "tag").unwrap();
+        lib.save_track_classical_records(1, Some(album), &tags, "tag").unwrap();
+        let own: i64 = lib.connection().query_row("SELECT count(*) FROM works WHERE parent_work_id = id", [], |r| r.get(0)).unwrap();
+        assert_eq!(own, 0);
     }
 
     #[test]
