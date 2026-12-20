@@ -196,3 +196,23 @@ fn a_session_saved_shuffled_before_this_goes_back_to_the_queued_order() {
     api.set_shuffle(false);
     assert_eq!(api.full_queue_order(), [2, 0, 1, 3], "what was walked stays; the rest goes in the order it was queued in");
 }
+
+#[test]
+fn play_on_a_list_leaves_shuffle_on_and_starts_at_its_first_track() {
+    let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    let paths: Vec<String> = (0..8).map(|n| format!("/nowhere/{n}.flac")).collect();
+    api.set_shuffle(true);
+    let mut varied = false;
+    for _ in 0..10 {
+        api.play_list(&paths, false);
+        assert!(api.shuffle(), "Play leaves shuffle as it was");
+        let walk = api.full_queue_order();
+        assert_eq!(walk[0], 0, "the list starts at its first track");
+        varied |= walk[1..] != [1, 2, 3, 4, 5, 6, 7];
+    }
+    assert!(varied, "and the rest of it is shuffled");
+    api.set_shuffle(false);
+    api.play_list(&paths, false);
+    assert!(!api.shuffle());
+    assert_eq!(api.full_queue_order(), (0..8).collect::<Vec<_>>(), "with shuffle off it plays in order");
+}
