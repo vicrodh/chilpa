@@ -218,7 +218,7 @@ pub fn resolve_work_hierarchy(net: &Net, work_id: &str, cache: &mut GraphCache) 
     let mut visited = HashSet::new();
     let mut current_id = work_id.trim().to_string();
 
-    while !current_id.is_empty() && chain.len() <= MAX_HOPS && visited.insert(current_id.clone()) {
+    while !current_id.is_empty() && chain.len() < MAX_HOPS && visited.insert(current_id.clone()) {
         let node = fetch_work(net, &current_id, cache)?;
         let next = choose_best_parent(&node.parent_ids).map(str::to_string);
         chain.push(node);
@@ -486,6 +486,29 @@ mod tests {
         assert_eq!(resolved.composers, ["Wolfgang Amadeus Mozart"]);
         assert_eq!(resolved.composer_sort, ["Mozart, Wolfgang Amadeus"]);
         assert_eq!(resolved.lyricists, ["Example Librettist"]);
+    }
+
+    #[test]
+    fn walks_no_more_than_six_works_up() {
+        let id = |n: u32| format!("00000000-0000-0000-0000-{n:012}");
+        let mut map = HashMap::new();
+        for n in 1..=8 {
+            map.insert(
+                format!("{}/work/{}?inc=artist-rels+work-rels&fmt=json", musicbrainz::API, id(n)),
+                json!({
+                    "id": id(n),
+                    "title": format!("Work {n}"),
+                    "type": "",
+                    "relations": [{ "type": "parts", "direction": "backward", "work": { "id": id(n + 1), "title": format!("Work {}", n + 1), "type": "" } }]
+                }),
+            );
+        }
+        fn noop(_: Duration) {}
+        let http = FakeHttp(map);
+        let pace = Pace::new(Duration::ZERO);
+        let net = Net { http: &http, pace: &pace, nap: noop };
+        let resolved = resolve_work_hierarchy(&net, &id(1), &mut GraphCache::default()).unwrap();
+        assert_eq!(resolved.work, "Work 6", "six works, the first one included");
     }
 
     #[test]
