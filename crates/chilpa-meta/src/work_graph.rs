@@ -3,7 +3,8 @@
 //! Walks `Recording --(performance)--> Work1 --(parts, backward)--> ... WorkN`
 //! up to 6 hops with cycle detection and a bounded cache (512 works / 2 MiB),
 //! then projects the chain onto the standard 3-level model (`work`, `section`,
-//! `movement`).
+//! `movement`). One release spends at most [`RELEASE_WORK_REQUESTS`] work
+//! requests in [`RELEASE_WORK_TIME`], and stops when its caller stops waiting.
 
 use crate::http::{Failure, Net};
 use crate::musicbrainz;
@@ -11,6 +12,7 @@ use crate::release::Release;
 use crate::text::is_uuid;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
+use std::time::{Duration, Instant};
 
 const MAX_HOPS: usize = 6;
 const MAX_WORKS: usize = 512;
@@ -62,6 +64,42 @@ impl GraphCache {
 
     pub fn get(&self, id: &str) -> Option<&WorkNode> {
         self.nodes.get(id)
+    }
+}
+
+/// Work requests one release may make. At MusicBrainz's pace of one every
+/// 1.1 s that is about 35 s: a symphony or an opera disc, not a whole box.
+pub const RELEASE_WORK_REQUESTS: usize = 32;
+/// The time one release may spend on its works, waits and retries included.
+pub const RELEASE_WORK_TIME: Duration = Duration::from_secs(40);
+
+/// What one release may still spend on its work graph. Once it is spent,
+/// what was resolved stays and the other tracks keep no work.
+pub struct Budget<'a> {
+    requests: usize,
+    until: Instant,
+    stopped: &'a dyn Fn() -> bool,
+}
+
+impl<'a> Budget<'a> {
+    pub fn new(requests: usize, time: Duration, stopped: &'a dyn Fn() -> bool) -> Self {
+        Self { requests, until: Instant::now() + time, stopped }
+    }
+
+    /// [`RELEASE_WORK_REQUESTS`] in [`RELEASE_WORK_TIME`]. `stopped` says
+    /// when nobody waits for the release any more.
+    pub fn per_release(stopped: &'a dyn Fn() -> bool) -> Self {
+        Self::new(RELEASE_WORK_REQUESTS, RELEASE_WORK_TIME, stopped)
+    }
+
+    /// Takes one request, or says the budget is spent.
+    fn spend(&mut self) -> bool {
+        if self.requests == 0 || Instant::now() >= self.until || (self.stopped)() {
+            self.requests = 0;
+            return false;
+        }
+        self.requests -= 1;
+        true
     }
 }
 
@@ -196,30 +234,43 @@ fn choose_best_parent(parents: &[(String, String, String)]) -> Option<&str> {
         .map(|(id, _, _)| id.as_str())
 }
 
-fn fetch_work(net: &Net, id: &str, cache: &mut GraphCache) -> Result<WorkNode, Failure> {
+/// `None` when the work is not cached and the budget is spent.
+fn fetch_work(net: &Net, id: &str, cache: &mut GraphCache, budget: &mut Budget<'_>) -> Result<Option<WorkNode>, Failure> {
     if let Some(cached) = cache.get(id) {
-        return Ok(cached.clone());
+        return Ok(Some(cached.clone()));
     }
     if !is_uuid(id) {
         return Err(Failure::BadId);
+    }
+    if !budget.spend() {
+        return Ok(None);
     }
     let url = format!("{}/work/{id}?inc=artist-rels+work-rels&fmt=json", musicbrainz::API);
     let value = musicbrainz::get(net, &url)?;
     let node = parse_work_node(&value).ok_or_else(|| Failure::Unexpected("invalid work payload".into()))?;
     cache.insert(node.clone());
-    Ok(node)
+    Ok(Some(node))
 }
 
 /// Walks upward from a recording's performed work ID (max 6 hops, cycle-safe)
 /// and projects the hierarchy onto `(work, section, movement)` with inherited
-/// composers (preferring `composer` over `writer`).
-pub fn resolve_work_hierarchy(net: &Net, work_id: &str, cache: &mut GraphCache) -> Result<ResolvedWork, Failure> {
+/// composers (preferring `composer` over `writer`). `None` when the budget
+/// runs out before the top of the chain: half a chain would name a movement
+/// as the work.
+pub fn resolve_work_hierarchy(
+    net: &Net,
+    work_id: &str,
+    cache: &mut GraphCache,
+    budget: &mut Budget<'_>,
+) -> Result<Option<ResolvedWork>, Failure> {
     let mut chain: Vec<WorkNode> = Vec::new();
     let mut visited = HashSet::new();
     let mut current_id = work_id.trim().to_string();
 
     while !current_id.is_empty() && chain.len() <= MAX_HOPS && visited.insert(current_id.clone()) {
-        let node = fetch_work(net, &current_id, cache)?;
+        let Some(node) = fetch_work(net, &current_id, cache, budget)? else {
+            return Ok(None);
+        };
         let next = choose_best_parent(&node.parent_ids).map(str::to_string);
         chain.push(node);
         match next {
@@ -228,7 +279,7 @@ pub fn resolve_work_hierarchy(net: &Net, work_id: &str, cache: &mut GraphCache) 
         }
     }
 
-    Ok(project_chain(&chain))
+    Ok(Some(project_chain(&chain)))
 }
 
 /// Projects an upward chain `[leaf, ..., root]` onto the 3-level model.
@@ -327,12 +378,14 @@ pub fn classify_ensemble_role(
 
 /// Enriches a parsed MusicBrainz `Release` with 3-level work hierarchies and
 /// classical performance roles from its recording/work relations, deduplicating
-/// work IDs across the album before fetching.
+/// work IDs across the album before fetching. Work requests come out of
+/// `budget`; the roles need none and are read for every track.
 pub fn enrich_release(
     net: &Net,
     release: &mut Release,
     raw: &Value,
     cache: &mut GraphCache,
+    budget: &mut Budget<'_>,
 ) {
     let mut track_idx = 0usize;
     let mut work_results: BTreeMap<String, ResolvedWork> = BTreeMap::new();
@@ -352,7 +405,7 @@ pub fn enrich_release(
                     if let Some(work_id) = relation["work"]["id"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
                         let resolved = if let Some(existing) = work_results.get(work_id) {
                             Some(existing.clone())
-                        } else if let Ok(found) = resolve_work_hierarchy(net, work_id, cache) {
+                        } else if let Ok(Some(found)) = resolve_work_hierarchy(net, work_id, cache, budget) {
                             work_results.insert(work_id.to_string(), found.clone());
                             Some(found)
                         } else {
@@ -476,7 +529,8 @@ mod tests {
         let net = Net { http: &http, pace: &pace, nap: noop };
         let mut cache = GraphCache::default();
 
-        let resolved = resolve_work_hierarchy(&net, leaf_id, &mut cache).unwrap();
+        let never = || false;
+        let resolved = resolve_work_hierarchy(&net, leaf_id, &mut cache, &mut Budget::per_release(&never)).unwrap().unwrap();
         assert_eq!(resolved.work, "The Marriage of Figaro");
         assert_eq!(resolved.section, "Act I");
         assert_eq!(resolved.movement, "No. 1 Duettino");
@@ -486,6 +540,83 @@ mod tests {
         assert_eq!(resolved.composers, ["Wolfgang Amadeus Mozart"]);
         assert_eq!(resolved.composer_sort, ["Mozart, Wolfgang Amadeus"]);
         assert_eq!(resolved.lyricists, ["Example Librettist"]);
+    }
+
+    /// A release of `tracks` tracks, each performing its own work, that
+    /// counts the work requests it answers.
+    struct BoxSet {
+        tracks: usize,
+        works: std::sync::atomic::AtomicUsize,
+    }
+    const BOX_ID: &str = "10000000-0000-0000-0000-000000000000";
+    fn work_id(at: usize) -> String {
+        format!("20000000-0000-0000-0000-{at:012}")
+    }
+    impl BoxSet {
+        fn new(tracks: usize) -> Self {
+            Self { tracks, works: Default::default() }
+        }
+        fn works(&self) -> usize {
+            self.works.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+    impl Http for BoxSet {
+        fn get(&self, url: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            let body = if url.contains("/release/") {
+                let tracks: Vec<Value> = (0..self.tracks)
+                    .map(|at| json!({"position": at + 1, "title": format!("Part {at}"), "recording": {"id": format!("30000000-0000-0000-0000-{at:012}"),
+                        "title": format!("Part {at}"), "relations": [{"type": "performance", "work": {"id": work_id(at)}}]}}))
+                    .collect();
+                json!({"id": BOX_ID, "title": "A box", "media": [{"position": 1, "tracks": tracks}]})
+            } else {
+                self.works.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let id = url.split("/work/").nth(1).and_then(|rest| rest.split('?').next()).unwrap_or_default();
+                json!({"id": id, "title": format!("Work {id}"), "type": "Song", "relations": []})
+            };
+            Ok(Reply { status: 200, body: serde_json::to_vec(&body).unwrap(), headers: BTreeMap::new() })
+        }
+    }
+
+    fn load(http: &BoxSet, budget: &mut Budget<'_>) -> Release {
+        fn noop(_: Duration) {}
+        let pace = Pace::new(Duration::ZERO);
+        let net = Net { http, pace: &pace, nap: noop };
+        musicbrainz::release_with_works(&net, BOX_ID, &mut GraphCache::default(), budget).unwrap()
+    }
+
+    #[test]
+    fn a_large_release_spends_a_bounded_number_of_work_requests_and_still_loads() {
+        let http = BoxSet::new(300);
+        let never = || false;
+        let release = load(&http, &mut Budget::per_release(&never));
+        assert_eq!(http.works(), RELEASE_WORK_REQUESTS, "asked for {} works", http.works());
+        assert_eq!(release.tracks.len(), 300, "the release loads whole");
+        assert_eq!(release.tracks[0].work, format!("Work {}", work_id(0)));
+        let last = RELEASE_WORK_REQUESTS - 1;
+        assert_eq!(release.tracks[last].work, format!("Work {}", work_id(last)));
+        assert!(release.tracks[last + 1].work.is_empty(), "what the budget did not reach stays empty");
+        assert!(release.tracks[299].work.is_empty());
+    }
+
+    #[test]
+    fn a_load_nobody_waits_for_stops_at_its_next_work_request() {
+        let http = BoxSet::new(300);
+        let stopped = || http.works() >= 3;
+        let release = load(&http, &mut Budget::per_release(&stopped));
+        assert_eq!(http.works(), 3);
+        assert_eq!(release.tracks.len(), 300, "the release loads whole");
+        assert!(!release.tracks[2].work.is_empty());
+        assert!(release.tracks[3].work.is_empty());
+    }
+
+    #[test]
+    fn a_spent_time_budget_asks_for_no_work_and_still_loads() {
+        let http = BoxSet::new(12);
+        let never = || false;
+        let release = load(&http, &mut Budget::new(100, Duration::ZERO, &never));
+        assert_eq!(http.works(), 0);
+        assert_eq!(release.tracks.len(), 12);
+        assert!(release.tracks.iter().all(|track| track.work.is_empty()));
     }
 
     #[test]

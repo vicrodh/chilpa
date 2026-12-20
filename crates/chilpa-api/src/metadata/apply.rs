@@ -117,7 +117,7 @@ impl Chilpa {
         self.metadata_cancel_lookup();
         let editor = &mut self.metadata;
         editor.provider = provider;
-        editor.lookup_turn += 1;
+        editor.next_lookup();
         editor.searching = false;
         editor.loading = false;
         editor.hits.clear();
@@ -149,7 +149,7 @@ impl Chilpa {
         if title.is_empty() && artist.is_empty() && catalog_number.is_empty() {
             return editor.refuse(chilpa_i18n::t("type a title, an artist or a catalog number to search"));
         }
-        editor.lookup_turn += 1;
+        editor.next_lookup();
         editor.searching = true;
         editor.loading = false;
         editor.hits.clear();
@@ -188,14 +188,14 @@ impl Chilpa {
             editor.error.clear(); editor.notice.clear(); editor.rebuild_preview(); editor.refresh();
             return true;
         }
-        editor.lookup_turn += 1;
+        editor.next_lookup();
         editor.loading = true;
         editor.release = None;
         editor.changes.clear(); editor.preview_matched = 0;
         editor.selected_disc = 0;
         editor.error.clear();
         editor.notice.clear();
-        let job = Job::Load { session: editor.session, turn: editor.lookup_turn, provider, id };
+        let job = Job::Load { session: editor.session, turn: editor.lookup_turn, provider, id, stop: editor.load_stop.clone() };
         editor.ask(job);
         editor.refresh();
         true
@@ -238,6 +238,19 @@ mod tests {
     use super::super::fields::{ALBUM, TRACK};
     use super::*;
     use chilpa_meta::ReleaseTrack;
+
+    #[test]
+    fn another_lookup_or_record_stops_the_release_still_loading() {
+        use std::sync::atomic::Ordering;
+        let mut editor = super::super::Editor::default();
+        let first = editor.load_stop.clone();
+        editor.next_lookup();
+        assert!(first.load(Ordering::Acquire), "a load of an earlier turn stops");
+        let second = editor.load_stop.clone();
+        assert!(!second.load(Ordering::Acquire), "the next load runs");
+        editor.forget();
+        assert!(second.load(Ordering::Acquire), "closing the record stops it too");
+    }
 
     fn credit(name: &str, join: &str, id: &str) -> Credit {
         Credit { name: name.into(), join: join.into(), id: id.into() }

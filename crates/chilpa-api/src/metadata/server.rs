@@ -544,7 +544,7 @@ impl Chilpa {
         editor.progress = (0, 0);
         editor.error.clear();
         editor.notice.clear();
-        editor.lookup_turn += 1;
+        editor.next_lookup();
         editor.artwork_turn += 1;
         editor.searching = false;
         editor.loading = false;
