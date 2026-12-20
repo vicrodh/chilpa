@@ -6,6 +6,8 @@
 //! A write shares the cache snapshot; a concurrent expiry can copy at most one cache.
 //! Work credits live only for a pass, capped at 512 works and 2 MiB.
 //! At capacity I discard absent ISRCs; the temporary set is bounded by stored tracks.
+//! A malformed answer is kept a day; an ISRC a server error failed waits behind
+//! the others, at most 6,000 of them, until it is answered.
 mod cache;
 #[cfg(test)]
 mod tests;
@@ -29,6 +31,8 @@ pub(super) struct State {
     scanned: Option<i32>,
     retry_at: u64,
     expires_at: u64,
+    /// ISRCs a server error failed: asked again, after the rest.
+    deferred: HashSet<String>,
     pub revision: u64,
 }
 
@@ -51,7 +55,7 @@ impl Hint {
 
 impl Default for State {
     fn default() -> Self {
-        Self { enabled: HashSet::new(), cache: None, shown: true, running: false, scanned: None, retry_at: 0, expires_at: u64::MAX, revision: 0 }
+        Self { enabled: HashSet::new(), cache: None, shown: true, running: false, scanned: None, retry_at: 0, expires_at: u64::MAX, deferred: HashSet::new(), revision: 0 }
     }
 }
 
@@ -111,11 +115,13 @@ impl State {
     /// Up to a pass of ISRCs to ask for, on the window thread: tracks of
     /// albums shared by several composers whose title names none first, then
     /// those whose title names one, tracks of albums without composers, and
-    /// the rest; by track within each. An album's composers are read once; a
-    /// title only while the pass is not full.
+    /// the rest; by track within each, and ISRCs a server error failed after
+    /// all of them. An album's composers are read once; a title only while
+    /// the pass is not full.
     fn pending(&self, store: &Store, now: u64) -> Vec<(String, String)> {
         if !self.shown || self.enabled.is_empty() || self.cache.as_ref().is_some_and(|cache| cache.full()) { return Vec::new(); }
         const SHARED: u8 = 0;
+        const DEFERRED: u8 = 4;
         let mut albums: HashMap<i64, Attribution> = HashMap::new();
         let mut ranked: Vec<(u8, i64, &Track, String)> = Vec::new();
         for track in store.tracks.values().filter(|track| self.enabled.contains(&track.plugin)) {
@@ -125,6 +131,8 @@ impl State {
                 .map(|card| Attribution::new(&card.title, &super::library_index::names(&card.metadata, "composers", "composer")))
                 .unwrap_or_default());
             let rank = if album.is_shared() { SHARED } else if album.is_empty() { 2 } else { 3 };
+            // A server error is asked again behind everything else.
+            let rank = rank + if self.deferred.contains(&key) { DEFERRED } else { 0 };
             ranked.push((rank, track.id, track, key));
         }
         ranked.sort_unstable_by_key(|(rank, id, _, _)| (*rank, *id));
@@ -143,7 +151,7 @@ impl State {
                 for (plugin, key) in named.drain(..) { take(plugin, key, &mut chosen); }
                 group = Some(*rank);
             }
-            if *rank == SHARED && albums[&track.album_id].named(&track.title).is_some() {
+            if rank % DEFERRED == SHARED && albums[&track.album_id].named(&track.title).is_some() {
                 named.push((track.plugin.as_str(), key.as_str()));
                 continue;
             }
@@ -160,7 +168,7 @@ impl Catalog {
         let state = &mut inner.composers;
         let changed = if enabled { state.enabled.insert(plugin.to_string()) } else { state.enabled.remove(plugin) };
         if !changed { return; }
-        if state.enabled.is_empty() { state.cache = None; state.expires_at = u64::MAX; }
+        if state.enabled.is_empty() { state.cache = None; state.expires_at = u64::MAX; state.deferred = HashSet::new(); }
         state.scanned = None;
         state.retry_at = 0;
         state.revision = state.revision.wrapping_add(1);
@@ -245,40 +253,53 @@ impl Catalog {
         }
         let mut works = musicbrainz::WorkCache::default();
         let mut failed = false;
+        let mut deferred = Vec::new();
         for (plugin, isrc) in pending.iter().take(PASS) {
             if !self.composer_allowed(plugin) { continue; }
             if self.lock().composers.cache.as_ref().is_some_and(|cache| cache.get(isrc, super::now()).is_some() || cache.full()) { continue; }
             let guarded = Guarded { catalog: self, plugin, http };
             let net = if paced { Net::musicbrainz(&guarded) } else { Net::free(&guarded) };
-            match musicbrainz::composers_by_isrc(&net, isrc, &mut works) {
-                Ok(composers) if self.composer_allowed(plugin) => {
-                    let mut inner = self.lock();
-                    let changed = !composers.is_empty();
-                    if let Some(cache) = inner.composers.cache.as_mut() {
-                        Arc::make_mut(cache).insert(isrc, composers, super::now());
-                        let snapshot = cache.clone();
-                        inner.composers.expires_at = snapshot.expiry();
-                        if changed {
-                            inner.composers.revision = inner.composers.revision.wrapping_add(1);
-                            self.changed();
-                        }
-                        drop(inner);
-                        if let Err(error) = snapshot.write(path) { eprintln!("source-composers: {error}"); }
+            let answer = match musicbrainz::composers_by_isrc(&net, isrc, &mut works) {
+                Ok(composers) => Some(composers),
+                Err(failure) if failure.is_transient() => {
+                    if self.composer_allowed(plugin) {
+                        failed = true;
+                        // A network, a wait or a quota fails the next ISRC too.
+                        if !matches!(failure, chilpa_meta::Failure::Unexpected(_)) { break; }
+                        deferred.push(isrc.clone());
                     }
+                    continue;
                 }
-                Err(failure) if self.composer_allowed(plugin) => {
-                    failed = true;
-                    if matches!(failure, chilpa_meta::Failure::Unreachable(_) | chilpa_meta::Failure::Busy(_) | chilpa_meta::Failure::Quota(_)) {
-                        break;
-                    }
+                // The same answer would come back: kept a day, not asked every pass.
+                Err(_) => None,
+            };
+            if !self.composer_allowed(plugin) { continue; }
+            let mut inner = self.lock();
+            inner.composers.deferred.remove(isrc);
+            let changed = answer.as_ref().is_some_and(|composers| !composers.is_empty());
+            if let Some(cache) = inner.composers.cache.as_mut() {
+                match answer {
+                    Some(composers) => Arc::make_mut(cache).insert(isrc, composers, super::now()),
+                    None => Arc::make_mut(cache).insert_failure(isrc, super::now()),
                 }
-                _ => {}
+                let snapshot = cache.clone();
+                inner.composers.expires_at = snapshot.expiry();
+                if changed {
+                    inner.composers.revision = inner.composers.revision.wrapping_add(1);
+                    self.changed();
+                }
+                drop(inner);
+                if let Err(error) = snapshot.write(path) { eprintln!("source-composers: {error}"); }
             }
         }
         let mut inner = self.lock();
         inner.composers.running = false;
         inner.composers.scanned = None;
         if failed { inner.composers.retry_at = super::now() + RETRY; }
+        for isrc in deferred {
+            if inner.composers.deferred.len() >= cache::ENTRIES { inner.composers.deferred.clear(); }
+            inner.composers.deferred.insert(isrc);
+        }
     }
 }
 

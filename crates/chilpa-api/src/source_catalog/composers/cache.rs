@@ -1,4 +1,5 @@
 //! I keep at most 6,000 ISRCs and 8 MiB of credits per catalog, without truncation.
+//! An ISRC whose answer came back malformed is kept a day, without credits.
 //! The JSON read is capped at 8 MiB; writes stream into an atomic replacement.
 use chilpa_meta::musicbrainz::{isrc_key, credit_bytes, COMPOSER_BYTES};
 use serde::{Deserialize, Serialize};
@@ -9,15 +10,20 @@ const BYTES: u64 = 8 * 1024 * 1024;
 const DAY: u64 = 86_400;
 const FOUND: u64 = 90 * DAY;
 const NONE: u64 = 30 * DAY;
+const FAILED: u64 = DAY;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Entry {
     at: u64,
     composers: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    failed: bool,
 }
 
 impl Entry {
-    fn expires(&self) -> u64 { self.at.saturating_add(if self.composers.is_empty() { NONE } else { FOUND }) }
+    fn expires(&self) -> u64 {
+        self.at.saturating_add(if self.failed { FAILED } else if self.composers.is_empty() { NONE } else { FOUND })
+    }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -80,14 +86,23 @@ impl Cache {
     }
 
     pub fn insert(&mut self, isrc: &str, composers: Vec<String>, now: u64) {
+        self.put(isrc, Entry { at: now, composers, failed: false });
+    }
+
+    /// An ISRC whose answer came back malformed, not asked again for a day.
+    pub fn insert_failure(&mut self, isrc: &str, now: u64) {
+        self.put(isrc, Entry { at: now, composers: Vec::new(), failed: true });
+    }
+
+    fn put(&mut self, isrc: &str, entry: Entry) {
         let Some(key) = isrc_key(isrc) else { return; };
         if self.full() && !self.entries.contains_key(&key) { return; }
-        if credit_bytes(&composers) > COMPOSER_BYTES || composers.iter().any(|s| s.trim().is_empty()) { return; }
+        if credit_bytes(&entry.composers) > COMPOSER_BYTES || entry.composers.iter().any(|s| s.trim().is_empty()) { return; }
         let old_bytes = self.entries.get(&key).map_or(0, |entry| 256 + credit_bytes(&entry.composers));
-        if self.bytes - old_bytes + 256 + credit_bytes(&composers) > BYTES as usize { return; }
+        if self.bytes - old_bytes + 256 + credit_bytes(&entry.composers) > BYTES as usize { return; }
         if let Some(old) = self.entries.remove(&key) { self.bytes -= 256 + credit_bytes(&old.composers); }
-        self.bytes += 256 + credit_bytes(&composers);
-        self.entries.insert(key, Entry { at: now, composers });
+        self.bytes += 256 + credit_bytes(&entry.composers);
+        self.entries.insert(key, entry);
     }
 
     pub fn full(&self) -> bool { self.entries.len() >= ENTRIES || self.bytes + COMPOSER_BYTES + 256 > BYTES as usize }
@@ -128,6 +143,27 @@ mod tests {
         assert_eq!(Cache::read(&path, 101).get("usabc1200001", 101).unwrap(), ["Composer"]);
         assert!(Cache::read(&path, 100 + FOUND).entries.is_empty());
         assert!(cache.expire(100 + FOUND));
+    }
+
+    #[test]
+    fn a_failure_expires_after_a_day_and_survives_a_restart() {
+        let mut cache = Cache::default();
+        cache.insert_failure("usabc1200001", 100);
+        assert!(cache.get("USABC1200001", 100 + DAY - 1).unwrap().is_empty());
+        assert!(cache.get("USABC1200001", 100 + DAY).is_none());
+        assert_eq!(cache.expiry(), 100 + DAY);
+        assert!(!cache.expire(100 + DAY), "a failure had no credits to redraw");
+        cache.insert_failure("USABC1200001", 100);
+        cache.insert("USABC1200002", vec![], 100);
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("composers.json");
+        cache.write(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches("failed").count(), 1, "{text}");
+        let read = Cache::read(&path, 101);
+        assert!(read.get("USABC1200001", 101).is_some());
+        assert!(Cache::read(&path, 100 + DAY).get("USABC1200001", 100 + DAY).is_none());
+        assert!(Cache::read(&path, 100 + DAY).get("USABC1200002", 100 + DAY).is_some());
     }
 
     #[test]

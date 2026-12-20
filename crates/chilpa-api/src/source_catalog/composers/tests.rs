@@ -161,12 +161,18 @@ fn the_worker_shares_work_reads_persists_results_and_leaves_other_sources_alone(
 }
 
 #[test]
-fn errors_are_not_negative_cache_entries_and_back_off_before_retrying() {
+fn server_errors_are_not_cache_entries_and_back_off_before_retrying() {
+    struct Failing;
+    impl Http for Failing {
+        fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            Ok(Reply { status: 502, headers: Default::default(), body: Vec::new() })
+        }
+    }
     let catalog = Catalog::new();
     catalog.composer_source("fixture", true);
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("composers.json");
-    catalog.composer_pass(&[("fixture".into(), ISRC.into())], &Fixture::new(vec![json!({})]), &path, false);
+    catalog.composer_pass(&[("fixture".into(), ISRC.into())], &Failing, &path, false);
     let inner = catalog.lock();
     assert!(inner.composers.retry_at >= super::super::now() + RETRY - 1);
     assert!(inner.composers.cache.as_ref().unwrap().get(ISRC, super::super::now()).is_none());
@@ -290,9 +296,9 @@ fn malformed_single_isrc_does_not_block_later_tracks_while_network_errors_stop_t
     assert_eq!(http.calls.load(Ordering::Relaxed), 4);
     {
         let inner = catalog.lock();
-        assert!(inner.composers.retry_at >= super::super::now() + RETRY - 1);
+        assert_eq!(inner.composers.retry_at, 0, "a malformed answer does not delay the next pass");
         let cache = inner.composers.cache.as_ref().unwrap();
-        assert!(cache.get("USABC1200001", super::super::now()).is_none());
+        assert!(cache.get("USABC1200001", super::super::now()).is_some_and(<[String]>::is_empty), "it is kept a day");
         assert_eq!(cache.get("USABC1200002", super::super::now()).unwrap(), ["Composer"]);
     }
 
@@ -308,6 +314,42 @@ fn malformed_single_isrc_does_not_block_later_tracks_while_network_errors_stop_t
     let silent = Silent(AtomicUsize::new(0));
     catalog.composer_pass(&[("fixture".into(), "USABC1200001".into()), ("fixture".into(), "USABC1200002".into())], &silent, &directory.path().join("other.json"), false);
     assert_eq!(silent.0.load(Ordering::Relaxed), 2, "two silences for the first ISRC stop before the second");
+}
+
+#[test]
+fn a_malformed_answer_waits_a_day_and_a_server_error_retries_behind_the_queue() {
+    struct Answers(Mutex<Vec<String>>);
+    impl Http for Answers {
+        fn get(&self, url: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            self.0.lock().unwrap().push(url.to_string());
+            let (status, body) = if url.contains("/isrc/USABC1200001") { (200, json!({})) }
+                else if url.contains("/isrc/USABC1200002") { (500, json!({})) }
+                else { (200, json!({"recordings":[]})) };
+            Ok(Reply { status, headers: Default::default(), body: serde_json::to_vec(&body).unwrap() })
+        }
+    }
+    let catalog = Catalog::new();
+    catalog.composer_source("fixture", true);
+    track(&catalog, "track:later", "USABC1200004", &[]);
+    for n in 1..=3 { track(&catalog, &format!("track:{n}"), &format!("USABC120000{n}"), &[]); }
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("composers.json");
+    let http = Answers(Mutex::new(Vec::new()));
+    let asked: Vec<(String, String)> = (1..=3).map(|n| ("fixture".to_string(), format!("USABC120000{n}"))).collect();
+    catalog.composer_pass(&asked, &http, &path, false);
+    assert_eq!(http.0.lock().unwrap().len(), 3, "a server error is not asked again in the same pass");
+    let now = super::super::now();
+    {
+        let inner = catalog.lock();
+        let cache = inner.composers.cache.as_ref().unwrap();
+        assert!(cache.get("USABC1200001", now).is_some_and(<[String]>::is_empty), "a malformed answer is kept");
+        assert!(cache.get("USABC1200001", now + 86_400).is_none(), "for a day");
+        assert!(cache.get("USABC1200002", now).is_none(), "a server error is not kept");
+        assert!(inner.composers.retry_at >= now + RETRY - 1, "a server error delays the next pass");
+    }
+    assert!(Cache::read(&path, now).get("USABC1200001", now).is_some(), "the day survives a restart");
+    let order: Vec<String> = pending(&catalog).into_iter().map(|(_, isrc)| isrc).collect();
+    assert_eq!(order, ["USABC1200004", "USABC1200002"], "the server error is retried, behind the rest");
 }
 
 /// The cost of choosing a pass on the window thread, over 10,000 source
