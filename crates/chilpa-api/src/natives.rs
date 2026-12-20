@@ -156,8 +156,8 @@ impl Natives {
             .is_some_and(|known| known.capabilities["resolve_purpose"] == 1)
     }
 
-    /// Whether the plugin answers `stream.read` for the loopback addresses
-    /// its `track.resolve` returns.
+    /// Whether the plugin answers `stream.read` for the loopback and
+    /// `stream:` addresses its `track.resolve` returns.
     pub(crate) fn reads_streams(&self, id: &str) -> bool {
         self.known.lock().unwrap_or_else(|error| error.into_inner()).get(id)
             .is_some_and(|known| known.capabilities["stream_read"] == 1)
@@ -550,7 +550,7 @@ fn greeting(launched: &Launched, network: bool) -> Value {
         "protocol": PROTOCOL,
         "playback_events": 1,
         "host": {"name": "chilpa", "version": env!("CARGO_PKG_VERSION")},
-        "features": {"source_navigation": 1, "collection_pages": 1, "article_pages": 1, "page_subtabs": 1, "settings_path_picker": 1, "settings_refresh": 1, "resolve_purpose": 1, "stream_read": 1},
+        "features": {"source_navigation": 1, "collection_pages": 1, "article_pages": 1, "page_subtabs": 1, "settings_path_picker": 1, "settings_refresh": 1, "resolve_purpose": 1, "stream_read": 1, "channel_streams": 1},
         "data_dir": launched.data,
         "cache_dir": launched.cache,
         "locale": chilpa_i18n::current_language(),
@@ -772,6 +772,7 @@ pub(crate) mod tests {
         let (client, _ends) = channel();
         let launched = Launched { client, data: "/guest/data".into(), cache: "/guest/cache".into(), export: None };
         assert_eq!(greeting(&launched, true)["features"]["stream_read"], 1);
+        assert_eq!(greeting(&launched, true)["features"]["channel_streams"], 1, "and a stream served through the channel alone");
     }
 
     #[test]
