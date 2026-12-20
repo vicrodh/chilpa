@@ -164,3 +164,35 @@ fn a_mix_replaces_the_shuffle_and_what_it_would_go_back_to() {
     assert!(!api.shuffle());
     assert!(api.buffer_snapshot(id).unwrap().linear.is_empty(), "nothing is left to go back to");
 }
+
+#[test]
+fn queued_next_and_later_while_shuffled_keep_their_places_once_off() {
+    let (mut api, _) = queue(5);
+    api.set_shuffle(true);
+    let mut queued = |n: usize, placement| api.insert_queued(&[std::path::PathBuf::from(format!("/nowhere/{n}.flac"))], placement);
+    queued(5, QueuePlacement::Later);
+    queued(6, QueuePlacement::Later);
+    queued(7, QueuePlacement::Next);
+    assert_eq!(api.full_queue_order()[..5], [0, 1, 7, 5, 6], "next first, then later in the order queued");
+    api.set_shuffle(false);
+    assert_eq!(api.full_queue_order(), [0, 1, 7, 5, 6, 2, 3, 4], "off, they stay where they were");
+}
+
+#[test]
+fn a_session_saved_shuffled_before_this_goes_back_to_the_queued_order() {
+    let (mut api, id) = queue(4);
+    let b = api.listen.buffers.iter_mut().find(|b| b.id == id).unwrap();
+    b.order = vec![2, 0, 3, 1];
+    b.shuffle = true;
+    b.cursor = 0;
+    let saved = serde_json::to_value(&api.listen).unwrap();
+    let row = saved["buffers"].as_array().unwrap().iter().find(|row| row["id"] == id).unwrap();
+    assert!(row.get("linear").is_none(), "as an older session wrote it");
+    api.listen = serde_json::from_value(saved).unwrap();
+    let b = api.listen.buffers.iter().find(|b| b.id == id).unwrap().clone();
+    api.install_buffer(&b);
+    assert!(api.shuffle());
+    assert_eq!(api.full_queue_order(), [2, 0, 3, 1]);
+    api.set_shuffle(false);
+    assert_eq!(api.full_queue_order(), [2, 0, 1, 3], "what was walked stays; the rest goes in the order it was queued in");
+}
