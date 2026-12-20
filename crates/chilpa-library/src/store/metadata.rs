@@ -126,7 +126,7 @@ impl Library {
                     .collect();
                 let key = super::compositions::work_key(title, &composers, json!(album_id.unwrap_or(-track_id)));
                 let mbid = (!work_credit.entity_id.trim().is_empty()).then_some(work_credit.entity_id.as_str());
-                let work_id = super::classical_records::store_work(&tx, title, &key, mbid, None, 0, None, None)?;
+                let work_id = super::classical_records::store_work(&tx, title, true, &key, mbid, None, 0, None, None)?;
                 tx.prepare_cached(
                     "INSERT OR REPLACE INTO track_works
                        (track_id, root_work_id, section_work_id, part_work_id, part_title,

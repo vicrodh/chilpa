@@ -141,11 +141,14 @@ pub(crate) fn link_track_composers(
 }
 
 /// Inserts or updates a work node in `works`, keyed by `mbid` when present or
-/// `work_key` otherwise.
+/// `work_key` otherwise. A node found again takes `title` when `titled`: the
+/// file read last says what the work is called now. A part known only by its
+/// id passes the work's title and is not `titled`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn store_work(
     conn: &rusqlite::Connection,
     title: &str,
+    titled: bool,
     work_key: &str,
     mbid: Option<&str>,
     parent_work_id: Option<i64>,
@@ -189,10 +192,12 @@ pub(crate) fn store_work(
                 mbid = CASE WHEN ?2 IS NOT NULL AND ?3 = 1 THEN ?2 ELSE mbid END,
                 parent_work_id = coalesce(parent_work_id, ?4),
                 work_type = coalesce(nullif(work_type, ''), ?5),
-                opus = coalesce(nullif(opus, ''), ?6)
+                opus = coalesce(nullif(opus, ''), ?6),
+                title = CASE WHEN ?7 = 1 AND ?8 <> '' THEN ?8 ELSE title END,
+                sort_title = CASE WHEN ?7 = 1 AND ?8 <> '' THEN ?9 ELSE sort_title END
              WHERE id = ?1",
         )?
-        .execute(params![id, mbid, i64::from(can_set_mbid), parent_work_id, work_type, opus])?;
+        .execute(params![id, mbid, i64::from(can_set_mbid), parent_work_id, work_type, opus, i64::from(titled), title, sort_title])?;
         return Ok(id);
     }
 
@@ -242,6 +247,7 @@ impl Library {
             let root_id = store_work(
                 &tx,
                 root_title,
+                true,
                 &root_key,
                 tags.musicbrainz_work_id.as_deref(),
                 None,
@@ -253,7 +259,7 @@ impl Library {
             let section_id = match tags.section.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
                 Some(section_title) => {
                     let section_key = format!("section:{root_key}:{}", section_title.to_lowercase());
-                    Some(store_work(&tx, section_title, &section_key, None, Some(root_id), 1, None, None)?)
+                    Some(store_work(&tx, section_title, true, &section_key, None, Some(root_id), 1, None, None)?)
                 }
                 None => None,
             };
@@ -263,12 +269,12 @@ impl Library {
                 (Some(title), mbid) => {
                     let parent = section_id.unwrap_or(root_id);
                     let part_key = format!("part:{parent}:{}", title.to_lowercase());
-                    Some(store_work(&tx, title, &part_key, mbid, Some(parent), 2, None, None)?)
+                    Some(store_work(&tx, title, true, &part_key, mbid, Some(parent), 2, None, None)?)
                 }
                 (None, Some(mbid)) if !mbid.trim().is_empty() => {
                     let parent = section_id.unwrap_or(root_id);
                     let part_key = format!("part:{parent}:{}", mbid.trim().to_lowercase());
-                    Some(store_work(&tx, root_title, &part_key, Some(mbid), Some(parent), 2, None, None)?)
+                    Some(store_work(&tx, root_title, false, &part_key, Some(mbid), Some(parent), 2, None, None)?)
                 }
                 _ => None,
             };
@@ -570,6 +576,38 @@ mod tests {
             ).unwrap();
         }
         album
+    }
+
+    #[test]
+    fn a_work_read_again_takes_the_title_its_file_says_now() {
+        let lib = Library::in_memory().unwrap();
+        let album = one_track_album(&lib, &[1, 2]);
+        let mut tags = Tags {
+            work: Some("Symphony no.5".into()),
+            movement: Some("Allegro con brio".into()),
+            composers: vec!["Ludwig van Beethoven".into()],
+            musicbrainz_work_id: Some("33333333-3333-3333-3333-333333333333".into()),
+            musicbrainz_recording_work_id: Some("44444444-4444-4444-4444-444444444444".into()),
+            ..Default::default()
+        };
+        lib.save_track_classical_records(1, Some(album), &tags, "tag").unwrap();
+        tags.work = Some("Symphony No. 5 in C minor, Op. 67".into());
+        tags.movement = Some("I. Allegro con brio".into());
+        lib.save_track_classical_records(1, Some(album), &tags, "tag").unwrap();
+        let titles = |lib: &Library| -> (String, String) {
+            lib.connection().query_row(
+                "SELECT r.title, p.title FROM track_works tw JOIN works r ON r.id = tw.root_work_id JOIN works p ON p.id = tw.part_work_id WHERE tw.track_id = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            ).unwrap()
+        };
+        assert_eq!(titles(&lib), ("Symphony No. 5 in C minor, Op. 67".to_string(), "I. Allegro con brio".to_string()));
+        assert_eq!(lib.compositions("", "", 0).unwrap().0[0].title, "Symphony No. 5 in C minor, Op. 67");
+
+        // A file that names the part only by its id leaves the part's title alone.
+        tags.movement = None;
+        lib.save_track_classical_records(2, Some(album), &tags, "tag").unwrap();
+        assert_eq!(titles(&lib).1, "I. Allegro con brio");
     }
 
     #[test]
