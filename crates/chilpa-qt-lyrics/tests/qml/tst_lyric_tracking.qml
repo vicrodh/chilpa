@@ -109,8 +109,41 @@ TestCase {
         tryCompare(verses, "follow", false)
     }
     function test_a_mouse_wheel_leaves_the_reader_in_charge() {
+        const start = verses.contentY
         mouseWheel(verses, verses.width / 2, verses.height / 2, 0, -120)
         tryCompare(verses, "follow", false)
+        tryVerify(() => verses.contentY > start + 10, 1000, "wheel down scrolls the lyrics viewport")
+        tryVerify(() => !verses.moving, 1500)
+        const scrolledDown = verses.contentY
+        mouseWheel(verses, verses.width / 2, verses.height / 2, 0, -120)
+        tryVerify(() => verses.contentY > scrolledDown + 10, 1000, "a second wheel notch keeps scrolling")
+        tryVerify(() => !verses.moving, 1500)
+        const furtherDown = verses.contentY
+        mouseWheel(verses, verses.width / 2, verses.height / 2, 0, 120)
+        tryVerify(() => verses.contentY < furtherDown - 10, 1000, "wheel up scrolls back")
+        tryVerify(() => !verses.moving, 1500)
+        const at = verses.contentY
+        verses.current = 15
+        wait(350)
+        fuzzyCompare(verses.contentY, at, 1, "auto-follow stays paused after wheel scroll")
+        const followButton = findChild(test, "lyricsFollow")
+        verify(followButton !== null && followButton.visible)
+        mouseClick(followButton)
+        tryCompare(verses, "follow", true)
+        settled()
+    }
+    function test_mouse_wheel_scrolls_unsynced_lyrics() {
+        verses.synced = false
+        verses.current = -1
+        verses.contentY = 0
+        verses.forceLayout()
+        verify(verses.contentHeight > verses.height, "unsynced lyrics overflow the viewport")
+        mouseWheel(verses, verses.width / 2, verses.height / 2, 0, -120)
+        tryVerify(() => verses.contentY > 10, 1000, "wheel down scrolls unsynced lyrics")
+        tryVerify(() => !verses.moving, 1500)
+        const down = verses.contentY
+        mouseWheel(verses, verses.width / 2, verses.height / 2, 0, 120)
+        tryVerify(() => verses.contentY < down - 10, 1000, "wheel up scrolls unsynced lyrics back")
     }
     function test_the_follow_overlay_dies_with_its_view() {
         const count = () => test.children.filter(child => child.objectName === "lyricsFollow").length

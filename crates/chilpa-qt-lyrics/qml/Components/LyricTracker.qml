@@ -92,6 +92,7 @@ Item {
     Connections { target: tracker.scrollBar; function onPressedChanged() { if (tracker.scrollBar.pressed) tracker.browse() } }
     WheelHandler {
         parent: tracker.view
+        blocking: false
         target: null
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => { tracker.browse(); event.accepted = false }
