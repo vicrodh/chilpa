@@ -348,6 +348,23 @@ fn sound(file: &TaggedFile) -> (u128, Option<u32>, Option<u8>, Option<u8>) {
     (p.duration().as_millis(), p.sample_rate(), p.bit_depth(), p.channels())
 }
 
+/// A picture as the length and hash of its bytes: enough to tell whether it
+/// is still there without holding a second copy of every cover.
+fn fingerprints(tag: Option<&Tag>) -> Vec<(usize, u64)> {
+    use std::hash::{Hash, Hasher};
+    tag.map(|tag| {
+        tag.pictures()
+            .iter()
+            .map(|picture| {
+                let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                picture.data().hash(&mut hasher);
+                (picture.data().len(), hasher.finish())
+            })
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
 /// The same audio. The length is given a tenth of a second: where a format
 /// has no count of samples it is worked out from the file's size, which a
 /// tag changes.
@@ -652,9 +669,10 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
 
     std::fs::copy(path, copy).map_err(|error| WriteError::Copy { path: path.clone(), error })?;
 
-    let audio = {
+    let (audio, covers) = {
         let before = lofty::read_from_path(path).map_err(|e| failed(e.to_string()))?;
-        sound(&before)
+        let tag = before.tag(before.primary_tag_type()).or_else(|| before.first_tag());
+        (sound(&before), fingerprints(tag))
     };
 
     let mut file = read_copy(copy).map_err(&failed)?;
@@ -809,6 +827,14 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     let tag = after.tag(primary);
     let picture = tag.and_then(|t| t.pictures().first()).map(Picture::data);
     verify(&said, picture, changes).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
+    // `verify` looks only at what changed. A native writer saves a whole
+    // tag, so the pictures left alone are checked to still be there.
+    if changes.cover.is_keep() {
+        let now = fingerprints(tag);
+        if covers.iter().any(|cover| !now.contains(cover)) {
+            return Err(WriteError::Verify { path: path.clone(), field: "cover" });
+        }
+    }
     if sided.is_some_and(|text| said.track_position != crate::position(&text).map(|place| place.label)) {
         return Err(WriteError::Verify { path: path.clone(), field: "track_number" });
     }

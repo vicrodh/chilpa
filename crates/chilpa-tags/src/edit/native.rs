@@ -308,7 +308,9 @@ pub(super) fn write_mp4(copy: &Path, changes: &FileChanges, write: WriteOptions)
     if kind != Some(FileType::Mp4) {
         return Ok(());
     }
-    let mut ilst = Mp4File::read_from(&mut reader, lofty::config::ParseOptions::new().read_properties(false).read_cover_art(false))
+    // The ilst is saved whole, so it is read whole: without its cover art,
+    // the save would write it back without the `covr` atom.
+    let mut ilst = Mp4File::read_from(&mut reader, lofty::config::ParseOptions::new().read_properties(false).read_cover_art(true))
         .map_err(|e| e.to_string())?
         .remove_ilst()
         .unwrap_or_default();
