@@ -10,6 +10,8 @@ pub(crate) struct Change {
     pub row: Option<usize>,
     pub value: String,
     pub selected: bool,
+    /// Marked or unmarked by hand: a change of mode keeps it.
+    pub chosen: bool,
     pub restore: bool,
     at: usize,
 }
@@ -60,6 +62,12 @@ impl Change {
 
 pub(crate) struct Projection { pub changes:Vec<Change>, pub matched:usize }
 
+/// What the work graph adds to a release. It is proposed for every release,
+/// classical or not, and left unmarked for the listener to choose.
+const CLASSICAL: [&str; 20] = ["album_composers", "work", "section", "movement", "movement_number", "movement_total",
+    "work_type", "opus", "composers", "composer_sort", "musicbrainz_composer_ids", "musicbrainz_work_id",
+    "musicbrainz_recording_work_id", "lyricists", "arrangers", "conductors", "orchestras", "ensembles", "choirs", "performers"];
+
 impl Projection {
     fn push(&mut self, draft: &Draft, row: Option<usize>, name: &'static str, value: String, restore: bool) {
         if !restore && value.is_empty() { return; }
@@ -69,11 +77,21 @@ impl Projection {
         let field = if row.is_some() { &fields::TRACK[at] } else { &fields::ALBUM[at] };
         let value = fields::normalize(field.kind, &value);
         let key = row.map_or_else(|| format!("album:{name}"), |row| format!("track:{}:{name}", draft.rows[row].track.id));
-        let mut change = Change { key, field:name, row, value, selected:name != "genres", restore, at };
+        let mut change = Change { key, field:name, row, value, selected:name != "genres", chosen:false, restore, at };
         let view = change.view(draft);
         if view.current_mixed == view.proposed_mixed && fields::same(field.kind, &view.current, &view.proposed) { return; }
         if !view.invalid.is_empty() { change.selected = false; }
         self.changes.push(change);
+    }
+
+    /// A field of the release as proposed: marked, unless it is one of
+    /// [`CLASSICAL`].
+    fn propose(&mut self, draft: &Draft, row: Option<usize>, name: &'static str, value: String) {
+        let at = self.changes.len();
+        self.push(draft, row, name, value, false);
+        if CLASSICAL.contains(&name) {
+            if let Some(change) = self.changes.get_mut(at) { change.selected = false; }
+        }
     }
 }
 
@@ -114,7 +132,7 @@ pub(crate) fn project_with_mode(
         album.extend([("musicbrainz_release_id",release.id.clone()), ("musicbrainz_release_group_id",release.release_group_id.clone()),
             ("musicbrainz_album_artist_ids",apply::ids(&release.credits))]);
     } else { album.push(("discogs_release_id",release.id.clone())); }
-    if medium == 0 || !whole_box { for (name, value) in album { plan.push(draft, None, name, value, false); } }
+    if medium == 0 || !whole_box { for (name, value) in album { plan.propose(draft, None, name, value); } }
     for (row, found) in pairs.iter().enumerate().take(draft.rows.len()) {
         let Some(track) = found.and_then(|at| release.tracks.get(at)).filter(|track| medium == 0 || track.disc == medium) else { continue };
         plan.matched += 1;
@@ -152,7 +170,7 @@ pub(crate) fn project_with_mode(
             ("choirs", join(&track.choirs)),
             ("performers", join(&track.performers)),
         ]);
-        for (name,value) in values { plan.push(draft, Some(row), name, value, false); }
+        for (name,value) in values { plan.propose(draft, Some(row), name, value); }
     }
     if fill_empty_only {
         for change in &mut plan.changes {
@@ -193,6 +211,21 @@ impl Editor {
         self.preview_matched = plan.matched;
         self.changes = plan.changes;
     }
+
+    /// Projects the release again for another mode, keeping what was
+    /// marked or unmarked by hand.
+    pub(crate) fn rebuild_keeping_choices(&mut self) {
+        let chosen: std::collections::HashMap<String, bool> =
+            self.changes.iter().filter(|change| change.chosen).map(|change| (change.key.clone(), change.selected)).collect();
+        self.rebuild_preview();
+        let Some(draft) = &self.draft else { return };
+        for change in &mut self.changes {
+            let Some(&selected) = chosen.get(&change.key) else { continue };
+            if selected && !change.view(draft).invalid.is_empty() { continue; }
+            change.selected = selected;
+            change.chosen = true;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -231,18 +264,100 @@ mod tests {
         release.tracks[0].choirs = vec!["London Opera Chorus".into()];
 
         let full = project_with_mode(&draft, &release, 0, &str::to_string, None, false);
-        assert!(full.changes.iter().any(|c| c.field == "album_composers" && c.selected));
-        assert!(full.changes.iter().any(|c| c.field == "section" && c.selected));
-        assert!(full.changes.iter().any(|c| c.field == "orchestras" && c.selected));
+        assert!(full.changes.iter().any(|c| c.field == "album_composers" && !c.selected));
+        assert!(full.changes.iter().any(|c| c.field == "section" && !c.selected));
+        assert!(full.changes.iter().any(|c| c.field == "orchestras" && !c.selected));
         assert!(full.changes.iter().any(|c| c.field == "title" && c.row == Some(0) && c.selected));
 
         let fill = project_with_mode(&draft, &release, 0, &str::to_string, None, true);
         let title_change = fill.changes.iter().find(|c| c.field == "title" && c.row == Some(0)).unwrap();
         assert!(!title_change.selected, "existing title stays unselected under fill_empty_only");
         let section_change = fill.changes.iter().find(|c| c.field == "section" && c.row == Some(0)).unwrap();
-        assert!(section_change.selected, "empty classical field is selected under fill_empty_only");
+        assert!(!section_change.selected, "a classical field stays unmarked under fill_empty_only");
         let ac_change = fill.changes.iter().find(|c| c.field == "album_composers" && c.row.is_none()).unwrap();
-        assert!(ac_change.selected, "empty album_composers is selected under fill_empty_only");
+        assert!(!ac_change.selected, "album_composers stays unmarked under fill_empty_only");
+        assert!(fill.changes.iter().any(|c| c.field == "musicbrainz_release_id" && c.selected), "an empty field stays marked");
+    }
+
+    fn classical_release() -> Release {
+        Release {
+            provider: Provider::MusicBrainz,
+            id: "3d3207f9-c4c2-425c-a364-f359b4320805".into(),
+            title: "New Title".into(),
+            album_composers: vec!["Wolfgang Amadeus Mozart".into()],
+            discs: 1,
+            tracks: vec![ReleaseTrack {
+                disc: 1,
+                number: 1,
+                title: "Duettino".into(),
+                work: "The Marriage of Figaro".into(),
+                section: "Act I".into(),
+                movement: "No. 1 Duettino".into(),
+                movement_number: 1,
+                movement_total: 28,
+                work_type: "Opera".into(),
+                opus: "K. 492".into(),
+                composers: vec!["Wolfgang Amadeus Mozart".into()],
+                composer_sort: vec!["Mozart, Wolfgang Amadeus".into()],
+                composer_ids: vec!["b972f589-fb0e-474e-b64a-803b0364fa75".into()],
+                work_id: "00000000-0000-0000-0000-000000000003".into(),
+                recording_work_id: "00000000-0000-0000-0000-000000000001".into(),
+                lyricists: vec!["A Librettist".into()],
+                arrangers: vec!["An Arranger".into()],
+                conductors: vec!["Sir Georg Solti".into()],
+                orchestras: vec!["London Philharmonic Orchestra".into()],
+                ensembles: vec!["An Ensemble".into()],
+                choirs: vec!["London Opera Chorus".into()],
+                performers: vec!["A Singer (vocal)".into()],
+                ..ReleaseTrack::default()
+            }],
+            ..Release::default()
+        }
+    }
+
+    fn opened() -> crate::Chilpa {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.metadata.state = super::super::State::Ready;
+        api.metadata.draft = Some(testing::plain());
+        api.metadata.release = Some(classical_release());
+        api.metadata.rebuild_preview();
+        api
+    }
+
+    fn selected(api: &crate::Chilpa, key: &str) -> bool {
+        api.metadata.changes.iter().find(|change| change.key == key).unwrap_or_else(|| panic!("no change {key}")).selected
+    }
+
+    #[test]
+    fn a_loaded_release_proposes_classical_fields_unmarked() {
+        let api = opened();
+        let classical = ["work", "section", "movement", "movement_number", "movement_total", "work_type", "opus", "composers",
+            "composer_sort", "musicbrainz_composer_ids", "musicbrainz_work_id", "musicbrainz_recording_work_id", "lyricists",
+            "arrangers", "conductors", "orchestras", "ensembles", "choirs", "performers"];
+        for field in classical {
+            assert!(!selected(&api, &format!("track:1:{field}")), "{field} is proposed unmarked");
+        }
+        assert!(!selected(&api, "album:album_composers"), "album_composers is proposed unmarked");
+        assert!(selected(&api, "track:1:title"), "the other fields keep their mark");
+        assert!(selected(&api, "album:title"));
+        assert!(selected(&api, "album:musicbrainz_release_id"));
+    }
+
+    #[test]
+    fn switching_fill_empty_only_keeps_what_was_chosen_by_hand() {
+        let mut api = opened();
+        // Empty in the record, so both modes would mark it.
+        assert!(selected(&api, "album:musicbrainz_release_id"));
+        assert!(api.metadata_choose_change("album:musicbrainz_release_id", false));
+        api.metadata_set_fill_empty_only(true);
+        assert!(!selected(&api, "album:musicbrainz_release_id"), "unmarked by hand, it stays unmarked");
+        // The record has a title, so only filling empty fields leaves it unmarked.
+        assert!(!selected(&api, "album:title"));
+        assert!(api.metadata_choose_change("album:title", true));
+        api.metadata_set_fill_empty_only(false);
+        api.metadata_set_fill_empty_only(true);
+        assert!(selected(&api, "album:title"), "marked by hand, it stays marked");
+        assert!(!selected(&api, "album:musicbrainz_release_id"));
     }
 }
 
@@ -252,6 +367,6 @@ impl crate::Chilpa {
         if editor.state != super::State::Ready { return false; }
         let Some(change) = editor.changes.iter_mut().find(|change| change.key == key) else { return false };
         if selected && editor.draft.as_ref().is_none_or(|draft| !change.view(draft).invalid.is_empty()) { return false; }
-        change.selected = selected; editor.refresh(); true
+        change.selected = selected; change.chosen = true; editor.refresh(); true
     }
 }

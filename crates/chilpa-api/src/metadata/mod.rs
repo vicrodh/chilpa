@@ -132,6 +132,9 @@ pub(crate) struct Editor {
     network: Arc<dyn chilpa_meta::Http>,
     credential: chilpa_meta::discogs::CredentialProvider,
     credential_epoch: Arc<std::sync::atomic::AtomicU64>,
+    /// Set once nobody waits for the release the worker is loading: a new
+    /// lookup turn or another record stops its work graph.
+    load_stop: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Default for Editor {
@@ -178,6 +181,7 @@ impl Default for Editor {
             network: Arc::new(worker::Network::new()),
             credential: Arc::new(||chilpa_meta::discogs::Credential::Anonymous),
             credential_epoch: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            load_stop: Arc::default(),
         }
     }
 }
@@ -207,11 +211,24 @@ impl Editor {
         }
     }
 
+    /// Starts another lookup turn. A release the worker is still loading
+    /// belongs to an earlier one: it stops at its next work request.
+    fn next_lookup(&mut self) {
+        self.lookup_turn += 1;
+        self.stop_load();
+    }
+
+    fn stop_load(&mut self) {
+        self.load_stop.store(true, std::sync::atomic::Ordering::Release);
+        self.load_stop = Arc::default();
+    }
+
     /// Forgets the record that was open. What it was waiting for comes
     /// back to nobody.
     fn forget(&mut self) {
         self.beets.cancel(); self.changes.clear(); self.preview_matched = 0;
         self.session += 1;
+        self.stop_load();
         self.state = State::Closed;
         self.draft = None;
         self.album = None;
@@ -417,7 +434,7 @@ impl Chilpa {
 
     pub fn metadata_set_fill_empty_only(&mut self, on: bool) {
         self.metadata.fill_empty_only = on;
-        self.metadata.rebuild_preview();
+        self.metadata.rebuild_keeping_choices();
         self.metadata.refresh();
     }
 

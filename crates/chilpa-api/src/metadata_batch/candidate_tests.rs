@@ -1,0 +1,146 @@
+use super::{
+    model::Row,
+    tests::{mp3, session},
+    worker::Session,
+};
+use chilpa_tags::edit::{self, Change, FileChanges, Options};
+use serde_json::{Map, Value, json};
+use std::sync::atomic::AtomicBool;
+
+const IDENTITY_AND_LABEL: [&str; 9] = [
+    "musicbrainz_release_id",
+    "musicbrainz_release_group_id",
+    "musicbrainz_recording_id",
+    "musicbrainz_track_id",
+    "disc_number",
+    "disc_total",
+    "track_number",
+    "track_total",
+    "label",
+];
+
+/// One disc of five tracks with a complete identity.
+fn five_tracks() -> Value {
+    let tracks: Vec<Value> = (1..=5u32)
+        .map(|number| {
+            json!({"disc":1,"number":number,"title":format!("Part {number}"),"duration_ms":1000,"credits":[],
+                "recording_id":format!("00000000-0000-0000-0000-0000000001{number:02}"),
+                "track_id":format!("00000000-0000-0000-0000-0000000002{number:02}")})
+        })
+        .collect();
+    json!({"provider":"musicbrainz","id":"00000000-0000-0000-0000-000000000001","title":"A record","credits":[],
+        "date":"","genres":[],"label":"A label","catalog_number":"","catalog_numbers":[],"country":"","barcode":"",
+        "discs":1,"media_titles":[],"release_group_id":"00000000-0000-0000-0000-000000000002","url":"","tracks":tracks})
+}
+
+/// Saves a lookup that maps every open file to the candidate track at
+/// `index`, and returns the group key a request names.
+fn offer(session: &Session, index: usize) -> String {
+    let mut evidence = Map::new();
+    let mut mappings = Vec::new();
+    let mut group = String::new();
+    let mut after = 0;
+    while let Some(entry) = session.manifest.next(after).unwrap() {
+        after = entry.id;
+        let row = Row::read(&entry).unwrap();
+        evidence.insert(
+            entry.id.to_string(),
+            json!(super::lookup::evidence(&row).unwrap()),
+        );
+        mappings.push(json!({"track":entry.id,"index":index,"composers":[],"work":""}));
+        group = entry.group.clone();
+    }
+    let candidate = json!({"score":95,"release":five_tracks(),"mappings":mappings});
+    let body = json!({"group":group,"evidence":evidence,"candidate":candidate});
+    session
+        .manifest
+        .put_document("candidate", "fixture", &body.to_string())
+        .unwrap();
+    format!("7:{group}")
+}
+
+fn request(
+    session: &Session,
+    group: &str,
+    fields: &[&str],
+    fill_empty_only: bool,
+) -> super::candidate::Request {
+    serde_json::from_value(json!({"candidateKey":"fixture","groupKey":group,"dataRevision":session.revision,
+        "targets":{"mode":"selected"},"fields":fields,"genresOperation":"append_unique","fillEmptyOnly":fill_empty_only}))
+    .unwrap()
+}
+
+#[test]
+fn a_candidate_plan_says_whether_it_fills_empty_fields_only() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = mp3(directory.path(), "one", "Artist A");
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    let mut ids = Vec::new();
+    for fill_empty_only in [true, false] {
+        session
+            .candidate(&request(&session, &group, &["label"], fill_empty_only))
+            .unwrap();
+        let plan = session.document("plan").unwrap();
+        assert_eq!(plan["fillEmptyOnly"], fill_empty_only, "{plan}");
+        ids.push(plan["id"].clone());
+    }
+    assert_ne!(ids[0], ids[1], "the mode is part of what the plan is");
+}
+
+/// Applies the identity fields and the label of track 2 of 5, filling
+/// empty fields only, over a file that says it is `track` of `total`.
+fn fill_identity(track: u32, total: Option<u32>) -> (Value, Map<String, Value>) {
+    let directory = tempfile::tempdir().unwrap();
+    let path = mp3(directory.path(), "one", "Artist A");
+    let mut changes = FileChanges::none(path.clone());
+    changes.track_number = Change::Set(track);
+    if let Some(total) = total {
+        changes.track_total = Change::Set(total);
+    }
+    edit::stage(&[changes], Options::default(), &mut |_, _| {})
+        .unwrap()
+        .commit()
+        .unwrap();
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], true, "{plan}");
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    let entry = session.manifest.next(0).unwrap().unwrap();
+    (plan, Row::read(&entry).unwrap().changes())
+}
+
+#[test]
+fn filling_empty_fields_writes_the_release_identity_whole_or_not_at_all() {
+    let (plan, changes) = fill_identity(1, Some(3));
+    assert_eq!(changes.get("label"), Some(&json!("A label")), "{plan}");
+    for field in &IDENTITY_AND_LABEL[..8] {
+        assert!(
+            !changes.contains_key(*field),
+            "a file that says 1/3 takes no identity of track 2/5, {field}: {changes:?}"
+        );
+    }
+
+    let (plan, changes) = fill_identity(2, None);
+    assert_eq!(
+        changes.get("musicbrainz_recording_id"),
+        Some(&json!("00000000-0000-0000-0000-000000000102")),
+        "{plan}"
+    );
+    assert_eq!(
+        changes.get("musicbrainz_release_id"),
+        Some(&json!("00000000-0000-0000-0000-000000000001"))
+    );
+    assert_eq!(changes.get("track_total"), Some(&json!(5)));
+    assert_eq!(changes.get("disc_number"), Some(&json!(1)));
+    assert!(
+        !changes.contains_key("track_number"),
+        "the position it already has stays"
+    );
+}

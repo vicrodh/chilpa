@@ -12,7 +12,7 @@ use std::{
     sync::atomic::AtomicBool,
 };
 
-fn mp3(directory: &Path, name: &str, artist: &str) -> PathBuf {
+pub(super) fn mp3(directory: &Path, name: &str, artist: &str) -> PathBuf {
     let path = directory.join(format!("{name}.mp3"));
     let mut bytes = Vec::new();
     for _ in 0..40 {
@@ -34,7 +34,7 @@ fn mp3(directory: &Path, name: &str, artist: &str) -> PathBuf {
     path
 }
 
-fn session(directory: &Path) -> Session {
+pub(super) fn session(directory: &Path) -> Session {
     Session::new(
         7,
         directory.join("absent-library.sqlite"),

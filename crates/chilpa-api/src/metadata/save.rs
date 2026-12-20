@@ -548,7 +548,7 @@ impl Chilpa {
         editor.error.clear();
         editor.notice.clear();
         // What could still come back for this record comes back to nobody.
-        editor.lookup_turn += 1;
+        editor.next_lookup();
         editor.artwork_turn += 1;
         editor.searching = false;
         editor.loading = false;

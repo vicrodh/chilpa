@@ -249,6 +249,7 @@ impl Session {
                     .and_then(Value::as_str)
                     .is_some_and(|id| !id.is_empty());
                 let positions = fields.iter().any(|field| IDENTITY.contains(field));
+                let mut identity_kept = false;
                 if identity_requested || identified && positions {
                     let mut positions = std::collections::HashSet::new();
                     if candidate.release.tracks.iter().any(|track| {
@@ -261,6 +262,15 @@ impl Session {
                             "This candidate contains inconsistent disc or track positions.",
                         ));
                     }
+                    // Filling empty fields only never replaces an id or a
+                    // position the file has, and part of an identity names
+                    // another track: the group is then left whole.
+                    identity_kept = request.fill_empty_only
+                        && IDENTITY.iter().any(|field| {
+                            let current = before.get(*field).unwrap_or(&Value::Null);
+                            has_value(current)
+                                && proposed.get(*field).unwrap_or(&Value::Null) != current
+                        });
                     for field in IDENTITY {
                         let value = proposed.get(field).unwrap_or(&Value::Null);
                         let validation = Patch {
@@ -273,7 +283,8 @@ impl Session {
                         if !has_value(value) || validation.is_err() {
                             errors.insert(chilpa_i18n::t("This candidate does not contain a complete release identity and disc mapping."));
                         }
-                        if before.get(field).unwrap_or(&Value::Null) != value
+                        if !identity_kept
+                            && before.get(field).unwrap_or(&Value::Null) != value
                             && !fields.contains(field)
                         {
                             required.insert(field);
@@ -293,7 +304,9 @@ impl Session {
                         group_key: None,
                     };
                     let current = before.get(&field).unwrap_or(&Value::Null);
-                    if request.fill_empty_only && has_value(current) {
+                    if (request.fill_empty_only && has_value(current))
+                        || (identity_kept && IDENTITY.contains(&field.as_str()))
+                    {
                         continue;
                     }
                     let after = patch.result(current);
@@ -351,7 +364,7 @@ impl Session {
                 "proposed":display(choice.proposed.as_ref().unwrap_or(&Value::Null)),"proposed_mixed":choice.proposed_mixed,
                 "selected":fields.contains(field.as_str()),"invalid":choice.invalid})).collect();
             let mut plan = json!({"kind":"candidate","baseDataRevision":self.revision,"candidateKey":request.candidate_key,"groupKey":request.group_key,
-                "title":lookup::summary_text(&candidate.release.title),"genresOperation":request.genres_operation,"canApply":changed>0 && errors.is_empty(),
+                "title":lookup::summary_text(&candidate.release.title),"genresOperation":request.genres_operation,"fillEmptyOnly":request.fill_empty_only,"canApply":changed>0 && errors.is_empty(),
                 "error":errors.into_iter().collect::<Vec<_>>().join(" "),"counts":{"files":files,"previewRows":self.manifest.plan_count().map_err(|error|error.to_string())?,"changed":changed,"unmatched":unmatched,"groupsBefore":1,"groupsAfter":1},
                 "requiredFields":required,"fieldChoices":field_choices});
             plan["id"] = json!(self.plan_key(&plan)?);
