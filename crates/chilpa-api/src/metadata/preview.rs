@@ -62,6 +62,11 @@ impl Change {
 
 pub(crate) struct Projection { pub changes:Vec<Change>, pub matched:usize }
 
+/// What names the record a file holds and its place in it: written whole or
+/// not at all when only empty fields are filled.
+const IDENTITY: [&str; 7] = ["musicbrainz_release_id", "musicbrainz_release_group_id", "discogs_release_id",
+    "musicbrainz_recording_id", "musicbrainz_track_id", "disc_number", "track_number"];
+
 /// What the work graph adds to a release. It is proposed for every release,
 /// classical or not, and left unmarked for the listener to choose.
 const CLASSICAL: [&str; 20] = ["album_composers", "work", "section", "movement", "movement_number", "movement_total",
@@ -173,10 +178,14 @@ pub(crate) fn project_with_mode(
         for (name,value) in values { plan.propose(draft, Some(row), name, value); }
     }
     if fill_empty_only {
+        let held = |change: &Change| { let cell = change.cell(draft); cell.mixed || !cell.now.trim().is_empty() };
+        // A change exists only where the release says something else: a
+        // held id or position names another track, so none of the record's
+        // identity is filled in, on any file.
+        let kept = plan.changes.iter().any(|change| !change.restore && IDENTITY.contains(&change.field) && held(change));
         for change in &mut plan.changes {
             if change.restore { continue; }
-            let cell = change.cell(draft);
-            if cell.mixed || !cell.now.trim().is_empty() {
+            if held(change) || kept && IDENTITY.contains(&change.field) {
                 change.selected = false;
             }
         }
