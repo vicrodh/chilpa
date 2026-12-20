@@ -6,6 +6,8 @@
 //! Release reconciliation adds one component (32768 tracks, 16 MiB text) and
 //! indexed temporary SQLite tables (1 GiB). Its connection uses library pragmas.
 mod candidate;
+#[cfg(test)]
+mod candidate_tests;
 mod fields;
 mod files;
 mod grouping;

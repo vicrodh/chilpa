@@ -351,7 +351,7 @@ impl Session {
                 "proposed":display(choice.proposed.as_ref().unwrap_or(&Value::Null)),"proposed_mixed":choice.proposed_mixed,
                 "selected":fields.contains(field.as_str()),"invalid":choice.invalid})).collect();
             let mut plan = json!({"kind":"candidate","baseDataRevision":self.revision,"candidateKey":request.candidate_key,"groupKey":request.group_key,
-                "title":lookup::summary_text(&candidate.release.title),"genresOperation":request.genres_operation,"canApply":changed>0 && errors.is_empty(),
+                "title":lookup::summary_text(&candidate.release.title),"genresOperation":request.genres_operation,"fillEmptyOnly":request.fill_empty_only,"canApply":changed>0 && errors.is_empty(),
                 "error":errors.into_iter().collect::<Vec<_>>().join(" "),"counts":{"files":files,"previewRows":self.manifest.plan_count().map_err(|error|error.to_string())?,"changed":changed,"unmatched":unmatched,"groupsBefore":1,"groupsAfter":1},
                 "requiredFields":required,"fieldChoices":field_choices});
             plan["id"] = json!(self.plan_key(&plan)?);

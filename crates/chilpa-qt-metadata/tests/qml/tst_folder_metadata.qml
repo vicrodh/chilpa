@@ -134,6 +134,29 @@ TestCase {
         tryVerify(()=>!findChild(page,"batchApplyPlan").enabled)
         compare(model.saves,0)
     }
+    function test_fill_empty_only_follows_the_previewed_plan() {
+        const page=createTemporaryObject(maker,this,{routeKey:'["/music"]'})
+        const model=findChild(page,"folderMetadataModel")
+        const data=JSON.parse(model.document)
+        data.dataRevision=9
+        data.plan={id:"1:p1",baseDataRevision:9,kind:"candidate",canApply:true,genresOperation:"append_unique",fillEmptyOnly:false,fieldChoices:[{key:"label",field:"label",label:"Label",selected:true}]}
+        model.publish(data)
+        const proposal=findChild(page,"batchProposal")
+        const toggle=findChild(page,"batchFillEmptyToggle")
+        tryCompare(toggle,"checked",false)
+        toggle.toggled(true)
+        verify(!findChild(page,"batchApplyPlan").enabled,"the plan was not made for this mode")
+        page.candidate={key:"1:lookup:0",groupKey:"1:g-a"}
+        findChild(page,"batchReviewFields").clicked()
+        tryVerify(()=>model.requests.some(row=>row.action === "candidate"))
+        compare(model.requests.find(row=>row.action === "candidate").value.fillEmptyOnly,true)
+        data.plan=Object.assign({},data.plan,{id:"1:p2",fillEmptyOnly:true})
+        model.publish(data)
+        tryCompare(toggle,"checked",true)
+        verify(proposal.fieldsMatch)
+        verify(findChild(page,"batchApplyPlan").enabled)
+        compare(model.saves,0)
+    }
     function test_a_join_preserves_distinct_existing_disc_numbers_by_default() {
         const page=createTemporaryObject(maker,this,{routeKey:'["/music"]'})
         page.groupChosen({key:"1:g-b",title:"Album CD2",artist:"Artist",discs:[{number:2}]})
