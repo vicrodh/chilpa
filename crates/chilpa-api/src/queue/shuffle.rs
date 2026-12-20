@@ -178,6 +178,29 @@ pub(crate) fn order(facts: &[Facts], first: Option<usize>, works: bool, smooth: 
     out
 }
 
+/// Each index below `len` once, where it first comes.
+fn once_each(indices: impl IntoIterator<Item = usize>, len: usize) -> Vec<usize> {
+    let mut seen = vec![false; len];
+    indices.into_iter().filter(|&index| index < len && !std::mem::replace(&mut seen[index], true)).collect()
+}
+
+/// The order shuffle turns on to: the queue as walked up to the playing
+/// track stays behind it, and only what comes after is shuffled.
+pub(crate) fn ahead(linear: &[usize], current: usize, shuffled: Vec<usize>) -> Vec<usize> {
+    let behind = linear.iter().position(|&index| index == current).map_or(0, |at| at + 1);
+    let len = shuffled.len();
+    once_each(linear[..behind].iter().copied().chain(shuffled), len)
+}
+
+/// The order shuffle turns off to: what the shuffle walked up to the
+/// playing track stays behind it, and the rest goes back to `linear`, the
+/// order it had before. What `linear` does not hold follows in the order
+/// it was queued.
+pub(crate) fn in_order(walk: &[usize], linear: &[usize], current: usize) -> Vec<usize> {
+    let walked = walk.iter().position(|&index| index == current).map_or(0, |at| at + 1);
+    once_each(walk[..walked].iter().chain(linear).copied().chain(0..walk.len()), walk.len())
+}
+
 impl Chilpa {
     /// Whether a work's movements stay together in a shuffle. On unless
     /// turned off: it changes nothing for a queue without works.

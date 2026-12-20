@@ -14,6 +14,8 @@ pub(super) struct BufferView<'a> {
     pub placement: &'a [QueuePlacement],
     pub groups: &'a [QueueGroup],
     pub order: Cow<'a, [usize]>,
+    #[serde(skip_serializing_if = "<[usize]>::is_empty")]
+    pub linear: &'a [usize],
     pub cursor: usize,
     pub seconds: f64,
     pub shuffle: bool,
@@ -25,7 +27,7 @@ impl<'a> From<&'a Buffer> for BufferView<'a> {
         Self { id: b.id, name: &b.name, renamed: b.renamed, epoch: b.epoch,
             paths: &b.paths, origins: &b.origins, removed: &b.removed,
             placement: &b.placement, groups: &b.groups, order: Cow::Borrowed(&b.order),
-            cursor: b.cursor, seconds: b.seconds, shuffle: b.shuffle,
+            linear: &b.linear, cursor: b.cursor, seconds: b.seconds, shuffle: b.shuffle,
             repeat: b.repeat, stop_after: b.stop_after }
     }
 }

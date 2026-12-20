@@ -53,6 +53,16 @@ struct SavedGroup {
     collapsed: bool,
 }
 
+/// Puts `added` in `order` where `placement` says: at the end, right after
+/// the playing track, or after what was queued to play next and later.
+fn place(order: &mut Vec<usize>, playing: usize, placement: QueuePlacement, placed: &[QueuePlacement], added: std::ops::Range<usize>) {
+    let mut at = if placement == QueuePlacement::Original { order.len() }
+        else { order.iter().position(|&i| i == playing).map_or(order.len(), |i| i + 1) };
+    while placement == QueuePlacement::Later && at < order.len()
+        && matches!(placed.get(order[at]), Some(QueuePlacement::Next | QueuePlacement::Later)) { at += 1; }
+    order.splice(at..at, added);
+}
+
 fn queue_session_path() -> std::path::PathBuf {
     chilpa_dirs::data().join("queue.json")
 }
@@ -591,16 +601,20 @@ impl Chilpa {
     pub(crate) fn insert_queued(&mut self, tracks: &[std::path::PathBuf], placement: QueuePlacement) {
         let first = self.queue.len();
         let mut order = self.full_queue_order();
-        let mut at = if placement == QueuePlacement::Original { order.len() }
-            else { order.iter().position(|&i| i == self.now.index).map_or(order.len(), |i| i + 1) };
-        while placement == QueuePlacement::Later && at < order.len()
-            && matches!(self.queue_placement.get(order[at]), Some(QueuePlacement::Next | QueuePlacement::Later)) { at += 1; }
         self.queue_origins.resize(first, None);
         self.queue_origins.extend(std::iter::repeat_n(self.browse_origin.clone(), tracks.len()));
         self.extend_rows(tracks.iter().map(|p| p.display().to_string()));
         self.queue_placement.resize(self.queue.len(), placement);
         self.removed.resize(self.queue.len(), false);
-        order.splice(at..at, first..self.queue.len());
+        let added = first..self.queue.len();
+        place(&mut order, self.now.index, placement, &self.queue_placement, added.clone());
+        // The order shuffle goes back to takes them where it would have.
+        if self.shuffle {
+            if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) {
+                if b.linear.is_empty() { b.linear = (0..first).collect(); }
+                place(&mut b.linear, self.now.index, placement, &self.queue_placement, added);
+            }
+        }
         if let Some(launch) = self.current_launch() {
             launch.enqueue(tracks); launch.set_order(order.clone(), self.queue.len());
         }
@@ -933,17 +947,37 @@ impl Chilpa {
         self.shuffle
     }
 
-    /// Shuffles the queue or returns it to its order. It takes effect when
-    /// the playing track ends: shuffling does not cut the audio.
+    /// Shuffles what is still to play, or puts the queue back in order. On,
+    /// what was walked up to the playing track stays behind it. Off, what
+    /// the shuffle walked stays behind it and the rest goes back to the
+    /// order it had before, so a queue reordered by hand keeps that order.
+    /// It takes effect when the playing track ends: shuffling does not cut
+    /// the audio.
     pub fn set_shuffle(&mut self, shuffle: bool) {
+        let (was, mixed) = (self.shuffle, self.mix);
         self.shuffle = shuffle;
         // Shuffling and the mix are two orders: one replaces the other.
         self.mix = false;
-        let order = if shuffle { self.shuffle_order(Some(self.now.index), shuffle::seed_now()) }
-            else { (0..self.queue.len()).collect() };
+        let len = self.queue.len();
+        let order = match (was, shuffle) {
+            (false, true) => {
+                let linear: Vec<usize> = if mixed { (0..len).collect() } else { self.full_queue_order() };
+                let order = shuffle::ahead(&linear, self.now.index, self.shuffle_order(Some(self.now.index), shuffle::seed_now()));
+                if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.linear = linear; }
+                order
+            }
+            (true, false) => {
+                let linear = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active)
+                    .map(|b| std::mem::take(&mut b.linear)).unwrap_or_default();
+                shuffle::in_order(&self.full_queue_order(), &linear, self.now.index)
+            }
+            (false, false) if mixed => (0..len).collect(),
+            // Already walked as asked: an order made by hand stays.
+            _ => return,
+        };
         self.casting.order = order.clone();
         if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order.clone(); }
-        self.set_walk_order(order, self.queue.len());
+        self.set_walk_order(order, len);
         self.apply_normalization();
     }
 

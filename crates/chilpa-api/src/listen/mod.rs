@@ -9,6 +9,8 @@ mod snapshot_tests;
 mod reset_tests;
 #[cfg(test)]
 mod save_tests;
+#[cfg(test)]
+mod shuffle_tests;
 
 use crate::plays::{Fate, Replaced};
 use crate::{Chilpa, NowPlaying, QueueGroup, QueuePlacement, Repeat};
@@ -28,6 +30,11 @@ pub(super) struct Buffer {
     pub placement: Vec<QueuePlacement>,
     pub groups: Vec<QueueGroup>,
     pub order: Vec<usize>,
+    /// The order `order` goes back to when shuffle is turned off: the one
+    /// it had when shuffle was turned on. Empty when it is not shuffled, or
+    /// when that was the order things were queued in.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub linear: Vec<usize>,
     pub cursor: usize,
     pub seconds: f64,
     pub shuffle: bool,
@@ -38,7 +45,7 @@ impl Buffer {
     fn empty(id: u64) -> Self {
         Self { id, name: chilpa_i18n::t("Queue"), renamed: false, epoch: 1,
             paths: Vec::new(), origins: Vec::new(), removed: Vec::new(), placement: Vec::new(), groups: Vec::new(),
-            order: Vec::new(), cursor: 0, seconds: 0.0, shuffle: false, repeat: 0, stop_after: None }
+            order: Vec::new(), linear: Vec::new(), cursor: 0, seconds: 0.0, shuffle: false, repeat: 0, stop_after: None }
     }
     pub(crate) fn key(&self, index: usize) -> String { format!("{}:{}:{index}", self.id, self.epoch) }
     fn live(&self, index: usize) -> bool {
@@ -111,7 +118,7 @@ impl Chilpa {
         if let Some(at) = self.listen.buffers.iter().position(|b| b.id == self.listen.active) {
             let b = &mut self.listen.buffers[at];
             self.listen.undo = Some(Undo { originals: vec![(at, b.clone())], created: Vec::new(), selected: b.id });
-            b.epoch = b.epoch.wrapping_add(1); b.order.clear(); b.paths.clear(); b.origins.clear();
+            b.epoch = b.epoch.wrapping_add(1); b.order.clear(); b.linear.clear(); b.paths.clear(); b.origins.clear();
         }
     }
     /// Where playback goes when nothing is playing, or when what plays is
@@ -236,7 +243,7 @@ impl Chilpa {
         let at = self.listen.buffers.iter().position(|item| item.id == id).unwrap();
         self.listen.undo = Some(Undo { originals: vec![(at, b.clone())], created: Vec::new(), selected: id });
         b.epoch += 1; b.paths = paths.to_vec(); b.origins = vec![self.browse_origin.clone(); paths.len()]; b.removed = vec![false; paths.len()];
-        b.order = (0..paths.len()).collect(); b.groups.clear(); b.placement = vec![QueuePlacement::Original; paths.len()];
+        b.order = (0..paths.len()).collect(); b.linear.clear(); b.groups.clear(); b.placement = vec![QueuePlacement::Original; paths.len()];
         b.cursor = 0; b.seconds = 0.0; b.stop_after = None;
         if self.listen.active == id {
             self.stop(); self.listen.active = 0; self.swap_rows(Vec::new()); self.queue_origins.clear(); self.now = NowPlaying::default();
