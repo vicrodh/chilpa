@@ -301,3 +301,44 @@ fn an_arranger_beside_a_latin1_people_list_keeps_its_letters() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The freeform atoms of an M4A whose name is `name` in any case, with
+/// their values.
+fn freeform(path: &Path, name: &str) -> Vec<(String, String)> {
+    use lofty::mp4::{AtomData, AtomIdent, Mp4File};
+    let file = Mp4File::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
+    let mut out = Vec::new();
+    for atom in file.ilst().into_iter().flatten() {
+        if let AtomIdent::Freeform { name: found, .. } = atom.ident() {
+            if found.eq_ignore_ascii_case(name) {
+                for data in atom.data() {
+                    if let AtomData::UTF8(value) = data {
+                        out.push((found.to_string(), value.clone()));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn an_m4a_arranger_stored_in_another_case_is_replaced_once() {
+    use lofty::mp4::{Atom, AtomData, AtomIdent, Mp4File};
+    let dir = folder("m4a-arranger-case");
+    let Some(path) = support::silence(&dir, "track", "m4a", "aac") else { return };
+    let mut ilst = Mp4File::read_from(&mut std::fs::File::open(&path).unwrap(), Default::default()).unwrap().remove_ilst().unwrap_or_default();
+    ilst.insert(Atom::new(
+        AtomIdent::Freeform { mean: "com.apple.iTunes".into(), name: "Arranger".into() },
+        AtomData::UTF8("Old Arranger".into()),
+    ));
+    ilst.save_to_path(&path, WriteOptions::default()).unwrap();
+    assert_eq!(snapshot(&path).unwrap().arrangers, ["Old Arranger"]);
+
+    let mut changes = FileChanges::none(path.clone());
+    changes.arrangers = Change::Set(vec!["New Arranger".into()]);
+    write(changes, Options::default());
+    assert_eq!(snapshot(&path).unwrap().arrangers, ["New Arranger"]);
+    assert_eq!(freeform(&path, "ARRANGER"), [("Arranger".to_string(), "New Arranger".to_string())], "the name keeps the case it had");
+    let _ = std::fs::remove_dir_all(dir);
+}

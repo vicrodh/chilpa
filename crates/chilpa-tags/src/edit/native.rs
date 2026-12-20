@@ -382,11 +382,32 @@ fn freeform_ident(name: &'static str) -> AtomIdent<'static> {
     AtomIdent::Freeform { mean: "com.apple.iTunes".into(), name: name.into() }
 }
 
+/// Whether an atom in the list is the one `ident` names. A freeform name
+/// matches in any case: another tagger writes "Arranger" where Chilpa
+/// writes "ARRANGER", and the reader takes both.
+fn same_atom(found: &AtomIdent<'_>, ident: &AtomIdent<'_>) -> bool {
+    match (found, ident) {
+        (AtomIdent::Freeform { mean, name }, AtomIdent::Freeform { mean: wanted_mean, name: wanted_name }) => {
+            mean.eq_ignore_ascii_case(wanted_mean) && name.eq_ignore_ascii_case(wanted_name)
+        }
+        _ => found == ident,
+    }
+}
+
+/// Takes every atom `ident` names out of the list, and returns the
+/// identity the new value goes under: the one the file had, so a freeform
+/// name keeps its case and is not written twice.
+fn take_atoms(ilst: &mut Ilst, ident: AtomIdent<'static>) -> AtomIdent<'static> {
+    let had = (&*ilst).into_iter().map(|atom| atom.ident()).find(|found| same_atom(found, &ident)).map(|found| found.clone().into_owned());
+    ilst.retain(|atom| !same_atom(atom.ident(), &ident));
+    had.unwrap_or(ident)
+}
+
 fn set_mp4_text(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<String>) {
     if change.is_keep() {
         return;
     }
-    ilst.retain(|atom| atom.ident() != &ident);
+    let ident = take_atoms(ilst, ident);
     if let Change::Set(value) = change {
         let trimmed = value.trim();
         if !trimmed.is_empty() {
@@ -399,7 +420,7 @@ fn set_mp4_list(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<Vec<
     if change.is_keep() {
         return;
     }
-    ilst.retain(|atom| atom.ident() != &ident);
+    let ident = take_atoms(ilst, ident);
     if let Change::Set(values) = change {
         let data: Vec<AtomData> = values
             .iter()
@@ -417,7 +438,7 @@ fn set_mp4_number(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<u3
     if change.is_keep() {
         return;
     }
-    ilst.retain(|atom| atom.ident() != &ident);
+    let ident = take_atoms(ilst, ident);
     if let Change::Set(number) = change {
         if let Ok(value) = i32::try_from(*number) {
             ilst.insert(Atom::new(ident, AtomData::SignedInteger(value)));
