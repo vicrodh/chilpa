@@ -309,3 +309,38 @@ fn malformed_single_isrc_does_not_block_later_tracks_while_network_errors_stop_t
     catalog.composer_pass(&[("fixture".into(), "USABC1200001".into()), ("fixture".into(), "USABC1200002".into())], &silent, &directory.path().join("other.json"), false);
     assert_eq!(silent.0.load(Ordering::Relaxed), 2, "two silences for the first ISRC stop before the second");
 }
+
+/// The cost of choosing a pass on the window thread, over 10,000 source
+/// tracks on 1,000 albums. Run with `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn pending_cost_over_ten_thousand_source_tracks() {
+    for (scenario, named_every) in [("most titles name no composer", 10), ("every title names its composer", 1)] {
+        let catalog = Catalog::new();
+        catalog.composer_source("fixture", true);
+        {
+            let mut inner = catalog.lock();
+            for album in 0..1_000 {
+                let shared = album % 4 != 0;
+                let composers = if shared { json!(["Wolfgang Amadeus Mozart", "Franz Xaver Süssmayr"]) } else { json!(["Ludwig van Beethoven"]) };
+                let title = if shared { format!("Mozart: Requiem in D Minor, K. {} / Süssmayr: Completion {}", 1_000 + album, 1_000 + album) } else { format!("Symphonies {album}") };
+                let card = inner.store.take_item("fixture", &json!({"kind":"album","ref":format!("album:{album}"),"title":title,"composers":composers}), 1).unwrap();
+                let ids: Vec<i64> = (0..10).map(|n| {
+                    let id = inner.store.track_id(&format!("plugin:fixture:track:{album}:{n}"));
+                    let row = inner.store.tracks.get_mut(&id).unwrap();
+                    row.plugin = "fixture".into();
+                    row.album_id = card;
+                    row.title = if n % named_every == 0 { format!("Mozart: Requiem in D Minor: Part {n}") } else { format!("Requiem in D Minor: Part {n}") };
+                    row.metadata = json!({"kind":"track","ref":format!("track:{album}:{n}"),"isrc":format!("USABC{:07}", album * 10 + n)});
+                    id
+                }).collect();
+                inner.store.cards.get_mut(&card).unwrap().tracks = Some(ids);
+            }
+        }
+        assert_eq!(pending(&catalog).len(), PASS);
+        let rounds = 10;
+        let started = std::time::Instant::now();
+        for _ in 0..rounds { assert_eq!(pending(&catalog).len(), PASS); }
+        eprintln!("pending ({scenario}): {:.2} ms per call", started.elapsed().as_secs_f64() * 1000.0 / f64::from(rounds));
+    }
+}

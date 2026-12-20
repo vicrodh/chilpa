@@ -1,10 +1,11 @@
 //! Which of an album's composers wrote each of its tracks, read from the
 //! track title: a leading composer prefix, a catalogue number, or a work the
-//! album title assigns to one composer.
+//! album title assigns to one composer. A title that names none keeps every
+//! composer of the album, unless another title of it named one.
 
 use super::{canonicalize_composers, composer, key};
 use crate::store::query::fold;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Musicological catalogue prefixes mapped to their canonical composers in
 /// `classical-composers.tsv`. Generic prefixes (`op`, `opus`, `woo`, `anh`)
@@ -97,24 +98,40 @@ fn surname_key(name: &str) -> String {
         .unwrap_or_default()
 }
 
-fn match_single_candidate(label: &str, candidates: &[String]) -> Option<usize> {
+/// One of an album's composers, with the keys a title may name it by, read
+/// once for the album.
+struct Candidate {
+    name: String,
+    known: Option<&'static str>,
+    key: String,
+    surname: String,
+}
+
+impl Candidate {
+    fn new(name: String) -> Self {
+        Self { known: composer(&name).map(|known| known.name), key: key(&name), surname: surname_key(&name), name }
+    }
+}
+
+fn match_single_candidate(label: &str, candidates: &[Candidate]) -> Option<usize> {
     let label = label.trim();
     if label.is_empty() {
         return None;
     }
     let label_known = composer(label).map(|known| known.name);
     let label_key = key(label);
-    let matched: Vec<usize> = candidates
-        .iter()
-        .enumerate()
-        .filter(|(_, candidate)| {
-            (label_known.is_some() && label_known == composer(candidate).map(|known| known.name))
-                || (!label_key.is_empty()
-                    && (key(candidate) == label_key || surname_key(candidate) == label_key))
-        })
-        .map(|(idx, _)| idx)
-        .collect();
-    (matched.len() == 1).then(|| matched[0])
+    let mut matched = None;
+    for (idx, candidate) in candidates.iter().enumerate() {
+        if (label_known.is_some() && label_known == candidate.known)
+            || (!label_key.is_empty() && (candidate.key == label_key || candidate.surname == label_key))
+        {
+            if matched.is_some() {
+                return None;
+            }
+            matched = Some(idx);
+        }
+    }
+    matched
 }
 
 const HEADER_SEPARATORS: &[&str] = &[
@@ -153,7 +170,7 @@ fn earliest_separator(text: &str, separators: &[&str]) -> Option<(usize, usize)>
     best
 }
 
-fn album_title_segments<'a>(album_title: &'a str, candidates: &[String]) -> Vec<(usize, &'a str)> {
+fn album_title_segments<'a>(album_title: &'a str, candidates: &[Candidate]) -> Vec<(usize, &'a str)> {
     let mut anchors: Vec<(usize, usize, usize)> = Vec::new();
     for (colon_idx, ch) in album_title.char_indices() {
         if ch != ':' {
@@ -250,23 +267,18 @@ fn work_tokens(text: &str) -> Vec<String> {
     out
 }
 
-fn resolve_by_album_title(title: &str, album_title: &str, candidates: &[String]) -> Option<usize> {
-    let segments = album_title_segments(album_title, candidates);
+fn resolve_by_album_title(title: &str, segments: &[(usize, Vec<String>)]) -> Option<usize> {
     if segments.is_empty() {
         return None;
     }
     let track_work = crate::work_titles::work_of_part(title).unwrap_or(title);
-    let track_set: std::collections::HashSet<String> = work_tokens(track_work).into_iter().collect();
+    let track_set: HashSet<String> = work_tokens(track_work).into_iter().collect();
     if track_set.is_empty() {
         return None;
     }
 
     let mut best_by_candidate: HashMap<usize, (usize, usize)> = HashMap::new();
-    for (candidate_idx, seg) in segments {
-        let seg_tokens = work_tokens(seg);
-        if seg_tokens.is_empty() {
-            continue;
-        }
+    for (candidate_idx, seg_tokens) in segments {
         let all_numbers_present = seg_tokens
             .iter()
             .filter(|t| t.chars().any(|c| c.is_ascii_digit()))
@@ -284,7 +296,7 @@ fn resolve_by_album_title(title: &str, album_title: &str, candidates: &[String])
         }
         let score = (shared, shared * 1000 / seg_tokens.len());
         best_by_candidate
-            .entry(candidate_idx)
+            .entry(*candidate_idx)
             .and_modify(|existing| {
                 if score > *existing {
                     *existing = score;
@@ -302,60 +314,152 @@ fn resolve_by_album_title(title: &str, album_title: &str, candidates: &[String])
     (winners.len() == 1).then_some(winners[0])
 }
 
-/// Narrow an album's composers down to the single composer a track title
-/// unambiguously names (by leading composer prefix, catalogue number, or
-/// album-title work segment). Single-composer albums inherit as-is;
-/// unresolved multi-composer albums return empty rather than crediting every
-/// album composer.
-pub fn resolve_album_composers(title: &str, album_title: &str, album_composers: &[String]) -> Vec<String> {
-    let candidates = canonicalize_composers(album_composers.to_vec());
-    if candidates.len() <= 1 {
-        return candidates;
-    }
+/// An album's composers, read once, to tell which of them wrote each of its
+/// tracks. The album record is parsed here; each title is read on its own.
+#[derive(Default)]
+pub struct Attribution {
+    candidates: Vec<Candidate>,
+    /// The words of each work the album title gives one composer, with the
+    /// composer it gives it to.
+    segments: Vec<(usize, Vec<String>)>,
+}
 
-    if let Some((prefix, _)) = title.split_once(": ") {
-        if let Some(idx) = match_single_candidate(prefix, &candidates) {
-            return vec![candidates[idx].clone()];
-        }
-    }
-
-    let mut resolved: Option<std::collections::HashSet<usize>> = None;
-    for prefix in catalogue_prefixes(title) {
-        let Some((_, owners)) = CATALOGUE_COMPOSERS.iter().find(|(code, _)| *code == prefix) else {
-            continue;
+impl Attribution {
+    pub fn new(album_title: &str, album_composers: &[String]) -> Self {
+        let candidates: Vec<Candidate> =
+            canonicalize_composers(album_composers.to_vec()).into_iter().map(Candidate::new).collect();
+        let segments = if candidates.len() > 1 {
+            album_title_segments(album_title, &candidates)
+                .into_iter()
+                .map(|(idx, segment)| (idx, work_tokens(segment)))
+                .filter(|(_, tokens)| !tokens.is_empty())
+                .collect()
+        } else {
+            Vec::new()
         };
-        let hits: std::collections::HashSet<usize> = candidates
-            .iter()
-            .enumerate()
-            .filter(|(_, candidate)| composer(candidate).is_some_and(|known| owners.contains(&known.name)))
-            .map(|(idx, _)| idx)
-            .collect();
-        if hits.is_empty() {
-            continue;
-        }
-        resolved = Some(match resolved {
-            None => hits,
-            Some(existing) => existing.intersection(&hits).copied().collect(),
-        });
+        Self { candidates, segments }
     }
-    if let Some(hits) = resolved {
-        if hits.len() == 1 {
-            if let Some(&idx) = hits.iter().next() {
-                return vec![candidates[idx].clone()];
+
+    /// Whether the album credits more than one composer.
+    pub fn is_shared(&self) -> bool {
+        self.candidates.len() > 1
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.candidates.is_empty()
+    }
+
+    /// The composer a track title names among the album's, unambiguously: by
+    /// a leading composer prefix, a catalogue number, or a work the album
+    /// title gives one of them. A single-composer album names its own.
+    pub fn named(&self, title: &str) -> Option<&str> {
+        self.named_index(title).map(|idx| self.candidates[idx].name.as_str())
+    }
+
+    fn named_index(&self, title: &str) -> Option<usize> {
+        match self.candidates.len() {
+            0 => return None,
+            1 => return Some(0),
+            _ => {}
+        }
+        if let Some((prefix, _)) = title.split_once(": ") {
+            if let Some(idx) = match_single_candidate(prefix, &self.candidates) {
+                return Some(idx);
             }
         }
+
+        let mut resolved: Option<HashSet<usize>> = None;
+        for prefix in catalogue_prefixes(title) {
+            let Some((_, owners)) = CATALOGUE_COMPOSERS.iter().find(|(code, _)| *code == prefix) else {
+                continue;
+            };
+            let hits: HashSet<usize> = self
+                .candidates
+                .iter()
+                .enumerate()
+                .filter(|(_, candidate)| candidate.known.is_some_and(|known| owners.contains(&known)))
+                .map(|(idx, _)| idx)
+                .collect();
+            if hits.is_empty() {
+                continue;
+            }
+            resolved = Some(match resolved {
+                None => hits,
+                Some(existing) => existing.intersection(&hits).copied().collect(),
+            });
+        }
+        if let Some(hits) = resolved {
+            if hits.len() == 1 {
+                if let Some(&idx) = hits.iter().next() {
+                    return Some(idx);
+                }
+            }
+        }
+
+        resolve_by_album_title(title, &self.segments)
     }
 
-    if let Some(idx) = resolve_by_album_title(title, album_title, &candidates) {
-        return vec![candidates[idx].clone()];
+    /// The composers of each track of the album, by title: the one a title
+    /// names; every composer of the album when no title names one; none for a
+    /// title that names none when another title named one, since the album
+    /// is then split between them.
+    pub fn of_tracks(&self, titles: &[&str]) -> Vec<Vec<String>> {
+        let named: Vec<Option<usize>> = titles.iter().map(|title| self.named_index(title)).collect();
+        let split = self.is_shared() && named.iter().any(Option::is_some);
+        named
+            .into_iter()
+            .map(|pick| match pick {
+                Some(idx) => vec![self.candidates[idx].name.clone()],
+                None if split => Vec::new(),
+                None => self.candidates.iter().map(|candidate| candidate.name.clone()).collect(),
+            })
+            .collect()
     }
-
-    Vec::new()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One title read alone: the composer it names, or none.
+    fn resolve_album_composers(title: &str, album_title: &str, album_composers: &[String]) -> Vec<String> {
+        Attribution::new(album_title, album_composers).named(title).map(str::to_string).into_iter().collect()
+    }
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|name| name.to_string()).collect()
+    }
+
+    #[test]
+    fn a_title_that_names_no_composer_keeps_the_album_credit_unless_the_album_is_split() {
+        let writers = names(&["John Lennon", "Paul McCartney"]);
+        let songs = Attribution::new("Songbook", &writers);
+        assert_eq!(songs.of_tracks(&["Help!", "Yesterday"]), [writers.clone(), writers]);
+
+        let both = names(&["Wolfgang Amadeus Mozart", "Franz Xaver Süssmayr"]);
+        let requiem = Attribution::new("Requiem in D Minor", &both);
+        assert_eq!(
+            requiem.of_tracks(&["Requiem in D Minor: I. Introitus", "Requiem in D Minor: II. Kyrie"]),
+            [both.clone(), both]
+        );
+        assert_eq!(
+            requiem.of_tracks(&["Requiem in D Minor, K. 626: I. Introitus", "Sanctus"]),
+            [names(&["Wolfgang Amadeus Mozart"]), Vec::new()],
+            "a catalogue number names one composer: the album is split"
+        );
+
+        let concertos = Attribution::new("Concertos", &names(&["J.S. Bach", "Antonio Vivaldi"]));
+        assert_eq!(
+            concertos.of_tracks(&["Bach: Concerto in A Minor: I. Allegro", "Concerto in D Major: II. Largo"]),
+            [names(&["Johann Sebastian Bach"]), Vec::new()]
+        );
+        assert_eq!(concertos.of_tracks(&["Concerto in D Major: II. Largo"]), [names(&["Johann Sebastian Bach", "Antonio Vivaldi"])]);
+
+        let symphonies = Attribution::new("Symphonies", &names(&["Beethoven, Ludwig van"]));
+        assert!(!symphonies.is_shared());
+        assert_eq!(symphonies.of_tracks(&["Symphony No. 5", "Mozart: Symphony"]), [names(&["Ludwig van Beethoven"]), names(&["Ludwig van Beethoven"])]);
+        assert!(Attribution::new("Anything", &[]).of_tracks(&["Song"]).iter().all(Vec::is_empty));
+    }
 
     #[test]
     fn catalogue_composer_entries_match_canonical_table_names() {

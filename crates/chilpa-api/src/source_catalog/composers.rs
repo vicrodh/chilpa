@@ -14,7 +14,8 @@ use super::{store::{Store, Track}, Catalog};
 use cache::Cache;
 use chilpa_meta::{musicbrainz, Http, Net, Reply};
 use serde_json::{json, Value};
-use std::{collections::HashSet, path::Path, sync::Arc, time::Duration};
+use chilpa_library::classical::Attribution;
+use std::{collections::{HashMap, HashSet}, path::Path, sync::Arc, time::Duration};
 
 const PASS: usize = 60;
 const RETRY: u64 = 300;
@@ -107,25 +108,49 @@ impl State {
         track
     }
 
+    /// Up to a pass of ISRCs to ask for, on the window thread: tracks of
+    /// albums shared by several composers whose title names none first, then
+    /// those whose title names one, tracks of albums without composers, and
+    /// the rest; by track within each. An album's composers are read once; a
+    /// title only while the pass is not full.
     fn pending(&self, store: &Store, now: u64) -> Vec<(String, String)> {
         if !self.shown || self.enabled.is_empty() || self.cache.as_ref().is_some_and(|cache| cache.full()) { return Vec::new(); }
-        let mut ranked: Vec<(u8, i64, String, String)> = store.tracks.values().filter(|track| self.enabled.contains(&track.plugin)
-            && own_composers(&track.metadata).is_empty()).filter_map(|track| {
-                let key = musicbrainz::isrc_key(track.metadata["isrc"].as_str()?)?;
-                if self.cache.as_ref().is_some_and(|cache| cache.get(&key, now).is_some()) { return None; }
-                let (album_title, album_composers) = store.cards.get(&track.album_id)
-                    .map(|card| (card.title.as_str(), chilpa_library::classical::canonicalize_composers(super::library_index::names(&card.metadata, "composers", "composer"))))
-                    .unwrap_or_default();
-                let priority = if album_composers.len() > 1 {
-                    if chilpa_library::classical::resolve_album_composers(&track.title, album_title, &album_composers).is_empty() { 0 } else { 1 }
-                } else if album_composers.is_empty() { 2 } else { 3 };
-                Some((priority, track.id, track.plugin.clone(), key))
-            }).collect();
-        ranked.sort_by_key(|(priority, id, _, _)| (*priority, *id));
+        const SHARED: u8 = 0;
+        let mut albums: HashMap<i64, Attribution> = HashMap::new();
+        let mut ranked: Vec<(u8, i64, &Track, String)> = Vec::new();
+        for track in store.tracks.values().filter(|track| self.enabled.contains(&track.plugin)) {
+            let Some(key) = track.metadata["isrc"].as_str().and_then(musicbrainz::isrc_key) else { continue };
+            if self.cache.as_ref().is_some_and(|cache| cache.get(&key, now).is_some()) || !own_composers(&track.metadata).is_empty() { continue; }
+            let album = albums.entry(track.album_id).or_insert_with(|| store.cards.get(&track.album_id)
+                .map(|card| Attribution::new(&card.title, &super::library_index::names(&card.metadata, "composers", "composer")))
+                .unwrap_or_default());
+            let rank = if album.is_shared() { SHARED } else if album.is_empty() { 2 } else { 3 };
+            ranked.push((rank, track.id, track, key));
+        }
+        ranked.sort_unstable_by_key(|(rank, id, _, _)| (*rank, *id));
+        let mut chosen = Vec::new();
         let mut seen = HashSet::new();
-        ranked.into_iter().filter_map(|(_, _, plugin, key)| {
-            seen.insert(key.clone()).then_some((plugin, key))
-        }).take(PASS).collect()
+        let mut take = |plugin: &str, key: &str, chosen: &mut Vec<(String, String)>| {
+            if chosen.len() < PASS && seen.insert(key.to_string()) { chosen.push((plugin.to_string(), key.to_string())); }
+        };
+        // Tracks whose title names a composer of their shared album wait for
+        // the end of their group.
+        let mut named: Vec<(&str, &str)> = Vec::new();
+        let mut group = None;
+        for (rank, _, track, key) in &ranked {
+            if chosen.len() >= PASS { break; }
+            if group != Some(*rank) {
+                for (plugin, key) in named.drain(..) { take(plugin, key, &mut chosen); }
+                group = Some(*rank);
+            }
+            if *rank == SHARED && albums[&track.album_id].named(&track.title).is_some() {
+                named.push((track.plugin.as_str(), key.as_str()));
+                continue;
+            }
+            take(track.plugin.as_str(), key.as_str(), &mut chosen);
+        }
+        for (plugin, key) in named.drain(..) { take(plugin, key, &mut chosen); }
+        chosen
     }
 }
 
