@@ -61,6 +61,14 @@ fn a_drag_while_shuffled_moves_only_the_shuffle_and_what_is_queued_next_stays_ne
     assert_eq!(api.full_queue_order(), [0, 1, 5, 3, 2, 4], "the drag while shuffled is the shuffle's; the queue goes back to the dragged order, with what was queued next after the playing track");
 }
 
+/// The tracks in the order they are walked, by the number in their name.
+fn numbers(api: &Chilpa) -> Vec<usize> {
+    let paths = api.queue_paths();
+    api.full_queue_order().iter()
+        .map(|&i| paths[i].trim_start_matches("/nowhere/").trim_end_matches(".flac").parse().unwrap())
+        .collect()
+}
+
 /// Puts the queue's tracks in a library of their own, read once, by
 /// `artists`; with `tempo`, each with an analysed one.
 fn in_library(api: &mut Chilpa, artists: &[&str], tempo: bool) {
@@ -132,4 +140,16 @@ fn a_queue_that_ran_out_is_shuffled_whole_from_the_track_play_starts() {
         assert_eq!(api.full_queue_order(), [0, 1, 2, 3, 4, 5], "off, it goes back to the order it was queued in");
     }
     assert!(varied, "nothing stays behind: all of it is shuffled");
+}
+
+#[test]
+fn a_purge_while_shuffled_keeps_the_order_shuffle_goes_back_to() {
+    let (mut api, id) = queue(8);
+    drag(&mut api, id, 6, 2);
+    assert_eq!(api.full_queue_order(), [0, 1, 6, 2, 3, 4, 5, 7]);
+    api.set_shuffle(true);
+    api.purge_queue(|path| path == "/nowhere/3.flac");
+    assert!(api.shuffle());
+    api.set_shuffle(false);
+    assert_eq!(numbers(&api), [1, 6, 2, 4, 5, 7], "the playing track, then the rest in the dragged order");
 }

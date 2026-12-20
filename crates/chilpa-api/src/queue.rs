@@ -466,14 +466,15 @@ impl Chilpa {
         let playing = self.player.is_some() && !self.now.paused;
         let keeps_current = self.queue.get(self.now.index).is_some_and(|path| !gone(path));
         let seconds = if keeps_current { self.now.seconds.max(0.0) } else { 0.0 };
-        let kept_origins: Vec<_> = self.queue_order().into_iter().filter(|&i| !gone(&self.queue[i]))
-            .map(|i| self.queue_origins.get(i).cloned().flatten()).collect();
-        let kept: Vec<(String, QueuePlacement, Option<QueueGroup>)> = self
-            .queue_order()
-            .into_iter()
-            .filter(|&i| !gone(&self.queue[i]))
-            .map(|i| (self.queue[i].clone(), self.queue_placement.get(i).copied().unwrap_or_default(), self.queue_group_at(i).cloned()))
+        let staying: Vec<usize> = self.queue_order().into_iter().filter(|&i| !gone(&self.queue[i])).collect();
+        let kept_origins: Vec<_> = staying.iter().map(|&i| self.queue_origins.get(i).cloned().flatten()).collect();
+        let kept: Vec<(String, QueuePlacement, Option<QueueGroup>)> = staying
+            .iter()
+            .map(|&i| (self.queue[i].clone(), self.queue_placement.get(i).copied().unwrap_or_default(), self.queue_group_at(i).cloned()))
             .collect();
+        // What shuffle goes back to, of what stays.
+        let linear = self.listen.buffers.iter().find(|b| b.id == self.listen.active).filter(|_| self.shuffle)
+            .map(|b| shuffle::kept_order(&b.linear, self.queue.len(), &staying));
         let next_group = self.next_queue_group;
         self.clear_queue_state();
         self.retire_player(crate::plays::Leaving::Drained);
@@ -498,6 +499,9 @@ impl Chilpa {
         self.queue_origins = kept_origins;
         self.swap_rows(kept.into_iter().map(|(path, _, _)| path).collect());
         self.removed = vec![false; self.queue.len()];
+        if let (Some(linear), Some(b)) = (linear, self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active)) {
+            b.linear = linear;
+        }
         self.now = NowPlaying {
             path: self.queue[0].clone(),
             playing: true,

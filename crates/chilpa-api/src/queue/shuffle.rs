@@ -212,6 +212,20 @@ pub(crate) fn in_order(walk: &[usize], linear: &[usize], current: Option<usize>)
     once_each(walk[..behind(walk, current)].iter().chain(linear).copied().chain(0..walk.len()), walk.len())
 }
 
+/// `linear`, of a queue of `len`, for what is left once only `kept` stays,
+/// `kept[n]` becoming index n: the same order, of what stayed. An empty
+/// `linear` is the order things were queued in.
+pub(crate) fn kept_order(linear: &[usize], len: usize, kept: &[usize]) -> Vec<usize> {
+    let mut to = vec![None; len];
+    for (new, &old) in kept.iter().enumerate() {
+        if let Some(slot) = to.get_mut(old) {
+            *slot = Some(new);
+        }
+    }
+    let place = |old: usize| to.get(old).copied().flatten();
+    if linear.is_empty() { (0..len).filter_map(place).collect() } else { linear.iter().copied().filter_map(place).collect() }
+}
+
 impl Chilpa {
     /// Whether a work's movements stay together in a shuffle. On unless
     /// turned off: it changes nothing for a queue without works.

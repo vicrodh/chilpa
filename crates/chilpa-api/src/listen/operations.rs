@@ -26,6 +26,8 @@ impl Buffer {
         let mut b = Buffer::empty(id);
         b.order = b.append_from(self, indices);
         b.shuffle = self.shuffle; b.repeat = self.repeat;
+        // What shuffle goes back to, of the tracks that came along.
+        if self.shuffle { b.linear = crate::queue::shuffle::kept_order(&self.linear, self.paths.len(), indices); }
         if let Some(cursor) = indices.iter().position(|&i| i == self.cursor) { b.cursor = cursor; b.seconds = self.seconds; }
         b.stop_after = self.stop_after.and_then(|i| indices.iter().position(|&v| v == i));
         b
@@ -62,6 +64,21 @@ mod tests {
         assert_eq!(tail.paths, ["a", "c", "a"]);
         assert_eq!(tail.groups[1].tracks, [2]); assert_ne!(tail.groups[0].key, tail.groups[1].key);
         assert_eq!(tail.origins[2].as_ref().unwrap().id, 2);
+    }
+
+    #[test]
+    fn a_shuffled_split_keeps_the_order_shuffle_goes_back_to() {
+        let mut source = Buffer::empty(8);
+        source.paths = vec!["a".into(), "b".into(), "c".into(), "d".into()];
+        source.removed = vec![false; 4]; source.placement = vec![QueuePlacement::Original; 4];
+        source.order = vec![2, 0, 3, 1]; source.shuffle = true; source.linear = vec![1, 0, 3, 2];
+        let tail = source.subset(9, &[3, 1]);
+        assert_eq!(tail.paths, ["d", "b"]);
+        assert_eq!(tail.linear, [1, 0], "b before d, as before shuffling");
+        source.linear.clear();
+        assert_eq!(source.subset(9, &[3, 1]).linear, [1, 0], "none kept is the order they were queued in");
+        source.shuffle = false;
+        assert!(source.subset(9, &[3, 1]).linear.is_empty(), "not shuffled, there is nothing to go back to");
     }
 }
 
