@@ -62,6 +62,12 @@ impl Change {
 
 pub(crate) struct Projection { pub changes:Vec<Change>, pub matched:usize }
 
+/// What the work graph adds to a release. It is proposed for every release,
+/// classical or not, and left unmarked for the listener to choose.
+const CLASSICAL: [&str; 20] = ["album_composers", "work", "section", "movement", "movement_number", "movement_total",
+    "work_type", "opus", "composers", "composer_sort", "musicbrainz_composer_ids", "musicbrainz_work_id",
+    "musicbrainz_recording_work_id", "lyricists", "arrangers", "conductors", "orchestras", "ensembles", "choirs", "performers"];
+
 impl Projection {
     fn push(&mut self, draft: &Draft, row: Option<usize>, name: &'static str, value: String, restore: bool) {
         if !restore && value.is_empty() { return; }
@@ -76,6 +82,16 @@ impl Projection {
         if view.current_mixed == view.proposed_mixed && fields::same(field.kind, &view.current, &view.proposed) { return; }
         if !view.invalid.is_empty() { change.selected = false; }
         self.changes.push(change);
+    }
+
+    /// A field of the release as proposed: marked, unless it is one of
+    /// [`CLASSICAL`].
+    fn propose(&mut self, draft: &Draft, row: Option<usize>, name: &'static str, value: String) {
+        let at = self.changes.len();
+        self.push(draft, row, name, value, false);
+        if CLASSICAL.contains(&name) {
+            if let Some(change) = self.changes.get_mut(at) { change.selected = false; }
+        }
     }
 }
 
@@ -116,7 +132,7 @@ pub(crate) fn project_with_mode(
         album.extend([("musicbrainz_release_id",release.id.clone()), ("musicbrainz_release_group_id",release.release_group_id.clone()),
             ("musicbrainz_album_artist_ids",apply::ids(&release.credits))]);
     } else { album.push(("discogs_release_id",release.id.clone())); }
-    if medium == 0 || !whole_box { for (name, value) in album { plan.push(draft, None, name, value, false); } }
+    if medium == 0 || !whole_box { for (name, value) in album { plan.propose(draft, None, name, value); } }
     for (row, found) in pairs.iter().enumerate().take(draft.rows.len()) {
         let Some(track) = found.and_then(|at| release.tracks.get(at)).filter(|track| medium == 0 || track.disc == medium) else { continue };
         plan.matched += 1;
@@ -154,7 +170,7 @@ pub(crate) fn project_with_mode(
             ("choirs", join(&track.choirs)),
             ("performers", join(&track.performers)),
         ]);
-        for (name,value) in values { plan.push(draft, Some(row), name, value, false); }
+        for (name,value) in values { plan.propose(draft, Some(row), name, value); }
     }
     if fill_empty_only {
         for change in &mut plan.changes {
@@ -248,18 +264,19 @@ mod tests {
         release.tracks[0].choirs = vec!["London Opera Chorus".into()];
 
         let full = project_with_mode(&draft, &release, 0, &str::to_string, None, false);
-        assert!(full.changes.iter().any(|c| c.field == "album_composers" && c.selected));
-        assert!(full.changes.iter().any(|c| c.field == "section" && c.selected));
-        assert!(full.changes.iter().any(|c| c.field == "orchestras" && c.selected));
+        assert!(full.changes.iter().any(|c| c.field == "album_composers" && !c.selected));
+        assert!(full.changes.iter().any(|c| c.field == "section" && !c.selected));
+        assert!(full.changes.iter().any(|c| c.field == "orchestras" && !c.selected));
         assert!(full.changes.iter().any(|c| c.field == "title" && c.row == Some(0) && c.selected));
 
         let fill = project_with_mode(&draft, &release, 0, &str::to_string, None, true);
         let title_change = fill.changes.iter().find(|c| c.field == "title" && c.row == Some(0)).unwrap();
         assert!(!title_change.selected, "existing title stays unselected under fill_empty_only");
         let section_change = fill.changes.iter().find(|c| c.field == "section" && c.row == Some(0)).unwrap();
-        assert!(section_change.selected, "empty classical field is selected under fill_empty_only");
+        assert!(!section_change.selected, "a classical field stays unmarked under fill_empty_only");
         let ac_change = fill.changes.iter().find(|c| c.field == "album_composers" && c.row.is_none()).unwrap();
-        assert!(ac_change.selected, "empty album_composers is selected under fill_empty_only");
+        assert!(!ac_change.selected, "album_composers stays unmarked under fill_empty_only");
+        assert!(fill.changes.iter().any(|c| c.field == "musicbrainz_release_id" && c.selected), "an empty field stays marked");
     }
 
     fn classical_release() -> Release {
@@ -309,6 +326,21 @@ mod tests {
 
     fn selected(api: &crate::Chilpa, key: &str) -> bool {
         api.metadata.changes.iter().find(|change| change.key == key).unwrap_or_else(|| panic!("no change {key}")).selected
+    }
+
+    #[test]
+    fn a_loaded_release_proposes_classical_fields_unmarked() {
+        let api = opened();
+        let classical = ["work", "section", "movement", "movement_number", "movement_total", "work_type", "opus", "composers",
+            "composer_sort", "musicbrainz_composer_ids", "musicbrainz_work_id", "musicbrainz_recording_work_id", "lyricists",
+            "arrangers", "conductors", "orchestras", "ensembles", "choirs", "performers"];
+        for field in classical {
+            assert!(!selected(&api, &format!("track:1:{field}")), "{field} is proposed unmarked");
+        }
+        assert!(!selected(&api, "album:album_composers"), "album_composers is proposed unmarked");
+        assert!(selected(&api, "track:1:title"), "the other fields keep their mark");
+        assert!(selected(&api, "album:title"));
+        assert!(selected(&api, "album:musicbrainz_release_id"));
     }
 
     #[test]
