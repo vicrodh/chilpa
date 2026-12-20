@@ -385,20 +385,12 @@ impl Library {
     /// Who wrote a track's music, each apart, replacing what it had: a
     /// value with several names in it is split at ";" and "/", never at a
     /// comma, which joins one person's names as often as it separates two
-    /// people. Inside somebody else's transaction, theirs makes it atomic.
+    /// people. Each name reaches its composer by its canonical key, the same
+    /// way a file with a work does (`classical_records::link_track_composers`).
+    /// Inside somebody else's transaction, theirs makes it atomic.
     pub fn set_track_composers(&self, track_id: i64, composers: &[String]) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
-        tx.prepare_cached("DELETE FROM track_composers WHERE track_id = ?1")?.execute(params![track_id])?;
-        {
-            let mut insert = tx.prepare_cached("INSERT OR IGNORE INTO composers (name) VALUES (?1)")?;
-            let mut find = tx.prepare_cached("SELECT id FROM composers WHERE name = ?1")?;
-            let mut link = tx.prepare_cached("INSERT OR IGNORE INTO track_composers (track_id, composer_id) VALUES (?1, ?2)")?;
-            for name in split_composers(composers) {
-                insert.execute(params![name])?;
-                let id: i64 = find.query_row(params![name], |r| r.get(0))?;
-                link.execute(params![track_id, id])?;
-            }
-        }
+        classical_records::link_track_composers(&tx, track_id, composers, &[], &[])?;
         tx.finish()
     }
 

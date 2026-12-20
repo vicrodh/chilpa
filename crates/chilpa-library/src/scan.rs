@@ -577,6 +577,8 @@ pub fn scan_watched(
     own_disc_covers(lib, root, cache)?;
     // What came in can be the artist a joined credit was waiting for.
     lib.match_credits()?;
+    // And a composer no file names any more goes.
+    lib.forget_unlinked_composers()?;
     if lib.db.total_changes() != before_reconcile {
         report.changed = true;
         // Shown now, not when every other root has been read too.
@@ -1051,7 +1053,8 @@ fn save_track(
     // Genres go in their own table: a file declares several, and joining
     // them into one string makes none of them usable for filtering.
     lib.set_track_genres(track_id, &tags.genres)?;
-    lib.set_track_composers(track_id, &tags.composers)?;
+    // One way to a composer, with a work or without: the record below links
+    // the file's composers itself, with their ids.
     if tags.work.is_some()
         || !tags.roles.is_empty()
         || !tags.performers.is_empty()
@@ -1063,6 +1066,7 @@ fn save_track(
     {
         lib.save_track_classical_records(track_id, album_id, &tags, "tag")?;
     } else {
+        lib.set_track_composers(track_id, &tags.composers)?;
         // A work or a role the file no longer names leaves no row behind.
         lib.clear_track_classical_records(track_id)?;
     }

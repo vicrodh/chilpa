@@ -17,8 +17,10 @@ pub(crate) fn is_excluded_composer(name: &str) -> bool {
     )
 }
 
-/// Inserts or resolves a composer, preferring MBID, then canonical alias key,
-/// then case-insensitive name. Fills `mbid` and `sort_name` only when empty.
+/// Inserts or resolves a composer: by the canonical key of the name first, so
+/// one spelling reaches the same row whatever else its file names, then by
+/// the name without case, then by `mbid`. Fills `mbid` and `sort_name` only
+/// when empty.
 pub(crate) fn store_composer(
     conn: &rusqlite::Connection,
     raw_name: &str,
@@ -35,13 +37,7 @@ pub(crate) fn store_composer(
     let folded = fold(name);
 
     let mut found: Option<i64> = None;
-    if let Some(id_str) = mbid {
-        found = conn
-            .prepare_cached("SELECT id FROM composers WHERE mbid = ?1")?
-            .query_row(params![id_str], |r| r.get(0))
-            .optional()?;
-    }
-    if found.is_none() && !canonical.is_empty() {
+    if !canonical.is_empty() {
         found = conn
             .prepare_cached("SELECT composer_id FROM composer_aliases WHERE alias_folded = ?1")?
             .query_row(params![canonical], |r| r.get(0))
@@ -51,6 +47,12 @@ pub(crate) fn store_composer(
         found = conn
             .prepare_cached("SELECT id FROM composers WHERE name = ?1")?
             .query_row(params![name], |r| r.get(0))
+            .optional()?;
+    }
+    if let (None, Some(id_str)) = (found, mbid) {
+        found = conn
+            .prepare_cached("SELECT id FROM composers WHERE mbid = ?1")?
+            .query_row(params![id_str], |r| r.get(0))
             .optional()?;
     }
 
@@ -94,6 +96,48 @@ pub(crate) fn store_composer(
         alias_insert.execute(params![folded, id])?;
     }
     Ok(Some(id))
+}
+
+/// Links a track to the composers its credit names, replacing what it had:
+/// a value with several names is split as `split_composers` says, and each
+/// name goes through `store_composer`. An id or a sort name goes to a name
+/// only when the file gives one per name; by position otherwise, the id of
+/// one of two writers would land on a credit that names both. A composer the
+/// track leaves with no track and no record goes, with its spellings.
+pub(crate) fn link_track_composers(
+    conn: &rusqlite::Connection,
+    track_id: i64,
+    composers: &[String],
+    ids: &[String],
+    sorts: &[String],
+) -> rusqlite::Result<()> {
+    let before: Vec<i64> = conn
+        .prepare_cached("SELECT composer_id FROM track_composers WHERE track_id = ?1")?
+        .query_map(params![track_id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    conn.prepare_cached("DELETE FROM track_composers WHERE track_id = ?1")?.execute(params![track_id])?;
+    let names = super::split_composers(composers);
+    let paired = |list: &[String], index: usize| if list.len() == names.len() { list.get(index).cloned() } else { None };
+    let mut link = conn.prepare_cached("INSERT OR IGNORE INTO track_composers (track_id, composer_id) VALUES (?1, ?2)")?;
+    for (index, name) in names.iter().enumerate() {
+        let (id, sort) = (paired(ids, index), paired(sorts, index));
+        if let Some(composer) = store_composer(conn, name, id.as_deref(), sort.as_deref())? {
+            link.execute(params![track_id, composer])?;
+        }
+    }
+    for composer in before {
+        let gone = conn
+            .prepare_cached(
+                "DELETE FROM composers WHERE id = ?1
+                   AND NOT EXISTS (SELECT 1 FROM track_composers WHERE composer_id = ?1)
+                   AND NOT EXISTS (SELECT 1 FROM album_composers WHERE composer_id = ?1)",
+            )?
+            .execute(params![composer])?;
+        if gone > 0 {
+            conn.prepare_cached("DELETE FROM composer_aliases WHERE composer_id = ?1")?.execute(params![composer])?;
+        }
+    }
+    Ok(())
 }
 
 /// Inserts or updates a work node in `works`, keyed by `mbid` when present or
@@ -187,29 +231,7 @@ impl Library {
     ) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
         let split_names = super::split_composers(&tags.composers);
-        if !tags.composers.is_empty() {
-            tx.prepare_cached("DELETE FROM track_composers WHERE track_id = ?1")?.execute(params![track_id])?;
-            let mut link = tx.prepare_cached("INSERT OR IGNORE INTO track_composers (track_id, composer_id) VALUES (?1, ?2)")?;
-            for (index, name) in split_names.iter().enumerate() {
-                let mbid = if tags.musicbrainz_composer_ids.len() == split_names.len() {
-                    tags.musicbrainz_composer_ids.get(index).map(String::as_str)
-                } else if split_names.len() == 1 {
-                    tags.musicbrainz_composer_ids.first().map(String::as_str)
-                } else {
-                    None
-                };
-                let sort_name = if tags.composer_sort.len() == split_names.len() {
-                    tags.composer_sort.get(index).map(String::as_str)
-                } else if split_names.len() == 1 {
-                    tags.composer_sort.first().map(String::as_str)
-                } else {
-                    None
-                };
-                if let Some(composer_id) = store_composer(&tx, name, mbid, sort_name)? {
-                    link.execute(params![track_id, composer_id])?;
-                }
-            }
-        }
+        link_track_composers(&tx, track_id, &tags.composers, &tags.musicbrainz_composer_ids, &tags.composer_sort)?;
 
         // Replace existing work/credit rows from tags or sidecars.
         clear_classical_rows(&tx, track_id)?;
@@ -370,6 +392,20 @@ impl Library {
         tx.finish()
     }
 
+    /// Composers no track and no record names, taken away with their
+    /// spellings. A read takes away the ones it leaves; this catches the ones
+    /// an earlier build left. Returns how many went.
+    pub fn forget_unlinked_composers(&self) -> rusqlite::Result<usize> {
+        const UNLINKED: &str = "SELECT id FROM composers
+            WHERE id NOT IN (SELECT composer_id FROM track_composers)
+              AND id NOT IN (SELECT composer_id FROM album_composers)";
+        let tx = self.own_transaction()?;
+        tx.execute(&format!("DELETE FROM composer_aliases WHERE composer_id IN ({UNLINKED})"), [])?;
+        let gone = tx.execute(&format!("DELETE FROM composers WHERE id IN ({UNLINKED})"), [])?;
+        tx.finish()?;
+        Ok(gone)
+    }
+
     /// Recomputes `album_composers` from its present tracks when no explicit
     /// `ALBUM_COMPOSER` tag exists: excludes `[anonymous]`, `[traditional]`,
     /// `[unknown]`; if composers appearing on more than one track cover at
@@ -522,5 +558,34 @@ mod tests {
             "SELECT role FROM track_credits WHERE track_id = 1 ORDER BY ordering",
         ).unwrap().query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
         assert_eq!(roles, ["conductor", "orchestra", "choir", "performer"]);
+    }
+
+    fn one_track_album(lib: &Library, ids: &[i64]) -> i64 {
+        let source = lib.source_id("local", "default").unwrap();
+        let album = lib.source_edition(source, "fifth", "Fifth", "Orchestra", Some(1975)).unwrap();
+        for id in ids {
+            lib.connection().execute(
+                "INSERT INTO tracks(id, source_id, external_id, title, album_id, track_number, added_at) VALUES(?1, ?2, ?3, 'Track', ?4, ?1, 1)",
+                params![id, source, format!("/m/{id}.flac"), album],
+            ).unwrap();
+        }
+        album
+    }
+
+    #[test]
+    fn composers_an_earlier_build_left_unlinked_go_with_their_spellings() {
+        let lib = Library::in_memory().unwrap();
+        one_track_album(&lib, &[1]);
+        lib.set_track_composers(1, &["Erik Satie".into()]).unwrap();
+        lib.connection().execute_batch(
+            "INSERT INTO composers(id, name) VALUES(900, 'Left Behind');
+             INSERT INTO composer_aliases(alias_folded, composer_id) VALUES('left behind', 900);",
+        ).unwrap();
+        assert_eq!(lib.forget_unlinked_composers().unwrap(), 1);
+        let names: Vec<String> = lib.connection().prepare("SELECT name FROM composers").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        assert_eq!(names, ["Erik Satie"]);
+        let spellings: i64 = lib.connection().query_row("SELECT count(*) FROM composer_aliases WHERE composer_id = 900", [], |r| r.get(0)).unwrap();
+        assert_eq!(spellings, 0);
     }
 }
