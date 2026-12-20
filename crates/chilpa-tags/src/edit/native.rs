@@ -11,11 +11,12 @@
 use super::write::{Change, FileChanges};
 use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, FileType};
-use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, TextInformationFrame};
+use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, KeyValueFrame, TextInformationFrame};
 use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst, Mp4File};
 use lofty::ogg::tag::VorbisComments;
 use lofty::tag::{TagExt, TagType};
 use lofty::TextEncoding;
+use std::borrow::Cow;
 use std::path::Path;
 
 /// Classical fields supported natively across Vorbis, ID3v2, and MP4.
@@ -225,6 +226,41 @@ fn set_id3_text(id3: &mut Id3v2Tag, frame_id: &'static str, change: &Change<Stri
     }
 }
 
+/// Arrangers go in the involved people list, TIPL, under the role
+/// "arranger": TPE4 is the remixer and is left alone. The list's other
+/// roles stay, and every arranger role the reader takes is replaced.
+fn set_id3_arrangers(id3: &mut Id3v2Tag, change: &Change<Vec<String>>) {
+    if change.is_keep() {
+        return;
+    }
+    let mut added: Vec<(Cow<'static, str>, Cow<'static, str>)> = match change {
+        Change::Set(values) => values
+            .iter()
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+            .map(|value| (Cow::Borrowed("arranger"), Cow::Owned(value.to_string())))
+            .collect(),
+        _ => Vec::new(),
+    };
+    id3.retain_mut(|frame| {
+        let Frame::KeyValue(list) = frame else { return true };
+        let id = list.id().as_str();
+        if id != "TIPL" && id != "TMCL" {
+            return true;
+        }
+        let involved = id == "TIPL";
+        let pairs = list.key_value_pairs.to_mut();
+        pairs.retain(|(role, _)| !crate::native::is_arranger_role(role));
+        if involved {
+            pairs.append(&mut added);
+        }
+        !pairs.is_empty()
+    });
+    if !added.is_empty() {
+        id3.insert(Frame::KeyValue(KeyValueFrame::new(FrameId::Valid("TIPL".into()), TextEncoding::UTF8, added)));
+    }
+}
+
 /// Applies classical fields to an ID3v2 tag before saving.
 /// `previous_movement_index` preserves the untouched half of `MVIN` when only one of
 /// `movement_number` or `movement_total` changes.
@@ -270,7 +306,7 @@ pub(super) fn apply_id3(id3: &mut Id3v2Tag, changes: &FileChanges, previous_move
     set_id3_user_list(id3, "MusicBrainz Composer Id", &changes.musicbrainz_composer_ids);
     set_id3_user_list(id3, "ALBUM_COMPOSER", &changes.album_composers);
     set_id3_text_list(id3, "TEXT", &changes.lyricists);
-    set_id3_text_list(id3, "TPE4", &changes.arrangers);
+    set_id3_arrangers(id3, &changes.arrangers);
     set_id3_text_list(id3, "TPE3", &changes.conductors);
     set_id3_user_list(id3, "ORCHESTRA", &changes.orchestras);
     set_id3_user_list(id3, "ENSEMBLE", &changes.ensembles);

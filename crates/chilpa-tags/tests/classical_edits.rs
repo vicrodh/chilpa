@@ -3,10 +3,15 @@
 //! The FLAC and M4A files are silence made with ffmpeg; the MP3 is made by
 //! hand. Nothing plays.
 
-use chilpa_tags::edit::{snapshot, stage, Change, Cover, FileChanges, Options};
+use chilpa_tags::edit::{snapshot, stage, Change, Cover, FileChanges, Id3Version, Options};
 use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::flac::FlacFile;
+use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, KeyValueFrame, TextInformationFrame};
+use lofty::mpeg::MpegFile;
+use lofty::tag::{Accessor, TagExt};
+use lofty::TextEncoding;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 mod support;
@@ -126,6 +131,65 @@ fn a_movement_written_under_the_swapped_keys_reads_right_and_is_rewritten_standa
     set_comments(&plain, &[("MOVEMENT", "Scherzo"), ("MOVEMENTNUMBER", "3")]);
     let said = snapshot(&plain).unwrap();
     assert_eq!((said.movement.as_deref(), said.movement_number), (Some("Scherzo"), Some(3)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The roles and people of an MP3's involved people list.
+fn involved_people(path: &Path) -> Vec<(String, String)> {
+    let file = MpegFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
+    let mut out = Vec::new();
+    for frame in file.id3v2().into_iter().flatten() {
+        if let Frame::KeyValue(list) = frame {
+            if list.id().as_str() == "TIPL" {
+                out.extend(list.key_value_pairs.iter().map(|(role, person)| (role.to_string(), person.to_string())));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn remix_credit(path: &Path) -> Option<String> {
+    let file = MpegFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
+    file.id3v2()?.get_text(&FrameId::Valid("TPE4".into())).map(str::to_string)
+}
+
+#[test]
+fn an_mp3_remix_credit_is_not_an_arranger() {
+    let dir = folder("remix-credit");
+    for (name, id3) in [("v24", Id3Version::V24), ("v23", Id3Version::V23)] {
+        let path = support::silent_mp3(&dir, name);
+        let mut tag = Id3v2Tag::new();
+        tag.set_title("Track".into());
+        tag.insert(Frame::Text(TextInformationFrame::new(FrameId::Valid("TPE4".into()), TextEncoding::UTF8, "A Remix Artist".to_string())));
+        tag.insert(Frame::KeyValue(KeyValueFrame::new(
+            FrameId::Valid("TIPL".into()),
+            TextEncoding::UTF8,
+            vec![(Cow::Borrowed("producer"), Cow::Borrowed("A Producer"))],
+        )));
+        let mut options = WriteOptions::new();
+        options.use_id3v23(id3 == Id3Version::V23);
+        tag.save_to_path(&path, options).unwrap();
+        let options = Options { id3, secondary_layers: false };
+
+        assert!(snapshot(&path).unwrap().arrangers.is_empty(), "{name}: the editor reads no arranger");
+        assert!(chilpa_tags::read(&path).unwrap().tags.arrangers.is_empty(), "{name}: the scan reads no arranger");
+
+        let mut arrangers = FileChanges::none(path.clone());
+        arrangers.arrangers = Change::Set(vec!["An Arranger".into()]);
+        write(arrangers, options);
+        assert_eq!(remix_credit(&path).as_deref(), Some("A Remix Artist"), "{name}: the remix credit stays");
+        assert_eq!(involved_people(&path), pairs(&[("arranger", "An Arranger"), ("producer", "A Producer")]), "{name}");
+        assert_eq!(snapshot(&path).unwrap().arrangers, ["An Arranger"], "{name}");
+        assert_eq!(chilpa_tags::read(&path).unwrap().tags.arrangers, ["An Arranger"], "{name}");
+
+        let mut cleared = FileChanges::none(path.clone());
+        cleared.arrangers = Change::Clear;
+        write(cleared, options);
+        assert_eq!(remix_credit(&path).as_deref(), Some("A Remix Artist"), "{name}: the remix credit stays");
+        assert_eq!(involved_people(&path), pairs(&[("producer", "A Producer")]), "{name}");
+        assert!(snapshot(&path).unwrap().arrangers.is_empty(), "{name}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 

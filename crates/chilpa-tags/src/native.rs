@@ -1,6 +1,6 @@
 //! Native tag fields that lofty's generic `Tag` drops or conflates.
 //!
-//! Reads Vorbis comments, ID3v2 frames (`TXXX`, `TSOC`, `TEXT`, `TPE4`,
+//! Reads Vorbis comments, ID3v2 frames (`TXXX`, `TSOC`, `TEXT`,
 //! `MVNM`, `MVIN`, `TCOM`, `TPE3`, `TIT1`, `TIPL`/`TMCL`), and MP4 `ilst`
 //! atoms (`----:com.apple.iTunes:*`, `©wrk`, `©mvn`, `©mvi`, `©mvc`, `©wrt`,
 //! `©grp`, `soco`) without loading audio properties or cover art.
@@ -189,6 +189,12 @@ pub(crate) fn from_vorbis(comments: &VorbisComments) -> Extras {
     extras
 }
 
+/// Whether a role in ID3's involved people list names an arranger. TPE4 is
+/// the remixer, never an arranger.
+pub(crate) fn is_arranger_role(role: &str) -> bool {
+    matches!(role.trim().to_ascii_lowercase().as_str(), "arranger" | "instrument arranger" | "vocal arranger" | "orchestrator")
+}
+
 pub(crate) fn from_id3v2(tag: &Id3v2Tag) -> Extras {
     let mut extras = Extras::default();
     for frame in tag {
@@ -205,7 +211,6 @@ pub(crate) fn from_id3v2(tag: &Id3v2Tag) -> Extras {
                         "TIT1" => set_first(&mut extras.grouping, part),
                         "TSOC" => push_unique(&mut extras.composer_sort, part),
                         "TEXT" => push_unique(&mut extras.lyricists, part),
-                        "TPE4" => push_unique(&mut extras.arrangers, part),
                         "TPE3" => push_unique(&mut extras.conductors, part),
                         "MVNM" => set_first(&mut extras.movement_name, part),
                         "MVIN" => apply_field(&mut extras, "MVIN", part),
@@ -222,9 +227,7 @@ pub(crate) fn from_id3v2(tag: &Id3v2Tag) -> Extras {
                             continue;
                         }
                         match role.trim().to_ascii_lowercase().as_str() {
-                            "arranger" | "instrument arranger" | "vocal arranger" | "orchestrator" => {
-                                push_unique(&mut extras.arrangers, person);
-                            }
+                            role if is_arranger_role(role) => push_unique(&mut extras.arrangers, person),
                             "lyricist" => push_unique(&mut extras.lyricists, person),
                             other => {
                                 if let Some(kind) = crate::role_of(other) {
