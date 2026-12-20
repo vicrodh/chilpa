@@ -145,8 +145,14 @@ pub(crate) fn apply(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, g
         },
     };
     let remote = kept.as_ref().map(|p| p.external_id.clone()).unwrap_or_default();
-    let meta =
-        |name: &str, writable: bool| Playlist { id: remote.clone(), name: name.to_string(), description: kept.as_ref().map(|p| p.description.clone()).unwrap_or_default(), editable: Some(writable) };
+    let known_cover = kept.as_ref().and_then(|p| lib.server_playlist_cover(p.id).ok().flatten());
+    let meta = |name: &str, writable: bool| Playlist {
+        id: remote.clone(),
+        name: name.to_string(),
+        description: kept.as_ref().map(|p| p.description.clone()).unwrap_or_default(),
+        editable: Some(writable),
+        cover: known_cover.clone(),
+    };
     // What the server has now, for a change by row, and which of its
     // entries are the library's rows.
     let (as_read, places) = match (&write.change, kept.as_ref()) {
@@ -238,7 +244,7 @@ pub(crate) fn apply(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, g
         Ok(read) => read,
         Err(failure) => return failed(said(&failure.to_string())),
     };
-    let playlist = Playlist { id, name, description, editable: Some(writable) };
+    let playlist = Playlist { id, name, description, editable: Some(writable), cover: known_cover };
     match mirror(lib, &stored, &playlist, writable, &read) {
         Some(now) => Written { playlist: now.id, missing: now.left_out > 0, ..failed(why) },
         None => failed(said(&chilpa_i18n::t("the library could not be written"))),

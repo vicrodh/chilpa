@@ -221,17 +221,12 @@ impl qobject::Playlists {
 
     pub fn covers(&self, id: i64, _rev: i32) -> QStringList {
         let mut list = QList::<QString>::default();
-        if let Some(custom) = app::with(|api| api.playlist(id).map(|playlist| playlist.artwork_path)) {
-            if !custom.is_empty() {
-                if custom.contains("://") {
-                    list.append(QString::from(&custom));
-                } else {
-                    list.append(QUrl::from_local_file(&QString::from(&custom)).to_qstring());
-                }
+        for cover in app::with(|api| api.playlist_display_covers(id)) {
+            if cover.contains("://") {
+                list.append(QString::from(&cover));
+            } else {
+                list.append(QUrl::from_local_file(&QString::from(&cover)).to_qstring());
             }
-        }
-        for path in app::with(|api| api.playlist_covers(id)) {
-            list.append(QUrl::from_local_file(&QString::from(&path)).to_qstring());
         }
         QStringList::from(&list)
     }

@@ -658,6 +658,14 @@ impl Chilpa {
             }
             if written.missing {
                 self.sync_server(written.source);
+            } else if self
+                .library()
+                .and_then(|lib| lib.pending_server_playlist_covers_after(written.source, 0, 1).ok())
+                .is_some_and(|pending| !pending.is_empty())
+            {
+                if let Some(syncer) = self.servers.syncer.as_mut() {
+                    syncer.ask_covers(written.source);
+                }
             }
             self.servers.changed = true;
         }

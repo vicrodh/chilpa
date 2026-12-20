@@ -169,4 +169,17 @@ TestCase {
         verify(!actions.removable, "one it may only read stays")
         PlaylistManager.servers = ({})
     }
+
+    // Playlist cards reload when Library.contentRev advances (e.g. a server
+    // playlist cover finishes downloading).
+    function test_playlist_cards_reload_when_library_content_changes() {
+        PlaylistManager.servers = {"example:4f1c": {name: "Living room", icon: "server", enabled: true}}
+        PlaylistManager.rows = stored.concat([{ kind: "Playlist", id: 12, name: "Road Trip", detail: "", source: "example:4f1c", source_name: "Living room", artwork_path: "", covers: [], color: "", track_count: 4, play_count: 0, folder_id: null, local: false, writable: true, visible_sidebar: true }])
+        screen.reload()
+        compare(screen.rows.find(r => r.name === "Road Trip").artwork, "")
+        PlaylistManager.rows = stored.concat([{ kind: "Playlist", id: 12, name: "Road Trip", detail: "", source: "example:4f1c", source_name: "Living room", artwork_path: "/cache/playlist-12.jpg", covers: [], color: "", track_count: 4, play_count: 0, folder_id: null, local: false, writable: true, visible_sidebar: true }])
+        Library.contentRev++
+        compare(screen.rows.find(r => r.name === "Road Trip").artwork, "/cache/playlist-12.jpg")
+        PlaylistManager.servers = ({})
+    }
 }

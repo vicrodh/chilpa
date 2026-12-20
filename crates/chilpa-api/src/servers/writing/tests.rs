@@ -121,7 +121,7 @@ impl Lab {
         let lab = Lab::server(new, chilpa_servers::Credential::Token { token: "t".into() }, &[FIRST_SONG_1, COMP_TRACK_1, COMP_TRACK_2]);
         let read =
             chilpa_servers::playlist_tracks(&Answers::default().with(200, &items(road)), &net::server(&lab.stored).unwrap(), &chilpa_servers::Credential::Token { token: "t".into() }, ROAD).unwrap();
-        let playlist = Playlist { id: ROAD.into(), name: "Road Trip".into(), description: String::new(), editable: Some(true) };
+        let playlist = Playlist { id: ROAD.into(), name: "Road Trip".into(), description: String::new(), editable: Some(true), cover: None };
         let id = mirror(&lab.lib, &lab.stored, &playlist, true, &read).unwrap().id;
         (lab, id)
     }

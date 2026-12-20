@@ -72,6 +72,7 @@ Item {
     }
     Component.onCompleted: reload()
     Connections { target: Playlists; function onRevChanged() { page.reload() } }
+    Connections { target: Library; function onContentRevChanged() { page.reload() } }
 
     QtObject {
         id: playlistManager

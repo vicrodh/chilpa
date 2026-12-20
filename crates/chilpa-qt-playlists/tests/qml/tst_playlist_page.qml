@@ -159,4 +159,20 @@ TestCase {
         PlaylistManager.serverPlaylists = ({})
         Playlists.rev++
     }
+
+    // A server playlist cover arrives after its playlist is mirrored: the open
+    // page reads covers again when Library.contentRev advances.
+    function test_covers_refresh_when_library_content_changes() {
+        const rows = {}
+        Playlists.coverRows = rows
+        Library.contentRev++
+        compare(screen.covers.length, 0)
+        // Mutating in place matches the real C++ invokable, which QML only
+        // re-evaluates when the revision argument passed to covers() changes.
+        rows[screen.playlistId] = ["file:///covers/playlist.jpg"]
+        Library.contentRev++
+        compare(screen.covers, ["file:///covers/playlist.jpg"])
+        Playlists.coverRows = {}
+        Library.contentRev++
+    }
 }

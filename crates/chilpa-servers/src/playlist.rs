@@ -27,6 +27,8 @@ pub struct Playlist {
     /// Whether the account may change it there. `None` when the listing
     /// does not say, and `playlist_editable` asks.
     pub editable: Option<bool>,
+    /// Its cover id on the server, when the listing names one.
+    pub cover: Option<String>,
 }
 
 /// The playlists a server lists.
@@ -60,6 +62,8 @@ pub struct PlaylistTracks {
     /// Every entry was read. Not so when the server did not say how many
     /// it holds, or when it holds more than `PLAYLIST_TRACKS`.
     pub whole: bool,
+    /// Its cover id on the server, when reading its entries names one.
+    pub cover: Option<String>,
 }
 
 impl PlaylistTracks {

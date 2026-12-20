@@ -91,6 +91,21 @@ pub(crate) struct Reading {
     pub(crate) scanning: bool,
 }
 
+/// Where the next run of server covers picks up: playlists first so the
+/// sidebar and playlist cards show their covers before large catalogues finish
+/// fetching every album, then records.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CoverCursor {
+    Playlists(i64),
+    Albums(i64),
+}
+
+impl CoverCursor {
+    pub(crate) const fn start() -> Self {
+        Self::Playlists(0)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Event {
     /// Its thread began reading the server's catalogue.
@@ -99,9 +114,10 @@ pub(crate) enum Event {
     Progress { source: i64, reading: Reading },
     /// The catalogue is in. `gone` tracks were taken out.
     Finished { source: i64, gone: usize },
-    /// Covers of the server's records came in, or are due: `next` says
-    /// where the rest start, and they are fetched after what is queued.
-    Covers { source: i64, next: Option<i64> },
+    /// Covers of the server's playlists and records came in, or are due:
+    /// `next` says where the rest start, and they are fetched after what is
+    /// queued.
+    Covers { source: i64, next: Option<CoverCursor> },
     Failed { source: i64, why: String, unreachable: bool },
     /// The server's playlists were read: how many came in, and how many of
     /// their entries name a track the library does not hold.
@@ -143,8 +159,8 @@ enum Order {
     /// Its playlists alone, and its catalogue after them when one of them
     /// names a track the library does not hold.
     Playlists(i64),
-    /// One run of its covers, from the record after this one.
-    Covers(i64, i64),
+    /// One run of its covers, from where the last one stopped.
+    Covers(i64, CoverCursor),
 }
 
 /// Whether the playlists are read after this end of a catalogue: after
@@ -190,7 +206,10 @@ pub(crate) struct Syncer {
     /// stopped one ends.
     again: HashSet<i64>,
     /// Servers with a run of covers queued or running, and where it starts.
-    covering: HashMap<i64, i64>,
+    covering: HashMap<i64, CoverCursor>,
+    /// Servers that gained pending covers while an album backfill was already
+    /// in flight: checked again from the start once the in-flight run ends.
+    covers_again: HashSet<i64>,
     /// When a thread last took the place of one gone or stuck.
     replaced_at: Option<Instant>,
     /// Servers asked to read their library again, each waited for on a
@@ -219,6 +238,7 @@ impl Syncer {
             reading: HashSet::new(),
             again: HashSet::new(),
             covering: HashMap::new(),
+            covers_again: HashSet::new(),
             replaced_at: None,
             scanning: HashSet::new(),
             waited: std::sync::mpsc::channel(),
@@ -286,6 +306,25 @@ impl Syncer {
         }
     }
 
+    /// Queues a cover run for a server, or schedules a recheck from the start
+    /// if a run is already past the playlist stage.
+    pub(crate) fn ask_covers(&mut self, source: i64) {
+        if self.queued.contains(&source) {
+            return;
+        }
+        if let Some(cursor) = self.covering.get(&source) {
+            if *cursor != CoverCursor::start() {
+                self.covers_again.insert(source);
+            }
+            return;
+        }
+        let start = CoverCursor::start();
+        self.covering.insert(source, start);
+        if self.orders.send(Order::Covers(source, start)).is_err() {
+            self.replace_thread("the sync thread is gone");
+        }
+    }
+
     /// Whether anything of that server is queued or running on the thread:
     /// its catalogue, its playlists or its covers.
     pub(crate) fn has(&self, source: i64) -> bool {
@@ -295,6 +334,7 @@ impl Syncer {
     /// Stops the sync of a server that is being removed, at the next page.
     pub(crate) fn cancel(&mut self, source: i64) {
         self.again.remove(&source);
+        self.covers_again.remove(&source);
         if !self.queued.contains(&source) && !self.reading.contains(&source) && !self.covering.contains_key(&source) {
             return;
         }
@@ -324,6 +364,7 @@ impl Syncer {
         self.orders = orders;
         self.events = events;
         self.again.clear();
+        self.covers_again.clear();
         // Their syncs are ordered below; the waits, stopped, order none.
         self.scanning.clear();
         for source in self.queued.clone() {
@@ -396,9 +437,14 @@ impl Syncer {
                 Event::Playlists { source, .. } | Event::PlaylistsFailed { source, .. } => {
                     self.reading.remove(source);
                 }
-                // Covers due while a run of them is on its way: that run
-                // covers them.
-                Event::Covers { source, next: Some(0) } if self.covering.contains_key(source) => {}
+                // Covers due while a run of them is on its way: if that run
+                // already moved past the start, check again from the start
+                // once it finishes.
+                Event::Covers { source, next: Some(cursor) } if *cursor == CoverCursor::start() && self.covering.contains_key(source) => {
+                    if self.covering.get(source) != Some(&CoverCursor::start()) {
+                        self.covers_again.insert(*source);
+                    }
+                }
                 // The rest of its covers wait behind what is queued now.
                 Event::Covers { source, next: Some(after) } => {
                     self.covering.insert(*source, *after);
@@ -408,6 +454,9 @@ impl Syncer {
                 }
                 Event::Covers { source, next: None } => {
                     self.covering.remove(source);
+                    if self.covers_again.remove(source) {
+                        self.ask_covers(*source);
+                    }
                 }
             }
         }
@@ -500,7 +549,7 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     };
     let net = tools.net.as_ref();
     if let Some(after) = after {
-        let next = covers(&lib, net, &tools.keys, &tools.gate, source, after, &asked_to_stop);
+        let next = covers_from(&lib, net, &tools.keys, &tools.gate, source, after, &asked_to_stop);
         owed.store(OWE_NOTHING, Ordering::Relaxed);
         say(Event::Covers { source, next: next.filter(|_| !asked_to_stop()) });
         return;
@@ -510,8 +559,12 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     } else {
         let event = reading::read(&lib, net, &tools.keys, source, &tools.gate, &asked_to_stop);
         let asks = asks_for_catalogue(&event);
+        let ok = matches!(event, Event::Playlists { .. });
         owed.store(OWE_NOTHING, Ordering::Relaxed);
         say(event);
+        if ok && !asks && !asked_to_stop() && !lib.pending_server_playlist_covers_after(source, 0, 1).unwrap_or_default().is_empty() {
+            say(Event::Covers { source, next: Some(CoverCursor::start()) });
+        }
         asks && !asked_to_stop()
     };
     if !wanted {
@@ -534,7 +587,7 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     }
     // Its covers are fetched in runs of their own, behind what is queued.
     if goes_on && !asked_to_stop() {
-        say(Event::Covers { source, next: Some(0) });
+        say(Event::Covers { source, next: Some(CoverCursor::start()) });
     }
 }
 
@@ -974,10 +1027,20 @@ pub(crate) fn covers_dir(instance: &str) -> std::path::PathBuf {
     chilpa_dirs::cache().join("servers").join(instance)
 }
 
-/// Fetches covers of the server's records that have none yet, after the
-/// record `after`: at most `COVERS_PER_RUN` of them, for at most
-/// `COVERS_TIME`. Where the next run starts, or `None` when none is left
-/// to ask for this time.
+/// A stable 64-bit FNV-1a tag for a server's cover id so a replaced playlist
+/// cover lands at a fresh filename inside the server's cache folder.
+fn cover_tag(cover: &str) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for byte in cover.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+/// Fetches covers of the server's playlists and records that have none yet:
+/// at most `COVERS_PER_RUN` of them, for at most `COVERS_TIME`. Where the next
+/// run starts, or `None` when none is left to ask for this time.
 ///
 /// A cover the server says it does not have (404, 410), or that is not a
 /// picture the window draws, is not asked for again until the server names
@@ -987,7 +1050,23 @@ pub(crate) fn covers_dir(instance: &str) -> std::path::PathBuf {
 ///
 /// The first run after a sync also asks again, once per folder, for the
 /// covers kept before that, that the window cannot draw (`cover_file::heal`).
+#[cfg(test)]
 pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, gate: &Mutex<()>, source: i64, after: i64, stopped: &dyn Fn() -> bool) -> Option<i64> {
+    let start = if after == 0 { CoverCursor::start() } else { CoverCursor::Albums(after) };
+    covers_from(lib, net, keys, gate, source, start, stopped).map(|cursor| match cursor {
+        CoverCursor::Playlists(last) | CoverCursor::Albums(last) => last,
+    })
+}
+
+pub(crate) fn covers_from(
+    lib: &chilpa_library::Library,
+    net: &dyn Net,
+    keys: &Keys,
+    gate: &Mutex<()>,
+    source: i64,
+    start: CoverCursor,
+    stopped: &dyn Fn() -> bool,
+) -> Option<CoverCursor> {
     let opening = gate.lock().unwrap_or_else(|error| error.into_inner());
     let stored = lib.server(source).ok().flatten().filter(|s| s.enabled)?;
     let (server, key) = (net::server(&stored)?, net::key(keys, &stored)?);
@@ -997,22 +1076,85 @@ pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, 
     let gone = || stopped() || lib.server(source).ok().flatten().is_none_or(|now| !now.enabled || !session.matches(&now));
     let dir = covers_dir(&stored.instance);
     let _ = std::fs::create_dir_all(&dir);
-    if after == 0 {
+    if start == CoverCursor::start() {
         let healed = super::cover_file::heal(lib, gate, &dir, stopped, &gone);
         if healed > 0 {
             eprintln!("chilpa-servers: covers of source {source}: {healed} kept in a form the window cannot draw, asked again");
         }
     }
-    let pending = lib.pending_server_covers_after(source, after, COVERS_PER_RUN).unwrap_or_default();
-    let (began, full) = (Instant::now(), pending.len() >= COVERS_PER_RUN);
-    let (mut last, mut missed) = (after, 0);
+    let began = Instant::now();
+    let mut remaining = COVERS_PER_RUN;
+    let mut missed = 0;
+
+    if let CoverCursor::Playlists(after) = start {
+        let pending = lib.pending_server_playlist_covers_after(source, after, remaining).unwrap_or_default();
+        let full = pending.len() >= remaining;
+        let mut last = after;
+        for (playlist, cover) in pending {
+            if stopped() {
+                return None;
+            }
+            if began.elapsed() >= COVERS_TIME {
+                eprintln!("chilpa-servers: covers of source {source}: run ended after {}s at playlist {last}", COVERS_TIME.as_secs());
+                return Some(CoverCursor::Playlists(last));
+            }
+            last = playlist;
+            remaining -= 1;
+            let Ok(request) = chilpa_servers::cover(&server, &key, &cover, COVER) else { return None };
+            let given = match net.send(&request) {
+                Ok(reply) if reply.status == 200 => Some(super::cover_file::kept(reply.body)),
+                Ok(reply) if matches!(reply.status, 404 | 410) => Some(None),
+                Ok(_) | Err(_) => None,
+            };
+            let _publishing = gate.lock().unwrap_or_else(|error| error.into_inner());
+            if gone() { return None; }
+            if lib.server_playlist_cover(playlist).ok().flatten().as_deref() != Some(cover.as_str()) {
+                continue;
+            }
+            let previous = match given {
+                Some(Some((bytes, ext))) => {
+                    let path = dir.join(format!("playlist-{playlist}-{:016x}.{ext}", cover_tag(&cover)));
+                    if std::fs::write(&path, &bytes).is_ok() {
+                        lib.set_server_playlist_cover(playlist, &cover, Some(&path.display().to_string())).ok().flatten()
+                    } else {
+                        missed += 1;
+                        let _ = lib.missed_server_playlist_cover(playlist, &cover);
+                        None
+                    }
+                }
+                Some(None) => lib.set_server_playlist_cover(playlist, &cover, None).ok().flatten(),
+                None => {
+                    missed += 1;
+                    let _ = lib.missed_server_playlist_cover(playlist, &cover);
+                    None
+                }
+            };
+            if let Some(old) = previous.filter(|old| std::path::Path::new(old).parent() == Some(dir.as_path())) {
+                let _ = std::fs::remove_file(old);
+            }
+        }
+        if full {
+            if missed > 0 {
+                eprintln!("chilpa-servers: covers of source {source}: {missed} not given now, asked again at a later sync");
+            }
+            return Some(CoverCursor::Playlists(last));
+        }
+    }
+
+    let album_after = match start {
+        CoverCursor::Playlists(_) => 0,
+        CoverCursor::Albums(after) => after,
+    };
+    let pending = lib.pending_server_covers_after(source, album_after, remaining).unwrap_or_default();
+    let full = pending.len() >= remaining;
+    let mut last = album_after;
     for (album, cover) in pending {
         if stopped() {
             return None;
         }
         if began.elapsed() >= COVERS_TIME {
             eprintln!("chilpa-servers: covers of source {source}: run ended after {}s at record {last}", COVERS_TIME.as_secs());
-            return Some(last);
+            return Some(CoverCursor::Albums(last));
         }
         last = album;
         // A credential that may not go to the server's address holds back
@@ -1044,7 +1186,7 @@ pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, 
     if missed > 0 {
         eprintln!("chilpa-servers: covers of source {source}: {missed} not given now, asked again at a later sync");
     }
-    full.then_some(last)
+    full.then_some(CoverCursor::Albums(last))
 }
 
 mod pace;

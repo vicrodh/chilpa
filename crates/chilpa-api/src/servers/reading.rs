@@ -88,6 +88,7 @@ pub(crate) fn mirror(lib: &chilpa_library::Library, stored: &chilpa_library::Sto
         name: playlist.name.clone(),
         description: playlist.description.clone(),
         writable,
+        cover: read.cover.clone().or_else(|| playlist.cover.clone()),
         entries: read.tracks().iter().map(|id| net::entry(stored, id)).collect(),
     };
     lib.mirror_server_playlist(stored.source_id, &mirrored).ok()

@@ -31,12 +31,17 @@ fn its_playlists_say_whose_they_are_and_their_songs_keep_their_order() {
     let net = Canned::new().file("navidrome/subsonic-playlists.json").file("navidrome/subsonic-playlists.json");
     let listing = playlists(&net, &server, &key, "lab").unwrap();
     assert!(listing.whole);
-    let named: Vec<(&str, &str, Option<bool>)> = listing.found.iter().map(|p| (p.name.as_str(), p.description.as_str(), p.editable)).collect();
-    assert_eq!(named, [("Road Trip", "Songs for the drive", Some(true)), ("Empty for now", "", Some(true))]);
+    let named: Vec<(&str, &str, Option<bool>, Option<&str>)> =
+        listing.found.iter().map(|p| (p.name.as_str(), p.description.as_str(), p.editable, p.cover.as_deref())).collect();
+    assert_eq!(named, [
+        ("Road Trip", "Songs for the drive", Some(true), Some("pl-5tL2pRqWm9XbKc3VdNf8Gh_0")),
+        ("Empty for now", "", Some(true), Some("pl-0QwErTyUiOpAsDfGhJkLzX_0")),
+    ]);
     let theirs = playlists(&net, &server, &key, "someone").unwrap();
     assert!(theirs.found.iter().all(|p| p.editable == Some(false)), "another user's are only read");
 
     let read = read_road(&server, &key);
+    assert_eq!(read.cover.as_deref(), Some("pl-5tL2pRqWm9XbKc3VdNf8Gh_0"));
     assert_eq!(read.tracks(), ["2FeDGrsepscsZy3Cv5BEmt", "4ga7TPjhl6cKaxXCe1uVPV", "2FeDGrsepscsZy3Cv5BEmt", "2DSqoTsUI6vwEEmqv8z9dk", "3SdaeYx2CkAdT7V60T0NVi"]);
     assert_eq!((read.entries.len(), read.skipped(), read.whole), (6, 1, true), "the video keeps its place");
     let asked = net.asked();
@@ -51,8 +56,8 @@ fn a_playlist_is_the_account_s_whatever_case_or_spaces_it_is_named_with() {
     let (server, key) = lab(&[]);
     let net = Canned::new().file("koel/handmade-playlists.json");
     let listing = playlists(&net, &server, &key, "  ÅSA@Example.org ").unwrap();
-    let editable: Vec<(&str, Option<bool>)> = listing.found.iter().map(|p| (p.name.as_str(), p.editable)).collect();
-    assert_eq!(editable, [("Mine", Some(true)), ("Shared with me", Some(false))]);
+    let editable: Vec<(&str, Option<bool>, Option<&str>)> = listing.found.iter().map(|p| (p.name.as_str(), p.editable, p.cover.as_deref())).collect();
+    assert_eq!(editable, [("Mine", Some(true), None), ("Shared with me", Some(false), None)]);
 }
 
 #[test]

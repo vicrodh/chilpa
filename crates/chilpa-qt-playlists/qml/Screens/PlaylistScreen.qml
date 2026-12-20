@@ -35,7 +35,7 @@ Item {
     // An occasion list: the library writes it from its tags.
     readonly property bool followsTags: PlaylistManager.followsTags(playlistId, page.rev)
     readonly property bool changeable: (editable && !followsTags) || (ofServer && server.writable === true && server.pending !== true && !server.held)
-    readonly property var covers: Playlists.covers(playlistId, Playlists.rev)
+    readonly property var covers: Playlists.covers(playlistId, page.rev)
     // The order the playlist keeps for its tracks, chosen with its sort button.
     readonly property string order: sort.order
     readonly property bool ascending: sort.ascending
