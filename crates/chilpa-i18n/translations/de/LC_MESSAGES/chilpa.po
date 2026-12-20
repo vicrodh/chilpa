@@ -2992,6 +2992,9 @@ msgstr "Scan verwerfen"
 msgid "Display settings"
 msgstr "Anzeigeeinstellungen"
 
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "Zeigt den vollständigen synchronisierten Songtext an, bevor die erste zeitgesteuerte Zeile beginnt, statt auf sie zu warten. Standardmäßig deaktiviert."
+
 msgid "Distribution"
 msgstr "Distribution"
 
@@ -8512,6 +8515,9 @@ msgstr "Komponisten anzeigen"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Zeigt jeden Playlist-Ordner in der gewählten Farbe an."
+
+msgid "Show full lyrics before sync starts"
+msgstr "Vollständigen Songtext vor Synchronisationsbeginn anzeigen"
 
 msgid "Show genre"
 msgstr "Genre anzeigen"

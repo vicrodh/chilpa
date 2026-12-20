@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import app.chilpa
+import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/lyrics/qml/Primitives"
@@ -19,13 +20,15 @@ Item {
     readonly property bool hasLines: lines.length > 0
     readonly property bool timed: found && ["line", "word", "syllable"].includes(lyrics.document.timing)
     readonly property bool synced: timed && Player.lyricsSynced
-    readonly property int current: synced && !waiting ? Player.lyricsLine : -1
+    readonly property int current: synced && !beforeFirstLine ? Player.lyricsLine : -1
     readonly property bool wordTimed: found && (lyrics.document.timing === "word" || lyrics.document.timing === "syllable")
+    readonly property bool fullBeforeSync: Prefs.rev >= 0 && SettingsModel.kept("integrations.lyrics.fullBeforeSync") === "true"
     // The parser has already applied file offsets to these timestamps.
     // I wait for the real clock and sync state, independently of follow.
     readonly property var firstTimedLine: lines.find(line => typeof line.start_ms === "number" && Number.isFinite(line.start_ms)) || null
-    readonly property bool waiting: timed && hasLines && (!synced || Player.lyricsLine < 0
+    readonly property bool beforeFirstLine: timed && hasLines && (!synced || Player.lyricsLine < 0
         || firstTimedLine === null || nowMs < firstTimedLine.start_ms)
+    readonly property bool waiting: beforeFirstLine && !fullBeforeSync
     readonly property bool none: !hasLines
     // The translation the lyrics carry, by line, and whether it shows: asked
     // for from a corner of the lyric surface, put away with its track.

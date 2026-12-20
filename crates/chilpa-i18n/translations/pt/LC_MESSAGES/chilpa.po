@@ -2992,6 +2992,9 @@ msgstr "Descartar verificação"
 msgid "Display settings"
 msgstr "Opções de exibição"
 
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "Exibe a letra sincronizada completa antes de a primeira linha cronometrada começar, em vez de aguardar por ela. Desativado por padrão."
+
 msgid "Distribution"
 msgstr "Distribuição"
 
@@ -8512,6 +8515,9 @@ msgstr "Mostrar compositores"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Mostra cada pasta de playlists na cor escolhida."
+
+msgid "Show full lyrics before sync starts"
+msgstr "Mostrar a letra completa antes de a sincronização começar"
 
 msgid "Show genre"
 msgstr "Mostrar gênero"

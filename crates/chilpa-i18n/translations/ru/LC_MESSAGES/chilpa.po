@@ -2995,6 +2995,9 @@ msgstr "Сбросить сканирование"
 msgid "Display settings"
 msgstr "Настройки отображения"
 
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "Показывает весь синхронизированный текст до начала первой строки с меткой времени вместо ожидания. По умолчанию отключено."
+
 msgid "Distribution"
 msgstr "Дистрибутив"
 
@@ -8529,6 +8532,9 @@ msgstr "Показывать композиторов"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Показывать каждую папку плейлистов выбранным для неё цветом."
+
+msgid "Show full lyrics before sync starts"
+msgstr "Показывать полный текст до начала синхронизации"
 
 msgid "Show genre"
 msgstr "Показать жанр"

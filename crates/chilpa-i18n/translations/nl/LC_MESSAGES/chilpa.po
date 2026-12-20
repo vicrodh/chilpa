@@ -2992,6 +2992,9 @@ msgstr "Scan sluiten"
 msgid "Display settings"
 msgstr "Weergave-instellingen"
 
+msgid "Display the complete synced lyrics before the first timed line begins, instead of waiting for it. Off by default."
+msgstr "Toont de volledige gesynchroniseerde songtekst voordat de eerste getimede regel begint, in plaats van erop te wachten. Standaard uitgeschakeld."
+
 msgid "Distribution"
 msgstr "Distributie"
 
@@ -8512,6 +8515,9 @@ msgstr "Componisten tonen"
 
 msgid "Show each playlist folder in its chosen color."
 msgstr "Toon elke afspeellijstmap in de gekozen kleur."
+
+msgid "Show full lyrics before sync starts"
+msgstr "Volledige songtekst tonen voordat synchronisatie begint"
 
 msgid "Show genre"
 msgstr "Genre tonen"

@@ -39,7 +39,7 @@ ListView {
     readonly property bool following: synced && follow
     // Half the view above the first line and under the last: enough for
     // either to be sung in the middle, however many rows it wraps to.
-    readonly property real room: synced ? height / 2 : Metrics.gap10
+    readonly property real room: synced && current >= 0 ? height / 2 : Metrics.gap10
 
     // Puts the sung line in the middle: gliding there from a line or two
     // away, at once from further or when the lyrics have just come.
