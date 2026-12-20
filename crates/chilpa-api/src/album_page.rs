@@ -104,9 +104,14 @@ pub(crate) fn entries(rows: Vec<TrackRow>, said: Vec<chilpa_library::AlbumDisc>,
     for entry in &mut entries {
         if let TrackEntry::Header(header) = entry {
             if header.work && !classical { header.composer.clear(); header.composer_target.clear(); }
-            if header.work && header.depth == 0 && classical { header.composer = chilpa_library::classical::canonical_composer_name(&header.composer); }
-            if header.work && header.depth == 0 && !header.composer.is_empty() && header.composer_target.is_empty() {
-                header.composer_target = format!("composer:{}", header.composer);
+            if header.work && header.depth == 0 && classical {
+                // Each name under the table's spelling; the link goes to the first.
+                let names: Vec<String> = crate::discs::composer_names(&header.composer).into_iter()
+                    .map(chilpa_library::classical::canonical_composer_name).collect();
+                header.composer = names.join(", ");
+                if let Some(first) = names.first().filter(|_| header.composer_target.is_empty()) {
+                    header.composer_target = format!("composer:{first}");
+                }
             }
         }
     }
