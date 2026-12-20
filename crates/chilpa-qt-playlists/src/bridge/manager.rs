@@ -96,11 +96,7 @@ impl qobject::PlaylistManager {
     }
     pub fn export_list(self: Pin<&mut Self>, id: i64, plain: bool) {
         let suggested = app::with(|api| api.export_file_name(id, plain));
-        let filter = |name: String, extension: &str| (name, vec![extension.to_string()]);
-        let mut filters = vec![filter(app::t("JSON playlist"), "json"), filter(app::t("XSPF playlist"), "xspf")];
-        if !plain && id > 0 {
-            filters.insert(0, filter(app::t("M3U8 playlist"), "m3u8"));
-        }
+        let filters = export_filters(id, plain, app::t);
         let ask = chilpa_qt_kit::dialogs::Ask::Save { suggested: chilpa_qt_kit::dialogs::file_name(&suggested), filters };
         chilpa_qt_kit::dialogs::ask(self.qt_thread(), app::t("Export playlist"), ask, move |manager, path| {
             let result = app::with(|api| api.export_list(id, &path, plain)).json();
@@ -112,5 +108,52 @@ impl qobject::PlaylistManager {
     }
     pub fn refresh_servers(&self) {
         app::with(|api| api.refresh_server_playlists());
+    }
+}
+
+struct Labels<F>(F);
+
+impl<F: Fn(&str) -> String> Labels<F> {
+    fn t(&self, msgid: &str) -> String {
+        (self.0)(msgid)
+    }
+}
+
+fn export_filters(id: i64, plain: bool, labels: impl Fn(&str) -> String) -> Vec<(String, Vec<String>)> {
+    let labels = Labels(labels);
+    let filter = |name: String, extension: &str| (name, vec![extension.to_string()]);
+    let mut filters = vec![filter(labels.t("JSON playlist"), "json"), filter(labels.t("XSPF playlist"), "xspf")];
+    if !plain && id > 0 {
+        filters.insert(0, filter(labels.t("M3U8 playlist"), "m3u8"));
+    }
+    filters
+}
+
+#[cfg(test)]
+mod tests {
+    use super::export_filters;
+
+    #[test]
+    fn save_dialog_offers_m3u_next_to_m3u8_for_local_playlists() {
+        let filters = export_filters(21, false, str::to_string);
+        assert_eq!(
+            filters,
+            vec![
+                ("M3U8 playlist".into(), vec!["m3u8".into()]),
+                ("M3U playlist".into(), vec!["m3u".into()]),
+                ("JSON playlist".into(), vec!["json".into()]),
+                ("XSPF playlist".into(), vec!["xspf".into()]),
+            ]
+        );
+    }
+
+    #[test]
+    fn save_dialog_omits_m3u_and_m3u8_for_plain_and_source_playlists() {
+        let expected = vec![
+            ("JSON playlist".into(), vec!["json".into()]),
+            ("XSPF playlist".into(), vec!["xspf".into()]),
+        ];
+        assert_eq!(export_filters(21, true, str::to_string), expected);
+        assert_eq!(export_filters(-5, false, str::to_string), expected);
     }
 }

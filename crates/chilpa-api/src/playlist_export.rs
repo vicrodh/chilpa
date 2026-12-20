@@ -162,6 +162,7 @@ pub fn json(name: &str, description: &str, rows: &[TrackRow], isrcs: &HashMap<i6
 /// The format a file's extension names; M3U8 for any other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Format {
+    M3u,
     M3u8,
     Xspf,
     Json,
@@ -259,7 +260,7 @@ impl crate::Chilpa {
                 }
                 (json(&name, &description, &rows, &isrcs), 0)
             }
-            Format::M3u8 => m3u8(&name, &rows, path.parent().unwrap_or(Path::new("."))),
+            Format::M3u | Format::M3u8 => m3u8(&name, &rows, path.parent().unwrap_or(Path::new("."))),
         };
         match write_whole(&path, &text) {
             Ok(()) => Exported { written: rows.len() - left_out, left_out, error: String::new() },
@@ -337,6 +338,26 @@ mod tests {
         assert_eq!(with_extension(Path::new("/tmp/list"), false), Path::new("/tmp/list.m3u8"));
         assert_eq!(with_extension(Path::new("/tmp/list"), true), Path::new("/tmp/list.json"));
         assert_eq!(with_extension(Path::new("/tmp/list.xspf"), true), Path::new("/tmp/list.xspf"));
+    }
+
+    #[test]
+    fn m3u_maps_explicitly_and_writes_utf8_extended_m3u() {
+        assert_eq!(format_of(Path::new("/tmp/list.m3u"), false), Format::M3u);
+        assert_eq!(format_of(Path::new("/tmp/list.M3U"), false), Format::M3u);
+        assert_eq!(format_of(Path::new("/tmp/list.m3u"), true), Format::Json, "plain data has no files for an M3U");
+        assert_eq!(with_extension(Path::new("/tmp/list.m3u"), false), Path::new("/tmp/list.m3u"));
+
+        let dir = tempfile::tempdir().unwrap();
+        let rows = [row(&format!("{ROOT}/music/Ünö.flac"), "Café", "Zoë", 61_400)];
+        let (text, left_out) = m3u8("Mix — café", &rows, Path::new(&format!("{ROOT}/music")));
+        assert_eq!(left_out, 0);
+        let m3u_path = dir.path().join("mix.m3u");
+        let m3u8_path = dir.path().join("mix.m3u8");
+        write_whole(&m3u_path, &text).unwrap();
+        write_whole(&m3u8_path, &text).unwrap();
+        let bytes = std::fs::read(&m3u_path).unwrap();
+        assert_eq!(bytes, std::fs::read(&m3u8_path).unwrap());
+        assert_eq!(std::str::from_utf8(&bytes).unwrap(), "#EXTM3U\n#PLAYLIST:Mix — café\n#EXTINF:61,Zoë - Café\nÜnö.flac\n");
     }
 
     #[test]
