@@ -105,6 +105,9 @@ ALLOWED = {
     # The genre tree and how a tag is recognized in it. Depends on nobody.
     "chilpa-genres": set(),
     "chilpa-library": {"chilpa-genres", "chilpa-models", "chilpa-tags"},
+    # Smart playlists: the rule model, its SQL, the store and the documents the
+    # window reads. No Qt, and it does not know the facade.
+    "chilpa-smart-lists": {"chilpa-library"},
     "chilpa-stream": set(),
     "chilpa-decode": {"chilpa-audio", "chilpa-stream"},
     "chilpa-dsd": {"chilpa-audio"},

@@ -1448,6 +1448,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-smart-lists"
+version = "0.1.5"
+dependencies = [
+ "chilpa-library",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "chilpa-stream"
 version = "0.1.5"
 dependencies = [
