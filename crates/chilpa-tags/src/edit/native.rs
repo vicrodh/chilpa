@@ -1,8 +1,8 @@
 //! Native classical field writers for Vorbis comments, ID3v2, and MP4 ilst.
 //!
-//! Lofty's generic `Tag` drops loose classical tags and conflates Vorbis
-//! `MOVEMENT` with `MOVEMENTNUMBER`. Writing these fields directly through
-//! each container's native tag layer keeps the standard names intact.
+//! Lofty's generic `Tag` drops loose classical tags. Writing these fields
+//! directly through each container's native tag layer keeps the standard
+//! names intact.
 //!
 //! Fields are taken out with `retain` or `remove_vorbis`, never with lofty's
 //! `remove`: that one swaps each match forward before draining it, which
@@ -115,28 +115,38 @@ fn set_vorbis_number(comments: &mut VorbisComments, key: &str, change: &Change<u
 }
 
 /// Applies classical fields to Vorbis comments before saving.
+///
+/// The movement goes under the standard keys: MOVEMENTNAME holds its name,
+/// MOVEMENT its number and MOVEMENTTOTAL the count. When any of the three
+/// changes, a movement stored with the keys swapped, the name under MOVEMENT
+/// and the number under MOVEMENTNUMBER, is rewritten the standard way.
 pub(super) fn apply_vorbis(comments: &mut VorbisComments, changes: &FileChanges) {
     set_vorbis_text(comments, "SECTION", &changes.section);
-    if !changes.movement.is_keep() {
-        // Remove MOVEMENTNAME and non-numeric MOVEMENT without disturbing numeric MOVEMENT.
-        remove_vorbis(comments, "MOVEMENTNAME");
-        let kept_numeric: Vec<String> = comments
-            .items()
-            .filter(|(key, value)| key.eq_ignore_ascii_case("MOVEMENT") && value.trim().parse::<u16>().is_ok())
-            .map(|(_, value)| value.to_string())
-            .collect();
-        remove_vorbis(comments, "MOVEMENT");
-        for value in kept_numeric {
-            comments.push("MOVEMENT".to_string(), value);
+    if !changes.movement.is_keep() || !changes.movement_number.is_keep() || !changes.movement_total.is_keep() {
+        let said = crate::native::from_vorbis(comments);
+        let name = match &changes.movement {
+            Change::Keep => said.movement_name.clone().or_else(|| said.movement_text.clone()),
+            Change::Set(value) => Some(value.trim().to_string()).filter(|value| !value.is_empty()),
+            Change::Clear => None,
+        };
+        let number = match changes.movement_number {
+            Change::Keep => said.movement_index().map(u32::from),
+            Change::Set(number) => Some(number),
+            Change::Clear => None,
+        };
+        for key in ["MOVEMENTNAME", "MOVEMENT", "MOVEMENTNUMBER", "MOVEMENT_NUMBER"] {
+            remove_vorbis(comments, key);
         }
-        if let Change::Set(value) = &changes.movement {
-            let trimmed = value.trim();
-            if !trimmed.is_empty() {
-                comments.push("MOVEMENT".to_string(), trimmed.to_string());
-            }
+        if !changes.movement_total.is_keep() {
+            remove_vorbis(comments, "MOVEMENT_TOTAL");
+        }
+        if let Some(name) = name {
+            comments.push("MOVEMENTNAME".to_string(), name);
+        }
+        if let Some(number) = number {
+            comments.push("MOVEMENT".to_string(), number.to_string());
         }
     }
-    set_vorbis_number(comments, "MOVEMENTNUMBER", &changes.movement_number);
     set_vorbis_number(comments, "MOVEMENTTOTAL", &changes.movement_total);
     set_vorbis_text(comments, "WORK_TYPE", &changes.work_type);
     set_vorbis_text(comments, "OPUS", &changes.opus);

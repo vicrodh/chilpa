@@ -680,7 +680,7 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     let native_comments = if primary == TagType::VorbisComments { Some(super::advisory::comments(copy).map_err(&failed)?) } else { None };
     let previous_movement_index = if primary == TagType::Id3v2 {
         let before = crate::native::open_once(copy, false, false).map(|(_, extras)| extras).unwrap_or_default();
-        match (before.movement_number, before.movement_total) {
+        match (before.movement_index(), before.movement_total) {
             (Some(n), Some(t)) => Some(format!("{n}/{t}")),
             (Some(n), None) => Some(n.to_string()),
             (None, Some(t)) => Some(format!("0/{t}")),

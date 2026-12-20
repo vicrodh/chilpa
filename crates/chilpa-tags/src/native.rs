@@ -32,7 +32,11 @@ pub(crate) struct Extras {
     pub movement_name: Option<String>,
     pub movement_text: Option<String>,
     pub part: Option<String>,
+    /// The number under a key that holds only one: MOVEMENTNUMBER, MVIN,
+    /// the MP4 atom.
     pub movement_number: Option<u16>,
+    /// A MOVEMENT that is a number, the standard Vorbis place for it.
+    pub numeric_movement: Option<u16>,
     pub movement_total: Option<u16>,
     pub work_type: Option<String>,
     pub opus: Option<String>,
@@ -49,6 +53,15 @@ pub(crate) struct Extras {
     pub choirs: Vec<String>,
     pub performers: Vec<String>,
     pub explicit: Option<bool>,
+}
+
+impl Extras {
+    /// The movement's number. MOVEMENTNUMBER wins over a numeric MOVEMENT:
+    /// a file that has both was given its number last under MOVEMENTNUMBER,
+    /// with the name under MOVEMENT, by a writer that swapped the keys.
+    pub fn movement_index(&self) -> Option<u16> {
+        self.movement_number.or(self.numeric_movement)
+    }
 }
 
 /// Resolved 3-level work hierarchy for a track.
@@ -106,10 +119,12 @@ fn apply_field(extras: &mut Extras, key: &str, value: &str) {
         "SECTION" => set_first(&mut extras.section, trimmed),
         "GROUPING" | "CONTENTGROUP" | "TIT1" => set_first(&mut extras.grouping, trimmed),
         "MOVEMENTNAME" | "MVNM" => set_first(&mut extras.movement_name, trimmed),
+        // The standard says MOVEMENT is the number and MOVEMENTNAME the
+        // name; a MOVEMENT that is not a number is taken as the name.
         "MOVEMENT" => {
             if let Some(n) = parse_pos_u16(trimmed) {
-                if extras.movement_number.is_none() {
-                    extras.movement_number = Some(n);
+                if extras.numeric_movement.is_none() {
+                    extras.numeric_movement = Some(n);
                 }
             } else {
                 set_first(&mut extras.movement_text, trimmed);
@@ -440,7 +455,7 @@ pub(crate) fn resolve_work(tag: &Tag, extras: &Extras) -> WorkLevels {
         .or_else(|| extras.part.clone());
 
     let movement_number = extras
-        .movement_number
+        .movement_index()
         .or_else(|| tag.get_string(ItemKey::MovementNumber).and_then(parse_pos_u16));
     let movement_total = extras
         .movement_total
@@ -501,12 +516,12 @@ mod tests {
         assert_eq!(overall_levels.section.as_deref(), Some("Act I"));
         assert_eq!(overall_levels.movement.as_deref(), Some("No. 1 Duettino: Cinque, dieci"));
 
-        // WORK + SECTION + text MOVEMENT + MOVEMENTNUMBER + MOVEMENTTOTAL.
+        // WORK + SECTION + MOVEMENTNAME + numeric MOVEMENT + MOVEMENTTOTAL.
         let mut sectioned = VorbisComments::default();
         sectioned.push("WORK".into(), "Don Giovanni, K. 527".into());
         sectioned.push("SECTION".into(), "Act II".into());
-        sectioned.push("MOVEMENT".into(), "Finale".into());
-        sectioned.push("MOVEMENTNUMBER".into(), "14".into());
+        sectioned.push("MOVEMENTNAME".into(), "Finale".into());
+        sectioned.push("MOVEMENT".into(), "14".into());
         sectioned.push("MOVEMENTTOTAL".into(), "24".into());
         let section_levels = resolve_work(&Tag::new(TagType::VorbisComments), &from_vorbis(&sectioned));
         assert_eq!(section_levels.work.as_deref(), Some("Don Giovanni, K. 527"));
@@ -514,6 +529,16 @@ mod tests {
         assert_eq!(section_levels.movement.as_deref(), Some("Finale"));
         assert_eq!(section_levels.movement_number, Some(14));
         assert_eq!(section_levels.movement_total, Some(24));
+
+        // The keys swapped: the name under MOVEMENT, the number under
+        // MOVEMENTNUMBER, which wins over a numeric MOVEMENT before it.
+        let mut swapped = VorbisComments::default();
+        swapped.push("MOVEMENT".into(), "1".into());
+        swapped.push("MOVEMENT".into(), "Finale".into());
+        swapped.push("MOVEMENTNUMBER".into(), "14".into());
+        let swapped_levels = resolve_work(&Tag::new(TagType::VorbisComments), &from_vorbis(&swapped));
+        assert_eq!(swapped_levels.movement.as_deref(), Some("Finale"));
+        assert_eq!(swapped_levels.movement_number, Some(14));
 
         // WORK + distinct GROUPING + MOVEMENTNAME + numeric MOVEMENT.
         let mut grouped = VorbisComments::default();

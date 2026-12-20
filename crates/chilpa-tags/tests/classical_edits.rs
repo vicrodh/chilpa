@@ -48,6 +48,17 @@ fn comments(path: &Path) -> Vec<(String, String)> {
         .unwrap_or_default()
 }
 
+/// The movement keys a FLAC file stores, sorted.
+fn movement_keys(path: &Path) -> Vec<(String, String)> {
+    let mut keys: Vec<_> = comments(path).into_iter().filter(|(key, _)| key.starts_with("MOVEMENT")).collect();
+    keys.sort();
+    keys
+}
+
+fn pairs(expected: &[(&str, &str)]) -> Vec<(String, String)> {
+    expected.iter().map(|(key, value)| (key.to_string(), value.to_string())).collect()
+}
+
 #[test]
 fn an_m4a_keeps_its_cover_when_a_classical_field_changes() {
     let dir = folder("m4a-cover");
@@ -65,6 +76,56 @@ fn an_m4a_keeps_its_cover_when_a_classical_field_changes() {
     let said = snapshot(&path).unwrap();
     assert_eq!(said.movement.as_deref(), Some("Allegro"));
     assert_eq!(said.conductors, ["A Conductor"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_standard_vorbis_movement_stays_standard_after_edits() {
+    let dir = folder("standard-movement");
+    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
+    set_comments(&path, &[("TITLE", "Track"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "1"), ("MOVEMENTTOTAL", "4")]);
+    let before = snapshot(&path).unwrap();
+    assert_eq!((before.movement.as_deref(), before.movement_number, before.movement_total), (Some("Allegro"), Some(1), Some(4)));
+
+    let mut name = FileChanges::none(path.clone());
+    name.movement = Change::Set("Adagio".into());
+    write(name, Options::default());
+    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENT", "1"), ("MOVEMENTNAME", "Adagio"), ("MOVEMENTTOTAL", "4")]));
+
+    let mut number = FileChanges::none(path.clone());
+    number.movement_number = Change::Set(2);
+    write(number, Options::default());
+    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENT", "2"), ("MOVEMENTNAME", "Adagio"), ("MOVEMENTTOTAL", "4")]));
+
+    let said = snapshot(&path).unwrap();
+    assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Adagio"), Some(2), Some(4)));
+    let scanned = chilpa_tags::read(&path).unwrap().tags;
+    assert_eq!((scanned.movement.as_deref(), scanned.movement_number, scanned.movement_total), (Some("Adagio"), Some(2), Some(4)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_movement_written_under_the_swapped_keys_reads_right_and_is_rewritten_standard() {
+    let dir = folder("swapped-movement");
+    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
+    // The name under MOVEMENT and the number under MOVEMENTNUMBER, over a
+    // numeric MOVEMENT that was already there.
+    set_comments(&path, &[("TITLE", "Track"), ("MOVEMENT", "1"), ("MOVEMENT", "Adagio"), ("MOVEMENTNUMBER", "2"), ("MOVEMENTTOTAL", "4")]);
+    let said = snapshot(&path).unwrap();
+    assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Adagio"), Some(2), Some(4)));
+    let scanned = chilpa_tags::read(&path).unwrap().tags;
+    assert_eq!((scanned.movement.as_deref(), scanned.movement_number), (Some("Adagio"), Some(2)));
+
+    let mut total = FileChanges::none(path.clone());
+    total.movement_total = Change::Set(5);
+    write(total, Options::default());
+    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENT", "2"), ("MOVEMENTNAME", "Adagio"), ("MOVEMENTTOTAL", "5")]));
+
+    // Without the leftover number.
+    let Some(plain) = support::silence(&dir, "plain", "flac", "flac") else { return };
+    set_comments(&plain, &[("MOVEMENT", "Scherzo"), ("MOVEMENTNUMBER", "3")]);
+    let said = snapshot(&plain).unwrap();
+    assert_eq!((said.movement.as_deref(), said.movement_number), (Some("Scherzo"), Some(3)));
     let _ = std::fs::remove_dir_all(dir);
 }
 
