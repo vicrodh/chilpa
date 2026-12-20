@@ -19,6 +19,8 @@ const IDENTITY_AND_LABEL: [&str; 9] = [
     "label",
 ];
 
+const OTHER_RELEASE: &str = "00000000-0000-0000-0000-0000000000aa";
+
 /// One disc of five tracks with a complete identity, credited artists and
 /// a disc title.
 fn five_tracks() -> Value {
@@ -184,6 +186,28 @@ fn planned(session: &Session) -> Vec<Vec<String>> {
         );
     }
     rows
+}
+
+#[test]
+fn filling_empty_fields_refuses_to_leave_two_releases_in_one_group() {
+    let directory = tempfile::tempdir().unwrap();
+    let kept = record(directory.path(), "kept", 2, None, Some(OTHER_RELEASE));
+    let filled = record(directory.path(), "filled", 2, None, None);
+    let session = session(directory.path());
+    session.open(&[kept, filled], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(
+        plan["error"]
+            .as_str()
+            .unwrap()
+            .contains("These files identify different releases"),
+        "{plan}"
+    );
 }
 
 #[test]

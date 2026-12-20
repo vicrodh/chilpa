@@ -198,6 +198,9 @@ impl Session {
         let mut changed = 0;
         let mut unmatched = 0;
         let mut errors = BTreeSet::new();
+        // The release each file of the group names once the plan is applied.
+        let mut releases = BTreeSet::new();
+        let mut writes_release = false;
         let operation = || {
             self.manifest
                 .clear_plan()
@@ -217,10 +220,17 @@ impl Session {
                         "Metadata changed after lookup. Look up this group again.",
                     ));
                 }
+                let before = row.proposed();
+                let held_release = before
+                    .get("musicbrainz_release_id")
+                    .and_then(Value::as_str)
+                    .filter(|id| !id.is_empty())
+                    .map(str::to_string);
                 if !targets
                     .as_ref()
                     .map_or(entry.selected, |ids| ids.contains(&id))
                 {
+                    releases.extend(held_release);
                     continue;
                 }
                 files += 1;
@@ -229,6 +239,7 @@ impl Session {
                     .filter(|mapping| mapping.index < candidate.release.tracks.len())
                 else {
                     unmatched += 1;
+                    releases.extend(held_release);
                     let missing = PlanRow {
                         patches: Vec::new(),
                         membership: None,
@@ -244,7 +255,6 @@ impl Session {
                         .map_err(|error| error.to_string())?;
                     continue;
                 };
-                let before = row.proposed();
                 let mut proposed = values(&candidate, mapping.index);
                 if !mapping.composers.is_empty() {
                     proposed.insert("composers".into(), json!(mapping.composers));
@@ -353,6 +363,17 @@ impl Session {
                         patches.push(patch);
                     }
                 }
+                match patches
+                    .iter()
+                    .find(|patch| patch.field == "musicbrainz_release_id")
+                    .and_then(|patch| patch.value.as_str())
+                {
+                    Some(written) => {
+                        writes_release = true;
+                        releases.insert(written.to_string());
+                    }
+                    None => releases.extend(held_release),
+                }
                 if !patches.is_empty() {
                     changed += 1;
                     let plan = PlanRow {
@@ -380,6 +401,9 @@ impl Session {
                 errors.insert(chilpa_i18n::t(
                     "Select the required release identity fields together.",
                 ));
+            }
+            if writes_release && releases.len() > 1 {
+                errors.insert(chilpa_i18n::t("These files identify different releases. Choose a real release match before joining them."));
             }
             let field_choices:Vec<_>=choices.into_iter().map(|(field,choice)| json!({"key":field,"field":field,"label":fields::label(&field),"track":null,"title":"",
                 "current":display(choice.current.as_ref().unwrap_or(&Value::Null)),"current_mixed":choice.current_mixed,
