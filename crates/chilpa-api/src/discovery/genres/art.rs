@@ -56,7 +56,7 @@ mod tests {
     use super::*;
     #[test]
     fn every_bundled_image_names_one_genre_of_the_taxonomy_and_every_genre_has_one() {
-        let graph = super::chilpa_genres::graph();
+        let graph = chilpa_genres::graph();
         let index = index();
         let mut keys = std::collections::HashSet::new();
         for row in &index.rows {
