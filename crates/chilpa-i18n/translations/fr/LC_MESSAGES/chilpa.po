@@ -5022,6 +5022,9 @@ msgstr "Journaux"
 msgid "Look"
 msgstr "Aspect"
 
+msgid "Look for audio outputs again"
+msgstr "Rechercher à nouveau les sorties audio"
+
 msgid "Look for changes"
 msgstr "Rechercher les changements"
 

@@ -5022,6 +5022,9 @@ msgstr "Registros"
 msgid "Look"
 msgstr "Visual"
 
+msgid "Look for audio outputs again"
+msgstr "Buscar saídas de áudio novamente"
+
 msgid "Look for changes"
 msgstr "Buscar alterações"
 

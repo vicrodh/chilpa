@@ -5022,6 +5022,9 @@ msgstr "Logboeken"
 msgid "Look"
 msgstr "Vormgeving"
 
+msgid "Look for audio outputs again"
+msgstr "Opnieuw naar audio-uitvoer zoeken"
+
 msgid "Look for changes"
 msgstr "Wijzigingen zoeken"
 

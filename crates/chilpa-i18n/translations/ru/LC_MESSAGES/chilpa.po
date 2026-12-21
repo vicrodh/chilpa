@@ -5032,6 +5032,9 @@ msgstr "Журналы"
 msgid "Look"
 msgstr "Оформление"
 
+msgid "Look for audio outputs again"
+msgstr "Повторно найти аудиовыходы"
+
 msgid "Look for changes"
 msgstr "Проверить изменения"
 

@@ -5020,6 +5020,9 @@ msgstr "記錄"
 msgid "Look"
 msgstr "外觀"
 
+msgid "Look for audio outputs again"
+msgstr "重新尋找音訊輸出"
+
 msgid "Look for changes"
 msgstr "尋找變更"
 

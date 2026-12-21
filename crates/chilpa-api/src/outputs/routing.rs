@@ -79,6 +79,12 @@ impl crate::Chilpa {
         let Some(profile) = profile_of(&output) else { return };
         self.routing.changing(|router| router.store_mut().keep_options(profile));
     }
+
+    /// The refresh button beside the output device: the outputs are listed
+    /// again now, so a device that came in unwatched shows up.
+    pub fn refresh_outputs(&mut self) {
+        self.outputs_listing.ask();
+    }
 }
 
 #[cfg(test)]
@@ -92,6 +98,25 @@ mod tests {
 
     fn option<'a>(store: &'a ProfileStore, device: &str, key: &str) -> Option<&'a str> {
         store.get(device)?.options.get(key).map(String::as_str)
+    }
+
+    #[test]
+    fn the_refresh_button_lists_the_outputs_again() {
+        use super::super::listing::tests::{answered, wait_until};
+        use super::super::listing::Listing;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        use std::time::Duration;
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let mut api = crate::Chilpa::with_listing(Listing::with(Arc::new(move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+            answered(Vec::new())
+        })));
+        assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)));
+        let before = calls.load(Ordering::SeqCst);
+        api.refresh_outputs();
+        assert!(wait_until(|| calls.load(Ordering::SeqCst) > before, Duration::from_secs(5)), "the outputs were not listed again");
     }
 
     #[test]

@@ -5022,6 +5022,9 @@ msgstr "Logs"
 msgid "Look"
 msgstr ""
 
+msgid "Look for audio outputs again"
+msgstr "Look for audio outputs again"
+
 msgid "Look for changes"
 msgstr "Look for changes"
 

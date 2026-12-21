@@ -5022,6 +5022,9 @@ msgstr "Protokolle"
 msgid "Look"
 msgstr "Optik"
 
+msgid "Look for audio outputs again"
+msgstr "Erneut nach Audioausgängen suchen"
+
 msgid "Look for changes"
 msgstr "Nach Änderungen suchen"
 

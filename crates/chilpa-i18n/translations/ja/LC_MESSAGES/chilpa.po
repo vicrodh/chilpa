@@ -5012,6 +5012,9 @@ msgstr "ログ"
 msgid "Look"
 msgstr "見た目"
 
+msgid "Look for audio outputs again"
+msgstr "オーディオ出力を再検索"
+
 msgid "Look for changes"
 msgstr "変更を確認"
 

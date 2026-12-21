@@ -7,6 +7,7 @@ import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Components"
 import "../Patterns"
+import "../Primitives" as Driving
 
 TitledFlow {
     title: "Controls"
@@ -35,6 +36,7 @@ TitledFlow {
     ShortcutColumns { width: Metrics.settingsMaxWidth; keys: ({ col1: [{ label: "Playback", rows: [{ id: "playback.toggle", label: "Play / Pause", shortcut: "Space", modified: false }] }] }) }
     LoopRow { width: Metrics.playbackOptionsWidth }
     LoopButton {}
+    Driving.SettingSelect { room: Metrics.confirmWidth; refreshTip: "Look for audio outputs again"; setting: ({key: "audio.device", control: "device", options: ["DAC", "Speakers"], optionValues: ["dac", "speakers"], marks: ["BP", ""], value: "dac"}) }
     PlayButton {}
     CoverLoading { width: Metrics.lcdArt; height: Metrics.lcdArt; radius: Metrics.radiusArtSmall }
     ModelActionConfirmation {}
