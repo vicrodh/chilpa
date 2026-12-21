@@ -407,12 +407,6 @@ impl Attribution {
             None => self.candidates.iter().map(|candidate| candidate.name.clone()).collect(),
         }
     }
-
-    /// The composers of each track of the album, by title: the one a title
-    /// names, or every composer of the album when the title names none.
-    pub fn of_tracks(&self, titles: &[&str]) -> Vec<Vec<String>> {
-        titles.iter().map(|title| self.of_track(title)).collect()
-    }
 }
 
 #[cfg(test)]
@@ -424,6 +418,11 @@ mod tests {
         Attribution::new(album_title, album_composers).named(title).map(str::to_string).into_iter().collect()
     }
 
+    /// Each title read on its own, as a listing reads them.
+    fn of_tracks(attribution: &Attribution, titles: &[&str]) -> Vec<Vec<String>> {
+        titles.iter().map(|title| attribution.of_track(title)).collect()
+    }
+
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|name| name.to_string()).collect()
     }
@@ -432,16 +431,16 @@ mod tests {
     fn a_title_that_names_no_composer_keeps_every_album_composer() {
         let writers = names(&["John Lennon", "Paul McCartney"]);
         let songs = Attribution::new("Songbook", &writers);
-        assert_eq!(songs.of_tracks(&["Help!", "Yesterday"]), [writers.clone(), writers]);
+        assert_eq!(of_tracks(&songs, &["Help!", "Yesterday"]), [writers.clone(), writers]);
 
         let both = names(&["Wolfgang Amadeus Mozart", "Franz Xaver Süssmayr"]);
         let requiem = Attribution::new("Requiem in D Minor", &both);
         assert_eq!(
-            requiem.of_tracks(&["Requiem in D Minor: I. Introitus", "Requiem in D Minor: II. Kyrie"]),
+            of_tracks(&requiem, &["Requiem in D Minor: I. Introitus", "Requiem in D Minor: II. Kyrie"]),
             [both.clone(), both.clone()]
         );
         assert_eq!(
-            requiem.of_tracks(&["Requiem in D Minor, K. 626: I. Introitus", "Sanctus"]),
+            of_tracks(&requiem, &["Requiem in D Minor, K. 626: I. Introitus", "Sanctus"]),
             [names(&["Wolfgang Amadeus Mozart"]), both],
             "an unnamed movement keeps every album composer even when another names one"
         );
@@ -449,15 +448,15 @@ mod tests {
         let concertos = Attribution::new("Concertos", &names(&["J.S. Bach", "Antonio Vivaldi"]));
         let pair = names(&["Johann Sebastian Bach", "Antonio Vivaldi"]);
         assert_eq!(
-            concertos.of_tracks(&["Bach: Concerto in A Minor: I. Allegro", "Concerto in D Major: II. Largo"]),
+            of_tracks(&concertos, &["Bach: Concerto in A Minor: I. Allegro", "Concerto in D Major: II. Largo"]),
             [names(&["Johann Sebastian Bach"]), pair.clone()]
         );
-        assert_eq!(concertos.of_tracks(&["Concerto in D Major: II. Largo"]), [pair]);
+        assert_eq!(of_tracks(&concertos, &["Concerto in D Major: II. Largo"]), [pair]);
 
         let symphonies = Attribution::new("Symphonies", &names(&["Beethoven, Ludwig van"]));
         assert!(!symphonies.is_shared());
-        assert_eq!(symphonies.of_tracks(&["Symphony No. 5", "Mozart: Symphony"]), [names(&["Ludwig van Beethoven"]), names(&["Ludwig van Beethoven"])]);
-        assert!(Attribution::new("Anything", &[]).of_tracks(&["Song"]).iter().all(Vec::is_empty));
+        assert_eq!(of_tracks(&symphonies, &["Symphony No. 5", "Mozart: Symphony"]), [names(&["Ludwig van Beethoven"]), names(&["Ludwig van Beethoven"])]);
+        assert!(of_tracks(&Attribution::new("Anything", &[]), &["Song"]).iter().all(Vec::is_empty));
     }
 
     #[test]
