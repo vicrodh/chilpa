@@ -63,6 +63,21 @@ fn place(order: &mut Vec<usize>, playing: usize, placement: QueuePlacement, plac
     order.splice(at..at, added);
 }
 
+/// Puts `added` in `linear`, the order shuffle goes back to, as QBZ's queue
+/// does while shuffled: each track queued next or later goes right after
+/// the playing one, before what was queued earlier (`add_track_next` and
+/// `add_track_later`, `qbz-player/src/queue.rs`). A batch queued next keeps
+/// its order, since QBZ inserts it last first; one queued later comes back
+/// last first, since QBZ inserts it first first.
+fn place_linear(linear: &mut Vec<usize>, playing: usize, placement: QueuePlacement, placed: &[QueuePlacement], added: std::ops::Range<usize>) {
+    if placement != QueuePlacement::Later {
+        place(linear, playing, placement, placed, added);
+        return;
+    }
+    let at = linear.iter().position(|&i| i == playing).map_or(linear.len(), |i| i + 1);
+    linear.splice(at..at, added.rev());
+}
+
 fn queue_session_path() -> std::path::PathBuf {
     chilpa_dirs::data().join("queue.json")
 }
@@ -621,11 +636,11 @@ impl Chilpa {
         self.removed.resize(self.queue.len(), false);
         let added = first..self.queue.len();
         place(&mut order, self.now.index, placement, &self.queue_placement, added.clone());
-        // The order shuffle goes back to takes them where it would have.
+        // The order shuffle goes back to takes them too.
         if self.shuffle {
             if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) {
                 if b.linear.is_empty() { b.linear = (0..first).collect(); }
-                place(&mut b.linear, self.now.index, placement, &self.queue_placement, added);
+                place_linear(&mut b.linear, self.now.index, placement, &self.queue_placement, added);
             }
         }
         if let Some(launch) = self.current_launch() {

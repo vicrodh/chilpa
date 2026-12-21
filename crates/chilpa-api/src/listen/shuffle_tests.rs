@@ -569,7 +569,28 @@ fn queued_next_and_later_while_shuffled_keep_their_places_once_off() {
     queued(7, QueuePlacement::Next);
     assert_eq!(api.full_queue_order()[..5], [0, 1, 7, 5, 6], "next first, then later in the order queued");
     api.set_shuffle(false);
-    assert_eq!(api.full_queue_order(), [0, 1, 7, 5, 6, 2, 3, 4], "off, they stay where they were");
+    // QBZ puts each one right after the playing track in the order it goes
+    // back to (`add_track_later`, `add_track_next`): the last queued first.
+    assert_eq!(api.full_queue_order(), [0, 1, 7, 6, 5, 2, 3, 4], "off, as QBZ gives them back");
+}
+
+#[test]
+fn a_batch_queued_later_while_shuffled_plays_in_order_and_comes_back_last_first() {
+    let (mut api, _) = queue(5);
+    api.set_shuffle(true);
+    let batch: Vec<std::path::PathBuf> = (5..8).map(|n| std::path::PathBuf::from(format!("/nowhere/{n}.flac"))).collect();
+    api.insert_queued(&batch, QueuePlacement::Later);
+    assert_eq!(api.full_queue_order()[..5], [0, 1, 5, 6, 7], "while shuffled it plays in the order queued");
+    api.set_shuffle(false);
+    assert_eq!(api.full_queue_order(), [0, 1, 7, 6, 5, 2, 3, 4], "off, last first, as QBZ gives it back");
+
+    // A batch queued next keeps its order either way.
+    let (mut api, _) = queue(5);
+    api.set_shuffle(true);
+    api.insert_queued(&batch, QueuePlacement::Next);
+    assert_eq!(api.full_queue_order()[..5], [0, 1, 5, 6, 7]);
+    api.set_shuffle(false);
+    assert_eq!(api.full_queue_order(), [0, 1, 5, 6, 7, 2, 3, 4]);
 }
 
 #[test]
