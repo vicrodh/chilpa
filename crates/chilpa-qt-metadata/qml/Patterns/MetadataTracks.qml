@@ -127,7 +127,7 @@ Rectangle {
             workIndex: work === "" ? -1 : (root.works[work] ?? -1)
             onChoose: root.chosen = index
             onOpenWork: root.openWork(index)
-            onEdited: (trackId, name, value) => MetadataEditor.setTrack(trackId, name, value)
+            onEdited: (trackId, name, value) => MetadataEditor.setTrack(trackId, name, value); onFinished: MetadataEditor.finishEdit()
         }
     }
 
@@ -186,7 +186,7 @@ Rectangle {
                         ofTrack: true
                         hosted: root.hosted
                         field: root.rest[index] || ({})
-                        onEdited: (name, value) => MetadataEditor.setTrack(root.track.id, name, value)
+                        onEdited: (name, value) => MetadataEditor.setTrack(root.track.id, name, value); onFinished: MetadataEditor.finishEdit()
                     }
                 }
             }

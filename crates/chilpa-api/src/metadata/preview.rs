@@ -1,9 +1,18 @@
 //! Field proposals over a stable editor draft. Creating a projection is read-only;
 //! selections mutate the form only when Apply is requested, never the files.
+//!
+//! What a release may fill is decided by [`identity::decide`], the question
+//! the batch asks too. What the listener marks or unmarks by hand lives in
+//! `Editor::choices`, apart from the projection, so a projection made again
+//! never loses it.
 use super::{apply, draft::{Cell, Draft}, fields, Editor};
 use chilpa_library::sidecar::join;
-use chilpa_meta::identity::{Claim, Offer, Place, Verdict};
+use chilpa_meta::identity::{self, Claim, Member, Offer, Reach};
 use chilpa_meta::{display, Provider, Release};
+use std::collections::{BTreeSet, HashMap};
+
+/// What was marked or unmarked by hand, by the proposal's key and value.
+pub(crate) type Choices = HashMap<(String, String), bool>;
 
 pub(crate) struct Change {
     pub key: String,
@@ -11,11 +20,15 @@ pub(crate) struct Change {
     pub row: Option<usize>,
     pub value: String,
     pub selected: bool,
-    /// Marked or unmarked by hand: a change of mode keeps it.
-    pub chosen: bool,
+    /// Marked unless chosen otherwise: everything but the genres and the
+    /// classical fields.
+    pub default: bool,
     pub restore: bool,
     /// Why the release may not fill it, when it may not. Empty otherwise.
     refused: String,
+    /// Filling empty fields only, the form holds a value for it: it is
+    /// never filled, by hand either.
+    held: bool,
     at: usize,
 }
 
@@ -32,26 +45,46 @@ pub struct ChangeView {
     pub proposed_mixed: bool,
     pub selected: bool,
     pub invalid: String,
+    /// The form holds a value and only empty fields are filled: it cannot
+    /// be marked.
+    pub held: bool,
 }
 
 impl Change {
     fn cell<'a>(&self, draft: &'a Draft) -> &'a Cell {
         self.row.map_or_else(|| &draft.album[self.at], |row| &draft.rows[row].cells[self.at])
     }
+    fn proposed<'a>(&'a self, draft: &'a Draft) -> (&'a str, bool) {
+        if self.restore { self.cell(draft).initial() } else { (self.value.as_str(), false) }
+    }
+    /// The field as the tags and [`identity::RECORD`] name it.
+    fn tag_name(&self) -> &'static str {
+        if self.row.is_none() && self.field == "title" { "album" } else { self.field }
+    }
     pub fn differs(&self, draft: &Draft) -> bool {
         let cell = self.cell(draft);
-        let (value, mixed) = if self.restore { cell.initial() } else { (self.value.as_str(), false) };
+        let (value, mixed) = self.proposed(draft);
         let field = if self.row.is_some() { &fields::TRACK[self.at] } else { &fields::ALBUM[self.at] };
         cell.mixed != mixed || !fields::same(field.kind, &cell.now, value)
     }
+    /// Why it cannot be marked: the release may not fill it, or the value
+    /// cannot be saved. Empty when it can.
+    fn invalid(&self, draft: &Draft) -> String {
+        let (proposed, mixed) = self.proposed(draft);
+        let definition = if self.row.is_some() { &fields::TRACK[self.at] } else { &fields::ALBUM[self.at] };
+        if !self.refused.is_empty() { self.refused.clone() } else if mixed { String::new() } else { fields::invalid(definition, self.row.is_some(), proposed) }
+    }
+    /// Whether it can be marked, by hand or by default.
+    pub fn markable(&self, draft: &Draft) -> bool {
+        !self.held && self.invalid(draft).is_empty()
+    }
     pub fn view(&self, draft: &Draft) -> ChangeView {
         let cell = self.cell(draft);
-        let (proposed, mixed) = if self.restore { let (value, mixed) = cell.initial(); (value, mixed) } else { (self.value.as_str(), false) };
-        let definition = if self.row.is_some() { &fields::TRACK[self.at] } else { &fields::ALBUM[self.at] };
+        let (proposed, mixed) = self.proposed(draft);
         ChangeView { key:self.key.clone(), field:self.field, label:fields::label(self.field,self.row.is_some()), track:self.row.map(|row| draft.rows[row].track.id),
             title:self.row.map(|row| draft.rows[row].track.title.clone()).unwrap_or_default(), current:cell.now.clone(),
             current_mixed:cell.mixed, proposed:proposed.to_string(), proposed_mixed:mixed, selected:self.selected,
-            invalid:if !self.refused.is_empty() { self.refused.clone() } else if mixed { String::new() } else { fields::invalid(definition, self.row.is_some(), proposed) } }
+            invalid:self.invalid(draft), held:self.held }
     }
     pub fn apply(&self, draft: &mut Draft) {
         if self.restore {
@@ -64,11 +97,6 @@ impl Change {
 }
 
 pub(crate) struct Projection { pub changes:Vec<Change>, pub matched:usize }
-
-/// What names the record a file holds and its place in it: written whole or
-/// not at all when only empty fields are filled.
-const IDENTITY: [&str; 7] = ["musicbrainz_release_id", "musicbrainz_release_group_id", "discogs_release_id",
-    "musicbrainz_recording_id", "musicbrainz_track_id", "disc_number", "track_number"];
 
 /// What the work graph adds to a release. It is proposed for every release,
 /// classical or not, and left unmarked for the listener to choose.
@@ -85,10 +113,11 @@ impl Projection {
         let field = if row.is_some() { &fields::TRACK[at] } else { &fields::ALBUM[at] };
         let value = fields::normalize(field.kind, &value);
         let key = row.map_or_else(|| format!("album:{name}"), |row| format!("track:{}:{name}", draft.rows[row].track.id));
-        let mut change = Change { key, field:name, row, value, selected:name != "genres", chosen:false, restore, refused:String::new(), at };
-        let view = change.view(draft);
-        if view.current_mixed == view.proposed_mixed && fields::same(field.kind, &view.current, &view.proposed) { return; }
-        if !view.invalid.is_empty() { change.selected = false; }
+        let default = name != "genres";
+        let change = Change { key, field:name, row, value, selected:default, default, restore, refused:String::new(), held:false, at };
+        let cell = change.cell(draft);
+        let (proposed, mixed) = change.proposed(draft);
+        if cell.mixed == mixed && fields::same(field.kind, &cell.now, proposed) { return; }
         self.changes.push(change);
     }
 
@@ -98,50 +127,51 @@ impl Projection {
         let at = self.changes.len();
         self.push(draft, row, name, value, false);
         if CLASSICAL.contains(&name) {
-            if let Some(change) = self.changes.get_mut(at) { change.selected = false; }
+            if let Some(change) = self.changes.get_mut(at) { change.default = false; }
         }
     }
 
-    /// Filling empty fields only: what the form holds is left unmarked, and
-    /// a file that says it is another track or another release takes
-    /// nothing of this one. The record's fields reach all its files, so a
-    /// file that contradicts the release keeps them all out, and one that
-    /// names another release keeps out everything.
+    /// Filling empty fields only: asks [`identity::decide`] about every
+    /// file of the record. A field the form holds is never filled; one the
+    /// release may not fill says why. The record has one cell for all its
+    /// files, so its fields are filled only when every file may take them.
     fn keep_to_empty(&mut self, draft: &Draft, release: &Release, medium: u16, pairs: &[Option<usize>]) {
-        let offer = offer(release);
         let paired: Vec<Option<usize>> = (0..draft.rows.len()).map(|row| pairs.get(row).copied().flatten()
             .filter(|at| release.tracks.get(*at).is_some_and(|track| medium == 0 || track.disc == medium))).collect();
-        let verdicts: Vec<Verdict> = paired.iter().enumerate().map(|(row, paired)| offer.judge(&claim(draft, row, release.provider), *paired)).collect();
-        let elsewhere = verdicts.contains(&Verdict::OtherRelease);
-        let contradicted = verdicts.iter().any(|verdict| verdict.contradicts());
-        // The record's fields reach every file, the ones the release has no
-        // track for too, which would then say they are of a release that
-        // does not have them.
-        let unpaired = paired.contains(&None) && self.changes.iter().any(|change| change.row.is_none() && !change.restore);
-        let held = |change: &Change| { let cell = change.cell(draft); cell.mixed || !cell.now.trim().is_empty() };
-        // A held id or position names the record only in part: none of its
-        // identity is filled in, on any row.
-        let identity_held = contradicted || unpaired
-            || self.changes.iter().any(|change| !change.restore && IDENTITY.contains(&change.field) && held(change));
+        let holds = |change: &Change| { let cell = change.cell(draft); cell.mixed || !cell.now.trim().is_empty() };
+        let record: BTreeSet<String> = self.changes.iter().filter(|change| change.row.is_none() && !change.restore && holds(change))
+            .map(|change| change.tag_name().to_string()).collect();
+        let mut held = vec![record; draft.rows.len()];
+        for change in self.changes.iter().filter(|change| !change.restore && holds(change)) {
+            if let Some(row) = change.row { held[row].insert(change.field.to_string()); }
+        }
+        let scope = held.into_iter().enumerate().map(|(row, held)| Member { claim: claim(draft, row, release.provider), held,
+            pair: paired[row], zero: zero(draft, row) }).collect();
+        let decision = identity::decide(scope, &Offer::from(release));
+        let contradicted = decision.blocked.is_some() || decision.verdicts.iter().any(|verdict| verdict.contradicts());
         let why = chilpa_i18n::t("A file of this record says it is another track or release, so nothing is filled from this match.");
-        let alone = chilpa_i18n::t("A file of this record has no track in this match, so the record's fields are not filled.");
+        let unpaired = chilpa_i18n::t("A file of this record has no track in this match, so the record's fields are not filled.");
         for change in &mut self.changes {
             if change.restore { continue; }
-            if elsewhere || change.row.map_or(contradicted, |row| verdicts[row].contradicts()) { change.refused = why.clone(); }
-            else if change.row.is_none() && unpaired { change.refused = alone.clone(); }
-            if !change.refused.is_empty() || held(change) || identity_held && IDENTITY.contains(&change.field) { change.selected = false; }
+            change.held = holds(change);
+            // What the decision allows, but for what the form holds.
+            let (open, contradicts) = match change.row {
+                Some(row) => (decision.reach[row] == Reach::Whole, decision.blocked.is_some() || decision.verdicts[row].contradicts()),
+                None => (!decision.reach.contains(&Reach::Nothing), contradicted),
+            };
+            if !open { change.refused = if contradicts { why.clone() } else { unpaired.clone() }; }
         }
     }
-}
 
-/// What the release a lookup found says of itself and its tracks.
-fn offer(release: &Release) -> Offer {
-    let from_musicbrainz = release.provider == Provider::MusicBrainz;
-    let id = |id: &String| if from_musicbrainz { id.clone() } else { String::new() };
-    let tracks = release.tracks.iter().map(|track| Place { disc: track.disc.into(), number: track.number.into(),
-        recording: id(&track.recording_id), track: id(&track.track_id) }).collect();
-    Offer::new(&release.id, &id(&release.release_group_id), release.discs.into(), tracks)
-        .lengths(release.media_lengths.iter().map(|&length| u32::from(length)).collect())
+    /// Marks each proposal as `choices` say, or as it is by default: never
+    /// one the release may not fill, one that cannot be saved, or one the
+    /// form holds a value for when only empty fields are filled.
+    fn settle(&mut self, draft: &Draft, choices: &Choices) {
+        for change in &mut self.changes {
+            let chosen = choices.get(&(change.key.clone(), change.value.clone())).copied();
+            change.selected = change.markable(draft) && chosen.unwrap_or(change.default);
+        }
+    }
 }
 
 /// What a row of the form says it is, pending edits included, in the ids
@@ -164,23 +194,18 @@ fn claim(draft: &Draft, row: usize, provider: Provider) -> Claim {
     }
 }
 
-pub(crate) fn project(draft: &Draft, release: &Release, medium: u16, spelled: &dyn Fn(&str) -> String, explicit: Option<&[Option<usize>]>) -> Projection {
-    project_with_mode(draft, release, medium, spelled, explicit, false)
+/// Whether a row's number is written and is zero: a pregap, where the
+/// release has one.
+fn zero(draft: &Draft, row: usize) -> bool {
+    fields::track("track_number").is_some_and(|at| draft.rows[row].cells[at].now.trim().parse::<u32>() == Ok(0))
 }
 
-pub(crate) fn project_with_mode(
-    draft: &Draft,
-    release: &Release,
-    medium: u16,
-    spelled: &dyn Fn(&str) -> String,
-    explicit: Option<&[Option<usize>]>,
-    fill_empty_only: bool,
-) -> Projection {
-    let pairs = explicit.map(|pairs| pairs.to_vec()).unwrap_or_else(|| apply::pair_for(draft, release, medium));
+/// What a release proposes for the form, nothing judged or marked yet.
+fn proposals(draft: &Draft, release: &Release, medium: u16, spelled: &dyn Fn(&str) -> String, pairs: &[Option<usize>]) -> Projection {
     let mut plan = Projection { changes:Vec::new(), matched:0 };
     let from_musicbrainz = release.provider == Provider::MusicBrainz;
     let at_disc = fields::track("disc_number").unwrap_or(0);
-    let local_discs: std::collections::BTreeSet<u16> = draft.rows.iter().filter_map(|row| row.cells[at_disc].now.parse().ok()).collect();
+    let local_discs: BTreeSet<u16> = draft.rows.iter().filter_map(|row| row.cells[at_disc].now.parse().ok()).collect();
     let whole_box = local_discs.len() > 1;
     if whole_box && release.catalog_numbers.len() > 1 {
         let cell = draft.album_cell("catalog_number");
@@ -241,17 +266,43 @@ pub(crate) fn project_with_mode(
         ]);
         for (name,value) in values { plan.propose(draft, Some(row), name, value); }
     }
+    plan
+}
+
+pub(crate) fn project(draft: &Draft, release: &Release, medium: u16, spelled: &dyn Fn(&str) -> String, explicit: Option<&[Option<usize>]>) -> Projection {
+    project_with_mode(draft, release, medium, spelled, explicit, false)
+}
+
+pub(crate) fn project_with_mode(
+    draft: &Draft,
+    release: &Release,
+    medium: u16,
+    spelled: &dyn Fn(&str) -> String,
+    explicit: Option<&[Option<usize>]>,
+    fill_empty_only: bool,
+) -> Projection {
+    let pairs = explicit.map(|pairs| pairs.to_vec()).unwrap_or_else(|| apply::pair_for(draft, release, medium));
+    let mut plan = proposals(draft, release, medium, spelled, &pairs);
     if fill_empty_only { plan.keep_to_empty(draft, release, medium, &pairs); }
+    plan.settle(draft, &Choices::new());
     plan
 }
 
 impl Editor {
+    /// Proposes the release over the form, decides what it may fill, and
+    /// marks what the listener chose. Every hand edit of the form waits for
+    /// the end of the edit, a change of mode or of disc, or Apply.
     pub(crate) fn rebuild_preview(&mut self) {
-        self.changes.clear(); self.preview_matched = 0;
+        self.changes.clear(); self.preview_matched = 0; self.stale = false;
         let (Some(draft), Some(release)) = (&self.draft, &self.release) else { return };
         self.decisions += 1;
+        // What was chosen on another release is not a choice on this one.
+        if self.chosen_for != release.id {
+            self.choices.clear();
+            self.chosen_for = release.id.clone();
+        }
         let pairs = self.beets.pairs(draft, release).unwrap_or_else(|| apply::pair_for(draft, release, self.selected_disc));
-        let mut plan = project_with_mode(draft, release, self.selected_disc, &str::to_string, Some(&pairs), false);
+        let mut plan = proposals(draft, release, self.selected_disc, &str::to_string, &pairs);
         if let Some(candidate) = self.beets.selected_candidate() {
             for mapping in &candidate.mappings {
                 let Some(row) = draft.row(mapping.track) else { continue };
@@ -263,31 +314,9 @@ impl Editor {
         }
         // What the lookup adds is judged like the rest.
         if self.fill_empty_only { plan.keep_to_empty(draft, release, self.selected_disc, &pairs); }
+        plan.settle(draft, &self.choices);
         self.preview_matched = plan.matched;
         self.changes = plan.changes;
-    }
-
-    /// After the form changes by hand, what a loaded release proposes is
-    /// judged again against it: Apply never lays a projection of another
-    /// form.
-    pub(crate) fn reproject(&mut self) {
-        if self.release.is_some() { self.rebuild_keeping_choices(); }
-    }
-
-    /// Projects the release again for another mode, keeping what was
-    /// marked or unmarked by hand.
-    pub(crate) fn rebuild_keeping_choices(&mut self) {
-        let chosen: std::collections::HashMap<(String, String), bool> = self.changes.iter().filter(|change| change.chosen)
-            .map(|change| ((change.key.clone(), change.value.clone()), change.selected)).collect();
-        self.rebuild_preview();
-        let Some(draft) = &self.draft else { return };
-        for change in &mut self.changes {
-            // Another value is another proposal: the choice was not made on it.
-            let Some(&selected) = chosen.get(&(change.key.clone(), change.value.clone())) else { continue };
-            if selected && !change.view(draft).invalid.is_empty() { continue; }
-            change.selected = selected;
-            change.chosen = true;
-        }
     }
 }
 
@@ -425,12 +454,16 @@ mod tests {
         assert!(api.metadata_choose_change("album:musicbrainz_release_id", false));
         api.metadata_set_fill_empty_only(true);
         assert!(!selected(&api, "album:musicbrainz_release_id"), "unmarked by hand, it stays unmarked");
-        // The record has a title, so only filling empty fields leaves it unmarked.
+        // The record has a title: filling empty fields only, it cannot be
+        // marked, by hand either.
         assert!(!selected(&api, "album:title"));
-        assert!(api.metadata_choose_change("album:title", true));
+        assert!(!api.metadata_choose_change("album:title", true), "a field with a value is never replaced");
         api.metadata_set_fill_empty_only(false);
+        assert!(selected(&api, "album:title"), "replacing values, it is marked by default");
+        assert!(api.metadata_choose_change("album:title", false));
         api.metadata_set_fill_empty_only(true);
-        assert!(selected(&api, "album:title"), "marked by hand, it stays marked");
+        api.metadata_set_fill_empty_only(false);
+        assert!(!selected(&api, "album:title"), "unmarked by hand, it stays unmarked");
         assert!(!selected(&api, "album:musicbrainz_release_id"));
     }
 
@@ -648,6 +681,69 @@ mod tests {
         assert_eq!(api.metadata.decisions, decided + 1, "nothing was typed since");
     }
 
+    /// What the editor marks, filling empty fields only, is what
+    /// `identity::decide` allows over the form's rows: a track's field for
+    /// its row, a record's for every row.
+    fn inside_the_decision(draft: &Draft, release: &Release) -> usize {
+        let plan = project_with_mode(draft, release, 0, &str::to_string, None, true);
+        let pairs = apply::pair_for(draft, release, 0);
+        let filled = |cell: &&Cell| cell.mixed || !cell.now.trim().is_empty();
+        let held = |row: usize| -> BTreeSet<String> {
+            let album = fields::ALBUM.iter().zip(&draft.album).filter(|(_, cell)| filled(cell))
+                .map(|(field, _)| if field.name == "title" { "album".to_string() } else { field.name.to_string() });
+            let track = fields::TRACK.iter().zip(&draft.rows[row].cells).filter(|(_, cell)| filled(cell))
+                .map(|(field, _)| field.name.to_string());
+            album.chain(track).collect()
+        };
+        let scope = (0..draft.rows.len())
+            .map(|row| Member { claim: claim(draft, row, release.provider), held: held(row), pair: pairs[row], zero: zero(draft, row) })
+            .collect();
+        let decision = identity::decide(scope, &Offer::from(release));
+        let marked: Vec<_> = plan.changes.iter().filter(|change| change.selected).collect();
+        for change in &marked {
+            let allowed = match change.row {
+                Some(row) => decision.allows(row, change.tag_name()),
+                None => decision.allows_every(change.tag_name()),
+            };
+            assert!(allowed, "{} is marked and not allowed", change.key);
+        }
+        marked.len()
+    }
+
+    #[test]
+    fn batch_and_editor_stay_inside_one_decision() {
+        let mut held = record(&[(1, 1, None), (1, 2, None)], None);
+        held.album[fields::album("label").unwrap()] = Cell::of("EMI".into(), false);
+        let capitals = R1.to_uppercase();
+        let scenarios = [
+            ("agrees", record(&[(1, 1, None), (1, 2, None)], None), identified(R1, 1, 5), true),
+            ("another release", record(&[(1, 1, None), (1, 2, None)], Some(R2)), identified(R1, 1, 5), false),
+            ("another track", record(&[(1, 1, Some(3)), (1, 2, Some(3))], None), identified(R1, 1, 5), false),
+            ("a held label", held, identified(R1, 1, 5), true),
+            ("a file without a pair", record(&[(1, 1, None), (1, 2, None), (1, 3, None)], None), identified(R1, 1, 2), true),
+            ("its release in capitals", record(&[(1, 1, None), (1, 2, None)], Some(&capitals)), identified(R1, 1, 5), true),
+        ];
+        for (name, draft, release, fills) in scenarios {
+            assert_eq!(inside_the_decision(&draft, &release) > 0, fills, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_box_of_three_hundred_rows_is_decided_in_time() {
+        let files: Vec<_> = (1..=10).flat_map(|disc| (1..=30).map(move |number| (disc, number, None))).collect();
+        let mut api = loaded(record(&files, None), identified(R1, 10, 30));
+        assert_eq!(api.metadata.preview_matched, 300);
+        let mut slowest = std::time::Duration::ZERO;
+        for round in 0..5 {
+            assert!(api.metadata_set_track(2, "title", &format!("Typed {round}")));
+            let started = std::time::Instant::now();
+            api.metadata_finish_edit();
+            slowest = slowest.max(started.elapsed());
+        }
+        eprintln!("300 rows: the end of an edit decides and shows the match in {} ms at most", slowest.as_millis());
+        assert!(slowest < std::time::Duration::from_secs(2), "{slowest:?}");
+    }
+
     #[test]
     fn track_zero_pairs_with_the_pregap() {
         // A hidden track before the first, ripped as "0".
@@ -667,11 +763,20 @@ mod tests {
 }
 
 impl crate::Chilpa {
+    /// Marks or unmarks a proposal by hand. What cannot be marked is not:
+    /// what the release may not fill, what cannot be saved, and, filling
+    /// empty fields only, a field the form holds a value for.
     pub fn metadata_choose_change(&mut self, key: &str, selected: bool) -> bool {
         let editor = &mut self.metadata;
         if editor.state != super::State::Ready { return false; }
+        // A click comes after the edit it ends: it is decided first.
+        if editor.stale { editor.rebuild_preview(); }
+        let Some(draft) = editor.draft.as_ref() else { return false };
         let Some(change) = editor.changes.iter_mut().find(|change| change.key == key) else { return false };
-        if selected && editor.draft.as_ref().is_none_or(|draft| !change.view(draft).invalid.is_empty()) { return false; }
-        change.selected = selected; change.chosen = true; editor.refresh(); true
+        if selected && !change.markable(draft) { return false; }
+        change.selected = selected;
+        editor.choices.insert((change.key.clone(), change.value.clone()), selected);
+        editor.refresh();
+        true
     }
 }

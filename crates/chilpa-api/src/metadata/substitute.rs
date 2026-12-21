@@ -71,7 +71,7 @@ impl Chilpa {
             _ => {}
         }
         if changed > 0 {
-            editor.reproject();
+            editor.rebuild_preview();
         }
         editor.error.clear();
         editor.notice = if changed == 0 {

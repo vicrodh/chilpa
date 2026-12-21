@@ -66,7 +66,14 @@ pub(crate) fn pairing(draft: &Draft, release: &Release, medium: u16) -> (Vec<Opt
         let position = places.entry(local_disc).or_default();
         *position = position.saturating_add(1);
         let place = number(&row.cells[at_number].now, *position);
-        let found = release.tracks.iter().enumerate().position(|(at, t)| !taken[at] && t.disc == disc && t.number == place);
+        // A set of discs may be numbered straight through: disc 2 starts
+        // after the last track of disc 1.
+        let before = if release.discs > 1 && disc > 1 {
+            chilpa_meta::identity::offset(release.tracks.iter().map(|t| u32::from(t.disc)), u32::from(disc))
+        } else { 0 };
+        let found = release.tracks.iter().enumerate().position(|(at, t)| !taken[at] && t.disc == disc && t.number == place)
+            .or_else(|| (before > 0).then(|| release.tracks.iter().enumerate()
+                .position(|(at, t)| !taken[at] && t.disc == disc && u32::from(t.number) + before == u32::from(place))).flatten());
         if let Some(at) = found {
             taken[at] = true;
         }
@@ -207,7 +214,7 @@ impl Chilpa {
         let editor = &mut self.metadata;
         if editor.state != State::Ready || editor.release.is_none() { return 0; }
         // What was projected may be of a form edited since.
-        editor.rebuild_keeping_choices();
+        editor.rebuild_preview();
         let matched = editor.preview_matched;
         let Some(draft) = editor.draft.as_mut() else { return 0 };
         for change in &editor.changes {

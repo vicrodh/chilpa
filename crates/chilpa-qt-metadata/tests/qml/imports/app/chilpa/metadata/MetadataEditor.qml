@@ -45,5 +45,8 @@ QtObject {
     function setMode(mode) { modes = modes.concat([mode]); return true }
     function setFillEmptyOnly(on) { show(Object.assign({}, view, { save: Object.assign({}, view.save || {}, { fill_empty_only: on }) })) }
     function revert() {}
+    // How many edits ended, as the window tells the editor.
+    property int editsFinished: 0
+    function finishEdit() { ++editsFinished }
     function show(next) { view = next; ++rev }
 }

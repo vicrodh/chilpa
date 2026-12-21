@@ -104,6 +104,12 @@ pub(crate) struct Editor {
     beets: beets::BeetsState,
     changes: Vec<preview::Change>,
     preview_matched: usize,
+    /// What was marked or unmarked by hand, for the release
+    /// `chosen_for`. A projection made again keeps it.
+    choices: preview::Choices,
+    chosen_for: String,
+    /// The form changed since the match was decided against it.
+    stale: bool,
     /// How many times the match was decided against the form.
     decisions: u64,
     searching: bool,
@@ -161,6 +167,9 @@ impl Default for Editor {
             beets: beets::BeetsState::default(),
             changes: Vec::new(),
             preview_matched: 0,
+            choices: preview::Choices::new(),
+            chosen_for: String::new(),
+            stale: false,
             decisions: 0,
             searching: false,
             loading: false,
@@ -230,6 +239,7 @@ impl Editor {
     /// back to nobody.
     fn forget(&mut self) {
         self.beets.cancel(); self.changes.clear(); self.preview_matched = 0;
+        self.choices.clear(); self.chosen_for.clear(); self.stale = false;
         self.session += 1;
         self.stop_load();
         self.state = State::Closed;
@@ -341,7 +351,8 @@ impl Chilpa {
         }
         let set = editor.draft.as_mut().is_some_and(|draft| draft.set_album(name, value));
         if set {
-            editor.reproject();
+            // Decided when the edit ends: a key is not a decision.
+            editor.stale = true;
             editor.refresh();
         }
         set
@@ -359,14 +370,22 @@ impl Chilpa {
         }
         let set = draft.set_track(track_id, name, value);
         if set {
-            editor.reproject();
+            editor.stale = true;
             editor.refresh();
         }
         set
     }
 
-    /// A field the window was typing in lost the keyboard.
-    pub fn metadata_finish_edit(&mut self) {}
+    /// A field the window was typing in lost the keyboard, or an edit that
+    /// is whole at once was made: the match is decided against the form.
+    pub fn metadata_finish_edit(&mut self) {
+        let editor = &mut self.metadata;
+        if editor.state != State::Ready || !editor.stale {
+            return;
+        }
+        editor.rebuild_preview();
+        editor.refresh();
+    }
 
     /// Puts every field back as the record opened, and lets go of the
     /// cover in wait.
@@ -382,7 +401,7 @@ impl Chilpa {
         editor.artwork_loading = false;
         editor.waiting = None;
         artwork::forget_waiting(editor.session);
-        editor.reproject();
+        editor.rebuild_preview();
         editor.refresh();
     }
 
@@ -443,7 +462,7 @@ impl Chilpa {
 
     pub fn metadata_set_fill_empty_only(&mut self, on: bool) {
         self.metadata.fill_empty_only = on;
-        self.metadata.rebuild_keeping_choices();
+        self.metadata.rebuild_preview();
         self.metadata.refresh();
     }
 
