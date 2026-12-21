@@ -1,5 +1,7 @@
 //! I keep at most 6,000 ISRCs and 8 MiB of credits per catalog, without truncation.
 //! An ISRC whose answer came back malformed is kept a day, without credits.
+//! An ISRC a server error or an unreachable read failed keeps its count of
+//! tries here, so a restart does not reset it; it is not an answer.
 //! The JSON read is capped at 8 MiB; writes stream into an atomic replacement.
 use chilpa_meta::musicbrainz::{isrc_key, credit_bytes, COMPOSER_BYTES};
 use serde::{Deserialize, Serialize};
@@ -18,11 +20,31 @@ pub(super) struct Entry {
     composers: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     failed: bool,
+    /// Server errors or unreachable reads in a row; from the last of them
+    /// on, kept a day.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    tries: u8,
 }
+
+fn is_zero(tries: &u8) -> bool { *tries == 0 }
 
 impl Entry {
     fn expires(&self) -> u64 {
         self.at.saturating_add(if self.failed { FAILED } else if self.composers.is_empty() { NONE } else { FOUND })
+    }
+
+    /// A failed read waiting to be asked again, rather than an answer.
+    fn retrying(&self) -> bool {
+        self.failed && self.tries > 0 && self.tries < super::DEFERRED_TRIES
+    }
+
+    /// When it may be asked again: the wait doubles with each try.
+    fn due(&self) -> u64 {
+        self.at.saturating_add(super::RETRY.saturating_mul(1u64 << u32::from(self.tries.saturating_sub(1)).min(63)))
+    }
+
+    fn live(&self, now: u64) -> bool {
+        self.at <= now && now < self.expires()
     }
 }
 
@@ -73,25 +95,40 @@ impl Cache {
     pub fn live_signature(&self, now: u64, hash: &mut impl std::hash::Hasher) {
         use std::hash::Hash;
         for (key, entry) in &self.entries {
-            if entry.at <= now && now < entry.expires() { (key, &entry.composers).hash(hash); }
+            if !entry.retrying() && entry.live(now) { (key, &entry.composers).hash(hash); }
         }
     }
 
     pub fn next_change(&self, now: u64) -> u64 {
-        self.entries.values().flat_map(|entry| [entry.at, entry.expires()]).filter(|at| *at > now).min().unwrap_or(u64::MAX)
+        self.entries.values().filter(|entry| !entry.retrying()).flat_map(|entry| [entry.at, entry.expires()])
+            .filter(|at| *at > now).min().unwrap_or(u64::MAX)
     }
 
     pub fn get(&self, isrc: &str, now: u64) -> Option<&[String]> {
-        self.entries.get(&isrc_key(isrc)?).filter(|e| e.at <= now && now < e.expires()).map(|e| e.composers.as_slice())
+        self.entries.get(&isrc_key(isrc)?).filter(|e| !e.retrying() && e.live(now)).map(|e| e.composers.as_slice())
+    }
+
+    /// An ISRC waiting to be asked again: its tries so far and when it is due.
+    pub fn retry(&self, isrc: &str, now: u64) -> Option<(u8, u64)> {
+        self.entries.get(&isrc_key(isrc)?).filter(|e| e.retrying() && e.live(now)).map(|e| (e.tries, e.due()))
     }
 
     pub fn insert(&mut self, isrc: &str, composers: Vec<String>, now: u64) {
-        self.put(isrc, Entry { at: now, composers, failed: false });
+        self.put(isrc, Entry { at: now, composers, failed: false, tries: 0 });
     }
 
     /// An ISRC whose answer came back malformed, not asked again for a day.
     pub fn insert_failure(&mut self, isrc: &str, now: u64) {
-        self.put(isrc, Entry { at: now, composers: Vec::new(), failed: true });
+        self.put(isrc, Entry { at: now, composers: Vec::new(), failed: true, tries: 0 });
+    }
+
+    /// One more server error or unreachable read for an ISRC. It is asked
+    /// again after its wait, and after the third try kept a day as failed.
+    /// Returns the tries so far.
+    pub fn insert_retry(&mut self, isrc: &str, now: u64) -> u8 {
+        let tries = self.retry(isrc, now).map_or(0, |(tries, _)| tries).saturating_add(1);
+        self.put(isrc, Entry { at: now, composers: Vec::new(), failed: true, tries });
+        tries
     }
 
     fn put(&mut self, isrc: &str, entry: Entry) {
@@ -164,6 +201,28 @@ mod tests {
         assert!(read.get("USABC1200001", 101).is_some());
         assert!(Cache::read(&path, 100 + DAY).get("USABC1200001", 100 + DAY).is_none());
         assert!(Cache::read(&path, 100 + DAY).get("USABC1200002", 100 + DAY).is_some());
+    }
+
+    #[test]
+    fn a_retry_keeps_its_count_across_a_restart_and_in_a_full_cache() {
+        use super::super::RETRY;
+        let mut cache = Cache::default();
+        assert_eq!(cache.insert_retry("usabc1200001", 100), 1);
+        assert!(cache.get("USABC1200001", 100).is_none(), "a retry is not an answer");
+        assert_eq!(cache.retry("USABC1200001", 100), Some((1, 100 + RETRY)));
+        for n in 0..ENTRIES { cache.insert(&format!("USDEF{n:07}"), vec![], 100); }
+        assert!(cache.full());
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("composers.json");
+        cache.write(&path).unwrap();
+        let mut cache = Cache::read(&path, 100 + RETRY);
+        assert_eq!(cache.retry("USABC1200001", 100 + RETRY), Some((1, 100 + RETRY)), "a restart keeps the count");
+        assert_eq!(cache.insert_retry("USABC1200001", 100 + RETRY), 2, "a full cache keeps it too");
+        assert_eq!(cache.retry("USABC1200001", 100 + RETRY), Some((2, 100 + 3 * RETRY)));
+        assert_eq!(cache.insert_retry("USABC1200001", 100 + 3 * RETRY), 3);
+        assert!(cache.retry("USABC1200001", 100 + 3 * RETRY).is_none());
+        assert!(cache.get("USABC1200001", 100 + 3 * RETRY + DAY - 1).is_some(), "the third failure is kept a day");
+        assert!(cache.get("USABC1200001", 100 + 3 * RETRY + DAY).is_none());
     }
 
     #[test]

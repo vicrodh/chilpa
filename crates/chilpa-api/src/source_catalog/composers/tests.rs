@@ -165,7 +165,7 @@ fn the_worker_shares_work_reads_persists_results_and_leaves_other_sources_alone(
 }
 
 #[test]
-fn server_errors_are_not_cache_entries_and_back_off_before_retrying() {
+fn server_errors_are_not_answers_and_back_off_before_retrying() {
     struct Failing;
     impl Http for Failing {
         fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
@@ -181,7 +181,10 @@ fn server_errors_are_not_cache_entries_and_back_off_before_retrying() {
     assert!(inner.composers.retry_at >= super::super::now() + RETRY - 1);
     assert!(inner.composers.cache.as_ref().unwrap().get(ISRC, super::super::now()).is_none());
     assert!(!inner.composers.running);
-    assert!(!path.exists());
+    let now = super::super::now();
+    let saved = Cache::read(&path, now);
+    assert!(saved.get(ISRC, now).is_none(), "the file keeps no answer");
+    assert_eq!(saved.retry(ISRC, now).map(|(tries, _)| tries), Some(1), "only the count of tries");
 }
 
 #[test]
@@ -429,7 +432,13 @@ fn a_permanent_server_error_is_retried_with_growing_wait_and_dropped() {
         t = super::super::now() + RETRY * 8;
     }
     assert_eq!(http.0.load(Ordering::Relaxed), 3, "a permanent 5xx ISRC is asked a bounded number of times");
-    assert!(catalog.lock().composers.deferred.is_empty(), "exhausted 5xx is dropped from deferred");
+    {
+        let now = super::super::now();
+        let inner = catalog.lock();
+        let cache = inner.composers.cache.as_ref().unwrap();
+        assert!(cache.retry(ISRC, now).is_none(), "an exhausted 5xx is no longer retried");
+        assert!(cache.get(ISRC, now).is_some_and(<[String]>::is_empty), "it is kept a day as failed");
+    }
     assert!(pending_at(&catalog, super::super::now() + RETRY * 16).is_empty(), "exhausted 5xx is dropped");
 }
 
@@ -553,6 +562,29 @@ fn an_isrc_that_cannot_be_read_waits_behind_the_rest() {
     assert!(catalog.lock().composers.retry_at >= now + RETRY - 1);
     let order: Vec<String> = pending_at(&catalog, now + RETRY).into_iter().map(|(_, isrc)| isrc).collect();
     assert_eq!(order, ["USABC1200002", "USABC1200001"], "it waits behind the rest");
+}
+
+#[test]
+fn the_count_of_tries_survives_a_restart() {
+    struct ServerError(AtomicUsize);
+    impl Http for ServerError {
+        fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Ok(Reply { status: 500, headers: Default::default(), body: Vec::new() })
+        }
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("composers.json");
+    let http = ServerError(AtomicUsize::new(0));
+    for _ in 0..4 {
+        // Each catalog is a new start that knows only the file.
+        let catalog = Catalog::new();
+        catalog.composer_source("fixture", true);
+        catalog.composer_pass(&[("fixture".into(), ISRC.into())], &http, &path, false);
+    }
+    assert_eq!(http.0.load(Ordering::Relaxed), 3, "three tries across restarts, then a day");
+    let now = super::super::now();
+    assert!(Cache::read(&path, now).get(ISRC, now).is_some(), "the third failure is kept a day");
 }
 
 /// The cost of choosing a pass on the window thread, over 10,000 source

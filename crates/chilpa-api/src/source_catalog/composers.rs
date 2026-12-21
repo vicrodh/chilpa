@@ -2,15 +2,17 @@
 //! One catalog owns one transient worker and at most 60 queued ISRC/source pairs.
 //! The worker exits after each pass, on hide, or on opt-out; an in-flight HTTP read
 //! may finish within its six-second timeout. No idle thread or polling I/O remains.
-//! I release the cache when every source opts out; each HTTP body is at most 4 MiB.
+//! I release the cache when every source opts out; each HTTP body is at most 4 MiB,
+//! and one ISRC takes at most 16 reads.
 //! A write shares the cache snapshot; a concurrent expiry can copy at most one cache.
 //! Work credits live only for a pass, capped at 512 works and 2 MiB.
 //! At capacity I discard absent ISRCs; the temporary set is bounded by stored tracks.
 //! A pass stops and waits 300 s after three consecutive failures of any kind,
 //! and writes the cache file at most once per pass. A malformed answer is kept
 //! a day; an ISRC a server error or an unreachable read failed is retried
-//! behind the others with growing wait, at most 6,000 of them, and kept a day
-//! after three failures. A request the guard cancels (hidden window, opt-out,
+//! behind the others with growing wait, and kept a day after three failures.
+//! Its count of tries lives in the cache file, so a restart does not reset it.
+//! A request the guard cancels (hidden window, opt-out,
 //! offline) was not asked: it is not cached and counts neither as a failure
 //! nor as an answer. A 499 from a server is a failure like any other 4xx.
 mod cache;
@@ -32,12 +34,6 @@ const DEFERRED_TRIES: u8 = 3;
 /// server may send it too, so the pass reads the guard's own flag instead.
 const CANCELLED_STATUS: u16 = 499;
 
-#[derive(Clone, Copy)]
-struct Deferred {
-    tries: u8,
-    retry_at: u64,
-}
-
 #[derive(Clone)]
 pub(super) struct State {
     enabled: HashSet<String>,
@@ -48,8 +44,6 @@ pub(super) struct State {
     retry_at: u64,
     expires_at: u64,
     deferred_at: u64,
-    /// ISRCs a server error failed: retried with growing wait behind the rest.
-    deferred: HashMap<String, Deferred>,
     pub revision: u64,
 }
 
@@ -81,7 +75,6 @@ impl Default for State {
             retry_at: 0,
             expires_at: u64::MAX,
             deferred_at: u64::MAX,
-            deferred: HashMap::new(),
             revision: 0,
         }
     }
@@ -163,14 +156,12 @@ impl State {
         for track in store.tracks.values().filter(|track| self.enabled.contains(&track.plugin)) {
             let Some(key) = track.metadata["isrc"].as_str().and_then(musicbrainz::isrc_key) else { continue };
             if self.cache.as_ref().is_some_and(|cache| cache.get(&key, now).is_some()) || !own_composers(&track.metadata).is_empty() { continue; }
-            let deferred = match self.deferred.get(&key) {
-                Some(entry) if now < entry.retry_at => {
-                    next_deferred = next_deferred.min(entry.retry_at);
-                    continue;
-                }
-                Some(_) => true,
-                None => false,
-            };
+            let retry = self.cache.as_ref().and_then(|cache| cache.retry(&key, now));
+            if let Some((_, due)) = retry.filter(|(_, due)| now < *due) {
+                next_deferred = next_deferred.min(due);
+                continue;
+            }
+            let deferred = retry.is_some();
             let album = albums.entry(track.album_id).or_insert_with(|| store.cards.get(&track.album_id)
                 .map(|card| Attribution::new(&card.title, &super::library_index::names(&card.metadata, "composers", "composer")))
                 .unwrap_or_default());
@@ -216,7 +207,6 @@ impl Catalog {
             state.cache = None;
             state.expires_at = u64::MAX;
             state.deferred_at = u64::MAX;
-            state.deferred.clear();
         }
         state.scanned = None;
         state.retry_at = 0;
@@ -326,21 +316,13 @@ impl Catalog {
                         consecutive_failures += 1;
                         let now = super::now();
                         let mut inner = self.lock();
-                        let tries = inner.composers.deferred.get(isrc).map_or(0, |entry| entry.tries).saturating_add(1);
-                        if tries >= DEFERRED_TRIES {
-                            inner.composers.deferred.remove(isrc);
-                            if let Some(cache) = inner.composers.cache.as_mut() {
-                                Arc::make_mut(cache).insert_failure(isrc, now);
-                                inner.composers.expires_at = cache.expiry();
-                                dirty = true;
-                            }
-                        } else {
-                            let wait = RETRY.saturating_mul(1u64 << u32::from(tries - 1).min(63));
-                            if !inner.composers.deferred.contains_key(isrc) && inner.composers.deferred.len() >= cache::ENTRIES {
-                                inner.composers.deferred.clear();
-                            }
-                            inner.composers.deferred.insert(isrc.clone(), Deferred { tries, retry_at: now.saturating_add(wait) });
+                        let state = &mut inner.composers;
+                        if let Some(cache) = state.cache.as_mut() {
+                            Arc::make_mut(cache).insert_retry(isrc, now);
+                            state.expires_at = cache.expiry();
+                            dirty = true;
                         }
+                        drop(inner);
                         // The network fails the next ISRC too; this one waits behind the rest.
                         if matches!(failure, chilpa_meta::Failure::Unreachable(_)) || consecutive_failures >= CONSECUTIVE_FAILURES { break; }
                     }
@@ -355,7 +337,6 @@ impl Catalog {
             };
             let now = super::now();
             let mut inner = self.lock();
-            inner.composers.deferred.remove(isrc);
             let changed = answer.as_ref().is_some_and(|composers| !composers.is_empty());
             if let Some(cache) = inner.composers.cache.as_mut() {
                 match answer {
