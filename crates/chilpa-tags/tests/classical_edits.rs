@@ -838,21 +838,70 @@ fn an_m4a_cover_edit_replaces_only_the_first_picture() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Gives the `index`th data atom of an M4A's `covr` a data type lofty does
-/// not know, 99, in place of PNG's 14.
-fn spoil_m4a_picture(path: &Path, index: usize) {
-    let mut bytes = std::fs::read(path).unwrap();
+/// Where the `index`th data atom of an M4A's `covr` starts: its size, then
+/// `data`, the type set, the data type and the locale.
+fn covr_data_atom(bytes: &[u8], index: usize) -> usize {
     let covr = bytes.windows(4).position(|window| window == b"covr").expect("a covr atom");
-    let data = bytes[covr..]
+    let name = bytes[covr..]
         .windows(4)
         .enumerate()
         .filter(|(_, window)| *window == b"data")
         .map(|(at, _)| covr + at)
         .nth(index)
         .expect("that data atom");
-    assert_eq!(bytes[data + 4..data + 8], [0, 0, 0, 14], "a PNG data atom");
-    bytes[data + 7] = 99;
+    assert_eq!(bytes[name + 4..name + 8], [0, 0, 0, 14], "a PNG data atom");
+    name - 4
+}
+
+/// Changes the bytes of an M4A's `index`th `covr` data atom, given where it
+/// starts.
+fn edit_m4a_picture(path: &Path, index: usize, edit: impl FnOnce(&mut Vec<u8>, usize)) {
+    let mut bytes = std::fs::read(path).unwrap();
+    let atom = covr_data_atom(&bytes, index);
+    edit(&mut bytes, atom);
     std::fs::write(path, bytes).unwrap();
+}
+
+/// Gives the `index`th data atom of an M4A's `covr` a data type lofty does
+/// not know, 99, in place of PNG's 14.
+fn spoil_m4a_picture(path: &Path, index: usize) {
+    edit_m4a_picture(path, index, |bytes, atom| bytes[atom + 11] = 99);
+}
+
+/// Gives the `index`th data atom of an M4A's `covr` a type set other than
+/// the well-known one, 0.
+fn spoil_m4a_type_set(path: &Path, index: usize) {
+    edit_m4a_picture(path, index, |bytes, atom| bytes[atom + 8] = 1);
+}
+
+/// Cuts the `index`th data atom of an M4A's `covr` to 12 bytes, shorter
+/// than a data atom can be, and makes the rest of its bytes a `free` atom.
+fn shorten_m4a_picture(path: &Path, index: usize) {
+    edit_m4a_picture(path, index, |bytes, atom| {
+        let size = u32::from_be_bytes(bytes[atom..atom + 4].try_into().unwrap());
+        bytes[atom..atom + 4].copy_from_slice(&12u32.to_be_bytes());
+        bytes[atom + 12..atom + 16].copy_from_slice(&(size - 12).to_be_bytes());
+        bytes[atom + 16..atom + 20].copy_from_slice(b"free");
+    });
+}
+
+/// Stores an M4A's title as "Caf" and a Latin-1 e acute, where MP4 wants
+/// UTF-8. Lofty reads past it at its default and leaves the title out
+/// (lofty `mp4/ilst/read.rs:184-204`); read strictly, the file fails.
+fn spoil_m4a_title(path: &Path) {
+    use lofty::config::{ParseOptions, ParsingMode};
+    use lofty::mp4::Mp4File;
+    let mut ilst = Mp4File::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap().remove_ilst().unwrap_or_default();
+    ilst.set_title("Cafe".into());
+    ilst.save_to_path(path, WriteOptions::default()).unwrap();
+    let mut bytes = std::fs::read(path).unwrap();
+    let name = bytes.windows(4).position(|window| window == b"\xa9nam").expect("a title atom");
+    let text = name + bytes[name..].windows(4).position(|window| window == b"Cafe").expect("its text");
+    bytes[text + 3] = 0xE9;
+    std::fs::write(path, bytes).unwrap();
+    let strict = ParseOptions::new().read_cover_art(false).parsing_mode(ParsingMode::Strict);
+    assert!(Mp4File::read_from(&mut std::fs::File::open(path).unwrap(), strict).is_err(), "read strictly, the title fails");
+    assert_eq!(snapshot(path).unwrap().title, None, "lofty leaves the title out");
 }
 
 #[test]
@@ -863,7 +912,7 @@ fn an_m4a_picture_of_an_unknown_kind_stops_an_edit_that_would_drop_it() {
     back.extend_from_slice(b"back");
     let Some(path) = m4a_with_pictures(&dir, "track", &[&front, &back]) else { return };
     spoil_m4a_picture(&path, 1);
-    // Reading at its default, lofty drops the whole atom (mp4/ilst/read.rs:396-408).
+    // Reading at its default, lofty drops the whole atom (mp4/ilst/read.rs:399-409).
     assert!(pictures(&path).is_empty(), "lofty reads no picture");
     let before = std::fs::read(&path).unwrap();
 
@@ -882,5 +931,138 @@ fn an_m4a_picture_of_an_unknown_kind_stops_an_edit_that_would_drop_it() {
     clear.cover = Change::Clear;
     write(clear, Options::default());
     assert!(!std::fs::read(&path).unwrap().windows(4).any(|window| window == b"covr"), "no covr atom is left");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A title edit on each file, as one batch.
+fn retitle(paths: &[&PathBuf]) -> Vec<FileChanges> {
+    paths
+        .iter()
+        .map(|path| {
+            let mut changes = FileChanges::none((*path).clone());
+            changes.title = Change::Set("Renamed".into());
+            changes
+        })
+        .collect()
+}
+
+#[test]
+fn an_m4a_that_fails_a_strict_read_elsewhere_keeps_its_pictures_through_an_edit() {
+    let dir = folder("m4a-latin1-title");
+    let front = support::PNG_PIXEL.to_vec();
+    let mut back = front.clone();
+    back.extend_from_slice(b"back");
+    let Some(path) = m4a_with_pictures(&dir, "track", &[&front, &back]) else { return };
+    spoil_m4a_title(&path);
+    assert_eq!(pictures(&path), [front.clone(), back.clone()]);
+
+    try_write(retitle(&[&path]).remove(0)).expect("every picture is read, so nothing would be dropped");
+    assert_eq!(pictures(&path), [front, back], "both pictures stay, in order");
+    assert_eq!(snapshot(&path).unwrap().title.as_deref(), Some("Renamed"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_m4a_that_fails_a_strict_read_elsewhere_still_stops_an_edit_that_would_drop_a_picture() {
+    let dir = folder("m4a-latin1-title-unknown-image");
+    let front = support::PNG_PIXEL.to_vec();
+    let mut back = front.clone();
+    back.extend_from_slice(b"back");
+    let Some(path) = m4a_with_pictures(&dir, "track", &[&front, &back]) else { return };
+    spoil_m4a_title(&path);
+    spoil_m4a_picture(&path, 1);
+    assert!(pictures(&path).is_empty(), "lofty reads no picture");
+    let before = std::fs::read(&path).unwrap();
+
+    let error = try_write(retitle(&[&path]).remove(0)).expect_err("a title edit would drop both pictures");
+    assert!(error.contains("cover"), "the refusal names the cover: {error}");
+    assert_eq!(std::fs::read(&path).unwrap(), before, "the file is as it was");
+
+    let mut clear = FileChanges::none(path.clone());
+    clear.cover = Change::Clear;
+    try_write(clear).expect("clearing the cover goes through");
+    assert!(!std::fs::read(&path).unwrap().windows(4).any(|window| window == b"covr"), "no covr atom is left");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_m4a_picture_behind_an_unknown_type_set_or_a_short_atom_stops_an_edit() {
+    let dir = folder("m4a-type-set-short-atom");
+    let front = support::PNG_PIXEL.to_vec();
+    let mut back = front.clone();
+    back.extend_from_slice(b"back");
+    // Lofty skips a data atom of an unknown type set (mp4/ilst/read.rs:292-298)
+    // and stops at one shorter than 16 bytes (:260-270).
+    let cases: [(&str, fn(&Path, usize), Vec<Vec<u8>>); 2] =
+        [("type-set", spoil_m4a_type_set, vec![back.clone()]), ("short", shorten_m4a_picture, Vec::new())];
+    for (name, spoil, read) in cases {
+        let Some(path) = m4a_with_pictures(&dir, name, &[&front, &back]) else { return };
+        spoil(&path, 0);
+        assert_eq!(pictures(&path), read, "{name}: what lofty reads");
+        let before = std::fs::read(&path).unwrap();
+        let error = try_write(retitle(&[&path]).remove(0)).expect_err("a title edit would drop a picture");
+        assert!(error.contains("cover"), "{name}: the refusal names the cover: {error}");
+        assert_eq!(std::fs::read(&path).unwrap(), before, "{name}: the file is as it was");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_batch_with_an_m4a_that_would_lose_a_picture_is_refused_before_any_file_is_written() {
+    let dir = folder("m4a-batch-unknown-image");
+    let front = support::PNG_PIXEL.to_vec();
+    let mut back = front.clone();
+    back.extend_from_slice(b"back");
+    let Some(good) = m4a_with_pictures(&dir, "good", &[&front]) else { return };
+    let Some(bad) = m4a_with_pictures(&dir, "bad", &[&front, &back]) else { return };
+    spoil_m4a_picture(&bad, 1);
+    let before = [std::fs::read(&good).unwrap(), std::fs::read(&bad).unwrap()];
+
+    let mut written = 0;
+    let Err(error) = stage(&retitle(&[&good, &bad]), Options::default(), &mut |done, _| written = done) else {
+        panic!("the batch goes through and drops the pictures of bad.m4a");
+    };
+    let error = format!("{error:?}");
+    assert!(error.contains("bad.m4a") && error.contains("cover"), "the refusal names the file and the cover: {error}");
+    assert_eq!(written, 0, "no file is written before the refusal");
+    assert_eq!([std::fs::read(&good).unwrap(), std::fs::read(&bad).unwrap()], before, "no file is replaced");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "no copy is left beside them");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_index_pair_with_a_total_that_is_not_a_number_keeps_it_as_written() {
+    let dir = folder("pair-text-total");
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        // "x" is not a total the reader takes: MVIN gives only its number.
+        set_comments(&path, &[("TITLE", "Track"), ("MVIN", "3/x")]);
+        let said = snapshot(&path).unwrap();
+        assert_eq!((said.movement_number, said.movement_total), (Some(3), None), "{extension}");
+
+        let mut number = FileChanges::none(path.clone());
+        number.movement_number = Change::Set(5);
+        let mut total = FileChanges::none(path.clone());
+        total.movement_total = Change::Set(6);
+        let mut no_total = FileChanges::none(path.clone());
+        no_total.movement_total = Change::Clear;
+        let mut no_number = FileChanges::none(path.clone());
+        no_number.movement_number = Change::Clear;
+        // The number is rewritten beside the "x"; a total goes to its own
+        // key, since MVIN's is not one; and without a number the MVIN is
+        // "0/x", its total still as written.
+        steps(&path, extension, vec![
+            (number, pairs(&[("MVIN", "5/x")])),
+            (total, pairs(&[("MVIN", "5/x"), ("MOVEMENTTOTAL", "6")])),
+            (no_total, pairs(&[("MVIN", "5/x")])),
+            (no_number, pairs(&[("MVIN", "0/x")])),
+        ], &mut wrong);
+        let said = snapshot(&path).unwrap();
+        if (said.movement_number, said.movement_total) != (None, None) {
+            wrong.push(format!("{extension} reads {:?}", (said.movement_number, said.movement_total)));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
     let _ = std::fs::remove_dir_all(dir);
 }
