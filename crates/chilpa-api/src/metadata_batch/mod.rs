@@ -17,6 +17,8 @@ mod model;
 mod plans;
 mod progress;
 mod scope;
+#[cfg(test)]
+mod scope_tests;
 pub use progress::{MetadataBatchPhase, MetadataBatchProgress};
 #[cfg(test)]
 mod tests;

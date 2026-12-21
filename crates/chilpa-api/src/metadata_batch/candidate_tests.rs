@@ -7,7 +7,7 @@ use chilpa_tags::edit::{self, Change, FileChanges, Options};
 use serde_json::{Map, Value, json};
 use std::sync::atomic::AtomicBool;
 
-const IDENTITY_AND_LABEL: [&str; 9] = [
+pub(super) const IDENTITY_AND_LABEL: [&str; 9] = [
     "musicbrainz_release_id",
     "musicbrainz_release_group_id",
     "musicbrainz_recording_id",
@@ -71,7 +71,7 @@ fn offer_release(session: &Session, index: usize, release: Value) -> String {
     format!("7:{group}")
 }
 
-fn request(
+pub(super) fn request(
     session: &Session,
     group: &str,
     fields: &[&str],
@@ -175,7 +175,7 @@ fn record(directory: &std::path::Path, name: &str, track: u32, total: Option<u32
 }
 
 /// The fields each file's preview row would write.
-fn planned(session: &Session) -> Vec<Vec<String>> {
+pub(super) fn planned(session: &Session) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
     let mut after = 0;
     while let Some((id, body)) = session.manifest.next_plan_entry(after).unwrap() {
@@ -212,7 +212,7 @@ fn filling_empty_fields_refuses_to_leave_two_releases_in_one_group() {
 }
 
 /// What the plan says when a file of the group names another release.
-const ANOTHER_RELEASE: &str = "names another release";
+pub(super) const ANOTHER_RELEASE: &str = "names another release";
 
 #[test]
 fn a_file_that_contradicts_its_track_or_disc_takes_nothing() {
@@ -264,7 +264,7 @@ fn a_file_of_a_three_track_disc_takes_nothing_of_a_five_track_one() {
 }
 
 /// Changes every open file's row in the manifest.
-fn regroup(session: &Session, mut change: impl FnMut(&mut Row)) {
+pub(super) fn regroup(session: &Session, mut change: impl FnMut(&mut Row)) {
     let mut after = 0;
     while let Some(entry) = session.manifest.next(after).unwrap() {
         after = entry.id;
@@ -369,7 +369,7 @@ fn a_held_id_in_another_case_is_the_same_id() {
 }
 
 /// Like [`offer_release`], with the track each selected file is mapped to.
-fn offer_each(session: &Session, release: Value, index: impl Fn(&Row) -> usize) -> String {
+pub(super) fn offer_each(session: &Session, release: Value, index: impl Fn(&Row) -> usize) -> String {
     let mut evidence = Map::new();
     let mut mappings = Vec::new();
     let mut group = String::new();
@@ -389,7 +389,7 @@ fn offer_each(session: &Session, release: Value, index: impl Fn(&Row) -> usize) 
     format!("7:{group}")
 }
 
-fn select_only(session: &Session, name: &str) {
+pub(super) fn select_only(session: &Session, name: &str) {
     regroup(session, |row| row.selected = row.path.ends_with(&format!("{name}.mp3")));
 }
 
@@ -555,12 +555,12 @@ fn a_pending_join_is_kept_and_a_release_match_waits_for_its_save() {
     assert!(refused.contains("Save the pending album grouping"), "{refused}");
 }
 
-const R1: &str = "00000000-0000-0000-0000-0000000000c1";
-const R2: &str = "00000000-0000-0000-0000-0000000000c2";
+pub(super) const R1: &str = "00000000-0000-0000-0000-0000000000c1";
+pub(super) const R2: &str = "00000000-0000-0000-0000-0000000000c2";
 
 /// One disc of `count` tracks of release `id`, every track with ids of
 /// its own release.
-fn numbered_release(id: &str, count: u32) -> Value {
+pub(super) fn numbered_release(id: &str, count: u32) -> Value {
     let tag = &id[id.len() - 2..];
     let tracks: Vec<Value> = (1..=count)
         .map(|number| {
@@ -574,13 +574,13 @@ fn numbered_release(id: &str, count: u32) -> Value {
         "release_group_id":format!("00000000-0000-0000-00{tag}-000000000002"),"url":"","tracks":tracks})
 }
 
-fn number_of(row: &Row) -> usize {
+pub(super) fn number_of(row: &Row) -> usize {
     row.effective["track_number"].as_u64().unwrap_or(0) as usize
 }
 
 /// Asks for `release` on the selected files, each mapped by its number,
 /// filling empty fields only, and returns the plan.
-fn fill_by_number(session: &Session, release: Value) -> Value {
+pub(super) fn fill_by_number(session: &Session, release: Value) -> Value {
     let group = offer_each(session, release, |row| number_of(row) - 1);
     session
         .candidate(&request(session, &group, &IDENTITY_AND_LABEL, true))
@@ -719,7 +719,7 @@ fn titled(directory: &std::path::Path, name: &str, track: u32, album: Option<&st
 }
 
 /// `music` scanned into a library beside it, and a session on that library.
-fn library_session(directory: &std::path::Path, music: &std::path::Path) -> Session {
+pub(super) fn library_session(directory: &std::path::Path, music: &std::path::Path) -> Session {
     let database = directory.join("library.sqlite");
     let library = chilpa_library::Library::open(&database).unwrap();
     chilpa_library::scan::scan_root(&library, music).unwrap();
@@ -821,7 +821,7 @@ fn a_pending_title_and_release_of_another_group_count() {
 }
 
 /// Four files of one album in the library; the session opens the last.
-fn one_of_four(directory: &std::path::Path) -> Session {
+pub(super) fn one_of_four(directory: &std::path::Path) -> Session {
     let music = directory.join("music");
     std::fs::create_dir(&music).unwrap();
     let paths: Vec<_> = (1..=4).map(|number| record(&music, &format!("t{number}"), number, None, None)).collect();
@@ -970,5 +970,61 @@ fn batch_and_editor_stay_inside_one_decision() {
         let group = offer_each(&session, release.clone(), |row| number_of(row) - 1);
         session.candidate(&request(&session, &group, &fields, true)).unwrap();
         assert_eq!(inside_the_decision(&session, &release) > 0, fills, "{name}: {}", session.document("plan").unwrap());
+    }
+}
+
+/// A set of `discs` discs of `count` tracks each of release `id`, every
+/// track with ids of its own.
+pub(super) fn set_release(id: &str, discs: u32, count: u32) -> Value {
+    let tag = &id[id.len() - 2..];
+    let tracks: Vec<Value> = (1..=discs)
+        .flat_map(|disc| {
+            (1..=count).map(move |number| {
+                json!({"disc":disc,"number":number,"title":format!("Part {disc}-{number}"),"duration_ms":1000,"credits":[],
+                    "recording_id":format!("00000000-0000-0000-00{tag}-00000000{disc:02}{number:02}"),
+                    "track_id":format!("00000000-0000-0000-00{tag}-00000001{disc:02}{number:02}")})
+            })
+        })
+        .collect();
+    json!({"provider":"musicbrainz","id":id,"title":"A record","credits":[],"date":"","genres":[],"label":"A label",
+        "catalog_number":"","catalog_numbers":[],"country":"","barcode":"","discs":discs,"media_titles":[],
+        "release_group_id":format!("00000000-0000-0000-00{tag}-000000000002"),"url":"","tracks":tracks})
+}
+
+/// What the judge lets agree, filling empty fields only, the batch does
+/// not ask for again: a set numbered straight through, a release group
+/// merged into another with the same release, and a total of the whole
+/// set. The window offers no field the file holds.
+#[test]
+fn what_the_judge_lets_agree_is_not_required_again() {
+    const MERGED: &str = "00000000-0000-0000-00c1-0000000000ff";
+    // (case, disc, number, track total, release group the file holds, track of the set)
+    let cases: [(&str, u32, u32, Option<u32>, Option<&str>, usize); 3] = [
+        ("numbered straight through", 2, 13, None, None, 12),
+        ("a merged release group", 1, 1, None, Some(MERGED), 0),
+        ("the total of the set", 2, 1, Some(24), None, 12),
+    ];
+    for (case, disc, number, total, group, index) in cases {
+        let directory = tempfile::tempdir().unwrap();
+        let path = record(directory.path(), "one", number, total, Some(R1));
+        let mut changes = FileChanges::none(path.clone());
+        changes.disc_number = Change::Set(disc);
+        if let Some(group) = group {
+            changes.musicbrainz_release_group_id = Change::Set(group.into());
+        }
+        edit::stage(&[changes], Options::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+        let session = session(directory.path());
+        session.open(&[path], &AtomicBool::new(false)).unwrap();
+        let group_key = offer_each(&session, set_release(R1, 2, 12), |_| index);
+        let held = ["musicbrainz_release_id", "disc_number", "track_number"]
+            .into_iter()
+            .chain(total.map(|_| "track_total"))
+            .chain(group.map(|_| "musicbrainz_release_group_id"))
+            .collect::<Vec<_>>();
+        let fields: Vec<&str> = IDENTITY_AND_LABEL.iter().copied().filter(|field| !held.contains(field)).collect();
+        session.candidate(&request(&session, &group_key, &fields, true)).unwrap();
+        let plan = session.document("plan").unwrap();
+        assert_eq!(plan["canApply"], true, "{case}: {plan}");
+        assert!(planned(&session)[0].contains(&"musicbrainz_recording_id".to_string()), "{case}: {plan}");
     }
 }

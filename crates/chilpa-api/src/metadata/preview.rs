@@ -745,6 +745,33 @@ mod tests {
     }
 
     #[test]
+    fn a_written_zero_holds_nothing_as_in_the_batch() {
+        // The batch reads a zero as an empty field; the editor asks the same.
+        let mut draft = record(&[(1, 1, None), (1, 2, None)], None);
+        assert!(draft.set_track(1, "movement_number", "0"));
+        let mut release = identified(R1, 1, 5);
+        release.tracks[0].movement_number = 2;
+        let plan = project_with_mode(&draft, &release, 0, &str::to_string, None, true);
+        let change = plan.changes.iter().find(|change| change.key == "track:1:movement_number").expect("proposed");
+        assert!(!change.held, "a zero is no value");
+        assert!(change.markable(&draft));
+    }
+
+    #[test]
+    fn a_set_numbered_straight_through_pairs_by_its_offset() {
+        // Disc 2 of two discs of three, numbered 4 to 6 the way beets numbers by default.
+        let draft = record(&[(2, 4, None), (2, 5, None), (2, 6, None)], Some(R1));
+        let plan = project_with_mode(&draft, &identified(R1, 2, 3), 0, &str::to_string, None, true);
+        assert_eq!(plan.matched, 3);
+        for number in 1..=3 {
+            let key = format!("track:{number}:musicbrainz_recording_id");
+            let change = plan.changes.iter().find(|change| change.key == key).expect(&key);
+            assert_eq!(change.value, uuid(1, 200 + number), "{key}");
+            assert!(change.selected, "{key}");
+        }
+    }
+
+    #[test]
     fn track_zero_pairs_with_the_pregap() {
         // A hidden track before the first, ripped as "0".
         let draft = record(&[(1, 0, None), (1, 1, None), (1, 2, None)], None);

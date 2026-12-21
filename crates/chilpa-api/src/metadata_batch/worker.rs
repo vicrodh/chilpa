@@ -175,6 +175,9 @@ pub(super) struct Session {
     pub(super) scope_cache: std::cell::RefCell<std::collections::HashMap<String, (Stamp, serde_json::Map<String, Value>)>>,
     /// The library, read only, opened once a match asks for an album.
     pub(super) library: std::cell::RefCell<Option<Library>>,
+    /// Cancels the scope read once this many files were read.
+    #[cfg(test)]
+    pub(super) cancel_at_read: std::cell::Cell<Option<usize>>,
 }
 
 impl Session {
@@ -202,6 +205,8 @@ impl Session {
             scope_reads: std::cell::Cell::new(0),
             scope_cache: Default::default(),
             library: std::cell::RefCell::new(None),
+            #[cfg(test)]
+            cancel_at_read: std::cell::Cell::new(None),
         })
     }
 

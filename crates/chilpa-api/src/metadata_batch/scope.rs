@@ -78,13 +78,18 @@ impl Session {
             if let Some(values) = self.read_outside(path, &mut sidecars) {
                 files.push(File { entry: None, path: path.clone(), values });
             }
+            // A test stands for the listener who cancels halfway.
+            #[cfg(test)]
+            if Some(self.scope_reads.get()) == self.cancel_at_read.get() {
+                cancel.store(true, Ordering::Release);
+            }
         }
         Ok(Scope { files, over: false })
     }
 
     /// The files the library puts in the albums of `targets`, or in the
     /// albums their pending titles name in their folders.
-    fn library_album(&self, targets: &[(i64, &Row)]) -> Result<Vec<String>, String> {
+    pub(super) fn library_album(&self, targets: &[(i64, &Row)]) -> Result<Vec<String>, String> {
         let tracks: Vec<i64> = targets.iter().filter_map(|(_, row)| row.track_id).collect();
         let pending: Vec<(String, String)> = targets
             .iter()
