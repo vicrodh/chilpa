@@ -421,6 +421,36 @@ fn a_number_and_a_total_read_from_an_index_pair_are_written_there() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+#[test]
+fn an_index_pair_keeps_its_number_as_written_when_its_total_changes() {
+    let dir = folder("pair-text");
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
+        // "II" is not a number the reader takes; "02" is read as 2.
+        for (at, (pair, number)) in [("II/4", None), ("02/4", Some(2))].into_iter().enumerate() {
+            let Some(path) = support::silence(&dir, &format!("track-{at}"), extension, codec) else { continue };
+            set_comments(&path, &[("TITLE", "Track"), ("MVIN", pair)]);
+            let written = pair.split_once('/').unwrap().0;
+            let with_total = format!("{written}/6");
+            let mut set = FileChanges::none(path.clone());
+            set.movement_total = Change::Set(6);
+            let mut clear = FileChanges::none(path.clone());
+            clear.movement_total = Change::Clear;
+            let what = format!("{pair} in {extension}");
+            steps(&path, &what, vec![
+                (set, pairs(&[("MVIN", with_total.as_str()), ("MOVEMENTTOTAL", "6")])),
+                (clear, pairs(&[("MVIN", written)])),
+            ], &mut wrong);
+            let said = snapshot(&path).unwrap();
+            if (said.movement_number, said.movement_total) != (number, None) {
+                wrong.push(format!("{what} reads {:?}", (said.movement_number, said.movement_total)));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The roles and people of an MP3's involved people list.
 fn involved_people(path: &Path) -> Vec<(String, String)> {
     let file = MpegFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
