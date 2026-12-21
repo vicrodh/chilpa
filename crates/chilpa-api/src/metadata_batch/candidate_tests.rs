@@ -242,3 +242,19 @@ fn a_file_that_keeps_its_identity_takes_nothing_from_a_contradicting_track() {
         }
     }
 }
+
+#[test]
+fn a_contradicting_track_gives_nothing_even_without_identity_fields() {
+    for fields in [&["composers", "work", "musicbrainz_artist_ids"][..], &["composers", "work", "musicbrainz_artist_ids", "track_number"]] {
+        let directory = tempfile::tempdir().unwrap();
+        let path = record(directory.path(), "one", 1, Some(3), None);
+        let session = session(directory.path());
+        session.open(&[path], &AtomicBool::new(false)).unwrap();
+        let group = offer(&session, 1);
+        session.candidate(&request(&session, &group, fields, true)).unwrap();
+        let written = planned(&session).first().cloned().unwrap_or_default();
+        assert!(written.is_empty(), "{fields:?}: {written:?}");
+        let plan = session.document("plan").unwrap();
+        assert!(!plan["fieldChoices"].as_array().unwrap().iter().any(|choice| choice["field"] == "composers"), "{plan}");
+    }
+}

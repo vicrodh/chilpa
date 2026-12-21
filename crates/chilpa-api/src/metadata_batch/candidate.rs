@@ -271,8 +271,24 @@ impl Session {
                     .and_then(Value::as_str)
                     .is_some_and(|id| !id.is_empty());
                 let positions = fields.iter().any(|field| IDENTITY.contains(field));
-                let mut identity_kept = false;
-                let mut contradicted = false;
+                // Filling empty fields only never replaces an id or a
+                // position the file has, and part of an identity names
+                // another track: the group is then left whole. Whatever
+                // fields are asked for, the file says which track it is.
+                let held: Vec<&str> = IDENTITY
+                    .into_iter()
+                    .filter(|field| {
+                        let current = before.get(*field).unwrap_or(&Value::Null);
+                        request.fill_empty_only
+                            && has_value(current)
+                            && proposed.get(*field).unwrap_or(&Value::Null) != current
+                    })
+                    .collect();
+                let identity_kept = !held.is_empty();
+                // Only a total that differs still names the same track.
+                let contradicted = held
+                    .iter()
+                    .any(|field| !matches!(*field, "disc_total" | "track_total"));
                 if identity_requested || identified && positions {
                     let mut positions = std::collections::HashSet::new();
                     if candidate.release.tracks.iter().any(|track| {
@@ -285,23 +301,6 @@ impl Session {
                             "This candidate contains inconsistent disc or track positions.",
                         ));
                     }
-                    // Filling empty fields only never replaces an id or a
-                    // position the file has, and part of an identity names
-                    // another track: the group is then left whole.
-                    let held: Vec<&str> = IDENTITY
-                        .into_iter()
-                        .filter(|field| {
-                            let current = before.get(*field).unwrap_or(&Value::Null);
-                            request.fill_empty_only
-                                && has_value(current)
-                                && proposed.get(*field).unwrap_or(&Value::Null) != current
-                        })
-                        .collect();
-                    identity_kept = !held.is_empty();
-                    // Only a total that differs still names the same track.
-                    contradicted = held
-                        .iter()
-                        .any(|field| !matches!(*field, "disc_total" | "track_total"));
                     for field in IDENTITY {
                         let value = proposed.get(field).unwrap_or(&Value::Null);
                         let validation = Patch {
