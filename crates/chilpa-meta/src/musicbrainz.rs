@@ -194,14 +194,17 @@ pub fn release_detailed_url(id: &str) -> Result<String, Failure> {
 
 /// Fetches a release with full 3-level work hierarchy traversal and classical
 /// role classification. Work requests come out of `budget`: once it is spent
-/// the release still loads, with the works resolved so far.
+/// the release still loads, with the works resolved so far. The release is
+/// asked for within [`crate::work_graph::RELEASE_WORK_TIME`], and not once
+/// nobody waits for it.
 pub fn release_with_works(
     net: &Net,
     id: &str,
     cache: &mut crate::work_graph::GraphCache,
     budget: &mut crate::work_graph::Budget<'_>,
 ) -> Result<Release, Failure> {
-    let raw = get(net, &release_detailed_url(id)?)?;
+    let until = Instant::now() + crate::work_graph::RELEASE_WORK_TIME;
+    let raw = get_within(net, &release_detailed_url(id)?, Some(until), budget.stopped)?;
     let mut parsed = release_of(&raw)?;
     crate::work_graph::enrich_release(net, &mut parsed, &raw, cache, budget);
     Ok(parsed)
