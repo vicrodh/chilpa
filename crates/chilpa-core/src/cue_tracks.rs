@@ -158,7 +158,7 @@ fn converted(sheet: &Path, parsed: &CueSheet, name: &str, names: &[std::ffi::OsS
     // that names the FLAC. The scan ranks the shorter name first, so taking
     // the FLAC here would move its tracks, and what points at them, to the
     // leftover sheet.
-    let taken = named_by_other_sheets(sheet, folder, names);
+    let taken = named_by_other_sheets(sheet, folder, names)?;
     found.retain(|path| path.file_name().is_some_and(|own| !taken.contains(&own.to_string_lossy().to_lowercase())));
     match found.as_slice() {
         [only] => {
@@ -186,16 +186,22 @@ fn first_notice(sheet: &Path) -> bool {
 }
 
 /// The last names, in lower case, that the folder's other sheets give in
-/// their FILE lines. Lower case errs toward leaving a file alone.
-fn named_by_other_sheets(sheet: &Path, folder: &Path, names: &[std::ffi::OsString]) -> Vec<String> {
-    names.iter()
-        .filter(|other| Some(other.as_os_str()) != sheet.file_name())
-        .map(|other| folder.join(other))
-        .filter(|other| is_sheet(other) && other.is_file())
-        .filter_map(|other| chilpa_tags::cue::read(&other).ok())
-        .flat_map(|parsed| parsed.files)
-        .filter_map(|file| file.replace('\\', "/").rsplit('/').next().map(str::to_lowercase))
-        .collect()
+/// their FILE lines. Lower case errs toward leaving a file alone, and so
+/// does `None`: a sheet that cannot be read this time (a share that fails,
+/// a sheet half rewritten) may name any file, and the scan keeps what it
+/// held.
+fn named_by_other_sheets(sheet: &Path, folder: &Path, names: &[std::ffi::OsString]) -> Option<Vec<String>> {
+    let mut named = Vec::new();
+    let others = names.iter().filter(|other| Some(other.as_os_str()) != sheet.file_name()).map(|other| folder.join(other));
+    for other in others.filter(|other| is_sheet(other) && other.is_file()) {
+        match chilpa_tags::cue::read(&other) {
+            Ok(parsed) => named.extend(parsed.files.iter().filter_map(|file| file.replace('\\', "/").rsplit('/').next().map(str::to_lowercase))),
+            // It reads and cuts nothing.
+            Err(chilpa_tags::cue::CueError::NoTracks) => {}
+            Err(_) => return None,
+        }
+    }
+    Some(named)
 }
 
 /// The audio file a FILE directive names by that name: [`find_audio`]

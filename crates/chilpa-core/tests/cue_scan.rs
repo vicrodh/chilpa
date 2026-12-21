@@ -340,6 +340,29 @@ fn a_sheet_naming_a_missing_wav_does_not_take_the_file_another_sheet_names() {
 }
 
 #[test]
+fn a_sheet_that_names_the_file_and_cannot_be_read_keeps_it_from_a_leftover() {
+    // "CDImage.flac.cue" cut the FLAC and cannot be read this time (a share
+    // that fails, a sheet half rewritten): what it names is unknown, so the
+    // leftover that says CDImage.wav does not take the FLAC.
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(fixture("silence.flac"), dir.path().join("CDImage.flac")).unwrap();
+    let named = dir.path().join("CDImage.flac.cue");
+    let text = HALVES.replace("image.wav", "CDImage.flac");
+    std::fs::write(&named, &text).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&named, &[1, 2]));
+    let leftover = dir.path().join("CDImage.cue");
+    std::fs::write(&leftover, HALVES.replace("image.wav", "CDImage.wav")).unwrap();
+    std::fs::write(&named, format!("{text}{}", "REM padding\n".repeat(100_000))).unwrap();
+    assert!(chilpa_tags::cue::read(&named).is_err(), "the sheet is over the size a sheet may have");
+    scan(&lib, dir.path());
+    let now = present(&lib);
+    assert!(cue_paths(&leftover, &[1, 2]).iter().all(|path| !now.contains(path)), "the leftover cuts nothing: {now:?}");
+    assert_eq!(now, cue_paths(&named, &[1, 2]), "the sheet that could not be read keeps its tracks");
+}
+
+#[test]
 fn a_missing_file_with_two_lossless_files_of_its_name_cuts_neither() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::copy(fixture("silence.flac"), dir.path().join("image.flac")).unwrap();
