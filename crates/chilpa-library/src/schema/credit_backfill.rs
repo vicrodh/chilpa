@@ -7,11 +7,12 @@
 //! no orchestra until its next scan.
 //!
 //! This step marks again the local files whose classical rows no read wrote
-//! -- a work with no `track_works`, or roles or composers with no row in
-//! `track_works` nor `track_credits` -- and gives each track waiting for its
-//! read the roles `credit_roles` kept. The read replaces them with what the
-//! file says. Nothing is dropped, renamed or overwritten, and running it
-//! twice adds nothing.
+//! -- a work with no `track_works`, or roles with no row in `track_works`
+//! nor `track_credits` -- and gives each track waiting for its read the
+//! roles `credit_roles` kept. The read replaces them with what the file
+//! says. A file with a composer and nothing classical is not read again:
+//! its composers keep the rows they have. Nothing is dropped, renamed or
+//! overwritten, and running it twice adds nothing.
 
 use rusqlite::{params, Connection};
 
@@ -22,8 +23,7 @@ UPDATE tracks SET release_evidence_read = 0
  WHERE id IN (SELECT track_id FROM scanned_files WHERE track_id IS NOT NULL)
    AND id NOT IN (SELECT track_id FROM track_works)
    AND (trim(coalesce(work, '')) <> ''
-        OR (id NOT IN (SELECT track_id FROM track_credits)
-            AND (credit_roles <> '' OR id IN (SELECT track_id FROM track_composers))));
+        OR (credit_roles <> '' AND id NOT IN (SELECT track_id FROM track_credits)));
 "#;
 
 /// Copies each `role<TAB>name` line of `credit_roles` into `track_credits`
@@ -76,8 +76,10 @@ mod tests {
                        (2, 1, '/b.flac', 'B', 'conductor\tOld', 0, 1);
              INSERT INTO track_credits(track_id, entity_key, name, role, ordering, source) VALUES(2, 'new', 'New', 'conductor', 0, 'tag');",
         ).unwrap();
-        backfill(&db).unwrap();
-        backfill(&db).unwrap();
+        for _ in 0..2 {
+            db.execute_batch(MIGRATION_V67).unwrap();
+            backfill(&db).unwrap();
+        }
         let rows: Vec<(i64, String, String)> = db.prepare("SELECT track_id, entity_key, name FROM track_credits ORDER BY track_id, ordering").unwrap()
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().collect::<rusqlite::Result<_>>().unwrap();
         assert_eq!(rows, [(1, "solti".to_string(), "Solti".to_string()), (2, "new".to_string(), "New".to_string())]);

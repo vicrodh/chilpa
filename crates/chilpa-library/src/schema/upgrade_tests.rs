@@ -794,7 +794,7 @@ fn a_v66_library_shows_the_roles_its_last_read_kept_until_the_files_are_read_aga
          INSERT INTO tracks(id, source_id, external_id, title, album_id, track_number, work, credit_roles, release_evidence_read, added_at)
              VALUES(3, 1, '/m/t/03.flac', 'Act II', 1, 3, 'Tannhauser', 'ensemble\tGone Ensemble', 1, 1);
          INSERT INTO track_works(track_id, root_work_id, source) VALUES(3, 1, 'tag');
-         -- A song with a composer and nothing classical, linked by its literal name.
+         -- A song with a composer and nothing classical: nothing to read again.
          INSERT INTO tracks(id, source_id, external_id, title, album_id, work, credit_roles, release_evidence_read, added_at)
              VALUES(4, 1, '/m/pop/01.flac', 'Song', NULL, '', '', 1, 1);
          -- A song with nothing to read again.
@@ -822,7 +822,7 @@ fn a_v66_library_shows_the_roles_its_last_read_kept_until_the_files_are_read_aga
     assert_eq!(key, "antal dorati", "the same key a read gives, so the role filters find it");
     let read: Vec<i64> = lib.connection().prepare("SELECT release_evidence_read FROM tracks ORDER BY id").unwrap()
         .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
-    assert_eq!(read, [0, 0, 1, 0, 1], "files whose classical rows no read wrote are read again");
+    assert_eq!(read, [0, 0, 1, 1, 1], "only files with a work or roles no read wrote rows for are read again");
     assert_eq!(lib.connection().query_row("SELECT credit_roles FROM tracks WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(),
         "conductor\tSir Georg Solti\norchestra\tWiener Philharmoniker", "the column stays as it was");
     drop(lib);
