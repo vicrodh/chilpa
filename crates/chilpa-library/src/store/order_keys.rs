@@ -278,6 +278,7 @@ mod tests {
             lib.set_track_genres(id, &names).unwrap();
             lib.set_track_composers(id, &names).unwrap();
         }
+        lib.rebuild_composers().unwrap();
         lib.log_play(Some(5), Some(source), 1, 1000, 1000, false, None, None, true).unwrap();
         lib
     }

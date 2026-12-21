@@ -197,7 +197,7 @@ const RUNS: &str = ", sequenced AS (
     ) WHERE ord = 1 AND previous_ordinal > 1
 ) ";
 
-const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE chilpa_composer_key(value) = chilpa_composer_key(?1)))
+const CONDITION: &str = " WHERE (?1 = '' OR EXISTS (SELECT 1 FROM json_each(composers) WHERE value = ?1 COLLATE NOCASE))
     AND (?2 = '' OR instr(chilpa_fold(title), chilpa_fold(?2)) > 0 OR EXISTS
         (SELECT 1 FROM json_each(composers) WHERE instr(chilpa_fold(value), chilpa_fold(?2)) > 0))";
 
@@ -296,14 +296,11 @@ impl Library {
         Ok(())
     }
 
-    /// Composers with a track in one of the `classical` genres, folded.
-    pub fn composers_in_genres(&self, classical: &[String]) -> rusqlite::Result<Vec<String>> {
-        let mut statement = self.db.prepare(&format!("SELECT DISTINCT c.name FROM composers c
-            JOIN track_composers tc ON tc.composer_id = c.id JOIN tracks t ON t.id = tc.track_id AND t.present = 1{}
-            JOIN track_genres tg ON tg.track_id = t.id JOIN genres g ON g.id = tg.genre_id
-            WHERE g.name IN (SELECT value FROM json_each(?1))", self.blacklist_shown()?.track("t")))?;
-        let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
-        let rows = statement.query_map([genres], |row| row.get::<_, String>(0))?.collect();
+    /// The composers credited on a classical record, or named as the
+    /// classical table names them (`composer_identity`).
+    pub fn classical_composers(&self) -> rusqlite::Result<Vec<String>> {
+        let mut statement = self.db.prepare("SELECT name FROM composers WHERE classical = 1 ORDER BY name")?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(0))?.collect();
         rows
     }
 
@@ -710,7 +707,8 @@ mod tests {
         lib.visit_compositions_ordered("", "", false, &["baroque".into()], |work| seen.push((work.composers.clone(), work.classical_genre))).unwrap();
         assert!(seen.contains(&(vec!["First writer".into()], true)));
         assert!(seen.contains(&(vec!["Second writer".into()], false)));
-        assert_eq!(lib.composers_in_genres(&["Baroque".into()]).unwrap(), ["First writer"]);
+        lib.db.execute("UPDATE composers SET classical = 1 WHERE id = 1", []).unwrap();
+        assert_eq!(lib.classical_composers().unwrap(), ["First writer"]);
     }
 
     #[test]
@@ -767,12 +765,16 @@ mod tests {
     }
 
     #[test]
-    fn composer_aliases_join_identical_work_titles_and_filter_by_canonical_key() {
+    fn spellings_of_one_composer_join_identical_work_titles_and_filter_by_the_person() {
         let lib = library();
-        lib.db.execute_batch("INSERT INTO composers(id,name) VALUES (3,'J.S. Bach'), (4,'Bach, Johann Sebastian');
-            INSERT INTO tracks(id,source_id,external_id,title,album_id,work,added_at) VALUES
-            (30,1,'/30','I',1,'Mass in B minor',1), (31,1,'/31','I',2,'Mass in B minor',1);
-            INSERT INTO track_composers(track_id,composer_id) VALUES (30,3),(31,4);").unwrap();
+        lib.db.execute_batch("INSERT INTO tracks(id,source_id,external_id,title,album_id,work,added_at) VALUES
+            (30,1,'/30','I',1,'Mass in B minor',1), (31,1,'/31','I',2,'Mass in B minor',1);").unwrap();
+        for track in [30, 31] {
+            lib.set_track_genres(track, &["Classical".to_string()]).unwrap();
+        }
+        lib.set_track_composers(30, &["J.S. Bach".to_string()]).unwrap();
+        lib.set_track_composers(31, &["Bach, Johann Sebastian".to_string()]).unwrap();
+        lib.rebuild_composers().unwrap();
         let (works, total) = lib.compositions("Johann Sebastian Bach", "", 0).unwrap();
         assert_eq!(total, 1);
         assert_eq!(works[0].tracks, 2);

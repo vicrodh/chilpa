@@ -413,8 +413,16 @@ impl Library {
         )?;
         tx.execute("UPDATE servers SET synced_at = ?2 WHERE source_id = ?1", params![source_id, now_unix()])?;
         tx.execute("UPDATE sources SET reachable = 1 WHERE id = ?1", [source_id])?;
+        if gone > 0 {
+            super::composer_identity::mark_stale(&tx)?;
+        }
         tx.finish()?;
         self.match_credits()?;
+        // On the sync's thread: what it changed reaches the composers. One
+        // that cannot now is settled by the next scan or opening.
+        if let Err(e) = self.settle_composers() {
+            eprintln!("chilpa-library: composers were not worked out after a sync: {e}");
+        }
         Ok(gone)
     }
 

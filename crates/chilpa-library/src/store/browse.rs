@@ -1198,6 +1198,7 @@ mod tests {
             VALUES (40, ?1, '/outside.flac', 'Outside', ?2, 'Other label', 1, 24, 96000)", params![excluded, outside]).unwrap();
         lib.set_track_genres(40, &["Other genre".into()]).unwrap();
         lib.set_track_composers(40, &["Other writer".into()]).unwrap();
+        lib.rebuild_composers().unwrap();
         lib.rate(RatingTarget::Album(outside), 4).unwrap();
         let filter = Filter { formats: vec!["flac".into()], qualities: vec!["hires".into()],
             excluded_sources: vec!["server:excluded".into()], ..Default::default() };

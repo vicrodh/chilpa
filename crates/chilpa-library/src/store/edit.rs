@@ -332,11 +332,13 @@ impl Library {
                 self.set_track_genres(track.id, genres)?;
             }
             if let Put::Set(composers) = &track.composers {
-                self.set_track_composers(track.id, composers)?;
+                self.set_track_composers_from(track.id, composers, "edit")?;
             }
         }
 
         if moved {
+            // A track on another record takes that record's genres.
+            super::composer_identity::mark_stale(&tx)?;
             // The plays follow the tracks. Counted for the two records that
             // changed, and for no other.
             tx.execute(

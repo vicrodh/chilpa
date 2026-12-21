@@ -7,6 +7,7 @@ fn reader() -> Reader {
         INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,work,added_at,duration_ms) VALUES
             (1,1,'/part','Part I','Player',1,'Suite',1,500);").unwrap();
     lib.set_track_composers(1, &["Writer".into()]).unwrap();
+    lib.rebuild_composers().unwrap();
     Reader::of(lib)
 }
 
@@ -74,6 +75,7 @@ fn merged_pages_are_ordered_searchable_and_do_not_drop_a_source_only_tail() {
 fn work_keys_match_sql_unicode_casing_and_ignore_composer_insertion_order() {
     let reader = reader();
     reader.lib.set_track_composers(1, &["Ångström".into(),"Second".into()]).unwrap();
+    reader.lib.rebuild_composers().unwrap();
     let mut item = source(-1,1); item.composers = vec!["Second".into(),"Ångström".into()];
     assert_eq!(key(&item), reader.lib.compositions("", "", 0).unwrap().0[0].key);
     let changes = reader.lib.connection().total_changes();
@@ -326,17 +328,19 @@ fn live_classical_album_movements_keep_adjacency_across_tempo_words() {
 }
 
 #[test]
-fn canonical_composer_filter_matches_aliased_source_items_and_legacy_work_keys() {
+fn on_classical_records_the_person_filter_matches_source_items_spelled_otherwise_and_legacy_work_keys() {
     let reader = reader();
     reader.lib.connection().execute_batch("
         INSERT INTO albums(id, title, album_artist) VALUES (2, 'Local Mass', 'Choir');
         INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, work, added_at) VALUES
-        (10, 1, '/10', 'I. Kyrie', 'Choir', 2, 'Mass in B minor', 1);
-        INSERT INTO composers(id, name) VALUES (2, 'J.S. Bach');
-        INSERT INTO track_composers(track_id, composer_id) VALUES (10, 2);").unwrap();
+        (10, 1, '/10', 'I. Kyrie', 'Choir', 2, 'Mass in B minor', 1);").unwrap();
+    reader.lib.set_track_genres(10, &["Classical".to_string()]).unwrap();
+    reader.lib.set_track_composers(10, &["J.S. Bach".to_string()]).unwrap();
+    reader.lib.rebuild_composers().unwrap();
     let mut remote_part = source(-10, 1);
     remote_part.work = "Mass in B minor".into();
     remote_part.composers = vec!["Bach, J.S.".into()];
+    remote_part.genres = vec!["Baroque".into()];
     let index = SourceIndex::new(vec![remote_part], vec![]);
     let page = reader.compositions_page("Johann Sebastian Bach", "", 0, false, true, &index);
     assert_eq!(page["total"], 1);
@@ -400,6 +404,7 @@ fn conductors_ensembles_cross_filters_and_structured_recording_metadata() {
     lib.save_track_classical_records(1, Some(album1), &first_tags, "tag").unwrap();
     lib.save_track_classical_records(2, Some(album1), &second_tags, "tag").unwrap();
     lib.save_track_classical_records(3, Some(album2), &other_tags, "tag").unwrap();
+    lib.rebuild_composers().unwrap();
     lib.connection().execute("UPDATE works SET composed_year = 1786, instrumentation = 'Orchestra and voices' WHERE depth = 0", []).unwrap();
 
     let reader = Reader::of(lib);

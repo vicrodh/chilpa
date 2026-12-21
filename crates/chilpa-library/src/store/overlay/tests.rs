@@ -77,6 +77,7 @@ fn record(lib: &Library, album: &str) -> (i64, String, String, Option<i64>, Opti
 }
 
 fn composers(lib: &Library, track: i64) -> Vec<String> {
+    lib.rebuild_composers().unwrap();
     let mut stmt = lib.db.prepare("SELECT c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = ?1 ORDER BY c.name").unwrap();
     stmt.query_map(params![track], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
 }

@@ -604,6 +604,8 @@ impl Chilpa {
             }
         }
 
+        // Whatever reached the library reaches its composers, off the window.
+        self.settle_composers_later();
         let editor = &mut self.metadata;
         let nothing_landed = written.nothing() && !hosted_landed;
         match failed.or(hosted_failed) {

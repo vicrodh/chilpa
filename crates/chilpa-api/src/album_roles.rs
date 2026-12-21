@@ -79,9 +79,7 @@ fn rank(role: &str) -> usize {
 pub(crate) fn lay(info: &mut Value, local: &[(String, String)], genres: &[String], composers: &[String]) {
     let mut credits: Vec<Value> = info["credits"].as_array().cloned().unwrap_or_default();
     let is_composer = |credit: &Value| role_of(credit).is_some_and(|role| key(&role) == "composer");
-    let credited: Vec<String> = credits.iter().filter(|credit| is_composer(credit)).filter_map(|credit| credit["name"].as_str().map(str::to_string)).collect();
-    let named: Vec<String> = composers.iter().chain(&credited).cloned().collect();
-    let classical = crate::discovery::album_is_classical(genres, &named);
+    let classical = chilpa_genres::any_classical(genres);
     credits.retain(|credit| classical || !is_composer(credit));
     let canonical = chilpa_library::classical::canonical_composer_name;
     let mut writers: Vec<String> = Vec::new();

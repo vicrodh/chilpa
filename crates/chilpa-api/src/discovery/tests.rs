@@ -11,6 +11,7 @@ fn reader() -> Reader {
     lib.set_track_composers(1, &["Writer".into()]).unwrap();
     lib.set_track_composers(2, &["Writer".into()]).unwrap();
     lib.set_track_composers(3, &["Writer".into()]).unwrap();
+    lib.rebuild_composers().unwrap();
     lib.set_track_genres(1, &["Technical Death Metal".into()]).unwrap();
     lib.set_track_genres(2, &["Technical Death Metal".into()]).unwrap();
     lib.set_track_genres(3, &["Jazz".into()]).unwrap();
@@ -335,7 +336,7 @@ fn composer_aliases_merge_in_composers_view_and_expand_filters() {
             crate::library_sources::SourceItem {
                 track: -101, album: -100, plugin: "guest".into(), album_title: "Brandenburg Concertos".into(),
                 title: "Brandenburg Concerto No. 2, BWV 1047: I. Allegro".into(),
-                composers: vec!["J.S. Bach".into()], saved_album: true, playable: true, ..Default::default()
+                composers: vec!["J.S. Bach".into()], genres: vec!["Baroque".into()], saved_album: true, playable: true, ..Default::default()
             },
             crate::library_sources::SourceItem {
                 track: -102, album: -101, plugin: "guest".into(), album_title: "Mass in B Minor".into(),

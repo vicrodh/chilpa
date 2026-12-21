@@ -189,7 +189,7 @@ fn a_record_on_a_server_is_edited_into_an_overlay_kept_on_this_device() {
             .query_row("SELECT work, disc_subtitle, explicit, recording_mbid FROM tracks WHERE id = ?1", [first], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
             .unwrap();
         assert_eq!((work.as_str(), subtitle.as_str(), explicit, recording.as_str()), ("A work", "Side A", 1, "3d3207f9-c4c2-425c-a364-f359b4320805"));
-        let composers: i64 = lib.connection().query_row("SELECT count(*) FROM track_composers WHERE track_id = ?1", [first], |r| r.get(0)).unwrap();
+        let composers: i64 = lib.connection().query_row("SELECT count(*) FROM composer_credits WHERE track_id = ?1", [first], |r| r.get(0)).unwrap();
         assert_eq!(composers, 2);
         let (rows, document): (i64, String) = lib
             .connection()
@@ -241,7 +241,7 @@ fn a_record_on_a_server_is_edited_into_an_overlay_kept_on_this_device() {
     assert!(chilpa.metadata_view().error.is_empty(), "{}", chilpa.metadata_view().error);
     {
         let lib = Library::open_read_only(&path).unwrap();
-        let composers: i64 = lib.connection().query_row("SELECT count(*) FROM track_composers WHERE track_id = ?1", [first], |r| r.get(0)).unwrap();
+        let composers: i64 = lib.connection().query_row("SELECT count(*) FROM composer_credits WHERE track_id = ?1", [first], |r| r.get(0)).unwrap();
         assert_eq!(composers, 0);
         let year: Option<i64> = lib.connection().query_row("SELECT year FROM albums WHERE id = ?1", [album], |r| r.get(0)).unwrap();
         assert_eq!(year, None);

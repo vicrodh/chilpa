@@ -417,6 +417,7 @@ pub fn scan_watched(
     let mut tx = lib.write_transaction()?;
     for (examined, file) in files.iter().enumerate() {
         if control.stopped() {
+            crate::store::composer_identity::settle(&lib.db)?;
             tx.commit()?;
             watch.transaction();
             report.interrupted = true;
@@ -429,6 +430,8 @@ pub fn scan_watched(
             watch.advanced(examined.max(handled));
         }
         if examined == FIRST_BATCH || (examined > 0 && examined % BATCH == 0) {
+            // The composers follow what the batch read before it shows.
+            crate::store::composer_identity::settle(&lib.db)?;
             tx.commit()?;
             watch.committed(examined, written());
             watch.transaction();
@@ -544,6 +547,7 @@ pub fn scan_watched(
         report.read += 1;
     }
 
+    crate::store::composer_identity::settle(&lib.db)?;
     tx.commit()?;
     watch.transaction();
     watch.advanced(files.len());
@@ -577,8 +581,9 @@ pub fn scan_watched(
     own_disc_covers(lib, root, cache)?;
     // What came in can be the artist a joined credit was waiting for.
     lib.match_credits()?;
-    // And a composer no file names any more goes.
-    lib.forget_unlinked_composers()?;
+    // And the composers follow which files are here now and which records
+    // they make: written only where that changed something.
+    lib.rebuild_composers()?;
     if lib.db.total_changes() != before_reconcile {
         report.changed = true;
         // Shown now, not when every other root has been read too.

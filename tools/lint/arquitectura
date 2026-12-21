@@ -76,7 +76,7 @@ ALLOWED = {
     "chilpa-i18n": set(),
     # The genre tree and how a tag is recognized in it. Depends on nobody.
     "chilpa-genres": set(),
-    "chilpa-library": {"chilpa-models", "chilpa-tags"},
+    "chilpa-library": {"chilpa-genres", "chilpa-models", "chilpa-tags"},
     "chilpa-stream": set(),
     "chilpa-decode": {"chilpa-audio", "chilpa-stream"},
     "chilpa-dsd": {"chilpa-audio"},

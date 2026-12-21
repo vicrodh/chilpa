@@ -132,6 +132,8 @@ pub(crate) struct Editor {
     network: Arc<dyn chilpa_meta::Http>,
     credential: chilpa_meta::discogs::CredentialProvider,
     credential_epoch: Arc<std::sync::atomic::AtomicU64>,
+    /// Set once the composers were worked out after a save, off the window.
+    composers_landed: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Default for Editor {
@@ -178,6 +180,7 @@ impl Default for Editor {
             network: Arc::new(worker::Network::new()),
             credential: Arc::new(||chilpa_meta::discogs::Credential::Anonymous),
             credential_epoch: Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            composers_landed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }
     }
 }
@@ -238,7 +241,39 @@ impl Editor {
     }
 }
 
+impl Editor {
+    /// Whether the composers were worked out after a save since this was
+    /// last asked.
+    pub(crate) fn composers_landed(&self) -> bool {
+        self.composers_landed.swap(false, std::sync::atomic::Ordering::AcqRel)
+    }
+}
+
 impl Chilpa {
+    /// What a save laid in the library reaches its composers off the
+    /// window: working them out reads every credit (`settle_composers`).
+    /// When it lands, `library_changed` says so and the window reads again.
+    pub(super) fn settle_composers_later(&mut self) {
+        let landed = Arc::clone(&self.metadata.composers_landed);
+        let Some(lib) = self.library() else { return };
+        let Some(path) = lib.connection().path().filter(|path| !path.is_empty()).map(std::path::PathBuf::from) else {
+            // A library with no file has no other connection to do it.
+            if lib.settle_composers().is_ok() {
+                landed.store(true, std::sync::atomic::Ordering::Release);
+            }
+            return;
+        };
+        let spawned = std::thread::Builder::new().name("chilpa-composers".into()).spawn(move || {
+            match chilpa_library::Library::open_existing(&path).and_then(|lib| lib.settle_composers()) {
+                Ok(()) => landed.store(true, std::sync::atomic::Ordering::Release),
+                Err(error) => eprintln!("chilpa-api: the composers were not worked out after a save: {error}"),
+            }
+        });
+        if let Err(error) = spawned {
+            eprintln!("chilpa-api: the composers were not worked out after a save: {error}");
+        }
+    }
+
     /// What the window sees of the editor.
     pub fn metadata_view(&self) -> &MetadataView {
         &self.metadata.view

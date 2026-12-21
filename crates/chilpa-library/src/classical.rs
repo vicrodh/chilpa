@@ -171,6 +171,59 @@ pub fn composer(name: &str) -> Option<&'static Composer> {
         .or_else(|| match_by_initials(table, name))
 }
 
+/// The table's composer this credit spells out: one of its names, also
+/// printed "Last, First", and never by initials.
+pub fn named(name: &str) -> Option<&'static Composer> {
+    let table = table();
+    table
+        .keys
+        .get(&key(name))
+        .or_else(|| {
+            name.split_once(',')
+                .filter(|(_, first)| !first.contains(','))
+                .and_then(|(last, first)| table.keys.get(&key(&format!("{} {}", first.trim(), last.trim()))))
+        })
+        .map(|at| &table.list[*at])
+}
+
+/// Whether a credit spells a whole name: two words or more, none of them a
+/// single letter. "Johann Sebastian Bach" and "Bach, Johann Sebastian" do;
+/// "J.S. Bach", "R. Williams" and "Haydn" do not.
+pub fn full_name(name: &str) -> bool {
+    let tokens = name_tokens(name);
+    tokens.len() >= 2 && tokens.iter().all(|token| token.chars().count() > 1)
+}
+
+/// Whether this is how the table writes one of its composers.
+pub fn is_table_name(name: &str) -> bool {
+    named(name).is_some_and(|known| known.name == name)
+}
+
+/// Who a composer credit names, by the rule the library links credits with
+/// (`store::composer_identity`): on a classical record, the table's
+/// composer whenever the table knows the credit, by initials or surname
+/// too; elsewhere, the table's composer only for a whole name; otherwise
+/// the credit as written, its spaces made plain.
+pub fn composer_credited_as(spelled: &str, classical: bool) -> String {
+    let spelled = spelled.split_whitespace().collect::<Vec<_>>().join(" ");
+    let known = if classical { composer(&spelled) } else { named(&spelled).filter(|_| full_name(&spelled)) };
+    known.map_or(spelled, |known| known.name.to_string())
+}
+
+/// What the spellings of one person share: folded, one space between
+/// words, typographic apostrophes and dashes made plain.
+pub fn composer_key(name: &str) -> String {
+    let plain: String = name
+        .chars()
+        .map(|c| match c {
+            '\u{2018}' | '\u{2019}' | '\u{02bc}' | '\u{0060}' | '\u{00b4}' => '\'',
+            '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}' | '\u{2212}' => '-',
+            c => c,
+        })
+        .collect();
+    fold(&plain).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Canonical display name for a composer credit: table name when known, else
 /// normalized spacing with single-comma "Last, First" inverted.
 pub fn canonical_composer_name(name: &str) -> String {
@@ -199,27 +252,6 @@ pub fn canonical_composer_key(name: &str) -> String {
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-/// Multi-signal classical track check combining genre, work type, work
-/// hierarchy depth, performance roles, and known classical composers.
-pub fn is_classical_track(
-    work_type: Option<&str>,
-    has_hierarchy: bool,
-    has_classical_role: bool,
-    composers: &[String],
-    classical_genre: bool,
-) -> bool {
-    if classical_genre || has_classical_role {
-        return true;
-    }
-    if work_type.is_some_and(|kind| crate::work_titles::form_of(kind).is_some()) {
-        return true;
-    }
-    if has_hierarchy && !composers.is_empty() {
-        return true;
-    }
-    composers.iter().any(|name| composer(name).is_some())
 }
 
 /// Known classical composers named in a track's artist credits.
@@ -264,13 +296,15 @@ mod tests {
     }
 
     #[test]
-    fn multi_signal_classical_classifier_combines_work_role_composer_and_genre() {
-        assert!(is_classical_track(None, false, false, &[], true));
-        assert!(is_classical_track(Some("Symphony"), false, false, &[], false));
-        assert!(is_classical_track(None, true, false, &["Unknown Composer".into()], false));
-        assert!(is_classical_track(None, false, true, &[], false));
-        assert!(is_classical_track(None, false, false, &["J.S. Bach".into()], false));
-        assert!(!is_classical_track(Some("Album track"), false, false, &["Jane Doe".into()], false));
+    fn outside_a_classical_record_only_a_whole_name_reaches_the_table() {
+        assert_eq!(composer_credited_as("Bach, Johann Sebastian", false), "Johann Sebastian Bach");
+        assert_eq!(composer_credited_as("J.S. Bach", false), "J.S. Bach");
+        assert_eq!(composer_credited_as("J.S. Bach", true), "Johann Sebastian Bach");
+        assert_eq!(composer_credited_as("Haydn", false), "Haydn");
+        assert_eq!(composer_credited_as("  Dan   Forden ", false), "Dan Forden");
+        assert!(full_name("Ludwig van Beethoven") && !full_name("L. v. Beethoven") && !full_name("Haydn"));
+        assert!(is_table_name("Gustav Mahler") && !is_table_name("G. Mahler") && !is_table_name("gustav mahler"));
+        assert_eq!(composer_key("Zo\u{eb}\u{a0}Keating"), composer_key("zoe keating"));
     }
 
     #[test]

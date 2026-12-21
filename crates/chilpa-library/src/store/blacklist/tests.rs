@@ -150,6 +150,7 @@ fn a_blocked_artist_hides_every_track_credited_to_them_and_only_records_of_their
     track(&lib, source, 5, Some(1), duet);
     track(&lib, source, 6, Some(1), "Alpha");
     lib.set_track_composers(6, &["Bad Bunny".to_string()]).unwrap();
+    lib.rebuild_composers().unwrap();
     album(&lib, 2, "Debut", "Bad Bunny");
     track(&lib, source, 7, Some(2), "Bad Bunny");
     track(&lib, source, 8, Some(2), "Guest");
@@ -268,6 +269,7 @@ fn a_refresh_goes_through_rows_that_point_at_nothing() {
     track(&lib, source, 3, Some(1), "Band");
     lib.set_track_genres(3, &["Reggaetón".to_string()]).unwrap();
     lib.set_track_composers(2, &["Bad Bunny".to_string()]).unwrap();
+    lib.rebuild_composers().unwrap();
     // A track whose record is gone, and rows that name tracks that are gone.
     lib.db.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
     track(&lib, source, 4, Some(777), "Bad Bunny");

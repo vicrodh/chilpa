@@ -373,6 +373,7 @@ mod tests {
         }
         lib.set_track_composers(1, &["A. Smith".to_string()]).unwrap();
         lib.set_track_composers(2, &["A Smith".to_string()]).unwrap();
+        lib.rebuild_composers().unwrap();
         let mut api = crate::Chilpa::new();
         api.library = Some(lib);
         let text=api.query_with_names("A. Smith");

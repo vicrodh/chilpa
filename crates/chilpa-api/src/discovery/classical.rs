@@ -4,13 +4,14 @@
 //! (dates, instrumentation, a form stated by a catalogue) can join under the
 //! same fields with their own source. The table is parsed once, on the first
 //! composer or composition page, and holds under 512 entries.
-pub(crate) use chilpa_library::classical::{canonical_composer_key, composer};
+pub(crate) use chilpa_library::classical::{composer, composer_credited_as, composer_key};
+use chilpa_library::classical::is_table_name;
 #[cfg(test)]
 use chilpa_library::classical::composers as table;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
-fn key(name: &str) -> String { canonical_composer_key(name) }
+fn key(name: &str) -> String { composer_key(name) }
 
 pub(crate) fn period_label(period: &str) -> String {
     match period {
@@ -65,9 +66,10 @@ pub(crate) fn facts(title: &str, composers: &[String]) -> Facts {
     Facts { form, period, date: None, instrumentation: None }
 }
 
-/// Which compositions belong to the classical tradition: a composer in the
-/// table, a composer with a track in a classical genre, or a work whose own
-/// tracks are in one.
+/// Which compositions belong to the classical tradition: a composer written
+/// as the table writes him, one the library credits on a classical record,
+/// or a work whose own tracks are in a classical genre. Names are people as
+/// the library shows them: "R. Williams" is not Vaughan Williams here.
 #[derive(Default)]
 pub(crate) struct Classical {
     genres: HashSet<String>,
@@ -80,17 +82,8 @@ impl Classical {
     }
     pub fn genre(&self, names: &[String]) -> bool { names.iter().any(|name| self.genres.contains(&name.to_lowercase())) }
     pub fn add_composers(&mut self, names: &[String]) { self.composers.extend(names.iter().map(|name| key(name))); }
-    pub fn composer(&self, name: &str) -> bool { composer(name).is_some() || self.composers.contains(&key(name)) }
+    pub fn composer(&self, name: &str) -> bool { is_table_name(name) || self.composers.contains(&key(name)) }
     pub fn work(&self, composers: &[String], genre: bool) -> bool { genre || composers.iter().any(|name| self.composer(name)) }
-}
-
-/// Whether a record is of the classical tradition, by the rule the
-/// compositions use for a work: one of its genre tags is in the classical
-/// family, or it names a composer of the bundled table.
-pub(crate) fn album_is_classical(genres: &[String], composers: &[String]) -> bool {
-    let family = super::genres::Inventory::new(genres).matching("Classical");
-    let classical = Classical::new(&family, std::iter::empty());
-    classical.work(composers, classical.genre(genres))
 }
 
 #[cfg(test)]

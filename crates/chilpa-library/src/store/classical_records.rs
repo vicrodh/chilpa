@@ -3,13 +3,13 @@
 //! `composer_identity`'s.
 
 use super::Library;
-use super::composer_identity::{file_is_classical, link_track_composers, restore_all, store_composer};
+use super::composer_identity::{replace_album_credits, replace_track_credits};
 use crate::classical::canonical_composer_key;
 use crate::store::query::fold;
 use chilpa_tags::Tags;
 use rusqlite::{params, OptionalExtension};
 use serde_json::json;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 /// Placeholder composer names excluded from album composer rollups.
 pub(crate) fn is_excluded_composer(name: &str) -> bool {
@@ -104,9 +104,10 @@ fn parse_performer_entry(raw: &str) -> (String, String) {
 }
 
 impl Library {
-    /// Persists composer identities, 3-level works, work credits, recording
-    /// credits, and album composer rollups for a track read from local tags
-    /// or sidecar overrides.
+    /// Persists the composer credits, 3-level works, work credits and
+    /// recording credits of a track read from local tags or sidecar
+    /// overrides, and a record's own composers when the file names them. Who
+    /// the composers are follows at the next `settle_composers`.
     pub fn save_track_classical_records(
         &self,
         track_id: i64,
@@ -116,8 +117,7 @@ impl Library {
     ) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
         let split_names = super::split_composers(&tags.composers);
-        let classical = file_is_classical(tags);
-        link_track_composers(&tx, track_id, &tags.composers, &tags.musicbrainz_composer_ids, &tags.composer_sort, classical)?;
+        replace_track_credits(&tx, track_id, &tags.composers, &tags.musicbrainz_composer_ids, &tags.composer_sort, source)?;
 
         // Replace existing work/credit rows from tags or sidecars.
         clear_classical_rows(&tx, track_id)?;
@@ -246,29 +246,10 @@ impl Library {
         }
         drop(insert_credit);
 
-        if let Some(aid) = album_id {
-            if !tags.album_composers.is_empty() {
-                tx.prepare_cached("DELETE FROM album_composers WHERE album_id = ?1")?.execute(params![aid])?;
-                let mut insert_ac = tx.prepare_cached(
-                    "INSERT OR IGNORE INTO album_composers (album_id, composer_id, ordering, source)
-                     VALUES (?1, ?2, ?3, ?4)",
-                )?;
-                for (ordering, name) in super::split_composers(&tags.album_composers).into_iter().enumerate() {
-                    if is_excluded_composer(&name) {
-                        continue;
-                    }
-                    if let Some(composer_id) = store_composer(&tx, &name, None, None, classical)? {
-                        insert_ac.execute(params![aid, composer_id, ordering as i64, source])?;
-                    }
-                }
-            } else {
-                let explicit: i64 = tx
-                    .prepare_cached("SELECT count(*) FROM album_composers WHERE album_id = ?1 AND source IN ('tag', 'sidecar')")?
-                    .query_row(params![aid], |r| r.get(0))?;
-                if explicit == 0 {
-                    recompute_album_composers_on(&tx, aid)?;
-                }
-            }
+        // A record's own composers, when this file names them; a file that
+        // names none leaves what another file of the record named.
+        if let Some(aid) = album_id.filter(|_| !tags.album_composers.is_empty()) {
+            replace_album_credits(&tx, aid, &tags.album_composers, source)?;
         }
 
         tx.finish()
@@ -282,93 +263,11 @@ impl Library {
         tx.finish()
     }
 
-    /// Composers no track and no record names, taken away with their
-    /// spellings. A read takes away the ones it leaves; this catches the ones
-    /// an earlier build left. Returns how many went.
-    pub fn forget_unlinked_composers(&self) -> rusqlite::Result<usize> {
-        const UNLINKED: &str = "SELECT id FROM composers
-            WHERE id NOT IN (SELECT composer_id FROM track_composers)
-              AND id NOT IN (SELECT composer_id FROM album_composers)";
-        let tx = self.own_transaction()?;
-        tx.execute(&format!("DELETE FROM composer_aliases WHERE composer_id IN ({UNLINKED})"), [])?;
-        let gone = tx.execute(&format!("DELETE FROM composers WHERE id IN ({UNLINKED})"), [])?;
-        // A spelling one of them held goes back to the person it was kept from.
-        restore_all(&tx)?;
-        tx.finish()?;
-        Ok(gone)
-    }
-
-    /// Brings the composers in line with the credits. For now it only takes
-    /// away the composers nothing names.
-    pub fn rebuild_composers(&self) -> rusqlite::Result<()> {
-        self.forget_unlinked_composers().map(|_| ())
-    }
-
-    /// Recomputes `album_composers` from its present tracks when no explicit
-    /// `ALBUM_COMPOSER` tag exists: excludes `[anonymous]`, `[traditional]`,
-    /// `[unknown]`; if composers appearing on more than one track cover at
-    /// least half the tracks (`covered * 2 >= total`), keeps only those.
-    pub fn recompute_album_composers(&self, album_id: i64) -> rusqlite::Result<()> {
-        let tx = self.own_transaction()?;
-        recompute_album_composers_on(&tx, album_id)?;
-        tx.finish()
-    }
 }
 
 fn clear_classical_rows(conn: &rusqlite::Connection, track_id: i64) -> rusqlite::Result<()> {
     conn.prepare_cached("DELETE FROM track_works WHERE track_id = ?1")?.execute(params![track_id])?;
     conn.prepare_cached("DELETE FROM track_credits WHERE track_id = ?1")?.execute(params![track_id])?;
-    Ok(())
-}
-
-fn recompute_album_composers_on(conn: &rusqlite::Connection, album_id: i64) -> rusqlite::Result<()> {
-    let mut stmt = conn.prepare_cached(
-        "SELECT tc.track_id, c.id, c.name
-         FROM tracks t
-         JOIN track_composers tc ON tc.track_id = t.id
-         JOIN composers c ON c.id = tc.composer_id
-         WHERE t.album_id = ?1 AND t.present = 1
-         ORDER BY c.id, tc.track_id",
-    )?;
-    let mut by_composer: HashMap<i64, (String, HashSet<i64>)> = HashMap::new();
-    let mut all_tracks: HashSet<i64> = HashSet::new();
-    let rows = stmt.query_map(params![album_id], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
-    })?;
-    for row in rows {
-        let (track_id, composer_id, name) = row?;
-        if is_excluded_composer(&name) {
-            continue;
-        }
-        all_tracks.insert(track_id);
-        by_composer.entry(composer_id).or_insert_with(|| (name, HashSet::new())).1.insert(track_id);
-    }
-    drop(stmt);
-
-    let total = all_tracks.len();
-    let multi_tracks: HashSet<i64> = by_composer
-        .values()
-        .filter(|(_, tracks)| tracks.len() > 1)
-        .flat_map(|(_, tracks)| tracks.iter().copied())
-        .collect();
-    let use_multi_only = !multi_tracks.is_empty() && multi_tracks.len() * 2 >= total;
-
-    let mut chosen: Vec<(i64, usize)> = by_composer
-        .into_iter()
-        .filter(|(_, (_, tracks))| !use_multi_only || tracks.len() > 1)
-        .map(|(id, (_, tracks))| (id, tracks.len()))
-        .collect();
-    chosen.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-
-    conn.prepare_cached("DELETE FROM album_composers WHERE album_id = ?1 AND source = 'rollup'")?
-        .execute(params![album_id])?;
-    let mut insert = conn.prepare_cached(
-        "INSERT OR IGNORE INTO album_composers (album_id, composer_id, ordering, source)
-         VALUES (?1, ?2, ?3, 'rollup')",
-    )?;
-    for (ordering, (composer_id, _)) in chosen.into_iter().enumerate() {
-        insert.execute(params![album_id, composer_id, ordering as i64])?;
-    }
     Ok(())
 }
 
@@ -424,6 +323,7 @@ mod tests {
         lib.save_track_classical_records(1, Some(album), &tags1, "tag").unwrap();
         lib.save_track_classical_records(2, Some(album), &tags2, "tag").unwrap();
         lib.save_track_classical_records(3, Some(album), &tags3, "tag").unwrap();
+        lib.rebuild_composers().unwrap();
 
         // Both Mozart entries deduplicated by MBID into one composer row.
         let composer_count: i64 = lib.connection().query_row(
@@ -528,7 +428,7 @@ mod tests {
             "INSERT INTO composers(id, name) VALUES(900, 'Left Behind');
              INSERT INTO composer_aliases(alias_folded, composer_id) VALUES('left behind', 900);",
         ).unwrap();
-        assert_eq!(lib.forget_unlinked_composers().unwrap(), 1);
+        lib.rebuild_composers().unwrap();
         let names: Vec<String> = lib.connection().prepare("SELECT name FROM composers").unwrap()
             .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
         assert_eq!(names, ["Erik Satie"]);
@@ -547,7 +447,7 @@ mod tests {
             ..Default::default()
         };
         lib.save_track_classical_records(1, Some(album), &tags, "tag").unwrap();
-        assert_eq!(lib.forget_unlinked_composers().unwrap(), 0);
+        lib.rebuild_composers().unwrap();
         let kept: i64 = lib.connection().query_row("SELECT count(*) FROM composers WHERE name = 'Maurice Durufle'", [], |r| r.get(0)).unwrap();
         assert_eq!(kept, 1);
     }

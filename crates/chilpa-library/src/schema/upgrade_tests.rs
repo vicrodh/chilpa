@@ -753,10 +753,18 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
     assert_eq!(db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 1", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     assert_eq!(db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 2", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
     // New additive tables and columns exist and accept queries.
-    for table in ["composer_aliases", "works", "work_credits", "track_works", "album_composers"] {
+    for table in ["composer_aliases", "works", "work_credits", "track_works"] {
         let count: i64 = db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap();
         assert_eq!(count, 0, "{table}");
     }
+    // The open that ends the upgrade works the composers out: the record
+    // names the composer of its one track.
+    let record: (i64, String, String) = db
+        .query_row("SELECT ac.album_id, c.name, ac.source FROM album_composers ac JOIN composers c ON c.id = ac.composer_id", [], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .unwrap();
+    assert_eq!(record, (1, "Wolfgang Amadeus Mozart".to_string(), "rollup".to_string()));
     // V67 shows the conductor V65 kept until the file is read again.
     let credited: (String, String) = db.query_row("SELECT role, name FROM track_credits WHERE track_id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     assert_eq!(credited, ("conductor".to_string(), "Sir Georg Solti".to_string()));
@@ -830,7 +838,7 @@ fn a_v66_library_shows_the_roles_its_last_read_kept_until_the_files_are_read_aga
 }
 
 #[test]
-fn a_v66_library_forgets_the_composer_identities_an_earlier_rule_gave_and_reads_their_files_again() {
+fn a_v66_library_forgets_the_composer_identities_an_earlier_rule_gave_without_reading_a_file() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("library.db");
     let db = Connection::open(&path).unwrap();
@@ -865,10 +873,12 @@ fn a_v66_library_forgets_the_composer_identities_an_earlier_rule_gave_and_reads_
     assert_eq!(identities, 0, "nor any id a file adopted under it");
     let read: Vec<i64> = db.prepare("SELECT release_evidence_read FROM tracks ORDER BY id").unwrap()
         .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
-    assert_eq!(read, [0, 0, 1], "the files that rule filed are read again; a writer it never touched is not");
+    assert_eq!(read, [1, 1, 1], "the credits are seeded from the names the library has; no file is read again");
+    let credits: i64 = db.query_row("SELECT count(*) FROM composer_credits", [], |r| r.get(0)).unwrap();
+    assert_eq!(credits, 3);
     let names: Vec<String> = db.prepare("SELECT name FROM composers ORDER BY id").unwrap()
         .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
-    assert_eq!(names, ["Ralph Vaughan Williams", "Plain Writer"], "the rows and their links stay until the read");
+    assert_eq!(names, ["Ralph Vaughan Williams", "Plain Writer"], "each row is kept by the person it names");
     drop(db);
     assert!(intact(&path));
 }
@@ -921,6 +931,10 @@ fn a_v65_library_seeds_its_credits_from_its_names_and_rebuilds_like_a_new_one() 
     apply_pragmas(&db).unwrap();
     stop_at(&db, 65);
     db.execute_batch(V65_SHELF).unwrap();
+    // V66 marks every file with a composer for its works and roles, and the
+    // scan after it reads them; what is measured is that V67 marks none.
+    db.execute_batch(super::compositions_v2::MIGRATION_V66).unwrap();
+    db.execute_batch("PRAGMA user_version = 66; UPDATE tracks SET release_evidence_read = 1;").unwrap();
     drop(db);
 
     upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();

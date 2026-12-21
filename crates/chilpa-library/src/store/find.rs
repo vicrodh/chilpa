@@ -214,6 +214,7 @@ mod tests {
     fn a_record_and_its_songs_are_found_by_who_composed_them() {
         let lib = shelf();
         lib.set_track_composers(30, &["John Cage".to_string()]).unwrap();
+        lib.rebuild_composers().unwrap();
         let found = lib.find("cage", 10).unwrap();
         assert_eq!(found.albums, [3], "Moraine, by a track's composer");
         assert_eq!(found.tracks, [30]);

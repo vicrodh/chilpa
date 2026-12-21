@@ -722,6 +722,11 @@ impl Session {
                 .unwrap()
                 .assemble_metadata_releases()
                 .map_err(|error| error.to_string());
+            // What the files say now reaches the composers; the next scan
+            // does it when this cannot.
+            if let Err(error) = library.as_ref().unwrap().settle_composers() {
+                eprintln!("chilpa-api: the composers were not worked out after a batch: {error}");
+            }
             let mut after = 0;
             while let Some(entry) = self
                 .manifest
