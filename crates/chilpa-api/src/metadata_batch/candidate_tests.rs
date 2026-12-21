@@ -727,26 +727,73 @@ fn library_session(directory: &std::path::Path, music: &std::path::Path) -> Sess
     Session::new(7, database, &directory.join("cache")).unwrap()
 }
 
+/// The rule: a release is judged against what the library will put in one
+/// album with the file after saving, not against the batch group or the
+/// folder. These twelve files carry no album title, so the library keeps
+/// them out of any album: once t1..t10 are saved with R1, t11 and t12 share
+/// no album with them and R2 may fill those two. Before that save, an offer
+/// of R2 that names t1..t10 holds them in its own scope, and their pending
+/// R1 refuses it whole. With an album title the twelve are one album, and
+/// `a_release_the_rest_of_the_library_album_names_keeps_another_out` covers it.
 #[test]
-fn untitled_files_after_their_album_saved_with_another_release() {
+fn the_scope_is_what_the_library_puts_in_one_album_after_saving() {
     let directory = tempfile::tempdir().unwrap();
     let music = directory.path().join("music");
     std::fs::create_dir(&music).unwrap();
     let paths: Vec<_> = (1..=12).map(|number| titled(&music, &format!("t{number}"), number, None)).collect();
+    let database = directory.path().join("library.sqlite");
     let session = library_session(directory.path(), &music);
     session.open(&paths, &AtomicBool::new(false)).unwrap();
     regroup(&session, |row| row.selected = number_of(row) <= 10);
     let plan = fill_by_number(&session, numbered_release(R1, 10));
     assert_eq!(plan["canApply"], true, "{plan}");
     session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
-    session.save(&AtomicBool::new(false)).unwrap();
-    regroup(&session, |row| row.selected = number_of(row) > 10);
+
+    // Before any save: R2 offered to the twelve while t1..t10 hold R1 pending.
+    regroup(&session, |row| row.selected = true);
     let plan = fill_by_number(&session, numbered_release(R2, 12));
     assert_eq!(plan["canApply"], false, "{plan}");
     let error = plan["error"].as_str().unwrap();
     assert!(error.contains(ANOTHER_RELEASE), "{plan}");
     assert!((1..=10).any(|number| error.contains(&format!("t{number}.mp3"))), "the message names the file: {error}");
     assert!(planned(&session).iter().all(Vec::is_empty), "{:?}", planned(&session));
+
+    // The album the library gives a file, if any.
+    let album = |path: &std::path::PathBuf| -> Option<i64> {
+        let library = chilpa_library::Library::open_read_only(&database).unwrap();
+        let id = library.metadata_track_id(path).unwrap().unwrap();
+        library.connection().query_row("SELECT album_id FROM tracks WHERE id=?1", [id], |row| row.get(0)).unwrap()
+    };
+    let shares = |one: &std::path::PathBuf, other: &std::path::PathBuf| album(one).is_some() && album(one) == album(other);
+    let one_album = |files: &[std::path::PathBuf]| files.iter().map(|path| album(path)).collect::<std::collections::BTreeSet<_>>().len() == 1;
+
+    // R1 saved: t1..t10 are R1's album, and t11 and t12 are not in it.
+    session.save(&AtomicBool::new(false)).unwrap();
+    assert!(one_album(&paths[..10]), "t1..t10 are one album or none");
+    assert!(paths[10..].iter().all(|loose| paths[..10].iter().all(|kept| !shares(loose, kept))), "t11 and t12 are outside R1's album");
+
+    // t11 and t12 receive R2 and end up in an album of their own.
+    regroup(&session, |row| row.selected = number_of(row) > 10);
+    let plan = fill_by_number(&session, numbered_release(R2, 12));
+    assert_eq!(plan["canApply"], true, "{plan}");
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    session.save(&AtomicBool::new(false)).unwrap();
+    assert!(one_album(&paths[..10]), "t1..t10 stay one album or none");
+    assert!(one_album(&paths[10..]), "t11 and t12 are one album or none");
+    assert!(paths[10..].iter().all(|loose| paths[..10].iter().all(|kept| !shares(loose, kept))), "t11 and t12 stay outside R1's album");
+
+    // No file of R1's album received anything from R2.
+    for (number, path) in paths.iter().enumerate().map(|(index, path)| (index + 1, path)) {
+        let said = chilpa_tags::edit::snapshot(path).unwrap();
+        let release = said.musicbrainz_release_id.as_deref().unwrap_or_default().to_ascii_lowercase();
+        let ids = [&said.musicbrainz_release_group_id, &said.musicbrainz_recording_id, &said.musicbrainz_track_id];
+        if number <= 10 {
+            assert_eq!(release, R1, "t{number}");
+            assert!(ids.iter().all(|id| !id.as_deref().unwrap_or_default().contains("-00c2-")), "t{number}: {ids:?}");
+        } else {
+            assert_eq!(release, R2, "t{number}");
+        }
+    }
 }
 
 #[test]
