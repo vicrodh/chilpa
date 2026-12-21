@@ -22,4 +22,4 @@ pub use profile::{
 pub use router::{DEFAULT_DEBOUNCE_MS, Decision, RouteContext, Router};
 pub use session::{now_ms, Session, REFRESH_DELAY_MS};
 pub use store::{DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_PROFILES, FILE_NAME, ProfileStore};
-pub use watch::Watcher;
+pub use watch::{StandIn, Watcher};

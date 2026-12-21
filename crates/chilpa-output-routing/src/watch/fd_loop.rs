@@ -23,6 +23,7 @@ pub(super) enum Drained {
 pub(super) fn run(source: RawFd, stop: RawFd, drain: impl FnMut() -> Drained, told: &Told) {
     if let Err(why) = watch(source, stop, drain, told) {
         eprintln!("output devices are no longer watched: {why}");
+        told.fetch_or(super::ENDED, Ordering::AcqRel);
     }
 }
 

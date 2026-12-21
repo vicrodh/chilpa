@@ -73,11 +73,15 @@ impl Settle {
 /// What a platform's thread moves when a burst settles.
 pub(crate) type Told = Arc<AtomicU64>;
 
+/// The bit a platform's thread sets in [`Told`] when it ends on its own:
+/// devices are then listed only when somebody asks.
+pub(crate) const ENDED: u64 = 1 << 63;
+
 /// Watches the machine's audio devices on a thread of its own, until dropped.
 pub struct Watcher {
     settled: Told,
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-    _running: platform::Running,
+    _running: Option<platform::Running>,
 }
 
 impl Watcher {
@@ -89,7 +93,7 @@ impl Watcher {
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         {
             let running = platform::start(Arc::clone(&settled))?;
-            Ok(Self { settled, _running: running })
+            Ok(Self { settled, _running: Some(running) })
         }
         #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
         {
@@ -100,7 +104,42 @@ impl Watcher {
 
     /// Moves each time a burst of device events settles.
     pub fn settled(&self) -> u64 {
-        self.settled.load(Ordering::Acquire)
+        self.settled.load(Ordering::Acquire) & !ENDED
+    }
+
+    /// Whether the thread ended on its own (the event source broke).
+    pub fn ended(&self) -> bool {
+        self.settled.load(Ordering::Acquire) & ENDED != 0
+    }
+
+    /// A watcher with no thread, moved by hand (a test of what follows it).
+    #[doc(hidden)]
+    pub fn stand_in() -> (Self, StandIn) {
+        let settled = Told::default();
+        let watcher = Self {
+            settled: Arc::clone(&settled),
+            #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+            _running: None,
+        };
+        (watcher, StandIn { told: settled })
+    }
+}
+
+/// Moves a [`Watcher::stand_in`] as a platform's thread would.
+#[doc(hidden)]
+pub struct StandIn {
+    told: Told,
+}
+
+impl StandIn {
+    /// A burst of device events settled.
+    pub fn burst(&self) {
+        self.told.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// The thread ended on its own.
+    pub fn end(&self) {
+        self.told.fetch_or(ENDED, Ordering::AcqRel);
     }
 }
 

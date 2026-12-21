@@ -162,6 +162,10 @@ fn watch(stop: &Event, changed: std::sync::Arc<Event>, told: &Told, said: &mpsc:
         if woke.0 == WAIT_OBJECT_0.0 + 1 {
             settle.event(now());
         } else if woke.0 != ::windows::Win32::Foundation::WAIT_TIMEOUT.0 {
+            // Ended any other way than stopped, it says so: devices are
+            // then only listed when somebody asks.
+            eprintln!("output devices are no longer watched: waiting for device events failed: {}", io::Error::last_os_error());
+            told.fetch_or(super::ENDED, Ordering::AcqRel);
             break;
         }
         while settle.due(now()) {
