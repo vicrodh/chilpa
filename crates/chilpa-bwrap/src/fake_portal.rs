@@ -7,7 +7,7 @@
 //! descriptor kept from the command. It starts no sandbox: what it checks is
 //! the request, not the confinement.
 
-use crate::portal::{Bus, INTERFACE, NAME, PATH};
+use crate::portal::{Bus, CLEAR_ENV, INTERFACE, NAME, PATH};
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::io::{BufRead, BufReader};
@@ -87,6 +87,8 @@ pub(crate) struct Spawned {
     /// The descriptor numbers it named, in order.
     pub(crate) fds: Vec<u32>,
     pub(crate) env: HashMap<String, String>,
+    /// The names in its `unset-env` option, or none when it had no such option.
+    pub(crate) unset_env: Option<Vec<String>>,
     pub(crate) flags: u32,
     pub(crate) sandbox_flags: Option<u32>,
     pub(crate) writable: Vec<Exposed>,
@@ -228,7 +230,16 @@ fn spawn(conn: &Connection, message: &Message, record: &Arc<Mutex<Record>>) -> R
     let refusing = record.lock().unwrap().refusing;
     let mut command = if refusing { Command::new("/bin/true") } else { Command::new(text(program)) };
     if !refusing { command.args(argv[start + 1..].iter().map(|arg| text(arg))); }
-    command.env_clear().envs(&env).current_dir(text(&cwd)).process_group(0).stdin(stdio(0)?).stdout(stdio(1)?).stderr(stdio(2)?);
+    // As the portal does: the caller's environment unless it was asked to
+    // clear it, then what the spawn sets, then what it unsets, which wins.
+    let unset_env: Option<Vec<String>> = match options.get("unset-env") {
+        Some(Value::Array(names)) => Some(names.iter().filter_map(|name| match name { Value::Str(name) => Some(name.to_string()), _ => None }).collect()),
+        _ => None,
+    };
+    if flags & CLEAR_ENV != 0 { command.env_clear(); }
+    command.envs(&env);
+    for name in unset_env.iter().flatten() { command.env_remove(name); }
+    command.current_dir(text(&cwd)).process_group(0).stdin(stdio(0)?).stdout(stdio(1)?).stderr(stdio(2)?);
     // The runner's ready descriptor, which it keeps from the plugin.
     let ready: Option<u32> = argv[..start].iter().find_map(|arg| {
         text(arg).to_str()?.strip_prefix("--ready=")?.parse().ok()
@@ -266,7 +277,7 @@ fn spawn(conn: &Connection, message: &Message, record: &Arc<Mutex<Record>>) -> R
     let sandbox_flags = match options.get("sandbox-flags") { Some(Value::U32(flags)) => Some(*flags), _ => None };
     {
         let mut record = record.lock().unwrap();
-        record.spawned.push(Spawned { cwd: cwd.clone(), argv: argv.clone(), fds: numbers, env: env.clone(), flags, sandbox_flags,
+        record.spawned.push(Spawned { cwd: cwd.clone(), argv: argv.clone(), fds: numbers, env: env.clone(), unset_env, flags, sandbox_flags,
             writable: exposed("sandbox-expose-fd"), readable: exposed("sandbox-expose-fd-ro"), pid });
         record.running.push(pid);
     }

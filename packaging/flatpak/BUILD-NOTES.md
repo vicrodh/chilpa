@@ -384,6 +384,22 @@ behaviour from their sources (flatpak `portal/flatpak-portal.c`, bubblewrap
   runner closes its own descriptors, wipes its environment and becomes
   undumpable, so the plugin, which runs as the same user, reads neither
   through `/proc/$PPID` ([read] `lib.rs`, `conceal`).
+- **What the sandbox's pid 1 holds.** `flatpak run` turns its whole
+  environment into `--setenv` arguments for bubblewrap, and bubblewrap's
+  pid 1 in the sandbox keeps them in memory, dumpable and under the
+  plugin's own user (flatpak 1.16.6 and 1.18.4 `common/flatpak-run.c`,
+  `flatpak_bwrap_envp_to_args`; bubblewrap `drop_privs`; read 2026-12-21).
+  Where Yama is absent or `ptrace_scope` is 0, a plugin can read them from
+  `/proc/1/mem`; the runner's concealment does not cover it. The spawn flag
+  `CLEAR_ENV` empties that environment only before interface version 7.
+  Version 7 (Flatpak 1.16) starts nothing when asked (#108), so it is not
+  asked, and version 8 starts `flatpak run` with an environment whatever
+  it is asked. So every spawn names Chilpa's own variables in `unset-env`,
+  which removes them before the arguments are built ([read]
+  `crates/chilpa-bwrap/src/portal.rs`, `unset_names`). Not closed: a
+  variable only the portal's own environment has, which Chilpa cannot
+  name; this was derived from the sources and not run against a real
+  pid 1.
 - **A plugin that kills its runner.** The plugin runs as the runner's own
   user and can `kill(getppid(), SIGKILL)`; nothing in the sandbox can
   forbid it. The plugin itself dies with the runner (`PR_SET_PDEATHSIG`,
