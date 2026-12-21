@@ -1066,9 +1066,11 @@ fn save_track(
     {
         lib.save_track_classical_records(track_id, album_id, &tags, "tag")?;
     } else {
-        lib.set_track_composers(track_id, &tags.composers)?;
-        // A work or a role the file no longer names leaves no row behind.
+        // A work or a role the file no longer names leaves no row behind,
+        // and it is gone before the composers are linked: a role an earlier
+        // read kept would make them classical.
         lib.clear_track_classical_records(track_id)?;
+        lib.set_track_composers(track_id, &tags.composers)?;
     }
     Ok((track_id, from_folder))
 }

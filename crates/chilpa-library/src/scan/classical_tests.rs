@@ -73,21 +73,6 @@ fn a_file_read_again_without_its_work_and_roles_leaves_neither_behind() {
 }
 
 #[test]
-fn one_spelling_links_to_one_composer_whether_or_not_its_file_names_a_work() {
-    let lib = Library::in_memory().unwrap();
-    let source = lib.source_id("local", "default").unwrap();
-    let mut full = tagged("Kyrie", "Mass", &["Johann Sebastian Bach"]);
-    full.work = Some("Mass in B minor".into());
-    read(&lib, source, "/m/mass/01.flac", full);
-    let mut initials = tagged("Gloria", "Mass", &["J.S. Bach"]);
-    initials.work = Some("Mass in B minor".into());
-    let with_work = read(&lib, source, "/m/mass/02.flac", initials);
-    let without_work = read(&lib, source, "/m/suites/01.flac", tagged("Prelude", "Suites", &["J.S. Bach"]));
-    assert_eq!(composer_of(&lib, with_work).0, composer_of(&lib, without_work).0, "the same name, the same composer");
-    assert_eq!(unlinked_composers(&lib), 0, "no composer is left without a track");
-}
-
-#[test]
 fn composer_ids_that_do_not_pair_with_the_names_are_given_to_none_of_them() {
     let lib = Library::in_memory().unwrap();
     let source = lib.source_id("local", "default").unwrap();
@@ -104,37 +89,182 @@ fn composer_ids_that_do_not_pair_with_the_names_are_given_to_none_of_them() {
     assert_eq!(pair_id, None, "two ids for one name give it neither");
 }
 
-#[test]
-fn initials_on_a_song_stay_the_song_writers_own() {
-    let lib = Library::in_memory().unwrap();
+
+const JOSEPH_ID: &str = "55555555-5555-4555-8555-555555555555";
+
+/// A movement of `work` credited to `composer`, with the composer's id when
+/// the file gives one.
+fn work_by(title: &str, work: &str, composer: &str, id: Option<&str>) -> Tags {
+    let mut tags = tagged(title, work, &[composer]);
+    tags.work = Some(work.into());
+    tags.musicbrainz_composer_ids = id.map(|id| vec![id.to_string()]).unwrap_or_default();
+    tags
+}
+
+/// Every composer a track names, by name.
+fn composers_of(lib: &Library, track: i64) -> Vec<(i64, String)> {
+    lib.connection()
+        .prepare("SELECT c.id, c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = ?1 ORDER BY c.name")
+        .unwrap()
+        .query_map([track], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap()
+}
+
+/// The one composer a track names: its row, its name and its id.
+fn identity_of(lib: &Library, track: i64) -> (i64, String, Option<String>) {
+    lib.connection()
+        .query_row(
+            "SELECT c.id, c.name, c.mbid FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = ?1",
+            [track],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap()
+}
+
+/// Reads the files in the order given, or the other way round, and says
+/// which track each file became.
+fn read_all(lib: &Library, files: Vec<(&'static str, Tags)>, reversed: bool) -> std::collections::HashMap<&'static str, i64> {
     let source = lib.source_id("local", "default").unwrap();
-    for (n, (full, initials)) in [("Ralph Vaughan Williams", "R. Williams"), ("John Adams", "J. Adams"), ("Frank Martin", "F. Martin")].into_iter().enumerate() {
-        let mut work = tagged("Movement", "Works", &[full]);
-        work.work = Some(format!("Work {n}"));
-        let classical = read(&lib, source, &format!("/m/works/{n}.flac"), work);
-        let song = read(&lib, source, &format!("/m/songs/{n}.flac"), tagged("Song", "Songs", &[initials]));
-        let (by_work, by_song) = (composer_of(&lib, classical), composer_of(&lib, song));
-        assert_ne!(by_work.0, by_song.0, "{initials} on a song is not {full}");
-        assert_eq!(by_song.1, initials);
+    let mut files = files;
+    if reversed {
+        files.reverse();
     }
+    files.into_iter().map(|(file, tags)| (file, read(lib, source, file, tags))).collect()
+}
+
+fn symphony(lib: &Library, source: i64) -> i64 {
+    read(lib, source, "/m/rvw/01.flac", work_by("Allegro", "A Sea Symphony", "Ralph Vaughan Williams", None))
 }
 
 #[test]
-fn a_composer_id_names_its_composer_before_the_spelling_does() {
+fn a_song_with_a_lyricist_keeps_its_writers_as_written() {
     let lib = Library::in_memory().unwrap();
     let source = lib.source_id("local", "default").unwrap();
-    let classical = |title: &str, file: &str, composer: &str, id: Option<&str>| {
-        let mut tags = tagged(title, "Concert", &[composer]);
-        tags.work = Some(title.into());
-        tags.musicbrainz_composer_ids = id.map(|id| vec![id.to_string()]).unwrap_or_default();
-        read(&lib, source, file, tags)
-    };
-    classical("March", "/m/a/01.flac", "Johann Strauss", Some(FATHER_ID));
-    let son = classical("Waltz", "/m/a/02.flac", "Johann Strauss II", Some(SON_ID));
-    let concert = classical("Polka", "/m/b/01.flac", "Johann Strauss", Some(SON_ID));
-    assert_eq!(composer_of(&lib, concert).0, composer_of(&lib, son).0, "the son's id names the son");
-    classical("Symphony", "/m/c/01.flac", "Joseph Haydn", None);
-    let brother = classical("Requiem", "/m/c/02.flac", "Michael Haydn", Some(BROTHER_ID));
-    let credited = classical("Mass", "/m/c/03.flac", "Haydn", Some(BROTHER_ID));
-    assert_eq!(composer_of(&lib, credited).0, composer_of(&lib, brother).0, "the brother's id names the brother");
+    let classical = symphony(&lib, source);
+    let mut credited = tagged("Angels", "Life thru a Lens", &["R. Williams / G. Chambers"]);
+    credited.lyricists = vec!["R. Williams".into()];
+    let song = read(&lib, source, "/m/pop/01.flac", credited);
+    let writers: Vec<String> = composers_of(&lib, song).into_iter().map(|(_, name)| name).collect();
+    assert_eq!(writers, ["G. Chambers", "R. Williams"], "a lyricist does not make a song classical");
+    let plain = read(&lib, source, "/m/pop/02.flac", tagged("Rock DJ", "Sing When You're Winning", &["R. Williams"]));
+    let writer = composer_of(&lib, plain);
+    assert_eq!(writer.1, "R. Williams");
+    assert_ne!(writer.0, composer_of(&lib, classical).0, "and a song read after it does not reach the symphony's composer either");
+    assert_eq!(composer_of(&lib, classical).1, "Ralph Vaughan Williams");
+}
+
+#[test]
+fn williams_r_on_a_song_is_not_vaughan_williams() {
+    let lib = Library::in_memory().unwrap();
+    let source = lib.source_id("local", "default").unwrap();
+    let classical = symphony(&lib, source);
+    let mut credited = tagged("Feel", "Escapology", &["Williams, R."]);
+    credited.performers = vec!["Robbie Williams (vocals)".into()];
+    let song = read(&lib, source, "/m/pop/feel.flac", credited);
+    let writer = composer_of(&lib, song);
+    assert_eq!(writer.1, "Williams, R.", "performers do not make a song classical");
+    assert_ne!(writer.0, composer_of(&lib, classical).0);
+}
+
+/// Joseph Haydn as his name, with his id and as the table's "Haydn"; his
+/// brother Michael as his name and as "Haydn" with Michael's id.
+fn haydn_files() -> Vec<(&'static str, Tags)> {
+    vec![
+        ("/m/haydn/j1.flac", work_by("Symphony", "Symphony No. 94", "Joseph Haydn", None)),
+        ("/m/haydn/j2.flac", work_by("Quartet", "Quartet Op. 76", "Joseph Haydn", Some(JOSEPH_ID))),
+        ("/m/haydn/m1.flac", work_by("Requiem", "Requiem in C minor", "Michael Haydn", Some(BROTHER_ID))),
+        ("/m/haydn/m2.flac", work_by("Mass", "Missa sub titulo Sancti Francisci", "Haydn", Some(BROTHER_ID))),
+        ("/m/haydn/j3.flac", work_by("Sonata", "Sonata No. 59", "Haydn", None)),
+    ]
+}
+
+fn haydn_read(reversed: bool) {
+    let lib = Library::in_memory().unwrap();
+    let tracks = read_all(&lib, haydn_files(), reversed);
+    let of = |file: &str| identity_of(&lib, tracks[file]);
+    let joseph = of("/m/haydn/j1.flac");
+    assert_eq!((joseph.1.as_str(), joseph.2.as_deref()), ("Joseph Haydn", Some(JOSEPH_ID)));
+    assert_eq!(of("/m/haydn/j2.flac"), joseph, "his id names him");
+    assert_eq!(of("/m/haydn/j3.flac"), joseph, "\"Haydn\" with no id is the table's Haydn");
+    let michael = of("/m/haydn/m1.flac");
+    assert_eq!((michael.1.as_str(), michael.2.as_deref()), ("Michael Haydn", Some(BROTHER_ID)));
+    assert_eq!(of("/m/haydn/m2.flac"), michael, "\"Haydn\" with Michael's id is Michael");
+    assert_eq!(unlinked_composers(&lib), 0);
+}
+
+#[test]
+fn haydn_read_joseph_first() {
+    haydn_read(false);
+}
+
+#[test]
+fn haydn_read_michael_s_id_first() {
+    haydn_read(true);
+}
+
+/// The father as "Johann Strauss" with his id; the son as "Johann Strauss
+/// II" and as "Johann Strauss", both with the son's id.
+fn strauss_files() -> Vec<(&'static str, Tags)> {
+    vec![
+        ("/m/strauss/march.flac", work_by("March", "Radetzky March", "Johann Strauss", Some(FATHER_ID))),
+        ("/m/strauss/waltz.flac", work_by("Waltz", "The Blue Danube", "Johann Strauss II", Some(SON_ID))),
+        ("/m/strauss/polka.flac", work_by("Polka", "Tritsch-Tratsch-Polka", "Johann Strauss", Some(SON_ID))),
+    ]
+}
+
+fn strauss_read(reversed: bool) {
+    let lib = Library::in_memory().unwrap();
+    let tracks = read_all(&lib, strauss_files(), reversed);
+    let of = |file: &str| identity_of(&lib, tracks[file]);
+    let father = of("/m/strauss/march.flac");
+    assert_eq!((father.1.as_str(), father.2.as_deref()), ("Johann Strauss", Some(FATHER_ID)));
+    let son = of("/m/strauss/waltz.flac");
+    assert_eq!((son.1.as_str(), son.2.as_deref()), ("Johann Strauss II", Some(SON_ID)));
+    assert_eq!(of("/m/strauss/polka.flac"), son, "the son's id names the son");
+    assert_eq!(unlinked_composers(&lib), 0);
+}
+
+#[test]
+fn strauss_read_the_father_first() {
+    strauss_read(false);
+}
+
+#[test]
+fn strauss_read_the_son_s_concert_first() {
+    strauss_read(true);
+}
+
+/// Bach by his name with a work, by his initials without one, and by his
+/// initials with one.
+fn bach_files() -> Vec<(&'static str, Tags)> {
+    vec![
+        ("/m/mass/01.flac", work_by("Kyrie", "Mass in B minor", "Johann Sebastian Bach", None)),
+        ("/m/suites/01.flac", tagged("Prelude", "Cello Suites", &["J.S. Bach"])),
+        ("/m/mass/02.flac", work_by("Gloria", "Mass in B minor", "J.S. Bach", None)),
+    ]
+}
+
+fn bach_read(reversed: bool) {
+    let lib = Library::in_memory().unwrap();
+    let tracks = read_all(&lib, bach_files(), reversed);
+    let of = |file: &str| composer_of(&lib, tracks[file]);
+    let bach = of("/m/mass/01.flac");
+    assert_eq!(bach.1, "Johann Sebastian Bach");
+    assert_eq!(of("/m/mass/02.flac"), bach, "initials on a file with a work are the table's");
+    let suite = of("/m/suites/01.flac");
+    assert_eq!(suite.1, "J.S. Bach", "a file with no work keeps the name as written");
+    assert_ne!(suite.0, bach.0);
+    assert_eq!(unlinked_composers(&lib), 0);
+}
+
+#[test]
+fn bach_read_the_full_name_first() {
+    bach_read(false);
+}
+
+#[test]
+fn bach_read_the_initials_first() {
+    bach_read(true);
 }

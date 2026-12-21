@@ -1295,3 +1295,12 @@ latin
 # Lofty MP4 AtomIdent::Freeform and container module lofty::iff.
 freeform
 iff
+# Composers the classical tests name.
+haydn
+joseph
+michael
+gustav
+mahler
+strauss
+williams
+vaughan

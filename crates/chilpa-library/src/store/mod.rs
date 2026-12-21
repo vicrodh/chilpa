@@ -53,6 +53,7 @@ pub mod track_sheet;
 pub mod credits;
 mod credit_roles;
 mod classical_records;
+pub(crate) mod composer_identity;
 pub mod metadata;
 pub mod compositions;
 mod discovery;
@@ -385,14 +386,15 @@ impl Library {
     /// Who wrote a track's music, each apart, replacing what it had: a
     /// value with several names in it is split at ";" and "/", never at a
     /// comma, which joins one person's names as often as it separates two
-    /// people. Each name reaches its composer as written, by a spelling a
-    /// classical file already gave one or by the name: the classical table
-    /// and its initials resolve only the composers of a file with a work or
-    /// roles (`classical_records::store_composer`).
+    /// people. Each name reaches its composer by the rule a read follows
+    /// (`composer_identity`): the classical way when the track has a work or
+    /// roles, as written otherwise. A track's work and roles are the ones the
+    /// library keeps, so a caller sets the work first.
     /// Inside somebody else's transaction, theirs makes it atomic.
     pub fn set_track_composers(&self, track_id: i64, composers: &[String]) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
-        classical_records::link_track_composers(&tx, track_id, composers, &[], &[], false)?;
+        let classical = composer_identity::track_is_classical(&tx, track_id)?;
+        composer_identity::link_track_composers(&tx, track_id, composers, &[], &[], classical)?;
         tx.finish()
     }
 

@@ -529,6 +529,34 @@ mod tests {
         assert_eq!(read, 0, "and its file is read again for the rest, even when a sidecar took the edit");
     }
 
+    /// Track 1 is read with a work and "Gustav Mahler"; tracks 1 and 2 name
+    /// the same work, as a scan of the symphony leaves them.
+    fn symphony() -> Library {
+        let lib = shelf();
+        let tags = chilpa_tags::Tags { work: Some("Symphony No. 5".into()), composers: vec!["Gustav Mahler".into()], ..Default::default() };
+        lib.save_track_classical_records(1, Some(1), &tags, "tag").unwrap();
+        lib.db.execute("UPDATE tracks SET work = 'Symphony No. 5', release_evidence_read = 1 WHERE id IN (1, 2)", []).unwrap();
+        lib
+    }
+
+    fn composer_of(lib: &Library, track: i64) -> (i64, String) {
+        lib.db
+            .query_row("SELECT c.id, c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = ?1", [track], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn g_mahler_set_in_the_editor_on_a_symphony_is_gustav_mahler() {
+        let lib = symphony();
+        let mut e = edit(1, "First", &[1, 2, 3]);
+        e.tracks[1].composers = Put::Set(vec!["G. Mahler".to_string()]);
+        lib.apply_edit(&e).unwrap();
+        assert_eq!(composer_of(&lib, 2), composer_of(&lib, 1), "the scan's rule: a track with a work names its composer the classical way");
+        assert_eq!(composer_of(&lib, 2).1, "Gustav Mahler");
+    }
+
     #[test]
     fn the_genres_are_replaced_not_added_to() {
         let lib = shelf();
