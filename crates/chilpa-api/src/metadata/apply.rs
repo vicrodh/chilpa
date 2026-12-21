@@ -206,7 +206,8 @@ impl Chilpa {
     pub fn metadata_apply(&mut self) -> usize {
         let editor = &mut self.metadata;
         if editor.state != State::Ready || editor.release.is_none() { return 0; }
-        if editor.changes.is_empty() { editor.rebuild_preview(); }
+        // What was projected may be of a form edited since.
+        editor.rebuild_keeping_choices();
         let matched = editor.preview_matched;
         let Some(draft) = editor.draft.as_mut() else { return 0 };
         for change in &editor.changes {

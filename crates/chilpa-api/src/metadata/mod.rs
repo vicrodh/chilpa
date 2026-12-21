@@ -338,6 +338,7 @@ impl Chilpa {
         }
         let set = editor.draft.as_mut().is_some_and(|draft| draft.set_album(name, value));
         if set {
+            editor.reproject();
             editor.refresh();
         }
         set
@@ -355,6 +356,7 @@ impl Chilpa {
         }
         let set = draft.set_track(track_id, name, value);
         if set {
+            editor.reproject();
             editor.refresh();
         }
         set
@@ -374,6 +376,7 @@ impl Chilpa {
         editor.artwork_loading = false;
         editor.waiting = None;
         artwork::forget_waiting(editor.session);
+        editor.reproject();
         editor.refresh();
     }
 

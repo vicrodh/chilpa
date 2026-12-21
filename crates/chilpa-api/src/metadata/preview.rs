@@ -109,23 +109,27 @@ impl Projection {
     /// names another release keeps out everything.
     fn keep_to_empty(&mut self, draft: &Draft, release: &Release, medium: u16, pairs: &[Option<usize>]) {
         let offer = offer(release);
-        let verdicts: Vec<Verdict> = (0..draft.rows.len()).map(|row| {
-            let paired = pairs.get(row).copied().flatten()
-                .filter(|at| release.tracks.get(*at).is_some_and(|track| medium == 0 || track.disc == medium));
-            offer.judge(&claim(draft, row, release.provider), paired)
-        }).collect();
+        let paired: Vec<Option<usize>> = (0..draft.rows.len()).map(|row| pairs.get(row).copied().flatten()
+            .filter(|at| release.tracks.get(*at).is_some_and(|track| medium == 0 || track.disc == medium))).collect();
+        let verdicts: Vec<Verdict> = paired.iter().enumerate().map(|(row, paired)| offer.judge(&claim(draft, row, release.provider), *paired)).collect();
         let elsewhere = verdicts.contains(&Verdict::OtherRelease);
         let contradicted = verdicts.iter().any(|verdict| verdict.contradicts());
+        // The record's fields reach every file, the ones the release has no
+        // track for too, which would then say they are of a release that
+        // does not have them.
+        let unpaired = paired.contains(&None) && self.changes.iter().any(|change| change.row.is_none() && !change.restore);
         let held = |change: &Change| { let cell = change.cell(draft); cell.mixed || !cell.now.trim().is_empty() };
         // A held id or position names the record only in part: none of its
         // identity is filled in, on any row.
-        let identity_held = contradicted || self.changes.iter().any(|change| !change.restore && IDENTITY.contains(&change.field) && held(change));
+        let identity_held = contradicted || unpaired
+            || self.changes.iter().any(|change| !change.restore && IDENTITY.contains(&change.field) && held(change));
         let why = chilpa_i18n::t("A file of this record says it is another track or release, so nothing is filled from this match.");
+        let alone = chilpa_i18n::t("A file of this record has no track in this match, so the record's fields are not filled.");
         for change in &mut self.changes {
             if change.restore { continue; }
-            let refused = elsewhere || change.row.map_or(contradicted, |row| verdicts[row].contradicts());
-            if refused { change.refused = why.clone(); }
-            if refused || held(change) || identity_held && IDENTITY.contains(&change.field) { change.selected = false; }
+            if elsewhere || change.row.map_or(contradicted, |row| verdicts[row].contradicts()) { change.refused = why.clone(); }
+            else if change.row.is_none() && unpaired { change.refused = alone.clone(); }
+            if !change.refused.is_empty() || held(change) || identity_held && IDENTITY.contains(&change.field) { change.selected = false; }
         }
     }
 }
@@ -137,6 +141,7 @@ fn offer(release: &Release) -> Offer {
     let tracks = release.tracks.iter().map(|track| Place { disc: track.disc.into(), number: track.number.into(),
         recording: id(&track.recording_id), track: id(&track.track_id) }).collect();
     Offer::new(&release.id, &id(&release.release_group_id), release.discs.into(), tracks)
+        .lengths(release.media_lengths.iter().map(|&length| u32::from(length)).collect())
 }
 
 /// What a row of the form says it is, pending edits included, in the ids
@@ -261,6 +266,13 @@ impl Editor {
         self.changes = plan.changes;
     }
 
+    /// After the form changes by hand, what a loaded release proposes is
+    /// judged again against it: Apply never lays a projection of another
+    /// form.
+    pub(crate) fn reproject(&mut self) {
+        if self.release.is_some() { self.rebuild_keeping_choices(); }
+    }
+
     /// Projects the release again for another mode, keeping what was
     /// marked or unmarked by hand.
     pub(crate) fn rebuild_keeping_choices(&mut self) {
@@ -312,6 +324,8 @@ mod tests {
             ..Release::default()
         };
         release.tracks[0].choirs = vec!["London Opera Chorus".into()];
+        // The record's second file has its track too: the record's fields reach both.
+        release.tracks.push(ReleaseTrack { disc: 1, number: 2, title: "Track 2".into(), ..ReleaseTrack::default() });
 
         let full = project_with_mode(&draft, &release, 0, &str::to_string, None, false);
         assert!(full.changes.iter().any(|c| c.field == "album_composers" && !c.selected));
@@ -360,7 +374,7 @@ mod tests {
                 choirs: vec!["London Opera Chorus".into()],
                 performers: vec!["A Singer (vocal)".into()],
                 ..ReleaseTrack::default()
-            }],
+            }, ReleaseTrack { disc: 1, number: 2, title: "Track 2".into(), ..ReleaseTrack::default() }],
             ..Release::default()
         }
     }
@@ -497,6 +511,78 @@ mod tests {
         let plan = project_with_mode(&draft, &identified(R2, 2, 1), 2, &str::to_string, None, true);
         assert_eq!(plan.matched, 1);
         assert!(marked(&plan).is_empty(), "{:?}", marked(&plan));
+    }
+
+    #[test]
+    fn a_file_with_no_track_in_the_match_keeps_the_record_fields_out() {
+        // Thirteen files of a deluxe edition against the ten of the normal one.
+        let files: Vec<_> = (1..=13).map(|number| (1, number, None)).collect();
+        let plan = project_with_mode(&record(&files, None), &identified(R1, 1, 10), 0, &str::to_string, None, true);
+        assert_eq!(plan.matched, 10);
+        let draft = record(&files, None);
+        for key in ["album:musicbrainz_release_id", "album:label", "album:musicbrainz_release_group_id"] {
+            let change = plan.changes.iter().find(|change| change.key == key).unwrap_or_else(|| panic!("no change {key}"));
+            assert!(!change.selected, "{key} reaches files the release does not have");
+            assert!(!change.view(&draft).invalid.is_empty(), "{key} can be marked by hand");
+        }
+        let whole: Vec<_> = (1..=10).map(|number| (1, number, None)).collect();
+        let plan = project_with_mode(&record(&whole, None), &identified(R1, 1, 10), 0, &str::to_string, None, true);
+        assert!(marked(&plan).contains(&"album:label".to_string()), "{:?}", marked(&plan));
+    }
+
+    /// The editor with `draft` open and `release` loaded, filling empty
+    /// fields only.
+    fn loaded(draft: Draft, release: Release) -> crate::Chilpa {
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.metadata.state = super::super::State::Ready;
+        api.metadata.draft = Some(draft);
+        api.metadata.release = Some(release);
+        api.metadata.fill_empty_only = true;
+        api.metadata.rebuild_preview();
+        api
+    }
+
+    fn now(api: &crate::Chilpa, row: usize, name: &str) -> String {
+        let draft = api.metadata.draft.as_ref().unwrap();
+        draft.rows[row].cells[fields::track(name).unwrap()].now.clone()
+    }
+
+    fn release_now(api: &crate::Chilpa) -> String {
+        api.metadata.draft.as_ref().unwrap().album_cell("musicbrainz_release_id").now.clone()
+    }
+
+    #[test]
+    fn a_track_moved_by_hand_after_the_preview_takes_its_new_place() {
+        let mut api = loaded(record(&[(1, 1, None), (1, 2, None)], None), identified(R1, 1, 5));
+        assert!(selected(&api, "track:2:musicbrainz_track_id"));
+        assert!(api.metadata_set_track(2, "track_number", "3"));
+        api.metadata_apply();
+        assert_eq!(now(&api, 1, "musicbrainz_track_id"), uuid(5, 103), "the second file is track 3 now");
+        assert_eq!(now(&api, 1, "musicbrainz_recording_id"), uuid(1, 103));
+    }
+
+    #[test]
+    fn a_release_typed_after_the_preview_keeps_the_match_out() {
+        let mut api = loaded(record(&[(1, 1, None), (1, 2, None)], None), identified(R1, 1, 5));
+        assert!(selected(&api, "album:musicbrainz_release_id"));
+        assert!(api.metadata_set_album("musicbrainz_release_id", R2));
+        api.metadata_apply();
+        assert_eq!(release_now(&api), R2, "filling empty fields replaced a value");
+        assert_eq!(api.metadata.draft.as_ref().unwrap().album_cell("label").now, "");
+        assert_eq!(now(&api, 0, "musicbrainz_recording_id"), "");
+    }
+
+    #[test]
+    fn a_release_reverted_after_the_preview_keeps_the_match_out() {
+        // The files say R2; R1 was typed over it before R1 was loaded.
+        let mut draft = record(&[(1, 1, None), (1, 2, None)], Some(R2));
+        assert!(draft.set_album("musicbrainz_release_id", R1));
+        let mut api = loaded(draft, identified(R1, 1, 5));
+        assert!(selected(&api, "track:1:musicbrainz_recording_id"));
+        api.metadata_revert();
+        api.metadata_apply();
+        assert_eq!(release_now(&api), R2);
+        assert_eq!(now(&api, 0, "musicbrainz_recording_id"), "", "a file that says R2 took a recording of R1");
     }
 }
 

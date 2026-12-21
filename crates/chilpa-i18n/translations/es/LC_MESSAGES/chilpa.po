@@ -175,6 +175,9 @@ msgstr "Un archivo aparece asignado a más de un disco."
 msgid "A file of this album names another release, so nothing is filled from this match."
 msgstr "Un archivo de este álbum dice ser de otra edición, así que esta coincidencia no llena nada."
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "Un archivo de este disco no tiene pista en esta coincidencia, así que los campos del disco no se llenan."
+
 msgid "A file of this record says it is another track or release, so nothing is filled from this match."
 msgstr "Un archivo de este disco dice ser otra pista u otra edición, así que esta coincidencia no llena nada."
 

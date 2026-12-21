@@ -175,6 +175,9 @@ msgstr ""
 msgid "A file of this album names another release, so nothing is filled from this match."
 msgstr ""
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr ""
+
 msgid "A file of this record says it is another track or release, so nothing is filled from this match."
 msgstr ""
 
