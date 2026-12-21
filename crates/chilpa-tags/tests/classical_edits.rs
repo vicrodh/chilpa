@@ -145,124 +145,138 @@ fn an_m4a_keeps_its_cover_when_a_classical_field_changes() {
 #[test]
 fn a_standard_vorbis_movement_stays_standard_after_edits() {
     let dir = folder("standard-movement");
-    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
-    set_comments(&path, &[("TITLE", "Track"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "1"), ("MOVEMENTTOTAL", "4")]);
-    let before = snapshot(&path).unwrap();
-    assert_eq!((before.movement.as_deref(), before.movement_number, before.movement_total), (Some("Allegro"), Some(1), Some(4)));
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        set_comments(&path, &[("TITLE", "Track"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "1"), ("MOVEMENTTOTAL", "4")]);
+        let before = snapshot(&path).unwrap();
+        assert_eq!((before.movement.as_deref(), before.movement_number, before.movement_total), (Some("Allegro"), Some(1), Some(4)), "{extension}");
 
-    let mut name = FileChanges::none(path.clone());
-    name.movement = Change::Set("Adagio".into());
-    write(name, Options::default());
-    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENTNAME", "Adagio"), ("MOVEMENT", "1"), ("MOVEMENTTOTAL", "4")]));
+        let mut name = FileChanges::none(path.clone());
+        name.movement = Change::Set("Adagio".into());
+        write(name, Options::default());
+        assert_eq!(movement_keys(&path), pairs(&[("MOVEMENTNAME", "Adagio"), ("MOVEMENT", "1"), ("MOVEMENTTOTAL", "4")]), "{extension}");
 
-    let mut number = FileChanges::none(path.clone());
-    number.movement_number = Change::Set(2);
-    write(number, Options::default());
-    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENTNAME", "Adagio"), ("MOVEMENT", "2"), ("MOVEMENTTOTAL", "4")]));
+        let mut number = FileChanges::none(path.clone());
+        number.movement_number = Change::Set(2);
+        write(number, Options::default());
+        assert_eq!(movement_keys(&path), pairs(&[("MOVEMENTNAME", "Adagio"), ("MOVEMENT", "2"), ("MOVEMENTTOTAL", "4")]), "{extension}");
 
-    let said = snapshot(&path).unwrap();
-    assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Adagio"), Some(2), Some(4)));
-    let scanned = chilpa_tags::read(&path).unwrap().tags;
-    assert_eq!((scanned.movement.as_deref(), scanned.movement_number, scanned.movement_total), (Some("Adagio"), Some(2), Some(4)));
+        let said = snapshot(&path).unwrap();
+        assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Adagio"), Some(2), Some(4)), "{extension}");
+        let scanned = chilpa_tags::read(&path).unwrap().tags;
+        assert_eq!(
+            (scanned.movement.as_deref(), scanned.movement_number, scanned.movement_total),
+            (Some("Adagio"), Some(2), Some(4)),
+            "{extension}"
+        );
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn a_movement_written_under_the_swapped_keys_reads_right_and_moves_when_its_name_changes() {
     let dir = folder("swapped-movement");
-    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
-    // The name under MOVEMENT and the number under MOVEMENTNUMBER, over a
-    // numeric MOVEMENT that was already there.
-    set_comments(&path, &[("TITLE", "Track"), ("MOVEMENT", "1"), ("MOVEMENT", "Adagio"), ("MOVEMENTNUMBER", "2"), ("MOVEMENTTOTAL", "4")]);
-    let said = snapshot(&path).unwrap();
-    assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Adagio"), Some(2), Some(4)));
-    let scanned = chilpa_tags::read(&path).unwrap().tags;
-    assert_eq!((scanned.movement.as_deref(), scanned.movement_number), (Some("Adagio"), Some(2)));
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        // The name under MOVEMENT and the number under MOVEMENTNUMBER, over a
+        // numeric MOVEMENT that was already there.
+        set_comments(&path, &[("TITLE", "Track"), ("MOVEMENT", "1"), ("MOVEMENT", "Adagio"), ("MOVEMENTNUMBER", "2"), ("MOVEMENTTOTAL", "4")]);
+        let said = snapshot(&path).unwrap();
+        assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Adagio"), Some(2), Some(4)), "{extension}");
+        let scanned = chilpa_tags::read(&path).unwrap().tags;
+        assert_eq!((scanned.movement.as_deref(), scanned.movement_number), (Some("Adagio"), Some(2)), "{extension}");
 
-    // A total edit leaves the rest as it was.
-    let mut total = FileChanges::none(path.clone());
-    total.movement_total = Change::Set(5);
-    write(total, Options::default());
-    assert_eq!(
-        movement_keys(&path),
-        pairs(&[("MOVEMENTNUMBER", "2"), ("MOVEMENT", "1"), ("MOVEMENT", "Adagio"), ("MOVEMENTTOTAL", "5")])
-    );
+        // A total edit leaves the rest as it was.
+        let mut total = FileChanges::none(path.clone());
+        total.movement_total = Change::Set(5);
+        write(total, Options::default());
+        assert_eq!(
+            movement_keys(&path),
+            pairs(&[("MOVEMENTNUMBER", "2"), ("MOVEMENT", "1"), ("MOVEMENT", "Adagio"), ("MOVEMENTTOTAL", "5")]),
+            "{extension}"
+        );
 
-    // A name edit moves the name to MOVEMENTNAME, in its place. The number
-    // that showed, 2, goes where the reader now looks: the numeric MOVEMENT.
-    let mut name = FileChanges::none(path.clone());
-    name.movement = Change::Set("Andante".into());
-    write(name, Options::default());
-    assert_eq!(
-        movement_keys(&path),
-        pairs(&[("MOVEMENTNUMBER", "2"), ("MOVEMENT", "2"), ("MOVEMENTNAME", "Andante"), ("MOVEMENTTOTAL", "5")])
-    );
-    let said = snapshot(&path).unwrap();
-    assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Andante"), Some(2), Some(5)));
+        // A name edit moves the name to MOVEMENTNAME, in its place. The number
+        // that showed, 2, goes where the reader now looks: the numeric MOVEMENT.
+        let mut name = FileChanges::none(path.clone());
+        name.movement = Change::Set("Andante".into());
+        write(name, Options::default());
+        assert_eq!(
+            movement_keys(&path),
+            pairs(&[("MOVEMENTNUMBER", "2"), ("MOVEMENT", "2"), ("MOVEMENTNAME", "Andante"), ("MOVEMENTTOTAL", "5")]),
+            "{extension}"
+        );
+        let said = snapshot(&path).unwrap();
+        assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Andante"), Some(2), Some(5)), "{extension}");
 
-    // Without the leftover number.
-    let Some(plain) = support::silence(&dir, "plain", "flac", "flac") else { return };
-    set_comments(&plain, &[("MOVEMENT", "Scherzo"), ("MOVEMENTNUMBER", "3")]);
-    let said = snapshot(&plain).unwrap();
-    assert_eq!((said.movement.as_deref(), said.movement_number), (Some("Scherzo"), Some(3)));
+        // Without the leftover number.
+        let Some(plain) = support::silence(&dir, "plain", extension, codec) else { continue };
+        set_comments(&plain, &[("MOVEMENT", "Scherzo"), ("MOVEMENTNUMBER", "3")]);
+        let said = snapshot(&plain).unwrap();
+        assert_eq!((said.movement.as_deref(), said.movement_number), (Some("Scherzo"), Some(3)), "{extension}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn movement_values_the_reader_does_not_show_survive_a_movement_edit() {
     let dir = folder("hidden-movement");
-    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
-    set_comments(&path, &[("TITLE", "Track"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "I"), ("MOVEMENTTOTAL", "3")]);
-    let mut total = FileChanges::none(path.clone());
-    total.movement_total = Change::Set(4);
-    write(total, Options::default());
-    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "I"), ("MOVEMENTTOTAL", "4")]));
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        set_comments(&path, &[("TITLE", "Track"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "I"), ("MOVEMENTTOTAL", "3")]);
+        let mut total = FileChanges::none(path.clone());
+        total.movement_total = Change::Set(4);
+        write(total, Options::default());
+        assert_eq!(movement_keys(&path), pairs(&[("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "I"), ("MOVEMENTTOTAL", "4")]), "{extension}");
 
-    // A second name, a fraction, a zero and a number that is not one.
-    let Some(other) = support::silence(&dir, "other", "flac", "flac") else { return };
-    set_comments(&other, &[
-        ("TITLE", "Track"),
-        ("MOVEMENTNAME", "Allegro"),
-        ("MOVEMENTNAME", "Second Name"),
-        ("MOVEMENT", "1/3"),
-        ("MOVEMENT", "0"),
-        ("MOVEMENTNUMBER", "two"),
-        ("MOVEMENTTOTAL", "3"),
-    ]);
-    let mut name = FileChanges::none(other.clone());
-    name.movement = Change::Set("Adagio".into());
-    write(name, Options::default());
-    let mut expected = pairs(&[
-        ("MOVEMENTNUMBER", "two"),
-        ("MOVEMENTNAME", "Adagio"),
-        ("MOVEMENTNAME", "Second Name"),
-        ("MOVEMENT", "1/3"),
-        ("MOVEMENT", "0"),
-        ("MOVEMENTTOTAL", "3"),
-    ]);
-    assert_eq!(movement_keys(&other), expected);
+        // A second name, a fraction, a zero and a number that is not one.
+        let Some(other) = support::silence(&dir, "other", extension, codec) else { continue };
+        set_comments(&other, &[
+            ("TITLE", "Track"),
+            ("MOVEMENTNAME", "Allegro"),
+            ("MOVEMENTNAME", "Second Name"),
+            ("MOVEMENT", "1/3"),
+            ("MOVEMENT", "0"),
+            ("MOVEMENTNUMBER", "two"),
+            ("MOVEMENTTOTAL", "3"),
+        ]);
+        let mut name = FileChanges::none(other.clone());
+        name.movement = Change::Set("Adagio".into());
+        write(name, Options::default());
+        let mut expected = pairs(&[
+            ("MOVEMENTNUMBER", "two"),
+            ("MOVEMENTNAME", "Adagio"),
+            ("MOVEMENTNAME", "Second Name"),
+            ("MOVEMENT", "1/3"),
+            ("MOVEMENT", "0"),
+            ("MOVEMENTTOTAL", "3"),
+        ]);
+        assert_eq!(movement_keys(&other), expected, "{extension}");
 
-    let mut number = FileChanges::none(other.clone());
-    number.movement_number = Change::Set(2);
-    write(number, Options::default());
-    expected.extend(pairs(&[("MOVEMENT", "2")]));
-    assert_eq!(movement_keys(&other), expected);
-    let said = snapshot(&other).unwrap();
-    assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Adagio"), Some(2), Some(3)));
+        let mut number = FileChanges::none(other.clone());
+        number.movement_number = Change::Set(2);
+        write(number, Options::default());
+        expected.extend(pairs(&[("MOVEMENT", "2")]));
+        assert_eq!(movement_keys(&other), expected, "{extension}");
+        let said = snapshot(&other).unwrap();
+        assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Adagio"), Some(2), Some(3)), "{extension}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn an_existing_movement_number_key_takes_the_new_number() {
     let dir = folder("movement-number-key");
-    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
-    set_comments(&path, &[("TITLE", "Track"), ("MOVEMENT", "Scherzo"), ("MOVEMENTNUMBER", "3")]);
-    let mut number = FileChanges::none(path.clone());
-    number.movement_number = Change::Set(4);
-    write(number, Options::default());
-    assert_eq!(movement_keys(&path), pairs(&[("MOVEMENTNUMBER", "4"), ("MOVEMENT", "Scherzo")]));
-    let said = snapshot(&path).unwrap();
-    assert_eq!((said.movement.as_deref(), said.movement_number), (Some("Scherzo"), Some(4)));
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        set_comments(&path, &[("TITLE", "Track"), ("MOVEMENT", "Scherzo"), ("MOVEMENTNUMBER", "3")]);
+        let mut number = FileChanges::none(path.clone());
+        number.movement_number = Change::Set(4);
+        write(number, Options::default());
+        assert_eq!(movement_keys(&path), pairs(&[("MOVEMENTNUMBER", "4"), ("MOVEMENT", "Scherzo")]), "{extension}");
+        let said = snapshot(&path).unwrap();
+        assert_eq!((said.movement.as_deref(), said.movement_number), (Some("Scherzo"), Some(4)), "{extension}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -291,26 +305,30 @@ fn a_lone_movement_that_is_not_a_number_stays_on_a_total_edit() {
 #[test]
 fn a_movement_number_the_reader_skips_is_left_alone() {
     let dir = folder("skipped-number");
-    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
-    set_comments(&path, &[("TITLE", "Track"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "2"), ("MOVEMENTNUMBER", "5"), ("MOVEMENTTOTAL", "3")]);
-    assert_eq!(snapshot(&path).unwrap().movement_number, Some(2));
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        set_comments(&path, &[("TITLE", "Track"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "2"), ("MOVEMENTNUMBER", "5"), ("MOVEMENTTOTAL", "3")]);
+        assert_eq!(snapshot(&path).unwrap().movement_number, Some(2), "{extension}");
 
-    let mut total = FileChanges::none(path.clone());
-    total.movement_total = Change::Set(4);
-    write(total, Options::default());
-    assert_eq!(
-        movement_keys(&path),
-        pairs(&[("MOVEMENTNUMBER", "5"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "2"), ("MOVEMENTTOTAL", "4")])
-    );
+        let mut total = FileChanges::none(path.clone());
+        total.movement_total = Change::Set(4);
+        write(total, Options::default());
+        assert_eq!(
+            movement_keys(&path),
+            pairs(&[("MOVEMENTNUMBER", "5"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "2"), ("MOVEMENTTOTAL", "4")]),
+            "{extension}"
+        );
 
-    let mut number = FileChanges::none(path.clone());
-    number.movement_number = Change::Set(3);
-    write(number, Options::default());
-    assert_eq!(
-        movement_keys(&path),
-        pairs(&[("MOVEMENTNUMBER", "5"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "3"), ("MOVEMENTTOTAL", "4")])
-    );
-    assert_eq!(snapshot(&path).unwrap().movement_number, Some(3));
+        let mut number = FileChanges::none(path.clone());
+        number.movement_number = Change::Set(3);
+        write(number, Options::default());
+        assert_eq!(
+            movement_keys(&path),
+            pairs(&[("MOVEMENTNUMBER", "5"), ("MOVEMENTNAME", "Allegro"), ("MOVEMENT", "3"), ("MOVEMENTTOTAL", "4")]),
+            "{extension}"
+        );
+        assert_eq!(snapshot(&path).unwrap().movement_number, Some(3), "{extension}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -553,46 +571,103 @@ fn an_m4a_arranger_stored_in_another_case_is_replaced_once() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A FLAC holding one picture under eight bytes, of this kind. Lofty
-/// cannot read its size (picture/mod.rs:329-333), and its Vorbis merge
-/// drops such a picture (ogg/tag.rs:676-680).
-fn flac_with_a_tiny_picture(dir: &Path, kind: lofty::picture::PictureType) -> Option<(PathBuf, Vec<u8>)> {
+/// Adds these pictures to a FLAC, Ogg Vorbis or Opus file, after the ones
+/// it has, in this order and with this information. Each goes in as a
+/// placeholder that is then replaced in place: lofty's `insert_picture`
+/// keeps one icon of a kind (`ogg/picture_storage.rs:27-34`), and its
+/// `set_picture` within range does not (`:114-120`).
+fn add_pictures(path: &Path, added: Vec<(lofty::picture::Picture, lofty::picture::PictureInformation)>) {
     use lofty::ogg::OggPictureStorage;
+    use lofty::picture::{Picture, PictureInformation, PictureType};
+    fn put(storage: &mut impl OggPictureStorage, added: Vec<(Picture, PictureInformation)>) {
+        for (picture, information) in added {
+            let at = storage.pictures().len();
+            let placeholder = Picture::unchecked(Vec::new()).pic_type(PictureType::Other).build();
+            storage.insert_picture(placeholder, Some(PictureInformation::default())).unwrap();
+            storage.set_picture(at, picture, information);
+        }
+    }
+    if extension(path) == "ogg" {
+        let mut file = VorbisFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
+        put(file.vorbis_comments_mut(), added);
+        file.save_to_path(path, WriteOptions::default()).unwrap();
+        return;
+    }
+    if extension(path) == "opus" {
+        let mut file = OpusFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
+        put(file.vorbis_comments_mut(), added);
+        file.save_to_path(path, WriteOptions::default()).unwrap();
+        return;
+    }
+    let mut file = FlacFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
+    put(&mut file, added);
+    file.save_to_path(path, WriteOptions::default()).unwrap();
+}
+
+/// A FLAC, Ogg Vorbis or Opus file holding one picture under eight bytes,
+/// of this kind. Lofty cannot read its size (picture/mod.rs:329-333), and
+/// its Vorbis merge drops such a picture (ogg/tag.rs:676-680). Ogg and Opus
+/// keep it in METADATA_BLOCK_PICTURE, FLAC in a PICTURE block.
+fn with_a_tiny_picture(dir: &Path, extension: &str, codec: &str, kind: lofty::picture::PictureType) -> Option<(PathBuf, Vec<u8>)> {
     use lofty::picture::{MimeType, Picture, PictureInformation};
-    let path = support::silence(dir, "track", "flac", "flac")?;
+    let path = support::silence(dir, "track", extension, codec)?;
     let tiny = vec![1, 2, 3, 4];
-    let mut file = FlacFile::read_from(&mut std::fs::File::open(&path).unwrap(), Default::default()).unwrap();
     let picture = Picture::unchecked(tiny.clone()).pic_type(kind).mime_type(MimeType::Png).build();
-    file.insert_picture(picture, Some(PictureInformation::default())).unwrap();
-    file.save_to_path(&path, WriteOptions::default()).unwrap();
-    assert_eq!(pictures(&path), [tiny.clone()]);
+    add_pictures(&path, vec![(picture, PictureInformation::default())]);
+    assert_eq!(pictures(&path), [tiny.clone()], "{extension}");
     Some((path, tiny))
 }
 
 #[test]
 fn a_picture_lofty_cannot_describe_survives_an_edit() {
     let dir = folder("tiny-front");
-    let Some((path, tiny)) = flac_with_a_tiny_picture(&dir, lofty::picture::PictureType::CoverFront) else { return };
-    let mut changes = FileChanges::none(path.clone());
-    changes.title = Change::Set("Renamed".into());
-    write(changes, Options::default());
-    assert_eq!(snapshot(&path).unwrap().title.as_deref(), Some("Renamed"));
-    assert_eq!(pictures(&path), [tiny], "the picture is still there");
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
+        let Some((path, tiny)) = with_a_tiny_picture(&dir, extension, codec, lofty::picture::PictureType::CoverFront) else { continue };
+        let mut changes = FileChanges::none(path.clone());
+        changes.title = Change::Set("Renamed".into());
+        if let Err(error) = try_write(changes) {
+            wrong.push(format!("{extension}: {error}"));
+            continue;
+        }
+        if snapshot(&path).unwrap().title.as_deref() != Some("Renamed") {
+            wrong.push(format!("{extension}: the title did not change"));
+        }
+        if pictures(&path) != [tiny] {
+            wrong.push(format!("{extension}: the picture went"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn a_cover_edit_keeps_a_picture_lofty_cannot_describe() {
     let dir = folder("tiny-back");
-    let Some((path, tiny)) = flac_with_a_tiny_picture(&dir, lofty::picture::PictureType::CoverBack) else { return };
-    let mut set = FileChanges::none(path.clone());
-    set.cover = Change::Set(Cover { bytes: support::PNG_PIXEL.to_vec(), mime: "image/png" });
-    write(set, Options::default());
-    assert_eq!(pictures(&path), [support::PNG_PIXEL.to_vec(), tiny.clone()], "set: the new cover first, the back kept");
-    let mut clear = FileChanges::none(path.clone());
-    clear.cover = Change::Clear;
-    write(clear, Options::default());
-    assert_eq!(pictures(&path), [tiny], "clear: the back kept");
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
+        let Some((path, tiny)) = with_a_tiny_picture(&dir, extension, codec, lofty::picture::PictureType::CoverBack) else { continue };
+        let mut set = FileChanges::none(path.clone());
+        set.cover = Change::Set(Cover { bytes: support::PNG_PIXEL.to_vec(), mime: "image/png" });
+        if let Err(error) = try_write(set) {
+            wrong.push(format!("{extension}, set: {error}"));
+            continue;
+        }
+        if pictures(&path) != [support::PNG_PIXEL.to_vec(), tiny.clone()] {
+            wrong.push(format!("{extension}, set: the new cover is not first with the back kept"));
+            continue;
+        }
+        let mut clear = FileChanges::none(path.clone());
+        clear.cover = Change::Clear;
+        if let Err(error) = try_write(clear) {
+            wrong.push(format!("{extension}, clear: {error}"));
+            continue;
+        }
+        if pictures(&path) != [tiny] {
+            wrong.push(format!("{extension}, clear: the back did not stay alone"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
