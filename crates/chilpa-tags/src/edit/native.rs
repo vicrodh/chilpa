@@ -260,11 +260,12 @@ fn set_pair_totals(comments: &mut VorbisComments, total: Option<u32>) {
 ///
 /// A part left alone is not touched: a MOVEMENT that is not a number, such
 /// as "II" or "1/4", stays as it is until the name itself changes. Only
-/// then does it move to MOVEMENTNAME, the standard key. Setting the number
-/// rewrites the comment the reader takes it from, under the key it had, or
-/// adds a MOVEMENT; an MVIN keeps its total as written. Clearing removes every
-/// comment the reader would take next, so a second MOVEMENT, a PART or an
-/// MVIN does not come forward. A number left alone
+/// then does it move to MOVEMENTNAME, the standard key. A name held only in
+/// PART is rewritten there, so a reader of PART does not keep the old one.
+/// Setting the number rewrites the comment the reader takes it from, under
+/// the key it had, or adds a MOVEMENT; an MVIN keeps its total as written.
+/// Clearing removes every comment the reader would take next, so a second
+/// MOVEMENT, a PART or an MVIN does not come forward. A number left alone
 /// that would read differently once the name moved is written back where
 /// the reader now looks.
 fn apply_vorbis_movement(comments: &mut VorbisComments, name: &Change<String>, number: &Change<u32>) {
@@ -279,9 +280,16 @@ fn apply_vorbis_movement(comments: &mut VorbisComments, name: &Change<String>, n
     };
     match name {
         None => {},
-        Some(Some(value)) => match movement_places(comments).1.name_at() {
-            Some(at) => replace_comment(comments, at, Some(("MOVEMENTNAME".to_string(), value))),
-            None => comments.push("MOVEMENTNAME".to_string(), value),
+        Some(Some(value)) => {
+            let places = movement_places(comments).1;
+            match (places.name_at(), places.part) {
+                (Some(at), _) => replace_comment(comments, at, Some(("MOVEMENTNAME".to_string(), value))),
+                (None, Some(at)) => {
+                    let key = comments.items().nth(at).map_or_else(|| "PART".to_string(), |(key, _)| key.to_string());
+                    replace_comment(comments, at, Some((key, value)));
+                },
+                (None, None) => comments.push("MOVEMENTNAME".to_string(), value),
+            }
         },
         Some(None) => {
             while let Some(at) = movement_places(comments).1.shown_name_at() {

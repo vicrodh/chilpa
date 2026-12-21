@@ -393,6 +393,39 @@ fn clearing_the_movement_clears_a_part_and_an_index_pair_too() {
 }
 
 #[test]
+fn a_name_held_only_in_part_is_rewritten_there() {
+    let dir = folder("part-name");
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        set_comments(&path, &[("TITLE", "Track"), ("PART", "Allegro")]);
+        assert_eq!(snapshot(&path).unwrap().movement.as_deref(), Some("Allegro"), "{extension}");
+
+        let mut name = FileChanges::none(path.clone());
+        name.movement = Change::Set("Adagio".into());
+        let before = wrong.len();
+        steps(&path, extension, vec![(name, pairs(&[("PART", "Adagio")]))], &mut wrong);
+        if wrong.len() > before {
+            continue;
+        }
+        if snapshot(&path).unwrap().movement.as_deref() != Some("Adagio") {
+            wrong.push(format!("{extension}: the new name does not read"));
+            continue;
+        }
+
+        // Clearing still takes PART out.
+        let mut clear = FileChanges::none(path.clone());
+        clear.movement = Change::Clear;
+        steps(&path, extension, vec![(clear, Vec::new())], &mut wrong);
+        if snapshot(&path).unwrap().movement.is_some() {
+            wrong.push(format!("{extension}: a name still reads after clearing"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn a_number_and_a_total_read_from_an_index_pair_are_written_there() {
     let dir = folder("pair-number");
     let mut wrong = Vec::new();
