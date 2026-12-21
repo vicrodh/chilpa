@@ -2287,6 +2287,9 @@ msgstr ""
 msgid "Conductors credited across your recordings and works."
 msgstr ""
 
+msgid "Config files from an earlier run are in place"
+msgstr "Er staan configuratiebestanden van een eerdere keer"
+
 msgid "Config files you can create:"
 msgstr "Configuratiebestanden die je kunt aanmaken:"
 
@@ -4235,6 +4238,9 @@ msgstr "Identiteit en herkomst"
 
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "Is dit je eerste muziekbron, wacht dan liefst tot het klaar is. Wat al verschenen is, kun je intussen afspelen."
+
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "Als je deze wizard eerder hebt uitgevoerd: schakel de eerdere bestanden uit"
 
 msgid "Ignore existing sidecars"
 msgstr "Bestaande sidecars negeren"
@@ -9935,6 +9941,9 @@ msgstr "De barcodes van deze albums worden naar MusicBrainz verzonden."
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "De ISRC's van deze nummers worden naar MusicBrainz verzonden."
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "Ze wijzigen PipeWire voor elk programma, niet alleen voor Chilpa. Als het geluid na het toepassen niet meer werkte, schakel ze dan uit met het commando hieronder: het hernoemt ze zodat ze niet meer worden geladen."
+
 msgid "Third-party"
 msgstr "Van derden"
 
@@ -9979,6 +9988,9 @@ msgstr ""
 
 msgid "This candidate proposal is invalid."
 msgstr ""
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "De rates van deze kaart konden niet worden gelezen, dus wordt de gangbare set aangenomen en legt geen bestand ze vast op de DAC."
 
 msgid "This chapter format is not supported."
 msgstr "Dit hoofdstukformaat wordt niet ondersteund."
@@ -10363,6 +10375,9 @@ msgstr "Om een genre te blokkeren, open je het menu en kies je Dit genre blokker
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "Om een album te blokkeren, open je het menu en kies je Dit album blokkeren."
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "Om terug te gaan: de configuratiebestanden van de wizard uitschakelen"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "Om een artiest te verbergen, ga naar de artiestenpagina en gebruik het menu."

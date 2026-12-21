@@ -5,9 +5,11 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Theme"
 
-// Step 3: the backup, each DAC's three files in an accordion (open when
-// there is one DAC), and the restart, each with the box that says it was
-// done. Chilpa writes none of it.
+// Step 3: the backup, the command that switches an earlier run's files off,
+// each DAC's files in an accordion (open when there is one DAC), and the
+// restart, each with the box that says it was done. Chilpa writes none of
+// it. The undo is not here: pasted in order, it would take back what the
+// step applies.
 Column {
     id: step
     property var doc: ({})
@@ -42,6 +44,14 @@ Column {
         checked: step.backupDone
         text: I18n.tr("I created a backup", I18n.rev)
         onClicked: step.backupToggled()
+    }
+    // Before the files are written: a file this run does not write again
+    // would otherwise stay as the earlier run left it.
+    CommandBlock {
+        objectName: "wizardSwitchOff"
+        visible: command !== ""
+        caption: I18n.tr("If you ran this wizard before: switch the earlier files off", I18n.rev)
+        command: step.doc.switchOffCmd || ""
     }
     Repeater {
         model: step.doc.dacConfigs || []
@@ -96,8 +106,19 @@ Column {
                     command: config.modelData.pulseConf || ""
                 }
                 CommandBlock {
+                    objectName: "wizardSinkFile" + config.index
+                    visible: command !== ""
                     caption: I18n.tr("Pin the DAC + rates (WirePlumber)", I18n.rev)
                     command: config.modelData.wireplumberConf || ""
+                }
+                Text {
+                    objectName: "wizardRatesAssumed" + config.index
+                    visible: config.modelData.ratesAssumed === true
+                    width: parent.width
+                    text: I18n.tr("This card's rates could not be read, so the common set is assumed and no file pins them on the DAC.", I18n.rev)
+                    color: Theme.color.textTertiary
+                    font.pointSize: Type.small
+                    wrapMode: Text.WordWrap
                 }
             }
         }
