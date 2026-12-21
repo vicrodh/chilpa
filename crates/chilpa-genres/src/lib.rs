@@ -32,3 +32,6 @@ pub fn distance(a: &[char], b: &[char], most: usize) -> usize {
     }
     previous[b.len()]
 }
+
+#[cfg(test)]
+mod one_decider_tests;

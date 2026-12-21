@@ -362,3 +362,79 @@ fn composer_aliases_merge_in_composers_view_and_expand_filters() {
     assert!(filter.composers.contains(&"J.S. Bach".into()));
     assert!(filter.composers.contains(&"Bach, Johann Sebastian".into()));
 }
+
+/// A symphony by Vaughan Williams on a Classical record, and a song by
+/// "R. Williams" and "G. Chambers" on a Pop record with a work, a lyricist
+/// and roles.
+fn symphony_and_song() -> Reader {
+    let lib = chilpa_library::Library::in_memory().unwrap();
+    lib.connection().execute_batch("INSERT INTO sources(id,provider,instance) VALUES (1,'local','default');
+        INSERT INTO albums(id,title,album_artist) VALUES (1,'A Sea Symphony','Orchestra'),(2,'Life thru a Lens','Singer');
+        INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,work,duration_ms,added_at) VALUES
+        (1,1,'/rvw','Allegro','Orchestra',1,'A Sea Symphony',1000,1),
+        (2,1,'/pop','Angels','Singer',2,'Angels',1000,1);
+        INSERT INTO track_credits(track_id,entity_key,name,role,ordering,source) VALUES
+        (2,'some conductor','Some Conductor','conductor',0,'tag'),(2,'r. williams','R. Williams','lyricist',1,'tag');").unwrap();
+    lib.set_track_genres(1, &["Classical".into()]).unwrap();
+    lib.set_track_genres(2, &["Pop".into()]).unwrap();
+    lib.set_track_composers(1, &["Ralph Vaughan Williams".into()]).unwrap();
+    lib.set_track_composers(2, &["R. Williams".into(), "G. Chambers".into()]).unwrap();
+    lib.rebuild_composers().unwrap();
+    Reader::of(lib)
+}
+
+fn names_of(page: &Value, field: &str) -> Vec<String> {
+    let mut names: Vec<String> = page["items"].as_array().unwrap().iter().map(|item| item[field].as_str().unwrap().to_string()).collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_song_by_initials_stays_apart_from_the_symphonist_in_every_view() {
+    let reader = symphony_and_song();
+    let empty = crate::library_sources::SourceIndex::new(Vec::new(), Vec::new());
+    let composers: Vec<String> = reader.discovery_names_using(true, &[], &empty).into_iter().map(|(name, _)| name).collect();
+    assert!(composers.contains(&"R. Williams".to_string()), "{composers:?}");
+    assert!(composers.contains(&"Ralph Vaughan Williams".to_string()), "{composers:?}");
+
+    let filter = reader.discovery_filter_using(
+        &Selection { kind: "composer".into(), name: "Ralph Vaughan Williams".into(), ..Default::default() },
+        &empty,
+    );
+    assert_eq!(filter.composers, ["Ralph Vaughan Williams"], "his filter does not reach the song");
+
+    let selection = json!({"kind":"composer","name":"Ralph Vaughan Williams"}).to_string();
+    let works = reader.discovery_page("compositions", &selection, "", 0);
+    assert_eq!(names_of(&works, "name"), ["A Sea Symphony"]);
+
+    let classical = reader.discovery_page_options("composers", "", "", r#"{"classical":true}"#, 0);
+    assert_eq!(names_of(&classical, "name"), ["Ralph Vaughan Williams"], "the switch keeps the song's writers out");
+}
+
+/// A soundtrack with a work, an orchestra and a composer the classical
+/// table would know by his initials: listed in Compositions and Composers,
+/// and in neither with the Classical switch on.
+#[test]
+fn a_soundtrack_with_a_work_and_an_orchestra_is_listed_only_with_the_classical_switch_off() {
+    let lib = chilpa_library::Library::in_memory().unwrap();
+    lib.connection().execute_batch("INSERT INTO sources(id,provider,instance) VALUES (1,'local','default');
+        INSERT INTO albums(id,title,album_artist) VALUES (1,'Mortal Kombat II','Various Artists');
+        INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,work,duration_ms,added_at) VALUES
+        (1,1,'/mk2','Main Theme','Some Orchestra',1,'Main Theme',1000,1);
+        INSERT INTO track_credits(track_id,entity_key,name,role,ordering,source) VALUES
+        (1,'some orchestra','Some Orchestra','orchestra',0,'tag');").unwrap();
+    lib.set_track_genres(1, &["Soundtrack".into()]).unwrap();
+    lib.set_track_composers(1, &["Dan Forden".into(), "J. Adams".into()]).unwrap();
+    lib.rebuild_composers().unwrap();
+    let reader = Reader::of(lib);
+
+    let all = reader.discovery_page_options("compositions", "", "", r#"{"classical":false}"#, 0);
+    assert_eq!(names_of(&all, "name"), ["Main Theme"], "Compositions lists it with the switch off");
+    let classical = reader.discovery_page_options("compositions", "", "", r#"{"classical":true}"#, 0);
+    assert_eq!(names_of(&classical, "name"), Vec::<String>::new(), "and not with it on");
+
+    let all = reader.discovery_page_options("composers", "", "", r#"{"classical":false}"#, 0);
+    assert_eq!(names_of(&all, "name"), ["Dan Forden", "J. Adams"], "Composers lists its composers as credited with the switch off");
+    let classical = reader.discovery_page_options("composers", "", "", r#"{"classical":true}"#, 0);
+    assert_eq!(names_of(&classical, "name"), Vec::<String>::new(), "and none of them with it on");
+}

@@ -541,6 +541,8 @@ mod tests {
         let tags = chilpa_tags::Tags { work: Some("Symphony No. 5".into()), composers: vec!["Gustav Mahler".into()], ..Default::default() };
         lib.save_track_classical_records(1, Some(1), &tags, "tag").unwrap();
         lib.db.execute("UPDATE tracks SET work = 'Symphony No. 5', release_evidence_read = 1 WHERE id IN (1, 2)", []).unwrap();
+        lib.set_track_genres(1, &["Classical".to_string()]).unwrap();
+        lib.rebuild_composers().unwrap();
         lib
     }
 
@@ -558,8 +560,20 @@ mod tests {
         let mut e = edit(1, "First", &[1, 2, 3]);
         e.tracks[1].composers = Put::Set(vec!["G. Mahler".to_string()]);
         lib.apply_edit(&e).unwrap();
-        assert_eq!(composer_of(&lib, 2), composer_of(&lib, 1), "the scan's rule: a track with a work names its composer the classical way");
+        lib.rebuild_composers().unwrap();
+        assert_eq!(composer_of(&lib, 2), composer_of(&lib, 1), "the scan's rule: a record of the Classical family names its composer the classical way");
         assert_eq!(composer_of(&lib, 2).1, "Gustav Mahler");
+    }
+
+    #[test]
+    fn g_mahler_set_in_the_editor_on_a_record_of_another_genre_stays_as_written() {
+        let lib = shelf();
+        let mut e = edit(1, "First", &[1, 2, 3]);
+        e.tracks[1].work = Put::Set("Symphony No. 5".to_string());
+        e.tracks[1].composers = Put::Set(vec!["G. Mahler".to_string()]);
+        lib.apply_edit(&e).unwrap();
+        lib.rebuild_composers().unwrap();
+        assert_eq!(composer_of(&lib, 2).1, "G. Mahler", "a work alone does not make a record classical");
     }
 
     #[test]

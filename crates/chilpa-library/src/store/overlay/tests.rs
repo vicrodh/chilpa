@@ -225,6 +225,23 @@ fn cleared_value_and_absent_lay_three_different_things() {
 }
 
 #[test]
+fn a_composer_an_overlay_lays_follows_the_genre_of_its_record() {
+    for (genre, expected) in [("Classical", "Gustav Mahler"), ("Rock", "G. Mahler")] {
+        let lib = Library::in_memory().unwrap();
+        let source = lib.add_server(&new_server("aaaa")).unwrap();
+        let mut one = track("1", "One");
+        one.genres = vec![genre.into()];
+        synced(&lib, source, &[one]);
+        let mut sidecar = Sidecar::new(0);
+        sidecar.track_mut("1").composers = Override::Value(vec!["G. Mahler".into()]);
+        lib.store_overlay(&home(source), &sidecar, None, 5).unwrap();
+        lib.rebuild_composers().unwrap();
+        let (id, _, _, _, _, _) = row(&lib, "1");
+        assert_eq!(composers(&lib, id), [expected], "on a record of {genre}");
+    }
+}
+
+#[test]
 fn an_overlay_with_nothing_left_in_it_is_taken_out() {
     let (lib, source) = shelf();
     let mut sidecar = Sidecar::new(0);

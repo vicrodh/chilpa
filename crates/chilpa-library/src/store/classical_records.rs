@@ -298,6 +298,12 @@ impl Library {
         Ok(gone)
     }
 
+    /// Brings the composers in line with the credits. For now it only takes
+    /// away the composers nothing names.
+    pub fn rebuild_composers(&self) -> rusqlite::Result<()> {
+        self.forget_unlinked_composers().map(|_| ())
+    }
+
     /// Recomputes `album_composers` from its present tracks when no explicit
     /// `ALBUM_COMPOSER` tag exists: excludes `[anonymous]`, `[traditional]`,
     /// `[unknown]`; if composers appearing on more than one track cover at
