@@ -9,7 +9,7 @@
 //! reorders what stays, the pictures and the values of a list included.
 
 use super::write::{Change, FileChanges};
-use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
+use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, FileType};
 use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, KeyValueFrame, TextInformationFrame};
 use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst, Mp4File};
@@ -579,23 +579,6 @@ fn set_mp4_number(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<u3
             ilst.insert(Atom::new(ident, AtomData::SignedInteger(value)));
         }
     }
-}
-
-/// Whether lofty leaves out pictures of this MP4's `covr` when it reads it
-/// as every write does. It drops the whole atom for one picture of a data
-/// type it does not know (lofty `mp4/ilst/read.rs:399-409`), a data atom of
-/// an unknown type set (`:292-298`) and the rest after a short one
-/// (`:260-270`), and a save writes the `ilst` without them
-/// (`mp4/ilst/write.rs:188-231`). Read strictly, the same atom fails
-/// instead. It is read strictly with and without the pictures, so a file
-/// that fails for another reason is not taken for one that loses them.
-pub(super) fn drops_pictures(path: &Path) -> bool {
-    let strict = |cover_art: bool| {
-        let Ok(file) = std::fs::File::open(path) else { return false };
-        let options = ParseOptions::new().read_properties(false).read_cover_art(cover_art).parsing_mode(ParsingMode::Strict);
-        Mp4File::read_from(&mut std::io::BufReader::new(file), options).is_ok()
-    };
-    !strict(true) && strict(false)
 }
 
 /// Applies and writes classical fields for an MP4 file.

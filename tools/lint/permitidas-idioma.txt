@@ -1297,3 +1297,6 @@ freeform
 iff
 # The MP4 atom that holds a file's pictures.
 covr
+# MP4 atoms on the way to the pictures: moov.udta.meta.ilst.covr.
+moov
+udta

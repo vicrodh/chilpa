@@ -7,6 +7,7 @@
 
 pub mod inspect;
 pub(crate) mod advisory;
+mod covr;
 pub(crate) mod native;
 pub mod read;
 pub mod write;
