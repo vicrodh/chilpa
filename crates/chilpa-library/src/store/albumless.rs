@@ -10,9 +10,12 @@ pub(super) const ARTISTS: &str = "SELECT loose.id AS track_id, coalesce(parts.na
     WHERE loose.album_id IS NULL AND trim(loose.artist) <> ''";
 
 /// The suffix has placeholders twice: once for record credits, once for loose tracks.
+/// One set of track ids from the indexes: an `OR` between a record and a
+/// track walked every track (`tests/scale.rs`).
 pub(super) fn artist_condition(suffix: &str) -> String {
-    format!("(a.id IN (SELECT album_id FROM album_artist_rollup WHERE artist {suffix})
-        OR t.id IN (SELECT track_id FROM ({ARTISTS}) WHERE artist {suffix}))")
+    format!("t.id IN (SELECT credited.id FROM tracks credited
+        WHERE credited.album_id IN (SELECT album_id FROM album_artist_rollup WHERE artist {suffix})
+        UNION ALL SELECT track_id FROM ({ARTISTS}) WHERE artist {suffix})")
 }
 
 impl Library {

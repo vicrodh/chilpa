@@ -94,3 +94,51 @@ fn keyed_order_matches_sql_with_missing_records_and_each_group() {
         }
     }
 }
+
+/// Choosing artists picks the tracks the `OR` between a record's credits and
+/// a loose track's artist picked, by name in any case and by a header search.
+#[test]
+fn choosing_artists_picks_the_tracks_the_or_over_records_and_loose_tracks_picked() {
+    let lib = Library::in_memory().unwrap();
+    let db = lib.connection();
+    let local = lib.source_id("local", "default").unwrap();
+    for id in 1..=12_i64 {
+        db.execute("INSERT INTO albums(id,title,album_artist,year) VALUES(?1,?2,?3,2000)",
+            params![id, format!("Record {id}"), format!("Artist {}", id % 4)]).unwrap();
+        db.execute("INSERT INTO album_artist_rollup(album_id,artist,tracks) VALUES(?1,?2,1)", params![id, format!("Artist {}", id % 4)]).unwrap();
+    }
+    db.execute("INSERT INTO album_artist_rollup(album_id,artist,tracks) VALUES(5,'Guest',1)", []).unwrap();
+    for id in 1..=90_i64 {
+        let album = (id % 3 != 0).then_some(1 + id % 12);
+        let artist = ["Artist 1", "artist 2", "Guest", "Solo", ""][(id % 5) as usize];
+        db.execute("INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,present,duration_ms,added_at)
+            VALUES(?1,?2,?3,?4,?5,?6,?7,1000,1)",
+            params![id, local, format!("/music/{id}.flac"), format!("Song {id}"), artist, album, i64::from(id % 7 != 0)]).unwrap();
+    }
+    let ids = |sql: &str, args: Vec<Box<dyn rusqlite::ToSql>>| -> Vec<i64> {
+        let mut stmt = db.prepare(sql).unwrap();
+        let rows = stmt.query_map(rusqlite::params_from_iter(args.iter()), |r| r.get(0)).unwrap();
+        rows.map(Result::unwrap).collect()
+    };
+    let before = |suffix: &str| format!("(a.id IN (SELECT album_id FROM album_artist_rollup WHERE artist {suffix})
+        OR t.id IN (SELECT track_id FROM ({}) WHERE artist {suffix}))", super::albumless::ARTISTS);
+    let from = "SELECT t.id FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+        WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1)";
+    let mut cases = Vec::new();
+    for names in [vec!["Artist 1"], vec!["ARTIST 2", "guest"], vec!["Solo"], vec!["Nobody"]] {
+        let filter = Filter { artists: names.iter().map(|n| n.to_string()).collect(), ..Filter::default() };
+        let marks = vec!["?"; names.len()].join(",");
+        let args = || names.iter().chain(names.iter()).map(|n| Box::new(n.to_string()) as Box<dyn rusqlite::ToSql>).collect::<Vec<_>>();
+        cases.push((filter, before(&format!("COLLATE NOCASE IN ({marks})")), args()));
+    }
+    let mut typed = Filter::default();
+    typed.queries[5] = "rtist".into();
+    cases.push((typed, before("LIKE ? ESCAPE '\\'"), vec![Box::new("%rtist%".to_string()) as Box<dyn rusqlite::ToSql>, Box::new("%rtist%".to_string())]));
+    for (filter, condition, args) in cases {
+        let (clause, now) = lib.browse_clause(&filter).unwrap();
+        let chosen = ids(&format!("SELECT t.id FROM tracks t LEFT JOIN albums a ON a.id = t.album_id {clause} ORDER BY t.id"), now);
+        let picked = ids(&format!("{from} AND {condition} ORDER BY t.id"), args);
+        assert_eq!(chosen, picked, "{filter:?}");
+        assert_eq!(chosen.is_empty(), filter.artists == ["Nobody"], "{filter:?}");
+    }
+}
