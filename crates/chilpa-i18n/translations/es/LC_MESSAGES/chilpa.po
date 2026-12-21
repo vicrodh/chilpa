@@ -5136,6 +5136,9 @@ msgstr "Vista de letras"
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
 msgstr "Las letras sin traducción se envían a la API de letras de Chilpa."
 
+msgid "M3U playlist"
+msgstr "Playlist M3U"
+
 msgid "M3U8 playlist"
 msgstr "Playlist M3U8"
 

@@ -162,19 +162,36 @@ pub fn json(name: &str, description: &str, rows: &[TrackRow], isrcs: &HashMap<i6
 /// The format a file's extension names; M3U8 for any other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Format {
+    M3u,
     M3u8,
     Xspf,
     Json,
 }
 
-/// Plain data has no files to list, so it is never M3U8.
+/// Plain data has no files to list, so it is never M3U or M3U8.
 fn format_of(path: &Path, plain: bool) -> Format {
     match path.extension().map(|ext| ext.to_ascii_lowercase()) {
         Some(ext) if ext == "xspf" => Format::Xspf,
         Some(ext) if ext == "json" => Format::Json,
         _ if plain => Format::Json,
+        Some(ext) if ext == "m3u" => Format::M3u,
         _ => Format::M3u8,
     }
+}
+
+/// What the save dialog offers, as a label and its extensions. M3U8 and M3U
+/// list files, so plain data and a source's playlist (`id` below 0), which
+/// have none here, are offered JSON and XSPF alone.
+fn export_filters(id: i64, plain: bool) -> Vec<(String, Vec<String>)> {
+    let filter = |label: String, extension: &str| (label, vec![extension.to_string()]);
+    let mut filters = Vec::new();
+    if !plain && id > 0 {
+        filters.push(filter(chilpa_i18n::t("M3U8 playlist"), "m3u8"));
+        filters.push(filter(chilpa_i18n::t("M3U playlist"), "m3u"));
+    }
+    filters.push(filter(chilpa_i18n::t("JSON playlist"), "json"));
+    filters.push(filter(chilpa_i18n::t("XSPF playlist"), "xspf"));
+    filters
 }
 
 /// The place with the format's extension when the name came without one.
@@ -234,9 +251,15 @@ impl crate::Chilpa {
         format!("{name}.{}", if plain || id < 0 { "json" } else { "m3u8" })
     }
 
+    /// The kinds of file the save dialog offers for a list.
+    pub fn export_filters(&self, id: i64, plain: bool) -> Vec<(String, Vec<String>)> {
+        export_filters(id, plain)
+    }
+
     /// Writes a list to `path`: XSPF for a `.xspf` file, JSON for a `.json`
-    /// one, M3U8 for any other. Plain data leaves every file out and is
-    /// never M3U8; a source's playlist has no file here and goes out plain.
+    /// one, and extended M3U in UTF-8 for a `.m3u`, a `.m3u8` or any other.
+    /// Plain data leaves every file out and is never M3U; a source's
+    /// playlist has no file here and goes out plain.
     pub fn export_list(&mut self, id: i64, path: &Path, plain: bool) -> Exported {
         let plain = plain || id < 0;
         let Some((name, description, rows)) = self.list_to_export(id) else {
@@ -259,7 +282,7 @@ impl crate::Chilpa {
                 }
                 (json(&name, &description, &rows, &isrcs), 0)
             }
-            Format::M3u8 => m3u8(&name, &rows, path.parent().unwrap_or(Path::new("."))),
+            Format::M3u | Format::M3u8 => m3u8(&name, &rows, path.parent().unwrap_or(Path::new("."))),
         };
         match write_whole(&path, &text) {
             Ok(()) => Exported { written: rows.len() - left_out, left_out, error: String::new() },
@@ -337,6 +360,32 @@ mod tests {
         assert_eq!(with_extension(Path::new("/tmp/list"), false), Path::new("/tmp/list.m3u8"));
         assert_eq!(with_extension(Path::new("/tmp/list"), true), Path::new("/tmp/list.json"));
         assert_eq!(with_extension(Path::new("/tmp/list.xspf"), true), Path::new("/tmp/list.xspf"));
+    }
+
+    #[test]
+    fn m3u_maps_explicitly_and_writes_utf8_extended_m3u() {
+        assert_eq!(format_of(Path::new("/tmp/list.m3u"), false), Format::M3u);
+        assert_eq!(format_of(Path::new("/tmp/list.M3U"), false), Format::M3u);
+        assert_eq!(format_of(Path::new("/tmp/list.m3u"), true), Format::Json, "plain data has no files for an M3U");
+        assert_eq!(with_extension(Path::new("/tmp/list.m3u"), false), Path::new("/tmp/list.m3u"));
+
+        let rows = [row(&format!("{ROOT}/music/Ünö.flac"), "Café", "Zoë", 61_400)];
+        let (text, left_out) = m3u8("Mix — café", &rows, Path::new(&format!("{ROOT}/music")));
+        assert_eq!(left_out, 0);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mix.m3u");
+        write_whole(&path, &text).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), "#EXTM3U\n#PLAYLIST:Mix — café\n#EXTINF:61,Zoë - Café\nÜnö.flac\n".as_bytes());
+    }
+
+    #[test]
+    fn the_save_dialog_offers_m3u_next_to_m3u8_only_for_a_list_with_files() {
+        let extensions = |filters: Vec<(String, Vec<String>)>| filters.into_iter().map(|(_, extensions)| extensions.join(",")).collect::<Vec<_>>();
+        assert_eq!(extensions(export_filters(21, false)), ["m3u8", "m3u", "json", "xspf"]);
+        let labels: Vec<String> = export_filters(21, false).into_iter().map(|(label, _)| label).collect();
+        assert_eq!(labels, ["M3U8 playlist", "M3U playlist", "JSON playlist", "XSPF playlist"].map(chilpa_i18n::t));
+        assert_eq!(extensions(export_filters(21, true)), ["json", "xspf"], "plain data lists no files");
+        assert_eq!(extensions(export_filters(-5, false)), ["json", "xspf"], "a source's playlist has no files here");
     }
 
     #[test]

@@ -5126,6 +5126,9 @@ msgstr "歌詞表示"
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
 msgstr "翻訳のない歌詞は、Chilpaの歌詞APIに送信されます。"
 
+msgid "M3U playlist"
+msgstr "M3U プレイリスト"
+
 msgid "M3U8 playlist"
 msgstr "M3U8 プレイリスト"
 
