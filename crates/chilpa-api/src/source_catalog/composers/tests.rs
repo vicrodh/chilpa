@@ -371,6 +371,7 @@ fn repeated_failures_of_any_kind_stop_the_pass_and_wait_before_retrying() {
         ("400", 400u16, Vec::new()),
         ("captive portal html", 200u16, b"<html>login</html>".to_vec()),
         ("502", 502u16, Vec::new()),
+        ("499 from the server", 499u16, Vec::new()),
     ] {
         let catalog = Catalog::new();
         catalog.composer_source("fixture", true);
@@ -483,70 +484,75 @@ fn the_cache_file_is_written_once_per_pass() {
 }
 
 #[test]
-fn cancelled_requests_are_not_cached_or_counted_as_consecutive_failures() {
-    struct Scripted {
-        calls: AtomicUsize,
-        replies: Mutex<std::collections::VecDeque<(u16, Vec<u8>)>>,
-    }
-    impl Http for Scripted {
+fn a_read_the_guard_stops_is_not_asked_even_when_the_window_comes_back() {
+    /// Each reply, and whether the window hides as it is read.
+    struct Script<'a> { catalog: &'a Catalog, calls: AtomicUsize, replies: Mutex<std::collections::VecDeque<(u16, Value, bool)>> }
+    impl Http for Script<'_> {
         fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
             self.calls.fetch_add(1, Ordering::Relaxed);
-            let (status, body) = self.replies.lock().unwrap().pop_front()
-                .unwrap_or((200, serde_json::to_vec(&json!({"recordings":[]})).unwrap()));
-            Ok(Reply { status, headers: Default::default(), body })
+            let (status, body, hide) = self.replies.lock().unwrap().pop_front().unwrap_or((200, json!({"recordings":[]}), false));
+            if hide { self.catalog.composer_window(false); }
+            Ok(Reply { status, headers: Default::default(), body: serde_json::to_vec(&body).unwrap() })
         }
     }
+    fn show(catalog: &Catalog) { catalog.composer_window(true); }
 
-    // Four cancelled requests (499 while allowed again after a hide/show race)
-    // followed by a real answer: none cached, none stop the pass, no backoff.
+    // Two refused ISRCs; a third whose window hides while its recording is
+    // read and is shown again as the guard stops the next read; a fourth.
     let catalog = Catalog::new();
     catalog.composer_source("fixture", true);
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("composers.json");
-    let mut replies: std::collections::VecDeque<(u16, Vec<u8>)> = (0..4).map(|_| (499, Vec::new())).collect();
-    for value in answers() { replies.push_back((200, serde_json::to_vec(&value).unwrap())); }
-    let http = Scripted { calls: AtomicUsize::new(0), replies: Mutex::new(replies) };
-    let asked: Vec<(String, String)> = (1..=5).map(|n| ("fixture".into(), format!("USABC12000{n:02}"))).collect();
+    let mut replies: std::collections::VecDeque<(u16, Value, bool)> = [
+        (400, json!({}), false),
+        (400, json!({}), false),
+        (200, json!({"recordings":[{"id":RECORDING}]}), true),
+    ].into_iter().collect();
+    replies.extend(answers().into_iter().map(|value| (200, value, false)));
+    let http = Script { catalog: &catalog, calls: AtomicUsize::new(0), replies: Mutex::new(replies) };
+    let asked: Vec<(String, String)> = (1..=4).map(|n| ("fixture".into(), format!("USABC120000{n}"))).collect();
+    ON_CANCEL.set(Some(show as fn(&Catalog)));
     catalog.composer_pass(&asked, &http, &path, false);
-    assert_eq!(http.calls.load(Ordering::Relaxed), 7, "cancelled requests do not stop the pass before the fifth ISRC");
+    ON_CANCEL.set(None);
+    assert_eq!(http.calls.load(Ordering::Relaxed), 6, "the stopped read is not the third failure");
     let now = super::super::now();
     {
         let inner = catalog.lock();
-        assert_eq!(inner.composers.retry_at, 0, "cancelled requests do not delay the next pass");
+        assert!(inner.composers.shown);
+        assert_eq!(inner.composers.retry_at, 0, "two failures and a stopped read do not delay the next pass");
         let cache = inner.composers.cache.as_ref().unwrap();
-        for n in 1..=4 {
-            assert!(cache.get(&format!("USABC12000{n:02}"), now).is_none(), "cancelled ISRC {n} must not be cached");
-        }
-        assert_eq!(cache.get("USABC1200005", now).unwrap(), ["Composer"]);
+        assert!(cache.get("USABC1200001", now).is_some_and(<[String]>::is_empty));
+        assert!(cache.get("USABC1200002", now).is_some_and(<[String]>::is_empty));
+        assert!(cache.get("USABC1200003", now).is_none(), "a stopped read is not kept");
+        assert_eq!(cache.get("USABC1200004", now).unwrap(), ["Composer"]);
     }
-    let saved = Cache::read(&path, now);
-    for n in 1..=4 {
-        assert!(saved.get(&format!("USABC12000{n:02}"), now).is_none(), "cancelled ISRC {n} must not reach disk");
-    }
+    assert!(Cache::read(&path, now).get("USABC1200003", now).is_none(), "nor written");
+}
 
-    // Two real 400 failures followed by two cancelled 499s and a real answer:
-    // cancellations do not push consecutive failures to the stop threshold.
+#[test]
+fn an_isrc_that_cannot_be_read_waits_behind_the_rest() {
+    struct Unreadable(AtomicUsize);
+    impl Http for Unreadable {
+        fn get(&self, url: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            if url.contains("/isrc/USABC1200001") { return Err("the body is over its limit".into()); }
+            Ok(Reply { status: 200, headers: Default::default(), body: serde_json::to_vec(&json!({"recordings":[]})).unwrap() })
+        }
+    }
     let catalog = Catalog::new();
     catalog.composer_source("fixture", true);
-    let path2 = directory.path().join("composers-mixed.json");
-    let mut replies: std::collections::VecDeque<(u16, Vec<u8>)> = [
-        (400, Vec::new()),
-        (400, Vec::new()),
-        (499, Vec::new()),
-        (499, Vec::new()),
-    ].into_iter().collect();
-    for value in answers() { replies.push_back((200, serde_json::to_vec(&value).unwrap())); }
-    let http = Scripted { calls: AtomicUsize::new(0), replies: Mutex::new(replies) };
-    catalog.composer_pass(&asked, &http, &path2, false);
-    assert_eq!(http.calls.load(Ordering::Relaxed), 7, "499 between real failures must not trigger the 3-failure stop");
-    let inner = catalog.lock();
-    assert_eq!(inner.composers.retry_at, 0, "two real failures and two cancellations do not trip backoff");
-    let cache = inner.composers.cache.as_ref().unwrap();
-    assert!(cache.get("USABC1200001", now).is_some_and(<[String]>::is_empty));
-    assert!(cache.get("USABC1200002", now).is_some_and(<[String]>::is_empty));
-    assert!(cache.get("USABC1200003", now).is_none());
-    assert!(cache.get("USABC1200004", now).is_none());
-    assert_eq!(cache.get("USABC1200005", now).unwrap(), ["Composer"]);
+    for n in (1..=2).rev() { track(&catalog, &format!("track:{n}"), &format!("USABC120000{n}"), &[]); }
+    let order: Vec<String> = pending(&catalog).into_iter().map(|(_, isrc)| isrc).collect();
+    assert_eq!(order, ["USABC1200001", "USABC1200002"], "the unreadable ISRC heads the queue");
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("composers.json");
+    let http = Unreadable(AtomicUsize::new(0));
+    catalog.composer_pass(&[("fixture".into(), "USABC1200001".into()), ("fixture".into(), "USABC1200002".into())], &http, &path, false);
+    assert_eq!(http.0.load(Ordering::Relaxed), 2, "two tries, and the network may be down: the pass stops");
+    let now = super::super::now();
+    assert!(catalog.lock().composers.retry_at >= now + RETRY - 1);
+    let order: Vec<String> = pending_at(&catalog, now + RETRY).into_iter().map(|(_, isrc)| isrc).collect();
+    assert_eq!(order, ["USABC1200002", "USABC1200001"], "it waits behind the rest");
 }
 
 /// The cost of choosing a pass on the window thread, over 10,000 source

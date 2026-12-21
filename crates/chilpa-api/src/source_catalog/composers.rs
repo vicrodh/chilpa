@@ -8,10 +8,11 @@
 //! At capacity I discard absent ISRCs; the temporary set is bounded by stored tracks.
 //! A pass stops and waits 300 s after three consecutive failures of any kind,
 //! and writes the cache file at most once per pass. A malformed answer is kept
-//! a day; an ISRC a server error failed is retried behind the others with
-//! growing wait, at most 6,000 of them, and kept a day after three failures.
-//! A request the guard cancels (hidden window, opt-out, offline) was not
-//! asked: it is not cached and counts neither as a failure nor as an answer.
+//! a day; an ISRC a server error or an unreachable read failed is retried
+//! behind the others with growing wait, at most 6,000 of them, and kept a day
+//! after three failures. A request the guard cancels (hidden window, opt-out,
+//! offline) was not asked: it is not cached and counts neither as a failure
+//! nor as an answer. A 499 from a server is a failure like any other 4xx.
 mod cache;
 #[cfg(test)]
 mod tests;
@@ -21,14 +22,14 @@ use cache::Cache;
 use chilpa_meta::{musicbrainz, Http, Net, Reply};
 use serde_json::{json, Value};
 use chilpa_library::classical::Attribution;
-use std::{collections::{HashMap, HashSet}, path::Path, sync::Arc, time::Duration};
+use std::{collections::{HashMap, HashSet}, path::Path, sync::{atomic::{AtomicBool, Ordering}, Arc}, time::Duration};
 
 const PASS: usize = 60;
 const RETRY: u64 = 300;
 const CONSECUTIVE_FAILURES: usize = 3;
 const DEFERRED_TRIES: u8 = 3;
-/// The status the guard answers a request it stops with. No server sends
-/// it: 499 only names, in a server's log, a request its client closed.
+/// The status the guard answers a request it stops with. A proxy or a
+/// server may send it too, so the pass reads the guard's own flag instead.
 const CANCELLED_STATUS: u16 = 499;
 
 #[derive(Clone, Copy)]
@@ -307,7 +308,7 @@ impl Catalog {
         for (plugin, isrc) in pending.iter().take(PASS) {
             if !self.composer_allowed(plugin) { continue; }
             if self.lock().composers.cache.as_ref().is_some_and(|cache| cache.get(isrc, super::now()).is_some() || cache.full()) { continue; }
-            let guarded = Guarded { catalog: self, plugin, http };
+            let guarded = Guarded { catalog: self, plugin, http, cancelled: AtomicBool::new(false) };
             let net = if paced { Net::musicbrainz(&guarded) } else { Net::free(&guarded) };
             let answer = match musicbrainz::composers_by_isrc(&net, isrc, &mut works) {
                 Ok(composers) => {
@@ -316,12 +317,12 @@ impl Catalog {
                     Some(composers)
                 }
                 // The guard stopped it: not asked, whatever the window says by now.
-                Err(chilpa_meta::Failure::Unexpected(status)) if status.parse::<u16>() == Ok(CANCELLED_STATUS) => continue,
+                Err(_) if guarded.cancelled.load(Ordering::Relaxed) => continue,
                 Err(failure) if failure.is_transient() => {
                     if self.composer_allowed(plugin) {
                         failed = true;
-                        // A network, a wait or a quota fails the next ISRC too.
-                        if !matches!(failure, chilpa_meta::Failure::Unexpected(_)) { break; }
+                        // A wait or a quota fails the next ISRC too.
+                        if matches!(failure, chilpa_meta::Failure::Busy(_) | chilpa_meta::Failure::Quota(_)) { break; }
                         consecutive_failures += 1;
                         let now = super::now();
                         let mut inner = self.lock();
@@ -340,7 +341,8 @@ impl Catalog {
                             }
                             inner.composers.deferred.insert(isrc.clone(), Deferred { tries, retry_at: now.saturating_add(wait) });
                         }
-                        if consecutive_failures >= CONSECUTIVE_FAILURES { break; }
+                        // The network fails the next ISRC too; this one waits behind the rest.
+                        if matches!(failure, chilpa_meta::Failure::Unreachable(_)) || consecutive_failures >= CONSECUTIVE_FAILURES { break; }
                     }
                     continue;
                 }
@@ -384,11 +386,22 @@ impl Catalog {
     }
 }
 
-/// I recheck after pacing, including retries and each recording or work request.
-struct Guarded<'a> { catalog: &'a Catalog, plugin: &'a str, http: &'a dyn Http }
+#[cfg(test)]
+thread_local! {
+    /// Runs once when the guard stops a request, on the pass's thread: a test
+    /// shows the window again there, before the pass reads the answer.
+    static ON_CANCEL: std::cell::Cell<Option<fn(&Catalog)>> = const { std::cell::Cell::new(None) };
+}
+
+/// I recheck after pacing, including retries and each recording or work
+/// request, and remember that I stopped one.
+struct Guarded<'a> { catalog: &'a Catalog, plugin: &'a str, http: &'a dyn Http, cancelled: AtomicBool }
 impl Http for Guarded<'_> {
     fn get(&self, url: &str, accept: &str, timeout: Duration, max_bytes: usize) -> Result<Reply, String> {
         if !self.catalog.composer_allowed(self.plugin) {
+            self.cancelled.store(true, Ordering::Relaxed);
+            #[cfg(test)]
+            if let Some(hook) = ON_CANCEL.take() { hook(self.catalog); }
             return Ok(Reply { status: CANCELLED_STATUS, headers: Default::default(), body: Vec::new() });
         }
         self.http.get(url, accept, timeout, max_bytes)
