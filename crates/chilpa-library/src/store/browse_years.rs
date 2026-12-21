@@ -40,13 +40,16 @@ impl Library {
     }
 }
 
-/// The same conditions `browse::clause` puts on a track, read once per
-/// record through `tracks_album_present` and once per loose track.
+/// The same conditions `browse::clause` puts on a track, once per record and
+/// once per loose track. A record's tracks are looked up inside
+/// `tracks_present_source_album` without reading their rows: joining
+/// `sources` read each row for its source and took 34 ms on a library of
+/// 80,000 tracks whose disabled sources held half the records.
 fn unfiltered_years(shown: super::blacklist::Shown) -> String {
     format!("SELECT year, count(*) FROM (
         SELECT a.year AS year FROM albums a WHERE a.year IS NOT NULL
-            AND EXISTS (SELECT 1 FROM tracks member JOIN sources visible ON visible.id = member.source_id
-                        WHERE member.album_id = a.id AND member.present = 1 AND visible.enabled = 1{})
+            AND EXISTS (SELECT 1 FROM tracks member WHERE member.present = 1
+                        AND member.source_id IN (SELECT id FROM sources WHERE enabled = 1) AND member.album_id = a.id{})
         UNION ALL
         SELECT t.release_year FROM tracks t WHERE t.album_id IS NULL AND t.release_year IS NOT NULL
             AND t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1){})
@@ -167,7 +170,8 @@ mod tests {
     }
 
     /// The column with nothing chosen reads records and loose tracks by an
-    /// index, hidden tracks or not; the walk it replaces scanned `tracks`.
+    /// index, and a record's tracks from the index alone, hidden tracks or
+    /// not; the walk it replaces scanned `tracks`.
     #[test]
     fn the_unfiltered_column_reads_tracks_only_by_an_index() {
         let lib = mixed();
@@ -178,7 +182,7 @@ mod tests {
             for line in &plan {
                 assert!(!(line.starts_with("SCAN t") || line.starts_with("SCAN member")), "a walk over tracks: {plan:?}");
             }
-            assert!(plan.iter().any(|line| line.starts_with("SEARCH member USING") && line.contains("INDEX")), "{plan:?}");
+            assert!(plan.iter().any(|line| line.starts_with("SEARCH member") && line.contains("USING COVERING INDEX")), "{plan:?}");
             assert!(plan.iter().any(|line| line.starts_with("SEARCH t USING") && line.contains("INDEX")), "{plan:?}");
         }
     }
