@@ -204,6 +204,12 @@ pub(crate) fn ahead(walk: &[usize], current: Option<usize>, shuffled: Vec<usize>
     once_each(walk[..behind(walk, current)].iter().copied().chain(shuffled), walk.len())
 }
 
+/// The order a queue that ran out shuffles to: the track that played
+/// `last` stays behind, heard, and `shuffled`, all the rest, follows it.
+fn after(last: usize, shuffled: Vec<usize>, len: usize) -> Vec<usize> {
+    once_each(std::iter::once(last).chain(shuffled), len)
+}
+
 /// The order shuffle turns off to: what the shuffle walked up to the
 /// playing track stays behind it, and the rest goes back to `linear`, the
 /// order it had before. What `linear` does not hold follows in the order
@@ -242,6 +248,25 @@ impl Chilpa {
     pub(crate) fn shuffle_order(&mut self, first: Option<usize>, seed: u64) -> Vec<usize> {
         let all: Vec<usize> = (0..self.queue.len()).collect();
         self.shuffle_tracks(&all, first, seed)
+    }
+
+    /// `walk`, the order the queue is walked in, shuffled from the track in
+    /// front of the window on: what was walked up to it stays behind it, the
+    /// track opens what is shuffled, and rows taken out go last, since
+    /// chained in they would leave a seam. With nothing in front, all of it
+    /// is shuffled with no opener, as QBZ shuffles a queue nothing plays in
+    /// (`regenerate_shuffle_order_internal`, `qbz-player/src/queue.rs`);
+    /// a queue that ran out keeps the track heard last behind, out of it.
+    pub(crate) fn shuffle_ahead(&mut self, walk: &[usize]) -> Vec<usize> {
+        let at = self.now.index;
+        let current = (!self.queue_ran_out()).then_some(at);
+        let last = self.queue_ended().then_some(at);
+        let (left, out): (Vec<usize>, Vec<usize>) = left(walk, current).into_iter()
+            .filter(|&i| Some(i) != last)
+            .partition(|&i| Some(i) == current || !self.removed.get(i).copied().unwrap_or(false));
+        let mut shuffled = self.shuffle_tracks(&left, current, seed_now());
+        shuffled.extend(out);
+        match last { Some(last) => after(last, shuffled, walk.len()), None => ahead(walk, current, shuffled) }
     }
 
     /// `tracks` of the queue shuffled, `first` first. Only they are weighed:

@@ -337,6 +337,9 @@ pub struct NowPlaying {
     /// Its place in the queue and how many tracks it has.
     pub index: usize,
     pub queue_len: usize,
+    /// The queue played to its end: nothing is in front of the window, and
+    /// `index` is the track heard last. Every other state leaves it false.
+    pub ended: bool,
     /// What the analysis says about what is playing: "128 BPM - 8B". Empty
     /// if it has not been analysed yet.
     pub analysis: String,

@@ -225,6 +225,8 @@ impl Chilpa {
         self.plugin_update_activity(true);
         // What is playing is about to be left: an episode keeps its place.
         self.keep_place(true);
+        // A place kept for Play is spent by any launch.
+        self.restored_at = None;
         if self.casting.disconnecting {
             // I wait for the renderer's teardown before opening a local sink.
             self.casting.local_start = Some((from, device.to_string(), start_at));
@@ -463,7 +465,8 @@ impl Chilpa {
         if !self.queue.iter().any(|path| gone(path)) {
             return;
         }
-        let playing = self.player.is_some() && !self.now.paused;
+        // A player left from a queue that ran out is not playing.
+        let playing = self.player.is_some() && self.now.playing && !self.now.paused;
         let keeps_current = self.queue.get(self.now.index).is_some_and(|path| !gone(path));
         let seconds = if keeps_current { self.now.seconds.max(0.0) } else { 0.0 };
         let staying: Vec<usize> = self.queue_order().into_iter().filter(|&i| !gone(&self.queue[i])).collect();
@@ -535,6 +538,10 @@ impl Chilpa {
         self.queue_groups.clear();
         self.base = 0;
         self.now.queue_len = 0;
+        // What is added to the emptied queue starts at its first track, from
+        // its start.
+        self.now.index = 0;
+        self.now.seconds = 0.0;
     }
 
     /// Marks a position in the whole queue as the last one to play. The
@@ -954,8 +961,11 @@ impl Chilpa {
 
     /// Shuffles what is still to play, or puts the queue back in order. On,
     /// what was walked up to the playing track stays behind it and only
-    /// what is left is shuffled; a queue that ran out is shuffled whole,
-    /// from the track Play starts. Off, what the shuffle walked stays
+    /// what is left is shuffled. With nothing in front, all of it is
+    /// shuffled, but for the track heard last when the queue ran out, and
+    /// the queue waits at the first of the shuffle, which Play starts, as
+    /// in QBZ (`qbz-player/src/queue.rs`, `qbz-qt/src/playback_qt.rs`). It
+    /// never waits at the track that just played. Off, what the shuffle walked stays
     /// behind it and the rest goes back to the order it had before, so a
     /// queue reordered by hand keeps that order. It takes effect when the
     /// playing track ends: shuffling does not cut the audio.
@@ -967,18 +977,13 @@ impl Chilpa {
         let len = self.queue.len();
         let walk = self.full_queue_order();
         let current = (!self.queue_ran_out()).then_some(self.now.index);
-        let order = match (was, shuffle) {
+        let last = self.queue_ended().then_some(self.now.index);
+        let mut order = match (was, shuffle) {
             (false, true) => {
-                // Rows taken out are skipped when walked: chained in, they
-                // would leave a seam, so they go after the rest.
-                let (left, out): (Vec<usize>, Vec<usize>) = shuffle::left(&walk, current).into_iter()
-                    .partition(|&i| i == self.now.index || !self.removed.get(i).copied().unwrap_or(false));
-                let mut shuffled = self.shuffle_tracks(&left, Some(self.now.index), shuffle::seed_now());
-                shuffled.extend(out);
                 // Off, a mix goes back to the order things were queued in.
                 let linear = if mixed { (0..len).collect() } else { walk.clone() };
                 if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.linear = linear; }
-                shuffle::ahead(&walk, current, shuffled)
+                self.shuffle_ahead(&walk)
             }
             (true, false) => {
                 let linear = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active)
@@ -989,9 +994,20 @@ impl Chilpa {
             // Already walked as asked: an order made by hand stays.
             _ => return,
         };
+        // Shuffled with nothing in front, the queue waits at the first of the
+        // shuffle that can play, moved up to lead it: a row passed over to get
+        // there stays ahead, never behind as heard. The track heard last stays
+        // behind it.
+        let first = (shuffle && current.is_none()).then(|| order.iter().copied()
+            .find(|&i| Some(i) != last && !self.removed.get(i).copied().unwrap_or(false) && !self.marked_at(i))).flatten();
+        if let Some(first) = first {
+            let lead = order.iter().position(|&i| Some(i) != last).unwrap_or(0);
+            if let Some(at) = order.iter().position(|&i| i == first) { order.remove(at); order.insert(lead, first); }
+        }
         self.casting.order = order.clone();
         if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order.clone(); }
         self.set_walk_order(order, len);
+        if let Some(first) = first { self.wait_at(first); }
         self.apply_normalization();
     }
 

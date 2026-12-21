@@ -42,12 +42,16 @@ pub(super) struct Buffer {
     pub shuffle: bool,
     pub repeat: u8,
     pub stop_after: Option<usize>,
+    /// Whether the queue played to its end (`queue_ended`): it comes back
+    /// with nothing playing, and shuffle turned on shuffles it whole.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ran_out: bool,
 }
 impl Buffer {
     fn empty(id: u64) -> Self {
         Self { id, name: chilpa_i18n::t("Queue"), renamed: false, epoch: 1,
             paths: Vec::new(), origins: Vec::new(), removed: Vec::new(), placement: Vec::new(), groups: Vec::new(),
-            order: Vec::new(), linear: Vec::new(), cursor: 0, seconds: 0.0, shuffle: false, repeat: 0, stop_after: None }
+            order: Vec::new(), linear: Vec::new(), cursor: 0, seconds: 0.0, shuffle: false, repeat: 0, stop_after: None, ran_out: false }
     }
     pub(crate) fn key(&self, index: usize) -> String { format!("{}:{}:{index}", self.id, self.epoch) }
     fn live(&self, index: usize) -> bool {
@@ -99,7 +103,7 @@ impl Chilpa {
             b.placement = self.queue_placement.clone(); b.groups = self.queue_groups.clone();
             b.order = self.full_queue_order(); b.cursor = self.now.index;
             b.seconds = self.now.seconds.max(0.0); b.shuffle = self.shuffle;
-            b.repeat = self.repeat as u8; b.stop_after = self.stop_after;
+            b.repeat = self.repeat as u8; b.stop_after = self.stop_after; b.ran_out = self.queue_ended();
         }
         Some(b)
     }
@@ -111,6 +115,8 @@ impl Chilpa {
     }
     pub(crate) fn before_queue_replace(&mut self) {
         self.capture_buffer();
+        // The queue that ran out keeps it; the one replacing it heard nothing.
+        self.now.ended = false;
         let media = self.media.as_ref().map(|m| m.buffer);
         if self.listen.active == 0 || Some(self.listen.active) == media {
             self.listen.active = self.queue_for_playback(media);
@@ -147,11 +153,17 @@ impl Chilpa {
         self.stop_after = b.stop_after; self.mix = false;
         self.casting.order = b.order.clone();
         let cursor = b.cursor.min(b.paths.len().saturating_sub(1));
-        let path = b.paths.get(cursor).cloned().unwrap_or_default();
-        self.now = NowPlaying { path, index: cursor, seconds: b.seconds, queue_len: b.paths.len(),
-            playing: b.live(cursor), paused: true, ..Default::default() };
-        self.describe_waiting();
-        self.restored_at = Some(b.seconds);
+        if b.ran_out {
+            // As it was left: nothing plays, and Play starts its last track.
+            self.now = NowPlaying { index: cursor, queue_len: b.paths.len(), ended: true, ..Default::default() };
+            self.restored_at = None;
+        } else {
+            let path = b.paths.get(cursor).cloned().unwrap_or_default();
+            self.now = NowPlaying { path, index: cursor, seconds: b.seconds, queue_len: b.paths.len(),
+                playing: b.live(cursor), paused: true, ..Default::default() };
+            self.describe_waiting();
+            self.restored_at = Some(b.seconds);
+        }
         self.protect_queue_catalog();
     }
     /// The chosen buffer becomes the single queue shown in the side panel.
@@ -185,7 +197,7 @@ impl Chilpa {
         self.capture_buffer();
         let Some(mut b) = self.buffer_snapshot(id) else { return };
         if !b.live(index) { return; }
-        b.cursor = index; b.seconds = seconds;
+        b.cursor = index; b.seconds = seconds; b.ran_out = false;
         self.store_buffer(b.clone()); self.install_buffer(&b);
         self.restored_at = None;
         let (device, _) = self.chosen_output();
@@ -246,7 +258,7 @@ impl Chilpa {
         self.listen.undo = Some(Undo { originals: vec![(at, b.clone())], created: Vec::new(), selected: id });
         b.epoch += 1; b.paths = paths.to_vec(); b.origins = vec![self.browse_origin.clone(); paths.len()]; b.removed = vec![false; paths.len()];
         b.order = (0..paths.len()).collect(); b.linear.clear(); b.groups.clear(); b.placement = vec![QueuePlacement::Original; paths.len()];
-        b.cursor = 0; b.seconds = 0.0; b.stop_after = None;
+        b.cursor = 0; b.seconds = 0.0; b.stop_after = None; b.ran_out = false;
         if self.listen.active == id {
             self.stop(); self.listen.active = 0; self.swap_rows(Vec::new()); self.queue_origins.clear(); self.now = NowPlaying::default();
         }

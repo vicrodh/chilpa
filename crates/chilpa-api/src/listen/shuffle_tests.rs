@@ -150,22 +150,285 @@ fn a_smooth_shuffle_leaves_out_the_rows_taken_out_of_the_queue() {
     }
 }
 
+/// The queue of `queue(len)` played to its end, as the player leaves it.
+fn ran_out(len: usize) -> (Chilpa, u64) {
+    let (mut api, id) = queue(len);
+    api.now.index = len - 1;
+    api.finish_queue();
+    assert!(api.queue_ended());
+    (api, id)
+}
+
+/// What a queue that ran out looks like once shuffled whole: the track
+/// that played `last` stays behind, heard, and the queue waits at the
+/// first of the rest, which is where Play starts. Returns that one.
+fn waits_past(api: &Chilpa, last: usize) -> usize {
+    let walk = api.full_queue_order();
+    assert_eq!(walk[0], last, "the track that played last stays behind: {walk:?}");
+    assert_ne!(api.now.index, last, "Play never starts the track that just played");
+    assert_eq!(walk[1], api.now.index, "Play starts where the shuffle begins: {walk:?}");
+    assert_eq!(api.now.path, api.queue_paths()[api.now.index], "the queue waits there, as a restored one does");
+    assert!(!api.queue_ran_out());
+    api.now.index
+}
+
+/// The tests after this one restore what a dropped facade saved: no queue
+/// is left behind for them, shuffled, mixed or ended.
+fn leave_nothing_behind(api: &mut Chilpa) {
+    api.shuffle = false;
+    api.mix = false;
+    api.listen = Workspace::default();
+    api.queue = Vec::new(); api.queue_origins.clear(); api.removed.clear();
+    api.now = NowPlaying::default();
+}
+
+/// A saved workspace read back by a facade started again.
+fn restarted(api: &Chilpa) -> Chilpa {
+    let saved = serde_json::to_vec(&api.workspace_view(&Buffer::empty(99))).unwrap();
+    let mut again = Chilpa::with_listed(Vec::new(), Vec::new());
+    again.listen = serde_json::from_slice(&saved).unwrap();
+    let b = again.listen.buffers.iter().find(|b| b.id == again.listen.active).unwrap().clone();
+    again.install_buffer(&b);
+    again
+}
+
 #[test]
-fn a_queue_that_ran_out_is_shuffled_whole_from_the_track_play_starts() {
+fn a_queue_that_ran_out_is_shuffled_whole_and_play_never_starts_the_track_that_just_played() {
+    let mut firsts = std::collections::HashSet::new();
+    for _ in 0..20 {
+        let (mut api, id) = ran_out(6);
+        api.set_shuffle(true);
+        let first = waits_past(&api, 5);
+        firsts.insert(first);
+        assert_eq!(api.listen_history("").1, [api.buffer_snapshot(id).unwrap().key(5)], "History holds the track that played last");
+        api.set_shuffle(false);
+        assert_eq!(api.full_queue_order(), [vec![5, first], without(&[0, 1, 2, 3, 4], &[first])].concat(),
+            "off, the rest goes back to the order it was queued in");
+        leave_nothing_behind(&mut api);
+    }
+    assert!(firsts.len() > 1, "the shuffle starts anywhere: {firsts:?}");
+}
+
+#[test]
+fn a_short_queue_that_ran_out_never_waits_at_the_track_that_just_played() {
+    let (mut api, _) = ran_out(1);
+    api.set_shuffle(true);
+    assert!(api.queue_ended(), "one track: nothing else to wait at, and Play starts it again");
+    leave_nothing_behind(&mut api);
+    let (mut api, _) = ran_out(2);
+    api.set_shuffle(true);
+    assert_eq!(waits_past(&api, 1), 0);
+    leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn a_queue_that_ran_out_waits_at_a_track_that_can_play() {
+    for _ in 0..10 {
+        let (mut api, _) = ran_out(6);
+        api.removed[2] = true;
+        let row = api.queue[3].clone();
+        api.player_skipped(3, std::path::Path::new(&row), "gone".into());
+        api.set_shuffle(true);
+        let first = waits_past(&api, 5);
+        assert!(first != 2 && first != 3, "not a row taken out, nor one found unavailable: {first}");
+        assert_eq!(api.full_queue_order().last(), Some(&2), "the row taken out goes last");
+        leave_nothing_behind(&mut api);
+    }
+}
+
+#[test]
+fn a_mark_on_the_last_track_keeps_it_in_view() {
     let (mut api, _) = queue(6);
     api.now.index = 5;
+    api.now.path = api.queue[5].clone();
+    api.stop_after = Some(5);
     api.finish_queue();
-    assert!(api.now.path.is_empty(), "it ran out");
-    let mut varied = false;
-    for _ in 0..10 {
+    assert!(!api.queue_ended(), "the track the mark stopped on stays on the face");
+    assert_eq!(api.now.path, api.queue[5]);
+    assert_eq!(api.stop_after, None);
+    leave_nothing_behind(&mut api);
+    let (mut api, _) = queue(6);
+    api.now.index = 2;
+    api.stop_after = Some(2);
+    api.finish_queue();
+    assert!(!api.queue_ran_out(), "a mark before the end is not the queue running out");
+    leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn a_queue_with_nothing_in_front_that_never_ran_out_keeps_every_track_ahead() {
+    // Tracks added to an empty queue nothing plays: the first waits on the bar.
+    let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    let id = api.listen_create("", &[]);
+    api.install_buffer(&api.buffer_snapshot(id).unwrap());
+    let paths: Vec<String> = (0..6).map(|n| format!("/nowhere/{n}.flac")).collect();
+    api.listen_add(id, &paths);
+    assert_eq!(api.now.path, paths[0], "the first track waits on the bar");
+    api.set_shuffle(true);
+    assert_eq!(api.full_queue_order()[0], 0, "it opens the shuffle");
+    assert!(api.listen_history("").1.is_empty(), "nothing was heard");
+    leave_nothing_behind(&mut api);
+    // Merged into an empty queue, nothing is in front and nothing was heard.
+    let mut firsts = std::collections::HashSet::new();
+    for _ in 0..20 {
+        let (mut api, _) = queue(6);
+        api.now = NowPlaying { queue_len: 6, ..NowPlaying::default() };
         api.set_shuffle(true);
         let walk = api.full_queue_order();
-        assert_eq!(walk[0], 5, "Play starts the last track again, and all the rest follows it");
-        varied |= walk[1..] != [0, 1, 2, 3, 4];
-        api.set_shuffle(false);
-        assert_eq!(api.full_queue_order(), [0, 1, 2, 3, 4, 5], "off, it goes back to the order it was queued in");
+        assert_eq!(walk[0], api.now.index, "the queue waits at the first of the shuffle: {walk:?}");
+        assert_eq!(api.now.path, api.queue_paths()[api.now.index]);
+        assert!(api.listen_history("").1.is_empty(), "no track goes to History unheard");
+        firsts.insert(walk[0]);
+        leave_nothing_behind(&mut api);
     }
-    assert!(varied, "nothing stays behind: all of it is shuffled");
+    assert!(firsts.len() > 1, "the shuffle starts anywhere: {firsts:?}");
+}
+
+#[test]
+fn a_queue_that_ran_out_comes_back_ran_out_after_a_restart() {
+    let (mut api, _) = ran_out(6);
+    let mut again = restarted(&api);
+    assert!(again.queue_ended(), "nothing plays, as before the restart");
+    assert_eq!(again.now.index, 5);
+    again.set_shuffle(true);
+    waits_past(&again, 5);
+    leave_nothing_behind(&mut again);
+    // Played but not to its end, it comes back waiting where it was.
+    api.now = NowPlaying { path: api.queue[3].clone(), index: 3, queue_len: 6, playing: true, paused: true, ..NowPlaying::default() };
+    let mut again = restarted(&api);
+    assert!(!again.queue_ran_out());
+    assert_eq!(again.now.path, again.queue_paths()[3]);
+    leave_nothing_behind(&mut again);
+    leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn a_queue_cast_to_its_end_is_shuffled_whole_and_play_starts_the_shuffle() {
+    let (mut api, _) = queue(6);
+    api.cast_to_a_receiver_for_tests();
+    api.casting.order = (0..6).collect();
+    api.cast_load(5, 0.0, false);
+    api.cast_next(true);
+    assert!(api.queue_ended(), "the receiver played the queue to its end");
+    api.set_shuffle(true);
+    let first = waits_past(&api, 5);
+    assert_eq!(api.casting.order[..2], [5, first], "the receiver walks the same order");
+    api.set_paused(false);
+    assert_eq!(api.now.index, first, "Play sends the first of the shuffle");
+    assert!(api.now.playing && !api.now.paused);
+    assert_eq!(api.restored_at, None, "the place kept for Play is spent");
+    leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn next_on_the_last_cast_track_ends_the_queue_and_a_mark_on_it_keeps_it_in_view() {
+    let (mut api, _) = queue(6);
+    api.cast_to_a_receiver_for_tests();
+    api.casting.order = (0..6).collect();
+    api.cast_load(5, 0.0, false);
+    api.cast_next(false);
+    assert!(api.queue_ended(), "Next on the last track");
+    api.cast_load(5, 0.0, false);
+    api.stop_after = Some(5);
+    api.cast_next(true);
+    assert!(!api.queue_ended(), "a mark on the last track keeps it in view, as in local playback");
+    assert_eq!(api.now.path, api.queue[5]);
+    assert_eq!(api.stop_after, None);
+    leave_nothing_behind(&mut api);
+}
+
+/// Four short waves played to their end through the capture, in a profile
+/// of the test `name`'s own; `None` where that profile is not this one.
+fn played_to_its_end(name: &str) -> Option<(Chilpa, Vec<String>, tempfile::TempDir)> {
+    if !own_profile(name) { return None; }
+    let music = tempfile::tempdir().unwrap();
+    let rows: Vec<String> = (0..4).map(|n| {
+        let path = music.path().join(format!("{n}.wav"));
+        crate::test_support::wave(&path, 4_410);
+        path.display().to_string()
+    }).collect();
+    let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    api.use_output("file:capture", false);
+    api.replace_queue(rows.clone());
+    api.spawn(3, "file:capture", false);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !api.queue_ended() && std::time::Instant::now() < deadline { api.poll(); std::thread::sleep(std::time::Duration::from_millis(10)); }
+    assert!(api.queue_ended(), "the last track played to its end");
+    Some((api, rows, music))
+}
+
+#[test]
+fn play_on_a_queue_that_ran_out_and_was_shuffled_starts_the_shuffle() {
+    let Some((mut api, rows, _music)) = played_to_its_end("play_on_a_queue_that_ran_out_and_was_shuffled_starts_the_shuffle") else { return };
+    api.set_shuffle(true);
+    let first = waits_past(&api, 3);
+    api.poll();
+    assert!(api.now.playing && api.now.paused, "the queue waits paused, with the player that played it to its end still there");
+    api.set_paused(false);
+    assert_eq!(api.now.index, first, "Play starts the first of the shuffle");
+    assert_eq!(api.now.path, rows[first]);
+    assert!(api.now.playing && !api.now.paused);
+    assert!(api.plays.current().is_some(), "and launches it");
+    api.stop();
+}
+
+#[test]
+fn a_purge_after_the_queue_ran_out_starts_nothing() {
+    let Some((mut api, rows, _music)) = played_to_its_end("a_purge_after_the_queue_ran_out_starts_nothing") else { return };
+    api.purge_queue(|path| path == rows[0]);
+    assert!(api.plays.current().is_none(), "the track heard last does not play again on its own");
+    api.stop();
+}
+
+#[test]
+fn tracks_added_after_clear_wait_at_the_first_from_its_start() {
+    let (mut api, _) = queue(6);
+    api.now.index = 4;
+    api.now.path = api.queue[4].clone();
+    api.now.playing = true;
+    api.now.seconds = 123.0;
+    api.clear_queue();
+    let paths: Vec<String> = (0..3).map(|n| format!("/nowhere/{n}.flac")).collect();
+    api.listen_add(api.listen.active, &paths);
+    assert_eq!((api.now.index, api.now.seconds), (0, 0.0), "the first track added waits at its start");
+    leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn a_launch_none_of_whose_tracks_could_play_heard_nothing() {
+    let (mut api, _) = queue(6);
+    for i in 3..6 {
+        let row = api.queue[i].clone();
+        api.player_skipped(i, std::path::Path::new(&row), "gone".into());
+    }
+    api.now.index = 3;
+    api.player_failed("gone".into(), 3, false);
+    assert!(api.queue_ran_out() && !api.queue_ended(), "the queue is over, and nothing of it was heard");
+    api.set_shuffle(true);
+    assert!(api.listen_history("").1.is_empty(), "nothing shows as heard");
+    leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn a_queue_cleared_after_it_ran_out_comes_back_with_nothing_heard() {
+    let (mut api, _) = ran_out(6);
+    api.clear_queue();
+    let paths: Vec<String> = (0..3).map(|n| format!("/nowhere/{n}.flac")).collect();
+    api.listen_add(api.listen.active, &paths);
+    assert!(!api.queue_ended(), "the tracks added never played");
+    api.set_shuffle(true);
+    assert!(api.listen_history("").1.is_empty(), "nothing shows as heard");
+    leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn a_queue_that_could_not_play_heard_nothing_and_keeps_every_track_ahead() {
+    let (mut api, _) = queue(6);
+    api.end_unplayable(2);
+    assert!(api.queue_ran_out() && !api.queue_ended(), "nothing from the track asked for could play");
+    api.set_shuffle(true);
+    assert!(api.listen_history("").1.is_empty(), "nothing shows as heard");
+    leave_nothing_behind(&mut api);
 }
 
 #[test]

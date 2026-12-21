@@ -6,19 +6,37 @@
 //! no mark asking to stop sooner; what is left but cannot be played
 //! (`unavailable.rs`) does not count. Then nothing is playing, and the player
 //! says so instead of keeping the last track on its face with a position.
-//! The queue itself stays, and Play starts its last track again.
+//! The queue itself stays, and Play starts its last track again. Shuffle
+//! turned on shuffles it whole instead, and the queue waits at the first
+//! of the shuffle (`set_shuffle`). A receiver that plays the queue to its
+//! end leaves it the same way (`cast_next`), and so does a restart
+//! (`Buffer::ran_out`).
 
 use crate::{Chilpa, NowPlaying};
 
 impl Chilpa {
     /// The player's order finished. Clears what was playing when the queue
-    /// ran out, and the stop marks either way.
+    /// ran out, and the stop marks either way. A mark keeps the track it
+    /// stopped on in view, the last one too. The end is saved at once, so a
+    /// restart finds it.
     pub(crate) fn finish_queue(&mut self) {
+        self.finish_queue_as(true);
+    }
+
+    /// As `finish_queue`, after a launch none of whose tracks could play:
+    /// the queue is over, and the track it stands at was never heard.
+    pub(crate) fn finish_unheard_queue(&mut self) {
+        self.finish_queue_as(false);
+    }
+
+    fn finish_queue_as(&mut self, heard: bool) {
         let ran_out = self.stop_after.is_none() && !self.tracks_left_after(self.now.index);
         self.stop_after = None;
         self.sleep_until = None;
         if ran_out {
             self.show_nothing_playing();
+            self.now.ended = heard;
+            self.persist_progress(true);
         }
     }
 
@@ -31,9 +49,30 @@ impl Chilpa {
     }
 
     /// Whether the queue played to its end and nothing stands in front of
-    /// it. Shuffle then leaves nothing behind (`set_shuffle`).
+    /// it. Shuffle then leaves only the track that played last behind
+    /// (`set_shuffle`).
     pub(crate) fn queue_ran_out(&self) -> bool {
         !self.now.playing && self.now.path.is_empty()
+    }
+
+    /// Whether nothing stands in front because the queue played to its end,
+    /// not because nothing was played yet: the track at `now.index` is the
+    /// one heard last.
+    pub(crate) fn queue_ended(&self) -> bool {
+        self.now.ended && self.queue_ran_out()
+    }
+
+    /// The queue waits at `index`, as a restored one does: the track on its
+    /// face, paused at its start, and Play starts it.
+    pub(crate) fn wait_at(&mut self, index: usize) {
+        let Some(path) = self.queue.get(index).cloned() else { return };
+        let lyrics_revision = self.now.lyrics_revision + 1;
+        self.now = NowPlaying { path, index, queue_len: self.queue.len(), playing: true, paused: true, lyrics_revision, ..NowPlaying::default() };
+        // A player left from the play that ended would say it is not paused,
+        // and the window reads it on every tick. The next launch resets it.
+        if let Some(player) = &self.player { player.set_paused(true); }
+        self.restored_at = Some(0.0);
+        self.describe_waiting();
     }
 
     /// The window as before anything was played, but for the queue: where
@@ -42,6 +81,6 @@ impl Chilpa {
     fn show_nothing_playing(&mut self) {
         let NowPlaying { index, queue_len, lyrics_revision, .. } = self.now;
         let error = if self.skipped_any() { std::mem::take(&mut self.now.error) } else { String::new() };
-        self.now = NowPlaying { index, queue_len, lyrics_revision: lyrics_revision + 1, error, ..NowPlaying::default() };
+        self.now = NowPlaying { index, queue_len, ended: true, lyrics_revision: lyrics_revision + 1, error, ..NowPlaying::default() };
     }
 }

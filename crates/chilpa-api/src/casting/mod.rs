@@ -112,6 +112,7 @@ impl Chilpa {
     pub fn cast_destination(&self) -> Option<String> { self.casting.selected.as_ref().map(|d| d.name.clone()) }
     pub(crate) fn cast_load(&mut self, index: usize, position: f64, paused: bool) {
         let Some(path) = self.queue.get(index).cloned() else { return };
+        self.restored_at = None;
         self.close_cast_listen(false);
         self.casting.advance(); self.casting.error.clear(); self.casting.loaded = false;
         self.casting.loading = true;
@@ -149,12 +150,18 @@ impl Chilpa {
     pub(crate) fn cast_next(&mut self, natural: bool) {
         // Next leaves a track heard, not skipped, as it does on this computer.
         self.close_cast_listen(true);
-        if natural && self.stop_after == Some(self.now.index) { self.stop_after = None; self.cast_stop(); return; }
+        // A mark keeps the track it stopped on in view, as on this computer
+        // (`finish_queue`).
+        if natural && self.stop_after == Some(self.now.index) { self.cast_stop(); self.finish_queue(); return; }
         if natural && self.repeat == Repeat::One { self.cast_load(self.now.index, 0.0, false); return; }
         if self.casting.order.len() != self.queue.len() { self.cast_order(); }
         let upcoming = self.cast_upcoming();
         let next = upcoming.iter().copied().find(|i| *i != self.now.index).or_else(|| if self.repeat == Repeat::All { self.casting.order.iter().copied().find(|i| !self.removed.get(*i).copied().unwrap_or(false)) } else { None });
-        match next { Some(index) => self.cast_load(index, 0.0, false), None => self.cast_stop() }
+        match next {
+            Some(index) => self.cast_load(index, 0.0, false),
+            // The end of the queue, as on this computer (`finish_queue`).
+            None => { self.cast_stop(); self.finish_queue(); }
+        }
     }
     pub(crate) fn cast_previous(&mut self) {
         let at = self.casting.order.iter().position(|i| *i == self.now.index).unwrap_or(0);
@@ -250,6 +257,14 @@ impl Chilpa {
     pub(crate) fn cast_receiver_lost(&mut self, failed: Option<&str>, gone: bool) {
         if let Some(error) = failed { self.cast_event(Event::Failed(error.to_string())); }
         if gone { self.cast_event(Event::Disconnected); }
+    }
+    /// A receiver chosen and answering, with no worker behind it: what is
+    /// sent to it goes nowhere. For tests that have no receiver.
+    #[cfg(test)]
+    pub(crate) fn cast_to_a_receiver_for_tests(&mut self) {
+        let address = std::net::SocketAddr::from(([127, 0, 0, 1], 9));
+        self.casting.selected = Some(Device { id: "test".into(), name: "Test".into(), model: "Test".into(), kind: chilpa_cast::Kind::Dlna, address, description: String::new() });
+        self.casting.connected = true;
     }
     /// What the receiver was sent, named as the track it is: a server's or
     /// a source's track sent as plain PCM is named by the codec its source

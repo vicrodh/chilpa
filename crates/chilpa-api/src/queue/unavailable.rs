@@ -404,7 +404,7 @@ impl Chilpa {
         self.say_skipped();
         // The player has returned and closed its output.
         self.now.playing = false;
-        self.finish_queue();
+        self.finish_unheard_queue();
         true
     }
 
