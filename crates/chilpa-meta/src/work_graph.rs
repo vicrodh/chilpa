@@ -210,7 +210,8 @@ fn fetch_work(net: &Net, id: &str, cache: &mut GraphCache) -> Result<WorkNode, F
     Ok(node)
 }
 
-/// Walks upward from a recording's performed work ID (max 6 hops, cycle-safe)
+/// Walks upward from a recording's performed work ID (at most `MAX_HOPS` hops
+/// above it, so seven works in all; cycle-safe)
 /// and projects the hierarchy onto `(work, section, movement)` with inherited
 /// composers (preferring `composer` over `writer`).
 pub fn resolve_work_hierarchy(net: &Net, work_id: &str, cache: &mut GraphCache) -> Result<ResolvedWork, Failure> {
@@ -218,7 +219,7 @@ pub fn resolve_work_hierarchy(net: &Net, work_id: &str, cache: &mut GraphCache) 
     let mut visited = HashSet::new();
     let mut current_id = work_id.trim().to_string();
 
-    while !current_id.is_empty() && chain.len() < MAX_HOPS && visited.insert(current_id.clone()) {
+    while !current_id.is_empty() && chain.len() <= MAX_HOPS && visited.insert(current_id.clone()) {
         let node = fetch_work(net, &current_id, cache)?;
         let next = choose_best_parent(&node.parent_ids).map(str::to_string);
         chain.push(node);
@@ -489,7 +490,7 @@ mod tests {
     }
 
     #[test]
-    fn walks_no_more_than_six_works_up() {
+    fn walks_no_more_than_six_hops_up() {
         let id = |n: u32| format!("00000000-0000-0000-0000-{n:012}");
         let mut map = HashMap::new();
         for n in 1..=8 {
@@ -508,7 +509,7 @@ mod tests {
         let pace = Pace::new(Duration::ZERO);
         let net = Net { http: &http, pace: &pace, nap: noop };
         let resolved = resolve_work_hierarchy(&net, &id(1), &mut GraphCache::default()).unwrap();
-        assert_eq!(resolved.work, "Work 6", "six works, the first one included");
+        assert_eq!(resolved.work, "Work 7", "the performed work and six above it");
     }
 
     #[test]
