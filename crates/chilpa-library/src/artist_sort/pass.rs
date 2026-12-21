@@ -12,13 +12,49 @@
 //! (`chilpa_tags::tags_only`: no audio properties, no pictures), and only the
 //! two sort columns are written; a scan that reads a file whole takes its
 //! track off the list.
+//!
+//! A round that opens files and reads none of them asks their roots whether
+//! they answer: a root that does not ends the pass, and one that does says
+//! the fault is those files', so the pass goes on past them.
 
 use crate::Library;
 use rusqlite::params;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 /// How many files a round opens before it writes what they said.
 pub const SORT_TAG_ROUND: usize = 200;
+
+/// How long a root has to answer before the pass takes it for gone.
+const ROOT_ANSWER: Duration = Duration::from_secs(2);
+
+/// How a pass asks a root whether it answers.
+pub type RootProbe = fn(&Path) -> std::io::Result<()>;
+
+/// A root answers when it is there and lists its folder.
+fn ask_root(root: &Path) -> std::io::Result<()> {
+    std::fs::metadata(root)?;
+    std::fs::read_dir(root)?.next().transpose()?;
+    Ok(())
+}
+
+/// Whether every root answers within `ROOT_ANSWER`. Each is asked on a
+/// thread of its own: a share that hangs holds that thread, not the pass.
+fn roots_answer(roots: &[String], probe: RootProbe) -> bool {
+    let deadline = Instant::now() + ROOT_ANSWER;
+    let (answered, answers) = mpsc::channel();
+    for root in roots {
+        let (answered, root) = (answered.clone(), PathBuf::from(root));
+        let asked = std::thread::Builder::new().name("chilpa-roots".into()).spawn(move || {
+            let _ = answered.send(probe(&root).is_ok());
+        });
+        if asked.is_err() {
+            return false;
+        }
+    }
+    roots.iter().all(|_| answers.recv_timeout(deadline.saturating_duration_since(Instant::now())) == Ok(true))
+}
 
 /// What a pass did with the list.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -32,8 +68,9 @@ pub struct SortTagPass {
     pub kept: usize,
     /// A stop came before the end of the list.
     pub stopped: bool,
-    /// A round opened files and could read none of them: whatever holds
-    /// them does not answer, and the rest of the list waits for the next scan.
+    /// A round opened files and could read none of them, and a root that
+    /// holds them did not answer: the rest of the list waits for the next
+    /// scan.
     pub gave_up: bool,
 }
 
@@ -55,6 +92,8 @@ struct Round {
     /// It came to the end of the list.
     end: bool,
     stopped: bool,
+    /// The roots of the files the system would not hand over, once each.
+    refused_roots: Vec<String>,
 }
 
 impl Round {
@@ -74,6 +113,8 @@ struct Waiting {
     credit: String,
     /// Neither the track nor its root is marked unreachable.
     reachable: bool,
+    /// The root its file is under.
+    root: Option<String>,
 }
 
 /// Two names as `NOCASE` matches them.
@@ -106,8 +147,14 @@ impl Library {
     /// is not taken again by the next round. `stopped` is asked before each
     /// file is opened, and what was read before a stop is written.
     /// `committed` is told of each round written. A round that opened files
-    /// and could read none ends the pass.
+    /// and could read none asks their roots; one that does not answer within
+    /// two seconds ends the pass.
     pub fn read_waiting_sort_tags(&self, stopped: &dyn Fn() -> bool, committed: &mut dyn FnMut()) -> rusqlite::Result<SortTagPass> {
+        self.read_waiting_sort_tags_with(stopped, committed, ask_root)
+    }
+
+    /// `read_waiting_sort_tags`, with `probe` asking the roots.
+    pub fn read_waiting_sort_tags_with(&self, stopped: &dyn Fn() -> bool, committed: &mut dyn FnMut(), probe: RootProbe) -> rusqlite::Result<SortTagPass> {
         let mut pass = SortTagPass::default();
         let mut after = i64::MIN;
         loop {
@@ -124,11 +171,11 @@ impl Library {
                 pass.stopped = true;
                 return Ok(pass);
             }
-            if read == 0 && refused > 0 {
-                pass.gave_up = true;
+            if round.end {
                 return Ok(pass);
             }
-            if round.end {
+            if read == 0 && refused > 0 && !roots_answer(&round.refused_roots, probe) {
+                pass.gave_up = true;
                 return Ok(pass);
             }
             after = round.last;
@@ -143,7 +190,7 @@ impl Library {
             .prepare_cached(
                 "SELECT p.track_id, CASE WHEN t.id IS NOT NULL THEN f.path END, f.container,
                         coalesce(t.artist, ''), coalesce(t.album_credit, ''),
-                        coalesce(t.reachable, 1) <> 0 AND coalesce(r.reachable, 1) <> 0
+                        coalesce(t.reachable, 1) <> 0 AND coalesce(r.reachable, 1) <> 0, r.path
                  FROM artist_sort_pending p
                  LEFT JOIN tracks t ON t.id = p.track_id
                  LEFT JOIN scanned_files f ON f.track_id = p.track_id
@@ -152,10 +199,10 @@ impl Library {
                  ORDER BY p.track_id LIMIT ?2",
             )?
             .query_map(params![after, limit as i64], |r| {
-                Ok(Waiting { id: r.get(0)?, path: r.get(1)?, container: r.get(2)?, artist: r.get(3)?, credit: r.get(4)?, reachable: r.get(5)? })
+                Ok(Waiting { id: r.get(0)?, path: r.get(1)?, container: r.get(2)?, artist: r.get(3)?, credit: r.get(4)?, reachable: r.get(5)?, root: r.get(6)? })
             })?
             .collect::<rusqlite::Result<_>>()?;
-        let mut round = Round { last: after, outcomes: Vec::with_capacity(waiting.len()), end: waiting.len() < limit, stopped: false };
+        let mut round = Round { last: after, outcomes: Vec::with_capacity(waiting.len()), end: waiting.len() < limit, stopped: false, refused_roots: Vec::new() };
         // The files are opened outside the write lock: a slow disk does not
         // hold up the window's own writes.
         for track in waiting {
@@ -175,7 +222,12 @@ impl Library {
                             let (artist_sort, album_sort) = sorts_of(&tags, &track.artist, &track.credit);
                             Outcome::Read(artist_sort, album_sort)
                         }
-                        Err(error) if error.is_io() => Outcome::Kept { refused: true },
+                        Err(error) if error.is_io() => {
+                            if let Some(root) = track.root.as_ref().filter(|root| !round.refused_roots.contains(root)) {
+                                round.refused_roots.push(root.clone());
+                            }
+                            Outcome::Kept { refused: true }
+                        }
                         Err(_) => Outcome::Settled,
                     }
                 }

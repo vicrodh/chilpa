@@ -618,6 +618,68 @@ fn kept_files_do_not_hold_the_pass_in_a_loop() {
     assert!(!waiting(&lib).iter().any(|file| *file != first));
 }
 
+/// The files of the waiting tracks, in the order the pass takes them.
+fn waiting_in_order(lib: &Library) -> Vec<String> {
+    lib.connection()
+        .prepare("SELECT f.path FROM artist_sort_pending p JOIN scanned_files f ON f.track_id = p.track_id ORDER BY p.track_id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+#[test]
+fn files_that_cannot_be_opened_under_a_root_that_answers_do_not_end_the_pass() {
+    let dir = tempfile::tempdir().unwrap();
+    for n in 0..260 {
+        record(dir.path(), &format!("Artist {n}"), "Record", "2000", Some(&format!("Sorted {n}")));
+    }
+    let lib = Library::in_memory().unwrap();
+    scan_root(&lib, dir.path()).unwrap();
+    before_sort_tags(&lib);
+    let order = waiting_in_order(&lib);
+    let (refused, readable) = order.split_at(250);
+    for file in refused {
+        unopenable(Path::new(file));
+    }
+    let pass = read_all(&lib);
+    assert!(!pass.gave_up, "the root answers: the files are what failed");
+    assert_eq!((pass.read, pass.kept), (10, 250));
+    for file in readable {
+        assert_ne!(artist_sort_of(&lib, Path::new(file)), "", "{file} is read in the same pass");
+    }
+    let mut left: Vec<String> = refused.to_vec();
+    left.sort();
+    assert_eq!(waiting(&lib), left, "what could not be opened waits");
+}
+
+#[test]
+fn a_root_that_does_not_answer_ends_the_pass_within_three_seconds() {
+    let dir = tempfile::tempdir().unwrap();
+    for n in 0..=SORT_TAG_ROUND {
+        record(dir.path(), &format!("Artist {n}"), "Record", "2000", Some(&format!("Sorted {n}")));
+    }
+    let lib = Library::in_memory().unwrap();
+    scan_root(&lib, dir.path()).unwrap();
+    before_sort_tags(&lib);
+    for file in &waiting_in_order(&lib)[..SORT_TAG_ROUND] {
+        unopenable(Path::new(file));
+    }
+    let before = waiting(&lib);
+    // A share that hangs: its root never lists.
+    let hangs: chilpa_library::RootProbe = |_| {
+        std::thread::sleep(std::time::Duration::from_secs(600));
+        Ok(())
+    };
+    let started = std::time::Instant::now();
+    let pass = lib.read_waiting_sort_tags_with(&|| false, &mut || {}, hangs).unwrap();
+    assert!(started.elapsed() < std::time::Duration::from_secs(3), "the pass waited {:?}", started.elapsed());
+    assert!(pass.gave_up);
+    assert_eq!(pass.read, 0, "the file after the round is not opened");
+    assert_eq!(waiting(&lib), before, "nothing leaves the list");
+}
+
 /// Finishes a scan job and returns its last word.
 fn finished(job: &ScanJob) -> ScanProgress {
     let limit = std::time::Instant::now() + std::time::Duration::from_secs(60);
@@ -667,13 +729,11 @@ fn a_round_that_only_fails_ends_the_pass() {
     scan_root(&lib, &share).unwrap();
     scan_root(&lib, &home).unwrap();
     before_sort_tags(&lib);
-    // The share answers its folder and not one of its files.
-    for n in 0..SORT_TAG_ROUND {
-        unopenable(&file_of(&share, &format!("Artist {n}"), "Record"));
-    }
+    // The share went away: neither its root nor its files answer.
+    std::fs::rename(&share, dir.path().join("away")).unwrap();
     assert!(matches!(finished(&ScanJob::start(db.clone(), home.clone(), None)), ScanProgress::Done(_)));
     let left = waiting(&lib);
-    assert_eq!(left.len(), SORT_TAG_ROUND + 1, "a round that opened nothing ends the pass before the file after it");
+    assert_eq!(left.len(), SORT_TAG_ROUND + 1, "a round that opened nothing under a root that does not answer ends the pass before the file after it");
     assert!(left.contains(&text(&file_of(&home, "Tony Levin", "World Diary"))));
 }
 

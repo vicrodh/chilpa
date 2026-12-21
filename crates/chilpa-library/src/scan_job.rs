@@ -200,7 +200,7 @@ fn sort_tag_pass(lib: &Library, root: Option<&PathBuf>, control: &ScanControl, e
     match pass {
         Ok(pass) => {
             if pass.gave_up {
-                eprintln!("chilpa-scan: sort tags left unread: no file of a round could be opened");
+                eprintln!("chilpa-scan: sort tags left unread: a root of files that could not be opened did not answer");
             }
             (pass.rounds > 0, pass.stopped)
         }
