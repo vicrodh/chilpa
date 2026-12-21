@@ -79,7 +79,8 @@ mod tests {
 
     /// Records with and without a year, tracks whose own year disagrees with
     /// their record's, loose tracks with and without one, three sources with
-    /// one turned off, and tracks gone.
+    /// one turned off, and tracks gone. Years of 0, stored as text and as a
+    /// real, and a track whose record row is missing.
     fn mixed() -> Library {
         let lib = Library::in_memory().unwrap();
         let sources = [
@@ -93,11 +94,13 @@ mod tests {
             lib.db.execute("INSERT INTO albums (id, title, album_artist, year) VALUES (?1, ?2, 'Band', ?3)",
                 params![id, format!("Record {id}"), year]).unwrap();
         }
+        lib.db.execute_batch("INSERT INTO albums (id, title, album_artist, year) VALUES
+            (41, 'Record 41', 'Band', 0), (42, 'Record 42', 'Band', '1995'), (43, 'Record 43', 'Band', 2000.0)").unwrap();
         // A fixed sequence stands in for a random one, so a failure repeats.
         let mut state: u64 = 0x2545_f491_4f6c_dd1d;
         let mut next = |n: u64| { state ^= state << 13; state ^= state >> 7; state ^= state << 17; state % n };
         for id in 1..=600_i64 {
-            let album = (next(10) > 2).then(|| 1 + next(40) as i64);
+            let album = (next(10) > 2).then(|| 1 + next(43) as i64);
             let year = (next(4) != 0).then(|| 1985 + next(12) as i64);
             let present = i64::from(next(8) != 0);
             let source = sources[next(3) as usize];
@@ -105,6 +108,13 @@ mod tests {
                                                 present, duration_ms, added_at) VALUES (?1, ?2, ?3, ?4, 'Band', ?5, ?6, ?7, 1000, ?1)",
                 params![id, source, format!("/music/{id}.flac"), format!("Song {id}"), album, year, present]).unwrap();
         }
+        let local = sources[0];
+        lib.db.execute_batch(&format!("PRAGMA foreign_keys = OFF;
+            INSERT INTO tracks (id, source_id, external_id, title, album_id, release_year, duration_ms, added_at) VALUES
+                (601, {local}, '/music/601.flac', 'Song 601', 999, 1990, 1000, 601),
+                (602, {local}, '/music/602.flac', 'Song 602', NULL, 0, 1000, 602),
+                (603, {local}, '/music/603.flac', 'Song 603', NULL, '1993', 1000, 603);
+            PRAGMA foreign_keys = ON;")).unwrap();
         lib
     }
 
@@ -179,7 +189,8 @@ mod tests {
             let rows = stmt.query_map(params_from_iter(args.iter()), |r| r.get(0)).unwrap();
             rows.map(Result::unwrap).collect()
         };
-        for years in [vec![1990], vec![1985, 1991, 1996], vec![2030]] {
+        for years in [vec![1990], vec![0], vec![1985, 1991, 1995, 2000], vec![2030],
+                      vec![1990, 1991, 1992, 1993, 1994, 1995], (1985..=1999).collect()] {
             let filter = Filter { years: years.clone(), ..Filter::default() };
             let (clause, args) = lib.browse_clause(&filter).unwrap();
             let chosen = ids(&format!("SELECT t.id {FACET_FROM} {clause} ORDER BY t.id"), args);
@@ -205,7 +216,9 @@ mod tests {
                 assert!(!(line.starts_with("SCAN t") || line.starts_with("SCAN member")), "a walk over tracks: {plan:?}");
             }
             assert!(plan.iter().any(|line| line.starts_with("SEARCH member") && line.contains("USING COVERING INDEX")), "{plan:?}");
-            assert!(plan.iter().any(|line| line.starts_with("SEARCH t USING") && line.contains("INDEX")), "{plan:?}");
+            // Loose tracks come from an index on tracks, not from rowids handed in.
+            assert!(plan.iter().any(|line| line.starts_with("SEARCH t USING INDEX") || line.starts_with("SEARCH t USING COVERING INDEX")),
+                "loose tracks are not read through an index: {plan:?}");
         }
     }
 }
