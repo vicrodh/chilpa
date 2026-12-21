@@ -1025,7 +1025,7 @@ pub(crate) fn covers_dir(instance: &str) -> std::path::PathBuf {
 mod covers;
 mod pace;
 
-pub(crate) use covers::CoverCursor;
+pub(crate) use covers::{sweep, CoverCursor};
 #[cfg(test)]
 use covers::{covers, COVERS_PER_RUN};
 

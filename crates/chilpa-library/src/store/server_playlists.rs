@@ -39,6 +39,9 @@ pub struct MirroredPlaylist {
     /// Its entries here changed: the server had another list than the one
     /// the library showed.
     pub changed: bool,
+    /// The server no longer names a cover for it, and the one it showed was
+    /// let go: its file is no one's now.
+    pub dropped_cover: bool,
 }
 
 impl Library {
@@ -100,6 +103,7 @@ impl Library {
         if changed {
             self.set_playlist_entries(id, &entries)?;
         }
+        let mut dropped_cover = false;
         if let Some(cover) = playlist.cover.as_deref().filter(|c| !c.is_empty()) {
             tx.execute(
                 "INSERT INTO server_playlist_covers (playlist_id, cover) VALUES (?1, ?2)
@@ -109,10 +113,10 @@ impl Library {
             )?;
         } else {
             tx.execute("DELETE FROM server_playlist_covers WHERE playlist_id = ?1", params![id])?;
-            tx.execute("UPDATE playlists SET artwork_path = NULL WHERE id = ?1 AND artwork_path IS NOT NULL", params![id])?;
+            dropped_cover = tx.execute("UPDATE playlists SET artwork_path = NULL WHERE id = ?1 AND artwork_path IS NOT NULL", params![id])? > 0;
         }
         tx.finish()?;
-        Ok(MirroredPlaylist { id, left_out, kept, changed })
+        Ok(MirroredPlaylist { id, left_out, kept, changed, dropped_cover })
     }
 
     /// The cover id recorded for a server's playlist, when it has one.
@@ -152,10 +156,9 @@ impl Library {
     /// names `expected_cover`, so a download that finishes after a newer
     /// cover id or removal landed never overwrites it.
     ///
-    /// `None` when its `artwork_path` stayed as it was; when it changed, the
-    /// one it had, so the caller tells the window once and removes a
-    /// superseded cached file.
-    pub fn set_server_playlist_cover(&self, playlist_id: i64, expected_cover: &str, path: Option<&str>) -> rusqlite::Result<Option<Option<String>>> {
+    /// Whether its `artwork_path` changed, so the caller tells the window
+    /// once, and lets the file it replaced go.
+    pub fn set_server_playlist_cover(&self, playlist_id: i64, expected_cover: &str, path: Option<&str>) -> rusqlite::Result<bool> {
         let tx = self.own_transaction()?;
         let updated = tx.execute(
             "UPDATE server_playlist_covers SET fetched = 1 WHERE playlist_id = ?1 AND cover = ?2",
@@ -163,7 +166,7 @@ impl Library {
         )?;
         if updated == 0 {
             tx.finish()?;
-            return Ok(None);
+            return Ok(false);
         }
         let previous: Option<String> = tx
             .query_row("SELECT artwork_path FROM playlists WHERE id = ?1", params![playlist_id], |r| r.get(0))
@@ -171,11 +174,11 @@ impl Library {
             .flatten();
         if previous.as_deref() == path {
             tx.finish()?;
-            return Ok(None);
+            return Ok(false);
         }
         tx.execute("UPDATE playlists SET artwork_path = ?2 WHERE id = ?1", params![playlist_id, path])?;
         tx.finish()?;
-        Ok(Some(previous))
+        Ok(true)
     }
 
     /// Takes out the server's playlists it no longer lists. `listed` is

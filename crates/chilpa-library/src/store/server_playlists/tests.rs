@@ -165,26 +165,27 @@ fn a_server_playlist_cover_is_queued_fetched_replaced_and_cleared() {
     assert_eq!(lib.server_playlist_cover(id).unwrap().as_deref(), Some("pl-1_1"));
 
     // Once fetched, mirroring the same cover id again asks for nothing.
-    assert_eq!(lib.set_server_playlist_cover(id, "pl-1_1", Some("/cache/playlist-1-a.jpg")).unwrap(), Some(None), "it had none");
-    assert_eq!(lib.set_server_playlist_cover(id, "pl-1_1", Some("/cache/playlist-1-a.jpg")).unwrap(), None, "the same picture is no change");
+    assert!(lib.set_server_playlist_cover(id, "pl-1_1", Some("/cache/playlist-1-a.jpg")).unwrap(), "it had none");
+    assert!(!lib.set_server_playlist_cover(id, "pl-1_1", Some("/cache/playlist-1-a.jpg")).unwrap(), "the same picture is no change");
     assert!(lib.pending_server_playlist_covers_after(source, 0, 10).unwrap().is_empty());
-    lib.mirror_server_playlist(source, &road).unwrap();
+    assert!(!lib.mirror_server_playlist(source, &road).unwrap().dropped_cover);
     assert!(lib.pending_server_playlist_covers_after(source, 0, 10).unwrap().is_empty());
     assert_eq!(lib.playlists().unwrap()[0].artwork_path.as_deref(), Some("/cache/playlist-1-a.jpg"));
 
     // A new cover id queues a refetch; a late finish for the old id is ignored,
-    // and the new id reports the superseded path.
+    // and the new one is a change.
     road.cover = Some("pl-1_2".into());
     lib.mirror_server_playlist(source, &road).unwrap();
     assert_eq!(lib.pending_server_playlist_covers_after(source, 0, 10).unwrap(), vec![(id, "pl-1_2".into())]);
-    assert_eq!(lib.set_server_playlist_cover(id, "pl-1_1", Some("/cache/stale.jpg")).unwrap(), None);
+    assert!(!lib.set_server_playlist_cover(id, "pl-1_1", Some("/cache/stale.jpg")).unwrap());
     assert_eq!(lib.pending_server_playlist_covers_after(source, 0, 10).unwrap(), vec![(id, "pl-1_2".into())], "stale write never marks the newer cover fetched");
     assert_eq!(lib.playlists().unwrap()[0].artwork_path.as_deref(), Some("/cache/playlist-1-a.jpg"));
-    assert_eq!(lib.set_server_playlist_cover(id, "pl-1_2", Some("/cache/playlist-1-b.jpg")).unwrap(), Some(Some("/cache/playlist-1-a.jpg".into())));
+    assert!(lib.set_server_playlist_cover(id, "pl-1_2", Some("/cache/playlist-1-b.jpg")).unwrap());
 
     // Removing the cover id clears artwork_path so the playlist falls back.
     road.cover = None;
-    lib.mirror_server_playlist(source, &road).unwrap();
+    assert!(lib.mirror_server_playlist(source, &road).unwrap().dropped_cover, "the one it showed is let go");
+    assert!(!lib.mirror_server_playlist(source, &road).unwrap().dropped_cover, "and only once");
     assert!(lib.pending_server_playlist_covers_after(source, 0, 10).unwrap().is_empty());
     assert_eq!(lib.server_playlist_cover(id).unwrap(), None);
     assert_eq!(lib.playlists().unwrap()[0].artwork_path, None);
@@ -192,7 +193,7 @@ fn a_server_playlist_cover_is_queued_fetched_replaced_and_cleared() {
     // A cover the server has no picture for leaves a playlist without one as it was.
     road.cover = Some("pl-1_3".into());
     lib.mirror_server_playlist(source, &road).unwrap();
-    assert_eq!(lib.set_server_playlist_cover(id, "pl-1_3", None).unwrap(), None);
+    assert!(!lib.set_server_playlist_cover(id, "pl-1_3", None).unwrap());
     assert!(lib.pending_server_playlist_covers_after(source, 0, 10).unwrap().is_empty());
 }
 

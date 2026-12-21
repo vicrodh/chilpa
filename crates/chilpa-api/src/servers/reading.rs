@@ -11,7 +11,7 @@
 
 use super::keys::Keys;
 use super::net;
-use super::sync::Event;
+use super::sync::{covers_dir, sweep, Event};
 use chilpa_servers::{Failure, Net, Playlist, PlaylistTracks};
 use std::sync::Mutex;
 
@@ -41,6 +41,8 @@ pub(crate) fn read(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, so
         Err(failure) => return failed(failure.to_string()),
     };
     let (mut kept, mut left_out) = (0, 0);
+    // A cover the server stopped naming, or a playlist it no longer lists.
+    let mut let_go = false;
     for playlist in &listing.found {
         if stopped() {
             return failed(chilpa_i18n::t("the sync was stopped"));
@@ -60,15 +62,22 @@ pub(crate) fn read(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, so
             Some(out) => {
                 kept += 1;
                 left_out += out.left_out;
+                let_go |= out.dropped_cover;
             }
             None => return failed(chilpa_i18n::t("the library could not be written")),
         }
     }
     if listing.whole {
         let listed: Vec<String> = listing.found.iter().map(|p| p.id.clone()).collect();
-        if lib.prune_server_playlists(source, &listed).is_err() {
-            return failed(chilpa_i18n::t("the library could not be written"));
+        match lib.prune_server_playlists(source, &listed) {
+            Ok(gone) => let_go |= gone > 0,
+            Err(_) => return failed(chilpa_i18n::t("the library could not be written")),
         }
+    }
+    // Their covers go with them; what a reading cut short leaves goes at the
+    // next run of covers.
+    if let_go {
+        sweep(lib, &covers_dir(&stored.instance));
     }
     Event::Playlists { source, kept, left_out }
 }

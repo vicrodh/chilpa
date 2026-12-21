@@ -3,7 +3,8 @@
 //! cards show theirs before a large catalogue is done, then its records'.
 //!
 //! One walk asks for both. What changes between them is the store a cover
-//! is kept in and the name of its file.
+//! is kept in and the name of its file. A playlist's cover the library no
+//! longer names goes with a sweep (`sweep`).
 
 use super::super::cover_file;
 use super::super::keys::Keys;
@@ -25,6 +26,9 @@ const COVERS_TIME: Duration = Duration::from_secs(60);
 /// The start of the name a playlist's cover is kept under, in the server's
 /// covers folder; a record's is its id alone.
 const PLAYLIST: &str = "playlist-";
+
+/// Playlists' covers one sweep takes out at most: the rest go at a later one.
+pub(crate) const SWEPT: usize = 500;
 
 /// Where the next run of server covers picks up: playlists first so the
 /// sidebar and playlist cards show their covers before large catalogues finish
@@ -105,7 +109,9 @@ pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, 
 }
 
 /// `covers`, from `start`. `changed` is set when the cover of one of the
-/// server's playlists changed, even in a run that stops halfway.
+/// server's playlists changed, even in a run that stops halfway. A run from
+/// the start sweeps first what an earlier one left (`sweep`), and a run that
+/// changed a playlist's cover sweeps the file it replaced.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn covers_from(
     lib: &chilpa_library::Library,
@@ -130,14 +136,51 @@ pub(crate) fn covers_from(
         if healed > 0 {
             eprintln!("chilpa-servers: covers of source {source}: {healed} kept in a form the window cannot draw, asked again");
         }
+        swept(lib, gate, &dir, source, &gone);
     }
     let mut run = Run { lib, net, gate, server, key, dir, source, stopped, gone: &gone, began: Instant::now(), missed: 0, changed: false };
     let next = run.through(start);
     if run.missed > 0 {
         eprintln!("chilpa-servers: covers of source {source}: {} not given now, asked again at a later sync", run.missed);
     }
-    *changed |= run.changed;
+    if run.changed {
+        *changed = true;
+        swept(lib, gate, &run.dir, source, &gone);
+    }
     next
+}
+
+/// Sweeps `dir` with the gate held, unless the run was told to stop or its
+/// server went.
+fn swept(lib: &chilpa_library::Library, gate: &Mutex<()>, dir: &Path, source: i64, gone: &dyn Fn() -> bool) {
+    let _sweeping = gate.lock().unwrap_or_else(|error| error.into_inner());
+    if gone() {
+        return;
+    }
+    let swept = sweep(lib, dir);
+    if swept > 0 {
+        eprintln!("chilpa-servers: covers of source {source}: {swept} playlist covers no longer named, taken out");
+    }
+}
+
+/// Takes out of `dir` the playlists' covers no row of the library names:
+/// the server stopped naming one, the playlist went, or a newer one took its
+/// place. At most `SWEPT` of them; the rest go at a later sweep. Its caller
+/// holds the gate, so no run of covers is between keeping a file and naming
+/// it. How many went.
+pub(crate) fn sweep(lib: &chilpa_library::Library, dir: &Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(dir) else { return 0 };
+    let kept: Vec<PathBuf> = entries
+        .flatten()
+        .filter(|entry| entry.file_name().to_str().is_some_and(|name| name.starts_with(PLAYLIST)))
+        .map(|entry| entry.path())
+        .collect();
+    if kept.is_empty() {
+        return 0;
+    }
+    // Any row may name one: a copy of the playlist's is still shown.
+    let Ok(named) = lib.protected_cache_artwork(dir) else { return 0 };
+    kept.iter().filter(|path| !named.contains(*path)).take(SWEPT).filter(|path| std::fs::remove_file(path).is_ok()).count()
 }
 
 /// A stable 64-bit FNV-1a tag for a server's cover id so a replaced playlist
@@ -234,7 +277,7 @@ impl Run<'_> {
 
     /// A playlist's cover, kept under its id and a tag of the cover's, while
     /// the playlist still names that cover: a new one lands at a new name,
-    /// and the file it replaced goes.
+    /// and the file it replaced goes with the sweep at the end of the run.
     fn keep_playlist_cover(&mut self, playlist: i64, cover: &str, given: Given) {
         if self.lib.server_playlist_cover(playlist).ok().flatten().as_deref() != Some(cover) {
             return;
@@ -248,14 +291,7 @@ impl Run<'_> {
             None => None,
         };
         match kept {
-            Some(path) => {
-                if let Some(previous) = self.lib.set_server_playlist_cover(playlist, cover, path.as_deref()).ok().flatten() {
-                    self.changed = true;
-                    if let Some(old) = previous.filter(|old| Path::new(old).parent() == Some(self.dir.as_path())) {
-                        let _ = std::fs::remove_file(old);
-                    }
-                }
-            }
+            Some(path) => self.changed |= self.lib.set_server_playlist_cover(playlist, cover, path.as_deref()).unwrap_or(false),
             None => {
                 self.missed += 1;
                 let _ = self.lib.missed_server_playlist_cover(playlist, cover);

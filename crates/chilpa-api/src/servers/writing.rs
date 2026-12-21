@@ -15,6 +15,7 @@
 use super::keys::Keys;
 use super::net::{self, Network};
 use super::reading::{mirror, stops};
+use super::sync::{covers_dir, sweep};
 use chilpa_servers::{Failure, Net, Playlist, PlaylistTracks};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -159,7 +160,7 @@ pub(crate) fn apply(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, g
         (Change::Remove { .. } | Change::Reorder { .. }, Some(p)) => {
             let read = match chilpa_servers::playlist_tracks(net, &server, &key, &remote) {
                 Ok(read) => read,
-                Err(failure) => return lost(lib, write, p.id, &stored.label, &failure),
+                Err(failure) => return lost(lib, write, p.id, &stored, &failure),
             };
             let Some(now) = mirror(lib, &stored, &meta(&p.name, p.writable), p.writable, &read) else {
                 return failed(said(&chilpa_i18n::t("the library could not be written")));
@@ -192,13 +193,15 @@ pub(crate) fn apply(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, g
                 }
             }
             return match (kept.as_ref(), &failure) {
-                (Some(p), Failure::Gone(_)) if !unsent => lost(lib, write, p.id, &stored.label, &failure),
+                (Some(p), Failure::Gone(_)) if !unsent => lost(lib, write, p.id, &stored, &failure),
                 _ => failed(said(&failure.to_string())),
             };
         }
         (Change::Delete, Ok(_)) => {
             if let Some(p) = &kept {
                 let _ = lib.delete_playlist(p.id);
+                // Its cover goes with it.
+                sweep(lib, &covers_dir(&stored.instance));
             }
             return Written { playlist: 0, ..failed(String::new()) };
         }
@@ -251,12 +254,15 @@ pub(crate) fn apply(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, g
     }
 }
 
-/// The server no longer has the playlist: the library lets it go too.
-fn lost(lib: &chilpa_library::Library, write: &Write, playlist: i64, server: &str, failure: &Failure) -> Written {
+/// The server no longer has the playlist: the library lets it go too, and
+/// its cover with it.
+fn lost(lib: &chilpa_library::Library, write: &Write, playlist: i64, stored: &chilpa_library::StoredServer, failure: &Failure) -> Written {
+    let server = stored.label.as_str();
     if !matches!(failure, Failure::Gone(_)) {
         return refused(write, chilpa_i18n::t_args("{} did not take the change to the playlist: {}", &[server, &failure.to_string()]));
     }
     let _ = lib.delete_playlist(playlist);
+    sweep(lib, &covers_dir(&stored.instance));
     let why = if matches!(write.change, Change::Delete) { String::new() } else { chilpa_i18n::t_args("{} no longer has this playlist; it left your playlists here too.", &[server]) };
     Written { playlist: 0, ..refused(write, why) }
 }
