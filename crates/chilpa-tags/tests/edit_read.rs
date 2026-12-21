@@ -4,6 +4,8 @@ use chilpa_tags::edit::{inspect, snapshot, Refusal};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod support;
+
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("chilpa-edit-read-{name}"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -11,7 +13,8 @@ fn folder(name: &str) -> PathBuf {
     dir
 }
 
-/// A one-second FLAC carrying those tags. `None` without ffmpeg.
+/// A one-second FLAC carrying those tags. `None` without ffmpeg, which
+/// fails under CI.
 fn tone(dir: &Path, name: &str, tags: &[(&str, &str)]) -> Option<PathBuf> {
     let target = dir.join(format!("{name}.flac"));
     let mut cmd = Command::new("ffmpeg");
@@ -20,7 +23,11 @@ fn tone(dir: &Path, name: &str, tags: &[(&str, &str)]) -> Option<PathBuf> {
         cmd.arg("-metadata").arg(format!("{key}={value}"));
     }
     cmd.arg(&target);
-    cmd.output().ok()?.status.success().then_some(target)
+    let made = cmd.output().is_ok_and(|output| output.status.success());
+    if !made {
+        support::without_ffmpeg("a FLAC file");
+    }
+    made.then_some(target)
 }
 
 /// What a file is on disk: its size and when it last changed.

@@ -33,8 +33,10 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
+          # ffmpeg makes the audio files the tag-writing suites write into.
           sudo apt-get install -y --no-install-recommends pkg-config clang libclang-dev cmake nasm \
-            libasound2-dev libjack-jackd2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libssl-dev bubblewrap dbus-daemon
+            libasound2-dev libjack-jackd2-dev libpulse-dev libpipewire-0.3-dev libdbus-1-dev libssl-dev bubblewrap dbus-daemon \
+            ffmpeg
           # Ubuntu 24.04 confines unprivileged user namespaces, and the plugin sandbox tests need them.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - if: runner.os == 'macOS'
@@ -61,6 +63,14 @@ jobs:
           cargo test --locked -q -p chilpa-bwrap --lib
           # The network and stream layer (ADR-021 shield), its integration suites included.
           cargo test --locked -q -p chilpa-stream --tests
+          # Tag reading and writing. The integration suites write into files
+          # ffmpeg makes, installed on Linux only; under CI a file ffmpeg
+          # cannot make fails the suite instead of skipping it.
+          if [ "$RUNNER_OS" = Linux ]; then
+            cargo test --locked -q -p chilpa-tags --tests
+          else
+            cargo test --locked -q -p chilpa-tags --lib
+          fi
 
   interface:
     runs-on: ubuntu-24.04
