@@ -8,23 +8,23 @@ use std::sync::Mutex;
 
 /// The first bytes of a JPEG, and of an AVIF picture: an ISO media file of
 /// the `avif` brand.
-const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0];
+pub(super) const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0];
 const AVIF_HEAD: &[u8] = b"\0\0\0\x18ftypavif\0\0\0\0avifmif1";
 
 /// Answers with the saved files it was loaded with, in order.
 #[derive(Default)]
-struct Saved {
+pub(super) struct Saved {
     replies: Mutex<VecDeque<Result<Vec<u8>, String>>>,
     asked: Mutex<Vec<String>>,
 }
 
 impl Saved {
-    fn file(self, name: &str) -> Self {
+    pub(super) fn file(self, name: &str) -> Self {
         let path = format!("{}/../chilpa-servers/tests/answers/{name}", env!("CARGO_MANIFEST_DIR"));
         self.replies.lock().unwrap().push_back(Ok(std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))));
         self
     }
-    fn body(self, body: &str) -> Self {
+    pub(super) fn body(self, body: &str) -> Self {
         self.replies.lock().unwrap().push_back(Ok(body.as_bytes().to_vec()));
         self
     }
@@ -33,14 +33,14 @@ impl Saved {
         self
     }
     /// A cover of those bytes, after the first bytes of a JPEG.
-    fn jpeg(self, body: &str) -> Self {
+    pub(super) fn jpeg(self, body: &str) -> Self {
         self.bytes(&[JPEG, body.as_bytes()].concat())
     }
-    fn silence(self) -> Self {
+    pub(super) fn silence(self) -> Self {
         self.replies.lock().unwrap().push_back(Err("the server could not be reached".into()));
         self
     }
-    fn asked(&self) -> Vec<String> {
+    pub(super) fn asked(&self) -> Vec<String> {
         self.asked.lock().unwrap().clone()
     }
 }
@@ -55,10 +55,10 @@ impl Net for Saved {
     }
 }
 
-struct Lab {
-    lib: chilpa_library::Library,
-    keys: Keys,
-    source: i64,
+pub(super) struct Lab {
+    pub(super) lib: chilpa_library::Library,
+    pub(super) keys: Keys,
+    pub(super) source: i64,
     root: std::path::PathBuf,
 }
 
@@ -88,11 +88,11 @@ fn lab(provider: &str, details: &str, key: chilpa_servers::Credential) -> Lab {
     Lab { lib, keys, source, root }
 }
 
-fn subsonic() -> Lab {
+pub(super) fn subsonic() -> Lab {
     lab("subsonic", "{}", chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
 }
 
-fn navidrome(net: Saved) -> Saved {
+pub(super) fn navidrome(net: Saved) -> Saved {
     census(
         net.file("navidrome/subsonic-scan.json")
             .file("navidrome/subsonic-albums.json")
@@ -116,7 +116,7 @@ fn albums_without(name: &str) -> String {
     list.to_string()
 }
 
-fn never() -> bool {
+pub(super) fn never() -> bool {
     false
 }
 
@@ -469,7 +469,7 @@ fn a_cover_kept_before_its_bytes_were_looked_at_is_asked_for_again_once() {
 const EDITS: &str = r#"{"UserId":"501512e000854c8d832d2f1d2a26a0a0","CanEdit":true}"#;
 
 /// A saved answer of the lab's, read as JSON to be changed.
-fn answer(name: &str) -> serde_json::Value {
+pub(super) fn answer(name: &str) -> serde_json::Value {
     serde_json::from_slice(&std::fs::read(format!("{}/../chilpa-servers/tests/answers/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap()
 }
 
@@ -578,122 +578,6 @@ fn a_subsonic_playlist_of_another_user_is_read_and_not_changed_here() {
     let stored = lab.lib.playlists().unwrap();
     assert!(stored.iter().all(|p| p.server && !p.writable), "both are the lab user's, not this account's");
     assert_eq!(stored.iter().find(|p| p.name == "Road Trip").unwrap().track_count, 5, "the video is not a track");
-}
-
-#[test]
-fn a_subsonic_playlist_with_cover_art_fetches_its_cover_and_one_without_falls_back() {
-    let lab = subsonic();
-    assert_eq!(run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &Mutex::new(()), lab.source, &|_| {}, &never), Event::Finished { source: lab.source, gone: 0 });
-    // Fetch album covers first so a playlist without coverArt has track covers to fall back to.
-    assert_eq!(covers(&lab.lib, &Saved::default().jpeg("a1").jpeg("a2").jpeg("a3"), &lab.keys, &Mutex::new(()), lab.source, 0, &never), None);
-
-    let mut listing = answer("navidrome/subsonic-playlists.json");
-    let second = &mut listing["subsonic-response"]["playlists"]["playlist"][1];
-    second["name"] = serde_json::json!("No Cover");
-    second.as_object_mut().unwrap().remove("coverArt");
-
-    let mut without_cover = answer("navidrome/subsonic-playlist.json");
-    without_cover["subsonic-response"]["playlist"]["id"] = serde_json::json!("0QwErTyUiOpAsDfGhJkLzX");
-    without_cover["subsonic-response"]["playlist"]["name"] = serde_json::json!("No Cover");
-    without_cover["subsonic-response"]["playlist"].as_object_mut().unwrap().remove("coverArt");
-
-    let lists = Saved::default().body(&listing.to_string()).file("navidrome/subsonic-playlist.json").body(&without_cover.to_string());
-    assert_eq!(reading::read(&lab.lib, &lists, &lab.keys, lab.source, &Mutex::new(()), &never), Event::Playlists { source: lab.source, kept: 2, left_out: 0 });
-
-    let cover_net = Saved::default().jpeg("playlist-cover");
-    assert_eq!(covers(&lab.lib, &cover_net, &lab.keys, &Mutex::new(()), lab.source, 0, &never), None);
-    let asked = cover_net.asked();
-    assert_eq!(asked.len(), 1, "only the playlist with coverArt asks for one: {asked:?}");
-    assert!(asked[0].contains("/rest/getCoverArt.view?"), "{}", asked[0]);
-    assert!(asked[0].contains("id=pl-5tL2pRqWm9XbKc3VdNf8Gh_0"), "{}", asked[0]);
-    assert!(asked[0].contains("u=lab&t=") && asked[0].contains("&s="), "uses server auth: {}", asked[0]);
-
-    let instance = lab.lib.server(lab.source).unwrap().unwrap().instance;
-    let stored = lab.lib.playlists().unwrap();
-    let road = stored.iter().find(|p| p.name == "Road Trip").unwrap();
-    let art = road.artwork_path.as_deref().expect("Road Trip has its own cover");
-    assert!(art.starts_with(&covers_dir(&instance).display().to_string()), "{art}");
-    assert_eq!(std::fs::read(art).unwrap(), [JPEG, b"playlist-cover"].concat());
-
-    let plain = stored.iter().find(|p| p.name == "No Cover").unwrap();
-    assert_eq!(plain.artwork_path, None, "without coverArt, falls back instead of keeping a fake cover");
-    assert!(!lab.lib.playlist_covers(plain.id, 4).unwrap().is_empty(), "falls back to its tracks' album covers");
-
-    // Cached: a second run makes no network request.
-    let quiet = Saved::default();
-    assert_eq!(covers(&lab.lib, &quiet, &lab.keys, &Mutex::new(()), lab.source, 0, &never), None);
-    assert!(quiet.asked().is_empty(), "cached cover is not fetched again");
-
-    // Replacing coverArt on the server fetches the new cover and deletes the old cached file.
-    let old_art = art.to_string();
-    listing["subsonic-response"]["playlists"]["playlist"][0]["coverArt"] = serde_json::json!("pl-5tL2pRqWm9XbKc3VdNf8Gh_9");
-    let mut updated_road = answer("navidrome/subsonic-playlist.json");
-    updated_road["subsonic-response"]["playlist"]["coverArt"] = serde_json::json!("pl-5tL2pRqWm9XbKc3VdNf8Gh_9");
-    let reread = Saved::default().body(&listing.to_string()).body(&updated_road.to_string()).body(&without_cover.to_string());
-    assert_eq!(reading::read(&lab.lib, &reread, &lab.keys, lab.source, &Mutex::new(()), &never), Event::Playlists { source: lab.source, kept: 2, left_out: 0 });
-    let replaced_net = Saved::default().jpeg("playlist-cover-v2");
-    assert_eq!(covers(&lab.lib, &replaced_net, &lab.keys, &Mutex::new(()), lab.source, 0, &never), None);
-    assert_eq!(replaced_net.asked().len(), 1);
-    assert!(replaced_net.asked()[0].contains("id=pl-5tL2pRqWm9XbKc3VdNf8Gh_9"));
-    let new_art = lab.lib.playlists().unwrap().into_iter().find(|p| p.name == "Road Trip").unwrap().artwork_path.unwrap();
-    assert_ne!(new_art, old_art, "new cover id lands at a fresh path");
-    assert!(!std::path::Path::new(&old_art).exists(), "superseded cached file is removed");
-    assert_eq!(std::fs::read(&new_art).unwrap(), [JPEG, b"playlist-cover-v2"].concat());
-    let _ = std::fs::remove_dir_all(covers_dir(&instance));
-}
-
-/// The window reads its playlists again only for a run that changed the
-/// cover of one of them: a run with nothing to change says nothing.
-#[test]
-fn a_run_of_covers_says_when_it_changed_a_playlist_s_cover() {
-    let lab = subsonic();
-    assert_eq!(run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &Mutex::new(()), lab.source, &|_| {}, &never), Event::Finished { source: lab.source, gone: 0 });
-    assert_eq!(covers(&lab.lib, &Saved::default().jpeg("a1").jpeg("a2").jpeg("a3"), &lab.keys, &Mutex::new(()), lab.source, 0, &never), None);
-    let mut listing = answer("navidrome/subsonic-playlists.json");
-    listing["subsonic-response"]["playlists"]["playlist"][1].as_object_mut().unwrap().remove("coverArt");
-    let empty = r#"{"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{"id":"0QwErTyUiOpAsDfGhJkLzX","name":"Empty for now","entry":[]}}}"#;
-    let lists = Saved::default().body(&listing.to_string()).file("navidrome/subsonic-playlist.json").body(empty);
-    assert_eq!(reading::read(&lab.lib, &lists, &lab.keys, lab.source, &Mutex::new(()), &never), Event::Playlists { source: lab.source, kept: 2, left_out: 0 });
-
-    let mut changed = false;
-    assert_eq!(covers_from(&lab.lib, &Saved::default().jpeg("playlist-cover"), &lab.keys, &Mutex::new(()), lab.source, CoverCursor::start(), &never, &mut changed), None);
-    assert!(changed, "Road Trip has its cover now");
-    let mut changed = false;
-    let quiet = Saved::default();
-    assert_eq!(covers_from(&lab.lib, &quiet, &lab.keys, &Mutex::new(()), lab.source, CoverCursor::start(), &never, &mut changed), None);
-    assert!(quiet.asked().is_empty() && !changed, "nothing to change, nothing said");
-    let _ = std::fs::remove_dir_all(covers_dir(&lab.lib.server(lab.source).unwrap().unwrap().instance));
-}
-
-#[test]
-fn a_subsonic_playlist_cover_error_falls_back_and_retries_are_bounded() {
-    let lab = subsonic();
-    assert_eq!(run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &Mutex::new(()), lab.source, &|_| {}, &never), Event::Finished { source: lab.source, gone: 0 });
-    assert_eq!(covers(&lab.lib, &Saved::default().jpeg("a1").jpeg("a2").jpeg("a3"), &lab.keys, &Mutex::new(()), lab.source, 0, &never), None);
-
-    // First playlist has coverArt only in getPlaylist (getPlaylists omitted it);
-    // second has coverArt in getPlaylists and gets a transient 503.
-    let mut listing = answer("navidrome/subsonic-playlists.json");
-    listing["subsonic-response"]["playlists"]["playlist"][0].as_object_mut().unwrap().remove("coverArt");
-    let empty = r#"{"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{"id":"0QwErTyUiOpAsDfGhJkLzX","name":"Empty for now","entry":[]}}}"#;
-    let lists = Saved::default().body(&listing.to_string()).file("navidrome/subsonic-playlist.json").body(empty);
-    assert_eq!(reading::read(&lab.lib, &lists, &lab.keys, lab.source, &Mutex::new(()), &never), Event::Playlists { source: lab.source, kept: 2, left_out: 0 });
-    assert_eq!(lab.lib.pending_server_playlist_covers_after(lab.source, 0, 10).unwrap().len(), 2);
-
-    // Subsonic JSON error (HTTP 200) for first playlist -> rejected, marked fetched, no artwork_path.
-    // Transient network error for second -> retried up to COVER_TRIES times, then stops.
-    let json_err = r#"{"subsonic-response":{"status":"failed","version":"1.16.1","error":{"code":70,"message":"Cover art not found"}}}"#;
-    let first_try = Saved::default().body(json_err).silence();
-    assert_eq!(covers(&lab.lib, &first_try, &lab.keys, &Mutex::new(()), lab.source, 0, &never), None);
-    let stored = lab.lib.playlists().unwrap();
-    assert_eq!(stored.iter().find(|p| p.name == "Road Trip").unwrap().artwork_path, None);
-    assert_eq!(lab.lib.pending_server_playlist_covers_after(lab.source, 0, 10).unwrap().len(), 1, "only the transient failure stays pending");
-
-    for _ in 1..chilpa_library::store::servers::COVER_TRIES {
-        assert_eq!(covers(&lab.lib, &Saved::default().silence(), &lab.keys, &Mutex::new(()), lab.source, 0, &never), None);
-    }
-    assert!(lab.lib.pending_server_playlist_covers_after(lab.source, 0, 10).unwrap().is_empty(), "bounded retries stop after COVER_TRIES");
-    let _ = std::fs::remove_dir_all(covers_dir(&lab.lib.server(lab.source).unwrap().unwrap().instance));
 }
 
 /// A media server added with these containers chosen.

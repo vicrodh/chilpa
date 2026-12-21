@@ -23,9 +23,6 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// Cover size asked for: the window's largest.
-const COVER: u32 = 1200;
-
 /// What a sync read is written when this many tracks wait, or when this
 /// long passed since it last wrote. A media server's page is one folder,
 /// often one record: written page by page, every few tracks changed the
@@ -69,11 +66,6 @@ const STUCK: Duration = Duration::from_secs(180);
 /// How often a running sync says where it is when it writes nothing.
 const BEAT: Duration = Duration::from_secs(2);
 
-/// What one run of cover fetches may take: covers and time. The rest wait
-/// behind whatever else was asked of the thread, and go on after it.
-const COVERS_PER_RUN: usize = 200;
-const COVERS_TIME: Duration = Duration::from_secs(60);
-
 /// A thread that is gone or stuck is started again at most this often.
 const REPLACE_EVERY: Duration = Duration::from_secs(10);
 
@@ -89,21 +81,6 @@ pub(crate) struct Reading {
     pub(crate) waiting: bool,
     /// The server reads its own library, asked to, and the sync waits for it.
     pub(crate) scanning: bool,
-}
-
-/// Where the next run of server covers picks up: playlists first so the
-/// sidebar and playlist cards show their covers before large catalogues finish
-/// fetching every album, then records.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CoverCursor {
-    Playlists(i64),
-    Albums(i64),
-}
-
-impl CoverCursor {
-    pub(crate) const fn start() -> Self {
-        Self::Playlists(0)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -564,7 +541,7 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     let net = tools.net.as_ref();
     if let Some(after) = after {
         let mut changed = false;
-        let next = covers_from(&lib, net, &tools.keys, &tools.gate, source, after, &asked_to_stop, &mut changed);
+        let next = covers::covers_from(&lib, net, &tools.keys, &tools.gate, source, after, &asked_to_stop, &mut changed);
         owed.store(OWE_NOTHING, Ordering::Relaxed);
         if changed {
             say(Event::PlaylistCovers { source });
@@ -1045,177 +1022,12 @@ pub(crate) fn covers_dir(instance: &str) -> std::path::PathBuf {
     chilpa_dirs::cache().join("servers").join(instance)
 }
 
-/// A stable 64-bit FNV-1a tag for a server's cover id so a replaced playlist
-/// cover lands at a fresh filename inside the server's cache folder.
-fn cover_tag(cover: &str) -> u64 {
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for byte in cover.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
-}
-
-/// Fetches covers of the server's playlists and records that have none yet:
-/// at most `COVERS_PER_RUN` of them, for at most `COVERS_TIME`. Where the next
-/// run starts, or `None` when none is left to ask for this time.
-///
-/// A cover the server says it does not have (404, 410), or that is not a
-/// picture the window draws, is not asked for again until the server names
-/// another. One it could not give now (another status, no answer) is asked
-/// for again at a later sync, up to `COVER_TRIES` times. What a cover is
-/// kept as goes by its bytes (`cover_file::kept`): an AVIF one as a JPEG.
-///
-/// The first run after a sync also asks again, once per folder, for the
-/// covers kept before that, that the window cannot draw (`cover_file::heal`).
-#[cfg(test)]
-pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, gate: &Mutex<()>, source: i64, after: i64, stopped: &dyn Fn() -> bool) -> Option<i64> {
-    let start = if after == 0 { CoverCursor::start() } else { CoverCursor::Albums(after) };
-    covers_from(lib, net, keys, gate, source, start, stopped, &mut false).map(|cursor| match cursor {
-        CoverCursor::Playlists(last) | CoverCursor::Albums(last) => last,
-    })
-}
-
-/// `covers`, from `start`. `changed` is set when the cover of one of the
-/// server's playlists changed, even in a run that stops halfway.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn covers_from(
-    lib: &chilpa_library::Library,
-    net: &dyn Net,
-    keys: &Keys,
-    gate: &Mutex<()>,
-    source: i64,
-    start: CoverCursor,
-    stopped: &dyn Fn() -> bool,
-    changed: &mut bool,
-) -> Option<CoverCursor> {
-    let opening = gate.lock().unwrap_or_else(|error| error.into_inner());
-    let stored = lib.server(source).ok().flatten().filter(|s| s.enabled)?;
-    let (server, key) = (net::server(&stored)?, net::key(keys, &stored)?);
-    let session = super::session::Scope::of(&stored);
-    drop(opening);
-    // Asked with the gate held, before each write.
-    let gone = || stopped() || lib.server(source).ok().flatten().is_none_or(|now| !now.enabled || !session.matches(&now));
-    let dir = covers_dir(&stored.instance);
-    let _ = std::fs::create_dir_all(&dir);
-    if start == CoverCursor::start() {
-        let healed = super::cover_file::heal(lib, gate, &dir, stopped, &gone);
-        if healed > 0 {
-            eprintln!("chilpa-servers: covers of source {source}: {healed} kept in a form the window cannot draw, asked again");
-        }
-    }
-    let began = Instant::now();
-    let mut remaining = COVERS_PER_RUN;
-    let mut missed = 0;
-
-    if let CoverCursor::Playlists(after) = start {
-        let pending = lib.pending_server_playlist_covers_after(source, after, remaining).unwrap_or_default();
-        let full = pending.len() >= remaining;
-        let mut last = after;
-        for (playlist, cover) in pending {
-            if stopped() {
-                return None;
-            }
-            if began.elapsed() >= COVERS_TIME {
-                eprintln!("chilpa-servers: covers of source {source}: run ended after {}s at playlist {last}", COVERS_TIME.as_secs());
-                return Some(CoverCursor::Playlists(last));
-            }
-            last = playlist;
-            remaining -= 1;
-            let Ok(request) = chilpa_servers::cover(&server, &key, &cover, COVER) else { return None };
-            let given = match net.send(&request) {
-                Ok(reply) if reply.status == 200 => Some(super::cover_file::kept(reply.body)),
-                Ok(reply) if matches!(reply.status, 404 | 410) => Some(None),
-                Ok(_) | Err(_) => None,
-            };
-            let _publishing = gate.lock().unwrap_or_else(|error| error.into_inner());
-            if gone() { return None; }
-            if lib.server_playlist_cover(playlist).ok().flatten().as_deref() != Some(cover.as_str()) {
-                continue;
-            }
-            let set = match given {
-                Some(Some((bytes, ext))) => {
-                    let path = dir.join(format!("playlist-{playlist}-{:016x}.{ext}", cover_tag(&cover)));
-                    if std::fs::write(&path, &bytes).is_ok() {
-                        lib.set_server_playlist_cover(playlist, &cover, Some(&path.display().to_string())).ok().flatten()
-                    } else {
-                        missed += 1;
-                        let _ = lib.missed_server_playlist_cover(playlist, &cover);
-                        None
-                    }
-                }
-                Some(None) => lib.set_server_playlist_cover(playlist, &cover, None).ok().flatten(),
-                None => {
-                    missed += 1;
-                    let _ = lib.missed_server_playlist_cover(playlist, &cover);
-                    None
-                }
-            };
-            // A cover that changed is shown once the run ends; the file it replaced goes.
-            if let Some(previous) = set {
-                *changed = true;
-                if let Some(old) = previous.filter(|old| std::path::Path::new(old).parent() == Some(dir.as_path())) {
-                    let _ = std::fs::remove_file(old);
-                }
-            }
-        }
-        if full {
-            if missed > 0 {
-                eprintln!("chilpa-servers: covers of source {source}: {missed} not given now, asked again at a later sync");
-            }
-            return Some(CoverCursor::Playlists(last));
-        }
-    }
-
-    let album_after = match start {
-        CoverCursor::Playlists(_) => 0,
-        CoverCursor::Albums(after) => after,
-    };
-    let pending = lib.pending_server_covers_after(source, album_after, remaining).unwrap_or_default();
-    let full = pending.len() >= remaining;
-    let mut last = album_after;
-    for (album, cover) in pending {
-        if stopped() {
-            return None;
-        }
-        if began.elapsed() >= COVERS_TIME {
-            eprintln!("chilpa-servers: covers of source {source}: run ended after {}s at record {last}", COVERS_TIME.as_secs());
-            return Some(CoverCursor::Albums(last));
-        }
-        last = album;
-        // A credential that may not go to the server's address holds back
-        // every cover: none is asked, and none is marked missed.
-        let Ok(request) = chilpa_servers::cover(&server, &key, &cover, COVER) else { return None };
-        // What the server gave, worked out before the library is held: an
-        // AVIF cover is decoded here. `None` is a cover it could not give
-        // now; `Some(None)`, one it has not, or that is no picture.
-        let given = match net.send(&request) {
-            Ok(reply) if reply.status == 200 => Some(super::cover_file::kept(reply.body)),
-            Ok(reply) if matches!(reply.status, 404 | 410) => Some(None),
-            Ok(_) | Err(_) => None,
-        };
-        let _publishing = gate.lock().unwrap_or_else(|error| error.into_inner());
-        if gone() { return None; }
-        let _ = match given {
-            Some(Some((bytes, ext))) => {
-                let path = dir.join(format!("{album}.{ext}"));
-                let saved = std::fs::write(&path, &bytes).is_ok().then(|| path.display().to_string());
-                lib.set_server_cover(album, saved.as_deref())
-            }
-            Some(None) => lib.set_server_cover(album, None),
-            None => {
-                missed += 1;
-                lib.missed_server_cover(album)
-            }
-        };
-    }
-    if missed > 0 {
-        eprintln!("chilpa-servers: covers of source {source}: {missed} not given now, asked again at a later sync");
-    }
-    full.then_some(CoverCursor::Albums(last))
-}
-
+mod covers;
 mod pace;
+
+pub(crate) use covers::CoverCursor;
+#[cfg(test)]
+use covers::{covers, COVERS_PER_RUN};
 
 #[cfg(test)]
 mod tests;
