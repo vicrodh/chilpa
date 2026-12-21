@@ -97,6 +97,19 @@ TestCase {
         }
     }
 
+    function test_shuffle_shows_what_the_player_holds() {
+        Player.shuffle = false
+        const shuffle = findChild(card, "miniShuffle")
+        verify(shuffle !== null)
+        verify(!shuffle.active)
+        // A list's Shuffle turns it on without this button; the player says so.
+        Player.shuffle = true
+        verify(shuffle.active, "the button follows the player, not its own clicks")
+        mouseClick(shuffle, shuffle.width / 2, shuffle.height / 2)
+        verify(!Player.shuffle, "a click turns off the shuffle that is on")
+        verify(!shuffle.active)
+    }
+
     function test_the_capsule_unfolds_on_hover_and_folds_when_the_pointer_leaves() {
         const capsule = findChild(card, "miniWindowControls")
         verify(capsule !== null, "the trigger stays mounted outside hover")
