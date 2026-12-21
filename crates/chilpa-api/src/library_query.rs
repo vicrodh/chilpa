@@ -23,9 +23,8 @@ use chilpa_i18n as i18n;
 use chilpa_library::store::query::{parse_grouped as parse, Field, Node, Values};
 use std::collections::HashMap;
 
-/// MusicBrainz's genres that go by other names: the name, then each alias,
-/// a tab apart. Written by `tools/genres/musicbrainz-aliases`.
-const ALIASES: &str = include_str!("../data/genre-aliases.tsv");
+/// MusicBrainz's genres that go by other names, a line each.
+const ALIASES: &str = chilpa_genres::GENRE_ALIASES;
 
 /// The names each genre goes by, as keys, and which genre a key is.
 pub(crate) struct Aliases {
@@ -235,26 +234,7 @@ pub fn query_excluding(text: &str, column: &str, value: &str) -> String {
     join(any && nodes.len() > 1, nodes)
 }
 
-/// A name folded to what is left of it: lower case, letters and digits, "&"
-/// as "and".
-pub(crate) fn genre_key(name: &str) -> String {
-    name.to_lowercase().replace('&', "and").chars().filter(|c| c.is_alphanumeric()).collect()
-}
-
-/// How many letters apart two words are, past `most` counted as `most + 1`.
-pub(crate) fn distance(a: &[char], b: &[char], most: usize) -> usize {
-    if a.len().abs_diff(b.len()) > most { return most + 1; }
-    let mut previous: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.iter().enumerate() {
-        let mut row = vec![i + 1; b.len() + 1];
-        for (j, cb) in b.iter().enumerate() {
-            row[j + 1] = (previous[j] + usize::from(ca != cb)).min(previous[j + 1] + 1).min(row[j] + 1);
-        }
-        if row.iter().min().is_some_and(|least| *least > most) { return most + 1; }
-        previous = row;
-    }
-    previous[b.len()]
-}
+pub(crate) use chilpa_genres::{distance, genre_key};
 
 /// Whether the query names a genre anywhere.
 pub(crate) fn names_genres(node: &Node) -> bool {

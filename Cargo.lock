@@ -500,6 +500,7 @@ dependencies = [
  "chilpa-core",
  "chilpa-devices",
  "chilpa-dirs",
+ "chilpa-genres",
  "chilpa-i18n",
  "chilpa-library",
  "chilpa-lyrics",
@@ -715,6 +716,15 @@ dependencies = [
  "chilpa-audio",
  "chilpa-i18n",
  "dst-decoder",
+]
+
+[[package]]
+name = "chilpa-genres"
+version = "0.1.5"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

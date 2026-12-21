@@ -1,16 +1,12 @@
 //! Derived navigation over original tags. Nothing here writes library metadata.
 //! Per-query groups contain tag indices, released with the read-only request.
-mod resolution;
-mod taxonomy;
-mod distance;
 mod art;
 pub(super) use art::art;
 pub(crate) use art::digest as art_digest;
-use resolution::resolve;
-pub(super) use resolution::Resolution;
-use taxonomy::graph;
+use chilpa_genres::{graph, resolve};
+pub(super) use chilpa_genres::Resolution;
 use std::collections::{HashMap, HashSet};
-pub(super) const VERSION: &str = taxonomy::VERSION;
+pub(super) const VERSION: &str = chilpa_genres::taxonomy::VERSION;
 
 pub(super) fn strong_identity(original: &str) -> String {
     link(original).0
@@ -60,10 +56,8 @@ impl Identity {
         Self::Literal(if key.is_empty() { original.to_lowercase() } else { key })
     }
 }
-impl Resolution {
-    fn identity(&self) -> Identity {
-        self.node.map(Identity::Known).unwrap_or_else(|| Identity::literal(&self.original))
-    }
+fn identity(record: &Resolution) -> Identity {
+    record.node.map(Identity::Known).unwrap_or_else(|| Identity::literal(&record.original))
 }
 
 fn matches(name: &str, text: &str) -> bool {
@@ -83,7 +77,7 @@ impl Inventory {
         for (index, record) in records.iter().enumerate() {
             let ids: Vec<_> = match record.node {
                 Some(id) => graph().walk(id, true).into_iter().map(Identity::Known).collect(),
-                None => vec![record.identity()],
+                None => vec![identity(record)],
             };
             for id in ids { groups.entry(id).or_default().push(index); }
         }
@@ -95,7 +89,7 @@ impl Inventory {
     }
 
     pub fn records_for(&self, name: &str) -> Vec<&Resolution> {
-        self.groups.get(&resolve(name).identity()).into_iter().flatten().map(|at| &self.records[*at]).collect()
+        self.groups.get(&identity(&resolve(name))).into_iter().flatten().map(|at| &self.records[*at]).collect()
     }
 
     pub fn original_indices(&self) -> HashMap<&str, usize> {
@@ -103,7 +97,7 @@ impl Inventory {
     }
 
     pub fn populated_by(&self, name: &str, originals: &HashSet<usize>) -> bool {
-        self.groups.get(&resolve(name).identity()).is_some_and(|members| members.iter().any(|at| originals.contains(at)))
+        self.groups.get(&identity(&resolve(name))).is_some_and(|members| members.iter().any(|at| originals.contains(at)))
     }
 
     pub fn browse(&self, parent: Option<&str>, text: &str, scope: &str) -> Vec<String> {
@@ -113,7 +107,7 @@ impl Inventory {
             let mut tags: Vec<_> = self.records.iter().filter(|record|
                 within.as_ref().is_none_or(|tags| tags.contains(&record.original)) &&
                 (matches(&record.original,text) || record.recognized.is_some_and(|name| matches(name,text))))
-                .filter(|record| seen.insert(record.identity()))
+                .filter(|record| seen.insert(identity(record)))
                 .map(|record| record.recognized.map(str::to_string).unwrap_or_else(|| record.original.clone())).collect();
             tags.sort_by_cached_key(|name| (name.to_lowercase(), name.clone()));
             return tags;

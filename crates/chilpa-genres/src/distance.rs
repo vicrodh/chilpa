@@ -51,7 +51,7 @@ mod tests {
             for b in &words {
                 let (a, b) = (a.chars().collect::<Vec<_>>(), b.chars().collect::<Vec<_>>());
                 for limit in 0..=3 {
-                    let expected = crate::library_query::distance(&a, &b, limit).min(limit + 1);
+                    let expected = crate::distance(&a, &b, limit).min(limit + 1);
                     assert_eq!(rows.between(&a, &b, limit), expected, "{a:?} {b:?} limit={limit}");
                 }
             }

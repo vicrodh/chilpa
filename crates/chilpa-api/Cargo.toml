@@ -14,6 +14,8 @@ chilpa-core.workspace = true
 chilpa-cast.workspace = true
 chilpa-models.workspace = true
 chilpa-library.workspace = true
+# The genre tree the discovery pages walk.
+chilpa-genres.workspace = true
 chilpa-tags.workspace = true
 chilpa-lyrics.workspace = true
 chilpa-plugin.workspace = true
