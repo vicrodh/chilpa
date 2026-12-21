@@ -852,3 +852,76 @@ fn a_held_field_is_not_written_even_marked_by_hand() {
     assert!(!written.contains(&"label".to_string()), "{written:?}");
     assert!(written.contains(&"musicbrainz_recording_id".to_string()), "{written:?}");
 }
+
+/// What a plan writes, filling empty fields only, is what one decision
+/// over the session's files allows. Returns how many fields it writes.
+fn inside_the_decision(session: &Session, release: &Value) -> usize {
+    let release: chilpa_meta::beets::Release = serde_json::from_value(release.clone()).unwrap();
+    let body: Value = serde_json::from_str(&session.manifest.document("candidate", "fixture").unwrap().unwrap()).unwrap();
+    let pairs: std::collections::HashMap<i64, usize> = body["candidate"]["mappings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|mapping| (mapping["track"].as_i64().unwrap(), mapping["index"].as_u64().unwrap() as usize))
+        .collect();
+    let (mut ids, mut scope) = (Vec::new(), Vec::new());
+    let mut after = 0;
+    while let Some(entry) = session.manifest.next(after).unwrap() {
+        after = entry.id;
+        let row = Row::read(&entry).unwrap();
+        ids.push(entry.id);
+        scope.push(super::candidate::member(&row.proposed(), pairs.get(&entry.id).copied().filter(|at| *at < release.tracks.len())));
+    }
+    let decision = chilpa_meta::identity::decide(scope, &chilpa_meta::identity::Offer::from(&release));
+    let mut written = 0;
+    let mut after = 0;
+    while let Some((id, body)) = session.manifest.next_plan_entry(after).unwrap() {
+        after = id;
+        let at = ids.iter().position(|other| *other == id).unwrap();
+        let row: Value = serde_json::from_str(&body).unwrap();
+        for patch in row["patches"].as_array().unwrap() {
+            let field = patch["field"].as_str().unwrap();
+            assert!(decision.allows(at, field), "{field} of file {at} is written and not allowed");
+            written += 1;
+        }
+    }
+    written
+}
+
+#[test]
+fn batch_and_editor_stay_inside_one_decision() {
+    let fields = [
+        &IDENTITY_AND_LABEL[..],
+        &["title", "artist_credit", "artists", "composers", "work", "disc_subtitle", "musicbrainz_artist_ids",
+            "musicbrainz_album_artist_ids", "album", "album_artist", "album_artists", "date", "genres", "catalog_number"],
+    ]
+    .concat();
+    let release = five_tracks();
+    let capitals = release["id"].as_str().unwrap().to_uppercase();
+    // Two or three files numbered 1 to 3, as each scenario has them.
+    let scenarios: [(&str, &[(u32, Option<u32>, Option<&str>)], bool); 6] = [
+        ("agrees", &[(1, None, None), (2, None, None)], true),
+        ("another release", &[(1, None, None), (2, None, Some(OTHER_RELEASE))], false),
+        ("another track", &[(1, Some(3), None), (2, Some(3), None)], false),
+        ("a held label", &[(1, None, None), (2, None, None)], true),
+        ("a file without a pair", &[(1, None, None), (2, None, None), (6, None, None)], true),
+        ("its release in capitals", &[(1, None, Some(&capitals)), (2, None, None)], true),
+    ];
+    for (name, files, fills) in scenarios {
+        let directory = tempfile::tempdir().unwrap();
+        let paths: Vec<_> = files
+            .iter()
+            .map(|(track, total, named)| record(directory.path(), &format!("t{track}"), *track, *total, *named))
+            .collect();
+        if name == "a held label" {
+            let mut changes = FileChanges::none(paths[0].clone());
+            changes.label = Change::Set("EMI".into());
+            edit::stage(&[changes], Options::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+        }
+        let session = session(directory.path());
+        session.open(&paths, &AtomicBool::new(false)).unwrap();
+        let group = offer_each(&session, release.clone(), |row| number_of(row) - 1);
+        session.candidate(&request(&session, &group, &fields, true)).unwrap();
+        assert_eq!(inside_the_decision(&session, &release) > 0, fills, "{name}: {}", session.document("plan").unwrap());
+    }
+}
