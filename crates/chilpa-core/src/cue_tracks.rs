@@ -119,19 +119,46 @@ fn find_audio(sheet: &Path, name: &str) -> Option<PathBuf> {
 /// made as a WAV and converted afterwards keeps a sheet that still says
 /// "x.wav" beside "x.flac". The name must match exactly, and two such files
 /// ("x.flac" and "x.m4a") are not chosen between: the sheet then cuts
-/// nothing, and both stay what they are.
+/// nothing, and both stay what they are. A file another sheet of the
+/// folder names is that sheet's, and never one of these.
 fn converted(sheet: &Path, name: &str) -> Option<PathBuf> {
     let folder = sheet.parent()?;
     let last = name.replace('\\', "/");
     let stem = Path::new(last.rsplit('/').next()?).file_stem()?.to_os_string();
-    let mut found = std::fs::read_dir(folder).ok()?.filter_map(Result::ok).map(|entry| entry.path())
-        .filter(|path| path.file_stem() == Some(stem.as_os_str()) && chilpa_library::scan_walk::is_audio(path) && path.is_file());
-    let first = found.next()?;
-    if let Some(second) = found.next() {
-        eprintln!("cue: {} names {name}, which is missing, and both {} and {} could be it; nothing is cut", sheet.display(), first.display(), second.display());
+    let names: Vec<std::ffi::OsString> = std::fs::read_dir(folder).ok()?.filter_map(Result::ok).map(|entry| entry.file_name()).collect();
+    let mut found: Vec<PathBuf> = names.iter().map(|entry| folder.join(entry))
+        .filter(|path| path.file_stem() == Some(stem.as_os_str()) && chilpa_library::scan_walk::is_audio(path) && path.is_file())
+        .collect();
+    if found.is_empty() {
         return None;
     }
-    Some(first)
+    // EAC leaves "CDImage.cue" saying CDImage.wav beside a "CDImage.flac.cue"
+    // that names the FLAC. The scan ranks the shorter name first, so taking
+    // the FLAC here would move its tracks, and what points at them, to the
+    // leftover sheet.
+    let taken = named_by_other_sheets(sheet, folder, &names);
+    found.retain(|path| path.file_name().is_some_and(|own| !taken.contains(&own.to_string_lossy().to_lowercase())));
+    match found.as_slice() {
+        [only] => Some(only.clone()),
+        [first, second, ..] => {
+            eprintln!("cue: {} names {name}, which is missing, and both {} and {} could be it; nothing is cut", sheet.display(), first.display(), second.display());
+            None
+        }
+        [] => None,
+    }
+}
+
+/// The last names, in lower case, that the folder's other sheets give in
+/// their FILE lines. Lower case errs toward leaving a file alone.
+fn named_by_other_sheets(sheet: &Path, folder: &Path, names: &[std::ffi::OsString]) -> Vec<String> {
+    names.iter()
+        .filter(|other| Some(other.as_os_str()) != sheet.file_name())
+        .map(|other| folder.join(other))
+        .filter(|other| is_sheet(other) && other.is_file())
+        .filter_map(|other| chilpa_tags::cue::read(&other).ok())
+        .flat_map(|parsed| parsed.files)
+        .filter_map(|file| file.replace('\\', "/").rsplit('/').next().map(str::to_lowercase))
+        .collect()
 }
 
 /// The audio file a FILE directive names by that name: [`find_audio`]

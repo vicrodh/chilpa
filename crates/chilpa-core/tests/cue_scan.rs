@@ -314,7 +314,29 @@ fn a_sheet_naming_the_wav_a_rip_was_converted_from_cuts_the_file_of_that_name() 
     while let Some(block) = decoded.next_block().unwrap() {
         frames += block.frames(channels);
     }
-    assert!(frames > 0 && frames < RATE as usize, "the second half plays: {frames} frames");
+    assert_eq!(frames, 44_100 - 37 * 588, "the second half plays, from 00:00:37 to the end of the file");
+}
+
+#[test]
+fn a_sheet_naming_a_missing_wav_does_not_take_the_file_another_sheet_names() {
+    // EAC leaves "CDImage.cue" saying CDImage.wav; the WAV was converted and
+    // "CDImage.flac.cue" names the FLAC. The scan ranks the shorter name
+    // first: the leftover must not take the FLAC and move its tracks.
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(fixture("silence.flac"), dir.path().join("CDImage.flac")).unwrap();
+    let named = dir.path().join("CDImage.flac.cue");
+    std::fs::write(&named, HALVES.replace("image.wav", "CDImage.flac")).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&named, &[1, 2]));
+    let ids: Vec<i64> = present(&lib).iter().map(|path| id_of(&lib, path)).collect();
+    std::fs::write(dir.path().join("CDImage.cue"), HALVES.replace("image.wav", "CDImage.wav")).unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&named, &[1, 2]), "the sheet that names the FLAC keeps it");
+    assert_eq!(present(&lib).iter().map(|path| id_of(&lib, path)).collect::<Vec<_>>(), ids, "and its tracks keep their ids");
+    let fresh = Library::in_memory().unwrap();
+    scan(&fresh, dir.path());
+    assert_eq!(present(&fresh), cue_paths(&named, &[1, 2]), "found together, the same");
 }
 
 #[test]
