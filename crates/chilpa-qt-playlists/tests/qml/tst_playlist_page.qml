@@ -160,19 +160,21 @@ TestCase {
         Playlists.rev++
     }
 
-    // A server playlist cover arrives after its playlist is mirrored: the open
-    // page reads covers again when Library.contentRev advances.
-    function test_covers_refresh_when_library_content_changes() {
+    // A server playlist's cover comes in with Playlists.rev, raised once by
+    // the run of covers that changed it. A change of the library, as a sync
+    // makes every few seconds, reads nothing of the open page again.
+    function test_covers_are_read_again_when_a_playlist_changes_not_the_library() {
         const rows = {}
         Playlists.coverRows = rows
-        Library.contentRev++
+        Playlists.rev++
         compare(screen.covers.length, 0)
-        // Mutating in place matches the real C++ invokable, which QML only
-        // re-evaluates when the revision argument passed to covers() changes.
+        // In place, as the real invokable: read again only when its revision moves.
         rows[screen.playlistId] = ["file:///covers/playlist.jpg"]
         Library.contentRev++
+        compare(screen.covers.length, 0, "a change of the library reads the covers again")
+        Playlists.rev++
         compare(screen.covers, ["file:///covers/playlist.jpg"])
         Playlists.coverRows = {}
-        Library.contentRev++
+        Playlists.rev++
     }
 }
