@@ -49,6 +49,8 @@ pub struct Offer {
     /// How many tracks each disc says it has, in disc order, its pregap
     /// counted as a tagger counts it. Empty, or a zero, counts the tracks.
     pub lengths: Vec<u32>,
+    /// The discs with a pregap, a hidden track before their first.
+    pub pregap_discs: Vec<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,7 +82,13 @@ fn number_differs(held: u32, offered: u32) -> bool {
 impl Offer {
     pub fn new(release: &str, release_group: &str, discs: u32, tracks: Vec<Place>) -> Self {
         let highest = tracks.iter().map(|track| track.disc).max().unwrap_or(0);
-        Self { release: release.into(), release_group: release_group.into(), discs: discs.max(highest), tracks, lengths: Vec::new() }
+        Self { release: release.into(), release_group: release_group.into(), discs: discs.max(highest), tracks, lengths: Vec::new(), pregap_discs: Vec::new() }
+    }
+
+    /// The same offer, with the discs that have a pregap.
+    pub fn pregap_discs(mut self, discs: Vec<u32>) -> Self {
+        self.pregap_discs = discs;
+        self
     }
 
     /// The same offer, with what each disc says of its own length.
@@ -134,6 +142,51 @@ impl Offer {
             return Verdict::OtherTrack;
         }
         Verdict::Agrees
+    }
+}
+
+/// One file of an album as a decision sees it: what it says with its
+/// pending edits, the fields it holds a value for, and the track of the
+/// release it was paired with.
+#[derive(Clone, Debug, Default)]
+pub struct Member {
+    pub claim: Claim,
+    pub held: std::collections::BTreeSet<String>,
+    pub pair: Option<usize>,
+    /// Its track number is written, and it is zero.
+    pub zero: bool,
+}
+
+/// What a file of the album may take from the release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Nothing,
+    /// The record's fields only: a pregap is no track of the release.
+    Record,
+    Whole,
+}
+
+/// What a release may fill in an album.
+#[derive(Clone, Debug)]
+pub struct Decision {
+    pub verdicts: Vec<Verdict>,
+    /// The first file that names another release: nothing is filled.
+    pub blocked: Option<usize>,
+    pub reach: Vec<Reach>,
+    held: Vec<std::collections::BTreeSet<String>>,
+}
+
+/// Decides, for every file of an album, what `offer` may fill in it.
+pub fn decide(scope: Vec<Member>, offer: &Offer) -> Decision {
+    let _ = (scope, offer);
+    unimplemented!()
+}
+
+impl Decision {
+    /// Whether the file at `member` may take `field` from the release.
+    pub fn allows(&self, member: usize, field: &str) -> bool {
+        let _ = (&self.held, member, field);
+        unimplemented!()
     }
 }
 
@@ -226,5 +279,50 @@ mod tests {
         let offer = Offer::new(R1, "", 1, vec![Place { disc: 2, number: 1, ..Place::default() }]);
         assert_eq!(offer.discs, 2);
         assert_eq!(offer.judge(&Claim { disc_total: 2, ..Claim::default() }, Some(0)), Verdict::Agrees);
+    }
+    #[test]
+    fn a_merged_group_with_the_same_release_agrees() {
+        // The release went to another group after the file was tagged.
+        let merged = Claim { release: R1.into(), release_group: "group-old".into(), ..Claim::default() };
+        assert_eq!(offer().judge(&merged, Some(0)), Verdict::Agrees);
+        assert_eq!(offer().judge(&merged, None), Verdict::Agrees);
+        let unnamed = Claim { release_group: "group-old".into(), ..Claim::default() };
+        assert_eq!(offer().judge(&unnamed, Some(0)), Verdict::OtherRelease, "without its release the group still counts");
+    }
+
+    /// Two discs of twelve tracks, with no ids.
+    fn set_of_two() -> Offer {
+        let tracks = (1..=2).flat_map(|disc| (1..=12).map(move |number| Place { disc, number, ..Place::default() })).collect();
+        Offer::new(R1, "", 2, tracks)
+    }
+
+    #[test]
+    fn a_set_numbered_straight_through_agrees() {
+        // The first track of disc 2, numbered on from the first disc.
+        let first_of_two = Some(12);
+        for (number, verdict) in [(13, Verdict::Agrees), (1, Verdict::Agrees), (14, Verdict::OtherTrack), (12, Verdict::OtherTrack)] {
+            let claim = Claim { disc: 2, number, track_total: 24, ..Claim::default() };
+            assert_eq!(set_of_two().judge(&claim, first_of_two), verdict, "{number}");
+        }
+        let one = Offer::new(R1, "", 1, set_of_two().tracks.into_iter().filter(|track| track.disc == 1).collect());
+        assert_eq!(one.judge(&Claim { disc: 1, number: 13, ..Claim::default() }, Some(0)), Verdict::OtherTrack, "one disc has no offset");
+    }
+
+    #[test]
+    fn track_zero_pairs_with_the_pregap() {
+        let zero = Member { claim: Claim { disc: 1, ..Claim::default() }, zero: true, ..Member::default() };
+        let first = Member { claim: Claim { disc: 1, number: 1, ..Claim::default() }, pair: Some(0), ..Member::default() };
+        let decision = decide(vec![zero.clone(), first.clone()], &offer().pregap_discs(vec![1]));
+        assert_eq!(decision.blocked, None);
+        for field in ["label", "musicbrainz_release_id", "album"] {
+            assert!(decision.allows(0, field), "the pregap takes the record's {field}");
+        }
+        for field in ["title", "musicbrainz_recording_id", "track_number"] {
+            assert!(!decision.allows(0, field), "the pregap is no track of the release: {field}");
+        }
+        let without = decide(vec![zero.clone(), first.clone()], &offer());
+        assert!(!without.allows(0, "label"), "without a pregap a zero pairs with nothing");
+        let elsewhere = Member { claim: Claim { disc: 2, ..Claim::default() }, ..zero };
+        assert!(!decide(vec![elsewhere, first], &offer().pregap_discs(vec![1])).allows(0, "label"), "disc 2 has no pregap");
     }
 }

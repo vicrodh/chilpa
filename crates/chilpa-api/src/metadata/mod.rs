@@ -104,6 +104,8 @@ pub(crate) struct Editor {
     beets: beets::BeetsState,
     changes: Vec<preview::Change>,
     preview_matched: usize,
+    /// How many times the match was decided against the form.
+    decisions: u64,
     searching: bool,
     loading: bool,
     hits: Vec<Hit>,
@@ -159,6 +161,7 @@ impl Default for Editor {
             beets: beets::BeetsState::default(),
             changes: Vec::new(),
             preview_matched: 0,
+            decisions: 0,
             searching: false,
             loading: false,
             hits: Vec::new(),
@@ -361,6 +364,9 @@ impl Chilpa {
         }
         set
     }
+
+    /// A field the window was typing in lost the keyboard.
+    pub fn metadata_finish_edit(&mut self) {}
 
     /// Puts every field back as the record opened, and lets go of the
     /// cover in wait.

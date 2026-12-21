@@ -174,6 +174,11 @@ fn has_value(value: &Value) -> bool {
 }
 
 impl Session {
+    pub fn candidate_with(&self, request: &Request, cancel: &std::sync::atomic::AtomicBool) -> Result<(), String> {
+        let _ = cancel;
+        self.candidate(request)
+    }
+
     pub fn candidate(&self, request: &Request) -> Result<(), String> {
         self.check_revision(request.data_revision)?;
         let group = self.group(&request.group_key)?;

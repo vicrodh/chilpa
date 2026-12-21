@@ -277,6 +277,7 @@ mod tests {
             discs: 1,
             media_titles: Vec::new(),
             media_lengths: Vec::new(),
+            pregap_discs: Vec::new(),
             album_composers: Vec::new(),
             release_group_id: String::new(),
             url: String::new(),

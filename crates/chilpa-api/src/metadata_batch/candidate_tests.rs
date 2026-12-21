@@ -707,3 +707,148 @@ fn undoing_a_release_patch_waits_for_the_pending_join() {
     let refused = session.patch(&release("keep", Value::Null)).unwrap_err();
     assert!(refused.contains("Save the pending album grouping"), "{refused}");
 }
+
+/// A file of the record numbered `track`, with `album` as its title or none.
+fn titled(directory: &std::path::Path, name: &str, track: u32, album: Option<&str>) -> std::path::PathBuf {
+    let path = mp3(directory, name, "Artist A");
+    let mut changes = FileChanges::none(path.clone());
+    changes.track_number = Change::Set(track);
+    changes.album = album.map_or(Change::Clear, |album| Change::Set(album.into()));
+    edit::stage(&[changes], Options::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+    path
+}
+
+/// `music` scanned into a library beside it, and a session on that library.
+fn library_session(directory: &std::path::Path, music: &std::path::Path) -> Session {
+    let database = directory.join("library.sqlite");
+    let library = chilpa_library::Library::open(&database).unwrap();
+    chilpa_library::scan::scan_root(&library, music).unwrap();
+    drop(library);
+    Session::new(7, database, &directory.join("cache")).unwrap()
+}
+
+#[test]
+fn untitled_files_after_their_album_saved_with_another_release() {
+    let directory = tempfile::tempdir().unwrap();
+    let music = directory.path().join("music");
+    std::fs::create_dir(&music).unwrap();
+    let paths: Vec<_> = (1..=12).map(|number| titled(&music, &format!("t{number}"), number, None)).collect();
+    let session = library_session(directory.path(), &music);
+    session.open(&paths, &AtomicBool::new(false)).unwrap();
+    regroup(&session, |row| row.selected = number_of(row) <= 10);
+    let plan = fill_by_number(&session, numbered_release(R1, 10));
+    assert_eq!(plan["canApply"], true, "{plan}");
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    session.save(&AtomicBool::new(false)).unwrap();
+    regroup(&session, |row| row.selected = number_of(row) > 10);
+    let plan = fill_by_number(&session, numbered_release(R2, 12));
+    assert_eq!(plan["canApply"], false, "{plan}");
+    let error = plan["error"].as_str().unwrap();
+    assert!(error.contains(ANOTHER_RELEASE), "{plan}");
+    assert!((1..=10).any(|number| error.contains(&format!("t{number}.mp3"))), "the message names the file: {error}");
+    assert!(planned(&session).iter().all(Vec::is_empty), "{:?}", planned(&session));
+}
+
+#[test]
+fn a_pending_title_and_release_of_another_group_count() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = [
+        titled(directory.path(), "b1", 1, Some("Abbey Road")),
+        titled(directory.path(), "b2", 2, Some("Abbey Road")),
+        titled(directory.path(), "c3", 3, Some("Something else")),
+    ];
+    let session = session(directory.path());
+    session.open(&paths, &AtomicBool::new(false)).unwrap();
+    // The third file takes the title and R1 by hand, and is not saved.
+    select_only(&session, "c3");
+    for (field, value) in [("album", "Abbey Road"), ("musicbrainz_release_id", R1)] {
+        session
+            .patch(&super::fields::Patch { field: field.into(), operation: "set".into(), value: json!(value), group_key: None })
+            .unwrap();
+    }
+    regroup(&session, |row| row.selected = !row.path.ends_with("c3.mp3"));
+    let plan = fill_by_number(&session, numbered_release(R2, 3));
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(plan["error"].as_str().unwrap().contains(ANOTHER_RELEASE), "{plan}");
+    assert!(planned(&session).iter().all(Vec::is_empty), "{:?}", planned(&session));
+}
+
+/// Four files of one album in the library; the session opens the last.
+fn one_of_four(directory: &std::path::Path) -> Session {
+    let music = directory.join("music");
+    std::fs::create_dir(&music).unwrap();
+    let paths: Vec<_> = (1..=4).map(|number| record(&music, &format!("t{number}"), number, None, None)).collect();
+    let session = library_session(directory, &music);
+    session.open(&paths[3..], &AtomicBool::new(false)).unwrap();
+    session
+}
+
+#[test]
+fn over_the_cap_the_plan_is_refused() {
+    let directory = tempfile::tempdir().unwrap();
+    let session = one_of_four(directory.path());
+    // Three files outside the session: one more than it reads.
+    session.scope_cap.set(2);
+    let plan = fill_by_number(&session, numbered_release(R1, 4));
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(!plan["error"].as_str().unwrap().is_empty(), "{plan}");
+    assert!(planned(&session).iter().all(Vec::is_empty), "{:?}", planned(&session));
+}
+
+#[test]
+fn the_scope_read_stops_on_cancel() {
+    let directory = tempfile::tempdir().unwrap();
+    let session = one_of_four(directory.path());
+    let group = offer_each(&session, numbered_release(R1, 4), |row| number_of(row) - 1);
+    let request = request(&session, &group, &IDENTITY_AND_LABEL, true);
+    let result = session.candidate_with(&request, &AtomicBool::new(true));
+    assert!(result.is_err(), "a cancelled read decides nothing");
+    assert_eq!(session.scope_reads.get(), 0);
+    assert!(session.document("plan").unwrap().is_null(), "no plan is made");
+}
+
+#[test]
+fn the_scope_is_read_once_per_session() {
+    let directory = tempfile::tempdir().unwrap();
+    let session = one_of_four(directory.path());
+    let plan = fill_by_number(&session, numbered_release(R1, 4));
+    assert_eq!(plan["canApply"], true, "{plan}");
+    assert_eq!(session.scope_reads.get(), 3, "the three files outside the session");
+    let plan = fill_by_number(&session, numbered_release(R1, 4));
+    assert_eq!(plan["canApply"], true, "{plan}");
+    assert_eq!(session.scope_reads.get(), 3, "read once per session");
+}
+
+#[test]
+fn choosing_a_candidate_without_fields_shows_no_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = record(directory.path(), "one", 2, None, None);
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    for fill_empty_only in [true, false] {
+        session.candidate(&request(&session, &group, &[], fill_empty_only)).unwrap();
+        let plan = session.document("plan").unwrap();
+        assert_eq!(plan["error"], "", "{fill_empty_only}: {plan}");
+        assert_eq!(plan["canApply"], false, "{plan}");
+        assert!(!plan["fieldChoices"].as_array().unwrap().is_empty(), "the fields are offered: {plan}");
+    }
+}
+
+#[test]
+fn a_held_field_is_not_written_even_marked_by_hand() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = record(directory.path(), "one", 2, None, None);
+    let mut changes = FileChanges::none(path.clone());
+    changes.label = Change::Set("EMI".into());
+    edit::stage(&[changes], Options::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    session
+        .candidate(&request(&session, &group, &["label", "musicbrainz_recording_id"], true))
+        .unwrap();
+    let written = planned(&session).first().cloned().unwrap_or_default();
+    assert!(!written.contains(&"label".to_string()), "{written:?}");
+    assert!(written.contains(&"musicbrainz_recording_id".to_string()), "{written:?}");
+}

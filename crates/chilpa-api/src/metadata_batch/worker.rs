@@ -166,6 +166,11 @@ pub(super) struct Session {
     outcome: Arc<Mutex<Value>>,
     library_changed: Arc<AtomicBool>,
     pub(super) progress: Progress,
+    /// How many files of an album outside the session a release match
+    /// reads, at most.
+    pub(super) scope_cap: std::cell::Cell<usize>,
+    /// How many files outside the session were read to judge a match.
+    pub(super) scope_reads: std::cell::Cell<usize>,
 }
 
 impl Session {
@@ -189,6 +194,8 @@ impl Session {
             outcome: Arc::new(Mutex::new(json!({"completedFileSaves":0,"items":[]}))),
             library_changed: Arc::new(AtomicBool::new(false)),
             progress: Progress::default(),
+            scope_cap: std::cell::Cell::new(1000),
+            scope_reads: std::cell::Cell::new(0),
         })
     }
 

@@ -433,6 +433,7 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
             };
             listed.saturating_add(u16::from(medium["pregap"].is_object()))
         }).collect(),
+        pregap_discs: Vec::new(),
         release_group_id: text(&value["release-group"]["id"]),
         album_composers: Vec::new(),
         tracks,

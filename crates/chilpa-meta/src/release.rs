@@ -110,6 +110,9 @@ pub struct Release {
     /// How many tracks each medium has, in disc order, a pregap counted:
     /// the disc's track total a tagger writes. Empty when not given.
     pub media_lengths: Vec<u16>,
+    /// The discs with a pregap, a hidden track before their first, by
+    /// number. Empty when nothing says.
+    pub pregap_discs: Vec<u16>,
     pub release_group_id: String,
     /// Its page, for somebody to open.
     pub url: String,

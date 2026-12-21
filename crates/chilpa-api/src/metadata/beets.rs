@@ -115,7 +115,7 @@ pub(crate) fn release(candidate: &Candidate) -> Release {
     Release { provider:match from.provider { engine::Source::MusicBrainz => Provider::MusicBrainz },
         id:from.id.clone(), title:from.title.clone(), credits:from.credits.iter().map(credit).collect(), date:from.date.clone(),
         genres:from.genres.clone(), label:from.label.clone(), catalog_number:from.catalog_number.clone(), catalog_numbers:from.catalog_numbers.clone(),
-        country:from.country.clone(), barcode:from.barcode.clone(), discs:from.discs, media_titles:from.media_titles.clone(), media_lengths:Vec::new(),
+        country:from.country.clone(), barcode:from.barcode.clone(), discs:from.discs, media_titles:from.media_titles.clone(), media_lengths:Vec::new(), pregap_discs:Vec::new(),
         release_group_id:from.release_group_id.clone(), url:from.url.clone(), album_composers:Vec::new(), tracks:from.tracks.iter().map(|track| ReleaseTrack {
             disc:track.disc, number:track.number, title:track.title.clone(), duration_ms:track.duration_ms,
             credits:track.credits.iter().map(credit).collect(), recording_id:track.recording_id.clone(), track_id:track.track_id.clone(),

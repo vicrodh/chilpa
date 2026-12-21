@@ -249,6 +249,7 @@ impl Editor {
     pub(crate) fn rebuild_preview(&mut self) {
         self.changes.clear(); self.preview_matched = 0;
         let (Some(draft), Some(release)) = (&self.draft, &self.release) else { return };
+        self.decisions += 1;
         let pairs = self.beets.pairs(draft, release).unwrap_or_else(|| apply::pair_for(draft, release, self.selected_disc));
         let mut plan = project_with_mode(draft, release, self.selected_disc, &str::to_string, Some(&pairs), false);
         if let Some(candidate) = self.beets.selected_candidate() {
@@ -583,6 +584,85 @@ mod tests {
         api.metadata_apply();
         assert_eq!(release_now(&api), R2);
         assert_eq!(now(&api, 0, "musicbrainz_recording_id"), "", "a file that says R2 took a recording of R1");
+    }
+
+    #[test]
+    fn a_held_field_is_not_written_even_marked_by_hand() {
+        let mut draft = record(&[(1, 1, None), (1, 2, None)], None);
+        // The label the files hold.
+        draft.album[fields::album("label").unwrap()] = Cell::of("EMI".into(), false);
+        let mut api = loaded(draft, identified(R1, 1, 5));
+        assert!(!selected(&api, "album:label"));
+        assert!(!api.metadata_choose_change("album:label", true), "filling empty fields never replaces a value");
+        api.metadata_apply();
+        assert_eq!(api.metadata.draft.as_ref().unwrap().album_cell("label").now, "EMI");
+        assert_eq!(now(&api, 0, "musicbrainz_recording_id"), uuid(1, 101), "the empty fields are filled");
+    }
+
+    #[test]
+    fn a_choice_survives_a_moment_without_a_pair() {
+        let files: Vec<_> = (1..=6).map(|number| (1, number, None)).collect();
+        let mut release = identified(R1, 1, 6);
+        release.genres = vec!["Jazz".into()];
+        let mut api = loaded(record(&files, None), release);
+        api.metadata_set_fill_empty_only(false);
+        assert!(api.metadata_choose_change("album:genres", true));
+        assert!(api.metadata_choose_change("track:6:artist_credit", false));
+        // Row 2 is typed over as 6 and back: for a moment row 6 has no pair.
+        for number in ["6", "2"] {
+            assert!(api.metadata_set_track(2, "track_number", number));
+            api.metadata_finish_edit();
+        }
+        assert!(selected(&api, "album:genres"), "marked by hand");
+        assert!(!selected(&api, "track:6:artist_credit"), "unmarked by hand");
+    }
+
+    #[test]
+    fn a_refused_choice_comes_back_when_allowed() {
+        let mut draft = record(&[(1, 1, None), (1, 2, None)], None);
+        draft.album[fields::album("genres").unwrap()] = Cell::of(String::new(), false);
+        let mut release = identified(R1, 1, 5);
+        release.genres = vec!["Jazz".into()];
+        let mut api = loaded(draft, release);
+        assert!(!selected(&api, "album:genres"), "genres start unmarked");
+        assert!(api.metadata_choose_change("album:genres", true));
+        // For a while row 2 says it is on a disc the release does not have.
+        assert!(api.metadata_set_track(2, "disc_number", "2"));
+        api.metadata_finish_edit();
+        assert!(!selected(&api, "album:genres"), "a refusal wins over a choice");
+        assert!(api.metadata_set_track(2, "disc_number", ""));
+        api.metadata_finish_edit();
+        assert!(selected(&api, "album:genres"), "the choice comes back once the refusal is gone");
+    }
+
+    #[test]
+    fn a_keystroke_does_not_project() {
+        let mut api = loaded(record(&[(1, 1, None), (1, 2, None)], None), identified(R1, 1, 5));
+        let decided = api.metadata.decisions;
+        assert!(api.metadata_set_track(2, "title", "Typed"));
+        assert!(api.metadata_set_album("label", "Typed"));
+        assert_eq!(api.metadata.decisions, decided, "a keystroke decides nothing");
+        api.metadata_finish_edit();
+        assert_eq!(api.metadata.decisions, decided + 1, "the end of an edit decides once");
+        api.metadata_finish_edit();
+        assert_eq!(api.metadata.decisions, decided + 1, "nothing was typed since");
+    }
+
+    #[test]
+    fn track_zero_pairs_with_the_pregap() {
+        // A hidden track before the first, ripped as "0".
+        let draft = record(&[(1, 0, None), (1, 1, None), (1, 2, None)], None);
+        let mut release = identified(R1, 1, 2);
+        release.media_lengths = vec![3];
+        release.pregap_discs = vec![1];
+        let plan = project_with_mode(&draft, &release, 0, &str::to_string, None, true);
+        for key in ["album:label", "album:musicbrainz_release_id"] {
+            assert!(marked(&plan).contains(&key.to_string()), "{key}: {:?}", marked(&plan));
+        }
+        release.media_lengths.clear();
+        release.pregap_discs.clear();
+        let plan = project_with_mode(&draft, &release, 0, &str::to_string, None, true);
+        assert!(!marked(&plan).contains(&"album:label".to_string()), "without a pregap the zero has no pair");
     }
 }
 
