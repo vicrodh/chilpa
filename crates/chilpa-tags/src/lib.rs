@@ -35,6 +35,16 @@ pub enum TagError {
     Unreadable(String),
 }
 
+impl TagError {
+    /// Whether the file could not be read at all -- a disk, a share or a
+    /// permission said no -- rather than read and found wanting. A file cut
+    /// short (`UnexpectedEof`) or malformed (`InvalidData`) was read: that is
+    /// a format error, like a tag lofty cannot parse.
+    pub fn is_io(&self) -> bool {
+        matches!(self, TagError::Open(error) if !matches!(error.kind(), std::io::ErrorKind::UnexpectedEof | std::io::ErrorKind::InvalidData))
+    }
+}
+
 impl std::fmt::Display for TagError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -850,5 +860,29 @@ mod tests {
         blank.push("ARTISTSORT".into(), "   ".into());
         let parsed = tags_of(&Tag::from(blank), None);
         assert_eq!((parsed.artist_sort, parsed.album_artist_sort), (None, None), "a blank sort tag is no sort tag");
+    }
+
+    /// A file the system will not hand over is not a file that is not audio:
+    /// the error keeps the system's word for it. A folder where the file was
+    /// is refused on every system (`EISDIR` on Linux and macOS, access
+    /// denied on Windows).
+    #[test]
+    fn an_io_error_keeps_its_kind() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("01.flac");
+        std::fs::create_dir(&folder).unwrap();
+        for result in [tags_only(&folder).map(|_| ()), read(&folder).map(|_| ())] {
+            let error = result.expect_err("a folder has no tags");
+            assert!(matches!(error, TagError::Open(_)), "{error:?}");
+            assert!(error.is_io(), "{error:?}");
+        }
+        let cut = dir.path().join("02.flac");
+        std::fs::write(&cut, b"fLaC\0\0\0\x22").unwrap();
+        let error = tags_only(&cut).expect_err("a file cut short has no tags");
+        assert!(!error.is_io(), "a file cut short was read: {error:?}");
+        let text = dir.path().join("03.flac");
+        std::fs::write(&text, b"not audio at all").unwrap();
+        let error = tags_only(&text).expect_err("text has no tags");
+        assert!(!error.is_io(), "{error:?}");
     }
 }

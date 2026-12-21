@@ -303,10 +303,10 @@ fn read_concrete<R: std::io::Read + std::io::Seek>(
     mut reader: R,
     kind: FileType,
     options: ParseOptions,
-) -> Result<(TaggedFile, Extras), String> {
+) -> Result<(TaggedFile, Extras), crate::TagError> {
     match kind {
         FileType::Flac => {
-            let file = FlacFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = FlacFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file
                 .vorbis_comments()
                 .map(from_vorbis)
@@ -315,37 +315,37 @@ fn read_concrete<R: std::io::Read + std::io::Seek>(
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Vorbis => {
-            let file = VorbisFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = VorbisFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = from_vorbis(file.vorbis_comments());
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Opus => {
-            let file = OpusFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = OpusFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = from_vorbis(file.vorbis_comments());
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Speex => {
-            let file = SpeexFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = SpeexFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = from_vorbis(file.vorbis_comments());
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Mpeg => {
-            let file = MpegFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = MpegFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Aiff => {
-            let file = AiffFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = AiffFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Wav => {
-            let file = WavFile::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = WavFile::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file.id3v2().map(from_id3v2).unwrap_or_default();
             Ok((TaggedFile::from(file), extras))
         }
         FileType::Mp4 => {
-            let file = Mp4File::read_from(&mut reader, options).map_err(|e| e.to_string())?;
+            let file = Mp4File::read_from(&mut reader, options).map_err(|e| failed(&e))?;
             let extras = file.ilst().map(from_mp4).unwrap_or_default();
             Ok((TaggedFile::from(file), extras))
         }
@@ -354,10 +354,31 @@ fn read_concrete<R: std::io::Read + std::io::Seek>(
                 .set_file_type(other)
                 .options(options)
                 .read()
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| failed(&e))?;
             Ok((tagged, Extras::default()))
         }
     }
+}
+
+/// The error of a read that failed. An `io::Error` among its sources keeps
+/// its kind (`TagError::Open`) unless it is a format error
+/// (`TagError::is_io`): a disk, a share or a permission that said no is not
+/// a file that is not audio. lofty keeps the `io::Error` a read gave as the
+/// `source()` of its `FileParseError` (lofty 0.25.4, `src/error.rs:78-91`),
+/// and `Probe::guess_file_type` returns it as it is (`src/probe.rs:306`).
+fn failed(error: &(dyn std::error::Error + 'static)) -> crate::TagError {
+    let mut cause = Some(error);
+    while let Some(error_here) = cause {
+        if let Some(io) = error_here.downcast_ref::<std::io::Error>() {
+            let open = crate::TagError::Open(std::io::Error::new(io.kind(), io.to_string()));
+            if open.is_io() {
+                return open;
+            }
+            break;
+        }
+        cause = error_here.source();
+    }
+    crate::TagError::Unreadable(error.to_string())
 }
 
 /// Opens and parses a file once, returning both the generic `Tag` and native
@@ -368,24 +389,24 @@ pub(crate) fn open_once(
     read_cover_art: bool,
 ) -> Result<(TaggedFile, Extras), crate::TagError> {
     let parse = |mode: ParsingMode| -> Result<(TaggedFile, Extras), crate::TagError> {
-        let probe = Probe::open(path)
-            .map_err(|e| crate::TagError::Unreadable(e.to_string()))?
-            .guess_file_type()
-            .map_err(|e| crate::TagError::Unreadable(e.to_string()))?;
+        let probe = Probe::open(path).map_err(|e| failed(&e))?.guess_file_type().map_err(|e| failed(&e))?;
         let options = ParseOptions::new()
             .read_properties(read_properties)
             .read_cover_art(read_cover_art)
             .parsing_mode(mode);
         let Some(kind) = probe.file_type() else {
-            let tagged = probe
-                .options(options)
-                .read()
-                .map_err(|e| crate::TagError::Unreadable(e.to_string()))?;
+            let tagged = probe.options(options).read().map_err(|e| failed(&e))?;
             return Ok((tagged, Extras::default()));
         };
-        read_concrete(probe.into_inner(), kind, options).map_err(crate::TagError::Unreadable)
+        read_concrete(probe.into_inner(), kind, options)
     };
-    parse(ParsingMode::BestAttempt).or_else(|_| parse(ParsingMode::Relaxed))
+    match parse(ParsingMode::BestAttempt) {
+        // Read again only what was read and not understood: on a share that
+        // does not answer, every try waits as long as the mount allows.
+        Err(error) if error.is_io() => Err(error),
+        Err(_) => parse(ParsingMode::Relaxed),
+        read => read,
+    }
 }
 
 /// Opens a file once and takes its primary (or first) tag and properties.

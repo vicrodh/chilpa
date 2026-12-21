@@ -363,12 +363,17 @@ fn sorted_by_tagger(path: &Path, artist: &str, album_artist: &str) -> bool {
     placed && tag.save_to_path(path, WriteOptions::default()).is_ok()
 }
 
+/// Every format the writer handles carries the sort tags but WAV, whose tag
+/// has no place for them: a format that cannot be seeded fails the test, it
+/// is not skipped.
 #[test]
 fn a_new_artist_name_takes_its_old_sort_tag_out_of_the_file() {
     let dir = folder("sort-tags");
-    let mut sorted = Vec::new();
+    let (mut sorted, mut unsorted) = (Vec::new(), Vec::new());
     for path in every_format(&dir) {
+        let format = path.extension().unwrap().to_string_lossy().into_owned();
         if !sorted_by_tagger(&path, "Someone, The", "Someone, The") {
+            unsorted.push(format);
             continue;
         }
         let read = |path: &Path| {
@@ -393,11 +398,11 @@ fn a_new_artist_name_takes_its_old_sort_tag_out_of_the_file() {
         record.album_artist = Change::Set("Ziggy Stardust".into());
         write(&[record]).unwrap();
         assert_eq!(read(&path), (None, None), "{}", path.display());
-        sorted.push(path.extension().unwrap().to_string_lossy().into_owned());
+        sorted.push(format);
     }
-    for format in ["flac", "mp3"] {
-        assert!(sorted.iter().any(|done| done == format), "{format} was checked: {sorted:?}");
-    }
+    sorted.sort();
+    assert_eq!(sorted, ["aiff", "flac", "m4a", "mp3", "ogg"], "every format that has a place for the tag was checked");
+    assert_eq!(unsorted, ["wav"], "only WAV has no place for a sort tag");
     let _ = std::fs::remove_dir_all(dir);
 }
 
