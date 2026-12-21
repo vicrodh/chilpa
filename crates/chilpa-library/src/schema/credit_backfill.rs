@@ -10,9 +10,17 @@
 //! -- a work with no `track_works`, or roles with no row in `track_works`
 //! nor `track_credits` -- and gives each track waiting for its read the
 //! roles `credit_roles` kept. The read replaces them with what the file
-//! says. A file with a composer and nothing classical is not read again:
-//! its composers keep the rows they have. Nothing is dropped, renamed or
-//! overwritten, and running it twice adds nothing.
+//! says.
+//!
+//! It also forgets the composer identities a V66 build gave: it filed every
+//! file with a lyricist, performers or a composer id the classical way, so a
+//! song's "R. Williams" became Vaughan Williams, and it gave a spelling and
+//! an id to whichever row the first file it read reached. The files linked
+//! to a composer with a spelling, an id or a sort name are read again, and
+//! those go: the read gives them back by the rule `composer_identity`
+//! follows. Rows and links stay until then, so the library shows what it
+//! showed. A file with a composer and nothing of that is not read again.
+//! Running it twice changes nothing more.
 
 use rusqlite::{params, Connection};
 
@@ -24,6 +32,17 @@ UPDATE tracks SET release_evidence_read = 0
    AND id NOT IN (SELECT track_id FROM track_works)
    AND (trim(coalesce(work, '')) <> ''
         OR (credit_roles <> '' AND id NOT IN (SELECT track_id FROM track_credits)));
+
+UPDATE tracks SET release_evidence_read = 0
+ WHERE id IN (SELECT track_id FROM scanned_files WHERE track_id IS NOT NULL)
+   AND (id IN (SELECT tc.track_id FROM track_composers tc JOIN composers c ON c.id = tc.composer_id
+                WHERE c.mbid IS NOT NULL OR c.sort_name IS NOT NULL
+                   OR c.id IN (SELECT composer_id FROM composer_aliases))
+        OR album_id IN (SELECT ac.album_id FROM album_composers ac JOIN composers c ON c.id = ac.composer_id
+                         WHERE c.mbid IS NOT NULL OR c.sort_name IS NOT NULL
+                            OR c.id IN (SELECT composer_id FROM composer_aliases)));
+DELETE FROM composer_aliases;
+UPDATE composers SET mbid = NULL, sort_name = NULL WHERE mbid IS NOT NULL OR sort_name IS NOT NULL;
 "#;
 
 /// Copies each `role<TAB>name` line of `credit_roles` into `track_credits`

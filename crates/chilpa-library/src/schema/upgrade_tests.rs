@@ -828,3 +828,47 @@ fn a_v66_library_shows_the_roles_its_last_read_kept_until_the_files_are_read_aga
     drop(lib);
     assert!(intact(&path));
 }
+
+#[test]
+fn a_v66_library_forgets_the_composer_identities_an_earlier_rule_gave_and_reads_their_files_again() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("library.db");
+    let db = Connection::open(&path).unwrap();
+    apply_pragmas(&db).unwrap();
+    stop_at(&db, 66);
+    db.execute_batch(
+        "INSERT INTO sources(id, provider, instance) VALUES(1, 'local', 'default');
+         INSERT INTO roots(id, source_id, path) VALUES(1, 1, '/m');
+         -- What a V66 build left: a song credited to \"R. Williams\" with a
+         -- lyricist, filed by initials under the symphony's composer, with
+         -- the song's spelling as one of his.
+         INSERT INTO composers(id, name, mbid, sort_name) VALUES(1, 'Ralph Vaughan Williams', '11111111-1111-4111-8111-111111111111', 'Vaughan Williams, Ralph');
+         INSERT INTO composer_aliases(alias_folded, composer_id) VALUES('ralph vaughan williams', 1), ('r. williams', 1);
+         INSERT INTO composers(id, name) VALUES(2, 'Plain Writer');
+         INSERT INTO tracks(id, source_id, external_id, title, work, credit_roles, release_evidence_read, added_at)
+             VALUES(1, 1, '/m/rvw/01.flac', 'Allegro', 'A Sea Symphony', '', 1, 1),
+                   (2, 1, '/m/pop/01.flac', 'Angels', '', '', 1, 1),
+                   (3, 1, '/m/pop/02.flac', 'Other', '', '', 1, 1);
+         INSERT INTO works(id, title, sort_title, work_key) VALUES(1, 'A Sea Symphony', 'a sea symphony', 'a sea symphony');
+         INSERT INTO track_works(track_id, root_work_id, source) VALUES(1, 1, 'tag');
+         INSERT INTO track_composers(track_id, composer_id) VALUES(1, 1), (2, 1), (3, 2);
+         INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES
+             (1, '/m/rvw/01.flac', 1, 1, 1, 1), (1, '/m/pop/01.flac', 1, 1, 2, 1), (1, '/m/pop/02.flac', 1, 1, 3, 1);",
+    ).unwrap();
+    drop(db);
+
+    upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
+    let db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let aliases: i64 = db.query_row("SELECT count(*) FROM composer_aliases", [], |r| r.get(0)).unwrap();
+    assert_eq!(aliases, 0, "no spelling an earlier rule gave a composer finds him any more");
+    let identities: i64 = db.query_row("SELECT count(*) FROM composers WHERE mbid IS NOT NULL OR sort_name IS NOT NULL", [], |r| r.get(0)).unwrap();
+    assert_eq!(identities, 0, "nor any id a file adopted under it");
+    let read: Vec<i64> = db.prepare("SELECT release_evidence_read FROM tracks ORDER BY id").unwrap()
+        .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+    assert_eq!(read, [0, 0, 1], "the files that rule filed are read again; a writer it never touched is not");
+    let names: Vec<String> = db.prepare("SELECT name FROM composers ORDER BY id").unwrap()
+        .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+    assert_eq!(names, ["Ralph Vaughan Williams", "Plain Writer"], "the rows and their links stay until the read");
+    drop(db);
+    assert!(intact(&path));
+}
