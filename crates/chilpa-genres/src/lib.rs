@@ -33,5 +33,35 @@ pub fn distance(a: &[char], b: &[char], most: usize) -> usize {
     previous[b.len()]
 }
 
+/// Whether a genre tag is of the Classical family: it is recognized as a
+/// genre of the tree that has "Classical" above it, or is "Classical". The
+/// one rule for "classical" in Chilpa: what a record is, what its composer
+/// credits name and what the Classical switch keeps all follow it. Answers
+/// are kept, up to a few thousand tags, since recognizing one is not free.
+pub fn is_classical(genre: &str) -> bool {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static FAMILY: OnceLock<Option<usize>> = OnceLock::new();
+    static KNOWN: OnceLock<Mutex<HashMap<String, bool>>> = OnceLock::new();
+    const KEPT: usize = 4096;
+    let Some(family) = *FAMILY.get_or_init(|| resolve("Classical").node) else { return false };
+    let known = KNOWN.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(answer) = known.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(genre) {
+        return *answer;
+    }
+    let answer = resolve(genre).node.is_some_and(|node| graph().walk(node, true).contains(&family));
+    let mut known = known.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if known.len() >= KEPT {
+        known.clear();
+    }
+    known.insert(genre.to_string(), answer);
+    answer
+}
+
+/// Whether any of these genres is of the Classical family ([`is_classical`]).
+pub fn any_classical<S: AsRef<str>>(genres: &[S]) -> bool {
+    genres.iter().any(|genre| is_classical(genre.as_ref()))
+}
+
 #[cfg(test)]
 mod one_decider_tests;
