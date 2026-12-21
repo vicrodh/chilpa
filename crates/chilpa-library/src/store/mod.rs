@@ -385,12 +385,14 @@ impl Library {
     /// Who wrote a track's music, each apart, replacing what it had: a
     /// value with several names in it is split at ";" and "/", never at a
     /// comma, which joins one person's names as often as it separates two
-    /// people. Each name reaches its composer by its canonical key, the same
-    /// way a file with a work does (`classical_records::link_track_composers`).
+    /// people. Each name reaches its composer as written, by a spelling a
+    /// classical file already gave one or by the name: the classical table
+    /// and its initials resolve only the composers of a file with a work or
+    /// roles (`classical_records::store_composer`).
     /// Inside somebody else's transaction, theirs makes it atomic.
     pub fn set_track_composers(&self, track_id: i64, composers: &[String]) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
-        classical_records::link_track_composers(&tx, track_id, composers, &[], &[])?;
+        classical_records::link_track_composers(&tx, track_id, composers, &[], &[], false)?;
         tx.finish()
     }
 

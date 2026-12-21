@@ -100,3 +100,18 @@ fn composer_ids_that_do_not_pair_with_the_names_are_given_to_none_of_them() {
         .unwrap();
     assert_eq!(pair_id, None, "two ids for one name give it neither");
 }
+
+#[test]
+fn initials_on_a_song_stay_the_song_writers_own() {
+    let lib = Library::in_memory().unwrap();
+    let source = lib.source_id("local", "default").unwrap();
+    for (n, (full, initials)) in [("Ralph Vaughan Williams", "R. Williams"), ("John Adams", "J. Adams"), ("Frank Martin", "F. Martin")].into_iter().enumerate() {
+        let mut work = tagged("Movement", "Works", &[full]);
+        work.work = Some(format!("Work {n}"));
+        let classical = read(&lib, source, &format!("/m/works/{n}.flac"), work);
+        let song = read(&lib, source, &format!("/m/songs/{n}.flac"), tagged("Song", "Songs", &[initials]));
+        let (by_work, by_song) = (composer_of(&lib, classical), composer_of(&lib, song));
+        assert_ne!(by_work.0, by_song.0, "{initials} on a song is not {full}");
+        assert_eq!(by_song.1, initials);
+    }
+}

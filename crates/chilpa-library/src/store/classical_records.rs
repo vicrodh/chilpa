@@ -17,15 +17,19 @@ pub(crate) fn is_excluded_composer(name: &str) -> bool {
     )
 }
 
-/// Inserts or resolves a composer: by the canonical key of the name first, so
-/// one spelling reaches the same row whatever else its file names, then by
-/// the name without case, then by `mbid`. Fills `mbid` and `sort_name` only
-/// when empty.
+/// Inserts or resolves a composer. A file with a work or roles names its
+/// composers the classical way: by the canonical key, which knows the
+/// classical table and its initials ("J.S. Bach"), then by the name without
+/// case, then by `mbid`. Any other file names them as written: by a spelling
+/// a classical file already gave a composer, then by the name, so
+/// "R. Williams" on a song stays the song's writer. Fills `mbid` and
+/// `sort_name` only when empty.
 pub(crate) fn store_composer(
     conn: &rusqlite::Connection,
     raw_name: &str,
     mbid: Option<&str>,
     sort_name: Option<&str>,
+    classical: bool,
 ) -> rusqlite::Result<Option<i64>> {
     let name = raw_name.trim();
     if name.is_empty() {
@@ -33,14 +37,14 @@ pub(crate) fn store_composer(
     }
     let mbid = mbid.map(str::trim).filter(|s| !s.is_empty());
     let sort_name = sort_name.map(str::trim).filter(|s| !s.is_empty());
-    let canonical = canonical_composer_key(name);
     let folded = fold(name);
+    let key = if classical { canonical_composer_key(name) } else { folded.clone() };
 
     let mut found: Option<i64> = None;
-    if !canonical.is_empty() {
+    if !key.is_empty() {
         found = conn
             .prepare_cached("SELECT composer_id FROM composer_aliases WHERE alias_folded = ?1")?
-            .query_row(params![canonical], |r| r.get(0))
+            .query_row(params![key], |r| r.get(0))
             .optional()?;
     }
     if found.is_none() {
@@ -86,21 +90,22 @@ pub(crate) fn store_composer(
         }
     };
 
-    let mut alias_insert = conn.prepare_cached(
-        "INSERT OR IGNORE INTO composer_aliases (alias_folded, composer_id) VALUES (?1, ?2)",
-    )?;
-    if !canonical.is_empty() {
-        alias_insert.execute(params![canonical, id])?;
-    }
-    if !folded.is_empty() {
-        alias_insert.execute(params![folded, id])?;
+    if classical {
+        let mut alias_insert = conn.prepare_cached(
+            "INSERT OR IGNORE INTO composer_aliases (alias_folded, composer_id) VALUES (?1, ?2)",
+        )?;
+        for spelling in [&key, &folded] {
+            if !spelling.is_empty() {
+                alias_insert.execute(params![spelling, id])?;
+            }
+        }
     }
     Ok(Some(id))
 }
 
 /// Links a track to the composers its credit names, replacing what it had:
 /// a value with several names is split as `split_composers` says, and each
-/// name goes through `store_composer`. An id or a sort name goes to a name
+/// name goes through `store_composer`, the classical way when `classical`. An id or a sort name goes to a name
 /// only when the file gives one per name; by position otherwise, the id of
 /// one of two writers would land on a credit that names both. A composer the
 /// track leaves with no track and no record goes, with its spellings.
@@ -110,6 +115,7 @@ pub(crate) fn link_track_composers(
     composers: &[String],
     ids: &[String],
     sorts: &[String],
+    classical: bool,
 ) -> rusqlite::Result<()> {
     let before: Vec<i64> = conn
         .prepare_cached("SELECT composer_id FROM track_composers WHERE track_id = ?1")?
@@ -121,7 +127,7 @@ pub(crate) fn link_track_composers(
     let mut link = conn.prepare_cached("INSERT OR IGNORE INTO track_composers (track_id, composer_id) VALUES (?1, ?2)")?;
     for (index, name) in names.iter().enumerate() {
         let (id, sort) = (paired(ids, index), paired(sorts, index));
-        if let Some(composer) = store_composer(conn, name, id.as_deref(), sort.as_deref())? {
+        if let Some(composer) = store_composer(conn, name, id.as_deref(), sort.as_deref(), classical)? {
             link.execute(params![track_id, composer])?;
         }
     }
@@ -237,7 +243,7 @@ impl Library {
     ) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
         let split_names = super::split_composers(&tags.composers);
-        link_track_composers(&tx, track_id, &tags.composers, &tags.musicbrainz_composer_ids, &tags.composer_sort)?;
+        link_track_composers(&tx, track_id, &tags.composers, &tags.musicbrainz_composer_ids, &tags.composer_sort, true)?;
 
         // Replace existing work/credit rows from tags or sidecars.
         clear_classical_rows(&tx, track_id)?;
@@ -377,7 +383,7 @@ impl Library {
                     if is_excluded_composer(&name) {
                         continue;
                     }
-                    if let Some(composer_id) = store_composer(&tx, &name, None, None)? {
+                    if let Some(composer_id) = store_composer(&tx, &name, None, None, true)? {
                         insert_ac.execute(params![aid, composer_id, ordering as i64, source])?;
                     }
                 }
