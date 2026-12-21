@@ -4,9 +4,11 @@
 //! the source. The unique `(source_id, external_id)` index cannot serve
 //! that lookup on its own: without statistics SQLite read every track once
 //! per batch of 500 addresses, and with them it walked the index once per
-//! source, slower with each source added. Nothing is rewritten; the index
-//! is built once, and a step that finds it built already does nothing, so
-//! the step can take another number.
+//! source, slower with each source added. Nothing is rewritten, and the
+//! SQL run on a library that has the index already does nothing. That
+//! holds for the SQL, not for the number: a library already stamped 67
+//! never runs another step numbered 67, so the step can only move to
+//! another number while no library has been upgraded past it.
 //!
 //! The index is analyzed on its own as it is built. A library analyzed by
 //! an earlier scan would otherwise carry statistics for every index but

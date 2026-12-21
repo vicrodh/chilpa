@@ -120,6 +120,19 @@ mod tests {
         assert_eq!(artists, (0..1_200).rev().map(|n| format!("A{n}")).collect::<Vec<_>>());
     }
 
+    #[test]
+    fn an_address_two_sources_hold_reads_as_the_track_with_the_higher_id() {
+        let lib = crate::store::Library::in_memory().unwrap();
+        let (first, second) = (lib.source_id("local", "default").unwrap(), lib.source_id("server-a", "one").unwrap());
+        lib.db.execute_batch(&format!(
+            "INSERT INTO tracks (id, source_id, external_id, title, artist, added_at) VALUES (9, {second}, '/same.flac', 'T', 'Higher', 1);
+             INSERT INTO tracks (id, source_id, external_id, title, artist, added_at) VALUES (4, {first}, '/same.flac', 'T', 'Lower', 1);"
+        )).unwrap();
+        let paths = vec!["/same.flac".to_string(), "/same.flac".to_string()];
+        let got: Vec<(i64, String)> = lib.shuffle_tracks_by_paths(&paths).unwrap().into_iter().map(|t| t.map(|t| (t.id, t.artist)).unwrap()).collect();
+        assert_eq!(got, [(9, "Higher".to_string()), (9, "Higher".to_string())], "the same track for each time it is asked");
+    }
+
     /// How SQLite reaches `table` for one batch of addresses after `sql`.
     fn reach(lib: &crate::store::Library, sql: &str, table: &str) -> String {
         let marks = vec!["?"; super::BATCH].join(",");
