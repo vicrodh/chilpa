@@ -168,13 +168,12 @@ fn converted(sheet: &Path, parsed: &CueSheet, name: &str, names: &[std::ffi::OsS
     // that names the FLAC. The scan ranks the shorter name first, so taking
     // the FLAC here would move its tracks, and what points at them, to the
     // leftover sheet.
-    let taken = named_by_other_sheets(sheet, folder, names)?;
-    found.retain(|path| !names_it(folder, path, &taken, identity));
+    let mut taken = named_elsewhere(sheet, folder, names, &found, identity)?.into_iter();
+    found.retain(|_| !taken.next().unwrap_or(true));
     match found.as_slice() {
         [only] => {
             let last_start = parsed.tracks.iter().map(|track| track.start.to_frames(1000)).max().unwrap_or(0);
-            let ends_first = audio_info(only).is_ok_and(|info| !info.duration.is_zero() && info.duration.as_millis() <= u128::from(last_start));
-            (!ends_first).then(|| only.clone())
+            (!ends_before(only, last_start)).then(|| only.clone())
         }
         [first, second, ..] => {
             if first_notice(sheet) {
@@ -195,35 +194,131 @@ fn first_notice(sheet: &Path) -> bool {
     TOLD.lock().map(|mut told| told.insert(sheet.to_path_buf())).unwrap_or(true)
 }
 
-/// The last names that the folder's other sheets give in their FILE lines.
-/// `None` errs toward leaving a file alone: a sheet that cannot be read this
-/// time (a share that fails, a sheet half rewritten) may name any file, and
-/// the scan keeps what it held.
-fn named_by_other_sheets(sheet: &Path, folder: &Path, names: &[std::ffi::OsString]) -> Option<Vec<String>> {
-    let mut named = Vec::new();
-    let others = names.iter().filter(|other| Some(other.as_os_str()) != sheet.file_name()).map(|other| folder.join(other));
-    for other in others.filter(|other| is_sheet(other) && other.is_file()) {
-        match chilpa_tags::cue::read(&other) {
-            Ok(parsed) => named.extend(parsed.files.iter().filter_map(|file| file.replace('\\', "/").rsplit('/').next().map(str::to_owned))),
-            // It reads and cuts nothing.
-            Err(chilpa_tags::cue::CueError::NoTracks) => {}
-            Err(_) => return None,
-        }
-    }
-    Some(named)
+/// A file's size and time.
+type Stamp = (u64, Option<std::time::SystemTime>);
+
+/// The size and time of a file; `None` for what is not one.
+fn stamp_of(path: &Path) -> Option<Stamp> {
+    let meta = std::fs::metadata(path).ok().filter(std::fs::Metadata::is_file)?;
+    Some((meta.len(), meta.modified().ok()))
 }
 
-/// Whether one of `others`, names other sheets give, is `path` as
-/// [`named_audio`] would find it: whatever the case, or the same file where
-/// the file system ignores case or Unicode form. Lower case and the second
-/// way both err toward leaving a file alone.
-fn names_it(folder: &Path, path: &Path, others: &[String], identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> bool {
-    let Some(own) = path.file_name().map(|own| own.to_string_lossy().to_lowercase()) else { return true };
-    if others.iter().any(|named| named.to_lowercase() == own) {
-        return true;
+/// What the sheets of a folder name, kept while the folder lists the same
+/// entries and its sheets keep their size and time.
+struct FolderSheets {
+    folder: PathBuf,
+    /// A hash of the entries it was read with.
+    listing: u64,
+    sheets: Vec<KeptSheet>,
+}
+
+/// A sheet of a [`FolderSheets`] and what its FILE lines name: each last
+/// name in lower case and which file that name opens. `None` when it could
+/// not be read.
+struct KeptSheet {
+    name: std::ffi::OsString,
+    stamp: Stamp,
+    names: Option<Vec<(String, Option<(u64, u64)>)>>,
+}
+
+/// How many folders [`named_elsewhere`] keeps.
+const KEPT_FOLDERS: usize = 64;
+
+/// Which of `candidates` another sheet of the folder names, the way
+/// [`named_audio`] finds a name: whatever the case, or the same file where
+/// the file system ignores case or Unicode form. Both err toward leaving a
+/// file alone, and so does `None`: a sheet of the folder that cannot be read
+/// this time (a share that fails, a sheet half rewritten) may name any of
+/// them, and the scan keeps what it held.
+///
+/// The folder's sheets are read once while it lists the same entries and
+/// they keep their size and time: a scan asks for every sheet of a folder,
+/// more than once, and the window asks whenever one of their tracks starts.
+fn named_elsewhere(sheet: &Path, folder: &Path, names: &[std::ffi::OsString], candidates: &[PathBuf], identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<Vec<bool>> {
+    use std::hash::{Hash, Hasher};
+    static KEPT: std::sync::Mutex<Vec<FolderSheets>> = std::sync::Mutex::new(Vec::new());
+    let mut sorted: Vec<&std::ffi::OsStr> = names.iter().map(|name| name.as_os_str()).collect();
+    sorted.sort_unstable();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    sorted.hash(&mut hasher);
+    let listing = hasher.finish();
+    let now: Vec<(&std::ffi::OsStr, Stamp)> = sorted.iter().filter(|name| is_sheet(Path::new(name))).filter_map(|name| Some((*name, stamp_of(&folder.join(name))?))).collect();
+    let fresh = |kept: &FolderSheets| {
+        kept.folder == folder && kept.listing == listing && kept.sheets.len() == now.len()
+            && kept.sheets.iter().zip(&now).all(|(kept, (name, stamp))| kept.name == *name && kept.stamp == *stamp)
+    };
+    let own = sheet.file_name();
+    let opens: Vec<Option<(u64, u64)>> = candidates.iter().map(|path| identity(path)).collect();
+    let judge = |kept: &FolderSheets| -> Option<Vec<bool>> {
+        let mut named = Vec::new();
+        for other in kept.sheets.iter().filter(|other| Some(other.name.as_os_str()) != own) {
+            named.extend(other.names.as_ref()?);
+        }
+        Some(candidates.iter().zip(&opens).map(|(path, opens)| {
+            let lower = path.file_name().map(|name| name.to_string_lossy().to_lowercase());
+            named.iter().any(|(name, same)| lower.as_ref().is_none() || lower.as_ref() == Some(name) || (opens.is_some() && same == opens))
+        }).collect())
+    };
+    let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(at) = kept.iter().position(|entry| fresh(entry)) {
+        let entry = kept.remove(at);
+        let answer = judge(&entry);
+        kept.insert(0, entry);
+        return answer;
     }
-    let Some(same) = identity(path) else { return false };
-    others.iter().any(|named| identity(&folder.join(named)) == Some(same))
+    drop(kept);
+    let sheets = now.iter().map(|(name, stamp)| KeptSheet { name: name.to_os_string(), stamp: *stamp, names: names_in(&folder.join(name), folder, identity) }).collect();
+    let entry = FolderSheets { folder: folder.to_path_buf(), listing, sheets };
+    let answer = judge(&entry);
+    let mut kept = KEPT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    kept.retain(|other| other.folder != folder);
+    kept.insert(0, entry);
+    kept.truncate(KEPT_FOLDERS);
+    answer
+}
+
+/// What a sheet's FILE lines name, for [`KeptSheet`]: `None` when it cannot
+/// be read this time; nothing when it reads and cuts nothing.
+fn names_in(sheet: &Path, folder: &Path, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<Vec<(String, Option<(u64, u64)>)>> {
+    #[cfg(test)]
+    tests::SHEET_READS.with(|count| count.set(count.get() + 1));
+    match chilpa_tags::cue::read(sheet) {
+        Ok(parsed) => Some(
+            parsed.files.iter()
+                .filter_map(|file| file.replace('\\', "/").rsplit('/').next().map(str::to_owned))
+                .map(|last| (last.to_lowercase(), identity(&folder.join(&last))))
+                .collect(),
+        ),
+        Err(chilpa_tags::cue::CueError::NoTracks) => Some(Vec::new()),
+        Err(_) => None,
+    }
+}
+
+/// Whether `audio` ends before `start_ms`, the start of a sheet's last track:
+/// it is then another rip. Its length comes from the stream's properties,
+/// without its tags or cover, and once while it keeps its size and time:
+/// this runs on the window's thread whenever a track cut from it starts.
+fn ends_before(audio: &Path, start_ms: u64) -> bool {
+    type Known = std::collections::BTreeMap<PathBuf, (Stamp, Option<std::time::Duration>)>;
+    static KNOWN: std::sync::Mutex<Known> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    let Some(stamp) = stamp_of(audio) else { return false };
+    let known = KNOWN.lock().ok().and_then(|known| known.get(audio).filter(|(kept, _)| *kept == stamp).map(|(_, length)| *length));
+    let length = match known {
+        Some(length) => length,
+        None => {
+            #[cfg(test)]
+            tests::LENGTHS.with(|count| count.set(count.get() + 1));
+            let length = chilpa_tags::duration(audio).ok();
+            if let Ok(mut known) = KNOWN.lock() {
+                if known.len() >= 4096 {
+                    known.clear();
+                }
+                known.insert(audio.to_path_buf(), (stamp, length));
+            }
+            length
+        }
+    };
+    length.is_some_and(|length| !length.is_zero() && length.as_millis() <= u128::from(start_ms))
 }
 
 /// The audio file a FILE directive names by that name: [`find_audio`]
@@ -242,13 +337,17 @@ fn named_audio(sheet: &Path, name: &str, names: &[std::ffi::OsString], identity:
         let mut resolved = true;
         for part in relative.components() {
             match part {
-                std::path::Component::Normal(part) => match real_entry_by(&found, part, identity) {
-                    Some(next) => found = next,
-                    None => {
-                        resolved = false;
-                        break;
+                std::path::Component::Normal(part) => {
+                    // The sheet's own folder is listed already.
+                    let next = if found == folder { real_entry_among(folder, names, part, identity) } else { real_entry_by(&found, part, identity) };
+                    match next {
+                        Some(next) => found = next,
+                        None => {
+                            resolved = false;
+                            break;
+                        }
                     }
-                },
+                }
                 std::path::Component::CurDir => {}
                 _ => {
                     resolved = false;
@@ -600,6 +699,47 @@ mod tests {
         pub(super) static LISTINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
         /// How many notices this thread wrote.
         pub(super) static NOTICES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        /// How many sheets this thread read for what other sheets name.
+        pub(super) static SHEET_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        /// How many audio files this thread read for their length.
+        pub(super) static LENGTHS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn the_sheets_of_a_folder_are_read_once_and_a_file_s_length_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let images: Vec<(PathBuf, PathBuf, CueSheet)> = (0..3)
+            .map(|n| {
+                std::fs::write(dir.path().join(format!("{n}.flac")), b"").unwrap();
+                let sheet = dir.path().join(format!("{n}.cue"));
+                std::fs::write(&sheet, format!("FILE \"{n}.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n")).unwrap();
+                let parsed = chilpa_tags::cue::read(&sheet).unwrap();
+                (dir.path().join(format!("{n}.flac")), sheet, parsed)
+            })
+            .collect();
+        let (reads, lengths) = (SHEET_READS.with(std::cell::Cell::get), LENGTHS.with(std::cell::Cell::get));
+        for _ in 0..2 {
+            for (audio, sheet, parsed) in &images {
+                assert_eq!(find_audio(sheet, parsed).as_ref(), Some(audio));
+            }
+        }
+        assert_eq!(SHEET_READS.with(std::cell::Cell::get) - reads, 3, "each sheet of the folder once, not once per sheet and lookup");
+        assert_eq!(LENGTHS.with(std::cell::Cell::get) - lengths, 3, "each file's length once");
+        // A sheet rewritten in place is read again: it names the next FLAC now.
+        std::fs::write(&images[0].1, "FILE \"1.flac\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n").unwrap();
+        assert_eq!(find_audio(&images[1].1, &images[1].2), None);
+    }
+
+    #[test]
+    fn a_file_named_with_folders_of_another_machine_lists_the_sheet_folder_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let sheet = dir.path().join("image.cue");
+        std::fs::write(&sheet, "FILE \"C:\\rips\\image.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n").unwrap();
+        std::fs::write(dir.path().join("image.flac"), b"").unwrap();
+        let parsed = chilpa_tags::cue::read(&sheet).unwrap();
+        let before = LISTINGS.with(std::cell::Cell::get);
+        assert_eq!(find_audio(&sheet, &parsed), Some(dir.path().join("image.flac")));
+        assert_eq!(LISTINGS.with(std::cell::Cell::get) - before, 1);
     }
 
     #[test]

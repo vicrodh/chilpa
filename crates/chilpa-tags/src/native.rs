@@ -388,6 +388,14 @@ pub(crate) fn open_once(
     parse(ParsingMode::BestAttempt).or_else(|_| parse(ParsingMode::Relaxed))
 }
 
+/// How long a file plays, from its stream properties alone.
+pub(crate) fn duration(path: &Path) -> Result<Duration, crate::TagError> {
+    let unreadable = |e: &dyn std::fmt::Display| crate::TagError::Unreadable(e.to_string());
+    let options = ParseOptions::new().read_properties(true).read_tags(false).read_cover_art(false);
+    let tagged = Probe::open(path).map_err(|e| unreadable(&e))?.options(options).guess_file_type().map_err(|e| unreadable(&e))?.read().map_err(|e| unreadable(&e))?;
+    Ok(tagged.properties().duration())
+}
+
 /// Opens a file once and takes its primary (or first) tag and properties.
 pub(crate) fn read_once(
     path: &Path,
