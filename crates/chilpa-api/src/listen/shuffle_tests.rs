@@ -131,6 +131,26 @@ fn a_smooth_shuffle_chains_only_what_is_left_to_play() {
 }
 
 #[test]
+fn a_smooth_shuffle_leaves_out_the_rows_taken_out_of_the_queue() {
+    if !own_profile("a_smooth_shuffle_leaves_out_the_rows_taken_out_of_the_queue") { return; }
+    // As above, with six by C taken out: chained between two by B, they
+    // would leave the two together once skipped.
+    let artists = ["B", "B", "A", "B", "A", "B", "A", "B", "A", "B", "C", "C", "C", "C", "C", "C"];
+    let (mut api, _) = queue(artists.len());
+    in_library(&mut api, &artists, false);
+    api.now.index = 2;
+    api.removed = (0..artists.len()).map(|i| artists[i] == "C").collect();
+    api.remember_preference(crate::queue::shuffle::SMOOTH, "true");
+    for _ in 0..10 {
+        api.set_shuffle(true);
+        let walk = api.full_queue_order();
+        let heard: Vec<&str> = walk[2..].iter().filter(|&&i| !api.removed[i]).map(|&i| artists[i]).collect();
+        assert!(heard.windows(2).all(|pair| pair[0] != pair[1]), "no seam where a row taken out stood: {heard:?}");
+        api.set_shuffle(false);
+    }
+}
+
+#[test]
 fn a_queue_that_ran_out_is_shuffled_whole_from_the_track_play_starts() {
     let (mut api, _) = queue(6);
     api.now.index = 5;

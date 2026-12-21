@@ -969,7 +969,12 @@ impl Chilpa {
         let current = (!self.queue_ran_out()).then_some(self.now.index);
         let order = match (was, shuffle) {
             (false, true) => {
-                let shuffled = self.shuffle_tracks(&shuffle::left(&walk, current), Some(self.now.index), shuffle::seed_now());
+                // Rows taken out are skipped when walked: chained in, they
+                // would leave a seam, so they go after the rest.
+                let (left, out): (Vec<usize>, Vec<usize>) = shuffle::left(&walk, current).into_iter()
+                    .partition(|&i| i == self.now.index || !self.removed.get(i).copied().unwrap_or(false));
+                let mut shuffled = self.shuffle_tracks(&left, Some(self.now.index), shuffle::seed_now());
+                shuffled.extend(out);
                 // Off, a mix goes back to the order things were queued in.
                 let linear = if mixed { (0..len).collect() } else { walk.clone() };
                 if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.linear = linear; }
