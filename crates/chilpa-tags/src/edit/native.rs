@@ -9,7 +9,7 @@
 //! reorders what stays, the pictures and the values of a list included.
 
 use super::write::{Change, FileChanges};
-use lofty::config::WriteOptions;
+use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
 use lofty::file::{AudioFile, FileType};
 use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, KeyValueFrame, TextInformationFrame};
 use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst, Mp4File};
@@ -195,48 +195,61 @@ fn replace_comment(comments: &mut VorbisComments, at: usize, mut with: Option<(S
     }
 }
 
-/// MVIN as the reader reads it, "number/total" (`native.rs`
-/// parse_index_pair). A total without a number is "0/total", as the ID3
-/// writer puts it.
-fn index_pair_value(number: Option<u32>, total: Option<u32>) -> Option<String> {
-    match (number, total) {
-        (Some(number), Some(total)) => Some(format!("{number}/{total}")),
-        (Some(number), None) => Some(number.to_string()),
-        (None, Some(total)) => Some(format!("0/{total}")),
-        (None, None) => None,
+/// An MVIN's two sides as written, "number/total", split where the reader
+/// splits them (`native.rs` parse_index_pair). Each side is rewritten
+/// alone, so "II/4" keeps its "II" and "02/4" its "02" when the other
+/// changes.
+fn pair_sides(value: &str) -> (&str, Option<&str>) {
+    match value.trim().split_once('/') {
+        Some((number, total)) => (number, Some(total)),
+        None => (value.trim(), None),
     }
 }
 
+/// Whether a number side says something. "0", or nothing, is how a total
+/// without a number is written, as the ID3 writer puts it.
+fn says_a_number(side: &str) -> bool {
+    let side = side.trim();
+    !side.is_empty() && side.parse::<u64>() != Ok(0)
+}
+
 /// The comment at `at` with its number changed, or taken out. An MVIN
-/// keeps its total.
+/// keeps its total as written: without a number it becomes "0/total".
 fn set_comment_number(comments: &mut VorbisComments, at: usize, number: Option<u32>) {
     let Some((key, value)) = comments.items().nth(at).map(|(key, value)| (key.to_string(), value.to_string())) else {
         return;
     };
     let with = if key.eq_ignore_ascii_case("MVIN") {
-        let (_, total) = crate::native::parse_index_pair(&value);
-        index_pair_value(number, total.map(u32::from)).map(|value| (key, value))
+        let total = pair_sides(&value).1.filter(|total| !total.trim().is_empty());
+        match (number, total) {
+            (Some(number), Some(total)) => Some(format!("{number}/{total}")),
+            (Some(number), None) => Some(number.to_string()),
+            (None, Some(total)) => Some(format!("0/{total}")),
+            (None, None) => None,
+        }
+        .map(|value| (key, value))
     } else {
         number.map(|number| (key, number.to_string()))
     };
     replace_comment(comments, at, with);
 }
 
-/// Every MVIN that gives a total takes the new one, and keeps its number.
-/// Lofty does not map MVIN, so after any write it sits before MOVEMENTTOTAL
-/// (lofty `ogg/tag.rs:544-585`, `:675`) and the reader takes its total
-/// first.
+/// Every MVIN that gives a total takes the new one, and keeps its number
+/// as written; without a total, only the number stays, and an MVIN left
+/// with no number goes. Lofty does not map MVIN, so after any write it sits
+/// before MOVEMENTTOTAL (lofty `ogg/tag.rs:544-585`, `:675`) and the reader
+/// takes its total first.
 fn set_pair_totals(comments: &mut VorbisComments, total: Option<u32>) {
     let items: Vec<(String, String)> = comments.take_items().collect();
     for (key, value) in items {
-        if key.eq_ignore_ascii_case("MVIN") {
-            let (number, had_total) = crate::native::parse_index_pair(&value);
-            if had_total.is_some() {
-                if let Some(value) = index_pair_value(number.map(u32::from), total) {
-                    comments.push(key, value);
-                }
-                continue;
+        if key.eq_ignore_ascii_case("MVIN") && crate::native::parse_index_pair(&value).1.is_some() {
+            let (number, _) = pair_sides(&value);
+            match total {
+                Some(total) => comments.push(key, format!("{number}/{total}")),
+                None if says_a_number(number) => comments.push(key, number.trim_end().to_string()),
+                None => {},
             }
+            continue;
         }
         comments.push(key, value);
     }
@@ -247,11 +260,12 @@ fn set_pair_totals(comments: &mut VorbisComments, total: Option<u32>) {
 ///
 /// A part left alone is not touched: a MOVEMENT that is not a number, such
 /// as "II" or "1/4", stays as it is until the name itself changes. Only
-/// then does it move to MOVEMENTNAME, the standard key. Setting the number
-/// rewrites the comment the reader takes it from, under the key it had, or
-/// adds a MOVEMENT; an MVIN keeps its total. Clearing removes every
-/// comment the reader would take next, so a second MOVEMENT, a PART or an
-/// MVIN does not come forward. A number left alone
+/// then does it move to MOVEMENTNAME, the standard key. A name held only in
+/// PART is rewritten there, so a reader of PART does not keep the old one.
+/// Setting the number rewrites the comment the reader takes it from, under
+/// the key it had, or adds a MOVEMENT; an MVIN keeps its total as written.
+/// Clearing removes every comment the reader would take next, so a second
+/// MOVEMENT, a PART or an MVIN does not come forward. A number left alone
 /// that would read differently once the name moved is written back where
 /// the reader now looks.
 fn apply_vorbis_movement(comments: &mut VorbisComments, name: &Change<String>, number: &Change<u32>) {
@@ -266,9 +280,16 @@ fn apply_vorbis_movement(comments: &mut VorbisComments, name: &Change<String>, n
     };
     match name {
         None => {},
-        Some(Some(value)) => match movement_places(comments).1.name_at() {
-            Some(at) => replace_comment(comments, at, Some(("MOVEMENTNAME".to_string(), value))),
-            None => comments.push("MOVEMENTNAME".to_string(), value),
+        Some(Some(value)) => {
+            let places = movement_places(comments).1;
+            match (places.name_at(), places.part) {
+                (Some(at), _) => replace_comment(comments, at, Some(("MOVEMENTNAME".to_string(), value))),
+                (None, Some(at)) => {
+                    let key = comments.items().nth(at).map_or_else(|| "PART".to_string(), |(key, _)| key.to_string());
+                    replace_comment(comments, at, Some((key, value)));
+                },
+                (None, None) => comments.push("MOVEMENTNAME".to_string(), value),
+            }
         },
         Some(None) => {
             while let Some(at) = movement_places(comments).1.shown_name_at() {
@@ -558,6 +579,23 @@ fn set_mp4_number(ilst: &mut Ilst, ident: AtomIdent<'static>, change: &Change<u3
             ilst.insert(Atom::new(ident, AtomData::SignedInteger(value)));
         }
     }
+}
+
+/// Whether lofty leaves out pictures of this MP4's `covr` when it reads it
+/// as every write does. It drops the whole atom for one picture of a data
+/// type it does not know (lofty `mp4/ilst/read.rs:399-409`), a data atom of
+/// an unknown type set (`:292-298`) and the rest after a short one
+/// (`:260-270`), and a save writes the `ilst` without them
+/// (`mp4/ilst/write.rs:188-231`). Read strictly, the same atom fails
+/// instead. It is read strictly with and without the pictures, so a file
+/// that fails for another reason is not taken for one that loses them.
+pub(super) fn drops_pictures(path: &Path) -> bool {
+    let strict = |cover_art: bool| {
+        let Ok(file) = std::fs::File::open(path) else { return false };
+        let options = ParseOptions::new().read_properties(false).read_cover_art(cover_art).parsing_mode(ParsingMode::Strict);
+        Mp4File::read_from(&mut std::io::BufReader::new(file), options).is_ok()
+    };
+    !strict(true) && strict(false)
 }
 
 /// Applies and writes classical fields for an MP4 file.

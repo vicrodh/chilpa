@@ -1295,3 +1295,5 @@ latin
 # Lofty MP4 AtomIdent::Freeform and container module lofty::iff.
 freeform
 iff
+# The MP4 atom that holds a file's pictures.
+covr
