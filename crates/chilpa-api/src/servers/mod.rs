@@ -807,6 +807,8 @@ impl Chilpa {
                     self.servers.changed = true;
                 }
                 sync::Event::Covers { .. } => self.servers.changed = true,
+                // Nothing came in yet: its run says when something did.
+                sync::Event::CoversDue { .. } => {}
                 sync::Event::PlaylistCovers { .. } => self.servers.playlist_covers = true,
                 sync::Event::Playlists { source, .. } => {
                     self.servers.playlist_errors.remove(&source);

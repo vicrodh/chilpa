@@ -1068,21 +1068,18 @@ fn a_sync_stopped_to_start_over_is_asked_again_when_it_ends() {
     assert!(sent(&inbox).is_empty());
 }
 
-/// A playlist changed here gets its new cover asked for while a run of
-/// covers is on its way. The window does not know how far that run went:
-/// one that began at the start may be past the playlists already. The
-/// covers are asked again, from the start, when it ends.
-#[test]
-fn covers_asked_while_a_run_is_on_its_way_are_asked_again_when_it_ends() {
+/// A syncer whose thread is the other end of these channels: what it orders
+/// is read from the first, and what it is told goes in the second.
+fn on_channels(keys: &str) -> (Syncer, Receiver<Order>, Sender<Event>) {
     let (orders, inbox) = channel::<Order>();
     let (outbox, events) = channel::<Event>();
     let tools = Tools {
         net: Arc::new(Saved::default()),
         open: Arc::new(|| -> Option<chilpa_library::Library> { None }),
-        keys: Arc::new(Keys::derived(std::env::temp_dir().join("chilpa-sync-covers-again-keys"))),
+        keys: Arc::new(Keys::derived(std::env::temp_dir().join(keys))),
         gate: Arc::default(),
     };
-    let mut syncer = Syncer {
+    let syncer = Syncer {
         tools,
         orders,
         events,
@@ -1097,7 +1094,22 @@ fn covers_asked_while_a_run_is_on_its_way_are_asked_again_when_it_ends() {
         scanning: HashSet::new(),
         waited: channel(),
     };
-    let runs = |inbox: &Receiver<Order>| inbox.try_iter().filter_map(|o| match o { Order::Covers(s, at) => Some((s, at)), _ => None }).collect::<Vec<_>>();
+    (syncer, inbox, outbox)
+}
+
+/// The runs of covers ordered since this was last asked, and where each
+/// starts.
+fn runs(inbox: &Receiver<Order>) -> Vec<(i64, CoverCursor)> {
+    inbox.try_iter().filter_map(|o| match o { Order::Covers(s, at) => Some((s, at)), _ => None }).collect()
+}
+
+/// A playlist changed here gets its new cover asked for while a run of
+/// covers is on its way. The window does not know how far that run went:
+/// one that began at the start may be past the playlists already. The
+/// covers are asked again, from the start, when it ends.
+#[test]
+fn covers_asked_while_a_run_is_on_its_way_are_asked_again_when_it_ends() {
+    let (mut syncer, inbox, outbox) = on_channels("chilpa-sync-covers-again-keys");
     syncer.ask_covers(7);
     assert_eq!(runs(&inbox), [(7, CoverCursor::start())]);
     syncer.ask_covers(7);
@@ -1109,6 +1121,43 @@ fn covers_asked_while_a_run_is_on_its_way_are_asked_again_when_it_ends() {
     syncer.poll();
     assert!(runs(&inbox).is_empty(), "and once is enough");
     assert!(!syncer.has(7));
+}
+
+/// A run that ran out of time before its first playlist ends where it
+/// began. That is not covers falling due: it goes on behind what is
+/// queued, as any run that did not get through.
+#[test]
+fn a_run_of_covers_out_of_time_at_the_start_goes_on() {
+    let (mut syncer, inbox, outbox) = on_channels("chilpa-sync-covers-out-of-time-keys");
+    syncer.ask_covers(7);
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())]);
+    outbox.send(Event::Covers { source: 7, next: Some(CoverCursor::start()) }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())], "it goes on where it ended");
+    outbox.send(Event::Covers { source: 7, next: None }).unwrap();
+    syncer.poll();
+    assert!(runs(&inbox).is_empty());
+    assert!(!syncer.has(7), "and once it is through, nothing is on its way");
+}
+
+/// Covers falling due start a run from the start, unless one queued at the
+/// start covers them; one further on is followed by another from the start.
+#[test]
+fn covers_due_start_a_run_unless_one_on_its_way_covers_them() {
+    let (mut syncer, inbox, outbox) = on_channels("chilpa-sync-covers-due-keys");
+    outbox.send(Event::CoversDue { source: 7 }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())]);
+    outbox.send(Event::CoversDue { source: 7 }).unwrap();
+    syncer.poll();
+    assert!(runs(&inbox).is_empty(), "the one queued at the start covers them");
+    outbox.send(Event::Covers { source: 7, next: Some(CoverCursor::Albums(40)) }).unwrap();
+    outbox.send(Event::CoversDue { source: 7 }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::Albums(40))], "past the playlists, it goes on");
+    outbox.send(Event::Covers { source: 7, next: None }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())], "and the playlists are looked at again");
 }
 
 /// A library on disk with a server whose sync has begun, and `tracks`

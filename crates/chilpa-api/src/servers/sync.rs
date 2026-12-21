@@ -114,10 +114,14 @@ pub(crate) enum Event {
     Progress { source: i64, reading: Reading },
     /// The catalogue is in. `gone` tracks were taken out.
     Finished { source: i64, gone: usize },
-    /// Covers of the server's playlists and records came in, or are due:
-    /// `next` says where the rest start, and they are fetched after what is
-    /// queued.
+    /// A run of the server's covers ended: `next` says where the rest
+    /// start, and they are fetched after what is queued. A run that ran out
+    /// of time before its first playlist ends where it began.
     Covers { source: i64, next: Option<CoverCursor> },
+    /// Covers of the server are due, after its catalogue or its playlists
+    /// were read: a run from the start goes behind what is queued, unless
+    /// one on its way covers them.
+    CoversDue { source: i64 },
     /// A run of covers changed the cover of one of the server's playlists
     /// or more: the window reads its playlists again, once for the run.
     PlaylistCovers { source: i64 },
@@ -441,12 +445,18 @@ impl Syncer {
                     self.reading.remove(source);
                 }
                 Event::PlaylistCovers { .. } => {}
-                // Covers due while a run of them is on its way: if that run
-                // already moved past the start, check again from the start
-                // once it finishes.
-                Event::Covers { source, next: Some(cursor) } if *cursor == CoverCursor::start() && self.covering.contains_key(source) => {
+                // Covers due while a run of them is on its way: one queued at
+                // the start, behind this thread's reading, covers them; one
+                // further on is followed by another from the start.
+                Event::CoversDue { source } if self.covering.contains_key(source) => {
                     if self.covering.get(source) != Some(&CoverCursor::start()) {
                         self.covers_again.insert(*source);
+                    }
+                }
+                Event::CoversDue { source } => {
+                    self.covering.insert(*source, CoverCursor::start());
+                    if self.orders.send(Order::Covers(*source, CoverCursor::start())).is_err() {
+                        self.replace_thread("the sync thread is gone");
                     }
                 }
                 // The rest of its covers wait behind what is queued now.
@@ -571,7 +581,7 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
         owed.store(OWE_NOTHING, Ordering::Relaxed);
         say(event);
         if ok && !asks && !asked_to_stop() && !lib.pending_server_playlist_covers_after(source, 0, 1).unwrap_or_default().is_empty() {
-            say(Event::Covers { source, next: Some(CoverCursor::start()) });
+            say(Event::CoversDue { source });
         }
         asks && !asked_to_stop()
     };
@@ -595,7 +605,7 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     }
     // Its covers are fetched in runs of their own, behind what is queued.
     if goes_on && !asked_to_stop() {
-        say(Event::Covers { source, next: Some(CoverCursor::start()) });
+        say(Event::CoversDue { source });
     }
 }
 
