@@ -103,9 +103,8 @@ impl Library {
         if let Some(cover) = playlist.cover.as_deref().filter(|c| !c.is_empty()) {
             tx.execute(
                 "INSERT INTO server_playlist_covers (playlist_id, cover) VALUES (?1, ?2)
-                 ON CONFLICT(playlist_id) DO UPDATE SET
-                    fetched = CASE WHEN cover = excluded.cover THEN fetched ELSE 0 END,
-                    cover = excluded.cover",
+                 ON CONFLICT(playlist_id) DO UPDATE SET fetched = 0, cover = excluded.cover
+                 WHERE cover IS NOT excluded.cover",
                 params![id, cover],
             )?;
         } else {

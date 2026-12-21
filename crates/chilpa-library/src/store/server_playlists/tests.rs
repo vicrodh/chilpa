@@ -188,3 +188,17 @@ fn a_server_playlist_cover_is_queued_fetched_replaced_and_cleared() {
     assert_eq!(lib.server_playlist_cover(id).unwrap(), None);
     assert_eq!(lib.playlists().unwrap()[0].artwork_path, None);
 }
+
+#[test]
+fn a_server_playlist_read_again_with_the_same_cover_writes_nothing() {
+    let lib = Library::in_memory().unwrap();
+    let source = synced(&lib, "aaaa", &["1"]);
+    let mut road = listed("pl-1", "Road", true, &["1"]);
+    road.cover = Some("pl-1_1".into());
+    let id = lib.mirror_server_playlist(source, &road).unwrap().id;
+    lib.set_server_playlist_cover(id, "pl-1_1", Some("/cache/playlist-1-a.jpg")).unwrap();
+    let before = lib.db.total_changes();
+    lib.mirror_server_playlist(source, &road).unwrap();
+    assert_eq!(lib.db.total_changes(), before, "a sync that reads the same playlist writes no row");
+    assert!(lib.pending_server_playlist_covers_after(source, 0, 10).unwrap().is_empty(), "its cover stays fetched");
+}
