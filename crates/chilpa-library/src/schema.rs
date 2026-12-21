@@ -688,6 +688,16 @@ mod tests {
         assert_eq!(db.query_row("SELECT count(*) FROM server_playlist_covers", [], |r| r.get::<_, i64>(0)).unwrap(), 0, "cascades with its playlist");
     }
 
+    /// The step takes another number when the branches that also add one
+    /// meet: a library that ran it under the old number runs it again, and
+    /// one that holds another step's work under this number runs it once.
+    #[test]
+    fn the_server_playlist_covers_step_runs_again_over_a_library_that_has_its_table() {
+        let db = in_memory();
+        db.execute_batch(server_playlist_covers::MIGRATION_V67).unwrap();
+        assert_eq!(db.query_row("SELECT count(*) FROM sqlite_master WHERE name = 'server_playlist_covers'", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    }
+
     #[test]
     fn the_schema_is_created_and_stamped_with_its_version() {
         let db = in_memory();
