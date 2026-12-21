@@ -377,11 +377,19 @@ const ALBUMS: &str = "FROM albums a JOIN album_rollup ar ON ar.album_id = a.id W
     AND EXISTS (SELECT 1 FROM tracks member JOIN sources visible ON visible.id = member.source_id
                 WHERE member.album_id = a.id AND member.present = 1 AND visible.enabled = 1)";
 
-const FACET_FROM: &str = "FROM tracks t LEFT JOIN albums a ON a.id = t.album_id";
+pub(super) const FACET_FROM: &str = "FROM tracks t LEFT JOIN albums a ON a.id = t.album_id";
 
 const FROM: &str = "FROM tracks t
      LEFT JOIN albums a ON a.id = t.album_id
      LEFT JOIN track_rollup r ON r.track_id = t.id";
+
+/// At most this many years pick their tracks as a set of ids; more walk the
+/// tracks once. Reading a chosen track by id costs about four times what
+/// walking past one does, so the set wins until it holds about a fifth of
+/// the library. On a copy of a real library of 79,497 tracks, its most
+/// populous years by id against the walk: four years (15% of its tracks)
+/// 16 against 24 ms, six (21%) 22 against 24, eight (27%) 29 against 24.
+const YEARS_BY_ID: usize = 4;
 
 /// The `WHERE` a filter makes under what `shown` says is hidden, and its parameters in order.
 pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec<Box<dyn ToSql>>) {
@@ -416,7 +424,13 @@ pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec
     let marks = |n: usize| vec!["?"; n].join(",");
     let mut years = f.years.clone();
     if let Some(year) = f.year.filter(|year| !years.contains(year)) { years.push(year); }
-    if !years.is_empty() {
+    if !years.is_empty() && years.len() <= YEARS_BY_ID {
+        // A set of ids from the indexes: a track on a record has the record's
+        // year, and a CASE over both walked every track (`tests/scale.rs`).
+        sql.push_str(&format!(" AND t.id IN (SELECT dated.id FROM tracks dated WHERE dated.album_id IN (SELECT id FROM albums WHERE year IN ({0}))
+            UNION ALL SELECT id FROM tracks WHERE album_id IS NULL AND release_year IN ({0}))", marks(years.len())));
+        for _ in 0..2 { args.extend(years.iter().map(|v| Box::new(*v) as Box<dyn ToSql>)); }
+    } else if !years.is_empty() {
         sql.push_str(&format!(" AND CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IN ({})", marks(years.len())));
         args.extend(years.into_iter().map(|v| Box::new(v) as Box<dyn ToSql>));
     }
@@ -448,7 +462,7 @@ pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec
     let mut artists = f.artists.clone();
     if let Some(artist) = f.artist.as_ref().filter(|artist| !artists.iter().any(|v| v.eq_ignore_ascii_case(artist))) { artists.push(artist.clone()); }
     if !artists.is_empty() {
-        sql.push_str(&format!(" AND {}", super::albumless::artist_condition(&format!("COLLATE NOCASE IN ({})", marks(artists.len())))));
+        sql.push_str(&format!(" AND {}", super::albumless::named_artist_condition(&format!("COLLATE NOCASE IN ({})", marks(artists.len())), artists.len())));
         for _ in 0..2 { args.extend(artists.iter().cloned().map(|v| Box::new(v) as Box<dyn ToSql>)); }
     }
     let mut albums = f.albums.clone();
@@ -564,24 +578,6 @@ impl Library {
             Ok(FacetEntry { label: key.clone(), key, albums: row.get::<_, i64>(1)? as usize, year: None, icon: String::new() })
         })?;
         rows.collect()
-    }
-
-    /// I count years under the other fields' conditions.
-    pub fn facet_years_matching(&self, filter: &Filter) -> rusqlite::Result<Vec<FacetEntry>> {
-        let (filter, args) = self.browse_clause(filter)?;
-        let sql = format!("SELECT CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM} {filter}
-            AND CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IS NOT NULL GROUP BY CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END ORDER BY CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END DESC");
-        let mut stmt = self.db.prepare(&sql)?;
-        let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
-            let year: i32 = r.get(0)?;
-            Ok(FacetEntry { key: year.to_string(), label: year.to_string(),
-                albums: r.get::<_, i64>(1)? as usize, year: Some(year), icon: String::new() })
-        })?;
-        rows.collect()
-    }
-
-    pub fn facet_years(&self) -> rusqlite::Result<Vec<FacetEntry>> {
-        self.facet_years_matching(&Filter::default())
     }
 
     /// The genres the chosen year leaves, by name.

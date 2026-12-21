@@ -327,6 +327,43 @@ fn browsing_fifty_thousand_tracks_fits_in_a_frame() {
     within("snapshot of a genre", t, Duration::from_millis(800));
 }
 
+/// A wide choice: thirty-six of the sixty years, and the first letter
+/// typed in the artist header, which matches every track here. Reading the
+/// chosen tracks one by one is what makes a narrow choice fast; past a share
+/// of the library it costs more than walking the tracks once. These ceilings
+/// are 1.3 times what walking measures here, release build, and not ten
+/// times: the walk is the slower path to beat, not a frame.
+///
+/// | what | walking | one by one |
+/// | --- | --- | --- |
+/// | genres of thirty-six years | 115 ms | 191 ms |
+/// | records under an artist search for `a` | 85 ms | 103 ms |
+///
+/// The second is 1.2 times here and 1.7 on a real library, whose rows are
+/// wider: the test that it walks is `a_few_artists_are_read_by_id_and_a_search_walks_the_tracks_once`.
+#[test]
+fn a_wide_choice_costs_no_more_than_walking_the_tracks() {
+    use chilpa_library::Filter;
+    let lib = large_library();
+    lib.connection()
+        .execute_batch(
+            "INSERT INTO genres (id, name) VALUES (1,'G1'),(2,'G2'),(3,'G3'),(4,'G4'),(5,'G5'),
+                                                 (6,'G6'),(7,'G7'),(8,'G8'),(9,'G9'),(10,'G10');
+             INSERT INTO track_genres (track_id, genre_id) SELECT id, (id % 10) + 1 FROM tracks;
+             ANALYZE;",
+        )
+        .unwrap();
+    let decades = Filter { years: (1970..2006).collect(), ..Filter::default() };
+    let (genres, t) = how_long(|| lib.facet_genres(&decades).unwrap());
+    assert_eq!(genres.len(), 10);
+    within("genres of thirty-six years", t, Duration::from_millis(145));
+    let mut typed = Filter::default();
+    typed.queries[5] = "a".into();
+    let (records, t) = how_long(|| lib.facet_albums(&typed).unwrap());
+    assert_eq!(records.len(), ALBUMS as usize);
+    within("records under an artist search for a", t, Duration::from_millis(115));
+}
+
 #[test]
 fn a_keystroke_of_search_answers_before_the_next_one() {
     let lib = large_library();
