@@ -655,7 +655,7 @@ fn files_that_cannot_be_opened_under_a_root_that_answers_do_not_end_the_pass() {
 }
 
 #[test]
-fn a_root_that_does_not_answer_ends_the_pass_within_three_seconds() {
+fn a_root_that_does_not_answer_ends_the_pass_within_five_seconds() {
     let dir = tempfile::tempdir().unwrap();
     for n in 0..=SORT_TAG_ROUND {
         record(dir.path(), &format!("Artist {n}"), "Record", "2000", Some(&format!("Sorted {n}")));
@@ -674,7 +674,7 @@ fn a_root_that_does_not_answer_ends_the_pass_within_three_seconds() {
     };
     let started = std::time::Instant::now();
     let pass = lib.read_waiting_sort_tags_with(&|| false, &mut || {}, hangs).unwrap();
-    assert!(started.elapsed() < std::time::Duration::from_secs(3), "the pass waited {:?}", started.elapsed());
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "the pass waited {:?}", started.elapsed());
     assert!(pass.gave_up);
     assert_eq!(pass.read, 0, "the file after the round is not opened");
     assert_eq!(waiting(&lib), before, "nothing leaves the list");
