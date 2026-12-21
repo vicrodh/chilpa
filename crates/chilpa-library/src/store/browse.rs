@@ -377,7 +377,7 @@ const ALBUMS: &str = "FROM albums a JOIN album_rollup ar ON ar.album_id = a.id W
     AND EXISTS (SELECT 1 FROM tracks member JOIN sources visible ON visible.id = member.source_id
                 WHERE member.album_id = a.id AND member.present = 1 AND visible.enabled = 1)";
 
-const FACET_FROM: &str = "FROM tracks t LEFT JOIN albums a ON a.id = t.album_id";
+pub(super) const FACET_FROM: &str = "FROM tracks t LEFT JOIN albums a ON a.id = t.album_id";
 
 const FROM: &str = "FROM tracks t
      LEFT JOIN albums a ON a.id = t.album_id
@@ -564,24 +564,6 @@ impl Library {
             Ok(FacetEntry { label: key.clone(), key, albums: row.get::<_, i64>(1)? as usize, year: None, icon: String::new() })
         })?;
         rows.collect()
-    }
-
-    /// I count years under the other fields' conditions.
-    pub fn facet_years_matching(&self, filter: &Filter) -> rusqlite::Result<Vec<FacetEntry>> {
-        let (filter, args) = self.browse_clause(filter)?;
-        let sql = format!("SELECT CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM} {filter}
-            AND CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IS NOT NULL GROUP BY CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END ORDER BY CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END DESC");
-        let mut stmt = self.db.prepare(&sql)?;
-        let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
-            let year: i32 = r.get(0)?;
-            Ok(FacetEntry { key: year.to_string(), label: year.to_string(),
-                albums: r.get::<_, i64>(1)? as usize, year: Some(year), icon: String::new() })
-        })?;
-        rows.collect()
-    }
-
-    pub fn facet_years(&self) -> rusqlite::Result<Vec<FacetEntry>> {
-        self.facet_years_matching(&Filter::default())
     }
 
     /// The genres the chosen year leaves, by name.

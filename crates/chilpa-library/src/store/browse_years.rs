@@ -1,0 +1,185 @@
+//! The years column of the Library screen.
+//!
+//! With nothing chosen it opens with the screen, on the window's thread, so
+//! it reads records instead of tracks: a record's year is its own, and one
+//! visible track is enough to count it. Tracks without a record count one by
+//! one, under their own year. Walking fifty thousand tracks for the same
+//! answer took 75 ms (`tests/scale.rs`). Any choice narrows tracks, and then
+//! the column walks them under the other columns' conditions.
+
+use super::browse::FACET_FROM;
+use super::{FacetEntry, Filter, Library};
+use rusqlite::params_from_iter;
+
+const YEAR: &str = "CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END";
+
+impl Library {
+    /// The years the other choices leave, newest first, with the records and
+    /// loose tracks of each.
+    pub fn facet_years_matching(&self, filter: &Filter) -> rusqlite::Result<Vec<FacetEntry>> {
+        // Grouping orders the tracks and hides none of them.
+        let unfiltered = Filter { grouped_by: String::new(), ..filter.clone() } == Filter::default();
+        let (sql, args) = if unfiltered {
+            (unfiltered_years(self.blacklist_shown()?), Vec::new())
+        } else {
+            let (clause, args) = self.browse_clause(filter)?;
+            (format!("SELECT {YEAR}, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM} {clause}
+                AND {YEAR} IS NOT NULL GROUP BY {YEAR} ORDER BY {YEAR} DESC"), args)
+        };
+        let mut stmt = self.db.prepare(&sql)?;
+        let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
+            let year: i32 = r.get(0)?;
+            Ok(FacetEntry { key: year.to_string(), label: year.to_string(),
+                albums: r.get::<_, i64>(1)? as usize, year: Some(year), icon: String::new() })
+        })?;
+        rows.collect()
+    }
+
+    pub fn facet_years(&self) -> rusqlite::Result<Vec<FacetEntry>> {
+        self.facet_years_matching(&Filter::default())
+    }
+}
+
+/// The same conditions `browse::clause` puts on a track, read once per
+/// record through `tracks_album_present` and once per loose track.
+fn unfiltered_years(shown: super::blacklist::Shown) -> String {
+    format!("SELECT year, count(*) FROM (
+        SELECT a.year AS year FROM albums a WHERE a.year IS NOT NULL
+            AND EXISTS (SELECT 1 FROM tracks member JOIN sources visible ON visible.id = member.source_id
+                        WHERE member.album_id = a.id AND member.present = 1 AND visible.enabled = 1{})
+        UNION ALL
+        SELECT t.release_year FROM tracks t WHERE t.album_id IS NULL AND t.release_year IS NOT NULL
+            AND t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1){})
+        GROUP BY year ORDER BY year DESC", shown.track("member"), shown.track("t"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{FacetEntry, Filter, Library};
+    use super::{unfiltered_years, FACET_FROM, YEAR};
+    use rusqlite::{params, params_from_iter};
+
+    fn counted(entries: Vec<FacetEntry>) -> Vec<(i32, usize)> {
+        entries.into_iter().map(|e| (e.year.unwrap(), e.albums)).collect()
+    }
+
+    /// The query this column ran before it read records, for every filter:
+    /// the walk over tracks that the answers are held to.
+    fn walked(lib: &Library, filter: &Filter) -> Vec<(i32, usize)> {
+        let (clause, args) = lib.browse_clause(filter).unwrap();
+        let sql = format!("SELECT {YEAR}, count(DISTINCT coalesce(a.id, -t.id)) {FACET_FROM} {clause}
+            AND {YEAR} IS NOT NULL GROUP BY {YEAR} ORDER BY {YEAR} DESC");
+        let mut stmt = lib.db.prepare(&sql).unwrap();
+        let rows = stmt.query_map(params_from_iter(args.iter()), |r| Ok((r.get::<_, i32>(0)?, r.get::<_, i64>(1)? as usize)));
+        rows.unwrap().map(Result::unwrap).collect()
+    }
+
+    /// Records with and without a year, tracks whose own year disagrees with
+    /// their record's, loose tracks with and without one, three sources with
+    /// one turned off, and tracks gone.
+    fn mixed() -> Library {
+        let lib = Library::in_memory().unwrap();
+        let sources = [
+            lib.source_id("local", "default").unwrap(),
+            lib.source_id("server", "home").unwrap(),
+            lib.source_id("server", "off").unwrap(),
+        ];
+        lib.db.execute("UPDATE sources SET enabled = 0 WHERE id = ?1", [sources[2]]).unwrap();
+        for id in 1..=40_i64 {
+            let year = (id % 7 != 0).then_some(1990 + id % 9);
+            lib.db.execute("INSERT INTO albums (id, title, album_artist, year) VALUES (?1, ?2, 'Band', ?3)",
+                params![id, format!("Record {id}"), year]).unwrap();
+        }
+        // A fixed sequence stands in for a random one, so a failure repeats.
+        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut next = |n: u64| { state ^= state << 13; state ^= state >> 7; state ^= state << 17; state % n };
+        for id in 1..=600_i64 {
+            let album = (next(10) > 2).then(|| 1 + next(40) as i64);
+            let year = (next(4) != 0).then(|| 1985 + next(12) as i64);
+            let present = i64::from(next(8) != 0);
+            let source = sources[next(3) as usize];
+            lib.db.execute("INSERT INTO tracks (id, source_id, external_id, title, artist, album_id, release_year,
+                                                present, duration_ms, added_at) VALUES (?1, ?2, ?3, ?4, 'Band', ?5, ?6, ?7, 1000, ?1)",
+                params![id, source, format!("/music/{id}.flac"), format!("Song {id}"), album, year, present]).unwrap();
+        }
+        lib
+    }
+
+    fn filters() -> Vec<Filter> {
+        vec![
+            Filter::default(),
+            Filter { grouped_by: "year".into(), ..Filter::default() },
+            Filter { excluded_sources: vec!["nowhere:none".into()], ..Filter::default() },
+            Filter { excluded_sources: vec!["server:home".into()], ..Filter::default() },
+            Filter { albumless: true, ..Filter::default() },
+            Filter { years: vec![1990, 1993], ..Filter::default() },
+            Filter { album: Some(3), ..Filter::default() },
+            Filter { text: "Song 1".into(), ..Filter::default() },
+        ]
+    }
+
+    #[test]
+    fn every_filter_counts_what_the_walk_over_tracks_counts() {
+        let lib = mixed();
+        let unfiltered = walked(&lib, &Filter::default());
+        assert!(unfiltered.len() > 5 && unfiltered.iter().any(|(_, n)| *n > 1), "the data reaches the cases: {unfiltered:?}");
+        let check = |lib: &Library, when: &str| {
+            for filter in filters() {
+                assert_eq!(counted(lib.facet_years_matching(&filter).unwrap()), walked(lib, &filter), "{when}: {filter:?}");
+            }
+        };
+        check(&lib, "nothing hidden");
+        // Prepared extra candidates narrow nothing when nothing extra is chosen.
+        lib.with_browse_candidates(&Filter::default(), || check(&lib, "with candidates")).unwrap();
+        lib.db.execute_batch("INSERT INTO blacklist_hidden_tracks (track_id) SELECT id FROM tracks WHERE id % 5 = 0").unwrap();
+        check(&lib, "a fifth hidden");
+        lib.db.execute_batch("INSERT OR IGNORE INTO blacklist_hidden_tracks (track_id) SELECT id FROM tracks WHERE album_id = 2").unwrap();
+        check(&lib, "a record hidden whole");
+    }
+
+    #[test]
+    fn a_record_counts_once_under_its_own_year_and_a_loose_track_under_its_own() {
+        let lib = Library::in_memory().unwrap();
+        let local = lib.source_id("local", "default").unwrap();
+        let off = lib.source_id("server", "off").unwrap();
+        lib.db.execute("UPDATE sources SET enabled = 0 WHERE id = ?1", [off]).unwrap();
+        for (id, year) in [(1, Some(2001)), (2, Some(2001)), (3, Some(2001)), (4, Some(2001)), (5, None), (6, Some(2001)), (7, Some(1999))] {
+            lib.db.execute("INSERT INTO albums (id, title, album_artist, year) VALUES (?1, ?2, 'Band', ?3)",
+                params![id, format!("Record {id}"), year]).unwrap();
+        }
+        // Record 1 keeps one of its two tracks once 2 is hidden, record 2 is
+        // hidden whole, 3 is gone, 4 is on a source turned off and 5 has no
+        // year: its track's own year does not count.
+        for (id, album, year, present, source) in [
+            (1, Some(1), None, 1, local), (2, Some(1), None, 1, local), (3, Some(2), None, 1, local),
+            (4, Some(3), None, 0, local), (5, Some(4), None, 1, off), (6, Some(5), Some(1990), 1, local),
+            (7, Some(6), None, 1, local), (8, Some(7), None, 1, local),
+            (9, None, Some(1999), 1, local), (11, None, Some(2001), 1, local), (12, None, None, 1, local),
+            (13, None, Some(1980), 0, local), (14, None, Some(1981), 1, off), (15, None, Some(1982), 1, local),
+        ] {
+            lib.db.execute("INSERT INTO tracks (id, source_id, external_id, title, album_id, release_year, present,
+                                                duration_ms, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1000, ?1)",
+                params![id, source, format!("/music/{id}.flac"), format!("Song {id}"), album, year, present]).unwrap();
+        }
+        assert_eq!(counted(lib.facet_years().unwrap()), [(2001, 4), (1999, 2), (1982, 1)]);
+        lib.db.execute_batch("INSERT INTO blacklist_hidden_tracks (track_id) VALUES (2), (3), (15)").unwrap();
+        assert_eq!(counted(lib.facet_years().unwrap()), [(2001, 3), (1999, 2)]);
+    }
+
+    /// The column with nothing chosen reads records and loose tracks by an
+    /// index, hidden tracks or not; the walk it replaces scanned `tracks`.
+    #[test]
+    fn the_unfiltered_column_reads_tracks_only_by_an_index() {
+        let lib = mixed();
+        lib.db.execute_batch("ANALYZE").unwrap();
+        for shown in [lib.blacklist_shown().unwrap(), super::super::blacklist::Shown { tracks: true, ..Default::default() }] {
+            let mut stmt = lib.db.prepare(&format!("EXPLAIN QUERY PLAN {}", unfiltered_years(shown))).unwrap();
+            let plan: Vec<String> = stmt.query_map([], |r| r.get(3)).unwrap().map(Result::unwrap).collect();
+            for line in &plan {
+                assert!(!(line.starts_with("SCAN t") || line.starts_with("SCAN member")), "a walk over tracks: {plan:?}");
+            }
+            assert!(plan.iter().any(|line| line.starts_with("SEARCH member USING") && line.contains("INDEX")), "{plan:?}");
+            assert!(plan.iter().any(|line| line.starts_with("SEARCH t USING") && line.contains("INDEX")), "{plan:?}");
+        }
+    }
+}
