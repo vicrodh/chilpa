@@ -4,7 +4,7 @@
 
 use super::{Prepared, SourceIndex, SourceItem, Stars};
 use crate::{FacetEntry, Facets, Filter};
-use chilpa_library::nocase;
+use chilpa_collate::natural;
 use std::collections::{HashMap, HashSet};
 
 /// The filter a column is counted under: the choices to its left, with its
@@ -49,7 +49,7 @@ fn add_named(entries: &mut Vec<FacetEntry>, found: Vec<(String, usize)>) {
             }
         }
     }
-    if added { entries.sort_by(|a, b| nocase(&a.label, &b.label)); }
+    if added { entries.sort_by(|a, b| natural(&a.label, &b.label)); }
 }
 
 /// Counts the index into every column the database already counted. With
@@ -119,7 +119,7 @@ pub(crate) fn merge(facets: &mut Facets, f: &Filter, index: &SourceIndex, stars:
             let dropped = super::dropped_copies(&ids, grouping, &index.versions);
             facets.albums.retain(|entry| entry.key.parse().is_ok_and(|id: i64| !dropped.contains(&id)));
         }
-        facets.albums.sort_by(|a, b| nocase(&a.label, &b.label));
+        facets.albums.sort_by(|a, b| natural(&a.label, &b.label));
     }
 }
 
@@ -148,5 +148,5 @@ fn tag_counts(entries: &mut Vec<FacetEntry>, f: &Filter, index: &SourceIndex, st
             }
         }
     }
-    entries.sort_by(|a, b| nocase(&a.label, &b.label));
+    entries.sort_by(|a, b| natural(&a.label, &b.label));
 }

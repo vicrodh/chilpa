@@ -87,7 +87,7 @@ pub(crate) fn listed_within(library: Vec<Artist>, index: &SourceIndex, extras: &
         let artist = Artist { name, album_count: records.len(), track_count: 0, artwork_path: String::new() };
         ListedArtist { artist, sources: plugins.into_iter().map(|(plugin, held)| source(&plugin, held)).collect() }
     }));
-    listed.sort_by_cached_key(|listed| listed.artist.name.to_lowercase());
+    listed.sort_by(|a, b| chilpa_collate::natural(&a.artist.name, &b.artist.name));
     listed
 }
 
@@ -106,7 +106,10 @@ pub fn artist_cards_ordered(artists: &[ListedArtist], filter: &str, order: &str)
             let name = listed.artist.name.to_lowercase();
             words.iter().all(|w| name.contains(w.as_str()))
         }).collect();
-    rows.sort_by_cached_key(|listed| (if order == "albums" { std::cmp::Reverse(listed.artist.album_count) } else { std::cmp::Reverse(0) }, listed.artist.name.to_lowercase(), listed.artist.name.clone()));
+    rows.sort_by(|a, b| {
+        let albums = if order == "albums" { b.artist.album_count.cmp(&a.artist.album_count) } else { std::cmp::Ordering::Equal };
+        albums.then_with(|| chilpa_collate::natural(&a.artist.name, &b.artist.name)).then_with(|| a.artist.name.cmp(&b.artist.name))
+    });
     if order == "name-desc" || order == "title-desc" { rows.reverse(); }
     rows.into_iter().map(|listed| {
             let a = &listed.artist;
@@ -174,6 +177,14 @@ mod tests {
         assert_eq!(names(&everyone), ["Band", "Guest", "MORA VALE", "Various Artists"], "the stand-in only on its own compilation");
         let lossy = Filter { qualities: vec!["lossy".into()], formats: vec!["mp3".into()], ..Filter::default() };
         assert_eq!(listed(vec![], &index(), &lossy, false, |_| String::new()).len(), 3, "a record's quality and format do not filter artists");
+    }
+
+    #[test]
+    fn artists_count_up_in_natural_order() {
+        let found = listed(vec![artist("B10", 1), artist("B2", 1), artist("b1", 1)], &SourceIndex::new(Vec::new(), Vec::new()), &Filter::default(), false, |_| String::new());
+        assert_eq!(names(&found), ["b1", "B2", "B10"]);
+        let (cards, _) = artist_cards(&found, "");
+        assert_eq!(cards.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["b1", "B2", "B10"]);
     }
 
     #[test]

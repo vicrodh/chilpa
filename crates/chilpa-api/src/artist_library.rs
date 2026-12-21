@@ -135,7 +135,10 @@ pub(crate) fn ordered_artist_records(records: Vec<Album>, known: &HashMap<i64, R
     shelf.retain(|(album, _)| { let title = crate::settings_schema::folded(&album.title); words.iter().all(|word| title.contains(word.as_str())) });
     let descending = order.ends_with(":desc");
     let by = |order: &str, a: &RecordFacts, b: &RecordFacts| match (sort_key(order, a), sort_key(order, b)) {
-        (Some(x), Some(y)) => if descending { y.cmp(&x) } else { x.cmp(&y) },
+        (Some(x), Some(y)) => {
+            let keyed = |x: &(i64, String), y: &(i64, String)| x.0.cmp(&y.0).then_with(|| chilpa_collate::natural(&x.1, &y.1));
+            if descending { keyed(&y, &x) } else { keyed(&x, &y) }
+        }
         (x, y) => x.is_none().cmp(&y.is_none()),
     };
     match base {

@@ -269,12 +269,13 @@ pub struct Found {
 /// round turns the whole list. A playlist keeps no date for an entry, so
 /// when each came in is its place in the list, as QBZ reads it.
 pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool) {
+    use chilpa_collate::natural;
     match order {
-        "title" => rows.sort_by_key(|row| row.title.to_lowercase()),
-        "artist" => rows.sort_by_key(|row| (row.artist.to_lowercase(), row.title.to_lowercase())),
-        "album" => rows.sort_by_key(|row| (row.album.to_lowercase(), row.number, row.title.to_lowercase())),
+        "title" => rows.sort_by(|a, b| natural(&a.title, &b.title)),
+        "artist" => rows.sort_by(|a, b| natural(&a.artist, &b.artist).then_with(|| natural(&a.title, &b.title))),
+        "album" => rows.sort_by(|a, b| natural(&a.album, &b.album).then(a.number.cmp(&b.number)).then_with(|| natural(&a.title, &b.title))),
         "duration" => rows.sort_by_key(|row| row.duration_ms),
-        "plays" => rows.sort_by_key(|row| (std::cmp::Reverse(row.plays), row.title.to_lowercase())),
+        "plays" => rows.sort_by(|a, b| b.plays.cmp(&a.plays).then_with(|| natural(&a.title, &b.title))),
         "added" => rows.reverse(),
         _ => {}
     }
@@ -848,7 +849,7 @@ impl Reader {
                 artist.albums += loose.albums;
             } else { artists.push(loose); }
         }
-        artists.sort_by(|a, b| chilpa_library::store::order_keys::nocase(&a.label, &b.label));
+        artists.sort_by(|a, b| chilpa_collate::natural(&a.label, &b.label));
         let sources = read!(match shared { Some(sources) => Ok(sources.clone()), None => self.lib.facet_sources() });
         let years = read!(self.lib.facet_years_matching(&crate::library_query::facet_filter(f, "year")));
         Some(Facets {

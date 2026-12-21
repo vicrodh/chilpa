@@ -497,6 +497,7 @@ dependencies = [
  "chilpa-auth",
  "chilpa-bwrap",
  "chilpa-cast",
+ "chilpa-collate",
  "chilpa-core",
  "chilpa-devices",
  "chilpa-dirs",
@@ -609,6 +610,7 @@ dependencies = [
 name = "chilpa-cast"
 version = "0.1.5"
 dependencies = [
+ "chilpa-collate",
  "chilpa-i18n",
  "futures-util",
  "getrandom 0.4.3",

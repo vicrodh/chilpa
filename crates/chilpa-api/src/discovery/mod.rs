@@ -330,7 +330,10 @@ impl Reader {
             let mut names: Vec<_> = self.discovery_names(true).into_iter()
                 .filter(|(name, _)| chilpa_library::store::query::fold(name).contains(&text))
                 .filter(|(name, _)| classical.as_ref().is_none_or(|classical| classical.composer(name))).collect();
-            names.sort_by_cached_key(|(name, albums)| (if options.order == "albums" { std::cmp::Reverse(*albums) } else { std::cmp::Reverse(0) }, name.to_lowercase(), name.clone()));
+            names.sort_by(|(a, x), (b, y)| {
+                let albums = if options.order == "albums" { y.cmp(x) } else { std::cmp::Ordering::Equal };
+                albums.then_with(|| chilpa_collate::natural(a, b)).then_with(|| a.cmp(b))
+            });
             if options.descending() { names.reverse(); }
             let total = names.len();
             let items: Vec<_> = names.into_iter().skip(page.saturating_mul(PAGE)).take(PAGE).map(|(name, albums)| {

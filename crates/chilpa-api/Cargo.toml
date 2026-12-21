@@ -14,6 +14,8 @@ chilpa-core.workspace = true
 chilpa-cast.workspace = true
 chilpa-models.workspace = true
 chilpa-library.workspace = true
+# Every list of names counts up: "B2" before "B10".
+chilpa-collate.workspace = true
 chilpa-tags.workspace = true
 chilpa-lyrics.workspace = true
 chilpa-plugin.workspace = true

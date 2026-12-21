@@ -47,7 +47,7 @@ pub(super) fn subgenres(identity: &str) -> Vec<&'static str> {
     let Some(id) = graph.nodes.iter().position(|node| node.name == name) else { return Vec::new() };
     let mut names: Vec<&'static str> = graph.walk(id, false).into_iter().filter(|node| *node != id)
         .map(|node| graph.nodes[node].name).collect();
-    names.sort_unstable_by_key(|name| name.to_lowercase());
+    names.sort_unstable_by(|a, b| chilpa_collate::natural(a, b).then_with(|| a.cmp(b)));
     names.dedup();
     names
 }
@@ -115,7 +115,7 @@ impl Inventory {
                 (matches(&record.original,text) || record.recognized.is_some_and(|name| matches(name,text))))
                 .filter(|record| seen.insert(record.identity()))
                 .map(|record| record.recognized.map(str::to_string).unwrap_or_else(|| record.original.clone())).collect();
-            tags.sort_by_cached_key(|name| (name.to_lowercase(), name.clone()));
+            tags.sort_by(|a, b| chilpa_collate::natural(a, b).then_with(|| a.cmp(b)));
             return tags;
         }
         let graph = graph();
@@ -136,7 +136,7 @@ impl Inventory {
             }
             parent.map_or(node.parents.is_empty() && !node.children.is_empty(), |parent| graph.nodes[parent].children.contains(id))
         }).map(|(_, node)| node.name.to_string()).collect();
-        names.sort_by_cached_key(|name| (name.to_lowercase(), name.clone()));
+        names.sort_by(|a, b| chilpa_collate::natural(a, b).then_with(|| a.cmp(b)));
         names
     }
 }
