@@ -124,21 +124,28 @@ struct MovementPlaces {
     name: Option<usize>,
     /// The first MOVEMENT that is not a number.
     text: Option<usize>,
-    /// MOVEMENTNUMBER or MOVEMENT_NUMBER.
+    /// PART, which the reader shows when there is no name.
+    part: Option<usize>,
+    /// The first MOVEMENTNUMBER, MOVEMENT_NUMBER or MVIN that gives a number.
     number: Option<usize>,
     /// The first MOVEMENT that is a number.
     numeric: Option<usize>,
 }
 
 impl MovementPlaces {
-    /// The comment the movement's name is read from.
+    /// The comment a new name takes the place of.
     fn name_at(&self) -> Option<usize> {
         self.name.or(self.text)
     }
 
+    /// The comment the reader shows as the name: PART when there is no
+    /// other (`native.rs` resolve_work).
+    fn shown_name_at(&self) -> Option<usize> {
+        self.name_at().or(self.part)
+    }
+
     /// The comment the movement's number is read from, the same choice as
-    /// `Extras::movement_index`. `None` when the number comes from a key
-    /// with no place here, such as MVIN.
+    /// `Extras::movement_index`. `None` only when no comment gives one.
     fn number_at(&self, said: &crate::native::Extras) -> Option<usize> {
         let number = said.movement_number.and(self.number);
         let numeric = said.numeric_movement.and(self.numeric);
@@ -151,7 +158,7 @@ fn movement_places(comments: &VorbisComments) -> (crate::native::Extras, Movemen
     let mut seen = crate::native::Extras::default();
     let mut places = MovementPlaces::default();
     for (at, (key, value)) in comments.items().enumerate() {
-        let had = (seen.movement_name.is_some(), seen.movement_text.is_some(), seen.movement_number.is_some(), seen.numeric_movement.is_some());
+        let had = (seen.movement_name.is_some(), seen.movement_text.is_some(), seen.movement_number.is_some(), seen.numeric_movement.is_some(), seen.part.is_some());
         crate::native::apply_field(&mut seen, key, value);
         if !had.0 && seen.movement_name.is_some() {
             places.name = Some(at);
@@ -159,12 +166,14 @@ fn movement_places(comments: &VorbisComments) -> (crate::native::Extras, Movemen
         if !had.1 && seen.movement_text.is_some() {
             places.text = Some(at);
         }
-        let number_key = key.eq_ignore_ascii_case("MOVEMENTNUMBER") || key.eq_ignore_ascii_case("MOVEMENT_NUMBER");
-        if !had.2 && seen.movement_number.is_some() && number_key {
+        if !had.2 && seen.movement_number.is_some() {
             places.number = Some(at);
         }
         if !had.3 && seen.numeric_movement.is_some() {
             places.numeric = Some(at);
+        }
+        if !had.4 && seen.part.is_some() {
+            places.part = Some(at);
         }
     }
     (seen, places)
@@ -186,6 +195,53 @@ fn replace_comment(comments: &mut VorbisComments, at: usize, mut with: Option<(S
     }
 }
 
+/// MVIN as the reader reads it, "number/total" (`native.rs`
+/// parse_index_pair). A total without a number is "0/total", as the ID3
+/// writer puts it.
+fn index_pair_value(number: Option<u32>, total: Option<u32>) -> Option<String> {
+    match (number, total) {
+        (Some(number), Some(total)) => Some(format!("{number}/{total}")),
+        (Some(number), None) => Some(number.to_string()),
+        (None, Some(total)) => Some(format!("0/{total}")),
+        (None, None) => None,
+    }
+}
+
+/// The comment at `at` with its number changed, or taken out. An MVIN
+/// keeps its total.
+fn set_comment_number(comments: &mut VorbisComments, at: usize, number: Option<u32>) {
+    let Some((key, value)) = comments.items().nth(at).map(|(key, value)| (key.to_string(), value.to_string())) else {
+        return;
+    };
+    let with = if key.eq_ignore_ascii_case("MVIN") {
+        let (_, total) = crate::native::parse_index_pair(&value);
+        index_pair_value(number, total.map(u32::from)).map(|value| (key, value))
+    } else {
+        number.map(|number| (key, number.to_string()))
+    };
+    replace_comment(comments, at, with);
+}
+
+/// Every MVIN that gives a total takes the new one, and keeps its number.
+/// Lofty does not map MVIN, so after any write it sits before MOVEMENTTOTAL
+/// (lofty `ogg/tag.rs:544-585`, `:675`) and the reader takes its total
+/// first.
+fn set_pair_totals(comments: &mut VorbisComments, total: Option<u32>) {
+    let items: Vec<(String, String)> = comments.take_items().collect();
+    for (key, value) in items {
+        if key.eq_ignore_ascii_case("MVIN") {
+            let (number, had_total) = crate::native::parse_index_pair(&value);
+            if had_total.is_some() {
+                if let Some(value) = index_pair_value(number.map(u32::from), total) {
+                    comments.push(key, value);
+                }
+                continue;
+            }
+        }
+        comments.push(key, value);
+    }
+}
+
 /// Writes the movement's name and number, touching only the comments the
 /// reader takes them from.
 ///
@@ -193,8 +249,9 @@ fn replace_comment(comments: &mut VorbisComments, at: usize, mut with: Option<(S
 /// as "II" or "1/4", stays as it is until the name itself changes. Only
 /// then does it move to MOVEMENTNAME, the standard key. Setting the number
 /// rewrites the comment the reader takes it from, under the key it had, or
-/// adds a MOVEMENT. Clearing removes every comment the reader would take
-/// next, so a second MOVEMENT does not come forward. A number left alone
+/// adds a MOVEMENT; an MVIN keeps its total. Clearing removes every
+/// comment the reader would take next, so a second MOVEMENT, a PART or an
+/// MVIN does not come forward. A number left alone
 /// that would read differently once the name moved is written back where
 /// the reader now looks.
 fn apply_vorbis_movement(comments: &mut VorbisComments, name: &Change<String>, number: &Change<u32>) {
@@ -214,7 +271,7 @@ fn apply_vorbis_movement(comments: &mut VorbisComments, name: &Change<String>, n
             None => comments.push("MOVEMENTNAME".to_string(), value),
         },
         Some(None) => {
-            while let Some(at) = movement_places(comments).1.name_at() {
+            while let Some(at) = movement_places(comments).1.shown_name_at() {
                 replace_comment(comments, at, None);
             }
         },
@@ -230,16 +287,14 @@ fn apply_vorbis_movement(comments: &mut VorbisComments, name: &Change<String>, n
     }
     match wanted {
         Some(number) => match places.number_at(&said) {
-            Some(at) => {
-                let key = comments.items().nth(at).map(|(key, _)| key.to_string()).unwrap_or_default();
-                replace_comment(comments, at, Some((key, number.to_string())));
-            },
+            Some(at) => set_comment_number(comments, at, Some(number)),
             None => comments.push("MOVEMENT".to_string(), number.to_string()),
         },
+        // Each turn takes a number away from one comment, so it ends.
         None => loop {
             let (said, places) = movement_places(comments);
             match places.number_at(&said) {
-                Some(at) => replace_comment(comments, at, None),
+                Some(at) => set_comment_number(comments, at, None),
                 None => break,
             }
         },
@@ -256,6 +311,11 @@ pub(super) fn apply_vorbis(comments: &mut VorbisComments, changes: &FileChanges)
     apply_vorbis_movement(comments, &changes.movement, &changes.movement_number);
     if !changes.movement_total.is_keep() {
         remove_vorbis(comments, "MOVEMENT_TOTAL");
+        let total = match changes.movement_total {
+            Change::Set(total) => Some(total),
+            _ => None,
+        };
+        set_pair_totals(comments, total);
     }
     set_vorbis_number(comments, "MOVEMENTTOTAL", &changes.movement_total);
     set_vorbis_text(comments, "WORK_TYPE", &changes.work_type);

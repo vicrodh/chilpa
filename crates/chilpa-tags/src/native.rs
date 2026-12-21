@@ -105,7 +105,7 @@ fn parse_pos_u16(text: &str) -> Option<u16> {
     (value > 0).then_some(value)
 }
 
-fn parse_index_pair(text: &str) -> (Option<u16>, Option<u16>) {
+pub(crate) fn parse_index_pair(text: &str) -> (Option<u16>, Option<u16>) {
     let trimmed = text.trim();
     if let Some((num, total)) = trimmed.split_once('/') {
         (parse_pos_u16(num), parse_pos_u16(total))

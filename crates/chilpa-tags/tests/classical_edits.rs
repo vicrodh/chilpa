@@ -1,7 +1,7 @@
 //! Edits to classical fields that must leave the rest of the file as it was.
 //!
-//! The FLAC, Ogg Vorbis and M4A files are silence made with ffmpeg; the MP3
-//! is made by hand. Nothing plays.
+//! The FLAC, Ogg Vorbis, Opus and M4A files are silence made with ffmpeg;
+//! the MP3 is made by hand. Nothing plays.
 
 use chilpa_tags::edit::{snapshot, stage, Change, Cover, FileChanges, Id3Version, Options};
 use lofty::config::WriteOptions;
@@ -10,7 +10,7 @@ use lofty::flac::FlacFile;
 use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, KeyValueFrame, TextInformationFrame};
 use lofty::mpeg::MpegFile;
 use lofty::ogg::tag::VorbisComments;
-use lofty::ogg::VorbisFile;
+use lofty::ogg::{OpusFile, VorbisFile};
 use lofty::tag::{Accessor, TagExt};
 use lofty::TextEncoding;
 use std::borrow::Cow;
@@ -29,17 +29,27 @@ fn write(changes: FileChanges, options: Options) {
     stage(&[changes], options, &mut |_, _| {}).expect("stage").commit().expect("commit");
 }
 
+/// A write that may be refused, with the refusal as text.
+fn try_write(changes: FileChanges) -> Result<(), String> {
+    let staged = stage(&[changes], Options::default(), &mut |_, _| {}).map_err(|error| format!("{error:?}"))?;
+    staged.commit().map(|_| ()).map_err(|error| format!("{error:?}"))
+}
+
+/// The containers that keep Vorbis comments, with ffmpeg's encoder for each.
+const VORBIS_KINDS: [(&str, &str); 3] = [("flac", "flac"), ("ogg", "libvorbis"), ("opus", "libopus")];
+
 /// The bytes of every picture in the file's canonical tag, in order.
 fn pictures(path: &Path) -> Vec<Vec<u8>> {
     let file = lofty::read_from_path(path).unwrap();
     file.primary_tag().map(|tag| tag.pictures().iter().map(|picture| picture.data().to_vec()).collect()).unwrap_or_default()
 }
 
-fn is_ogg(path: &Path) -> bool {
-    path.extension().is_some_and(|extension| extension == "ogg")
+fn extension(path: &Path) -> &str {
+    path.extension().and_then(|extension| extension.to_str()).unwrap_or_default()
 }
 
-/// Replaces a FLAC or Ogg Vorbis file's comments with these, in this order.
+/// Replaces a FLAC, Ogg Vorbis or Opus file's comments with these, in this
+/// order.
 fn set_comments(path: &Path, items: &[(&str, &str)]) {
     let fill = |comments: &mut VorbisComments| {
         drop(comments.take_items());
@@ -47,8 +57,14 @@ fn set_comments(path: &Path, items: &[(&str, &str)]) {
             comments.push(key.to_string(), value.to_string());
         }
     };
-    if is_ogg(path) {
+    if extension(path) == "ogg" {
         let mut file = VorbisFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
+        fill(file.vorbis_comments_mut());
+        file.save_to_path(path, WriteOptions::default()).unwrap();
+        return;
+    }
+    if extension(path) == "opus" {
+        let mut file = OpusFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
         fill(file.vorbis_comments_mut());
         file.save_to_path(path, WriteOptions::default()).unwrap();
         return;
@@ -60,25 +76,46 @@ fn set_comments(path: &Path, items: &[(&str, &str)]) {
     file.save_to_path(path, WriteOptions::default()).unwrap();
 }
 
-/// A FLAC or Ogg Vorbis file's comments as stored, keys in capitals.
+/// A FLAC, Ogg Vorbis or Opus file's comments as stored, keys in capitals.
 fn comments(path: &Path) -> Vec<(String, String)> {
     let listed = |comments: &VorbisComments| -> Vec<(String, String)> {
         comments.items().map(|(key, value)| (key.to_ascii_uppercase(), value.to_string())).collect()
     };
-    if is_ogg(path) {
+    if extension(path) == "ogg" {
         let file = VorbisFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
+        return listed(file.vorbis_comments());
+    }
+    if extension(path) == "opus" {
+        let file = OpusFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
         return listed(file.vorbis_comments());
     }
     let file = FlacFile::read_from(&mut std::fs::File::open(path).unwrap(), Default::default()).unwrap();
     file.vorbis_comments().map(listed).unwrap_or_default()
 }
 
-/// The movement keys a file stores, in the order it stores them: a rewrite
-/// stays where the comment was. Each write puts the keys lofty maps, such
-/// as MOVEMENT and MOVEMENTNAME, after the ones it does not, such as
-/// MOVEMENTNUMBER (lofty `ogg/tag.rs:544-585` and `:675`).
+/// The movement keys a file stores, PART and MVIN with them, in the order
+/// it stores them: a rewrite stays where the comment was. Each write puts
+/// the keys lofty maps, such as MOVEMENT and MOVEMENTNAME, after the ones
+/// it does not, such as MOVEMENTNUMBER (lofty `ogg/tag.rs:544-585` and
+/// `:675`).
 fn movement_keys(path: &Path) -> Vec<(String, String)> {
-    comments(path).into_iter().filter(|(key, _)| key.starts_with("MOVEMENT")).collect()
+    comments(path).into_iter().filter(|(key, _)| key.starts_with("MOVEMENT") || key == "PART" || key == "MVIN").collect()
+}
+
+/// Runs each edit and checks the movement keys after it. What goes wrong is
+/// told in `wrong`, and the rest of the steps are skipped.
+fn steps(path: &Path, what: &str, edits: Vec<(FileChanges, Vec<(String, String)>)>, wrong: &mut Vec<String>) {
+    for (step, (changes, expected)) in edits.into_iter().enumerate() {
+        if let Err(error) = try_write(changes) {
+            wrong.push(format!("{what}, step {step}: {error}"));
+            return;
+        }
+        let stored = movement_keys(path);
+        if stored != expected {
+            wrong.push(format!("{what}, step {step}: {stored:?}"));
+            return;
+        }
+    }
 }
 
 fn pairs(expected: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -232,18 +269,22 @@ fn an_existing_movement_number_key_takes_the_new_number() {
 #[test]
 fn a_lone_movement_that_is_not_a_number_stays_on_a_total_edit() {
     let dir = folder("lone-movement");
-    for (extension, codec) in [("flac", "flac"), ("ogg", "libvorbis")] {
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
         for (at, lone) in ["1/4", "II"].into_iter().enumerate() {
             let Some(path) = support::silence(&dir, &format!("track-{at}"), extension, codec) else { continue };
             set_comments(&path, &[("TITLE", "Track"), ("MOVEMENT", lone), ("MOVEMENTTOTAL", "3")]);
             let mut total = FileChanges::none(path.clone());
             total.movement_total = Change::Set(4);
-            write(total, Options::default());
-            assert_eq!(movement_keys(&path), pairs(&[("MOVEMENT", lone), ("MOVEMENTTOTAL", "4")]), "{lone} in {extension}");
+            let what = format!("{lone} in {extension}");
+            steps(&path, &what, vec![(total, pairs(&[("MOVEMENT", lone), ("MOVEMENTTOTAL", "4")]))], &mut wrong);
             let said = snapshot(&path).unwrap();
-            assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some(lone), None, Some(4)));
+            if (said.movement.as_deref(), said.movement_number, said.movement_total) != (Some(lone), None, Some(4)) {
+                wrong.push(format!("{what} reads {:?}", (said.movement, said.movement_number, said.movement_total)));
+            }
         }
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -276,8 +317,8 @@ fn a_movement_number_the_reader_skips_is_left_alone() {
 #[test]
 fn clearing_the_movement_clears_what_would_be_read_next() {
     let dir = folder("clear-movement");
-    for extension in ["flac", "ogg"] {
-        let codec = if extension == "flac" { "flac" } else { "libvorbis" };
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
         let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
         set_comments(&path, &[
             ("TITLE", "Track"),
@@ -292,16 +333,73 @@ fn clearing_the_movement_clears_what_would_be_read_next() {
 
         let mut name = FileChanges::none(path.clone());
         name.movement = Change::Clear;
-        write(name, Options::default());
-        assert_eq!(movement_keys(&path), pairs(&[("MOVEMENT", "2"), ("MOVEMENT", "3"), ("MOVEMENTTOTAL", "4")]), "{extension}");
-
         let mut number = FileChanges::none(path.clone());
         number.movement_number = Change::Clear;
-        write(number, Options::default());
-        assert_eq!(movement_keys(&path), pairs(&[("MOVEMENTTOTAL", "4")]), "{extension}");
-        let said = snapshot(&path).unwrap();
-        assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (None, None, Some(4)));
+        steps(&path, extension, vec![
+            (name, pairs(&[("MOVEMENT", "2"), ("MOVEMENT", "3"), ("MOVEMENTTOTAL", "4")])),
+            (number, pairs(&[("MOVEMENTTOTAL", "4")])),
+        ], &mut wrong);
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn clearing_the_movement_clears_a_part_and_an_index_pair_too() {
+    let dir = folder("part-and-pair");
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        set_comments(&path, &[("TITLE", "Track"), ("MOVEMENTNAME", "Allegro"), ("PART", "Allegro"), ("MVIN", "2/5")]);
+        let said = snapshot(&path).unwrap();
+        assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Allegro"), Some(2), Some(5)));
+
+        let mut name = FileChanges::none(path.clone());
+        name.movement = Change::Clear;
+        let mut number = FileChanges::none(path.clone());
+        number.movement_number = Change::Clear;
+        let mut total = FileChanges::none(path.clone());
+        total.movement_total = Change::Clear;
+        steps(&path, extension, vec![
+            (name, pairs(&[("MVIN", "2/5")])),
+            (number, pairs(&[("MVIN", "0/5")])),
+            (total, Vec::new()),
+        ], &mut wrong);
+        let said = snapshot(&path).unwrap();
+        if (said.movement.is_some(), said.movement_number, said.movement_total) != (false, None, None) {
+            wrong.push(format!("{extension} reads {:?}", (said.movement, said.movement_number, said.movement_total)));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_number_and_a_total_read_from_an_index_pair_are_written_there() {
+    let dir = folder("pair-number");
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        // Beside a MOVEMENT that is not a number, the reader takes MVIN's
+        // number over the numeric MOVEMENT.
+        set_comments(&path, &[("TITLE", "Track"), ("MOVEMENT", "Scherzo"), ("MOVEMENT", "2"), ("MVIN", "3/5")]);
+        let said = snapshot(&path).unwrap();
+        assert_eq!((said.movement.as_deref(), said.movement_number, said.movement_total), (Some("Scherzo"), Some(3), Some(5)));
+
+        let mut number = FileChanges::none(path.clone());
+        number.movement_number = Change::Set(4);
+        let mut total = FileChanges::none(path.clone());
+        total.movement_total = Change::Set(6);
+        steps(&path, extension, vec![
+            (number, pairs(&[("MVIN", "4/5"), ("MOVEMENT", "Scherzo"), ("MOVEMENT", "2")])),
+            (total, pairs(&[("MVIN", "4/6"), ("MOVEMENT", "Scherzo"), ("MOVEMENT", "2"), ("MOVEMENTTOTAL", "6")])),
+        ], &mut wrong);
+        let said = snapshot(&path).unwrap();
+        if (said.movement.as_deref(), said.movement_number, said.movement_total) != (Some("Scherzo"), Some(4), Some(6)) {
+            wrong.push(format!("{extension} reads {:?}", (said.movement, said.movement_number, said.movement_total)));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
