@@ -26,8 +26,9 @@ TestCase {
         compare(sorted(["01", "1", "001", "2", "0"]), ["0", "1", "01", "001", "2"])
     }
 
-    function test_case_does_not_order_and_long_numbers_do_not_overflow() {
-        compare(NaturalOrder.compare("abc", "ABC"), 0)
+    function test_case_only_breaks_a_tie_and_long_numbers_do_not_overflow() {
+        compare(NaturalOrder.compare("ABC", "abc"), -1)
+        compare(NaturalOrder.compare("abd", "ABC"), 1)
         compare(sorted(["cherry", "Banana", "apple"]), ["apple", "Banana", "cherry"])
         compare(NaturalOrder.compare("x" + "1".repeat(40), "x" + "9".repeat(39)), 1)
         compare(NaturalOrder.compare("x" + "1".repeat(39) + "2", "x" + "1".repeat(40)), 1)
@@ -43,12 +44,19 @@ TestCase {
     // The cases of chilpa-collate's own tests, with its answers: a list
     // sorted here and by the library comes in one order.
     function test_the_library_order_case_for_case() {
-        compare(NaturalOrder.compare("Émile", "émile"), 0)
-        compare(NaturalOrder.compare("Ölander 2", "Ölander 10"), -1)
-        compare(NaturalOrder.compare("Ñandú", "Zulu"), 1, "an accented letter after Z, as the library has it")
-        compare(NaturalOrder.compare("Échelle", "zebra"), 1)
+        compare(NaturalOrder.compare("\u00c9mile", "\u00e9mile"), -1)
+        compare(NaturalOrder.compare("\u00d6lander 2", "\u00d6lander 10"), -1)
+        compare(sorted(["Zulu", "\u00d1and\u00fa", "Nube", "Oso", "\u00c1ngel", "Azul", "\u00c9chelle", "Ed\u00e9n"]),
+                ["\u00c1ngel", "Azul", "\u00c9chelle", "Ed\u00e9n", "\u00d1and\u00fa", "Nube", "Oso", "Zulu"], "an accent files with its letter")
+        compare(NaturalOrder.compare("Stra\u00dfe", "Strasse"), 1)
+        compare(NaturalOrder.compare("\u00c6r\u00f8sk\u00f8bing", "Aerz"), -1)
+        compare(NaturalOrder.compare("\u0141\u00f3d\u017a", "Lodz"), 1)
+        compare(NaturalOrder.compare("\u0141\u00f3d\u017a", "Lodzi"), -1)
+        compare(NaturalOrder.compare("A\u0301ngel", "Azul"), -1)
+        compare(NaturalOrder.compare("\u0130stanbul 3", "istanbul 4"), -1)
+        compare(sorted(["\u00e1ngel", "\u00c1ngel", "angel", "Angel"]), ["Angel", "angel", "\u00c1ngel", "\u00e1ngel"])
         compare(NaturalOrder.compare("Track \uff12", "Track \uff11\uff10"), 1, "digits that are not ASCII are text")
-        compare(NaturalOrder.compare("\u0130stanbul 3", "i\u0307stanbul 3"), 0)
+        compare(NaturalOrder.compare("\u03a9mega", "Zulu"), 1)
         compare(NaturalOrder.compare("A 2", "A2"), -1)
         compare(NaturalOrder.compare("A-2", "A2"), -1)
         compare(NaturalOrder.compare("A2", "Ab"), -1)
@@ -56,6 +64,15 @@ TestCase {
         compare(NaturalOrder.compare("10", "9a"), 1)
         compare(NaturalOrder.compare("0", "00"), -1)
         compare(NaturalOrder.compare("a1b", "a01b"), -1)
-        compare(sorted(["Zulu", "Ñandú", "apple", "Échelle", "B10", "b2"]), ["apple", "b2", "B10", "Zulu", "Échelle", "Ñandú"])
+        compare(sorted(["Zulu", "\u00d1and\u00fa", "apple", "\u00c9chelle", "B10", "b2"]), ["apple", "b2", "B10", "\u00c9chelle", "\u00d1and\u00fa", "Zulu"])
+    }
+
+    function test_an_accent_files_under_its_letter_on_the_bar() {
+        compare(NaturalOrder.initial("\u00c1ngel"), "A")
+        compare(NaturalOrder.initial("\u00f1u"), "N")
+        compare(NaturalOrder.initial("  zebra"), "Z")
+        compare(NaturalOrder.initial("2 Unlimited"), "#")
+        compare(NaturalOrder.initial(""), "#")
+        compare(NaturalOrder.initial("\u4ea4\u97ff\u66f2"), "#")
     }
 }

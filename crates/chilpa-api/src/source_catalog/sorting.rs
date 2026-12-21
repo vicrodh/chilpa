@@ -33,10 +33,15 @@ fn compare_present(a: &Value, b: &Value) -> Ordering {
         _ => chilpa_collate::natural(a.as_str().unwrap_or_default(), b.as_str().unwrap_or_default()),
     }
 }
-/// Whether two of the values that are there at least compare apart.
+/// Whether two of the values that are there at least compare apart: two
+/// spellings of one name ("Acme", "acme") are one value.
 fn values_differ<V: Borrow<Value>>(values: impl Iterator<Item = V>) -> bool {
+    let apart = |a: &Value, b: &Value| match (a.as_f64(), b.as_f64()) {
+        (Some(a), Some(b)) => a.total_cmp(&b).is_ne(),
+        _ => chilpa_collate::natural_folded(a.as_str().unwrap_or_default(), b.as_str().unwrap_or_default()).is_ne(),
+    };
     let mut present = values.filter(|value| !missing(value.borrow()));
-    present.next().is_some_and(|first| present.any(|value| compare_present(first.borrow(), value.borrow()).is_ne()))
+    present.next().is_some_and(|first| present.any(|value| apart(first.borrow(), value.borrow())))
 }
 fn field(order: &str) -> &str {
     match order { "added" => "added_at", "updated" => "updated_at", "duration" => "duration_ms", "track-count" => "tracks", "release-date" => "release_date", "release" => "album", _ => order }
