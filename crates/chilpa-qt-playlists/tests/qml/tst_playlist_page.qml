@@ -159,4 +159,22 @@ TestCase {
         PlaylistManager.serverPlaylists = ({})
         Playlists.rev++
     }
+
+    // A server playlist's cover comes in with Playlists.rev, raised once by
+    // the run of covers that changed it. A change of the library, as a sync
+    // makes every few seconds, reads nothing of the open page again.
+    function test_covers_are_read_again_when_a_playlist_changes_not_the_library() {
+        const rows = {}
+        Playlists.coverRows = rows
+        Playlists.rev++
+        compare(screen.covers.length, 0)
+        // In place, as the real invokable: read again only when its revision moves.
+        rows[screen.playlistId] = ["file:///covers/playlist.jpg"]
+        Library.contentRev++
+        compare(screen.covers.length, 0, "a change of the library reads the covers again")
+        Playlists.rev++
+        compare(screen.covers, ["file:///covers/playlist.jpg"])
+        Playlists.coverRows = {}
+        Playlists.rev++
+    }
 }

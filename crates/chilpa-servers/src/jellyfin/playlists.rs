@@ -59,7 +59,7 @@ pub fn playlists(net: &dyn Net, server: &Server, key: &Credential) -> Result<Pla
             }
             if let Some(id) = string(item, "Id") {
                 let (name, description) = (string(item, "Name").unwrap_or_default(), string(item, "Overview").unwrap_or_default());
-                listing.found.push(Playlist { id, name, description, editable: None });
+                listing.found.push(Playlist { id, name, description, editable: None, cover: None });
             }
         }
         offset += items.len() as u64;

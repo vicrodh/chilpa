@@ -46,7 +46,7 @@ fn with_a_server_playlist() -> (Chilpa, i64, String, i64, i64) {
     let lib = chilpa_library::Library::in_memory().unwrap();
     let (source, track) = server(&lib, "4f1c9a0b2d3e4f50", "Living room", ENTRY);
     let (_, other) = server(&lib, "0a0b0c0d0e0f1011", "Attic", OTHER);
-    let road = chilpa_library::ServerPlaylist { external_id: "pl-1".into(), name: "Road Trip".into(), description: String::new(), writable: true, entries: vec![ENTRY.into()] };
+    let road = chilpa_library::ServerPlaylist { external_id: "pl-1".into(), name: "Road Trip".into(), description: String::new(), writable: true, cover: None, entries: vec![ENTRY.into()] };
     let id = lib.mirror_server_playlist(source, &road).unwrap().id;
     let mut api = Chilpa::new();
     api.library = Some(lib);

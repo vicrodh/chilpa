@@ -169,4 +169,33 @@ TestCase {
         verify(!actions.removable, "one it may only read stays")
         PlaylistManager.servers = ({})
     }
+
+    // A change underneath never moves the page. The library's content moves
+    // every few seconds while a server syncs: it reads nothing again. A
+    // playlist's new cover raises Playlists.rev once: its card shows it, and
+    // the grid and the list stay where they were left.
+    function test_a_cover_that_comes_in_keeps_the_page_where_it_was_left() {
+        const many = []
+        for (let id = 1; id <= 200; ++id) many.push(Object.assign({}, stored[0], {id: id, name: "Playlist " + id}))
+        for (const grid of [true, false]) {
+            PlaylistManager.rows = many
+            screen.grid = grid
+            screen.reload()
+            const view = screen.scrollView
+            tryVerify(() => view.contentHeight > view.height + 1200, 5000, "the page has room to scroll")
+            view.contentY = view.originY + 1200
+            const read = screen.rows
+            Library.contentRev++
+            verify(screen.rows === read, "the library's content reads nothing again")
+            Playlists.rev++
+            verify(screen.rows === read, "the same rows are not set again")
+            PlaylistManager.rows = many.map(row => row.id === 3 ? Object.assign({}, row, {artwork_path: "/cache/playlist-3.jpg"}) : row)
+            Playlists.rev++
+            compare(screen.rows[2].artwork, "/cache/playlist-3.jpg", "the new cover is on its card")
+            compare(view.contentY - view.originY, 1200, grid ? "the grid stays" : "the list stays")
+            wait(50)
+            compare(view.contentY - view.originY, 1200, "and stays there")
+        }
+        screen.grid = true
+    }
 }

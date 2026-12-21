@@ -104,6 +104,9 @@ pub(crate) struct Servers {
     answers: HashMap<i64, serde_json::Value>,
     /// The library changed underneath the window.
     pub(crate) changed: bool,
+    /// A run of covers changed the cover of a server's playlist
+    /// (`server_playlist_covers_changed`).
+    playlist_covers: bool,
     /// When a running sync last had the window read the library again.
     shown_at: Option<std::time::Instant>,
     /// A server being added or edited: the library is written on a thread.
@@ -658,6 +661,14 @@ impl Chilpa {
             }
             if written.missing {
                 self.sync_server(written.source);
+            } else if self
+                .library()
+                .and_then(|lib| lib.pending_server_playlist_covers_after(written.source, 0, 1).ok())
+                .is_some_and(|pending| !pending.is_empty())
+            {
+                if let Some(syncer) = self.servers.syncer.as_mut() {
+                    syncer.ask_covers(written.source);
+                }
             }
             self.servers.changed = true;
         }
@@ -752,6 +763,13 @@ impl Chilpa {
     /// last asked: a sync, a server or a folder that came or went.
     pub fn mark_library_changed(&mut self) { self.home.clear(); self.invalidate_artist_collections(); self.servers.changed = true; }
 
+    /// Whether the cover of a server's playlist changed since this was last
+    /// asked. The window reads its playlists again for it, once; what moves
+    /// the library's content, as each step of a sync, does not.
+    pub fn server_playlist_covers_changed(&mut self) -> bool {
+        std::mem::take(&mut self.servers.playlist_covers)
+    }
+
     pub fn library_changed(&mut self) -> bool {
         let changed = std::mem::take(&mut self.servers.changed);
         // What the blacklist hides follows the library: its refresh is only
@@ -789,6 +807,9 @@ impl Chilpa {
                     self.servers.changed = true;
                 }
                 sync::Event::Covers { .. } => self.servers.changed = true,
+                // Nothing came in yet: its run says when something did.
+                sync::Event::CoversDue { .. } => {}
+                sync::Event::PlaylistCovers { .. } => self.servers.playlist_covers = true,
                 sync::Event::Playlists { source, .. } => {
                     self.servers.playlist_errors.remove(&source);
                     self.servers.changed = true;

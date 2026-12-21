@@ -742,7 +742,7 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
     drop(db);
 
     upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
-    assert_eq!(version_of(&path), 66);
+    assert_eq!(version_of(&path), VERSION);
 
     let db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     // Existing data stays intact.

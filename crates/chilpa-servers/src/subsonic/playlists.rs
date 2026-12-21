@@ -72,7 +72,15 @@ pub fn playlists(net: &dyn Net, server: &Server, key: &Credential, account: &str
     let mine = |p: &Value| account.is_empty() || string(p, "owner").is_none_or(|owner| owner.trim().to_lowercase() == account);
     let found: Vec<Playlist> = all
         .iter()
-        .filter_map(|p| Some(Playlist { id: id(p, "id")?, name: string(p, "name").unwrap_or_default(), description: string(p, "comment").unwrap_or_default(), editable: Some(mine(p)) }))
+        .filter_map(|p| {
+            Some(Playlist {
+                id: id(p, "id")?,
+                name: string(p, "name").unwrap_or_default(),
+                description: string(p, "comment").unwrap_or_default(),
+                editable: Some(mine(p)),
+                cover: string(p, "coverArt"),
+            })
+        })
         .collect();
     // One without an id cannot be told apart from one deleted.
     let whole = found.len() == all.len() && found.len() <= PLAYLISTS;
@@ -86,7 +94,7 @@ pub fn playlist_tracks(net: &dyn Net, server: &Server, key: &Credential, playlis
     let found = send(net, Request::get(asked, Vec::new()), playlist_error)?;
     // An answer without its playlist is not an empty one.
     let Some(list) = found.get("playlist") else { return Err(not_subsonic(200)) };
-    let mut tracks = PlaylistTracks::default();
+    let mut tracks = PlaylistTracks { cover: string(list, "coverArt"), ..PlaylistTracks::default() };
     for entry in list.get("entry").and_then(Value::as_array).into_iter().flatten() {
         let other = entry.get("isVideo").and_then(Value::as_bool) == Some(true) || matches!(string(entry, "type").as_deref(), Some("video" | "podcast" | "audiobook"));
         let item = id(entry, "id").unwrap_or_default();

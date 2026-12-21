@@ -8,23 +8,23 @@ use std::sync::Mutex;
 
 /// The first bytes of a JPEG, and of an AVIF picture: an ISO media file of
 /// the `avif` brand.
-const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0];
+pub(super) const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0];
 const AVIF_HEAD: &[u8] = b"\0\0\0\x18ftypavif\0\0\0\0avifmif1";
 
 /// Answers with the saved files it was loaded with, in order.
 #[derive(Default)]
-struct Saved {
+pub(super) struct Saved {
     replies: Mutex<VecDeque<Result<Vec<u8>, String>>>,
     asked: Mutex<Vec<String>>,
 }
 
 impl Saved {
-    fn file(self, name: &str) -> Self {
+    pub(super) fn file(self, name: &str) -> Self {
         let path = format!("{}/../chilpa-servers/tests/answers/{name}", env!("CARGO_MANIFEST_DIR"));
         self.replies.lock().unwrap().push_back(Ok(std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))));
         self
     }
-    fn body(self, body: &str) -> Self {
+    pub(super) fn body(self, body: &str) -> Self {
         self.replies.lock().unwrap().push_back(Ok(body.as_bytes().to_vec()));
         self
     }
@@ -33,14 +33,14 @@ impl Saved {
         self
     }
     /// A cover of those bytes, after the first bytes of a JPEG.
-    fn jpeg(self, body: &str) -> Self {
+    pub(super) fn jpeg(self, body: &str) -> Self {
         self.bytes(&[JPEG, body.as_bytes()].concat())
     }
-    fn silence(self) -> Self {
+    pub(super) fn silence(self) -> Self {
         self.replies.lock().unwrap().push_back(Err("the server could not be reached".into()));
         self
     }
-    fn asked(&self) -> Vec<String> {
+    pub(super) fn asked(&self) -> Vec<String> {
         self.asked.lock().unwrap().clone()
     }
 }
@@ -55,10 +55,10 @@ impl Net for Saved {
     }
 }
 
-struct Lab {
-    lib: chilpa_library::Library,
-    keys: Keys,
-    source: i64,
+pub(super) struct Lab {
+    pub(super) lib: chilpa_library::Library,
+    pub(super) keys: Keys,
+    pub(super) source: i64,
     root: std::path::PathBuf,
 }
 
@@ -88,11 +88,11 @@ fn lab(provider: &str, details: &str, key: chilpa_servers::Credential) -> Lab {
     Lab { lib, keys, source, root }
 }
 
-fn subsonic() -> Lab {
+pub(super) fn subsonic() -> Lab {
     lab("subsonic", "{}", chilpa_servers::Credential::Password { user: "lab".into(), password: "lab-password".into(), legacy: false })
 }
 
-fn navidrome(net: Saved) -> Saved {
+pub(super) fn navidrome(net: Saved) -> Saved {
     census(
         net.file("navidrome/subsonic-scan.json")
             .file("navidrome/subsonic-albums.json")
@@ -116,7 +116,7 @@ fn albums_without(name: &str) -> String {
     list.to_string()
 }
 
-fn never() -> bool {
+pub(super) fn never() -> bool {
     false
 }
 
@@ -469,7 +469,7 @@ fn a_cover_kept_before_its_bytes_were_looked_at_is_asked_for_again_once() {
 const EDITS: &str = r#"{"UserId":"501512e000854c8d832d2f1d2a26a0a0","CanEdit":true}"#;
 
 /// A saved answer of the lab's, read as JSON to be changed.
-fn answer(name: &str) -> serde_json::Value {
+pub(super) fn answer(name: &str) -> serde_json::Value {
     serde_json::from_slice(&std::fs::read(format!("{}/../chilpa-servers/tests/answers/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap()
 }
 
@@ -927,6 +927,7 @@ fn a_sync_stopped_to_start_over_is_asked_again_when_it_ends() {
         reading: HashSet::new(),
         again: HashSet::new(),
         covering: HashMap::new(),
+        covers_again: HashSet::new(),
         replaced_at: None,
         scanning: HashSet::new(),
         waited: channel(),
@@ -949,6 +950,98 @@ fn a_sync_stopped_to_start_over_is_asked_again_when_it_ends() {
     syncer.poll();
     assert!(!syncer.running.contains_key(&7));
     assert!(sent(&inbox).is_empty());
+}
+
+/// A syncer whose thread is the other end of these channels: what it orders
+/// is read from the first, and what it is told goes in the second.
+fn on_channels(keys: &str) -> (Syncer, Receiver<Order>, Sender<Event>) {
+    let (orders, inbox) = channel::<Order>();
+    let (outbox, events) = channel::<Event>();
+    let tools = Tools {
+        net: Arc::new(Saved::default()),
+        open: Arc::new(|| -> Option<chilpa_library::Library> { None }),
+        keys: Arc::new(Keys::derived(std::env::temp_dir().join(keys))),
+        gate: Arc::default(),
+    };
+    let syncer = Syncer {
+        tools,
+        orders,
+        events,
+        cancel: Arc::default(),
+        running: HashMap::new(),
+        queued: HashSet::new(),
+        reading: HashSet::new(),
+        again: HashSet::new(),
+        covering: HashMap::new(),
+        covers_again: HashSet::new(),
+        replaced_at: None,
+        scanning: HashSet::new(),
+        waited: channel(),
+    };
+    (syncer, inbox, outbox)
+}
+
+/// The runs of covers ordered since this was last asked, and where each
+/// starts.
+fn runs(inbox: &Receiver<Order>) -> Vec<(i64, CoverCursor)> {
+    inbox.try_iter().filter_map(|o| match o { Order::Covers(s, at) => Some((s, at)), _ => None }).collect()
+}
+
+/// A playlist changed here gets its new cover asked for while a run of
+/// covers is on its way. The window does not know how far that run went:
+/// one that began at the start may be past the playlists already. The
+/// covers are asked again, from the start, when it ends.
+#[test]
+fn covers_asked_while_a_run_is_on_its_way_are_asked_again_when_it_ends() {
+    let (mut syncer, inbox, outbox) = on_channels("chilpa-sync-covers-again-keys");
+    syncer.ask_covers(7);
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())]);
+    syncer.ask_covers(7);
+    assert!(runs(&inbox).is_empty(), "one run at a time");
+    outbox.send(Event::Covers { source: 7, next: None }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())], "the run that began at the start may have passed the playlist");
+    outbox.send(Event::Covers { source: 7, next: None }).unwrap();
+    syncer.poll();
+    assert!(runs(&inbox).is_empty(), "and once is enough");
+    assert!(!syncer.has(7));
+}
+
+/// A run that ran out of time before its first playlist ends where it
+/// began. That is not covers falling due: it goes on behind what is
+/// queued, as any run that did not get through.
+#[test]
+fn a_run_of_covers_out_of_time_at_the_start_goes_on() {
+    let (mut syncer, inbox, outbox) = on_channels("chilpa-sync-covers-out-of-time-keys");
+    syncer.ask_covers(7);
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())]);
+    outbox.send(Event::Covers { source: 7, next: Some(CoverCursor::start()) }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())], "it goes on where it ended");
+    outbox.send(Event::Covers { source: 7, next: None }).unwrap();
+    syncer.poll();
+    assert!(runs(&inbox).is_empty());
+    assert!(!syncer.has(7), "and once it is through, nothing is on its way");
+}
+
+/// Covers falling due start a run from the start, unless one queued at the
+/// start covers them; one further on is followed by another from the start.
+#[test]
+fn covers_due_start_a_run_unless_one_on_its_way_covers_them() {
+    let (mut syncer, inbox, outbox) = on_channels("chilpa-sync-covers-due-keys");
+    outbox.send(Event::CoversDue { source: 7 }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())]);
+    outbox.send(Event::CoversDue { source: 7 }).unwrap();
+    syncer.poll();
+    assert!(runs(&inbox).is_empty(), "the one queued at the start covers them");
+    outbox.send(Event::Covers { source: 7, next: Some(CoverCursor::Albums(40)) }).unwrap();
+    outbox.send(Event::CoversDue { source: 7 }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::Albums(40))], "past the playlists, it goes on");
+    outbox.send(Event::Covers { source: 7, next: None }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())], "and the playlists are looked at again");
 }
 
 /// A library on disk with a server whose sync has begun, and `tracks`
@@ -1249,6 +1342,7 @@ fn a_rescanned_server_syncs_once_its_wait_says_it_is_done() {
         reading: HashSet::new(),
         again: HashSet::new(),
         covering: HashMap::new(),
+        covers_again: HashSet::new(),
         replaced_at: None,
         scanning: HashSet::new(),
         waited: channel(),

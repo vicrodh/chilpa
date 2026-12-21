@@ -131,4 +131,18 @@ TestCase {
         compare(shelf.height,height)
         verify(findChild(shelf,"shelfForward").enabled)
     }
+
+    // The shelf reads its playlists again when a playlist changes, a cover
+    // that came in among them, and not each time a syncing server moves the
+    // library's content: that rebuilt every card every few seconds.
+    function test_playlist_shelf_reads_again_only_when_a_playlist_changes() {
+        const shelf = createTemporaryObject(playlistShelf,test)
+        tryVerify(() => shelf.shown)
+        const read = shelf.lists
+        Library.contentRev++
+        verify(shelf.lists === read, "the library's content reads nothing again")
+        Playlists.recentRows = Playlists.recentRows.map(row => row.id === 1 ? Object.assign({}, row, {artwork_path:"/cache/playlist-1.jpg"}) : row)
+        Playlists.rev++
+        compare(shelf.lists[0].artwork_path, "/cache/playlist-1.jpg")
+    }
 }

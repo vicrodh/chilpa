@@ -18,6 +18,8 @@ pub struct ServerPlaylist {
     pub description: String,
     /// The account may change it on the server.
     pub writable: bool,
+    /// Its cover id on the server, when the server names one.
+    pub cover: Option<String>,
     /// The `external_id` of each of its tracks (`ServerTrack::external_id`),
     /// in the server's order, repeats included. What is not a track is not
     /// here.
@@ -37,6 +39,9 @@ pub struct MirroredPlaylist {
     /// Its entries here changed: the server had another list than the one
     /// the library showed.
     pub changed: bool,
+    /// The server no longer names a cover for it, and the one it showed was
+    /// let go: its file is no one's now.
+    pub dropped_cover: bool,
 }
 
 impl Library {
@@ -98,8 +103,82 @@ impl Library {
         if changed {
             self.set_playlist_entries(id, &entries)?;
         }
+        let mut dropped_cover = false;
+        if let Some(cover) = playlist.cover.as_deref().filter(|c| !c.is_empty()) {
+            tx.execute(
+                "INSERT INTO server_playlist_covers (playlist_id, cover) VALUES (?1, ?2)
+                 ON CONFLICT(playlist_id) DO UPDATE SET fetched = 0, cover = excluded.cover
+                 WHERE cover IS NOT excluded.cover",
+                params![id, cover],
+            )?;
+        } else {
+            tx.execute("DELETE FROM server_playlist_covers WHERE playlist_id = ?1", params![id])?;
+            dropped_cover = tx.execute("UPDATE playlists SET artwork_path = NULL WHERE id = ?1 AND artwork_path IS NOT NULL", params![id])? > 0;
+        }
         tx.finish()?;
-        Ok(MirroredPlaylist { id, left_out, kept, changed })
+        Ok(MirroredPlaylist { id, left_out, kept, changed, dropped_cover })
+    }
+
+    /// The cover id recorded for a server's playlist, when it has one.
+    pub fn server_playlist_cover(&self, playlist_id: i64) -> rusqlite::Result<Option<String>> {
+        self.db
+            .query_row("SELECT cover FROM server_playlist_covers WHERE playlist_id = ?1", params![playlist_id], |r| r.get(0))
+            .optional()
+    }
+
+    /// Playlists of the server whose cover has not been fetched yet, after
+    /// `after` in id order. A cover the server could not give now is pending
+    /// until it was missed `COVER_TRIES` times (`missed_server_playlist_cover`).
+    pub fn pending_server_playlist_covers_after(&self, source_id: i64, after: i64, limit: usize) -> rusqlite::Result<Vec<(i64, String)>> {
+        let mut stmt = self.db.prepare(
+            "SELECT c.playlist_id, c.cover FROM server_playlist_covers c
+             JOIN playlists p ON p.id = c.playlist_id
+             WHERE p.source_id = ?1 AND c.fetched <= 0 AND c.fetched > -?4 AND c.playlist_id > ?3
+             ORDER BY c.playlist_id LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![source_id, limit as i64, after, super::servers::COVER_TRIES], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect()
+    }
+
+    /// The server did not give a playlist's cover this time: it is asked
+    /// again at a later sync, up to `COVER_TRIES` times, while the playlist
+    /// still names `expected_cover`.
+    pub fn missed_server_playlist_cover(&self, playlist_id: i64, expected_cover: &str) -> rusqlite::Result<()> {
+        self.db.execute(
+            "UPDATE server_playlist_covers SET fetched = fetched - 1 WHERE playlist_id = ?1 AND cover = ?2 AND fetched <= 0",
+            params![playlist_id, expected_cover],
+        )?;
+        Ok(())
+    }
+
+    /// The cover of a server's playlist, once on disk, or `None` when the
+    /// server has no usable image for it. Applied only if the playlist still
+    /// names `expected_cover`, so a download that finishes after a newer
+    /// cover id or removal landed never overwrites it.
+    ///
+    /// Whether its `artwork_path` changed, so the caller tells the window
+    /// once, and lets the file it replaced go.
+    pub fn set_server_playlist_cover(&self, playlist_id: i64, expected_cover: &str, path: Option<&str>) -> rusqlite::Result<bool> {
+        let tx = self.own_transaction()?;
+        let updated = tx.execute(
+            "UPDATE server_playlist_covers SET fetched = 1 WHERE playlist_id = ?1 AND cover = ?2",
+            params![playlist_id, expected_cover],
+        )?;
+        if updated == 0 {
+            tx.finish()?;
+            return Ok(false);
+        }
+        let previous: Option<String> = tx
+            .query_row("SELECT artwork_path FROM playlists WHERE id = ?1", params![playlist_id], |r| r.get(0))
+            .optional()?
+            .flatten();
+        if previous.as_deref() == path {
+            tx.finish()?;
+            return Ok(false);
+        }
+        tx.execute("UPDATE playlists SET artwork_path = ?2 WHERE id = ?1", params![playlist_id, path])?;
+        tx.finish()?;
+        Ok(true)
     }
 
     /// Takes out the server's playlists it no longer lists. `listed` is
