@@ -7,6 +7,9 @@ use chilpa_tags::{FileInfo, RoleCredit, Tags};
 use std::path::Path;
 use std::time::Duration;
 
+const FATHER_ID: &str = "11111111-1111-4111-8111-111111111111";
+const SON_ID: &str = "22222222-2222-4222-8222-222222222222";
+const BROTHER_ID: &str = "33333333-3333-4333-8333-333333333333";
 const FIRST_WRITER_ID: &str = "4d5447d7-c61c-4120-ba1b-d7f471d385b9";
 const SECOND_WRITER_ID: &str = "ba550d0e-adac-4864-b88b-407cab5e76af";
 
@@ -114,4 +117,24 @@ fn initials_on_a_song_stay_the_song_writers_own() {
         assert_ne!(by_work.0, by_song.0, "{initials} on a song is not {full}");
         assert_eq!(by_song.1, initials);
     }
+}
+
+#[test]
+fn a_composer_id_names_its_composer_before_the_spelling_does() {
+    let lib = Library::in_memory().unwrap();
+    let source = lib.source_id("local", "default").unwrap();
+    let classical = |title: &str, file: &str, composer: &str, id: Option<&str>| {
+        let mut tags = tagged(title, "Concert", &[composer]);
+        tags.work = Some(title.into());
+        tags.musicbrainz_composer_ids = id.map(|id| vec![id.to_string()]).unwrap_or_default();
+        read(&lib, source, file, tags)
+    };
+    classical("March", "/m/a/01.flac", "Johann Strauss", Some(FATHER_ID));
+    let son = classical("Waltz", "/m/a/02.flac", "Johann Strauss II", Some(SON_ID));
+    let concert = classical("Polka", "/m/b/01.flac", "Johann Strauss", Some(SON_ID));
+    assert_eq!(composer_of(&lib, concert).0, composer_of(&lib, son).0, "the son's id names the son");
+    classical("Symphony", "/m/c/01.flac", "Joseph Haydn", None);
+    let brother = classical("Requiem", "/m/c/02.flac", "Michael Haydn", Some(BROTHER_ID));
+    let credited = classical("Mass", "/m/c/03.flac", "Haydn", Some(BROTHER_ID));
+    assert_eq!(composer_of(&lib, credited).0, composer_of(&lib, brother).0, "the brother's id names the brother");
 }

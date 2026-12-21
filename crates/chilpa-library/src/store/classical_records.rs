@@ -18,9 +18,10 @@ pub(crate) fn is_excluded_composer(name: &str) -> bool {
 }
 
 /// Inserts or resolves a composer. A file with a work or roles names its
-/// composers the classical way: by the canonical key, which knows the
+/// composers the classical way: by `mbid`, which tells apart two composers
+/// one spelling can name, then by the canonical key, which knows the
 /// classical table and its initials ("J.S. Bach"), then by the name without
-/// case, then by `mbid`. Any other file names them as written: by a spelling
+/// case. Any other file names them as written: by a spelling
 /// a classical file already gave a composer, then by the name, so
 /// "R. Williams" on a song stays the song's writer. Fills `mbid` and
 /// `sort_name` only when empty.
@@ -41,7 +42,13 @@ pub(crate) fn store_composer(
     let key = if classical { canonical_composer_key(name) } else { folded.clone() };
 
     let mut found: Option<i64> = None;
-    if !key.is_empty() {
+    if let Some(id_str) = mbid {
+        found = conn
+            .prepare_cached("SELECT id FROM composers WHERE mbid = ?1")?
+            .query_row(params![id_str], |r| r.get(0))
+            .optional()?;
+    }
+    if found.is_none() && !key.is_empty() {
         found = conn
             .prepare_cached("SELECT composer_id FROM composer_aliases WHERE alias_folded = ?1")?
             .query_row(params![key], |r| r.get(0))
@@ -51,12 +58,6 @@ pub(crate) fn store_composer(
         found = conn
             .prepare_cached("SELECT id FROM composers WHERE name = ?1")?
             .query_row(params![name], |r| r.get(0))
-            .optional()?;
-    }
-    if let (None, Some(id_str)) = (found, mbid) {
-        found = conn
-            .prepare_cached("SELECT id FROM composers WHERE mbid = ?1")?
-            .query_row(params![id_str], |r| r.get(0))
             .optional()?;
     }
 
