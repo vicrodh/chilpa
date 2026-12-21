@@ -173,13 +173,13 @@ msgid "A file appears in more than one disc assignment."
 msgstr ""
 
 msgid "A file of this album names another release, so nothing is filled from this match."
-msgstr ""
+msgstr "Un fichier de cet album indique une autre sortie : rien n'est donc rempli à partir de cette correspondance."
 
 msgid "A file of this record has no track in this match, so the record's fields are not filled."
-msgstr ""
+msgstr "Un fichier de ce disque n'a pas de piste dans cette correspondance : les champs du disque ne sont donc pas remplis."
 
 msgid "A file of this record says it is another track or release, so nothing is filled from this match."
-msgstr ""
+msgstr "Un fichier de ce disque indique être une autre piste ou une autre sortie : rien n'est donc rempli à partir de cette correspondance."
 
 msgid "A folder chosen before"
 msgstr "Un dossier choisi auparavant"
@@ -8042,10 +8042,10 @@ msgid "Save the image"
 msgstr "Enregistrer l'image"
 
 msgid "Save the pending album grouping before applying a release match."
-msgstr ""
+msgstr "Enregistrez le regroupement d'albums en attente avant d'appliquer une correspondance de sortie."
 
 msgid "Save the pending album grouping before changing the release of its files."
-msgstr ""
+msgstr "Enregistrez le regroupement d'albums en attente avant de changer la sortie de ses fichiers."
 
 msgid "Save the queue to this server"
 msgstr "Enregistrer la file d'attente sur ce serveur"
@@ -9796,13 +9796,13 @@ msgid "The selected file is no longer in the current selection."
 msgstr ""
 
 msgid "The selected files already hold these values, so nothing changes."
-msgstr ""
+msgstr "Les fichiers sélectionnés contiennent déjà ces valeurs : rien ne change."
 
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
 
 msgid "The selected files say they are other tracks, so nothing is filled from this match."
-msgstr ""
+msgstr "Les fichiers sélectionnés indiquent être d'autres pistes : rien n'est donc rempli à partir de cette correspondance."
 
 msgid "The selected hardware volume control is gone."
 msgstr "Le contrôle de volume matériel sélectionné a disparu."
@@ -10056,7 +10056,7 @@ msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
 
 msgid "This file says it is another track, so it takes nothing from this match."
-msgstr ""
+msgstr "Ce fichier indique être une autre piste : il ne reçoit donc rien de cette correspondance."
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""

@@ -173,13 +173,13 @@ msgid "A file appears in more than one disc assignment."
 msgstr ""
 
 msgid "A file of this album names another release, so nothing is filled from this match."
-msgstr ""
+msgstr "Файл этого альбома указывает на другой релиз, поэтому из этого совпадения ничего не заполняется."
 
 msgid "A file of this record has no track in this match, so the record's fields are not filled."
-msgstr ""
+msgstr "Для файла этого альбома в этом совпадении нет трека, поэтому поля альбома не заполняются."
 
 msgid "A file of this record says it is another track or release, so nothing is filled from this match."
-msgstr ""
+msgstr "Файл этого альбома указывает, что это другой трек или другой релиз, поэтому из этого совпадения ничего не заполняется."
 
 msgid "A folder chosen before"
 msgstr "Папка, выбранная раньше"
@@ -8057,10 +8057,10 @@ msgid "Save the image"
 msgstr "Сохранить изображение"
 
 msgid "Save the pending album grouping before applying a release match."
-msgstr ""
+msgstr "Сохраните ожидающую группировку альбомов, прежде чем применять найденный релиз."
 
 msgid "Save the pending album grouping before changing the release of its files."
-msgstr ""
+msgstr "Сохраните ожидающую группировку альбомов, прежде чем менять релиз её файлов."
 
 msgid "Save the queue to this server"
 msgstr "Сохранить очередь на этом сервере"
@@ -9818,13 +9818,13 @@ msgid "The selected file is no longer in the current selection."
 msgstr ""
 
 msgid "The selected files already hold these values, so nothing changes."
-msgstr ""
+msgstr "В выбранных файлах уже есть эти значения, поэтому ничего не меняется."
 
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
 
 msgid "The selected files say they are other tracks, so nothing is filled from this match."
-msgstr ""
+msgstr "Выбранные файлы указывают, что это другие треки, поэтому из этого совпадения ничего не заполняется."
 
 msgid "The selected hardware volume control is gone."
 msgstr "Выбранный регулятор аппаратной громкости исчез."
@@ -10079,7 +10079,7 @@ msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
 
 msgid "This file says it is another track, so it takes nothing from this match."
-msgstr ""
+msgstr "Этот файл указывает, что это другой трек, поэтому из этого совпадения он ничего не получает."
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""

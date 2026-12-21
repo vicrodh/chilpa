@@ -173,13 +173,13 @@ msgid "A file appears in more than one disc assignment."
 msgstr ""
 
 msgid "A file of this album names another release, so nothing is filled from this match."
-msgstr ""
+msgstr "Een bestand van dit album noemt een andere uitgave, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "A file of this record has no track in this match, so the record's fields are not filled."
-msgstr ""
+msgstr "Een bestand van dit album heeft geen nummer in deze overeenkomst, dus worden de albumvelden niet ingevuld."
 
 msgid "A file of this record says it is another track or release, so nothing is filled from this match."
-msgstr ""
+msgstr "Een bestand van dit album zegt een ander nummer of een andere uitgave te zijn, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "A folder chosen before"
 msgstr "Een eerder gekozen map"
@@ -8042,10 +8042,10 @@ msgid "Save the image"
 msgstr "Afbeelding opslaan"
 
 msgid "Save the pending album grouping before applying a release match."
-msgstr ""
+msgstr "Sla de openstaande albumgroepering op voordat je een gevonden uitgave toepast."
 
 msgid "Save the pending album grouping before changing the release of its files."
-msgstr ""
+msgstr "Sla de openstaande albumgroepering op voordat je de uitgave van de bestanden wijzigt."
 
 msgid "Save the queue to this server"
 msgstr "Wachtrij op deze server opslaan"
@@ -9796,13 +9796,13 @@ msgid "The selected file is no longer in the current selection."
 msgstr ""
 
 msgid "The selected files already hold these values, so nothing changes."
-msgstr ""
+msgstr "De geselecteerde bestanden bevatten deze waarden al, dus verandert er niets."
 
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
 
 msgid "The selected files say they are other tracks, so nothing is filled from this match."
-msgstr ""
+msgstr "De geselecteerde bestanden zeggen andere nummers te zijn, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "The selected hardware volume control is gone."
 msgstr "De geselecteerde hardwarevolumeregeling bestaat niet meer."
@@ -10056,7 +10056,7 @@ msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
 
 msgid "This file says it is another track, so it takes nothing from this match."
-msgstr ""
+msgstr "Dit bestand zegt een ander nummer te zijn, dus neemt het niets over uit deze overeenkomst."
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""

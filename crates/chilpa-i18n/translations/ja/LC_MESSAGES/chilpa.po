@@ -173,13 +173,13 @@ msgid "A file appears in more than one disc assignment."
 msgstr ""
 
 msgid "A file of this album names another release, so nothing is filled from this match."
-msgstr ""
+msgstr "このアルバムのファイルが別のリリースを示しているため、この一致結果からは何も入力しません。"
 
 msgid "A file of this record has no track in this match, so the record's fields are not filled."
-msgstr ""
+msgstr "このアルバムのファイルにはこの一致結果に対応するトラックがないため、アルバムの項目は入力しません。"
 
 msgid "A file of this record says it is another track or release, so nothing is filled from this match."
-msgstr ""
+msgstr "このアルバムのファイルが別のトラックまたは別のリリースであることを示しているため、この一致結果からは何も入力しません。"
 
 msgid "A folder chosen before"
 msgstr "以前に選んだフォルダ"
@@ -8027,10 +8027,10 @@ msgid "Save the image"
 msgstr "画像を保存"
 
 msgid "Save the pending album grouping before applying a release match."
-msgstr ""
+msgstr "リリースの一致結果を適用する前に、保留中のアルバムのグループ化を保存してください。"
 
 msgid "Save the pending album grouping before changing the release of its files."
-msgstr ""
+msgstr "ファイルのリリースを変更する前に、保留中のアルバムのグループ化を保存してください。"
 
 msgid "Save the queue to this server"
 msgstr "キューをこのサーバーに保存"
@@ -9774,13 +9774,13 @@ msgid "The selected file is no longer in the current selection."
 msgstr ""
 
 msgid "The selected files already hold these values, so nothing changes."
-msgstr ""
+msgstr "選択したファイルにはすでにこれらの値があるため、何も変わりません。"
 
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
 
 msgid "The selected files say they are other tracks, so nothing is filled from this match."
-msgstr ""
+msgstr "選択したファイルは別のトラックであることを示しているため、この一致結果からは何も入力しません。"
 
 msgid "The selected hardware volume control is gone."
 msgstr "選択したハードウェア音量コントロールがなくなりました。"
@@ -10033,7 +10033,7 @@ msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
 
 msgid "This file says it is another track, so it takes nothing from this match."
-msgstr ""
+msgstr "このファイルは別のトラックであることを示しているため、この一致結果からは何も受け取りません。"
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""
