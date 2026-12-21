@@ -130,7 +130,24 @@ struct MovementPlaces {
     numeric: Option<usize>,
 }
 
-fn movement_places(comments: &VorbisComments) -> MovementPlaces {
+impl MovementPlaces {
+    /// The comment the movement's name is read from.
+    fn name_at(&self) -> Option<usize> {
+        self.name.or(self.text)
+    }
+
+    /// The comment the movement's number is read from, the same choice as
+    /// `Extras::movement_index`. `None` when the number comes from a key
+    /// with no place here, such as MVIN.
+    fn number_at(&self, said: &crate::native::Extras) -> Option<usize> {
+        let number = said.movement_number.and(self.number);
+        let numeric = said.numeric_movement.and(self.numeric);
+        if said.movement_text.is_some() { number.or(numeric) } else { numeric.or(number) }
+    }
+}
+
+/// What the reader says of these comments, and where it read the movement.
+fn movement_places(comments: &VorbisComments) -> (crate::native::Extras, MovementPlaces) {
     let mut seen = crate::native::Extras::default();
     let mut places = MovementPlaces::default();
     for (at, (key, value)) in comments.items().enumerate() {
@@ -150,58 +167,95 @@ fn movement_places(comments: &VorbisComments) -> MovementPlaces {
             places.numeric = Some(at);
         }
     }
-    places
+    (seen, places)
+}
+
+/// Puts `with` in place of the comment at `at`, or drops it. The rest keep
+/// their order: `take_items` and `push` keep it (lofty `ogg/tag.rs:176`
+/// and `:281`).
+fn replace_comment(comments: &mut VorbisComments, at: usize, mut with: Option<(String, String)>) {
+    let items: Vec<(String, String)> = comments.take_items().collect();
+    for (place, (key, value)) in items.into_iter().enumerate() {
+        if place == at {
+            if let Some((key, value)) = with.take() {
+                comments.push(key, value);
+            }
+        } else {
+            comments.push(key, value);
+        }
+    }
+}
+
+/// Writes the movement's name and number, touching only the comments the
+/// reader takes them from.
+///
+/// A part left alone is not touched: a MOVEMENT that is not a number, such
+/// as "II" or "1/4", stays as it is until the name itself changes. Only
+/// then does it move to MOVEMENTNAME, the standard key. Setting the number
+/// rewrites the comment the reader takes it from, under the key it had, or
+/// adds a MOVEMENT. Clearing removes every comment the reader would take
+/// next, so a second MOVEMENT does not come forward. A number left alone
+/// that would read differently once the name moved is written back where
+/// the reader now looks.
+fn apply_vorbis_movement(comments: &mut VorbisComments, name: &Change<String>, number: &Change<u32>) {
+    if name.is_keep() && number.is_keep() {
+        return;
+    }
+    let kept_number = movement_places(comments).0.movement_index().map(u32::from);
+    let name = match name {
+        Change::Keep => None,
+        Change::Set(value) => Some(Some(value.trim().to_string()).filter(|value| !value.is_empty())),
+        Change::Clear => Some(None),
+    };
+    match name {
+        None => {},
+        Some(Some(value)) => match movement_places(comments).1.name_at() {
+            Some(at) => replace_comment(comments, at, Some(("MOVEMENTNAME".to_string(), value))),
+            None => comments.push("MOVEMENTNAME".to_string(), value),
+        },
+        Some(None) => {
+            while let Some(at) = movement_places(comments).1.name_at() {
+                replace_comment(comments, at, None);
+            }
+        },
+    }
+    let wanted = match number {
+        Change::Keep => kept_number,
+        Change::Set(number) => Some(*number),
+        Change::Clear => None,
+    };
+    let (said, places) = movement_places(comments);
+    if said.movement_index().map(u32::from) == wanted {
+        return;
+    }
+    match wanted {
+        Some(number) => match places.number_at(&said) {
+            Some(at) => {
+                let key = comments.items().nth(at).map(|(key, _)| key.to_string()).unwrap_or_default();
+                replace_comment(comments, at, Some((key, number.to_string())));
+            },
+            None => comments.push("MOVEMENT".to_string(), number.to_string()),
+        },
+        None => loop {
+            let (said, places) = movement_places(comments);
+            match places.number_at(&said) {
+                Some(at) => replace_comment(comments, at, None),
+                None => break,
+            }
+        },
+    }
 }
 
 /// Applies classical fields to Vorbis comments before saving.
 ///
 /// The movement goes under the standard keys: MOVEMENTNAME holds its name,
-/// MOVEMENT its number and MOVEMENTTOTAL the count. When any of the three
-/// changes, only the comments the reader takes are rewritten, each in its
-/// place: the name, moved to MOVEMENTNAME when it was under MOVEMENT, and
-/// every number it reads, under the key it had, so an existing
-/// MOVEMENTNUMBER takes the new number too. A MOVEMENT is added when none
-/// holds the number. What the reader skips, a second name or a MOVEMENT of
-/// "I", "1/3" or "0", stays as it was.
+/// MOVEMENT its number and MOVEMENTTOTAL the count; see
+/// `apply_vorbis_movement` for what an edit touches.
 pub(super) fn apply_vorbis(comments: &mut VorbisComments, changes: &FileChanges) {
     set_vorbis_text(comments, "SECTION", &changes.section);
-    if !changes.movement.is_keep() || !changes.movement_number.is_keep() || !changes.movement_total.is_keep() {
-        let said = crate::native::from_vorbis(comments);
-        let places = movement_places(comments);
-        let mut name = match &changes.movement {
-            Change::Keep => said.movement_name.clone().or_else(|| said.movement_text.clone()),
-            Change::Set(value) => Some(value.trim().to_string()).filter(|value| !value.is_empty()),
-            Change::Clear => None,
-        };
-        let number = match changes.movement_number {
-            Change::Keep => said.movement_index().map(u32::from),
-            Change::Set(number) => Some(number),
-            Change::Clear => None,
-        };
-        let name_at = places.name.or(places.text);
-        let items: Vec<(String, String)> = comments.take_items().collect();
-        for (at, (key, value)) in items.into_iter().enumerate() {
-            if Some(at) == name_at {
-                if let Some(name) = name.take() {
-                    comments.push("MOVEMENTNAME".to_string(), name);
-                }
-            } else if Some(at) == places.number || Some(at) == places.numeric {
-                if let Some(number) = number {
-                    comments.push(key, number.to_string());
-                }
-            } else {
-                comments.push(key, value);
-            }
-        }
-        if let Some(name) = name {
-            comments.push("MOVEMENTNAME".to_string(), name);
-        }
-        if let (None, Some(number)) = (places.numeric, number) {
-            comments.push("MOVEMENT".to_string(), number.to_string());
-        }
-        if !changes.movement_total.is_keep() {
-            remove_vorbis(comments, "MOVEMENT_TOTAL");
-        }
+    apply_vorbis_movement(comments, &changes.movement, &changes.movement_number);
+    if !changes.movement_total.is_keep() {
+        remove_vorbis(comments, "MOVEMENT_TOTAL");
     }
     set_vorbis_number(comments, "MOVEMENTTOTAL", &changes.movement_total);
     set_vorbis_text(comments, "WORK_TYPE", &changes.work_type);

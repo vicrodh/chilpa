@@ -144,6 +144,9 @@ fn standard_classical_fields_roundtrip_across_formats() {
     if let Some(opus) = support::silence(&dir, "track", "opus", "libopus") {
         assert_roundtrip(&opus, Options::default(), true);
     }
+    if let Some(ogg) = support::silence(&dir, "track", "ogg", "libvorbis") {
+        assert_roundtrip(&ogg, Options::default(), true);
+    }
     if let Some(m4a) = support::silence(&dir, "track", "m4a", "aac") {
         assert_roundtrip(&m4a, Options::default(), true);
     }
