@@ -264,6 +264,8 @@ pub fn read(path: &Path) -> Result<FileInfo, TagError> {
 
 /// How long an audio file plays, from its stream properties alone: no tag
 /// and no picture is read, for a check that runs where reading them costs.
+/// `Open` is a file that could not be read this time; `Unreadable` one that
+/// is not what its kind says.
 pub fn duration(path: &Path) -> Result<std::time::Duration, TagError> {
     native::duration(path)
 }
