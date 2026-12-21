@@ -350,19 +350,39 @@ fn sound(file: &TaggedFile) -> (u128, Option<u32>, Option<u8>, Option<u8>) {
 
 /// A picture as the length and hash of its bytes: enough to tell whether it
 /// is still there without holding a second copy of every cover.
-fn fingerprints(tag: Option<&Tag>) -> Vec<(usize, u64)> {
+fn fingerprint(data: &[u8]) -> (usize, u64) {
     use std::hash::{Hash, Hasher};
-    tag.map(|tag| {
-        tag.pictures()
-            .iter()
-            .map(|picture| {
-                let mut hasher = std::collections::hash_map::DefaultHasher::new();
-                picture.data().hash(&mut hasher);
-                (picture.data().len(), hasher.finish())
-            })
-            .collect()
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    data.hash(&mut hasher);
+    (data.len(), hasher.finish())
+}
+
+fn fingerprints(tag: Option<&Tag>) -> Vec<(usize, u64)> {
+    tag.map(|tag| tag.pictures().iter().map(|picture| fingerprint(picture.data())).collect()).unwrap_or_default()
+}
+
+/// The pictures a write must leave in the file: every one when the cover is
+/// left alone; when it is set or cleared, all but the front covers, and the
+/// new cover. `put_cover` keeps the others, and so does clearing.
+fn kept_pictures(tag: Option<&Tag>, cover: &Change<Cover>) -> Vec<(usize, u64)> {
+    let pictures = tag.map(Tag::pictures).unwrap_or_default();
+    let mut kept: Vec<(usize, u64)> = pictures
+        .iter()
+        .filter(|picture| cover.is_keep() || picture.pic_type() != PictureType::CoverFront)
+        .map(|picture| fingerprint(picture.data()))
+        .collect();
+    if let Change::Set(new) = cover {
+        kept.push(fingerprint(&new.bytes));
+    }
+    kept
+}
+
+/// Whether a picture of `kept` is missing from `now`. A picture there twice
+/// must be there twice after.
+fn lost_picture(kept: &[(usize, u64)], now: &[(usize, u64)]) -> bool {
+    kept.iter().any(|picture| {
+        kept.iter().filter(|other| *other == picture).count() > now.iter().filter(|other| *other == picture).count()
     })
-    .unwrap_or_default()
 }
 
 /// The same audio. The length is given a tenth of a second: where a format
@@ -672,7 +692,7 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     let (audio, covers) = {
         let before = lofty::read_from_path(path).map_err(|e| failed(e.to_string()))?;
         let tag = before.tag(before.primary_tag_type()).or_else(|| before.first_tag());
-        (sound(&before), fingerprints(tag))
+        (sound(&before), kept_pictures(tag, &changes.cover))
     };
     // A native writer rewrites the movement as one, so the parts of it left
     // alone are checked against what the file said before.
@@ -835,13 +855,12 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     let tag = after.tag(primary);
     let picture = tag.and_then(|t| t.pictures().first()).map(Picture::data);
     verify(&said, picture, changes).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
-    // `verify` looks only at what changed. A native writer saves a whole
-    // tag, so the pictures left alone are checked to still be there.
-    if changes.cover.is_keep() {
-        let now = fingerprints(tag);
-        if covers.iter().any(|cover| !now.contains(cover)) {
-            return Err(WriteError::Verify { path: path.clone(), field: "cover" });
-        }
+    // `verify` looks only at the front cover. A native writer saves a whole
+    // tag, and lofty's Vorbis merge drops a picture it cannot describe
+    // (`ogg/tag.rs:676-679`), so every picture the write keeps is checked
+    // to still be there, as many times as it was.
+    if lost_picture(&covers, &fingerprints(tag)) {
+        return Err(WriteError::Verify { path: path.clone(), field: "cover" });
     }
     if let Some(before) = movement_before {
         let moved = [
@@ -934,4 +953,16 @@ pub fn placed(path: &Path) -> Result<Vec<&'static str>, WriteError> {
         out.extend_from_slice(&native::CLASSICAL_FIELDS);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_picture_kept_twice_must_be_there_twice() {
+        let same = super::fingerprint(b"same picture");
+        let other = super::fingerprint(b"another picture");
+        assert!(super::lost_picture(&[same, same], &[same, other]), "one of the two went");
+        assert!(!super::lost_picture(&[same, same], &[other, same, same]));
+        assert!(!super::lost_picture(&[], &[same]));
+    }
 }

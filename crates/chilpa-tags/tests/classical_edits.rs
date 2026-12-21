@@ -482,3 +482,34 @@ fn a_write_that_would_lose_a_picture_is_refused() {
     assert_eq!(std::fs::read(&path).unwrap(), original, "the original is untouched");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_cover_edit_that_would_lose_another_picture_is_refused() {
+    use chilpa_tags::edit::WriteError;
+    use lofty::ogg::OggPictureStorage;
+    use lofty::picture::{MimeType, Picture, PictureInformation, PictureType};
+    let dir = folder("lost-back");
+    let Some(path) = support::silence(&dir, "track", "flac", "flac") else { return };
+    // A back cover lofty's Vorbis merge drops, as above.
+    let tiny = vec![1, 2, 3, 4];
+    let mut file = FlacFile::read_from(&mut std::fs::File::open(&path).unwrap(), Default::default()).unwrap();
+    let picture = Picture::unchecked(tiny.clone()).pic_type(PictureType::CoverBack).mime_type(MimeType::Png).build();
+    file.insert_picture(picture, Some(PictureInformation::default())).unwrap();
+    file.save_to_path(&path, WriteOptions::default()).unwrap();
+    assert_eq!(pictures(&path), [tiny.clone()]);
+    let original = std::fs::read(&path).unwrap();
+
+    let mut set = FileChanges::none(path.clone());
+    set.cover = Change::Set(Cover { bytes: support::PNG_PIXEL.to_vec(), mime: "image/png" });
+    let mut clear = FileChanges::none(path.clone());
+    clear.cover = Change::Clear;
+    for (what, changes) in [("set", set), ("clear", clear)] {
+        match stage(&[changes], Options::default(), &mut |_, _| {}) {
+            Err(WriteError::Verify { field: "cover", .. }) => {}
+            Err(other) => panic!("{what}: refused for another reason: {other:?}"),
+            Ok(_) => panic!("{what}: the write that loses the back cover went through"),
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), original, "{what}: the original is untouched");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
