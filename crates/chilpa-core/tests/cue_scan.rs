@@ -291,6 +291,46 @@ fn the_audio_of_a_sheet_is_found_whatever_the_case_or_the_slashes() {
     assert_eq!(present(&lib), cue_paths(&sheet, &[1, 2, 3]));
 }
 
+/// One second of silence, as the decoder's own tests have it.
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../chilpa-decode/tests/fixtures/offline").join(name)
+}
+
+/// Two halves of one second, the sheet naming the WAV a rip was made as.
+const HALVES: &str = "PERFORMER \"The Band\"\nTITLE \"The Album\"\nFILE \"image.wav\" WAVE\n TRACK 01 AUDIO\n  TITLE \"One\"\n  INDEX 01 00:00:00\n TRACK 02 AUDIO\n  TITLE \"Two\"\n  INDEX 01 00:00:37\n";
+
+#[test]
+fn a_sheet_naming_the_wav_a_rip_was_converted_from_cuts_the_file_of_that_name() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(fixture("silence.flac"), dir.path().join("image.flac")).unwrap();
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, HALVES).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cue_paths(&sheet, &[1, 2]), "the FLAC is cut and not listed beside its tracks");
+    let mut decoded = chilpa_core::cue_tracks::open_decoder(&path_of(&sheet, 2)).unwrap();
+    let channels = decoded.stream_format().channels;
+    let mut frames = 0;
+    while let Some(block) = decoded.next_block().unwrap() {
+        frames += block.frames(channels);
+    }
+    assert!(frames > 0 && frames < RATE as usize, "the second half plays: {frames} frames");
+}
+
+#[test]
+fn a_missing_wav_with_two_files_of_its_name_cuts_neither() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(fixture("silence.flac"), dir.path().join("image.flac")).unwrap();
+    std::fs::copy(fixture("silence.ogg"), dir.path().join("image.ogg")).unwrap();
+    std::fs::copy(fixture("silence.flac"), dir.path().join("Image.flac.bak")).unwrap();
+    std::fs::write(dir.path().join("image.cue"), HALVES).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let now = present(&lib);
+    assert!(now.iter().all(|path| !path.starts_with("cue:")), "which one the sheet meant is not guessed: {now:?}");
+    assert_eq!(now.len(), 2, "both files are listed as they are: {now:?}");
+}
+
 /// Scans and stops once `stop_after` files are done; true when it stopped.
 fn scan_stopping(lib: &Library, root: &Path, stop_after: usize) -> bool {
     use chilpa_library::scan::{scan_controlled, ScanControl};

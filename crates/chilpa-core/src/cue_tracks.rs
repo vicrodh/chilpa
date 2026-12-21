@@ -107,9 +107,36 @@ fn file_identity(_: &Path) -> Option<(u64, u64)> {
 
 /// The audio file a FILE directive names, found where the sheet is: by its
 /// path under the sheet's folder, or failing that by its last name there,
-/// whatever the case. Sheets are written on one system and read on another.
+/// whatever the case, or failing that by its name with another extension
+/// ([`converted`]). Sheets are written on one system and read on another.
 /// The path is the one the directory lists.
 fn find_audio(sheet: &Path, name: &str) -> Option<PathBuf> {
+    named_audio(sheet, name).or_else(|| converted(sheet, name))
+}
+
+/// The audio a FILE line names when no file has that name: the one audio
+/// file beside the sheet with the same name before its extension. A rip
+/// made as a WAV and converted afterwards keeps a sheet that still says
+/// "x.wav" beside "x.flac". The name must match exactly, and two such files
+/// ("x.flac" and "x.m4a") are not chosen between: the sheet then cuts
+/// nothing, and both stay what they are.
+fn converted(sheet: &Path, name: &str) -> Option<PathBuf> {
+    let folder = sheet.parent()?;
+    let last = name.replace('\\', "/");
+    let stem = Path::new(last.rsplit('/').next()?).file_stem()?.to_os_string();
+    let mut found = std::fs::read_dir(folder).ok()?.filter_map(Result::ok).map(|entry| entry.path())
+        .filter(|path| path.file_stem() == Some(stem.as_os_str()) && chilpa_library::scan_walk::is_audio(path) && path.is_file());
+    let first = found.next()?;
+    if let Some(second) = found.next() {
+        eprintln!("cue: {} names {name}, which is missing, and both {} and {} could be it; nothing is cut", sheet.display(), first.display(), second.display());
+        return None;
+    }
+    Some(first)
+}
+
+/// The audio file a FILE directive names by that name: [`find_audio`]
+/// before it tries another extension.
+fn named_audio(sheet: &Path, name: &str) -> Option<PathBuf> {
     let folder = sheet.parent()?;
     let name = name.replace('\\', "/");
     let relative = Path::new(&name);
