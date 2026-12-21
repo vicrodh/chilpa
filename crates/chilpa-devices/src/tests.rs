@@ -16,7 +16,7 @@ impl Rig {
     fn input(&self, id: &str, bytes: &[u8]) -> Input {
         let source = self.source.path().join(format!("{id}.flac"));
         std::fs::write(&source, bytes).unwrap();
-        Input { id:id.into(), source, artist:"Artist: Name".into(), album:"Album?".into(), title:id.into(), track_number:1 }
+        Input { id:id.into(), source, artist:"Artist: Name".into(), album:"Album?".into(), title:id.into(), track_number:1, position:None }
     }
     fn sync(&mut self, inputs: &[Input], playlists: &[Playlist], remove: bool) -> Plan {
         let cancel = Cancellation::default();
