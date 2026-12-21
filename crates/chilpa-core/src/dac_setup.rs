@@ -1,7 +1,12 @@
 //! The HiFi Wizard's text, ported from QBZ (`qbz-dac-wizard-core`): the
 //! check step's verdict and the commands that fix what is missing, per
 //! distro and init; the DACs step's candidates; the three files the review
-//! step offers to paste; and the test step's read-back.
+//! step offers to paste, with the command that switches them off; and the
+//! test step's read-back.
+//!
+//! Of the three files, only the per-app one turns conversion off, and only
+//! for Chilpa's streams. The other two reach every program, so neither may
+//! leave another program without sound.
 //!
 //! It writes nothing and runs no command: the probes are
 //! `chilpa_pipewire::setup`'s, and everything here only formats text.
@@ -223,11 +228,6 @@ pub struct DacCandidate {
 /// a card that is not USB, a `stream0` that is not there.
 const FALLBACK_RATES: [u32; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
 
-/// A sink's rates: the ones its card lists, or the common set.
-fn dac_rates(node_name: &str) -> Vec<u32> {
-    setup::sink_rates(node_name).filter(|rates| !rates.is_empty()).unwrap_or_else(|| FALLBACK_RATES.to_vec())
-}
-
 /// The graph's sinks, with the rates of the ones that look like a DAC.
 /// Blocking.
 pub fn detect_blocking() -> Vec<DacCandidate> {
@@ -331,41 +331,101 @@ pub struct DacConfig {
     pub pipewire_conf: String,
     pub pulse_conf: String,
     pub wireplumber_conf: String,
+    /// The card's rates could not be read: the common set stands in.
+    pub rates_assumed: bool,
 }
 
 /// Each DAC's rates read again and its three files. Blocking.
 pub fn gen_configs_blocking(dacs: Vec<(String, String)>) -> Vec<DacConfig> {
     dacs.into_iter()
         .map(|(node_name, name)| {
-            let rates = dac_rates(&node_name);
-            let short = short_name(&name, &node_name);
-            DacConfig {
-                pipewire_conf: pipewire_conf(&short, &rates),
-                pulse_conf: pulse_conf(&short),
-                wireplumber_conf: wireplumber_conf(&short, &node_name, &rates, &name),
-                name,
-                node_name,
-            }
+            let rates = setup::sink_rates(&node_name).filter(|rates| !rates.is_empty());
+            config_for(node_name, name, rates)
         })
         .collect()
 }
 
-/// The done step's list: three paths per DAC, in the review step's order.
+/// The done step's list: the paths of the files offered for each DAC, in
+/// the review step's order.
 pub fn created_paths(configs: &[DacConfig]) -> Vec<String> {
     configs
         .iter()
         .flat_map(|d| {
             let short = short_name(&d.name, &d.node_name);
+            let sink = (!d.wireplumber_conf.is_empty()).then(|| format!("~/.config/wireplumber/wireplumber.conf.d/99-chilpa-dac-{short}.conf"));
             [
-                format!("~/.config/pipewire/pipewire.conf.d/99-chilpa-dac-{short}.conf"),
-                format!("~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-{short}.conf"),
-                format!("~/.config/wireplumber/wireplumber.conf.d/99-chilpa-dac-{short}.conf"),
+                Some(format!("~/.config/pipewire/pipewire.conf.d/99-chilpa-dac-{short}.conf")),
+                Some(format!("~/.config/pipewire/client.conf.d/99-chilpa-bitperfect-{short}.conf")),
+                sink,
             ]
+            .into_iter()
+            .flatten()
         })
         .collect()
 }
 
 pub const BACKUP_CMD: &str = "BACKUP=~/.config/chilpa/backups/pipewire-$(date +%Y%m%d-%H%M%S)\nmkdir -p \"$BACKUP\"\ncp -a ~/.config/pipewire \"$BACKUP/\" 2>/dev/null || true\ncp -a ~/.config/wireplumber \"$BACKUP/\" 2>/dev/null || true\necho \"Backup created at: $BACKUP\"";
+
+/// Switches the wizard's files off, without restarting anything: the
+/// review runs it before it writes, so a file this run does not write again
+/// does not stay as an earlier run left it.
+///
+/// The files are renamed, not deleted: PipeWire and WirePlumber load only
+/// names that end in `.conf`. `find` matches the names, not the shell it is
+/// pasted in: a shell that refuses a glob with no match would drop the whole
+/// command when one folder holds no file.
+pub fn switch_off_command() -> String {
+    format!(
+        "find ~/.config -maxdepth 3 \\( -path '*/pipewire/*.conf.d/{FILE_PREFIX}*.conf' -o -path '*/wireplumber/wireplumber.conf.d/{FILE_PREFIX}*.conf' \\) -exec sh -c 'mv \"$1\" \"$1.off\"' _ {{}} \\;"
+    )
+}
+
+/// The welcome's and the done step's undo, for a dropdown index: the files
+/// off, then the restart that makes it take.
+pub fn undo_command_for(init_index: i32) -> String {
+    format!("{}\n{}", switch_off_command(), restart_cmd(init_at(init_index)))
+}
+
+/// The folders the three files go to, under the user's configuration.
+const CONFIG_FOLDERS: [&str; 3] = ["pipewire/pipewire.conf.d", "pipewire/client.conf.d", "wireplumber/wireplumber.conf.d"];
+
+/// How each of the wizard's files starts.
+const FILE_PREFIX: &str = "99-chilpa-";
+
+/// Whether one of the wizard's files is in place for this user, so the way
+/// to switch them off is offered before anything else. Reads three folders.
+pub fn installed() -> bool {
+    installed_in(&chilpa_dirs::config_base())
+}
+
+/// Whether `base` holds one of the wizard's files that PipeWire or
+/// WirePlumber loads. Reads at most 256 names a folder: each holds a handful.
+fn installed_in(base: &std::path::Path) -> bool {
+    CONFIG_FOLDERS.iter().any(|folder| {
+        std::fs::read_dir(base.join(folder)).is_ok_and(|entries| {
+            entries.flatten().take(256).any(|entry| {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                name.starts_with(FILE_PREFIX) && name.ends_with(".conf")
+            })
+        })
+    })
+}
+
+/// One DAC's files for the rates its card lists, or for none read. Assumed
+/// rates go only to the graph's allowed rates, where a wrong one costs a
+/// conversion; none is pinned on the sink.
+fn config_for(node_name: String, name: String, rates: Option<Vec<u32>>) -> DacConfig {
+    let short = short_name(&name, &node_name);
+    DacConfig {
+        pipewire_conf: pipewire_conf(&short, rates.as_deref().unwrap_or(&FALLBACK_RATES)),
+        pulse_conf: pulse_conf(&short),
+        wireplumber_conf: rates.as_deref().map(|rates| wireplumber_conf(&short, &node_name, rates, &name)).unwrap_or_default(),
+        rates_assumed: rates.is_none(),
+        name,
+        node_name,
+    }
+}
 
 /// A file-safe name: the description's slug, else the node's, else "dac".
 fn short_name(name: &str, node_name: &str) -> String {
@@ -437,8 +497,6 @@ fn wireplumber_conf(short: &str, node_name: &str, rates: &[u32], description: &s
         "    actions = {".to_string(),
         "      update-props = {".to_string(),
         format!("        audio.allowed-rates = [ {} ]", rates_list(rates)),
-        "        resample.disable = true".to_string(),
-        "        channelmix.disable = true".to_string(),
         "      }".to_string(),
         "    }".to_string(),
         "  }".to_string(),
@@ -483,14 +541,103 @@ mod tests {
         assert!(c.contains("node.name = \"alsa_output.usb-x.analog-stereo\""));
         assert!(c.contains("audio.allowed-rates = [ 44100 192000 ]"));
         assert!(c.contains("99-chilpa-dac-dacmagic.conf"));
-        assert!(c.contains("resample.disable = true"));
         assert!(pulse_conf("x").contains("application.process.binary = \"chilpa-qt\""));
         assert!(pipewire_conf("x", &[]).contains("[ 44100 48000 88200 96000 176400 192000 ]"), "the common set when none is listed");
     }
 
     #[test]
+    fn the_dac_s_sink_keeps_converting_for_every_other_program() {
+        // With conversion off on the sink itself, no program plays once the
+        // graph runs at a rate the card is not open at. Only Chilpa's own
+        // streams go without conversion.
+        let sink = wireplumber_conf("luna", "alsa_output.usb-luna.analog-stereo", &[44_100, 48_000], "Luna");
+        assert!(!sink.contains("resample.disable"), "{sink}");
+        assert!(!sink.contains("channelmix.disable"), "{sink}");
+        assert!(sink.contains("audio.allowed-rates = [ 44100 48000 ]"));
+        let own = pulse_conf("luna");
+        assert!(own.contains("resample.disable = true") && own.contains("channelmix.disable = true"));
+    }
+
+    #[test]
+    fn a_card_whose_rates_were_not_read_gets_no_sink_file() {
+        let known = config_for("alsa_output.usb-x".into(), "X".into(), Some(vec![44_100, 96_000]));
+        assert!(!known.rates_assumed);
+        assert!(known.wireplumber_conf.contains("audio.allowed-rates = [ 44100 96000 ]"));
+        assert_eq!(created_paths(&[known]).len(), 3);
+        let assumed = config_for("alsa_output.pci-x".into(), "X".into(), None);
+        assert!(assumed.rates_assumed);
+        assert!(assumed.wireplumber_conf.is_empty(), "no guessed rate is pinned on a sink");
+        assert!(assumed.pipewire_conf.contains("[ 44100 48000 88200 96000 176400 192000 ]"));
+        assert!(!assumed.pulse_conf.is_empty());
+        let paths = created_paths(&[assumed]);
+        assert_eq!(paths.len(), 2);
+        assert!(paths.iter().all(|p| !p.contains("wireplumber")));
+    }
+
+    /// Whether every `*` of a command sits inside single quotes, where no
+    /// shell expands it.
+    fn globs_are_quoted(command: &str) -> bool {
+        let mut quoted = false;
+        command.chars().all(|c| {
+            if c == '\'' {
+                quoted = !quoted;
+            }
+            c != '*' || quoted
+        })
+    }
+
+    #[test]
+    fn the_way_back_leaves_no_glob_to_the_shell_it_is_pasted_in() {
+        // A shell that refuses a glob with no match dropped the whole
+        // command when one of the three folders held no file, and the
+        // restart after it still ran.
+        let off = switch_off_command();
+        assert!(!off.is_empty() && globs_are_quoted(&off), "{off}");
+        let undo = undo_command_for(InitSystem::Systemd.index() as i32);
+        assert!(globs_are_quoted(&undo), "{undo}");
+        assert!(undo.starts_with(&off), "the undo switches off first: {undo}");
+        assert!(undo.ends_with("systemctl --user restart pipewire pipewire-pulse wireplumber"));
+        assert!(undo_command_for(InitSystem::OpenRc.index() as i32).contains("# OpenRC"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn switching_off_renames_what_loads_and_nothing_else() {
+        // Run for real, in a home with a space and without one of the
+        // three folders: a card with assumed rates has no sink file.
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path().join("home sp");
+        let graph = home.join(".config/pipewire/pipewire.conf.d");
+        let client = home.join(".config/pipewire/client.conf.d");
+        std::fs::create_dir_all(&graph).unwrap();
+        std::fs::create_dir_all(&client).unwrap();
+        std::fs::write(graph.join("99-chilpa-dac-x.conf"), "").unwrap();
+        std::fs::write(graph.join("50-other.conf"), "").unwrap();
+        std::fs::write(client.join("99-chilpa-bitperfect-x.conf"), "").unwrap();
+        let ran = std::process::Command::new("sh").arg("-c").arg(switch_off_command()).env("HOME", &home).status().unwrap();
+        assert!(ran.success(), "a folder that is not there is no failure");
+        assert!(graph.join("99-chilpa-dac-x.conf.off").exists() && !graph.join("99-chilpa-dac-x.conf").exists());
+        assert!(client.join("99-chilpa-bitperfect-x.conf.off").exists() && !client.join("99-chilpa-bitperfect-x.conf").exists());
+        assert!(graph.join("50-other.conf").exists(), "another program's file stays");
+        assert!(!installed_in(&home.join(".config")), "what was switched off no longer counts");
+    }
+
+    #[test]
+    fn the_wizard_s_files_are_found_only_while_they_load() {
+        let base = tempfile::tempdir().unwrap();
+        assert!(!installed_in(base.path()), "no folders at all");
+        let folder = base.path().join("wireplumber").join("wireplumber.conf.d");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("50-other.conf"), "").unwrap();
+        std::fs::write(folder.join("99-chilpa-dac-x.conf.off"), "").unwrap();
+        assert!(!installed_in(base.path()), "another program's file and one switched off");
+        std::fs::write(folder.join("99-chilpa-dac-x.conf"), "").unwrap();
+        assert!(installed_in(base.path()));
+    }
+
+    #[test]
     fn three_paths_per_dac_in_the_review_step_s_order() {
-        let cfg = DacConfig { name: "DacMagic Plus".into(), node_name: "alsa_output.usb-x.analog-stereo".into(), ..Default::default() };
+        let cfg = DacConfig { name: "DacMagic Plus".into(), node_name: "alsa_output.usb-x.analog-stereo".into(), wireplumber_conf: "rule".into(), ..Default::default() };
         let paths = created_paths(&[cfg]);
         assert_eq!(paths.len(), 3);
         assert!(paths[0].contains("pipewire.conf.d/99-chilpa-dac-dacmagic-plus.conf"));
