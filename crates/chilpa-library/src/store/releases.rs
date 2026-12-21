@@ -27,14 +27,16 @@ impl Library {
                 t.artist, t.album_credit, t.disc_number, t.disc_total, t.present,
                 CASE WHEN t.release_part = '' THEN coalesce(t.release_year, a.year) ELSE t.release_year END,
                 CASE WHEN t.release_part = '' THEN coalesce(t.release_artwork, a.artwork_path) ELSE t.release_artwork END,
-                local.group_key,local.title,local.artist
+                local.group_key,local.title,local.artist,
+                t.artist_sort, t.album_artist_sort
                 FROM tracks t JOIN albums a ON a.id = t.album_id JOIN sources s ON s.id = t.source_id
                 LEFT JOIN local_release_members local ON local.track_id=t.id
                 WHERE s.provider = 'local' {restriction} ORDER BY t.id"))?;
             let rows = stmt.query_map([], |r| Ok(Track { id: r.get(0)?, album: r.get(1)?, source: r.get(2)?, path: r.get(3)?,
                 title: r.get(4)?, artist: r.get(5)?, credit: r.get(6)?, disc: r.get(7)?, total: r.get(8)?,
                 present: r.get(9)?, year: r.get(10)?, artwork: r.get(11)?,
-                local:r.get::<_,Option<String>>(12)?.map(|key| Ok::<_,rusqlite::Error>((key,r.get::<_,String>(13)?,r.get::<_,String>(14)?))).transpose()? }))?
+                local:r.get::<_,Option<String>>(12)?.map(|key| Ok::<_,rusqlite::Error>((key,r.get::<_,String>(13)?,r.get::<_,String>(14)?))).transpose()?,
+                artist_sort: r.get(15)?, album_artist_sort: r.get(16)? }))?
                 .collect::<rusqlite::Result<Vec<_>>>()?.into_iter()
                 .filter(|t| chilpa_models::inside::is_inside(&t.path) || Path::new(&t.path).is_absolute()).collect();
             rows
@@ -62,7 +64,15 @@ impl Library {
             for old in old { moved.entry(old).or_default().insert(target); }
             let artwork = ids.iter().flat_map(|i| &parts[*i].tracks).find_map(|t| t.artwork.clone());
             let year = ids.iter().flat_map(|i| &parts[*i].tracks).find_map(|t| t.year);
-            metadata.push((target, first.title.clone(), first.artist.clone(), first.location.clone(), key, artwork, year));
+            // The record's sort tag, else the sort tag of a track by the
+            // artist the record is credited to.
+            let members = || ids.iter().flat_map(|i| &parts[*i].tracks);
+            let album_artist_sort = members().map(|t| &t.album_artist_sort).find(|sort| !sort.is_empty())
+                .or_else(|| (!crate::is_various(&first.artist)).then(|| members()
+                    .filter(|t| t.artist.trim().eq_ignore_ascii_case(first.artist.trim()))
+                    .map(|t| &t.artist_sort).find(|sort| !sort.is_empty())).flatten())
+                .cloned().unwrap_or_default();
+            metadata.push((target, first.title.clone(), first.artist.clone(), first.location.clone(), key, artwork, year, album_artist_sort));
             for i in ids {
                 let part = &parts[i];
                 for track in &part.tracks {
@@ -89,20 +99,20 @@ impl Library {
         }
         let orphan_scope = if scoped { "AND id IN (SELECT c.album FROM metadata_release_components c JOIN metadata_release_members m ON m.id=c.id)" } else { "" };
         changed |= tx.execute(&format!("DELETE FROM albums WHERE NOT EXISTS (SELECT 1 FROM tracks WHERE album_id = albums.id) {orphan_scope}"), [])? > 0;
-        for (id, _, _, _, key, _, _) in &metadata {
+        for (id, _, _, _, key, _, _, _) in &metadata {
             changed |= tx.prepare_cached("UPDATE albums SET version_key = ?2 WHERE id = ?1 AND version_key <> ?3")?.execute(
                 params![id, format!("pending:{id}:{key}"), key])? > 0;
         }
-        for (id, title, artist, folder, key, artwork, year) in metadata {
+        for (id, title, artist, folder, key, artwork, year, album_artist_sort) in metadata {
             // A record kept apart is no other group's remembered choice.
             changed |= tx.prepare_cached(&format!("INSERT OR IGNORE INTO album_preferences(group_key, album_id)
                 SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM album_preferences WHERE album_id = ?2 AND group_key NOT LIKE '{}%')",
                 super::versions::APART))?.execute(
                 params![super::versions::album_group(&title, &artist), id])? > 0;
             changed |= tx.prepare_cached("UPDATE albums SET title = ?2, album_artist = ?3, folder = ?4,
-                version_key = ?5, artwork_path = ?6, year = ?7 WHERE id = ?1 AND
+                version_key = ?5, artwork_path = ?6, year = ?7, album_artist_sort = ?8 WHERE id = ?1 AND
                 (title <> ?2 OR album_artist <> ?3 OR folder <> ?4 OR version_key <> ?5
-                 OR artwork_path IS NOT ?6 OR year IS NOT ?7)")?.execute(params![id, title, artist, folder, key, artwork, year])? > 0;
+                 OR artwork_path IS NOT ?6 OR year IS NOT ?7 OR album_artist_sort <> ?8)")?.execute(params![id, title, artist, folder, key, artwork, year, album_artist_sort])? > 0;
         }
         if changed { self.rebuild_rollups()?; }
         tx.finish()

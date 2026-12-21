@@ -222,7 +222,9 @@ impl Library {
             Some(id) => id,
             None if whole => {
                 tx.execute(
-                    "UPDATE albums SET title = ?2, album_artist = ?3, folder = ?4 WHERE id = ?1",
+                    "UPDATE albums SET title = ?2, album_artist = ?3, folder = ?4,
+                     album_artist_sort = CASE WHEN album_artist <> ?3 COLLATE NOCASE THEN '' ELSE album_artist_sort END
+                     WHERE id = ?1",
                     params![from, title, artist, if version.is_empty() { "" } else { &folder }],
                 )?;
                 // The search keeps a copy of the record's title on each
@@ -275,6 +277,10 @@ impl Library {
             }
             if artist != old_artist {
                 tx.execute("UPDATE tracks SET album_credit = ?2 WHERE id = ?1", params![track.id, artist])?;
+                // A sort tag was written for the artist it named.
+                if !artist.trim().eq_ignore_ascii_case(old_artist.trim()) {
+                    tx.execute("UPDATE tracks SET album_artist_sort = '' WHERE id = ?1", params![track.id])?;
+                }
             }
             if let Put::Set(year) = &edit.year {
                 tx.execute("UPDATE tracks SET release_year = ?2 WHERE id = ?1", params![track.id, year])?;
@@ -286,7 +292,12 @@ impl Library {
                 tx.execute("UPDATE tracks SET title = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
             }
             if let Put::Set(v) = &track.artist {
-                tx.execute("UPDATE tracks SET artist = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
+                tx.execute(
+                    "UPDATE tracks SET artist = ?2,
+                     artist_sort = CASE WHEN artist <> ?2 COLLATE NOCASE THEN '' ELSE artist_sort END
+                     WHERE id = ?1",
+                    params![track.id, v.trim()],
+                )?;
             }
             // The names it states, emptied or for a credit it changed to.
             if track.artist != Put::Keep || track.artists != Put::Keep {

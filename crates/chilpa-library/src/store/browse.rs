@@ -17,6 +17,7 @@
 //! of the file and its plays. It is its own type so the rows search and the
 //! analysis read do not grow columns they never use.
 
+use super::letters::letter_in_sql;
 use crate::store::Library;
 use rusqlite::types::ToSql;
 use rusqlite::params_from_iter;
@@ -169,9 +170,7 @@ impl TrackOrder {
 
     pub(super) fn keys(self) -> &'static str {
         match self {
-            TrackOrder::Artist => {
-                "coalesce(a.album_artist, t.artist) COLLATE NOCASE, CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number"
-            }
+            TrackOrder::Artist => crate::artist_sort::track_order(false),
             TrackOrder::Album => "a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number",
             TrackOrder::Year => "CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number",
             TrackOrder::Added => "t.added_at DESC, coalesce(t.release_disc, t.disc_number), t.track_number",
@@ -182,12 +181,10 @@ impl TrackOrder {
             TrackOrder::Duration => "t.duration_ms, ltrim(t.title) COLLATE NOCASE",
             TrackOrder::DurationDescending => "t.duration_ms DESC, ltrim(t.title) COLLATE NOCASE",
             TrackOrder::Disc => "coalesce(t.release_disc, t.disc_number), t.track_number, t.title COLLATE NOCASE",
-            TrackOrder::ArtistDescending => {
-                "coalesce(a.album_artist, t.artist) COLLATE NOCASE DESC, CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number"
-            }
+            TrackOrder::ArtistDescending => crate::artist_sort::track_order(true),
             TrackOrder::TitleDescending => "ltrim(t.title) COLLATE NOCASE DESC",
             TrackOrder::YearDescending => "CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END DESC, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number",
-            TrackOrder::Performer => "t.artist COLLATE NOCASE, a.title COLLATE NOCASE, coalesce(t.release_disc, t.disc_number), t.track_number, t.title COLLATE NOCASE",
+            TrackOrder::Performer => crate::artist_sort::performer_order(),
             TrackOrder::AlbumDescending => "a.title COLLATE NOCASE DESC, coalesce(t.release_disc, t.disc_number), t.track_number",
             TrackOrder::AddedAscending => "t.added_at, coalesce(t.release_disc, t.disc_number), t.track_number",
             TrackOrder::PlaysAscending => "plays, t.title COLLATE NOCASE",
@@ -691,7 +688,7 @@ impl Library {
                 artist.albums += loose.albums;
             } else { artists.push(loose); }
         }
-        artists.sort_by(|a, b| super::order_keys::nocase(&a.label, &b.label));
+        self.sort_artist_facets(&mut artists)?;
         Ok(artists)
     }
 
@@ -739,33 +736,6 @@ impl Library {
 
     /// The snapshot of an order: every id the filter leaves, sorted, and
     /// the totals, in one pass. The costly half of browsing; the window
-    /// Where each letter starts in a list of tracks: the first track whose
-    /// record ("album"), artist ("artist") or title (anything else) begins
-    /// with it. What does not begin with a letter from A to Z goes under
-    /// "#". The list has to be in the order of what is asked about.
-    pub fn letters(&self, ids: &[i64], by: &str) -> rusqlite::Result<Vec<(String, usize)>> {
-        let named = match by {
-            "album" => "a.title",
-            "artist" => "t.artist",
-            _ => "t.title",
-        };
-        let mut initial: std::collections::HashMap<i64, String> = std::collections::HashMap::new();
-        let mut stmt = self.db.prepare(&format!("SELECT t.id, substr(trim({named}), 1, 1) {FROM} WHERE t.present = 1"))?;
-        let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?.unwrap_or_default())))?;
-        for row in rows {
-            let (id, first) = row?;
-            initial.insert(id, letter_of(&first));
-        }
-        let mut out: Vec<(String, usize)> = Vec::new();
-        for (at, id) in ids.iter().enumerate() {
-            let letter = initial.get(id).cloned().unwrap_or_else(|| "#".into());
-            if !out.iter().any(|(seen, _)| *seen == letter) {
-                out.push((letter, at));
-            }
-        }
-        Ok(out)
-    }
-
     /// runs it off its own thread.
     pub fn browse_ids(&self, f: &Filter, order: TrackOrder) -> rusqlite::Result<Snapshot> {
         self.browse_rows(f, order, false).map(|(snapshot, _)| snapshot)
@@ -789,7 +759,7 @@ impl Library {
              {from} {join} {filter} ORDER BY {}{}",
             match f.grouped_by.as_str() {
                 "album" => format!("a.title COLLATE NOCASE{}, a.id, ", turned(order == TrackOrder::AlbumDescending)),
-                "artist" => format!("t.artist COLLATE NOCASE{}, ", turned(order == TrackOrder::ArtistDescending)),
+                "artist" => crate::artist_sort::performer_group(order == TrackOrder::ArtistDescending),
                 "name" => format!("{}{}, ", letter_in_sql("t.title"), turned(order == TrackOrder::TitleDescending)),
                 "year" => format!("{GROUP_YEAR} DESC, "),
                 "decade" => format!("({GROUP_YEAR}) / 10 DESC, "),
@@ -1375,43 +1345,10 @@ mod tests {
     }
 }
 
-/// The letters that are filed under another: an accent does not make a
-/// letter of its own.
-const UNDER: &[(char, &str)] = &[
-    ('A', "ÁÀÂÄÃÅáàâäãå"),
-    ('E', "ÉÈÊËéèêë"),
-    ('I', "ÍÌÎÏíìîï"),
-    ('O', "ÓÒÔÖÕóòôöõ"),
-    ('U', "ÚÙÛÜúùûü"),
-    ('N', "Ññ"),
-    ('C', "Çç"),
-];
-
-/// The letter a name is filed under: its first, from A to Z, without its
-/// accent, and "#" for anything else.
-pub fn letter_of(name: &str) -> String {
-    let Some(first) = name.trim().chars().next() else { return "#".to_string() };
-    let plain = UNDER.iter().find(|(_, accented)| accented.contains(first)).map_or(first, |(letter, _)| *letter).to_ascii_uppercase();
-    if plain.is_ascii_uppercase() { plain.to_string() } else { "#".to_string() }
-}
-
-/// The same letter, worked out by the database for the text of a column, so
-/// a list can be ordered by it. "#" sorts before "A".
-pub fn letter_in_sql(column: &str) -> String {
-    let first = format!("substr(ltrim({column}), 1, 1)");
-    let accents: String = UNDER
-        .iter()
-        .map(|(letter, accented)| {
-            let list: Vec<String> = accented.chars().map(|c| format!("'{c}'")).collect();
-            format!(" WHEN {first} IN ({}) THEN '{letter}'", list.join(", "))
-        })
-        .collect();
-    format!("CASE{accents} WHEN upper({first}) BETWEEN 'A' AND 'Z' THEN upper({first}) ELSE '#' END")
-}
-
 #[cfg(test)]
 mod tracks_view_tests {
     use super::*;
+    use crate::store::letters::letter_of;
     use rusqlite::params;
 
     fn library() -> Library {

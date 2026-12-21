@@ -726,7 +726,7 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
     let db = Connection::open(&path).unwrap();
     apply_pragmas(&db).unwrap();
     stop_at(&db, 65);
-    db.execute_batch(
+    const LIBRARY: &str =
         "INSERT INTO sources(id, provider, instance) VALUES(1, 'local', 'default');
          INSERT INTO roots(id, source_id, path) VALUES(1, 1, '/m');
          INSERT INTO albums(id, title, album_artist) VALUES(1, 'Figaro', 'Mozart');
@@ -737,21 +737,27 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
              VALUES(2, 1, '/m/pop/01.flac', 'Pop Song', NULL, '', '', 1, 1);
          INSERT INTO track_composers(track_id, composer_id) VALUES(1, 1);
          INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES(1, '/m/figaro/01.flac', 1, 1, 1, 1);
-         INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES(1, '/m/pop/01.flac', 1, 1, 2, 1);",
-    ).unwrap();
+         INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES(1, '/m/pop/01.flac', 1, 1, 2, 1);";
+    db.execute_batch(LIBRARY).unwrap();
     drop(db);
+    // V66 alone marks only the classical track for a re-read.
+    let step = Connection::open_in_memory().unwrap();
+    stop_at(&step, 65);
+    step.execute_batch(LIBRARY).unwrap();
+    step.execute_batch(compositions_v2::MIGRATION_V66).unwrap();
+    let unread = |db: &Connection, id: i64| db.query_row("SELECT release_evidence_read FROM tracks WHERE id = ?1", [id], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!((unread(&step, 1), unread(&step, 2)), (0, 1), "classical local track marked for re-read; unrelated track untouched");
 
     upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
-    assert_eq!(version_of(&path), 66);
+    assert_eq!(version_of(&path), VERSION);
 
     let db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     // Existing data stays intact.
     assert_eq!(db.query_row("SELECT name FROM composers WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(), "Wolfgang Amadeus Mozart");
     assert_eq!(db.query_row("SELECT work FROM tracks WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(), "The Marriage of Figaro");
     assert_eq!(db.query_row("SELECT credit_roles FROM tracks WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(), "conductor\tSir Georg Solti");
-    // Classical local track marked for re-read; unrelated track untouched.
-    assert_eq!(db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 1", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
-    assert_eq!(db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 2", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+    // V67 then reads every scanned file again for its sort tags.
+    assert_eq!((unread(&db, 1), unread(&db, 2)), (0, 0));
     // New additive tables and columns exist and accept queries.
     for table in ["composer_aliases", "works", "work_credits", "track_works", "track_credits", "album_composers"] {
         let count: i64 = db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap();
@@ -765,5 +771,45 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
     ).unwrap();
     // FTS5 track_search table was not dropped or broken.
     let _: i64 = db.query_row("SELECT count(*) FROM track_search", [], |r| r.get(0)).unwrap();
+    assert!(intact(&path));
+}
+
+#[test]
+fn upgrading_from_v66_adds_artist_sort_columns_and_reads_the_scanned_files_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let db = Connection::open(&path).unwrap();
+    apply_pragmas(&db).unwrap();
+    stop_at(&db, 66);
+    db.execute_batch(
+        "INSERT INTO sources(id, provider, instance) VALUES(1, 'local', 'default');
+         INSERT INTO albums(id, title, album_artist, year) VALUES(1, 'Abbey Road', 'The Beatles', 1969), (2, 'Get Rich', '50 Cent', 2003);
+         INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, added_at)
+             VALUES(1, 1, '/m/01.flac', 'Come Together', 'The Beatles', 1, 1),
+                   (2, 1, '/m/02.flac', 'In da Club', '50 Cent', 2, 1),
+                   (3, 1, 'remote:3', 'Stream', 'The Beatles', 1, 1);
+         UPDATE tracks SET release_evidence_read = 1;
+         INSERT INTO roots(id, source_id, path) VALUES(1, 1, '/m');
+         INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES(1, '/m/01.flac', 1, 1, 1, 1), (1, '/m/02.flac', 1, 1, 2, 1);",
+    ).unwrap();
+    drop(db);
+
+    upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
+    assert_eq!(version_of(&path), VERSION);
+
+    let db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    let album_sort: String = db.query_row("SELECT album_artist_sort FROM albums WHERE id = 1", [], |r| r.get(0)).unwrap();
+    let track_sort: (String, String) = db.query_row("SELECT artist_sort, album_artist_sort FROM tracks WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!(album_sort, "");
+    assert_eq!(track_sort, (String::new(), String::new()));
+    let has_index: i64 = db.query_row(
+        "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name IN ('albums_artist_sort_year_title', 'tracks_artist_sort')",
+        [],
+        |r| r.get(0),
+    ).unwrap();
+    assert_eq!(has_index, 2);
+    let unread: Vec<(i64, bool)> = db.prepare("SELECT id, release_evidence_read FROM tracks ORDER BY id").unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+    assert_eq!(unread, [(1, false), (2, false), (3, true)], "the scanned files are read again for their sort tags; nothing else");
     assert!(intact(&path));
 }

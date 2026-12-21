@@ -939,6 +939,10 @@ fn save_track(
     }
     let title = tags.title.clone().unwrap_or_else(|| name.to_string());
     let artist = tags.artist_line();
+    // The sort tags as the file gives them; the record's own is set where
+    // the record is assembled (`assemble_local_releases`).
+    let artist_sort = tags.artist_sort.as_deref().unwrap_or_default();
+    let album_artist_sort = tags.album_artist_sort.as_deref().unwrap_or_default();
     // Who the credit names: what the file or its sidecar gives apart from
     // it, or the artists of a file with a field for each.
     let names = if tags.artist_names.is_empty() { &tags.artists } else { &tags.artist_names };
@@ -983,10 +987,11 @@ fn save_track(
             present, added_at, label, explicit,
             album_credit, album_title, disc_total, release_part, release_year, release_artwork,
             release_date, disc_subtitle, work, release_evidence_read, position,
-            section, movement, movement_number, movement_total, work_type, opus, work_mbid, recording_work_mbid)
+            section, movement, movement_number, movement_total, work_type, opus, work_mbid, recording_work_mbid,
+            artist_sort, album_artist_sort)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 1, ?14, ?15, ?16,
                  ?17, ?18, ?19, ?20, ?21, (SELECT artwork_path FROM albums WHERE id = ?5),
-                 ?22, ?23, ?24, 1, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33)
+                 ?22, ?23, ?24, 1, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35)
          ON CONFLICT(source_id, external_id) DO UPDATE SET
            title = excluded.title, artist = excluded.artist, album_id = excluded.album_id,
            track_number = excluded.track_number, disc_number = excluded.disc_number,
@@ -1004,7 +1009,8 @@ fn save_track(
            section = excluded.section, movement = excluded.movement,
            movement_number = excluded.movement_number, movement_total = excluded.movement_total,
            work_type = excluded.work_type, opus = excluded.opus,
-           work_mbid = excluded.work_mbid, recording_work_mbid = excluded.recording_work_mbid",
+           work_mbid = excluded.work_mbid, recording_work_mbid = excluded.recording_work_mbid,
+           artist_sort = excluded.artist_sort, album_artist_sort = excluded.album_artist_sort",
     )?.execute(
         params![
             source,
@@ -1039,7 +1045,9 @@ fn save_track(
             tags.work_type,
             tags.opus,
             tags.musicbrainz_work_id,
-            tags.musicbrainz_recording_work_id
+            tags.musicbrainz_recording_work_id,
+            artist_sort,
+            album_artist_sort
         ],
     )?;
     let track_id: i64 = lib.db.prepare_cached(

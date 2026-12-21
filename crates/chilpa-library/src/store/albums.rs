@@ -64,6 +64,8 @@ pub struct StoredArtist {
     pub track_count: usize,
     /// The cover of one of their records, so there is no empty slot.
     pub artwork_path: Option<String>,
+    /// Explicit artist sort tag (`ARTISTSORT` / `ALBUMARTISTSORT`), if any.
+    pub sort_name: Option<String>,
 }
 
 /// How to sort the album grid.
@@ -143,7 +145,7 @@ impl AlbumSort {
     /// album nobody has played has none, and zero is what puts it last.
     fn order_by(&self) -> &'static str {
         match self {
-            AlbumSort::Artist => "a.album_artist COLLATE NOCASE, a.year, a.title COLLATE NOCASE",
+            AlbumSort::Artist => crate::artist_sort::album_artist_order(),
             AlbumSort::Title => "a.title COLLATE NOCASE",
             AlbumSort::Year => "a.year DESC, a.title COLLATE NOCASE",
             AlbumSort::Added => "r.added_at DESC, a.title COLLATE NOCASE",
@@ -180,10 +182,11 @@ impl Library {
              JOIN tracks t ON t.album_id = a.id AND t.present = 1{}{}
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              GROUP BY a.id
-             ORDER BY a.album_artist COLLATE NOCASE, a.year, a.title COLLATE NOCASE
+             ORDER BY {}
              LIMIT ?1 OFFSET ?2"),
             shown.track("t"),
-            shown.album("a")
+            shown.album("a"),
+            AlbumSort::Artist.order_by()
         ))?;
         let rows = stmt.query_map(params![limit as i64, offset as i64], |r| {
             Ok(StoredAlbum {
@@ -493,24 +496,37 @@ impl Library {
     /// `artists` with the blacklist already read, for a caller that reads it
     /// once for more than this (`presented_artists`).
     pub(crate) fn artists_shown(&self, shown: super::blacklist::Shown, limit: usize, offset: usize) -> rusqlite::Result<Vec<StoredArtist>> {
+        let sort_expr = crate::artist_sort::sql_expr("g.name", "g.sort_name");
         let mut stmt = self.db.prepare(&format!(
-            concat!("SELECT min(m.artist), count(m.album_id), sum(m.tracks), max(", album_art!("a"), ")
-             FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
-             WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                           WHERE t.album_id = a.id AND t.present = 1{}){}{}
-             GROUP BY m.artist COLLATE NOCASE
-             ORDER BY m.artist COLLATE NOCASE
+            concat!("WITH grouped AS (
+                 SELECT min(m.artist) AS name, count(m.album_id) AS albums, sum(m.tracks) AS tracks, max(", album_art!("a"), ") AS art,
+                        coalesce(
+                            min(CASE WHEN a.album_artist = m.artist COLLATE NOCASE AND a.album_artist_sort <> '' THEN a.album_artist_sort END),
+                            (SELECT min(ts.artist_sort) FROM tracks ts WHERE ts.artist = m.artist COLLATE NOCASE AND ts.artist_sort <> ''),
+                            ''
+                        ) AS sort_name
+                 FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
+                 WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                               WHERE t.album_id = a.id AND t.present = 1{}){}{}
+                 GROUP BY m.artist COLLATE NOCASE
+             )
+             SELECT g.name, g.albums, g.tracks, g.art, g.sort_name
+             FROM grouped g
+             ORDER BY {sort_expr} COLLATE NOCASE, g.name COLLATE NOCASE
              LIMIT ?1 OFFSET ?2"),
             shown.track("t"),
             shown.name("m.artist"),
-            shown.album("a")
+            shown.album("a"),
+            sort_expr = sort_expr
         ))?;
         let rows = stmt.query_map(params![limit as i64, offset as i64], |r| {
+            let sort: String = r.get(4)?;
             Ok(StoredArtist {
                 name: r.get(0)?,
                 album_count: r.get::<_, i64>(1)? as usize,
                 track_count: r.get::<_, i64>(2)? as usize,
                 artwork_path: r.get(3)?,
+                sort_name: (!sort.is_empty()).then_some(sort),
             })
         })?;
         rows.collect()

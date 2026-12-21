@@ -78,6 +78,7 @@ impl Library {
                     album_count: r.get::<_, i64>(1)? as usize,
                     track_count: r.get::<_, i64>(2)? as usize,
                     artwork_path: r.get(3)?,
+                    sort_name: None,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
