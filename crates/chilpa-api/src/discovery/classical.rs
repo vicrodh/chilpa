@@ -4,7 +4,9 @@
 //! (dates, instrumentation, a form stated by a catalogue) can join under the
 //! same fields with their own source. The table is parsed once, on the first
 //! composer or composition page, and holds under 512 entries.
-pub(crate) use chilpa_library::classical::{composer, composer_credited_as, composer_key};
+pub(crate) use chilpa_library::classical::{composer_credited_as, composer_key, person_composer};
+#[cfg(test)]
+use chilpa_library::classical::composer;
 #[cfg(test)]
 use chilpa_library::classical::composers as table;
 use serde_json::{json, Value};
@@ -61,7 +63,7 @@ pub(crate) struct Facts {
 
 pub(crate) fn facts(title: &str, composers: &[String]) -> Facts {
     let form = form_of(title).map(|form| fact(form, form_label(form), "title"));
-    let period = composers.iter().find_map(|name| composer(name)).map(|known| fact(known.period, period_label(known.period), "composers"));
+    let period = composers.iter().find_map(|name| person_composer(name)).map(|known| fact(known.period, period_label(known.period), "composers"));
     Facts { form, period, date: None, instrumentation: None }
 }
 

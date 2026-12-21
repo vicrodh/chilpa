@@ -341,7 +341,7 @@ impl Reader {
             let total = names.len();
             let items: Vec<_> = names.into_iter().skip(page.saturating_mul(PAGE)).take(PAGE).map(|(name, albums)| {
                 let portrait = self.lib.artist_artwork(&name).ok().flatten().unwrap_or_default();
-                let known = classical::composer(&name);
+                let known = classical::person_composer(&name);
                 json!({"kind":"composer", "name":name, "albums":albums, "portrait":portrait,
                     "years":known.map(|known| known.years()).unwrap_or_default(),
                     "period":known.map(|known| classical::period_label(known.period)).unwrap_or_default()})

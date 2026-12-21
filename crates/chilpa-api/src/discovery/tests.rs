@@ -483,3 +483,22 @@ fn a_composer_with_a_classical_record_shows_only_that_records_works_with_the_swi
     let all = reader.discovery_page_options("compositions", "", "", r#"{"classical":false}"#, 0);
     assert_eq!(names_of(&all, "name"), ["Air", "Mass in B minor"]);
 }
+
+/// "R. Williams" writes songs: his page, his works and his row in Composers
+/// carry nothing of Vaughan Williams, who keeps his own.
+#[test]
+fn a_song_by_initials_gets_no_card_or_years_of_the_symphonist() {
+    let reader = symphony_and_song();
+    let song = reader.discovery_page("compositions", &json!({"kind":"composer","name":"R. Williams"}).to_string(), "", 0);
+    assert!(song["composer"].is_null(), "{}", song["composer"]);
+    assert_eq!(names_of(&song, "name"), ["Angels"]);
+    assert!(song["items"][0]["period"].is_null(), "{}", song["items"][0]["period"]);
+
+    let symphony = reader.discovery_page("compositions", &json!({"kind":"composer","name":"Ralph Vaughan Williams"}).to_string(), "", 0);
+    assert_eq!(symphony["composer"]["name"], "Ralph Vaughan Williams");
+
+    let composers = reader.discovery_page_options("composers", "", "", r#"{"classical":false}"#, 0);
+    let years = |name: &str| composers["items"].as_array().unwrap().iter().find(|item| item["name"] == name).unwrap()["years"].clone();
+    assert_eq!(years("R. Williams"), "");
+    assert_ne!(years("Ralph Vaughan Williams"), "");
+}

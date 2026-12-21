@@ -223,7 +223,7 @@ impl Reader {
                 "form":facts.form,"period":facts.period,"date":facts.date,"instrumentation":facts.instrumentation,
                 "workType":work.work_type,"catalogueNumber":work.catalogue_number,"hasSections":work.has_sections})
         }).collect();
-        let about = (!composer.is_empty()).then(|| classical::composer(composer)).flatten().map(|known| json!({
+        let about = classical::person_composer(composer).map(|known| json!({
             "name":known.name,"years":known.years(),"period":classical::period_label(known.period)}));
         json!({"total":total,"items":items,"classical":only_classical,"composer":about,
             "columns":{"date":columns.date,"instrumentation":columns.instrumentation}})

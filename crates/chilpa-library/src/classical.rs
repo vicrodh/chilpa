@@ -206,8 +206,16 @@ pub fn is_table_name(name: &str) -> bool {
 /// the credit as written, its spaces made plain.
 pub fn composer_credited_as(spelled: &str, classical: bool) -> String {
     let spelled = spelled.split_whitespace().collect::<Vec<_>>().join(" ");
-    let known = if classical { composer(&spelled) } else { named(&spelled).filter(|_| full_name(&spelled)) };
+    let known = if classical { composer(&spelled) } else { person_composer(&spelled) };
     known.map_or(spelled, |known| known.name.to_string())
+}
+
+/// The table's composer a person is, by the name the library shows: one of
+/// the table's names spelled out whole. A credit the library linked to the
+/// table already carries that name (`composer_credited_as`), so initials or
+/// a surname alone ("R. Williams", "Haydn") name somebody else.
+pub fn person_composer(name: &str) -> Option<&'static Composer> {
+    named(name).filter(|_| full_name(name))
 }
 
 /// What the spellings of one person share: folded, one space between
