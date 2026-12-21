@@ -740,6 +740,7 @@ dependencies = [
 name = "chilpa-library"
 version = "0.1.5"
 dependencies = [
+ "chilpa-collate",
  "chilpa-dirs",
  "chilpa-i18n",
  "chilpa-models",

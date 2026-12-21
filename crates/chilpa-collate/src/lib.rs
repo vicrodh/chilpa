@@ -17,8 +17,9 @@ use std::cmp::Ordering;
 use std::iter::Peekable;
 
 /// The name the library registers [`natural`] under in SQLite, for
-/// `ORDER BY name COLLATE NATURAL`.
-pub const SQL_NAME: &str = "NATURAL";
+/// `ORDER BY name COLLATE NATURAL_ORDER`. Not `NATURAL`: that is a keyword
+/// (`NATURAL JOIN`), and `COLLATE NATURAL` is a syntax error.
+pub const SQL_NAME: &str = "NATURAL_ORDER";
 
 /// `a` against `b`, in natural order.
 pub fn natural(a: &str, b: &str) -> Ordering {
