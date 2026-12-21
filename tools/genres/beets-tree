@@ -39,7 +39,7 @@ def main():
     lines = [f"# beets {args.version} LastGenre; MIT; see licenses/beets.txt",
              f"# source-sha256: {hashlib.sha256(data).hexdigest()}"]
     lines += ["\t".join(name.title() for name in pair) for pair in pairs]
-    target = ROOT / "crates/chilpa-api/data/genre-beets.tsv"
+    target = ROOT / "crates/chilpa-genres/data/genre-beets.tsv"
     target.write_text("\n".join(lines) + "\n")
     print(f"{len(pairs)} edges in {target.relative_to(ROOT)}")
 

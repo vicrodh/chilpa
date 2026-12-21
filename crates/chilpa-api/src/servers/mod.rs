@@ -777,7 +777,8 @@ impl Chilpa {
         // reads again (`poll_blacklist`).
         self.refresh_blacklist_if_stale(changed);
         let landed = self.blacklist_landed();
-        changed || landed
+        let composers = self.metadata.composers_landed();
+        changed || landed || composers
     }
 
     /// What came back from the servers' threads. `poll` calls it.

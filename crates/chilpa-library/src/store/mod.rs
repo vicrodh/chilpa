@@ -53,6 +53,7 @@ pub mod track_sheet;
 pub mod credits;
 mod credit_roles;
 mod classical_records;
+pub(crate) mod composer_identity;
 pub mod metadata;
 pub mod compositions;
 mod discovery;
@@ -221,6 +222,11 @@ impl Library {
         if let Err(e) = lib.match_credits() {
             eprintln!("chilpa-library: credits were not matched this time: {e}");
         }
+        // And composers worked out by another rule, or not since their
+        // credits changed: after an upgrade, under the startup cover.
+        if let Err(e) = lib.settle_composers() {
+            eprintln!("chilpa-library: composers were not worked out this time: {e}");
+        }
         Ok(lib)
     }
 
@@ -368,8 +374,18 @@ impl Library {
     /// has no nested `BEGIN`, and a scan wraps whole batches of files in one
     /// (`scan.rs`), so opening a second here is an error and not a nicety:
     /// inside somebody else's transaction, theirs is what makes this atomic.
+    ///
+    /// A track whose genres move it in or out of the Classical family leaves
+    /// its composers to be worked out again (`composer_identity`).
     pub fn set_track_genres(&self, track_id: i64, genres: &[String]) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
+        let before: Vec<String> = tx
+            .prepare_cached("SELECT g.name FROM track_genres tg JOIN genres g ON g.id = tg.genre_id WHERE tg.track_id = ?1")?
+            .query_map(params![track_id], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        if chilpa_genres::any_classical(&before) != chilpa_genres::any_classical(&split_genres(genres)) {
+            composer_identity::mark_stale(&tx)?;
+        }
         tx.prepare_cached("DELETE FROM track_genres WHERE track_id = ?1")?.execute(params![track_id])?;
         {
             let mut insert = tx.prepare_cached("INSERT OR IGNORE INTO genres (name) VALUES (?1)")?;
@@ -385,23 +401,37 @@ impl Library {
         tx.finish()
     }
 
-    /// Who wrote a track's music, each apart, replacing what it had: a
+    /// Who wrote a track's music, as its file says, replacing what it had: a
     /// value with several names in it is split at ";" and "/", never at a
     /// comma, which joins one person's names as often as it separates two
-    /// people. Inside somebody else's transaction, theirs makes it atomic.
+    /// people. Who each name is follows at the next [`Library::settle_composers`],
+    /// from every credit at once (`composer_identity`). Inside somebody
+    /// else's transaction, theirs makes it atomic.
     pub fn set_track_composers(&self, track_id: i64, composers: &[String]) -> rusqlite::Result<()> {
+        self.set_track_composers_from(track_id, composers, "tag")
+    }
+
+    /// The same, saying who wrote them: "tag", "edit" or "overlay".
+    pub(crate) fn set_track_composers_from(&self, track_id: i64, composers: &[String], origin: &str) -> rusqlite::Result<()> {
         let tx = self.own_transaction()?;
-        tx.prepare_cached("DELETE FROM track_composers WHERE track_id = ?1")?.execute(params![track_id])?;
-        {
-            let mut insert = tx.prepare_cached("INSERT OR IGNORE INTO composers (name) VALUES (?1)")?;
-            let mut find = tx.prepare_cached("SELECT id FROM composers WHERE name = ?1")?;
-            let mut link = tx.prepare_cached("INSERT OR IGNORE INTO track_composers (track_id, composer_id) VALUES (?1, ?2)")?;
-            for name in split_composers(composers) {
-                insert.execute(params![name])?;
-                let id: i64 = find.query_row(params![name], |r| r.get(0))?;
-                link.execute(params![track_id, id])?;
-            }
-        }
+        composer_identity::replace_track_credits(&tx, track_id, composers, &[], &[], origin)?;
+        tx.finish()
+    }
+
+    /// Works the composers out again from every credit, writing only what
+    /// changed (`composer_identity`). It reads every credit of the library:
+    /// not for the window's thread.
+    pub fn rebuild_composers(&self) -> rusqlite::Result<()> {
+        let tx = self.own_transaction()?;
+        composer_identity::rebuild(&tx)?;
+        tx.finish()
+    }
+
+    /// The same, only when a credit, a genre or a track's presence changed
+    /// under the composers since the last time, or the rule did.
+    pub fn settle_composers(&self) -> rusqlite::Result<()> {
+        let tx = self.own_transaction()?;
+        composer_identity::settle(&tx)?;
         tx.finish()
     }
 
@@ -936,6 +966,7 @@ mod tests {
         lib.db.execute("INSERT INTO tracks (id, source_id, external_id, title, added_at) VALUES (1, ?1, '/a.flac', 'A', 1)", params![source]).unwrap();
         lib.set_track_composers(1, &["Bach; Händel".to_string()]).unwrap();
         lib.set_track_composers(1, &["Bach".to_string()]).unwrap();
+        lib.rebuild_composers().unwrap();
         let names: Vec<String> = lib.db.prepare("SELECT c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id WHERE tc.track_id = 1").unwrap()
             .query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
         assert_eq!(names, ["Bach"]);

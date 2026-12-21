@@ -1,9 +1,9 @@
 //! Conservative name recognition; parents never come from edit distance.
-use super::taxonomy::{graph, ALIASES_VERSION};
-use crate::library_query::genre_key;
+use crate::taxonomy::{graph, ALIASES_VERSION};
+use crate::genre_key;
 
 #[derive(Clone, Debug, serde::Serialize)]
-pub(in crate::discovery) struct Resolution {
+pub struct Resolution {
     pub original: String,
     pub recognized: Option<&'static str>,
     pub method: &'static str,
@@ -13,8 +13,8 @@ pub(in crate::discovery) struct Resolution {
     pub node: Option<usize>,
 }
 
-pub(super) fn resolve(original: &str) -> Resolution {
-    let mut rows = super::distance::Rows::default();
+pub fn resolve(original: &str) -> Resolution {
+    let mut rows = crate::distance::Rows::default();
     resolve_with(original, |a, b, limit| rows.between(a, b, limit))
 }
 
@@ -92,7 +92,7 @@ mod tests {
         let names = ["Progresive Metal", "Atmospheric Blak Metal", "Wardcore", "Folk Rok",
             "My Sunday collection", "électro", "音楽", "PROGRESSIVE-METAL", "dnb"];
         for name in names {
-            let old = resolve_with(name, crate::library_query::distance);
+            let old = resolve_with(name, crate::distance);
             assert_eq!(serde_json::to_value(resolve(name)).unwrap(), serde_json::to_value(old).unwrap(), "{name}");
         }
     }
@@ -107,7 +107,7 @@ mod tests {
         for bounded in [false, true] {
             let start = std::time::Instant::now();
             for tag in &tags {
-                let found = if bounded { resolve(tag) } else { resolve_with(tag, crate::library_query::distance) };
+                let found = if bounded { resolve(tag) } else { resolve_with(tag, crate::distance) };
                 assert!(found.recognized.is_none());
                 std::hint::black_box(found);
             }

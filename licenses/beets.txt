@@ -1,4 +1,4 @@
-LastGenre taxonomy (crates/chilpa-api/data/genre-beets.tsv)
+LastGenre taxonomy (crates/chilpa-genres/data/genre-beets.tsv)
 
 Derived from beets 2.14.1, beetsplug/lastgenre/genres-tree.yaml.
 https://beets.io/

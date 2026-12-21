@@ -29,6 +29,7 @@ impl Library {
             params![album_id, now],
         )?;
         tx.execute("UPDATE tracks SET present = 0 WHERE album_id = ?1 AND present <> 0", params![album_id])?;
+        super::composer_identity::mark_stale(&tx)?;
         tx.finish()?;
         Ok(taken)
     }
@@ -68,6 +69,7 @@ impl Library {
             "DELETE FROM removed_tracks WHERE track_id IN (SELECT id FROM tracks WHERE album_id = ?1)",
             params![album_id],
         )?;
+        super::composer_identity::mark_stale(&tx)?;
         tx.finish()?;
         Ok(back)
     }

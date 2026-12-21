@@ -117,11 +117,12 @@ fn source_label<'a>(labels: &HashMap<&str, &'a str>, plugin: &'a str) -> &'a str
 
 fn remote<'a>(index: &'a SourceIndex, composer: &str, text: &str, classical: &Classical) -> BTreeMap<(String, String), Remote<'a>> {
     let text = fold(text);
-    let composer = classical::canonical_composer_key(composer);
+    let composer = classical::composer_key(composer);
     let resolved = resolve_source_works(index, classical);
     let mut works = BTreeMap::<(String, String), Remote<'a>>::new();
     for (idx, item) in index.items.iter().enumerate().filter(|(_, item)| item.track != 0) {
-        if !composer.is_empty() && !item.composers.iter().any(|name| classical::canonical_composer_key(name) == composer) { continue; }
+        let context = chilpa_genres::any_classical(&item.genres);
+        if !composer.is_empty() && !item.composers.iter().any(|name| classical::composer_key(&classical::composer_credited_as(name, context)) == composer) { continue; }
         let Some(title) = resolved.get(&idx).cloned() else { continue };
         if !fold(&title).contains(&text) && !item.composers.iter().any(|name| fold(name).contains(&text)) { continue; }
         let at = rank(&title, &key_of(item, &title));
@@ -187,9 +188,10 @@ impl Reader {
     pub(super) fn classical_using(&self, index: &SourceIndex) -> (Vec<String>, Classical) {
         let tags: Vec<String> = self.discovery_names_using(false, &[], index).into_iter().map(|(name, _)| name).collect();
         let genres = super::genres::Inventory::new(&tags).matching("Classical");
-        let mut found = Classical::new(&genres, self.lib.composers_in_genres(&genres).unwrap_or_default());
-        let credited: Vec<&[String]> = index.items.iter().filter(|item| found.genre(&item.genres)).map(|item| item.composers.as_slice()).collect();
-        for names in credited { found.add_composers(names); }
+        let mut found = Classical::new(&genres, self.lib.classical_composers().unwrap_or_default());
+        let credited: Vec<String> = index.items.iter().filter(|item| found.genre(&item.genres))
+            .flat_map(|item| item.composers.iter().map(|name| classical::composer_credited_as(name, true))).collect();
+        found.add_composers(&credited);
         (genres, found)
     }
 
@@ -221,7 +223,7 @@ impl Reader {
                 "form":facts.form,"period":facts.period,"date":facts.date,"instrumentation":facts.instrumentation,
                 "workType":work.work_type,"catalogueNumber":work.catalogue_number,"hasSections":work.has_sections})
         }).collect();
-        let about = (!composer.is_empty()).then(|| classical::composer(composer)).flatten().map(|known| json!({
+        let about = classical::person_composer(composer).map(|known| json!({
             "name":known.name,"years":known.years(),"period":classical::period_label(known.period)}));
         json!({"total":total,"items":items,"classical":only_classical,"composer":about,
             "columns":{"date":columns.date,"instrumentation":columns.instrumentation}})
@@ -276,7 +278,7 @@ impl Reader {
         let (mut rows, mut total) = (Vec::with_capacity(PAGE), 0usize);
         let offset = page.saturating_mul(PAGE);
         let mut take = |work: Composition| {
-            let is_classical = classical.work(&work.composers, work.classical_genre);
+            let is_classical = work.classical_genre;
             if only_classical && !is_classical { return; }
             let facts = work_facts(&work);
             columns.date |= facts.date.is_some();

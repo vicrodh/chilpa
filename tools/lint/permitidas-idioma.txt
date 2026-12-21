@@ -1300,3 +1300,12 @@ covr
 # MP4 atoms on the way to the pictures: moov.udta.meta.ilst.covr.
 moov
 udta
+# Composers the classical tests name.
+haydn
+joseph
+michael
+gustav
+mahler
+strauss
+williams
+vaughan

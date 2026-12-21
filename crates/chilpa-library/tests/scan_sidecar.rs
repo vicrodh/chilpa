@@ -831,3 +831,46 @@ fn what_another_source_states_for_a_credit_is_not_taken_back_with_a_track_s_name
     assert_eq!(lib.credit_names("Lead feat. Guest").unwrap(), ["Lead", "Guest"], "the server's word stays");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A FLAC with the tags given. Panics without ffmpeg: a skipped test is a
+/// failed one.
+fn flac_with(target: &Path, tags: &[(&str, &str)]) {
+    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    let mut command = Command::new("ffmpeg");
+    command.args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "flac"]);
+    for (key, value) in tags {
+        command.args(["-metadata", &format!("{key}={value}")]);
+    }
+    assert!(command.arg(target).output().expect("ffmpeg").status.success(), "ffmpeg wrote {}", target.display());
+}
+
+#[test]
+fn a_sidecar_that_adds_a_lyricist_leaves_the_song_s_writer_as_written() {
+    let dir = folder("lyricist");
+    let song = dir.join("Song/01.flac");
+    let symphony = dir.join("Symphony/01.flac");
+    flac_with(&song, &[("title", "Angels"), ("album", "Life thru a Lens"), ("album_artist", "Singer"), ("composer", "R. Williams")]);
+    flac_with(&symphony, &[("title", "Allegro"), ("album", "A Sea Symphony"), ("album_artist", "Orchestra"),
+        ("composer", "Ralph Vaughan Williams"), ("work", "A Sea Symphony")]);
+    let song = song.to_string_lossy().into_owned();
+    let mut sidecar = Sidecar::new(0);
+    sidecar.track_mut("01.flac").lyricists = Override::Value(vec!["R. Williams".into()]);
+    store(&Home::of(&song, None), &sidecar, 1).unwrap();
+
+    let lib = Library::in_memory().unwrap();
+    scan_root(&lib, &dir).unwrap();
+    let composer = |file: &str| -> (i64, String) {
+        lib.connection().query_row(
+            "SELECT c.id, c.name FROM track_composers tc JOIN composers c ON c.id = tc.composer_id
+             JOIN tracks t ON t.id = tc.track_id WHERE t.external_id = ?1",
+            [file],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        ).unwrap()
+    };
+    let writer = composer(&song);
+    let classical = composer(&symphony.to_string_lossy());
+    assert_eq!(classical.1, "Ralph Vaughan Williams", "the work makes the symphony's file classical");
+    assert_eq!(writer.1, "R. Williams", "a lyricist laid over a song does not");
+    assert_ne!(writer.0, classical.0);
+    let _ = std::fs::remove_dir_all(dir);
+}

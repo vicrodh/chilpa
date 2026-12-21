@@ -1,24 +1,24 @@
 //! Immutable, bundled vocabulary. Initialized only on first genre navigation.
 //! Fewer than 4096 nodes, 8192 aliases and 2048 edges; no library data is cached.
-use crate::library_query::genre_key;
+use crate::genre_key;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
 
-pub(super) const ALIASES_VERSION: &str = "musicbrainz-aliases-757ba0416924";
-pub(super) const VERSION: &str = "chilpa-1+beets-2.14.1+musicbrainz-aliases-757ba0416924";
-const LOCAL: &str = include_str!("../../../data/genre-tree.tsv");
-const BEETS: &str = include_str!("../../../data/genre-beets.tsv");
-const BEETS_MAP: &str = include_str!("../../../data/genre-beets-map.tsv");
-const ALIASES: &str = include_str!("../../../data/genre-aliases.tsv");
+pub const ALIASES_VERSION: &str = "musicbrainz-aliases-757ba0416924";
+pub const VERSION: &str = "chilpa-1+beets-2.14.1+musicbrainz-aliases-757ba0416924";
+const LOCAL: &str = include_str!("../data/genre-tree.tsv");
+const BEETS: &str = include_str!("../data/genre-beets.tsv");
+const BEETS_MAP: &str = include_str!("../data/genre-beets-map.tsv");
+const ALIASES: &str = include_str!("../data/genre-aliases.tsv");
 
-pub(super) struct Edge { pub node: usize, pub source: &'static str, pub remapped: bool }
-pub(super) struct Node {
+pub struct Edge { pub node: usize, pub source: &'static str, pub remapped: bool }
+pub struct Node {
     pub name: &'static str,
     pub letters: Vec<char>,
     pub parents: Vec<Edge>,
     pub children: Vec<usize>,
 }
-pub(super) struct Graph {
+pub struct Graph {
     pub nodes: Vec<Node>,
     pub by_key: BTreeMap<String, usize>,
     pub aliases: HashMap<String, Vec<usize>>,
@@ -81,7 +81,7 @@ impl Graph {
     }
 }
 
-pub(super) fn graph() -> &'static Graph {
+pub fn graph() -> &'static Graph {
     static GRAPH: OnceLock<Graph> = OnceLock::new();
     GRAPH.get_or_init(Graph::read)
 }

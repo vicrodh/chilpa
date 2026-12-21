@@ -22,6 +22,7 @@ fn library() -> Library {
         lib.set_track_genres(id, &["Jazz".into()]).unwrap();
         lib.set_track_composers(id, &["Writer".into()]).unwrap();
     }
+    lib.rebuild_composers().unwrap();
     lib
 }
 

@@ -7,7 +7,6 @@ mod genre_summary;
 mod album_population;
 mod works;
 mod classical;
-pub(crate) use classical::album_is_classical;
 mod options;
 mod sources;
 mod presentation;
@@ -133,7 +132,7 @@ impl Reader {
     }
 
     fn discovery_names_checked(&self, composers: bool, excluded: &[String], index: &crate::library_sources::SourceIndex) -> Result<Vec<(String, usize)>, String> {
-        use chilpa_library::classical::{canonical_composer_key, canonical_composer_name, known_composers_in_artists};
+        use chilpa_library::classical::{composer_credited_as, composer_key, known_composers_in_artists};
         if !composers {
             let local = self.lib.genre_names_excluding(excluded).map_err(|error| error.to_string())?;
             let mut names: BTreeMap<String, (String, usize)> = local.into_iter().map(|name| (name.clone(), (name, 0))).collect();
@@ -148,11 +147,12 @@ impl Reader {
         }
         let local = self.lib.facet_composers(&Filter::default()).map_err(|error| error.to_string())?;
         let mut names = BTreeMap::<String, (String, usize)>::new();
+        // Each one is a person already (`composer_identity`): never two
+        // joined here by a rule the library did not follow.
         for row in local {
-            let key = canonical_composer_key(&row.label);
+            let key = composer_key(&row.label);
             if key.is_empty() { continue; }
-            let display = canonical_composer_name(&row.label);
-            names.entry(key).or_insert_with(|| (display, 0)).1 += row.albums;
+            names.entry(key).or_insert_with(|| (row.label.clone(), 0)).1 += row.albums;
         }
         let through = sources::through(excluded);
         let stars = crate::library_sources::Stars::default();
@@ -160,10 +160,11 @@ impl Reader {
         for item in index.items.iter().filter(|item| through.passes(item, &stars)) {
             let inferred;
             let tags: &[String] = if !item.composers.is_empty() { &item.composers } else { inferred = known_composers_in_artists(&item.artists); &inferred };
+            let classical = chilpa_genres::any_classical(&item.genres);
             for tag in tags.iter().filter(|tag| !tag.trim().is_empty()) {
-                let key = canonical_composer_key(tag);
+                let display = composer_credited_as(tag, classical);
+                let key = composer_key(&display);
                 if key.is_empty() { continue; }
-                let display = canonical_composer_name(tag);
                 if counted.insert((key.clone(), if item.album != 0 { item.album } else { item.track })) {
                     names.entry(key).or_insert_with(|| (display, 0)).1 += 1;
                 }
@@ -182,21 +183,26 @@ impl Reader {
             "genre" => Filter { genres: genres::Inventory::new(
                 &self.discovery_names_using(false, &selected.excluded_sources, index).into_iter().map(|(name, _)| name).collect::<Vec<_>>()).matching(&selected.name), excluded_sources:selected.excluded_sources.clone(), ..Default::default() },
             "composer" => {
-                use chilpa_library::classical::canonical_composer_key;
-                let target = canonical_composer_key(&selected.name);
+                use chilpa_library::classical::{composer_credited_as, composer_key};
+                let target = composer_key(&selected.name);
                 let mut expanded = vec![selected.name.clone()];
                 let mut seen = HashSet::from([selected.name.to_lowercase()]);
                 if !target.is_empty() {
-                    if let Ok(local) = self.lib.facet_composers(&Filter::default()) {
-                        for row in local {
-                            if canonical_composer_key(&row.label) == target && seen.insert(row.label.to_lowercase()) {
-                                expanded.push(row.label);
-                            }
+                    let local = self.lib.facet_composers(&Filter::default()).unwrap_or_default();
+                    let people: HashSet<String> = local.iter().map(|row| composer_key(&row.label)).collect();
+                    for row in local {
+                        if composer_key(&row.label) == target && seen.insert(row.label.to_lowercase()) {
+                            expanded.push(row.label);
                         }
                     }
                     for item in &index.items {
+                        let classical = chilpa_genres::any_classical(&item.genres);
                         for name in &item.composers {
-                            if canonical_composer_key(name) == target && seen.insert(name.to_lowercase()) {
+                            // A source's spelling that is another person of
+                            // the library would bring that person's tracks.
+                            let spelled = composer_key(name);
+                            if spelled != target && people.contains(&spelled) { continue; }
+                            if composer_key(&composer_credited_as(name, classical)) == target && seen.insert(name.to_lowercase()) {
                                 expanded.push(name.clone());
                             }
                         }
@@ -335,7 +341,7 @@ impl Reader {
             let total = names.len();
             let items: Vec<_> = names.into_iter().skip(page.saturating_mul(PAGE)).take(PAGE).map(|(name, albums)| {
                 let portrait = self.lib.artist_artwork(&name).ok().flatten().unwrap_or_default();
-                let known = classical::composer(&name);
+                let known = classical::person_composer(&name);
                 json!({"kind":"composer", "name":name, "albums":albums, "portrait":portrait,
                     "years":known.map(|known| known.years()).unwrap_or_default(),
                     "period":known.map(|known| classical::period_label(known.period)).unwrap_or_default()})

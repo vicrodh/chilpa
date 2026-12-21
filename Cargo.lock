@@ -501,6 +501,7 @@ dependencies = [
  "chilpa-devices",
  "chilpa-dirs",
  "chilpa-discord",
+ "chilpa-genres",
  "chilpa-i18n",
  "chilpa-library",
  "chilpa-lyrics",
@@ -736,6 +737,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-genres"
+version = "0.1.5"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "chilpa-i18n"
 version = "0.1.5"
 
@@ -755,6 +765,7 @@ name = "chilpa-library"
 version = "0.1.5"
 dependencies = [
  "chilpa-dirs",
+ "chilpa-genres",
  "chilpa-i18n",
  "chilpa-models",
  "chilpa-tags",

@@ -1140,8 +1140,8 @@ impl Chilpa {
     pub fn album_track_entries(&mut self, album_id: i64) -> Vec<TrackEntry> {
         let rows = self.album_track_rows(album_id);
         let said = if album_id > 0 && crate::discs::several(&rows) { self.library().and_then(|lib| lib.album_discs(album_id).ok()).unwrap_or_default() } else { Vec::new() };
-        let (_, genres, composers) = self.role_inputs(album_id, &rows);
-        crate::album_page::entries(rows, said, crate::discovery::album_is_classical(&genres, &composers), |name| album_id > 0 && self.has_artist(name))
+        let (_, genres, _) = self.role_inputs(album_id, &rows);
+        crate::album_page::entries(rows, said, chilpa_genres::any_classical(&genres), |name| album_id > 0 && self.has_artist(name))
     }
 
     /// The most played tracks. What never played is not "most played".

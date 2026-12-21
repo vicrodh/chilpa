@@ -417,6 +417,7 @@ pub fn scan_watched(
     let mut tx = lib.write_transaction()?;
     for (examined, file) in files.iter().enumerate() {
         if control.stopped() {
+            crate::store::composer_identity::settle(&lib.db)?;
             tx.commit()?;
             watch.transaction();
             report.interrupted = true;
@@ -429,6 +430,8 @@ pub fn scan_watched(
             watch.advanced(examined.max(handled));
         }
         if examined == FIRST_BATCH || (examined > 0 && examined % BATCH == 0) {
+            // The composers follow what the batch read before it shows.
+            crate::store::composer_identity::settle(&lib.db)?;
             tx.commit()?;
             watch.committed(examined, written());
             watch.transaction();
@@ -544,6 +547,7 @@ pub fn scan_watched(
         report.read += 1;
     }
 
+    crate::store::composer_identity::settle(&lib.db)?;
     tx.commit()?;
     watch.transaction();
     watch.advanced(files.len());
@@ -577,6 +581,9 @@ pub fn scan_watched(
     own_disc_covers(lib, root, cache)?;
     // What came in can be the artist a joined credit was waiting for.
     lib.match_credits()?;
+    // And the composers follow which files are here now and which records
+    // they make: written only where that changed something.
+    lib.rebuild_composers()?;
     if lib.db.total_changes() != before_reconcile {
         report.changed = true;
         // Shown now, not when every other root has been read too.
@@ -1051,7 +1058,8 @@ fn save_track(
     // Genres go in their own table: a file declares several, and joining
     // them into one string makes none of them usable for filtering.
     lib.set_track_genres(track_id, &tags.genres)?;
-    lib.set_track_composers(track_id, &tags.composers)?;
+    // One way to a composer, with a work or without: the record below links
+    // the file's composers itself, with their ids.
     if tags.work.is_some()
         || !tags.roles.is_empty()
         || !tags.performers.is_empty()
@@ -1062,6 +1070,12 @@ fn save_track(
         || !tags.arrangers.is_empty()
     {
         lib.save_track_classical_records(track_id, album_id, &tags, "tag")?;
+    } else {
+        // A work or a role the file no longer names leaves no row behind,
+        // and it is gone before the composers are linked: a role an earlier
+        // read kept would make them classical.
+        lib.clear_track_classical_records(track_id)?;
+        lib.set_track_composers(track_id, &tags.composers)?;
     }
     Ok((track_id, from_folder))
 }
@@ -1273,6 +1287,9 @@ fn inode(_: &std::fs::Metadata) -> Option<i64> {
 fn now_unix() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
+
+#[cfg(test)]
+mod classical_tests;
 
 #[cfg(test)]
 mod tests {

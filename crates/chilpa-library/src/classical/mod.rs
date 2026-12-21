@@ -174,6 +174,67 @@ pub fn composer(name: &str) -> Option<&'static Composer> {
         .or_else(|| match_by_initials(table, name))
 }
 
+/// The table's composer this credit spells out: one of its names, also
+/// printed "Last, First", and never by initials.
+pub fn named(name: &str) -> Option<&'static Composer> {
+    let table = table();
+    table
+        .keys
+        .get(&key(name))
+        .or_else(|| {
+            name.split_once(',')
+                .filter(|(_, first)| !first.contains(','))
+                .and_then(|(last, first)| table.keys.get(&key(&format!("{} {}", first.trim(), last.trim()))))
+        })
+        .map(|at| &table.list[*at])
+}
+
+/// Whether a credit spells a whole name: two words or more, none of them a
+/// single letter. "Johann Sebastian Bach" and "Bach, Johann Sebastian" do;
+/// "J.S. Bach", "R. Williams" and "Haydn" do not.
+pub fn full_name(name: &str) -> bool {
+    let tokens = name_tokens(name);
+    tokens.len() >= 2 && tokens.iter().all(|token| token.chars().count() > 1)
+}
+
+/// Whether this is how the table writes one of its composers.
+pub fn is_table_name(name: &str) -> bool {
+    named(name).is_some_and(|known| known.name == name)
+}
+
+/// Who a composer credit names, by the rule the library links credits with
+/// (`store::composer_identity`): on a classical record, the table's
+/// composer whenever the table knows the credit, by initials or surname
+/// too; elsewhere, the table's composer only for a whole name; otherwise
+/// the credit as written, its spaces made plain.
+pub fn composer_credited_as(spelled: &str, classical: bool) -> String {
+    let spelled = spelled.split_whitespace().collect::<Vec<_>>().join(" ");
+    let known = if classical { composer(&spelled) } else { person_composer(&spelled) };
+    known.map_or(spelled, |known| known.name.to_string())
+}
+
+/// The table's composer a person is, by the name the library shows: one of
+/// the table's names spelled out whole. A credit the library linked to the
+/// table already carries that name (`composer_credited_as`), so initials or
+/// a surname alone ("R. Williams", "Haydn") name somebody else.
+pub fn person_composer(name: &str) -> Option<&'static Composer> {
+    named(name).filter(|_| full_name(name))
+}
+
+/// What the spellings of one person share: folded, one space between
+/// words, typographic apostrophes and dashes made plain.
+pub fn composer_key(name: &str) -> String {
+    let plain: String = name
+        .chars()
+        .map(|c| match c {
+            '\u{2018}' | '\u{2019}' | '\u{02bc}' | '\u{0060}' | '\u{00b4}' => '\'',
+            '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}' | '\u{2212}' => '-',
+            c => c,
+        })
+        .collect();
+    fold(&plain).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Canonical display name for a composer credit: table name when known, else
 /// normalized spacing with single-comma "Last, First" inverted.
 pub fn canonical_composer_name(name: &str) -> String {
@@ -263,6 +324,18 @@ mod tests {
             vec!["Gustav Mahler".to_string()]
         );
         assert!(known_composers_in_artists(&["Berliner Philharmoniker".into(), "Steve Harris".into()]).is_empty());
+    }
+
+    #[test]
+    fn outside_a_classical_record_only_a_whole_name_reaches_the_table() {
+        assert_eq!(composer_credited_as("Bach, Johann Sebastian", false), "Johann Sebastian Bach");
+        assert_eq!(composer_credited_as("J.S. Bach", false), "J.S. Bach");
+        assert_eq!(composer_credited_as("J.S. Bach", true), "Johann Sebastian Bach");
+        assert_eq!(composer_credited_as("Haydn", false), "Haydn");
+        assert_eq!(composer_credited_as("  Dan   Forden ", false), "Dan Forden");
+        assert!(full_name("Ludwig van Beethoven") && !full_name("L. v. Beethoven") && !full_name("Haydn"));
+        assert!(is_table_name("Gustav Mahler") && !is_table_name("G. Mahler") && !is_table_name("gustav mahler"));
+        assert_eq!(composer_key("Zo\u{eb}\u{a0}Keating"), composer_key("zoe keating"));
     }
 
     #[test]

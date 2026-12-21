@@ -37,6 +37,7 @@ mod track_names;
 mod performance_roles;
 mod compositions_v2;
 mod server_playlist_covers;
+mod credit_backfill;
 mod rebuild;
 mod track_ids;
 #[cfg(test)]
@@ -51,7 +52,7 @@ use later::*;
 use steps::*;
 
 /// The schema version this code understands.
-pub const VERSION: i64 = 68;
+pub const VERSION: i64 = 69;
 
 /// The steps, in order. The index is the version they lead to: the first
 /// goes from 0 to 1, the second from 1 to 2.
@@ -59,12 +60,14 @@ pub const VERSION: i64 = 68;
 /// Each step runs once and is never edited after shipping: a database that
 /// already applied it will not apply it again, so changing it would only
 /// create two different shapes of the same version.
-const STEPS: &[Step] = &[Step::Sql(SCHEMA_V1), Step::Sql(MIGRATION_V2), Step::Sql(MIGRATION_V3), Step::Sql(MIGRATION_V4), Step::Sql(MIGRATION_V5), Step::Sql(MIGRATION_V6), Step::Sql(MIGRATION_V7), Step::Sql(MIGRATION_V8), Step::Sql(MIGRATION_V9), Step::Sql(MIGRATION_V10), Step::Sql(MIGRATION_V11), Step::Sql(MIGRATION_V12), Step::Sql(MIGRATION_V13), Step::Sql(MIGRATION_V14), Step::Sql(MIGRATION_V15), Step::Sql(MIGRATION_V16), Step::Sql(MIGRATION_V17), Step::Sql(MIGRATION_V18), Step::Sql(MIGRATION_V19), Step::Sql(MIGRATION_V20), Step::Sql(MIGRATION_V21), Step::Sql(MIGRATION_V22), Step::Sql(MIGRATION_V23), Step::Sql(MIGRATION_V24), Step::Sql(MIGRATION_V25), Step::Sql(MIGRATION_V26), Step::Sql(MIGRATION_V27), Step::Sql(MIGRATION_V28), Step::Sql(MIGRATION_V29), Step::Sql(MIGRATION_V30), Step::Sql(MIGRATION_V31), Step::Sql(MIGRATION_V32), Step::Sql(MIGRATION_V33), Step::Sql(MIGRATION_V34), Step::Sql(MIGRATION_V35), Step::Sql(MIGRATION_V36), Step::Sql(MIGRATION_V37), Step::Sql(MIGRATION_V38), Step::Sql(MIGRATION_V39), Step::Sql(MIGRATION_V40), Step::Sql(MIGRATION_V41), Step::Sql(MIGRATION_V42), Step::Sql(revisions::MIGRATION_V43), Step::Sql(metadata::MIGRATION_V44), Step::Sql(device_sync::MIGRATION_V45), Step::Sql(revisions::MIGRATION_V46), Step::Sql(MIGRATION_V47), Step::Sql(MIGRATION_V48), Step::Sql(MIGRATION_V49), Step::Sql(MIGRATION_V50), Step::Sql(server_sessions::MIGRATION_V51), Step::Sql(server_storage::MIGRATION_V52), Step::Sql(offline_audio::MIGRATION_V53), Step::Sql(rating_sync::MIGRATION_V54), Step::Sql(favorite_sync::MIGRATION_V55), Step::Sql(local_presentation::MIGRATION_V56), Step::Rebuild(&track_ids::TRACKS), Step::Sql(removed_albums::MIGRATION_V58), Step::Sql(tags::MIGRATION_V59), Step::Sql(server_loudness::MIGRATION_V60), Step::Sql(blacklist::MIGRATION_V61), Step::Sql(container_claims::MIGRATION_V62), Step::Sql(positions::MIGRATION_V63), Step::Sql(track_names::MIGRATION_V64), Step::Sql(performance_roles::MIGRATION_V65), Step::Sql(compositions_v2::MIGRATION_V66), Step::Sql(server_playlist_covers::MIGRATION_V67), Step::Sql(container_claims_index::MIGRATION_V68)];
+const STEPS: &[Step] = &[Step::Sql(SCHEMA_V1), Step::Sql(MIGRATION_V2), Step::Sql(MIGRATION_V3), Step::Sql(MIGRATION_V4), Step::Sql(MIGRATION_V5), Step::Sql(MIGRATION_V6), Step::Sql(MIGRATION_V7), Step::Sql(MIGRATION_V8), Step::Sql(MIGRATION_V9), Step::Sql(MIGRATION_V10), Step::Sql(MIGRATION_V11), Step::Sql(MIGRATION_V12), Step::Sql(MIGRATION_V13), Step::Sql(MIGRATION_V14), Step::Sql(MIGRATION_V15), Step::Sql(MIGRATION_V16), Step::Sql(MIGRATION_V17), Step::Sql(MIGRATION_V18), Step::Sql(MIGRATION_V19), Step::Sql(MIGRATION_V20), Step::Sql(MIGRATION_V21), Step::Sql(MIGRATION_V22), Step::Sql(MIGRATION_V23), Step::Sql(MIGRATION_V24), Step::Sql(MIGRATION_V25), Step::Sql(MIGRATION_V26), Step::Sql(MIGRATION_V27), Step::Sql(MIGRATION_V28), Step::Sql(MIGRATION_V29), Step::Sql(MIGRATION_V30), Step::Sql(MIGRATION_V31), Step::Sql(MIGRATION_V32), Step::Sql(MIGRATION_V33), Step::Sql(MIGRATION_V34), Step::Sql(MIGRATION_V35), Step::Sql(MIGRATION_V36), Step::Sql(MIGRATION_V37), Step::Sql(MIGRATION_V38), Step::Sql(MIGRATION_V39), Step::Sql(MIGRATION_V40), Step::Sql(MIGRATION_V41), Step::Sql(MIGRATION_V42), Step::Sql(revisions::MIGRATION_V43), Step::Sql(metadata::MIGRATION_V44), Step::Sql(device_sync::MIGRATION_V45), Step::Sql(revisions::MIGRATION_V46), Step::Sql(MIGRATION_V47), Step::Sql(MIGRATION_V48), Step::Sql(MIGRATION_V49), Step::Sql(MIGRATION_V50), Step::Sql(server_sessions::MIGRATION_V51), Step::Sql(server_storage::MIGRATION_V52), Step::Sql(offline_audio::MIGRATION_V53), Step::Sql(rating_sync::MIGRATION_V54), Step::Sql(favorite_sync::MIGRATION_V55), Step::Sql(local_presentation::MIGRATION_V56), Step::Rebuild(&track_ids::TRACKS), Step::Sql(removed_albums::MIGRATION_V58), Step::Sql(tags::MIGRATION_V59), Step::Sql(server_loudness::MIGRATION_V60), Step::Sql(blacklist::MIGRATION_V61), Step::Sql(container_claims::MIGRATION_V62), Step::Sql(positions::MIGRATION_V63), Step::Sql(track_names::MIGRATION_V64), Step::Sql(performance_roles::MIGRATION_V65), Step::Sql(compositions_v2::MIGRATION_V66), Step::Sql(server_playlist_covers::MIGRATION_V67), Step::Sql(container_claims_index::MIGRATION_V68), Step::SqlThen(credit_backfill::MIGRATION_V69, credit_backfill::backfill)];
 
-/// One step: SQL run in a transaction of its own, or a table rebuilt
-/// (`rebuild`), which needs settings a transaction cannot change.
+/// One step: SQL run in a transaction of its own, the same followed by what
+/// SQL alone cannot do in that transaction, or a table rebuilt (`rebuild`),
+/// which needs settings a transaction cannot change.
 pub(crate) enum Step {
     Sql(&'static str),
+    SqlThen(&'static str, fn(&Connection) -> rusqlite::Result<()>),
     Rebuild(&'static rebuild::Rebuild),
 }
 
@@ -72,7 +75,7 @@ impl Step {
     /// How many parts it reports while it runs.
     fn parts(&self) -> usize {
         match self {
-            Step::Sql(_) => 1,
+            Step::Sql(_) | Step::SqlThen(..) => 1,
             Step::Rebuild(_) => rebuild::PARTS,
         }
     }
@@ -157,6 +160,10 @@ pub fn stop_at(db: &Connection, version: usize) {
     for (i, step) in STEPS.iter().take(version).enumerate() {
         match step {
             Step::Sql(sql) => db.execute_batch(sql).unwrap(),
+            Step::SqlThen(sql, then) => {
+                db.execute_batch(sql).unwrap();
+                then(db).unwrap();
+            }
             Step::Rebuild(rebuild) => rebuild::run(db, i as i64 + 1, rebuild, &mut |_| Ok(())).unwrap(),
         }
     }
@@ -205,8 +212,9 @@ fn steps_locked(db: &Connection, before: &mut dyn FnMut(i64, usize) -> rusqlite:
             continue;
         }
         before(target, 0)?;
-        let step = match step {
-            Step::Sql(sql) => sql,
+        let (step, then) = match step {
+            Step::Sql(sql) => (sql, None),
+            Step::SqlThen(sql, then) => (sql, Some(then)),
             Step::Rebuild(rebuild) => {
                 rebuild::run(db, target, rebuild, &mut |part| before(target, part))?;
                 continue;
@@ -221,6 +229,7 @@ fn steps_locked(db: &Connection, before: &mut dyn FnMut(i64, usize) -> rusqlite:
         if applied >= target { tx.commit()?; continue; }
         if target == 23 { credits::upgrade(&tx)?; }
         tx.execute_batch(step)?;
+        if let Some(then) = then { then(&tx)?; }
         tx.pragma_update(None, "user_version", target)?;
         tx.commit()?;
     }

@@ -264,7 +264,8 @@ fn fetch_work(net: &Net, id: &str, cache: &mut GraphCache, budget: &mut Budget<'
     Ok(Some(node))
 }
 
-/// Walks upward from a recording's performed work ID (max 6 hops, cycle-safe)
+/// Walks upward from a recording's performed work ID (at most `MAX_HOPS` hops
+/// above it, so seven works in all; cycle-safe)
 /// and projects the hierarchy onto `(work, section, movement)` with inherited
 /// composers (preferring `composer` over `writer`). `None` when the budget
 /// runs out before the top of the chain: half a chain would name a movement
@@ -674,6 +675,29 @@ mod tests {
         let left = || http.works.load(SeqCst) >= 1;
         let release = musicbrainz::release_with_works(&net, BOX_ID, &mut GraphCache::default(), &mut Budget::new(100, Duration::from_secs(60), &left)).unwrap();
         assert_eq!((release.tracks.len(), http.works.load(SeqCst)), (3, 1), "a load nobody waits for is not retried");
+    }
+
+    #[test]
+    fn walks_no_more_than_six_hops_up() {
+        let id = |n: u32| format!("00000000-0000-0000-0000-{n:012}");
+        let mut map = HashMap::new();
+        for n in 1..=8 {
+            map.insert(
+                format!("{}/work/{}?inc=artist-rels+work-rels&fmt=json", musicbrainz::API, id(n)),
+                json!({
+                    "id": id(n),
+                    "title": format!("Work {n}"),
+                    "type": "",
+                    "relations": [{ "type": "parts", "direction": "backward", "work": { "id": id(n + 1), "title": format!("Work {}", n + 1), "type": "" } }]
+                }),
+            );
+        }
+        fn noop(_: Duration) {}
+        let http = FakeHttp(map);
+        let pace = Pace::new(Duration::ZERO);
+        let net = Net { http: &http, pace: &pace, nap: noop };
+        let resolved = resolve_work_hierarchy(&net, &id(1), &mut GraphCache::default()).unwrap();
+        assert_eq!(resolved.work, "Work 7", "the performed work and six above it");
     }
 
     #[test]

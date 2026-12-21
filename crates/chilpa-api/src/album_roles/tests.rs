@@ -22,6 +22,7 @@ fn record(lib: &Library, artist: &str, genre: &str, composer: &str, roles: &str)
                 rusqlite::params![id, name.trim().to_lowercase(), name.trim(), role, ordering as i64]).unwrap();
         }
     }
+    lib.rebuild_composers().unwrap();
     album
 }
 
