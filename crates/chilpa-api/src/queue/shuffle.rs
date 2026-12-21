@@ -11,6 +11,8 @@
 
 use crate::Chilpa;
 
+pub(crate) mod later;
+
 /// The toggles under Playback.
 pub const WORKS: &str = "playback.shuffleWorks";
 pub const SMOOTH: &str = "playback.smoothShuffle";
@@ -21,6 +23,10 @@ const HANDFUL: usize = 48;
 /// A queue longer than this is shuffled plainly: reading what weighs for
 /// each of its tracks would hold the window.
 const WEIGHED_AT_MOST: usize = 20_000;
+/// Up to this many tracks are weighed on the calling thread, the window's
+/// for Play. More start on a plain shuffle and are weighed on a thread of
+/// their own (`later.rs`).
+const WEIGHED_HERE_AT_MOST: usize = 1_000;
 
 /// What the order knows of one track of the queue.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -178,6 +184,42 @@ pub(crate) fn order(facts: &[Facts], first: Option<usize>, works: bool, smooth: 
     out
 }
 
+/// Any order of `len` positions, `first` first.
+fn plain(len: usize, first: Option<usize>, seed: u64) -> Vec<usize> {
+    let mut positions = chilpa_core::queue_playback::shuffled(len, seed);
+    if let Some(at) = first.and_then(|first| positions.iter().position(|&at| at == first)) {
+        positions.swap(0, at);
+    }
+    positions
+}
+
+/// What the order knows of each of `paths`; a track the library does not
+/// hold has no facts and goes on its own.
+pub(crate) fn facts_of(lib: &chilpa_library::Library, paths: &[String], smooth: bool) -> Vec<Facts> {
+    let found = lib.shuffle_tracks_by_paths(paths).unwrap_or_else(|_| vec![None; paths.len()]);
+    let ids: Vec<i64> = found.iter().flatten().map(|track| track.id).collect();
+    let close = if smooth { lib.closeness_for(&ids, chilpa_core::analysis_job::ANALYZER).unwrap_or_default() } else { Default::default() };
+    found
+        .iter()
+        .map(|track| {
+            let Some(track) = track else { return Facts::default() };
+            let composers: Vec<String> = track.composers.split(", ").filter(|c| !c.is_empty()).map(str::to_string).collect();
+            let work = track.work.clone().filter(|w| !w.trim().is_empty())
+                .or_else(|| chilpa_library::work_titles::work_from_title(&track.title, &composers));
+            let unknown = serde_json::json!(track.album_id.unwrap_or(-track.id));
+            let close = close.get(&track.id).cloned().unwrap_or_default();
+            Facts {
+                work: work.map(|work| chilpa_library::store::compositions::work_key(&work, &composers, unknown)),
+                artist: track.artist.clone(),
+                year: close.year,
+                genres: close.genres,
+                bpm: close.bpm,
+                lufs: close.loudness_lufs,
+            }
+        })
+        .collect()
+}
+
 /// Each index below `len` once, where it first comes.
 fn once_each(indices: impl IntoIterator<Item = usize>, len: usize) -> Vec<usize> {
     let mut seen = vec![false; len];
@@ -273,17 +315,21 @@ impl Chilpa {
     /// a smooth chain of what is left to play has no seam where a track
     /// already heard stood.
     pub(crate) fn shuffle_tracks(&mut self, tracks: &[usize], first: Option<usize>, seed: u64) -> Vec<usize> {
+        // A shuffle asked for now replaces one still being weighed.
+        self.shuffle_later = None;
         let (works, smooth) = (self.shuffle_works(), self.smooth_shuffle() && self.library_read_once());
         let first = first.and_then(|first| tracks.iter().position(|&index| index == first));
         let positions = if (!works && !smooth) || tracks.len() > WEIGHED_AT_MOST {
-            let mut positions = chilpa_core::queue_playback::shuffled(tracks.len(), seed);
-            if let Some(at) = first.and_then(|first| positions.iter().position(|&at| at == first)) {
-                positions.swap(0, at);
+            plain(tracks.len(), first, seed)
+        } else if tracks.len() > WEIGHED_HERE_AT_MOST {
+            let positions = plain(tracks.len(), first, seed);
+            if self.weigh_later(tracks, &positions, works, smooth, seed) {
+                positions
+            } else {
+                order(&self.queue_facts(tracks, smooth), first, works, smooth, seed)
             }
-            positions
         } else {
-            let facts = self.queue_facts(tracks, smooth);
-            order(&facts, first, works, smooth, seed)
+            order(&self.queue_facts(tracks, smooth), first, works, smooth, seed)
         };
         positions.into_iter().map(|at| tracks[at]).collect()
     }
@@ -295,33 +341,13 @@ impl Chilpa {
             || lib.servers().is_ok_and(|servers| servers.iter().any(|server| server.synced_at.is_some()))
     }
 
-    /// What the order knows of each of `tracks` of the queue; a track the
-    /// library does not hold has no facts and goes on its own.
+    /// What the order knows of each of `tracks` of the queue.
     fn queue_facts(&mut self, tracks: &[usize], smooth: bool) -> Vec<Facts> {
         let paths: Vec<String> = tracks.iter().map(|&index| self.queue[index].clone()).collect();
-        let Some(lib) = self.library() else { return vec![Facts::default(); paths.len()] };
-        let found = lib.tracks_by_paths(&paths).unwrap_or_else(|_| vec![None; paths.len()]);
-        let ids: Vec<i64> = found.iter().flatten().map(|track| track.id).collect();
-        let close = if smooth { lib.closeness_for(&ids, chilpa_core::analysis_job::ANALYZER).unwrap_or_default() } else { Default::default() };
-        found
-            .iter()
-            .map(|track| {
-                let Some(track) = track else { return Facts::default() };
-                let composers: Vec<String> = track.composers.split(", ").filter(|c| !c.is_empty()).map(str::to_string).collect();
-                let work = track.work.clone().filter(|w| !w.trim().is_empty())
-                    .or_else(|| chilpa_library::work_titles::work_from_title(&track.title, &composers));
-                let unknown = serde_json::json!(track.album_id.unwrap_or(-track.id));
-                let close = close.get(&track.id).cloned().unwrap_or_default();
-                Facts {
-                    work: work.map(|work| chilpa_library::store::compositions::work_key(&work, &composers, unknown)),
-                    artist: track.artist.clone(),
-                    year: close.year,
-                    genres: close.genres,
-                    bpm: close.bpm,
-                    lufs: close.loudness_lufs,
-                }
-            })
-            .collect()
+        match self.library() {
+            Some(lib) => facts_of(lib, &paths, smooth),
+            None => vec![Facts::default(); paths.len()],
+        }
     }
 
     pub(crate) fn shuffle_setting(&mut self, key: &str, value: &str) -> bool {

@@ -668,6 +668,8 @@ pub struct Chilpa {
     /// Counts the times the queue's rows were put in the place of others: a
     /// play is about the rows it was launched on (`queue/rows.rs`).
     rows_epoch: u64,
+    /// A long shuffle still being weighed (`queue/shuffle/later.rs`).
+    shuffle_later: Option<queue::shuffle::later::Pending>,
     /// Sends listens to ListenBrainz; started by the window, never by a test.
     scrobbler: Option<scrobble::Scrobbler>,
     /// The current queue's paths, whole and in the order they were queued.
@@ -846,6 +848,7 @@ impl Chilpa {
             upgrade: library_upgrade::LibraryUpgrade::detect(chilpa_library::Library::default_path()),
             plays: Default::default(),
             rows_epoch: 0,
+            shuffle_later: None,
             scrobbler: None,
             queue: Vec::new(),
             queue_work: Default::default(),
@@ -1400,6 +1403,7 @@ impl Chilpa {
         self.advance_closed_metadata_batch();
         self.resolve_next_ahead();
         self.advance_infinite();
+        self.advance_shuffle();
         self.keep_place(false);
         self.advance_connect();
         self.poll_servers();
