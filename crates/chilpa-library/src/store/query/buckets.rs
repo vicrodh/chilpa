@@ -9,6 +9,8 @@ pub(crate) fn register(db: &Connection) -> rusqlite::Result<()> {
     super::super::blacklist::register(db)?;
     // What `ORDER BY name COLLATE NATURAL_ORDER` orders by: "B2" before "B10".
     db.create_collation(chilpa_collate::SQL_NAME, chilpa_collate::natural)?;
+    // And what puts a list grouped by a name in groups: "Jazz" with "jazz".
+    db.create_collation(chilpa_collate::SQL_FOLDED_NAME, chilpa_collate::natural_folded)?;
     let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
     db.create_scalar_function("chilpa_fold", 1, flags, |ctx| Ok(super::fold(&ctx.get::<String>(0)?)))?;
     db.create_scalar_function("chilpa_release_kind", 4, flags, |ctx| {

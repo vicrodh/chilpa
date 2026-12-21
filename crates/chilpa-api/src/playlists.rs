@@ -919,7 +919,7 @@ mod group_tests {
         assert_eq!(names("tracks", true), ["mix 1", "Mix 2", "Mix 9", "Mix 10"], "the same count, then by name");
         let row = |title: &str| { let mut row = crate::browse::file_row("/music/a.flac"); row.title = title.into(); row };
         let mut rows = vec![row("Track 10"), row("Track 2"), row("track 1")];
-        crate::browse::sort_playlist_rows(&mut rows, "title", true);
+        crate::browse::sort_playlist_rows(&mut rows, "title", true, &Default::default());
         assert_eq!(rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["track 1", "Track 2", "Track 10"]);
     }
 
@@ -940,10 +940,10 @@ mod group_tests {
     fn date_added_puts_the_last_to_come_in_first() {
         let row = |title: &str| { let mut row = crate::browse::file_row("/music/a.flac"); row.title = title.into(); row };
         let mut rows = vec![row("first"), row("second"), row("third")];
-        crate::browse::sort_playlist_rows(&mut rows, "added", true);
+        crate::browse::sort_playlist_rows(&mut rows, "added", true, &Default::default());
         assert_eq!(rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["third", "second", "first"]);
         let mut rows = vec![row("first"), row("second"), row("third")];
-        crate::browse::sort_playlist_rows(&mut rows, "added", false);
+        crate::browse::sort_playlist_rows(&mut rows, "added", false, &Default::default());
         assert_eq!(rows[0].title, "first", "the other way round, the first to come in first");
         let entries = vec![crate::TrackEntry::Track(row("b")), crate::TrackEntry::Track(row("a"))];
         let sorted = crate::ordered_entries(entries, "title", true);

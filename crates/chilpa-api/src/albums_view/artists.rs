@@ -42,10 +42,10 @@ pub(crate) fn listed(library: Vec<Artist>, index: &SourceIndex, extras: &Filter,
     listed_within(library, index, extras, everyone, None, image)
 }
 
-/// What an artist sorts by, its sort tag or its name without a leading
-/// article (`chilpa_library::artist_sort_key`), lowercased.
-fn sort_key(artist: &Artist) -> String {
-    chilpa_library::artist_sort_key(&artist.name, artist.sort_name.as_deref().unwrap_or("")).to_lowercase()
+/// Artist order: by the library's key for them, then by name as NOCASE
+/// compares it, as the library orders its own (`artists_by_role`).
+fn by_key(a: &Artist, b: &Artist) -> std::cmp::Ordering {
+    a.sort_key.cmp(&b.sort_key).then_with(|| chilpa_library::nocase(&a.name, &b.name)).then_with(|| a.name.cmp(&b.name))
 }
 
 pub(crate) fn listed_within(library: Vec<Artist>, index: &SourceIndex, extras: &Filter, everyone: bool, within: Option<&HashSet<i64>>, image: impl Fn(i64) -> String) -> Vec<ListedArtist> {
@@ -90,10 +90,14 @@ pub(crate) fn listed_within(library: Vec<Artist>, index: &SourceIndex, extras: &
     listed.extend(found.into_values().map(|plugins| {
         let name = plugins.values().map(|(name, _)| name.clone()).min().unwrap_or_default();
         let records: HashSet<i64> = plugins.values().flat_map(|(_, records)| records.iter().copied()).collect();
-        let artist = Artist { name, album_count: records.len(), track_count: 0, artwork_path: String::new(), sort_name: None };
+        // Not the library's: filed by the rule for a name with no sort tag.
+        let sort_key = chilpa_library::default_key(&name);
+        let artist = Artist { name, album_count: records.len(), track_count: 0, artwork_path: String::new(), sort_key };
         ListedArtist { artist, sources: plugins.into_iter().map(|(plugin, held)| source(&plugin, held)).collect() }
     }));
-    listed.sort_by_cached_key(|listed| (sort_key(&listed.artist), listed.artist.name.to_lowercase()));
+    // The library's come in artist order already and the sources' are
+    // fewer: a stable sort of two runs merges them.
+    listed.sort_by(|a, b| by_key(&a.artist, &b.artist));
     listed
 }
 
@@ -112,8 +116,11 @@ pub fn artist_cards_ordered(artists: &[ListedArtist], filter: &str, order: &str)
             let name = listed.artist.name.to_lowercase();
             words.iter().all(|w| name.contains(w.as_str()))
         }).collect();
-    rows.sort_by_cached_key(|listed| (if order == "albums" { std::cmp::Reverse(listed.artist.album_count) } else { std::cmp::Reverse(0) },
-        sort_key(&listed.artist), listed.artist.name.to_lowercase(), listed.artist.name.clone()));
+    if order == "albums" {
+        rows.sort_by(|a, b| b.artist.album_count.cmp(&a.artist.album_count).then_with(|| by_key(&a.artist, &b.artist)));
+    } else {
+        rows.sort_by(|a, b| by_key(&a.artist, &b.artist));
+    }
     if order == "name-desc" || order == "title-desc" { rows.reverse(); }
     rows.into_iter().map(|listed| {
             let a = &listed.artist;
@@ -139,7 +146,7 @@ mod tests {
     use crate::FacetEntry;
 
     fn artist(name: &str, albums: usize) -> Artist {
-        Artist { name: name.into(), album_count: albums, track_count: 3, artwork_path: String::new(), sort_name: None }
+        Artist { name: name.into(), album_count: albums, track_count: 3, artwork_path: String::new(), sort_key: chilpa_library::default_key(name) }
     }
 
     fn saved(plugin: &str, album: i64, album_artist: &str, artists: &[&str]) -> SourceItem {

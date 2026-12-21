@@ -200,6 +200,7 @@ pub fn reconcile_metadata_file(lib: &Library, id: i64, expected: &str, path: &Pa
     }
     lib.set_file_presentation(id,presentation.as_ref()).map_err(|error| error.to_string())?;
     lib.metadata_release_changed(id).map_err(|error| error.to_string())?;
+    crate::sort_keys::settle(&tx).map_err(|error| error.to_string())?;
     tx.commit().map_err(|error| error.to_string())
 }
 
@@ -939,10 +940,17 @@ fn save_track(
     }
     let title = tags.title.clone().unwrap_or_else(|| name.to_string());
     let artist = tags.artist_line();
-    // The sort tags as the file gives them; the record's own is set where
-    // the record is assembled (`assemble_local_releases`).
-    let artist_sort = tags.artist_sort.as_deref().unwrap_or_default();
-    let album_artist_sort = tags.album_artist_sort.as_deref().unwrap_or_default();
+    // The sort tags as the file, or its sidecar, gives them. One that changed
+    // changes the key of the artist it is for (`crate::sort_keys`).
+    let artist_sort = tags.artist_sort.as_deref().map(str::trim).unwrap_or_default();
+    // A record's sort tag is for the album artist it names: without one,
+    // it is nobody's (`read_pending_sort_tags` takes it the same way).
+    let album_artist_sort = tags.album_artist.as_deref().filter(|named| !named.trim().is_empty())
+        .and(tags.album_artist_sort.as_deref()).map(str::trim).unwrap_or_default();
+    let sorted_before: Option<(String, String)> = lib.db
+        .prepare_cached("SELECT artist_sort, album_artist_sort FROM tracks WHERE source_id = ?1 AND external_id = ?2")?
+        .query_row(params![source, external_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
     // Who the credit names: what the file or its sidecar gives apart from
     // it, or the artists of a file with a field for each.
     let names = if tags.artist_names.is_empty() { &tags.artists } else { &tags.artist_names };
@@ -1053,6 +1061,14 @@ fn save_track(
     let track_id: i64 = lib.db.prepare_cached(
         "SELECT id FROM tracks WHERE source_id = ?1 AND external_id = ?2",
     )?.query_row(params![source, external_id], |r| r.get(0))?;
+    if sorted_before.is_none_or(|(artist, album)| artist != artist_sort || album != album_artist_sort) {
+        lib.db.prepare_cached(
+            "INSERT INTO artist_sort_stale(name)
+             SELECT trim(artist) FROM tracks WHERE id = ?1 UNION ALL SELECT trim(album_credit) FROM tracks WHERE id = ?1",
+        )?.execute([track_id])?;
+    }
+    // Read whole: its sort tags are the file's now.
+    lib.db.prepare_cached("DELETE FROM artist_sort_pending WHERE track_id = ?1")?.execute([track_id])?;
     // What it names now, and a credit it stopped naming taken back. The
     // scan matches credits again when it ends.
     lib.name_track(track_id, &before, names)?;

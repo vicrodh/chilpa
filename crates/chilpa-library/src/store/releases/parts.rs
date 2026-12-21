@@ -23,8 +23,6 @@ pub(super) struct Track {
     pub title: String,
     pub artist: String,
     pub credit: String,
-    pub artist_sort: String,
-    pub album_artist_sort: String,
     pub disc: Option<u16>,
     pub total: Option<u16>,
     pub present: bool,

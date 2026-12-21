@@ -157,12 +157,31 @@ pub struct Library {
 /// have to know which. `finish` commits when it is ours and does nothing
 /// when it is not: whoever opened the outer one decides when it lands.
 pub(crate) enum MaybeTransaction<'a> {
-    Own(rusqlite::Transaction<'a>),
+    Own(Writing<'a>),
     Someone(&'a Connection),
 }
 
+/// A write transaction of the library's own. What it wrote lands with its
+/// sort keys filled (`crate::sort_keys::settle`): no list reads a row it
+/// cannot order.
+pub(crate) struct Writing<'a>(rusqlite::Transaction<'a>);
+
+impl Writing<'_> {
+    pub(crate) fn commit(self) -> rusqlite::Result<()> {
+        crate::sort_keys::settle(&self.0)?;
+        self.0.commit()
+    }
+}
+
+impl std::ops::Deref for Writing<'_> {
+    type Target = Connection;
+    fn deref(&self) -> &Connection {
+        &self.0
+    }
+}
+
 impl MaybeTransaction<'_> {
-    fn finish(self) -> rusqlite::Result<()> {
+    pub(crate) fn finish(self) -> rusqlite::Result<()> {
         match self {
             MaybeTransaction::Own(tx) => tx.commit(),
             MaybeTransaction::Someone(_) => Ok(()),
@@ -222,6 +241,10 @@ impl Library {
         if let Err(e) = lib.match_credits() {
             eprintln!("chilpa-library: credits were not matched this time: {e}");
         }
+        // And sort keys a Chilpa that did not keep them left unset.
+        if let Err(e) = lib.settle_sort_keys() {
+            eprintln!("chilpa-library: sort keys were not settled this time: {e}");
+        }
         Ok(lib)
     }
 
@@ -244,6 +267,8 @@ impl Library {
 
     /// I keep every query for one page on the same committed SQLite snapshot.
     pub fn read_snapshot<T>(&self, read: impl FnOnce() -> T) -> rusqlite::Result<T> {
+        // Inside the snapshot nothing can be settled any more.
+        self.settle_keys_for_reading();
         let transaction = self.db.unchecked_transaction()?;
         let value = read();
         transaction.commit()?;
@@ -336,8 +361,8 @@ impl Library {
     }
 
     /// A transaction that holds the write lock from its first statement.
-    pub(crate) fn write_transaction(&self) -> rusqlite::Result<rusqlite::Transaction<'_>> {
-        rusqlite::Transaction::new_unchecked(&self.db, rusqlite::TransactionBehavior::Immediate)
+    pub(crate) fn write_transaction(&self) -> rusqlite::Result<Writing<'_>> {
+        rusqlite::Transaction::new_unchecked(&self.db, rusqlite::TransactionBehavior::Immediate).map(Writing)
     }
 
     /// A transaction, unless the caller already opened one.
@@ -575,7 +600,7 @@ impl Library {
              JOIN tracks t ON t.id = s.rowid
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1){}
-             ORDER BY t.artist COLLATE NATURAL_ORDER, t.title COLLATE NATURAL_ORDER
+             ORDER BY t.artist_key, t.artist COLLATE NOCASE, t.title_key
              LIMIT ?2",
             self.blacklist_shown()?.track("t")
         ))?;

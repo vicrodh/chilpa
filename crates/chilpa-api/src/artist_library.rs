@@ -100,8 +100,9 @@ fn sort_key(order: &str, facts: &RecordFacts) -> Option<(i64, String)> {
     let number = |value: i64| Some(value).filter(|value| *value > 0).map(|value| (value, String::new()));
     match order {
         "title" => Some((0, facts.title.to_lowercase())),
-        // By the artist's sort key, then by name: "Band" and "The Band" stay apart.
-        "artist" => text(&facts.artist).map(|(_, name)| (0, format!("{}\0{name}", chilpa_library::artist_sort_key(&name, &facts.artist_sort.to_lowercase())))),
+        // By the artist's key, then by name: "Band" and "The Band" stay
+        // apart. Compared as bytes, as the key is (`by` below).
+        "artist" => text(&facts.artist).map(|(_, name)| (0, format!("{}\0{name}", facts.sorted_as()))),
         "added" => number(facts.added_at),
         "label" => text(&facts.label),
         "genre" => text(&facts.genre),
@@ -137,7 +138,8 @@ pub(crate) fn ordered_artist_records(records: Vec<Album>, known: &HashMap<i64, R
     let descending = order.ends_with(":desc");
     let by = |order: &str, a: &RecordFacts, b: &RecordFacts| match (sort_key(order, a), sort_key(order, b)) {
         (Some(x), Some(y)) => {
-            let keyed = |x: &(i64, String), y: &(i64, String)| x.0.cmp(&y.0).then_with(|| chilpa_collate::natural(&x.1, &y.1));
+            let keyed = |x: &(i64, String), y: &(i64, String)| x.0.cmp(&y.0)
+                .then_with(|| if order == "artist" { x.1.cmp(&y.1) } else { chilpa_collate::natural(&x.1, &y.1) });
             if descending { keyed(&y, &x) } else { keyed(&x, &y) }
         }
         (x, y) => x.is_none().cmp(&y.is_none()),
@@ -184,7 +186,7 @@ impl Reader {
             // A year alone is what the record's year already says.
             release_date: dates.remove(&id).filter(|date| date.len() > 4).unwrap_or_default(),
             duration_ms: sizes.get(&id).map_or(0, |(_, duration)| *duration),
-            title: key.title, artist: key.artist, artist_sort: key.artist_sort, year: key.year, added_at: key.added_at,
+            title: key.title, artist: key.artist, artist_key: key.artist_key, year: key.year, added_at: key.added_at,
             ..RecordFacts::default()
         })).collect()
     }

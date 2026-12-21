@@ -268,14 +268,12 @@ pub struct Found {
 /// most played first. `ascending` is each order's own way; the other way
 /// round turns the whole list. A playlist keeps no date for an entry, so
 /// when each came in is its place in the list, as QBZ reads it.
-pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool) {
+pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool, artists: &chilpa_library::ArtistKeys) {
     use chilpa_collate::natural;
     match order {
         "title" => rows.sort_by(|a, b| natural(&a.title, &b.title)),
-        "artist" => rows.sort_by(|a, b| {
-            let bare = chilpa_library::strip_leading_article;
-            natural(bare(&a.artist), bare(&b.artist)).then_with(|| natural(&a.artist, &b.artist)).then_with(|| natural(&a.title, &b.title))
-        }),
+        // Where the library files each artist, the same key every list uses.
+        "artist" => rows.sort_by_cached_key(|row| (artists.key(&row.artist), row.artist.to_ascii_lowercase(), chilpa_library::title_key(&row.title))),
         "album" => rows.sort_by(|a, b| natural(&a.album, &b.album).then(a.number.cmp(&b.number)).then_with(|| natural(&a.title, &b.title))),
         "duration" => rows.sort_by_key(|row| row.duration_ms),
         "plays" => rows.sort_by(|a, b| b.plays.cmp(&a.plays).then_with(|| natural(&a.title, &b.title))),
@@ -291,7 +289,7 @@ pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool) {
 /// is one, over the cover of a record of theirs.
 pub(crate) fn artist_of(a: chilpa_library::StoredArtist, pictures: &chilpa_library::store::artwork::ArtistPictures) -> crate::Artist {
     let artwork_path = pictures.of(&a.name).map(str::to_string).or(a.artwork_path).unwrap_or_default();
-    crate::Artist { name: a.name, album_count: a.album_count, track_count: a.track_count, artwork_path, sort_name: a.sort_name }
+    crate::Artist { name: a.name, album_count: a.album_count, track_count: a.track_count, artwork_path, sort_key: a.sort_key }
 }
 
 /// Folders side by side that each hold part of one record -- the discs of a
@@ -773,7 +771,8 @@ impl Reader {
             eprintln!("chilpa-queries: library snapshot failed: {e}");
             Default::default()
         });
-        crate::library_sources::merge_snapshot(local, keys, filter, order, index, &stars, letters_by, grouping)
+        let artists = if index.items.is_empty() { Default::default() } else { self.lib.artist_keys().unwrap_or_default() };
+        crate::library_sources::merge_snapshot(local, keys, filter, order, index, &stars, letters_by, grouping, &artists)
     }
 
     /// The visible selection and its unfiltered baseline from the same source index.
@@ -1060,7 +1059,11 @@ impl Chilpa {
     /// persisted order and is the only order that may be edited.
     pub fn playlist_rows_sorted(&mut self, playlist_id: i64, order: &str, ascending: bool) -> Vec<TrackRow> {
         let mut rows = self.playlist_rows(playlist_id);
-        sort_playlist_rows(&mut rows, order, ascending);
+        let artists = match self.library() {
+            Some(lib) if order == "artist" => lib.artist_keys().unwrap_or_default(),
+            _ => Default::default(),
+        };
+        sort_playlist_rows(&mut rows, order, ascending, &artists);
         rows
     }
 

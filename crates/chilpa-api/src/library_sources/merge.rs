@@ -4,23 +4,27 @@
 
 use super::{Grouping, Prepared, SourceIndex, SourceItem, Stars};
 use crate::{Filter, Snapshot, TrackOrder};
-use chilpa_library::OrderKey;
+use chilpa_library::{ArtistKeys, OrderKey};
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
-/// What an item is ordered by, as a track of the library would be.
+/// What an item is ordered by, as a track of the library would be. Its
+/// artists sort by the rule for a name with no sort tag until a snapshot
+/// gives them the library's key (`snapshot`).
 pub(crate) fn key_of(item: &SourceItem) -> OrderKey {
+    let artist = item.artists.first().cloned().unwrap_or_default();
     OrderKey {
         album_id: item.album,
         album_artist: item.album_artist.clone(),
-        album_artist_sort: String::new(),
+        album_artist_key: chilpa_library::default_key(&item.album_artist),
         album: item.album_title.clone(),
         year: item.year,
         disc: item.disc,
         number: item.number,
         title: item.title.clone(),
-        artist: item.artists.first().cloned().unwrap_or_default(),
-        artist_sort: String::new(),
+        artist_key: chilpa_library::default_key(&artist),
+        artist,
         added_at: item.added_at,
         duration_ms: item.duration_ms as i64,
         plays: item.plays.unwrap_or(0),
@@ -47,12 +51,18 @@ pub(crate) fn group_label(key: &OrderKey, by: &str) -> String {
 /// grouped by artist, also where each letter starts, since an artist is
 /// filed by its sort key and its section by its name.
 /// With `grouping`, a record the library and a source both keep counts once.
+/// An item's artist sorts where `artists`, the library's keys, files the
+/// name: one key for an artist on disk and in a source.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn snapshot(mut local: Snapshot, mut keys: Vec<OrderKey>, f: &Filter, order: TrackOrder, index: &SourceIndex, stars: &Stars, letters_by: Option<&str>, grouping: Option<Grouping>)
+pub(crate) fn snapshot(mut local: Snapshot, mut keys: Vec<OrderKey>, f: &Filter, order: TrackOrder, index: &SourceIndex, stars: &Stars, letters_by: Option<&str>, grouping: Option<Grouping>, artists: &ArtistKeys)
     -> (Snapshot, Vec<(usize, String)>, Vec<(String, usize)>) {
     let filter = Prepared::new(f);
-    let mut extra: Vec<(&OrderKey, &SourceItem)> = index.keys.iter().zip(&index.items)
-        .filter(|(_, item)| filter.passes(item, stars)).collect();
+    let by_artist = matches!(order, TrackOrder::Artist | TrackOrder::ArtistDescending | TrackOrder::Performer) || f.grouped_by == "artist";
+    let rekeyed = |key: &OrderKey| OrderKey { album_artist_key: artists.key(&key.album_artist), artist_key: artists.key(&key.artist), ..key.clone() };
+    let mut extra: Vec<(Cow<'_, OrderKey>, &SourceItem)> = index.keys.iter().zip(&index.items)
+        .filter(|(_, item)| filter.passes(item, stars))
+        .map(|(key, item)| (if by_artist { Cow::Owned(rekeyed(key)) } else { Cow::Borrowed(key) }, item))
+        .collect();
     if let Some(grouping) = grouping.filter(|_| !extra.is_empty()) {
         let mut albums = local.album_ids.clone();
         albums.extend(extra.iter().map(|(_, item)| item.album).filter(|id| *id != 0));
@@ -77,7 +87,7 @@ pub(crate) fn snapshot(mut local: Snapshot, mut keys: Vec<OrderKey>, f: &Filter,
     let mut note = |key, at: usize| if let Some(by) = letters_by {
         if previous.is_none_or(|last| order.compare_group(group, last, key) != Ordering::Equal) {
             if by == "artist" {
-                let letter = chilpa_library::artist_letter_of(&key.artist, &key.artist_sort);
+                let letter = chilpa_library::letter_of_key(&key.artist_key);
                 if !letters.iter().any(|(seen, _)| *seen == letter) { letters.push((letter, at)); }
             }
             sections.push((at, group_label(key, by)));
@@ -88,14 +98,14 @@ pub(crate) fn snapshot(mut local: Snapshot, mut keys: Vec<OrderKey>, f: &Filter,
         for (at, key) in keys.iter().enumerate() { note(key, at); }
         return (local, sections, letters);
     }
-    extra.sort_by(|a, b| order.compare(group, a.0, b.0));
+    extra.sort_by(|a, b| order.compare(group, &a.0, &b.0));
     let mut ids = Vec::with_capacity(local.ids.len() + extra.len());
     // Where each source record goes among the library's records: after the
     // ones whose first track came before its own.
     let (mut seen, mut placed, mut inserts) = (HashSet::new(), HashSet::new(), Vec::new());
     let mut duration = local.totals.duration_ms;
     let mut local_rows = keys.iter().zip(local.ids.iter().copied()).peekable();
-    let mut extra = extra.into_iter().peekable();
+    let mut extra = extra.iter().peekable();
     loop {
         let take_local = match (local_rows.peek(), extra.peek()) {
             (Some((a, _)), Some((b, _))) => order.compare(group, a, b) != Ordering::Greater,
@@ -114,7 +124,7 @@ pub(crate) fn snapshot(mut local: Snapshot, mut keys: Vec<OrderKey>, f: &Filter,
         if item.album != 0 && placed.insert(item.album) { inserts.push((seen.len(), item.album)); }
         if item.track != 0 {
             duration += item.duration_ms;
-            note(key, ids.len());
+            note(&**key, ids.len());
             ids.push(item.track);
         }
     }

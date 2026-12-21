@@ -63,36 +63,14 @@ struct Entry {
 }
 
 impl Library {
-    /// The sort tag each artist's files carry, by the name lowercased as
-    /// NOCASE compares it: a record's `ALBUMARTISTSORT` first, then a
-    /// track's `ARTISTSORT`. Read from `tracks_artist_sort`, which holds only
-    /// tagged tracks: a library without sort tags reads nothing.
-    fn artist_sort_tags(&self) -> rusqlite::Result<HashMap<String, String>> {
-        let mut map = HashMap::new();
-        for sql in [
-            "SELECT a.album_artist, min(a.album_artist_sort) FROM albums a WHERE a.album_artist_sort <> ''
-             AND EXISTS (SELECT 1 FROM tracks t WHERE t.album_id = a.id AND t.present = 1) GROUP BY a.album_artist COLLATE NOCASE",
-            "SELECT artist, min(artist_sort) FROM tracks WHERE artist_sort <> '' GROUP BY artist COLLATE NOCASE",
-        ] {
-            let mut stmt = self.db.prepare(sql)?;
-            for row in stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
-                let (name, sort) = row?;
-                map.entry(name.trim().to_ascii_lowercase()).or_insert(sort);
-            }
-        }
-        Ok(map)
-    }
-
-    /// Artist facet entries in artist order (`artist_sort`); their labels
-    /// stay as they are.
+    /// Artist facet entries in artist order: by each artist's stored key,
+    /// then by name. Their labels stay as they are.
     pub fn sort_artist_facets(&self, artists: &mut [super::browse::FacetEntry]) -> rusqlite::Result<()> {
-        let tags = self.artist_sort_tags()?;
-        let tag = |label: &str| tags.get(&label.trim().to_ascii_lowercase()).map_or("", String::as_str);
-        artists.sort_by(|a, b| crate::artist_sort::compare_artist_sort(&a.label, tag(&a.label), &b.label, tag(&b.label)));
+        self.artist_keys()?.sort_facets(artists);
         Ok(())
     }
 
-    /// The artists with something present, in artist order (`artist_sort`).
+    /// The artists with something present, in artist order (`crate::artist_sort`).
     ///
     /// A record in several editions counts once while editions are grouped.
     pub fn artists_by_role(&self, role: ArtistRole) -> rusqlite::Result<Vec<StoredArtist>> {
@@ -174,6 +152,7 @@ impl Library {
             }
         }
         let catalog = if self.group_album_versions() { Some(self.version_catalog()?) } else { None };
+        let keys = self.artist_keys()?;
         let mut artists: Vec<StoredArtist> = found
             .into_values()
             .map(|entry| {
@@ -183,20 +162,15 @@ impl Library {
                     ids = catalog.collapse(&ids);
                 }
                 StoredArtist {
+                    sort_key: keys.key(&entry.name),
                     name: entry.name,
                     album_count: ids.len(),
                     track_count: ids.iter().filter_map(|id| entry.records.get(id)).sum(),
                     artwork_path: entry.artwork,
-                    sort_name: None,
                 }
             })
             .collect();
-        let tags = self.artist_sort_tags()?;
-        for artist in &mut artists {
-            artist.sort_name = tags.get(&artist.name.trim().to_ascii_lowercase()).cloned();
-        }
-        fn tag(artist: &StoredArtist) -> &str { artist.sort_name.as_deref().unwrap_or("") }
-        artists.sort_by(|a, b| crate::artist_sort::compare_artist_sort(&a.name, tag(a), &b.name, tag(b)));
+        artists.sort_by(|a, b| a.sort_key.cmp(&b.sort_key).then_with(|| crate::nocase(&a.name, &b.name)).then_with(|| a.name.cmp(&b.name)));
         Ok(artists)
     }
 }

@@ -222,9 +222,7 @@ impl Library {
             Some(id) => id,
             None if whole => {
                 tx.execute(
-                    "UPDATE albums SET title = ?2, album_artist = ?3, folder = ?4,
-                     album_artist_sort = CASE WHEN album_artist <> ?3 COLLATE NOCASE THEN '' ELSE album_artist_sort END
-                     WHERE id = ?1",
+                    "UPDATE albums SET title = ?2, album_artist = ?3, folder = ?4 WHERE id = ?1",
                     params![from, title, artist, if version.is_empty() { "" } else { &folder }],
                 )?;
                 // The search keeps a copy of the record's title on each
@@ -277,7 +275,8 @@ impl Library {
             }
             if artist != old_artist {
                 tx.execute("UPDATE tracks SET album_credit = ?2 WHERE id = ?1", params![track.id, artist])?;
-                // A sort tag was written for the artist it named.
+                // A sort tag was written for the artist it named, and the
+                // editor took it out of the files.
                 if !artist.trim().eq_ignore_ascii_case(old_artist.trim()) {
                     tx.execute("UPDATE tracks SET album_artist_sort = '' WHERE id = ?1", params![track.id])?;
                 }

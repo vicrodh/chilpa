@@ -231,9 +231,9 @@ fn joins(rules: &[Rule]) -> String {
 
 fn sql_order(order: Order) -> &'static str {
     match order {
-        Order::Artist => "t.artist COLLATE NATURAL_ORDER, t.title COLLATE NATURAL_ORDER",
-        Order::NewestFirst => "t.added_at DESC, t.title COLLATE NATURAL_ORDER",
-        Order::MostPlayed => "COALESCE(e.plays, 0) DESC, t.title COLLATE NATURAL_ORDER",
+        Order::Artist => "t.artist_key, t.artist COLLATE NOCASE, t.title_key",
+        Order::NewestFirst => "t.added_at DESC, t.title_key",
+        Order::MostPlayed => "COALESCE(e.plays, 0) DESC, t.title_key",
         Order::Random => "RANDOM()",
     }
 }

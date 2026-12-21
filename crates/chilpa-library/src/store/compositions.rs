@@ -330,7 +330,7 @@ impl Library {
              WHERE w.work_key = ?1
                AND (?4 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role = 'conductor' AND tc.entity_key = chilpa_fold(?4)))
                AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))
-             ORDER BY a.year, a.title COLLATE NATURAL_ORDER, coalesce(t.album_id, -t.id),
+             ORDER BY a.year, a.title_key, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
             works(self.blacklist_shown()?)
         );
@@ -514,7 +514,7 @@ impl Library {
              FROM identified w JOIN tracks t ON t.id = w.id
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role IN ({role_list}) AND tc.entity_key = chilpa_fold(?1))
-             ORDER BY a.year, a.title COLLATE NATURAL_ORDER, coalesce(t.album_id, -t.id),
+             ORDER BY a.year, a.title_key, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
             works(self.blacklist_shown()?)
         );
@@ -585,7 +585,7 @@ impl Library {
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE tc.role IN ({role_list}) AND tc.entity_key = chilpa_fold(?1)
-             ORDER BY a.title COLLATE NATURAL_ORDER, coalesce(t.album_id, -t.id),
+             ORDER BY a.title_key, coalesce(t.album_id, -t.id),
                       coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0), t.id"
         );
         let mut stmt = self.db.prepare(&sql)?;

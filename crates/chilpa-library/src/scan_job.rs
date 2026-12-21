@@ -166,7 +166,48 @@ fn run(db_path: PathBuf, roots: Vec<PathBuf>, artwork_cache: Option<PathBuf>, co
             Err(error) => { events.send(ScanProgress::Failed(error.to_string())); return; }
         }
     }
+    if sort_tag_pass(&lib, roots.last(), &control, &events, before, written) {
+        accumulated.changed = true;
+    } else if control.stopped() {
+        accumulated.interrupted = true;
+        events.send(ScanProgress::Interrupted(accumulated));
+        return;
+    }
     events.send(ScanProgress::Done(accumulated));
+}
+
+/// The sort tags of the files read before the library kept them, read after
+/// the roots a round at a time (`Library::read_pending_sort_tags`). The list
+/// of what is left is the pass's progress: a stop leaves the rest there for
+/// the next scan, and a round that fails leaves it too, said on stderr; the
+/// scan itself is done all the same. True when it read something.
+fn sort_tag_pass(lib: &Library, root: Option<&PathBuf>, control: &ScanControl, events: &Mailbox, done: usize, written: u64) -> bool {
+    match lib.sort_tags_pending() {
+        Ok(0) => return false,
+        Ok(_) => {}
+        Err(error) => {
+            eprintln!("chilpa-scan: sort tags left unread: {error}");
+            return false;
+        }
+    }
+    events.send(ScanProgress::Phase { root: root.cloned().unwrap_or_default(), stage: ScanStage::Finalizing });
+    let mut rounds = 0u64;
+    while !control.stopped() {
+        match lib.read_pending_sort_tags(crate::SORT_TAG_ROUND) {
+            Ok(left) => {
+                rounds += 1;
+                events.send(ScanProgress::Committed { done, written: written + rounds });
+                if left == 0 {
+                    return true;
+                }
+            }
+            Err(error) => {
+                eprintln!("chilpa-scan: sort tags left unread: {error}");
+                return rounds > 0;
+            }
+        }
+    }
+    false
 }
 
 /// One root's scan, told in the job's terms: its counts run on from the

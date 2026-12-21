@@ -205,7 +205,7 @@ impl Library {
              SELECT t.id, t.source_id, t.external_id, t.artist, t.duration_ms FROM tracks t
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              WHERE t.present = 1 {condition}
-             ORDER BY t.artist COLLATE NATURAL_ORDER, t.album_id, t.disc_number, t.track_number, t.title COLLATE NATURAL_ORDER"
+             ORDER BY t.artist_key, t.artist COLLATE NOCASE, t.album_id, t.disc_number, t.track_number, t.title_key"
         ))?;
         let rows = stmt.query_map(params_from_iter(args), |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?))

@@ -122,6 +122,10 @@ impl Reader {
         let mut ids = self.lib.grouped_album_ids(&ids).unwrap_or(ids);
         let mut remote = saved_records(index, text, extras, favorites_only, within);
         if !remote.is_empty() {
+            // A source's record of an artist the library holds sorts where
+            // the library files them.
+            let artists = self.lib.artist_keys().unwrap_or_default();
+            for (_, key) in &mut remote { key.artist_key = artists.key(&key.artist); }
             remote.sort_by(|a, b| order.compare(&a.1, &b.1));
             let keys = self.lib.album_keys(&ids).unwrap_or_default();
             let blank = chilpa_library::AlbumKey::default();
@@ -282,10 +286,12 @@ mod tests {
     fn a_sort_tag_in_the_files_wins() {
         let reader = shelf(&[(1, "Heroes", "David Bowie", 1977), (2, "Disintegration", "The Cure", 1989), (3, "Highway 61", "Bob Dylan", 1965),
             (4, "Abbey Road", "The Beatles", 1969)]);
-        reader.lib.connection().execute_batch("UPDATE albums SET album_artist_sort = 'Bowie, David' WHERE id = 1;
-            UPDATE albums SET album_artist_sort = 'Zebra' WHERE id = 2;
-            UPDATE tracks SET artist_sort = 'Bowie, David', album_artist_sort = 'Bowie, David' WHERE id = 1;
-            UPDATE tracks SET artist_sort = 'Zebra', album_artist_sort = 'Zebra' WHERE id = 2;").unwrap();
+        // As a scan that read them leaves them: the tags, and the artists
+        // whose key they change.
+        reader.lib.connection().execute_batch("UPDATE tracks SET artist_sort = 'Bowie, David', album_artist_sort = 'Bowie, David' WHERE id = 1;
+            UPDATE tracks SET artist_sort = 'Zebra', album_artist_sort = 'Zebra' WHERE id = 2;
+            INSERT INTO artist_sort_stale(name) VALUES ('David Bowie'), ('The Cure');").unwrap();
+        reader.lib.settle_sort_keys().unwrap();
         let none = Filter::default();
         let by_letter = reader.albums_view("artist", "letter", "", &none);
         assert_eq!(by_letter.ids, [4, 3, 1, 2]);

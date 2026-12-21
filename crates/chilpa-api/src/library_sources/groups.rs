@@ -150,7 +150,9 @@ fn kind(kind: &str) -> Filed {
 pub(crate) struct RecordFacts {
     pub title: String,
     pub artist: String,
-    pub artist_sort: String,
+    /// Where the artist sorts: the library's key for them, empty when
+    /// nobody looked it up (`sorted_as`).
+    pub artist_key: String,
     pub year: Option<i32>,
     pub genre: String,
     pub label: String,
@@ -164,6 +166,14 @@ pub(crate) struct RecordFacts {
     /// The whole date its files say it came out ("1981-04-26"), if any.
     pub release_date: String,
     pub duration_ms: i64,
+}
+
+impl RecordFacts {
+    /// Where the artist sorts: the library's key, or the rule for a name
+    /// with no sort tag.
+    pub(crate) fn sorted_as(&self) -> String {
+        if self.artist_key.is_empty() { chilpa_library::default_key(self.artist.trim()) } else { self.artist_key.clone() }
+    }
 }
 
 /// The integrated records' facts, from their items: the most common value
@@ -204,14 +214,14 @@ pub(crate) fn source_facts(index: &SourceIndex, names: &HashMap<String, String>)
 pub(crate) fn file(group: AlbumGroup, facts: &RecordFacts, by_artist: bool, now: i64) -> Filed {
     match group {
         AlbumGroup::Letter => {
-            let letter = if by_artist { chilpa_library::artist_letter_of(&facts.artist, &facts.artist_sort) } else { chilpa_library::letter_of(&facts.title) };
+            let letter = if by_artist { chilpa_library::letter_of_key(&facts.sorted_as()) } else { chilpa_library::letter_of(&facts.title) };
             Filed { rank: (0, 0, letter.clone()), label: letter }
         }
         AlbumGroup::Artist => {
             let mut filed = named(&facts.artist, chilpa_i18n::t("Unknown artist"));
             // Ranked by the artist's sort key, then by name, under the name.
             if filed.rank.0 == 0 {
-                filed.rank.2 = format!("{}\0{}", chilpa_library::artist_sort_key(facts.artist.trim(), &facts.artist_sort).to_lowercase(), filed.rank.2);
+                filed.rank.2 = format!("{}\0{}", facts.sorted_as(), filed.rank.2);
             }
             filed
         }
@@ -340,6 +350,10 @@ impl crate::Reader {
         names.extend(index.sources.iter().map(|s| (s.key.clone(), s.label.clone())));
         let local: Vec<i64> = ids.iter().copied().filter(|id| *id > 0).collect();
         let mut facts = source_facts(index, &names);
+        if matches!(group, AlbumGroup::Artist | AlbumGroup::Letter) && !facts.is_empty() {
+            let artists = self.lib.artist_keys().unwrap_or_default();
+            for fact in facts.values_mut() { fact.artist_key = artists.key(&fact.artist); }
+        }
         let keys = self.lib.album_keys(&local).unwrap_or_default();
         let primaries = match group {
             AlbumGroup::Genre => self.lib.album_primaries("genre"),
@@ -362,7 +376,7 @@ impl crate::Reader {
             let (tracks, duration) = sizes.get(&id).copied().unwrap_or((0, 0));
             facts.insert(id, RecordFacts {
                 kind: release_kind("", &key.title, &key.artist, tracks, duration),
-                title: key.title, artist: key.artist, artist_sort: key.artist_sort, year: key.year, added_at: key.added_at,
+                title: key.title, artist: key.artist, artist_key: key.artist_key, year: key.year, added_at: key.added_at,
                 quality: best.get(&id).copied().unwrap_or(0),
                 plays: 0,
                 genre: if group == AlbumGroup::Genre { value.clone() } else { String::new() },
