@@ -161,3 +161,25 @@ fn choosing_artists_picks_the_tracks_the_or_over_records_and_loose_tracks_picked
         assert_eq!(chosen.is_empty(), filter.artists == ["Nobody"], "{filter:?}");
     }
 }
+
+/// A few names pick their tracks by id; more names, and a header search,
+/// whose first letter matches most of a library, keep the `OR`, which walks
+/// the tracks once. On a copy of a real library of 79,497 tracks, `a`
+/// matched 26,171 tracks and took 74 ms by id and 34 ms walking. What each
+/// form costs is held by `tests/scale.rs`.
+#[test]
+fn a_few_artists_are_read_by_id_and_a_search_walks_the_tracks_once() {
+    let lib = Library::in_memory().unwrap();
+    let names = |n: usize| Filter { artists: ["Artist 0", "Artist 1", "Artist 2", "Artist 3", "Guest"][..n].iter().map(|v| v.to_string()).collect(), ..Filter::default() };
+    let mut typed = Filter::default();
+    typed.queries[5] = "a".into();
+    for (filter, by_id, walk) in [
+        (names(1), true, String::new()), (names(4), true, String::new()),
+        (names(5), false, super::albumless::artist_condition("COLLATE NOCASE IN (?,?,?,?,?)")),
+        (typed, false, super::albumless::artist_condition("LIKE ? ESCAPE '\\'")),
+    ] {
+        let (clause, _) = lib.browse_clause(&filter).unwrap();
+        assert_eq!(clause.contains("SELECT credited.id"), by_id, "{clause}");
+        assert!(walk.is_empty() || clause.contains(&walk), "{clause}");
+    }
+}

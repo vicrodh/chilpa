@@ -221,4 +221,21 @@ mod tests {
                 "loose tracks are not read through an index: {plan:?}");
         }
     }
+
+    /// A few years pick their tracks by id; more keep the CASE over both
+    /// years, which walks the tracks once and costs less when the ids would
+    /// be a large part of the library: on a copy of a real library of 79,497
+    /// tracks, 36 years (27,707 tracks) took 75 ms by id and 25 ms walking.
+    /// What each form costs is held by `tests/scale.rs`; a plan on a few
+    /// hundred tracks does not say which one the planner takes on a library.
+    #[test]
+    fn a_few_years_are_read_by_id_and_more_walk_the_tracks_once() {
+        let walk = "CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IN (";
+        for (years, by_id) in [(vec![1990], true), ((1990..1994).collect::<Vec<i32>>(), true),
+                               ((1990..1995).collect(), false), ((1985..2021).collect(), false)] {
+            let (clause, args) = super::super::browse::clause(&Filter { years: years.clone(), ..Filter::default() }, Default::default());
+            assert_eq!((clause.contains("SELECT dated.id"), clause.contains(walk)), (by_id, !by_id), "{years:?}: {clause}");
+            assert_eq!(args.len(), years.len() * if by_id { 2 } else { 1 }, "{years:?}");
+        }
+    }
 }

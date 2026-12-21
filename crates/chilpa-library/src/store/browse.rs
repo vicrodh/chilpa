@@ -383,6 +383,14 @@ const FROM: &str = "FROM tracks t
      LEFT JOIN albums a ON a.id = t.album_id
      LEFT JOIN track_rollup r ON r.track_id = t.id";
 
+/// At most this many years pick their tracks as a set of ids; more walk the
+/// tracks once. Reading a chosen track by id costs about four times what
+/// walking past one does, so the set wins until it holds about a fifth of
+/// the library. On a copy of a real library of 79,497 tracks, its most
+/// populous years by id against the walk: four years (15% of its tracks)
+/// 16 against 24 ms, six (21%) 22 against 24, eight (27%) 29 against 24.
+const YEARS_BY_ID: usize = 4;
+
 /// The `WHERE` a filter makes under what `shown` says is hidden, and its parameters in order.
 pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec<Box<dyn ToSql>>) {
     let mut sql = String::from("WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1)");
@@ -416,12 +424,15 @@ pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec
     let marks = |n: usize| vec!["?"; n].join(",");
     let mut years = f.years.clone();
     if let Some(year) = f.year.filter(|year| !years.contains(year)) { years.push(year); }
-    if !years.is_empty() {
+    if !years.is_empty() && years.len() <= YEARS_BY_ID {
         // A set of ids from the indexes: a track on a record has the record's
         // year, and a CASE over both walked every track (`tests/scale.rs`).
         sql.push_str(&format!(" AND t.id IN (SELECT dated.id FROM tracks dated WHERE dated.album_id IN (SELECT id FROM albums WHERE year IN ({0}))
             UNION ALL SELECT id FROM tracks WHERE album_id IS NULL AND release_year IN ({0}))", marks(years.len())));
         for _ in 0..2 { args.extend(years.iter().map(|v| Box::new(*v) as Box<dyn ToSql>)); }
+    } else if !years.is_empty() {
+        sql.push_str(&format!(" AND CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IN ({})", marks(years.len())));
+        args.extend(years.into_iter().map(|v| Box::new(v) as Box<dyn ToSql>));
     }
     let mut genres = f.genres.clone();
     if let Some(genre) = f.genre.as_ref().filter(|genre| !genres.contains(genre)) { genres.push(genre.clone()); }
@@ -451,7 +462,7 @@ pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec
     let mut artists = f.artists.clone();
     if let Some(artist) = f.artist.as_ref().filter(|artist| !artists.iter().any(|v| v.eq_ignore_ascii_case(artist))) { artists.push(artist.clone()); }
     if !artists.is_empty() {
-        sql.push_str(&format!(" AND {}", super::albumless::artist_condition(&format!("COLLATE NOCASE IN ({})", marks(artists.len())))));
+        sql.push_str(&format!(" AND {}", super::albumless::named_artist_condition(&format!("COLLATE NOCASE IN ({})", marks(artists.len())), artists.len())));
         for _ in 0..2 { args.extend(artists.iter().cloned().map(|v| Box::new(v) as Box<dyn ToSql>)); }
     }
     let mut albums = f.albums.clone();
