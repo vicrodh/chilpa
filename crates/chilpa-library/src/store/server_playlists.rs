@@ -150,10 +150,12 @@ impl Library {
     /// The cover of a server's playlist, once on disk, or `None` when the
     /// server has no usable image for it. Applied only if the playlist still
     /// names `expected_cover`, so a download that finishes after a newer
-    /// cover id or removal landed never overwrites it. Returns the previous
-    /// `artwork_path` when it changed, so the caller can remove a superseded
-    /// cached file.
-    pub fn set_server_playlist_cover(&self, playlist_id: i64, expected_cover: &str, path: Option<&str>) -> rusqlite::Result<Option<String>> {
+    /// cover id or removal landed never overwrites it.
+    ///
+    /// `None` when its `artwork_path` stayed as it was; when it changed, the
+    /// one it had, so the caller tells the window once and removes a
+    /// superseded cached file.
+    pub fn set_server_playlist_cover(&self, playlist_id: i64, expected_cover: &str, path: Option<&str>) -> rusqlite::Result<Option<Option<String>>> {
         let tx = self.own_transaction()?;
         let updated = tx.execute(
             "UPDATE server_playlist_covers SET fetched = 1 WHERE playlist_id = ?1 AND cover = ?2",
@@ -167,9 +169,13 @@ impl Library {
             .query_row("SELECT artwork_path FROM playlists WHERE id = ?1", params![playlist_id], |r| r.get(0))
             .optional()?
             .flatten();
+        if previous.as_deref() == path {
+            tx.finish()?;
+            return Ok(None);
+        }
         tx.execute("UPDATE playlists SET artwork_path = ?2 WHERE id = ?1", params![playlist_id, path])?;
         tx.finish()?;
-        Ok(previous.filter(|old| Some(old.as_str()) != path))
+        Ok(Some(previous))
     }
 
     /// Takes out the server's playlists it no longer lists. `listed` is

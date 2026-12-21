@@ -118,6 +118,9 @@ pub(crate) enum Event {
     /// `next` says where the rest start, and they are fetched after what is
     /// queued.
     Covers { source: i64, next: Option<CoverCursor> },
+    /// A run of covers changed the cover of one of the server's playlists
+    /// or more: the window reads its playlists again, once for the run.
+    PlaylistCovers { source: i64 },
     Failed { source: i64, why: String, unreachable: bool },
     /// The server's playlists were read: how many came in, and how many of
     /// their entries name a track the library does not hold.
@@ -437,6 +440,7 @@ impl Syncer {
                 Event::Playlists { source, .. } | Event::PlaylistsFailed { source, .. } => {
                     self.reading.remove(source);
                 }
+                Event::PlaylistCovers { .. } => {}
                 // Covers due while a run of them is on its way: if that run
                 // already moved past the start, check again from the start
                 // once it finishes.
@@ -549,8 +553,12 @@ fn serve(order: Order, tools: &Tools, stop: &Mutex<HashSet<i64>>, outbox: &Sende
     };
     let net = tools.net.as_ref();
     if let Some(after) = after {
-        let next = covers_from(&lib, net, &tools.keys, &tools.gate, source, after, &asked_to_stop);
+        let mut changed = false;
+        let next = covers_from(&lib, net, &tools.keys, &tools.gate, source, after, &asked_to_stop, &mut changed);
         owed.store(OWE_NOTHING, Ordering::Relaxed);
+        if changed {
+            say(Event::PlaylistCovers { source });
+        }
         say(Event::Covers { source, next: next.filter(|_| !asked_to_stop()) });
         return;
     }
@@ -1053,11 +1061,14 @@ fn cover_tag(cover: &str) -> u64 {
 #[cfg(test)]
 pub(crate) fn covers(lib: &chilpa_library::Library, net: &dyn Net, keys: &Keys, gate: &Mutex<()>, source: i64, after: i64, stopped: &dyn Fn() -> bool) -> Option<i64> {
     let start = if after == 0 { CoverCursor::start() } else { CoverCursor::Albums(after) };
-    covers_from(lib, net, keys, gate, source, start, stopped).map(|cursor| match cursor {
+    covers_from(lib, net, keys, gate, source, start, stopped, &mut false).map(|cursor| match cursor {
         CoverCursor::Playlists(last) | CoverCursor::Albums(last) => last,
     })
 }
 
+/// `covers`, from `start`. `changed` is set when the cover of one of the
+/// server's playlists changed, even in a run that stops halfway.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn covers_from(
     lib: &chilpa_library::Library,
     net: &dyn Net,
@@ -1066,6 +1077,7 @@ pub(crate) fn covers_from(
     source: i64,
     start: CoverCursor,
     stopped: &dyn Fn() -> bool,
+    changed: &mut bool,
 ) -> Option<CoverCursor> {
     let opening = gate.lock().unwrap_or_else(|error| error.into_inner());
     let stored = lib.server(source).ok().flatten().filter(|s| s.enabled)?;
@@ -1111,7 +1123,7 @@ pub(crate) fn covers_from(
             if lib.server_playlist_cover(playlist).ok().flatten().as_deref() != Some(cover.as_str()) {
                 continue;
             }
-            let previous = match given {
+            let set = match given {
                 Some(Some((bytes, ext))) => {
                     let path = dir.join(format!("playlist-{playlist}-{:016x}.{ext}", cover_tag(&cover)));
                     if std::fs::write(&path, &bytes).is_ok() {
@@ -1129,8 +1141,12 @@ pub(crate) fn covers_from(
                     None
                 }
             };
-            if let Some(old) = previous.filter(|old| std::path::Path::new(old).parent() == Some(dir.as_path())) {
-                let _ = std::fs::remove_file(old);
+            // A cover that changed is shown once the run ends; the file it replaced goes.
+            if let Some(previous) = set {
+                *changed = true;
+                if let Some(old) = previous.filter(|old| std::path::Path::new(old).parent() == Some(dir.as_path())) {
+                    let _ = std::fs::remove_file(old);
+                }
             }
         }
         if full {

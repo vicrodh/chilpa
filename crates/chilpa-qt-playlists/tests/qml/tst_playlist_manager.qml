@@ -170,16 +170,32 @@ TestCase {
         PlaylistManager.servers = ({})
     }
 
-    // Playlist cards reload when Library.contentRev advances (e.g. a server
-    // playlist cover finishes downloading).
-    function test_playlist_cards_reload_when_library_content_changes() {
-        PlaylistManager.servers = {"example:4f1c": {name: "Living room", icon: "server", enabled: true}}
-        PlaylistManager.rows = stored.concat([{ kind: "Playlist", id: 12, name: "Road Trip", detail: "", source: "example:4f1c", source_name: "Living room", artwork_path: "", covers: [], color: "", track_count: 4, play_count: 0, folder_id: null, local: false, writable: true, visible_sidebar: true }])
-        screen.reload()
-        compare(screen.rows.find(r => r.name === "Road Trip").artwork, "")
-        PlaylistManager.rows = stored.concat([{ kind: "Playlist", id: 12, name: "Road Trip", detail: "", source: "example:4f1c", source_name: "Living room", artwork_path: "/cache/playlist-12.jpg", covers: [], color: "", track_count: 4, play_count: 0, folder_id: null, local: false, writable: true, visible_sidebar: true }])
-        Library.contentRev++
-        compare(screen.rows.find(r => r.name === "Road Trip").artwork, "/cache/playlist-12.jpg")
-        PlaylistManager.servers = ({})
+    // A change underneath never moves the page. The library's content moves
+    // every few seconds while a server syncs: it reads nothing again. A
+    // playlist's new cover raises Playlists.rev once: its card shows it, and
+    // the grid and the list stay where they were left.
+    function test_a_cover_that_comes_in_keeps_the_page_where_it_was_left() {
+        const many = []
+        for (let id = 1; id <= 200; ++id) many.push(Object.assign({}, stored[0], {id: id, name: "Playlist " + id}))
+        for (const grid of [true, false]) {
+            PlaylistManager.rows = many
+            screen.grid = grid
+            screen.reload()
+            const view = screen.scrollView
+            tryVerify(() => view.contentHeight > view.height + 1200, 5000, "the page has room to scroll")
+            view.contentY = view.originY + 1200
+            const read = screen.rows
+            Library.contentRev++
+            verify(screen.rows === read, "the library's content reads nothing again")
+            Playlists.rev++
+            verify(screen.rows === read, "the same rows are not set again")
+            PlaylistManager.rows = many.map(row => row.id === 3 ? Object.assign({}, row, {artwork_path: "/cache/playlist-3.jpg"}) : row)
+            Playlists.rev++
+            compare(screen.rows[2].artwork, "/cache/playlist-3.jpg", "the new cover is on its card")
+            compare(view.contentY - view.originY, 1200, grid ? "the grid stays" : "the list stays")
+            wait(50)
+            compare(view.contentY - view.originY, 1200, "and stays there")
+        }
+        screen.grid = true
     }
 }

@@ -642,6 +642,29 @@ fn a_subsonic_playlist_with_cover_art_fetches_its_cover_and_one_without_falls_ba
     let _ = std::fs::remove_dir_all(covers_dir(&instance));
 }
 
+/// The window reads its playlists again only for a run that changed the
+/// cover of one of them: a run with nothing to change says nothing.
+#[test]
+fn a_run_of_covers_says_when_it_changed_a_playlist_s_cover() {
+    let lab = subsonic();
+    assert_eq!(run(&lab.lib, &navidrome(Saved::default()), &lab.keys, &Mutex::new(()), lab.source, &|_| {}, &never), Event::Finished { source: lab.source, gone: 0 });
+    assert_eq!(covers(&lab.lib, &Saved::default().jpeg("a1").jpeg("a2").jpeg("a3"), &lab.keys, &Mutex::new(()), lab.source, 0, &never), None);
+    let mut listing = answer("navidrome/subsonic-playlists.json");
+    listing["subsonic-response"]["playlists"]["playlist"][1].as_object_mut().unwrap().remove("coverArt");
+    let empty = r#"{"subsonic-response":{"status":"ok","version":"1.16.1","playlist":{"id":"0QwErTyUiOpAsDfGhJkLzX","name":"Empty for now","entry":[]}}}"#;
+    let lists = Saved::default().body(&listing.to_string()).file("navidrome/subsonic-playlist.json").body(empty);
+    assert_eq!(reading::read(&lab.lib, &lists, &lab.keys, lab.source, &Mutex::new(()), &never), Event::Playlists { source: lab.source, kept: 2, left_out: 0 });
+
+    let mut changed = false;
+    assert_eq!(covers_from(&lab.lib, &Saved::default().jpeg("playlist-cover"), &lab.keys, &Mutex::new(()), lab.source, CoverCursor::start(), &never, &mut changed), None);
+    assert!(changed, "Road Trip has its cover now");
+    let mut changed = false;
+    let quiet = Saved::default();
+    assert_eq!(covers_from(&lab.lib, &quiet, &lab.keys, &Mutex::new(()), lab.source, CoverCursor::start(), &never, &mut changed), None);
+    assert!(quiet.asked().is_empty() && !changed, "nothing to change, nothing said");
+    let _ = std::fs::remove_dir_all(covers_dir(&lab.lib.server(lab.source).unwrap().unwrap().instance));
+}
+
 #[test]
 fn a_subsonic_playlist_cover_error_falls_back_and_retries_are_bounded() {
     let lab = subsonic();

@@ -14,7 +14,7 @@ Column {
     id: shelf
     property var entry: ({})
     readonly property bool ready: true
-    readonly property var lists: JSON.parse(Playlists.recent(entry.allSources === true, entry.size || Metrics.shelfLimit, Playlists.rev + Library.listeningRev + Library.remoteRev + Library.contentRev) || "[]")
+    readonly property var lists: JSON.parse(Playlists.recent(entry.allSources === true, entry.size || Metrics.shelfLimit, Playlists.rev + Library.listeningRev + Library.remoteRev) || "[]")
     readonly property var panels: JSON.parse(Sources.snapshot || "{}").panels || []
     readonly property bool shown: lists.length > 0
     readonly property var shownLists: lists.slice(0, entry.size || CardLayout.columns(width))
