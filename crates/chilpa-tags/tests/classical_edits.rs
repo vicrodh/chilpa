@@ -753,3 +753,49 @@ fn an_m4a_cover_is_replaced_and_cleared() {
     assert!(pictures(&path).is_empty(), "clearing leaves no picture");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// An M4A whose `covr` holds these PNG pictures, in this order.
+fn m4a_with_pictures(dir: &Path, name: &str, images: &[&[u8]]) -> Option<PathBuf> {
+    use lofty::mp4::Mp4File;
+    use lofty::picture::{MimeType, Picture};
+    let path = support::silence(dir, name, "m4a", "aac")?;
+    let mut ilst = Mp4File::read_from(&mut std::fs::File::open(&path).unwrap(), Default::default()).unwrap().remove_ilst().unwrap_or_default();
+    for image in images {
+        ilst.insert_picture(Picture::unchecked(image.to_vec()).mime_type(MimeType::Png).build());
+    }
+    ilst.save_to_path(&path, WriteOptions::default()).unwrap();
+    Some(path)
+}
+
+#[test]
+fn an_m4a_cover_edit_replaces_only_the_first_picture() {
+    let dir = folder("m4a-two-pictures");
+    let front = support::PNG_PIXEL.to_vec();
+    let mut back = front.clone();
+    back.extend_from_slice(b"back");
+    let Some(path) = m4a_with_pictures(&dir, "track", &[&front, &back]) else { return };
+    assert_eq!(pictures(&path), [front.clone(), back.clone()], "two pictures before the edits");
+
+    let mut title = FileChanges::none(path.clone());
+    title.title = Change::Set("Renamed".into());
+    write(title, Options::default());
+    assert_eq!(pictures(&path), [front.clone(), back.clone()], "a title edit keeps both, in order");
+
+    let mut classical = FileChanges::none(path.clone());
+    classical.conductors = Change::Set(vec!["A Conductor".into()]);
+    write(classical, Options::default());
+    assert_eq!(pictures(&path), [front.clone(), back.clone()], "a classical edit keeps both, in order");
+
+    let mut new = front.clone();
+    new.extend_from_slice(b"new");
+    let mut set = FileChanges::none(path.clone());
+    set.cover = Change::Set(Cover { bytes: new.clone(), mime: "image/png" });
+    write(set, Options::default());
+    assert_eq!(pictures(&path), [new, back], "set replaces the first picture and keeps the rest");
+
+    let mut clear = FileChanges::none(path.clone());
+    clear.cover = Change::Clear;
+    write(clear, Options::default());
+    assert!(pictures(&path).is_empty(), "clearing leaves no picture");
+    let _ = std::fs::remove_dir_all(dir);
+}

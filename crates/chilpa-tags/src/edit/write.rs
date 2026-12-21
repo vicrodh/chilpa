@@ -362,17 +362,16 @@ fn fingerprints(tag: Option<&Tag>) -> Vec<(usize, u64)> {
     tag.map(|tag| tag.pictures().iter().map(|picture| fingerprint(picture.data())).collect()).unwrap_or_default()
 }
 
-/// Whether setting or clearing the cover replaces this picture. MP4 has no
-/// picture types: lofty reads and writes every picture there as `Other`
-/// (lofty `mp4/ilst/read.rs:412-413`, `mp4/ilst/mod.rs:910-913`), so every
-/// one of them is the cover.
-fn is_cover(tag: &Tag, picture: &Picture) -> bool {
-    tag.tag_type() == TagType::Mp4Ilst || picture.pic_type() == PictureType::CoverFront
-}
-
 /// The pictures a write must leave in the file: every one when the cover is
-/// left alone; when it is set or cleared, all but the covers, and the new
-/// cover. `put_cover` keeps the others, and so does clearing.
+/// left alone; when it is set or cleared, all but the front covers, and the
+/// new cover. `put_cover` keeps the others, and so does clearing.
+///
+/// MP4 has no picture types: lofty reads and writes every picture there as
+/// `Other` (lofty `mp4/ilst/read.rs:412-413`, `mp4/ilst/mod.rs:910-913`).
+/// The first is the cover, as most players take it: a set cover takes its
+/// place and the others stay in their order, and clearing takes every one,
+/// or the next would show as the cover. For MP4 the list is in the order
+/// the file must hold them.
 fn kept_pictures(tag: Option<&Tag>, cover: &Change<Cover>) -> Vec<(usize, u64)> {
     let Some(tag) = tag else {
         return match cover {
@@ -380,10 +379,22 @@ fn kept_pictures(tag: Option<&Tag>, cover: &Change<Cover>) -> Vec<(usize, u64)> 
             _ => Vec::new(),
         };
     };
+    if tag.tag_type() == TagType::Mp4Ilst {
+        let mut kept = fingerprints(Some(tag));
+        match cover {
+            Change::Keep => {},
+            Change::Set(new) => match kept.first_mut() {
+                Some(first) => *first = fingerprint(&new.bytes),
+                None => kept.push(fingerprint(&new.bytes)),
+            },
+            Change::Clear => kept.clear(),
+        }
+        return kept;
+    }
     let mut kept: Vec<(usize, u64)> = tag
         .pictures()
         .iter()
-        .filter(|picture| cover.is_keep() || !is_cover(tag, picture))
+        .filter(|picture| cover.is_keep() || picture.pic_type() != PictureType::CoverFront)
         .map(|picture| fingerprint(picture.data()))
         .collect();
     if let Change::Set(new) = cover {
@@ -426,16 +437,22 @@ fn timestamp(date: &str) -> Option<Timestamp> {
 }
 
 /// The new front cover goes first. A reader that shows the first picture
-/// it finds, and there are many, shows this one.
+/// it finds, and there are many, shows this one. In MP4 it takes the first
+/// picture's place and the others stay (`kept_pictures`); elsewhere it
+/// replaces every front cover.
 fn put_cover(tag: &mut Tag, cover: &Cover) {
-    let others: Vec<Picture> = tag.pictures().iter().filter(|p| !is_cover(tag, p)).cloned().collect();
+    let kind = if cover.mime == "image/png" { MimeType::Png } else { MimeType::Jpeg };
+    let new = Picture::unchecked(cover.bytes.clone()).pic_type(PictureType::CoverFront).mime_type(kind).build();
+    if tag.tag_type() == TagType::Mp4Ilst {
+        // Pushed when there is no picture (lofty `tag/mod.rs:622-628`).
+        tag.set_picture(0, new);
+        return;
+    }
+    let others: Vec<Picture> = tag.pictures().iter().filter(|p| p.pic_type() != PictureType::CoverFront).cloned().collect();
     while tag.picture_count() > 0 {
         tag.remove_picture(0);
     }
-    let kind = if cover.mime == "image/png" { MimeType::Png } else { MimeType::Jpeg };
-    tag.push_picture(
-        Picture::unchecked(cover.bytes.clone()).pic_type(PictureType::CoverFront).mime_type(kind).build(),
-    );
+    tag.push_picture(new);
     for other in others {
         tag.push_picture(other);
     }
@@ -587,8 +604,8 @@ fn said_list<'a>(said: &'a Snapshot, name: &str) -> &'a [String] {
 
 /// What the copy says now against what it was told to say. Only the fields
 /// that were changed are looked at. `Err` names the first that differs.
-/// In MP4, where every picture is the cover, a set cover is the only
-/// picture and a cleared one leaves none.
+/// A set cover is the first picture; in MP4 a cleared one leaves none. The
+/// pictures beside it are checked by `one`.
 fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges, mp4: bool) -> Result<(), &'static str> {
     let text = |change: &Change<String>, now: Option<&str>| match change {
         Change::Keep => true,
@@ -694,7 +711,7 @@ fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges, 
     }
     let cover = match &changes.cover {
         Change::Keep => true,
-        Change::Set(c) => first_picture == Some(c.bytes.as_slice()) && (!mp4 || said.pictures == 1),
+        Change::Set(c) => first_picture == Some(c.bytes.as_slice()),
         Change::Clear if mp4 => said.pictures == 0,
         Change::Clear => !said.front_cover,
     };
@@ -889,11 +906,15 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     let tag = after.tag(primary);
     let picture = tag.and_then(|t| t.pictures().first()).map(Picture::data);
     verify(&said, picture, changes, primary == TagType::Mp4Ilst).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
-    // `verify` looks only at the front cover. A native writer saves a whole
-    // tag, and lofty's Vorbis merge drops a picture it cannot describe
+    // `verify` looks only at the first picture. A native writer saves a
+    // whole tag, and lofty's Vorbis merge drops a picture it cannot describe
     // (`ogg/tag.rs:676-679`), so every picture the write keeps is checked
-    // to still be there, as many times as it was.
-    if lost_picture(&covers, &fingerprints(tag)) {
+    // to still be there, as many times as it was. In MP4, where the order
+    // says which is the cover, they must be in the order `kept_pictures`
+    // gives: after a set cover, the new one first and the rest as they were.
+    let now = fingerprints(tag);
+    let lost = if primary == TagType::Mp4Ilst { now != covers } else { lost_picture(&covers, &now) };
+    if lost {
         return Err(WriteError::Verify { path: path.clone(), field: "cover" });
     }
     if let Some(before) = movement_before {
