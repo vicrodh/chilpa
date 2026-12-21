@@ -11,13 +11,21 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod fd_loop;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "windows")]
+mod windows;
 
 #[cfg(target_os = "linux")]
-use linux as platform;
+use self::linux as platform;
+#[cfg(target_os = "macos")]
+use self::macos as platform;
+#[cfg(target_os = "windows")]
+use self::windows as platform;
 
 /// How long a burst of events has to be quiet before it is told.
 pub const QUIET_MS: u64 = 500;
@@ -68,7 +76,7 @@ pub(crate) type Told = Arc<AtomicU64>;
 /// Watches the machine's audio devices on a thread of its own, until dropped.
 pub struct Watcher {
     settled: Told,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     _running: platform::Running,
 }
 
@@ -78,12 +86,12 @@ impl Watcher {
     /// the outputs can still be listed again by hand.
     pub fn start() -> std::io::Result<Self> {
         let settled = Told::default();
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         {
             let running = platform::start(Arc::clone(&settled))?;
             Ok(Self { settled, _running: running })
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
         {
             let _ = settled;
             Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "no device watcher on this platform"))

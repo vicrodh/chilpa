@@ -10,6 +10,23 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
 
-# The kernel's device events (netlink) on Linux.
-[target.'cfg(target_os = "linux")'.dependencies]
+# The kernel's device events (netlink) on Linux; the pipes CoreAudio's
+# listener wakes the watcher through on macOS.
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 libc = "0.2"
+
+# The endpoint notifications on Windows, through the typed COM bindings the
+# WASAPI backend already uses: the flat ones carry no COM interfaces. The
+# notification client's `implement` macro expands to `windows_core`.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-core = "0.62"
+
+[target.'cfg(target_os = "windows")'.dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+]

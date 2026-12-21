@@ -1313,3 +1313,5 @@ efd
 enobufs
 eagain
 tellings
+# The output devices' watcher on macOS: fcntl's F_SETFL, from libc.
+setfl
