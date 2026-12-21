@@ -33,7 +33,7 @@ fn five_tracks() -> Value {
         })
         .collect();
     json!({"provider":"musicbrainz","id":"00000000-0000-0000-0000-000000000001","title":"A record","credits":credits,
-        "date":"","genres":[],"label":"A label","catalog_number":"","catalog_numbers":[],"country":"","barcode":"",
+        "date":"2001","genres":["Jazz"],"label":"A label","catalog_number":"AL-1","catalog_numbers":[],"country":"","barcode":"",
         "discs":1,"media_titles":["Disc one"],"release_group_id":"00000000-0000-0000-0000-000000000002","url":"","tracks":tracks})
 }
 
@@ -219,7 +219,7 @@ fn a_file_that_keeps_its_identity_takes_nothing_from_a_contradicting_track() {
     .concat();
     // Empty in the file, so filling empty fields writes them unless the
     // track contradicts the file.
-    let mapped = ["composers", "work", "disc_subtitle", "musicbrainz_artist_ids", "musicbrainz_album_artist_ids"];
+    let mapped = ["composers", "work", "disc_subtitle", "musicbrainz_artist_ids"];
     for (track, total, contradicts) in [(1, Some(3), true), (2, Some(3), false)] {
         let directory = tempfile::tempdir().unwrap();
         let path = record(directory.path(), "one", track, total, None);
@@ -257,4 +257,21 @@ fn a_contradicting_track_gives_nothing_even_without_identity_fields() {
         let plan = session.document("plan").unwrap();
         assert!(!plan["fieldChoices"].as_array().unwrap().iter().any(|choice| choice["field"] == "composers"), "{plan}");
     }
+}
+
+#[test]
+fn a_file_of_another_release_takes_nothing_of_this_one() {
+    let fields = [
+        &IDENTITY_AND_LABEL[..],
+        &["catalog_number", "date", "genres", "musicbrainz_album_artist_ids", "composers"],
+    ]
+    .concat();
+    let directory = tempfile::tempdir().unwrap();
+    let path = record(directory.path(), "one", 2, None, Some(OTHER_RELEASE));
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    session.candidate(&request(&session, &group, &fields, true)).unwrap();
+    let written = planned(&session).first().cloned().unwrap_or_default();
+    assert!(written.is_empty(), "{written:?}");
 }

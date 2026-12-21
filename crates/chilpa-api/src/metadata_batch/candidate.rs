@@ -39,7 +39,7 @@ const IDENTITY: [&str; 8] = [
 ];
 /// What a file takes from its own track of the release: a file that holds
 /// another track's id or position takes none of it.
-const TRACK: [&str; 8] = [
+const TRACK: [&str; 7] = [
     "title",
     "artist_credit",
     "artists",
@@ -47,6 +47,17 @@ const TRACK: [&str; 8] = [
     "work",
     "disc_subtitle",
     "musicbrainz_artist_ids",
+];
+/// What a file takes from the release as a whole: a file that names
+/// another release takes none of it.
+const DISC: [&str; 8] = [
+    "album",
+    "album_artist",
+    "album_artists",
+    "date",
+    "label",
+    "catalog_number",
+    "genres",
     "musicbrainz_album_artist_ids",
 ];
 
@@ -289,6 +300,9 @@ impl Session {
                 let contradicted = held
                     .iter()
                     .any(|field| !matches!(*field, "disc_total" | "track_total"));
+                let other_release = held.iter().any(|field| {
+                    matches!(*field, "musicbrainz_release_id" | "musicbrainz_release_group_id")
+                });
                 if identity_requested || identified && positions {
                     let mut positions = std::collections::HashSet::new();
                     if candidate.release.tracks.iter().any(|track| {
@@ -337,6 +351,7 @@ impl Session {
                     if (request.fill_empty_only && has_value(current))
                         || (identity_kept && IDENTITY.contains(&field.as_str()))
                         || (contradicted && TRACK.contains(&field.as_str()))
+                        || (other_release && DISC.contains(&field.as_str()))
                     {
                         continue;
                     }
