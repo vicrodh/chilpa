@@ -85,11 +85,22 @@ fn work_composers(work: &Value) -> Result<Vec<String>, Failure> {
     Ok(names)
 }
 
+/// The most reads one ISRC may take: its own, one per recording and one per
+/// work the pass has not read yet. An ISRC shared by many recordings fails
+/// at the limit instead of reading them all.
+pub const ISRC_READS: usize = 16;
+
 /// I follow every recording's performed works, using writers only on works
 /// without a composer. Every read and retry goes through the caller's Net.
 pub fn composers_by_isrc(net: &Net, isrc: &str, works: &mut WorkCache) -> Result<Vec<String>, Failure> {
     let Some(url) = isrc_url(isrc) else { return Ok(Vec::new()); };
-    let answer = match get(net, &url) {
+    let mut reads = 0;
+    let mut read = |url: &str| {
+        reads += 1;
+        if reads > ISRC_READS { return Err(Failure::Unexpected("the ISRC takes more reads than its limit".into())); }
+        get(net, url)
+    };
+    let answer = match read(&url) {
         Err(Failure::Unexpected(reason)) if reason == "not found" => return Ok(Vec::new()),
         result => result?,
     };
@@ -100,12 +111,12 @@ pub fn composers_by_isrc(net: &Net, isrc: &str, works: &mut WorkCache) -> Result
     for recording in recordings {
         let id = recording["id"].as_str().ok_or(Failure::BadId)?;
         if !seen_recordings.insert(id) { continue; }
-        let recording = get(net, &relation_url("recording", id, "work-rels")?)?;
+        let recording = read(&relation_url("recording", id, "work-rels")?)?;
         let relations = recording["relations"].as_array().ok_or_else(|| Failure::Unexpected("no recording relations".into()))?;
         for relation in relations.iter().filter(|r| r["type"] == "performance") {
             let id = relation["work"]["id"].as_str().ok_or(Failure::BadId)?;
             if !works.entries.contains_key(id) {
-                let work = get(net, &relation_url("work", id, "artist-rels")?)?;
+                let work = read(&relation_url("work", id, "artist-rels")?)?;
                 works.insert(id, work_composers(&work)?);
             }
             for name in &works.entries[id] {
