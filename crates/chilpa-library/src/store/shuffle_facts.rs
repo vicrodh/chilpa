@@ -1,6 +1,8 @@
 //! What a shuffle reads of the tracks it orders: who plays each and the
 //! work it is a movement of. A `BrowseTrack` carries a cover, plays and
-//! formats a shuffle never looks at.
+//! formats a shuffle never looks at. The addresses are found by
+//! `tracks_external_id` (schema V67), whatever the statistics and the
+//! number of sources.
 
 use std::collections::HashMap;
 
@@ -116,5 +118,50 @@ mod tests {
         let got = lib.shuffle_tracks_by_paths(&paths).unwrap();
         let artists: Vec<String> = got.into_iter().map(|t| t.unwrap().artist).collect();
         assert_eq!(artists, (0..1_200).rev().map(|n| format!("A{n}")).collect::<Vec<_>>());
+    }
+
+    /// How SQLite reaches `table` for one batch of addresses after `sql`.
+    fn reach(lib: &crate::store::Library, sql: &str, table: &str) -> String {
+        let marks = vec!["?"; super::BATCH].join(",");
+        let mut stmt = lib.db.prepare(&format!("EXPLAIN QUERY PLAN {sql} ({marks})")).unwrap();
+        let steps: Vec<String> = stmt
+            .query_map(rusqlite::params_from_iter((0..super::BATCH).map(|n| format!("/many/{n}.flac"))), |r| r.get(3))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        let (search, scan) = (format!("SEARCH {table} "), format!("SCAN {table}"));
+        steps.into_iter()
+            .find(|step| step.starts_with(&search) || step == &scan || step.starts_with(&format!("{scan} ")))
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn addresses_are_found_by_their_index_with_or_without_statistics_and_with_many_sources() {
+        let lib = crate::store::Library::in_memory().unwrap();
+        lib.db.execute_batch("BEGIN").unwrap();
+        for s in 0..8 {
+            let source = lib.source_id(if s == 0 { "local" } else { "server" }, &format!("instance-{s}")).unwrap();
+            for n in 0..600 {
+                lib.db.execute(
+                    "INSERT INTO tracks (source_id, external_id, title, artist, added_at) VALUES (?1, ?2, 'T', 'A', 1)",
+                    rusqlite::params![source, format!("/many/{s}/{n}.flac")],
+                ).unwrap();
+            }
+        }
+        lib.db.execute_batch("COMMIT").unwrap();
+        let upgraded = format!("DROP INDEX tracks_external_id; ANALYZE; {}", crate::schema::track_addresses::MIGRATION_V67);
+        let states: [(&str, &str); 3] = [
+            ("no statistics", ""),
+            ("analyzed", "ANALYZE;"),
+            // Analyzed by a scan before the index existed, then upgraded.
+            ("analyzed, then upgraded", &upgraded),
+        ];
+        for (state, prepare) in states {
+            lib.db.execute_batch(prepare).unwrap();
+            for (sql, table) in [(super::SHUFFLE_ROW, "t"), (crate::store::servers::UNPLAYABLE, "tracks")] {
+                let step = reach(&lib, sql, table);
+                assert!(step.starts_with("SEARCH ") && step.contains("tracks_external_id"), "{state}: {step:?}");
+            }
+        }
     }
 }
