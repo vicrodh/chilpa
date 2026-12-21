@@ -59,6 +59,10 @@ pub struct Tags {
     pub artist_names: Vec<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
+    /// Explicit track artist sort order (`ARTISTSORT`, `TSOP`, `soar`).
+    pub artist_sort: Option<String>,
+    /// Explicit album artist sort order (`ALBUMARTISTSORT`, `TSO2`, `soaa`).
+    pub album_artist_sort: Option<String>,
     /// Every genre, without joining them into one string.
     pub genres: Vec<String>,
     /// Who wrote the music, each value as the file keeps it.
@@ -284,6 +288,7 @@ fn tags_of_with_extras(tag: &lofty::tag::Tag, explicit: Option<bool>, extras: &n
     let several = |key: ItemKey| -> Vec<String> {
         tag.get_strings(key).map(str::to_string).collect()
     };
+    let text = |key: ItemKey| tag.get_string(key).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
     let work_levels = native::resolve_work(tag, extras);
 
     let track_number = tag.track().map(|n| n as u16);
@@ -304,6 +309,10 @@ fn tags_of_with_extras(tag: &lofty::tag::Tag, explicit: Option<bool>, extras: &n
             .collect(),
         album: tag.album().map(|a| a.to_string()),
         album_artist: tag.get_string(ItemKey::AlbumArtist).map(str::to_string),
+        // lofty maps ARTISTSORT/ALBUMARTISTSORT (Vorbis, APE), TSOP/TSO2
+        // (ID3v2) and soar/soaa (MP4) to these keys.
+        artist_sort: text(ItemKey::TrackArtistSortOrder),
+        album_artist_sort: text(ItemKey::AlbumArtistSortOrder),
         genres: {
             let all = several(ItemKey::Genre);
             if all.is_empty() {
@@ -810,5 +819,36 @@ mod tests {
         explicit_work.insert_text(ItemKey::ContentGroup, "Symphony No. 5".into());
         explicit_work.insert_text(ItemKey::MovementNumber, "1".into());
         assert_eq!(tags_of(&explicit_work, None).work.as_deref(), Some("Symphony No. 5, Op. 67"));
+    }
+
+    #[test]
+    fn artist_sort_tags_are_read_from_each_container_s_own_keys() {
+        use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, TextInformationFrame};
+        use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst};
+        use lofty::ogg::tag::VorbisComments;
+        use lofty::tag::Tag;
+        use lofty::TextEncoding;
+
+        // Each layer as a file keeps it, turned into the generic tag the way
+        // `read` gets it from lofty.
+        let mut vorbis = VorbisComments::default();
+        vorbis.push("artistsort".into(), " Bowie, David ".into());
+        vorbis.push("ALBUMARTISTSORT".into(), "Beatles, The".into());
+        let mut id3 = Id3v2Tag::new();
+        id3.insert(Frame::Text(TextInformationFrame::new(FrameId::Valid("TSOP".into()), TextEncoding::UTF8, "Bowie, David")));
+        id3.insert(Frame::Text(TextInformationFrame::new(FrameId::Valid("TSO2".into()), TextEncoding::UTF8, "Beatles, The")));
+        let mut ilst = Ilst::new();
+        ilst.insert(Atom::new(AtomIdent::Fourcc(*b"soar"), AtomData::UTF8("Bowie, David".into())));
+        ilst.insert(Atom::new(AtomIdent::Fourcc(*b"soaa"), AtomData::UTF8("Beatles, The".into())));
+        for (layer, tag) in [("vorbis", Tag::from(vorbis)), ("id3v2", Tag::from(id3)), ("mp4", Tag::from(ilst))] {
+            let parsed = tags_of(&tag, None);
+            assert_eq!(parsed.artist_sort.as_deref(), Some("Bowie, David"), "{layer}");
+            assert_eq!(parsed.album_artist_sort.as_deref(), Some("Beatles, The"), "{layer}");
+        }
+
+        let mut blank = VorbisComments::default();
+        blank.push("ARTISTSORT".into(), "   ".into());
+        let parsed = tags_of(&Tag::from(blank), None);
+        assert_eq!((parsed.artist_sort, parsed.album_artist_sort), (None, None), "a blank sort tag is no sort tag");
     }
 }
