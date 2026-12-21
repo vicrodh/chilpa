@@ -62,18 +62,29 @@ fn real_entry(dir: &Path, name: &std::ffi::OsStr) -> Option<PathBuf> {
 /// once inside the scan's write, and on a share whose inode numbers never
 /// match (cifs `noserverino`, FUSE) every one of them was asked for nothing.
 fn real_entry_by(dir: &Path, name: &std::ffi::OsStr, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<PathBuf> {
+    real_entry_among(dir, &listing(dir), name, identity)
+}
+
+/// The names in `dir`, read once for a lookup.
+fn listing(dir: &Path) -> Vec<std::ffi::OsString> {
+    #[cfg(test)]
+    tests::LISTINGS.with(|count| count.set(count.get() + 1));
+    std::fs::read_dir(dir).map(|entries| entries.filter_map(Result::ok).map(|entry| entry.file_name()).collect()).unwrap_or_default()
+}
+
+/// [`real_entry_by`] among `names`, what [`listing`] gave for `dir`.
+fn real_entry_among(dir: &Path, names: &[std::ffi::OsString], name: &std::ffi::OsStr, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<PathBuf> {
+    if names.iter().any(|found| found == name) {
+        return Some(dir.join(name));
+    }
     let wanted = name.to_string_lossy().to_lowercase();
     let mut loose: Vec<PathBuf> = Vec::new();
     let mut others = Vec::new();
-    for entry in std::fs::read_dir(dir).ok()?.filter_map(Result::ok) {
-        let found = entry.file_name();
-        if found == name {
-            return Some(entry.path());
-        }
+    for found in names {
         if found.to_string_lossy().to_lowercase() == wanted {
-            loose.push(entry.path());
+            loose.push(dir.join(found));
         } else {
-            others.push(entry.path());
+            others.push(dir.join(found));
         }
     }
     loose.sort();
@@ -110,9 +121,12 @@ fn file_identity(_: &Path) -> Option<(u64, u64)> {
 /// whatever the case, or failing that by its name with another extension
 /// ([`converted`]). Sheets are written on one system and read on another.
 /// The path is the one the directory lists. Only a sheet of one file has it.
+/// The sheet's folder is listed once for the whole lookup: it runs every
+/// time a track starts.
 fn find_audio(sheet: &Path, parsed: &CueSheet) -> Option<PathBuf> {
     let name = parsed.single_file()?;
-    named_audio(sheet, name).or_else(|| converted(sheet, parsed, name))
+    let names = listing(sheet.parent()?);
+    named_audio(sheet, name, &names).or_else(|| converted(sheet, parsed, name, &names))
 }
 
 /// What [`converted`] takes: lossless audio only. A lossy copy made beside
@@ -129,12 +143,11 @@ const CONVERTED: &[&str] = &["flac", "wav", "aif", "aiff"];
 /// nothing, and both stay what they are. A file another sheet of the
 /// folder names is that sheet's, and never one of these; nor is one that
 /// ends before the sheet's last track starts, which is another rip.
-fn converted(sheet: &Path, parsed: &CueSheet, name: &str) -> Option<PathBuf> {
+fn converted(sheet: &Path, parsed: &CueSheet, name: &str, names: &[std::ffi::OsString]) -> Option<PathBuf> {
     let folder = sheet.parent()?;
     let last = name.replace('\\', "/");
     let stem = Path::new(last.rsplit('/').next()?).file_stem()?.to_os_string();
     let lossless = |path: &Path| path.extension().and_then(|e| e.to_str()).is_some_and(|e| CONVERTED.iter().any(|kind| e.eq_ignore_ascii_case(kind)));
-    let names: Vec<std::ffi::OsString> = std::fs::read_dir(folder).ok()?.filter_map(Result::ok).map(|entry| entry.file_name()).collect();
     let mut found: Vec<PathBuf> = names.iter().map(|entry| folder.join(entry))
         .filter(|path| path.file_stem() == Some(stem.as_os_str()) && lossless(path) && path.is_file())
         .collect();
@@ -145,7 +158,7 @@ fn converted(sheet: &Path, parsed: &CueSheet, name: &str) -> Option<PathBuf> {
     // that names the FLAC. The scan ranks the shorter name first, so taking
     // the FLAC here would move its tracks, and what points at them, to the
     // leftover sheet.
-    let taken = named_by_other_sheets(sheet, folder, &names);
+    let taken = named_by_other_sheets(sheet, folder, names);
     found.retain(|path| path.file_name().is_some_and(|own| !taken.contains(&own.to_string_lossy().to_lowercase())));
     match found.as_slice() {
         [only] => {
@@ -154,11 +167,22 @@ fn converted(sheet: &Path, parsed: &CueSheet, name: &str) -> Option<PathBuf> {
             (!ends_first).then(|| only.clone())
         }
         [first, second, ..] => {
-            eprintln!("cue: {} names {name}, which is missing, and both {} and {} could be it; nothing is cut", sheet.display(), first.display(), second.display());
+            if first_notice(sheet) {
+                #[cfg(test)]
+                tests::NOTICES.with(|count| count.set(count.get() + 1));
+                eprintln!("cue: {} names {name}, which is missing, and both {} and {} could be it; nothing is cut", sheet.display(), first.display(), second.display());
+            }
             None
         }
         [] => None,
     }
+}
+
+/// Whether this is the first notice about `sheet`. A sheet that cuts nothing
+/// is read again on every scan, twice, and every time Folders opens it.
+fn first_notice(sheet: &Path) -> bool {
+    static TOLD: std::sync::Mutex<std::collections::BTreeSet<PathBuf>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+    TOLD.lock().map(|mut told| told.insert(sheet.to_path_buf())).unwrap_or(true)
 }
 
 /// The last names, in lower case, that the folder's other sheets give in
@@ -175,12 +199,17 @@ fn named_by_other_sheets(sheet: &Path, folder: &Path, names: &[std::ffi::OsStrin
 }
 
 /// The audio file a FILE directive names by that name: [`find_audio`]
-/// before it tries another extension.
-fn named_audio(sheet: &Path, name: &str) -> Option<PathBuf> {
+/// before it tries another extension. `names` is the sheet's folder.
+fn named_audio(sheet: &Path, name: &str, names: &[std::ffi::OsString]) -> Option<PathBuf> {
     let folder = sheet.parent()?;
     let name = name.replace('\\', "/");
     let relative = Path::new(&name);
-    if !relative.is_absolute() {
+    let last = name.rsplit('/').next().filter(|last| !last.is_empty());
+    // A walk of one name asks the folder what the last-name lookup below
+    // asks it again.
+    let parts: Vec<&std::ffi::OsStr> = relative.components().filter(|part| matches!(part, std::path::Component::Normal(_))).map(|part| part.as_os_str()).collect();
+    let repeats = matches!(parts.as_slice(), [only] if Some(*only) == last.map(std::ffi::OsStr::new));
+    if !relative.is_absolute() && !repeats {
         let mut found = folder.to_path_buf();
         let mut resolved = true;
         for part in relative.components() {
@@ -203,8 +232,7 @@ fn named_audio(sheet: &Path, name: &str) -> Option<PathBuf> {
             return Some(found);
         }
     }
-    let last = name.rsplit('/').next().filter(|last| !last.is_empty())?;
-    real_entry(folder, std::ffi::OsStr::new(last)).filter(|path| path.is_file())
+    real_entry_among(folder, names, std::ffi::OsStr::new(last?), &file_identity).filter(|path| path.is_file())
 }
 
 /// What a sheet is, as far as the library needs to know before it reads
@@ -538,6 +566,31 @@ pub fn title(path: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    thread_local! {
+        /// How many times this thread listed a folder.
+        pub(super) static LISTINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        /// How many notices this thread wrote.
+        pub(super) static NOTICES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn a_missing_name_lists_the_folder_once_and_says_it_cannot_choose_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let sheet = dir.path().join("image.cue");
+        std::fs::write(&sheet, "FILE \"image.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n").unwrap();
+        let parsed = chilpa_tags::cue::read(&sheet).unwrap();
+        std::fs::write(dir.path().join("image.flac"), b"").unwrap();
+        let before = LISTINGS.with(|count| count.get());
+        assert_eq!(find_audio(&sheet, &parsed), Some(dir.path().join("image.flac")));
+        assert_eq!(LISTINGS.with(|count| count.get()) - before, 1, "one listing for the lookup");
+        std::fs::write(dir.path().join("image.aiff"), b"").unwrap();
+        for _ in 0..3 {
+            assert_eq!(find_audio(&sheet, &parsed), None);
+        }
+        assert_eq!(LISTINGS.with(|count| count.get()) - before, 4, "one listing per lookup");
+        assert_eq!(NOTICES.with(|count| count.get()), 1, "one notice for the sheet");
+    }
 
     #[test]
     fn a_track_path_goes_out_and_comes_back() {
