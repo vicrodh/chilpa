@@ -9795,8 +9795,14 @@ msgstr "El archivo seleccionado no admite este campo: {}"
 msgid "The selected file is no longer in the current selection."
 msgstr "El archivo seleccionado ya no está en la selección actual."
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "Los archivos seleccionados ya tienen estos valores, así que nada cambia."
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr "Los archivos seleccionados indican totales de pistas diferentes para este disco. Propón un total coherente o numera las pistas en orden."
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "Los archivos seleccionados dicen ser otras pistas, así que esta coincidencia no llena nada."
 
 msgid "The selected hardware volume control is gone."
 msgstr "El control de volumen de hardware elegido ya no está disponible."
@@ -10048,6 +10054,9 @@ msgstr "No se pueden editar los tags de este archivo."
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr "El editor de metadata no admite la ruta de este archivo."
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "Este archivo dice ser otra pista, así que no toma nada de esta coincidencia."
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr "La metadata de este archivo supera el límite del editor por lotes."

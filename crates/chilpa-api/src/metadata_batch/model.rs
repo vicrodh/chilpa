@@ -165,7 +165,12 @@ impl Row {
             && matches!(patch.field.as_str(), "musicbrainz_release_id" | "musicbrainz_release_group_id")
         {
             let before = self.proposed().get(&patch.field).cloned().unwrap_or(Value::Null);
-            let after = patch.result(&before);
+            // Keeping the file's value undoes a patch: the file says it again.
+            let after = if patch.operation == "keep" {
+                self.effective.get(&patch.field).cloned().unwrap_or(Value::Null)
+            } else {
+                patch.result(&before)
+            };
             let id = |value: &Value| chilpa_meta::identity::id_key(value.as_str().unwrap_or_default());
             if id(&before) != id(&after) {
                 return Err(chilpa_i18n::t(

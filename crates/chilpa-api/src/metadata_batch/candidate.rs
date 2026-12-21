@@ -232,6 +232,9 @@ impl Session {
         let mut changed = 0;
         let mut unmatched = 0;
         let mut errors = BTreeSet::new();
+        let mut skipped = 0;
+        // What the group is an album of, to find the rest of the album.
+        let mut album = super::siblings::Album::default();
         // The release each file of the group names once the plan is applied,
         // from what it would say: its pending changes count. Replacing
         // values, only a joined group keeps files of two releases together:
@@ -267,6 +270,7 @@ impl Session {
                 let held = claim(&row.proposed());
                 elsewhere |= offer.judge(&held, None) == Verdict::OtherRelease;
                 releases.extend(named(&held));
+                album.note(&row);
             }
             for (key, expected) in evidence {
                 let id = key.parse::<i64>().map_err(|error| error.to_string())?;
@@ -283,6 +287,7 @@ impl Session {
                         "Metadata changed after lookup. Look up this group again.",
                     ));
                 }
+                album.note(&row);
                 let before = row.proposed();
                 let held = claim(&before);
                 let mapping = mappings
@@ -320,6 +325,18 @@ impl Session {
                 // track or another release takes nothing of this one.
                 if request.fill_empty_only && verdict.contradicts() {
                     releases.extend(named(&held));
+                    skipped += 1;
+                    let kept = PlanRow {
+                        patches: Vec::new(),
+                        membership: None,
+                        issue: chilpa_i18n::t("This file says it is another track, so it takes nothing from this match."),
+                    };
+                    self.manifest
+                        .put_plan_entry(
+                            id,
+                            &serde_json::to_string(&kept).map_err(|error| error.to_string())?,
+                        )
+                        .map_err(|error| error.to_string())?;
                     continue;
                 }
                 let mut proposed = values(&candidate, mapping.index);
@@ -437,6 +454,11 @@ impl Session {
                     "Select files from the captured lookup before preparing this candidate.",
                 ));
             }
+            // Saved with a release, files of the album left this group for
+            // one of their own; they still name the album's release.
+            if request.fill_empty_only && !elsewhere {
+                elsewhere = self.album_names_another(&group, &album, &offer, claim)?;
+            }
             if unmatched > 0 {
                 errors.insert(chilpa_i18n::t("Some selected files have no mapping in this candidate. Adjust the selection before applying it."));
             }
@@ -458,6 +480,13 @@ impl Session {
             }
             if !request.fill_empty_only && joined && writes_release && releases.len() > 1 {
                 errors.insert(chilpa_i18n::t("These files identify different releases. Choose a real release match before joining them."));
+            }
+            if changed == 0 && errors.is_empty() {
+                errors.insert(if skipped > 0 {
+                    chilpa_i18n::t("The selected files say they are other tracks, so nothing is filled from this match.")
+                } else {
+                    chilpa_i18n::t("The selected files already hold these values, so nothing changes.")
+                });
             }
             let field_choices:Vec<_>=choices.into_iter().map(|(field,choice)| json!({"key":field,"field":field,"label":fields::label(&field),"track":null,"title":"",
                 "current":display(choice.current.as_ref().unwrap_or(&Value::Null)),"current_mixed":choice.current_mixed,

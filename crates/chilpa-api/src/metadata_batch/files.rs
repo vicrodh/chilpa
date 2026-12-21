@@ -44,6 +44,14 @@ pub(super) fn overlay(path: &Path) -> Result<(Option<Sidecar>, String), String> 
     ))
 }
 
+/// What a file says: its tags, with its sidecar laid over them.
+pub(super) fn values_of(path: &Path) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+    let said = edit::snapshot(path).map_err(|error| error.to_string())?;
+    let (sidecar, _) = overlay(path)?;
+    let name = path.to_string_lossy();
+    Ok(fields::effective(&fields::values(&said), sidecar.as_ref(), &Home::of(&name, None).key(&name)))
+}
+
 pub(super) fn inspect(
     path: &Path,
     logical: &Path,
@@ -236,17 +244,20 @@ pub(super) fn save(
         }
     }
     // A file of a joined album stays in it: its membership is renewed for
-    // what the file says once written, as a join renews it. Kept on the
-    // row, it survives a save that stops halfway.
-    if row.phase == "tags" && row.membership.is_none() && !changes.is_empty() {
+    // what the file says once written, as a join renews it. It goes on the
+    // row once the file is written, so a save that stops after that still
+    // lands it, and one that stops before leaves the row as it was.
+    let kept = if row.phase == "tags" && row.membership.is_none() && !changes.is_empty() {
         let snapshot = edit::snapshot(&path).map_err(|error| error.to_string())?;
-        row.membership = sidecar
+        sidecar
             .as_ref()
             .and_then(|sidecar| sidecar.presentation(&home.key(&row.path), &snapshot))
-            .map(|presentation| presentation.value());
-    }
+            .map(|presentation| presentation.value())
+    } else {
+        None
+    };
     let mut next = sidecar.clone();
-    if let Some(member) = &row.membership {
+    if let Some(member) = row.membership.as_ref().or(kept.as_ref()) {
         let snapshot = edit::snapshot(&path).map_err(|error| error.to_string())?;
         let mut member = member.clone();
         member["evidence"] = serde_json::json!(
@@ -301,6 +312,9 @@ pub(super) fn save(
         }
         staged.commit().map_err(|error| format!("{error:?}"))?;
         row.file_written = true;
+        if row.membership.is_none() {
+            row.membership = kept;
+        }
         row.phase = "overlay".into();
         row.stamp = Stamp::read(&path)?;
     }

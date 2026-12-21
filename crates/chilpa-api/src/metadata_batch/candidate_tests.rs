@@ -554,3 +554,156 @@ fn a_pending_join_is_kept_and_a_release_match_waits_for_its_save() {
         .unwrap_err();
     assert!(refused.contains("Save the pending album grouping"), "{refused}");
 }
+
+const R1: &str = "00000000-0000-0000-0000-0000000000c1";
+const R2: &str = "00000000-0000-0000-0000-0000000000c2";
+
+/// One disc of `count` tracks of release `id`, every track with ids of
+/// its own release.
+fn numbered_release(id: &str, count: u32) -> Value {
+    let tag = &id[id.len() - 2..];
+    let tracks: Vec<Value> = (1..=count)
+        .map(|number| {
+            json!({"disc":1,"number":number,"title":format!("Part {number}"),"duration_ms":1000,"credits":[],
+                "recording_id":format!("00000000-0000-0000-00{tag}-0000000001{number:02}"),
+                "track_id":format!("00000000-0000-0000-00{tag}-0000000002{number:02}")})
+        })
+        .collect();
+    json!({"provider":"musicbrainz","id":id,"title":"A record","credits":[],"date":"","genres":[],"label":"A label",
+        "catalog_number":"","catalog_numbers":[],"country":"","barcode":"","discs":1,"media_titles":[],
+        "release_group_id":format!("00000000-0000-0000-00{tag}-000000000002"),"url":"","tracks":tracks})
+}
+
+fn number_of(row: &Row) -> usize {
+    row.effective["track_number"].as_u64().unwrap_or(0) as usize
+}
+
+/// Asks for `release` on the selected files, each mapped by its number,
+/// filling empty fields only, and returns the plan.
+fn fill_by_number(session: &Session, release: Value) -> Value {
+    let group = offer_each(session, release, |row| number_of(row) - 1);
+    session
+        .candidate(&request(session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    session.document("plan").unwrap()
+}
+
+#[test]
+fn a_release_saved_on_part_of_an_album_keeps_another_out_of_the_rest() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths: Vec<_> = (1..=12)
+        .map(|number| record(directory.path(), &format!("t{number}"), number, None, None))
+        .collect();
+    let session = session(directory.path());
+    session.open(&paths, &AtomicBool::new(false)).unwrap();
+    regroup(&session, |row| row.selected = number_of(row) <= 10);
+    let plan = fill_by_number(&session, numbered_release(R1, 10));
+    assert_eq!(plan["canApply"], true, "{plan}");
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    session.save(&AtomicBool::new(false)).unwrap();
+    // The other two are a group of their own now.
+    regroup(&session, |row| row.selected = number_of(row) > 10);
+    let plan = fill_by_number(&session, numbered_release(R2, 12));
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(plan["error"].as_str().unwrap().contains(ANOTHER_RELEASE), "{plan}");
+    assert!(planned(&session).iter().all(Vec::is_empty), "{:?}", planned(&session));
+}
+
+#[test]
+fn a_release_the_rest_of_the_library_album_names_keeps_another_out() {
+    let directory = tempfile::tempdir().unwrap();
+    let music = directory.path().join("music");
+    std::fs::create_dir(&music).unwrap();
+    let paths: Vec<_> = (1..=12)
+        .map(|number| record(&music, &format!("t{number}"), number, None, (number <= 10).then_some(R1)))
+        .collect();
+    let database = directory.path().join("library.sqlite");
+    let library = chilpa_library::Library::open(&database).unwrap();
+    chilpa_library::scan::scan_root(&library, &music).unwrap();
+    let album = |path: &std::path::PathBuf| -> i64 {
+        let id = library.metadata_track_id(path).unwrap().unwrap();
+        library.connection().query_row("SELECT album_id FROM tracks WHERE id=?1", [id], |row| row.get(0)).unwrap()
+    };
+    assert_eq!(album(&paths[0]), album(&paths[11]), "one album in the library");
+    drop(album);
+    drop(library);
+    // Only the two files R1 does not have are opened.
+    let session = Session::new(7, database, &directory.path().join("cache")).unwrap();
+    session.open(&paths[10..], &AtomicBool::new(false)).unwrap();
+    let plan = fill_by_number(&session, numbered_release(R2, 12));
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(plan["error"].as_str().unwrap().contains(ANOTHER_RELEASE), "{plan}");
+}
+
+#[test]
+fn a_plan_that_fills_nothing_says_why() {
+    // A file that says it is 1/3 against track 2 of 5.
+    let directory = tempfile::tempdir().unwrap();
+    let path = record(directory.path(), "one", 1, Some(3), None);
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(!plan["error"].as_str().unwrap().is_empty(), "{plan}");
+    let page = session.page("plan", 0, 100, 1).unwrap();
+    assert!(!page["items"][0]["error"].as_str().unwrap_or_default().is_empty(), "the file says nothing of why: {page}");
+    // A file that already holds what is asked for.
+    let directory = tempfile::tempdir().unwrap();
+    let path = record(directory.path(), "two", 2, None, None);
+    let session = super::tests::session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    session.candidate(&request(&session, &group, &["title"], true)).unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(!plan["error"].as_str().unwrap().is_empty(), "{plan}");
+}
+
+#[test]
+fn a_save_cancelled_before_writing_leaves_no_grouping_pending() {
+    let directory = tempfile::tempdir().unwrap();
+    let (session, _) = joined_album(directory.path());
+    session
+        .patch(&super::fields::Patch { field: "album_artist".into(), operation: "set".into(), value: json!("Artist B"), group_key: None })
+        .unwrap();
+    let entry = session.manifest.next(0).unwrap().unwrap();
+    let mut row = Row::read(&entry).unwrap();
+    assert!(row.membership.is_none());
+    super::files::save(&mut row, &session.manifest, &AtomicBool::new(true)).unwrap();
+    assert!(!row.file_written);
+    assert!(row.membership.is_none(), "a save that wrote nothing left an album grouping pending");
+}
+
+#[test]
+fn undoing_a_release_patch_waits_for_the_pending_join() {
+    let directory = tempfile::tempdir().unwrap();
+    let music = directory.path().join("music");
+    let paths = super::tests::two_discs(&music);
+    // The original disc says R2, the bonus disc R1.
+    for (path, release) in paths.iter().zip([R2, R1]) {
+        let mut changes = FileChanges::none(path.clone());
+        changes.musicbrainz_release_id = Change::Set(release.into());
+        edit::stage(&[changes], Options::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+    }
+    let session = session(directory.path());
+    let cancel = AtomicBool::new(false);
+    session.open(&[music], &cancel).unwrap();
+    // The original takes R1 by hand, and joins the bonus disc.
+    let release = |operation: &str, value: Value| super::fields::Patch {
+        field: "musicbrainz_release_id".into(), operation: operation.into(), value, group_key: None };
+    regroup(&session, |row| row.selected = row.path.contains("Original"));
+    session.patch(&release("set", json!(R1))).unwrap();
+    regroup(&session, |row| row.selected = true);
+    session.group_plan(&super::tests::joining(&session), &cancel).unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], true, "{plan}");
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    // Undoing the hand patch would leave R2 in the joined album.
+    regroup(&session, |row| row.selected = row.path.contains("Original"));
+    let refused = session.patch(&release("keep", Value::Null)).unwrap_err();
+    assert!(refused.contains("Save the pending album grouping"), "{refused}");
+}

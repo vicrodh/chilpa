@@ -9795,7 +9795,13 @@ msgstr ""
 msgid "The selected file is no longer in the current selection."
 msgstr ""
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr ""
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
+msgstr ""
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
 msgstr ""
 
 msgid "The selected hardware volume control is gone."
@@ -10047,6 +10053,9 @@ msgid "This file cannot be tagged."
 msgstr ""
 
 msgid "This file path cannot be represented in the metadata editor."
+msgstr ""
+
+msgid "This file says it is another track, so it takes nothing from this match."
 msgstr ""
 
 msgid "This file's metadata exceeds the batch editor limit."

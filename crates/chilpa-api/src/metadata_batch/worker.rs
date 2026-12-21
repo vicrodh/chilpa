@@ -158,7 +158,7 @@ pub(super) struct Session {
     // Drop the connection before deleting its directory, including on Windows.
     _directory: tempfile::TempDir,
     pub number: u64,
-    library_path: PathBuf,
+    pub(super) library_path: PathBuf,
     pub(super) revision: u64,
     error: String,
     notice: String,

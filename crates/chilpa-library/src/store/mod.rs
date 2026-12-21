@@ -298,6 +298,16 @@ impl Library {
             WHERE s.provider='local' AND t.external_id=?1 LIMIT 1", [path.to_string_lossy().as_ref()], |row| row.get(0)).optional()
     }
 
+    /// The local files of the album a track is in, itself included, in the
+    /// order they were added, `limit` at most.
+    pub fn metadata_album_files(&self, track_id: i64, limit: usize) -> rusqlite::Result<Vec<String>> {
+        let mut statement = self.db.prepare_cached(
+            "SELECT o.external_id FROM tracks t JOIN tracks o ON o.album_id = t.album_id
+             JOIN sources s ON s.id = o.source_id WHERE t.id = ?1 AND s.provider = 'local' ORDER BY o.id LIMIT ?2")?;
+        let files = statement.query_map(params![track_id, i64::try_from(limit).unwrap_or(i64::MAX)], |row| row.get(0))?;
+        files.collect()
+    }
+
     /// The source's id, creating it if needed.
     pub fn source_id(&self, provider: &str, instance: &str) -> rusqlite::Result<i64> {
         // Asked on the window's thread at every track start. A source that
