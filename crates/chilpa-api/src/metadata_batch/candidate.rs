@@ -4,10 +4,11 @@ use super::{
     lookup,
     model::Row,
     plans::{PlanRow, Targets},
+    scope::{File, Scope},
     worker::Session,
 };
-use chilpa_meta::beets::Candidate;
-use chilpa_meta::identity::{self, Claim, Member, Offer};
+use chilpa_meta::beets::{Candidate, Mapping};
+use chilpa_meta::identity::{self, Claim, Decision, Member, Offer};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -161,6 +162,227 @@ fn put_row(session: &Session, id: i64, row: &PlanRow) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+/// The fields that say which album a file is in once saved.
+const GROUPING: [&str; 5] = ["album", "album_artist", "artist_credit", "disc_number", "disc_total"];
+
+/// What a plan writes and says, before it is stored.
+#[derive(Default)]
+struct Planned {
+    rows: Vec<(i64, PlanRow)>,
+    choices: BTreeMap<String, Choice>,
+    required: BTreeSet<&'static str>,
+    errors: BTreeSet<String>,
+    files: usize,
+    changed: usize,
+    unmatched: usize,
+    skipped: usize,
+    /// The release each file is written.
+    written: HashMap<i64, String>,
+}
+
+impl Planned {
+    /// What each file holds once the plan is applied, for the files it
+    /// writes.
+    fn after(&self, looked_up: &[(i64, Row, bool)]) -> HashMap<i64, Map<String, Value>> {
+        self.rows
+            .iter()
+            .filter(|(_, row)| !row.patches.is_empty())
+            .filter_map(|(id, row)| {
+                let (_, file, _) = looked_up.iter().find(|(other, _, _)| other == id)?;
+                let mut values = file.proposed();
+                for patch in &row.patches {
+                    let after = patch.result(values.get(&patch.field).unwrap_or(&Value::Null));
+                    values.insert(patch.field.clone(), after);
+                }
+                Some((*id, values))
+            })
+            .collect()
+    }
+
+    fn same_rows(&self, other: &Planned) -> bool {
+        let text = |rows: &[(i64, PlanRow)]| rows.iter().map(|(id, row)| (*id, serde_json::to_string(row).unwrap_or_default())).collect::<Vec<_>>();
+        text(&self.rows) == text(&other.rows)
+    }
+}
+
+/// A release match over the files of a lookup.
+struct Match<'a> {
+    request: &'a Request,
+    fields: &'a BTreeSet<&'a str>,
+    candidate: &'a Candidate,
+    mappings: &'a HashMap<i64, &'a Mapping>,
+    offer: &'a Offer,
+    looked_up: &'a [(i64, Row, bool)],
+}
+
+impl Match<'_> {
+    /// What the match writes in each chosen file, what the album's
+    /// `decision` allows when only empty fields are filled; `at` says
+    /// where each file is in the album.
+    fn plan(&self, decision: Option<&Decision>, at: &HashMap<i64, usize>) -> Planned {
+        let (request, fields, candidate) = (self.request, self.fields, self.candidate);
+        let mut planned = Planned::default();
+        for (id, row, chosen) in self.looked_up {
+            if !*chosen {
+                continue;
+            }
+            let id = *id;
+            planned.files += 1;
+            let before = row.proposed();
+            let held = claim(&before);
+            let Some(mapping) = self.mappings.get(&id) else {
+                planned.unmatched += 1;
+                let issue = chilpa_i18n::t("This candidate has no matching track for this file.");
+                planned.rows.push((id, PlanRow { patches: Vec::new(), membership: None, issue }));
+                continue;
+            };
+            let in_album = at.get(&id).copied();
+            let decided = decision.zip(in_album);
+            // Filling empty fields only, a file that says it is another
+            // track or another release takes nothing of this one.
+            let contradicts = match decided {
+                Some((decision, at)) => decision.verdicts[at].contradicts(),
+                None => self.offer.judge(&held, Some(mapping.index)).contradicts(),
+            };
+            if request.fill_empty_only && contradicts {
+                planned.skipped += 1;
+                let issue = chilpa_i18n::t("This file says it is another track, so it takes nothing from this match.");
+                planned.rows.push((id, PlanRow { patches: Vec::new(), membership: None, issue }));
+                continue;
+            }
+            let mut proposed = values(candidate, mapping.index);
+            if !mapping.composers.is_empty() {
+                proposed.insert("composers".into(), json!(mapping.composers));
+            }
+            let title = candidate.release.tracks[mapping.index].title.as_str();
+            if let Some(work) = chilpa_library::work_titles::proposed_work(&mapping.work, title) {
+                proposed.insert("work".into(), json!(work));
+            }
+            let offered: Vec<&'static str> = identity::IDENTITY.into_iter().filter(|field| proposed.contains_key(*field)).collect();
+            let current = |field: &str| before.get(field).unwrap_or(&Value::Null);
+            // The identity written goes whole. Filling empty fields only,
+            // it is what the file holds nothing for and the album allows,
+            // once any of it is written; what the file holds is never
+            // asked for again.
+            let whole: Option<Vec<&'static str>> = if request.fill_empty_only {
+                let open: Vec<&'static str> = offered
+                    .iter()
+                    .copied()
+                    .filter(|field| !identity::holds(current(field)) && decided.is_none_or(|(decision, at)| decision.allows(at, field)))
+                    .collect();
+                open.iter().any(|field| fields.contains(field)).then_some(open)
+            } else {
+                let identity_requested = fields
+                    .iter()
+                    .any(|field| field.starts_with("musicbrainz_") && offered.contains(field));
+                let identified = !held.release.trim().is_empty();
+                let positions = fields.iter().any(|field| offered.contains(field));
+                (identity_requested || identified && positions).then(|| offered.clone())
+            };
+            if let Some(whole) = whole {
+                let mut positions = std::collections::HashSet::new();
+                if candidate.release.tracks.iter().any(|track| {
+                    track.disc == 0
+                        || track.number == 0
+                        || track.disc > candidate.release.discs
+                        || !positions.insert((track.disc, track.number))
+                }) {
+                    planned.errors.insert(chilpa_i18n::t(
+                        "This candidate contains inconsistent disc or track positions.",
+                    ));
+                }
+                for field in whole {
+                    let value = &proposed[field];
+                    let validation = Patch {
+                        field: field.into(),
+                        operation: "set".into(),
+                        value: value.clone(),
+                        group_key: None,
+                    }
+                    .validate();
+                    if !identity::holds(value) || validation.is_err() {
+                        planned.errors.insert(chilpa_i18n::t("This candidate does not contain a complete release identity and disc mapping."));
+                    }
+                    // What the file already says, in any case, is not
+                    // asked for again.
+                    if !same(current(field), value) && !fields.contains(field) {
+                        planned.required.insert(field);
+                    }
+                }
+            }
+            let mut patches = Vec::new();
+            for (field, value) in proposed.into_iter().filter(|(_, value)| identity::holds(value)) {
+                let patch = Patch {
+                    field: field.clone(),
+                    operation: if field == "genres" {
+                        request.genres_operation.clone()
+                    } else {
+                        "set".into()
+                    },
+                    value,
+                    group_key: None,
+                };
+                let current = current(&field);
+                // Filling empty fields only, what the album's decision
+                // does not allow is not offered: a field with a value
+                // is never replaced, chosen by hand either.
+                if request.fill_empty_only
+                    && (identity::holds(current) || decided.is_some_and(|(decision, at)| !decision.allows(at, &field)))
+                {
+                    continue;
+                }
+                let after = patch.result(current);
+                if after == *current {
+                    continue;
+                }
+                let invalid = patch.validate().err().unwrap_or_else(|| {
+                    if !row.placed.contains(&field) {
+                        chilpa_i18n::t("This field cannot be written to every selected file.")
+                    } else {
+                        String::new()
+                    }
+                });
+                planned.choices.entry(field.clone()).or_default().observe(current, &after, &invalid);
+                if fields.contains(field.as_str()) {
+                    if !invalid.is_empty() {
+                        planned.errors.insert(invalid);
+                    }
+                    patches.push(patch);
+                }
+            }
+            if let Some(release) = patches
+                .iter()
+                .find(|patch| patch.field == "musicbrainz_release_id")
+                .and_then(|patch| patch.value.as_str())
+            {
+                planned.written.insert(id, identity::id_key(release));
+            }
+            if !patches.is_empty() {
+                planned.changed += 1;
+                planned.rows.push((id, PlanRow { patches, membership: None, issue: String::new() }));
+            }
+        }
+        planned
+    }
+}
+
+/// The name a message gives a file.
+fn name(path: &str) -> String {
+    Path::new(path).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Decides over the album `scope`, the files of the lookup paired by
+/// `mappings`, and says where each looked-up file is in it.
+fn decide(scope: &Scope, mappings: &HashMap<i64, &Mapping>, offer: &Offer) -> (Decision, HashMap<i64, usize>) {
+    let members = scope
+        .files
+        .iter()
+        .map(|file| member(&file.values, file.entry.and_then(|id| mappings.get(&id)).map(|mapping| mapping.index)))
+        .collect();
+    let at = scope.files.iter().enumerate().filter_map(|(at, file)| file.entry.map(|id| (id, at))).collect();
+    (identity::decide(members, offer), at)
+}
+
 impl Session {
     pub fn candidate(&self, request: &Request) -> Result<(), String> {
         self.candidate_with(request, &AtomicBool::new(false))
@@ -169,7 +391,9 @@ impl Session {
     /// Plans a release match over the files of a lookup. Filling empty
     /// fields only, the whole album is judged with [`identity::decide`]:
     /// its files outside the session are read first, outside the plan's
-    /// transaction, and `cancel` stops that read.
+    /// transaction, and `cancel` stops that read. The album is judged as
+    /// the plan leaves it: a file the plan puts in another album refuses
+    /// the plan when that album decides otherwise.
     pub fn candidate_with(&self, request: &Request, cancel: &AtomicBool) -> Result<(), String> {
         self.check_revision(request.data_revision)?;
         let group = self.group(&request.group_key)?;
@@ -261,240 +485,119 @@ impl Session {
         // together: a plain one is keyed by its release, so its files part.
         let joined = group.starts_with("local:");
         let rows: Vec<(i64, &Row)> = looked_up.iter().map(|(id, row, _)| (*id, row)).collect();
-        let scope = if request.fill_empty_only || joined {
-            Some(self.album_scope(&group, &rows, cancel)?)
+        let none = HashMap::new();
+        let mut scope = if request.fill_empty_only || joined {
+            Some(self.album_scope(&group, &rows, &none, cancel)?)
         } else {
             None
         };
-        let decision = scope.as_ref().filter(|scope| !scope.over && scope.unreadable.is_none()).map(|scope| {
-            let members = scope
-                .files
+        let decided = scope
+            .as_ref()
+            .filter(|scope| !scope.over && scope.unreadable.is_none())
+            .map(|scope| decide(scope, &mappings, &offer));
+        let at = decided.as_ref().map(|(_, at)| at.clone()).unwrap_or_default();
+        let decision = decided.map(|(decision, _)| decision);
+        let matched = Match { request, fields: &fields, candidate: &candidate, mappings: &mappings, offer: &offer, looked_up: &looked_up };
+        let mut planned = matched.plan(decision.as_ref(), &at);
+        if planned.files == 0 {
+            return Err(chilpa_i18n::t(
+                "Select files from the captured lookup before preparing this candidate.",
+            ));
+        }
+        // Filling empty fields only, the album is judged again as the plan
+        // leaves it. A file it gains is judged with the rest, once: if the
+        // plan changes, the file the plan moves is named and nothing is
+        // filled.
+        let mut moved = None;
+        if let (true, Some(scope), Some(_)) = (request.fill_empty_only, scope.as_mut(), &decision) {
+            let after = planned.after(&looked_up);
+            if !after.is_empty() {
+                let then = self.album_scope(&group, &rows, &after, cancel)?;
+                let gained: Vec<File> = then
+                    .files
+                    .into_iter()
+                    .filter(|file| !scope.files.iter().any(|known| known.entry.zip(file.entry).map_or(known.path == file.path, |(a, b)| a == b)))
+                    .collect();
+                let outside = scope.files.iter().chain(&gained).filter(|file| file.entry.is_none()).count();
+                if then.over || outside > self.scope_cap.get() {
+                    scope.over = true;
+                } else if then.unreadable.is_some() {
+                    scope.unreadable = then.unreadable;
+                } else if !gained.is_empty() {
+                    scope.files.extend(gained);
+                    let (decision, at) = decide(scope, &mappings, &offer);
+                    if !matched.plan(Some(&decision), &at).same_rows(&planned) {
+                        moved = planned
+                            .rows
+                            .iter()
+                            .find(|(_, row)| row.patches.iter().any(|patch| GROUPING.contains(&patch.field.as_str())))
+                            .or(planned.rows.iter().find(|(_, row)| !row.patches.is_empty()))
+                            .and_then(|(id, _)| looked_up.iter().find(|(other, _, _)| other == id))
+                            .map(|(_, row, _)| name(&row.path));
+                    }
+                }
+            }
+        }
+        // What the album decides keeps the plan, or nothing of it.
+        let refusal = match (&scope, &decision) {
+            (Some(scope), _) if scope.over => Some(chilpa_i18n::t(
+                "This album has too many files to check, so nothing is filled from this match.",
+            )),
+            (Some(scope), _) if scope.unreadable.is_some() => scope.unreadable.as_deref().map(|path| {
+                chilpa_i18n::t_args("{} could not be read, so nothing is filled from this match.", &[&name(path)])
+            }),
+            (Some(scope), Some(decision)) if request.fill_empty_only && decision.blocked.is_some() => decision.blocked.map(|at| {
+                chilpa_i18n::t_args("{} names another release, so nothing is filled from this match.", &[&name(&scope.files[at].path)])
+            }),
+            _ => moved.map(|file| chilpa_i18n::t_args("{} would join another album once saved, so nothing is filled from this match.", &[&file])),
+        };
+        if let Some(refusal) = refusal {
+            planned.rows.clear();
+            planned.changed = 0;
+            planned.choices.clear();
+            planned.required.clear();
+            planned.errors.insert(refusal);
+        }
+        let Planned { rows: planned_rows, choices, required, mut errors, files, changed, unmatched, skipped, written } = planned;
+        if unmatched > 0 {
+            errors.insert(chilpa_i18n::t("Some selected files have no mapping in this candidate. Adjust the selection before applying it."));
+        }
+        if !required.is_empty() {
+            errors.insert(chilpa_i18n::t(
+                "Select the required release identity fields together.",
+            ));
+        }
+        if !request.fill_empty_only && joined && !written.is_empty() {
+            let releases: BTreeSet<String> = scope
                 .iter()
-                .map(|file| member(&file.values, file.entry.and_then(|id| mappings.get(&id)).map(|mapping| mapping.index)))
+                .flat_map(|scope| &scope.files)
+                .filter_map(|file| file.entry.and_then(|id| written.get(&id).cloned()).or_else(|| named(&claim(&file.values))))
                 .collect();
-            identity::decide(members, &offer)
-        });
-        // Where each looked-up file is in the album.
-        let at: HashMap<i64, usize> = scope
-            .iter()
-            .flat_map(|scope| scope.files.iter().enumerate())
-            .filter_map(|(at, file)| file.entry.map(|id| (id, at)))
-            .collect();
-        let mut choices = BTreeMap::<String, Choice>::new();
-        let mut required = BTreeSet::new();
-        let mut files = 0;
-        let mut changed = 0;
-        let mut unmatched = 0;
-        let mut skipped = 0;
-        let mut errors = BTreeSet::new();
-        // The release each file of the album names once the plan is applied:
-        // the one it is written, or the one it holds.
-        let mut written = HashMap::<i64, String>::new();
+            if releases.len() > 1 {
+                errors.insert(chilpa_i18n::t("These files identify different releases. Choose a real release match before joining them."));
+            }
+        }
+        if changed == 0 && errors.is_empty() && !fields.is_empty() {
+            errors.insert(if skipped > 0 {
+                chilpa_i18n::t("The selected files say they are other tracks, so nothing is filled from this match.")
+            } else {
+                chilpa_i18n::t("The selected files already hold these values, so nothing changes.")
+            });
+        }
         let operation = || {
             self.manifest
                 .clear_plan()
                 .map_err(|error| error.to_string())?;
-            for (id, row, chosen) in &looked_up {
-                if !*chosen {
-                    continue;
-                }
-                let id = *id;
-                files += 1;
-                let before = row.proposed();
-                let held = claim(&before);
-                let Some(mapping) = mappings.get(&id) else {
-                    unmatched += 1;
-                    let missing = PlanRow {
-                        patches: Vec::new(),
-                        membership: None,
-                        issue: chilpa_i18n::t(
-                            "This candidate has no matching track for this file.",
-                        ),
-                    };
-                    put_row(self, id, &missing)?;
-                    continue;
-                };
-                let in_album = at.get(&id).copied();
-                // Filling empty fields only, a file that says it is another
-                // track or another release takes nothing of this one.
-                let contradicts = match (&decision, in_album) {
-                    (Some(decision), Some(at)) => decision.verdicts[at].contradicts(),
-                    _ => offer.judge(&held, Some(mapping.index)).contradicts(),
-                };
-                if request.fill_empty_only && contradicts {
-                    skipped += 1;
-                    let kept = PlanRow {
-                        patches: Vec::new(),
-                        membership: None,
-                        issue: chilpa_i18n::t("This file says it is another track, so it takes nothing from this match."),
-                    };
-                    put_row(self, id, &kept)?;
-                    continue;
-                }
-                let mut proposed = values(&candidate, mapping.index);
-                if !mapping.composers.is_empty() {
-                    proposed.insert("composers".into(), json!(mapping.composers));
-                }
-                let title = candidate.release.tracks[mapping.index].title.as_str();
-                if let Some(work) = chilpa_library::work_titles::proposed_work(&mapping.work, title) {
-                    proposed.insert("work".into(), json!(work));
-                }
-                let offered: Vec<&str> = identity::IDENTITY.into_iter().filter(|field| proposed.contains_key(*field)).collect();
-                let identity_requested = fields
-                    .iter()
-                    .any(|field| field.starts_with("musicbrainz_") && offered.contains(field));
-                let identified = !held.release.trim().is_empty();
-                let positions = fields.iter().any(|field| offered.contains(field));
-                // Filling empty fields only, the decision keeps the identity
-                // whole: what the file holds is never asked for again.
-                if !request.fill_empty_only && (identity_requested || identified && positions) {
-                    let mut positions = std::collections::HashSet::new();
-                    if candidate.release.tracks.iter().any(|track| {
-                        track.disc == 0
-                            || track.number == 0
-                            || track.disc > candidate.release.discs
-                            || !positions.insert((track.disc, track.number))
-                    }) {
-                        errors.insert(chilpa_i18n::t(
-                            "This candidate contains inconsistent disc or track positions.",
-                        ));
-                    }
-                    for field in &offered {
-                        let value = &proposed[*field];
-                        let validation = Patch {
-                            field: (*field).into(),
-                            operation: "set".into(),
-                            value: value.clone(),
-                            group_key: None,
-                        }
-                        .validate();
-                        if !identity::holds(value) || validation.is_err() {
-                            errors.insert(chilpa_i18n::t("This candidate does not contain a complete release identity and disc mapping."));
-                        }
-                        // What the file already says, in any case, is not
-                        // asked for again.
-                        if !same(before.get(*field).unwrap_or(&Value::Null), value) && !fields.contains(field) {
-                            required.insert(*field);
-                        }
-                    }
-                }
-                let mut patches = Vec::new();
-                for (field, value) in proposed.into_iter().filter(|(_, value)| identity::holds(value)) {
-                    let patch = Patch {
-                        field: field.clone(),
-                        operation: if field == "genres" {
-                            request.genres_operation.clone()
-                        } else {
-                            "set".into()
-                        },
-                        value,
-                        group_key: None,
-                    };
-                    let current = before.get(&field).unwrap_or(&Value::Null);
-                    // Filling empty fields only, what the album's decision
-                    // does not allow is not offered: a field with a value
-                    // is never replaced, chosen by hand either.
-                    if request.fill_empty_only
-                        && (identity::holds(current)
-                            || decision.as_ref().zip(in_album).is_some_and(|(decision, at)| !decision.allows(at, &field)))
-                    {
-                        continue;
-                    }
-                    let after = patch.result(current);
-                    if after == *current {
-                        continue;
-                    }
-                    let invalid = patch.validate().err().unwrap_or_else(|| {
-                        if !row.placed.contains(&field) {
-                            chilpa_i18n::t("This field cannot be written to every selected file.")
-                        } else {
-                            String::new()
-                        }
-                    });
-                    choices
-                        .entry(field.clone())
-                        .or_default()
-                        .observe(current, &after, &invalid);
-                    if fields.contains(field.as_str()) {
-                        if !invalid.is_empty() {
-                            errors.insert(invalid);
-                        }
-                        patches.push(patch);
-                    }
-                }
-                if let Some(release) = patches
-                    .iter()
-                    .find(|patch| patch.field == "musicbrainz_release_id")
-                    .and_then(|patch| patch.value.as_str())
-                {
-                    written.insert(id, identity::id_key(release));
-                }
-                if !patches.is_empty() {
-                    changed += 1;
-                    put_row(self, id, &PlanRow { patches, membership: None, issue: String::new() })?;
-                }
+            for (id, row) in &planned_rows {
+                put_row(self, *id, row)?;
             }
-            if files == 0 {
-                return Err(chilpa_i18n::t(
-                    "Select files from the captured lookup before preparing this candidate.",
-                ));
-            }
-            if unmatched > 0 {
-                errors.insert(chilpa_i18n::t("Some selected files have no mapping in this candidate. Adjust the selection before applying it."));
-            }
-            // What the album decides keeps the plan, or nothing of it.
-            let refusal = match (&scope, &decision) {
-                (Some(scope), _) if scope.over => Some(chilpa_i18n::t(
-                    "This album has too many files to check, so nothing is filled from this match.",
-                )),
-                (Some(scope), _) if scope.unreadable.is_some() => scope.unreadable.as_deref().map(|path| {
-                    let name = Path::new(path).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-                    chilpa_i18n::t_args("{} could not be read, so nothing is filled from this match.", &[&name])
-                }),
-                (Some(scope), Some(decision)) if request.fill_empty_only => decision.blocked.map(|at| {
-                    let name = Path::new(&scope.files[at].path).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-                    chilpa_i18n::t_args("{} names another release, so nothing is filled from this match.", &[&name])
-                }),
-                _ => None,
-            };
-            if let Some(refusal) = refusal {
-                self.manifest
-                    .clear_plan()
-                    .map_err(|error| error.to_string())?;
-                changed = 0;
-                choices.clear();
-                required.clear();
-                errors.insert(refusal);
-            }
-            if !required.is_empty() {
-                errors.insert(chilpa_i18n::t(
-                    "Select the required release identity fields together.",
-                ));
-            }
-            if !request.fill_empty_only && joined && !written.is_empty() {
-                let releases: BTreeSet<String> = scope
-                    .iter()
-                    .flat_map(|scope| &scope.files)
-                    .filter_map(|file| file.entry.and_then(|id| written.get(&id).cloned()).or_else(|| named(&claim(&file.values))))
-                    .collect();
-                if releases.len() > 1 {
-                    errors.insert(chilpa_i18n::t("These files identify different releases. Choose a real release match before joining them."));
-                }
-            }
-            if changed == 0 && errors.is_empty() && !fields.is_empty() {
-                errors.insert(if skipped > 0 {
-                    chilpa_i18n::t("The selected files say they are other tracks, so nothing is filled from this match.")
-                } else {
-                    chilpa_i18n::t("The selected files already hold these values, so nothing changes.")
-                });
-            }
-            let field_choices:Vec<_>=choices.into_iter().map(|(field,choice)| json!({"key":field,"field":field,"label":fields::label(&field),"track":null,"title":"",
+            let field_choices:Vec<_>=choices.iter().map(|(field,choice)| json!({"key":field,"field":field,"label":fields::label(field),"track":null,"title":"",
                 "current":display(choice.current.as_ref().unwrap_or(&Value::Null)),"current_mixed":choice.current_mixed,
                 "proposed":display(choice.proposed.as_ref().unwrap_or(&Value::Null)),"proposed_mixed":choice.proposed_mixed,
                 "selected":fields.contains(field.as_str()),"invalid":choice.invalid})).collect();
             let mut plan = json!({"kind":"candidate","baseDataRevision":self.revision,"candidateKey":request.candidate_key,"groupKey":request.group_key,
                 "title":lookup::summary_text(&candidate.release.title),"genresOperation":request.genres_operation,"fillEmptyOnly":request.fill_empty_only,"canApply":changed>0 && errors.is_empty(),
-                "error":errors.into_iter().collect::<Vec<_>>().join(" "),"counts":{"files":files,"previewRows":self.manifest.plan_count().map_err(|error|error.to_string())?,"changed":changed,"unmatched":unmatched,"groupsBefore":1,"groupsAfter":1},
+                "error":errors.iter().cloned().collect::<Vec<_>>().join(" "),"counts":{"files":files,"previewRows":self.manifest.plan_count().map_err(|error|error.to_string())?,"changed":changed,"unmatched":unmatched,"groupsBefore":1,"groupsAfter":1},
                 "requiredFields":required,"fieldChoices":field_choices});
             plan["id"] = json!(self.plan_key(&plan)?);
             self.put_document("plan", &plan)

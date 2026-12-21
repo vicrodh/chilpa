@@ -36,9 +36,9 @@ pub(super) struct Scope {
     pub unreadable: Option<String>,
 }
 
-/// A file of the session as the library will read it once saved.
-fn pending(row: &Row) -> Pending {
-    let values = row.proposed();
+/// A file of the session as the library will read it once saved with
+/// `values`.
+fn pending(row: &Row, values: &Map<String, Value>) -> Pending {
     let text = |name: &str| values.get(name).and_then(Value::as_str).filter(|text| !text.is_empty()).map(str::to_string);
     let number = |name: &str| values.get(name).and_then(Value::as_u64).and_then(|number| u16::try_from(number).ok());
     Pending {
@@ -53,12 +53,15 @@ fn pending(row: &Row) -> Pending {
 }
 
 impl Session {
-    /// The album `targets` will be in once the session is saved: the
-    /// files the library puts in it, and every file of the session that
-    /// is in `group`. Stops on `cancel`; over the cap, reads nothing more
-    /// and says so; a file that is there and cannot be read stops it too.
-    pub(super) fn album_scope(&self, group: &str, targets: &[(i64, &Row)], cancel: &AtomicBool) -> Result<Scope, String> {
-        let listed = self.library_album(targets)?;
+    /// The album `targets` will be in once the session is saved, the
+    /// files in `after` with those values: the files the library puts in
+    /// it, and every file of the session that is in `group`, each with
+    /// what it says now. Stops on `cancel`; over the cap, reads nothing
+    /// more and says so; a file that is there and cannot be read stops it
+    /// too.
+    pub(super) fn album_scope(&self, group: &str, targets: &[(i64, &Row)], after: &HashMap<i64, Map<String, Value>>,
+        cancel: &AtomicBool) -> Result<Scope, String> {
+        let listed = self.library_album(targets, after, cancel)?;
         let over_listed = listed.len() > LISTED;
         let listed: HashSet<String> = listed.into_iter().collect();
         let mut files = Vec::new();
@@ -99,9 +102,11 @@ impl Session {
     }
 
     /// The files the library puts in one album with `targets` once the
-    /// session is saved: every changed file of the session, and every
-    /// file the library does not hold, goes in as it will read.
-    pub(super) fn library_album(&self, targets: &[(i64, &Row)]) -> Result<Vec<String>, String> {
+    /// session is saved: every changed file of the session, every file
+    /// of `planned` with those values, and every file the library does
+    /// not hold, goes in as it will read.
+    pub(super) fn library_album(&self, targets: &[(i64, &Row)], planned: &HashMap<i64, Map<String, Value>>,
+        cancel: &AtomicBool) -> Result<Vec<String>, String> {
         if targets.is_empty() {
             return Ok(Vec::new());
         }
@@ -110,8 +115,10 @@ impl Session {
         while let Some(entry) = self.manifest.next(after).map_err(|error| error.to_string())? {
             after = entry.id;
             let row = Row::read(&entry)?;
-            if entry.dirty || row.track_id.is_none() {
-                saved.push(pending(&row));
+            if let Some(values) = planned.get(&entry.id) {
+                saved.push(pending(&row, values));
+            } else if entry.dirty || row.track_id.is_none() {
+                saved.push(pending(&row, &row.proposed()));
             }
         }
         let mut library = self.library.borrow_mut();
@@ -125,7 +132,12 @@ impl Session {
             *library = Some(opened.map_err(|error| error.to_string())?);
         }
         let targets: Vec<String> = targets.iter().map(|(_, row)| row.library_path.clone()).collect();
-        library.as_ref().unwrap().album_after_save(&targets, &saved, LISTED).map_err(|error| error.to_string())
+        library
+            .as_ref()
+            .unwrap()
+            .album_after_save(&targets, &saved, LISTED, cancel)
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| chilpa_i18n::t("Pending work was cancelled."))
     }
 
     /// What a file outside the session says, read once while it and its

@@ -1052,12 +1052,23 @@ pub(crate) fn settle(
     tags: &mut chilpa_tags::Tags,
     root: Option<&Path>,
 ) -> rusqlite::Result<(Option<(i64, String, Option<String>)>, bool)> {
+    settle_with(external_id, tags, root, || neighbours_album(lib, source, external_id, None))
+}
+
+/// [`settle`], the record the folder's other files share given by
+/// `neighbours`, which is asked only for a file without a title.
+pub(crate) fn settle_with(
+    external_id: &str,
+    tags: &mut chilpa_tags::Tags,
+    root: Option<&Path>,
+    neighbours: impl FnOnce() -> rusqlite::Result<Option<(i64, String, Option<String>)>>,
+) -> rusqlite::Result<(Option<(i64, String, Option<String>)>, bool)> {
     let mut joined = None;
     let mut from_folder = false;
     if let Some(root) = root {
         let place = crate::from_path::from_path(Path::new(external_id), Some(root));
         if tags.album.is_none() {
-            joined = neighbours_album(lib, source, external_id, None)?;
+            joined = neighbours()?;
             match &joined {
                 Some((_, title, artist)) => {
                     tags.album = Some(title.clone());

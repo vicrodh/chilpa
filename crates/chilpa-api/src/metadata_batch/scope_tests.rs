@@ -13,7 +13,7 @@ use super::{
 };
 use chilpa_tags::edit::{self, Change, FileChanges, Options};
 use serde_json::json;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
@@ -57,7 +57,7 @@ fn predicted(session: &Session, targets: &[PathBuf]) -> BTreeSet<String> {
     }
     assert_eq!(rows.len(), targets.len());
     let rows: Vec<(i64, &Row)> = rows.iter().map(|(id, row)| (*id, row)).collect();
-    session.library_album(&rows).unwrap().into_iter().collect()
+    session.library_album(&rows, &HashMap::new(), &AtomicBool::new(false)).unwrap().into_iter().collect()
 }
 
 /// The files the library holds in one album with `targets`.

@@ -13672,6 +13672,9 @@ msgid_plural "{} works"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} rejoindrait un autre album à l'enregistrement : rien n'est donc rempli à partir de cette correspondance."
+
 msgid "{} year"
 msgid_plural "{} years"
 msgstr[0] "{} an"

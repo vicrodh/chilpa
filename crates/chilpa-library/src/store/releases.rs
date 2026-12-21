@@ -24,20 +24,28 @@ fn placed(path: &str) -> bool {
 
 /// The local tracks the assembly reads, `filter` added to what it asks.
 fn local_tracks(db: &rusqlite::Connection, filter: &str, params: impl rusqlite::Params) -> rusqlite::Result<Vec<Track>> {
+    Ok(local_rows(db, filter, params)?.into_iter().map(|(track, _, _)| track).filter(|t| placed(&t.path)).collect())
+}
+
+/// The same rows, placed or not, each with its album's own title and album
+/// artist: what the scan gives a neighbour without a title.
+fn local_rows(db: &rusqlite::Connection, filter: &str, params: impl rusqlite::Params)
+    -> rusqlite::Result<Vec<(Track, String, Option<String>)>> {
     let mut stmt = db.prepare(&format!("SELECT t.id, t.album_id, t.source_id, t.external_id, {TITLE},
         t.artist, t.album_credit, t.disc_number, t.disc_total, t.present,
         CASE WHEN t.release_part = '' THEN coalesce(t.release_year, a.year) ELSE t.release_year END,
         CASE WHEN t.release_part = '' THEN coalesce(t.release_artwork, a.artwork_path) ELSE t.release_artwork END,
-        local.group_key,local.title,local.artist
+        local.group_key,local.title,local.artist,a.title,a.album_artist
         FROM tracks t JOIN albums a ON a.id = t.album_id JOIN sources s ON s.id = t.source_id
         LEFT JOIN local_release_members local ON local.track_id=t.id
         WHERE s.provider = 'local' {filter} ORDER BY t.id"))?;
-    let rows = stmt.query_map(params, |r| Ok(Track { id: r.get(0)?, album: r.get(1)?, source: r.get(2)?, path: r.get(3)?,
+    let rows = stmt.query_map(params, |r| Ok((Track { id: r.get(0)?, album: r.get(1)?, source: r.get(2)?, path: r.get(3)?,
         title: r.get(4)?, artist: r.get(5)?, credit: r.get(6)?, disc: r.get(7)?, total: r.get(8)?,
         present: r.get(9)?, year: r.get(10)?, artwork: r.get(11)?,
-        local:r.get::<_,Option<String>>(12)?.map(|key| Ok::<_,rusqlite::Error>((key,r.get::<_,String>(13)?,r.get::<_,String>(14)?))).transpose()? }))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(rows.into_iter().filter(|t| placed(&t.path)).collect())
+        local:r.get::<_,Option<String>>(12)?.map(|key| Ok::<_,rusqlite::Error>((key,r.get::<_,String>(13)?,r.get::<_,String>(14)?))).transpose()? },
+        r.get(15)?, r.get(16)?)))?
+        .collect();
+    rows
 }
 
 impl Library {
