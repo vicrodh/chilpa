@@ -308,8 +308,14 @@ impl Library {
             }
             if let Put::Set(v) = &track.work {
                 // The work a read filed it under is not the one it names now:
-                // the track shows its new work until its file is read again.
-                if tx.execute("UPDATE tracks SET work = ?2 WHERE id = ?1 AND coalesce(work, '') <> ?2", params![track.id, v.trim()])? > 0 {
+                // the track shows its new work, and its file is read again
+                // for the rest of it, also when a sidecar took the edit and
+                // the audio file did not change.
+                if tx.execute(
+                    "UPDATE tracks SET work = ?2, release_evidence_read = 0 WHERE id = ?1 AND coalesce(work, '') <> ?2",
+                    params![track.id, v.trim()],
+                )? > 0
+                {
                     tx.execute("DELETE FROM track_works WHERE track_id = ?1", params![track.id])?;
                 }
             }
@@ -513,12 +519,14 @@ mod tests {
         let lib = shelf();
         let tags = chilpa_tags::Tags { work: Some("Old Work".into()), composers: vec!["Writer".into()], ..Default::default() };
         lib.save_track_classical_records(1, Some(1), &tags, "tag").unwrap();
-        lib.db.execute("UPDATE tracks SET work = 'Old Work' WHERE id = 1", []).unwrap();
+        lib.db.execute("UPDATE tracks SET work = 'Old Work', release_evidence_read = 1 WHERE id = 1", []).unwrap();
         let mut e = edit(1, "First", &[1, 2, 3]);
         e.tracks[0].work = Put::Set("New Work".to_string());
         lib.apply_edit(&e).unwrap();
         let titles: Vec<String> = lib.compositions("", "", 0).unwrap().0.into_iter().map(|work| work.title).collect();
         assert_eq!(titles, ["New Work"]);
+        let read: i64 = lib.db.query_row("SELECT release_evidence_read FROM tracks WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(read, 0, "and its file is read again for the rest, even when a sidecar took the edit");
     }
 
     #[test]
