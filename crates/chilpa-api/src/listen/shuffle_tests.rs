@@ -104,8 +104,15 @@ fn shuffle_over_a_mix_keeps_what_the_mix_walked_behind_the_playing_track() {
     assert_eq!(api.full_queue_order(), [0, 3, 1, 5, 2, 4], "off, what is left goes in the order it was queued in");
 }
 
+/// Runs `test` of this file again in a child with a profile of its own:
+/// it writes the smooth shuffle setting.
+fn own_profile(test: &str) -> bool {
+    crate::library_upgrade::tests::in_own_profile(&format!("listen::shuffle_tests::{test}"), "CHILPA_TEST_SHUFFLE_PROFILE")
+}
+
 #[test]
 fn a_smooth_shuffle_chains_only_what_is_left_to_play() {
+    if !own_profile("a_smooth_shuffle_chains_only_what_is_left_to_play") { return; }
     // Two heard by B, then one by A plays. Four by B and three by A are
     // left: they can go B, A, B, A... without an artist twice in a row.
     let artists = ["B", "B", "A", "B", "A", "B", "A", "B", "A", "B"];
@@ -121,7 +128,6 @@ fn a_smooth_shuffle_chains_only_what_is_left_to_play() {
         assert!(ahead.windows(2).all(|pair| pair[0] != pair[1]), "no seam where a heard track stood: {ahead:?}");
         api.set_shuffle(false);
     }
-    api.remember_preference(crate::queue::shuffle::SMOOTH, "false");
 }
 
 #[test]
