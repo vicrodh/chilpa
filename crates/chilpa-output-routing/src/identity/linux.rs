@@ -262,13 +262,14 @@ pub(super) fn identify<'a>(
     let mut paths = Vec::with_capacity(outputs.len());
     for output in outputs {
         let key = match stack_of(output) {
+            // Another form (`alsa:default`) names no card: it is its own device.
             "alsa" | "alsaplug" => match card_and_device(output) {
                 Some((index, device)) => cards.iter().find(|card| card.index == index).map(|card| card_key(card, device)),
-                None => pure_key(output),
+                None => Some(output.to_string()),
             },
             "alsapcm" => match sysdefault_card(output, &cards) {
                 Some(card) => card.map(|card| card_key(card, 0)),
-                None => pure_key(output),
+                None => Some(output.to_string()),
             },
             "pipewire" | "pulse" => node_of(output).and_then(|name| nodes.get(name).cloned()),
             _ => pure_key(output),

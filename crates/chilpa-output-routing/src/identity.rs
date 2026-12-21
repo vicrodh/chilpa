@@ -22,16 +22,6 @@ use std::sync::Mutex;
 #[cfg(target_os = "linux")]
 mod linux;
 
-/// The prefix of a key that names a path, not a device: what an output gets
-/// when the machine has not said which device it reaches. It is replaced by
-/// the device's key the first time a listing tells it (`Router`).
-pub const PROVISIONAL: &str = "path:";
-
-/// Whether a key stands for a path whose device is not known yet.
-pub fn is_provisional(key: &str) -> bool {
-    key.starts_with(PROVISIONAL)
-}
-
 /// The stack of an output id: what comes before the first colon.
 pub fn stack_of(output: &str) -> &str {
     output.split_once(':').map_or("", |(stack, _)| stack)
@@ -57,14 +47,11 @@ pub fn is_server_stack(stack: &str) -> bool {
 }
 
 /// The key of an output that needs nothing from the machine: the id itself
-/// where it names the device, a provisional key where only the machine can
-/// say which device it is. `None` for an output no profile is kept for.
+/// where it names the device. `None` for a card or a server's node, which
+/// only a listing can tell, and for an output no profile is kept for.
 pub fn pure_key(output: &str) -> Option<String> {
-    if !routable(output) {
+    if !routable(output) || MACHINE_STACKS.contains(&stack_of(output)) {
         return None;
-    }
-    if MACHINE_STACKS.contains(&stack_of(output)) {
-        return Some(format!("{PROVISIONAL}{output}"));
     }
     Some(output.to_string())
 }
@@ -94,7 +81,7 @@ impl Inventory {
 
     /// The outputs as listed, each keyed by [`pure_key`]: where the machine
     /// is not asked, as on a platform whose ids name their devices, or for a
-    /// listing a test made.
+    /// listing a test made. A card or a server's node is left out.
     pub fn of_ids<'a>(outputs: impl IntoIterator<Item = &'a str>) -> Self {
         let paths = outputs.into_iter().filter_map(|output| Some((output.to_string(), pure_key(output)?))).collect();
         Self { paths, complete: true }
@@ -128,6 +115,11 @@ impl Inventory {
         paths()
             .find(|path| *path == preferred)
             .or_else(|| paths().find(|path| stack_of(path) == stack_of(preferred)))
+    }
+
+    /// The first listed output and its device.
+    pub fn first(&self) -> Option<(&str, &str)> {
+        self.paths.first().map(|(path, key)| (path.as_str(), key.as_str()))
     }
 
     /// The first listed output that reaches another device: where a play
@@ -175,8 +167,8 @@ mod tests {
     fn an_id_that_names_its_device_is_its_key_and_a_card_path_waits_for_the_machine() {
         assert_eq!(pure_key("coreaudio:uid:DAC-1").as_deref(), Some("coreaudio:uid:DAC-1"));
         assert_eq!(pure_key("wasapi:{0.0.0}.{abc}").as_deref(), Some("wasapi:{0.0.0}.{abc}"));
-        assert_eq!(pure_key("alsa:hw:1,0").as_deref(), Some("path:alsa:hw:1,0"));
-        assert_eq!(pure_key("pipewire:alsa_output.usb-x").as_deref(), Some("path:pipewire:alsa_output.usb-x"));
+        assert_eq!(pure_key("alsa:hw:1,0"), None);
+        assert_eq!(pure_key("pipewire:alsa_output.usb-x"), None);
         assert_eq!(pure_key("file:capture"), None);
         assert_eq!(pure_key("nostack"), None);
         assert_eq!(pure_key(""), None);

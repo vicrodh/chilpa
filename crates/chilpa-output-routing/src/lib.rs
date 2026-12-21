@@ -14,12 +14,12 @@ mod session;
 mod store;
 mod watch;
 
-pub use identity::{is_provisional, pure_key, routable, stack_of, Identifier, Inventory, PROVISIONAL};
+pub use identity::{pure_key, routable, stack_of, Identifier, Inventory};
 pub use profile::{
-    ALLOWED_OPTION_KEYS, OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_RESERVE,
-    Profile, SAFE_OPTIONS, is_allowed_option_key, options_for_route, sanitize_options,
+    ALLOWED_OPTION_KEYS, OPTION_CHANNEL_MODE, OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_HW_VOLUME,
+    OPTION_RESERVE, Profile, Route, SAFE_OPTIONS, is_allowed_option_key, options_for_route, sanitize_options,
 };
 pub use router::{DEFAULT_DEBOUNCE_MS, Decision, RouteContext, Router};
-pub use session::{now_ms, Session, REFRESH_DELAY_MS};
+pub use session::{now_ms, Legacy, Mirror, Session, LOCK_KEY, OUTPUT_KEY, REFRESH_DELAY_MS};
 pub use store::{DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_PROFILES, FILE_NAME, ProfileStore};
 pub use watch::{StandIn, Watcher};

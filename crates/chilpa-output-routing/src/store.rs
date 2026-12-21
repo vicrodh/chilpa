@@ -1,22 +1,28 @@
-//! Bounded, atomic JSON persistence for output device profiles.
+//! Bounded, atomic JSON persistence for output device profiles and the
+//! output the user wants.
 
-use crate::Profile;
+use crate::{Profile, Route};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::io::{self, Read, Write};
 use std::path::Path;
 
-/// On-disk schema version written into `output-profiles.json`.
-const FORMAT_VERSION: u32 = 1;
+/// On-disk schema version written into `output-profiles.json`. Version 1
+/// never shipped in a release and is read as empty: the settings are moved
+/// to profiles again.
+const FORMAT_VERSION: u32 = 2;
 
 #[derive(Serialize, Deserialize)]
 struct StoreFile {
     version: u32,
+    /// The output the user wants, and its device.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wanted: Option<Route>,
     #[serde(default)]
     profiles: Vec<Profile>,
-    /// The device the router fell back from, while it is wanted back.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    fallen_from: Option<String>,
+    /// Whether the options the settings held were moved to profiles.
+    #[serde(default)]
+    migrated: bool,
 }
 
 /// Default filename under Chilpa's configuration directory.
@@ -32,9 +38,8 @@ pub const DEFAULT_MAX_FILE_BYTES: usize = 256 * 1024;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProfileStore {
     profiles: Vec<Profile>,
-    /// The device the router fell back from: a choice nobody undid, so it
-    /// is gone back to when it is there again, also after a restart.
-    fallen_from: Option<String>,
+    wanted: Option<Route>,
+    migrated: bool,
     max_profiles: usize,
     max_file_bytes: usize,
 }
@@ -53,12 +58,7 @@ impl ProfileStore {
 
     /// Creates an empty store with explicit profile count and file size caps.
     pub fn with_limits(max_profiles: usize, max_file_bytes: usize) -> Self {
-        Self {
-            profiles: Vec::new(),
-            fallen_from: None,
-            max_profiles,
-            max_file_bytes,
-        }
+        Self { profiles: Vec::new(), wanted: None, migrated: false, max_profiles, max_file_bytes }
     }
 
     /// Loads profiles from `path` with default limits.
@@ -103,21 +103,17 @@ impl ProfileStore {
             profiles.push(profile.sanitized());
         }
 
-        let fallen_from = doc.fallen_from.filter(|key| profiles.iter().any(|p| &p.device_key == key));
-        Self {
-            profiles,
-            fallen_from,
-            max_profiles,
-            max_file_bytes,
-        }
+        let wanted = doc.wanted.filter(Route::is_valid);
+        Self { profiles, wanted, migrated: doc.migrated, max_profiles, max_file_bytes }
     }
 
     /// Writes profiles atomically via a temporary file beside `path` and rename.
     pub fn save(&self, path: &Path) -> io::Result<()> {
         let doc = StoreFile {
             version: FORMAT_VERSION,
+            wanted: self.wanted.clone(),
             profiles: self.profiles.clone(),
-            fallen_from: self.fallen_from.clone(),
+            migrated: self.migrated,
         };
         let bytes = serde_json::to_vec_pretty(&doc)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -157,18 +153,19 @@ impl ProfileStore {
         self.profiles.truncate(self.max_profiles);
     }
 
-    /// Updates the profile of `profile.device_key` where it stands in the
-    /// order, or adds it as the least recently used. Choosing an output
-    /// moves its profile to the front (`remember`); changing an option of
-    /// the device in use does not, so the order keeps saying which device
-    /// was chosen last.
+    /// Updates the options and output of `profile.device_key` where it
+    /// stands in the order, keeping whether it was chosen, or adds it as the
+    /// least recently used. Choosing an output moves its profile to the
+    /// front (`remember`); changing an option of the device in use does
+    /// not, so the order keeps saying which device was chosen last.
     pub fn keep_options(&mut self, profile: Profile) {
         if !profile.is_valid() || self.max_profiles == 0 {
             return;
         }
         let profile = profile.sanitized();
         if let Some(entry) = self.profiles.iter_mut().find(|entry| entry.device_key == profile.device_key) {
-            *entry = profile;
+            entry.options = profile.options;
+            entry.output_id = profile.output_id;
             return;
         }
         if self.profiles.len() >= self.max_profiles {
@@ -192,9 +189,6 @@ impl ProfileStore {
     /// Removes and returns the profile for `device_key`, if present.
     pub fn remove(&mut self, device_key: &str) -> Option<Profile> {
         let pos = self.profiles.iter().position(|entry| entry.device_key == device_key)?;
-        if self.fallen_from.as_deref() == Some(device_key) {
-            self.fallen_from = None;
-        }
         Some(self.profiles.remove(pos))
     }
 
@@ -206,29 +200,22 @@ impl ProfileStore {
         }
     }
 
-    /// A profile kept under a provisional key takes the device's own, where
-    /// it stands. The device's own profile, if it has one, wins.
-    pub fn rekey(&mut self, from: &str, to: &str) {
-        let Some(pos) = self.profiles.iter().position(|entry| entry.device_key == from) else { return };
-        if self.contains(to) {
-            self.profiles.remove(pos);
-        } else {
-            self.profiles[pos].device_key = to.to_string();
-        }
-        if self.fallen_from.as_deref() == Some(from) {
-            self.fallen_from = Some(to.to_string());
-        }
+    /// The output the user wants, and its device.
+    pub fn wanted(&self) -> Option<&Route> {
+        self.wanted.as_ref()
     }
 
-    /// The device the router fell back from, while it is wanted back.
-    pub fn fallen_from(&self) -> Option<&str> {
-        self.fallen_from.as_deref()
+    pub fn set_wanted(&mut self, wanted: Option<Route>) {
+        self.wanted = wanted.filter(Route::is_valid);
     }
 
-    /// Notes the device fallen back from, or that none is wanted back. Only
-    /// a device with a profile is noted.
-    pub fn set_fallen_from(&mut self, device_key: Option<&str>) {
-        self.fallen_from = device_key.filter(|key| self.contains(key)).map(str::to_string);
+    /// Whether the options the settings held were moved to profiles.
+    pub fn migrated(&self) -> bool {
+        self.migrated
+    }
+
+    pub fn set_migrated(&mut self, migrated: bool) {
+        self.migrated = migrated;
     }
 
     /// Looks up a profile by stable device key.
@@ -260,7 +247,7 @@ impl ProfileStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_RESERVE};
+    use crate::{Route, OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_RESERVE};
     use std::collections::BTreeMap;
 
     fn sample_profile(idx: usize) -> Profile {
@@ -325,7 +312,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join(FILE_NAME);
 
-        let mut payload = String::from(r#"{"version":1,"profiles":[],"pad":""#);
+        let mut payload = String::from(r#"{"version":2,"profiles":[],"pad":""#);
         while payload.len() <= DEFAULT_MAX_FILE_BYTES {
             payload.push_str("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
         }
@@ -376,7 +363,7 @@ mod tests {
         let file = dir.path().join(FILE_NAME);
 
         let json = r#"{
-            "version": 1,
+            "version": 2,
             "profiles": [
                 {"device_key": "dac-1", "output_id": "alsa:hw:1,0", "options": {"audio.exclusive": "true", "audio.rogue": "1"}},
                 {"device_key": "dac-2", "output_id": "alsa:hw:2,0", "options": {}},
@@ -419,5 +406,36 @@ mod tests {
         assert!(tiny.save(&file).is_err());
         // A rejected save leaves the previous file intact.
         assert!(ProfileStore::load(&file).contains("usb-dac-2"));
+    }
+    #[test]
+    fn the_wanted_output_and_the_chosen_marks_survive_a_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(FILE_NAME);
+        let mut store = ProfileStore::new();
+        let mut chosen = sample_profile(1);
+        chosen.chosen = true;
+        store.remember(chosen);
+        store.keep_options(sample_profile(2));
+        store.set_wanted(Some(Route::new("usb-dac-1", "pipewire:alsa_output.usb-dac-1")));
+        store.set_migrated(true);
+        store.save(&file).unwrap();
+        let loaded = ProfileStore::load(&file);
+        assert_eq!(loaded, store);
+        assert!(loaded.get("usb-dac-1").unwrap().chosen);
+        assert!(!loaded.get("usb-dac-2").unwrap().chosen, "an option change marked a device chosen");
+        // An option change keeps the mark.
+        let mut store = loaded;
+        store.keep_options(sample_profile(1).with_option(OPTION_RESERVE, "true"));
+        assert!(store.get("usb-dac-1").unwrap().chosen, "an option change lost the mark");
+    }
+
+    #[test]
+    fn a_first_version_file_is_read_as_empty_and_not_migrated() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(FILE_NAME);
+        let v1 = r#"{"version": 1, "profiles": [{"device_key": "d", "output_id": "alsa:hw:1,0"}], "fallen_from": "d"}"#;
+        std::fs::write(&file, v1).unwrap();
+        let loaded = ProfileStore::load(&file);
+        assert!(loaded.is_empty() && loaded.wanted().is_none() && !loaded.migrated());
     }
 }

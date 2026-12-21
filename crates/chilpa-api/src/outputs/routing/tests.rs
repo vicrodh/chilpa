@@ -1,31 +1,142 @@
 //! Each test that writes settings or profiles runs in a child process with a
 //! profile of its own (`in_own_profile`), so no test reads another's output
-//! or options.
+//! or options. The numbers in the comments are the rows of the routing
+//! test matrix.
+//!
+//! The ALSA-shaped ids name card numbers no machine here has (7, 8, 9), and
+//! no test opens an output: nothing a test does can reach a device.
 
 use super::super::device_lock::LOCK;
-use super::super::listing::tests::{answered, output, wait_until};
-use super::super::listing::Listing;
-use chilpa_output_routing::{ProfileStore, Session, FILE_NAME, OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_RESERVE};
+use super::super::listing::tests::{output, wait_until};
+use super::super::listing::{Found, Listing};
+use chilpa_output_routing::{Inventory, ProfileStore, Session, FILE_NAME, OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_RESERVE};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-// Ids that name a stack and no device: no Mac has these uids and other
-// systems have no CoreAudio, so nothing a test does can reach a device.
-const DAC: &str = "coreaudio:uid:fixture-routing-dac";
-const SPEAKERS: &str = "coreaudio:uid:fixture-routing-speakers";
-const DEFAULT: &str = "coreaudio:uid:fixture-routing-default";
+/// An output as listed: its id, its label and the device it reaches.
+type Path = (&'static str, &'static str, &'static str);
 
-type Listed = Arc<Mutex<Vec<chilpa_core::Output>>>;
+const DAC_KEY: &str = "hw:CARD=DAC,DEV=0;usb=1234:5678";
+const DEFAULT: Path = ("pipewire:fixture-default", "default", "fixture-default");
+const SPEAKERS: Path = ("alsa:hw:7,0", "speakers", "hw:CARD=PCH,DEV=0");
+const DAC: Path = ("alsa:hw:8,0", "dac", DAC_KEY);
+const DAC_NODE: Path = ("pipewire:fixture-dac-node", "dac", DAC_KEY);
+/// The DAC back as another card number.
+const DAC_AGAIN: Path = ("alsa:hw:9,0", "dac", DAC_KEY);
+const HEADSET: Path = ("alsa:hw:9,0", "headset", "hw:CARD=Headset,DEV=0;usb=0d8c:0014");
+/// A headset on the number the DAC had.
+const HEADSET_ON_8: Path = ("alsa:hw:8,0", "headset", "hw:CARD=Headset,DEV=0;usb=0d8c:0014");
+
+// Ids that name a stack and their device, as on a Mac and on Windows.
+const MAC_DAC: Path = ("coreaudio:uid:fixture-routing-dac", "dac", "coreaudio:uid:fixture-routing-dac");
+const MAC_SPEAKERS: Path = ("coreaudio:uid:fixture-routing-speakers", "speakers", "coreaudio:uid:fixture-routing-speakers");
+const WIN_DAC: Path = ("wasapi:{fixture-routing-dac}", "dac", "wasapi:{fixture-routing-dac}");
+const WIN_SPEAKERS: Path = ("wasapi:{fixture-routing-speakers}", "speakers", "wasapi:{fixture-routing-speakers}");
+
+type Listed = Arc<Mutex<Vec<Path>>>;
 
 /// Whether this is the run of `name` in its own profile.
 fn own(name: &str) -> bool {
     crate::test_support::in_own_profile(&format!("outputs::routing::tests::{name}"))
 }
 
+/// The listing a machine with these outputs answers, each told its device
+/// as the listing's thread tells it (M-6).
+fn answered_with(paths: &[Path]) -> Found {
+    let outputs = paths.iter().map(|(id, label, _)| output(id, label)).collect();
+    let devices = Inventory::from_paths(paths.iter().map(|(id, _, key)| ((*id).to_string(), (*key).to_string())).collect(), true);
+    Found { listed: true, stacks: Vec::new(), outputs, clipped: Vec::new(), devices }
+}
+
+/// The routing follows the machine with that debounce, reading what the
+/// settings hold now, and watches no device.
+fn follow(api: &mut crate::Chilpa, debounce_ms: u64) {
+    api.begin_routing(Session::default().following(debounce_ms));
+}
+
+/// A Chilpa whose listing answers what the returned list holds.
+fn machine(listed: &[Path], debounce_ms: u64) -> (crate::Chilpa, Listed) {
+    let held: Listed = Arc::new(Mutex::new(listed.to_vec()));
+    let answering = Arc::clone(&held);
+    let mut api = crate::Chilpa::with_listing(Listing::with(Arc::new(move || answered_with(&answering.lock().unwrap()))));
+    assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)), "the stand-in listing did not answer");
+    follow(&mut api, debounce_ms);
+    (api, held)
+}
+
+/// Chilpa closes and starts again on a machine with these outputs.
+fn restart(api: crate::Chilpa, listed: &[Path]) -> (crate::Chilpa, Listed) {
+    drop(api);
+    machine(listed, 0)
+}
+
+/// What an update finds: the output and options settings held before
+/// profiles existed.
+fn before_profiles(output: &str, window: &[(&str, &str)]) {
+    let mut settings = chilpa_core::settings::load();
+    settings.output = output.to_string();
+    for (key, value) in window {
+        settings.window.insert((*key).to_string(), (*value).to_string());
+    }
+    chilpa_core::settings::save(&settings).unwrap();
+}
+
+/// One listing made now, and judged.
+fn relist(api: &mut crate::Chilpa) {
+    assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some(), "the outputs were not listed again");
+    api.advance_output_routing();
+}
+
+/// The machine's outputs become `listed`: listed, and confirmed by a second
+/// listing, as the router asks.
+fn plug(api: &mut crate::Chilpa, held: &Listed, listed: &[Path]) {
+    *held.lock().unwrap() = listed.to_vec();
+    relist(api);
+    relist(api);
+}
+
+/// The output chosen in the window, and the first listing settled.
+fn chosen_and_settled(api: &mut crate::Chilpa, output: Path) {
+    api.use_output_as_chosen(output.0);
+    relist(api);
+    relist(api);
+}
+
+/// A track in the queue at that second, sounding.
+fn sounding(api: &mut crate::Chilpa, seconds: f64) {
+    api.queue = vec!["/music/fixture.flac".into()];
+    api.now.path = "/music/fixture.flac".into();
+    api.now.seconds = seconds;
+    (api.now.playing, api.now.paused) = (true, false);
+}
+
+fn paused_at(api: &crate::Chilpa, seconds: f64) -> bool {
+    api.now.playing && api.now.paused && api.restored_at == Some(seconds)
+}
+
 /// The profiles as written, once the writer is done.
 fn saved(api: &crate::Chilpa) -> ProfileStore {
     assert!(api.routing.flush(Duration::from_secs(5)), "the profiles were not written");
     ProfileStore::load(&chilpa_dirs::config().join(FILE_NAME))
+}
+
+/// The profiles file as written, read as plain JSON.
+fn written(api: &crate::Chilpa) -> serde_json::Value {
+    assert!(api.routing.flush(Duration::from_secs(5)), "the profiles were not written");
+    let text = std::fs::read_to_string(chilpa_dirs::config().join(FILE_NAME)).unwrap_or_default();
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+/// The device the user wants, as written.
+fn wanted(api: &crate::Chilpa) -> String {
+    written(api)["wanted"]["device"].as_str().unwrap_or_default().to_string()
+}
+
+/// Whether the device's profile says it was chosen.
+fn chosen_mark(api: &crate::Chilpa, device: &str) -> Option<bool> {
+    let file = written(api);
+    let profile = file["profiles"].as_array()?.iter().find(|p| p["device_key"] == device)?.clone();
+    Some(profile["chosen"].as_bool().unwrap_or(false))
 }
 
 fn option<'a>(store: &'a ProfileStore, device: &str, key: &str) -> Option<&'a str> {
@@ -37,68 +148,39 @@ fn in_force(api: &crate::Chilpa) -> (bool, bool, bool, &'static str) {
     (api.exclusive(), api.reserving(), api.forcing_rate(), api.dsd_mode().key())
 }
 
-fn outputs(listed: &[&str]) -> Vec<chilpa_core::Output> {
-    listed.iter().map(|id| output(id, id.rsplit('-').next().unwrap_or_default())).collect()
+/// The output the settings hold, once the writer is done.
+fn remembered(api: &crate::Chilpa) -> String {
+    assert!(api.routing.flush(Duration::from_secs(5)), "the settings were not written");
+    chilpa_core::settings::load().output
 }
 
-/// A Chilpa whose listing answers what the returned list holds, following
-/// outputs with that debounce and watching no device.
-fn machine(listed: &[&str], debounce_ms: u64) -> (crate::Chilpa, Listed) {
-    let held: Listed = Arc::new(Mutex::new(outputs(listed)));
-    let answering = Arc::clone(&held);
-    let mut api = crate::Chilpa::with_listing(Listing::with(Arc::new(move || answered(answering.lock().unwrap().clone()))));
-    api.routing = Session::default().following(debounce_ms);
-    assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)), "the stand-in listing did not answer");
-    (api, held)
-}
-
-/// One listing made now, and judged.
-fn relist(api: &mut crate::Chilpa) {
-    assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some(), "the outputs were not listed again");
-    api.advance_output_routing();
-}
-
-/// The machine's outputs become `listed`: listed, and confirmed by a second
-/// listing, as the router asks.
-fn plug(api: &mut crate::Chilpa, held: &Listed, listed: &[&str]) {
-    *held.lock().unwrap() = outputs(listed);
-    relist(api);
-    relist(api);
-}
-
-/// The DAC chosen, with these options, and the first listing settled.
-fn on_the_dac(api: &mut crate::Chilpa) {
-    api.remember(DAC, false);
-    api.use_output_as_chosen(DAC);
-    relist(api);
-    relist(api);
-}
-
-/// A track in the queue, at that second.
-fn queued(api: &mut crate::Chilpa, seconds: f64) {
-    api.queue = vec!["/music/fixture.flac".into()];
-    api.now.path = "/music/fixture.flac".into();
-    api.now.seconds = seconds;
+fn lock(api: &mut crate::Chilpa, on: bool) {
+    assert!(api.adjust(LOCK, &on.to_string()));
 }
 
 #[test]
-fn the_refresh_button_lists_the_outputs_after_the_device_had_time() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let calls = Arc::new(AtomicUsize::new(0));
-    let counted = Arc::clone(&calls);
-    let mut api = crate::Chilpa::with_listing(Listing::with(Arc::new(move || {
-        counted.fetch_add(1, Ordering::SeqCst);
-        answered(Vec::new())
-    })));
-    assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)));
-    let before = calls.load(Ordering::SeqCst);
+fn the_refresh_button_lets_go_and_lists_after_the_device_had_time() {
+    // 13. The DAC is taken from the server while a track sounds: its node
+    // is back once the play lets go of the card.
+    if !own("the_refresh_button_lets_go_and_lists_after_the_device_had_time") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    sounding(&mut api, 8.0);
+    *held.lock().unwrap() = vec![DEFAULT, DAC, DAC_NODE];
+    let published = api.outputs_listing.published();
     api.refresh_outputs();
+    assert!(api.now.paused, "the play did not let go of the device");
     api.advance_output_routing();
     std::thread::sleep(Duration::from_millis(150));
-    assert_eq!(calls.load(Ordering::SeqCst), before, "listed before the device was given time");
+    assert_eq!(api.outputs_listing.published(), published, "listed before the device was given time");
     std::thread::sleep(Duration::from_millis(250));
     api.advance_output_routing();
-    assert!(wait_until(|| calls.load(Ordering::SeqCst) > before, Duration::from_secs(5)), "the outputs were not listed again");
+    assert!(wait_until(|| api.outputs_listing.published() > published, Duration::from_secs(5)), "the outputs were not listed again");
+    assert_eq!(api.outputs_listing.found().devices.key_of(DAC_NODE.0), Some(DAC_KEY), "the DAC's node is not listed");
+    api.advance_output_routing();
+    assert_eq!(api.chosen_output().0, DAC.0, "the node coming back moved the output");
 }
 
 #[test]
@@ -106,25 +188,42 @@ fn choosing_an_output_and_its_options_saves_its_profile() {
     if !own("choosing_an_output_and_its_options_saves_its_profile") {
         return;
     }
-    let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
-    api.remember(DAC, false);
-    api.use_output_as_chosen(DAC);
+    let (mut api, _held) = machine(&[DEFAULT, MAC_DAC, MAC_SPEAKERS], 0);
+    api.use_output_as_chosen(MAC_DAC.0);
     api.set_exclusive(true);
     api.set_dsd_mode("native");
     let store = saved(&api);
-    assert_eq!(store.get(DAC).map(|p| p.output_id.as_str()), Some(DAC), "the chosen output has no profile");
-    assert_eq!(option(&store, DAC, OPTION_EXCLUSIVE), Some("true"));
-    assert_eq!(option(&store, DAC, OPTION_DSD_MODE), Some("native"));
+    assert_eq!(store.get(MAC_DAC.2).map(|p| p.output_id.as_str()), Some(MAC_DAC.0), "the chosen output has no profile");
+    assert_eq!(option(&store, MAC_DAC.2, OPTION_EXCLUSIVE), Some("true"));
+    assert_eq!(option(&store, MAC_DAC.2, OPTION_DSD_MODE), Some("native"));
     // Another output chosen goes first, and each keeps its own options.
-    api.use_output_as_chosen(SPEAKERS);
+    api.use_output_as_chosen(MAC_SPEAKERS.0);
     api.set_exclusive(false);
     let store = saved(&api);
-    assert_eq!(store.profiles().first().map(|p| p.output_id.as_str()), Some(SPEAKERS));
-    assert_eq!(option(&store, DAC, OPTION_EXCLUSIVE), Some("true"));
-    assert_eq!(option(&store, SPEAKERS, OPTION_EXCLUSIVE), Some("false"));
+    assert_eq!(store.profiles().first().map(|p| p.output_id.as_str()), Some(MAC_SPEAKERS.0));
+    assert_eq!(option(&store, MAC_DAC.2, OPTION_EXCLUSIVE), Some("true"));
+    assert_eq!(option(&store, MAC_SPEAKERS.2, OPTION_EXCLUSIVE), Some("false"));
     // File capture keeps no profile.
     api.use_output_as_chosen("file:capture");
     assert_eq!(saved(&api).len(), 2);
+}
+
+#[test]
+fn a_manual_choice_on_safe_options_is_a_chosen_profile_and_the_wanted_output() {
+    // 11. Chosen while the DAC was away and the default stood in for it.
+    if !own("a_manual_choice_on_safe_options_is_a_chosen_profile_and_the_wanted_output") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS]);
+    assert_eq!(api.chosen_output().0, DEFAULT.0);
+    api.use_output_as_chosen(SPEAKERS.0);
+    assert_eq!(api.chosen_output().0, SPEAKERS.0, "the stand-in kept the output");
+    assert_eq!(in_force(&api), (false, false, false, "pcm"));
+    assert_eq!(chosen_mark(&api, SPEAKERS.2), Some(true), "a choice on safe options kept no chosen profile");
+    assert_eq!(wanted(&api), SPEAKERS.2);
+    assert_eq!(remembered(&api), SPEAKERS.0);
 }
 
 #[test]
@@ -132,20 +231,19 @@ fn choosing_a_device_with_no_profile_plays_it_safe_and_the_dac_gets_its_own_back
     if !own("choosing_a_device_with_no_profile_plays_it_safe_and_the_dac_gets_its_own_back") {
         return;
     }
-    let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
-    api.remember(DAC, false);
-    api.use_output_as_chosen(DAC);
+    let (mut api, _held) = machine(&[MAC_DAC, MAC_SPEAKERS], 0);
+    api.use_output_as_chosen(MAC_DAC.0);
     api.set_exclusive(true);
     api.set_reserving(true);
     api.set_forcing_rate(true);
     api.set_dsd_mode("native");
-    api.use_output_as_chosen(SPEAKERS);
+    api.use_output_as_chosen(MAC_SPEAKERS.0);
     assert_eq!(in_force(&api), (false, false, false, "pcm"), "the output with no profile took the DAC's options");
     let store = saved(&api);
-    assert_eq!(option(&store, DAC, OPTION_EXCLUSIVE), Some("true"), "the DAC's profile changed");
-    assert_eq!(option(&store, DAC, OPTION_DSD_MODE), Some("native"), "the DAC's profile changed");
-    assert_eq!(option(&store, SPEAKERS, OPTION_EXCLUSIVE), Some("false"));
-    api.use_output_as_chosen(DAC);
+    assert_eq!(option(&store, MAC_DAC.2, OPTION_EXCLUSIVE), Some("true"), "the DAC's profile changed");
+    assert_eq!(option(&store, MAC_DAC.2, OPTION_DSD_MODE), Some("native"), "the DAC's profile changed");
+    assert_eq!(option(&store, MAC_SPEAKERS.2, OPTION_EXCLUSIVE), Some("false"));
+    api.use_output_as_chosen(MAC_DAC.0);
     assert_eq!(in_force(&api), (true, true, true, "native"), "the DAC came back without its profile");
 }
 
@@ -154,39 +252,73 @@ fn an_option_changed_is_saved_to_the_output_in_use_only() {
     if !own("an_option_changed_is_saved_to_the_output_in_use_only") {
         return;
     }
-    let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
-    api.remember(DAC, false);
-    api.use_output_as_chosen(DAC);
+    let (mut api, _held) = machine(&[MAC_DAC, MAC_SPEAKERS], 0);
+    api.use_output_as_chosen(MAC_DAC.0);
     api.set_exclusive(true);
-    api.use_output_as_chosen(SPEAKERS);
+    api.use_output_as_chosen(MAC_SPEAKERS.0);
     api.set_reserving(true);
     let store = saved(&api);
-    assert_eq!(option(&store, SPEAKERS, OPTION_RESERVE), Some("true"));
-    assert_eq!(option(&store, SPEAKERS, OPTION_EXCLUSIVE), Some("false"), "the speakers took the DAC's option");
-    assert_eq!(option(&store, DAC, OPTION_EXCLUSIVE), Some("true"));
-    assert_eq!(option(&store, DAC, OPTION_RESERVE), Some("false"), "the DAC took the speakers' option");
+    assert_eq!(option(&store, MAC_SPEAKERS.2, OPTION_RESERVE), Some("true"));
+    assert_eq!(option(&store, MAC_SPEAKERS.2, OPTION_EXCLUSIVE), Some("false"), "the speakers took the DAC's option");
+    assert_eq!(option(&store, MAC_DAC.2, OPTION_EXCLUSIVE), Some("true"));
+    assert_eq!(option(&store, MAC_DAC.2, OPTION_RESERVE), Some("false"), "the DAC took the speakers' option");
 }
 
 #[test]
-fn the_first_options_are_kept_as_the_profile_of_the_device_in_use() {
-    if !own("the_first_options_are_kept_as_the_profile_of_the_device_in_use") {
+fn hardware_volume_and_channel_mode_go_with_each_device() {
+    // M-5: kept per device, seeded from what settings held.
+    if !own("hardware_volume_and_channel_mode_go_with_each_device") {
         return;
     }
-    // Options set before this version kept profiles, on a remembered output.
-    let (mut api, _held) = machine(&[DEFAULT, DAC], 0);
-    api.remember(DAC, false);
-    api.remember_preference(OPTION_EXCLUSIVE, "true");
-    api.remember_preference(OPTION_RESERVE, "true");
+    before_profiles(MAC_DAC.0, &[("audio.hwVolume", "true"), ("audio.channelMode", "stereo")]);
+    let (mut api, _held) = machine(&[MAC_DAC, MAC_SPEAKERS], 0);
     relist(&mut api);
     let store = saved(&api);
-    assert_eq!(option(&store, DAC, OPTION_EXCLUSIVE), Some("true"), "the user's options were not kept for the DAC");
+    assert_eq!(option(&store, MAC_DAC.2, "audio.hwVolume"), Some("true"), "the hardware volume was not kept for the DAC");
+    assert_eq!(option(&store, MAC_DAC.2, "audio.channelMode"), Some("stereo"));
+    assert!(api.stereo_downmix_enabled());
+    api.use_output_as_chosen(MAC_SPEAKERS.0);
+    assert!(!api.stereo_downmix_enabled(), "the speakers took the DAC's channel mode");
+    assert_eq!(option(&saved(&api), MAC_SPEAKERS.2, "audio.hwVolume"), Some("false"), "the speakers took the DAC's hardware volume");
+    api.use_output_as_chosen(MAC_DAC.0);
+    assert!(api.stereo_downmix_enabled(), "the DAC came back without its channel mode");
+}
+
+#[test]
+fn an_update_on_linux_keeps_the_implicit_dop_as_the_profile_of_the_remembered_output() {
+    // 15. Options set before this version, on a remembered output.
+    if !own("an_update_on_linux_keeps_the_implicit_dop_as_the_profile_of_the_remembered_output") {
+        return;
+    }
+    before_profiles(DAC.0, &[("audio.exclusive", "true"), ("audio.reserve", "true")]);
+    let (mut api, _held) = machine(&[DEFAULT, DAC], 0);
+    relist(&mut api);
+    let store = saved(&api);
+    assert_eq!(option(&store, DAC_KEY, OPTION_EXCLUSIVE), Some("true"), "the user's options were not kept for the DAC");
     // An unset DSD delivery is kept as what it plays with: DoP on Linux.
     let unset = if cfg!(target_os = "linux") { "dop" } else { "pcm" };
-    assert_eq!(option(&store, DAC, OPTION_DSD_MODE), Some(unset));
+    assert_eq!(option(&store, DAC_KEY, OPTION_DSD_MODE), Some(unset));
     // Moving away and back loses nothing.
-    api.use_output_as_chosen(DEFAULT);
-    api.use_output_as_chosen(DAC);
+    api.use_output_as_chosen(DEFAULT.0);
+    assert_eq!(in_force(&api), (false, false, false, "pcm"), "a new device got the implicit DoP");
+    api.use_output_as_chosen(DAC.0);
     assert_eq!(in_force(&api), (true, true, false, unset));
+}
+
+#[test]
+fn at_start_the_wanted_output_that_is_there_moves_nothing() {
+    // 1.
+    if !own("at_start_the_wanted_output_that_is_there_moves_nothing") {
+        return;
+    }
+    before_profiles(DAC.0, &[("audio.exclusive", "true")]);
+    let (mut api, _held) = machine(&[DEFAULT, SPEAKERS, DAC, DAC_NODE], 1_000);
+    relist(&mut api);
+    assert_eq!(api.chosen_output().0, DAC.0, "the first listing moved the output");
+    relist(&mut api);
+    assert_eq!(api.chosen_output().0, DAC.0, "the second listing moved the output");
+    assert!(api.exclusive(), "the DAC opens without its profile");
+    assert_eq!(wanted(&api), DAC_KEY);
 }
 
 #[test]
@@ -194,21 +326,178 @@ fn nothing_moves_on_the_first_listing_and_a_change_waits_for_the_debounce() {
     if !own("nothing_moves_on_the_first_listing_and_a_change_waits_for_the_debounce") {
         return;
     }
-    // The remembered DAC is not listed yet, as when a sound server
-    // publishes it after Chilpa started.
-    let (mut api, _held) = machine(&[DEFAULT], 300);
-    api.remember(DAC, false);
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    drop(api);
+    // Chilpa starts again before the sound server lists the DAC.
+    let (mut api, _held) = machine(&[DEFAULT, SPEAKERS], 300);
+    drop(held);
     api.advance_output_routing();
-    assert_eq!(api.chosen_output().0, DAC, "the first listing moved the output");
+    assert_eq!(api.chosen_output().0, DAC.0, "the first listing moved the output");
     relist(&mut api);
-    assert_eq!(api.chosen_output().0, DAC, "a listing inside the debounce moved the output");
+    assert_eq!(api.chosen_output().0, DAC.0, "a listing inside the debounce moved the output");
     std::thread::sleep(Duration::from_millis(350));
     // The router asks for the listing that confirms it.
     let published = api.outputs_listing.published();
     api.advance_output_routing();
     assert!(wait_until(|| api.outputs_listing.published() > published, Duration::from_secs(5)), "no confirming listing was asked for");
     api.advance_output_routing();
-    assert_eq!(api.chosen_output().0, DEFAULT, "a DAC still missing once settled was kept");
+    assert_eq!(api.chosen_output().0, DEFAULT.0, "a DAC still missing once settled was kept");
+}
+
+#[test]
+fn at_start_without_the_wanted_output_the_default_stands_in_and_it_is_gone_back_to() {
+    // 2.
+    if !own("at_start_without_the_wanted_output_the_default_stands_in_and_it_is_gone_back_to") {
+        return;
+    }
+    let (mut api, _held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    let (mut api, held) = restart(api, &[DEFAULT, SPEAKERS]);
+    relist(&mut api);
+    relist(&mut api);
+    assert_eq!(api.chosen_output().0, DEFAULT.0, "nothing stood in for the missing DAC");
+    assert!(!api.now.playing, "a start paused something");
+    assert_eq!(remembered(&api), DAC.0, "the stand-in was written as the user's output");
+    assert_eq!(wanted(&api), DAC_KEY);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, DAC]);
+    assert_eq!(api.chosen_output().0, DAC.0, "the DAC that came back was not gone back to");
+}
+
+#[test]
+fn at_start_without_the_locked_output_play_goes_to_the_default_and_the_dac_takes_it_back() {
+    // 3.
+    if !own("at_start_without_the_locked_output_play_goes_to_the_default_and_the_dac_takes_it_back") {
+        return;
+    }
+    let (mut api, _held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    lock(&mut api, true);
+    let (mut api, held) = restart(api, &[DEFAULT, SPEAKERS]);
+    relist(&mut api);
+    relist(&mut api);
+    let asked = api.chosen_output().0;
+    let (to, said) = api.launch_output_seeing(&asked, "g1".into()).unwrap();
+    assert_eq!(to, DEFAULT.0, "the play did not sound on the stand-in");
+    assert!(said.contains("locked output"), "the lock's notice was not said: {said:?}");
+    sounding(&mut api, 3.0);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, DAC]);
+    assert_eq!(api.chosen_output().0, DAC.0);
+    assert!(paused_at(&api, 3.0), "the play on the stand-in was not paused");
+    assert!(api.now.error.contains("dac"), "the DAC's return was not said: {}", api.now.error);
+    assert!(api.device_locked());
+    assert_eq!(wanted(&api), DAC_KEY, "the lock moved");
+}
+
+#[test]
+fn a_known_dac_that_arrives_as_another_card_pauses_the_play_and_brings_its_profile() {
+    // 4.
+    if !own("a_known_dac_that_arrives_as_another_card_pauses_the_play_and_brings_its_profile") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC, DAC_NODE], 0);
+    chosen_and_settled(&mut api, DAC);
+    api.set_exclusive(true);
+    api.set_dsd_mode("native");
+    api.use_output_as_chosen(SPEAKERS.0);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS]);
+    sounding(&mut api, 30.0);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, DAC_AGAIN, DAC_NODE]);
+    assert_eq!(api.chosen_output().0, DAC_AGAIN.0, "the known DAC did not take the output");
+    assert!(paused_at(&api, 30.0), "the play was not paused where it was");
+    assert_eq!(in_force(&api), (true, false, false, "native"), "the DAC did not bring its profile");
+    assert!(api.now.error.contains("dac"), "{}", api.now.error);
+    let (api, _held) = restart(api, &[DEFAULT, SPEAKERS, DAC_AGAIN, DAC_NODE]);
+    assert_eq!(api.chosen_output().0, DAC_AGAIN.0, "the DAC was not the output after a restart");
+    assert_eq!(wanted(&api), DAC_KEY);
+}
+
+#[test]
+fn a_device_never_chosen_only_appears() {
+    // 5.
+    if !own("a_device_never_chosen_only_appears") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    sounding(&mut api, 2.0);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, DAC, HEADSET]);
+    assert_eq!(api.chosen_output().0, DAC.0);
+    assert!(!api.now.paused, "a new device paused the play");
+    assert!(saved(&api).get(HEADSET.2).is_none(), "a device nobody chose got a profile");
+}
+
+#[test]
+fn a_known_dac_that_arrives_under_the_lock_only_appears() {
+    // 6. I-2.
+    if !own("a_known_dac_that_arrives_under_the_lock_only_appears") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    api.use_output_as_chosen(SPEAKERS.0);
+    lock(&mut api, true);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS]);
+    sounding(&mut api, 4.0);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, DAC]);
+    assert_eq!(api.chosen_output().0, SPEAKERS.0, "the DAC took a locked output");
+    assert!(!api.now.paused, "the DAC paused a locked play");
+    assert_eq!(remembered(&api), SPEAKERS.0, "the lock moved");
+    assert_eq!(wanted(&api), SPEAKERS.2);
+    let (mut api, held) = restart(api, &[DEFAULT, SPEAKERS]);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, DAC]);
+    assert_eq!(api.chosen_output().0, SPEAKERS.0, "the lock moved after a restart");
+    assert_eq!(remembered(&api), SPEAKERS.0);
+}
+
+#[test]
+fn a_locked_dac_that_leaves_holds_the_play_and_is_gone_back_to_also_after_a_restart() {
+    // 7.
+    if !own("a_locked_dac_that_leaves_holds_the_play_and_is_gone_back_to_also_after_a_restart") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    lock(&mut api, true);
+    sounding(&mut api, 5.0);
+    plug(&mut api, &held, &[DEFAULT]);
+    assert!(paused_at(&api, 5.0), "the play was not paused where it was");
+    assert!(api.now.error.contains("disconnected"), "{}", api.now.error);
+    assert_eq!(remembered(&api), DAC.0, "a disconnect moved the lock");
+    plug(&mut api, &held, &[DEFAULT, DAC]);
+    assert_eq!(api.chosen_output().0, DAC.0);
+    assert!(api.now.error.contains("dac"), "the DAC's return was not said: {}", api.now.error);
+    // Chilpa starts again while the DAC is away.
+    let (mut api, held) = restart(api, &[DEFAULT]);
+    plug(&mut api, &held, &[DEFAULT]);
+    sounding(&mut api, 6.0);
+    plug(&mut api, &held, &[DEFAULT, DAC]);
+    assert_eq!(api.chosen_output().0, DAC.0, "the locked DAC was not gone back to after a restart");
+    assert!(paused_at(&api, 6.0));
+    assert!(api.device_locked());
+}
+
+#[test]
+fn the_wanted_output_that_leaves_unlocked_falls_back_paused_and_comes_back_by_itself() {
+    // 8.
+    if !own("the_wanted_output_that_leaves_unlocked_falls_back_paused_and_comes_back_by_itself") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    api.set_exclusive(true);
+    api.set_dsd_mode("native");
+    sounding(&mut api, 12.5);
+    plug(&mut api, &held, &[DEFAULT]);
+    assert_eq!(api.chosen_output().0, DEFAULT.0, "the departed output was kept");
+    assert!(paused_at(&api, 12.5), "the play was not paused where it was");
+    assert_eq!(in_force(&api), (false, false, false, "pcm"), "the stand-in kept the DAC's options");
+    assert_eq!(remembered(&api), DAC.0, "the stand-in was written as the user's output");
+    assert_eq!(wanted(&api), DAC_KEY);
+    plug(&mut api, &held, &[DEFAULT, DAC]);
+    assert_eq!(api.chosen_output().0, DAC.0, "the DAC was not gone back to");
+    assert_eq!(in_force(&api), (true, false, false, "native"), "the DAC came back without its options");
+    assert!(paused_at(&api, 12.5), "the paused track moved");
 }
 
 #[test]
@@ -216,99 +505,183 @@ fn a_device_that_goes_falls_back_paused_and_comes_back_with_its_options() {
     if !own("a_device_that_goes_falls_back_paused_and_comes_back_with_its_options") {
         return;
     }
-    let (mut api, held) = machine(&[DEFAULT, DAC], 0);
-    on_the_dac(&mut api);
+    let (mut api, held) = machine(&[MAC_SPEAKERS, MAC_DAC], 0);
+    chosen_and_settled(&mut api, MAC_DAC);
     api.set_exclusive(true);
-    assert_eq!(api.chosen_output().0, DAC, "the first listing moved the output");
     // A track the departed device failed: stopped on its error, where it was.
-    queued(&mut api, 12.5);
+    sounding(&mut api, 12.5);
     (api.now.playing, api.now.paused) = (false, false);
     api.now.error = "the device is gone".into();
     api.routing.play_failed();
-    plug(&mut api, &held, &[DEFAULT]);
-    assert_eq!(api.chosen_output().0, DEFAULT, "the departed output was kept");
-    assert!(api.now.playing && api.now.paused, "the failed play was not left paused");
-    assert_eq!(api.restored_at, Some(12.5), "the paused track lost its place");
+    plug(&mut api, &held, &[MAC_SPEAKERS]);
+    assert_eq!(api.chosen_output().0, MAC_SPEAKERS.0, "the departed output was kept");
+    assert!(paused_at(&api, 12.5), "the failed play was not left paused");
     assert!(api.now.error.contains("disconnected"), "{}", api.now.error);
-    // An option chosen while on the default is the default's.
+    // An option chosen while on the speakers is the speakers'.
     api.set_exclusive(false);
-    plug(&mut api, &held, &[DEFAULT, DAC]);
-    assert_eq!(api.chosen_output().0, DAC, "the DAC that came back was not chosen");
+    plug(&mut api, &held, &[MAC_SPEAKERS, MAC_DAC]);
+    assert_eq!(api.chosen_output().0, MAC_DAC.0, "the DAC that came back was not chosen");
     assert!(api.exclusive(), "the DAC came back without its options");
-    assert!(api.now.playing && api.now.paused && api.restored_at == Some(12.5), "the paused track moved");
-    assert!(api.now.error.contains("dac"), "{}", api.now.error);
-    plug(&mut api, &held, &[DEFAULT]);
-    assert_eq!(api.chosen_output().0, DEFAULT);
-    assert!(!api.exclusive(), "the default lost the option chosen for it");
+    assert!(paused_at(&api, 12.5), "the paused track moved");
+    plug(&mut api, &held, &[MAC_SPEAKERS]);
+    assert!(!api.exclusive(), "the speakers lost the option chosen for them");
 }
 
 #[test]
-fn a_device_with_no_profile_plays_shared_after_a_switch() {
-    if !own("a_device_with_no_profile_plays_shared_after_a_switch") {
+fn an_update_with_safe_options_keeps_the_remembered_output_on_a_mac_and_windows() {
+    // 14. I-1.
+    if !own("an_update_with_safe_options_keeps_the_remembered_output_on_a_mac_and_windows") {
         return;
     }
+    for (dac, speakers) in [(MAC_DAC, MAC_SPEAKERS), (WIN_DAC, WIN_SPEAKERS)] {
+        before_profiles(dac.0, &[]);
+        let (mut api, held) = machine(&[speakers, dac], 0);
+        relist(&mut api);
+        assert_eq!(chosen_mark(&api, dac.2), Some(true), "{}: the remembered output kept no chosen profile", dac.0);
+        assert_eq!(wanted(&api), dac.2);
+        plug(&mut api, &held, &[speakers]);
+        assert_eq!(api.chosen_output().0, speakers.0);
+        plug(&mut api, &held, &[speakers, dac]);
+        assert_eq!(api.chosen_output().0, dac.0, "{}: the DAC with safe options was not gone back to", dac.0);
+        drop(api);
+        let _ = std::fs::remove_file(chilpa_dirs::config().join(FILE_NAME));
+    }
+}
+
+#[test]
+fn an_update_with_the_lock_and_a_remembered_output_wants_it() {
+    // 16.
+    if !own("an_update_with_the_lock_and_a_remembered_output_wants_it") {
+        return;
+    }
+    before_profiles(DAC.0, &[(LOCK, "true")]);
     let (mut api, held) = machine(&[DEFAULT, DAC], 0);
-    on_the_dac(&mut api);
-    api.set_exclusive(true);
-    api.set_reserving(true);
-    api.set_forcing_rate(true);
-    api.set_dsd_mode("native");
+    relist(&mut api);
+    assert_eq!(wanted(&api), DAC_KEY, "the remembered output is not the wanted one");
+    assert!(api.device_locked());
+    sounding(&mut api, 7.0);
     plug(&mut api, &held, &[DEFAULT]);
-    assert_eq!(api.chosen_output().0, DEFAULT, "the departed output was kept");
-    assert_eq!(in_force(&api), (false, false, false, "pcm"), "the output with no profile kept the DAC's options");
-    let store = saved(&api);
-    assert_eq!(option(&store, DAC, OPTION_EXCLUSIVE), Some("true"));
-    assert_eq!(option(&store, DAC, OPTION_DSD_MODE), Some("native"));
-    // The output fallen back to plays on the safe options without a profile.
-    assert!(store.get(DEFAULT).is_none(), "an output nobody chose got a profile");
+    assert!(paused_at(&api, 7.0));
+    assert_eq!(remembered(&api), DAC.0, "a disconnect moved the lock");
+    plug(&mut api, &held, &[DEFAULT, DAC]);
+    assert_eq!(api.chosen_output().0, DAC.0);
+    assert!(api.now.error.contains("dac"), "the locked DAC was not gone back to: {}", api.now.error);
 }
 
 #[test]
-fn a_known_dac_that_arrives_pauses_the_play_and_brings_its_profile() {
-    if !own("a_known_dac_that_arrives_pauses_the_play_and_brings_its_profile") {
+fn an_update_with_the_card_away_waits_for_it_and_gives_no_other_card_its_options() {
+    // 17. M-1.
+    if !own("an_update_with_the_card_away_waits_for_it_and_gives_no_other_card_its_options") {
         return;
     }
-    let (mut api, held) = machine(&[SPEAKERS, DAC], 0);
-    on_the_dac(&mut api);
+    before_profiles(DAC.0, &[("audio.exclusive", "true")]);
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS], 0);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS]);
+    assert!(saved(&api).is_empty(), "a profile was kept for a card nobody can name");
+    assert!(api.exclusive(), "the options set before profiles were dropped");
+    // Another card comes in, on another number.
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, HEADSET]);
+    assert!(saved(&api).get(HEADSET.2).is_none(), "another card took the DAC's options");
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, HEADSET, DAC]);
+    let store = saved(&api);
+    assert_eq!(option(&store, DAC_KEY, OPTION_EXCLUSIVE), Some("true"), "the DAC that appeared did not get its options");
+    assert_eq!(wanted(&api), DAC_KEY);
+}
+
+#[test]
+fn a_card_renumbered_after_an_unplug_is_not_the_dac() {
+    // 18. R1 #1: a headset on the number the DAC had.
+    if !own("a_card_renumbered_after_an_unplug_is_not_the_dac") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
     api.set_exclusive(true);
-    api.set_dsd_mode("native");
-    api.use_output_as_chosen(SPEAKERS);
-    plug(&mut api, &held, &[SPEAKERS]);
-    // Playing on the speakers when the DAC is plugged in.
-    queued(&mut api, 30.0);
-    (api.now.playing, api.now.paused) = (true, false);
-    plug(&mut api, &held, &[SPEAKERS, DAC]);
-    assert_eq!(api.chosen_output().0, DAC, "the known DAC did not take the output");
-    assert!(api.now.playing && api.now.paused && api.restored_at == Some(30.0), "the play was not paused where it was");
-    assert_eq!(in_force(&api), (true, false, false, "native"), "the DAC did not bring its profile");
-    assert!(api.now.error.contains("dac"), "{}", api.now.error);
+    // Listed once, not settled yet.
+    *held.lock().unwrap() = vec![DEFAULT, SPEAKERS, HEADSET_ON_8];
+    assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some());
+    let asked = api.chosen_output().0;
+    let (to, said) = api.launch_output_seeing(&asked, "g1".into()).unwrap();
+    assert_ne!(to, HEADSET_ON_8.0, "the headset was taken for the DAC");
+    assert!(said.contains("disconnected"), "the play elsewhere was not said: {said:?}");
+    assert!(!api.exclusive(), "the output played on took the DAC's options");
+    relist(&mut api);
+    relist(&mut api);
+    assert_ne!(api.chosen_output().0, HEADSET_ON_8.0);
+    assert!(saved(&api).get(HEADSET_ON_8.2).is_none(), "the headset got a profile");
+}
+
+#[test]
+fn a_reserved_dac_whose_node_leaves_and_comes_back_moves_nothing() {
+    // 19. R1 #2.
+    if !own("a_reserved_dac_whose_node_leaves_and_comes_back_moves_nothing") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, DAC, DAC_NODE], 0);
+    chosen_and_settled(&mut api, DAC);
+    sounding(&mut api, 9.0);
+    plug(&mut api, &held, &[DEFAULT, DAC]);
+    assert_eq!(api.chosen_output().0, DAC.0, "the node leaving moved the output");
+    plug(&mut api, &held, &[DEFAULT, DAC, DAC_NODE]);
+    assert_eq!(api.chosen_output().0, DAC.0, "the node coming back moved the output");
+    assert!(!api.now.paused, "the play was paused");
+}
+
+#[test]
+fn the_hotplug_writes_no_settings_and_the_readers_see_its_decision() {
+    // 21. M-3.
+    if !own("the_hotplug_writes_no_settings_and_the_readers_see_its_decision") {
+        return;
+    }
+    let (mut api, held) = machine(&[DEFAULT, SPEAKERS, DAC], 0);
+    chosen_and_settled(&mut api, DAC);
+    api.set_exclusive(true);
+    api.use_output_as_chosen(SPEAKERS.0);
+    assert!(api.routing.flush(Duration::from_secs(5)));
+    let settings = chilpa_dirs::config().join("settings.conf");
+    let before = std::fs::read(&settings).unwrap();
+    api.routing.hold_writes(true);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS]);
+    plug(&mut api, &held, &[DEFAULT, SPEAKERS, DAC]);
+    assert_eq!(api.chosen_output().0, DAC.0, "the reader did not see the DAC that came in");
+    assert!(api.exclusive(), "the reader did not see the DAC's options");
+    assert_eq!(std::fs::read(&settings).unwrap(), before, "the hotplug wrote the settings on the caller");
+    api.routing.hold_writes(false);
+    assert!(api.routing.flush(Duration::from_secs(5)));
+    assert_eq!(remembered(&api), DAC.0, "the wanted output was not written behind");
 }
 
 #[test]
 fn an_option_changed_while_the_default_moves_is_saved_to_the_open_device() {
+    // 12, with the ids of a Mac and of ALSA cards.
     if !own("an_option_changed_while_the_default_moves_is_saved_to_the_open_device") {
         return;
     }
     use chilpa_core::output_evidence::{Delivery, Observation, Route, SampleFormat, StreamFormat};
-    // Nothing remembered: the play went to the first output, the DAC.
-    let (mut api, held) = machine(&[DAC, SPEAKERS], 0);
-    let format = StreamFormat::new(SampleFormat::S16, 44_100, 2);
-    api.audio_output.route = Some(Route {
-        revision: 1,
-        device: DAC.into(),
-        delivery: Delivery { requested: format, opened: format, transforms: Vec::new() },
-        planned_processing: Vec::new(),
-        exclusive_requested: true,
-        observation: Observation::default(),
-    });
-    api.now.playing = true;
-    // Taken alone, the DAC hands the system's default to the speakers.
-    *held.lock().unwrap() = outputs(&[SPEAKERS, DAC]);
-    assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some());
-    api.set_exclusive(true);
-    let store = saved(&api);
-    assert_eq!(option(&store, DAC, OPTION_EXCLUSIVE), Some("true"), "the open DAC did not keep its option");
-    assert_ne!(option(&store, SPEAKERS, OPTION_EXCLUSIVE), Some("true"), "the speakers took the DAC's exclusive");
+    for (dac, speakers) in [(MAC_DAC, MAC_SPEAKERS), (DAC, SPEAKERS)] {
+        // Nothing remembered: the play went to the first output, the DAC.
+        let (mut api, held) = machine(&[dac, speakers], 0);
+        let format = StreamFormat::new(SampleFormat::S16, 44_100, 2);
+        api.audio_output.route = Some(Route {
+            revision: 1,
+            device: dac.0.into(),
+            delivery: Delivery { requested: format, opened: format, transforms: Vec::new() },
+            planned_processing: Vec::new(),
+            exclusive_requested: true,
+            observation: Observation::default(),
+        });
+        api.now.playing = true;
+        // Taken alone, the DAC hands the system's default to the speakers.
+        *held.lock().unwrap() = vec![speakers, dac];
+        assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some());
+        api.set_exclusive(true);
+        let store = saved(&api);
+        assert_eq!(option(&store, dac.2, OPTION_EXCLUSIVE), Some("true"), "{}: the open DAC did not keep its option", dac.0);
+        assert_ne!(option(&store, speakers.2, OPTION_EXCLUSIVE), Some("true"), "{}: the speakers took the DAC's exclusive", dac.0);
+        api.now.playing = false;
+        drop(api);
+        let _ = std::fs::remove_file(chilpa_dirs::config().join(FILE_NAME));
+    }
 }
 
 #[test]
@@ -316,58 +689,40 @@ fn a_locked_output_that_is_gone_plays_the_fallback_on_its_own_options() {
     if !own("a_locked_output_that_is_gone_plays_the_fallback_on_its_own_options") {
         return;
     }
-    let (mut api, held) = machine(&[DEFAULT, DAC], 0);
-    api.remember_preference(LOCK, "true");
-    // Nothing remembered: the first locked play pins the DAC, with its options.
-    assert_eq!(api.launch_output_seeing(DAC, "g1".into()), Some((DAC.to_string(), String::new())));
+    let (mut api, held) = machine(&[MAC_SPEAKERS, MAC_DAC], 0);
+    api.use_output_as_chosen(MAC_DAC.0);
+    lock(&mut api, true);
     api.set_exclusive(true);
     api.set_dsd_mode("native");
-    *held.lock().unwrap() = outputs(&[DEFAULT]);
-    let (to, said) = api.launch_output_seeing(DAC, "g2".into()).unwrap();
-    assert_eq!(to, DEFAULT);
+    // Gone, and listed as gone.
+    *held.lock().unwrap() = vec![MAC_SPEAKERS];
+    assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some());
+    let (to, said) = api.launch_output_seeing(MAC_DAC.0, "g2".into()).unwrap();
+    assert_eq!(to, MAC_SPEAKERS.0);
     assert!(!said.is_empty());
     assert_eq!(in_force(&api), (false, false, false, "pcm"), "the fallback opened with the locked DAC's options");
-    assert_eq!(api.chosen_output().0, DAC, "the lock moved");
     let store = saved(&api);
-    assert_eq!(option(&store, DAC, OPTION_EXCLUSIVE), Some("true"), "the pinned DAC has no profile");
-    *held.lock().unwrap() = outputs(&[DEFAULT, DAC]);
-    assert_eq!(api.launch_output_seeing(DAC, "g3".into()), Some((DAC.to_string(), String::new())));
+    assert_eq!(option(&store, MAC_DAC.2, OPTION_EXCLUSIVE), Some("true"), "the pinned DAC has no profile");
+    *held.lock().unwrap() = vec![MAC_SPEAKERS, MAC_DAC];
+    assert_eq!(api.launch_output_seeing(MAC_DAC.0, "g3".into()), Some((MAC_DAC.0.to_string(), String::new())));
     assert_eq!(in_force(&api), (true, false, false, "native"), "the DAC came back without its options");
 }
 
 #[test]
-fn a_locked_dac_that_leaves_keeps_the_lock_and_playback_goes_back_to_it() {
-    if !own("a_locked_dac_that_leaves_keeps_the_lock_and_playback_goes_back_to_it") {
-        return;
-    }
-    let (mut api, held) = machine(&[DEFAULT, DAC], 0);
-    api.remember_preference(LOCK, "true");
-    on_the_dac(&mut api);
-    queued(&mut api, 5.0);
-    (api.now.playing, api.now.paused) = (true, false);
-    plug(&mut api, &held, &[DEFAULT]);
-    assert_eq!(api.chosen_output().0, DAC, "a disconnect moved the lock");
-    assert!(api.now.playing && api.now.paused && api.restored_at == Some(5.0), "the play was not paused where it was");
-    assert!(api.now.error.contains("disconnected"), "{}", api.now.error);
-    plug(&mut api, &held, &[DEFAULT, DAC]);
-    assert_eq!(api.chosen_output().0, DAC);
-    assert!(api.now.error.contains("dac"), "the DAC's return was not said: {}", api.now.error);
-}
-
-#[test]
 fn a_stopped_play_stays_stopped_when_its_device_leaves() {
+    // 24. R1 #5.
     if !own("a_stopped_play_stays_stopped_when_its_device_leaves") {
         return;
     }
-    let (mut api, held) = machine(&[DEFAULT, DAC], 0);
-    on_the_dac(&mut api);
-    queued(&mut api, 40.0);
+    let (mut api, held) = machine(&[MAC_SPEAKERS, MAC_DAC], 0);
+    chosen_and_settled(&mut api, MAC_DAC);
+    sounding(&mut api, 40.0);
     // A failure, then a stop; and a notice of this feature's own on screen.
     api.routing.play_failed();
     api.stop();
     api.now.error = "Output switched to DAC.".into();
-    plug(&mut api, &held, &[DEFAULT]);
-    assert_eq!(api.chosen_output().0, DEFAULT);
+    plug(&mut api, &held, &[MAC_SPEAKERS]);
+    assert_eq!(api.chosen_output().0, MAC_SPEAKERS.0);
     assert!(!api.now.playing, "a stopped play was turned into a paused one");
     assert_eq!(api.restored_at, None);
 }

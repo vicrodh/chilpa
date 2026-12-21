@@ -848,50 +848,31 @@ impl Chilpa {
         self.apply_playback_options(false);
     }
 
-    /// Whether the output is asked for alone.
+    /// Whether the output is asked for alone: an option of the device in use.
     pub fn exclusive(&self) -> bool {
-        self.preference(EXCLUSIVE).as_deref() == Some("true")
+        self.routing.option(EXCLUSIVE) == "true"
     }
 
     /// Asking for the output alone or not happens when it opens, so what is
-    /// playing is opened again where it is.
+    /// playing is opened again where it is. Where the volume lives can
+    /// follow it: on a Mac, alone, it is the device's own.
     pub fn set_exclusive(&mut self, on: bool) {
-        self.put_exclusive(on);
-        self.profile_option_changed();
+        self.set_route_option(EXCLUSIVE, &on.to_string());
         let output = self.output_in_use();
         self.move_output(&output, false);
     }
 
-    /// Puts exclusive in force without opening the output again.
-    pub(crate) fn put_exclusive(&mut self, on: bool) {
-        self.remember_preference(EXCLUSIVE, &on.to_string());
-        if let Some(p) = &self.player {
-            p.set_exclusive(on);
-        }
-        // Where the volume lives can follow it: on a Mac, alone, it is the
-        // device's own.
-        self.apply_volume();
-    }
-
-    /// The explicit one-bit delivery selected for DSD tracks.
+    /// The explicit one-bit delivery selected for DSD tracks on the device
+    /// in use.
     pub fn dsd_mode(&self) -> chilpa_core::queue_playback::DsdMode {
-        dsd_mode_of(&chilpa_core::settings::load())
+        chilpa_core::queue_playback::DsdMode::from_key(&self.routing.option(DSD_MODE))
     }
 
     pub fn set_dsd_mode(&mut self, mode: &str) {
-        self.put_dsd_mode(mode);
-        self.profile_option_changed();
+        let mode = chilpa_core::queue_playback::DsdMode::from_key(mode);
+        self.set_route_option(DSD_MODE, mode.key());
         let output = self.output_in_use();
         self.move_output(&output, false);
-    }
-
-    /// Puts the DSD delivery in force without opening the output again.
-    pub(crate) fn put_dsd_mode(&mut self, mode: &str) {
-        let mode = chilpa_core::queue_playback::DsdMode::from_key(mode);
-        self.remember_preference(DSD_MODE, mode.key());
-        if let Some(player) = &self.player {
-            player.set_dsd_mode(mode);
-        }
     }
 
     /// Hands the player the switches as they stand.

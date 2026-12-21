@@ -35,7 +35,7 @@ impl Chilpa {
         })
     }
     pub(crate) fn stereo_downmix_enabled(&self) -> bool {
-        self.preference(CHANNEL_MODE).as_deref() == Some("stereo")
+        self.routing.option(CHANNEL_MODE) == "stereo"
     }
     pub(crate) fn channel_mode_setting(&mut self, key: &str, value: &str) -> bool {
         if key == CHANNEL_FALLBACK {
@@ -55,14 +55,11 @@ impl Chilpa {
         if !CHOICES.iter().any(|(choice, _)| *choice == value) {
             return true;
         }
-        let saved = self.preference(CHANNEL_MODE);
-        if saved.as_deref() == Some(value) || (saved.is_none() && value == "original") {
+        // An option of the device in use: kept in its profile.
+        if self.routing.option(CHANNEL_MODE) == value {
             return true;
         }
-        if let Err(error) = self.remember_preference_checked(key, value) {
-            self.now.error = error;
-            return true;
-        }
+        self.put_route_option(CHANNEL_MODE, value);
         if value=="stereo" && self.accept_pending_channel_offer() { return true; }
         self.reset_channel_consent();
         if let Some(player) = &self.player {

@@ -10,6 +10,8 @@
 //!
 //! A locked output that is gone is not played to: the play falls back to the
 //! first output listed and says so, and the lock stays on the missing one.
+//! The lock itself is read from the routing session, which writes the
+//! setting behind it.
 //! Gone is only judged from a listing made after the play asked, so a stale
 //! snapshot never moves playback away from a DAC that is there.
 //!
@@ -60,7 +62,7 @@ fn fallback<'a>(found: &'a Found, gone: &str) -> Option<&'a chilpa_core::Output>
 impl Chilpa {
     /// Whether the output is locked.
     pub fn device_locked(&self) -> bool {
-        self.preference(LOCK).as_deref() == Some("true")
+        self.routing.locked()
     }
 
     pub(crate) fn device_lock_setting(&mut self, key: &str, value: &str) -> bool {
@@ -68,20 +70,16 @@ impl Chilpa {
             return false;
         }
         let on = value == "true";
-        self.remember_preference(LOCK, &on.to_string());
+        self.routing.set_locked(on);
         // A shared stream moves PipeWire's graph to its rate while locked,
         // from the next one opened.
         chilpa_core::backends::set_output_locked(on);
-        // Locking with nothing remembered locks what is in use: the output
-        // that is open, or the one the next play would take.
-        if on && chilpa_core::settings::load().output.is_empty() {
-            let open = self.audio_output.route.as_ref().filter(|_| self.now.playing).map(|r| r.device.clone());
-            let in_use = open.unwrap_or_else(|| self.device_or_first());
+        // Locking pins what is in use: the output a play holds, else the one
+        // plays go to now, a stand-in for a device that is away included.
+        if on {
+            let in_use = self.output_in_use();
             if !in_use.is_empty() {
-                self.remember(&in_use, false);
-                // The pinned output keeps its options as its profile: when it
-                // leaves and comes back, they come back with it.
-                self.output_chosen(&in_use, super::routing::options_in_force(&chilpa_core::settings::load()));
+                self.choose_output(&in_use);
             }
         }
         true
@@ -108,28 +106,27 @@ impl Chilpa {
         let asked = self.output_for_play(asked)?;
         let (output, said) = match self.taken_by_another(&asked) {
             Some(taken) => taken,
-            None => self.locked_output(asked, generation),
+            None => self.present_output(asked, generation),
         };
         self.options_for_play(&output);
         Some((output, said))
     }
 
-    /// The remembered output's path reaches another device than the one it
-    /// was chosen for: a card number that another card took after an
-    /// unplug. The play goes to the first output of another device, and says
-    /// so; the remembered output is left for the router to judge.
+    /// The wanted output's path reaches another device than the one it was
+    /// chosen for: a card number that another card took after an unplug.
+    /// The play goes to the first output of another device, and says so;
+    /// the wanted output is left for the router to judge.
     fn taken_by_another(&mut self, asked: &str) -> Option<(String, String)> {
-        let (chosen, remembered) = self.routing.active()?;
-        if remembered != asked || chilpa_output_routing::is_provisional(chosen) {
+        let wanted = self.routing.wanted()?;
+        if wanted.output != asked {
             return None;
         }
-        let chosen = chosen.to_string();
         let found = self.outputs_listing.found();
         let now = found.devices.key_of(asked)?;
-        if now == chosen || chilpa_output_routing::is_provisional(now) {
+        if now == wanted.device {
             return None;
         }
-        let to = found.outputs.iter().find(|o| offered(o) && o.id != asked && found.devices.key_of(&o.id).is_some_and(|key| key != chosen))?;
+        let to = found.outputs.iter().find(|o| offered(o) && o.id != asked && found.devices.key_of(&o.id).is_some_and(|key| key != wanted.device))?;
         chilpa_core::trace_playback("facade", "output_taken", format_args!("asked={asked:?} to={:?}", to.id));
         let said = if self.device_locked() {
             chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&to.label])
@@ -139,26 +136,32 @@ impl Chilpa {
         Some((to.id.clone(), said))
     }
 
-    /// Where a locked play goes: the locked output, pinned now if nothing
-    /// was, or the first output listed when it is gone.
-    fn locked_output(&mut self, asked: String, generation: String) -> (String, String) {
-        if !self.device_locked() {
-            return (asked, String::new());
-        }
-        // A device came or went since the last locked play: the snapshot that
-        // lists the locked output may be from before it went. The first look
-        // only takes note.
+    /// Where a play goes: the output asked for, pinned now if the lock has
+    /// nothing pinned, or the first output listed when the wanted one is
+    /// gone. A play on the stand-in for a locked output that is away says
+    /// so. Before the router settles its first listing the presence is
+    /// judged here, locked or not.
+    fn present_output(&mut self, asked: String, generation: String) -> (String, String) {
+        let locked = self.device_locked();
+        // A device came or went since the last play: the snapshot that lists
+        // the output may be from before it went. The first look only takes
+        // note.
         let moved = !self.outputs_listing.generation.is_empty() && self.outputs_listing.generation != generation;
         self.outputs_listing.generation = generation;
-        let remembered = chilpa_core::settings::load().output;
-        if remembered.is_empty() {
-            chilpa_core::trace_playback("facade", "lock_pinned", format_args!("device={asked:?}"));
-            self.remember(&asked, false);
-            self.output_chosen(&asked, super::routing::options_in_force(&chilpa_core::settings::load()));
-            return (asked, String::new());
+        if locked && self.routing.effective().is_some_and(|standing| standing.output == asked) {
+            let label = self.output_names(&asked).0;
+            return (asked, chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&label]));
         }
-        // Somebody named another output for this play; it goes there.
-        if asked != remembered {
+        let Some(wanted) = self.routing.wanted_output() else {
+            if locked {
+                chilpa_core::trace_playback("facade", "lock_pinned", format_args!("device={asked:?}"));
+                self.choose_output(&asked);
+            }
+            return (asked, String::new());
+        };
+        // Somebody named another output for this play; it goes there. A
+        // receiver or the file capture is never judged by a listing.
+        if asked != wanted || !matches!(own_stack(&asked), stack if !stack.is_empty() && stack != "file" && stack != "cast") {
             return (asked, String::new());
         }
         if !moved && presence(&self.outputs_listing.found(), &asked) == Presence::Here {
@@ -173,8 +176,12 @@ impl Chilpa {
         let Some(to) = fallback(&found, &asked) else {
             return (asked, String::new());
         };
-        chilpa_core::trace_playback("facade", "lock_fell_back", format_args!("locked={asked:?} to={:?}", to.id));
-        let said = chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&to.label]);
+        chilpa_core::trace_playback("facade", "output_fell_back", format_args!("wanted={asked:?} to={:?} locked={locked}", to.id));
+        let said = if locked {
+            chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&to.label])
+        } else {
+            chilpa_i18n::t_args("The output was disconnected; switched to {}.", &[&to.label])
+        };
         (to.id.clone(), said)
     }
 }
@@ -213,15 +220,14 @@ mod tests {
         assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some(), "the listing was not made again");
     }
 
-    /// Nothing remembered and the lock as asked: the profile is shared by
-    /// every test in the process.
-    fn start(api: &mut Chilpa, locked: bool) {
-        api.remember("", false);
-        api.remember_preference(LOCK, &locked.to_string());
+    /// Each test that writes runs again in a profile of its own.
+    fn own(name: &str) -> bool {
+        crate::test_support::in_own_profile(&format!("outputs::device_lock::tests::{name}"))
     }
 
-    fn finish(api: &mut Chilpa) {
-        start(api, false);
+    /// Nothing wanted, and the lock as asked without pinning anything.
+    fn start(api: &mut Chilpa, locked: bool) {
+        api.routing.set_locked(locked);
     }
 
     /// What every play passes in: the local library's `play_from`, a
@@ -234,31 +240,38 @@ mod tests {
 
     #[test]
     fn a_locked_output_stays_when_the_default_moves_between_a_local_track_and_a_plugin_stream() {
+        if !own("a_locked_output_stays_when_the_default_moves_between_a_local_track_and_a_plugin_stream") {
+            return;
+        }
         // The owner's Mac on 2026-11-10: nothing remembered, the DAC is the
         // default and plays a local track; the default moves to the
         // speakers; the next play, a plugin's, came out of the speakers.
         let (mut api, held) = machine(&[DAC, SPEAKERS]);
         start(&mut api, true);
         assert_eq!(play(&mut api, "g1"), (DAC.to_string(), String::new()), "the local track");
-        assert_eq!(chilpa_core::settings::load().output, DAC, "the output that played is the locked one");
+        assert_eq!(api.routing.wanted_output().as_deref(), Some(DAC), "the output that played is the locked one");
         outputs_become(&api, &held, &[SPEAKERS, DAC]);
         assert_eq!(play(&mut api, "g1").0, DAC, "the plugin stream went to the new default");
-        finish(&mut api);
     }
 
     #[test]
     fn unlocked_an_output_nobody_chose_follows_the_default_as_before() {
+        if !own("unlocked_an_output_nobody_chose_follows_the_default_as_before") {
+            return;
+        }
         let (mut api, held) = machine(&[DAC, SPEAKERS]);
         start(&mut api, false);
         assert_eq!(play(&mut api, "g1").0, DAC);
-        assert_eq!(chilpa_core::settings::load().output, "", "nothing is remembered without the lock");
+        assert_eq!(api.routing.wanted_output(), None, "nothing is remembered without the lock");
         outputs_become(&api, &held, &[SPEAKERS, DAC]);
         assert_eq!(play(&mut api, "g1").0, SPEAKERS, "the behavior the lock is for");
-        finish(&mut api);
     }
 
     #[test]
     fn a_locked_output_that_is_gone_falls_back_says_so_and_stays_locked() {
+        if !own("a_locked_output_that_is_gone_falls_back_says_so_and_stays_locked") {
+            return;
+        }
         let (mut api, held) = machine(&[DAC, SPEAKERS]);
         start(&mut api, true);
         play(&mut api, "g1");
@@ -267,23 +280,30 @@ mod tests {
         let (device, said) = play(&mut api, "g2");
         assert_eq!(device, SPEAKERS);
         assert!(said.contains("speakers"), "the fallback was not said: {said:?}");
-        assert_eq!(chilpa_core::settings::load().output, DAC, "the fallback took the lock");
+        assert_eq!(api.routing.wanted_output().as_deref(), Some(DAC), "the fallback took the lock");
         outputs_become(&api, &held, &[SPEAKERS, DAC]);
         assert_eq!(play(&mut api, "g3"), (DAC.to_string(), String::new()), "the DAC came back and was not used");
-        finish(&mut api);
     }
 
     #[test]
-    fn unlocked_a_remembered_output_that_is_gone_is_handed_on_as_before() {
+    fn unlocked_a_wanted_output_that_is_gone_falls_back_and_says_so() {
+        if !own("unlocked_a_wanted_output_that_is_gone_falls_back_and_says_so") {
+            return;
+        }
         let (mut api, _held) = machine(&[SPEAKERS]);
         start(&mut api, false);
         api.remember(DAC, false);
-        assert_eq!(play(&mut api, "g1"), (DAC.to_string(), String::new()));
-        finish(&mut api);
+        let (device, said) = play(&mut api, "g1");
+        assert_eq!(device, SPEAKERS, "a play went to an output that is not there");
+        assert!(said.contains("speakers"), "the fallback was not said: {said:?}");
+        assert_eq!(api.routing.wanted_output().as_deref(), Some(DAC), "the fallback became the wanted output");
     }
 
     #[test]
     fn a_stale_snapshot_without_the_locked_output_is_checked_before_falling_back() {
+        if !own("a_stale_snapshot_without_the_locked_output_is_checked_before_falling_back") {
+            return;
+        }
         // Plugged in after the last listing: the snapshot lacks it, the
         // listing made for this play has it.
         let (mut api, held) = machine(&[SPEAKERS]);
@@ -291,26 +311,30 @@ mod tests {
         api.remember(DAC, false);
         *held.lock().unwrap() = listed(&[SPEAKERS, DAC]);
         assert_eq!(play(&mut api, "g1"), (DAC.to_string(), String::new()));
-        finish(&mut api);
     }
 
     #[test]
     fn turning_the_lock_on_locks_what_is_in_use() {
+        if !own("turning_the_lock_on_locks_what_is_in_use") {
+            return;
+        }
         let (mut api, _held) = machine(&[DAC, SPEAKERS]);
         start(&mut api, false);
         assert!(api.adjust(LOCK, "true"), "the setting is the feature's");
         assert!(api.device_locked());
-        assert_eq!(chilpa_core::settings::load().output, DAC);
+        assert_eq!(api.routing.wanted_output().as_deref(), Some(DAC));
         // A choice already made is kept.
         api.adjust(LOCK, "false");
         api.remember(SPEAKERS, false);
         api.adjust(LOCK, "true");
-        assert_eq!(chilpa_core::settings::load().output, SPEAKERS);
-        finish(&mut api);
+        assert_eq!(api.routing.wanted_output().as_deref(), Some(SPEAKERS));
     }
 
     #[test]
     fn the_fallback_reaches_the_window_after_the_play_resets_what_it_shows() {
+        if !own("the_fallback_reaches_the_window_after_the_play_resets_what_it_shows") {
+            return;
+        }
         let (mut api, held) = machine(&[DAC, SPEAKERS]);
         start(&mut api, true);
         api.remember(DAC, false);
@@ -323,11 +347,13 @@ mod tests {
         api.spawn(0, DAC, false);
         assert!(api.now.error.contains("speakers"), "the window was not told: {:?}", api.now.error);
         api.stop();
-        finish(&mut api);
     }
 
     #[test]
     fn the_row_sits_under_the_output_device() {
+        if !own("the_row_sits_under_the_output_device") {
+            return;
+        }
         let audio = crate::settings_schema::section("audio");
         let keys: Vec<&str> = audio.groups[0].settings.iter().map(|s| s.key).collect();
         let device = keys.iter().position(|k| *k == "audio.device").unwrap();
@@ -337,7 +363,6 @@ mod tests {
         let mut row = crate::SettingsRow { key: LOCK.into(), ..Default::default() };
         assert!(api.device_lock_row(&mut row));
         assert_eq!(row.value, "true");
-        finish(&mut api);
     }
 
     #[test]

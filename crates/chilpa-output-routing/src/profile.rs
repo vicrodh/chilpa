@@ -15,24 +15,36 @@ pub const OPTION_FORCE_RATE: &str = "audio.forceRate";
 /// DSD output mode key (`native`, `dop`, `pcm`).
 pub const OPTION_DSD_MODE: &str = "audio.dsdMode";
 
+/// Hardware volume toggle key: the device's own mixer instead of the
+/// software gain.
+pub const OPTION_HW_VOLUME: &str = "audio.hwVolume";
+
+/// Channel mode key (`original`, `stereo`).
+pub const OPTION_CHANNEL_MODE: &str = "audio.channelMode";
+
 /// The exact set of per-device audio option keys a profile may store.
 pub const ALLOWED_OPTION_KEYS: &[&str] = &[
     OPTION_EXCLUSIVE,
     OPTION_RESERVE,
     OPTION_FORCE_RATE,
     OPTION_DSD_MODE,
+    OPTION_HW_VOLUME,
+    OPTION_CHANNEL_MODE,
 ];
 
 /// What a device plays with when nothing was saved for it: shared with
 /// other programs, at the sound server's own rate, its card left to the
-/// sound server, and DSD converted to PCM, which every device plays.
-/// Exclusive access, a forced rate or native DSD chosen for one DAC can
-/// fail on another device.
-pub const SAFE_OPTIONS: [(&str, &str); 4] = [
+/// sound server, DSD converted to PCM, which every device plays, the
+/// software gain and the channels as the track has them. Exclusive access,
+/// a forced rate, native DSD or a hardware mixer chosen for one DAC can fail
+/// on another device.
+pub const SAFE_OPTIONS: [(&str, &str); 6] = [
     (OPTION_EXCLUSIVE, "false"),
     (OPTION_RESERVE, "false"),
     (OPTION_FORCE_RATE, "false"),
     (OPTION_DSD_MODE, "pcm"),
+    (OPTION_HW_VOLUME, "false"),
+    (OPTION_CHANNEL_MODE, "original"),
 ];
 
 /// The options to put in force when the router moves to a device: the
@@ -61,6 +73,26 @@ pub fn sanitize_options(options: BTreeMap<String, String>) -> BTreeMap<String, S
         .collect()
 }
 
+/// An output and the physical device it reaches.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Route {
+    /// The physical device (`identity`).
+    pub device: String,
+    /// The output it is opened by, `<stack>:<id>`.
+    pub output: String,
+}
+
+impl Route {
+    pub fn new(device: impl Into<String>, output: impl Into<String>) -> Self {
+        Self { device: device.into(), output: output.into() }
+    }
+
+    /// Whether both the device and the output are named.
+    pub fn is_valid(&self) -> bool {
+        !self.device.trim().is_empty() && !self.output.trim().is_empty()
+    }
+}
+
 /// Remembered routing configuration for a single audio output device.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
@@ -73,6 +105,10 @@ pub struct Profile {
     /// Per-device audio options restricted to [`ALLOWED_OPTION_KEYS`].
     #[serde(default)]
     pub options: BTreeMap<String, String>,
+    /// The user chose this device once, or the migration or the lock made it
+    /// the wanted one: only such a device moves the play by arriving.
+    #[serde(default)]
+    pub chosen: bool,
 }
 
 impl Profile {
@@ -86,6 +122,7 @@ impl Profile {
             device_key: device_key.into(),
             output_id: output_id.into(),
             options: sanitize_options(options),
+            chosen: false,
         }
     }
 
@@ -133,6 +170,7 @@ mod tests {
 
         let profile = Profile::new("dac-usb", "alsa:hw:1,0", raw);
         assert_eq!(profile.options.len(), 4);
+        assert!(!profile.chosen, "a profile is chosen only by a choice");
         assert_eq!(profile.options.get(OPTION_EXCLUSIVE).map(String::as_str), Some("true"));
         assert_eq!(profile.options.get(OPTION_RESERVE).map(String::as_str), Some("true"));
         assert_eq!(profile.options.get(OPTION_FORCE_RATE).map(String::as_str), Some("false"));

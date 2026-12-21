@@ -180,8 +180,7 @@ impl crate::Chilpa {
     /// options, or the safe ones when it has none, and becomes the most
     /// recent choice.
     pub fn use_output_as_chosen(&mut self, output: &str) {
-        let in_force = self.move_to_output(output);
-        self.output_chosen(output, in_force);
+        self.use_output(output, false);
         // Whoever chose is looking at the list: it is made again now.
         self.outputs_listing.ask();
     }
@@ -405,39 +404,26 @@ impl crate::Chilpa {
     /// is opened, and given back when Chilpa closes it or lets go of it in a
     /// long pause.
     pub fn reserving(&self) -> bool {
-        self.preference(RESERVE).as_deref() == Some("true")
+        self.routing.option(RESERVE) == "true"
     }
 
+    /// The reservation is asked the next time the card opens.
     pub fn set_reserving(&mut self, on: bool) {
-        self.put_reserving(on);
-        self.profile_option_changed();
-    }
-
-    /// Puts the reservation in force; it is asked the next time the card opens.
-    pub(crate) fn put_reserving(&mut self, on: bool) {
-        self.remember_preference(RESERVE, &on.to_string());
-        chilpa_core::backends::set_reserving(on);
+        self.set_route_option(RESERVE, &on.to_string());
     }
 
     /// Whether PipeWire's graph is set to each track's rate while Chilpa
     /// has the output alone, and set back when it stops.
     pub fn forcing_rate(&self) -> bool {
-        self.preference(FORCE_RATE).as_deref() == Some("true")
+        self.routing.option(FORCE_RATE) == "true"
     }
 
     /// The rate is set when the output opens, so what is playing is opened
     /// again where it is.
     pub fn set_forcing_rate(&mut self, on: bool) {
-        self.put_forcing_rate(on);
-        self.profile_option_changed();
+        self.set_route_option(FORCE_RATE, &on.to_string());
         let output = self.output_in_use();
         self.move_output(&output, false);
-    }
-
-    /// Puts the forced rate in force without opening the output again.
-    pub(crate) fn put_forcing_rate(&mut self, on: bool) {
-        self.remember_preference(FORCE_RATE, &on.to_string());
-        chilpa_core::backends::set_forcing_rate(on);
     }
 
     /// "hw", "plughw" or "pcm" when the chosen output is a card; empty
@@ -473,11 +459,10 @@ impl crate::Chilpa {
             _ => return,
         };
         if moved != output {
-            // The plugin is how the card in use is reached, one of its
-            // options: the options in force go with it.
+            // The plugin is how the card in use is reached: the card's
+            // profile goes with it.
             let (_, bit_perfect) = self.chosen_output();
             self.use_output(&moved, bit_perfect);
-            self.output_chosen(&moved, routing::options_in_force(&chilpa_core::settings::load()));
             self.outputs_listing.ask();
         }
     }

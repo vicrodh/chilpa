@@ -1,18 +1,23 @@
-//! What the facade keeps between polls to follow the machine's outputs: the
-//! router, read from disk the first time it is needed; which device the
-//! options in force belong to; when to ask for a listing; and the writer
-//! that saves the profiles off the window's thread.
+//! What the facade keeps between polls to follow the machine's outputs, and
+//! the one place the routing state is read from: the wanted output, the
+//! stand-in, the lock and the options in force live here in memory, and
+//! the files are written behind them, off the caller's thread.
 //!
-//! What it costs (ADR-018): the profiles file is read once and written only
-//! when a profile changes, by a thread that lives while a write is pending
-//! and writes only the latest. The poll compares a few numbers when nothing
-//! happened. The watcher's one thread sleeps until a device event.
+//! What it costs (ADR-018): the profiles file is read once, on a thread
+//! started with the facade, and written only when it changes, by a thread
+//! that lives while a write is pending and writes only the latest. The
+//! settings keys this state used to live in are written behind it by the
+//! same thread, through the hook the facade gives. The poll compares a few
+//! numbers when nothing happened. The watcher is started on a thread of its
+//! own and sleeps until a device event.
 
-use crate::identity::{pure_key, Inventory};
-use crate::{options_for_route, Decision, Profile, ProfileStore, RouteContext, Router, Watcher, DEFAULT_DEBOUNCE_MS, FILE_NAME};
+use crate::identity::{pure_key, routable, Inventory};
+use crate::{
+    options_for_route, Decision, Profile, ProfileStore, Route, RouteContext, Router, Watcher, DEFAULT_DEBOUNCE_MS, FILE_NAME,
+};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{mpsc, Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 /// How long the refresh button waits, after the play lets go of the device,
@@ -20,15 +25,59 @@ use std::time::{Duration, Instant};
 /// a card it gets back (QBZ, `settings_qt.rs`, `refresh_devices`).
 pub const REFRESH_DELAY_MS: u64 = 300;
 
+/// The settings key the wanted output is written behind to.
+pub const OUTPUT_KEY: &str = "output";
+
+/// The settings key of the lock.
+pub const LOCK_KEY: &str = "audio.lockDevice";
+
 /// Milliseconds since the first call: the router's clock.
 pub fn now_ms() -> u64 {
     static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
     START.get_or_init(Instant::now).elapsed().as_millis() as u64
 }
 
+/// What the settings held before profiles existed, read once: the output
+/// remembered, the options as they played, and the lock.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Legacy {
+    pub output: String,
+    pub options: BTreeMap<String, String>,
+    pub locked: bool,
+    /// Whether an option was set by hand: with nothing remembered, the
+    /// first device listed keeps them.
+    pub explicit: bool,
+}
+
+/// Writes one settings key behind the routing state: `(key, value)`.
+pub type Mirror = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
+enum Load {
+    /// Nobody began it: read on first use, on the caller.
+    NotBegun,
+    Reading(mpsc::Receiver<ProfileStore>),
+    Ready(Router),
+}
+
+/// The state readers ask for, behind one short lock.
+struct State {
+    load: Load,
+    legacy: Legacy,
+    /// The output remembered with no device to want it by: a card nobody
+    /// can name yet, or one remembered before profiles while it waits to
+    /// be listed.
+    loose: Option<String>,
+    locked: bool,
+    /// Options set for an output in use whose device nobody can name.
+    unkeyed: BTreeMap<String, String>,
+    /// The profiles arrived after the first play gave up waiting for them.
+    late: bool,
+    gave_up: bool,
+}
+
 /// The routing state of one facade.
 pub struct Session {
-    router: Option<Router>,
+    state: Mutex<State>,
     /// Where the profiles are kept; the configuration folder unless set.
     path: Option<PathBuf>,
     debounce_ms: u64,
@@ -36,48 +85,107 @@ pub struct Session {
     follows: bool,
     /// Whether the machine's device events are listened to.
     watches: bool,
-    watcher: Option<Watcher>,
+    watcher: Watching,
     /// The watcher's count of settled bursts, as last seen.
     bursts: u64,
     /// The listings published so far, as last judged.
     observed: u64,
     /// The time of the confirmation a listing was last asked for.
     confirming: Option<u64>,
-    /// When the refresh button's listing is due.
+    /// When the refresh button's listing, or a confirmation asked again, is due.
     refresh_at: Option<u64>,
     started: bool,
-    /// The device the options in force belong to, and the output it was
-    /// reached by.
-    owner: Option<(String, String)>,
     /// The device a play failed on, until a play starts or stops.
     failed_on: Option<String>,
     writer: Writer,
 }
 
+/// The watcher, started on a thread of its own and taken when it is there.
+#[derive(Default)]
+struct Watching {
+    starting: Option<mpsc::Receiver<std::io::Result<Watcher>>>,
+    running: Option<Watcher>,
+    /// Why there is no watcher any more, until somebody takes it.
+    notice: Option<String>,
+}
+
 impl Default for Session {
     fn default() -> Self {
         Self {
-            router: None,
+            state: Mutex::new(State {
+                load: Load::NotBegun,
+                legacy: Legacy::default(),
+                loose: None,
+                locked: false,
+                unkeyed: BTreeMap::new(),
+                late: false,
+                gave_up: false,
+            }),
             path: None,
             debounce_ms: DEFAULT_DEBOUNCE_MS,
             follows: false,
             watches: false,
-            watcher: None,
+            watcher: Watching::default(),
             bursts: 0,
             observed: 0,
             confirming: None,
             refresh_at: None,
             started: false,
-            owner: None,
             failed_on: None,
             writer: Writer::default(),
         }
     }
 }
 
-impl Drop for Session {
-    fn drop(&mut self) {
-        self.writer.flush(Duration::from_secs(2));
+fn lock_state(state: &Mutex<State>) -> MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// How long a play waits for the profiles the first time; past it, it plays
+/// on the safe options and says so in the log.
+const FIRST_READ: Duration = Duration::from_millis(50);
+
+impl State {
+    /// The router once the profiles are read, waiting `patience` at most;
+    /// `None` waits as long as the read takes, for a change.
+    fn router(&mut self, path: &std::path::Path, debounce_ms: u64, patience: Option<Duration>) -> Option<&mut Router> {
+        if matches!(self.load, Load::NotBegun) {
+            self.load = Load::Ready(Router::new(ProfileStore::load(path)).with_debounce(debounce_ms));
+        }
+        if let Load::Reading(read) = &self.load {
+            let store = match patience {
+                None => read.recv().unwrap_or_default(),
+                Some(patience) => match read.recv_timeout(patience) {
+                    Ok(store) => store,
+                    Err(mpsc::RecvTimeoutError::Timeout) => {
+                        if !self.gave_up {
+                            self.gave_up = true;
+                            eprintln!("output profiles are not read yet: playing on the safe options until they are");
+                        }
+                        return None;
+                    }
+                    Err(mpsc::RecvTimeoutError::Disconnected) => ProfileStore::default(),
+                },
+            };
+            self.late |= self.gave_up;
+            self.load = Load::Ready(Router::new(store).with_debounce(debounce_ms));
+        }
+        match &mut self.load {
+            Load::Ready(router) => Some(router),
+            _ => None,
+        }
+    }
+
+    /// The options in force: those of the device in use, else of the one
+    /// chosen; the settings' own until they were moved to profiles.
+    fn options(router: &Router, legacy: &Legacy, unkeyed: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+        if !router.store().migrated() {
+            return options_for_route(Some(&legacy.options));
+        }
+        match router.in_use().or(router.chosen()).filter(|route| !route.device.is_empty()) {
+            Some(route) => options_for_route(router.store().get(&route.device).map(|profile| &profile.options)),
+            None => options_for_route(Some(unkeyed)),
+        }
     }
 }
 
@@ -106,35 +214,234 @@ impl Session {
         self.follows
     }
 
+    /// Whether the machine's device events are listened to.
+    pub fn watches(&self) -> bool {
+        self.watches
+    }
+
     fn path(&self) -> PathBuf {
         self.path.clone().unwrap_or_else(|| chilpa_dirs::config().join(FILE_NAME))
     }
 
-    /// The router, read from disk the first time.
-    pub fn router(&mut self) -> &mut Router {
-        if self.router.is_none() {
-            self.router = Some(Router::new(ProfileStore::load(&self.path())).with_debounce(self.debounce_ms));
-        }
-        self.router.as_mut().expect("the router was just made")
+    /// Starts reading the profiles on a thread of their own, with what the
+    /// settings held before profiles existed and the hook that writes the
+    /// settings keys behind this state.
+    pub fn begin(&mut self, legacy: Legacy, mirror: Option<Mirror>) {
+        let path = self.path();
+        let (send, read) = mpsc::channel();
+        let reader = std::thread::Builder::new().name("chilpa-profiles-read".into()).spawn(move || {
+            let _ = send.send(ProfileStore::load(&path));
+        });
+        let state = self.state.get_mut().unwrap_or_else(|e| e.into_inner());
+        state.load = match reader {
+            Ok(_) => Load::Reading(read),
+            Err(_) => Load::NotBegun,
+        };
+        state.locked = legacy.locked;
+        state.loose = Some(legacy.output.clone()).filter(|output| !output.is_empty());
+        state.legacy = legacy;
+        self.writer.mirror = mirror;
     }
 
-    /// Runs `change` on the router, and has the profiles written if they
-    /// changed.
-    pub fn change<T>(&mut self, change: impl FnOnce(&mut Router) -> T) -> T {
-        let path = self.path();
-        let router = self.router();
+    /// Waits for the profiles `patience` at most. Says whether they are in.
+    pub fn await_load(&self, patience: Duration) -> bool {
+        let (path, debounce) = (self.path(), self.debounce_ms);
+        lock_state(&self.state).router(&path, debounce, Some(patience)).is_some()
+    }
+
+    /// The profiles arrived after a play stopped waiting for them: the
+    /// options in force changed under it. Told once.
+    pub fn take_late_load(&mut self) -> bool {
+        let state = self.state.get_mut().unwrap_or_else(|e| e.into_inner());
+        std::mem::take(&mut state.late)
+    }
+
+    /// Reads the state, the profiles waited for as a play waits for them.
+    fn read<T>(&self, unread: T, read: impl FnOnce(&Router, &State) -> T) -> T {
+        let (path, debounce) = (self.path(), self.debounce_ms);
+        let mut state = lock_state(&self.state);
+        let patience = if state.gave_up { Duration::ZERO } else { FIRST_READ };
+        if state.router(&path, debounce, Some(patience)).is_none() {
+            return unread;
+        }
+        let state = &*state;
+        match &state.load {
+            Load::Ready(router) => read(router, state),
+            _ => unread,
+        }
+    }
+
+    /// Changes the state, waiting for the profiles; writes what changed
+    /// behind it.
+    fn change<T>(&mut self, change: impl FnOnce(&mut Router, &mut Shared) -> T) -> T {
+        let (path, debounce) = (self.path(), self.debounce_ms);
+        let state = self.state.get_mut().unwrap_or_else(|e| e.into_inner());
+        state.router(&path, debounce, None);
+        let State { load, legacy, loose, locked, unkeyed, .. } = state;
+        let Load::Ready(router) = load else { unreachable!("the profiles were just read") };
         let before = router.store().clone();
-        let result = change(router);
-        let changed = (*router.store() != before).then(|| router.store().clone());
-        if let Some(store) = changed {
-            self.writer.submit(path, store);
+        let chosen_before = router.wanted().map(|wanted| wanted.output.clone()).or_else(|| loose.clone());
+        let mut shared = Shared { legacy, loose, locked, unkeyed, mirrored: Vec::new() };
+        let result = change(router, &mut shared);
+        let mut mirrored = std::mem::take(&mut shared.mirrored);
+        let chosen_after = router.wanted().map(|wanted| wanted.output.clone()).or_else(|| shared.loose.clone());
+        if chosen_after != chosen_before {
+            mirrored.push((OUTPUT_KEY.to_string(), chosen_after.unwrap_or_default()));
+        }
+        let store = (*router.store() != before).then(|| router.store().clone());
+        if store.is_some() || !mirrored.is_empty() {
+            self.writer.submit(path, store, mirrored);
         }
         result
     }
 
-    /// Waits until the profiles are on disk, `patience` at most.
+    /// Waits until the profiles and the settings behind them are written,
+    /// `patience` at most.
     pub fn flush(&self, patience: Duration) -> bool {
         self.writer.flush(patience)
+    }
+
+    /// Holds the writer before it writes anything, or lets it go (a test).
+    pub fn hold_writes(&self, held: bool) {
+        self.writer.hold(held);
+    }
+
+    /// The router, the profiles waited for.
+    pub fn router(&mut self) -> &mut Router {
+        let (path, debounce) = (self.path(), self.debounce_ms);
+        let state = self.state.get_mut().unwrap_or_else(|e| e.into_inner());
+        state.router(&path, debounce, None).expect("the profiles were just read")
+    }
+
+    /// The output plays go to: the stand-in, else the wanted one, else the
+    /// one remembered without a device. `None` when nothing is.
+    pub fn chosen_output(&self) -> Option<String> {
+        let unread = lock_state(&self.state).loose.clone();
+        self.read(unread, |router, state| router.chosen().map(|route| route.output.clone()).or_else(|| state.loose.clone()))
+    }
+
+    /// The output the user wants, and its device.
+    pub fn wanted(&self) -> Option<Route> {
+        self.read(None, |router, _| router.wanted().cloned())
+    }
+
+    /// The output the user wants, with or without a device.
+    pub fn wanted_output(&self) -> Option<String> {
+        let unread = lock_state(&self.state).loose.clone();
+        self.read(unread, |router, state| router.wanted().map(|route| route.output.clone()).or_else(|| state.loose.clone()))
+    }
+
+    /// What stands in while the wanted device is away.
+    pub fn effective(&self) -> Option<Route> {
+        self.read(None, |router, _| router.effective().cloned())
+    }
+
+    /// Whether the output is locked.
+    pub fn locked(&self) -> bool {
+        lock_state(&self.state).locked
+    }
+
+    /// The lock, put in force now and written behind.
+    pub fn set_locked(&mut self, on: bool) {
+        self.change(|_, shared| {
+            *shared.locked = on;
+            shared.mirrored.push((LOCK_KEY.to_string(), on.to_string()));
+        });
+    }
+
+    /// The options in force, each whole: the safe ones while the profiles
+    /// are not read.
+    pub fn options(&self) -> BTreeMap<String, String> {
+        self.read(options_for_route(None), |router, state| State::options(router, &state.legacy, &state.unkeyed))
+    }
+
+    /// One option in force.
+    pub fn option(&self, key: &str) -> String {
+        self.options().remove(key).unwrap_or_default()
+    }
+
+    /// The device `output` reaches: as listed, else as a profile was kept
+    /// for it, else its id where the id names it. `None` for a card or a
+    /// server's node nobody can name now.
+    pub fn device_now(&mut self, output: &str, inventory: &Inventory) -> Option<String> {
+        if let Some(device) = inventory.key_of(output) {
+            return Some(device.to_string());
+        }
+        let kept = self.router().store().profiles().iter().find(|profile| profile.output_id == output).map(|profile| profile.device_key.clone());
+        kept.or_else(|| pure_key(output))
+    }
+
+    /// A play opens `output`, or the output moves there: its device is the
+    /// one in use, and its options go in force. Says which options changed.
+    /// The file capture changes nothing.
+    pub fn use_output(&mut self, output: &str, inventory: &Inventory) -> Vec<String> {
+        if !routable(output) {
+            return Vec::new();
+        }
+        let before = self.options();
+        if !self.await_load(Duration::ZERO) {
+            // The profiles are late: the play goes on the safe options.
+            return Vec::new();
+        }
+        let device = self.device_now(output, inventory).unwrap_or_default();
+        self.change(|router, _| router.set_in_use(Some(Route::new(device, output))));
+        changed(&before, &self.options())
+    }
+
+    /// The user chose `output`, or the lock pinned it: it is the wanted one,
+    /// with its own profile, or a new one on the safe options. One nobody
+    /// can name is remembered without a device. Says which options changed.
+    pub fn choose(&mut self, output: &str, inventory: &Inventory) -> Vec<String> {
+        let before = self.options();
+        let device = if routable(output) { self.device_now(output, inventory) } else { None };
+        self.change(|router, shared| {
+            let migrated = router.store().migrated();
+            router.store_mut().set_migrated(true);
+            match device {
+                Some(device) => {
+                    // Chosen before its migration, the remembered output
+                    // keeps what the settings held for it.
+                    let options = if !migrated && output == shared.legacy.output { shared.legacy.options.clone() } else { options_for_route(None) };
+                    router.chose(Profile::new(device, output, options));
+                    *shared.loose = None;
+                }
+                None => {
+                    router.forget_wanted();
+                    router.set_in_use(routable(output).then(|| Route::new("", output)));
+                    *shared.loose = Some(output.to_string()).filter(|output| !output.is_empty());
+                }
+            }
+        });
+        changed(&before, &self.options())
+    }
+
+    /// The user changed an option of the device in use: its profile keeps
+    /// it, without becoming a more recent choice. Before the migration the
+    /// settings keep it, as they did.
+    pub fn set_option(&mut self, key: &str, value: &str) {
+        if !crate::is_allowed_option_key(key) {
+            return;
+        }
+        self.change(|router, shared| {
+            // Nothing remembered to wait for: the device in use takes over
+            // from the settings now.
+            if !router.store().migrated() && shared.legacy.output.is_empty() && router.in_use().is_some_and(|route| !route.device.is_empty()) {
+                migrate(router, shared, &Inventory::default());
+            }
+            if !router.store().migrated() {
+                shared.legacy.options.insert(key.to_string(), value.to_string());
+                shared.mirrored.push((key.to_string(), value.to_string()));
+                return;
+            }
+            let route = router.in_use().or(router.chosen()).filter(|route| !route.device.is_empty()).cloned();
+            let Some(route) = route else {
+                shared.unkeyed.insert(key.to_string(), value.to_string());
+                return;
+            };
+            let mut options = options_for_route(router.store().get(&route.device).map(|profile| &profile.options));
+            options.insert(key.to_string(), value.to_string());
+            router.store_mut().keep_options(Profile::new(route.device, route.output, options));
+        });
     }
 
     /// Whether a listing is wanted now: device events settled, a change
@@ -142,11 +449,14 @@ impl Session {
     /// is answered once.
     pub fn wants_listing(&mut self, now_ms: u64) -> bool {
         let mut wanted = false;
-        if let Some(watcher) = &self.watcher {
-            let bursts = watcher.settled();
+        if let Some(bursts) = self.watcher_settled() {
             wanted |= std::mem::replace(&mut self.bursts, bursts) != bursts;
         }
-        if let Some(due) = self.router.as_ref().and_then(Router::recheck_at) {
+        let due = match &self.state.get_mut().unwrap_or_else(|e| e.into_inner()).load {
+            Load::Ready(router) => router.recheck_at(),
+            _ => None,
+        };
+        if let Some(due) = due {
             if now_ms >= due && self.confirming != Some(due) {
                 self.confirming = Some(due);
                 wanted = true;
@@ -173,92 +483,84 @@ impl Session {
         self.started
     }
 
-    /// The first listing is in: the machine's devices are watched from now.
+    /// The first listing is in: the machine's devices are watched from
+    /// now, by a watcher started on a thread of its own and never waited
+    /// for.
     pub fn start(&mut self) {
         self.started = true;
-        if self.watches && self.watcher.is_none() {
-            match Watcher::start() {
-                Ok(watcher) => self.watcher = Some(watcher),
-                Err(error) => eprintln!("output devices are not watched, only listed when asked: {error}"),
-            }
-        }
-    }
-
-    /// Judges one listing.
-    pub fn observe(&mut self, inventory: &Inventory, ctx: RouteContext, now_ms: u64) -> Option<Decision> {
-        self.change(|router| router.observe(inventory, ctx, now_ms))
-    }
-
-    /// The device `output` reaches now: as listed, else as when it was
-    /// chosen, else a provisional key.
-    pub fn device_now(&mut self, output: &str, inventory: &Inventory) -> Option<String> {
-        if let Some(device) = inventory.key_of(output) {
-            return Some(device.to_string());
-        }
-        self.device_chosen_for(output).or_else(|| pure_key(output))
-    }
-
-    /// The device `output` was chosen for: what it reached when chosen, else
-    /// what it reaches now. A remembered card number another card took
-    /// still names the card that was chosen.
-    pub fn device_chosen(&mut self, output: &str, inventory: &Inventory) -> Option<String> {
-        self.device_chosen_for(output).or_else(|| inventory.key_of(output).map(str::to_string)).or_else(|| pure_key(output))
-    }
-
-    fn device_chosen_for(&mut self, output: &str) -> Option<String> {
-        self.router().store().profiles().iter().find(|profile| profile.output_id == output).map(|profile| profile.device_key.clone())
-    }
-
-    /// The options a device plays with: its own, or the safe value of each
-    /// option it has none for.
-    pub fn options_for(&mut self, device: Option<&str>) -> BTreeMap<String, String> {
-        let router = self.router();
-        options_for_route(device.and_then(|device| router.store().get(device)).map(|profile| &profile.options))
-    }
-
-    /// A device's options as they are in force: its profile follows without
-    /// becoming a more recent choice.
-    pub fn keep_options(&mut self, device: &str, output: &str, options: BTreeMap<String, String>) {
-        self.change(|router| router.store_mut().keep_options(Profile::new(device, output, options)));
-    }
-
-    /// A device the options in force belong to, with no profile: they are
-    /// kept as its own. Safe options are not kept, since they are what the
-    /// device gets anyway; so an output only fallen back to keeps none.
-    pub fn seed(&mut self, device: &str, output: &str, in_force: BTreeMap<String, String>) {
-        if in_force == options_for_route(None) || self.router().store().contains(device) {
+        if !self.watches || self.watcher.running.is_some() || self.watcher.starting.is_some() {
             return;
         }
-        self.keep_options(device, output, in_force);
+        let (send, starting) = mpsc::channel();
+        match std::thread::Builder::new().name("chilpa-hotplug-start".into()).spawn(move || {
+            let _ = send.send(Watcher::start());
+        }) {
+            Ok(_) => self.watcher.starting = Some(starting),
+            Err(error) => eprintln!("output devices are not watched, only listed when asked: {error}"),
+        }
     }
 
-    /// The user chose `output`, reaching `device`, with these options.
-    pub fn chose(&mut self, device: &str, output: &str, options: BTreeMap<String, String>) {
-        self.change(|router| router.chose(Profile::new(device, output, options)));
+    /// Watches with `watcher` (a test's stand-in).
+    pub fn watch_with(&mut self, watcher: Watcher) {
+        self.watcher.running = Some(watcher);
     }
 
-    /// The remembered output changed without a choice.
-    pub fn set_active(&mut self, output: &str, device: Option<String>) {
-        self.change(|router| router.set_active(output, device));
+    /// The watcher's count of settled bursts; `None` with no watcher. A
+    /// watcher that stopped on its own is let go and said once.
+    fn watcher_settled(&mut self) -> Option<u64> {
+        if let Some(starting) = &self.watcher.starting {
+            match starting.try_recv() {
+                Ok(Ok(watcher)) => {
+                    self.watcher.starting = None;
+                    self.watcher.running = Some(watcher);
+                }
+                Ok(Err(error)) => {
+                    self.watcher.starting = None;
+                    self.watcher.notice = Some(format!("output devices are not watched, only listed when asked: {error}"));
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.watcher.starting = None,
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        let watcher = self.watcher.running.as_ref()?;
+        if watcher.ended() {
+            self.watcher.running = None;
+            self.watcher.notice = Some("output devices are no longer watched, only listed when asked".into());
+            return None;
+        }
+        Some(watcher.settled())
     }
 
-    /// The device the remembered output was chosen for, and that output.
-    pub fn active(&self) -> Option<(&str, &str)> {
-        self.router.as_ref()?.active()
+    /// Whether the machine's device events are being listened to now.
+    pub fn watching(&self) -> bool {
+        self.watcher.running.as_ref().is_some_and(|watcher| !watcher.ended())
     }
 
-    /// The device the options in force belong to.
-    pub fn owner(&self) -> Option<(&str, &str)> {
-        self.owner.as_ref().map(|(device, output)| (device.as_str(), output.as_str()))
+    /// Why the devices stopped being watched, once.
+    pub fn take_watch_notice(&mut self) -> Option<String> {
+        self.watcher.notice.take()
     }
 
-    pub fn set_owner(&mut self, device: String, output: &str) {
-        self.owner = Some((device, output.to_string()));
+    /// Judges one listing. Before the profiles take over from the settings,
+    /// the remembered output is moved to them once it is listed. A listing
+    /// that could not tell every device is not judged; when a change waits
+    /// on it, another is asked for a debounce later.
+    pub fn observe(&mut self, inventory: &Inventory, ctx: RouteContext, now_ms: u64) -> Option<Decision> {
+        if !inventory.is_complete() {
+            if self.router().recheck_at().is_some() {
+                self.refresh_at = Some(now_ms.saturating_add(self.debounce_ms));
+            }
+            return None;
+        }
+        self.change(|router, shared| {
+            migrate(router, shared, inventory);
+            router.observe(inventory, ctx, now_ms)
+        })
     }
 
-    /// A play failed on the device whose options are in force.
+    /// A play failed on the device in use.
     pub fn play_failed(&mut self) {
-        self.failed_on = self.owner.as_ref().map(|(device, _)| device.clone());
+        self.failed_on = self.router().in_use().map(|route| route.device.clone()).filter(|device| !device.is_empty());
     }
 
     /// A play started or stopped: no failure stands.
@@ -272,37 +574,108 @@ impl Session {
     }
 }
 
-/// Saves the profiles on a thread of its own, the latest only.
+/// What a change reaches besides the router.
+struct Shared<'a> {
+    legacy: &'a mut Legacy,
+    loose: &'a mut Option<String>,
+    locked: &'a mut bool,
+    unkeyed: &'a mut BTreeMap<String, String>,
+    /// Settings keys to write behind the change.
+    mirrored: Vec<(String, String)>,
+}
+
+/// The keys whose value differs.
+fn changed(before: &BTreeMap<String, String>, after: &BTreeMap<String, String>) -> Vec<String> {
+    after.iter().filter(|(key, value)| before.get(*key) != Some(*value)).map(|(key, _)| key.clone()).collect()
+}
+
+/// Moves what the settings held to profiles, once: the remembered output
+/// becomes the wanted one, a chosen profile with the options it played
+/// with. A card or a server's node waits until a listing names it, so no
+/// other device that took its number gets them. With nothing remembered,
+/// options set by hand go to the device in use, else the first one listed.
+fn migrate(router: &mut Router, shared: &mut Shared<'_>, inventory: &Inventory) {
+    if router.store().migrated() {
+        return;
+    }
+    let legacy = &*shared.legacy;
+    if legacy.output.is_empty() {
+        if legacy.explicit {
+            let in_use = router.in_use().filter(|route| !route.device.is_empty()).map(|route| (route.output.clone(), route.device.clone()));
+            let owner = in_use.or_else(|| inventory.first().map(|(output, device)| (output.to_string(), device.to_string())));
+            if let Some((output, device)) = owner {
+                router.store_mut().keep_options(Profile::new(device, output, legacy.options.clone()));
+            }
+        }
+        router.store_mut().set_migrated(true);
+        return;
+    }
+    if !routable(&legacy.output) {
+        router.store_mut().set_migrated(true);
+        return;
+    }
+    let Some(device) = inventory.key_of(&legacy.output).map(str::to_string).or_else(|| pure_key(&legacy.output)) else {
+        return;
+    };
+    let route = Route::new(device.clone(), legacy.output.clone());
+    let mut profile = Profile::new(device, legacy.output.clone(), legacy.options.clone());
+    profile.chosen = true;
+    let store = router.store_mut();
+    store.remember(profile);
+    store.set_wanted(Some(route.clone()));
+    store.set_migrated(true);
+    if router.in_use().is_none_or(|in_use| in_use.output == route.output) {
+        router.set_in_use(Some(route));
+    }
+    *shared.loose = None;
+}
+
+/// Saves the profiles, and the settings keys written behind them, on a
+/// thread of its own: the latest of each.
 #[derive(Default)]
 struct Writer {
     state: Arc<(Mutex<Pending>, Condvar)>,
+    mirror: Option<Mirror>,
 }
 
 #[derive(Default)]
 struct Pending {
-    next: Option<(PathBuf, ProfileStore)>,
+    store: Option<(PathBuf, ProfileStore)>,
+    mirrored: BTreeMap<String, String>,
     /// A thread is writing, or about to.
     busy: bool,
+    /// Nothing is written until let go (a test).
+    held: bool,
 }
 
-fn lock(state: &(Mutex<Pending>, Condvar)) -> std::sync::MutexGuard<'_, Pending> {
+fn lock(state: &(Mutex<Pending>, Condvar)) -> MutexGuard<'_, Pending> {
     state.0.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl Writer {
-    fn submit(&self, path: PathBuf, store: ProfileStore) {
+    fn submit(&self, path: PathBuf, store: Option<ProfileStore>, mirrored: Vec<(String, String)>) {
         let mut pending = lock(&self.state);
-        pending.next = Some((path, store));
+        if let Some(store) = store {
+            pending.store = Some((path, store));
+        }
+        if self.mirror.is_some() {
+            pending.mirrored.extend(mirrored);
+        }
         if pending.busy {
             return;
         }
         pending.busy = true;
         drop(pending);
-        let state = Arc::clone(&self.state);
-        if let Err(error) = std::thread::Builder::new().name("chilpa-profiles".into()).spawn(move || write_all(&state)) {
+        let (state, mirror) = (Arc::clone(&self.state), self.mirror.clone());
+        if let Err(error) = std::thread::Builder::new().name("chilpa-profiles".into()).spawn(move || write_all(&state, mirror.as_ref())) {
             eprintln!("output profiles are written on this thread: {error}");
-            write_all(&self.state);
+            write_all(&self.state, self.mirror.as_ref());
         }
+    }
+
+    fn hold(&self, held: bool) {
+        lock(&self.state).held = held;
+        self.state.1.notify_all();
     }
 
     fn flush(&self, patience: Duration) -> bool {
@@ -319,21 +692,29 @@ impl Writer {
     }
 }
 
-fn write_all(state: &(Mutex<Pending>, Condvar)) {
+fn write_all(state: &(Mutex<Pending>, Condvar), mirror: Option<&Mirror>) {
     loop {
-        let job = {
+        let (store, mirrored) = {
             let mut pending = lock(state);
-            match pending.next.take() {
-                Some(job) => job,
-                None => {
-                    pending.busy = false;
-                    state.1.notify_all();
-                    return;
-                }
+            while pending.held {
+                pending = state.1.wait(pending).unwrap_or_else(|e| e.into_inner());
             }
+            if pending.store.is_none() && pending.mirrored.is_empty() {
+                pending.busy = false;
+                state.1.notify_all();
+                return;
+            }
+            (pending.store.take(), std::mem::take(&mut pending.mirrored))
         };
-        if let Err(error) = job.1.save(&job.0) {
-            eprintln!("output profiles could not be saved: {error}");
+        if let Some((path, store)) = store {
+            if let Err(error) = store.save(&path) {
+                eprintln!("output profiles could not be saved: {error}");
+            }
+        }
+        if let Some(mirror) = mirror {
+            for (key, value) in &mirrored {
+                mirror(key, value);
+            }
         }
     }
 }
@@ -348,9 +729,9 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join(FILE_NAME);
         let mut session = Session::default().with_path(path.clone());
+        session.choose("coreaudio:dac", &Inventory::of_ids(["coreaudio:dac"]));
         for value in ["true", "false", "true"] {
-            let options = [(OPTION_EXCLUSIVE.to_string(), value.to_string())].into();
-            session.keep_options("coreaudio:dac", "coreaudio:dac", options);
+            session.set_option(OPTION_EXCLUSIVE, value);
         }
         assert!(session.flush(Duration::from_secs(5)), "the writer did not finish");
         let store = ProfileStore::load(&path);
@@ -358,15 +739,19 @@ mod tests {
     }
 
     #[test]
-    fn safe_options_are_not_kept_for_a_device_with_none() {
+    fn the_remembered_output_moves_to_a_chosen_profile_with_its_options_once_listed() {
         let folder = tempfile::tempdir().unwrap();
-        let mut session = Session::default().with_path(folder.path().join(FILE_NAME));
-        session.seed("coreaudio:speakers", "coreaudio:speakers", options_for_route(None));
-        assert!(!session.router().store().contains("coreaudio:speakers"));
-        let mut dop = options_for_route(None);
-        dop.insert(crate::OPTION_DSD_MODE.into(), "dop".into());
-        session.seed("alsa-dac", "alsa:hw:1,0", dop);
-        assert!(session.router().store().contains("alsa-dac"), "an implicit DoP was not kept");
+        let mut session = Session::default().with_path(folder.path().join(FILE_NAME)).following(0);
+        let mut options = options_for_route(None);
+        options.insert(crate::OPTION_DSD_MODE.into(), "dop".into());
+        session.begin(Legacy { output: "coreaudio:dac".into(), options, ..Legacy::default() }, None);
+        assert_eq!(session.chosen_output().as_deref(), Some("coreaudio:dac"), "the remembered output before a listing");
+        assert_eq!(session.option(crate::OPTION_DSD_MODE), "dop", "the settings' options before the migration");
+        session.observe(&Inventory::of_ids(["coreaudio:speakers", "coreaudio:dac"]), RouteContext::default(), 0);
+        let profile = session.router().store().get("coreaudio:dac").cloned().expect("no profile for the remembered output");
+        assert!(profile.chosen);
+        assert_eq!(profile.options.get(crate::OPTION_DSD_MODE).map(String::as_str), Some("dop"));
+        assert_eq!(session.wanted(), Some(Route::new("coreaudio:dac", "coreaudio:dac")));
     }
 
     #[test]
@@ -383,5 +768,59 @@ mod tests {
         assert!(session.wants_listing(500));
         assert!(!session.wants_listing(600));
         assert!(session.take_publication(1) && !session.take_publication(1));
+    }
+    // The routing test matrix, session layer.
+
+    fn ctx() -> RouteContext {
+        RouteContext::default()
+    }
+
+    #[test]
+    fn matrix_11_a_choice_on_safe_options_keeps_a_chosen_profile_and_wants_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut session = Session::default().with_path(folder.path().join(FILE_NAME)).following(0);
+        session.begin(Legacy::default(), None);
+        let both = Inventory::of_ids(["coreaudio:a", "coreaudio:b"]);
+        session.choose("coreaudio:b", &both);
+        assert_eq!(session.wanted(), Some(Route::new("coreaudio:b", "coreaudio:b")));
+        assert_eq!(session.effective(), None);
+        assert!(session.router().store().get("coreaudio:b").is_some_and(|profile| profile.chosen));
+        assert_eq!(session.options(), options_for_route(None));
+    }
+
+    #[test]
+    fn matrix_20_an_incomplete_confirmation_is_asked_again_and_the_change_judged() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut session = Session::default().with_path(folder.path().join(FILE_NAME)).following(100);
+        session.begin(Legacy { output: "coreaudio:dac".into(), ..Legacy::default() }, None);
+        let both = Inventory::of_ids(["coreaudio:speakers", "coreaudio:dac"]);
+        assert_eq!(session.observe(&both, ctx(), 0), None);
+        assert!(session.wants_listing(100));
+        assert_eq!(session.observe(&both, ctx(), 100), None);
+        let without = Inventory::of_ids(["coreaudio:speakers"]);
+        assert_eq!(session.observe(&without, ctx(), 1_000), None);
+        assert!(session.wants_listing(1_100), "the confirmation was not asked for");
+        let broken = Inventory::from_paths(Vec::new(), false);
+        assert_eq!(session.observe(&broken, ctx(), 1_100), None);
+        assert!(session.wants_listing(1_300), "an incomplete confirmation was not asked again");
+        assert!(matches!(session.observe(&without, ctx(), 1_300), Some(Decision::FallBack { .. })), "the change was never judged");
+    }
+
+    #[test]
+    fn matrix_22_a_watcher_that_dies_is_known_said_once_and_hangs_no_listing() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut session = Session::default().with_path(folder.path().join(FILE_NAME)).following(100);
+        let (watcher, machine) = Watcher::stand_in();
+        session.watch_with(watcher);
+        machine.burst();
+        assert!(session.wants_listing(0), "a settled burst asked for no listing");
+        assert!(session.watching());
+        machine.end();
+        assert!(!session.wants_listing(10));
+        assert!(!session.watching(), "the session did not learn its watcher stopped");
+        assert!(session.take_watch_notice().is_some(), "the stop was not said");
+        assert!(session.take_watch_notice().is_none(), "the stop was said twice");
+        session.list_after(20, REFRESH_DELAY_MS);
+        assert!(session.wants_listing(20 + REFRESH_DELAY_MS), "the refresh button stopped listing");
     }
 }
