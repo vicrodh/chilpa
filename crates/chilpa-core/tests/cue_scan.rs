@@ -315,6 +315,53 @@ fn a_sheet_naming_the_wav_a_rip_was_converted_from_cuts_the_file_of_that_name() 
         frames += block.frames(channels);
     }
     assert_eq!(frames, 44_100 - 37 * 588, "the second half plays, from 00:00:37 to the end of the file");
+    assert_eq!(chilpa_core::cue_tracks::audio_codec(&path_of(&sheet, 2)).as_deref(), Some("flac"), "what plays names the file the scan cut");
+    let ids: Vec<i64> = present(&lib).iter().map(|path| id_of(&lib, path)).collect();
+    let again = scan(&lib, dir.path());
+    assert_eq!((again.read, present(&lib)), (0, cue_paths(&sheet, &[1, 2])), "a rescan reads nothing");
+    assert_eq!(present(&lib).iter().map(|path| id_of(&lib, path)).collect::<Vec<_>>(), ids);
+}
+
+#[test]
+fn two_converted_sheets_in_one_folder_cut_nothing() {
+    // Two discs of one set converted in one folder: the stand-in is only for
+    // a folder of one sheet, so both files stay whole.
+    let dir = tempfile::tempdir().unwrap();
+    for disc in ["CD1", "CD2"] {
+        std::fs::copy(fixture("silence.flac"), dir.path().join(format!("{disc}.flac"))).unwrap();
+        std::fs::write(dir.path().join(format!("{disc}.cue")), HALVES.replace("image.wav", &format!("{disc}.wav"))).unwrap();
+    }
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let now = present(&lib);
+    assert!(now.iter().all(|path| !path.starts_with("cue:")), "{now:?}");
+    assert_eq!(now.len(), 2, "both files are listed as they are: {now:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_converted_file_that_cannot_be_read_for_a_while_keeps_its_tracks() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let flac = dir.path().join("image.flac");
+    std::fs::copy(fixture("silence.flac"), &flac).unwrap();
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, HALVES).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let cut = cue_paths(&sheet, &[1, 2]);
+    assert_eq!(present(&lib), cut);
+    let ids: Vec<i64> = cut.iter().map(|path| id_of(&lib, path)).collect();
+    std::fs::set_permissions(&flac, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let bound = std::fs::File::open(&flac).is_err();
+    scan(&lib, dir.path());
+    let held = present(&lib);
+    std::fs::set_permissions(&flac, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(bound, "permissions bind this user");
+    assert_eq!(held, cut, "a file that cannot be read this time says nothing of what the sheet cuts");
+    scan(&lib, dir.path());
+    assert_eq!(present(&lib), cut);
+    assert_eq!(cut.iter().map(|path| id_of(&lib, path)).collect::<Vec<_>>(), ids, "and they keep their ids");
 }
 
 #[test]
