@@ -417,8 +417,11 @@ pub(super) fn clause(f: &Filter, shown: super::blacklist::Shown) -> (String, Vec
     let mut years = f.years.clone();
     if let Some(year) = f.year.filter(|year| !years.contains(year)) { years.push(year); }
     if !years.is_empty() {
-        sql.push_str(&format!(" AND CASE WHEN t.album_id IS NULL THEN t.release_year ELSE a.year END IN ({})", marks(years.len())));
-        args.extend(years.into_iter().map(|v| Box::new(v) as Box<dyn ToSql>));
+        // A set of ids from the indexes: a track on a record has the record's
+        // year, and a CASE over both walked every track (`tests/scale.rs`).
+        sql.push_str(&format!(" AND t.id IN (SELECT dated.id FROM tracks dated WHERE dated.album_id IN (SELECT id FROM albums WHERE year IN ({0}))
+            UNION ALL SELECT id FROM tracks WHERE album_id IS NULL AND release_year IN ({0}))", marks(years.len())));
+        for _ in 0..2 { args.extend(years.iter().map(|v| Box::new(*v) as Box<dyn ToSql>)); }
     }
     let mut genres = f.genres.clone();
     if let Some(genre) = f.genre.as_ref().filter(|genre| !genres.contains(genre)) { genres.push(genre.clone()); }

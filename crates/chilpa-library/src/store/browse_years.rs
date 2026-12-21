@@ -169,6 +169,28 @@ mod tests {
         assert_eq!(counted(lib.facet_years().unwrap()), [(2001, 3), (1999, 2)]);
     }
 
+    /// Choosing years picks the tracks the record's year, or a loose track's
+    /// own, picked when the filter was a CASE over both.
+    #[test]
+    fn choosing_years_picks_the_tracks_the_case_over_both_picked() {
+        let lib = mixed();
+        let ids = |sql: &str, args: Vec<Box<dyn rusqlite::ToSql>>| -> Vec<i64> {
+            let mut stmt = lib.db.prepare(sql).unwrap();
+            let rows = stmt.query_map(params_from_iter(args.iter()), |r| r.get(0)).unwrap();
+            rows.map(Result::unwrap).collect()
+        };
+        for years in [vec![1990], vec![1985, 1991, 1996], vec![2030]] {
+            let filter = Filter { years: years.clone(), ..Filter::default() };
+            let (clause, args) = lib.browse_clause(&filter).unwrap();
+            let chosen = ids(&format!("SELECT t.id {FACET_FROM} {clause} ORDER BY t.id"), args);
+            let marks = vec!["?"; years.len()].join(",");
+            let before = ids(&format!("SELECT t.id {FACET_FROM} WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1)
+                AND {YEAR} IN ({marks}) ORDER BY t.id"), years.iter().map(|y| Box::new(*y) as Box<dyn rusqlite::ToSql>).collect());
+            assert_eq!(chosen, before, "{years:?}");
+            assert_eq!(chosen.is_empty(), years == [2030], "{years:?}");
+        }
+    }
+
     /// The column with nothing chosen reads records and loose tracks by an
     /// index, and a record's tracks from the index alone, hidden tracks or
     /// not; the walk it replaces scanned `tracks`.
