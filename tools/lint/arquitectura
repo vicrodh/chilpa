@@ -23,7 +23,11 @@ ROOT = Path(__file__).resolve().parents[2]
 # el texto que lee el usuario tiene que poder escribirse donde se sabe el
 # detalle, no solo en la fachada. Lo que NO se relaja es al revés:
 # chilpa-i18n no depende de nadie.
-ABIERTO = {"chilpa-i18n", "chilpa-dirs"}
+#
+# The natural order is the same: whatever puts a list in front of a person
+# orders it the same way, "B2" before "B10", from the library's SQL to a
+# device list. It depends on nothing.
+ABIERTO = {"chilpa-i18n", "chilpa-dirs", "chilpa-collate"}
 
 # Quién puede depender de quién, dentro del workspace.
 ALLOWED = {
@@ -33,6 +37,9 @@ ALLOWED = {
     "chilpa-models": set(),
     # Dónde van los archivos de Chilpa, por plataforma. No depende de nadie.
     "chilpa-dirs": set(),
+    # The natural order of names: "B2" before "B10". No Qt, no SQLite; the
+    # library registers it as a collation.
+    "chilpa-collate": set(),
     # The theme palettes ported from QBZ and their colour math. It reads the
     # desktop's colours through chilpa-dirs and nothing else.
     "chilpa-theme": set(),

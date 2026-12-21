@@ -634,6 +634,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "chilpa-collate"
+version = "0.1.5"
+
+[[package]]
 name = "chilpa-core"
 version = "0.1.5"
 dependencies = [
