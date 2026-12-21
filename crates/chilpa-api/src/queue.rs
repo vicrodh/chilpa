@@ -82,6 +82,9 @@ impl Chilpa {
         self.queue_groups.clear();
         self.removed = vec![false; self.queue.len()];
         self.restored_at = None;
+        // A new queue is walked in its own order: the mix stays with the
+        // queue it was made of.
+        self.mix = false;
         let order = if self.shuffle { self.shuffle_order(start, crate::now_unix() as u64) } else { (0..self.queue.len()).collect() };
         let first = start.unwrap_or_else(|| order.first().copied().unwrap_or(0));
         // The play that follows is launched with it.
@@ -284,8 +287,6 @@ impl Chilpa {
             );
         }
         self.base = 0;
-        // I retain the complete order while changing only the cursor.
-        self.mix = false;
         let (repeat, total) = (self.repeat, self.queue.len());
         let (gapless, normalize, exclusive) = (self.gapless(), self.normalize(), self.exclusive());
         // The track starting is `from`, whatever played before.
@@ -537,6 +538,7 @@ impl Chilpa {
         self.queue_placement.clear();
         self.queue_groups.clear();
         self.base = 0;
+        self.mix = false;
         self.now.queue_len = 0;
         // What is added to the emptied queue starts at its first track, from
         // its start.
@@ -842,7 +844,10 @@ impl Chilpa {
 
         let order = order_by_tempo(&bpms, current.min(paths.len().saturating_sub(1)));
         if self.casting.active() { self.casting.order = order.clone(); }
-        self.set_walk_order(order, paths.len());
+        if !self.set_walk_order(order.clone(), paths.len()) && self.player.is_none() {
+            // Nothing plays: the queue keeps the mix for the launch that follows.
+            if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order; }
+        }
         // Mixing and shuffling are two forms of the same thing: they cannot
         // both be on, and the mix leaves the shuffle nothing to go back to.
         self.shuffle = false;

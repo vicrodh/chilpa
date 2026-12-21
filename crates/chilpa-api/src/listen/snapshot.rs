@@ -19,6 +19,8 @@ pub(super) struct BufferView<'a> {
     pub cursor: usize,
     pub seconds: f64,
     pub shuffle: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub mix: bool,
     pub repeat: u8,
     pub stop_after: Option<usize>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -29,7 +31,7 @@ impl<'a> From<&'a Buffer> for BufferView<'a> {
         Self { id: b.id, name: &b.name, renamed: b.renamed, epoch: b.epoch,
             paths: &b.paths, origins: &b.origins, removed: &b.removed,
             placement: &b.placement, groups: &b.groups, order: Cow::Borrowed(&b.order),
-            linear: &b.linear, cursor: b.cursor, seconds: b.seconds, shuffle: b.shuffle,
+            linear: &b.linear, cursor: b.cursor, seconds: b.seconds, shuffle: b.shuffle, mix: b.mix,
             repeat: b.repeat, stop_after: b.stop_after, ran_out: b.ran_out }
     }
 }
@@ -56,7 +58,7 @@ impl Chilpa {
             view.removed = &self.removed; view.placement = &self.queue_placement;
             view.groups = &self.queue_groups; view.order = Cow::Owned(self.full_queue_order());
             view.cursor = self.now.index; view.seconds = self.now.seconds.max(0.0);
-            view.shuffle = self.shuffle; view.repeat = self.repeat as u8;
+            view.shuffle = self.shuffle; view.mix = self.mix; view.repeat = self.repeat as u8;
             view.stop_after = self.stop_after; view.ran_out = self.queue_ended();
         }
         Some(view)

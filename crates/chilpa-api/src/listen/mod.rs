@@ -40,6 +40,10 @@ pub(super) struct Buffer {
     pub cursor: usize,
     pub seconds: f64,
     pub shuffle: bool,
+    /// Whether `order` is the mix's (`automix`): shuffle turned off over
+    /// it goes back to the order things were queued in.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mix: bool,
     pub repeat: u8,
     pub stop_after: Option<usize>,
     /// Whether the queue played to its end (`queue_ended`): it comes back
@@ -51,7 +55,7 @@ impl Buffer {
     fn empty(id: u64) -> Self {
         Self { id, name: chilpa_i18n::t("Queue"), renamed: false, epoch: 1,
             paths: Vec::new(), origins: Vec::new(), removed: Vec::new(), placement: Vec::new(), groups: Vec::new(),
-            order: Vec::new(), linear: Vec::new(), cursor: 0, seconds: 0.0, shuffle: false, repeat: 0, stop_after: None, ran_out: false }
+            order: Vec::new(), linear: Vec::new(), cursor: 0, seconds: 0.0, shuffle: false, mix: false, repeat: 0, stop_after: None, ran_out: false }
     }
     pub(crate) fn key(&self, index: usize) -> String { format!("{}:{}:{index}", self.id, self.epoch) }
     fn live(&self, index: usize) -> bool {
@@ -102,7 +106,7 @@ impl Chilpa {
             b.paths = self.queue.clone(); b.origins = self.queue_origins.clone(); b.removed = self.removed.clone();
             b.placement = self.queue_placement.clone(); b.groups = self.queue_groups.clone();
             b.order = self.full_queue_order(); b.cursor = self.now.index;
-            b.seconds = self.now.seconds.max(0.0); b.shuffle = self.shuffle;
+            b.seconds = self.now.seconds.max(0.0); b.shuffle = self.shuffle; b.mix = self.mix;
             b.repeat = self.repeat as u8; b.stop_after = self.stop_after; b.ran_out = self.queue_ended();
         }
         Some(b)
@@ -150,7 +154,7 @@ impl Chilpa {
         self.next_queue_group = b.groups.iter().map(|g| g.key).max().unwrap_or(0) + 1;
         self.base = 0; self.shuffle = b.shuffle;
         self.repeat = match b.repeat { 1 => Repeat::All, 2 => Repeat::One, _ => Repeat::Off };
-        self.stop_after = b.stop_after; self.mix = false;
+        self.stop_after = b.stop_after; self.mix = b.mix;
         self.casting.order = b.order.clone();
         let cursor = b.cursor.min(b.paths.len().saturating_sub(1));
         if b.ran_out {
@@ -258,7 +262,7 @@ impl Chilpa {
         self.listen.undo = Some(Undo { originals: vec![(at, b.clone())], created: Vec::new(), selected: id });
         b.epoch += 1; b.paths = paths.to_vec(); b.origins = vec![self.browse_origin.clone(); paths.len()]; b.removed = vec![false; paths.len()];
         b.order = (0..paths.len()).collect(); b.linear.clear(); b.groups.clear(); b.placement = vec![QueuePlacement::Original; paths.len()];
-        b.cursor = 0; b.seconds = 0.0; b.stop_after = None; b.ran_out = false;
+        b.cursor = 0; b.seconds = 0.0; b.stop_after = None; b.mix = false; b.ran_out = false;
         if self.listen.active == id {
             self.stop(); self.listen.active = 0; self.swap_rows(Vec::new()); self.queue_origins.clear(); self.now = NowPlaying::default();
         }

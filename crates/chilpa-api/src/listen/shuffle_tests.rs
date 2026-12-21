@@ -72,19 +72,27 @@ fn numbers(api: &Chilpa) -> Vec<usize> {
 /// Puts the queue's tracks in a library of their own, read once, by
 /// `artists`; with `tempo`, each with an analysed one.
 fn in_library(api: &mut Chilpa, artists: &[&str], tempo: bool) {
+    let paths: Vec<String> = (0..artists.len()).map(|n| format!("/nowhere/{n}.flac")).collect();
+    let bpms: Vec<f64> = (0..artists.len()).map(|n| 90.0 + 7.0 * n as f64).collect();
+    library_of(api, &paths, artists, tempo.then_some(&bpms[..]));
+}
+
+/// Puts `paths` in a library of their own, read once, by `artists`, each
+/// with the analysed tempo `bpms` gives it, if any.
+fn library_of(api: &mut Chilpa, paths: &[String], artists: &[&str], bpms: Option<&[f64]>) {
     let lib = chilpa_library::Library::in_memory().unwrap();
     {
         let source = lib.source_id("local", "default").unwrap();
         let db = lib.connection();
         db.execute("INSERT INTO roots(source_id, path, last_scan) VALUES (?1, '/nowhere', 1)", [source]).unwrap();
-        for (n, artist) in artists.iter().enumerate() {
+        for (n, (path, artist)) in paths.iter().zip(artists).enumerate() {
             let id = n as i64 + 1;
             db.execute("INSERT INTO tracks(id, source_id, external_id, title, artist, added_at) VALUES (?1, ?2, ?3, 'Song', ?4, 1)",
-                rusqlite::params![id, source, format!("/nowhere/{n}.flac"), artist]).unwrap();
-            if tempo {
+                rusqlite::params![id, source, path, artist]).unwrap();
+            if let Some(bpm) = bpms.and_then(|bpms| bpms.get(n)) {
                 use chilpa_core::analysis_job::{ANALYZER, VERSION};
                 db.execute("INSERT INTO audio_features(track_id, analyzer, version, bpm, analyzed_at) VALUES (?1, ?2, ?3, ?4, 1)",
-                    rusqlite::params![id, ANALYZER, VERSION, 90.0 + 7.0 * n as f64]).unwrap();
+                    rusqlite::params![id, ANALYZER, VERSION, bpm]).unwrap();
             }
         }
     }
@@ -360,6 +368,78 @@ fn a_cast_queue_shuffled_again_keeps_what_was_walked_behind_the_track_that_plays
     }
     assert!(varied, "the rest is shuffled");
     leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn a_mix_survives_its_queue_installed_again_and_a_restart() {
+    let (mut api, id) = queue(5);
+    api.listen.buffers.iter_mut().find(|b| b.id == id).unwrap().order = vec![0, 1, 3, 2, 4];
+    api.mix = true;
+    // As a row clicked does before it plays.
+    let b = api.buffer_snapshot(id).unwrap();
+    api.install_buffer(&b);
+    assert!(api.automix_on(), "the queue still walks in the mix's order");
+    let mut again = restarted(&api);
+    api.set_shuffle(true);
+    api.set_shuffle(false);
+    assert_eq!(api.full_queue_order(), [0, 1, 2, 3, 4], "off, the queued order, not the mix's");
+    assert!(again.automix_on(), "and after a restart");
+    assert_eq!(again.full_queue_order(), [0, 1, 3, 2, 4]);
+    // With nothing playing yet, the mix turned off goes back to the queued order.
+    again.set_automix(false);
+    assert_eq!(again.full_queue_order(), [0, 1, 2, 3, 4]);
+    leave_nothing_behind(&mut again);
+    leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn a_mix_made_with_nothing_playing_is_the_order_the_queue_walks() {
+    let (mut api, _) = queue(5);
+    let paths: Vec<String> = (0..5).map(|n| format!("/nowhere/{n}.flac")).collect();
+    library_of(&mut api, &paths, &["A"; 5], Some(&[100.0, 140.0, 102.0, 138.0, 104.0]));
+    api.now.index = 0;
+    api.set_automix(true);
+    assert!(api.automix_on());
+    assert_eq!(api.full_queue_order(), [0, 2, 4, 3, 1], "by tempo from the first");
+    api.set_automix(false);
+    assert_eq!(api.full_queue_order(), [0, 1, 2, 3, 4]);
+    leave_nothing_behind(&mut api);
+}
+
+#[test]
+fn a_mix_survives_a_relaunch_and_a_row_clicked() {
+    if !own_profile("a_mix_survives_a_relaunch_and_a_row_clicked") { return; }
+    // Ten seconds each, as they would sound: the queue does not run out
+    // while the row clicked waits for the play in front to stop.
+    std::env::set_var("CHILPA_CAPTURE_REALTIME", "1");
+    let music = tempfile::tempdir().unwrap();
+    let rows: Vec<String> = (0..5).map(|n| {
+        let path = music.path().join(format!("{n}.wav"));
+        crate::test_support::wave(&path, 441_000);
+        path.display().to_string()
+    }).collect();
+    let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    api.use_output("file:capture", false);
+    library_of(&mut api, &rows, &["A"; 5], Some(&[100.0, 140.0, 102.0, 138.0, 104.0]));
+    api.replace_queue(rows);
+    api.spawn(0, "file:capture", false);
+    api.set_automix(true);
+    assert!(api.automix_on());
+    assert_eq!(api.full_queue_order(), [0, 2, 4, 3, 1], "by tempo from the first");
+    // A relaunch, as Next or Previous makes one, at the second of the mix.
+    api.spawn(2, "file:capture", false);
+    assert!(api.automix_on(), "the order is still the mix's");
+    // A row clicked switches to it once the play in front has stopped.
+    let b = api.buffer_snapshot(api.listen.active).unwrap();
+    assert!(api.listen_row_action(&b.key(4), "play", ""));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while api.listen.pending.is_some() && std::time::Instant::now() < deadline { api.poll(); std::thread::sleep(std::time::Duration::from_millis(10)); }
+    assert_eq!(api.now.index, 4, "the row clicked plays");
+    assert!(api.automix_on(), "and the order is still the mix's");
+    api.set_shuffle(true);
+    api.set_shuffle(false);
+    assert_eq!(api.full_queue_order(), [0, 2, 4, 1, 3], "off, what is left goes in the order it was queued in");
+    api.stop();
 }
 
 /// Four short waves played to their end through the capture, in a profile
