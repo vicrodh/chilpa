@@ -221,9 +221,21 @@ pub(crate) fn get_within(net: &Net, url: &str, until: Option<Instant>, stopped: 
         Some(until) => until.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()),
     };
     let may_wait = |wait: Duration| !stopped() && left().is_some_and(|left| left > wait);
+    // A told wait ends as soon as nobody waits for the answer.
+    let nap = |wait: Duration| {
+        let mut rest = wait;
+        while !rest.is_zero() && !stopped() {
+            let step = rest.min(Duration::from_millis(100));
+            (net.nap)(step);
+            rest -= step;
+        }
+    };
     let mut silences = 0;
     let mut refusals = 0;
     loop {
+        if stopped() || left().is_none() {
+            return Err(Failure::Busy(0));
+        }
         // Before every try, not only the first: a retry does not jump the line.
         net.pace.wait();
         let Some(left) = left().filter(|_| !stopped()) else { return Err(Failure::Busy(0)) };
@@ -233,7 +245,7 @@ pub(crate) fn get_within(net: &Net, url: &str, until: Option<Instant>, stopped: 
                 if silences >= 2 || !may_wait(Duration::from_secs(1)) {
                     return Err(Failure::Unreachable(why));
                 }
-                (net.nap)(Duration::from_secs(1));
+                nap(Duration::from_secs(1));
             }
             Ok(reply) if reply.status == 200 => {
                 return serde_json::from_slice(&reply.body).map_err(|e| Failure::Unexpected(e.to_string()));
@@ -244,7 +256,7 @@ pub(crate) fn get_within(net: &Net, url: &str, until: Option<Instant>, stopped: 
                 if refusals >= 3 || !may_wait(Duration::from_secs(wait)) {
                     return Err(Failure::Busy(wait));
                 }
-                (net.nap)(Duration::from_secs(wait));
+                nap(Duration::from_secs(wait));
             }
             Ok(reply) if reply.status == 404 => return Err(Failure::Unexpected("not found".to_string())),
             Ok(reply) => return Err(Failure::Unexpected(reply.status.to_string())),
