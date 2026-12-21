@@ -4,6 +4,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.folders
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/NaturalOrder.js" as NaturalOrder
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives" as P
 import "qrc:/qt/qml/app/chilpa/kit/qml/Patterns"
 
@@ -42,8 +43,8 @@ Item {
                     : quality === "hires" ? f.id === 7 || f.id === 27 : f.id === 6 || f.id === 5)) return false
             return !needle || [item.title, item.artist, item.album].some(text => String(text || "").toLocaleLowerCase().indexOf(needle) >= 0)
         })
-        filtered.sort((a, b) => order === "title" ? String(a.title || "").localeCompare(String(b.title || ""))
-            : order === "artist" ? String(a.artist || "").localeCompare(String(b.artist || ""))
+        filtered.sort((a, b) => order === "title" ? NaturalOrder.compare(a.title, b.title)
+            : order === "artist" ? NaturalOrder.compare(a.artist, b.artist)
             : Number(b.purchased_at || 0) - Number(a.purchased_at || 0))
         return filtered
     }

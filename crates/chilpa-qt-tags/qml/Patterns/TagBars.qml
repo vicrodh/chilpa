@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa.kit
 import app.chilpa
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/NaturalOrder.js" as NaturalOrder
 import "../Theme"
 
 // Every tag, a column per group and the most used first: what the cloud
@@ -28,7 +29,7 @@ Row {
         delegate: Column {
             id: column
             required property string modelData
-            readonly property var rows: bars.tags.filter(tag => tag.group === modelData).sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+            readonly property var rows: bars.tags.filter(tag => tag.group === modelData).sort((a, b) => b.value - a.value || NaturalOrder.compare(a.label, b.label))
             width: (bars.width - bars.spacing * (bars.groups.length - 1)) / bars.groups.length // derived: four columns and their gaps
             spacing: Metrics.gap2
 
