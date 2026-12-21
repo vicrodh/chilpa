@@ -172,9 +172,6 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
-msgid "A file of this album names another release, so nothing is filled from this match."
-msgstr "このアルバムのファイルが別のリリースを示しているため、この一致結果からは何も入力しません。"
-
 msgid "A file of this record has no track in this match, so the record's fields are not filled."
 msgstr "このアルバムのファイルにはこの一致結果に対応するトラックがないため、アルバムの項目は入力しません。"
 
@@ -9954,6 +9951,9 @@ msgstr "このアドレスは別のサーバーのものです。"
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr ""
 
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "このアルバムは確認するファイルが多すぎるため、この一致結果からは何も入力しません。"
+
 msgid "This album is no longer in the current view."
 msgstr "このアルバムは現在の表示にありません。"
 
@@ -13322,6 +13322,9 @@ msgstr[0] "他{}件のプレイリスト..."
 
 msgid "{} musical bits"
 msgstr "音源のビット深度：{}ビット"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} が別のリリースを示しているため、この一致結果からは何も入力しません。"
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{}はアカウントを受け付けなくなりました。もう一度接続してください"

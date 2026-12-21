@@ -172,9 +172,6 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
-msgid "A file of this album names another release, so nothing is filled from this match."
-msgstr "Un fichier de cet album indique une autre sortie : rien n'est donc rempli à partir de cette correspondance."
-
 msgid "A file of this record has no track in this match, so the record's fields are not filled."
 msgstr "Un fichier de ce disque n'a pas de piste dans cette correspondance : les champs du disque ne sont donc pas remplis."
 
@@ -9977,6 +9974,9 @@ msgstr "Cette adresse appartient à un autre serveur."
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr ""
 
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "Cet album compte trop de fichiers à vérifier : rien n'est donc rempli à partir de cette correspondance."
+
 msgid "This album is no longer in the current view."
 msgstr "Cet album ne figure plus dans la vue actuelle."
 
@@ -13390,6 +13390,9 @@ msgstr[1] "{} autres playlists..."
 
 msgid "{} musical bits"
 msgstr "{} bits de signal"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} indique une autre sortie : rien n'est donc rempli à partir de cette correspondance."
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{} n'accepte plus le compte ; reconnectez-vous"

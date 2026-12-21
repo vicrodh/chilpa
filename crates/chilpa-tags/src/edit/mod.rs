@@ -14,5 +14,5 @@ mod lease;
 pub use lease::WriteLease;
 
 pub use inspect::{inspect, Layer, Layers, Refusal};
-pub use read::{snapshot, Snapshot};
+pub use read::{identity_snapshot, snapshot, Snapshot};
 pub use write::{placed, stage, Change, Cover, FileChanges, Id3Version, Options, Staged, WriteError};

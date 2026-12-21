@@ -3,7 +3,7 @@ use super::{
     Selection,
     fields::Patch,
     files,
-    model::{MAX_PAGE_BYTES, Row},
+    model::{MAX_PAGE_BYTES, Row, Stamp},
 };
 use super::progress::{MetadataBatchPhase as Phase, Progress};
 use chilpa_library::{Library, metadata_manifest::MetadataManifest};
@@ -171,6 +171,10 @@ pub(super) struct Session {
     pub(super) scope_cap: std::cell::Cell<usize>,
     /// How many files outside the session were read to judge a match.
     pub(super) scope_reads: std::cell::Cell<usize>,
+    /// What each file outside the session says, as it was on the disk.
+    pub(super) scope_cache: std::cell::RefCell<std::collections::HashMap<String, (Stamp, serde_json::Map<String, Value>)>>,
+    /// The library, read only, opened once a match asks for an album.
+    pub(super) library: std::cell::RefCell<Option<Library>>,
 }
 
 impl Session {
@@ -194,8 +198,10 @@ impl Session {
             outcome: Arc::new(Mutex::new(json!({"completedFileSaves":0,"items":[]}))),
             library_changed: Arc::new(AtomicBool::new(false)),
             progress: Progress::default(),
-            scope_cap: std::cell::Cell::new(1000),
+            scope_cap: std::cell::Cell::new(super::scope::MOST),
             scope_reads: std::cell::Cell::new(0),
+            scope_cache: Default::default(),
+            library: std::cell::RefCell::new(None),
         })
     }
 
@@ -662,6 +668,8 @@ impl Session {
     }
 
     pub fn save(&self, cancel: &AtomicBool) -> Result<(), String> {
+        // What the disk said before is not what it says after.
+        self.scope_cache.borrow_mut().clear();
         self.recover_record()?;
         let total = self.manifest.save_target_count().map_err(|error| error.to_string())?;
         self.progress.update(|p| { p.total = total; p.total_known = true; });
@@ -832,7 +840,7 @@ fn run(
                 drop(permit);
                 result
             }
-            Job::Candidate(request) => session.candidate(&request),
+            Job::Candidate(request) => session.candidate_with(&request, cancel),
             Job::GroupPlan(request) => session.group_plan(&request, cancel),
             Job::ApplyPlan(id) => session.apply_plan(&id),
             Job::Page {

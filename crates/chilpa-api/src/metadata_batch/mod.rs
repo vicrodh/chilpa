@@ -16,7 +16,7 @@ mod lookup;
 mod model;
 mod plans;
 mod progress;
-mod siblings;
+mod scope;
 pub use progress::{MetadataBatchPhase, MetadataBatchProgress};
 #[cfg(test)]
 mod tests;

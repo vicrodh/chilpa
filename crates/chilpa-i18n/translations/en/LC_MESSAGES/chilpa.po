@@ -172,9 +172,6 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
-msgid "A file of this album names another release, so nothing is filled from this match."
-msgstr ""
-
 msgid "A file of this record has no track in this match, so the record's fields are not filled."
 msgstr ""
 
@@ -9977,6 +9974,9 @@ msgstr ""
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr ""
 
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr ""
+
 msgid "This album is no longer in the current view."
 msgstr "This album is no longer in the current view."
 
@@ -13389,6 +13389,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "{} musical bits"
+msgstr ""
+
+msgid "{} names another release, so nothing is filled from this match."
 msgstr ""
 
 msgid "{} no longer accepts the account; connect again"
