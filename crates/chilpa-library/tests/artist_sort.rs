@@ -2,7 +2,7 @@
 //! numbers unchanged, orders one artist's albums oldest first, and never alters
 //! displayed names.
 
-use chilpa_library::{scan_root, AlbumSort, ArtistRole, Filter, Library, TrackOrder};
+use chilpa_library::{scan_root, AlbumSort, ArtistRole, Filter, Library, ScanJob, ScanProgress, TrackOrder, SORT_TAG_ROUND};
 use std::path::Path;
 
 /// Writes a minimal valid FLAC file carrying only STREAMINFO and VORBIS_COMMENT
@@ -450,4 +450,241 @@ fn an_artist_on_disk_and_on_a_server_sorts_by_one_key() {
     assert_eq!(views.grid, pairs(&[("Beatles Tribute", "Yesterday Again"), ("The Beatles", "Abbey Road"), ("The Beatles", "Let It Be")]));
     assert_eq!(views.tracks, names(&["Yesterday Again", "Abbey Road", "Let It Be"]));
     assert_artists(&views, &["Beatles Tribute", "The Beatles"]);
+}
+
+// The pass that reads the sort tags of the files a library read before it
+// kept them (`artist_sort_pending`).
+
+/// As the step that added the sort tags leaves a library that had read its
+/// files without them: every file waits, no track has a tag, and every
+/// artist's key is to be worked out again.
+fn before_sort_tags(lib: &Library) {
+    lib.connection()
+        .execute_batch(
+            "UPDATE tracks SET artist_sort = '', album_artist_sort = '';
+             INSERT INTO artist_sort_stale(name) SELECT trim(artist) FROM tracks UNION ALL SELECT trim(album_credit) FROM tracks;
+             INSERT OR IGNORE INTO artist_sort_pending(track_id) SELECT track_id FROM scanned_files WHERE track_id IS NOT NULL;",
+        )
+        .unwrap();
+}
+
+/// The files of the tracks that wait, in order.
+fn waiting(lib: &Library) -> Vec<String> {
+    lib.connection()
+        .prepare("SELECT t.external_id FROM artist_sort_pending p JOIN tracks t ON t.id = p.track_id ORDER BY 1")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+fn artist_sort_of(lib: &Library, file: &Path) -> String {
+    lib.connection().query_row("SELECT artist_sort FROM tracks WHERE external_id = ?1", [file.to_string_lossy()], |r| r.get(0)).unwrap()
+}
+
+fn read_all(lib: &Library) -> chilpa_library::SortTagPass {
+    lib.read_waiting_sort_tags(&|| false, &mut || {}).unwrap()
+}
+
+fn file_of(dir: &Path, artist: &str, album: &str) -> std::path::PathBuf {
+    dir.join(format!("{artist}-{album}").replace(['/', ' '], "_")).join("01.flac")
+}
+
+/// Where a file was, something the system will not open as one.
+fn unopenable(file: &Path) {
+    std::fs::remove_file(file).unwrap();
+    std::fs::create_dir(file).unwrap();
+}
+
+fn text(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+#[test]
+fn a_round_writes_what_it_read_and_takes_it_off_the_list() {
+    let (lib, dir) = scanned(&[("Michael Jackson", "Thriller", "1982", Some("Jackson, Michael")), ("Yes", "Fragile", "1971", None)]);
+    before_sort_tags(&lib);
+    let pass = read_all(&lib);
+    assert_eq!(pass.read, 2);
+    assert_eq!(waiting(&lib), Vec::<String>::new());
+    assert_eq!(artist_sort_of(&lib, &file_of(dir.path(), "Michael Jackson", "Thriller")), "Jackson, Michael");
+    assert_eq!(views(&lib).letters, vec![("J".into(), 0), ("Y".into(), 1)], "the key follows the tag read");
+}
+
+#[test]
+fn a_file_that_is_not_audio_leaves_the_list() {
+    let (lib, dir) = scanned(&[("Michael Jackson", "Thriller", "1982", Some("Jackson, Michael")), ("Yes", "Fragile", "1971", None)]);
+    before_sort_tags(&lib);
+    std::fs::write(file_of(dir.path(), "Michael Jackson", "Thriller"), b"not audio at all").unwrap();
+    read_all(&lib);
+    assert_eq!(waiting(&lib), Vec::<String>::new(), "it is read whole when it changes");
+}
+
+#[test]
+fn a_cut_file_leaves_the_list() {
+    let (lib, dir) = scanned(&[("Michael Jackson", "Thriller", "1982", Some("Jackson, Michael")), ("Yes", "Fragile", "1971", None)]);
+    before_sort_tags(&lib);
+    let file = file_of(dir.path(), "Michael Jackson", "Thriller");
+    let bytes = std::fs::read(&file).unwrap();
+    std::fs::write(&file, &bytes[..60]).unwrap();
+    read_all(&lib);
+    assert_eq!(waiting(&lib), Vec::<String>::new(), "a file cut short was read: it is a format error");
+}
+
+#[test]
+fn a_file_that_cannot_be_opened_stays_on_the_list() {
+    let (lib, dir) = scanned(&[("Michael Jackson", "Thriller", "1982", Some("Jackson, Michael")), ("Yes", "Fragile", "1971", None)]);
+    before_sort_tags(&lib);
+    let file = file_of(dir.path(), "Michael Jackson", "Thriller");
+    unopenable(&file);
+    let pass = read_all(&lib);
+    assert_eq!(waiting(&lib), [text(&file)]);
+    assert_eq!((pass.read, pass.kept), (1, 1));
+}
+
+#[test]
+fn a_gone_file_waits_until_the_scan_takes_it_for_missing() {
+    let (lib, dir) = scanned(&[("Michael Jackson", "Thriller", "1982", Some("Jackson, Michael")), ("Yes", "Fragile", "1971", None)]);
+    before_sort_tags(&lib);
+    let file = file_of(dir.path(), "Michael Jackson", "Thriller");
+    std::fs::remove_file(&file).unwrap();
+    read_all(&lib);
+    assert_eq!(waiting(&lib), [text(&file)], "gone is said by the scan, not by a failed open");
+    assert_eq!(scan_root(&lib, dir.path()).unwrap().missing, 1);
+    read_all(&lib);
+    assert_eq!(waiting(&lib), Vec::<String>::new(), "a track with no file has nothing to wait for");
+}
+
+#[test]
+fn a_root_marked_unreachable_is_not_opened() {
+    let (lib, dir) = scanned(&[("Michael Jackson", "Thriller", "1982", Some("Jackson, Michael")), ("Yes", "Fragile", "1971", None)]);
+    before_sort_tags(&lib);
+    let thriller = file_of(dir.path(), "Michael Jackson", "Thriller");
+    let mut both = vec![text(&thriller), text(&file_of(dir.path(), "Yes", "Fragile"))];
+    both.sort();
+    lib.connection().execute_batch("UPDATE roots SET reachable = 0").unwrap();
+    read_all(&lib);
+    assert_eq!(waiting(&lib), both);
+    assert_eq!(artist_sort_of(&lib, &thriller), "", "nothing was read");
+
+    lib.connection().execute_batch("UPDATE roots SET reachable = 1").unwrap();
+    lib.connection().execute("UPDATE tracks SET reachable = 0 WHERE external_id = ?1", [text(&thriller)]).unwrap();
+    read_all(&lib);
+    assert_eq!(waiting(&lib), [text(&thriller)], "a track marked unreachable is not opened either");
+    assert_eq!(artist_sort_of(&lib, &thriller), "");
+}
+
+#[test]
+fn a_stop_between_two_files_writes_what_was_read() {
+    let (lib, dir) = scanned(&[("Michael Jackson", "Thriller", "1982", Some("Jackson, Michael")), ("Tony Levin", "World Diary", "1995", Some("Levin, Tony"))]);
+    before_sort_tags(&lib);
+    let asked = std::cell::Cell::new(0);
+    let pass = lib
+        .read_waiting_sort_tags(
+            &|| {
+                asked.set(asked.get() + 1);
+                asked.get() > 1
+            },
+            &mut || {},
+        )
+        .unwrap();
+    assert!(pass.stopped);
+    let left = waiting(&lib);
+    assert_eq!(left.len(), 1, "the second file was not opened: {left:?}");
+    let files = [file_of(dir.path(), "Michael Jackson", "Thriller"), file_of(dir.path(), "Tony Levin", "World Diary")];
+    let read: Vec<_> = files.iter().filter(|file| text(file) != left[0]).collect();
+    assert_eq!(read.len(), 1);
+    assert_ne!(artist_sort_of(&lib, read[0]), "", "what was read before the stop is written");
+}
+
+#[test]
+fn kept_files_do_not_hold_the_pass_in_a_loop() {
+    let dir = tempfile::tempdir().unwrap();
+    for n in 0..251 {
+        record(dir.path(), &format!("Artist {n}"), "Record", "2000", Some(&format!("Sorted {n}")));
+    }
+    let lib = Library::in_memory().unwrap();
+    scan_root(&lib, dir.path()).unwrap();
+    before_sort_tags(&lib);
+    let first: String = lib
+        .connection()
+        .query_row("SELECT f.path FROM artist_sort_pending p JOIN scanned_files f ON f.track_id = p.track_id ORDER BY p.track_id LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    unopenable(Path::new(&first));
+    read_all(&lib);
+    let unread: i64 = lib.connection().query_row("SELECT count(*) FROM tracks WHERE artist_sort = '' AND external_id <> ?1", [&first], |r| r.get(0)).unwrap();
+    assert_eq!(unread, 0, "the other 250 were read in one pass");
+    assert!(!waiting(&lib).iter().any(|file| *file != first));
+}
+
+/// Finishes a scan job and returns its last word.
+fn finished(job: &ScanJob) -> ScanProgress {
+    let limit = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while std::time::Instant::now() < limit {
+        if let Some(last) = job.poll().into_iter().find(|e| matches!(e, ScanProgress::Done(_) | ScanProgress::Failed(_) | ScanProgress::Interrupted(_))) {
+            return last;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("the scan did not finish");
+}
+
+#[test]
+fn an_unmounted_root_keeps_every_file_waiting() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, away, db) = (dir.path().join("music"), dir.path().join("away"), dir.path().join("library.db"));
+    record(&root, "Michael Jackson", "Thriller", "1982", Some("Jackson, Michael"));
+    record(&root, "Tony Levin", "World Diary", "1995", Some("Levin, Tony"));
+    let lib = Library::open(&db).unwrap();
+    scan_root(&lib, &root).unwrap();
+    before_sort_tags(&lib);
+    let both = waiting(&lib);
+    assert_eq!(both.len(), 2);
+
+    // Nothing mounted: the mount point is there and empty.
+    std::fs::rename(&root, &away).unwrap();
+    std::fs::create_dir(&root).unwrap();
+    assert!(matches!(finished(&ScanJob::start(db.clone(), root.clone(), None)), ScanProgress::Done(_)));
+    assert_eq!(waiting(&lib), both, "no file of a root that does not answer leaves the list");
+
+    std::fs::remove_dir(&root).unwrap();
+    std::fs::rename(&away, &root).unwrap();
+    assert!(matches!(finished(&ScanJob::start(db.clone(), root.clone(), None)), ScanProgress::Done(_)));
+    assert_eq!(waiting(&lib), Vec::<String>::new(), "mounted again, they are read");
+    assert_eq!(artist_sort_of(&lib, &file_of(&root, "Tony Levin", "World Diary")), "Levin, Tony");
+}
+
+#[test]
+fn a_round_that_only_fails_ends_the_pass() {
+    let dir = tempfile::tempdir().unwrap();
+    let (share, home, db) = (dir.path().join("share"), dir.path().join("home"), dir.path().join("library.db"));
+    for n in 0..SORT_TAG_ROUND {
+        record(&share, &format!("Artist {n}"), "Record", "2000", None);
+    }
+    record(&home, "Tony Levin", "World Diary", "1995", Some("Levin, Tony"));
+    let lib = Library::open(&db).unwrap();
+    scan_root(&lib, &share).unwrap();
+    scan_root(&lib, &home).unwrap();
+    before_sort_tags(&lib);
+    // The share answers its folder and not one of its files.
+    for n in 0..SORT_TAG_ROUND {
+        unopenable(&file_of(&share, &format!("Artist {n}"), "Record"));
+    }
+    assert!(matches!(finished(&ScanJob::start(db.clone(), home.clone(), None)), ScanProgress::Done(_)));
+    let left = waiting(&lib);
+    assert_eq!(left.len(), SORT_TAG_ROUND + 1, "a round that opened nothing ends the pass before the file after it");
+    assert!(left.contains(&text(&file_of(&home, "Tony Levin", "World Diary"))));
+}
+
+#[test]
+fn a_scan_that_could_not_read_a_file_leaves_it_waiting() {
+    let (lib, dir) = scanned(&[("Michael Jackson", "Thriller", "1982", Some("Jackson, Michael")), ("Yes", "Fragile", "1971", None)]);
+    before_sort_tags(&lib);
+    let file = file_of(dir.path(), "Michael Jackson", "Thriller");
+    std::fs::write(&file, b"not audio at all, and longer than it was").unwrap();
+    scan_root(&lib, dir.path()).unwrap();
+    assert!(waiting(&lib).contains(&text(&file)), "a read that failed does not stand for the file's tags");
+    read_all(&lib);
+    assert_eq!(waiting(&lib), Vec::<String>::new());
 }

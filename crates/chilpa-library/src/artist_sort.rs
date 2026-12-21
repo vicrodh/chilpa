@@ -15,7 +15,7 @@
 
 mod pass;
 
-pub use pass::SORT_TAG_ROUND;
+pub use pass::{SortTagPass, SORT_TAG_ROUND};
 
 use std::collections::HashMap;
 use std::sync::LazyLock;

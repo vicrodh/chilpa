@@ -13,7 +13,7 @@
 //! Every file was read before without them. The tracks that came from a
 //! scanned file are listed in `artist_sort_pending`, and a pass reads only
 //! their tags, a few at a time, at the end of each scan
-//! (`Library::read_pending_sort_tags`); nothing is read again whole.
+//! (`Library::read_waiting_sort_tags`); nothing is read again whole.
 //!
 //! The triggers use nothing but SQLite's own SQL, so a Chilpa that does not
 //! know these columns can still write to the library: what it writes has no
@@ -111,9 +111,11 @@ pub(super) fn upgrade(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(OBJECTS)?;
     if tags_new {
         // The files read before this step were read without their sort tags.
+        // A track inside another file is not one: its tags came with that
+        // file's, and there is nothing of its own to open.
         db.execute_batch(
             "INSERT OR IGNORE INTO artist_sort_pending(track_id)
-             SELECT track_id FROM scanned_files WHERE track_id IS NOT NULL",
+             SELECT track_id FROM scanned_files WHERE track_id IS NOT NULL AND container IS NULL",
         )?;
     }
     crate::sort_keys::settle(db)

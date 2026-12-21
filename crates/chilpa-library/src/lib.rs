@@ -29,7 +29,7 @@ pub mod work_titles;
 
 pub use album_folder::VARIOUS_ARTISTS;
 pub use artist_sort::{default_key, key_of, letter_of_key, strip_leading_article, ArtistKeys};
-pub use artist_sort::SORT_TAG_ROUND;
+pub use artist_sort::{SortTagPass, SORT_TAG_ROUND};
 pub use sort_keys::title_key;
 pub use playlist::Playlist;
 pub use scan::{scan_root, scan_root_with_cache, ScanReport};

@@ -835,3 +835,48 @@ fn the_sort_keys_are_filled_on_upgrade_and_no_file_is_read_again() {
     drop((db, bare));
     assert!(intact(&path));
 }
+
+/// A track inside another file -- a disc image, a sheet's -- was read with
+/// that file and never waits for its sort tags; one already on the list
+/// leaves it without anything being opened.
+#[test]
+fn a_track_inside_a_container_never_waits() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    // A folder where the holding file is: opening it would fail and keep
+    // the track waiting.
+    let image = dir.path().join("disc.iso");
+    std::fs::create_dir(&image).unwrap();
+    let image = image.to_string_lossy().into_owned();
+    let db = Connection::open(&path).unwrap();
+    apply_pragmas(&db).unwrap();
+    stop_at(&db, 66);
+    db.execute_batch(
+        "INSERT INTO sources(id, provider, instance) VALUES(1, 'local', 'default');
+         INSERT INTO albums(id, title, album_artist) VALUES(1, 'Record', 'Artist');
+         INSERT INTO roots(id, source_id, path) VALUES(1, 1, '/m');",
+    ).unwrap();
+    db.execute(
+        "INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, added_at)
+             VALUES(1, 1, '/m/01.flac', 'File', 'Artist', 1, 1), (2, 1, ?1 || '#2', 'Inside', 'Artist', 1, 1)",
+        [&image],
+    ).unwrap();
+    db.execute(
+        "INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at, container)
+             VALUES(1, '/m/01.flac', 1, 1, 1, 1, NULL), (1, ?1 || '#2', 1, 1, 2, 1, ?1)",
+        [&image],
+    ).unwrap();
+    drop(db);
+
+    upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
+    let db = Connection::open(&path).unwrap();
+    let waiting = |db: &Connection| db.prepare("SELECT track_id FROM artist_sort_pending ORDER BY 1").unwrap()
+        .query_map([], |r| r.get::<_, i64>(0)).unwrap().map(Result::unwrap).collect::<Vec<_>>();
+    assert_eq!(waiting(&db), [1], "only the file of its own waits");
+
+    db.execute_batch("DELETE FROM artist_sort_pending; INSERT INTO artist_sort_pending(track_id) VALUES (2);").unwrap();
+    drop(db);
+    let lib = crate::Library::open(&path).unwrap();
+    lib.read_waiting_sort_tags(&|| false, &mut || {}).unwrap();
+    assert_eq!(waiting(lib.connection()), Vec::<i64>::new());
+}

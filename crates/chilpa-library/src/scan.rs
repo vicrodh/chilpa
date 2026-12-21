@@ -194,6 +194,7 @@ pub fn reconcile_metadata_file(lib: &Library, id: i64, expected: &str, path: &Pa
     let before = lib.naming_of(id).map_err(|error| error.to_string())?;
     save_track(lib,source,&external,Some(&info),&name,path,root.as_deref().map(Path::new),now,None)
         .map_err(|error| error.to_string())?;
+    read_whole_file(lib,id).map_err(|error| error.to_string())?;
     // A credit it stopped naming apart is matched again, as a scan would.
     if before.left_by(&lib.naming_of(id).map_err(|error| error.to_string())?) {
         lib.match_credits().map_err(|error| error.to_string())?;
@@ -872,12 +873,26 @@ fn save_file(
     seen: &Seen,
 ) -> rusqlite::Result<(i64, bool)> {
     let external_id = path.display().to_string();
-    let info = overlaid(chilpa_tags::read(path).ok(), seen, &home.key(&external_id));
+    let read = chilpa_tags::read(path).ok();
+    let read_whole = read.is_some();
+    let info = overlaid(read, seen, &home.key(&external_id));
     let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let saved = save_track(lib, source, &external_id, info.as_ref(), &name, path, Some(root), now, cache)?;
+    // A read that failed says nothing of the file's sort tags: the pass
+    // tries it again.
+    if read_whole {
+        read_whole_file(lib, saved.0)?;
+    }
     seen.cover_onto(lib, home, saved.0)?;
     seen.presentation_onto(lib,path,saved.0)?;
     Ok(saved)
+}
+
+/// A file read whole: its sort tags are the file's now, and its track no
+/// longer waits for them (`Library::read_waiting_sort_tags`).
+fn read_whole_file(lib: &Library, track_id: i64) -> rusqlite::Result<()> {
+    lib.db.prepare_cached("DELETE FROM artist_sort_pending WHERE track_id = ?1")?.execute([track_id])?;
+    Ok(())
 }
 
 /// A track into the library: its row, its album and its genres, and the
@@ -944,7 +959,7 @@ fn save_track(
     // changes the key of the artist it is for (`crate::sort_keys`).
     let artist_sort = tags.artist_sort.as_deref().map(str::trim).unwrap_or_default();
     // A record's sort tag is for the album artist it names: without one,
-    // it is nobody's (`read_pending_sort_tags` takes it the same way).
+    // it is nobody's (`read_waiting_sort_tags` takes it the same way).
     let album_artist_sort = tags.album_artist.as_deref().filter(|named| !named.trim().is_empty())
         .and(tags.album_artist_sort.as_deref()).map(str::trim).unwrap_or_default();
     let sorted_before: Option<(String, String)> = lib.db
@@ -1067,8 +1082,6 @@ fn save_track(
              SELECT trim(artist) FROM tracks WHERE id = ?1 UNION ALL SELECT trim(album_credit) FROM tracks WHERE id = ?1",
         )?.execute([track_id])?;
     }
-    // Read whole: its sort tags are the file's now.
-    lib.db.prepare_cached("DELETE FROM artist_sort_pending WHERE track_id = ?1")?.execute([track_id])?;
     // What it names now, and a credit it stopped naming taken back. The
     // scan matches credits again when it ends.
     lib.name_track(track_id, &before, names)?;
