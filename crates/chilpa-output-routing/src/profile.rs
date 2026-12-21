@@ -82,6 +82,19 @@ impl Profile {
         true
     }
 
+    /// The profile of an output as it is chosen now: its device and the
+    /// options in force, each read with `read`. An option that was never
+    /// set is left out, so applying the profile later leaves it alone.
+    /// `None` for an id that names no stack or no device.
+    pub fn from_choice(output_id: &str, read: impl Fn(&str) -> Option<String>) -> Option<Self> {
+        let device_key = device_key_from_output_id(output_id)?;
+        let options = ALLOWED_OPTION_KEYS
+            .iter()
+            .filter_map(|key| read(key).map(|value| ((*key).to_string(), value)))
+            .collect();
+        Some(Self::new(device_key, output_id, options))
+    }
+
     /// Builder-style helper to attach an allowed per-device option.
     pub fn with_option(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.set_option(key, value);
@@ -131,6 +144,19 @@ mod tests {
         assert!(!profile.set_option("audio.invented", "1"));
         assert_eq!(profile.options.len(), 1);
         assert_eq!(profile.options.get(OPTION_FORCE_RATE).map(String::as_str), Some("true"));
+    }
+
+    #[test]
+    fn a_choice_carries_the_options_in_force_and_nothing_unset() {
+        let settings: BTreeMap<&str, &str> =
+            [(OPTION_EXCLUSIVE, "true"), (OPTION_DSD_MODE, "native"), ("audio.lockDevice", "true")].into();
+        let read = |key: &str| settings.get(key).map(|value| (*value).to_string());
+        let profile = Profile::from_choice("alsa:hw:1,0", read).unwrap();
+        assert_eq!(profile.device_key, "hw:1,0");
+        assert_eq!(profile.output_id, "alsa:hw:1,0");
+        let options: Vec<(&str, &str)> = profile.options.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        assert_eq!(options, [(OPTION_DSD_MODE, "native"), (OPTION_EXCLUSIVE, "true")]);
+        assert!(Profile::from_choice("no-stack", read).is_none());
     }
 
     #[test]

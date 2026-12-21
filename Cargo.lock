@@ -506,6 +506,7 @@ dependencies = [
  "chilpa-meta",
  "chilpa-models",
  "chilpa-mpris",
+ "chilpa-output-routing",
  "chilpa-plugin",
  "chilpa-secrets",
  "chilpa-servers",

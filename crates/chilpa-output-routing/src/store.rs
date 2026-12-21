@@ -147,6 +147,26 @@ impl ProfileStore {
         self.profiles.truncate(self.max_profiles);
     }
 
+    /// Updates the profile of `profile.device_key` where it stands in the
+    /// order, or adds it as the least recently used. Choosing an output
+    /// moves its profile to the front (`remember`); changing an option of
+    /// the device in use does not, so the order keeps saying which device
+    /// was chosen last.
+    pub fn keep_options(&mut self, profile: Profile) {
+        if !profile.is_valid() || self.max_profiles == 0 {
+            return;
+        }
+        let profile = profile.sanitized();
+        if let Some(entry) = self.profiles.iter_mut().find(|entry| entry.device_key == profile.device_key) {
+            *entry = profile;
+            return;
+        }
+        if self.profiles.len() >= self.max_profiles {
+            self.profiles.pop();
+        }
+        self.profiles.push(profile);
+    }
+
     /// Marks an existing profile as most recently used. Returns whether it existed.
     pub fn touch(&mut self, device_key: &str) -> bool {
         let Some(pos) = self.profiles.iter().position(|entry| entry.device_key == device_key) else {
@@ -285,6 +305,23 @@ mod tests {
         assert!(store.contains("usb-dac-0"), "touched profile must survive eviction");
         assert!(store.contains(&format!("usb-dac-{DEFAULT_MAX_PROFILES}")));
         assert!(!store.contains("usb-dac-1"), "least recently used profile must be evicted");
+    }
+
+    #[test]
+    fn an_option_changed_keeps_the_order_of_choices() {
+        let mut store = ProfileStore::with_limits(2, DEFAULT_MAX_FILE_BYTES);
+        store.remember(sample_profile(1));
+        store.remember(sample_profile(2));
+        let mut changed = sample_profile(1);
+        changed.set_option(OPTION_EXCLUSIVE, "false");
+        store.keep_options(changed);
+        let order: Vec<&str> = store.profiles().iter().map(|p| p.device_key.as_str()).collect();
+        assert_eq!(order, ["usb-dac-2", "usb-dac-1"], "an option change moved the device up");
+        assert_eq!(store.get("usb-dac-1").unwrap().options.get(OPTION_EXCLUSIVE).map(String::as_str), Some("false"));
+        // A device without a profile comes in last, in place of the oldest.
+        store.keep_options(sample_profile(3));
+        let order: Vec<&str> = store.profiles().iter().map(|p| p.device_key.as_str()).collect();
+        assert_eq!(order, ["usb-dac-2", "usb-dac-3"]);
     }
 
     #[test]

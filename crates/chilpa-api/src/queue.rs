@@ -855,6 +855,7 @@ impl Chilpa {
     /// playing is opened again where it is.
     pub fn set_exclusive(&mut self, on: bool) {
         self.remember_preference(EXCLUSIVE, &on.to_string());
+        self.profile_option_changed();
         if let Some(p) = &self.player {
             p.set_exclusive(on);
         }
@@ -880,6 +881,7 @@ impl Chilpa {
     pub fn set_dsd_mode(&mut self, mode: &str) {
         let mode = chilpa_core::queue_playback::DsdMode::from_key(mode);
         self.remember_preference(DSD_MODE, mode.key());
+        self.profile_option_changed();
         if let Some(player) = &self.player {
             player.set_dsd_mode(mode);
         }

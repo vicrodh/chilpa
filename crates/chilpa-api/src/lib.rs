@@ -769,6 +769,8 @@ pub struct Chilpa {
     /// window reads what was found and never asks the stacks itself: on
     /// PipeWire asking starts a process, and it froze the window.
     outputs_listing: outputs::Listing,
+    /// The output profiles per device, and the switch when one comes or goes.
+    routing: outputs::routing::Routing,
     /// The metadata editor, and the record open in it if there is one.
     metadata: metadata::Editor,
     metadata_batch: metadata_batch::BatchEditor,
@@ -909,6 +911,7 @@ impl Chilpa {
             home: home::Home::default(),
             sample_rate: 0,
             outputs_listing,
+            routing: Default::default(),
             metadata: metadata::Editor::default(),
             metadata_batch: metadata_batch::BatchEditor::default(),
             native_collections: None,

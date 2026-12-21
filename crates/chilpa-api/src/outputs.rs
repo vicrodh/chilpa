@@ -20,6 +20,7 @@ pub(crate) mod channel_offer;
 mod hifi_wizard;
 mod listing;
 pub(crate) use listing::Listing;
+pub(crate) mod routing;
 
 /// How long a play with nothing remembered waits for the first listing
 /// where nothing can be named without it. Never on Linux, where the
@@ -178,6 +179,7 @@ impl crate::Chilpa {
     pub fn use_output_as_chosen(&mut self, output: &str) {
         let (_, bit_perfect) = self.chosen_output();
         self.use_output(output, bit_perfect);
+        self.profile_chosen(output);
         // Whoever chose is looking at the list: it is made again now.
         self.outputs_listing.ask();
     }
@@ -406,6 +408,7 @@ impl crate::Chilpa {
 
     pub fn set_reserving(&mut self, on: bool) {
         self.remember_preference(RESERVE, &on.to_string());
+        self.profile_option_changed();
         chilpa_core::backends::set_reserving(on);
     }
 
@@ -419,6 +422,7 @@ impl crate::Chilpa {
     /// again where it is.
     pub fn set_forcing_rate(&mut self, on: bool) {
         self.remember_preference(FORCE_RATE, &on.to_string());
+        self.profile_option_changed();
         chilpa_core::backends::set_forcing_rate(on);
         let (output, bit_perfect) = self.chosen_output();
         self.move_output(&output, bit_perfect);
