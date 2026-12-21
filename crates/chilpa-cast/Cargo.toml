@@ -7,6 +7,8 @@ rust-version.workspace = true
 
 [dependencies]
 chilpa-i18n.workspace = true
+# Device names count up: "Room 2" before "Room 10".
+chilpa-collate.workspace = true
 http = "1"
 serde = { version = "1", features = ["derive"] }
 

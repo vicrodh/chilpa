@@ -57,7 +57,7 @@ impl Library {
         let mut stmt = self.db.prepare(
             "SELECT l.playlist_id, p.name, l.all_of, l.any_of, l.none_of, l.minutes, l.per_artist
              FROM tag_lists l JOIN playlists p ON p.id = l.playlist_id
-             ORDER BY p.name COLLATE NOCASE, l.playlist_id",
+             ORDER BY p.name COLLATE NATURAL_ORDER, l.playlist_id",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?,
@@ -205,7 +205,7 @@ impl Library {
              SELECT t.id, t.source_id, t.external_id, t.artist, t.duration_ms FROM tracks t
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              WHERE t.present = 1 {condition}
-             ORDER BY t.artist COLLATE NOCASE, t.album_id, t.disc_number, t.track_number, t.title COLLATE NOCASE"
+             ORDER BY t.artist COLLATE NATURAL_ORDER, t.album_id, t.disc_number, t.track_number, t.title COLLATE NATURAL_ORDER"
         ))?;
         let rows = stmt.query_map(params_from_iter(args), |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?))

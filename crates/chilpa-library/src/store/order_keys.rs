@@ -2,14 +2,16 @@
 //!
 //! The database orders the library's tracks; tracks that live outside it --
 //! a source's saved ones -- are ordered here, by the same keys, and merged.
-//! [`TrackOrder::compare`] is `TrackOrder::keys` written in Rust: NOCASE
-//! folds only ASCII, as SQLite's does, and an absent value sorts first going
-//! up and last going down, as NULL does.
+//! [`TrackOrder::compare`] is `TrackOrder::keys` written in Rust: names
+//! compare by the NATURAL_ORDER collation the library registers, the same
+//! function, and an absent value sorts first going up and last going
+//! down, as NULL does.
 
 use super::browse::TrackOrder;
 use super::letters::letter_of;
 use crate::artist_sort::compare_artist_sort;
 use super::Library;
+use chilpa_collate::natural;
 use std::cmp::Ordering;
 
 pub(super) const GROUP_YEAR: &str = "coalesce(CASE WHEN a.year > 0 THEN a.year END, CASE WHEN t.release_year > 0 THEN t.release_year END)";
@@ -118,9 +120,9 @@ impl TrackOrder {
     /// puts it there.
     pub fn compare_group(self, grouped_by: &str, a: &OrderKey, b: &OrderKey) -> Ordering {
         let turned = |on: bool, o: Ordering| if on { o.reverse() } else { o };
-        let named = |a: &str, b: &str| a.is_empty().cmp(&b.is_empty()).then_with(|| nocase(a, b));
+        let named = |a: &str, b: &str| a.is_empty().cmp(&b.is_empty()).then_with(|| natural(a, b));
         match grouped_by {
-            "album" => turned(self == Self::AlbumDescending, nocase(&a.album, &b.album)).then(a.album_id.cmp(&b.album_id)),
+            "album" => turned(self == Self::AlbumDescending, natural(&a.album, &b.album)).then(a.album_id.cmp(&b.album_id)),
             "artist" => turned(self == Self::ArtistDescending, compare_artist_sort(&a.artist, &a.artist_sort, &b.artist, &b.artist_sort)),
             "name" => turned(self == Self::TitleDescending, letter_of(trimmed(&a.title)).cmp(&letter_of(trimmed(&b.title)))),
             "year" => b.group_year.cmp(&a.group_year),
@@ -135,26 +137,26 @@ impl TrackOrder {
     pub fn compare(self, grouped_by: &str, a: &OrderKey, b: &OrderKey) -> Ordering {
         use TrackOrder::*;
         let group = self.compare_group(grouped_by, a, b);
-        let record = || nocase(&a.album, &b.album).then(a.disc.cmp(&b.disc)).then(a.number.cmp(&b.number));
+        let record = || natural(&a.album, &b.album).then(a.disc.cmp(&b.disc)).then(a.number.cmp(&b.number));
         let place = || a.disc.cmp(&b.disc).then(a.number.cmp(&b.number));
-        let title = || nocase(trimmed(&a.title), trimmed(&b.title));
+        let title = || natural(trimmed(&a.title), trimmed(&b.title));
         group.then_with(|| match self {
             Artist => compare_artist_sort(&a.album_artist, &a.album_artist_sort, &b.album_artist, &b.album_artist_sort).then(a.year.cmp(&b.year)).then_with(record),
             ArtistDescending => compare_artist_sort(&b.album_artist, &b.album_artist_sort, &a.album_artist, &a.album_artist_sort).then(a.year.cmp(&b.year)).then_with(record),
             Album => record(),
-            AlbumDescending => nocase(&b.album, &a.album).then_with(place),
+            AlbumDescending => natural(&b.album, &a.album).then_with(place),
             Year => a.year.cmp(&b.year).then_with(record),
             YearDescending => b.year.cmp(&a.year).then_with(record),
             Added => b.added_at.cmp(&a.added_at).then_with(place),
             AddedAscending => a.added_at.cmp(&b.added_at).then_with(place),
             Title => title(),
             TitleDescending => title().reverse(),
-            Plays => b.plays.cmp(&a.plays).then(nocase(&a.title, &b.title)),
-            PlaysAscending => a.plays.cmp(&b.plays).then(nocase(&a.title, &b.title)),
+            Plays => b.plays.cmp(&a.plays).then(natural(&a.title, &b.title)),
+            PlaysAscending => a.plays.cmp(&b.plays).then(natural(&a.title, &b.title)),
             Duration => a.duration_ms.cmp(&b.duration_ms).then_with(title),
             DurationDescending => b.duration_ms.cmp(&a.duration_ms).then_with(title),
-            Disc => place().then(nocase(&a.title, &b.title)),
-            Performer => compare_artist_sort(&a.artist, &a.artist_sort, &b.artist, &b.artist_sort).then_with(record).then(nocase(&a.title, &b.title)),
+            Disc => place().then(natural(&a.title, &b.title)),
+            Performer => compare_artist_sort(&a.artist, &a.artist_sort, &b.artist, &b.artist_sort).then_with(record).then(natural(&a.title, &b.title)),
         })
     }
 }
@@ -207,7 +209,7 @@ pub struct AlbumKey {
 impl super::AlbumSort {
     pub fn compare(self, a: &AlbumKey, b: &AlbumKey) -> Ordering {
         use super::AlbumSort::*;
-        let title = || nocase(&a.title, &b.title);
+        let title = || natural(&a.title, &b.title);
         match self {
             Artist => compare_artist_sort(&a.artist, &a.artist_sort, &b.artist, &b.artist_sort).then(a.year.cmp(&b.year)).then_with(title),
             Title => title(),

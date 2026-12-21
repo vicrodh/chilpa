@@ -142,7 +142,7 @@ const WORKS: &str = "WITH classical_tracks(track_id) AS (
         CASE WHEN s.provider = 'local' THEN '' ELSE coalesce(nullif(s.label, ''), s.provider) END AS source,
         (SELECT json_group_array(name) FROM (SELECT c.name FROM composers c
             JOIN track_composers tc ON tc.composer_id = c.id
-            WHERE tc.track_id = t.id ORDER BY c.name COLLATE NOCASE, c.id)) AS composers,
+            WHERE tc.track_id = t.id ORDER BY c.name COLLATE NATURAL_ORDER, c.id)) AS composers,
         t.id IN (SELECT track_id FROM classical_tracks) AS classical,
         coalesce(nullif(rw.work_type, ''), nullif(t.work_type, '')) AS work_type,
         coalesce(nullif(rw.catalogue_number, ''), nullif(rw.opus, ''), nullif(t.opus, '')) AS catalogue_number,
@@ -247,7 +247,7 @@ impl Library {
         let shown = self.blacklist_shown()?;
         let total = self.composition_count_shown(shown, composer, text)?;
         let sql = format!("{}{RUNS} {SUMMARY}{condition}
-            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY, work_key LIMIT ?4 OFFSET ?5", works(shown));
+            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER, work_key LIMIT ?4 OFFSET ?5", works(shown));
         let mut statement = self.db.prepare(&sql)?;
         let rows = statement.query_map(params![composer, text.trim(), "[]", PAGE_SIZE as i64, page.saturating_mul(PAGE_SIZE).min(i64::MAX as usize) as i64], composition)?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok((rows, total))
@@ -284,7 +284,7 @@ impl Library {
               AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))"
         };
         let sql = format!("{}{RUNS} {SUMMARY}{CONDITION}{role_filter}
-            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY {direction}, work_key {direction}",
+            GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER {direction}, work_key {direction}",
             works(self.blacklist_shown()?));
         let mut statement = self.db.prepare(&sql)?;
         let genres = serde_json::to_string(classical).unwrap_or_else(|_| "[]".into());
@@ -330,7 +330,7 @@ impl Library {
              WHERE w.work_key = ?1
                AND (?4 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role = 'conductor' AND tc.entity_key = chilpa_fold(?4)))
                AND (?5 = '' OR EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role IN ('orchestra', 'ensemble', 'choir') AND tc.entity_key = chilpa_fold(?5)))
-             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
+             ORDER BY a.year, a.title COLLATE NATURAL_ORDER, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
             works(self.blacklist_shown()?)
         );
@@ -404,7 +404,7 @@ impl Library {
         )?;
         let sql = format!(
             "{}{RUNS} {SUMMARY}{CONDITION}{role_filter}
-             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE BINARY, work_key LIMIT ?6 OFFSET ?7",
+             GROUP BY work_key ORDER BY chilpa_work_sort(min(title)) COLLATE NATURAL_ORDER, work_key LIMIT ?6 OFFSET ?7",
             works(shown)
         );
         let mut statement = self.db.prepare(&sql)?;
@@ -462,9 +462,9 @@ impl Library {
             |row| row.get::<_, i64>(0).map(|n| n as usize),
         )?;
         let order_sql = match order {
-            "name-desc" => "min(tc.name) COLLATE NOCASE DESC, tc.entity_key DESC",
-            "albums" => "count(DISTINCT coalesce(t.album_id, -t.id)) DESC, min(tc.name) COLLATE NOCASE, tc.entity_key",
-            _ => "min(tc.name) COLLATE NOCASE, tc.entity_key",
+            "name-desc" => "min(tc.name) COLLATE NATURAL_ORDER DESC, tc.entity_key DESC",
+            "albums" => "count(DISTINCT coalesce(t.album_id, -t.id)) DESC, min(tc.name) COLLATE NATURAL_ORDER, tc.entity_key",
+            _ => "min(tc.name) COLLATE NATURAL_ORDER, tc.entity_key",
         };
         let sql = format!(
             "SELECT tc.entity_key, min(tc.name),
@@ -514,7 +514,7 @@ impl Library {
              FROM identified w JOIN tracks t ON t.id = w.id
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE EXISTS (SELECT 1 FROM track_credits tc WHERE tc.track_id = t.id AND tc.role IN ({role_list}) AND tc.entity_key = chilpa_fold(?1))
-             ORDER BY a.year, a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
+             ORDER BY a.year, a.title COLLATE NATURAL_ORDER, coalesce(t.album_id, -t.id),
                 coalesce(t.release_disc, t.disc_number), t.track_number, t.id",
             works(self.blacklist_shown()?)
         );
@@ -585,7 +585,7 @@ impl Library {
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE tc.role IN ({role_list}) AND tc.entity_key = chilpa_fold(?1)
-             ORDER BY a.title COLLATE NOCASE, coalesce(t.album_id, -t.id),
+             ORDER BY a.title COLLATE NATURAL_ORDER, coalesce(t.album_id, -t.id),
                       coalesce(t.release_disc, t.disc_number, 0), coalesce(t.track_number, 0), t.id"
         );
         let mut stmt = self.db.prepare(&sql)?;

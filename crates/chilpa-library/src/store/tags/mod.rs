@@ -126,7 +126,7 @@ impl Library {
             let (tag, n) = row?;
             *uses.entry(tag).or_default() += n;
         }
-        let mut stmt = self.db.prepare("SELECT id, name, grp, word_key FROM tags ORDER BY name COLLATE NOCASE, id")?;
+        let mut stmt = self.db.prepare("SELECT id, name, grp, word_key FROM tags ORDER BY name COLLATE NATURAL_ORDER, id")?;
         let rows = stmt.query_map([], |r| {
             Ok(Tag { id: r.get(0)?, name: r.get(1)?, group: r.get(2)?, word_key: r.get(3)?, uses: 0 })
         })?;
@@ -142,7 +142,7 @@ impl Library {
     pub fn tag_names_in_use(&self) -> rusqlite::Result<Vec<String>> {
         let mut stmt = self.db.prepare(&format!(
             "SELECT DISTINCT g.name FROM tags g JOIN ({TAGGED}) x ON x.tag_id = g.id JOIN tracks t ON t.id = x.track_id
-             WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1) ORDER BY g.name"
+             WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1) ORDER BY g.name COLLATE NATURAL_ORDER"
         ))?;
         let rows = stmt.query_map([], |r| r.get(0))?;
         rows.collect()
@@ -158,7 +158,7 @@ impl Library {
             "SELECT min(g.name), max(g.word_key), count(DISTINCT coalesce(a.id, -t.id))
              FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
              JOIN ({TAGGED}) x ON x.track_id = t.id JOIN tags g ON g.id = x.tag_id
-             {condition} GROUP BY g.name COLLATE NOCASE ORDER BY min(g.name) COLLATE NOCASE LIMIT 4096"
+             {condition} GROUP BY g.name COLLATE NOCASE ORDER BY min(g.name) COLLATE NATURAL_ORDER LIMIT 4096"
         ))?;
         let rows = stmt.query_map(params_from_iter(args.iter()), |r| {
             let name: String = r.get(0)?;
@@ -379,7 +379,7 @@ impl Library {
     pub fn source_item_tags(&self) -> rusqlite::Result<BTreeMap<(String, String, String), Vec<String>>> {
         let mut stmt = self.db.prepare(
             "SELECT s.source, s.kind, s.external_id, g.name FROM source_tags s JOIN tags g ON g.id = s.tag_id
-             ORDER BY g.name COLLATE NOCASE",
+             ORDER BY g.name COLLATE NATURAL_ORDER",
         )?;
         let mut out: BTreeMap<(String, String, String), Vec<String>> = BTreeMap::new();
         for row in stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?)))? {
@@ -401,7 +401,7 @@ impl Library {
              SELECT t.id FROM tracks t
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              WHERE t.present = 1 {condition}
-             ORDER BY t.artist COLLATE NOCASE, t.album_id, t.disc_number, t.track_number, t.title COLLATE NOCASE"
+             ORDER BY t.artist COLLATE NATURAL_ORDER, t.album_id, t.disc_number, t.track_number, t.title COLLATE NATURAL_ORDER"
         ))?;
         let rows = stmt.query_map(params_from_iter(args), |r| r.get::<_, i64>(0))?;
         rows.collect()

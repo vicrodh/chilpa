@@ -62,7 +62,7 @@ impl Library {
              WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
                            WHERE t.album_id = a.id AND t.present = 1{shown_track}) {artist_clause}{shown_name}{shown_album}
              GROUP BY m.artist COLLATE NOCASE
-             ORDER BY max({}) DESC, count(a.id) DESC, m.artist COLLATE NOCASE
+             ORDER BY max({}) DESC, count(a.id) DESC, m.artist COLLATE NATURAL_ORDER
              LIMIT ?"),
             score("m.artist"),
             artist_clause = artist_clause,
@@ -103,7 +103,7 @@ impl Library {
              FROM albums a JOIN album_rollup r ON r.album_id = a.id AND r.present_tracks > 0
              WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
                            WHERE t.album_id = a.id AND t.present = 1{shown_track}) {album_clause}{shown_album}
-             ORDER BY {} DESC, {} DESC, a.album_artist COLLATE NOCASE, a.year DESC
+             ORDER BY {} DESC, {} DESC, a.album_artist COLLATE NATURAL_ORDER, a.year DESC
              LIMIT ?",
             score("a.title"),
             score("a.album_artist"),

@@ -116,15 +116,15 @@ pub fn playlist_manager_entries(mut playlists: Vec<Playlist>, mut folders: Vec<P
     });
     match sort {
         "recent" => playlists.sort_by_key(|playlist| std::cmp::Reverse(playlist.updated_at)),
-        "tracks" => playlists.sort_by_key(|playlist| (std::cmp::Reverse(playlist.track_count), playlist.name.to_lowercase())),
-        "plays" => playlists.sort_by_key(|playlist| (std::cmp::Reverse(playlist.play_count), playlist.name.to_lowercase())),
+        "tracks" => playlists.sort_by(|a, b| b.track_count.cmp(&a.track_count).then_with(|| chilpa_collate::natural(&a.name, &b.name))),
+        "plays" => playlists.sort_by(|a, b| b.play_count.cmp(&a.play_count).then_with(|| chilpa_collate::natural(&a.name, &b.name))),
         "custom" => playlists.sort_by_key(|playlist| playlist.custom_position),
-        _ => playlists.sort_by_key(|playlist| playlist.name.to_lowercase()),
+        _ => playlists.sort_by(|a, b| chilpa_collate::natural(&a.name, &b.name)),
     }
     if sort == "custom" {
         folders.sort_by_key(|folder| folder.position);
     } else {
-        folders.sort_by_key(|folder| folder.name.to_lowercase());
+        folders.sort_by(|a, b| chilpa_collate::natural(&a.name, &b.name));
     }
     if !ascending {
         playlists.reverse();
@@ -482,7 +482,7 @@ impl Chilpa {
         }
         targets.retain(|target| target.playlist.source != crate::source_opener::PROVIDER);
         if !complete { for target in &mut targets { target.accepts = false; } }
-        targets.sort_by_key(|target| target.playlist.name.to_lowercase());
+        targets.sort_by(|a, b| chilpa_collate::natural(&a.playlist.name, &b.playlist.name));
         targets
     }
 
@@ -907,6 +907,20 @@ mod group_tests {
         assert_eq!(rows.iter().map(|row| row.writable).collect::<Vec<_>>(), [true, false, false, false], "only what the listener may change says so");
         assert_eq!(playlist_manager_sources(&playlists), ["local", "fixture", "other"], "the library's own first, then each source once");
         assert_eq!(playlist_manager_sources(&playlists[1..]), ["fixture", "other"]);
+    }
+
+    #[test]
+    fn names_and_titles_count_up_in_natural_order() {
+        let named = |id: i64, name: &str| Playlist { name: name.into(), ..listed(id, "") };
+        let playlists = vec![named(1, "Mix 10"), named(2, "Mix 2"), named(3, "mix 1"), named(4, "Mix 9")];
+        let names = |sort: &str, ascending: bool| playlist_manager_entries(playlists.clone(), Vec::new(), "", "all", "", sort, ascending, None).into_iter().map(|row| row.name).collect::<Vec<_>>();
+        assert_eq!(names("name", true), ["mix 1", "Mix 2", "Mix 9", "Mix 10"]);
+        assert_eq!(names("name", false), ["Mix 10", "Mix 9", "Mix 2", "mix 1"]);
+        assert_eq!(names("tracks", true), ["mix 1", "Mix 2", "Mix 9", "Mix 10"], "the same count, then by name");
+        let row = |title: &str| { let mut row = crate::browse::file_row("/music/a.flac"); row.title = title.into(); row };
+        let mut rows = vec![row("Track 10"), row("Track 2"), row("track 1")];
+        crate::browse::sort_playlist_rows(&mut rows, "title", true);
+        assert_eq!(rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["track 1", "Track 2", "Track 10"]);
     }
 
     #[test]

@@ -211,7 +211,7 @@ impl Chilpa {
             if !accepts { row["why"] = chilpa_i18n::t("Only tracks from this source go in its playlists").into(); }
             rows.push(row);
         }
-        rows.sort_by(|a,b| a["name"].as_str().cmp(&b["name"].as_str()));
+        rows.sort_by(|a,b| chilpa_collate::natural(a["name"].as_str().unwrap_or_default(), b["name"].as_str().unwrap_or_default()));
         json!(rows).to_string()
     }
 

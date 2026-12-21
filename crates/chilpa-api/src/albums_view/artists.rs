@@ -184,6 +184,14 @@ mod tests {
     }
 
     #[test]
+    fn artists_count_up_in_natural_order() {
+        let found = listed(vec![artist("B10", 1), artist("B2", 1), artist("b1", 1)], &SourceIndex::new(Vec::new(), Vec::new()), &Filter::default(), false, |_| String::new());
+        assert_eq!(names(&found), ["b1", "B2", "B10"]);
+        let (cards, _) = artist_cards(&found, "");
+        assert_eq!(cards.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["b1", "B2", "B10"]);
+    }
+
+    #[test]
     fn artists_become_cards_and_the_filter_keeps_every_word() {
         let listed = |name: &str, albums| ListedArtist { artist: artist(name, albums), sources: vec![json!({"local": true})] };
         let artists = [listed("Mora Vale", 2), listed("Vale Mora Trio", 1), listed("Band", 1)];

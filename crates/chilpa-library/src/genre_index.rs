@@ -36,6 +36,7 @@ impl GenreIndex {
             CREATE INDEX genre_order ON groups(sort,name,token);
             CREATE TABLE sources(key TEXT PRIMARY KEY) WITHOUT ROWID;
             BEGIN;")?;
+        db.create_collation(chilpa_collate::SQL_NAME, chilpa_collate::natural)?;
         Ok(Self { db })
     }
 
@@ -67,7 +68,7 @@ impl GenreIndex {
 
     pub fn page(&self, offset: usize, limit: usize, descending: bool) -> rusqlite::Result<(Vec<GenreEntry>, usize)> {
         let total = self.db.query_row("SELECT count(*) FROM groups WHERE matched=1",[],|row|row.get::<_,i64>(0))?;
-        let order = if descending { "sort DESC,name DESC,token DESC" } else { "sort,name,token" };
+        let order = if descending { "sort COLLATE NATURAL_ORDER DESC,name DESC,token DESC" } else { "sort COLLATE NATURAL_ORDER,name,token" };
         // Match the API presentation projection without loading full labels.
         let sql = format!("SELECT token,CASE WHEN length(name)>128 THEN substr(name,1,95)||'…'||substr(name,-32) ELSE substr(name,1,128) END,
             length(name)>128,originals,length(name) FROM groups WHERE matched=1 ORDER BY {order} LIMIT ?1 OFFSET ?2");

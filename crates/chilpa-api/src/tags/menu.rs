@@ -26,7 +26,7 @@ impl Chilpa {
         let words = if self.tags_mood_ready() { self.mood_words_for(&selection.tracks) } else { Vec::new() };
         let Some(lib) = self.library() else { return "[]".into() };
         let mut tags = lib.tags().unwrap_or_default();
-        tags.sort_by(|a, b| b.uses.cmp(&a.uses).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        tags.sort_by(|a, b| b.uses.cmp(&a.uses).then_with(|| chilpa_collate::natural(&a.name, &b.name)));
         let (on, rest): (Vec<_>, Vec<_>) = tags.into_iter().partition(|tag| counts.contains_key(&tag.id));
         let room = SHOWN.saturating_sub(on.len());
         let shown: Vec<_> = on.into_iter().chain(rest.into_iter().take(room)).collect();

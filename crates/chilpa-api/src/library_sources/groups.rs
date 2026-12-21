@@ -171,7 +171,7 @@ pub(crate) struct RecordFacts {
 pub(crate) fn source_facts(index: &SourceIndex, names: &HashMap<String, String>) -> HashMap<i64, RecordFacts> {
     fn most(counts: HashMap<String, usize>) -> String {
         let mut counts: Vec<(String, usize)> = counts.into_iter().collect();
-        counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| chilpa_library::nocase(&a.0, &b.0)));
+        counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| chilpa_collate::natural(&a.0, &b.0)));
         counts.into_iter().next().map(|(name, _)| name).unwrap_or_default()
     }
     let mut votes: HashMap<i64, [HashMap<String, usize>; 3]> = HashMap::new();

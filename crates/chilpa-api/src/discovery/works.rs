@@ -378,7 +378,7 @@ impl Reader {
             Some(key) => key[0].as_str() == Some(part.source.as_str()) && key[1].as_i64() == Some(if part.album != 0 { part.album } else { -part.id }),
             None => selected.recording.is_empty() || part.recording() == selected.recording,
         });
-        parts.sort_by_cached_key(|part| (part.name.to_ascii_lowercase(), part.album, part.disc, part.number, part.id));
+        parts.sort_by(|a, b| chilpa_collate::natural(&a.name, &b.name).then_with(|| (a.album, a.disc, a.number, a.id).cmp(&(b.album, b.disc, b.number, b.id))));
         Ok(parts)
     }
 
@@ -626,7 +626,7 @@ fn recordings_ordered(parts: Vec<Part>, text: &str, page: usize, descending: boo
             || row.sources.iter().any(|source| fold(source).contains(text))
     }).map(|((_, recording_key), row)| (recording_key, row)).collect();
     // The BTreeMap already uses the recording identity to break title ties.
-    rows.sort_by_cached_key(|(_, row)| (row.first.name.to_lowercase(), row.first.work_title.to_lowercase()));
+    rows.sort_by(|(_, a), (_, b)| chilpa_collate::natural(&a.first.name, &b.first.name).then_with(|| chilpa_collate::natural(&a.first.work_title, &b.first.work_title)));
     if descending { rows.reverse(); }
     let total = rows.len();
     (rows.into_iter().skip(page.saturating_mul(PAGE)).take(PAGE).collect(), total)

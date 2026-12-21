@@ -7,6 +7,8 @@ const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
 #[test]
 fn a_split_three_disc_release_migrates_without_a_rescan() {
     let db = rusqlite::Connection::open_in_memory().unwrap();
+    // What every connection the library opens registers, as the upgrade does.
+    crate::store::query::register(&db).unwrap();
     crate::schema::apply_pragmas(&db).unwrap();
     crate::schema::stop_at(&db, 22);
     db.execute_batch("INSERT INTO sources(id, provider, instance) VALUES (1, 'local', 'default')").unwrap();

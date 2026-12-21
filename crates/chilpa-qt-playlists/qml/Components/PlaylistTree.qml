@@ -1,4 +1,5 @@
 import QtQml
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/NaturalOrder.js" as NaturalOrder
 
 QtObject {
     // One global preference controls source groups; folder membership stays unchanged.
@@ -10,11 +11,11 @@ QtObject {
         function provider(source) { return providers.find(p => p.id === source) || ({}) }
         function separate(source) { return !!source && catalog.group_sources === true }
         function originRank(source) { return !source ? -1 : provider(source).position ?? sourceIds.indexOf(source) }
-        function nameOrder(a, b) { return direction * a.name.localeCompare(b.name) || originRank(a.source) - originRank(b.source) || String(a.id || a.ref).localeCompare(String(b.id || b.ref)) }
+        function nameOrder(a, b) { return direction * NaturalOrder.compare(a.name, b.name) || originRank(a.source) - originRank(b.source) || String(a.id || a.ref).localeCompare(String(b.id || b.ref)) }
         function playlistOrder(a, b) {
             return direction * (order === "recent" ? (b.updated_at || 0) - (a.updated_at || 0)
                 : order === "tracks" ? (b.track_count || 0) - (a.track_count || 0)
-                : order === "custom" ? (a.custom_position || 0) - (b.custom_position || 0) : a.name.localeCompare(b.name))
+                : order === "custom" ? (a.custom_position || 0) - (b.custom_position || 0) : NaturalOrder.compare(a.name, b.name))
                 || originRank(a.source) - originRank(b.source) || a.id - b.id
         }
         playlists.sort(playlistOrder)

@@ -269,16 +269,16 @@ pub struct Found {
 /// round turns the whole list. A playlist keeps no date for an entry, so
 /// when each came in is its place in the list, as QBZ reads it.
 pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool) {
+    use chilpa_collate::natural;
     match order {
-        "title" => rows.sort_by_key(|row| row.title.to_lowercase()),
-        "artist" => rows.sort_by_key(|row| (
-            chilpa_library::strip_leading_article(&row.artist).to_lowercase(),
-            row.artist.to_lowercase(),
-            row.title.to_lowercase(),
-        )),
-        "album" => rows.sort_by_key(|row| (row.album.to_lowercase(), row.number, row.title.to_lowercase())),
+        "title" => rows.sort_by(|a, b| natural(&a.title, &b.title)),
+        "artist" => rows.sort_by(|a, b| {
+            let bare = chilpa_library::strip_leading_article;
+            natural(bare(&a.artist), bare(&b.artist)).then_with(|| natural(&a.artist, &b.artist)).then_with(|| natural(&a.title, &b.title))
+        }),
+        "album" => rows.sort_by(|a, b| natural(&a.album, &b.album).then(a.number.cmp(&b.number)).then_with(|| natural(&a.title, &b.title))),
         "duration" => rows.sort_by_key(|row| row.duration_ms),
-        "plays" => rows.sort_by_key(|row| (std::cmp::Reverse(row.plays), row.title.to_lowercase())),
+        "plays" => rows.sort_by(|a, b| b.plays.cmp(&a.plays).then_with(|| natural(&a.title, &b.title))),
         "added" => rows.reverse(),
         _ => {}
     }

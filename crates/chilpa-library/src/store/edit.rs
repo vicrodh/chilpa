@@ -134,7 +134,7 @@ impl Library {
                  JOIN sources s ON s.id = t.source_id
                  LEFT JOIN albums a ON a.id = t.album_id
                  WHERE t.album_id = ?1 AND t.present = 1
-                 ORDER BY t.disc_number, t.track_number, t.external_id COLLATE NOCASE",
+                 ORDER BY t.disc_number, t.track_number, t.external_id COLLATE NATURAL_ORDER",
             )?;
             let rows = stmt.query_map(params![album_id], |r| {
                 let source_id: i64 = r.get(11)?;

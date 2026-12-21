@@ -222,7 +222,7 @@ impl Library {
         for kind in BlacklistKind::ALL {
             let mut stmt = self.db.prepare(&format!(
                 "SELECT key, name, artist, artwork, origin, added_at FROM {}
-                 ORDER BY added_at DESC, name COLLATE NOCASE",
+                 ORDER BY added_at DESC, name COLLATE NATURAL_ORDER",
                 kind.table()
             ))?;
             let rows = stmt.query_map([], |r| {
@@ -295,7 +295,7 @@ impl Library {
     /// blocked genre is resolved against. `genre_names` is Discovery's and
     /// leaves out what the blacklist hides.
     pub fn all_genre_names(&self) -> rusqlite::Result<Vec<String>> {
-        let mut stmt = self.db.prepare("SELECT name FROM genres ORDER BY name COLLATE NOCASE")?;
+        let mut stmt = self.db.prepare("SELECT name FROM genres ORDER BY name COLLATE NATURAL_ORDER")?;
         let rows = stmt.query_map([], |r| r.get(0))?;
         rows.collect()
     }

@@ -7,7 +7,7 @@ const GENRE_NAMES: &str = "SELECT g.name FROM genres g WHERE EXISTS (
     SELECT 1 FROM track_genres tg INDEXED BY track_genres_genre JOIN tracks t ON t.id=tg.track_id
     JOIN sources s ON s.id=t.source_id
     WHERE tg.genre_id=g.id AND t.present=1 AND s.enabled=1 /* scope */)
-    ORDER BY g.name COLLATE NOCASE";
+    ORDER BY g.name COLLATE NATURAL_ORDER";
 
 const GENRE_RELEASES: &str = "SELECT DISTINCT t.album_id IS NULL, coalesce(t.album_id,t.id),
     g.name, coalesce(a.album_artist,t.artist)
@@ -95,7 +95,7 @@ impl Library {
             .query_map([album], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
         let tags = self.db.prepare("SELECT DISTINCT g.name FROM tracks t JOIN sources s ON s.id=t.source_id
             JOIN track_genres tg ON tg.track_id=t.id JOIN genres g ON g.id=tg.genre_id
-            WHERE t.album_id=?1 AND t.present=1 AND s.enabled=1 ORDER BY g.name COLLATE NOCASE, g.name")?
+            WHERE t.album_id=?1 AND t.present=1 AND s.enabled=1 ORDER BY g.name COLLATE NATURAL_ORDER, g.name")?
             .query_map([album], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
         Ok((tags, sources))
     }
