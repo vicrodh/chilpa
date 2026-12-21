@@ -216,3 +216,29 @@ fn play_on_a_list_leaves_shuffle_on_and_starts_at_its_first_track() {
     assert!(!api.shuffle());
     assert_eq!(api.full_queue_order(), (0..8).collect::<Vec<_>>(), "with shuffle off it plays in order");
 }
+
+#[test]
+fn play_on_a_playlist_or_on_tags_leaves_shuffle_on() {
+    let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
+    in_library(&mut api, &["A"; 6], false);
+    let paths: Vec<String> = (0..6).map(|n| format!("/nowhere/{n}.flac")).collect();
+    let list = api.create_playlist("Mine").unwrap();
+    assert_eq!(api.add_to_playlist(list, &paths), 6);
+    let lib = api.library.as_ref().unwrap();
+    let tag = lib.create_tag("Night", "mine").unwrap();
+    lib.tag_tracks(tag, &[1, 2, 3, 4, 5, 6], true, "hand").unwrap();
+    api.set_shuffle(true);
+    let mut varied = false;
+    for _ in 0..10 {
+        api.play_playlist_rows(list, false);
+        assert_eq!(api.queue_paths().len(), 6, "the playlist is the queue");
+        assert!(api.shuffle(), "Play on a playlist leaves shuffle as it was");
+        let walk = api.full_queue_order();
+        assert_eq!(walk[0], 0, "the playlist starts at its first track");
+        varied |= walk[1..] != [1, 2, 3, 4, 5];
+        assert!(api.tags_play(&format!("[{tag}]"), false));
+        assert!(api.shuffle(), "Play on tags leaves shuffle as it was");
+        assert_eq!(api.queue_paths().len(), 6);
+    }
+    assert!(varied, "and the rest of it is shuffled");
+}

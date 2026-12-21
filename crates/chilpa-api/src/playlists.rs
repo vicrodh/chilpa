@@ -792,6 +792,16 @@ impl Chilpa {
         self.count_playlist_play(id);
     }
 
+    /// Plays a playlist from its start, as `play_list` plays any list:
+    /// Shuffle turns shuffle on, Play leaves it as it was. A source's
+    /// playlist plays as its record does.
+    pub fn play_playlist_rows(&mut self, id: i64, shuffled: bool) {
+        if id < 0 { self.album_action(&[id], "play", shuffled); return; }
+        let paths: Vec<String> = self.playlist_rows(id).into_iter().filter(|t| t.available).map(|t| t.path).collect();
+        self.count_playlist_play(id);
+        self.play_list(&paths, shuffled);
+    }
+
     pub fn count_playlist_play(&mut self, id: i64) {
         if let Some(id) = self.playlist_storage_id(id) {
             if let Some(lib) = self.library() { let _ = lib.record_playlist_play(id); }
