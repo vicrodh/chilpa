@@ -10,6 +10,8 @@
 //! and writes the cache file at most once per pass. A malformed answer is kept
 //! a day; an ISRC a server error failed is retried behind the others with
 //! growing wait, at most 6,000 of them, and kept a day after three failures.
+//! A request the guard cancels (hidden window, opt-out, offline) was not
+//! asked: it is not cached and counts neither as a failure nor as an answer.
 mod cache;
 #[cfg(test)]
 mod tests;
@@ -19,12 +21,14 @@ use cache::Cache;
 use chilpa_meta::{musicbrainz, Http, Net, Reply};
 use serde_json::{json, Value};
 use chilpa_library::classical::Attribution;
-use std::{collections::{HashMap, HashSet}, path::Path, sync::{atomic::{AtomicBool, Ordering}, Arc}, time::Duration};
+use std::{collections::{HashMap, HashSet}, path::Path, sync::Arc, time::Duration};
 
 const PASS: usize = 60;
 const RETRY: u64 = 300;
 const CONSECUTIVE_FAILURES: usize = 3;
 const DEFERRED_TRIES: u8 = 3;
+/// The status the guard answers a request it stops with. No server sends
+/// it: 499 only names, in a server's log, a request its client closed.
 const CANCELLED_STATUS: u16 = 499;
 
 #[derive(Clone, Copy)]
@@ -303,7 +307,7 @@ impl Catalog {
         for (plugin, isrc) in pending.iter().take(PASS) {
             if !self.composer_allowed(plugin) { continue; }
             if self.lock().composers.cache.as_ref().is_some_and(|cache| cache.get(isrc, super::now()).is_some() || cache.full()) { continue; }
-            let guarded = Guarded { catalog: self, plugin, http, cancelled: AtomicBool::new(false) };
+            let guarded = Guarded { catalog: self, plugin, http };
             let net = if paced { Net::musicbrainz(&guarded) } else { Net::free(&guarded) };
             let answer = match musicbrainz::composers_by_isrc(&net, isrc, &mut works) {
                 Ok(composers) => {
@@ -311,9 +315,8 @@ impl Catalog {
                     consecutive_failures = 0;
                     Some(composers)
                 }
-                // A request stopped by window hide, opt-out or offline policy was not asked.
-                Err(_) if guarded.cancelled.load(Ordering::Relaxed) => continue,
-                Err(chilpa_meta::Failure::Unexpected(status)) if status == "499" => continue,
+                // The guard stopped it: not asked, whatever the window says by now.
+                Err(chilpa_meta::Failure::Unexpected(status)) if status.parse::<u16>() == Ok(CANCELLED_STATUS) => continue,
                 Err(failure) if failure.is_transient() => {
                     if self.composer_allowed(plugin) {
                         failed = true;
@@ -382,11 +385,10 @@ impl Catalog {
 }
 
 /// I recheck after pacing, including retries and each recording or work request.
-struct Guarded<'a> { catalog: &'a Catalog, plugin: &'a str, http: &'a dyn Http, cancelled: AtomicBool }
+struct Guarded<'a> { catalog: &'a Catalog, plugin: &'a str, http: &'a dyn Http }
 impl Http for Guarded<'_> {
     fn get(&self, url: &str, accept: &str, timeout: Duration, max_bytes: usize) -> Result<Reply, String> {
         if !self.catalog.composer_allowed(self.plugin) {
-            self.cancelled.store(true, Ordering::Relaxed);
             return Ok(Reply { status: CANCELLED_STATUS, headers: Default::default(), body: Vec::new() });
         }
         self.http.get(url, accept, timeout, max_bytes)
