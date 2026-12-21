@@ -373,11 +373,12 @@ pub const BACKUP_CMD: &str = "BACKUP=~/.config/chilpa/backups/pipewire-$(date +%
 /// The files are renamed, not deleted: PipeWire and WirePlumber load only
 /// names that end in `.conf`. `find` matches the names, not the shell it is
 /// pasted in: a shell that refuses a glob with no match would drop the whole
-/// command when one folder holds no file.
+/// command when one folder holds no file. Each folder is named with its
+/// closing slash, so one that is a link to another place is entered, and
+/// one that is not there says nothing.
 pub fn switch_off_command() -> String {
-    format!(
-        "find ~/.config -maxdepth 3 \\( -path '*/pipewire/*.conf.d/{FILE_PREFIX}*.conf' -o -path '*/wireplumber/wireplumber.conf.d/{FILE_PREFIX}*.conf' \\) -exec sh -c 'mv \"$1\" \"$1.off\"' _ {{}} \\;"
-    )
+    let folders: Vec<String> = CONFIG_FOLDERS.iter().map(|folder| format!("~/.config/{folder}/")).collect();
+    format!("find {} -maxdepth 1 -name '{FILE_PREFIX}*.conf' -exec sh -c 'mv \"$1\" \"$1.off\"' _ {{}} \\; 2>/dev/null", folders.join(" "))
 }
 
 /// The welcome's and the done step's undo, for a dropdown index: the files
@@ -603,8 +604,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn switching_off_renames_what_loads_and_nothing_else() {
-        // Run for real, in a home with a space and without one of the
-        // three folders: a card with assumed rates has no sink file.
+        // Run for real, in a home with a space.
         let home = tempfile::tempdir().unwrap();
         let home = home.path().join("home sp");
         let graph = home.join(".config/pipewire/pipewire.conf.d");
@@ -614,8 +614,20 @@ mod tests {
         std::fs::write(graph.join("99-chilpa-dac-x.conf"), "").unwrap();
         std::fs::write(graph.join("50-other.conf"), "").unwrap();
         std::fs::write(client.join("99-chilpa-bitperfect-x.conf"), "").unwrap();
-        let ran = std::process::Command::new("sh").arg("-c").arg(switch_off_command()).env("HOME", &home).status().unwrap();
-        assert!(ran.success(), "a folder that is not there is no failure");
+        // A folder kept elsewhere and linked in, as a dotfiles manager
+        // does, and a file of the wizard's name in a folder that is not one
+        // of the three.
+        let kept = home.join("dotfiles/wireplumber");
+        std::fs::create_dir_all(kept.join("wireplumber.conf.d")).unwrap();
+        std::fs::write(kept.join("wireplumber.conf.d/99-chilpa-dac-x.conf"), "").unwrap();
+        std::os::unix::fs::symlink(&kept, home.join(".config/wireplumber")).unwrap();
+        let other = home.join(".config/pipewire/jack.conf.d");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("99-chilpa-own.conf"), "").unwrap();
+        let ran = std::process::Command::new("sh").arg("-c").arg(switch_off_command()).env("HOME", &home).output().unwrap();
+        assert!(ran.stderr.is_empty(), "{}", String::from_utf8_lossy(&ran.stderr));
+        assert!(kept.join("wireplumber.conf.d/99-chilpa-dac-x.conf.off").exists(), "through a linked folder");
+        assert!(other.join("99-chilpa-own.conf").exists(), "only the three folders");
         assert!(graph.join("99-chilpa-dac-x.conf.off").exists() && !graph.join("99-chilpa-dac-x.conf").exists());
         assert!(client.join("99-chilpa-bitperfect-x.conf.off").exists() && !client.join("99-chilpa-bitperfect-x.conf").exists());
         assert!(graph.join("50-other.conf").exists(), "another program's file stays");
