@@ -5133,6 +5133,9 @@ msgstr "Songtekstweergave"
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
 msgstr "Songteksten zonder vertaling worden naar de songtekst-API van Chilpa gestuurd."
 
+msgid "M3U playlist"
+msgstr "M3U-afspeellijst"
+
 msgid "M3U8 playlist"
 msgstr "M3U8-afspeellijst"
 

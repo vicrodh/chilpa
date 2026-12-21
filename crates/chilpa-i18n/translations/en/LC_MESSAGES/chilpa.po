@@ -5133,6 +5133,9 @@ msgstr ""
 msgid "Lyrics without one are sent to Chilpa's lyrics API."
 msgstr ""
 
+msgid "M3U playlist"
+msgstr ""
+
 msgid "M3U8 playlist"
 msgstr ""
 
