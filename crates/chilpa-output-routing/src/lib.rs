@@ -13,7 +13,8 @@ mod watch;
 
 pub use profile::{
     ALLOWED_OPTION_KEYS, OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_RESERVE,
-    Profile, device_key_from_output_id, is_allowed_option_key, sanitize_options,
+    Profile, SAFE_OPTIONS, device_key_from_output_id, is_allowed_option_key, options_for_route,
+    sanitize_options,
 };
 pub use router::{DEFAULT_DEBOUNCE_MS, Decision, Event, RouteContext, Router};
 pub use store::{DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_PROFILES, FILE_NAME, ProfileStore};

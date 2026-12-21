@@ -23,6 +23,31 @@ pub const ALLOWED_OPTION_KEYS: &[&str] = &[
     OPTION_DSD_MODE,
 ];
 
+/// What a device plays with when nothing was saved for it: shared with
+/// other programs, at the sound server's own rate, its card left to the
+/// sound server, and DSD converted to PCM, which every device plays.
+/// Exclusive access, a forced rate or native DSD chosen for one DAC can
+/// fail on another device.
+pub const SAFE_OPTIONS: [(&str, &str); 4] = [
+    (OPTION_EXCLUSIVE, "false"),
+    (OPTION_RESERVE, "false"),
+    (OPTION_FORCE_RATE, "false"),
+    (OPTION_DSD_MODE, "pcm"),
+];
+
+/// The options to put in force when the router moves to a device: the
+/// ones saved for it, and the safe value of each option it has none for.
+/// A device with no profile gets [`SAFE_OPTIONS`] whole, never the options
+/// of the device it moves from.
+pub fn options_for_route(saved: Option<&BTreeMap<String, String>>) -> BTreeMap<String, String> {
+    let mut options: BTreeMap<String, String> =
+        SAFE_OPTIONS.iter().map(|(key, value)| ((*key).to_string(), (*value).to_string())).collect();
+    if let Some(saved) = saved {
+        options.extend(sanitize_options(saved.clone()));
+    }
+    options
+}
+
 /// Returns whether `key` is one of the supported per-device audio option keys.
 pub fn is_allowed_option_key(key: &str) -> bool {
     ALLOWED_OPTION_KEYS.contains(&key)
@@ -83,9 +108,10 @@ impl Profile {
     }
 
     /// The profile of an output as it is chosen now: its device and the
-    /// options in force, each read with `read`. An option that was never
-    /// set is left out, so applying the profile later leaves it alone.
-    /// `None` for an id that names no stack or no device.
+    /// options in force, each read with `read`. An option `read` has no
+    /// value for is left out, and routing to the device later puts its safe
+    /// value in force ([`options_for_route`]). `None` for an id that names
+    /// no stack or no device.
     pub fn from_choice(output_id: &str, read: impl Fn(&str) -> Option<String>) -> Option<Self> {
         let device_key = device_key_from_output_id(output_id)?;
         let options = ALLOWED_OPTION_KEYS
@@ -157,6 +183,25 @@ mod tests {
         let options: Vec<(&str, &str)> = profile.options.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         assert_eq!(options, [(OPTION_DSD_MODE, "native"), (OPTION_EXCLUSIVE, "true")]);
         assert!(Profile::from_choice("no-stack", read).is_none());
+    }
+
+    #[test]
+    fn a_route_to_a_device_with_no_profile_puts_safe_options_in_force() {
+        let safe: Vec<(&str, &str)> = SAFE_OPTIONS.to_vec();
+        let none = options_for_route(None);
+        let none: Vec<(&str, &str)> = none.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        assert_eq!(none.len(), ALLOWED_OPTION_KEYS.len(), "an option was left as the last device had it");
+        for pair in &safe {
+            assert!(none.contains(pair), "{pair:?} is not in force");
+        }
+        // A saved option wins, and one never saved gets its safe value.
+        let saved: BTreeMap<String, String> =
+            [(OPTION_EXCLUSIVE.to_string(), "true".to_string()), ("audio.unknown".to_string(), "1".to_string())].into();
+        let routed = options_for_route(Some(&saved));
+        assert_eq!(routed.get(OPTION_EXCLUSIVE).map(String::as_str), Some("true"));
+        assert_eq!(routed.get(OPTION_FORCE_RATE).map(String::as_str), Some("false"));
+        assert_eq!(routed.get(OPTION_DSD_MODE).map(String::as_str), Some("pcm"));
+        assert!(!routed.contains_key("audio.unknown"));
     }
 
     #[test]

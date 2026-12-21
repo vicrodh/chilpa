@@ -16,8 +16,8 @@
 use super::listing::Found;
 use super::offered;
 use chilpa_output_routing::{
-    device_key_from_output_id, Decision, Event, Profile, ProfileStore, RouteContext, Router, Watcher, FILE_NAME,
-    OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_RESERVE,
+    device_key_from_output_id, options_for_route, Decision, Event, Profile, ProfileStore, RouteContext, Router, Watcher,
+    FILE_NAME, OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_RESERVE,
 };
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -74,21 +74,34 @@ impl Routing {
     }
 }
 
-/// The profile of an output with the options as they stand. File capture is
-/// a developer's output and keeps none.
-fn profile_of(output: &str) -> Option<Profile> {
-    if output.starts_with("file:") {
-        return None;
-    }
-    let settings = chilpa_core::settings::load();
-    Profile::from_choice(output, |key| settings.window.get(key).cloned())
-}
-
 impl crate::Chilpa {
+    /// The profile of an output with the options in force, each one whole:
+    /// an option never set is saved with the value it plays with, so a
+    /// route back to the device puts that value in force again. File
+    /// capture is a developer's output and keeps none.
+    fn profile_of(&self, output: &str) -> Option<Profile> {
+        if output.starts_with("file:") {
+            return None;
+        }
+        Profile::from_choice(output, |key| self.option_in_force(key))
+    }
+
+    /// The value a per-device option plays with now; `None` for a key that
+    /// is not one of them.
+    fn option_in_force(&self, key: &str) -> Option<String> {
+        match key {
+            OPTION_EXCLUSIVE => Some(self.exclusive().to_string()),
+            OPTION_RESERVE => Some(self.reserving().to_string()),
+            OPTION_FORCE_RATE => Some(self.forcing_rate().to_string()),
+            OPTION_DSD_MODE => Some(self.dsd_mode().key().to_string()),
+            _ => None,
+        }
+    }
+
     /// The user chose this output: its profile is saved with the options in
     /// force, and it becomes the most recent choice.
     pub(crate) fn profile_chosen(&mut self, output: &str) {
-        let Some(profile) = profile_of(output) else { return };
+        let Some(profile) = self.profile_of(output) else { return };
         self.routing.changing(|router| {
             let _ = router.handle(Event::UserChose(profile), RouteContext::default(), now_ms());
         });
@@ -98,7 +111,7 @@ impl crate::Chilpa {
     /// without becoming a more recent choice.
     pub(crate) fn profile_option_changed(&mut self) {
         let (output, _) = self.chosen_output();
-        let Some(profile) = profile_of(&output) else { return };
+        let Some(profile) = self.profile_of(&output) else { return };
         self.routing.changing(|router| router.store_mut().keep_options(profile));
     }
 
@@ -183,7 +196,7 @@ impl crate::Chilpa {
     /// profiles file that does not exist yet starts with it. Then the
     /// machine's devices are watched.
     fn start_routing(&mut self) {
-        let profile = profile_of(&chilpa_core::settings::load().output);
+        let profile = self.profile_of(&chilpa_core::settings::load().output);
         self.routing.changing(|router| {
             let Some(profile) = profile else { return };
             router.set_active_device(Some(profile.device_key.clone()));
@@ -232,13 +245,16 @@ impl crate::Chilpa {
         }
     }
 
-    /// Applies what the router decided, and says it.
+    /// Applies what the router decided, and says it. The device moved to
+    /// gets its saved options, and the safe value of each one it has none
+    /// for: a device with no profile plays shared and at the sound server's
+    /// rate, never with the options of the DAC it replaces.
     fn apply_route(&mut self, decision: Decision, found: &Found) {
         let (output, options, pause, said) = match decision {
             Decision::Switch { to, options, pause } => {
                 let label = self.output_names(&to).0;
                 let said = chilpa_i18n::t_args("Output switched to {}.", &[&label]);
-                (to, options, pause, said)
+                (to, options_for_route(Some(&options)), pause, said)
             }
             Decision::FallBackToSystemDefault { pause } => {
                 let (gone, _) = self.chosen_output();
@@ -250,14 +266,14 @@ impl crate::Chilpa {
                     router.set_active_device(key);
                 }
                 let said = chilpa_i18n::t_args("The output was disconnected; switched to {}.", &[&to.label]);
-                (to.id.clone(), saved.unwrap_or_default(), pause, said)
+                (to.id.clone(), options_for_route(saved.as_ref()), pause, said)
             }
         };
         chilpa_core::trace_playback("facade", "output_routed", format_args!("to={output:?} pause={pause}"));
         self.hold_for_switch(pause);
         self.use_output(&output, false);
         for (key, value) in &options {
-            if self.preference(key).as_deref() == Some(value.as_str()) {
+            if self.option_in_force(key).as_deref() == Some(value.as_str()) {
                 continue;
             }
             match key.as_str() {
@@ -351,6 +367,44 @@ mod tests {
         plug(&mut api, vec![output(DEFAULT, "Default")]);
         assert_eq!(api.chosen_output().0, DEFAULT);
         assert!(!api.exclusive(), "the default lost the option chosen for it");
+    }
+
+    #[test]
+    fn a_device_with_no_profile_plays_shared_after_a_switch() {
+        use super::super::listing::tests::{answered, output, wait_until};
+        use super::super::listing::Listing;
+        use chilpa_output_routing::Router;
+        use std::sync::{Arc, Mutex};
+        use std::time::Duration;
+        const DEFAULT: &str = "coreaudio:uid:fixture-routing-unknown";
+        let listed = Arc::new(Mutex::new(vec![output(DEFAULT, "Default"), output(DAC, "Fixture DAC")]));
+        let answering = Arc::clone(&listed);
+        let mut api = crate::Chilpa::with_listing(Listing::with(Arc::new(move || answered(answering.lock().unwrap().clone()))));
+        let folder = tempfile::tempdir().unwrap();
+        api.routing.path = Some(folder.path().join("output-profiles.json"));
+        api.routing.router = Some(Router::new(ProfileStore::new()).with_debounce(0));
+        api.routing.follows = true;
+        assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)));
+        api.use_output_as_chosen(DAC);
+        api.set_exclusive(true);
+        api.set_reserving(true);
+        api.set_forcing_rate(true);
+        api.set_dsd_mode("native");
+        api.advance_output_routing();
+        let revision = api.outputs_revision();
+        *listed.lock().unwrap() = vec![output(DEFAULT, "Default")];
+        api.outputs_listing.ask();
+        assert!(wait_until(|| api.outputs_revision() > revision, Duration::from_secs(5)), "the outputs were not listed again");
+        api.advance_output_routing();
+        assert_eq!(api.chosen_output().0, DEFAULT, "the departed output was kept");
+        let kept = (api.exclusive(), api.reserving(), api.forcing_rate(), api.dsd_mode().key());
+        assert_eq!(kept, (false, false, false, "pcm"), "the output with no profile kept the DAC's options");
+        // The DAC's own options were not lost: they are its profile's.
+        let store = ProfileStore::load(&folder.path().join("output-profiles.json"));
+        assert_eq!(option(&store, "uid:fixture-routing-dac", OPTION_EXCLUSIVE), Some("true"));
+        assert_eq!(option(&store, "uid:fixture-routing-dac", OPTION_DSD_MODE), Some("native"));
+        // The output fallen back to keeps these as its own.
+        assert_eq!(option(&store, "uid:fixture-routing-unknown", OPTION_EXCLUSIVE), Some("false"));
     }
 
     #[test]
