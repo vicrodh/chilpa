@@ -1045,6 +1045,49 @@ fn a_sync_stopped_to_start_over_is_asked_again_when_it_ends() {
     assert!(sent(&inbox).is_empty());
 }
 
+/// A playlist changed here gets its new cover asked for while a run of
+/// covers is on its way. The window does not know how far that run went:
+/// one that began at the start may be past the playlists already. The
+/// covers are asked again, from the start, when it ends.
+#[test]
+fn covers_asked_while_a_run_is_on_its_way_are_asked_again_when_it_ends() {
+    let (orders, inbox) = channel::<Order>();
+    let (outbox, events) = channel::<Event>();
+    let tools = Tools {
+        net: Arc::new(Saved::default()),
+        open: Arc::new(|| -> Option<chilpa_library::Library> { None }),
+        keys: Arc::new(Keys::derived(std::env::temp_dir().join("chilpa-sync-covers-again-keys"))),
+        gate: Arc::default(),
+    };
+    let mut syncer = Syncer {
+        tools,
+        orders,
+        events,
+        cancel: Arc::default(),
+        running: HashMap::new(),
+        queued: HashSet::new(),
+        reading: HashSet::new(),
+        again: HashSet::new(),
+        covering: HashMap::new(),
+        covers_again: HashSet::new(),
+        replaced_at: None,
+        scanning: HashSet::new(),
+        waited: channel(),
+    };
+    let runs = |inbox: &Receiver<Order>| inbox.try_iter().filter_map(|o| match o { Order::Covers(s, at) => Some((s, at)), _ => None }).collect::<Vec<_>>();
+    syncer.ask_covers(7);
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())]);
+    syncer.ask_covers(7);
+    assert!(runs(&inbox).is_empty(), "one run at a time");
+    outbox.send(Event::Covers { source: 7, next: None }).unwrap();
+    syncer.poll();
+    assert_eq!(runs(&inbox), [(7, CoverCursor::start())], "the run that began at the start may have passed the playlist");
+    outbox.send(Event::Covers { source: 7, next: None }).unwrap();
+    syncer.poll();
+    assert!(runs(&inbox).is_empty(), "and once is enough");
+    assert!(!syncer.has(7));
+}
+
 /// A library on disk with a server whose sync has begun, and `tracks`
 /// tracks as its server describes them.
 fn on_disk(tracks: usize) -> (tempfile::TempDir, std::path::PathBuf, i64, i64, Vec<chilpa_library::ServerTrack>) {

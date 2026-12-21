@@ -207,8 +207,8 @@ pub(crate) struct Syncer {
     again: HashSet<i64>,
     /// Servers with a run of covers queued or running, and where it starts.
     covering: HashMap<i64, CoverCursor>,
-    /// Servers that gained pending covers while an album backfill was already
-    /// in flight: checked again from the start once the in-flight run ends.
+    /// Servers that gained pending covers while a run of them was on its
+    /// way: checked again from the start once that run ends.
     covers_again: HashSet<i64>,
     /// When a thread last took the place of one gone or stuck.
     replaced_at: Option<Instant>,
@@ -306,16 +306,16 @@ impl Syncer {
         }
     }
 
-    /// Queues a cover run for a server, or schedules a recheck from the start
-    /// if a run is already past the playlist stage.
+    /// Queues a cover run for a server, or a run from the start once the one
+    /// on its way ends. `covering` says where that run began, not how far it
+    /// went: one that began at the start may be past the playlists already,
+    /// as a change here lands from the writer's thread at any point of it.
     pub(crate) fn ask_covers(&mut self, source: i64) {
         if self.queued.contains(&source) {
             return;
         }
-        if let Some(cursor) = self.covering.get(&source) {
-            if *cursor != CoverCursor::start() {
-                self.covers_again.insert(source);
-            }
+        if self.covering.contains_key(&source) {
+            self.covers_again.insert(source);
             return;
         }
         let start = CoverCursor::start();
