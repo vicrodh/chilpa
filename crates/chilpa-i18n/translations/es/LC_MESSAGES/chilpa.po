@@ -2287,6 +2287,9 @@ msgstr ""
 msgid "Conductors credited across your recordings and works."
 msgstr ""
 
+msgid "Config files from an earlier run are in place"
+msgstr "Hay archivos de configuración de una corrida anterior"
+
 msgid "Config files you can create:"
 msgstr "Archivos de configuración que puedes crear:"
 
@@ -4235,6 +4238,9 @@ msgstr "Identidad y procedencia"
 
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "Si es tu primera fuente de música, te sugerimos esperar a que termine. Lo que ya apareció se puede reproducir mientras tanto."
+
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "Si ya corriste este asistente: apaga los archivos anteriores"
 
 msgid "Ignore existing sidecars"
 msgstr "Ignorar los sidecars existentes"
@@ -9935,6 +9941,9 @@ msgstr "Se envían a MusicBrainz los códigos de barras de esos discos."
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "Se envían a MusicBrainz los ISRC de esas pistas."
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "Cambian PipeWire para todos los programas, no solo para Chilpa. Si el sonido dejó de funcionar después de aplicarlos, apágalos con el comando de abajo: los renombra para que dejen de cargarse."
+
 msgid "Third-party"
 msgstr "De terceros"
 
@@ -9979,6 +9988,9 @@ msgstr "El resultado no incluye una pista que corresponda a este archivo."
 
 msgid "This candidate proposal is invalid."
 msgstr "La propuesta del resultado no es válida."
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "No se pudieron leer las frecuencias de esta tarjeta, así que se asume el conjunto común y ningún archivo las fija en el DAC."
 
 msgid "This chapter format is not supported."
 msgstr "Este formato de capítulos no es compatible."
@@ -10363,6 +10375,9 @@ msgstr "Para bloquear un género, abre su menú y elige Bloquear este género."
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "Para bloquear un álbum, abre su menú y elige Bloquear este álbum."
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "Para volver atrás: apagar los archivos de configuración del asistente"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "Para ocultar un artista, ve a su página y usa el menú."

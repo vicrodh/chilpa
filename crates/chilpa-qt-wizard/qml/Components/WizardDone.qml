@@ -2,6 +2,7 @@ import QtQuick
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import app.chilpa.wizard
 
 // Step 5: done, and the paths of the files the review offered.
 Column {
@@ -56,5 +57,11 @@ Column {
                 elide: Text.ElideRight
             }
         }
+    }
+    CommandBlock {
+        objectName: "wizardDoneUndo"
+        visible: command !== ""
+        caption: I18n.tr("To go back: switch the wizard's config files off", I18n.rev)
+        command: step.doc.undoCmd || ""
     }
 }

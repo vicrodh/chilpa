@@ -2287,6 +2287,9 @@ msgstr ""
 msgid "Conductors credited across your recordings and works."
 msgstr ""
 
+msgid "Config files from an earlier run are in place"
+msgstr ""
+
 msgid "Config files you can create:"
 msgstr ""
 
@@ -4234,6 +4237,9 @@ msgid "Identity and provenance"
 msgstr ""
 
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
+msgstr ""
+
+msgid "If you ran this wizard before: switch the earlier files off"
 msgstr ""
 
 msgid "Ignore existing sidecars"
@@ -9935,6 +9941,9 @@ msgstr "These records' barcodes are sent to MusicBrainz."
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "These tracks' ISRCs are sent to MusicBrainz."
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr ""
+
 msgid "Third-party"
 msgstr ""
 
@@ -9978,6 +9987,9 @@ msgid "This candidate has no matching track for this file."
 msgstr ""
 
 msgid "This candidate proposal is invalid."
+msgstr ""
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
 msgstr ""
 
 msgid "This chapter format is not supported."
@@ -10362,6 +10374,9 @@ msgid "To block a genre, open its menu and choose Block this genre."
 msgstr ""
 
 msgid "To block an album, open its menu and choose Block this album."
+msgstr ""
+
+msgid "To go back: switch the wizard's config files off"
 msgstr ""
 
 msgid "To hide an artist, go to their page and use the menu."

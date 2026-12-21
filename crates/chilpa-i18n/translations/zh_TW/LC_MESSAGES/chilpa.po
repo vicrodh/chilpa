@@ -2292,6 +2292,9 @@ msgstr ""
 msgid "Conductors credited across your recordings and works."
 msgstr ""
 
+msgid "Config files from an earlier run are in place"
+msgstr "先前執行時建立的設定檔仍在"
+
 msgid "Config files you can create:"
 msgstr "您可以建立的設定檔："
 
@@ -4236,6 +4239,9 @@ msgstr "識別與來源出處"
 
 msgid "If this is your first music source, we suggest waiting until it finishes. What has appeared plays meanwhile."
 msgstr "如果這是你的第一個音樂來源，建議等待讀取完成。已顯示的內容在此期間可以正常播放。"
+
+msgid "If you ran this wizard before: switch the earlier files off"
+msgstr "如果先前執行過此精靈：請先停用先前的檔案"
 
 msgid "Ignore existing sidecars"
 msgstr "忽略現有的附屬檔案"
@@ -9920,6 +9926,9 @@ msgstr "這些紀錄的條碼會傳送至 MusicBrainz。"
 msgid "These tracks' ISRCs are sent to MusicBrainz."
 msgstr "這些曲目的 ISRC 會傳送至 MusicBrainz。"
 
+msgid "They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading."
+msgstr "它們會改變所有程式的 PipeWire，而不只是 Chilpa。如果套用後沒有聲音，請用下方指令停用：它會重新命名檔案，使其不再被載入。"
+
 msgid "Third-party"
 msgstr "第三方"
 
@@ -9964,6 +9973,9 @@ msgstr "此候選項目中沒有與此檔案相符的曲目。"
 
 msgid "This candidate proposal is invalid."
 msgstr "此候選建議無效。"
+
+msgid "This card's rates could not be read, so the common set is assumed and no file pins them on the DAC."
+msgstr "無法讀取這張音效卡的取樣率，因此假定常見的取樣率，且不提供將其固定在 DAC 上的檔案。"
 
 msgid "This chapter format is not supported."
 msgstr "不支援此章節格式。"
@@ -10348,6 +10360,9 @@ msgstr "若要封鎖類型，請開啟其選單並選擇「封鎖這個類型」
 
 msgid "To block an album, open its menu and choose Block this album."
 msgstr "若要封鎖專輯，請開啟其選單並選擇「封鎖這張專輯」。"
+
+msgid "To go back: switch the wizard's config files off"
+msgstr "若要還原：停用精靈的設定檔"
 
 msgid "To hide an artist, go to their page and use the menu."
 msgstr "若要隱藏演出者，請前往其頁面並使用選單。"

@@ -2,10 +2,12 @@ import QtQuick
 import app.chilpa.kit
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import app.chilpa.wizard
 
 // Step 0: what the wizard does, and the terms that open the Start button.
 Column {
     id: step
+    property var doc: ({})
     property bool accepted: false
     signal toggled()
     spacing: Metrics.gap14
@@ -31,6 +33,23 @@ Column {
         color: Theme.color.textTertiary
         font.pointSize: Type.small
         wrapMode: Text.WordWrap
+    }
+    // An earlier run's files, and the way out of them, before anything else.
+    Column {
+        objectName: "wizardInstalled"
+        visible: step.doc.installed === true
+        width: parent.width
+        spacing: Metrics.gap8
+        WizardBanner {
+            title: I18n.tr("Config files from an earlier run are in place", I18n.rev)
+            body: I18n.tr("They change PipeWire for every program, not only for Chilpa. If sound stopped working after you applied them, switch them off with the command below: it renames them so they stop loading.", I18n.rev)
+        }
+        CommandBlock {
+            objectName: "wizardInstalledUndo"
+            visible: command !== ""
+            caption: I18n.tr("To go back: switch the wizard's config files off", I18n.rev)
+            command: step.doc.undoCmd || ""
+        }
     }
     WizardBanner {
         variant: "info"
