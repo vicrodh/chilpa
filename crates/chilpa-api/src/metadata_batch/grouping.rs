@@ -223,7 +223,7 @@ impl Session {
                     ("musicbrainz_release_id", &mut releases),
                     ("musicbrainz_release_group_id", &mut release_groups),
                 ] {
-                    let value = text(&values, field);
+                    let value = chilpa_meta::identity::id_key(&text(&values, field));
                     if !value.is_empty() && set.len() < 2 {
                         set.insert(value);
                     }

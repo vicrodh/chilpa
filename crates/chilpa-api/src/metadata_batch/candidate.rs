@@ -7,6 +7,7 @@ use super::{
     worker::Session,
 };
 use chilpa_meta::beets::Candidate;
+use chilpa_meta::identity::{self, Claim, Offer, Place, Verdict};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -37,30 +38,6 @@ const IDENTITY: [&str; 8] = [
     "track_number",
     "track_total",
 ];
-/// What a file takes from its own track of the release: a file that holds
-/// another track's id or position takes none of it.
-const TRACK: [&str; 7] = [
-    "title",
-    "artist_credit",
-    "artists",
-    "composers",
-    "work",
-    "disc_subtitle",
-    "musicbrainz_artist_ids",
-];
-/// What a file takes from the release as a whole: a file that names
-/// another release takes none of it.
-const DISC: [&str; 8] = [
-    "album",
-    "album_artist",
-    "album_artists",
-    "date",
-    "label",
-    "catalog_number",
-    "genres",
-    "musicbrainz_album_artist_ids",
-];
-
 #[derive(Default)]
 struct Choice {
     current: Option<Value>,
@@ -147,9 +124,47 @@ fn values(candidate: &Candidate, index: usize) -> Map<String, Value> {
 /// Ids are the same in any case.
 fn same(field: &str, a: &Value, b: &Value) -> bool {
     match (a.as_str(), b.as_str()) {
-        (Some(a), Some(b)) if field.starts_with("musicbrainz_") => a.eq_ignore_ascii_case(b),
+        (Some(a), Some(b)) if field.starts_with("musicbrainz_") => identity::same_id(a, b),
         _ => a == b,
     }
+}
+/// What a file says it is, from its values.
+fn claim(values: &Map<String, Value>) -> Claim {
+    let text = |field: &str| values.get(field).and_then(Value::as_str).unwrap_or_default().to_string();
+    let number = |field: &str| {
+        values
+            .get(field)
+            .and_then(Value::as_u64)
+            .and_then(|number| u32::try_from(number).ok())
+            .unwrap_or(0)
+    };
+    Claim {
+        release: text("musicbrainz_release_id"),
+        release_group: text("musicbrainz_release_group_id"),
+        recording: text("musicbrainz_recording_id"),
+        track: text("musicbrainz_track_id"),
+        disc: number("disc_number"),
+        disc_total: number("disc_total"),
+        number: number("track_number"),
+        track_total: number("track_total"),
+    }
+}
+fn offer(release: &chilpa_meta::beets::Release) -> Offer {
+    let tracks = release
+        .tracks
+        .iter()
+        .map(|track| Place {
+            disc: track.disc.into(),
+            number: track.number.into(),
+            recording: track.recording_id.clone(),
+            track: track.track_id.clone(),
+        })
+        .collect();
+    Offer::new(&release.id, &release.release_group_id, release.discs.into(), tracks)
+}
+/// The release a file names, as releases are counted.
+fn named(claim: &Claim) -> Option<String> {
+    Some(identity::id_key(&claim.release)).filter(|id| !id.is_empty())
 }
 fn has_value(value: &Value) -> bool {
     !value.is_null()
@@ -210,23 +225,49 @@ impl Session {
             .iter()
             .map(|mapping| (mapping.track, mapping))
             .collect();
+        let offer = offer(&candidate.release);
         let mut choices = BTreeMap::<String, Choice>::new();
         let mut required = BTreeSet::new();
         let mut files = 0;
         let mut changed = 0;
         let mut unmatched = 0;
         let mut errors = BTreeSet::new();
-        // The release each file of the group names once the plan is applied.
-        // Only a joined group keeps files of two releases together: a plain
-        // one is keyed by its release, so its files part when one changes.
+        // The release each file of the group names once the plan is applied,
+        // from what it would say: its pending changes count. Replacing
+        // values, only a joined group keeps files of two releases together:
+        // a plain one is keyed by its release, so its files part.
         let joined = group.starts_with("local:");
         let mut releases = BTreeSet::new();
-        let mut looked_up = std::collections::HashSet::new();
         let mut writes_release = false;
+        // Filling empty fields only, a file of the group that names another
+        // release, looked up or not, keeps this one out of all of them.
+        let mut elsewhere = false;
         let operation = || {
             self.manifest
                 .clear_plan()
                 .map_err(|error| error.to_string())?;
+            let mut after = 0;
+            while let Some(entry) = self
+                .manifest
+                .next_in_group(after, Some(group.as_str()))
+                .map_err(|error| error.to_string())?
+            {
+                after = entry.id;
+                let row = Row::read(&entry)?;
+                // A join or a split not saved yet decides which album its
+                // files end up in: their releases are judged once it is.
+                if row.membership.is_some() {
+                    return Err(chilpa_i18n::t(
+                        "Save the pending album grouping before applying a release match.",
+                    ));
+                }
+                if evidence.contains_key(&entry.id.to_string()) {
+                    continue;
+                }
+                let held = claim(&row.proposed());
+                elsewhere |= offer.judge(&held, None) == Verdict::OtherRelease;
+                releases.extend(named(&held));
+            }
             for (key, expected) in evidence {
                 let id = key.parse::<i64>().map_err(|error| error.to_string())?;
                 let entry = self
@@ -236,7 +277,6 @@ impl Session {
                     .ok_or_else(|| {
                         chilpa_i18n::t("A lookup file is no longer in the current selection.")
                     })?;
-                looked_up.insert(id);
                 let row = Row::read(&entry)?;
                 if lookup::evidence(&row)? != expected.as_str().unwrap_or_default() {
                     return Err(chilpa_i18n::t(
@@ -244,25 +284,23 @@ impl Session {
                     ));
                 }
                 let before = row.proposed();
-                let held_release = before
-                    .get("musicbrainz_release_id")
-                    .and_then(Value::as_str)
-                    .filter(|id| !id.is_empty())
-                    .map(str::to_ascii_lowercase);
+                let held = claim(&before);
+                let mapping = mappings
+                    .get(&id)
+                    .filter(|mapping| mapping.index < candidate.release.tracks.len());
+                let verdict = offer.judge(&held, mapping.map(|mapping| mapping.index));
+                elsewhere |= verdict == Verdict::OtherRelease;
                 if !targets
                     .as_ref()
                     .map_or(entry.selected, |ids| ids.contains(&id))
                 {
-                    releases.extend(held_release);
+                    releases.extend(named(&held));
                     continue;
                 }
                 files += 1;
-                let Some(mapping) = mappings
-                    .get(&id)
-                    .filter(|mapping| mapping.index < candidate.release.tracks.len())
-                else {
+                let Some(mapping) = mapping else {
                     unmatched += 1;
-                    releases.extend(held_release);
+                    releases.extend(named(&held));
                     let missing = PlanRow {
                         patches: Vec::new(),
                         membership: None,
@@ -278,6 +316,12 @@ impl Session {
                         .map_err(|error| error.to_string())?;
                     continue;
                 };
+                // Filling empty fields only, a file that says it is another
+                // track or another release takes nothing of this one.
+                if request.fill_empty_only && verdict.contradicts() {
+                    releases.extend(named(&held));
+                    continue;
+                }
                 let mut proposed = values(&candidate, mapping.index);
                 if !mapping.composers.is_empty() {
                     proposed.insert("composers".into(), json!(mapping.composers));
@@ -289,32 +333,8 @@ impl Session {
                 let identity_requested = fields
                     .iter()
                     .any(|field| field.starts_with("musicbrainz_") && IDENTITY.contains(field));
-                let identified = before
-                    .get("musicbrainz_release_id")
-                    .and_then(Value::as_str)
-                    .is_some_and(|id| !id.is_empty());
+                let identified = !held.release.trim().is_empty();
                 let positions = fields.iter().any(|field| IDENTITY.contains(field));
-                // Filling empty fields only never replaces an id or a
-                // position the file has, and part of an identity names
-                // another track: the group is then left whole. Whatever
-                // fields are asked for, the file says which track it is.
-                let held: Vec<&str> = IDENTITY
-                    .into_iter()
-                    .filter(|field| {
-                        let current = before.get(*field).unwrap_or(&Value::Null);
-                        request.fill_empty_only
-                            && has_value(current)
-                            && !same(field, proposed.get(*field).unwrap_or(&Value::Null), current)
-                    })
-                    .collect();
-                let identity_kept = !held.is_empty();
-                // Only a total that differs still names the same track.
-                let contradicted = held
-                    .iter()
-                    .any(|field| !matches!(*field, "disc_total" | "track_total"));
-                let other_release = held.iter().any(|field| {
-                    matches!(*field, "musicbrainz_release_id" | "musicbrainz_release_group_id")
-                });
                 if identity_requested || identified && positions {
                     let mut positions = std::collections::HashSet::new();
                     if candidate.release.tracks.iter().any(|track| {
@@ -339,8 +359,9 @@ impl Session {
                         if !has_value(value) || validation.is_err() {
                             errors.insert(chilpa_i18n::t("This candidate does not contain a complete release identity and disc mapping."));
                         }
-                        if !identity_kept
-                            && before.get(field).unwrap_or(&Value::Null) != value
+                        // What the file already says, in any case, is not
+                        // asked for again.
+                        if !same(field, before.get(field).unwrap_or(&Value::Null), value)
                             && !fields.contains(field)
                         {
                             required.insert(field);
@@ -360,11 +381,7 @@ impl Session {
                         group_key: None,
                     };
                     let current = before.get(&field).unwrap_or(&Value::Null);
-                    if (request.fill_empty_only && has_value(current))
-                        || (identity_kept && IDENTITY.contains(&field.as_str()))
-                        || (contradicted && TRACK.contains(&field.as_str()))
-                        || (other_release && DISC.contains(&field.as_str()))
-                    {
+                    if request.fill_empty_only && has_value(current) {
                         continue;
                     }
                     let after = patch.result(current);
@@ -396,9 +413,9 @@ impl Session {
                 {
                     Some(written) => {
                         writes_release = true;
-                        releases.insert(written.to_ascii_lowercase());
+                        releases.insert(identity::id_key(written));
                     }
-                    None => releases.extend(held_release),
+                    None => releases.extend(named(&held)),
                 }
                 if !patches.is_empty() {
                     changed += 1;
@@ -423,25 +440,23 @@ impl Session {
             if unmatched > 0 {
                 errors.insert(chilpa_i18n::t("Some selected files have no mapping in this candidate. Adjust the selection before applying it."));
             }
+            if request.fill_empty_only && elsewhere {
+                self.manifest
+                    .clear_plan()
+                    .map_err(|error| error.to_string())?;
+                changed = 0;
+                choices.clear();
+                required.clear();
+                errors.insert(chilpa_i18n::t(
+                    "A file of this album names another release, so nothing is filled from this match.",
+                ));
+            }
             if !required.is_empty() {
                 errors.insert(chilpa_i18n::t(
                     "Select the required release identity fields together.",
                 ));
             }
-            // A file left out of the lookup still belongs to the group.
-            let mut after = 0;
-            while let Some(entry) = self
-                .manifest
-                .next_in_group(after, Some(group.as_str()))
-                .map_err(|error| error.to_string())?
-                .filter(|_| joined)
-            {
-                after = entry.id;
-                if !looked_up.contains(&entry.id) && !entry.release.is_empty() {
-                    releases.insert(entry.release.to_ascii_lowercase());
-                }
-            }
-            if joined && writes_release && releases.len() > 1 {
+            if !request.fill_empty_only && joined && writes_release && releases.len() > 1 {
                 errors.insert(chilpa_i18n::t("These files identify different releases. Choose a real release match before joining them."));
             }
             let field_choices:Vec<_>=choices.into_iter().map(|(field,choice)| json!({"key":field,"field":field,"label":fields::label(&field),"track":null,"title":"",

@@ -123,7 +123,8 @@ impl Row {
             let after = patch.result(before);
             (after != *before).then(|| json!({"field":field,"label":fields::label(field),"before":before,"after":after,"operation":patch.operation}))
         }).collect();
-        if let Some(member) = &self.membership {
+        // A file kept in the album it is already in changes no grouping.
+        if let Some(member) = self.membership.as_ref().filter(|member| member["key"] != self.group.as_str()) {
             changes.push(json!({"field":"presentation","label":chilpa_i18n::t("Album grouping"),"before":self.text("album"),"after":member["title"],"operation":"set"}));
         }
         json!({"key":format!("{session}:{id}"),"path":self.path,"trackId":self.track_id,"title":self.text("title"),
@@ -158,33 +159,31 @@ impl Row {
                 "Finish the pending save before changing this file's proposal.",
             ));
         }
+        // A join waiting for its save was checked against the releases its
+        // files name: one of them names another only once it is saved.
+        if self.membership.is_some()
+            && matches!(patch.field.as_str(), "musicbrainz_release_id" | "musicbrainz_release_group_id")
+        {
+            let before = self.proposed().get(&patch.field).cloned().unwrap_or(Value::Null);
+            let after = patch.result(&before);
+            let id = |value: &Value| chilpa_meta::identity::id_key(value.as_str().unwrap_or_default());
+            if id(&before) != id(&after) {
+                return Err(chilpa_i18n::t(
+                    "Save the pending album grouping before changing the release of its files.",
+                ));
+            }
+        }
         if patch.operation == "keep" {
             self.patches.remove(&patch.field);
         } else {
             self.patches.insert(patch.field.clone(), patch.clone());
-        }
-        if matches!(
-            patch.field.as_str(),
-            "album"
-                | "album_artist"
-                | "artist_credit"
-                | "disc_number"
-                | "disc_total"
-                | "track_number"
-                | "track_total"
-                | "musicbrainz_release_id"
-                | "musicbrainz_release_group_id"
-                | "musicbrainz_recording_id"
-                | "musicbrainz_track_id"
-        ) {
-            self.membership = None;
         }
         self.error.clear();
         self.file_written = false;
         self.overlay_written = false;
         self.overlay_evidence = None;
         self.phase = "tags".into();
-        self.status = if self.changes().is_empty() {
+        self.status = if self.changes().is_empty() && self.membership.is_none() {
             "unchanged"
         } else {
             "changed"

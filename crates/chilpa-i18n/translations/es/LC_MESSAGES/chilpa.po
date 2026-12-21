@@ -172,6 +172,12 @@ msgstr "Un disco tiene demasiadas posiciones de pista para esta propuesta."
 msgid "A file appears in more than one disc assignment."
 msgstr "Un archivo aparece asignado a más de un disco."
 
+msgid "A file of this album names another release, so nothing is filled from this match."
+msgstr "Un archivo de este álbum dice ser de otra edición, así que esta coincidencia no llena nada."
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "Un archivo de este disco dice ser otra pista u otra edición, así que esta coincidencia no llena nada."
+
 msgid "A folder chosen before"
 msgstr "Una carpeta elegida antes"
 
@@ -8031,6 +8037,12 @@ msgstr "Guardar la carátula"
 
 msgid "Save the image"
 msgstr "Guardar la imagen"
+
+msgid "Save the pending album grouping before applying a release match."
+msgstr "Guarda la agrupación de álbumes pendiente antes de aplicar una edición encontrada."
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "Guarda la agrupación de álbumes pendiente antes de cambiar la edición de sus archivos."
 
 msgid "Save the queue to this server"
 msgstr "Guardar la cola en este servidor"

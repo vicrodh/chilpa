@@ -257,6 +257,16 @@ pub(crate) fn plan(draft: &Draft, mode: Mode, options: Options, cover: Option<Wa
             }
         }
     }
+    // A file of a joined album stays in it once its tags change.
+    if mode == Mode::Files {
+        for (i, row) in draft.rows.iter().enumerate().filter(|(i, _)| !files[*i].is_empty()) {
+            let sidecar = &mut sidecars[row.home];
+            if let Some(mut kept) = sidecar.presentation(&row.key, &row.said) {
+                kept.evidence = chilpa_library::sidecar::presentation_evidence_written(&row.said, &files[i]);
+                sidecar.put_presentation(&row.key, &kept);
+            }
+        }
+    }
     for sidecar in &mut sidecars {
         sidecar.tracks.retain(|_, track| !track.is_empty());
     }
@@ -719,6 +729,24 @@ mod tests {
         assert_eq!(made.homes.len(), 1);
         assert_eq!(made.homes[0].sidecar.album.label, Override::Value("New label".into()));
         assert!(made.homes[0].sidecar.album.title.is_absent());
+    }
+
+    #[test]
+    fn a_save_to_the_files_keeps_a_joined_file_in_its_album() {
+        let said = read(1).said;
+        let joined = chilpa_library::sidecar::Presentation { key: "local:joined".into(), title: "Joined".into(), artist: String::new(),
+            evidence: chilpa_library::sidecar::presentation_evidence(&said) };
+        let mut sidecar = Sidecar::new(0);
+        sidecar.put_presentation("01.flac", &joined);
+        let mut draft = Draft::open(&album(), vec![track(1, 1), track(2, 2)], vec![read(1), read(2)], vec![home(Some(sidecar))]);
+        let release = "c0ffee00-0000-4000-8000-000000000001";
+        assert!(draft.set_album("musicbrainz_release_id", release));
+        let made = plan(&draft, Mode::Files, options(), None, 5);
+        assert_eq!(made.files[0].musicbrainz_release_id, Change::Set(release.into()));
+        let mut written = said.clone();
+        written.musicbrainz_release_id = Some(release.into());
+        let kept = made.homes.iter().find_map(|home| home.sidecar.presentation("01.flac", &written));
+        assert_eq!(kept.map(|kept| kept.key).as_deref(), Some("local:joined"), "the file stays in the album it was joined to");
     }
 
     #[test]

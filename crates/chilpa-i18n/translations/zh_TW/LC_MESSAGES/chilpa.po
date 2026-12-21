@@ -180,6 +180,12 @@ msgstr "此碟片的曲目位置數量超過編排上限。"
 msgid "A file appears in more than one disc assignment."
 msgstr "同一個檔案出現在多個碟片指派中。"
 
+msgid "A file of this album names another release, so nothing is filled from this match."
+msgstr ""
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr ""
+
 msgid "A folder chosen before"
 msgstr "先前被選定的資料夾"
 
@@ -8024,6 +8030,12 @@ msgstr "儲存封面"
 
 msgid "Save the image"
 msgstr "儲存圖片"
+
+msgid "Save the pending album grouping before applying a release match."
+msgstr ""
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr ""
 
 msgid "Save the queue to this server"
 msgstr "將佇列儲存到此伺服器"

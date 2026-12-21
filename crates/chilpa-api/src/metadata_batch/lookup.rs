@@ -137,7 +137,7 @@ impl Session {
             if artists.len() < 2 {
                 artists.insert(artist);
             }
-            releases.insert(text("musicbrainz_release_id"));
+            releases.insert(chilpa_meta::identity::id_key(&text("musicbrainz_release_id")));
             if catalogs.len() < 2 {
                 catalogs.insert(text("catalog_number"));
             }

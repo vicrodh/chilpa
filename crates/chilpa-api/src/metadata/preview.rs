@@ -2,6 +2,7 @@
 //! selections mutate the form only when Apply is requested, never the files.
 use super::{apply, draft::{Cell, Draft}, fields, Editor};
 use chilpa_library::sidecar::join;
+use chilpa_meta::identity::{Claim, Offer, Place, Verdict};
 use chilpa_meta::{display, Provider, Release};
 
 pub(crate) struct Change {
@@ -13,6 +14,8 @@ pub(crate) struct Change {
     /// Marked or unmarked by hand: a change of mode keeps it.
     pub chosen: bool,
     pub restore: bool,
+    /// Why the release may not fill it, when it may not. Empty otherwise.
+    refused: String,
     at: usize,
 }
 
@@ -48,7 +51,7 @@ impl Change {
         ChangeView { key:self.key.clone(), field:self.field, label:fields::label(self.field,self.row.is_some()), track:self.row.map(|row| draft.rows[row].track.id),
             title:self.row.map(|row| draft.rows[row].track.title.clone()).unwrap_or_default(), current:cell.now.clone(),
             current_mixed:cell.mixed, proposed:proposed.to_string(), proposed_mixed:mixed, selected:self.selected,
-            invalid:if mixed { String::new() } else { fields::invalid(definition, self.row.is_some(), proposed) } }
+            invalid:if !self.refused.is_empty() { self.refused.clone() } else if mixed { String::new() } else { fields::invalid(definition, self.row.is_some(), proposed) } }
     }
     pub fn apply(&self, draft: &mut Draft) {
         if self.restore {
@@ -82,7 +85,7 @@ impl Projection {
         let field = if row.is_some() { &fields::TRACK[at] } else { &fields::ALBUM[at] };
         let value = fields::normalize(field.kind, &value);
         let key = row.map_or_else(|| format!("album:{name}"), |row| format!("track:{}:{name}", draft.rows[row].track.id));
-        let mut change = Change { key, field:name, row, value, selected:name != "genres", chosen:false, restore, at };
+        let mut change = Change { key, field:name, row, value, selected:name != "genres", chosen:false, restore, refused:String::new(), at };
         let view = change.view(draft);
         if view.current_mixed == view.proposed_mixed && fields::same(field.kind, &view.current, &view.proposed) { return; }
         if !view.invalid.is_empty() { change.selected = false; }
@@ -97,6 +100,62 @@ impl Projection {
         if CLASSICAL.contains(&name) {
             if let Some(change) = self.changes.get_mut(at) { change.selected = false; }
         }
+    }
+
+    /// Filling empty fields only: what the form holds is left unmarked, and
+    /// a file that says it is another track or another release takes
+    /// nothing of this one. The record's fields reach all its files, so a
+    /// file that contradicts the release keeps them all out, and one that
+    /// names another release keeps out everything.
+    fn keep_to_empty(&mut self, draft: &Draft, release: &Release, medium: u16, pairs: &[Option<usize>]) {
+        let offer = offer(release);
+        let verdicts: Vec<Verdict> = (0..draft.rows.len()).map(|row| {
+            let paired = pairs.get(row).copied().flatten()
+                .filter(|at| release.tracks.get(*at).is_some_and(|track| medium == 0 || track.disc == medium));
+            offer.judge(&claim(draft, row, release.provider), paired)
+        }).collect();
+        let elsewhere = verdicts.contains(&Verdict::OtherRelease);
+        let contradicted = verdicts.iter().any(|verdict| verdict.contradicts());
+        let held = |change: &Change| { let cell = change.cell(draft); cell.mixed || !cell.now.trim().is_empty() };
+        // A held id or position names the record only in part: none of its
+        // identity is filled in, on any row.
+        let identity_held = contradicted || self.changes.iter().any(|change| !change.restore && IDENTITY.contains(&change.field) && held(change));
+        let why = chilpa_i18n::t("A file of this record says it is another track or release, so nothing is filled from this match.");
+        for change in &mut self.changes {
+            if change.restore { continue; }
+            let refused = elsewhere || change.row.map_or(contradicted, |row| verdicts[row].contradicts());
+            if refused { change.refused = why.clone(); }
+            if refused || held(change) || identity_held && IDENTITY.contains(&change.field) { change.selected = false; }
+        }
+    }
+}
+
+/// What the release a lookup found says of itself and its tracks.
+fn offer(release: &Release) -> Offer {
+    let from_musicbrainz = release.provider == Provider::MusicBrainz;
+    let id = |id: &String| if from_musicbrainz { id.clone() } else { String::new() };
+    let tracks = release.tracks.iter().map(|track| Place { disc: track.disc.into(), number: track.number.into(),
+        recording: id(&track.recording_id), track: id(&track.track_id) }).collect();
+    Offer::new(&release.id, &id(&release.release_group_id), release.discs.into(), tracks)
+}
+
+/// What a row of the form says it is, pending edits included, in the ids
+/// of the provider that is asked.
+fn claim(draft: &Draft, row: usize, provider: Provider) -> Claim {
+    let from_musicbrainz = provider == Provider::MusicBrainz;
+    let cells = &draft.rows[row].cells;
+    let cell = |name: &str| fields::track(name).map_or(String::new(), |at| cells[at].now.trim().to_string());
+    let number = |name: &str| cell(name).parse::<u32>().unwrap_or(0);
+    let id = |text: String| if from_musicbrainz { text } else { String::new() };
+    Claim {
+        release: draft.album_value(row, if from_musicbrainz { "musicbrainz_release_id" } else { "discogs_release_id" }),
+        release_group: id(draft.album_value(row, "musicbrainz_release_group_id")),
+        recording: id(cell("musicbrainz_recording_id")),
+        track: id(cell("musicbrainz_track_id")),
+        disc: number("disc_number"),
+        disc_total: draft.rows[row].disc_total,
+        number: number("track_number"),
+        track_total: draft.rows[row].track_total,
     }
 }
 
@@ -177,23 +236,7 @@ pub(crate) fn project_with_mode(
         ]);
         for (name,value) in values { plan.propose(draft, Some(row), name, value); }
     }
-    if fill_empty_only {
-        let held = |change: &Change| { let cell = change.cell(draft); cell.mixed || !cell.now.trim().is_empty() };
-        // A change exists only where the release says something else. A held
-        // id or position names another track: none of the record's identity
-        // is filled in, on any row, and that row takes nothing of the track.
-        // A held release id names another release: nothing of it is filled in.
-        let contradicted: Vec<Option<usize>> = plan.changes.iter()
-            .filter(|change| !change.restore && IDENTITY.contains(&change.field) && held(change)).map(|change| change.row).collect();
-        let other_release = contradicted.contains(&None);
-        for change in &mut plan.changes {
-            if change.restore { continue; }
-            let from_elsewhere = other_release || change.row.is_some() && contradicted.contains(&change.row);
-            if held(change) || from_elsewhere || !contradicted.is_empty() && IDENTITY.contains(&change.field) {
-                change.selected = false;
-            }
-        }
-    }
+    if fill_empty_only { plan.keep_to_empty(draft, release, medium, &pairs); }
     plan
 }
 
@@ -201,8 +244,8 @@ impl Editor {
     pub(crate) fn rebuild_preview(&mut self) {
         self.changes.clear(); self.preview_matched = 0;
         let (Some(draft), Some(release)) = (&self.draft, &self.release) else { return };
-        let pairs = self.beets.pairs(draft, release);
-        let mut plan = project_with_mode(draft, release, self.selected_disc, &str::to_string, pairs.as_deref(), self.fill_empty_only);
+        let pairs = self.beets.pairs(draft, release).unwrap_or_else(|| apply::pair_for(draft, release, self.selected_disc));
+        let mut plan = project_with_mode(draft, release, self.selected_disc, &str::to_string, Some(&pairs), false);
         if let Some(candidate) = self.beets.selected_candidate() {
             for mapping in &candidate.mappings {
                 let Some(row) = draft.row(mapping.track) else { continue };
@@ -212,6 +255,8 @@ impl Editor {
                 plan.propose(draft, Some(row), "work", chilpa_library::work_titles::proposed_work(&mapping.work, title).unwrap_or_default());
             }
         }
+        // What the lookup adds is judged like the rest.
+        if self.fill_empty_only { plan.keep_to_empty(draft, release, self.selected_disc, &pairs); }
         self.preview_matched = plan.matched;
         self.changes = plan.changes;
     }
@@ -372,6 +417,86 @@ mod tests {
         api.metadata_set_fill_empty_only(true);
         assert!(selected(&api, "album:title"), "marked by hand, it stays marked");
         assert!(!selected(&api, "album:musicbrainz_release_id"));
+    }
+
+    const R1: &str = "c0ffee00-0000-4000-8000-000000000001";
+    const R2: &str = "c0ffee00-0000-4000-8000-000000000002";
+
+    fn uuid(kind: u32, number: u32) -> String {
+        format!("{kind:08x}-0000-4000-8000-{number:012}")
+    }
+
+    /// A release of `discs` discs of `tracks` credited tracks each, every
+    /// track with ids of its own release.
+    fn identified(id: &str, discs: u16, tracks: u16) -> Release {
+        let kind = if id == R1 { 1 } else { 2 };
+        let mut release = Release { provider: Provider::MusicBrainz, id: id.into(), title: "Found".into(), label: "A label".into(),
+            release_group_id: uuid(kind, 999), discs, ..Release::default() };
+        for disc in 1..=discs {
+            for number in 1..=tracks {
+                let at = u32::from(disc) * 100 + u32::from(number);
+                release.tracks.push(ReleaseTrack { disc, number, title: format!("Found {disc}-{number}"),
+                    credits: vec![Credit { name: "Found artist".into(), join: String::new(), id: uuid(9, 1) }],
+                    recording_id: uuid(kind, at), track_id: uuid(kind + 4, at), ..ReleaseTrack::default() });
+            }
+        }
+        release
+    }
+
+    /// A record whose files say `(disc, number, track total)` and name `release`.
+    fn record(files: &[(u32, u32, Option<u32>)], release: Option<&str>) -> Draft {
+        let tracks = files.iter().enumerate().map(|(at, (disc, number, _))| {
+            let mut track = testing::track(at as i64 + 1, *number as u16);
+            track.disc_number = Some(*disc as u16);
+            track
+        }).collect();
+        let reads = files.iter().map(|(disc, number, total)| {
+            let mut read = testing::read(*number);
+            read.said.disc_number = Some(*disc);
+            read.said.track_total = *total;
+            read.said.musicbrainz_release_id = release.map(str::to_string);
+            read
+        }).collect();
+        Draft::open(&testing::album(), tracks, reads, vec![testing::home(None)])
+    }
+
+    fn marked(plan: &Projection) -> Vec<String> {
+        plan.changes.iter().filter(|change| change.selected).map(|change| change.key.clone()).collect()
+    }
+
+    #[test]
+    fn a_disc_of_a_box_takes_nothing_of_another_release() {
+        // Both discs name R1. R2 is another edition, and its disc 2 is chosen.
+        let draft = record(&[(1, 1, None), (2, 1, None)], Some(R1));
+        let plan = project_with_mode(&draft, &identified(R2, 2, 1), 2, &str::to_string, None, true);
+        assert_eq!(plan.matched, 1);
+        assert!(marked(&plan).is_empty(), "{:?}", marked(&plan));
+        let same = project_with_mode(&draft, &identified(R1, 2, 1), 2, &str::to_string, None, true);
+        assert!(marked(&same).contains(&"track:2:musicbrainz_recording_id".to_string()), "{:?}", marked(&same));
+    }
+
+    #[test]
+    fn a_file_of_a_three_track_disc_takes_nothing_of_a_five_track_one() {
+        let short = record(&[(1, 1, Some(3)), (1, 2, Some(3))], None);
+        let plan = project_with_mode(&short, &identified(R1, 1, 5), 0, &str::to_string, None, true);
+        assert!(marked(&plan).is_empty(), "{:?}", marked(&plan));
+        let whole = record(&[(1, 1, Some(5)), (1, 2, Some(5))], None);
+        let plan = project_with_mode(&whole, &identified(R1, 1, 5), 0, &str::to_string, None, true);
+        for key in ["track:1:musicbrainz_recording_id", "album:musicbrainz_release_id", "album:label"] {
+            assert!(marked(&plan).contains(&key.to_string()), "{key}: {:?}", marked(&plan));
+        }
+    }
+
+    #[test]
+    fn a_pending_release_on_one_disc_keeps_another_off_the_next() {
+        let mut draft = record(&[(1, 1, None), (2, 1, None)], None);
+        // Disc 1 takes R1 by hand, and is not saved.
+        let first = project_with_mode(&draft, &identified(R1, 2, 1), 1, &str::to_string, None, false);
+        for change in first.changes.iter().filter(|change| change.selected) { change.apply(&mut draft); }
+        assert_eq!(draft.rows[0].cells[fields::track("musicbrainz_track_id").unwrap()].now, uuid(5, 101));
+        let plan = project_with_mode(&draft, &identified(R2, 2, 1), 2, &str::to_string, None, true);
+        assert_eq!(plan.matched, 1);
+        assert!(marked(&plan).is_empty(), "{:?}", marked(&plan));
     }
 }
 

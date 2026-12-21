@@ -122,8 +122,9 @@ fn fill_identity(track: u32, total: Option<u32>) -> (Value, Map<String, Value>) 
         .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
         .unwrap();
     let plan = session.document("plan").unwrap();
-    assert_eq!(plan["canApply"], true, "{plan}");
-    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    if plan["canApply"] == true {
+        session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    }
     let entry = session.manifest.next(0).unwrap().unwrap();
     (plan, Row::read(&entry).unwrap().changes())
 }
@@ -131,15 +132,13 @@ fn fill_identity(track: u32, total: Option<u32>) -> (Value, Map<String, Value>) 
 #[test]
 fn filling_empty_fields_writes_the_release_identity_whole_or_not_at_all() {
     let (plan, changes) = fill_identity(1, Some(3));
-    assert_eq!(changes.get("label"), Some(&json!("A label")), "{plan}");
-    for field in &IDENTITY_AND_LABEL[..8] {
-        assert!(
-            !changes.contains_key(*field),
-            "a file that says 1/3 takes no identity of track 2/5, {field}: {changes:?}"
-        );
-    }
+    assert!(
+        changes.is_empty(),
+        "a file that says 1/3 takes nothing of track 2/5, not even the label: {changes:?} {plan}"
+    );
 
     let (plan, changes) = fill_identity(2, None);
+    assert_eq!(plan["canApply"], true, "{plan}");
     assert_eq!(
         changes.get("musicbrainz_recording_id"),
         Some(&json!("00000000-0000-0000-0000-000000000102")),
@@ -208,26 +207,24 @@ fn filling_empty_fields_refuses_to_leave_two_releases_in_one_group() {
         .unwrap();
     let plan = session.document("plan").unwrap();
     assert_eq!(plan["canApply"], false, "{plan}");
-    assert!(
-        plan["error"]
-            .as_str()
-            .unwrap()
-            .contains("These files identify different releases"),
-        "{plan}"
-    );
+    assert!(plan["error"].as_str().unwrap().contains(ANOTHER_RELEASE), "{plan}");
+    assert!(planned(&session).iter().all(Vec::is_empty), "{:?}", planned(&session));
 }
 
+/// What the plan says when a file of the group names another release.
+const ANOTHER_RELEASE: &str = "names another release";
+
 #[test]
-fn a_file_that_keeps_its_identity_takes_nothing_from_a_contradicting_track() {
+fn a_file_that_contradicts_its_track_or_disc_takes_nothing() {
     let fields = [
         &IDENTITY_AND_LABEL[..],
         &["title", "artist_credit", "artists", "composers", "work", "disc_subtitle", "musicbrainz_artist_ids", "musicbrainz_album_artist_ids"],
     ]
     .concat();
     // Empty in the file, so filling empty fields writes them unless the
-    // track contradicts the file.
-    let mapped = ["composers", "work", "disc_subtitle", "musicbrainz_artist_ids"];
-    for (track, total, contradicts) in [(1, Some(3), true), (2, Some(3), false)] {
+    // file says it is another track or a track of a disc of another length.
+    let mapped = ["label", "composers", "work", "disc_subtitle", "musicbrainz_artist_ids", "musicbrainz_recording_id"];
+    for (track, total, contradicts) in [(1, Some(3), true), (2, Some(3), true), (2, Some(5), false), (2, None, false)] {
         let directory = tempfile::tempdir().unwrap();
         let path = record(directory.path(), "one", track, total, None);
         let session = session(directory.path());
@@ -236,10 +233,10 @@ fn a_file_that_keeps_its_identity_takes_nothing_from_a_contradicting_track() {
         session
             .candidate(&request(&session, &group, &fields, true))
             .unwrap();
-        let rows = planned(&session);
-        let written = rows.first().cloned().unwrap_or_default();
-        assert!(written.contains(&"label".to_string()), "{written:?}");
-        assert!(!written.iter().any(|field| field.starts_with("musicbrainz_") && !field.ends_with("artist_ids")), "{written:?}");
+        let written = planned(&session).first().cloned().unwrap_or_default();
+        if contradicts {
+            assert!(written.is_empty(), "{track}/{total:?}: {written:?}");
+        }
         for field in mapped {
             assert_eq!(
                 written.contains(&field.to_string()),
@@ -248,6 +245,22 @@ fn a_file_that_keeps_its_identity_takes_nothing_from_a_contradicting_track() {
             );
         }
     }
+}
+
+/// A file that says it is 2/3 is no track of a disc of five, in the batch
+/// as in the editor.
+#[test]
+fn a_file_of_a_three_track_disc_takes_nothing_of_a_five_track_one() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = record(directory.path(), "one", 2, Some(3), None);
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer(&session, 1);
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let written = planned(&session).first().cloned().unwrap_or_default();
+    assert!(written.is_empty(), "{written:?}");
 }
 
 /// Changes every open file's row in the manifest.
@@ -353,4 +366,191 @@ fn a_held_id_in_another_case_is_the_same_id() {
         .unwrap();
     let written = planned(&session).first().cloned().unwrap_or_default();
     assert!(written.contains(&"musicbrainz_recording_id".to_string()), "{written:?}");
+}
+
+/// Like [`offer_release`], with the track each selected file is mapped to.
+fn offer_each(session: &Session, release: Value, index: impl Fn(&Row) -> usize) -> String {
+    let mut evidence = Map::new();
+    let mut mappings = Vec::new();
+    let mut group = String::new();
+    let mut after = 0;
+    while let Some(entry) = session.manifest.next(after).unwrap() {
+        after = entry.id;
+        if !entry.selected {
+            continue;
+        }
+        let row = Row::read(&entry).unwrap();
+        evidence.insert(entry.id.to_string(), json!(super::lookup::evidence(&row).unwrap()));
+        mappings.push(json!({"track":entry.id,"index":index(&row),"composers":[],"work":""}));
+        group = entry.group.clone();
+    }
+    let body = json!({"group":group,"evidence":evidence,"candidate":{"score":95,"release":release,"mappings":mappings}});
+    session.manifest.put_document("candidate", "fixture", &body.to_string()).unwrap();
+    format!("7:{group}")
+}
+
+fn select_only(session: &Session, name: &str) {
+    regroup(session, |row| row.selected = row.path.ends_with(&format!("{name}.mp3")));
+}
+
+/// Fills `first` alone with the five-track release, filling empty fields
+/// only, and leaves it pending.
+fn fill_first_pending(session: &Session) {
+    select_only(session, "first");
+    let group = offer(session, 1);
+    session
+        .candidate(&request(session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], true, "{plan}");
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+}
+
+fn another_release() -> Value {
+    let mut release = five_tracks();
+    release["id"] = json!(OTHER_RELEASE);
+    release
+}
+
+#[test]
+fn a_pending_release_of_one_disc_counts_when_another_disc_is_filled() {
+    let directory = tempfile::tempdir().unwrap();
+    let first = record(directory.path(), "first", 2, None, None);
+    let second = record(directory.path(), "second", 2, None, None);
+    let session = session(directory.path());
+    session.open(&[first, second], &AtomicBool::new(false)).unwrap();
+    regroup(&session, |row| row.group = "local:fixture".into());
+    fill_first_pending(&session);
+    // The other disc alone, looked up after the first was filled and not saved.
+    select_only(&session, "second");
+    let group = offer_release(&session, 1, another_release());
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(plan["error"].as_str().unwrap().contains(ANOTHER_RELEASE), "{plan}");
+    assert!(planned(&session).iter().all(Vec::is_empty), "{:?}", planned(&session));
+}
+
+#[test]
+fn a_pending_release_of_part_of_a_plain_group_keeps_another_out_of_the_rest() {
+    let directory = tempfile::tempdir().unwrap();
+    let first = record(directory.path(), "first", 2, None, None);
+    let second = record(directory.path(), "second", 2, None, None);
+    let session = session(directory.path());
+    session.open(&[first, second], &AtomicBool::new(false)).unwrap();
+    let mut groups = std::collections::BTreeSet::new();
+    regroup(&session, |row| { groups.insert(row.group.clone()); });
+    assert_eq!(groups.len(), 1, "one plain group");
+    fill_first_pending(&session);
+    regroup(&session, |row| row.selected = true);
+    let group = offer_release(&session, 1, another_release());
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(plan["error"].as_str().unwrap().contains(ANOTHER_RELEASE), "{plan}");
+    assert!(planned(&session).iter().all(Vec::is_empty), "{:?}", planned(&session));
+}
+
+#[test]
+fn a_held_id_in_another_case_is_not_required_again() {
+    let mut release = five_tracks();
+    release["id"] = json!("00000000-0000-0000-0000-0000000000ab");
+    let directory = tempfile::tempdir().unwrap();
+    let path = record(directory.path(), "one", 2, None, Some("00000000-0000-0000-0000-0000000000AB"));
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer_release(&session, 1, release);
+    // What the window can offer: the release id has a value, so it is no choice.
+    let fields: Vec<&str> = IDENTITY_AND_LABEL
+        .iter()
+        .copied()
+        .filter(|field| *field != "musicbrainz_release_id")
+        .collect();
+    session
+        .candidate(&request(&session, &group, &fields, true))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], true, "{plan}");
+    assert!(planned(&session)[0].contains(&"musicbrainz_recording_id".to_string()), "{plan}");
+}
+
+/// A release of two discs of one track each, as the joined fixture is.
+fn two_disc_release() -> Value {
+    let tracks: Vec<Value> = (1..=2u32)
+        .map(|disc| {
+            json!({"disc":disc,"number":1,"title":format!("Disc {disc}"),"duration_ms":1000,"credits":[],
+                "recording_id":format!("00000000-0000-0000-0000-0000000003{disc:02}"),
+                "track_id":format!("00000000-0000-0000-0000-0000000004{disc:02}")})
+        })
+        .collect();
+    json!({"provider":"musicbrainz","id":"00000000-0000-0000-0000-000000000005","title":"A record","credits":[],
+        "date":"","genres":[],"label":"","catalog_number":"","catalog_numbers":[],"country":"","barcode":"",
+        "discs":2,"media_titles":[],"release_group_id":"00000000-0000-0000-0000-000000000006","url":"","tracks":tracks})
+}
+
+/// Joins the two-disc fixture and saves the join.
+fn joined_album(directory: &std::path::Path) -> (Session, String) {
+    let music = directory.join("music");
+    super::tests::two_discs(&music);
+    let session = session(directory);
+    let cancel = AtomicBool::new(false);
+    session.open(&[music], &cancel).unwrap();
+    session.group_plan(&super::tests::joining(&session), &cancel).unwrap();
+    let plan = session.document("plan").unwrap();
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    session.save(&cancel).unwrap();
+    let mut groups = std::collections::BTreeSet::new();
+    regroup(&session, |row| { groups.insert(row.group.clone()); });
+    assert_eq!(groups.len(), 1, "{groups:?}");
+    let group = groups.into_iter().next().unwrap();
+    assert!(group.starts_with("local:"), "{group}");
+    (session, group)
+}
+
+#[test]
+fn filling_a_joined_album_keeps_its_files_in_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let (session, joined) = joined_album(directory.path());
+    let group = offer_each(&session, two_disc_release(), |row| usize::from(row.path.contains("Bonus")));
+    let ids = ["musicbrainz_release_id", "musicbrainz_release_group_id", "musicbrainz_recording_id", "musicbrainz_track_id"];
+    session.candidate(&request(&session, &group, &ids, true)).unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], true, "{plan}");
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    session.save(&AtomicBool::new(false)).unwrap();
+    regroup(&session, |row| {
+        assert_eq!(row.status, "saved", "{}", row.error);
+        assert_eq!(row.group, joined, "{} left the joined album", row.path);
+        let said = chilpa_tags::edit::snapshot(std::path::Path::new(&row.path)).unwrap();
+        assert_eq!(said.musicbrainz_release_id.as_deref(), Some("00000000-0000-0000-0000-000000000005"));
+    });
+}
+
+#[test]
+fn a_pending_join_is_kept_and_a_release_match_waits_for_its_save() {
+    let directory = tempfile::tempdir().unwrap();
+    let music = directory.path().join("music");
+    super::tests::two_discs(&music);
+    let session = session(directory.path());
+    let cancel = AtomicBool::new(false);
+    session.open(&[music], &cancel).unwrap();
+    session.group_plan(&super::tests::joining(&session), &cancel).unwrap();
+    let plan = session.document("plan").unwrap();
+    session.apply_plan(plan["id"].as_str().unwrap()).unwrap();
+    // A field written by hand keeps the file in the album being joined.
+    session
+        .patch(&super::fields::Patch { field: "album_artist".into(), operation: "set".into(), value: json!("Artist B"), group_key: None })
+        .unwrap();
+    regroup(&session, |row| assert!(row.membership.is_some(), "{} left the pending join", row.path));
+    // A release match waits until the join is saved.
+    regroup(&session, |row| row.selected = row.path.contains("Original"));
+    let group = offer_each(&session, two_disc_release(), |_| 0);
+    let refused = session
+        .candidate(&request(&session, &group, &["musicbrainz_recording_id"], true))
+        .unwrap_err();
+    assert!(refused.contains("Save the pending album grouping"), "{refused}");
 }

@@ -172,6 +172,12 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
+msgid "A file of this album names another release, so nothing is filled from this match."
+msgstr ""
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr ""
+
 msgid "A folder chosen before"
 msgstr "Папка, выбранная раньше"
 
@@ -8046,6 +8052,12 @@ msgstr "Сохранить обложку"
 
 msgid "Save the image"
 msgstr "Сохранить изображение"
+
+msgid "Save the pending album grouping before applying a release match."
+msgstr ""
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr ""
 
 msgid "Save the queue to this server"
 msgstr "Сохранить очередь на этом сервере"

@@ -235,6 +235,16 @@ pub(super) fn save(
             return Err(conflict());
         }
     }
+    // A file of a joined album stays in it: its membership is renewed for
+    // what the file says once written, as a join renews it. Kept on the
+    // row, it survives a save that stops halfway.
+    if row.phase == "tags" && row.membership.is_none() && !changes.is_empty() {
+        let snapshot = edit::snapshot(&path).map_err(|error| error.to_string())?;
+        row.membership = sidecar
+            .as_ref()
+            .and_then(|sidecar| sidecar.presentation(&home.key(&row.path), &snapshot))
+            .map(|presentation| presentation.value());
+    }
     let mut next = sidecar.clone();
     if let Some(member) = &row.membership {
         let snapshot = edit::snapshot(&path).map_err(|error| error.to_string())?;
