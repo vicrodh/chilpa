@@ -1028,3 +1028,45 @@ fn what_the_judge_lets_agree_is_not_required_again() {
         assert!(planned(&session)[0].contains(&"musicbrainz_recording_id".to_string()), "{case}: {plan}");
     }
 }
+
+/// Fills a file numbered `track`, holding no release, with `release`'s
+/// track at `index`, asking for `fields` and filling empty fields only.
+fn fill_one(track: u32, index: usize, release: Value, fields: &[&str]) -> Value {
+    let directory = tempfile::tempdir().unwrap();
+    let path = record(directory.path(), "one", track, None, None);
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer_release(&session, index, release);
+    session.candidate(&request(&session, &group, fields, true)).unwrap();
+    session.document("plan").unwrap()
+}
+
+/// The release written without the recording would leave the file's
+/// identity half written.
+#[test]
+fn a_release_left_without_its_recording_is_refused() {
+    let fields: Vec<&str> = IDENTITY_AND_LABEL.into_iter().filter(|field| *field != "musicbrainz_recording_id").collect();
+    let plan = fill_one(2, 1, five_tracks(), &fields);
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(plan["error"].as_str().unwrap().contains("Select the required release identity fields together"), "{plan}");
+}
+
+#[test]
+fn a_candidate_with_two_tracks_in_one_place_is_refused() {
+    let mut release = five_tracks();
+    release["tracks"][2]["number"] = json!(2);
+    let plan = fill_one(1, 0, release, &IDENTITY_AND_LABEL);
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(plan["error"].as_str().unwrap().contains("inconsistent disc or track positions"), "{plan}");
+}
+
+/// An id the candidate leaves empty is no identity to write: it is said,
+/// not dropped.
+#[test]
+fn a_candidate_without_a_recording_id_is_refused() {
+    let mut release = five_tracks();
+    release["tracks"][1]["recording_id"] = json!("");
+    let plan = fill_one(2, 1, release, &IDENTITY_AND_LABEL);
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(plan["error"].as_str().unwrap().contains("complete release identity"), "{plan}");
+}

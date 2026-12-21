@@ -98,3 +98,40 @@ impl Library {
             total: tags.disc_total, present, year: None, artwork: None, local }))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    /// 26,000 tracks in 2,600 albums and a box of 1,000 files without a
+    /// title, every one of them pending: the batch's worst case.
+    fn library() -> (Library, Vec<String>) {
+        let library = Library::in_memory().unwrap();
+        let source = library.source_id("local", "default").unwrap();
+        library.db.execute_batch(&format!("
+            INSERT INTO roots(id, source_id, path) VALUES (1, {source}, '/music');
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2600)
+            INSERT INTO albums(id, title, album_artist) SELECT i, 'Album ' || i, 'Artist ' || (i % 300) FROM n;
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 27000)
+            INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, duration_ms, added_at)
+            SELECT i, {source}, CASE WHEN i <= 26000
+                THEN '/music/Artist ' || (((i - 1) / 10 + 1) % 300) || '/Album ' || ((i - 1) / 10 + 1) || '/' || i || '.flac'
+                ELSE '/music/Box/' || i || '.flac' END,
+                'Track ' || i, 'Artist', CASE WHEN i <= 26000 THEN (i - 1) / 10 + 1 END, 200000, i FROM n;
+            INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at)
+                SELECT 1, external_id, 1, 1, id, 1 FROM tracks;")).unwrap();
+        (library, (26_001..=27_000).map(|i| format!("/music/Box/{i}.flac")).collect())
+    }
+
+    #[test]
+    fn a_box_of_a_thousand_untitled_files_is_assembled_in_time() {
+        let (library, boxed) = library();
+        let pending: Vec<Pending> = boxed.iter().map(|path| Pending { path: path.clone(), ..Pending::default() }).collect();
+        let start = Instant::now();
+        let files = library.album_after_save(&boxed, &pending, 20_000).unwrap();
+        let took = start.elapsed();
+        eprintln!("album_after_save over 27,000 tracks with 1,000 pending: {took:?}");
+        assert_eq!(files.len(), 1000, "the box is one album of its folder");
+    }
+}

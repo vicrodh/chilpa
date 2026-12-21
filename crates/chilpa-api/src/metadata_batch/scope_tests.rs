@@ -237,3 +237,63 @@ fn the_scope_read_stops_when_cancelled_halfway() {
     assert_eq!(session.scope_reads.get(), 1, "one file was read before the cancel");
     assert!(session.document("plan").unwrap().is_null(), "no plan is made");
 }
+
+/// G names R2 as "A record", H is another album and F has no title, all
+/// in one folder: F alone agrees with R1, and the title the plan writes
+/// on it puts it in G's album. The plan is judged on the album it leaves.
+#[test]
+fn a_title_the_plan_writes_into_another_release_is_refused() {
+    let directory = tempfile::tempdir().unwrap();
+    let record = directory.path().join("music").join("Record");
+    file(&record, "g", 1, 1, Some("A record"), Some(R2));
+    file(&record, "h", 1, 2, Some("Other"), None);
+    let untitled = file(&record, "f", 1, 3, None, None);
+    let session = library_session(directory.path(), &directory.path().join("music"));
+    session.open(std::slice::from_ref(&untitled), &AtomicBool::new(false)).unwrap();
+    select(&session, std::slice::from_ref(&untitled));
+    let group = offer_each(&session, numbered_release(R1, 3), |row| number_of(row) - 1);
+    let fields = [&IDENTITY_AND_LABEL[..], &["album"]].concat();
+    session.candidate(&request(&session, &group, &fields, true)).unwrap();
+    let plan = session.document("plan").unwrap();
+    assert_eq!(plan["canApply"], false, "{plan}");
+    assert!(plan["error"].as_str().unwrap().contains("f.mp3"), "the plan names the file: {plan}");
+    assert!(super::candidate_tests::planned(&session).iter().all(Vec::is_empty), "{plan}");
+}
+
+/// F1 takes a title and F2, without one, is saved after it: the save
+/// gives F2 the album its neighbour now has.
+#[test]
+fn a_file_without_a_title_joins_the_one_saved_before_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let music = directory.path().join("music");
+    let files: Vec<_> = (1..=4).map(|track| file(&music, &format!("t{track}"), 1, track, None, None)).collect();
+    let session = library_session(directory.path(), &music);
+    session.open(&files[..2], &AtomicBool::new(false)).unwrap();
+    select(&session, &files[..1]);
+    set(&session, "album", "X");
+    select(&session, &files[1..2]);
+    set(&session, "label", "A label");
+    // The save writes what is selected.
+    select(&session, &files[..2]);
+    let album = predicted_is_saved("joins after", directory.path(), &session, &files[..1]);
+    assert_eq!(paths(&album), ["t1.mp3", "t2.mp3"]);
+}
+
+/// Another artist on the second disc folder parts it from the first, as
+/// the save reads the artist field.
+#[test]
+fn another_artist_parts_a_disc_folder_as_a_save_does() {
+    let directory = tempfile::tempdir().unwrap();
+    let record = directory.path().join("music").join("Record");
+    for track in 1..=2 {
+        file(&record.join("CD1"), &format!("a{track}"), 1, track, Some("X"), None);
+    }
+    let second: Vec<_> = (1..=2).map(|track| file(&record.join("CD2"), &format!("b{track}"), 2, track, Some("X"), None)).collect();
+    let session = library_session(directory.path(), &directory.path().join("music"));
+    session.open(&second, &AtomicBool::new(false)).unwrap();
+    select(&session, &second);
+    assert_eq!(paths(&predicted(&session, &second)), ["a1.mp3", "a2.mp3", "b1.mp3", "b2.mp3"], "one album before");
+    set(&session, "artist_credit", "Artist B");
+    let album = predicted_is_saved("another artist", directory.path(), &session, &second);
+    assert_eq!(paths(&album), ["b1.mp3", "b2.mp3"]);
+}
