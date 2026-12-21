@@ -140,8 +140,17 @@ impl Chilpa {
         self.casting.advance(); self.casting.loaded = false; self.casting.loading = false; self.now.playing = false; self.now.paused = false; self.now.seconds = 0.0;
         self.casting.send(Order::Action(Action::Stop));
     }
+    /// The order the receiver walks the queue in, made again when it no
+    /// longer fits the queue. Shuffled, it follows the rule this computer
+    /// does (`set_shuffle`): what was walked up to the track in front stays
+    /// behind it, and only the rest is shuffled.
     pub(crate) fn cast_order(&mut self) {
-        self.casting.order = if self.shuffle { self.shuffle_order(None, crate::now_unix() as u64) } else { (0..self.queue.len()).collect() };
+        let len = self.queue.len();
+        self.casting.order = if self.shuffle {
+            let walk = self.local_order();
+            let walk = if walk.len() == len { walk } else { (0..len).collect() };
+            self.shuffle_ahead(&walk)
+        } else { (0..len).collect() };
     }
     pub(crate) fn cast_upcoming(&self) -> Vec<usize> {
         let at = self.casting.order.iter().position(|i| *i == self.now.index).unwrap_or(0);

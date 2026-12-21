@@ -337,6 +337,31 @@ fn next_on_the_last_cast_track_ends_the_queue_and_a_mark_on_it_keeps_it_in_view(
     leave_nothing_behind(&mut api);
 }
 
+#[test]
+fn a_cast_queue_shuffled_again_keeps_what_was_walked_behind_the_track_that_plays() {
+    let (mut api, id) = queue(8);
+    let walk = vec![3, 0, 2, 1, 4, 5, 6, 7];
+    api.listen.buffers.iter_mut().find(|b| b.id == id).unwrap().order = walk.clone();
+    api.cast_to_a_receiver_for_tests();
+    api.shuffle = true;
+    api.casting.order = walk;
+    api.cast_load(2, 0.0, false);
+    let mut varied = false;
+    for _ in 0..10 {
+        // Its length no longer matches the queue's, as after a purge.
+        api.casting.order.clear();
+        api.cast_order();
+        let order = api.casting.order.clone();
+        assert_eq!(order[..3], [3, 0, 2], "what was walked stays behind the track that plays: {order:?}");
+        let mut each = order.clone();
+        each.sort_unstable();
+        assert_eq!(each, (0..8).collect::<Vec<_>>(), "each track once: {order:?}");
+        varied |= order[3..] != [1, 4, 5, 6, 7];
+    }
+    assert!(varied, "the rest is shuffled");
+    leave_nothing_behind(&mut api);
+}
+
 /// Four short waves played to their end through the capture, in a profile
 /// of the test `name`'s own; `None` where that profile is not this one.
 fn played_to_its_end(name: &str) -> Option<(Chilpa, Vec<String>, tempfile::TempDir)> {
