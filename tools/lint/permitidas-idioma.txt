@@ -270,6 +270,8 @@ posix
 powf
 pragma
 pragmas
+# A hidden track before a disc's first, as MusicBrainz names it.
+pregap
 println
 proc
 propertykey

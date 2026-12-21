@@ -424,6 +424,15 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
         barcode: text(&value["barcode"]),
         discs: u16::try_from(media.len()).unwrap_or(1).max(1),
         media_titles: media.iter().map(|medium| text(&medium["title"])).collect(),
+        // As a tagger counts it: the medium's tracks, and its pregap, a
+        // hidden track before the first, given apart.
+        media_lengths: media.iter().map(|medium| {
+            let listed = match number(&medium["track-count"]) {
+                0 => medium["tracks"].as_array().map_or(0, |tracks| u16::try_from(tracks.len()).unwrap_or(u16::MAX)),
+                count => count,
+            };
+            listed.saturating_add(u16::from(medium["pregap"].is_object()))
+        }).collect(),
         release_group_id: text(&value["release-group"]["id"]),
         album_composers: Vec::new(),
         tracks,
@@ -591,6 +600,19 @@ mod tests {
         assert_eq!(release.media_titles, ["Scene 1", "Scene 2"]);
         assert_eq!(release.tracks.iter().map(|track| (track.disc, track.number)).collect::<Vec<_>>(), [(1, 1), (2, 1)]);
         assert!(numbered_catalogs(vec!["SVWC-1011".into(), "OTHER-500".into()], 2).is_empty());
+    }
+
+    #[test]
+    fn a_medium_counts_its_pregap_as_a_tagger_does() {
+        let value: Value = serde_json::from_str(r#"{
+            "id":"37478189-f215-47ac-8138-288d9af97224", "title":"Hidden",
+            "media":[{"position":1,"track-count":2,"pregap":{"position":0,"number":"0","title":"Hidden"},
+                      "tracks":[{"position":1,"title":"First"},{"position":2,"title":"Second"}]},
+                     {"position":2,"tracks":[{"position":1,"title":"Third"}]}]
+        }"#).unwrap();
+        let release = release_of(&value).unwrap();
+        assert_eq!(release.media_lengths, [3, 1]);
+        assert_eq!(release.tracks.len(), 3, "the pregap is no track of the form");
     }
 
     #[test]

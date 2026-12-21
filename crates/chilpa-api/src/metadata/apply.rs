@@ -275,6 +275,7 @@ mod tests {
             barcode: String::new(),
             discs: 1,
             media_titles: Vec::new(),
+            media_lengths: Vec::new(),
             album_composers: Vec::new(),
             release_group_id: String::new(),
             url: String::new(),

@@ -107,6 +107,9 @@ pub struct Release {
     pub discs: u16,
     /// The names printed on the media, in disc order when available.
     pub media_titles: Vec<String>,
+    /// How many tracks each medium has, in disc order, a pregap counted:
+    /// the disc's track total a tagger writes. Empty when not given.
+    pub media_lengths: Vec<u16>,
     pub release_group_id: String,
     /// Its page, for somebody to open.
     pub url: String,

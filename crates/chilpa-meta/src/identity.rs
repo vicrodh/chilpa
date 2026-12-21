@@ -46,6 +46,9 @@ pub struct Offer {
     /// What it declares, or its highest disc when that is more.
     pub discs: u32,
     pub tracks: Vec<Place>,
+    /// How many tracks each disc says it has, in disc order, its pregap
+    /// counted as a tagger counts it. Empty, or a zero, counts the tracks.
+    pub lengths: Vec<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,12 +80,30 @@ fn number_differs(held: u32, offered: u32) -> bool {
 impl Offer {
     pub fn new(release: &str, release_group: &str, discs: u32, tracks: Vec<Place>) -> Self {
         let highest = tracks.iter().map(|track| track.disc).max().unwrap_or(0);
-        Self { release: release.into(), release_group: release_group.into(), discs: discs.max(highest), tracks }
+        Self { release: release.into(), release_group: release_group.into(), discs: discs.max(highest), tracks, lengths: Vec::new() }
+    }
+
+    /// The same offer, with what each disc says of its own length.
+    pub fn lengths(mut self, lengths: Vec<u32>) -> Self {
+        self.lengths = lengths;
+        self
     }
 
     /// How many tracks its disc `disc` has.
     pub fn disc_length(&self, disc: u32) -> u32 {
         self.tracks.iter().filter(|track| track.disc == disc).count() as u32
+    }
+
+    /// Whether `total` is a track total a file of disc `disc` may hold:
+    /// the disc's tracks, its pregap counted or not, or for a set of discs
+    /// every track of the set, as taggers that number a set straight
+    /// through write it.
+    fn holds_total(&self, total: u32, disc: u32) -> bool {
+        let declared = disc.checked_sub(1).and_then(|at| self.lengths.get(at as usize)).copied().unwrap_or(0);
+        total == 0
+            || total == self.disc_length(disc)
+            || total == declared
+            || self.discs > 1 && total == self.tracks.len() as u32
     }
 
     /// Judges a file against the release, and against the track at
@@ -92,10 +113,13 @@ impl Offer {
         let unknown_track = !claim.track.trim().is_empty()
             && known_tracks
             && !self.tracks.iter().any(|track| same_id(&track.track, &claim.track));
-        if differs(&claim.release, &self.release) || differs(&claim.release_group, &self.release_group) || unknown_track {
+        // A track id the release no longer has, in a file that names the
+        // release, is a stale id: its tracklist was edited since.
+        let names_it = !claim.release.trim().is_empty() && same_id(&claim.release, &self.release);
+        if differs(&claim.release, &self.release) || differs(&claim.release_group, &self.release_group) || unknown_track && !names_it {
             return Verdict::OtherRelease;
         }
-        if number_differs(claim.disc_total, self.discs) {
+        if unknown_track || number_differs(claim.disc_total, self.discs) {
             return Verdict::OtherTrack;
         }
         let Some(place) = paired.and_then(|at| self.tracks.get(at)) else {
@@ -105,7 +129,7 @@ impl Offer {
             || differs(&claim.track, &place.track)
             || number_differs(claim.disc, place.disc)
             || number_differs(claim.number, place.number)
-            || number_differs(claim.track_total, self.disc_length(place.disc))
+            || !self.holds_total(claim.track_total, place.disc)
         {
             return Verdict::OtherTrack;
         }
@@ -173,6 +197,28 @@ mod tests {
         }
         let held = Claim { disc: 1, number: 1, track_total: 3, disc_total: 2, ..Claim::default() };
         assert_eq!(offer().judge(&held, Some(0)), Verdict::Agrees);
+    }
+
+    #[test]
+    fn a_stale_track_id_of_the_same_release_is_another_track() {
+        let stale = Claim { release: R1.into(), track: "trk-9-9".into(), ..Claim::default() };
+        assert_eq!(offer().judge(&stale, Some(0)), Verdict::OtherTrack);
+        assert_eq!(offer().judge(&stale, None), Verdict::OtherTrack);
+    }
+
+    #[test]
+    fn a_total_of_the_whole_set_or_with_the_pregap_fits() {
+        // Two discs of three: a total of six counts the set straight through.
+        let set = Claim { track_total: 6, ..Claim::default() };
+        assert_eq!(offer().judge(&set, Some(3)), Verdict::Agrees);
+        let single = Offer::new(R1, "", 1, offer().tracks.into_iter().filter(|track| track.disc == 1).collect());
+        assert_eq!(single.judge(&set, Some(0)), Verdict::OtherTrack, "one disc has no set to count");
+        // Disc 1 has a hidden track before its first.
+        let pregap = offer().lengths(vec![4, 3]);
+        for total in [3, 4, 6] {
+            assert_eq!(pregap.judge(&Claim { track_total: total, ..Claim::default() }, Some(0)), Verdict::Agrees, "{total}");
+        }
+        assert_eq!(pregap.judge(&Claim { track_total: 4, ..Claim::default() }, Some(3)), Verdict::OtherTrack, "disc 2 has none");
     }
 
     #[test]
