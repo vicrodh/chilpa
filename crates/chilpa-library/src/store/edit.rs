@@ -266,6 +266,11 @@ impl Library {
         let mut unnamed = false;
         for track in &edit.tracks {
             let before = self.naming_of(track.id)?;
+            // What a save wrote and `TrackEdit` does not carry -- a conductor,
+            // a movement, a section, a lyricist, a composer's id -- reaches the
+            // library when the file is read again. A sidecar save leaves the
+            // audio file as it was, so the read is asked for here.
+            tx.execute("UPDATE tracks SET release_evidence_read = 0 WHERE id = ?1", params![track.id])?;
             if let Put::Set(value) = track.explicit {
                 tx.execute("UPDATE tracks SET explicit = ?2 WHERE id = ?1", params![track.id, value])?;
             }
@@ -555,6 +560,19 @@ mod tests {
         lib.apply_edit(&e).unwrap();
         assert_eq!(composer_of(&lib, 2), composer_of(&lib, 1), "the scan's rule: a track with a work names its composer the classical way");
         assert_eq!(composer_of(&lib, 2).1, "Gustav Mahler");
+    }
+
+    #[test]
+    fn a_track_the_editor_changed_has_its_file_read_again() {
+        let lib = symphony();
+        let mut e = edit(1, "First", &[1, 2, 3]);
+        e.tracks[1].title = Put::Set("Adagietto".to_string());
+        lib.apply_edit(&e).unwrap();
+        let read: Vec<i64> = lib.db.prepare("SELECT release_evidence_read FROM tracks WHERE id IN (1, 2) ORDER BY id").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        // A sidecar save writes what `TrackEdit` cannot carry -- conductor,
+        // movement, section, lyricists -- and the audio file does not change.
+        assert_eq!(read, [0, 0], "every track the edit reached is read again for what only a read files");
     }
 
     #[test]
