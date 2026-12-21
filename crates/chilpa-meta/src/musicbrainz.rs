@@ -433,7 +433,8 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
             };
             listed.saturating_add(u16::from(medium["pregap"].is_object()))
         }).collect(),
-        pregap_discs: Vec::new(),
+        pregap_discs: media.iter().enumerate().filter(|(_, medium)| medium["pregap"].is_object())
+            .map(|(at, medium)| match number(&medium["position"]) { 0 => u16::try_from(at + 1).unwrap_or(u16::MAX), disc => disc }).collect(),
         release_group_id: text(&value["release-group"]["id"]),
         album_composers: Vec::new(),
         tracks,
@@ -613,6 +614,7 @@ mod tests {
         }"#).unwrap();
         let release = release_of(&value).unwrap();
         assert_eq!(release.media_lengths, [3, 1]);
+        assert_eq!(release.pregap_discs, [1]);
         assert_eq!(release.tracks.len(), 3, "the pregap is no track of the form");
     }
 
