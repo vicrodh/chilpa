@@ -131,3 +131,25 @@ function initial(value) {
     const first = folded(String(value === undefined || value === null ? "" : value).trim())[0]
     return first >= 0x61 && first <= 0x7a ? String.fromCharCode(first - 0x20) : "#"
 }
+
+// The leading words an artist is not sorted by, as the library's
+// IGNORED_ARTICLES.
+const ARTICLES = ["the", "a", "an"]
+
+// The name an artist sorts and files by, as the library's `default_key`
+// takes it: without the spaces around it and without one leading "The ",
+// "A " or "An " (ASCII case ignored). A name that is only the article
+// keeps it.
+function artistKey(name) {
+    const trimmed = text(name).trim()
+    for (const article of ARTICLES) {
+        const len = article.length
+        if (trimmed.length > len && trimmed.charAt(len) === " " && /^[A-Za-z]+$/.test(trimmed.substr(0, len))
+                && trimmed.substr(0, len).toLowerCase() === article) {
+            const rest = trimmed.substr(len).replace(/^ +/, "")
+            if (rest.length > 0)
+                return rest
+        }
+    }
+    return trimmed
+}

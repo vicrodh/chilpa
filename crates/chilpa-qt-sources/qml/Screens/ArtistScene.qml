@@ -59,7 +59,7 @@ Item {
         return rows.map(function (r) { return r.name })
     }
     function artistNameOf(a) { return String((a && (a.title || a.name)) || "") }
-    function artistSortKeyOf(a) { var name = root.artistNameOf(a), bare = /^(the|a|an) +(.+)$/i.exec(name); return bare ? bare[2] : name }
+    function artistSortKeyOf(a) { return NaturalOrder.artistKey(root.artistNameOf(a)) }
     function alphaKeyOf(name) { return NaturalOrder.initial(name) }
     function groupArtists(list) {
         var sorted = list.slice().sort(function (a,b) { return NaturalOrder.compare(root.artistSortKeyOf(a), root.artistSortKeyOf(b)) || NaturalOrder.compare(root.artistNameOf(a), root.artistNameOf(b)) })

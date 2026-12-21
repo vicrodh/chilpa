@@ -75,4 +75,14 @@ TestCase {
         compare(NaturalOrder.initial(""), "#")
         compare(NaturalOrder.initial("\u4ea4\u97ff\u66f2"), "#")
     }
+
+    function test_an_artist_key_leaves_out_its_article_and_spaces() {
+        compare(NaturalOrder.artistKey("The Beatles"), "Beatles")
+        compare(NaturalOrder.artistKey("  a Tribe Called Quest "), "Tribe Called Quest")
+        compare(NaturalOrder.artistKey("AN  Albatross"), "Albatross")
+        compare(NaturalOrder.artistKey("The"), "The", "a name that is only the article keeps it")
+        compare(NaturalOrder.artistKey("Theatre of Tragedy"), "Theatre of Tragedy")
+        compare(NaturalOrder.artistKey("  Zoé"), "Zoé")
+        compare(NaturalOrder.initial(NaturalOrder.artistKey("The Ñu")), "N")
+    }
 }

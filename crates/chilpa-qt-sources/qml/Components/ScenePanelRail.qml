@@ -13,11 +13,11 @@ Item {
     property string selectedId: ""
     signal artistSelected(string id)
     readonly property var entries: {
-        var sorted = artists.slice().sort(function (a, b) { return NaturalOrder.compare(a.title || a.name, b.title || b.name) })
+        var sortKey = function (a) { return NaturalOrder.artistKey(a.title || a.name) }
+        var sorted = artists.slice().sort(function (a, b) { return NaturalOrder.compare(sortKey(a), sortKey(b)) || NaturalOrder.compare(a.title || a.name, b.title || b.name) })
         var buckets = ({}), keys = []
         for (var i = 0; i < sorted.length; ++i) {
-            var c = String(sorted[i].title || sorted[i].name || "").charAt(0).toUpperCase()
-            var key = c >= "A" && c <= "Z" ? c : "#"
+            var key = NaturalOrder.initial(sortKey(sorted[i]))
             if (buckets[key] === undefined) { buckets[key] = []; keys.push(key) }
             buckets[key].push(sorted[i])
         }
