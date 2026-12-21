@@ -106,3 +106,18 @@ fn work_storage_and_credit_bytes_have_fixed_budgets() {
         assert!(works.bytes <= 2 * 1024 * 1024);
     }
 }
+
+#[test]
+fn one_isrc_takes_at_most_its_read_limit() {
+    let id = |kind: u32, n: u32| format!("00000000-0000-4000-{kind}000-{n:012}");
+    let recordings = json!({"recordings":(1..=40).map(|n| json!({"id":id(8, n)})).collect::<Vec<_>>()});
+    let mut http = Canned::new().json(&recordings.to_string());
+    for n in 1..=40 {
+        http = http.json(&json!({"relations":[{"type":"performance","work":{"id":id(9, n)}}]}).to_string())
+            .json(&json!({"relations":[{"type":"composer","artist":{"name":format!("Composer {n}")}}]}).to_string());
+    }
+    let failure = composers_by_isrc(&Net::free(&http), "USABC1200001", &mut WorkCache::default())
+        .expect_err("forty recordings with a work each take more reads than one ISRC may");
+    assert!(!failure.is_transient(), "the same ISRC would need as many reads again: {failure:?}");
+    assert_eq!(http.asked().len(), ISRC_READS);
+}
