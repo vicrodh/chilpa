@@ -12,7 +12,8 @@ use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
 use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, TextInformationFrame};
 use lofty::TextEncoding;
-use lofty::picture::{MimeType, Picture, PictureType};
+use lofty::ogg::OggPictureStorage;
+use lofty::picture::{MimeType, Picture, PictureInformation, PictureType};
 use lofty::prelude::ItemKey;
 use lofty::probe::Probe;
 use lofty::tag::items::Timestamp;
@@ -361,14 +362,28 @@ fn fingerprints(tag: Option<&Tag>) -> Vec<(usize, u64)> {
     tag.map(|tag| tag.pictures().iter().map(|picture| fingerprint(picture.data())).collect()).unwrap_or_default()
 }
 
+/// Whether setting or clearing the cover replaces this picture. MP4 has no
+/// picture types: lofty reads and writes every picture there as `Other`
+/// (lofty `mp4/ilst/read.rs:412-413`, `mp4/ilst/mod.rs:910-913`), so every
+/// one of them is the cover.
+fn is_cover(tag: &Tag, picture: &Picture) -> bool {
+    tag.tag_type() == TagType::Mp4Ilst || picture.pic_type() == PictureType::CoverFront
+}
+
 /// The pictures a write must leave in the file: every one when the cover is
-/// left alone; when it is set or cleared, all but the front covers, and the
-/// new cover. `put_cover` keeps the others, and so does clearing.
+/// left alone; when it is set or cleared, all but the covers, and the new
+/// cover. `put_cover` keeps the others, and so does clearing.
 fn kept_pictures(tag: Option<&Tag>, cover: &Change<Cover>) -> Vec<(usize, u64)> {
-    let pictures = tag.map(Tag::pictures).unwrap_or_default();
-    let mut kept: Vec<(usize, u64)> = pictures
+    let Some(tag) = tag else {
+        return match cover {
+            Change::Set(new) => vec![fingerprint(&new.bytes)],
+            _ => Vec::new(),
+        };
+    };
+    let mut kept: Vec<(usize, u64)> = tag
+        .pictures()
         .iter()
-        .filter(|picture| cover.is_keep() || picture.pic_type() != PictureType::CoverFront)
+        .filter(|picture| cover.is_keep() || !is_cover(tag, picture))
         .map(|picture| fingerprint(picture.data()))
         .collect();
     if let Change::Set(new) = cover {
@@ -413,8 +428,7 @@ fn timestamp(date: &str) -> Option<Timestamp> {
 /// The new front cover goes first. A reader that shows the first picture
 /// it finds, and there are many, shows this one.
 fn put_cover(tag: &mut Tag, cover: &Cover) {
-    let others: Vec<Picture> =
-        tag.pictures().iter().filter(|p| p.pic_type() != PictureType::CoverFront).cloned().collect();
+    let others: Vec<Picture> = tag.pictures().iter().filter(|p| !is_cover(tag, p)).cloned().collect();
     while tag.picture_count() > 0 {
         tag.remove_picture(0);
     }
@@ -529,6 +543,11 @@ fn apply(tag: &mut Tag, changes: &FileChanges, strict: bool) -> Result<(), &'sta
     match &changes.cover {
         Change::Keep => {}
         Change::Set(cover) => put_cover(tag, cover),
+        Change::Clear if tag.tag_type() == TagType::Mp4Ilst => {
+            while tag.picture_count() > 0 {
+                tag.remove_picture(0);
+            }
+        },
         Change::Clear => tag.remove_picture_type(PictureType::CoverFront),
     }
     Ok(())
@@ -568,7 +587,9 @@ fn said_list<'a>(said: &'a Snapshot, name: &str) -> &'a [String] {
 
 /// What the copy says now against what it was told to say. Only the fields
 /// that were changed are looked at. `Err` names the first that differs.
-fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges) -> Result<(), &'static str> {
+/// In MP4, where every picture is the cover, a set cover is the only
+/// picture and a cleared one leaves none.
+fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges, mp4: bool) -> Result<(), &'static str> {
     let text = |change: &Change<String>, now: Option<&str>| match change {
         Change::Keep => true,
         Change::Set(v) => now == Some(v.as_str()),
@@ -673,7 +694,8 @@ fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges) 
     }
     let cover = match &changes.cover {
         Change::Keep => true,
-        Change::Set(c) => first_picture == Some(c.bytes.as_slice()),
+        Change::Set(c) => first_picture == Some(c.bytes.as_slice()) && (!mp4 || said.pictures == 1),
+        Change::Clear if mp4 => said.pictures == 0,
         Change::Clear => !said.front_cover,
     };
     if !cover {
@@ -806,7 +828,19 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         // Left in, EncoderSoftware is taken by the merge with a swap that
         // moves the tag's first item, and reverses a field such as ARTIST.
         tag.remove_key(ItemKey::EncoderSoftware);
+        // The merge drops a picture it cannot describe, such as one under
+        // eight bytes (lofty `ogg/tag.rs:676-680`), where lofty's own save
+        // keeps it with empty information (`ogg/tag.rs:757-760`). Every
+        // picture goes back in its order, the same way. Two icons of one
+        // kind still become one (`ogg/picture_storage.rs:27-34`), and the
+        // picture check below refuses that.
+        let pictures: Vec<Picture> = tag.pictures().to_vec();
         let mut comments = comments.split_tag().0.merge_tag(tag);
+        drop(comments.remove_pictures());
+        for picture in pictures {
+            let information = PictureInformation::from_picture(&picture).unwrap_or_default();
+            let _ = comments.insert_picture(picture, Some(information));
+        }
         comments.set_vendor(vendor);
         native::remove_vorbis(&mut comments, "ENCODER");
         for (key, value) in encoders { comments.push(key, value); }
@@ -854,7 +888,7 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     if primary == TagType::VorbisComments { said.explicit = extras.explicit; }
     let tag = after.tag(primary);
     let picture = tag.and_then(|t| t.pictures().first()).map(Picture::data);
-    verify(&said, picture, changes).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
+    verify(&said, picture, changes, primary == TagType::Mp4Ilst).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
     // `verify` looks only at the front cover. A native writer saves a whole
     // tag, and lofty's Vorbis merge drops a picture it cannot describe
     // (`ogg/tag.rs:676-679`), so every picture the write keeps is checked
