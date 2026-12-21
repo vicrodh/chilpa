@@ -109,25 +109,34 @@ fn file_identity(_: &Path) -> Option<(u64, u64)> {
 /// path under the sheet's folder, or failing that by its last name there,
 /// whatever the case, or failing that by its name with another extension
 /// ([`converted`]). Sheets are written on one system and read on another.
-/// The path is the one the directory lists.
-fn find_audio(sheet: &Path, name: &str) -> Option<PathBuf> {
-    named_audio(sheet, name).or_else(|| converted(sheet, name))
+/// The path is the one the directory lists. Only a sheet of one file has it.
+fn find_audio(sheet: &Path, parsed: &CueSheet) -> Option<PathBuf> {
+    let name = parsed.single_file()?;
+    named_audio(sheet, name).or_else(|| converted(sheet, parsed, name))
 }
 
-/// The audio a FILE line names when no file has that name: the one audio
+/// What [`converted`] takes: lossless audio only. A lossy copy made beside
+/// the rip (for a phone) neither competes with it, which would stop the
+/// tracks already cut from playing, nor is cut by timings written for
+/// another encoding; a video of the name is never the sheet's audio.
+const CONVERTED: &[&str] = &["flac", "wav", "aif", "aiff"];
+
+/// The audio a FILE line names when no file has that name: the one lossless
 /// file beside the sheet with the same name before its extension. A rip
 /// made as a WAV and converted afterwards keeps a sheet that still says
 /// "x.wav" beside "x.flac". The name must match exactly, and two such files
-/// ("x.flac" and "x.m4a") are not chosen between: the sheet then cuts
+/// ("x.flac" and "x.aiff") are not chosen between: the sheet then cuts
 /// nothing, and both stay what they are. A file another sheet of the
-/// folder names is that sheet's, and never one of these.
-fn converted(sheet: &Path, name: &str) -> Option<PathBuf> {
+/// folder names is that sheet's, and never one of these; nor is one that
+/// ends before the sheet's last track starts, which is another rip.
+fn converted(sheet: &Path, parsed: &CueSheet, name: &str) -> Option<PathBuf> {
     let folder = sheet.parent()?;
     let last = name.replace('\\', "/");
     let stem = Path::new(last.rsplit('/').next()?).file_stem()?.to_os_string();
+    let lossless = |path: &Path| path.extension().and_then(|e| e.to_str()).is_some_and(|e| CONVERTED.iter().any(|kind| e.eq_ignore_ascii_case(kind)));
     let names: Vec<std::ffi::OsString> = std::fs::read_dir(folder).ok()?.filter_map(Result::ok).map(|entry| entry.file_name()).collect();
     let mut found: Vec<PathBuf> = names.iter().map(|entry| folder.join(entry))
-        .filter(|path| path.file_stem() == Some(stem.as_os_str()) && chilpa_library::scan_walk::is_audio(path) && path.is_file())
+        .filter(|path| path.file_stem() == Some(stem.as_os_str()) && lossless(path) && path.is_file())
         .collect();
     if found.is_empty() {
         return None;
@@ -139,7 +148,11 @@ fn converted(sheet: &Path, name: &str) -> Option<PathBuf> {
     let taken = named_by_other_sheets(sheet, folder, &names);
     found.retain(|path| path.file_name().is_some_and(|own| !taken.contains(&own.to_string_lossy().to_lowercase())));
     match found.as_slice() {
-        [only] => Some(only.clone()),
+        [only] => {
+            let last_start = parsed.tracks.iter().map(|track| track.start.to_frames(1000)).max().unwrap_or(0);
+            let ends_first = audio_info(only).is_ok_and(|info| !info.duration.is_zero() && info.duration.as_millis() <= u128::from(last_start));
+            (!ends_first).then(|| only.clone())
+        }
         [first, second, ..] => {
             eprintln!("cue: {} names {name}, which is missing, and both {} and {} could be it; nothing is cut", sheet.display(), first.display(), second.display());
             None
@@ -214,7 +227,7 @@ fn target(sheet: &Path) -> Result<Target, std::io::Error> {
         Err(chilpa_tags::cue::CueError::NoTracks) => return Ok(Target::Nothing),
         Err(other) => return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, other.to_string())),
     };
-    Ok(match parsed.single_file().and_then(|name| find_audio(sheet, name)) {
+    Ok(match find_audio(sheet, &parsed) {
         Some(audio) if cuttable(&audio) => Target::Cuts(audio),
         _ => Target::Nothing,
     })
@@ -425,7 +438,7 @@ fn locate(path: &Path) -> Result<Option<Located>, DecodeError> {
         chilpa_tags::cue::CueError::Open(e) => DecodeError::Open(e),
         other => unsupported(other.to_string()),
     })?;
-    let audio = match parsed.single_file().and_then(|name| find_audio(&sheet, name)) {
+    let audio = match find_audio(&sheet, &parsed) {
         Some(audio) if cuttable(&audio) => audio,
         _ => return Err(unsupported(chilpa_i18n::t("the CUE sheet no longer cuts an audio file"))),
     };

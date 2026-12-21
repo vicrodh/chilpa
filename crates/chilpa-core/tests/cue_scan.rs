@@ -340,17 +340,53 @@ fn a_sheet_naming_a_missing_wav_does_not_take_the_file_another_sheet_names() {
 }
 
 #[test]
-fn a_missing_wav_with_two_files_of_its_name_cuts_neither() {
+fn a_missing_file_with_two_lossless_files_of_its_name_cuts_neither() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::copy(fixture("silence.flac"), dir.path().join("image.flac")).unwrap();
-    std::fs::copy(fixture("silence.ogg"), dir.path().join("image.ogg")).unwrap();
+    write_wav(&dir.path().join("image.wav"), RATE);
     std::fs::copy(fixture("silence.flac"), dir.path().join("Image.flac.bak")).unwrap();
-    std::fs::write(dir.path().join("image.cue"), HALVES).unwrap();
+    std::fs::write(dir.path().join("image.cue"), HALVES.replace("image.wav", "image.ape")).unwrap();
     let lib = Library::in_memory().unwrap();
     scan(&lib, dir.path());
     let now = present(&lib);
     assert!(now.iter().all(|path| !path.starts_with("cue:")), "which one the sheet meant is not guessed: {now:?}");
     assert_eq!(now.len(), 2, "both files are listed as they are: {now:?}");
+}
+
+#[test]
+fn only_a_lossless_file_of_the_name_is_taken_and_a_copy_made_later_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(fixture("silence.flac"), dir.path().join("image.flac")).unwrap();
+    std::fs::write(dir.path().join("image.dsf"), b"not really dsd").unwrap();
+    let sheet = dir.path().join("image.cue");
+    std::fs::write(&sheet, HALVES).unwrap();
+    let lib = Library::in_memory().unwrap();
+    scan(&lib, dir.path());
+    let cut = cue_paths(&sheet, &[1, 2]);
+    assert!(cut.iter().all(|path| present(&lib).contains(path)), "a one-bit file of the name does not cancel the FLAC: {:?}", present(&lib));
+    let ids: Vec<i64> = cut.iter().map(|path| id_of(&lib, path)).collect();
+    // A lossy copy made later, for a phone: the tracks already cut keep
+    // their ids and keep playing.
+    std::fs::copy(fixture("silence.ogg"), dir.path().join("image.ogg")).unwrap();
+    scan(&lib, dir.path());
+    assert!(cut.iter().all(|path| present(&lib).contains(path)), "{:?}", present(&lib));
+    assert_eq!(cut.iter().map(|path| id_of(&lib, path)).collect::<Vec<_>>(), ids);
+    assert!(chilpa_core::cue_tracks::open_decoder(&path_of(&sheet, 1)).is_ok());
+}
+
+#[test]
+fn a_video_or_a_file_that_ends_before_the_last_track_is_not_taken() {
+    let video = tempfile::tempdir().unwrap();
+    std::fs::copy(fixture("silence.ogg"), video.path().join("image.mp4")).unwrap();
+    std::fs::write(video.path().join("image.cue"), HALVES).unwrap();
+    let short = tempfile::tempdir().unwrap();
+    std::fs::copy(fixture("silence.flac"), short.path().join("image.flac")).unwrap();
+    std::fs::write(short.path().join("image.cue"), HALVES.replace("00:00:37", "05:00:00")).unwrap();
+    for dir in [video.path(), short.path()] {
+        let lib = Library::in_memory().unwrap();
+        scan(&lib, dir);
+        assert!(present(&lib).iter().all(|path| !path.starts_with("cue:")), "{:?}", present(&lib));
+    }
 }
 
 /// Scans and stops once `stop_after` files are done; true when it stopped.
