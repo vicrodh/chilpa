@@ -1315,3 +1315,7 @@ eagain
 tellings
 # The output devices' watcher on macOS: fcntl's F_SETFL, from libc.
 setfl
+# Output routing: an output a device profile can follow, ALSA's default PCM, a listing not yet judged.
+routable
+sysdefault
+unjudged

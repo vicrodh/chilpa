@@ -61,22 +61,14 @@ pub fn sanitize_options(options: BTreeMap<String, String>) -> BTreeMap<String, S
         .collect()
 }
 
-/// Extracts the bare device key after the stack prefix in `<stack>:<id>`.
-pub fn device_key_from_output_id(output_id: &str) -> Option<&str> {
-    let (stack, key) = output_id.split_once(':')?;
-    if stack.is_empty() || key.is_empty() {
-        return None;
-    }
-    Some(key)
-}
-
 /// Remembered routing configuration for a single audio output device.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
-    /// Stable device key (the part after the stack, e.g. PipeWire `node.name`,
-    /// CoreAudio UID, WASAPI endpoint GUID, or ALSA card name).
+    /// The physical device (`identity`): a card's id with its USB identity,
+    /// a server's node that is no card, or a platform's device id.
     pub device_key: String,
-    /// Full `<stack>:<id>` output identifier as stored in `Settings::output`.
+    /// The output the device is opened by, `<stack>:<id>` as remembered in
+    /// the settings.
     pub output_id: String,
     /// Per-device audio options restricted to [`ALLOWED_OPTION_KEYS`].
     #[serde(default)]
@@ -105,20 +97,6 @@ impl Profile {
         }
         self.options.insert(key, value.into());
         true
-    }
-
-    /// The profile of an output as it is chosen now: its device and the
-    /// options in force, each read with `read`. An option `read` has no
-    /// value for is left out, and routing to the device later puts its safe
-    /// value in force ([`options_for_route`]). `None` for an id that names
-    /// no stack or no device.
-    pub fn from_choice(output_id: &str, read: impl Fn(&str) -> Option<String>) -> Option<Self> {
-        let device_key = device_key_from_output_id(output_id)?;
-        let options = ALLOWED_OPTION_KEYS
-            .iter()
-            .filter_map(|key| read(key).map(|value| ((*key).to_string(), value)))
-            .collect();
-        Some(Self::new(device_key, output_id, options))
     }
 
     /// Builder-style helper to attach an allowed per-device option.
@@ -173,19 +151,6 @@ mod tests {
     }
 
     #[test]
-    fn a_choice_carries_the_options_in_force_and_nothing_unset() {
-        let settings: BTreeMap<&str, &str> =
-            [(OPTION_EXCLUSIVE, "true"), (OPTION_DSD_MODE, "native"), ("audio.lockDevice", "true")].into();
-        let read = |key: &str| settings.get(key).map(|value| (*value).to_string());
-        let profile = Profile::from_choice("alsa:hw:1,0", read).unwrap();
-        assert_eq!(profile.device_key, "hw:1,0");
-        assert_eq!(profile.output_id, "alsa:hw:1,0");
-        let options: Vec<(&str, &str)> = profile.options.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-        assert_eq!(options, [(OPTION_DSD_MODE, "native"), (OPTION_EXCLUSIVE, "true")]);
-        assert!(Profile::from_choice("no-stack", read).is_none());
-    }
-
-    #[test]
     fn a_route_to_a_device_with_no_profile_puts_safe_options_in_force() {
         let safe: Vec<(&str, &str)> = SAFE_OPTIONS.to_vec();
         let none = options_for_route(None);
@@ -202,18 +167,5 @@ mod tests {
         assert_eq!(routed.get(OPTION_FORCE_RATE).map(String::as_str), Some("false"));
         assert_eq!(routed.get(OPTION_DSD_MODE).map(String::as_str), Some("pcm"));
         assert!(!routed.contains_key("audio.unknown"));
-    }
-
-    #[test]
-    fn device_key_is_split_after_the_stack_prefix() {
-        assert_eq!(
-            device_key_from_output_id("pipewire:alsa_output.usb-dac"),
-            Some("alsa_output.usb-dac")
-        );
-        assert_eq!(device_key_from_output_id("coreaudio:uid:USB-DAC-01"), Some("uid:USB-DAC-01"));
-        assert_eq!(device_key_from_output_id("wasapi:{0.0.0.00000000}.{abc}"), Some("{0.0.0.00000000}.{abc}"));
-        assert_eq!(device_key_from_output_id("no-colon"), None);
-        assert_eq!(device_key_from_output_id("pipewire:"), None);
-        assert_eq!(device_key_from_output_id(":missing-stack"), None);
     }
 }

@@ -292,6 +292,8 @@ impl Chilpa {
         self.stop_after = None;
         self.sleep_until = None;
         self.now.error = message;
+        // A device that leaves now takes this play with it, paused.
+        self.routing.play_failed();
     }
 
     /// Grows when the marks change: the queue's rows are read again.

@@ -1,280 +1,260 @@
-//! Pure hotplug output routing state machine.
+//! The switch rules, without a clock or a platform: the caller hands in each
+//! listing as an [`Inventory`] of physical devices and the time.
+//!
+//! A listing is judged once it is settled: the same devices in a listing
+//! made at least the debounce after the first that showed them. So nothing
+//! moves on one listing, the first after start included, and a path of a
+//! device that stays (a server's node while its card is reserved) neither
+//! arrives nor leaves: the device is still reached by its other paths.
 
-use crate::{Profile, ProfileStore};
+use crate::identity::{is_provisional, is_server_stack, stack_of, Inventory, PROVISIONAL};
+use crate::{options_for_route, Profile, ProfileStore};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Default debounce window in milliseconds for flapping device suppression.
+/// How long a change of devices has to stand before it is judged.
 pub const DEFAULT_DEBOUNCE_MS: u64 = 1_500;
 
-/// Caller-supplied playback and lock state at the moment an event is handled.
+/// What the caller says about the play and the lock when a listing is judged.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RouteContext {
-    /// Whether audio playback is currently active.
+    /// Something plays that a switch would cut.
     pub playing: bool,
-    /// Whether the user's `audio.lockDevice` setting is enabled.
+    /// The output is locked (`audio.lockDevice`).
     pub locked: bool,
 }
 
-/// Inputs fed into [`Router`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Event {
-    /// Complete snapshot of currently connected stable device keys.
-    DevicesSeen(BTreeSet<String>),
-    /// The user explicitly chose a device and its output options.
-    UserChose(Profile),
-}
-
-/// Routing actions returned by [`Router::handle`].
+/// What the router decided.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Decision {
-    /// Switch to the saved profile's full output id and per-device options.
+    /// A device with a profile came in, or the locked one came back: move to
+    /// `to` with its own options.
     Switch {
+        device: String,
         to: String,
         options: BTreeMap<String, String>,
         pause: bool,
     },
-    /// Fall back to the operating system's default output.
-    FallBackToSystemDefault { pause: bool },
+    /// The device in use left: move to `to`, the first other output listed,
+    /// with that output's own options, or the safe ones.
+    FallBack {
+        to: String,
+        options: BTreeMap<String, String>,
+        pause: bool,
+    },
+    /// The device in use left and stays the output: it is locked, or there
+    /// is nothing else to go to. What plays pauses.
+    Hold { pause: bool },
 }
 
-/// Pure, clock-free output routing state machine.
+/// The device the remembered output reaches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Active {
+    device: String,
+    output: String,
+    /// Its leaving was judged; it is waited for.
+    gone: bool,
+}
+
+/// The switch rules and the profiles they read.
 #[derive(Clone, Debug)]
 pub struct Router {
     store: ProfileStore,
-    active_device: Option<String>,
-    seen: BTreeSet<String>,
+    active: Option<Active>,
+    /// The devices of the last settled listing; `None` before the first.
+    settled: Option<BTreeSet<String>>,
+    /// Devices that differ from the settled ones, and when they were first
+    /// seen.
+    pending: Option<(BTreeSet<String>, u64)>,
+    /// A device with a profile that came in while its stack listed none of
+    /// its paths yet.
+    awaiting: Option<String>,
     debounce_ms: u64,
-    last_decision_ms: BTreeMap<String, u64>,
-    /// A change fell inside a device's debounce window and waits to be judged.
-    held: bool,
 }
 
 impl Router {
-    /// Creates a router backed by `store` using [`DEFAULT_DEBOUNCE_MS`].
+    /// A router over `store`, with [`DEFAULT_DEBOUNCE_MS`].
     pub fn new(store: ProfileStore) -> Self {
-        Self {
-            store,
-            active_device: None,
-            seen: BTreeSet::new(),
-            debounce_ms: DEFAULT_DEBOUNCE_MS,
-            last_decision_ms: BTreeMap::new(),
-            held: false,
-        }
+        Self { store, active: None, settled: None, pending: None, awaiting: None, debounce_ms: DEFAULT_DEBOUNCE_MS }
     }
 
-    /// Sets the debounce window in milliseconds for flapping suppression.
+    /// The same, with another debounce.
     pub fn with_debounce(mut self, debounce_ms: u64) -> Self {
         self.debounce_ms = debounce_ms;
         self
     }
 
-    /// Seeds the currently active device key (for example from saved settings).
-    pub fn with_active(mut self, device_key: Option<String>) -> Self {
-        self.active_device = device_key;
-        self
-    }
-
-    /// Seeds the initial snapshot of already-connected device keys.
-    pub fn with_seen(mut self, devices: BTreeSet<String>) -> Self {
-        self.seen = devices;
-        self
-    }
-
-    /// Updates the currently active device key without modifying saved profiles.
-    pub fn set_active_device(&mut self, device_key: Option<String>) {
-        self.active_device = device_key;
-    }
-
-    /// Returns a read-only reference to the profile store.
     pub fn store(&self) -> &ProfileStore {
         &self.store
     }
 
-    /// Returns a mutable reference to the profile store.
     pub fn store_mut(&mut self) -> &mut ProfileStore {
         &mut self.store
     }
 
-    /// Returns the currently active device key, or `None` when on system default.
+    /// The device of the remembered output; `None` when none is remembered.
     pub fn active_device(&self) -> Option<&str> {
-        self.active_device.as_deref()
+        self.active.as_ref().map(|active| active.device.as_str())
     }
 
-    /// Returns the configured debounce window in milliseconds.
-    pub fn debounce_ms(&self) -> u64 {
-        self.debounce_ms
+    /// The device the remembered output was chosen for, and that output.
+    pub fn active(&self) -> Option<(&str, &str)> {
+        self.active.as_ref().map(|active| (active.device.as_str(), active.output.as_str()))
     }
 
-    /// The first snapshot after start. Nothing is known to have arrived, so
-    /// the most recent choice among the devices present is the one to be
-    /// on: a device the router fell back from comes back, and a device the
-    /// user left for another stays left. With no saved device present and
-    /// the active one gone, it falls back.
-    pub fn start(&mut self, devices: BTreeSet<String>, ctx: RouteContext, now_ms: u64) -> Option<Decision> {
-        self.prune_debounce(now_ms);
-        self.held = false;
-        let present = self.store.profiles().iter().find(|p| devices.contains(&p.device_key)).cloned();
-        self.seen = devices;
-        match present {
-            Some(profile) if self.active_device.as_deref() == Some(profile.device_key.as_str()) => None,
-            Some(profile) => {
-                let key = profile.device_key.clone();
-                self.active_device = Some(key.clone());
-                self.store.touch(&key);
-                self.record_decision(key, now_ms);
-                Some(Decision::Switch { to: profile.output_id, options: profile.options, pause: ctx.playing })
-            }
-            None => {
-                let active = self.active_device.clone()?;
-                if self.seen.contains(&active) {
-                    return None;
-                }
-                self.active_device = None;
-                self.record_decision(active, now_ms);
-                Some(Decision::FallBackToSystemDefault { pause: ctx.playing })
-            }
-        }
+    /// The remembered output is now `output`, which reaches `device`: a
+    /// choice, a move the router asked for, a lock pinned or a card reached
+    /// another way. A device with a profile is opened by it from now on.
+    pub fn set_active(&mut self, output: &str, device: Option<String>) {
+        let Some(device) = device.filter(|_| !output.is_empty()) else {
+            self.active = None;
+            return;
+        };
+        self.store.set_output(&device, output);
+        let gone = self.active.as_ref().is_some_and(|active| active.gone && active.device == device);
+        self.active = Some(Active { device, output: output.to_string(), gone });
     }
 
-    /// When the devices last seen should be handed in again: a change that
-    /// fell inside a device's debounce window is judged once it passes.
-    /// `None` when nothing was held back.
+    /// The user chose an output: its profile is the most recent choice, and
+    /// no device fallen back from is wanted back any more.
+    pub fn chose(&mut self, profile: Profile) {
+        let output = profile.output_id.clone();
+        let device = profile.device_key.clone();
+        self.store.remember(profile);
+        self.store.set_fallen_from(None);
+        self.awaiting = None;
+        self.active = None;
+        self.set_active(&output, Some(device));
+    }
+
+    /// When a listing should be made and handed in again: a change waits to
+    /// be confirmed. `None` with nothing waiting.
     pub fn recheck_at(&self) -> Option<u64> {
-        if !self.held {
+        self.pending.as_ref().map(|(_, since)| since.saturating_add(self.debounce_ms))
+    }
+
+    /// One listing, made at `now_ms`.
+    pub fn observe(&mut self, inventory: &Inventory, ctx: RouteContext, now_ms: u64) -> Option<Decision> {
+        if !inventory.is_complete() {
             return None;
         }
-        self.last_decision_ms.values().map(|at| at.saturating_add(self.debounce_ms)).min()
-    }
-
-    /// Processes an event at caller-supplied monotonic time `now_ms`.
-    pub fn handle(&mut self, event: Event, ctx: RouteContext, now_ms: u64) -> Option<Decision> {
-        self.prune_debounce(now_ms);
-        match event {
-            Event::UserChose(profile) => {
-                self.handle_user_chose(profile);
-                None
-            }
-            Event::DevicesSeen(devices) => self.handle_devices_seen(devices, ctx, now_ms),
-        }
-    }
-
-    fn handle_user_chose(&mut self, profile: Profile) {
-        if !profile.is_valid() {
-            self.active_device = None;
-            return;
-        }
-        let key = profile.device_key.clone();
-        self.store.remember(profile);
-        self.active_device = Some(key.clone());
-        self.seen.insert(key.clone());
-        self.last_decision_ms.remove(&key);
-    }
-
-    fn handle_devices_seen(
-        &mut self,
-        devices: BTreeSet<String>,
-        ctx: RouteContext,
-        now_ms: u64,
-    ) -> Option<Decision> {
-        // Saved profiles win on arrival even when `ctx.locked` is true; unknown
-        // devices never switch regardless of `ctx.locked`.
-        let _ = ctx.locked;
-        self.held = false;
-
-        let mut suppressed_appearances = BTreeSet::new();
-        let mut chosen_arrival: Option<Profile> = None;
-
-        // ProfileStore keeps entries ordered most-recently-used first, giving
-        // deterministic selection when multiple saved devices appear together.
-        for profile in self.store.profiles() {
-            let key = &profile.device_key;
-            if !devices.contains(key) || self.seen.contains(key) {
-                continue;
-            }
-            if self.active_device.as_deref() == Some(key.as_str()) {
-                continue;
-            }
-            if self.is_debounced(key, now_ms) {
-                suppressed_appearances.insert(key.clone());
-                continue;
-            }
-            chosen_arrival = Some(profile.clone());
-            break;
-        }
-        self.held = !suppressed_appearances.is_empty();
-
-        if let Some(profile) = chosen_arrival {
-            let key = profile.device_key.clone();
-            let mut next_seen = devices;
-            for suppressed in &suppressed_appearances {
-                next_seen.remove(suppressed);
-            }
-            self.seen = next_seen;
-            self.active_device = Some(key.clone());
-            self.store.touch(&key);
-            self.record_decision(key, now_ms);
-            return Some(Decision::Switch {
-                to: profile.output_id,
-                options: profile.options,
-                pause: ctx.playing,
-            });
-        }
-
-        if let Some(active) = self.active_device.clone() {
-            if !devices.contains(&active) {
-                if self.is_debounced(&active, now_ms) {
-                    // Keep `active` selected and in `seen` while within the debounce
-                    // window so a brief drop is ignored, while a permanent removal
-                    // still falls back once the window elapses.
-                    let mut next_seen = devices;
-                    for suppressed in &suppressed_appearances {
-                        next_seen.remove(suppressed);
+        self.rekey(inventory);
+        let devices = inventory.keys();
+        if self.settled.as_ref() != Some(&devices) {
+            match &self.pending {
+                Some((waiting, since)) if *waiting == devices => {
+                    if now_ms < since.saturating_add(self.debounce_ms) {
+                        return None;
                     }
-                    next_seen.insert(active);
-                    self.seen = next_seen;
-                    self.held = true;
+                }
+                _ => {
+                    self.pending = Some((devices, now_ms));
                     return None;
                 }
-                let mut next_seen = devices;
-                for suppressed in &suppressed_appearances {
-                    next_seen.remove(suppressed);
-                }
-                self.seen = next_seen;
-                self.active_device = None;
-                self.record_decision(active, now_ms);
-                return Some(Decision::FallBackToSystemDefault { pause: ctx.playing });
+            }
+            self.pending = None;
+            let previous = self.settled.replace(devices);
+            if let Some(decision) = self.arrival(previous.as_ref(), inventory, ctx) {
+                return Some(decision);
+            }
+            return self.departure(inventory, ctx);
+        }
+        self.pending = None;
+        if let Some(device) = self.awaiting.clone() {
+            if !inventory.contains(&device) {
+                self.awaiting = None;
+            } else if let Some(decision) = self.switch_to(&device, inventory, ctx) {
+                return Some(decision);
             }
         }
-
-        let mut next_seen = devices;
-        for suppressed in &suppressed_appearances {
-            next_seen.remove(suppressed);
-        }
-        self.seen = next_seen;
-        None
+        self.departure(inventory, ctx)
     }
 
-    fn prune_debounce(&mut self, now_ms: u64) {
-        if self.debounce_ms == 0 {
-            self.last_decision_ms.clear();
-            return;
-        }
-        self.last_decision_ms
-            .retain(|_, ts| now_ms.saturating_sub(*ts) < self.debounce_ms);
+    /// A device with a profile that is in the settled listing and was not in
+    /// the one before. The locked device that comes back goes first, then the
+    /// one fallen back from, then the most recently chosen. At start nothing
+    /// arrived, and only the device fallen back from is gone back to.
+    fn arrival(&mut self, previous: Option<&BTreeSet<String>>, inventory: &Inventory, ctx: RouteContext) -> Option<Decision> {
+        let arrived = |device: &str| previous.is_some_and(|before| !before.contains(device)) && inventory.contains(device);
+        let back = self.active.as_ref().filter(|active| active.gone && inventory.contains(&active.device)).map(|active| active.device.clone());
+        let fallen = self.store.fallen_from().filter(|device| inventory.contains(device) && (previous.is_none() || arrived(device))).map(str::to_string);
+        let active = self.active_device().map(str::to_string);
+        let newest = self
+            .store
+            .profiles()
+            .iter()
+            .map(|profile| profile.device_key.clone())
+            .find(|device| arrived(device) && Some(device) != active.as_ref() && !is_provisional(device));
+        let device = back.or(fallen).or(newest)?;
+        self.switch_to(&device, inventory, ctx)
     }
 
-    fn is_debounced(&self, device_key: &str, now_ms: u64) -> bool {
-        if self.debounce_ms == 0 {
-            return false;
-        }
-        self.last_decision_ms
-            .get(device_key)
-            .is_some_and(|ts| now_ms.saturating_sub(*ts) < self.debounce_ms)
+    /// Moves to a device with a profile, by its own path or another of its
+    /// paths in the same stack; waits for one when its stack lists none yet.
+    fn switch_to(&mut self, device: &str, inventory: &Inventory, ctx: RouteContext) -> Option<Decision> {
+        let profile = self.store.get(device)?.clone();
+        let Some(to) = inventory.path_for(device, &profile.output_id).map(str::to_string) else {
+            self.awaiting = Some(device.to_string());
+            return None;
+        };
+        self.awaiting = None;
+        self.store.touch(device);
+        self.store.set_fallen_from(None);
+        self.active = None;
+        self.set_active(&to, Some(device.to_string()));
+        Some(Decision::Switch { device: device.to_string(), to, options: options_for_route(Some(&profile.options)), pause: ctx.playing })
     }
 
-    fn record_decision(&mut self, device_key: String, now_ms: u64) {
-        if self.debounce_ms > 0 {
-            self.last_decision_ms.insert(device_key, now_ms);
+    /// The device in use is in no path of the settled listing. A sound
+    /// server that listed nothing has not answered, which says nothing about
+    /// its devices.
+    fn departure(&mut self, inventory: &Inventory, ctx: RouteContext) -> Option<Decision> {
+        let active = self.active.as_mut()?;
+        if active.gone || inventory.contains(&active.device) {
+            return None;
+        }
+        let stack = stack_of(&active.output);
+        if is_server_stack(stack) && !inventory.stack_answered(stack) {
+            return None;
+        }
+        active.gone = true;
+        let device = active.device.clone();
+        if ctx.locked {
+            return Some(Decision::Hold { pause: ctx.playing });
+        }
+        let Some(to) = inventory.first_other(&device).map(str::to_string) else {
+            return Some(Decision::Hold { pause: ctx.playing });
+        };
+        self.store.set_fallen_from(Some(&device));
+        let reached = inventory.key_of(&to).map(str::to_string);
+        let options = options_for_route(reached.as_deref().and_then(|key| self.store.get(key)).map(|profile| &profile.options));
+        self.active = None;
+        self.set_active(&to, reached);
+        Some(Decision::FallBack { to, options, pause: ctx.playing })
+    }
+
+    /// Keys that named a path take the device's own once a listing tells it.
+    fn rekey(&mut self, inventory: &Inventory) {
+        let provisional: Vec<(String, String)> = self
+            .store
+            .profiles()
+            .iter()
+            .map(|profile| profile.device_key.clone())
+            .chain(self.active.as_ref().map(|active| active.device.clone()))
+            .chain(self.awaiting.clone())
+            .filter_map(|key| {
+                let output = key.strip_prefix(PROVISIONAL)?;
+                let device = inventory.key_of(output).filter(|device| !is_provisional(device))?;
+                Some((key.clone(), device.to_string()))
+            })
+            .collect();
+        for (from, to) in provisional {
+            self.store.rekey(&from, &to);
+            if let Some(active) = self.active.as_mut().filter(|active| active.device == from) {
+                active.device = to.clone();
+            }
+            if self.awaiting.as_deref() == Some(from.as_str()) {
+                self.awaiting = Some(to);
+            }
         }
     }
 }
@@ -282,390 +262,185 @@ impl Router {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_RESERVE};
+    use crate::{OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_RESERVE, SAFE_OPTIONS};
 
-    fn devices(keys: &[&str]) -> BTreeSet<String> {
-        keys.iter().map(|k| (*k).to_string()).collect()
+    const DEFAULT: &str = "system:default";
+    const DAC: &str = "hw:CARD=DAC,DEV=0;usb=1234:5678";
+    const SPEAKERS: &str = "hw:CARD=PCH,DEV=0";
+    const HEADSET: &str = "hw:CARD=Headset,DEV=0;usb=0d8c:0014";
+    const DAC_HW: &str = "alsa:hw:1,0";
+    const DAC_NODE: &str = "pipewire:dac-node";
+    const PLAYING: RouteContext = RouteContext { playing: true, locked: false };
+    const IDLE: RouteContext = RouteContext { playing: false, locked: false };
+    const LOCKED: RouteContext = RouteContext { playing: true, locked: true };
+
+    fn inventory(paths: &[(&str, &str)]) -> Inventory {
+        Inventory::from_paths(paths.iter().map(|(path, key)| ((*path).to_string(), (*key).to_string())).collect(), true)
     }
 
-    fn dac_profile(key: &str, output_id: &str) -> Profile {
-        Profile::new(key, output_id, BTreeMap::new())
-            .with_option(OPTION_EXCLUSIVE, "true")
-            .with_option(OPTION_RESERVE, "true")
-            .with_option(OPTION_DSD_MODE, "native")
+    /// The system default, the speakers, and the DAC by its card and node.
+    fn with_dac() -> Inventory {
+        inventory(&[(DEFAULT, DEFAULT), ("alsa:hw:0,0", SPEAKERS), (DAC_HW, DAC), (DAC_NODE, DAC)])
     }
 
-    #[test]
-    fn active_device_disappearing_while_playing_falls_back_and_pauses() {
-        let dac = dac_profile("usb-dac", "alsa:hw:1,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac);
-
-        let mut router = Router::new(store)
-            .with_active(Some("usb-dac".into()))
-            .with_seen(devices(&["speakers", "usb-dac"]));
-
-        let decision = router.handle(
-            Event::DevicesSeen(devices(&["speakers"])),
-            RouteContext { playing: true, locked: false },
-            1_000,
-        );
-        assert_eq!(decision, Some(Decision::FallBackToSystemDefault { pause: true }));
-        assert_eq!(router.active_device(), None);
+    fn without_dac() -> Inventory {
+        inventory(&[(DEFAULT, DEFAULT), ("alsa:hw:0,0", SPEAKERS)])
     }
 
-    #[test]
-    fn active_device_disappearing_while_paused_falls_back_without_pausing() {
-        let dac = dac_profile("usb-dac", "alsa:hw:1,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac);
+    fn dac_profile(output: &str) -> Profile {
+        Profile::new(DAC, output, BTreeMap::new()).with_option(OPTION_EXCLUSIVE, "true").with_option(OPTION_RESERVE, "true").with_option(OPTION_DSD_MODE, "native")
+    }
 
-        let mut router = Router::new(store)
-            .with_active(Some("usb-dac".into()))
-            .with_seen(devices(&["speakers", "usb-dac"]));
+    /// A router on the DAC, settled on `listing` with debounce 0.
+    fn on_the_dac(listing: &Inventory) -> Router {
+        let mut router = Router::new(ProfileStore::new()).with_debounce(0);
+        router.chose(dac_profile(DAC_HW));
+        settle(&mut router, listing, IDLE, 0);
+        router
+    }
 
-        let decision = router.handle(
-            Event::DevicesSeen(devices(&["speakers"])),
-            RouteContext { playing: false, locked: false },
-            1_000,
-        );
-        assert_eq!(decision, Some(Decision::FallBackToSystemDefault { pause: false }));
-        assert_eq!(router.active_device(), None);
+    /// The same listing twice: the second confirms it.
+    fn settle(router: &mut Router, listing: &Inventory, ctx: RouteContext, at: u64) -> Option<Decision> {
+        let first = router.observe(listing, ctx, at);
+        assert_eq!(first, None, "one listing decided something");
+        router.observe(listing, ctx, at.saturating_add(router.recheck_at().map_or(0, |due| due.saturating_sub(at))))
     }
 
     #[test]
-    fn saved_profile_appearing_switches_and_pauses_when_playing() {
-        let dac = dac_profile("usb-dac", "alsa:hw:1,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac.clone());
-
-        let mut router = Router::new(store).with_seen(devices(&["speakers"]));
-
-        let decision = router.handle(
-            Event::DevicesSeen(devices(&["speakers", "usb-dac"])),
-            RouteContext { playing: true, locked: false },
-            2_000,
-        );
-        assert_eq!(
-            decision,
-            Some(Decision::Switch {
-                to: "alsa:hw:1,0".into(),
-                options: dac.options,
-                pause: true,
-            })
-        );
-        assert_eq!(router.active_device(), Some("usb-dac"));
-    }
-
-    #[test]
-    fn saved_profile_appearing_while_idle_switches_without_pausing() {
-        let dac = dac_profile("usb-dac", "pipewire:alsa_output.usb-dac");
-        let mut store = ProfileStore::new();
-        store.remember(dac.clone());
-
-        let mut router = Router::new(store).with_seen(devices(&["speakers"]));
-
-        let decision = router.handle(
-            Event::DevicesSeen(devices(&["speakers", "usb-dac"])),
-            RouteContext { playing: false, locked: false },
-            2_000,
-        );
-        assert_eq!(
-            decision,
-            Some(Decision::Switch {
-                to: "pipewire:alsa_output.usb-dac".into(),
-                options: dac.options,
-                pause: false,
-            })
-        );
-    }
-
-    #[test]
-    fn saved_profile_wins_even_when_lock_device_is_enabled() {
-        let dac = dac_profile("usb-dac", "alsa:hw:2,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac.clone());
-
-        let mut router = Router::new(store)
-            .with_active(Some("speakers".into()))
-            .with_seen(devices(&["speakers"]));
-
-        let decision = router.handle(
-            Event::DevicesSeen(devices(&["speakers", "usb-dac"])),
-            RouteContext { playing: true, locked: true },
-            3_000,
-        );
-        assert_eq!(
-            decision,
-            Some(Decision::Switch {
-                to: "alsa:hw:2,0".into(),
-                options: dac.options,
-                pause: true,
-            })
-        );
-        assert_eq!(router.active_device(), Some("usb-dac"));
-    }
-
-    #[test]
-    fn unknown_new_device_changes_nothing() {
-        let mut router = Router::new(ProfileStore::new())
-            .with_active(Some("speakers".into()))
-            .with_seen(devices(&["speakers"]));
-
-        let unlocked = router.handle(
-            Event::DevicesSeen(devices(&["speakers", "hdmi-monitor"])),
-            RouteContext { playing: true, locked: false },
-            1_000,
-        );
-        assert_eq!(unlocked, None);
-        assert_eq!(router.active_device(), Some("speakers"));
-
-        let locked = router.handle(
-            Event::DevicesSeen(devices(&["speakers", "hdmi-monitor", "usb-headset"])),
-            RouteContext { playing: true, locked: true },
-            5_000,
-        );
-        assert_eq!(locked, None);
-        assert_eq!(router.active_device(), Some("speakers"));
-    }
-
-    #[test]
-    fn user_chose_saves_profile_and_drives_future_unplug_and_plug_back() {
-        let mut router = Router::new(ProfileStore::new()).with_seen(devices(&["speakers", "usb-dac"]));
-        let chosen = Profile::new("usb-dac", "pipewire:alsa_output.usb-dac", BTreeMap::new())
-            .with_option(OPTION_FORCE_RATE, "true");
-
-        let chose_decision = router.handle(
-            Event::UserChose(chosen.clone()),
-            RouteContext { playing: true, locked: false },
-            1_000,
-        );
-        assert_eq!(chose_decision, None);
-        assert_eq!(router.active_device(), Some("usb-dac"));
-        assert_eq!(router.store().get("usb-dac"), Some(&chosen));
-
-        // Unplugging the chosen device falls back and pauses.
-        let unplug = router.handle(
-            Event::DevicesSeen(devices(&["speakers"])),
-            RouteContext { playing: true, locked: false },
-            1_200,
-        );
-        assert_eq!(unplug, Some(Decision::FallBackToSystemDefault { pause: true }));
-
-        // Replugging after debounce restores the saved output and options.
-        let plugged_back = router.handle(
-            Event::DevicesSeen(devices(&["speakers", "usb-dac"])),
-            RouteContext { playing: false, locked: false },
-            3_000,
-        );
-        assert_eq!(
-            plugged_back,
-            Some(Decision::Switch {
-                to: "pipewire:alsa_output.usb-dac".into(),
-                options: chosen.options,
-                pause: false,
-            })
-        );
-    }
-
-    #[test]
-    fn debounce_produces_one_decision_when_connecting_device_flaps() {
-        let dac = dac_profile("usb-dac", "alsa:hw:1,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac.clone());
-
-        let mut router = Router::new(store)
-            .with_debounce(1_500)
-            .with_seen(devices(&["speakers"]));
-        let ctx = RouteContext { playing: true, locked: false };
-
-        let d1 = router.handle(Event::DevicesSeen(devices(&["speakers", "usb-dac"])), ctx, 1_000);
-        let d2 = router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 1_300);
-        let d3 = router.handle(Event::DevicesSeen(devices(&["speakers", "usb-dac"])), ctx, 1_600);
-        let d4 = router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 2_000);
-        let d5 = router.handle(Event::DevicesSeen(devices(&["speakers", "usb-dac"])), ctx, 2_400);
-
-        let decisions: Vec<_> = [d1, d2, d3, d4, d5].into_iter().flatten().collect();
-        assert_eq!(
-            decisions,
-            vec![Decision::Switch {
-                to: "alsa:hw:1,0".into(),
-                options: dac.options,
-                pause: true,
-            }]
-        );
-        assert_eq!(router.active_device(), Some("usb-dac"));
-    }
-
-    #[test]
-    fn debounce_produces_one_decision_when_disconnecting_device_flaps_and_recovers_after_window() {
-        let dac = dac_profile("usb-dac", "alsa:hw:1,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac.clone());
-
-        let mut router = Router::new(store)
-            .with_debounce(1_500)
-            .with_active(Some("usb-dac".into()))
-            .with_seen(devices(&["speakers", "usb-dac"]));
-        let ctx = RouteContext { playing: true, locked: false };
-
-        // Initial disconnect triggers fallback.
-        let d1 = router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 1_000);
-        assert_eq!(d1, Some(Decision::FallBackToSystemDefault { pause: true }));
-
-        // Rapid bounce within 1500 ms is suppressed.
-        let d2 = router.handle(Event::DevicesSeen(devices(&["speakers", "usb-dac"])), ctx, 1_400);
-        let d3 = router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 1_800);
-        assert_eq!(d2, None);
-        assert_eq!(d3, None);
-
-        // Once the debounce window elapses (>= 2500 ms), reconnecting switches back.
-        let d4 = router.handle(Event::DevicesSeen(devices(&["speakers", "usb-dac"])), ctx, 2_500);
-        assert_eq!(
-            d4,
-            Some(Decision::Switch {
-                to: "alsa:hw:1,0".into(),
-                options: dac.options,
-                pause: true,
-            })
-        );
-    }
-
-    #[test]
-    fn debounce_is_scoped_per_device_key() {
-        let dac_a = dac_profile("dac-a", "alsa:hw:1,0");
-        let dac_b = dac_profile("dac-b", "alsa:hw:2,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac_a);
-        store.remember(dac_b.clone());
-
-        let mut router = Router::new(store)
-            .with_debounce(1_500)
-            .with_seen(devices(&["speakers"]));
-        let ctx = RouteContext { playing: true, locked: false };
-
-        assert!(router
-            .handle(Event::DevicesSeen(devices(&["speakers", "dac-a"])), ctx, 1_000)
-            .is_some());
-
-        // A different saved device arriving 200 ms later is not blocked by dac-a's debounce.
-        let decision = router.handle(
-            Event::DevicesSeen(devices(&["speakers", "dac-a", "dac-b"])),
-            ctx,
-            1_200,
-        );
-        assert_eq!(
-            decision,
-            Some(Decision::Switch {
-                to: "alsa:hw:2,0".into(),
-                options: dac_b.options,
-                pause: true,
-            })
-        );
-    }
-
-    #[test]
-    fn debounce_does_not_suppress_first_event_at_timestamp_zero() {
-        let dac = dac_profile("usb-dac", "alsa:hw:1,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac.clone());
-
-        let mut router = Router::new(store).with_seen(devices(&["speakers"]));
-        let decision = router.handle(
-            Event::DevicesSeen(devices(&["speakers", "usb-dac"])),
-            RouteContext { playing: false, locked: false },
-            0,
-        );
-        assert_eq!(
-            decision,
-            Some(Decision::Switch {
-                to: "alsa:hw:1,0".into(),
-                options: dac.options,
-                pause: false,
-            })
-        );
-    }
-
-    #[test]
-    fn active_device_already_present_on_first_snapshot_emits_nothing() {
-        let dac = dac_profile("usb-dac", "alsa:hw:1,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac);
-
-        let mut router = Router::new(store).with_active(Some("usb-dac".into()));
-        let decision = router.handle(
-            Event::DevicesSeen(devices(&["speakers", "usb-dac"])),
-            RouteContext { playing: true, locked: false },
-            100,
-        );
-        assert_eq!(decision, None);
-        assert_eq!(router.active_device(), Some("usb-dac"));
-    }
-
-    #[test]
-    fn a_change_held_back_says_when_to_judge_it_again() {
-        let mut store = ProfileStore::new();
-        store.remember(dac_profile("usb-dac", "alsa:hw:1,0"));
-        let mut router = Router::new(store).with_debounce(1_500).with_seen(devices(&["speakers"]));
-        let ctx = RouteContext { playing: true, locked: false };
-        assert!(router.handle(Event::DevicesSeen(devices(&["speakers", "usb-dac"])), ctx, 1_000).is_some());
-        assert_eq!(router.recheck_at(), None, "nothing was held back yet");
-        assert_eq!(router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 1_300), None);
-        assert_eq!(router.recheck_at(), Some(2_500));
-        assert_eq!(
-            router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 2_500),
-            Some(Decision::FallBackToSystemDefault { pause: true })
-        );
+    fn nothing_moves_on_one_listing_and_a_change_waits_for_the_debounce() {
+        let mut router = Router::new(ProfileStore::new()).with_debounce(1_500);
+        router.chose(dac_profile(DAC_HW));
+        assert_eq!(router.observe(&without_dac(), PLAYING, 0), None, "the first listing moved the output");
+        assert_eq!(router.recheck_at(), Some(1_500));
+        assert_eq!(router.observe(&without_dac(), PLAYING, 1_000), None, "judged inside the debounce");
+        let decision = router.observe(&without_dac(), PLAYING, 1_500);
+        assert!(matches!(decision, Some(Decision::FallBack { ref to, pause: true, .. }) if to == DEFAULT), "{decision:?}");
         assert_eq!(router.recheck_at(), None);
     }
 
     #[test]
-    fn at_start_the_most_recent_choice_present_wins() {
-        let ctx = RouteContext::default();
-        let mut store = ProfileStore::new();
-        store.remember(Profile::new("speakers", "pipewire:speakers", BTreeMap::new()));
-        store.remember(dac_profile("usb-dac", "alsa:hw:1,0"));
-        // The router fell back from the DAC; Chilpa closed on the default and opens with the DAC back.
-        let mut router = Router::new(store.clone()).with_active(Some("default".into()));
-        let decision = router.start(devices(&["default", "speakers", "usb-dac"]), ctx, 0);
-        assert!(matches!(decision, Some(Decision::Switch { ref to, .. }) if to == "alsa:hw:1,0"), "{decision:?}");
-        // The user chose the speakers last, with the DAC there: they stay.
-        store.remember(Profile::new("speakers", "pipewire:speakers", BTreeMap::new()));
-        let mut router = Router::new(store.clone()).with_active(Some("speakers".into()));
-        assert_eq!(router.start(devices(&["default", "speakers", "usb-dac"]), ctx, 0), None);
-        // Nothing saved is present and the device in use is gone: back to the default.
-        let mut router = Router::new(store).with_active(Some("usb-dac".into()));
-        assert_eq!(router.start(devices(&["default"]), ctx, 0), Some(Decision::FallBackToSystemDefault { pause: false }));
-        assert_eq!(router.active_device(), None);
-        // A device nothing knows changes nothing; arrivals after start still switch.
-        let mut router = Router::new(ProfileStore::new()).with_active(Some("default".into()));
-        assert_eq!(router.start(devices(&["default", "hdmi"]), ctx, 0), None);
+    fn a_change_that_does_not_stand_is_never_judged() {
+        let mut router = Router::new(ProfileStore::new()).with_debounce(1_500);
+        router.chose(dac_profile(DAC_HW));
+        settle(&mut router, &with_dac(), IDLE, 0);
+        assert_eq!(router.observe(&without_dac(), PLAYING, 5_000), None);
+        assert_eq!(router.observe(&with_dac(), PLAYING, 5_200), None, "a flap moved the output");
+        assert_eq!(router.recheck_at(), None);
+        assert_eq!(router.observe(&with_dac(), PLAYING, 9_000), None);
     }
 
     #[test]
-    fn permanent_unplug_right_after_connect_falls_back_once_debounce_elapses() {
-        let dac = dac_profile("usb-dac", "alsa:hw:1,0");
-        let mut store = ProfileStore::new();
-        store.remember(dac);
+    fn a_reserved_card_whose_node_leaves_and_comes_back_is_no_arrival() {
+        // Playing on the card itself, with the card taken from the server:
+        // the server's node of the same DAC leaves and comes back.
+        let mut router = on_the_dac(&with_dac());
+        let reserved = inventory(&[(DEFAULT, DEFAULT), ("alsa:hw:0,0", SPEAKERS), (DAC_HW, DAC)]);
+        assert_eq!(settle(&mut router, &reserved, PLAYING, 10), None, "the node leaving moved the output");
+        assert_eq!(settle(&mut router, &with_dac(), PLAYING, 20), None, "the node coming back moved the output");
+        assert_eq!(router.active_device(), Some(DAC));
+    }
 
-        let mut router = Router::new(store)
-            .with_debounce(1_500)
-            .with_seen(devices(&["speakers"]));
-        let ctx = RouteContext { playing: true, locked: false };
+    #[test]
+    fn a_device_with_a_profile_that_comes_in_wins_and_pauses_what_plays() {
+        let mut router = Router::new(ProfileStore::new()).with_debounce(0);
+        router.store_mut().remember(dac_profile(DAC_HW));
+        router.chose(Profile::new(SPEAKERS, "alsa:hw:0,0", BTreeMap::new()));
+        settle(&mut router, &without_dac(), IDLE, 0);
+        // The DAC is back as card 2.
+        let back = inventory(&[(DEFAULT, DEFAULT), ("alsa:hw:0,0", SPEAKERS), ("alsa:hw:2,0", DAC), (DAC_NODE, DAC)]);
+        let decision = settle(&mut router, &back, PLAYING, 10);
+        let Some(Decision::Switch { device, to, options, pause }) = decision else { panic!("{decision:?}") };
+        assert_eq!((device.as_str(), to.as_str(), pause), (DAC, "alsa:hw:2,0", true));
+        assert_eq!(options.get(OPTION_DSD_MODE).map(String::as_str), Some("native"));
+        assert_eq!(router.store().get(DAC).unwrap().output_id, "alsa:hw:2,0", "the profile kept the old card number");
+    }
 
-        assert!(router
-            .handle(Event::DevicesSeen(devices(&["speakers", "usb-dac"])), ctx, 1_000)
-            .is_some());
-        // Suppressed during debounce.
-        assert_eq!(
-            router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 1_500),
-            None
-        );
-        // Falls back once the window elapses and the device is still missing.
-        assert_eq!(
-            router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 2_500),
-            Some(Decision::FallBackToSystemDefault { pause: true })
-        );
-        assert_eq!(router.active_device(), None);
+    #[test]
+    fn a_device_never_chosen_only_appears() {
+        let mut router = on_the_dac(&with_dac());
+        let headset = inventory(&[(DEFAULT, DEFAULT), ("alsa:hw:0,0", SPEAKERS), (DAC_HW, DAC), ("alsa:hw:2,0", HEADSET)]);
+        assert_eq!(settle(&mut router, &headset, PLAYING, 10), None);
+        assert_eq!(router.active_device(), Some(DAC));
+    }
+
+    #[test]
+    fn a_card_renumbered_after_an_unplug_is_not_the_dac() {
+        // The DAC was card 1 and left; a headset is card 1 now.
+        let mut router = on_the_dac(&with_dac());
+        let renumbered = inventory(&[(DEFAULT, DEFAULT), ("alsa:hw:0,0", SPEAKERS), (DAC_HW, HEADSET)]);
+        let decision = settle(&mut router, &renumbered, PLAYING, 10);
+        let Some(Decision::FallBack { to, options, .. }) = decision else { panic!("{decision:?}") };
+        assert_eq!(to, DEFAULT, "the headset on card 1 was taken for the DAC");
+        let safe: BTreeMap<String, String> = SAFE_OPTIONS.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect();
+        assert_eq!(options, safe, "the output fallen back to took the DAC's options");
+        assert_eq!(router.store().fallen_from(), Some(DAC));
+    }
+
+    #[test]
+    fn the_device_fallen_back_from_is_gone_back_to_also_after_a_restart() {
+        let mut router = on_the_dac(&with_dac());
+        assert!(matches!(settle(&mut router, &without_dac(), PLAYING, 10), Some(Decision::FallBack { .. })));
+        // Chilpa restarts on the default with the DAC plugged in.
+        let mut restarted = Router::new(router.store().clone()).with_debounce(0);
+        restarted.set_active(DEFAULT, Some(DEFAULT.into()));
+        let decision = settle(&mut restarted, &with_dac(), IDLE, 0);
+        assert!(matches!(decision, Some(Decision::Switch { ref to, pause: false, .. }) if to == DAC_HW), "{decision:?}");
+        assert_eq!(restarted.store().fallen_from(), None);
+    }
+
+    #[test]
+    fn at_start_a_missing_output_is_judged_only_once_settled() {
+        let mut router = Router::new(ProfileStore::new()).with_debounce(1_500);
+        router.store_mut().remember(dac_profile(DAC_NODE));
+        router.set_active(DAC_NODE, Some(DAC.into()));
+        // The server has not answered yet: its stack lists nothing.
+        let early = inventory(&[(DEFAULT, DEFAULT), ("alsa:hw:0,0", SPEAKERS)]);
+        assert_eq!(router.observe(&early, IDLE, 0), None);
+        assert_eq!(router.observe(&early, IDLE, 1_600), None, "a server that had not answered was taken as the DAC gone");
+        // It answers, and the DAC's node is not among its sinks.
+        let answered = inventory(&[(DEFAULT, DEFAULT), ("alsa:hw:0,0", SPEAKERS), ("pipewire:speakers-node", SPEAKERS)]);
+        assert!(matches!(router.observe(&answered, IDLE, 2_000), Some(Decision::FallBack { .. })));
+    }
+
+    #[test]
+    fn a_locked_device_that_leaves_holds_and_is_gone_back_to() {
+        let mut router = on_the_dac(&with_dac());
+        assert_eq!(settle(&mut router, &without_dac(), LOCKED, 10), Some(Decision::Hold { pause: true }));
+        assert_eq!(router.active_device(), Some(DAC), "the lock moved");
+        assert_eq!(router.observe(&without_dac(), LOCKED, 30), None, "judged twice");
+        let decision = settle(&mut router, &with_dac(), LOCKED, 40);
+        assert!(matches!(decision, Some(Decision::Switch { ref to, pause: true, .. }) if to == DAC_HW), "{decision:?}");
+    }
+
+    #[test]
+    fn a_device_back_before_its_node_waits_for_the_node() {
+        let mut router = Router::new(ProfileStore::new()).with_debounce(0);
+        router.store_mut().remember(dac_profile(DAC_NODE));
+        router.chose(Profile::new(SPEAKERS, "alsa:hw:0,0", BTreeMap::new()));
+        settle(&mut router, &without_dac(), IDLE, 0);
+        let card_only = inventory(&[(DEFAULT, DEFAULT), ("alsa:hw:0,0", SPEAKERS), (DAC_HW, DAC)]);
+        assert_eq!(settle(&mut router, &card_only, PLAYING, 10), None, "moved to a path the DAC was not chosen by");
+        // The node shows up: the DAC is not a new device, so it is moved to
+        // without waiting for another listing.
+        let decision = router.observe(&with_dac(), PLAYING, 20);
+        assert!(matches!(decision, Some(Decision::Switch { ref to, .. }) if to == DAC_NODE), "{decision:?}");
+    }
+
+    #[test]
+    fn a_profile_kept_for_a_path_takes_its_device_once_listed() {
+        let mut router = Router::new(ProfileStore::new()).with_debounce(0);
+        router.chose(Profile::new(format!("{PROVISIONAL}{DAC_HW}"), DAC_HW, BTreeMap::new()).with_option(OPTION_EXCLUSIVE, "true"));
+        settle(&mut router, &with_dac(), IDLE, 0);
+        assert_eq!(router.active_device(), Some(DAC));
+        assert_eq!(router.store().get(DAC).and_then(|p| p.options.get(OPTION_EXCLUSIVE)).map(String::as_str), Some("true"));
+    }
+
+    #[test]
+    fn an_unjudged_listing_changes_nothing() {
+        let mut router = on_the_dac(&with_dac());
+        let unsure = Inventory::from_paths(vec![(DEFAULT.into(), DEFAULT.into())], false);
+        assert_eq!(router.observe(&unsure, PLAYING, 10), None);
+        assert_eq!(router.observe(&unsure, PLAYING, 20), None);
+        assert_eq!(router.recheck_at(), None);
     }
 }

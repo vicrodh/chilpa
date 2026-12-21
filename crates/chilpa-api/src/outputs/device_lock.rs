@@ -79,6 +79,9 @@ impl Chilpa {
             let in_use = open.unwrap_or_else(|| self.device_or_first());
             if !in_use.is_empty() {
                 self.remember(&in_use, false);
+                // The pinned output keeps its options as its profile: when it
+                // leaves and comes back, they come back with it.
+                self.output_chosen(&in_use, super::routing::options_in_force(&chilpa_core::settings::load()));
             }
         }
         true
@@ -98,11 +101,49 @@ impl Chilpa {
         self.launch_output_seeing(asked, chilpa_core::backends::generation())
     }
 
-    /// The same, with the stacks' generation read by the caller.
+    /// The same, with the stacks' generation read by the caller. The play
+    /// opens with the options of the device it reaches: a fallback never
+    /// gets those of the device it stands in for.
     pub(crate) fn launch_output_seeing(&mut self, asked: &str, generation: String) -> Option<(String, String)> {
         let asked = self.output_for_play(asked)?;
+        let (output, said) = match self.taken_by_another(&asked) {
+            Some(taken) => taken,
+            None => self.locked_output(asked, generation),
+        };
+        self.options_for_play(&output);
+        Some((output, said))
+    }
+
+    /// The remembered output's path reaches another device than the one it
+    /// was chosen for: a card number that another card took after an
+    /// unplug. The play goes to the first output of another device, and says
+    /// so; the remembered output is left for the router to judge.
+    fn taken_by_another(&mut self, asked: &str) -> Option<(String, String)> {
+        let (chosen, remembered) = self.routing.active()?;
+        if remembered != asked || chilpa_output_routing::is_provisional(chosen) {
+            return None;
+        }
+        let chosen = chosen.to_string();
+        let found = self.outputs_listing.found();
+        let now = found.devices.key_of(asked)?;
+        if now == chosen || chilpa_output_routing::is_provisional(now) {
+            return None;
+        }
+        let to = found.outputs.iter().find(|o| offered(o) && o.id != asked && found.devices.key_of(&o.id).is_some_and(|key| key != chosen))?;
+        chilpa_core::trace_playback("facade", "output_taken", format_args!("asked={asked:?} to={:?}", to.id));
+        let said = if self.device_locked() {
+            chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&to.label])
+        } else {
+            chilpa_i18n::t_args("The output was disconnected; switched to {}.", &[&to.label])
+        };
+        Some((to.id.clone(), said))
+    }
+
+    /// Where a locked play goes: the locked output, pinned now if nothing
+    /// was, or the first output listed when it is gone.
+    fn locked_output(&mut self, asked: String, generation: String) -> (String, String) {
         if !self.device_locked() {
-            return Some((asked, String::new()));
+            return (asked, String::new());
         }
         // A device came or went since the last locked play: the snapshot that
         // lists the locked output may be from before it went. The first look
@@ -113,27 +154,28 @@ impl Chilpa {
         if remembered.is_empty() {
             chilpa_core::trace_playback("facade", "lock_pinned", format_args!("device={asked:?}"));
             self.remember(&asked, false);
-            return Some((asked, String::new()));
+            self.output_chosen(&asked, super::routing::options_in_force(&chilpa_core::settings::load()));
+            return (asked, String::new());
         }
         // Somebody named another output for this play; it goes there.
         if asked != remembered {
-            return Some((asked, String::new()));
+            return (asked, String::new());
         }
         if !moved && presence(&self.outputs_listing.found(), &asked) == Presence::Here {
-            return Some((asked, String::new()));
+            return (asked, String::new());
         }
         let Some(found) = self.outputs_listing.fresh(FIRST_ANSWER) else {
-            return Some((asked, String::new()));
+            return (asked, String::new());
         };
         if presence(&found, &asked) != Presence::Gone {
-            return Some((asked, String::new()));
+            return (asked, String::new());
         }
         let Some(to) = fallback(&found, &asked) else {
-            return Some((asked, String::new()));
+            return (asked, String::new());
         };
         chilpa_core::trace_playback("facade", "lock_fell_back", format_args!("locked={asked:?} to={:?}", to.id));
         let said = chilpa_i18n::t_args("The locked output is not connected; playing on {}.", &[&to.label]);
-        Some((to.id.clone(), said))
+        (to.id.clone(), said)
     }
 }
 

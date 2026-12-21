@@ -9595,6 +9595,9 @@ msgstr "La salida sigue reproduciendo"
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "La salida reproduce sólo Chilpa. Los demás programas esperan hasta que la suelte."
 
+msgid "The output was disconnected."
+msgstr "La salida se desconectó."
+
 msgid "The output was disconnected; switched to {}."
 msgstr "La salida se desconectó; se cambió a {}."
 

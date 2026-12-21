@@ -9574,6 +9574,9 @@ msgstr "出力はまだ再生中です"
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "この出力ではChilpaだけが再生されます。他のプログラムは、解放されるまで待ちます。"
 
+msgid "The output was disconnected."
+msgstr "出力が切断されました。"
+
 msgid "The output was disconnected; switched to {}."
 msgstr "出力が切断されたため、{} に切り替えました。"
 

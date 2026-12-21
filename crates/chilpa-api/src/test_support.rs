@@ -14,6 +14,27 @@ pub(crate) fn profile_environment(root: &Path) -> [(&'static str, PathBuf); 4] {
     [(config, config_path), (data, data_path), (cache, cache_path), (ROOT, root)]
 }
 
+/// Runs the test `name` (its whole path) again in a child process with a
+/// profile of its own, and says whether this is that child. A test that
+/// writes settings or profiles returns at once when it is not.
+pub(crate) fn in_own_profile(name: &str) -> bool {
+    const CHILD: &str = "CHILPA_OWN_PROFILE_TEST";
+    if std::env::var(CHILD).as_deref() == Ok(name) {
+        return true;
+    }
+    let profile = tempfile::tempdir().expect("a test profile folder");
+    let output = std::process::Command::new(std::env::current_exe().expect("the test binary"))
+        .args(["--exact", name, "--nocapture", "--test-threads=1"])
+        .env(CHILD, name)
+        .envs(profile_environment(profile.path()))
+        .output()
+        .expect("the test ran in its own profile");
+    let said = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{said}\n{}", String::from_utf8_lossy(&output.stderr));
+    assert!(said.contains("1 passed; 0 failed"), "{name} did not run in its own profile: {said}");
+    false
+}
+
 /// A short silent WAV: 16 bits, 44.1 kHz, stereo.
 pub(crate) fn wave(path: &Path, frames: u32) {
     let data = frames * 4;

@@ -9595,6 +9595,9 @@ msgstr ""
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr ""
 
+msgid "The output was disconnected."
+msgstr "The output was disconnected."
+
 msgid "The output was disconnected; switched to {}."
 msgstr "The output was disconnected; switched to {}."
 

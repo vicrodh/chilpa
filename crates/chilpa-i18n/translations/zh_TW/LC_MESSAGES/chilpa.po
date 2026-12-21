@@ -9582,6 +9582,9 @@ msgstr "輸出仍在播放中"
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "該輸出僅播放 Chilpa 的音訊。其他程式需等待其釋放控制權。"
 
+msgid "The output was disconnected."
+msgstr "輸出已中斷連線。"
+
 msgid "The output was disconnected; switched to {}."
 msgstr "輸出已中斷連線，已切換至 {}。"
 

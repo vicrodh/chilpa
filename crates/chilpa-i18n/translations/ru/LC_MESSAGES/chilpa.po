@@ -9616,6 +9616,9 @@ msgstr "Вывод всё ещё воспроизводится"
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "Вывод воспроизводит только Chilpa. Другие программы ждут, пока Chilpa его не освободит."
 
+msgid "The output was disconnected."
+msgstr "Устройство вывода отключено."
+
 msgid "The output was disconnected; switched to {}."
 msgstr "Устройство вывода отключено; вывод переключён на {}."
 

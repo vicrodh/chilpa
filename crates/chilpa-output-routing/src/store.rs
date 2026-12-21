@@ -14,6 +14,9 @@ struct StoreFile {
     version: u32,
     #[serde(default)]
     profiles: Vec<Profile>,
+    /// The device the router fell back from, while it is wanted back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fallen_from: Option<String>,
 }
 
 /// Default filename under Chilpa's configuration directory.
@@ -29,6 +32,9 @@ pub const DEFAULT_MAX_FILE_BYTES: usize = 256 * 1024;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProfileStore {
     profiles: Vec<Profile>,
+    /// The device the router fell back from: a choice nobody undid, so it
+    /// is gone back to when it is there again, also after a restart.
+    fallen_from: Option<String>,
     max_profiles: usize,
     max_file_bytes: usize,
 }
@@ -49,6 +55,7 @@ impl ProfileStore {
     pub fn with_limits(max_profiles: usize, max_file_bytes: usize) -> Self {
         Self {
             profiles: Vec::new(),
+            fallen_from: None,
             max_profiles,
             max_file_bytes,
         }
@@ -96,8 +103,10 @@ impl ProfileStore {
             profiles.push(profile.sanitized());
         }
 
+        let fallen_from = doc.fallen_from.filter(|key| profiles.iter().any(|p| &p.device_key == key));
         Self {
             profiles,
+            fallen_from,
             max_profiles,
             max_file_bytes,
         }
@@ -108,6 +117,7 @@ impl ProfileStore {
         let doc = StoreFile {
             version: FORMAT_VERSION,
             profiles: self.profiles.clone(),
+            fallen_from: self.fallen_from.clone(),
         };
         let bytes = serde_json::to_vec_pretty(&doc)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -182,7 +192,43 @@ impl ProfileStore {
     /// Removes and returns the profile for `device_key`, if present.
     pub fn remove(&mut self, device_key: &str) -> Option<Profile> {
         let pos = self.profiles.iter().position(|entry| entry.device_key == device_key)?;
+        if self.fallen_from.as_deref() == Some(device_key) {
+            self.fallen_from = None;
+        }
         Some(self.profiles.remove(pos))
+    }
+
+    /// The output a device is opened by from now on, where it stands in the
+    /// order: a card that came back under another number.
+    pub fn set_output(&mut self, device_key: &str, output_id: &str) {
+        if let Some(entry) = self.profiles.iter_mut().find(|entry| entry.device_key == device_key) {
+            entry.output_id = output_id.to_string();
+        }
+    }
+
+    /// A profile kept under a provisional key takes the device's own, where
+    /// it stands. The device's own profile, if it has one, wins.
+    pub fn rekey(&mut self, from: &str, to: &str) {
+        let Some(pos) = self.profiles.iter().position(|entry| entry.device_key == from) else { return };
+        if self.contains(to) {
+            self.profiles.remove(pos);
+        } else {
+            self.profiles[pos].device_key = to.to_string();
+        }
+        if self.fallen_from.as_deref() == Some(from) {
+            self.fallen_from = Some(to.to_string());
+        }
+    }
+
+    /// The device the router fell back from, while it is wanted back.
+    pub fn fallen_from(&self) -> Option<&str> {
+        self.fallen_from.as_deref()
+    }
+
+    /// Notes the device fallen back from, or that none is wanted back. Only
+    /// a device with a profile is noted.
+    pub fn set_fallen_from(&mut self, device_key: Option<&str>) {
+        self.fallen_from = device_key.filter(|key| self.contains(key)).map(str::to_string);
     }
 
     /// Looks up a profile by stable device key.

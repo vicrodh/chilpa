@@ -213,6 +213,8 @@ impl Chilpa {
         why: Relaunch,
     ) {
         self.plugin_update_activity(true);
+        // A failure stands until a play starts or stops.
+        self.routing.play_cleared();
         // What is playing is about to be left: an episode keeps its place.
         self.keep_place(true);
         if self.casting.disconnecting {
@@ -856,7 +858,7 @@ impl Chilpa {
     pub fn set_exclusive(&mut self, on: bool) {
         self.put_exclusive(on);
         self.profile_option_changed();
-        let (output, _) = self.chosen_output();
+        let output = self.output_in_use();
         self.move_output(&output, false);
     }
 
@@ -873,20 +875,13 @@ impl Chilpa {
 
     /// The explicit one-bit delivery selected for DSD tracks.
     pub fn dsd_mode(&self) -> chilpa_core::queue_playback::DsdMode {
-        chilpa_core::queue_playback::DsdMode::from_key(
-            // Existing installations played direct ALSA DSD as DoP before
-            // this became an explicit three-way choice. Preserve that route
-            // until the user chooses Native or PCM. Anywhere else DoP is
-            // never assumed: a DAC that does not decode it plays it as loud
-            // noise, so it is chosen by whoever knows the DAC.
-            self.preference(DSD_MODE).as_deref().unwrap_or(if cfg!(target_os = "linux") { "dop" } else { "pcm" }),
-        )
+        dsd_mode_of(&chilpa_core::settings::load())
     }
 
     pub fn set_dsd_mode(&mut self, mode: &str) {
         self.put_dsd_mode(mode);
         self.profile_option_changed();
-        let (output, _) = self.chosen_output();
+        let output = self.output_in_use();
         self.move_output(&output, false);
     }
 
@@ -1080,4 +1075,14 @@ mod sleep_tests {
             assert_eq!(sleep_left(seconds), said, "{seconds} s");
         }
     }
+}
+
+/// The DSD delivery `settings` hold. Existing installations played direct
+/// ALSA DSD as DoP before this became an explicit three-way choice, and that
+/// route stays until the user chooses Native or PCM. Anywhere else DoP is
+/// never assumed: a DAC that does not decode it plays it as loud noise, so
+/// it is chosen by whoever knows the DAC.
+pub(crate) fn dsd_mode_of(settings: &chilpa_core::settings::Settings) -> chilpa_core::queue_playback::DsdMode {
+    let unset = if cfg!(target_os = "linux") { "dop" } else { "pcm" };
+    chilpa_core::queue_playback::DsdMode::from_key(settings.window.get(DSD_MODE).map(String::as_str).unwrap_or(unset))
 }

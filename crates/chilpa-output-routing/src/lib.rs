@@ -1,21 +1,25 @@
-//! Per-device output profiles and pure hotplug routing decisions.
+//! Per-device output profiles, the physical devices outputs reach, and the
+//! hotplug routing rules.
 //!
-//! The rules have no platform code, no clock, and no audio backend
-//! dependencies. Callers supply device snapshots, user selections, runtime
-//! playback flags, and monotonic millisecond timestamps. `watch` listens to
-//! the operating system's device events and only says when they settle; it
-//! never lists or opens a device.
+//! The rules have no platform code and no clock: callers hand in each
+//! listing as an inventory of devices and the time. `identity` tells which
+//! physical device an output reaches; `watch` listens to the operating
+//! system's device events and only says when they settle, never listing or
+//! opening a device. `session` keeps what the facade composes them with.
 
+mod identity;
 mod profile;
 mod router;
+mod session;
 mod store;
 mod watch;
 
+pub use identity::{is_provisional, pure_key, routable, stack_of, Identifier, Inventory, PROVISIONAL};
 pub use profile::{
     ALLOWED_OPTION_KEYS, OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_RESERVE,
-    Profile, SAFE_OPTIONS, device_key_from_output_id, is_allowed_option_key, options_for_route,
-    sanitize_options,
+    Profile, SAFE_OPTIONS, is_allowed_option_key, options_for_route, sanitize_options,
 };
-pub use router::{DEFAULT_DEBOUNCE_MS, Decision, Event, RouteContext, Router};
+pub use router::{DEFAULT_DEBOUNCE_MS, Decision, RouteContext, Router};
+pub use session::{now_ms, Session, REFRESH_DELAY_MS};
 pub use store::{DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_PROFILES, FILE_NAME, ProfileStore};
 pub use watch::Watcher;

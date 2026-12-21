@@ -9595,6 +9595,9 @@ msgstr "De uitvoer speelt nog"
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "De uitvoer speelt alleen Chilpa af. Andere programma's wachten tot Chilpa loslaat."
 
+msgid "The output was disconnected."
+msgstr "De uitvoer is losgekoppeld."
+
 msgid "The output was disconnected; switched to {}."
 msgstr "De uitvoer is losgekoppeld; overgeschakeld naar {}."
 

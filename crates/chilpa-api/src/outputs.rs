@@ -170,6 +170,7 @@ impl crate::Chilpa {
         Self::with_listing(Listing::with(std::sync::Arc::new(move || listing::Found {
             listed: true,
             stacks: stacks.clone(),
+            devices: chilpa_output_routing::Inventory::of_ids(outputs.iter().map(|o| o.id.as_str())),
             outputs: outputs.clone(),
             clipped: Vec::new(),
         })))
@@ -179,8 +180,8 @@ impl crate::Chilpa {
     /// options, or the safe ones when it has none, and becomes the most
     /// recent choice.
     pub fn use_output_as_chosen(&mut self, output: &str) {
-        self.move_to_output(output);
-        self.profile_chosen(output);
+        let in_force = self.move_to_output(output);
+        self.output_chosen(output, in_force);
         // Whoever chose is looking at the list: it is made again now.
         self.outputs_listing.ask();
     }
@@ -429,8 +430,8 @@ impl crate::Chilpa {
     pub fn set_forcing_rate(&mut self, on: bool) {
         self.put_forcing_rate(on);
         self.profile_option_changed();
-        let (output, bit_perfect) = self.chosen_output();
-        self.move_output(&output, bit_perfect);
+        let output = self.output_in_use();
+        self.move_output(&output, false);
     }
 
     /// Puts the forced rate in force without opening the output again.
@@ -476,7 +477,7 @@ impl crate::Chilpa {
             // options: the options in force go with it.
             let (_, bit_perfect) = self.chosen_output();
             self.use_output(&moved, bit_perfect);
-            self.profile_chosen(&moved);
+            self.output_chosen(&moved, routing::options_in_force(&chilpa_core::settings::load()));
             self.outputs_listing.ask();
         }
     }
@@ -523,6 +524,7 @@ mod tests {
                 stacks: vec![stack(StackKind::Alsa, Fidelity::Exact), stack(StackKind::PipeWire, Fidelity::Depends)],
                 outputs: vec![output("alsa:hw:1,0", "Card"), output("pipewire:card", "Card through the graph")],
                 clipped: Vec::new(),
+                devices: Default::default(),
             }
         })));
         assert!(wait_until(|| calls.load(Ordering::SeqCst) == 1, Duration::from_secs(5)), "the listing did not start");
@@ -557,6 +559,7 @@ mod tests {
             stacks: vec![stack(StackKind::PipeWire, Fidelity::Depends), stack(StackKind::Pulse, Fidelity::Never)],
             outputs: vec![output("pipewire:one", "One"), output("pulse:two", "Two")],
             clipped: vec![StackKind::PipeWire],
+            devices: Default::default(),
         })));
         assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)));
         let stacks = api.stacks();

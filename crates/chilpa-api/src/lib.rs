@@ -770,7 +770,7 @@ pub struct Chilpa {
     /// PipeWire asking starts a process, and it froze the window.
     outputs_listing: outputs::Listing,
     /// The output profiles per device, and the switch when one comes or goes.
-    routing: outputs::routing::Routing,
+    routing: chilpa_output_routing::Session,
     /// The metadata editor, and the record open in it if there is one.
     metadata: metadata::Editor,
     metadata_batch: metadata_batch::BatchEditor,
@@ -1065,6 +1065,7 @@ impl Chilpa {
         // If it cannot be saved, the session carries on: it is a
         // preference, not a part of the player.
         let _ = chilpa_core::settings::save(&s);
+        self.output_remembered(output);
     }
 
     /// Remembers which visualizer is being drawn.
@@ -1374,6 +1375,7 @@ impl Chilpa {
         // what plays leaves the window, and what it says while it unwinds is
         // not about it any more.
         self.plays.retire(plays::Fate::Stopped);
+        self.routing.play_cleared();
         self.now.playing = false; self.now.paused = false;
         self.stop_after = None; self.sleep_until = None;
         if let Some(p) = &self.player {
