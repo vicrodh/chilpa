@@ -61,6 +61,7 @@ TestCase {
         Player.title = "Fixture track"
         Player.artist = "Fixture artist"
         SettingsModel.preferences = ({})
+        SettingsModel.lyricsTranslation = false
         options().reset()
         show("", false, -1)
     }
@@ -315,7 +316,7 @@ TestCase {
         show(JSON.stringify(document), true, 0)
         compare(row(0).line.start_ms, 1000)
         compare(row(0).text, "One two three")
-        panel.translating = true
+        SettingsModel.lyricsTranslation = true
         compare(row(0).translation, "Uno dos tres", "meaning and pronunciation can show together")
         compare(row(0).romanization, "wan tu suri")
         document.romanization = null
@@ -338,7 +339,7 @@ TestCase {
         document.translation = 0
         document.document.layers = [{kind:"translation",language:"es",lines:document.document.lines.map((line, index) => ({line:index,text:Array(24).fill("Translated verse").join(" ")}))}]
         Player.lyricsJson = JSON.stringify(document)
-        panel.translating = true
+        SettingsModel.lyricsTranslation = true
         tryVerify(centered, 1500)
         verify(options().follow && list.following, "a late translation preserves follow while paused")
         mouseDrag(list, list.width / 2, list.height / 2, 0, -100)
@@ -352,12 +353,30 @@ TestCase {
         Player.paused = false
     }
 
-    function test_the_translation_is_put_away_with_its_track() {
+    function test_the_translation_choice_persists_across_tracks() {
         show(translated, true, 0)
-        mouseClick(findChild(panel, "translateButton"))
+        const button = findChild(panel, "translateButton")
+        mouseClick(button)
         verify(panel.translating)
+        verify(SettingsModel.lyricsTranslation)
+        compare(row(0).translation, "Uno dos tres")
         show(JSON.stringify({ status: "searching" }), false, -1)
-        verify(!panel.translating, "the next track starts as it was written")
+        verify(panel.translating, "searching for the next track keeps the choice")
+        show(lines, true, 0)
+        verify(!button.visible, "a track without a translation hides the button")
+        compare(row(0).translation, "")
+        verify(panel.translating, "a track without a translation keeps the choice")
+        show(translated, true, 0)
+        verify(panel.translating)
+        compare(row(0).translation, "Uno dos tres")
+        compare(row(1).translation, "Cuatro")
+        mouseClick(button)
+        verify(!panel.translating)
+        verify(!SettingsModel.lyricsTranslation)
+        show(JSON.stringify({ status: "searching" }), false, -1)
+        show(translated, true, 0)
+        verify(!panel.translating)
+        compare(row(0).translation, "")
     }
 
     function test_a_click_on_a_line_goes_there() {

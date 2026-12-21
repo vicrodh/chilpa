@@ -38,7 +38,7 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: button.feed.translating = !button.feed.translating
+        onClicked: if (button.feed) SettingsModel.lyricsTranslation = !SettingsModel.lyricsTranslation
         onContainsMouseChanged: containsMouse ? Kit.TipState.show(button.Accessible.name, button) : Kit.TipState.hide(button)
     }
     onVisibleChanged: if (!visible) Kit.TipState.hide(button)

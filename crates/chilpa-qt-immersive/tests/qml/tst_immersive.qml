@@ -51,6 +51,7 @@ TestCase {
         Player.sought = -1
         Player.position = 9
         Player.duration = 30
+        SettingsModel.lyricsTranslation = false
         Immersive.open = true
         waitForRendering(view)
     }
@@ -224,6 +225,42 @@ TestCase {
         verify(!card.on)
         Player.lyricsJson = JSON.stringify({ status: "searching" })
         verify(!card.visible, "lyrics without a translation offer none")
+    }
+
+    function test_the_lyrics_translation_persists_across_tracks_and_reopen() {
+        const plain = JSON.stringify({ status: "found", source: "File", translation: null, document: { schema: 1, timing: "line", lines: [
+            { start_ms: 1000, text: "One two three" }, { start_ms: 5000, text: "Four" } ] } })
+        Player.lyricsJson = translated
+        Player.lyricsSynced = true
+        Player.lyricsLine = 1
+        Immersive.setView(1, 0, 0)
+        waitForRendering(view)
+        const split = findChild(view, "immersiveSplitTranslate")
+        verify(split !== null && split.visible)
+        mouseClick(split)
+        compare(findChild(view, "immersiveSplitLyrics").translation[1], "Cuatro")
+        verify(SettingsModel.lyricsTranslation)
+        Player.lyricsJson = JSON.stringify({ status: "searching" })
+        Player.lyricsJson = plain
+        Immersive.setView(1, 0, 5)
+        waitForRendering(view)
+        const card = findChild(view, "immersiveCardTranslate")
+        verify(card !== null && !card.visible)
+        verify(SettingsModel.lyricsTranslation)
+        Player.lyricsJson = translated
+        verify(card.visible && card.on)
+        Immersive.open = false
+        Immersive.open = true
+        Immersive.setView(1, 0, 0)
+        waitForRendering(view)
+        const reopened = findChild(view, "immersiveSplitTranslate")
+        verify(reopened !== null && reopened.visible && reopened.on)
+        compare(findChild(view, "immersiveSplitLyrics").translation[1], "Cuatro")
+        mouseClick(reopened)
+        verify(!SettingsModel.lyricsTranslation)
+        Player.lyricsJson = JSON.stringify({ status: "searching" })
+        Player.lyricsJson = translated
+        verify(!reopened.on)
     }
 
     function test_the_view_picker_moves_right_only_on_a_mac() {
