@@ -43,16 +43,28 @@ fn cuttable(audio: &Path) -> bool {
         && !audio.extension().and_then(|e| e.to_str()).is_some_and(|e| ["dsf", "dff", "dsd", "iso"].iter().any(|d| e.eq_ignore_ascii_case(d)))
 }
 
-/// The entry of `dir` called `name`, spelled as the directory spells it:
-/// the exact name when there is one; else the one that is the same file
-/// (a file system that ignores case or Unicode form -- a share without
-/// POSIX extensions, vfat, exFAT, HFS+, APFS -- opens a wrong spelling, and
-/// the library must hold the path the walk names); else the one that
-/// differs only in case.
+/// The entry of `dir` called `name`, spelled as the directory spells it.
+/// The exact name when there is one. Else, when the wrong spelling opens (a
+/// file system that ignores case or Unicode form -- a share without POSIX
+/// extensions, vfat, exFAT, HFS+, APFS -- opens it, and the library must
+/// hold the path the walk names): the entry that differs only in case and is
+/// that file or, when no entry differs only in case, the entry that is that
+/// file (another Unicode form). Else the first that differs only in case.
 fn real_entry(dir: &Path, name: &std::ffi::OsStr) -> Option<PathBuf> {
+    real_entry_by(dir, name, &file_identity)
+}
+
+/// [`real_entry`], told by `identity` which file a path is.
+///
+/// Only the entries that differ in case are asked first, and the folder is
+/// swept only when there are none: asking every entry until one matched cost
+/// one `stat` per file of the folder, at least twice per sheet and scan and
+/// once inside the scan's write, and on a share whose inode numbers never
+/// match (cifs `noserverino`, FUSE) every one of them was asked for nothing.
+fn real_entry_by(dir: &Path, name: &std::ffi::OsStr, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<PathBuf> {
     let wanted = name.to_string_lossy().to_lowercase();
     let mut loose: Vec<PathBuf> = Vec::new();
-    let mut entries = Vec::new();
+    let mut others = Vec::new();
     for entry in std::fs::read_dir(dir).ok()?.filter_map(Result::ok) {
         let found = entry.file_name();
         if found == name {
@@ -60,17 +72,23 @@ fn real_entry(dir: &Path, name: &std::ffi::OsStr) -> Option<PathBuf> {
         }
         if found.to_string_lossy().to_lowercase() == wanted {
             loose.push(entry.path());
-        }
-        entries.push(entry.path());
-    }
-    // The wrong spelling opens: the entry that is that file is the name.
-    if let Some(identity) = file_identity(&dir.join(name)) {
-        entries.sort();
-        if let Some(same) = entries.into_iter().find(|entry| file_identity(entry) == Some(identity)) {
-            return Some(same);
+        } else {
+            others.push(entry.path());
         }
     }
     loose.sort();
+    // The wrong spelling opens: the entry that is that file is the name.
+    if let Some(same_file) = identity(&dir.join(name)) {
+        if let Some(same) = loose.iter().find(|entry| identity(entry) == Some(same_file)) {
+            return Some(same.clone());
+        }
+        if loose.is_empty() {
+            others.sort();
+            if let Some(same) = others.into_iter().find(|entry| identity(entry) == Some(same_file)) {
+                return Some(same);
+            }
+        }
+    }
     loose.into_iter().next()
 }
 
@@ -463,5 +481,62 @@ mod tests {
         assert_eq!(parse(Path::new("/music/a.flac")), None);
         assert_eq!(parse(Path::new("cue:/music/a.cue#x")), None);
         assert_eq!(parse(Path::new("sacd:/music/a.iso#1")), None);
+    }
+
+    /// A folder of `fillers` files that sort before the one a sheet names.
+    fn folder(fillers: usize, named: &str) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for n in 0..fillers {
+            std::fs::write(dir.path().join(format!("{n:02} - filler.flac")), b"").unwrap();
+        }
+        std::fs::write(dir.path().join(named), b"").unwrap();
+        dir
+    }
+
+    /// How a file system that ignores case and Unicode form says which file a
+    /// path is, counting every time it is asked.
+    fn folding(asked: &std::cell::Cell<usize>) -> impl Fn(&Path) -> Option<(u64, u64)> + '_ {
+        let fold = |name: &str| name.to_lowercase().replace("e\u{301}", "\u{e9}");
+        move |path: &Path| {
+            asked.set(asked.get() + 1);
+            let wanted = fold(&path.file_name()?.to_string_lossy());
+            let mut names: Vec<String> = std::fs::read_dir(path.parent()?).ok()?.filter_map(Result::ok).map(|e| e.file_name().to_string_lossy().to_string()).collect();
+            names.sort();
+            names.iter().position(|name| fold(name) == wanted).map(|at| (1, at as u64))
+        }
+    }
+
+    #[test]
+    fn a_name_in_another_case_asks_only_the_entries_that_differ_in_case() {
+        let dir = folder(50, "Album.flac");
+        let asked = std::cell::Cell::new(0);
+        let found = real_entry_by(dir.path(), std::ffi::OsStr::new("ALBUM.FLAC"), &folding(&asked));
+        assert_eq!(found, Some(dir.path().join("Album.flac")));
+        assert!(asked.get() <= 2, "the name and the entry that differs in case, not the whole folder: {} asked", asked.get());
+    }
+
+    #[test]
+    fn identities_that_never_match_do_not_sweep_the_folder() {
+        // A share that makes inode numbers up per lookup: the entry that
+        // differs only in case is the answer, as it was before identities.
+        let dir = folder(50, "Album.flac");
+        let asked = std::cell::Cell::new(0);
+        let counter = std::cell::Cell::new(0u64);
+        let made_up = |_: &Path| {
+            asked.set(asked.get() + 1);
+            counter.set(counter.get() + 1);
+            Some((2, counter.get()))
+        };
+        let found = real_entry_by(dir.path(), std::ffi::OsStr::new("ALBUM.FLAC"), &made_up);
+        assert_eq!(found, Some(dir.path().join("Album.flac")));
+        assert!(asked.get() <= 2, "{} asked", asked.get());
+    }
+
+    #[test]
+    fn a_name_in_another_unicode_form_is_still_found_by_a_sweep() {
+        let dir = folder(5, "Cafe\u{301}.wav");
+        let asked = std::cell::Cell::new(0);
+        let found = real_entry_by(dir.path(), std::ffi::OsStr::new("Caf\u{e9}.wav"), &folding(&asked));
+        assert_eq!(found, Some(dir.path().join("Cafe\u{301}.wav")));
     }
 }

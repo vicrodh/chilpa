@@ -77,7 +77,8 @@ fn planned(record: &Managed, origin: String, added: u64) -> Record {
         title:registry::clip(&record.title), artist:registry::clip(&record.artist), album:registry::clip(&record.album), origin, claims:BTreeSet::new(), added }
 }
 
-/// `Music/{artist}/{album}/{NN} - {title}--{content}.{ext}`: no library id, so the name does not
+/// `Music/{artist}/{album}/{NN} - {title}--{content}.{ext}`, `{NN}` being the sleeve's place ("A1")
+/// of a track numbered by side: no library id, so the name does not
 /// depend on the computer. Without the content yet, the metadata version stands in (`--m…`).
 fn new_path(input: &Input, extension: Option<&str>, stamp: &crate::source::Stamp, digest: Option<&Fingerprint>) -> Result<RelativePath> {
     let extension = match extension {
@@ -86,8 +87,8 @@ fn new_path(input: &Input, extension: Option<&str>, stamp: &crate::source::Stamp
         None => super::extension(input)?,
     };
     let suffix = match digest { Some(digest) => digest.sha256[..16].to_owned(), None => format!("m{}", &stamp.version()[..15]) };
-    RelativePath::new(format!("Music/{}/{}/{:02} - {}--{suffix}.{extension}", component(&input.artist), component(&input.album),
-        input.track_number, component(&input.title)))
+    RelativePath::new(format!("Music/{}/{}/{} - {}--{suffix}.{extension}", component(&input.artist), component(&input.album),
+        input.place(), component(&input.title)))
 }
 
 fn rank(kind: AssetKind) -> u8 { match kind { AssetKind::Playlist => 0, AssetKind::Cover => 1, AssetKind::Media => 2 } }
