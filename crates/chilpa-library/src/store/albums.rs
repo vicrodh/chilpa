@@ -143,12 +143,12 @@ impl AlbumSort {
     /// album nobody has played has none, and zero is what puts it last.
     fn order_by(&self) -> &'static str {
         match self {
-            AlbumSort::Artist => "a.album_artist COLLATE NOCASE, a.year, a.title COLLATE NOCASE",
-            AlbumSort::Title => "a.title COLLATE NOCASE",
-            AlbumSort::Year => "a.year DESC, a.title COLLATE NOCASE",
-            AlbumSort::Added => "r.added_at DESC, a.title COLLATE NOCASE",
-            AlbumSort::Played => "r.plays DESC, a.title COLLATE NOCASE",
-            AlbumSort::LastPlayed => "r.last_played DESC, a.title COLLATE NOCASE",
+            AlbumSort::Artist => "a.album_artist COLLATE NATURAL_ORDER, a.year, a.title COLLATE NATURAL_ORDER",
+            AlbumSort::Title => "a.title COLLATE NATURAL_ORDER",
+            AlbumSort::Year => "a.year DESC, a.title COLLATE NATURAL_ORDER",
+            AlbumSort::Added => "r.added_at DESC, a.title COLLATE NATURAL_ORDER",
+            AlbumSort::Played => "r.plays DESC, a.title COLLATE NATURAL_ORDER",
+            AlbumSort::LastPlayed => "r.last_played DESC, a.title COLLATE NATURAL_ORDER",
         }
     }
 }
@@ -180,7 +180,7 @@ impl Library {
              JOIN tracks t ON t.album_id = a.id AND t.present = 1{}{}
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              GROUP BY a.id
-             ORDER BY a.album_artist COLLATE NOCASE, a.year, a.title COLLATE NOCASE
+             ORDER BY a.album_artist COLLATE NATURAL_ORDER, a.year, a.title COLLATE NATURAL_ORDER
              LIMIT ?1 OFFSET ?2"),
             shown.track("t"),
             shown.album("a")
@@ -249,7 +249,7 @@ impl Library {
                            (t.artist = ?1 COLLATE NOCASE OR t.album_credit = ?1 COLLATE NOCASE
                             OR EXISTS (SELECT 1 FROM credit_parts p
                                        WHERE p.name = ?1 AND p.credit IN (trim(t.artist), trim(t.album_credit)))))
-             ORDER BY a.year DESC, a.title COLLATE NOCASE"),
+             ORDER BY a.year DESC, a.title COLLATE NATURAL_ORDER"),
             shown.album("a"),
             shown.track("t")
         ))?;
@@ -476,7 +476,7 @@ impl Library {
     pub fn disabled_servers_of(&self, album_id: i64) -> rusqlite::Result<Vec<String>> {
         let mut stmt = self.db.prepare(
             "SELECT DISTINCT s.label FROM tracks t JOIN sources s ON s.id = t.source_id
-             WHERE t.album_id = ?1 AND t.present = 1 AND s.kind = 'server' AND s.enabled = 0 ORDER BY s.label",
+             WHERE t.album_id = ?1 AND t.present = 1 AND s.kind = 'server' AND s.enabled = 0 ORDER BY s.label COLLATE NATURAL_ORDER",
         )?;
         let rows = stmt.query_map(params![album_id], |r| r.get(0))?;
         rows.collect()
@@ -499,7 +499,7 @@ impl Library {
              WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
                            WHERE t.album_id = a.id AND t.present = 1{}){}{}
              GROUP BY m.artist COLLATE NOCASE
-             ORDER BY m.artist COLLATE NOCASE
+             ORDER BY m.artist COLLATE NATURAL_ORDER
              LIMIT ?1 OFFSET ?2"),
             shown.track("t"),
             shown.name("m.artist"),
@@ -611,7 +611,7 @@ impl Library {
              FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              WHERE t.album_id = ?1
-             ORDER BY coalesce(t.release_disc, t.disc_number), t.track_number, t.title COLLATE NOCASE",
+             ORDER BY coalesce(t.release_disc, t.disc_number), t.track_number, t.title COLLATE NATURAL_ORDER",
         )?;
         let rows = stmt.query_map(params![album_id], row_to_track)?;
         rows.collect()
@@ -632,7 +632,7 @@ impl Library {
              JOIN play_events p ON p.track_id = t.id
                   AND (p.duration_ms = 0 OR p.played_ms * 2 >= p.duration_ms)
              GROUP BY a.id
-             ORDER BY count(p.id) DESC, a.title COLLATE NOCASE
+             ORDER BY count(p.id) DESC, a.title COLLATE NATURAL_ORDER
              LIMIT ?1"),
         )?;
         let rows = stmt.query_map(params![limit as i64], |r| {

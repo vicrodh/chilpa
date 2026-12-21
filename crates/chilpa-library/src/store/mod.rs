@@ -46,6 +46,8 @@ pub mod artists;
 pub mod browse;
 pub mod blacklist;
 pub mod order_keys;
+#[cfg(test)]
+mod natural_order_tests;
 pub mod query;
 mod refine;
 mod browse_candidates;
@@ -464,7 +466,7 @@ impl Library {
              JOIN track_genres tg ON tg.genre_id = g.id
              JOIN tracks t ON t.id = tg.track_id AND t.present = 1{}
              GROUP BY g.id
-             ORDER BY count(t.id) DESC, g.name COLLATE NOCASE",
+             ORDER BY count(t.id) DESC, g.name COLLATE NATURAL_ORDER",
             self.blacklist_shown()?.track("t")
         ))?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?;
@@ -477,7 +479,7 @@ impl Library {
             "SELECT g.name FROM genres g
              JOIN track_genres tg ON tg.genre_id = g.id
              WHERE tg.track_id = ?1
-             ORDER BY g.name COLLATE NOCASE",
+             ORDER BY g.name COLLATE NATURAL_ORDER",
         )?;
         let rows = stmt.query_map(params![track_id], |r| r.get(0))?;
         rows.collect()
@@ -488,7 +490,7 @@ impl Library {
     /// It is what is needed to rescan without the user having to remember
     /// where their music is.
     pub fn roots(&self) -> rusqlite::Result<Vec<StoredRoot>> {
-        let mut stmt = self.db.prepare("SELECT id, path, last_scan, reachable FROM roots ORDER BY path COLLATE NOCASE")?;
+        let mut stmt = self.db.prepare("SELECT id, path, last_scan, reachable FROM roots ORDER BY path COLLATE NATURAL_ORDER")?;
         let rows = stmt.query_map([], |r| Ok(StoredRoot { id: r.get(0)?, path: r.get::<_, String>(1)?.into(), last_scan: r.get(2)?, reachable: r.get::<_, i64>(3)? != 0 }))?;
         rows.collect()
     }
@@ -571,7 +573,7 @@ impl Library {
              JOIN tracks t ON t.id = s.rowid
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1){}
-             ORDER BY t.artist COLLATE NOCASE, t.title COLLATE NOCASE
+             ORDER BY t.artist COLLATE NATURAL_ORDER, t.title COLLATE NATURAL_ORDER
              LIMIT ?2",
             self.blacklist_shown()?.track("t")
         ))?;

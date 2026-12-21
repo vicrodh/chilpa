@@ -311,7 +311,7 @@ impl Library {
              JOIN sources s ON s.id = p.source_id
              LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
              GROUP BY p.id
-             ORDER BY p.updated_at DESC, p.name COLLATE NOCASE",
+             ORDER BY p.updated_at DESC, p.name COLLATE NATURAL_ORDER",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok(StoredPlaylist {
@@ -505,7 +505,7 @@ impl Library {
                FROM playlist_folders f
                LEFT JOIN playlists p ON p.folder_id = f.id
               GROUP BY f.id
-              ORDER BY f.position, f.name COLLATE NOCASE",
+              ORDER BY f.position, f.name COLLATE NATURAL_ORDER",
         )?;
         let folders = stmt.query_map([], |r| Ok(PlaylistFolder { id: r.get(0)?, name: r.get(1)?, color: r.get(2)?, position: r.get(3)?, playlist_count: r.get::<_, i64>(4)? as usize }))?.collect();
         folders

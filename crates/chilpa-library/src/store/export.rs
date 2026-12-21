@@ -84,7 +84,7 @@ impl Library {
         let mut statement = self.db.prepare("SELECT k.key,p.name,(SELECT count(*) FROM playlist_tracks pt LEFT JOIN sources ps ON ps.id=pt.source_id
                 WHERE pt.playlist_id=p.id AND coalesce(ps.kind,'local')<>'service')
             FROM playlists p JOIN playlist_sync_keys k ON k.playlist_id=p.id JOIN sources s ON s.id=p.source_id
-            WHERE s.provider='local' ORDER BY p.name COLLATE NOCASE,p.id LIMIT 2049")?;
+            WHERE s.provider='local' ORDER BY p.name COLLATE NATURAL_ORDER,p.id LIMIT 2049")?;
         let rows = statement.query_map([], |r| {
             Ok(ExportPlaylist {
                 key: r.get(0)?,
