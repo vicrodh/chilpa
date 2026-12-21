@@ -17,8 +17,16 @@ pub(super) enum Drained {
     Broken,
 }
 
-/// Runs until the stop descriptor is readable or the source breaks.
-pub(super) fn run(source: RawFd, stop: RawFd, mut drain: impl FnMut() -> Drained, told: &Told) {
+/// Runs until the stop descriptor is readable or the source breaks. Ended
+/// any other way than stopped, it says so: devices are then only listed
+/// when somebody asks.
+pub(super) fn run(source: RawFd, stop: RawFd, drain: impl FnMut() -> Drained, told: &Told) {
+    if let Err(why) = watch(source, stop, drain, told) {
+        eprintln!("output devices are no longer watched: {why}");
+    }
+}
+
+fn watch(source: RawFd, stop: RawFd, mut drain: impl FnMut() -> Drained, told: &Told) -> Result<(), String> {
     let start = Instant::now();
     let now = || start.elapsed().as_millis() as u64;
     let mut settle = Settle::default();
@@ -31,22 +39,23 @@ pub(super) fn run(source: RawFd, stop: RawFd, mut drain: impl FnMut() -> Drained
         // SAFETY: `fds` is a live array of two `pollfd`, and its length is passed.
         let ready = unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, timeout) };
         if ready < 0 {
-            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+            let error = std::io::Error::last_os_error();
+            if error.kind() == std::io::ErrorKind::Interrupted {
                 continue;
             }
-            return;
+            return Err(format!("waiting for device events failed: {error}"));
         }
         if fds[1].revents != 0 {
-            return;
+            return Ok(());
         }
         if fds[0].revents & libc::POLLNVAL != 0 {
-            return;
+            return Err("the device event source was closed".into());
         }
         if fds[0].revents != 0 {
             match drain() {
                 Drained::Device => settle.event(now()),
                 Drained::Nothing => {}
-                Drained::Broken => return,
+                Drained::Broken => return Err("the device event source cannot be read".into()),
             }
         }
         while settle.due(now()) {

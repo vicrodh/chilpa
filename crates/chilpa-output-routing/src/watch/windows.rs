@@ -170,4 +170,8 @@ fn watch(stop: &Event, changed: std::sync::Arc<Event>, told: &Told, said: &mpsc:
     }
     // SAFETY: the client registered above.
     let _ = unsafe { devices.UnregisterEndpointNotificationCallback(&client) };
+    // Nothing documents that unregistering waits for a callback already
+    // running, so the client is never released: a late `OnDeviceAdded` then
+    // runs on a live object. One client for the one watcher Chilpa starts.
+    std::mem::forget(client);
 }

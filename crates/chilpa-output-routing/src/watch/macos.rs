@@ -1,6 +1,10 @@
-//! macOS: CoreAudio's listener on the system object's device list. CoreAudio
-//! calls it on a thread of its own; it writes one byte to a pipe, and the
-//! watcher's thread waits on that pipe and on the stop like the Linux one.
+//! macOS: CoreAudio's listener on the system object's device list. The
+//! system object's run loop (`kAudioHardwarePropertyRunLoop`) is set to
+//! none before the listener is added, so the HAL calls it on a thread of
+//! its own rather than on the window's main run loop (`AudioHardware.h`).
+//! It writes one byte to a pipe, and the watcher's thread waits on that pipe
+//! and on the stop like the Linux one. Nothing else in Chilpa listens to
+//! CoreAudio properties, so no other callback moves thread.
 //!
 //! The default output is not listened to: taking a device alone (hog mode)
 //! moves the system's default to another device, and that is no device
@@ -34,6 +38,14 @@ extern "C" {
         listener: Listener,
         client: *mut c_void,
     ) -> OSStatus;
+    fn AudioObjectSetPropertyData(
+        object: AudioObjectID,
+        address: *const AudioObjectPropertyAddress,
+        qualifier_size: u32,
+        qualifier: *const c_void,
+        data_size: u32,
+        data: *const c_void,
+    ) -> OSStatus;
     fn AudioObjectRemovePropertyListener(
         object: AudioObjectID,
         address: *const AudioObjectPropertyAddress,
@@ -53,6 +65,10 @@ const SYSTEM_OBJECT: AudioObjectID = 1;
 /// `kAudioHardwarePropertyDevices` in the global scope, main element.
 const DEVICES: AudioObjectPropertyAddress =
     AudioObjectPropertyAddress { selector: fourcc(b"dev#"), scope: fourcc(b"glob"), element: 0 };
+
+/// `kAudioHardwarePropertyRunLoop` in the global scope, main element.
+const RUN_LOOP: AudioObjectPropertyAddress =
+    AudioObjectPropertyAddress { selector: fourcc(b"rnlp"), scope: fourcc(b"glob"), element: 0 };
 
 /// What CoreAudio calls: one byte to the pipe whose write end `client` is.
 extern "C" fn changed(_: AudioObjectID, _: u32, _: *const AudioObjectPropertyAddress, client: *mut c_void) -> OSStatus {
@@ -129,6 +145,21 @@ pub(super) fn start(told: Told) -> io::Result<Running> {
     })?;
     // The thread reads `woken` until it is stopped; `Running` keeps it open.
     let mut running = Running { wake: Some((woken, wake)), stop, listening: false, thread: Some(thread) };
+    let no_run_loop: *const c_void = std::ptr::null();
+    // SAFETY: the address and the pointer-sized value are live for the call.
+    let status = unsafe {
+        AudioObjectSetPropertyData(
+            SYSTEM_OBJECT,
+            &RUN_LOOP,
+            0,
+            std::ptr::null(),
+            std::mem::size_of::<*const c_void>() as u32,
+            (&no_run_loop as *const *const c_void).cast(),
+        )
+    };
+    if status != 0 {
+        eprintln!("CoreAudio keeps its device notifications on the main run loop ({status})");
+    }
     // SAFETY: the address is live for the call; `changed` and its client
     // stay valid until `Running::drop` removes them, and after.
     let status = unsafe { AudioObjectAddPropertyListener(SYSTEM_OBJECT, &DEVICES, changed, running.client()) };
