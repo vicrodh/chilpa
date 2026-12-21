@@ -348,6 +348,59 @@ fn the_artist_credit_ends_as_one_value() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Puts sort tags in the file's own tag, the way a tagger leaves them.
+/// False where its tag has no place for them.
+fn sorted_by_tagger(path: &Path, artist: &str, album_artist: &str) -> bool {
+    use lofty::config::WriteOptions;
+    use lofty::file::TaggedFileExt;
+    use lofty::tag::{ItemKey, TagExt};
+    let mut file = lofty::read_from_path(path).unwrap();
+    let kind = file.primary_tag_type();
+    let Some(tag) = file.tag_mut(kind) else { return false };
+    let placed = tag.insert_text(ItemKey::AlbumArtist, "Someone".into())
+        && tag.insert_text(ItemKey::TrackArtistSortOrder, artist.into())
+        && tag.insert_text(ItemKey::AlbumArtistSortOrder, album_artist.into());
+    placed && tag.save_to_path(path, WriteOptions::default()).is_ok()
+}
+
+#[test]
+fn a_new_artist_name_takes_its_old_sort_tag_out_of_the_file() {
+    let dir = folder("sort-tags");
+    let mut sorted = Vec::new();
+    for path in every_format(&dir) {
+        if !sorted_by_tagger(&path, "Someone, The", "Someone, The") {
+            continue;
+        }
+        let read = |path: &Path| {
+            let tags = chilpa_tags::tags_only(path).unwrap();
+            (tags.artist_sort, tags.album_artist_sort)
+        };
+        let both = || (Some("Someone, The".to_string()), Some("Someone, The".to_string()));
+        assert_eq!(read(&path), both(), "{}: seeded", path.display());
+
+        // The same name in other letters is the same artist: its tag stays.
+        let mut cased = FileChanges::none(path.clone());
+        cased.artist_credit = Change::Set("SOMEONE".into());
+        write(&[cased]).unwrap();
+        assert_eq!(read(&path), both(), "{}", path.display());
+
+        let mut renamed = FileChanges::none(path.clone());
+        renamed.artist_credit = Change::Set("Ziggy Stardust".into());
+        write(&[renamed]).unwrap();
+        assert_eq!(read(&path), (None, Some("Someone, The".to_string())), "{}: the track's goes, the record's stays", path.display());
+
+        let mut record = FileChanges::none(path.clone());
+        record.album_artist = Change::Set("Ziggy Stardust".into());
+        write(&[record]).unwrap();
+        assert_eq!(read(&path), (None, None), "{}", path.display());
+        sorted.push(path.extension().unwrap().to_string_lossy().into_owned());
+    }
+    for format in ["flac", "mp3"] {
+        assert!(sorted.iter().any(|done| done == format), "{format} was checked: {sorted:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn changing_the_album_artist_leaves_every_track_artist_alone() {
     let dir = folder("album-artist");
