@@ -210,7 +210,11 @@ impl Session {
         let mut unmatched = 0;
         let mut errors = BTreeSet::new();
         // The release each file of the group names once the plan is applied.
+        // Only a joined group keeps files of two releases together: a plain
+        // one is keyed by its release, so its files part when one changes.
+        let joined = group.starts_with("local:");
         let mut releases = BTreeSet::new();
+        let mut looked_up = std::collections::HashSet::new();
         let mut writes_release = false;
         let operation = || {
             self.manifest
@@ -225,6 +229,7 @@ impl Session {
                     .ok_or_else(|| {
                         chilpa_i18n::t("A lookup file is no longer in the current selection.")
                     })?;
+                looked_up.insert(id);
                 let row = Row::read(&entry)?;
                 if lookup::evidence(&row)? != expected.as_str().unwrap_or_default() {
                     return Err(chilpa_i18n::t(
@@ -416,7 +421,20 @@ impl Session {
                     "Select the required release identity fields together.",
                 ));
             }
-            if writes_release && releases.len() > 1 {
+            // A file left out of the lookup still belongs to the group.
+            let mut after = 0;
+            while let Some(entry) = self
+                .manifest
+                .next_in_group(after, Some(group.as_str()))
+                .map_err(|error| error.to_string())?
+                .filter(|_| joined)
+            {
+                after = entry.id;
+                if !looked_up.contains(&entry.id) && !entry.release.is_empty() {
+                    releases.insert(entry.release);
+                }
+            }
+            if joined && writes_release && releases.len() > 1 {
                 errors.insert(chilpa_i18n::t("These files identify different releases. Choose a real release match before joining them."));
             }
             let field_choices:Vec<_>=choices.into_iter().map(|(field,choice)| json!({"key":field,"field":field,"label":fields::label(&field),"track":null,"title":"",

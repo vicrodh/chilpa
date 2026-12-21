@@ -37,10 +37,9 @@ fn five_tracks() -> Value {
         "discs":1,"media_titles":["Disc one"],"release_group_id":"00000000-0000-0000-0000-000000000002","url":"","tracks":tracks})
 }
 
-/// Saves a lookup that maps every open file to the candidate track at
+/// Saves a lookup that maps every selected file to the candidate track at
 /// `index`, with a composer and a work, and returns the group key a request
-/// names. Files of different groups land in one lookup, as a joined group
-/// holds them.
+/// names. A lookup skips what is not selected.
 fn offer(session: &Session, index: usize) -> String {
     let mut evidence = Map::new();
     let mut mappings = Vec::new();
@@ -48,6 +47,9 @@ fn offer(session: &Session, index: usize) -> String {
     let mut after = 0;
     while let Some(entry) = session.manifest.next(after).unwrap() {
         after = entry.id;
+        if !entry.selected {
+            continue;
+        }
         let row = Row::read(&entry).unwrap();
         evidence.insert(
             entry.id.to_string(),
@@ -195,6 +197,7 @@ fn filling_empty_fields_refuses_to_leave_two_releases_in_one_group() {
     let filled = record(directory.path(), "filled", 2, None, None);
     let session = session(directory.path());
     session.open(&[kept, filled], &AtomicBool::new(false)).unwrap();
+    regroup(&session, |row| row.group = "local:fixture".into());
     let group = offer(&session, 1);
     session
         .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
@@ -243,6 +246,25 @@ fn a_file_that_keeps_its_identity_takes_nothing_from_a_contradicting_track() {
     }
 }
 
+/// Changes every open file's row in the manifest.
+fn regroup(session: &Session, mut change: impl FnMut(&mut Row)) {
+    let mut after = 0;
+    while let Some(entry) = session.manifest.next(after).unwrap() {
+        after = entry.id;
+        let mut row = Row::read(&entry).unwrap();
+        change(&mut row);
+        session.manifest.update(&row.entry(entry.id).unwrap()).unwrap();
+    }
+}
+
+fn deselect(session: &Session, name: &str) {
+    regroup(session, |row| {
+        if row.path.ends_with(&format!("{name}.mp3")) {
+            row.selected = false;
+        }
+    });
+}
+
 #[test]
 fn a_contradicting_track_gives_nothing_even_without_identity_fields() {
     for fields in [&["composers", "work", "musicbrainz_artist_ids"][..], &["composers", "work", "musicbrainz_artist_ids", "track_number"]] {
@@ -274,4 +296,41 @@ fn a_file_of_another_release_takes_nothing_of_this_one() {
     session.candidate(&request(&session, &group, &fields, true)).unwrap();
     let written = planned(&session).first().cloned().unwrap_or_default();
     assert!(written.is_empty(), "{written:?}");
+}
+
+#[test]
+fn a_file_left_out_before_the_lookup_still_counts_in_a_joined_group() {
+    let directory = tempfile::tempdir().unwrap();
+    let kept = record(directory.path(), "kept", 2, None, Some(OTHER_RELEASE));
+    let filled = record(directory.path(), "filled", 2, None, None);
+    let session = session(directory.path());
+    session.open(&[kept, filled], &AtomicBool::new(false)).unwrap();
+    regroup(&session, |row| row.group = "local:fixture".into());
+    deselect(&session, "kept");
+    let group = offer(&session, 1);
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, false))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert!(plan["error"].as_str().unwrap().contains("These files identify different releases"), "{plan}");
+}
+
+#[test]
+fn replacing_the_release_of_part_of_a_plain_group_is_no_join() {
+    let directory = tempfile::tempdir().unwrap();
+    let first = record(directory.path(), "first", 1, None, Some(OTHER_RELEASE));
+    let second = record(directory.path(), "second", 2, None, Some(OTHER_RELEASE));
+    let session = session(directory.path());
+    session.open(&[first, second], &AtomicBool::new(false)).unwrap();
+    let mut groups = std::collections::BTreeSet::new();
+    regroup(&session, |row| { groups.insert(row.group.clone()); });
+    assert_eq!(groups.len(), 1, "one plain group");
+    let group = offer(&session, 1);
+    deselect(&session, "first");
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, false))
+        .unwrap();
+    let plan = session.document("plan").unwrap();
+    assert!(!plan["error"].as_str().unwrap().contains("different releases"), "{plan}");
+    assert!(planned(&session).iter().any(|row| row.contains(&"musicbrainz_release_id".to_string())), "{plan}");
 }
