@@ -1403,7 +1403,6 @@ impl Chilpa {
         self.advance_closed_metadata_batch();
         self.resolve_next_ahead();
         self.advance_infinite();
-        self.advance_shuffle();
         self.keep_place(false);
         self.advance_connect();
         self.poll_servers();
@@ -1415,6 +1414,9 @@ impl Chilpa {
         }
         self.follow_playing_documents();
         let started = self.read_player_events();
+        // After the player's news: a weighed shuffle goes on where the
+        // window has heard which track plays.
+        self.advance_shuffle();
         self.now.loading = self.awaiting_audio();
         if self.plays.settled() {
             if let Some(openers) = &self.sources.openers { openers.listener_heard(); }
