@@ -854,16 +854,21 @@ impl Chilpa {
     /// Asking for the output alone or not happens when it opens, so what is
     /// playing is opened again where it is.
     pub fn set_exclusive(&mut self, on: bool) {
-        self.remember_preference(EXCLUSIVE, &on.to_string());
+        self.put_exclusive(on);
         self.profile_option_changed();
+        let (output, _) = self.chosen_output();
+        self.move_output(&output, false);
+    }
+
+    /// Puts exclusive in force without opening the output again.
+    pub(crate) fn put_exclusive(&mut self, on: bool) {
+        self.remember_preference(EXCLUSIVE, &on.to_string());
         if let Some(p) = &self.player {
             p.set_exclusive(on);
         }
         // Where the volume lives can follow it: on a Mac, alone, it is the
         // device's own.
         self.apply_volume();
-        let (output, _) = self.chosen_output();
-        self.move_output(&output, false);
     }
 
     /// The explicit one-bit delivery selected for DSD tracks.
@@ -879,14 +884,19 @@ impl Chilpa {
     }
 
     pub fn set_dsd_mode(&mut self, mode: &str) {
+        self.put_dsd_mode(mode);
+        self.profile_option_changed();
+        let (output, _) = self.chosen_output();
+        self.move_output(&output, false);
+    }
+
+    /// Puts the DSD delivery in force without opening the output again.
+    pub(crate) fn put_dsd_mode(&mut self, mode: &str) {
         let mode = chilpa_core::queue_playback::DsdMode::from_key(mode);
         self.remember_preference(DSD_MODE, mode.key());
-        self.profile_option_changed();
         if let Some(player) = &self.player {
             player.set_dsd_mode(mode);
         }
-        let (output, _) = self.chosen_output();
-        self.move_output(&output, false);
     }
 
     /// Hands the player the switches as they stand.
