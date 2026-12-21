@@ -613,6 +613,24 @@ fn a_session_saved_shuffled_before_this_goes_back_to_the_queued_order() {
 }
 
 #[test]
+fn a_track_queued_later_on_a_queue_that_started_shuffled_comes_back_after_the_playing_one() {
+    let (mut api, id) = queue(5);
+    let b = api.listen.buffers.iter_mut().find(|b| b.id == id).unwrap();
+    b.order = vec![2, 0, 3, 1, 4];
+    b.shuffle = true;
+    b.cursor = 0;
+    b.linear.clear();
+    let b = b.clone();
+    api.install_buffer(&b);
+    assert!(api.shuffle());
+    assert_eq!(api.now.index, 0, "the row the cursor names plays, second in the walk");
+    api.insert_queued(&[std::path::PathBuf::from("/nowhere/5.flac")], QueuePlacement::Later);
+    assert_eq!(api.buffer_snapshot(id).unwrap().linear, [0, 5, 1, 2, 3, 4], "the queued order, with it after the playing track");
+    api.set_shuffle(false);
+    assert_eq!(api.full_queue_order(), [2, 0, 5, 1, 3, 4], "what was walked stays; the rest in the queued order");
+}
+
+#[test]
 fn play_on_a_list_leaves_shuffle_on_and_starts_at_its_first_track() {
     let mut api = Chilpa::with_listed(Vec::new(), Vec::new());
     let paths: Vec<String> = (0..8).map(|n| format!("/nowhere/{n}.flac")).collect();
