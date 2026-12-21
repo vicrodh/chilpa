@@ -179,13 +179,17 @@ pub(crate) fn project_with_mode(
     }
     if fill_empty_only {
         let held = |change: &Change| { let cell = change.cell(draft); cell.mixed || !cell.now.trim().is_empty() };
-        // A change exists only where the release says something else: a
-        // held id or position names another track, so none of the record's
-        // identity is filled in, on any file.
-        let kept = plan.changes.iter().any(|change| !change.restore && IDENTITY.contains(&change.field) && held(change));
+        // A change exists only where the release says something else. A held
+        // id or position names another track: none of the record's identity
+        // is filled in, on any row, and that row takes nothing of the track.
+        // A held release id names another release: nothing of it is filled in.
+        let contradicted: Vec<Option<usize>> = plan.changes.iter()
+            .filter(|change| !change.restore && IDENTITY.contains(&change.field) && held(change)).map(|change| change.row).collect();
+        let other_release = contradicted.contains(&None);
         for change in &mut plan.changes {
             if change.restore { continue; }
-            if held(change) || kept && IDENTITY.contains(&change.field) {
+            let from_elsewhere = other_release || change.row.is_some() && contradicted.contains(&change.row);
+            if held(change) || from_elsewhere || !contradicted.is_empty() && IDENTITY.contains(&change.field) {
                 change.selected = false;
             }
         }
