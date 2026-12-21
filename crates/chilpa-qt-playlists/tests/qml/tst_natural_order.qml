@@ -39,4 +39,23 @@ TestCase {
         compare(NaturalOrder.compare(undefined, "a"), -1)
         compare(NaturalOrder.compare(null, null), 0)
     }
+
+    // The cases of chilpa-collate's own tests, with its answers: a list
+    // sorted here and by the library comes in one order.
+    function test_the_library_order_case_for_case() {
+        compare(NaturalOrder.compare("Émile", "émile"), 0)
+        compare(NaturalOrder.compare("Ölander 2", "Ölander 10"), -1)
+        compare(NaturalOrder.compare("Ñandú", "Zulu"), 1, "an accented letter after Z, as the library has it")
+        compare(NaturalOrder.compare("Échelle", "zebra"), 1)
+        compare(NaturalOrder.compare("Track \uff12", "Track \uff11\uff10"), 1, "digits that are not ASCII are text")
+        compare(NaturalOrder.compare("\u0130stanbul 3", "i\u0307stanbul 3"), 0)
+        compare(NaturalOrder.compare("A 2", "A2"), -1)
+        compare(NaturalOrder.compare("A-2", "A2"), -1)
+        compare(NaturalOrder.compare("A2", "Ab"), -1)
+        compare(NaturalOrder.compare("A2", "A_"), -1)
+        compare(NaturalOrder.compare("10", "9a"), 1)
+        compare(NaturalOrder.compare("0", "00"), -1)
+        compare(NaturalOrder.compare("a1b", "a01b"), -1)
+        compare(sorted(["Zulu", "Ñandú", "apple", "Échelle", "B10", "b2"]), ["apple", "b2", "B10", "Zulu", "Échelle", "Ñandú"])
+    }
 }
