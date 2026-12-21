@@ -588,6 +588,39 @@ fn the_count_of_tries_survives_a_restart() {
 }
 
 #[test]
+fn a_restart_does_not_ask_an_isrc_before_its_wait_ends() {
+    struct Counted { waiting: AtomicUsize, others: AtomicUsize }
+    impl Http for Counted {
+        fn get(&self, url: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            let counter = if url.contains(&format!("/isrc/{ISRC}")) { &self.waiting } else { &self.others };
+            counter.fetch_add(1, Ordering::Relaxed);
+            Ok(Reply { status: 200, headers: Default::default(), body: serde_json::to_vec(&json!({"recordings":[]})).unwrap() })
+        }
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("composers.json");
+    let now = super::super::now();
+    // The last run left one ISRC waiting after a server error.
+    let mut saved = Cache::default();
+    saved.insert_retry(ISRC, now);
+    saved.write(&path).unwrap();
+    // A new start: the window thread builds the queue before the file is read.
+    let catalog = Catalog::new();
+    catalog.composer_source("fixture", true);
+    track(&catalog, "track:1", ISRC, &[]);
+    track(&catalog, "track:2", "USABC1200002", &[]);
+    let queued = pending(&catalog);
+    assert!(queued.iter().any(|(_, isrc)| isrc == ISRC), "an unread cache knows no wait");
+    let http = Counted { waiting: AtomicUsize::new(0), others: AtomicUsize::new(0) };
+    catalog.composer_worker(queued, &http, &path, false);
+    assert_eq!(http.waiting.load(Ordering::Relaxed), 0, "the first pass does not ask it before its wait ends");
+    assert!(http.others.load(Ordering::Relaxed) > 0, "the rest is asked");
+    let inner = catalog.lock();
+    assert_eq!(inner.composers.cache.as_ref().unwrap().retry(ISRC, now), Some((1, now + RETRY)), "its count and wait stand");
+    assert_eq!(inner.composers.deferred_at, now + RETRY, "the catalog wakes when the wait ends");
+}
+
+#[test]
 fn turning_every_source_off_during_a_pass_still_writes_what_it_found() {
     struct OffAt<'a> { catalog: &'a Catalog, http: Fixture }
     impl Http for OffAt<'_> {

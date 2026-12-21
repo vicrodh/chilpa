@@ -12,8 +12,9 @@
 //! every source off); closing the app during a pass writes it instead.
 //! A malformed answer is kept a day; an ISRC a server error or an unreachable
 //! read failed is retried behind the others with growing wait, and kept a day
-//! after three failures. Its count of tries lives in the cache file, so a
-//! restart does not reset it. A request the guard cancels (hidden window, opt-out,
+//! after three failures. Its count of tries and its wait live in the cache
+//! file, and the worker reads the file before it builds its queue, so a restart
+//! resets neither. A request the guard cancels (hidden window, opt-out,
 //! offline) was not asked: it is not cached and counts neither as a failure
 //! nor as an answer. A 499 from a server is a failure like any other 4xx.
 mod cache;
@@ -264,7 +265,7 @@ impl Catalog {
         let catalog = self.clone();
         if std::thread::Builder::new().name("chilpa-source-composers".into()).spawn(move || {
             let http = crate::metadata::worker::Network::new();
-            catalog.composer_pass(&pending, &http, &chilpa_dirs::cache().join("source-composers.json"), true);
+            catalog.composer_worker(pending, &http, &chilpa_dirs::cache().join("source-composers.json"), true);
         }).is_err() {
             let mut inner = self.lock();
             inner.composers.running = false;
@@ -290,23 +291,43 @@ impl Catalog {
         !inner.composers.shown || inner.composers.enabled.is_empty() || policy.offline || !policy.musicbrainz
     }
 
+    /// A queue the window thread built before the cache file was read knows
+    /// neither its answers nor its waits: the worker reads the file first and
+    /// builds the queue again from it.
+    fn composer_worker(&self, pending: Vec<(String, String)>, http: &dyn Http, path: &Path, paced: bool) {
+        let pending = if self.load_composers(path) {
+            let mut inner = self.lock();
+            let (pending, next_deferred) = inner.composers.pending_with_wake(&inner.store, super::now());
+            inner.composers.deferred_at = next_deferred;
+            pending
+        } else {
+            pending
+        };
+        self.composer_pass(&pending, http, path, paced);
+    }
+
+    /// Reads the cache file while the window shows a source that wants it.
+    /// Returns whether it was read now.
+    fn load_composers(&self, path: &Path) -> bool {
+        if self.lock().composers.cache.is_some() { return false; }
+        let cache = Cache::read(path, super::now());
+        let mut inner = self.lock();
+        if !inner.composers.shown || inner.composers.enabled.is_empty() || inner.composers.cache.is_some() { return false; }
+        if cache.has_composers() {
+            inner.composers.revision = inner.composers.revision.wrapping_add(1);
+            self.changed();
+        }
+        inner.composers.expires_at = cache.expiry();
+        inner.composers.cache = Some(Arc::new(cache));
+        true
+    }
+
     fn composer_pass(&self, pending: &[(String, String)], http: &dyn Http, path: &Path, paced: bool) {
         if !pending.iter().any(|(plugin, _)| self.composer_active(plugin)) {
             self.end_composer_pass(false);
             return;
         }
-        if self.lock().composers.cache.is_none() {
-            let cache = Cache::read(path, super::now());
-            let mut inner = self.lock();
-            if inner.composers.shown && !inner.composers.enabled.is_empty() {
-                if cache.has_composers() {
-                    inner.composers.revision = inner.composers.revision.wrapping_add(1);
-                    self.changed();
-                }
-                inner.composers.expires_at = cache.expiry();
-                inner.composers.cache = Some(Arc::new(cache));
-            }
-        }
+        self.load_composers(path);
         let mut works = musicbrainz::WorkCache::default();
         let mut failed = false;
         let mut consecutive_failures = 0usize;
