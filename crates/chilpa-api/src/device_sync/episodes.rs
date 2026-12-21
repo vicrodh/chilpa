@@ -59,6 +59,7 @@ impl Episode {
             artist: self.publisher.clone(),
             album: self.show.clone(),
             number: 0,
+            position: None,
             disc: 1,
             available: true,
             artwork: None,
@@ -129,6 +130,7 @@ pub(super) fn resolve(
             album: episode.show.clone(),
             title: episode.title.clone(),
             track_number: 0,
+            position: None,
         });
         if inputs.len() > chilpa_sync::MAX_ASSETS {
             return Err(failure(

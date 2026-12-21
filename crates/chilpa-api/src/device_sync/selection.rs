@@ -138,7 +138,7 @@ pub fn resolve_with_progress(path: &Path, picks: &[Pick], cancel: &Cancellation,
             let album = if track.disc>1 {format!("{} - Disc {}",track.album,track.disc)} else {track.album};
             let first = wants.entry((track.artist.clone(), album.clone())).or_insert((u32::MAX, PathBuf::new(), None));
             if track.number < first.0 { *first = (track.number, PathBuf::from(&path), track.artwork.map(PathBuf::from)); }
-            inputs.push(Input{id:track.key,source:PathBuf::from(path),artist:track.artist,album,title:track.title,track_number:track.number});
+            inputs.push(Input{id:track.key,source:PathBuf::from(path),artist:track.artist,album,title:track.title,track_number:track.number,position:track.position});
         }
         let mut playlists=Vec::with_capacity(lists.len());
         for(id,name,ids) in lists {
@@ -206,5 +206,26 @@ mod tests {
         let resolved = resolve_with_progress(&path, &picks, &Cancellation::default(), &mut |_| ()).unwrap();
         assert_eq!(resolved.inputs.iter().map(|input| input.title.as_str()).collect::<Vec<_>>(), ["Here"]);
         assert_eq!(resolved.left_out.iter().map(|track| (track.key.as_str(), track.title.as_str())).collect::<Vec<_>>(), [(key(&gone).as_str(), "Gone")]);
+    }
+
+    #[test]
+    fn a_track_numbered_by_side_goes_with_the_place_its_sleeve_gives() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("library.sqlite3");
+        let library = Library::open(&path).unwrap();
+        let source = library.source_id("local", "default").unwrap();
+        let (side, plain) = (directory.path().join("side.flac"), directory.path().join("plain.flac"));
+        std::fs::write(&side, b"audio").unwrap();
+        std::fs::write(&plain, b"audio").unwrap();
+        library.connection().execute_batch("INSERT INTO albums(id,title) VALUES (7,'Album')").unwrap();
+        library.connection().execute("INSERT INTO tracks(id,source_id,external_id,title,album_id,disc_number,track_number,position,present,added_at) VALUES (1,?1,?2,'Side',7,1,101,'A1',1,1),(2,?1,?3,'Plain',7,1,3,NULL,1,1)",
+            rusqlite::params![source, side.to_str().unwrap(), plain.to_str().unwrap()]).unwrap();
+        drop(library);
+        let key = |file: &Path| serde_json::to_string(&("local", "default", file.to_str().unwrap())).unwrap();
+        let picks = [Pick::Tracks { id: "tracks:x".into(), name: "Album".into(), keys: vec![key(&side), key(&plain)] }];
+        let resolved = resolve_with_progress(&path, &picks, &Cancellation::default(), &mut |_| ()).unwrap();
+        let mut sent: Vec<_> = resolved.inputs.iter().map(|input| (input.title.as_str(), input.track_number, input.position.as_deref())).collect();
+        sent.sort();
+        assert_eq!(sent, [("Plain", 3, None), ("Side", 101, Some("A1"))]);
     }
 }

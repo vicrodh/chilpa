@@ -146,7 +146,7 @@ mod tests {
     fn a_disc_track_becomes_a_dsf_whose_tag_carries_the_library_names() {
         let image = sacd_image("tagged");
         let input = Input { id: "key".into(), source: format!("sacd:{}#1", image.display()).into(), artist: "Blue Öyster Cult".into(),
-            album: "Agents Of Fortune - Disc 1".into(), title: "This Ain't The Summer Of Love".into(), track_number: 1 };
+            album: "Agents Of Fortune - Disc 1".into(), title: "This Ain't The Summer Of Love".into(), track_number: 1, position: None };
         let rendition = Disc.describe(&input).unwrap().unwrap();
         assert_eq!((rendition.file.as_path(), rendition.extension.as_str()), (image.as_path(), "dsf"));
         let mut bytes = Vec::new();

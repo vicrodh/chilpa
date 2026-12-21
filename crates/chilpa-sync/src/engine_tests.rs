@@ -19,7 +19,7 @@ impl Computer {
     fn input(&self, title: &str, bytes: &[u8]) -> Input {
         let source = self.sources.path().join(format!("{title}.flac"));
         std::fs::write(&source, bytes).unwrap();
-        Input { id: format!("{}:{title}", self.instance.name), source, artist: "Artist".into(), album: "Album".into(), title: title.into(), track_number: 1 }
+        Input { id: format!("{}:{title}", self.instance.name), source, artist: "Artist".into(), album: "Album".into(), title: title.into(), track_number: 1, position: None }
     }
     fn cover(&self, bytes: &[u8]) -> Cover {
         let source = self.sources.path().join(format!("art-{}.jpg", bytes.len()));
@@ -195,7 +195,7 @@ fn a_made_track_is_copied_as_made_and_again_when_its_file_changes() {
     let image = desk.sources.path().join("disc.iso");
     std::fs::write(&image, b"disc").unwrap();
     let track = Input { id: "desk:made".into(), source: format!("made:{}", image.display()).into(), artist: "Artist".into(),
-        album: "Album".into(), title: "One".into(), track_number: 1 };
+        album: "Album".into(), title: "One".into(), track_number: 1, position: None };
     let maker = std::sync::Arc::new(Maker::default());
     let review = |desk: &Computer, card: &mut Memory| {
         let render = Some(maker.clone() as std::sync::Arc<dyn crate::Render>);
@@ -213,4 +213,20 @@ fn a_made_track_is_copied_as_made_and_again_when_its_file_changes() {
     let again = review(&desk, &mut card);
     desk.sync(&mut card, &again).unwrap();
     assert!(made(&card).contains(&b"disc, again as One".to_vec()), "{:?}", made(&card));
+}
+
+/// A track of a record numbered by side is named as its sleeve numbers it, "A1", not by the order
+/// the library keeps for it (side times a hundred plus the place).
+#[test]
+fn a_track_numbered_by_side_is_named_by_its_side_and_place() {
+    let mut card = Memory::new("Chilpa");
+    let mut desk = Computer::new(&mut card, 'a', "desk");
+    let side = Input { track_number: 101, position: Some("A1".into()), ..desk.input("one", b"side a, first") };
+    let plain = Input { track_number: 3, ..desk.input("three", b"third audio") };
+    let plan = desk.review(&mut card, &[side, plain], &[], false);
+    desk.sync(&mut card, &plan).unwrap();
+    let names: Vec<&String> = card.files.keys().filter(|path| path.starts_with("Chilpa/Music/Artist/Album/")).collect();
+    assert!(names.iter().any(|path| path.starts_with("Chilpa/Music/Artist/Album/A1 - one--")), "{names:?}");
+    assert!(names.iter().any(|path| path.starts_with("Chilpa/Music/Artist/Album/03 - three--")), "{names:?}");
+    assert!(!names.iter().any(|path| path.contains("/101 - ")), "{names:?}");
 }

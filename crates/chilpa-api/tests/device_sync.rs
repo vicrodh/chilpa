@@ -1162,7 +1162,7 @@ fn album_batches_retire_a_legacy_synthetic_playlist_without_recopying_music() {
         let keys: Vec<_> = tracks.iter().map(|t|t.key.clone()).collect();
         let inputs: Vec<_> = tracks.into_iter().map(|t|chilpa_sync::Input {
             id:t.key, source:PathBuf::from(t.path.unwrap()), artist:t.artist, album:t.album,
-            title:t.title, track_number:t.number,
+            title:t.title, track_number:t.number, position:t.position,
         }).collect();
         {
             let mut state = chilpa_sync::State::open(&store.state_path(&profile.id).unwrap()).unwrap();

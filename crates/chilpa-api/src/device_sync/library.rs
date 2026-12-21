@@ -232,7 +232,7 @@ mod tests {
 
     fn track(id: i64, album: &str, artwork: Option<&str>) -> ExportTrack {
         ExportTrack { id, key: format!("key-{id}"), path: None, title: format!("Song {id}"), artist: "Artist".into(), album: album.into(),
-            number: id as u32, disc: 1, available: true, artwork: artwork.map(str::to_owned) }
+            number: id as u32, position: None, disc: 1, available: true, artwork: artwork.map(str::to_owned) }
     }
 
     #[test]
