@@ -102,6 +102,7 @@ pub use artists::{is_various, ArtistRole};
 pub use edit::{AlbumEdit, EditTrack, Edited, Hosted, Put, TrackEdit};
 pub use browse::{letter_of, BrowseTrack, FacetEntry, Filter, FolderEntry, Snapshot, Totals, TrackOrder};
 pub use find::Found;
+pub use releases::Pending;
 pub use playlists::{PlaylistEdit, PlaylistEntry, PlaylistFolder, PlaylistMembership, PlaylistTrackMetadata, StoredPlaylist};
 pub use plays::{RecentRelease, Stats, TrackStat};
 pub use server_playlists::{MirroredPlaylist, ServerPlaylist};
@@ -296,41 +297,6 @@ impl Library {
     pub fn metadata_track_id(&self, path: &Path) -> rusqlite::Result<Option<i64>> {
         self.db.query_row("SELECT t.id FROM tracks t JOIN sources s ON s.id=t.source_id
             WHERE s.provider='local' AND t.external_id=?1 LIMIT 1", [path.to_string_lossy().as_ref()], |row| row.get(0)).optional()
-    }
-
-    /// The local files of the albums `tracks` are in, and of the albums
-    /// they will be in once saved: the local edition each pending title
-    /// names in its file's folder, the way a scan places a file. Only the
-    /// library is read, `limit` files and one more at most, so a caller
-    /// sees when there are more.
-    pub fn album_scope(&self, tracks: &[i64], pending: &[(String, String)], limit: usize) -> rusqlite::Result<Vec<String>> {
-        let mut albums = std::collections::BTreeSet::new();
-        let mut of_track = self.db.prepare_cached("SELECT album_id FROM tracks WHERE id = ?1 AND album_id IS NOT NULL")?;
-        for track in tracks {
-            albums.extend(of_track.query_row([track], |row| row.get::<_, i64>(0)).optional()?);
-        }
-        let mut titled = self.db.prepare_cached(
-            "SELECT a.id FROM albums a JOIN sources s ON a.version_key = s.id || ':' || ?2
-             WHERE s.provider = 'local' AND a.title = ?1")?;
-        for (path, title) in pending {
-            for album in titled.query_map(params![title, releases::location(path)], |row| row.get::<_, i64>(0))? {
-                albums.insert(album?);
-            }
-        }
-        let mut listed = self.db.prepare_cached(
-            "SELECT o.external_id FROM tracks o JOIN sources s ON s.id = o.source_id
-             WHERE o.album_id = ?1 AND s.provider = 'local' ORDER BY o.id LIMIT ?2")?;
-        let mut files = Vec::new();
-        for album in albums {
-            let room = (limit + 1).saturating_sub(files.len());
-            if room == 0 {
-                break;
-            }
-            for file in listed.query_map(params![album, i64::try_from(room).unwrap_or(i64::MAX)], |row| row.get::<_, String>(0))? {
-                files.push(file?);
-            }
-        }
-        Ok(files)
     }
 
     /// The source's id, creating it if needed.

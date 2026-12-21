@@ -13088,6 +13088,9 @@ msgstr "無法複製 {}：{}"
 msgid "{} could not be reached; try again"
 msgstr "無法連線至 {}；請再試一次"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "無法讀取 {}，因此不會從這個比對結果填入任何內容。"
+
 msgid "{} could not be removed"
 msgstr "無法移除 {}"
 

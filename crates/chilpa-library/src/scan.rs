@@ -170,6 +170,9 @@ pub fn scan_root(lib: &Library, root: &Path) -> rusqlite::Result<ScanReport> {
     scan_root_with(lib, root, None, &|_| {}, &NoContainers)
 }
 
+/// The root a library track `t` was scanned from, as SQL.
+pub(crate) const ROOT_OF: &str = "(SELECT r.path FROM scanned_files sf JOIN roots r ON r.id=sf.root_id WHERE sf.track_id=t.id LIMIT 1)";
+
 /// Reconcile one already indexed file after an explicit metadata write. This
 /// never imports an external file, prunes a root, or opens another media file.
 /// The caller assembles releases once after the batch has reconciled its files.
@@ -177,8 +180,8 @@ pub fn reconcile_metadata_file(lib: &Library, id: i64, expected: &str, path: &Pa
     lib.prepare_metadata_reconcile().map_err(|error| error.to_string())?;
     let tx = lib.db.unchecked_transaction().map_err(|error| error.to_string())?;
     let (source, external, root): (i64,String,Option<String>) = tx.query_row(
-        "SELECT t.source_id,t.external_id,(SELECT r.path FROM scanned_files sf JOIN roots r ON r.id=sf.root_id WHERE sf.track_id=t.id LIMIT 1)
-         FROM tracks t JOIN sources s ON s.id=t.source_id WHERE t.id=?1 AND s.provider='local'", [id],
+        &format!("SELECT t.source_id,t.external_id,{ROOT_OF}
+         FROM tracks t JOIN sources s ON s.id=t.source_id WHERE t.id=?1 AND s.provider='local'"), [id],
         |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))).map_err(|error| error.to_string())?;
     if external != expected { return Err(chilpa_i18n::t("The library entry changed while metadata was being edited.")); }
     let mut info = chilpa_tags::read(path).map_err(|error| error.to_string())?;
@@ -908,35 +911,7 @@ fn save_track(
     if let Some(label) = &position {
         tags.track_number = chilpa_tags::position(label).map(|place| place.order);
     }
-    let mut joined = None;
-    let mut from_folder = false;
-    if let Some(root) = root {
-        let place = crate::from_path::from_path(Path::new(external_id), Some(root));
-        if tags.album.is_none() {
-            joined = neighbours_album(lib, source, external_id, None)?;
-            match &joined {
-                Some((_, title, artist)) => {
-                    tags.album = Some(title.clone());
-                    tags.album_artist = tags.album_artist.take().or_else(|| artist.clone());
-                }
-                None => {
-                    from_folder = place.album.is_some();
-                    tags.album = place.album.clone();
-                    tags.album_artist = tags.album_artist.take().or_else(|| place.album_artist.clone());
-                }
-            }
-        }
-        // A year left blank in the tags is the one the folder says.
-        if tags.year().is_none() {
-            tags.date = place.year.map(|year| year.to_string()).or(tags.date.take());
-        }
-        tags.title = tags.title.take().or_else(|| place.title.clone());
-        tags.track_number = tags.track_number.or(place.track);
-        tags.disc_number = tags.disc_number.or(place.disc);
-        if tags.artists.is_empty() {
-            tags.artists = place.artist.clone().or_else(|| tags.album_artist.clone()).into_iter().collect();
-        }
-    }
+    let (joined, from_folder) = settle(lib, source, external_id, &mut tags, root)?;
     let title = tags.title.clone().unwrap_or_else(|| name.to_string());
     let artist = tags.artist_line();
     // Who the credit names: what the file or its sidecar gives apart from
@@ -1064,6 +1039,49 @@ fn save_track(
         lib.save_track_classical_records(track_id, album_id, &tags, "tag")?;
     }
     Ok((track_id, from_folder))
+}
+
+/// The record, the year, the title, the place and the artists the scan
+/// gives a file whose tags leave them out, from its neighbours or its
+/// folder under `root`. Returns the album of the neighbours it joined, and
+/// whether its folder named the record.
+pub(crate) fn settle(
+    lib: &Library,
+    source: i64,
+    external_id: &str,
+    tags: &mut chilpa_tags::Tags,
+    root: Option<&Path>,
+) -> rusqlite::Result<(Option<(i64, String, Option<String>)>, bool)> {
+    let mut joined = None;
+    let mut from_folder = false;
+    if let Some(root) = root {
+        let place = crate::from_path::from_path(Path::new(external_id), Some(root));
+        if tags.album.is_none() {
+            joined = neighbours_album(lib, source, external_id, None)?;
+            match &joined {
+                Some((_, title, artist)) => {
+                    tags.album = Some(title.clone());
+                    tags.album_artist = tags.album_artist.take().or_else(|| artist.clone());
+                }
+                None => {
+                    from_folder = place.album.is_some();
+                    tags.album = place.album.clone();
+                    tags.album_artist = tags.album_artist.take().or_else(|| place.album_artist.clone());
+                }
+            }
+        }
+        // A year left blank in the tags is the one the folder says.
+        if tags.year().is_none() {
+            tags.date = place.year.map(|year| year.to_string()).or(tags.date.take());
+        }
+        tags.title = tags.title.take().or_else(|| place.title.clone());
+        tags.track_number = tags.track_number.or(place.track);
+        tags.disc_number = tags.disc_number.or(place.disc);
+        if tags.artists.is_empty() {
+            tags.artists = place.artist.clone().or_else(|| tags.album_artist.clone()).into_iter().collect();
+        }
+    }
+    Ok((joined, from_folder))
 }
 
 /// The record the other files of `external_id`'s folder share, when they

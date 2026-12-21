@@ -13156,6 +13156,9 @@ msgstr "не удалось скопировать {}: {}"
 msgid "{} could not be reached; try again"
 msgstr "не удалось связаться с {}; повторите попытку"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "Не удалось прочитать {}, поэтому из этого совпадения ничего не заполняется."
+
 msgid "{} could not be removed"
 msgstr "Не удалось удалить {}"
 

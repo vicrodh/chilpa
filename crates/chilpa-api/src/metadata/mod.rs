@@ -111,6 +111,7 @@ pub(crate) struct Editor {
     /// The form changed since the match was decided against it.
     stale: bool,
     /// How many times the match was decided against the form.
+    #[cfg(test)]
     decisions: u64,
     searching: bool,
     loading: bool,
@@ -170,6 +171,7 @@ impl Default for Editor {
             choices: preview::Choices::new(),
             chosen_for: String::new(),
             stale: false,
+            #[cfg(test)]
             decisions: 0,
             searching: false,
             loading: false,

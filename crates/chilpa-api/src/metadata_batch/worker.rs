@@ -3,7 +3,7 @@ use super::{
     Selection,
     fields::Patch,
     files,
-    model::{MAX_PAGE_BYTES, Row, Stamp},
+    model::{MAX_PAGE_BYTES, Row},
 };
 use super::progress::{MetadataBatchPhase as Phase, Progress};
 use chilpa_library::{Library, metadata_manifest::MetadataManifest};
@@ -171,8 +171,9 @@ pub(super) struct Session {
     pub(super) scope_cap: std::cell::Cell<usize>,
     /// How many files outside the session were read to judge a match.
     pub(super) scope_reads: std::cell::Cell<usize>,
-    /// What each file outside the session says, as it was on the disk.
-    pub(super) scope_cache: std::cell::RefCell<std::collections::HashMap<String, (Stamp, serde_json::Map<String, Value>)>>,
+    /// What each file outside the session says, as it and its sidecar
+    /// were on the disk.
+    pub(super) scope_cache: std::cell::RefCell<std::collections::HashMap<String, (super::scope::Seen, serde_json::Map<String, Value>)>>,
     /// The library, read only, opened once a match asks for an album.
     pub(super) library: std::cell::RefCell<Option<Library>>,
     /// Cancels the scope read once this many files were read.

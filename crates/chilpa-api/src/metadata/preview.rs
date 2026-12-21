@@ -74,6 +74,11 @@ impl Change {
         let definition = if self.row.is_some() { &fields::TRACK[self.at] } else { &fields::ALBUM[self.at] };
         if !self.refused.is_empty() { self.refused.clone() } else if mixed { String::new() } else { fields::invalid(definition, self.row.is_some(), proposed) }
     }
+    /// Whether the form holds a value for it.
+    fn holds(&self, draft: &Draft) -> bool {
+        let field = if self.row.is_some() { &fields::TRACK[self.at] } else { &fields::ALBUM[self.at] };
+        holds(field.kind, self.cell(draft))
+    }
     /// Whether it can be marked, by hand or by default.
     pub fn markable(&self, draft: &Draft) -> bool {
         !self.held && self.invalid(draft).is_empty()
@@ -138,11 +143,10 @@ impl Projection {
     fn keep_to_empty(&mut self, draft: &Draft, release: &Release, medium: u16, pairs: &[Option<usize>]) {
         let paired: Vec<Option<usize>> = (0..draft.rows.len()).map(|row| pairs.get(row).copied().flatten()
             .filter(|at| release.tracks.get(*at).is_some_and(|track| medium == 0 || track.disc == medium))).collect();
-        let holds = |change: &Change| { let cell = change.cell(draft); cell.mixed || !cell.now.trim().is_empty() };
-        let record: BTreeSet<String> = self.changes.iter().filter(|change| change.row.is_none() && !change.restore && holds(change))
+        let record: BTreeSet<String> = self.changes.iter().filter(|change| change.row.is_none() && !change.restore && change.holds(draft))
             .map(|change| change.tag_name().to_string()).collect();
         let mut held = vec![record; draft.rows.len()];
-        for change in self.changes.iter().filter(|change| !change.restore && holds(change)) {
+        for change in self.changes.iter().filter(|change| !change.restore && change.holds(draft)) {
             if let Some(row) = change.row { held[row].insert(change.field.to_string()); }
         }
         let scope = held.into_iter().enumerate().map(|(row, held)| Member { claim: claim(draft, row, release.provider), held,
@@ -153,13 +157,18 @@ impl Projection {
         let unpaired = chilpa_i18n::t("A file of this record has no track in this match, so the record's fields are not filled.");
         for change in &mut self.changes {
             if change.restore { continue; }
-            change.held = holds(change);
-            // What the decision allows, but for what the form holds.
-            let (open, contradicts) = match change.row {
-                Some(row) => (decision.reach[row] == Reach::Whole, decision.blocked.is_some() || decision.verdicts[row].contradicts()),
-                None => (!decision.reach.contains(&Reach::Nothing), contradicted),
+            change.held = change.holds(draft);
+            // A track's field for its row, a record's for every row.
+            let allowed = match change.row {
+                Some(row) => decision.allows(row, change.tag_name()),
+                None => decision.allows_every(change.tag_name()),
             };
-            if !open { change.refused = if contradicts { why.clone() } else { unpaired.clone() }; }
+            if allowed || change.held { continue; }
+            let contradicts = match change.row {
+                Some(row) => decision.blocked.is_some() || decision.verdicts[row].contradicts(),
+                None => contradicted,
+            };
+            change.refused = if contradicts { why.clone() } else { unpaired.clone() };
         }
     }
 
@@ -172,6 +181,13 @@ impl Projection {
             change.selected = change.markable(draft) && chosen.unwrap_or(change.default);
         }
     }
+}
+
+/// Whether the form holds a value in `cell`, as [`identity::holds`] says
+/// for the batch: a number field is read as a number.
+fn holds(kind: fields::Kind, cell: &Cell) -> bool {
+    let number = matches!(kind, fields::Kind::Number).then(|| cell.now.trim().parse::<u64>().ok()).flatten();
+    cell.mixed || identity::holds(&number.map_or_else(|| serde_json::Value::from(cell.now.as_str()), serde_json::Value::from))
 }
 
 /// What a row of the form says it is, pending edits included, in the ids
@@ -295,7 +311,8 @@ impl Editor {
     pub(crate) fn rebuild_preview(&mut self) {
         self.changes.clear(); self.preview_matched = 0; self.stale = false;
         let (Some(draft), Some(release)) = (&self.draft, &self.release) else { return };
-        self.decisions += 1;
+        #[cfg(test)]
+        { self.decisions += 1; }
         // What was chosen on another release is not a choice on this one.
         if self.chosen_for != release.id {
             self.choices.clear();
@@ -687,11 +704,10 @@ mod tests {
     fn inside_the_decision(draft: &Draft, release: &Release) -> usize {
         let plan = project_with_mode(draft, release, 0, &str::to_string, None, true);
         let pairs = apply::pair_for(draft, release, 0);
-        let filled = |cell: &&Cell| cell.mixed || !cell.now.trim().is_empty();
         let held = |row: usize| -> BTreeSet<String> {
-            let album = fields::ALBUM.iter().zip(&draft.album).filter(|(_, cell)| filled(cell))
+            let album = fields::ALBUM.iter().zip(&draft.album).filter(|(field, cell)| holds(field.kind, cell))
                 .map(|(field, _)| if field.name == "title" { "album".to_string() } else { field.name.to_string() });
-            let track = fields::TRACK.iter().zip(&draft.rows[row].cells).filter(|(_, cell)| filled(cell))
+            let track = fields::TRACK.iter().zip(&draft.rows[row].cells).filter(|(field, cell)| holds(field.kind, cell))
                 .map(|(field, _)| field.name.to_string());
             album.chain(track).collect()
         };

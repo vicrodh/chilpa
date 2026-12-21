@@ -13080,6 +13080,9 @@ msgstr "{}をコピーできませんでした: {}"
 msgid "{} could not be reached; try again"
 msgstr "{}に接続できませんでした。もう一度お試しください"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "{} を読み取れなかったため、この一致結果からは何も入力しません。"
+
 msgid "{} could not be removed"
 msgstr "{}を削除できませんでした"
 

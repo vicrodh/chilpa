@@ -138,17 +138,11 @@ fn claim(values: &Map<String, Value>) -> Claim {
 fn named(claim: &Claim) -> Option<String> {
     Some(identity::id_key(&claim.release)).filter(|id| !id.is_empty())
 }
-fn has_value(value: &Value) -> bool {
-    !value.is_null()
-        && value.as_str() != Some("")
-        && value.as_array().is_none_or(|values| !values.is_empty())
-        && value.as_u64() != Some(0)
-}
 /// A file of the album as [`identity::decide`] sees it.
 pub(super) fn member(values: &Map<String, Value>, pair: Option<usize>) -> Member {
     Member {
         claim: claim(values),
-        held: values.iter().filter(|(_, value)| has_value(value)).map(|(field, _)| field.clone()).collect(),
+        held: values.iter().filter(|(_, value)| identity::holds(value)).map(|(field, _)| field.clone()).collect(),
         pair,
         zero: values.get("track_number").and_then(Value::as_u64) == Some(0),
     }
@@ -272,7 +266,7 @@ impl Session {
         } else {
             None
         };
-        let decision = scope.as_ref().filter(|scope| !scope.over).map(|scope| {
+        let decision = scope.as_ref().filter(|scope| !scope.over && scope.unreadable.is_none()).map(|scope| {
             let members = scope
                 .files
                 .iter()
@@ -351,7 +345,9 @@ impl Session {
                     .any(|field| field.starts_with("musicbrainz_") && offered.contains(field));
                 let identified = !held.release.trim().is_empty();
                 let positions = fields.iter().any(|field| offered.contains(field));
-                if identity_requested || identified && positions {
+                // Filling empty fields only, the decision keeps the identity
+                // whole: what the file holds is never asked for again.
+                if !request.fill_empty_only && (identity_requested || identified && positions) {
                     let mut positions = std::collections::HashSet::new();
                     if candidate.release.tracks.iter().any(|track| {
                         track.disc == 0
@@ -372,7 +368,7 @@ impl Session {
                             group_key: None,
                         }
                         .validate();
-                        if !has_value(value) || validation.is_err() {
+                        if !identity::holds(value) || validation.is_err() {
                             errors.insert(chilpa_i18n::t("This candidate does not contain a complete release identity and disc mapping."));
                         }
                         // What the file already says, in any case, is not
@@ -383,7 +379,7 @@ impl Session {
                     }
                 }
                 let mut patches = Vec::new();
-                for (field, value) in proposed.into_iter().filter(|(_, value)| has_value(value)) {
+                for (field, value) in proposed.into_iter().filter(|(_, value)| identity::holds(value)) {
                     let patch = Patch {
                         field: field.clone(),
                         operation: if field == "genres" {
@@ -399,7 +395,7 @@ impl Session {
                     // does not allow is not offered: a field with a value
                     // is never replaced, chosen by hand either.
                     if request.fill_empty_only
-                        && (has_value(current)
+                        && (identity::holds(current)
                             || decision.as_ref().zip(in_album).is_some_and(|(decision, at)| !decision.allows(at, &field)))
                     {
                         continue;
@@ -451,6 +447,10 @@ impl Session {
                 (Some(scope), _) if scope.over => Some(chilpa_i18n::t(
                     "This album has too many files to check, so nothing is filled from this match.",
                 )),
+                (Some(scope), _) if scope.unreadable.is_some() => scope.unreadable.as_deref().map(|path| {
+                    let name = Path::new(path).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+                    chilpa_i18n::t_args("{} could not be read, so nothing is filled from this match.", &[&name])
+                }),
                 (Some(scope), Some(decision)) if request.fill_empty_only => decision.blocked.map(|at| {
                     let name = Path::new(&scope.files[at].path).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
                     chilpa_i18n::t_args("{} names another release, so nothing is filled from this match.", &[&name])

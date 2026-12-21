@@ -13118,6 +13118,9 @@ msgstr "{} konnte nicht kopiert werden: {}"
 msgid "{} could not be reached; try again"
 msgstr "{} war nicht erreichbar; versuche es erneut"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "{} konnte nicht gelesen werden, daher wird aus diesem Treffer nichts ausgefüllt."
+
 msgid "{} could not be removed"
 msgstr "{} konnte nicht entfernt werden"
 

@@ -51,6 +51,20 @@ pub fn id_key(id: &str) -> String {
     id.trim().to_ascii_lowercase()
 }
 
+/// Whether a field holds a value, filling empty fields only. Blank text,
+/// an empty list and a zero say nothing here, as they say nothing in a
+/// [`Claim`]. The batch and the editor both ask this.
+pub fn holds(value: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match value {
+        Value::Null => false,
+        Value::String(text) => !text.trim().is_empty(),
+        Value::Array(values) => values.iter().any(holds),
+        Value::Number(number) => number.as_u64() != Some(0),
+        Value::Bool(_) | Value::Object(_) => true,
+    }
+}
+
 /// What a file says it is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Claim {
@@ -331,6 +345,17 @@ mod tests {
             })
             .collect();
         Offer::new(R1, "group-1", 2, tracks)
+    }
+
+    #[test]
+    fn blank_text_an_empty_list_and_a_zero_hold_nothing() {
+        use serde_json::json;
+        for value in [json!(null), json!(""), json!("  "), json!([]), json!([""]), json!(0)] {
+            assert!(!holds(&value), "{value}");
+        }
+        for value in [json!("0"), json!(["A"]), json!(3), json!(false)] {
+            assert!(holds(&value), "{value}");
+        }
     }
 
     #[test]
