@@ -9,7 +9,7 @@ use super::inspect::{inspect, Refusal};
 use super::native;
 use super::read::{of_tag_with_extras, Snapshot};
 use lofty::config::WriteOptions;
-use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
+use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
 use lofty::id3::v2::{Frame, FrameId, Id3v2Tag, TextInformationFrame};
 use lofty::TextEncoding;
 use lofty::ogg::OggPictureStorage;
@@ -728,11 +728,16 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
 
     std::fs::copy(path, copy).map_err(|error| WriteError::Copy { path: path.clone(), error })?;
 
-    let (audio, covers) = {
+    let (audio, covers, mp4) = {
         let before = lofty::read_from_path(path).map_err(|e| failed(e.to_string()))?;
         let tag = before.tag(before.primary_tag_type()).or_else(|| before.first_tag());
-        (sound(&before), kept_pictures(tag, &changes.cover))
+        (sound(&before), kept_pictures(tag, &changes.cover), before.file_type() == FileType::Mp4)
     };
+    // Pictures lofty could not read are not in `covers`, and the write
+    // would take them out. Only clearing the cover asks for that.
+    if mp4 && !matches!(changes.cover, Change::Clear) && native::drops_pictures(path) {
+        return Err(failed("its cover art holds a picture that cannot be read, and the write would drop it".to_string()));
+    }
     // A native writer rewrites the movement as one, so the parts of it left
     // alone are checked against what the file said before.
     let movement_changed = !changes.movement.is_keep() || !changes.movement_number.is_keep() || !changes.movement_total.is_keep();

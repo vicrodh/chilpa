@@ -837,3 +837,50 @@ fn an_m4a_cover_edit_replaces_only_the_first_picture() {
     assert!(pictures(&path).is_empty(), "clearing leaves no picture");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Gives the `index`th data atom of an M4A's `covr` a data type lofty does
+/// not know, 99, in place of PNG's 14.
+fn spoil_m4a_picture(path: &Path, index: usize) {
+    let mut bytes = std::fs::read(path).unwrap();
+    let covr = bytes.windows(4).position(|window| window == b"covr").expect("a covr atom");
+    let data = bytes[covr..]
+        .windows(4)
+        .enumerate()
+        .filter(|(_, window)| *window == b"data")
+        .map(|(at, _)| covr + at)
+        .nth(index)
+        .expect("that data atom");
+    assert_eq!(bytes[data + 4..data + 8], [0, 0, 0, 14], "a PNG data atom");
+    bytes[data + 7] = 99;
+    std::fs::write(path, bytes).unwrap();
+}
+
+#[test]
+fn an_m4a_picture_of_an_unknown_kind_stops_an_edit_that_would_drop_it() {
+    let dir = folder("m4a-unknown-image");
+    let front = support::PNG_PIXEL.to_vec();
+    let mut back = front.clone();
+    back.extend_from_slice(b"back");
+    let Some(path) = m4a_with_pictures(&dir, "track", &[&front, &back]) else { return };
+    spoil_m4a_picture(&path, 1);
+    // Reading at its default, lofty drops the whole atom (mp4/ilst/read.rs:396-408).
+    assert!(pictures(&path).is_empty(), "lofty reads no picture");
+    let before = std::fs::read(&path).unwrap();
+
+    let mut title = FileChanges::none(path.clone());
+    title.title = Change::Set("Renamed".into());
+    let error = try_write(title).expect_err("a title edit would drop both pictures");
+    assert!(error.contains("cover"), "the refusal names the cover: {error}");
+    let mut set = FileChanges::none(path.clone());
+    set.cover = Change::Set(Cover { bytes: front.clone(), mime: "image/png" });
+    let error = try_write(set).expect_err("setting the cover would drop the second picture");
+    assert!(error.contains("cover"), "the refusal names the cover: {error}");
+    assert_eq!(std::fs::read(&path).unwrap(), before, "the file is as it was");
+
+    // Clearing takes every picture out, as it does in any M4A.
+    let mut clear = FileChanges::none(path.clone());
+    clear.cover = Change::Clear;
+    write(clear, Options::default());
+    assert!(!std::fs::read(&path).unwrap().windows(4).any(|window| window == b"covr"), "no covr atom is left");
+    let _ = std::fs::remove_dir_all(dir);
+}
