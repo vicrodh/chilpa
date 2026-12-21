@@ -848,15 +848,20 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
         // The merge drops a picture it cannot describe, such as one under
         // eight bytes (lofty `ogg/tag.rs:676-680`), where lofty's own save
         // keeps it with empty information (`ogg/tag.rs:757-760`). Every
-        // picture goes back in its order, the same way. Two icons of one
-        // kind still become one (`ogg/picture_storage.rs:27-34`), and the
-        // picture check below refuses that.
+        // picture goes back in its order, the same way. `insert_picture`
+        // keeps one icon of a kind (`ogg/picture_storage.rs:27-34`), and
+        // `set_picture` within range keeps every one (`:114-120`), so each
+        // goes in as a placeholder replaced in place. With `Some`
+        // information, `insert_picture` cannot fail.
         let pictures: Vec<Picture> = tag.pictures().to_vec();
         let mut comments = comments.split_tag().0.merge_tag(tag);
         drop(comments.remove_pictures());
         for picture in pictures {
             let information = PictureInformation::from_picture(&picture).unwrap_or_default();
-            let _ = comments.insert_picture(picture, Some(information));
+            let at = comments.pictures().len();
+            let placeholder = Picture::unchecked(Vec::new()).pic_type(PictureType::Other).build();
+            let _ = comments.insert_picture(placeholder, Some(PictureInformation::default()));
+            comments.set_picture(at, picture, information);
         }
         comments.set_vendor(vendor);
         native::remove_vorbis(&mut comments, "ENCODER");

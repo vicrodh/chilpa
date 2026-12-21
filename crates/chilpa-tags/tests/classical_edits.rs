@@ -754,6 +754,44 @@ fn an_m4a_cover_is_replaced_and_cleared() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+#[test]
+fn two_icons_of_one_kind_survive_an_edit() {
+    use lofty::picture::{MimeType, Picture, PictureInformation, PictureType};
+    let dir = folder("two-icons");
+    let first = support::PNG_PIXEL.to_vec();
+    let mut second = first.clone();
+    second.extend_from_slice(b"second");
+    let mut wrong = Vec::new();
+    for (extension, codec) in VORBIS_KINDS {
+        let Some(path) = support::silence(&dir, "track", extension, codec) else { continue };
+        let icons: Vec<(Picture, PictureInformation)> = [&first, &second]
+            .into_iter()
+            .map(|bytes| {
+                let icon = Picture::unchecked(bytes.clone()).pic_type(PictureType::Icon).mime_type(MimeType::Png).build();
+                let information = PictureInformation::from_picture(&icon).unwrap();
+                (icon, information)
+            })
+            .collect();
+        add_pictures(&path, icons);
+        assert_eq!(pictures(&path), [first.clone(), second.clone()], "{extension}: two icons before the edit");
+
+        let mut changes = FileChanges::none(path.clone());
+        changes.title = Change::Set("Renamed".into());
+        if let Err(error) = try_write(changes) {
+            wrong.push(format!("{extension}: {error}"));
+            continue;
+        }
+        if snapshot(&path).unwrap().title.as_deref() != Some("Renamed") {
+            wrong.push(format!("{extension}: the title did not change"));
+        }
+        if pictures(&path) != [first.clone(), second.clone()] {
+            wrong.push(format!("{extension}: the icons are not both there in their order"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// An M4A whose `covr` holds these PNG pictures, in this order.
 fn m4a_with_pictures(dir: &Path, name: &str, images: &[&[u8]]) -> Option<PathBuf> {
     use lofty::mp4::Mp4File;
