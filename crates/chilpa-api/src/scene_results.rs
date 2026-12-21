@@ -59,7 +59,7 @@ mod tests {
     #[test]
     fn one_identity_keeps_local_and_catalog_routes_without_collapsing_namesakes() {
         let candidate = Candidate { id:"one".into(), name:"Band".into(), genres:vec!["rock".into()], score:40 };
-        let local = Local::new(vec![crate::Artist { name:"BAND".into(), album_count:3, track_count:30, artwork_path:String::new() }]);
+        let local = Local::new(vec![crate::Artist { name:"BAND".into(), album_count:3, track_count:30, artwork_path:String::new(), sort_name:None }]);
         let local = local.project(&candidate).unwrap();
         let remote = |id| crate::scene_catalog::projection(id, id, &candidate, &json!({"ref":"artist:7","title":"Band"}));
         let mut namesake = remote("other"); namesake["mbid"] = json!("two");

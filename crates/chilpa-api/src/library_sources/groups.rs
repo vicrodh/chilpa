@@ -150,6 +150,7 @@ fn kind(kind: &str) -> Filed {
 pub(crate) struct RecordFacts {
     pub title: String,
     pub artist: String,
+    pub artist_sort: String,
     pub year: Option<i32>,
     pub genre: String,
     pub label: String,
@@ -203,10 +204,17 @@ pub(crate) fn source_facts(index: &SourceIndex, names: &HashMap<String, String>)
 pub(crate) fn file(group: AlbumGroup, facts: &RecordFacts, by_artist: bool, now: i64) -> Filed {
     match group {
         AlbumGroup::Letter => {
-            let letter = chilpa_library::letter_of(if by_artist { &facts.artist } else { &facts.title });
+            let letter = if by_artist { chilpa_library::artist_letter_of(&facts.artist, &facts.artist_sort) } else { chilpa_library::letter_of(&facts.title) };
             Filed { rank: (0, 0, letter.clone()), label: letter }
         }
-        AlbumGroup::Artist => named(&facts.artist, chilpa_i18n::t("Unknown artist")),
+        AlbumGroup::Artist => {
+            let mut filed = named(&facts.artist, chilpa_i18n::t("Unknown artist"));
+            // Ranked by the artist's sort key, then by name, under the name.
+            if filed.rank.0 == 0 {
+                filed.rank.2 = format!("{}\0{}", chilpa_library::artist_sort_key(facts.artist.trim(), &facts.artist_sort).to_lowercase(), filed.rank.2);
+            }
+            filed
+        }
         AlbumGroup::Year => year(facts.year, false),
         AlbumGroup::Decade => year(facts.year, true),
         AlbumGroup::Genre => named(&facts.genre, chilpa_i18n::t("No genre")),
@@ -354,7 +362,7 @@ impl crate::Reader {
             let (tracks, duration) = sizes.get(&id).copied().unwrap_or((0, 0));
             facts.insert(id, RecordFacts {
                 kind: release_kind("", &key.title, &key.artist, tracks, duration),
-                title: key.title, artist: key.artist, year: key.year, added_at: key.added_at,
+                title: key.title, artist: key.artist, artist_sort: key.artist_sort, year: key.year, added_at: key.added_at,
                 quality: best.get(&id).copied().unwrap_or(0),
                 plays: 0,
                 genre: if group == AlbumGroup::Genre { value.clone() } else { String::new() },

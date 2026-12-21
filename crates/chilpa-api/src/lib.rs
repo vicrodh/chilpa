@@ -593,6 +593,8 @@ pub struct Artist {
     pub album_count: usize,
     pub track_count: usize,
     pub artwork_path: String,
+    /// The sort tag its files carry, if any: what it is ordered by, never shown.
+    pub sort_name: Option<String>,
 }
 
 /// A track from the library.

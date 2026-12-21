@@ -43,11 +43,13 @@ pub(crate) fn group_label(key: &OrderKey, by: &str) -> String {
 }
 
 /// The library's snapshot with what the filter leaves of the index merged
-/// in. With `letters_by`, also where each group starts among the tracks.
+/// in. With `letters_by`, also where each group starts among the tracks;
+/// grouped by artist, also where each letter starts, since an artist is
+/// filed by its sort key and its section by its name.
 /// With `grouping`, a record the library and a source both keep counts once.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn snapshot(mut local: Snapshot, mut keys: Vec<OrderKey>, f: &Filter, order: TrackOrder, index: &SourceIndex, stars: &Stars, letters_by: Option<&str>, grouping: Option<Grouping>)
-    -> (Snapshot, Vec<(usize, String)>) {
+    -> (Snapshot, Vec<(usize, String)>, Vec<(String, usize)>) {
     let filter = Prepared::new(f);
     let mut extra: Vec<(&OrderKey, &SourceItem)> = index.keys.iter().zip(&index.items)
         .filter(|(_, item)| filter.passes(item, stars)).collect();
@@ -70,16 +72,21 @@ pub(crate) fn snapshot(mut local: Snapshot, mut keys: Vec<OrderKey>, f: &Filter,
     }
     let group = f.grouped_by.as_str();
     let mut sections: Vec<(usize, String)> = Vec::new();
+    let mut letters: Vec<(String, usize)> = Vec::new();
     let mut previous: Option<&OrderKey> = None;
     let mut note = |key, at: usize| if let Some(by) = letters_by {
         if previous.is_none_or(|last| order.compare_group(group, last, key) != Ordering::Equal) {
+            if by == "artist" {
+                let letter = chilpa_library::artist_letter_of(&key.artist, &key.artist_sort);
+                if !letters.iter().any(|(seen, _)| *seen == letter) { letters.push((letter, at)); }
+            }
             sections.push((at, group_label(key, by)));
         }
         previous = Some(key);
     };
     if extra.is_empty() {
         for (at, key) in keys.iter().enumerate() { note(key, at); }
-        return (local, sections);
+        return (local, sections, letters);
     }
     extra.sort_by(|a, b| order.compare(group, a.0, b.0));
     let mut ids = Vec::with_capacity(local.ids.len() + extra.len());
@@ -119,5 +126,5 @@ pub(crate) fn snapshot(mut local: Snapshot, mut keys: Vec<OrderKey>, f: &Filter,
     }
     album_ids.extend(inserts.map(|(_, id)| id));
     let totals = crate::Totals { tracks: ids.len(), albums: album_ids.len(), duration_ms: duration };
-    (Snapshot { ids, album_ids, totals }, sections)
+    (Snapshot { ids, album_ids, totals }, sections, letters)
 }

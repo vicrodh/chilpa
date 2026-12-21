@@ -100,7 +100,8 @@ fn sort_key(order: &str, facts: &RecordFacts) -> Option<(i64, String)> {
     let number = |value: i64| Some(value).filter(|value| *value > 0).map(|value| (value, String::new()));
     match order {
         "title" => Some((0, facts.title.to_lowercase())),
-        "artist" => text(&facts.artist),
+        // By the artist's sort key, then by name: "Band" and "The Band" stay apart.
+        "artist" => text(&facts.artist).map(|(_, name)| (0, format!("{}\0{name}", chilpa_library::artist_sort_key(&name, &facts.artist_sort.to_lowercase())))),
         "added" => number(facts.added_at),
         "label" => text(&facts.label),
         "genre" => text(&facts.genre),
@@ -180,7 +181,7 @@ impl Reader {
             // A year alone is what the record's year already says.
             release_date: dates.remove(&id).filter(|date| date.len() > 4).unwrap_or_default(),
             duration_ms: sizes.get(&id).map_or(0, |(_, duration)| *duration),
-            title: key.title, artist: key.artist, year: key.year, added_at: key.added_at,
+            title: key.title, artist: key.artist, artist_sort: key.artist_sort, year: key.year, added_at: key.added_at,
             ..RecordFacts::default()
         })).collect()
     }

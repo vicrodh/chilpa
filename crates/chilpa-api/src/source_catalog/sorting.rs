@@ -75,7 +75,15 @@ pub(super) fn sort_cards(cards: &mut [Card], order: &str) {
             // A card that names no artist or genre goes last both ways.
             "artist" | "genre" => {
                 let by_artist = order == "artist";
-                let (x, y) = if by_artist { (named(&a.artist), named(&b.artist)) } else { (named(&a.genre), named(&b.genre)) };
+                let (x, y) = if by_artist {
+                    let key = |name: &str| {
+                        let name = name.trim();
+                        (!name.is_empty()).then(|| (chilpa_library::strip_leading_article(name).to_lowercase(), name.to_lowercase()))
+                    };
+                    (key(&a.artist), key(&b.artist))
+                } else {
+                    (named(&a.genre).map(|g| (g, String::new())), named(&b.genre).map(|g| (g, String::new())))
+                };
                 let (Some(x), Some(y)) = (&x, &y) else { return x.is_none().cmp(&y.is_none()) };
                 x.cmp(y).then_with(|| if by_artist { (a.year, a.title.to_lowercase()).cmp(&(b.year, b.title.to_lowercase())) } else { Ordering::Equal })
             }
@@ -98,7 +106,8 @@ fn track_value(track: &Track, order: &str) -> Value {
     let metadata = &track.metadata;
     match order {
         "title" => own(&track.title),
-        "artist" => own(&track.artist),
+        // Without a leading article, then by name: "Band" and "The Band" stay apart.
+        "artist" => own(&track.artist).map(|_| Value::from(format!("{}\0{}", chilpa_library::strip_leading_article(track.artist.trim()), track.artist.trim()))),
         "release" => own(&track.album),
         "duration" => (track.duration_ms > 0).then(|| Value::from(track.duration_ms)),
         "genre" if missing(&metadata["genre"]) => metadata["genres"].get(0).cloned(),
@@ -191,7 +200,14 @@ impl crate::Chilpa {
         if matches!(base, "" | "default") && descending { listed.reverse(); }
         let mut rows: Vec<_> = listed.into_iter().map(|(_, row)| row).collect();
         if !matches!(group, "album" | "artist" | "name") { return (rows.into_iter().map(crate::TrackEntry::Track).collect(), choices); }
-        rows.sort_by_cached_key(|t| crate::group_of(group, t).to_lowercase());
+        rows.sort_by_cached_key(|t| {
+            let label = crate::group_of(group, t);
+            if group == "artist" {
+                (chilpa_library::strip_leading_article(&label).to_lowercase(), label.to_lowercase())
+            } else {
+                (label.to_lowercase(), String::new())
+            }
+        });
         let mut result = Vec::new();
         let mut previous: Option<String> = None;
         for row in rows {

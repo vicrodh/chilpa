@@ -271,7 +271,11 @@ pub struct Found {
 pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool) {
     match order {
         "title" => rows.sort_by_key(|row| row.title.to_lowercase()),
-        "artist" => rows.sort_by_key(|row| (row.artist.to_lowercase(), row.title.to_lowercase())),
+        "artist" => rows.sort_by_key(|row| (
+            chilpa_library::strip_leading_article(&row.artist).to_lowercase(),
+            row.artist.to_lowercase(),
+            row.title.to_lowercase(),
+        )),
         "album" => rows.sort_by_key(|row| (row.album.to_lowercase(), row.number, row.title.to_lowercase())),
         "duration" => rows.sort_by_key(|row| row.duration_ms),
         "plays" => rows.sort_by_key(|row| (std::cmp::Reverse(row.plays), row.title.to_lowercase())),
@@ -287,7 +291,7 @@ pub fn sort_playlist_rows(rows: &mut [TrackRow], order: &str, ascending: bool) {
 /// is one, over the cover of a record of theirs.
 pub(crate) fn artist_of(a: chilpa_library::StoredArtist, pictures: &chilpa_library::store::artwork::ArtistPictures) -> crate::Artist {
     let artwork_path = pictures.of(&a.name).map(str::to_string).or(a.artwork_path).unwrap_or_default();
-    crate::Artist { name: a.name, album_count: a.album_count, track_count: a.track_count, artwork_path }
+    crate::Artist { name: a.name, album_count: a.album_count, track_count: a.track_count, artwork_path, sort_name: a.sort_name }
 }
 
 /// Folders side by side that each hold part of one record -- the discs of a
@@ -753,12 +757,18 @@ impl Reader {
     }
 
     pub(crate) fn library_snapshot(&self, filter: &Filter, order: TrackOrder, index: &crate::library_sources::SourceIndex,
-        facets: Option<&mut Facets>, letters_by: Option<&str>) -> (Snapshot, Vec<(usize, String)>) {
-        if index.items.is_empty() && letters_by.is_none() { return (self.snapshot(filter, order), Vec::new()); }
+        facets: Option<&mut Facets>, letters_by: Option<&str>) -> (Snapshot, Vec<(usize, String)>, Vec<(String, usize)>) {
+        if index.items.is_empty() && letters_by.is_none() { return (self.snapshot(filter, order), Vec::new(), Vec::new()); }
         let stars = crate::library_sources::Stars::read(&self.lib, index);
         let held = self.copy_grouping();
         let grouping = held.as_ref().map(|(library, versions, chosen)| crate::library_sources::Grouping { library, versions: *versions, chosen });
-        if let Some(facets) = facets { crate::library_sources::merge_facets(facets, filter, index, &stars, grouping); }
+        if let Some(facets) = facets {
+            crate::library_sources::merge_facets(facets, filter, index, &stars, grouping);
+            // A source's artists join by name; the column keeps artist order.
+            if !index.items.is_empty() {
+                self.lib.sort_artist_facets(&mut facets.artists).unwrap_or_else(|e| eprintln!("chilpa-queries: artist order failed: {e}"));
+            }
+        }
         let (local, keys) = self.lib.keyed_snapshot(filter, order).unwrap_or_else(|e| {
             eprintln!("chilpa-queries: library snapshot failed: {e}");
             Default::default()
@@ -848,7 +858,7 @@ impl Reader {
                 artist.albums += loose.albums;
             } else { artists.push(loose); }
         }
-        artists.sort_by(|a, b| chilpa_library::store::order_keys::nocase(&a.label, &b.label));
+        self.lib.sort_artist_facets(&mut artists).unwrap_or_else(|e| eprintln!("chilpa-queries: artist order failed: {e}"));
         let sources = read!(match shared { Some(sources) => Ok(sources.clone()), None => self.lib.facet_sources() });
         let years = read!(self.lib.facet_years_matching(&crate::library_query::facet_filter(f, "year")));
         Some(Facets {

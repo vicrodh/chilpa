@@ -58,12 +58,13 @@ Item {
         return rows.map(function (r) { return r.name })
     }
     function artistNameOf(a) { return String((a && (a.title || a.name)) || "") }
+    function artistSortKeyOf(a) { var name = root.artistNameOf(a), bare = /^(the|a|an) +(.+)$/i.exec(name); return bare ? bare[2] : name }
     function alphaKeyOf(name) { var c = (name || "").charAt(0).toUpperCase(); return (c >= "A" && c <= "Z") ? c : "#" }
     function groupArtists(list) {
-        var sorted = list.slice().sort(function (a,b) { return root.artistNameOf(a).localeCompare(root.artistNameOf(b)) })
+        var sorted = list.slice().sort(function (a,b) { return root.artistSortKeyOf(a).localeCompare(root.artistSortKeyOf(b)) || root.artistNameOf(a).localeCompare(root.artistNameOf(b)) })
         var buckets = ({}), keys = []
         for (var i = 0; i < sorted.length; ++i) {
-            var k = root.alphaKeyOf(root.artistNameOf(sorted[i]))
+            var k = root.alphaKeyOf(root.artistSortKeyOf(sorted[i]))
             if (buckets[k] === undefined) { buckets[k] = []; keys.push(k) }
             buckets[k].push(sorted[i])
         }
