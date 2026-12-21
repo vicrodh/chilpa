@@ -2,17 +2,18 @@
 //! One catalog owns one transient worker and at most 60 queued ISRC/source pairs.
 //! The worker exits after each pass, on hide, or on opt-out; an in-flight HTTP read
 //! may finish within its six-second timeout. No idle thread or polling I/O remains.
-//! I release the cache when every source opts out; each HTTP body is at most 4 MiB,
-//! and one ISRC takes at most 16 reads.
+//! I release the cache when every source opts out, once a running pass has
+//! written it; each HTTP body is at most 4 MiB, and one ISRC takes at most 16 reads.
 //! A write shares the cache snapshot; a concurrent expiry can copy at most one cache.
 //! Work credits live only for a pass, capped at 512 works and 2 MiB.
 //! At capacity I discard absent ISRCs; the temporary set is bounded by stored tracks.
-//! A pass stops and waits 300 s after three consecutive failures of any kind,
-//! and writes the cache file at most once per pass. A malformed answer is kept
-//! a day; an ISRC a server error or an unreachable read failed is retried
-//! behind the others with growing wait, and kept a day after three failures.
-//! Its count of tries lives in the cache file, so a restart does not reset it.
-//! A request the guard cancels (hidden window, opt-out,
+//! A pass stops and waits 300 s after three consecutive failures of any kind.
+//! It writes the cache file once, when it ends or stops (hidden, offline,
+//! every source off); closing the app during a pass writes it instead.
+//! A malformed answer is kept a day; an ISRC a server error or an unreachable
+//! read failed is retried behind the others with growing wait, and kept a day
+//! after three failures. Its count of tries lives in the cache file, so a
+//! restart does not reset it. A request the guard cancels (hidden window, opt-out,
 //! offline) was not asked: it is not cached and counts neither as a failure
 //! nor as an answer. A 499 from a server is a failure like any other 4xx.
 mod cache;
@@ -24,7 +25,7 @@ use cache::Cache;
 use chilpa_meta::{musicbrainz, Http, Net, Reply};
 use serde_json::{json, Value};
 use chilpa_library::classical::Attribution;
-use std::{collections::{HashMap, HashSet}, path::Path, sync::{atomic::{AtomicBool, Ordering}, Arc}, time::Duration};
+use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}, time::Duration};
 
 const PASS: usize = 60;
 const RETRY: u64 = 300;
@@ -44,6 +45,10 @@ pub(super) struct State {
     retry_at: u64,
     expires_at: u64,
     deferred_at: u64,
+    /// Where the answers a pass keeps in memory go when it ends or stops.
+    unsaved: Option<PathBuf>,
+    /// Held while the cache file is written, by a pass or by the app closing.
+    writing: Arc<Mutex<()>>,
     pub revision: u64,
 }
 
@@ -75,6 +80,8 @@ impl Default for State {
             retry_at: 0,
             expires_at: u64::MAX,
             deferred_at: u64::MAX,
+            unsaved: None,
+            writing: Arc::default(),
             revision: 0,
         }
     }
@@ -195,6 +202,13 @@ impl State {
         for (plugin, key) in named.drain(..) { take(plugin, key, &mut chosen); }
         (chosen, next_deferred)
     }
+
+    /// Every source went off: the cache leaves memory; its file stays.
+    fn release(&mut self) {
+        self.cache = None;
+        self.expires_at = u64::MAX;
+        self.deferred_at = u64::MAX;
+    }
 }
 
 impl Catalog {
@@ -203,11 +217,8 @@ impl Catalog {
         let state = &mut inner.composers;
         let changed = if enabled { state.enabled.insert(plugin.to_string()) } else { state.enabled.remove(plugin) };
         if !changed { return; }
-        if state.enabled.is_empty() {
-            state.cache = None;
-            state.expires_at = u64::MAX;
-            state.deferred_at = u64::MAX;
-        }
+        // A running pass writes what it found first, and lets it go as it ends.
+        if state.enabled.is_empty() && !state.running { state.release(); }
         state.scanned = None;
         state.retry_at = 0;
         state.revision = state.revision.wrapping_add(1);
@@ -272,11 +283,16 @@ impl Catalog {
         self.composer_active(plugin) && !policy.offline && policy.musicbrainz
     }
 
+    /// Hidden, offline, or every source off: a pass asks nothing more.
+    fn composer_stopped(&self) -> bool {
+        let policy = chilpa_core::network::current();
+        let inner = self.lock();
+        !inner.composers.shown || inner.composers.enabled.is_empty() || policy.offline || !policy.musicbrainz
+    }
+
     fn composer_pass(&self, pending: &[(String, String)], http: &dyn Http, path: &Path, paced: bool) {
         if !pending.iter().any(|(plugin, _)| self.composer_active(plugin)) {
-            let mut inner = self.lock();
-            inner.composers.running = false;
-            inner.composers.scanned = None;
+            self.end_composer_pass(false);
             return;
         }
         if self.lock().composers.cache.is_none() {
@@ -294,8 +310,8 @@ impl Catalog {
         let mut works = musicbrainz::WorkCache::default();
         let mut failed = false;
         let mut consecutive_failures = 0usize;
-        let mut dirty = false;
         for (plugin, isrc) in pending.iter().take(PASS) {
+            if self.composer_stopped() { break; }
             if !self.composer_allowed(plugin) { continue; }
             if self.lock().composers.cache.as_ref().is_some_and(|cache| cache.get(isrc, super::now()).is_some() || cache.full()) { continue; }
             let guarded = Guarded { catalog: self, plugin, http, cancelled: AtomicBool::new(false) };
@@ -320,7 +336,7 @@ impl Catalog {
                         if let Some(cache) = state.cache.as_mut() {
                             Arc::make_mut(cache).insert_retry(isrc, now);
                             state.expires_at = cache.expiry();
-                            dirty = true;
+                            state.unsaved = Some(path.to_path_buf());
                         }
                         drop(inner);
                         // The network fails the next ISRC too; this one waits behind the rest.
@@ -344,7 +360,7 @@ impl Catalog {
                     None => Arc::make_mut(cache).insert_failure(isrc, now),
                 }
                 inner.composers.expires_at = cache.expiry();
-                dirty = true;
+                inner.composers.unsaved = Some(path.to_path_buf());
                 if changed {
                     inner.composers.revision = inner.composers.revision.wrapping_add(1);
                     self.changed();
@@ -356,14 +372,33 @@ impl Catalog {
                 break;
             }
         }
-        let snapshot = if dirty { self.lock().composers.cache.clone() } else { None };
-        if let Some(snapshot) = snapshot {
-            if let Err(error) = snapshot.write(path) { eprintln!("source-composers: {error}"); }
-        }
+        self.end_composer_pass(failed);
+    }
+
+    fn end_composer_pass(&self, failed: bool) {
+        self.save_composers();
         let mut inner = self.lock();
-        inner.composers.running = false;
-        inner.composers.scanned = None;
-        if failed { inner.composers.retry_at = super::now() + RETRY; }
+        let state = &mut inner.composers;
+        state.running = false;
+        state.scanned = None;
+        if failed { state.retry_at = super::now() + RETRY; }
+        if state.enabled.is_empty() { state.release(); }
+    }
+
+    /// Writes the answers the cache file does not have yet: when a pass ends
+    /// or stops, and when the app closes during one. A write in progress
+    /// finishes first, so the same answers are not written twice.
+    pub(crate) fn save_composers(&self) {
+        let writing = self.lock().composers.writing.clone();
+        let _writing = writing.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (path, snapshot) = {
+            let mut inner = self.lock();
+            let Some(path) = inner.composers.unsaved.take() else { return };
+            (path, inner.composers.cache.clone())
+        };
+        if let Some(snapshot) = snapshot {
+            if let Err(error) = snapshot.write(&path) { eprintln!("source-composers: {error}"); }
+        }
     }
 }
 

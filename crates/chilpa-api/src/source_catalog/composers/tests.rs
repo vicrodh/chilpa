@@ -587,6 +587,69 @@ fn the_count_of_tries_survives_a_restart() {
     assert!(Cache::read(&path, now).get(ISRC, now).is_some(), "the third failure is kept a day");
 }
 
+#[test]
+fn turning_every_source_off_during_a_pass_still_writes_what_it_found() {
+    struct OffAt<'a> { catalog: &'a Catalog, http: Fixture }
+    impl Http for OffAt<'_> {
+        fn get(&self, url: &str, accept: &str, timeout: Duration, bytes: usize) -> Result<Reply, String> {
+            let reply = self.http.get(url, accept, timeout, bytes);
+            // The second ISRC's first read.
+            if self.http.calls.load(Ordering::Relaxed) == 4 { self.catalog.composer_source("fixture", false); }
+            reply
+        }
+    }
+    let catalog = Catalog::new();
+    catalog.composer_source("fixture", true);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("composers.json");
+    let http = OffAt { catalog: &catalog, http: Fixture::new(answers()) };
+    // As advance_composers marks it before it starts the worker.
+    catalog.lock().composers.running = true;
+    catalog.composer_pass(&[("fixture".into(), ISRC.into()), ("fixture".into(), "USABC1200002".into())], &http, &path, false);
+    assert_eq!(http.http.calls.load(Ordering::Relaxed), 4);
+    let now = super::super::now();
+    let saved = Cache::read(&path, now);
+    assert_eq!(saved.get(ISRC, now).map(<[String]>::to_vec), Some(vec!["Composer".to_string()]), "the first answer is written");
+    assert!(saved.get("USABC1200002", now).is_none(), "the read in flight is not");
+    assert!(catalog.lock().composers.cache.is_none(), "then the cache leaves memory");
+}
+
+#[test]
+fn closing_the_app_during_a_pass_writes_what_it_found_once() {
+    struct Closing { http: Fixture, reached: std::sync::Barrier, release: std::sync::Barrier }
+    impl Http for Closing {
+        fn get(&self, url: &str, accept: &str, timeout: Duration, bytes: usize) -> Result<Reply, String> {
+            // The second ISRC's first read is in flight while the app closes.
+            if self.http.calls.load(Ordering::Relaxed) == 3 {
+                self.reached.wait();
+                self.release.wait();
+            }
+            self.http.get(url, accept, timeout, bytes)
+        }
+    }
+    let app = crate::Chilpa::new();
+    let catalog = app.catalog.clone();
+    catalog.composer_source("fixture", true);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("composers.json");
+    let http = Closing { http: Fixture::new(answers()), reached: std::sync::Barrier::new(2), release: std::sync::Barrier::new(2) };
+    let asked: Vec<(String, String)> = vec![("fixture".into(), ISRC.into()), ("fixture".into(), "USABC1200002".into())];
+    let saved_on_close = std::thread::scope(|scope| {
+        let pass = scope.spawn(|| catalog.composer_pass(&asked, &http, &path, false));
+        http.reached.wait();
+        drop(app);
+        let now = super::super::now();
+        let saved = Cache::read(&path, now).get(ISRC, now).map(<[String]>::to_vec);
+        // Whatever the pass writes from here on shows up again.
+        let _ = std::fs::remove_file(&path);
+        http.release.wait();
+        pass.join().unwrap();
+        saved
+    });
+    assert_eq!(saved_on_close, Some(vec!["Composer".to_string()]), "closing writes what the pass found");
+    assert!(!path.exists(), "the pass does not write the same answers again");
+}
+
 /// The cost of choosing a pass on the window thread, over 10,000 source
 /// tracks on 1,000 albums. Run with `--ignored --nocapture`.
 #[test]

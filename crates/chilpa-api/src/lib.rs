@@ -1446,6 +1446,8 @@ impl Drop for Chilpa {
     fn drop(&mut self) {
         self.interrupt_scan_on_shutdown();
         self.catalog.genre_window(false); self.catalog.composer_window(false);
+        // A composer pass in flight would be cut off with the process.
+        self.catalog.save_composers();
         self.appimage_updates.take();
         self.persist_queue_session();
         self.retire_player(plays::Leaving::Drained);
