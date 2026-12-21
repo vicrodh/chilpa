@@ -50,45 +50,30 @@ fn cuttable(audio: &Path) -> bool {
 /// hold the path the walk names): the entry that differs only in case and is
 /// that file or, when no entry differs only in case, the entry that is that
 /// file (another Unicode form). Else the first that differs only in case.
-/// `identity` says which file a path is ([`file_identity`]). `Err` is a
-/// folder that cannot be listed this time; a name that leads nowhere (no
-/// such folder, or a file where the name has a folder) is `None`.
+fn real_entry(dir: &Path, name: &std::ffi::OsStr) -> Option<PathBuf> {
+    real_entry_by(dir, name, &file_identity)
+}
+
+/// [`real_entry`], told by `identity` which file a path is.
 ///
 /// Only the entries that differ in case are asked first, and the folder is
 /// swept only when there are none: asking every entry until one matched cost
 /// one `stat` per file of the folder, at least twice per sheet and scan and
 /// once inside the scan's write, and on a share whose inode numbers never
 /// match (cifs `noserverino`, FUSE) every one of them was asked for nothing.
-fn real_entry_by(dir: &Path, name: &std::ffi::OsStr, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> std::io::Result<Option<PathBuf>> {
-    match listing(dir) {
-        Ok(names) => Ok(real_entry_among(dir, &names, name, identity)),
-        Err(error) if matches!(error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory) => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
-/// The names in `dir`, read once for a lookup. An entry that cannot be read
-/// fails the listing: a folder listed in part does not say a file is not
-/// there.
-fn listing(dir: &Path) -> std::io::Result<Vec<std::ffi::OsString>> {
-    #[cfg(test)]
-    tests::LISTINGS.with(|count| count.set(count.get() + 1));
-    std::fs::read_dir(dir)?.map(|entry| entry.map(|entry| entry.file_name())).collect()
-}
-
-/// [`real_entry_by`] among `names`, what [`listing`] gave for `dir`.
-fn real_entry_among(dir: &Path, names: &[std::ffi::OsString], name: &std::ffi::OsStr, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<PathBuf> {
-    if names.iter().any(|found| found == name) {
-        return Some(dir.join(name));
-    }
+fn real_entry_by(dir: &Path, name: &std::ffi::OsStr, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<PathBuf> {
     let wanted = name.to_string_lossy().to_lowercase();
     let mut loose: Vec<PathBuf> = Vec::new();
     let mut others = Vec::new();
-    for found in names {
+    for entry in std::fs::read_dir(dir).ok()?.filter_map(Result::ok) {
+        let found = entry.file_name();
+        if found == name {
+            return Some(entry.path());
+        }
         if found.to_string_lossy().to_lowercase() == wanted {
-            loose.push(dir.join(found));
+            loose.push(entry.path());
         } else {
-            others.push(dir.join(found));
+            others.push(entry.path());
         }
     }
     loose.sort();
@@ -122,134 +107,24 @@ fn file_identity(_: &Path) -> Option<(u64, u64)> {
 
 /// The audio file a FILE directive names, found where the sheet is: by its
 /// path under the sheet's folder, or failing that by its last name there,
-/// whatever the case, or failing that by its name with another extension
-/// ([`converted`]). Sheets are written on one system and read on another.
-/// The path is the one the directory lists. Only a sheet of one file has it.
-/// `Err` is a folder or a file that cannot be read this time, which says
-/// nothing of what the sheet cuts.
-///
-/// The scan asks here, and so does every start of one of its tracks, on the
-/// window's thread too: the sheet's folder is listed once, and only a sheet
-/// that needs [`converted`] reads a file's length.
-fn find_audio(sheet: &Path, parsed: &CueSheet) -> std::io::Result<Option<PathBuf>> {
-    find_audio_by(sheet, parsed, &file_identity)
-}
-
-/// [`find_audio`], told by `identity` which file a path is.
-fn find_audio_by(sheet: &Path, parsed: &CueSheet, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> std::io::Result<Option<PathBuf>> {
-    let (Some(name), Some(folder)) = (parsed.single_file(), sheet.parent()) else { return Ok(None) };
-    let names = listing(folder)?;
-    match named_audio(sheet, name, &names, identity)? {
-        Some(found) => Ok(Some(found)),
-        None => converted(sheet, parsed, name, &names, identity),
-    }
-}
-
-/// What [`converted`] takes: lossless audio only. A lossy copy made beside
-/// the rip (for a phone) is not cut by timings written for another encoding,
-/// and a video of the name is never the sheet's audio.
-const CONVERTED: &[&str] = &["flac", "wav", "aif", "aiff"];
-
-/// The audio a FILE line names when no file has that name. A rip made as a
-/// WAV and converted afterwards keeps a sheet that still says "x.wav" beside
-/// "x.flac". It is taken only where nothing else can be meant: the sheet is
-/// the only one in its folder, exactly one lossless file there has the name
-/// before the extension (matched as [`named_audio`] matches a name: as
-/// written, whatever its case, or the entry that spelling opens where the
-/// file system ignores case or Unicode form), and that file plays past the
-/// start of the sheet's last track. Any other folder cuts nothing, as before
-/// there was a stand-in: two sheets (EAC's "CDImage.cue" beside a
-/// "CDImage.flac.cue", two discs converted together), two files of the
-/// name, or one whose length cannot be told. `Err` is a file that cannot be
-/// read this time.
-fn converted(sheet: &Path, parsed: &CueSheet, name: &str, names: &[std::ffi::OsString], identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> std::io::Result<Option<PathBuf>> {
-    let Some(folder) = sheet.parent() else { return Ok(None) };
-    if names.iter().filter(|found| is_sheet(Path::new(found))).count() != 1 {
-        return Ok(None);
-    }
-    let last = name.replace('\\', "/");
-    let Some(stem) = last.rsplit('/').next().and_then(|last| Path::new(last).file_stem()) else { return Ok(None) };
-    let mut found: Vec<PathBuf> = Vec::new();
-    for kind in CONVERTED {
-        let mut asked = stem.to_os_string();
-        asked.push(".");
-        asked.push(kind);
-        for path in spellings(folder, names, &asked, identity) {
-            if !found.contains(&path) && is_file(&path)? {
-                found.push(path);
-            }
-        }
-    }
-    let [only] = found.as_slice() else { return Ok(None) };
-    let last_start = parsed.tracks.iter().map(|track| track.start.to_frames(1000)).max().unwrap_or(0);
-    Ok(length_of(only)?.filter(|length| length.as_millis() > u128::from(last_start)).map(|_| only.clone()))
-}
-
-/// Every entry of `names` that `asked` may be: those spelled as it is,
-/// whatever their case, or when there is none the entry that spelling opens
-/// where the file system ignores case or Unicode form ([`real_entry_among`]).
-/// Two of them are two files, which [`converted`] does not choose between.
-fn spellings(dir: &Path, names: &[std::ffi::OsString], asked: &std::ffi::OsStr, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Vec<PathBuf> {
-    let wanted = asked.to_string_lossy().to_lowercase();
-    let loose: Vec<PathBuf> = names.iter().filter(|found| found.to_string_lossy().to_lowercase() == wanted).map(|found| dir.join(found)).collect();
-    if loose.is_empty() {
-        real_entry_among(dir, names, asked, identity).into_iter().collect()
-    } else {
-        loose
-    }
-}
-
-/// Whether `path` is a file. One gone since the listing is not; `Err` is one
-/// that cannot be looked at this time.
-fn is_file(path: &Path) -> std::io::Result<bool> {
-    match std::fs::metadata(path) {
-        Ok(meta) => Ok(meta.is_file()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error),
-    }
-}
-
-/// How long `audio` plays, from its stream's properties alone: no tag and no
-/// cover is read. `None` when that cannot be told (a file that is not what
-/// its name says, or one that does not say); `Err` when the file cannot be
-/// read this time.
-fn length_of(audio: &Path) -> std::io::Result<Option<std::time::Duration>> {
-    #[cfg(test)]
-    tests::LENGTHS.with(|count| count.set(count.get() + 1));
-    match chilpa_tags::duration(audio) {
-        Ok(length) => Ok(Some(length).filter(|length| !length.is_zero())),
-        Err(chilpa_tags::TagError::Open(error)) => Err(error),
-        Err(_) => Ok(None),
-    }
-}
-
-/// The audio file a FILE directive names by that name: [`find_audio`]
-/// before it tries another extension. `names` is the sheet's folder.
-fn named_audio(sheet: &Path, name: &str, names: &[std::ffi::OsString], identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> std::io::Result<Option<PathBuf>> {
-    let Some(folder) = sheet.parent() else { return Ok(None) };
+/// whatever the case. Sheets are written on one system and read on another.
+/// The path is the one the directory lists.
+fn find_audio(sheet: &Path, name: &str) -> Option<PathBuf> {
+    let folder = sheet.parent()?;
     let name = name.replace('\\', "/");
     let relative = Path::new(&name);
-    let last = name.rsplit('/').next().filter(|last| !last.is_empty());
-    // A walk of one name asks the folder what the last-name lookup below
-    // asks it again.
-    let parts: Vec<&std::ffi::OsStr> = relative.components().filter(|part| matches!(part, std::path::Component::Normal(_))).map(|part| part.as_os_str()).collect();
-    let repeats = matches!(parts.as_slice(), [only] if Some(*only) == last.map(std::ffi::OsStr::new));
-    if !relative.is_absolute() && !repeats {
+    if !relative.is_absolute() {
         let mut found = folder.to_path_buf();
         let mut resolved = true;
         for part in relative.components() {
             match part {
-                std::path::Component::Normal(part) => {
-                    // The sheet's own folder is listed already.
-                    let next = if found == folder { real_entry_among(folder, names, part, identity) } else { real_entry_by(&found, part, identity)? };
-                    match next {
-                        Some(next) => found = next,
-                        None => {
-                            resolved = false;
-                            break;
-                        }
+                std::path::Component::Normal(part) => match real_entry(&found, part) {
+                    Some(next) => found = next,
+                    None => {
+                        resolved = false;
+                        break;
                     }
-                }
+                },
                 std::path::Component::CurDir => {}
                 _ => {
                     resolved = false;
@@ -258,11 +133,11 @@ fn named_audio(sheet: &Path, name: &str, names: &[std::ffi::OsString], identity:
             }
         }
         if resolved && found != folder && found.is_file() {
-            return Ok(Some(found));
+            return Some(found);
         }
     }
-    let Some(last) = last else { return Ok(None) };
-    Ok(real_entry_among(folder, names, std::ffi::OsStr::new(last), identity).filter(|path| path.is_file()))
+    let last = name.rsplit('/').next().filter(|last| !last.is_empty())?;
+    real_entry(folder, std::ffi::OsStr::new(last)).filter(|path| path.is_file())
 }
 
 /// What a sheet is, as far as the library needs to know before it reads
@@ -274,8 +149,8 @@ enum Target {
     Nothing,
 }
 
-/// Reads the sheet and finds what it cuts. `Err` is a sheet, or the folder
-/// or file it is cut against, that cannot be read this time.
+/// Reads the sheet and finds what it cuts. `Err` is a sheet that cannot be
+/// read this time.
 fn target(sheet: &Path) -> Result<Target, std::io::Error> {
     // A sheet that reads and lists no track cuts nothing; one that could not
     // be opened or understood is unreadable this time.
@@ -285,7 +160,7 @@ fn target(sheet: &Path) -> Result<Target, std::io::Error> {
         Err(chilpa_tags::cue::CueError::NoTracks) => return Ok(Target::Nothing),
         Err(other) => return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, other.to_string())),
     };
-    Ok(match find_audio(sheet, &parsed)? {
+    Ok(match parsed.single_file().and_then(|name| find_audio(sheet, name)) {
         Some(audio) if cuttable(&audio) => Target::Cuts(audio),
         _ => Target::Nothing,
     })
@@ -496,7 +371,7 @@ fn locate(path: &Path) -> Result<Option<Located>, DecodeError> {
         chilpa_tags::cue::CueError::Open(e) => DecodeError::Open(e),
         other => unsupported(other.to_string()),
     })?;
-    let audio = match find_audio(&sheet, &parsed).map_err(DecodeError::Open)? {
+    let audio = match parsed.single_file().and_then(|name| find_audio(&sheet, name)) {
         Some(audio) if cuttable(&audio) => audio,
         _ => return Err(unsupported(chilpa_i18n::t("the CUE sheet no longer cuts an audio file"))),
     };
@@ -597,72 +472,6 @@ pub fn title(path: &Path) -> Option<String> {
 mod tests {
     use super::*;
 
-    thread_local! {
-        /// How many times this thread listed a folder.
-        pub(super) static LISTINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-        /// How many audio files this thread read for their length.
-        pub(super) static LENGTHS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    }
-
-    #[test]
-    fn a_file_named_with_folders_of_another_machine_lists_the_sheet_folder_once() {
-        let dir = tempfile::tempdir().unwrap();
-        let sheet = dir.path().join("image.cue");
-        std::fs::write(&sheet, "FILE \"C:\\rips\\image.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n").unwrap();
-        std::fs::copy(silence(), dir.path().join("image.flac")).unwrap();
-        let parsed = chilpa_tags::cue::read(&sheet).unwrap();
-        let before = LISTINGS.with(std::cell::Cell::get);
-        assert_eq!(find_audio(&sheet, &parsed).unwrap(), Some(dir.path().join("image.flac")));
-        assert_eq!(LISTINGS.with(std::cell::Cell::get) - before, 1);
-    }
-
-    #[test]
-    fn a_missing_name_lists_the_folder_once_per_lookup() {
-        let dir = tempfile::tempdir().unwrap();
-        let sheet = dir.path().join("image.cue");
-        std::fs::write(&sheet, "FILE \"image.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n").unwrap();
-        let parsed = chilpa_tags::cue::read(&sheet).unwrap();
-        std::fs::copy(silence(), dir.path().join("image.flac")).unwrap();
-        let before = LISTINGS.with(|count| count.get());
-        assert_eq!(find_audio(&sheet, &parsed).unwrap(), Some(dir.path().join("image.flac")));
-        assert_eq!(LISTINGS.with(|count| count.get()) - before, 1, "one listing for the lookup");
-        std::fs::write(dir.path().join("image.aiff"), b"").unwrap();
-        for _ in 0..3 {
-            assert_eq!(find_audio(&sheet, &parsed).unwrap(), None, "two files of the name are not chosen between");
-        }
-        assert_eq!(LISTINGS.with(|count| count.get()) - before, 4, "one listing per lookup");
-    }
-
-    /// A sheet in `dir` that cuts one file it names `file`.
-    fn sheet_in(dir: &Path, name: &str, file: &str) -> (PathBuf, CueSheet) {
-        let sheet = dir.join(name);
-        std::fs::write(&sheet, format!("FILE \"{file}\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n")).unwrap();
-        let parsed = chilpa_tags::cue::read(&sheet).unwrap();
-        (sheet, parsed)
-    }
-
-    #[test]
-    fn the_name_of_a_converted_file_is_matched_whatever_its_case() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::copy(silence(), dir.path().join("image.flac")).unwrap();
-        let (sheet, parsed) = sheet_in(dir.path(), "image.cue", "IMAGE.wav");
-        assert_eq!(find_audio(&sheet, &parsed).unwrap(), Some(dir.path().join("image.flac")));
-        // Another sheet in the folder: nothing is taken.
-        let _ = sheet_in(dir.path(), "image.flac.cue", "IMAGE.FLAC");
-        assert_eq!(find_audio(&sheet, &parsed).unwrap(), None);
-    }
-
-    #[test]
-    fn the_name_of_a_converted_file_is_matched_in_another_unicode_form_where_it_opens() {
-        // A sheet written in NFC beside a file a Mac stored in NFD.
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::copy(silence(), dir.path().join("Cafe\u{301}.flac")).unwrap();
-        let (sheet, parsed) = sheet_in(dir.path(), "Caf\u{e9}.cue", "Caf\u{e9}.wav");
-        let asked = std::cell::Cell::new(0);
-        assert_eq!(find_audio_by(&sheet, &parsed, &folding(&asked)).unwrap(), Some(dir.path().join("Cafe\u{301}.flac")));
-        assert_eq!(find_audio(&sheet, &parsed).unwrap(), None, "where that spelling does not open it, as named_audio");
-    }
-
     #[test]
     fn a_track_path_goes_out_and_comes_back() {
         let sheet = Path::new("/music/Pink Floyd #1/Wish You Were Here.cue");
@@ -701,7 +510,7 @@ mod tests {
     fn a_name_in_another_case_asks_only_the_entries_that_differ_in_case() {
         let dir = folder(50, "Album.flac");
         let asked = std::cell::Cell::new(0);
-        let found = real_entry_by(dir.path(), std::ffi::OsStr::new("ALBUM.FLAC"), &folding(&asked)).unwrap();
+        let found = real_entry_by(dir.path(), std::ffi::OsStr::new("ALBUM.FLAC"), &folding(&asked));
         assert_eq!(found, Some(dir.path().join("Album.flac")));
         assert!(asked.get() <= 2, "the name and the entry that differs in case, not the whole folder: {} asked", asked.get());
     }
@@ -718,7 +527,7 @@ mod tests {
             counter.set(counter.get() + 1);
             Some((2, counter.get()))
         };
-        let found = real_entry_by(dir.path(), std::ffi::OsStr::new("ALBUM.FLAC"), &made_up).unwrap();
+        let found = real_entry_by(dir.path(), std::ffi::OsStr::new("ALBUM.FLAC"), &made_up);
         assert_eq!(found, Some(dir.path().join("Album.flac")));
         assert!(asked.get() <= 2, "{} asked", asked.get());
     }
@@ -727,148 +536,7 @@ mod tests {
     fn a_name_in_another_unicode_form_is_still_found_by_a_sweep() {
         let dir = folder(5, "Cafe\u{301}.wav");
         let asked = std::cell::Cell::new(0);
-        let found = real_entry_by(dir.path(), std::ffi::OsStr::new("Caf\u{e9}.wav"), &folding(&asked)).unwrap();
+        let found = real_entry_by(dir.path(), std::ffi::OsStr::new("Caf\u{e9}.wav"), &folding(&asked));
         assert_eq!(found, Some(dir.path().join("Cafe\u{301}.wav")));
-    }
-
-    /// One second of silence, a FLAC whose length can be read.
-    fn silence() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../chilpa-decode/tests/fixtures/offline/silence.flac")
-    }
-
-    /// The file [`target`] says a sheet cuts; `None` when it cuts nothing.
-    fn cut_by(sheet: &Path) -> std::io::Result<Option<PathBuf>> {
-        target(sheet).map(|target| match target {
-            Target::Cuts(audio) => Some(audio),
-            Target::Nothing => None,
-        })
-    }
-
-    #[test]
-    fn a_folder_of_two_converted_sheets_cuts_neither() {
-        // Two discs converted in one folder: which sheet a file belongs to
-        // is not guessed from names.
-        let dir = tempfile::tempdir().unwrap();
-        for disc in ["CD1", "CD2"] {
-            std::fs::copy(silence(), dir.path().join(format!("{disc}.flac"))).unwrap();
-            let _ = sheet_in(dir.path(), &format!("{disc}.cue"), &format!("{disc}.wav"));
-        }
-        assert_eq!(cut_by(&dir.path().join("CD1.cue")).unwrap(), None);
-        assert_eq!(cut_by(&dir.path().join("CD2.cue")).unwrap(), None);
-    }
-
-    #[test]
-    fn a_sheet_beside_another_that_cannot_be_read_takes_nothing() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::copy(silence(), dir.path().join("image.flac")).unwrap();
-        let (sheet, _) = sheet_in(dir.path(), "image.cue", "image.wav");
-        let other = dir.path().join("image (UTF-8).cue");
-        std::fs::write(&other, "REM padding\n".repeat(100_000)).unwrap();
-        assert!(chilpa_tags::cue::read(&other).is_err(), "over the size a sheet may have");
-        assert_eq!(cut_by(&sheet).unwrap(), None);
-    }
-
-    #[test]
-    fn a_file_whose_length_cannot_be_read_is_not_taken() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("image.flac"), b"not a FLAC stream, though long enough to be probed as one").unwrap();
-        let (sheet, _) = sheet_in(dir.path(), "image.cue", "image.wav");
-        assert_eq!(cut_by(&sheet).unwrap(), None);
-        std::fs::write(dir.path().join("image.flac"), b"").unwrap();
-        assert_eq!(cut_by(&sheet).unwrap(), None, "nor an empty one");
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn two_files_of_the_name_in_another_case_are_not_chosen_between() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::copy(silence(), dir.path().join("image.flac")).unwrap();
-        std::fs::copy(silence(), dir.path().join("IMAGE.FLAC")).unwrap();
-        let (sheet, _) = sheet_in(dir.path(), "image.cue", "image.wav");
-        assert_eq!(cut_by(&sheet).unwrap(), None);
-    }
-
-    #[test]
-    fn a_file_that_ends_before_the_last_track_starts_is_not_taken() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::copy(silence(), dir.path().join("image.flac")).unwrap();
-        let sheet = dir.path().join("image.cue");
-        let text = |last: &str| format!("FILE \"image.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 01 {last}\n");
-        std::fs::write(&sheet, text("00:01:00")).unwrap();
-        assert_eq!(cut_by(&sheet).unwrap(), None, "the last track would start where the second of silence ends");
-        std::fs::write(&sheet, text("00:00:74")).unwrap();
-        assert_eq!(cut_by(&sheet).unwrap(), Some(dir.path().join("image.flac")), "one CD frame before it, it is taken");
-    }
-
-    /// Sets a file's permissions and puts the old ones back when dropped, so
-    /// the folder can be removed.
-    #[cfg(unix)]
-    struct Mode(PathBuf, u32);
-
-    #[cfg(unix)]
-    impl Mode {
-        fn set(path: &Path, mode: u32) -> Mode {
-            use std::os::unix::fs::PermissionsExt;
-            let before = std::fs::metadata(path).unwrap().permissions().mode();
-            std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
-            Mode(path.to_path_buf(), before)
-        }
-    }
-
-    #[cfg(unix)]
-    impl Drop for Mode {
-        fn drop(&mut self) {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(self.1));
-        }
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_folder_that_cannot_be_listed_does_not_say_what_its_sheet_cuts() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::copy(silence(), dir.path().join("image.flac")).unwrap();
-        let (converted, _) = sheet_in(dir.path(), "image.cue", "image.wav");
-        let (named, _) = sheet_in(dir.path(), "named.cue", "image.flac");
-        let _mode = Mode::set(dir.path(), 0o300);
-        assert!(std::fs::read_dir(dir.path()).is_err(), "permissions bind this user");
-        assert!(cut_by(&converted).is_err(), "unknown, so the scan keeps what the sheet held");
-        assert!(cut_by(&named).is_err(), "the same for a sheet that names its file");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_converted_file_that_cannot_be_opened_does_not_say_what_its_sheet_cuts() {
-        let dir = tempfile::tempdir().unwrap();
-        let flac = dir.path().join("image.flac");
-        std::fs::copy(silence(), &flac).unwrap();
-        let (sheet, _) = sheet_in(dir.path(), "image.cue", "image.wav");
-        let _mode = Mode::set(&flac, 0o000);
-        assert!(std::fs::File::open(&flac).is_err(), "permissions bind this user");
-        assert!(cut_by(&sheet).is_err(), "unknown, so the scan keeps what the sheet held");
-    }
-
-    #[test]
-    fn a_track_start_lists_the_folder_once_and_reads_one_length_only_when_converted() {
-        let count = |cell: &'static std::thread::LocalKey<std::cell::Cell<usize>>| cell.with(std::cell::Cell::get);
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::copy(silence(), dir.path().join("image.flac")).unwrap();
-        let (sheet, _) = sheet_in(dir.path(), "image.cue", "image.wav");
-        for _ in 0..2 {
-            let (listings, lengths) = (count(&LISTINGS), count(&LENGTHS));
-            assert_eq!(audio_codec(&path_of(&sheet, 1)).as_deref(), Some("flac"));
-            assert_eq!(count(&LISTINGS) - listings, 1, "one listing");
-            assert!(count(&LENGTHS) - lengths <= 1, "one length read at most");
-        }
-        let named = tempfile::tempdir().unwrap();
-        std::fs::copy(silence(), named.path().join("image.flac")).unwrap();
-        let (sheet, _) = sheet_in(named.path(), "image.cue", "image.flac");
-        let (listings, lengths) = (count(&LISTINGS), count(&LENGTHS));
-        assert_eq!(audio_codec(&path_of(&sheet, 1)).as_deref(), Some("flac"));
-        assert_eq!((count(&LISTINGS) - listings, count(&LENGTHS) - lengths), (1, 0), "a sheet that names its file reads no length");
-        let (beside, _) = sheet_in(named.path(), "image.wav.cue", "image.wav");
-        let lengths = count(&LENGTHS);
-        assert!(audio_codec(&path_of(&beside, 1)).is_none());
-        assert_eq!(count(&LENGTHS), lengths, "nor one beside another sheet");
     }
 }

@@ -388,33 +388,6 @@ pub(crate) fn open_once(
     parse(ParsingMode::BestAttempt).or_else(|_| parse(ParsingMode::Relaxed))
 }
 
-/// How long a file plays, from its stream properties alone.
-pub(crate) fn duration(path: &Path) -> Result<Duration, crate::TagError> {
-    let options = ParseOptions::new().read_properties(true).read_tags(false).read_cover_art(false);
-    let probe = Probe::open(path).map_err(|e| failed(&e))?;
-    let tagged = probe.options(options).guess_file_type().map_err(|e| failed(&e))?.read().map_err(|e| failed(&e))?;
-    Ok(tagged.properties().duration())
-}
-
-/// A read that failed, told apart by its causes: an I/O error among them is
-/// `Open`, a file that could not be read this time, unless it is the file
-/// ending early or a seek outside it, which is what a cut or malformed file
-/// gives; anything else is `Unreadable`. lofty keeps the I/O error as the
-/// source of its own (`FileParseError`, lofty 0.25.4 `error.rs:79-91`).
-fn failed(error: &(dyn std::error::Error + 'static)) -> crate::TagError {
-    use std::io::ErrorKind::{InvalidData, InvalidInput, UnexpectedEof};
-    let mut cause = Some(error);
-    while let Some(now) = cause {
-        if let Some(io) = now.downcast_ref::<std::io::Error>() {
-            if !matches!(io.kind(), UnexpectedEof | InvalidData | InvalidInput) {
-                return crate::TagError::Open(std::io::Error::new(io.kind(), io.to_string()));
-            }
-        }
-        cause = now.source();
-    }
-    crate::TagError::Unreadable(error.to_string())
-}
-
 /// Opens a file once and takes its primary (or first) tag and properties.
 pub(crate) fn read_once(
     path: &Path,
@@ -515,34 +488,6 @@ pub(crate) fn merge_strings(tag: &Tag, key: ItemKey, extra: &[String]) -> Vec<St
 mod tests {
     use super::*;
     use lofty::tag::TagType;
-
-    #[test]
-    fn a_length_that_cannot_be_read_says_whether_the_file_may_read_next_time() {
-        let dir = tempfile::tempdir().unwrap();
-        let flac = dir.path().join("image.flac");
-        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../chilpa-decode/tests/fixtures/offline/silence.flac"), &flac).unwrap();
-        assert_eq!(duration(&flac).unwrap(), Duration::from_secs(1));
-        assert!(matches!(duration(&dir.path().join("gone.flac")), Err(crate::TagError::Open(e)) if e.kind() == std::io::ErrorKind::NotFound));
-        let garbage = dir.path().join("garbage.flac");
-        std::fs::write(&garbage, b"not a FLAC stream, though long enough to be probed as one").unwrap();
-        assert!(matches!(duration(&garbage), Err(crate::TagError::Unreadable(_))), "{:?}", duration(&garbage));
-        let empty = dir.path().join("empty.flac");
-        std::fs::write(&empty, b"").unwrap();
-        assert!(matches!(duration(&empty), Err(crate::TagError::Unreadable(_))), "{:?}", duration(&empty));
-        let cut = dir.path().join("cut.flac");
-        std::fs::write(&cut, &std::fs::read(&flac).unwrap()[..20]).unwrap();
-        assert!(matches!(duration(&cut), Err(crate::TagError::Unreadable(_))), "{:?}", duration(&cut));
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&flac, std::fs::Permissions::from_mode(0o000)).unwrap();
-            let bound = std::fs::File::open(&flac).is_err();
-            let locked = duration(&flac);
-            std::fs::set_permissions(&flac, std::fs::Permissions::from_mode(0o644)).unwrap();
-            assert!(bound, "permissions bind this user");
-            assert!(matches!(locked, Err(crate::TagError::Open(ref e)) if e.kind() == std::io::ErrorKind::PermissionDenied), "{locked:?}");
-        }
-    }
 
     #[test]
     fn polyglot_work_hierarchies_resolve_to_three_levels() {
