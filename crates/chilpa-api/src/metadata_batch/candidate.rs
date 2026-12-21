@@ -144,6 +144,13 @@ fn values(candidate: &Candidate, index: usize) -> Map<String, Value> {
         "musicbrainz_album_artist_ids":ids(&release.credits),"musicbrainz_artist_ids":ids(credits),
         "musicbrainz_recording_id":track.recording_id,"musicbrainz_track_id":track.track_id}).as_object().unwrap().clone()
 }
+/// Ids are the same in any case.
+fn same(field: &str, a: &Value, b: &Value) -> bool {
+    match (a.as_str(), b.as_str()) {
+        (Some(a), Some(b)) if field.starts_with("musicbrainz_") => a.eq_ignore_ascii_case(b),
+        _ => a == b,
+    }
+}
 fn has_value(value: &Value) -> bool {
     !value.is_null()
         && value.as_str() != Some("")
@@ -241,7 +248,7 @@ impl Session {
                     .get("musicbrainz_release_id")
                     .and_then(Value::as_str)
                     .filter(|id| !id.is_empty())
-                    .map(str::to_string);
+                    .map(str::to_ascii_lowercase);
                 if !targets
                     .as_ref()
                     .map_or(entry.selected, |ids| ids.contains(&id))
@@ -297,7 +304,7 @@ impl Session {
                         let current = before.get(*field).unwrap_or(&Value::Null);
                         request.fill_empty_only
                             && has_value(current)
-                            && proposed.get(*field).unwrap_or(&Value::Null) != current
+                            && !same(field, proposed.get(*field).unwrap_or(&Value::Null), current)
                     })
                     .collect();
                 let identity_kept = !held.is_empty();
@@ -389,7 +396,7 @@ impl Session {
                 {
                     Some(written) => {
                         writes_release = true;
-                        releases.insert(written.to_string());
+                        releases.insert(written.to_ascii_lowercase());
                     }
                     None => releases.extend(held_release),
                 }
@@ -431,7 +438,7 @@ impl Session {
             {
                 after = entry.id;
                 if !looked_up.contains(&entry.id) && !entry.release.is_empty() {
-                    releases.insert(entry.release);
+                    releases.insert(entry.release.to_ascii_lowercase());
                 }
             }
             if joined && writes_release && releases.len() > 1 {

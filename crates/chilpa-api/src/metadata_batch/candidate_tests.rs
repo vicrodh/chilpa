@@ -41,6 +41,10 @@ fn five_tracks() -> Value {
 /// `index`, with a composer and a work, and returns the group key a request
 /// names. A lookup skips what is not selected.
 fn offer(session: &Session, index: usize) -> String {
+    offer_release(session, index, five_tracks())
+}
+
+fn offer_release(session: &Session, index: usize, release: Value) -> String {
     let mut evidence = Map::new();
     let mut mappings = Vec::new();
     let mut group = String::new();
@@ -58,7 +62,7 @@ fn offer(session: &Session, index: usize) -> String {
         mappings.push(json!({"track":entry.id,"index":index,"composers":["A Composer"],"work":"A Work"}));
         group = entry.group.clone();
     }
-    let candidate = json!({"score":95,"release":five_tracks(),"mappings":mappings});
+    let candidate = json!({"score":95,"release":release,"mappings":mappings});
     let body = json!({"group":group,"evidence":evidence,"candidate":candidate});
     session
         .manifest
@@ -333,4 +337,20 @@ fn replacing_the_release_of_part_of_a_plain_group_is_no_join() {
     let plan = session.document("plan").unwrap();
     assert!(!plan["error"].as_str().unwrap().contains("different releases"), "{plan}");
     assert!(planned(&session).iter().any(|row| row.contains(&"musicbrainz_release_id".to_string())), "{plan}");
+}
+
+#[test]
+fn a_held_id_in_another_case_is_the_same_id() {
+    let mut release = five_tracks();
+    release["id"] = json!("00000000-0000-0000-0000-0000000000ab");
+    let directory = tempfile::tempdir().unwrap();
+    let path = record(directory.path(), "one", 2, None, Some("00000000-0000-0000-0000-0000000000AB"));
+    let session = session(directory.path());
+    session.open(&[path], &AtomicBool::new(false)).unwrap();
+    let group = offer_release(&session, 1, release);
+    session
+        .candidate(&request(&session, &group, &IDENTITY_AND_LABEL, true))
+        .unwrap();
+    let written = planned(&session).first().cloned().unwrap_or_default();
+    assert!(written.contains(&"musicbrainz_recording_id".to_string()), "{written:?}");
 }

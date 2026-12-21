@@ -194,9 +194,11 @@ fn fraction(text: &str) -> Option<f64> {
     text.trim().parse::<f64>().ok().filter(|peak| peak.is_finite() && (0.0..=16.0).contains(peak))
 }
 
-/// Whether two values say the same. Two lists do in any order and any case.
+/// Whether two values say the same. Two lists do in any order and any case,
+/// and an id in any case.
 pub(crate) fn same(kind: Kind, a: &str, b: &str) -> bool {
     match kind {
+        Kind::Uuid => a.trim().eq_ignore_ascii_case(b.trim()),
         Kind::List | Kind::UuidList => {
             let sorted = |text: &str| {
                 let mut values: Vec<String> = split(text).into_iter().map(|v| v.to_lowercase()).collect();

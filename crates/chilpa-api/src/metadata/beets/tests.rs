@@ -248,3 +248,12 @@ fn filling_empty_fields_takes_nothing_from_a_track_the_row_contradicts() {
         assert!(!marked(&other, key), "{key} comes from another release");
     }
 }
+
+#[test]
+fn a_held_id_in_another_case_is_the_same_id() {
+    let id = candidate().release.id.to_uppercase();
+    // As a file may hold it: the form normalizes what is typed, not what is read.
+    let editor = filled(credited(true), |draft| draft.album[fields::album("musicbrainz_release_id").unwrap()].set(id));
+    assert!(!editor.changes.iter().any(|change| change.key == "album:musicbrainz_release_id"), "the same id is no change");
+    assert!(marked(&editor, "track:1:musicbrainz_recording_id"), "the record names this release");
+}
