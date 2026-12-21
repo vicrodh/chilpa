@@ -654,4 +654,29 @@ mod tests {
         let spellings: i64 = lib.connection().query_row("SELECT count(*) FROM composer_aliases WHERE composer_id = 900", [], |r| r.get(0)).unwrap();
         assert_eq!(spellings, 0);
     }
+
+    #[test]
+    fn a_composer_only_an_album_names_is_kept() {
+        let lib = Library::in_memory().unwrap();
+        let album = one_track_album(&lib, &[1]);
+        let tags = Tags {
+            work: Some("Requiem".into()),
+            composers: vec!["Gabriel Faure".into()],
+            album_composers: vec!["Maurice Durufle".into()],
+            ..Default::default()
+        };
+        lib.save_track_classical_records(1, Some(album), &tags, "tag").unwrap();
+        assert_eq!(lib.forget_unlinked_composers().unwrap(), 0);
+        let kept: i64 = lib.connection().query_row("SELECT count(*) FROM composers WHERE name = 'Maurice Durufle'", [], |r| r.get(0)).unwrap();
+        assert_eq!(kept, 1);
+    }
+
+    #[test]
+    fn a_work_is_never_filed_under_itself() {
+        let lib = Library::in_memory().unwrap();
+        let id = store_work(lib.connection(), "Bolero", true, "bolero", None, None, 0, None, None).unwrap();
+        store_work(lib.connection(), "Bolero", true, "bolero", None, Some(id), 0, None, None).unwrap();
+        let parent: Option<i64> = lib.connection().query_row("SELECT parent_work_id FROM works WHERE id = ?1", [id], |r| r.get(0)).unwrap();
+        assert_eq!(parent, None);
+    }
 }
