@@ -439,3 +439,47 @@ fn a_soundtrack_with_a_work_and_an_orchestra_is_listed_only_with_the_classical_s
     let classical = reader.discovery_page_options("composers", "", "", r#"{"classical":true}"#, 0);
     assert_eq!(names_of(&classical, "name"), Vec::<String>::new(), "and none of them with it on");
 }
+
+/// A film record with a theme credited to Bach by the table's own name and,
+/// when asked, a Classical record by him as well.
+fn bach_on_a_soundtrack(with_a_classical_record: bool) -> Reader {
+    let lib = chilpa_library::Library::in_memory().unwrap();
+    lib.connection().execute_batch("INSERT INTO sources(id,provider,instance) VALUES (1,'local','default');
+        INSERT INTO albums(id,title,album_artist) VALUES (1,'Some Film','Various Artists'),(2,'Mass','Choir');
+        INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,work,duration_ms,added_at) VALUES
+        (1,1,'/film','Air','Some Orchestra',1,'Air',1000,1);").unwrap();
+    lib.set_track_genres(1, &["Soundtrack".into()]).unwrap();
+    lib.set_track_composers(1, &["Johann Sebastian Bach".into()]).unwrap();
+    if with_a_classical_record {
+        lib.connection().execute_batch("INSERT INTO tracks(id,source_id,external_id,title,artist,album_id,work,duration_ms,added_at) VALUES
+            (2,1,'/mass','Kyrie','Choir',2,'Mass in B minor',1000,1);").unwrap();
+        lib.set_track_genres(2, &["Classical".into()]).unwrap();
+        lib.set_track_composers(2, &["Johann Sebastian Bach".into()]).unwrap();
+    }
+    lib.rebuild_composers().unwrap();
+    Reader::of(lib)
+}
+
+/// A name the classical table writes the same way does not make its
+/// composer or his works classical: only a record of the Classical family does.
+#[test]
+fn a_table_name_on_a_soundtrack_alone_is_listed_only_with_the_classical_switch_off() {
+    let reader = bach_on_a_soundtrack(false);
+    for (kind, name) in [("compositions", "Air"), ("composers", "Johann Sebastian Bach")] {
+        let all = reader.discovery_page_options(kind, "", "", r#"{"classical":false}"#, 0);
+        assert_eq!(names_of(&all, "name"), [name], "{kind} lists it with the switch off");
+        let classical = reader.discovery_page_options(kind, "", "", r#"{"classical":true}"#, 0);
+        assert_eq!(names_of(&classical, "name"), Vec::<String>::new(), "{kind} does not with it on");
+    }
+}
+
+#[test]
+fn a_composer_with_a_classical_record_shows_only_that_records_works_with_the_switch_on() {
+    let reader = bach_on_a_soundtrack(true);
+    let composers = reader.discovery_page_options("composers", "", "", r#"{"classical":true}"#, 0);
+    assert_eq!(names_of(&composers, "name"), ["Johann Sebastian Bach"]);
+    let classical = reader.discovery_page_options("compositions", "", "", r#"{"classical":true}"#, 0);
+    assert_eq!(names_of(&classical, "name"), ["Mass in B minor"], "the film's theme stays out");
+    let all = reader.discovery_page_options("compositions", "", "", r#"{"classical":false}"#, 0);
+    assert_eq!(names_of(&all, "name"), ["Air", "Mass in B minor"]);
+}

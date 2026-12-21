@@ -278,7 +278,7 @@ impl Reader {
         let (mut rows, mut total) = (Vec::with_capacity(PAGE), 0usize);
         let offset = page.saturating_mul(PAGE);
         let mut take = |work: Composition| {
-            let is_classical = classical.work(&work.composers, work.classical_genre);
+            let is_classical = work.classical_genre;
             if only_classical && !is_classical { return; }
             let facts = work_facts(&work);
             columns.date |= facts.date.is_some();

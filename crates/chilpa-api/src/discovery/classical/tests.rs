@@ -52,7 +52,7 @@ fn facts_say_where_they_came_from() {
 #[test]
 fn a_work_counts_as_classical_by_its_composer_or_by_a_classical_genre() {
     let mut classical = Classical::new(&["Baroque".into()], ["Nobuo Uematsu".to_string()]);
-    assert!(classical.work(&["Wolfgang Amadeus Mozart".into()], false));
+    assert!(!classical.work(&["Wolfgang Amadeus Mozart".into()], false), "a name the table knows is not enough");
     assert!(classical.work(&["Nobuo Uematsu".into()], false), "a composer with classical-genre tracks");
     assert!(classical.work(&["Steve Harris".into()], true), "a work with a classical-genre track");
     assert!(!classical.work(&["Steve Harris".into()], false));

@@ -296,8 +296,7 @@ impl Library {
         Ok(())
     }
 
-    /// The composers credited on a classical record, or named as the
-    /// classical table names them (`composer_identity`).
+    /// The composers credited on a classical record (`composer_identity`).
     pub fn classical_composers(&self) -> rusqlite::Result<Vec<String>> {
         let mut statement = self.db.prepare("SELECT name FROM composers WHERE classical = 1 ORDER BY name")?;
         let rows = statement.query_map([], |row| row.get::<_, String>(0))?.collect();

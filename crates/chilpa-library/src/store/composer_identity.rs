@@ -180,6 +180,8 @@ pub(crate) struct Person {
     pub name: String,
     pub mbid: Option<String>,
     pub sort_name: Option<String>,
+    /// One of its credits is on a classical record; its name alone, even
+    /// the table's, does not make it classical.
     pub classical: bool,
     /// The credits it gathered, by their place in the list given.
     credits: Vec<usize>,
@@ -264,7 +266,7 @@ fn person(credits: &[Credit], members: Vec<usize>, mbid: Option<&str>) -> Person
         .filter(|at| credits[**at].sort.is_some())
         .max_by(|a, b| rank(&credits[**a].shown).cmp(&rank(&credits[**b].shown)))
         .and_then(|at| credits[*at].sort.clone());
-    let classical = members.iter().any(|at| credits[*at].classical) || is_table_name(&name);
+    let classical = members.iter().any(|at| credits[*at].classical);
     let key = match mbid {
         Some(mbid) => format!("id:{mbid}"),
         None => format!("name:{}", credits[members[0]].key),

@@ -101,13 +101,14 @@ fn a_source_part_title_names_its_work_and_the_classical_switch_keeps_classical_w
     let reader = reader();
     let mut cantata = source(-1, 1);
     cantata.work.clear(); cantata.title = "Cantata, JLB 5: I. Chorus".into(); cantata.composers = vec!["Johann Ludwig Bach".into()];
+    cantata.genres = vec!["Baroque".into()];
     let mut part = cantata.clone(); part.track = -2; part.number = Some(2); part.title = "Cantata, JLB 5: II. Aria".into();
     let mut song = source(-3, 1); song.work.clear(); song.title = "Song - Live".into(); song.composers = vec!["Band Member".into()];
     let mut riff = source(-4, 1); riff.work = "Riff".into(); riff.composers = vec!["Band Member".into()];
     let index = SourceIndex::new(vec![cantata, part, song, riff], vec![]);
     assert_eq!(reader.compositions_page("", "", 0, false, false, &index)["total"], 3, "Suite, the cantata and Riff; a song title names no work");
     let only = reader.compositions_page("", "", 0, false, true, &index);
-    assert_eq!(only["total"], 1, "only the composer in the table is classical");
+    assert_eq!(only["total"], 1, "only the cantata's record is classical");
     let cantata = &only["items"][0];
     assert_eq!((cantata["name"].as_str(), cantata["tracks"].as_u64()), (Some("Cantata, JLB 5"), Some(2)));
     assert_eq!((cantata["period"]["value"].as_str(), cantata["form"]["value"].as_str()), (Some("baroque"), Some("cantata")));
@@ -128,7 +129,7 @@ fn soloists_varying_by_movement_stay_in_one_recording_and_preserve_track_order()
         .into_iter().map(|(track, number, part, artist)| SourceItem {
             track, album: -50, plugin: "guest".into(), album_artist: "Berliner Philharmoniker".into(),
             album_title: "Mahler: Symphony No. 5".into(), title: format!("Mahler: Symphony No. 5: {part}"),
-            artists: vec![artist.into()], composers: vec!["Gustav Mahler".into()],
+            artists: vec![artist.into()], composers: vec!["Gustav Mahler".into()], genres: vec!["Classical".into()],
             number: Some(number), disc: Some(1), duration_ms: 1000, saved_album: true, playable: true, ..Default::default()
         }).collect();
     let index = SourceIndex::new(tracks, vec![]);
@@ -150,7 +151,7 @@ fn multi_part_work_with_varying_soloists_stays_one_recording() {
         .into_iter().map(|(track, number, part, artist)| SourceItem {
             track, album: -60, plugin: "guest".into(), album_artist: "Martin Flämig".into(),
             album_title: "Weihnachtsoratorium, BWV 248".into(), title: format!("Weihnachtsoratorium, BWV 248 - {part}"),
-            artists: vec![artist.into()], composers: vec!["Johann Sebastian Bach".into()],
+            artists: vec![artist.into()], composers: vec!["Johann Sebastian Bach".into()], genres: vec!["Classical".into()],
             number: Some(number), disc: Some(1), duration_ms: 1000, saved_album: true, playable: true, ..Default::default()
         }).collect();
     let index = SourceIndex::new(tracks, vec![]);
@@ -169,7 +170,7 @@ fn two_complete_performances_on_one_album_remain_separate_recordings() {
         .into_iter().map(|(track, disc, number, title)| SourceItem {
             track, album: -70, plugin: "guest".into(), album_artist: "Orchestra".into(),
             album_title: "Double Recording".into(), title: title.into(), artists: vec!["Orchestra".into()],
-            composers: vec!["Gustav Mahler".into()], number: Some(number), disc: Some(disc), duration_ms: 1000, ..Default::default()
+            composers: vec!["Gustav Mahler".into()], genres: vec!["Classical".into()], number: Some(number), disc: Some(disc), duration_ms: 1000, ..Default::default()
         }).collect();
     let index = SourceIndex::new(tracks, vec![]);
     let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index);
@@ -185,7 +186,9 @@ fn local_recording_with_varying_track_artists_stays_one_recording() {
         (11,1,'/11','II. Adagio','Orchestra',2,1,2,'Symphony',1,1000),
         (12,1,'/12','III. Scherzo','Soloist',2,1,3,'Symphony',1,1000);
         INSERT INTO composers(id,name) VALUES (2,'Gustav Mahler');
-        INSERT INTO track_composers(track_id,composer_id) VALUES (10,2),(11,2),(12,2);").unwrap();
+        INSERT INTO track_composers(track_id,composer_id) VALUES (10,2),(11,2),(12,2);
+        INSERT INTO genres(id,name) VALUES (1,'Classical');
+        INSERT INTO track_genres(track_id,genre_id) VALUES (10,1),(11,1),(12,1);").unwrap();
     let index = SourceIndex::default();
     let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index);
     assert_eq!((page["items"][0]["tracks"].as_u64(), page["items"][0]["recordings"].as_u64()), (Some(3), Some(1)));
@@ -202,7 +205,9 @@ fn a_recording_key_saved_with_an_artist_name_still_lists_its_album() {
         (10,1,'/10','I. Allegro','Orchestra',2,1,1,'Symphony',1,1000),
         (11,1,'/11','II. Adagio','Orchestra',2,1,2,'Symphony',1,1000);
         INSERT INTO composers(id,name) VALUES (2,'Gustav Mahler');
-        INSERT INTO track_composers(track_id,composer_id) VALUES (10,2),(11,2);").unwrap();
+        INSERT INTO track_composers(track_id,composer_id) VALUES (10,2),(11,2);
+        INSERT INTO genres(id,name) VALUES (1,'Classical');
+        INSERT INTO track_genres(track_id,genre_id) VALUES (10,1),(11,1);").unwrap();
     let index = SourceIndex::default();
     let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index);
     let mut selection = Selection { kind: "work".into(), work: page["items"][0]["work"].as_str().unwrap().into(), composers: vec!["Gustav Mahler".into()], ..Default::default() };
@@ -220,7 +225,9 @@ fn a_recording_lists_its_performers_beside_the_joined_text() {
         (10,1,'/10','I. Allegro','Orchestra',2,1,1,'Symphony',1,1000),
         (11,1,'/11','II. Adagio','Soloist',2,1,2,'Symphony',1,1000);
         INSERT INTO composers(id,name) VALUES (2,'Gustav Mahler');
-        INSERT INTO track_composers(track_id,composer_id) VALUES (10,2),(11,2);").unwrap();
+        INSERT INTO track_composers(track_id,composer_id) VALUES (10,2),(11,2);
+        INSERT INTO genres(id,name) VALUES (1,'Classical');
+        INSERT INTO track_genres(track_id,genre_id) VALUES (10,1),(11,1);").unwrap();
     let index = SourceIndex::default();
     let page = reader.compositions_page("Gustav Mahler", "", 0, false, true, &index);
     let selection = Selection { kind: "work".into(), work: page["items"][0]["work"].as_str().unwrap().into(), composers: vec!["Gustav Mahler".into()], ..Default::default() };
@@ -238,6 +245,7 @@ fn classical_source_tracks_resolve_tempo_comma_sections_subletters_and_standalon
         item.work.clear();
         item.title = title.into();
         item.composers = vec![composer.into()];
+        item.genres = if composer == "Pop Writer" { Vec::new() } else { vec!["Classical".into()] };
         item
     };
     let index = SourceIndex::new(
@@ -277,6 +285,7 @@ fn classical_album_prefixes_group_adjacent_tracks_and_ignore_non_classical_track
         item.work.clear();
         item.title = title.into();
         item.composers = vec![composer.into()];
+        item.genres = if composer == "Pop Writer" { Vec::new() } else { vec!["Classical".into()] };
         item
     };
     let index = SourceIndex::new(
@@ -311,6 +320,7 @@ fn live_classical_album_movements_keep_adjacency_across_tempo_words() {
         item.work.clear();
         item.title = title.into();
         item.composers = vec!["Richard Strauss".into()];
+        item.genres = vec!["Classical".into()];
         item
     };
     let index = SourceIndex::new(

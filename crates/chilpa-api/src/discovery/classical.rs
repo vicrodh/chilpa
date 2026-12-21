@@ -5,7 +5,6 @@
 //! same fields with their own source. The table is parsed once, on the first
 //! composer or composition page, and holds under 512 entries.
 pub(crate) use chilpa_library::classical::{composer, composer_credited_as, composer_key};
-use chilpa_library::classical::is_table_name;
 #[cfg(test)]
 use chilpa_library::classical::composers as table;
 use serde_json::{json, Value};
@@ -66,10 +65,13 @@ pub(crate) fn facts(title: &str, composers: &[String]) -> Facts {
     Facts { form, period, date: None, instrumentation: None }
 }
 
-/// Which compositions belong to the classical tradition: a composer written
-/// as the table writes him, one the library credits on a classical record,
-/// or a work whose own tracks are in a classical genre. Names are people as
-/// the library shows them: "R. Williams" is not Vaughan Williams here.
+/// Which composers and works are classical: a composer the library credits
+/// on a record of the Classical family, or on a source item of it, and a
+/// work with a track of a classical genre (the Classical switch). A name the
+/// table knows, even written as the table writes it, is not enough. Reading
+/// a source item's work from its title also takes a work by such a composer
+/// as classical ([`Classical::work`]). Names are people as the library shows
+/// them: "R. Williams" is not Vaughan Williams here.
 #[derive(Default)]
 pub(crate) struct Classical {
     genres: HashSet<String>,
@@ -82,7 +84,7 @@ impl Classical {
     }
     pub fn genre(&self, names: &[String]) -> bool { names.iter().any(|name| self.genres.contains(&name.to_lowercase())) }
     pub fn add_composers(&mut self, names: &[String]) { self.composers.extend(names.iter().map(|name| key(name))); }
-    pub fn composer(&self, name: &str) -> bool { is_table_name(name) || self.composers.contains(&key(name)) }
+    pub fn composer(&self, name: &str) -> bool { self.composers.contains(&key(name)) }
     pub fn work(&self, composers: &[String], genre: bool) -> bool { genre || composers.iter().any(|name| self.composer(name)) }
 }
 
