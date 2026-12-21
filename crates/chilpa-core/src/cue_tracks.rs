@@ -50,11 +50,7 @@ fn cuttable(audio: &Path) -> bool {
 /// hold the path the walk names): the entry that differs only in case and is
 /// that file or, when no entry differs only in case, the entry that is that
 /// file (another Unicode form). Else the first that differs only in case.
-fn real_entry(dir: &Path, name: &std::ffi::OsStr) -> Option<PathBuf> {
-    real_entry_by(dir, name, &file_identity)
-}
-
-/// [`real_entry`], told by `identity` which file a path is.
+/// `identity` says which file a path is ([`file_identity`]).
 ///
 /// Only the entries that differ in case are asked first, and the folder is
 /// swept only when there are none: asking every entry until one matched cost
@@ -124,9 +120,14 @@ fn file_identity(_: &Path) -> Option<(u64, u64)> {
 /// The sheet's folder is listed once for the whole lookup: it runs every
 /// time a track starts.
 fn find_audio(sheet: &Path, parsed: &CueSheet) -> Option<PathBuf> {
+    find_audio_by(sheet, parsed, &file_identity)
+}
+
+/// [`find_audio`], told by `identity` which file a path is.
+fn find_audio_by(sheet: &Path, parsed: &CueSheet, identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<PathBuf> {
     let name = parsed.single_file()?;
     let names = listing(sheet.parent()?);
-    named_audio(sheet, name, &names).or_else(|| converted(sheet, parsed, name, &names))
+    named_audio(sheet, name, &names, identity).or_else(|| converted(sheet, parsed, name, &names, identity))
 }
 
 /// What [`converted`] takes: lossless audio only. A lossy copy made beside
@@ -138,19 +139,28 @@ const CONVERTED: &[&str] = &["flac", "wav", "aif", "aiff"];
 /// The audio a FILE line names when no file has that name: the one lossless
 /// file beside the sheet with the same name before its extension. A rip
 /// made as a WAV and converted afterwards keeps a sheet that still says
-/// "x.wav" beside "x.flac". The name must match exactly, and two such files
+/// "x.wav" beside "x.flac". The name is matched as [`named_audio`] matches
+/// one -- as written, whatever its case, or the entry that spelling opens
+/// where the file system ignores case or Unicode form -- and two such files
 /// ("x.flac" and "x.aiff") are not chosen between: the sheet then cuts
 /// nothing, and both stay what they are. A file another sheet of the
 /// folder names is that sheet's, and never one of these; nor is one that
 /// ends before the sheet's last track starts, which is another rip.
-fn converted(sheet: &Path, parsed: &CueSheet, name: &str, names: &[std::ffi::OsString]) -> Option<PathBuf> {
+fn converted(sheet: &Path, parsed: &CueSheet, name: &str, names: &[std::ffi::OsString], identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<PathBuf> {
     let folder = sheet.parent()?;
     let last = name.replace('\\', "/");
     let stem = Path::new(last.rsplit('/').next()?).file_stem()?.to_os_string();
-    let lossless = |path: &Path| path.extension().and_then(|e| e.to_str()).is_some_and(|e| CONVERTED.iter().any(|kind| e.eq_ignore_ascii_case(kind)));
-    let mut found: Vec<PathBuf> = names.iter().map(|entry| folder.join(entry))
-        .filter(|path| path.file_stem() == Some(stem.as_os_str()) && lossless(path) && path.is_file())
-        .collect();
+    let mut found: Vec<PathBuf> = Vec::new();
+    for kind in CONVERTED {
+        let mut asked = stem.clone();
+        asked.push(".");
+        asked.push(kind);
+        if let Some(path) = real_entry_among(folder, names, &asked, identity).filter(|path| path.is_file()) {
+            if !found.contains(&path) {
+                found.push(path);
+            }
+        }
+    }
     if found.is_empty() {
         return None;
     }
@@ -159,7 +169,7 @@ fn converted(sheet: &Path, parsed: &CueSheet, name: &str, names: &[std::ffi::OsS
     // the FLAC here would move its tracks, and what points at them, to the
     // leftover sheet.
     let taken = named_by_other_sheets(sheet, folder, names)?;
-    found.retain(|path| path.file_name().is_some_and(|own| !taken.contains(&own.to_string_lossy().to_lowercase())));
+    found.retain(|path| !names_it(folder, path, &taken, identity));
     match found.as_slice() {
         [only] => {
             let last_start = parsed.tracks.iter().map(|track| track.start.to_frames(1000)).max().unwrap_or(0);
@@ -185,17 +195,16 @@ fn first_notice(sheet: &Path) -> bool {
     TOLD.lock().map(|mut told| told.insert(sheet.to_path_buf())).unwrap_or(true)
 }
 
-/// The last names, in lower case, that the folder's other sheets give in
-/// their FILE lines. Lower case errs toward leaving a file alone, and so
-/// does `None`: a sheet that cannot be read this time (a share that fails,
-/// a sheet half rewritten) may name any file, and the scan keeps what it
-/// held.
+/// The last names that the folder's other sheets give in their FILE lines.
+/// `None` errs toward leaving a file alone: a sheet that cannot be read this
+/// time (a share that fails, a sheet half rewritten) may name any file, and
+/// the scan keeps what it held.
 fn named_by_other_sheets(sheet: &Path, folder: &Path, names: &[std::ffi::OsString]) -> Option<Vec<String>> {
     let mut named = Vec::new();
     let others = names.iter().filter(|other| Some(other.as_os_str()) != sheet.file_name()).map(|other| folder.join(other));
     for other in others.filter(|other| is_sheet(other) && other.is_file()) {
         match chilpa_tags::cue::read(&other) {
-            Ok(parsed) => named.extend(parsed.files.iter().filter_map(|file| file.replace('\\', "/").rsplit('/').next().map(str::to_lowercase))),
+            Ok(parsed) => named.extend(parsed.files.iter().filter_map(|file| file.replace('\\', "/").rsplit('/').next().map(str::to_owned))),
             // It reads and cuts nothing.
             Err(chilpa_tags::cue::CueError::NoTracks) => {}
             Err(_) => return None,
@@ -204,9 +213,22 @@ fn named_by_other_sheets(sheet: &Path, folder: &Path, names: &[std::ffi::OsStrin
     Some(named)
 }
 
+/// Whether one of `others`, names other sheets give, is `path` as
+/// [`named_audio`] would find it: whatever the case, or the same file where
+/// the file system ignores case or Unicode form. Lower case and the second
+/// way both err toward leaving a file alone.
+fn names_it(folder: &Path, path: &Path, others: &[String], identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> bool {
+    let Some(own) = path.file_name().map(|own| own.to_string_lossy().to_lowercase()) else { return true };
+    if others.iter().any(|named| named.to_lowercase() == own) {
+        return true;
+    }
+    let Some(same) = identity(path) else { return false };
+    others.iter().any(|named| identity(&folder.join(named)) == Some(same))
+}
+
 /// The audio file a FILE directive names by that name: [`find_audio`]
 /// before it tries another extension. `names` is the sheet's folder.
-fn named_audio(sheet: &Path, name: &str, names: &[std::ffi::OsString]) -> Option<PathBuf> {
+fn named_audio(sheet: &Path, name: &str, names: &[std::ffi::OsString], identity: &dyn Fn(&Path) -> Option<(u64, u64)>) -> Option<PathBuf> {
     let folder = sheet.parent()?;
     let name = name.replace('\\', "/");
     let relative = Path::new(&name);
@@ -220,7 +242,7 @@ fn named_audio(sheet: &Path, name: &str, names: &[std::ffi::OsString]) -> Option
         let mut resolved = true;
         for part in relative.components() {
             match part {
-                std::path::Component::Normal(part) => match real_entry(&found, part) {
+                std::path::Component::Normal(part) => match real_entry_by(&found, part, identity) {
                     Some(next) => found = next,
                     None => {
                         resolved = false;
@@ -238,7 +260,7 @@ fn named_audio(sheet: &Path, name: &str, names: &[std::ffi::OsString]) -> Option
             return Some(found);
         }
     }
-    real_entry_among(folder, names, std::ffi::OsStr::new(last?), &file_identity).filter(|path| path.is_file())
+    real_entry_among(folder, names, std::ffi::OsStr::new(last?), identity).filter(|path| path.is_file())
 }
 
 /// What a sheet is, as far as the library needs to know before it reads
@@ -596,6 +618,46 @@ mod tests {
         }
         assert_eq!(LISTINGS.with(|count| count.get()) - before, 4, "one listing per lookup");
         assert_eq!(NOTICES.with(|count| count.get()), 1, "one notice for the sheet");
+    }
+
+    /// A sheet in `dir` that cuts one file it names `file`.
+    fn sheet_in(dir: &Path, name: &str, file: &str) -> (PathBuf, CueSheet) {
+        let sheet = dir.join(name);
+        std::fs::write(&sheet, format!("FILE \"{file}\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n")).unwrap();
+        let parsed = chilpa_tags::cue::read(&sheet).unwrap();
+        (sheet, parsed)
+    }
+
+    #[test]
+    fn the_name_of_a_converted_file_is_matched_whatever_its_case() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("image.flac"), b"").unwrap();
+        let (sheet, parsed) = sheet_in(dir.path(), "image.cue", "IMAGE.wav");
+        assert_eq!(find_audio(&sheet, &parsed), Some(dir.path().join("image.flac")));
+        // Another sheet that names it in another case keeps it.
+        let _ = sheet_in(dir.path(), "image.flac.cue", "IMAGE.FLAC");
+        assert_eq!(find_audio(&sheet, &parsed), None);
+    }
+
+    #[test]
+    fn the_name_of_a_converted_file_is_matched_in_another_unicode_form_where_it_opens() {
+        // A sheet written in NFC beside a file a Mac stored in NFD.
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Cafe\u{301}.flac"), b"").unwrap();
+        let (sheet, parsed) = sheet_in(dir.path(), "Caf\u{e9}.cue", "Caf\u{e9}.wav");
+        let asked = std::cell::Cell::new(0);
+        assert_eq!(find_audio_by(&sheet, &parsed, &folding(&asked)), Some(dir.path().join("Cafe\u{301}.flac")));
+        assert_eq!(find_audio(&sheet, &parsed), None, "where that spelling does not open it, as named_audio");
+    }
+
+    #[test]
+    fn another_sheet_naming_the_file_in_another_unicode_form_keeps_it() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Caf\u{e9}.flac"), b"").unwrap();
+        let _ = sheet_in(dir.path(), "Caf\u{e9}.flac.cue", "Cafe\u{301}.flac");
+        let (sheet, parsed) = sheet_in(dir.path(), "Caf\u{e9}.cue", "Caf\u{e9}.wav");
+        let asked = std::cell::Cell::new(0);
+        assert_eq!(find_audio_by(&sheet, &parsed, &folding(&asked)), None);
     }
 
     #[test]
