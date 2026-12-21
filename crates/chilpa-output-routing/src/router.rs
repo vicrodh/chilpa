@@ -45,6 +45,8 @@ pub struct Router {
     seen: BTreeSet<String>,
     debounce_ms: u64,
     last_decision_ms: BTreeMap<String, u64>,
+    /// A change fell inside a device's debounce window and waits to be judged.
+    held: bool,
 }
 
 impl Router {
@@ -56,6 +58,7 @@ impl Router {
             seen: BTreeSet::new(),
             debounce_ms: DEFAULT_DEBOUNCE_MS,
             last_decision_ms: BTreeMap::new(),
+            held: false,
         }
     }
 
@@ -102,6 +105,47 @@ impl Router {
         self.debounce_ms
     }
 
+    /// The first snapshot after start. Nothing is known to have arrived, so
+    /// the most recent choice among the devices present is the one to be
+    /// on: a device the router fell back from comes back, and a device the
+    /// user left for another stays left. With no saved device present and
+    /// the active one gone, it falls back.
+    pub fn start(&mut self, devices: BTreeSet<String>, ctx: RouteContext, now_ms: u64) -> Option<Decision> {
+        self.prune_debounce(now_ms);
+        self.held = false;
+        let present = self.store.profiles().iter().find(|p| devices.contains(&p.device_key)).cloned();
+        self.seen = devices;
+        match present {
+            Some(profile) if self.active_device.as_deref() == Some(profile.device_key.as_str()) => None,
+            Some(profile) => {
+                let key = profile.device_key.clone();
+                self.active_device = Some(key.clone());
+                self.store.touch(&key);
+                self.record_decision(key, now_ms);
+                Some(Decision::Switch { to: profile.output_id, options: profile.options, pause: ctx.playing })
+            }
+            None => {
+                let active = self.active_device.clone()?;
+                if self.seen.contains(&active) {
+                    return None;
+                }
+                self.active_device = None;
+                self.record_decision(active, now_ms);
+                Some(Decision::FallBackToSystemDefault { pause: ctx.playing })
+            }
+        }
+    }
+
+    /// When the devices last seen should be handed in again: a change that
+    /// fell inside a device's debounce window is judged once it passes.
+    /// `None` when nothing was held back.
+    pub fn recheck_at(&self) -> Option<u64> {
+        if !self.held {
+            return None;
+        }
+        self.last_decision_ms.values().map(|at| at.saturating_add(self.debounce_ms)).min()
+    }
+
     /// Processes an event at caller-supplied monotonic time `now_ms`.
     pub fn handle(&mut self, event: Event, ctx: RouteContext, now_ms: u64) -> Option<Decision> {
         self.prune_debounce(now_ms);
@@ -135,6 +179,7 @@ impl Router {
         // Saved profiles win on arrival even when `ctx.locked` is true; unknown
         // devices never switch regardless of `ctx.locked`.
         let _ = ctx.locked;
+        self.held = false;
 
         let mut suppressed_appearances = BTreeSet::new();
         let mut chosen_arrival: Option<Profile> = None;
@@ -156,6 +201,7 @@ impl Router {
             chosen_arrival = Some(profile.clone());
             break;
         }
+        self.held = !suppressed_appearances.is_empty();
 
         if let Some(profile) = chosen_arrival {
             let key = profile.device_key.clone();
@@ -186,6 +232,7 @@ impl Router {
                     }
                     next_seen.insert(active);
                     self.seen = next_seen;
+                    self.held = true;
                     return None;
                 }
                 let mut next_seen = devices;
@@ -553,6 +600,46 @@ mod tests {
         );
         assert_eq!(decision, None);
         assert_eq!(router.active_device(), Some("usb-dac"));
+    }
+
+    #[test]
+    fn a_change_held_back_says_when_to_judge_it_again() {
+        let mut store = ProfileStore::new();
+        store.remember(dac_profile("usb-dac", "alsa:hw:1,0"));
+        let mut router = Router::new(store).with_debounce(1_500).with_seen(devices(&["speakers"]));
+        let ctx = RouteContext { playing: true, locked: false };
+        assert!(router.handle(Event::DevicesSeen(devices(&["speakers", "usb-dac"])), ctx, 1_000).is_some());
+        assert_eq!(router.recheck_at(), None, "nothing was held back yet");
+        assert_eq!(router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 1_300), None);
+        assert_eq!(router.recheck_at(), Some(2_500));
+        assert_eq!(
+            router.handle(Event::DevicesSeen(devices(&["speakers"])), ctx, 2_500),
+            Some(Decision::FallBackToSystemDefault { pause: true })
+        );
+        assert_eq!(router.recheck_at(), None);
+    }
+
+    #[test]
+    fn at_start_the_most_recent_choice_present_wins() {
+        let ctx = RouteContext::default();
+        let mut store = ProfileStore::new();
+        store.remember(Profile::new("speakers", "pipewire:speakers", BTreeMap::new()));
+        store.remember(dac_profile("usb-dac", "alsa:hw:1,0"));
+        // The router fell back from the DAC; Chilpa closed on the default and opens with the DAC back.
+        let mut router = Router::new(store.clone()).with_active(Some("default".into()));
+        let decision = router.start(devices(&["default", "speakers", "usb-dac"]), ctx, 0);
+        assert!(matches!(decision, Some(Decision::Switch { ref to, .. }) if to == "alsa:hw:1,0"), "{decision:?}");
+        // The user chose the speakers last, with the DAC there: they stay.
+        store.remember(Profile::new("speakers", "pipewire:speakers", BTreeMap::new()));
+        let mut router = Router::new(store.clone()).with_active(Some("speakers".into()));
+        assert_eq!(router.start(devices(&["default", "speakers", "usb-dac"]), ctx, 0), None);
+        // Nothing saved is present and the device in use is gone: back to the default.
+        let mut router = Router::new(store).with_active(Some("usb-dac".into()));
+        assert_eq!(router.start(devices(&["default"]), ctx, 0), Some(Decision::FallBackToSystemDefault { pause: false }));
+        assert_eq!(router.active_device(), None);
+        // A device nothing knows changes nothing; arrivals after start still switch.
+        let mut router = Router::new(ProfileStore::new()).with_active(Some("default".into()));
+        assert_eq!(router.start(devices(&["default", "hdmi"]), ctx, 0), None);
     }
 
     #[test]

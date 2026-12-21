@@ -6573,6 +6573,9 @@ msgstr "Output format"
 msgid "Output identity could not be saved."
 msgstr "Output identity could not be saved."
 
+msgid "Output switched to {}."
+msgstr "Output switched to {}."
+
 msgid "Overture"
 msgstr ""
 
@@ -9591,6 +9594,9 @@ msgstr ""
 
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr ""
+
+msgid "The output was disconnected; switched to {}."
+msgstr "The output was disconnected; switched to {}."
 
 msgid "The people behind the music in your library."
 msgstr ""

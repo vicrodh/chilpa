@@ -6571,6 +6571,9 @@ msgstr "輸出格式"
 msgid "Output identity could not be saved."
 msgstr "無法儲存輸出識別。"
 
+msgid "Output switched to {}."
+msgstr "輸出已切換至 {}。"
+
 msgid "Overture"
 msgstr "序曲"
 
@@ -9578,6 +9581,9 @@ msgstr "輸出仍在播放中"
 
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "該輸出僅播放 Chilpa 的音訊。其他程式需等待其釋放控制權。"
+
+msgid "The output was disconnected; switched to {}."
+msgstr "輸出已中斷連線，已切換至 {}。"
 
 msgid "The people behind the music in your library."
 msgstr "音樂庫作品背後的創作者與演出人員。"

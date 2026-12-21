@@ -3,11 +3,23 @@
 //! them with the outputs as listed and the setters that already apply a
 //! choice.
 //!
+//! A device that comes or goes is followed: the router compares each new
+//! listing with the profiles, and its decision goes through the same
+//! setters. The machine's device events only ask for a listing.
+//!
 //! What it costs (ADR-018): the profiles file is read once, the first time
 //! a profile is needed, and written only when a profile changes. At most
-//! `DEFAULT_MAX_PROFILES` profiles are kept.
+//! `DEFAULT_MAX_PROFILES` profiles are kept. The poll compares two numbers
+//! when nothing happened; one thread waits on the machine's device events
+//! where the platform has them, and lists nothing itself.
 
-use chilpa_output_routing::{Event, Profile, ProfileStore, RouteContext, Router, FILE_NAME};
+use super::listing::Found;
+use super::offered;
+use chilpa_output_routing::{
+    device_key_from_output_id, Decision, Event, Profile, ProfileStore, RouteContext, Router, Watcher, FILE_NAME,
+    OPTION_DSD_MODE, OPTION_EXCLUSIVE, OPTION_FORCE_RATE, OPTION_RESERVE,
+};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 /// The profiles and the router that reads them.
@@ -18,6 +30,16 @@ pub(crate) struct Routing {
     /// Where the profiles are kept; the configuration folder unless a test
     /// says otherwise.
     path: Option<PathBuf>,
+    /// Whether outputs coming and going are followed.
+    follows: bool,
+    /// Whether the machine's device events are listened to.
+    watches: bool,
+    /// The listener, from the first listing on.
+    watcher: Option<Watcher>,
+    /// The watcher's count of settled bursts, as last seen.
+    settled: u64,
+    /// The listing revision the router last judged; 0 before the first.
+    routed: u64,
 }
 
 /// Milliseconds since the first call: the router's clock.
@@ -87,6 +109,169 @@ impl crate::Chilpa {
     }
 }
 
+/// The output devices one listing names, without their stacks: what the
+/// router compares with its profiles.
+fn devices_of(found: &Found) -> BTreeSet<String> {
+    found
+        .outputs
+        .iter()
+        .filter(|output| offered(output) && !output.id.starts_with("file:"))
+        .filter_map(|output| device_key_from_output_id(&output.id))
+        .map(str::to_string)
+        .collect()
+}
+
+impl Routing {
+    /// Outputs coming and going are followed from now on, and the machine's
+    /// devices watched: what `Chilpa::new` asks. A Chilpa a test made with
+    /// its own listing follows nothing unless the test says so.
+    pub(crate) fn follow_the_machine(&mut self) {
+        self.follows = true;
+        self.watches = true;
+    }
+
+    /// Whether a burst of device events settled since this was last asked.
+    fn heard(&mut self) -> bool {
+        let Some(watcher) = &self.watcher else { return false };
+        let settled = watcher.settled();
+        std::mem::replace(&mut self.settled, settled) != settled
+    }
+}
+
+impl crate::Chilpa {
+    /// From the poll: a device event asks for a new listing, and a listing
+    /// that changed is judged by the router, whose decision is applied with
+    /// the setters a choice uses. Two loads and a comparison when nothing
+    /// happened.
+    pub(crate) fn advance_output_routing(&mut self) {
+        if !self.routing.follows {
+            return;
+        }
+        if self.routing.heard() {
+            self.outputs_listing.ask();
+        }
+        let revision = self.outputs_listing.revision();
+        let now = now_ms();
+        let held = self.routing.router.as_ref().and_then(Router::recheck_at).is_some_and(|at| now >= at);
+        if revision == 0 || (revision == self.routing.routed && !held) {
+            return;
+        }
+        let first = self.routing.routed == 0;
+        self.routing.routed = revision;
+        let found = self.outputs_listing.found();
+        if !found.listed {
+            return;
+        }
+        if first {
+            self.start_routing();
+        }
+        let (devices, context) = (devices_of(&found), self.route_context());
+        let mut decision = None;
+        self.routing.changing(|router| {
+            decision = if first {
+                router.start(devices, context, now)
+            } else {
+                router.handle(Event::DevicesSeen(devices), context, now)
+            };
+        });
+        if let Some(decision) = decision {
+            self.apply_route(decision, &found);
+        }
+    }
+
+    /// The first listing: the router learns the device in use, and a
+    /// profiles file that does not exist yet starts with it. Then the
+    /// machine's devices are watched.
+    fn start_routing(&mut self) {
+        let profile = profile_of(&chilpa_core::settings::load().output);
+        self.routing.changing(|router| {
+            let Some(profile) = profile else { return };
+            router.set_active_device(Some(profile.device_key.clone()));
+            if router.store().is_empty() {
+                router.store_mut().keep_options(profile);
+            }
+        });
+        if self.routing.watches && self.routing.watcher.is_none() {
+            match Watcher::start() {
+                Ok(watcher) => self.routing.watcher = Some(watcher),
+                Err(error) => eprintln!("output devices are not watched, only listed when asked: {error}"),
+            }
+        }
+    }
+
+    /// Whether what plays here would be cut by a switch: it sounds, or the
+    /// device that left failed it and it stopped on that error with its
+    /// track still there. A cast is never touched.
+    fn route_context(&self) -> RouteContext {
+        let sounding = self.now.playing && !self.now.paused;
+        let failed = !self.now.playing && !self.now.error.is_empty() && !self.queue.is_empty() && !self.now.path.is_empty();
+        RouteContext { playing: !self.casting.active() && (sounding || failed), locked: self.device_locked() }
+    }
+
+    /// Before the output changes under a play: nothing keeps sounding on
+    /// the old output or starts on the new one. A paused play lets go of
+    /// its player and keeps its place, as for a plugin update; one the
+    /// departed device failed is kept paused where it stopped. Play picks
+    /// either up on the new output.
+    fn hold_for_switch(&mut self, pause: bool) {
+        if self.casting.active() || self.queue.is_empty() || (!self.now.playing && !pause) {
+            return;
+        }
+        if self.now.playing && !self.now.paused {
+            self.set_paused(true);
+        }
+        if self.now.playing && self.now.paused && self.player.is_some() {
+            self.release_paused_play();
+            return;
+        }
+        if pause {
+            let seconds = self.now.seconds.max(0.0);
+            self.now.playing = true;
+            self.now.paused = true;
+            self.restored_at = Some(seconds);
+        }
+    }
+
+    /// Applies what the router decided, and says it.
+    fn apply_route(&mut self, decision: Decision, found: &Found) {
+        let (output, options, pause, said) = match decision {
+            Decision::Switch { to, options, pause } => {
+                let label = self.output_names(&to).0;
+                let said = chilpa_i18n::t_args("Output switched to {}.", &[&label]);
+                (to, options, pause, said)
+            }
+            Decision::FallBackToSystemDefault { pause } => {
+                let (gone, _) = self.chosen_output();
+                let Some(to) = found.outputs.iter().find(|o| offered(o) && o.id != gone) else { return };
+                let key = device_key_from_output_id(&to.id).map(str::to_string);
+                let saved = key.as_deref().and_then(|key| self.routing.router.as_ref()?.store().get(key)).map(|p| p.options.clone());
+                // The output fallen back to is the one in use: if it goes too, the router falls back again.
+                if let Some(router) = self.routing.router.as_mut() {
+                    router.set_active_device(key);
+                }
+                let said = chilpa_i18n::t_args("The output was disconnected; switched to {}.", &[&to.label]);
+                (to.id.clone(), saved.unwrap_or_default(), pause, said)
+            }
+        };
+        chilpa_core::trace_playback("facade", "output_routed", format_args!("to={output:?} pause={pause}"));
+        self.hold_for_switch(pause);
+        self.use_output(&output, false);
+        for (key, value) in &options {
+            if self.preference(key).as_deref() == Some(value.as_str()) {
+                continue;
+            }
+            match key.as_str() {
+                OPTION_EXCLUSIVE => self.set_exclusive(value == "true"),
+                OPTION_RESERVE => self.set_reserving(value == "true"),
+                OPTION_FORCE_RATE => self.set_forcing_rate(value == "true"),
+                OPTION_DSD_MODE => self.set_dsd_mode(value),
+                _ => {}
+            }
+        }
+        self.now.error = said;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use chilpa_output_routing::{ProfileStore, OPTION_DSD_MODE, OPTION_EXCLUSIVE};
@@ -117,6 +302,55 @@ mod tests {
         let before = calls.load(Ordering::SeqCst);
         api.refresh_outputs();
         assert!(wait_until(|| calls.load(Ordering::SeqCst) > before, Duration::from_secs(5)), "the outputs were not listed again");
+    }
+
+    #[test]
+    fn a_device_that_goes_falls_back_paused_and_comes_back_with_its_options() {
+        use super::super::listing::tests::{answered, output, wait_until};
+        use super::super::listing::Listing;
+        use chilpa_output_routing::Router;
+        use std::sync::{Arc, Mutex};
+        use std::time::Duration;
+        const DEFAULT: &str = "coreaudio:uid:fixture-routing-default";
+        let listed = Arc::new(Mutex::new(vec![output(DEFAULT, "Default"), output(DAC, "Fixture DAC")]));
+        let answering = Arc::clone(&listed);
+        let mut api = crate::Chilpa::with_listing(Listing::with(Arc::new(move || answered(answering.lock().unwrap().clone()))));
+        let folder = tempfile::tempdir().unwrap();
+        api.routing.path = Some(folder.path().join("output-profiles.json"));
+        api.routing.router = Some(Router::new(ProfileStore::new()).with_debounce(0));
+        api.routing.follows = true;
+        assert!(wait_until(|| api.outputs_listed(), Duration::from_secs(5)));
+        api.use_output_as_chosen(DAC);
+        api.set_exclusive(true);
+        api.advance_output_routing();
+        assert_eq!(api.chosen_output().0, DAC, "the first listing moved the output");
+        // A track the departed device failed: stopped on its error, where it was.
+        api.queue = vec!["/music/fixture.flac".into()];
+        api.now.path = "/music/fixture.flac".into();
+        (api.now.playing, api.now.paused, api.now.seconds) = (false, false, 12.5);
+        api.now.error = "the device is gone".into();
+        let plug = |api: &mut crate::Chilpa, outputs: Vec<chilpa_core::Output>| {
+            let revision = api.outputs_revision();
+            *listed.lock().unwrap() = outputs;
+            api.outputs_listing.ask();
+            assert!(wait_until(|| api.outputs_revision() > revision, Duration::from_secs(5)), "the outputs were not listed again");
+            api.advance_output_routing();
+        };
+        plug(&mut api, vec![output(DEFAULT, "Default")]);
+        assert_eq!(api.chosen_output().0, DEFAULT, "the departed output was kept");
+        assert!(api.now.playing && api.now.paused, "the failed play was not left paused");
+        assert_eq!(api.restored_at, Some(12.5), "the paused track lost its place");
+        assert!(api.now.error.contains("disconnected"), "{}", api.now.error);
+        // An option chosen while on the default is the default's.
+        api.set_exclusive(false);
+        plug(&mut api, vec![output(DEFAULT, "Default"), output(DAC, "Fixture DAC")]);
+        assert_eq!(api.chosen_output().0, DAC, "the DAC that came back was not chosen");
+        assert!(api.exclusive(), "the DAC came back without its options");
+        assert!(api.now.playing && api.now.paused && api.restored_at == Some(12.5), "the paused track moved");
+        assert!(api.now.error.contains("Fixture DAC"), "{}", api.now.error);
+        plug(&mut api, vec![output(DEFAULT, "Default")]);
+        assert_eq!(api.chosen_output().0, DEFAULT);
+        assert!(!api.exclusive(), "the default lost the option chosen for it");
     }
 
     #[test]

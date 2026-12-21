@@ -6573,6 +6573,9 @@ msgstr "Formato de salida"
 msgid "Output identity could not be saved."
 msgstr "No se pudo guardar la identidad de la salida."
 
+msgid "Output switched to {}."
+msgstr "La salida cambió a {}."
+
 msgid "Overture"
 msgstr "Obertura"
 
@@ -9591,6 +9594,9 @@ msgstr "La salida sigue reproduciendo"
 
 msgid "The output plays only Chilpa. Other programs wait until it lets go."
 msgstr "La salida reproduce sólo Chilpa. Los demás programas esperan hasta que la suelte."
+
+msgid "The output was disconnected; switched to {}."
+msgstr "La salida se desconectó; se cambió a {}."
 
 msgid "The people behind the music in your library."
 msgstr "Quienes escribieron la música de tu biblioteca."

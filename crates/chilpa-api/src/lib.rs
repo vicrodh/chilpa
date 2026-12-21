@@ -813,7 +813,11 @@ impl Default for Chilpa {
 }
 
 impl Chilpa {
-    pub fn new() -> Self { Self::with_listing(outputs::Listing::new()) }
+    pub fn new() -> Self {
+        let mut api = Self::with_listing(outputs::Listing::new());
+        api.routing.follow_the_machine();
+        api
+    }
     /// `new`, reading the outputs from that listing instead of one of the machine's (tests).
     pub(crate) fn with_listing(outputs_listing: outputs::Listing) -> Self {
         #[cfg(test)]
@@ -1392,6 +1396,7 @@ impl Chilpa {
         self.advance_plugins();
         self.advance_dsp();
         self.advance_audio_output();
+        self.advance_output_routing();
         self.advance_search();
         self.advance_sources();
         self.advance_catalog();
