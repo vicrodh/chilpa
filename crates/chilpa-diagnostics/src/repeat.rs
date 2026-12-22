@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 const SUMMARY_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
-pub(super) struct Consecutive {
+pub(crate) struct Consecutive {
     current: Option<Run>,
 }
 
@@ -41,7 +41,7 @@ impl Run {
 impl Consecutive {
     /// Accepts only visible, already redacted records. The output is at most
     /// the previous summary followed by the new record.
-    pub(super) fn push(&mut self, entry: Entry, now: Instant) -> [Option<Entry>; 2] {
+    pub(crate) fn push(&mut self, entry: Entry, now: Instant) -> [Option<Entry>; 2] {
         if let Some(run) = self.current.as_mut().filter(|run| run.matches(&entry)) {
             run.entry.ts = entry.ts;
             run.last_seen = now;
@@ -60,7 +60,7 @@ impl Consecutive {
     }
 
     /// Ends the run, so the next record is always visible in full.
-    pub(super) fn flush(&mut self) -> Option<Entry> {
+    pub(crate) fn flush(&mut self) -> Option<Entry> {
         self.current.take().and_then(|run| run.summary())
     }
 }

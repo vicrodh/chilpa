@@ -12,7 +12,7 @@ static STORE: LazyLock<Mutex<Store>> = LazyLock::new(|| Mutex::new(Store::defaul
 
 /// One retained record; `ts` is epoch milliseconds.
 #[derive(Clone, Serialize)]
-pub(super) struct Entry { pub(super) ts: i64, pub(super) level: &'static str, pub(super) target: String, pub(super) message: String }
+pub(crate) struct Entry { pub(crate) ts: i64, pub(crate) level: &'static str, pub(crate) target: String, pub(crate) message: String }
 #[derive(Default)]
 struct Store {
     entries: VecDeque<Entry>, bytes: usize, sink: Option<File>, path: Option<PathBuf>, disk_bytes: usize,
@@ -121,7 +121,7 @@ pub fn initialize() {
 pub fn append(text: &str) { STORE.lock().unwrap_or_else(|error| error.into_inner()).append(text); }
 /// `YYYY-MM-DD HH:MM:SS.mmm` in UTC from epoch milliseconds, the form the
 /// file and the shared bundle carry.
-pub(super) fn format_ts(ms: i64) -> String {
+pub(crate) fn format_ts(ms: i64) -> String {
     let (days, rest) = (ms.div_euclid(86_400_000), ms.rem_euclid(86_400_000));
     // Civil date from a day count (proleptic Gregorian, era based).
     let z = days + 719_468;
@@ -169,7 +169,7 @@ pub fn export() -> String {
     store.entries.iter().map(line_of).collect()
 }
 /// The last `count` records, oldest first, for the shared bundle.
-pub(super) fn tail(count: usize) -> Vec<Entry> {
+pub(crate) fn tail(count: usize) -> Vec<Entry> {
     let mut store = STORE.lock().unwrap_or_else(|error| error.into_inner());
     store.flush();
     let skip = store.entries.len().saturating_sub(count);

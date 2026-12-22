@@ -1,0 +1,23 @@
+[package]
+name = "chilpa-diagnostics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# The session log, what is taken out of it before anyone reads it, and the
+# report a listener shares. No Qt, no player, no network: the facade posts
+# the text once it was reviewed.
+[dependencies]
+chilpa-dirs.workspace = true
+chilpa-i18n.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+
+[target.'cfg(unix)'.dependencies]
+# A helper's log is opened without following a link or waiting on a pipe.
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"

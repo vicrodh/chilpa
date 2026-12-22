@@ -22,6 +22,7 @@ members = [
     "crates/chilpa-servers",
     "crates/chilpa-cast",
     "crates/chilpa-i18n",
+    "crates/chilpa-diagnostics",
     "crates/chilpa-genres",
     "crates/chilpa-collate",
     "crates/chilpa-library",
@@ -104,6 +105,7 @@ chilpa-cast = { path = "crates/chilpa-cast" }
 chilpa-servers = { path = "crates/chilpa-servers" }
 chilpa-i18n = { path = "crates/chilpa-i18n" }
 # The genre tree, read by the library and the facade.
+chilpa-diagnostics = { path = "crates/chilpa-diagnostics" }
 chilpa-genres = { path = "crates/chilpa-genres" }
 chilpa-collate = { path = "crates/chilpa-collate" }
 chilpa-library = { path = "crates/chilpa-library" }

@@ -1,12 +1,7 @@
 //! Developer snapshots and session logs; the shell only carries native facts.
-pub mod logs;
-mod redaction;
-mod repeat;
-mod bundle;
 mod upload;
 mod diagnostics;
-pub use diagnostics::report;
-pub use bundle::bundle;
+pub use chilpa_diagnostics::{bundle, logs, report};
 pub use upload::upload;
 
 /// I export only the exact redacted report reviewed in the window. The system's

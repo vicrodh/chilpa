@@ -1,7 +1,7 @@
 //! I redact before a line enters memory, disk, the window or an export.
 
 /// Only explicitly typed library version facts may bypass address detection.
-pub(super) fn version(text: &str) -> String {
+pub fn version(text: &str) -> String {
     if text.len() <= 32 && text.split('.').count() <= 4
         && text.split('.').all(|part| !part.is_empty() && part.len() <= 8 && part.bytes().all(|byte| byte.is_ascii_digit())) {
         text.into()
@@ -10,7 +10,7 @@ pub(super) fn version(text: &str) -> String {
     }
 }
 
-pub(super) fn clean(text: &str) -> String {
+pub fn clean(text: &str) -> String {
     let text: String = text.chars().filter(|character| !character.is_control() || character.is_whitespace()).collect();
     let lower = text.to_ascii_lowercase();
     if ["password", "passwd", "token", "bearer", "authorization", "cookie", "secret", "credential",
