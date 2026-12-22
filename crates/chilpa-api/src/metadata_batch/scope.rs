@@ -102,9 +102,10 @@ impl Session {
     }
 
     /// The files the library puts in one album with `targets` once the
-    /// session is saved: every changed file of the session, every file
-    /// of `planned` with those values, and every file the library does
-    /// not hold, goes in as it will read.
+    /// session is saved: every file the save writes, every file of
+    /// `planned` with those values, and every file the library does not
+    /// hold, goes in as it will read. A changed file the save skips stays
+    /// as it reads now.
     pub(super) fn library_album(&self, targets: &[(i64, &Row)], planned: &HashMap<i64, Map<String, Value>>,
         cancel: &AtomicBool) -> Result<Vec<String>, String> {
         if targets.is_empty() {
@@ -115,10 +116,14 @@ impl Session {
         while let Some(entry) = self.manifest.next(after).map_err(|error| error.to_string())? {
             after = entry.id;
             let row = Row::read(&entry)?;
+            // What `save` writes, and nothing else, is pending.
+            let written = entry.selected && entry.dirty && entry.state != "unsupported";
             if let Some(values) = planned.get(&entry.id) {
                 saved.push(pending(&row, values));
-            } else if entry.dirty || row.track_id.is_none() {
+            } else if written {
                 saved.push(pending(&row, &row.proposed()));
+            } else if row.track_id.is_none() {
+                saved.push(pending(&row, &row.effective));
             }
         }
         let mut library = self.library.borrow_mut();
