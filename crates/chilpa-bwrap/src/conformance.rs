@@ -7,7 +7,6 @@
 
 use crate::{NativeLauncher, NativePaths, Notice};
 use serde_json::{json, Value};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -43,8 +42,7 @@ fn quiet() -> Notice {
 pub(crate) fn a_native_plugin_sees_only_its_folders(launcher: &dyn NativeLauncher, root: &Path, export_guest: &dyn Fn(&Path) -> PathBuf) {
     let folder = root.join("plugin");
     std::fs::create_dir(&folder).unwrap();
-    std::fs::write(folder.join("plugin"), PROBE).unwrap();
-    std::fs::set_permissions(folder.join("plugin"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::test_program::write(&folder.join("plugin"), PROBE);
     let outside = root.join("outside");
     std::fs::write(&outside, "not handed over").unwrap();
     let export = root.join("export");

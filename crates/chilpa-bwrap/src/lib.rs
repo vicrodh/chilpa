@@ -104,6 +104,8 @@ mod worker_conformance;
 mod fake_portal;
 #[cfg(all(test, target_os = "linux"))]
 mod conformance;
+#[cfg(all(test, unix))]
+mod test_program;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
