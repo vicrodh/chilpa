@@ -63,6 +63,8 @@ impl Chilpa {
     }
 
     pub(crate) fn replace_queue_from(&mut self, queue: Vec<String>, start: Option<usize>) -> usize {
+        // A play waiting for a listing was of the queue that goes.
+        self.routing.new_intent();
         self.before_queue_replace();
         self.set_stop_after(None);
         self.swap_rows(queue);

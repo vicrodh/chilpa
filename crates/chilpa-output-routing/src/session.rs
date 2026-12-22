@@ -12,6 +12,7 @@
 //! own and sleeps until a device event.
 
 use crate::identity::{pure_key, routable, Inventory};
+use crate::router::stand_in_for;
 use crate::{
     options_for_route, Decision, Profile, ProfileStore, Route, RouteContext, Router, Watcher, DEFAULT_DEBOUNCE_MS, FILE_NAME,
 };
@@ -98,6 +99,8 @@ pub struct Awaiting {
     pub published: u64,
     /// The number of the first listing begun after it failed.
     pub ticket: u64,
+    /// The user's intent it belongs to (`Session::intent`).
+    pub epoch: u64,
 }
 
 /// The routing state of one facade.
@@ -127,6 +130,8 @@ pub struct Session {
     /// A play that did not open, waiting for a listing to say whether its
     /// output is gone.
     awaiting: Option<Awaiting>,
+    /// Counts the user's actions that say where or what plays.
+    intent: u64,
     /// How long the profiles' reader waits before it reads (a test).
     read_delay: Duration,
     writer: Writer,
@@ -168,6 +173,7 @@ impl Default for Session {
             failed_on: None,
             launched: None,
             awaiting: None,
+            intent: 0,
             read_delay: Duration::ZERO,
             writer: Writer::default(),
         }
@@ -682,16 +688,44 @@ impl Session {
         self.failed_on = self.router().in_use().map(|route| route.device.clone()).filter(|device| !device.is_empty());
     }
 
-    /// A play started or stopped: no failure stands, and nothing waits.
+    /// A play started or stopped: no failure stands, and a new intent
+    /// begins.
     pub fn play_cleared(&mut self) {
         self.failed_on = None;
-        self.awaiting = None;
+        self.new_intent();
     }
 
     /// A play that did not open waits for a listing, until one judges it or
     /// a play starts or stops.
     pub fn await_listing(&mut self, awaiting: Awaiting) {
         self.awaiting = Some(awaiting);
+    }
+
+    /// The user's intent now: a mark from an earlier one starts nothing.
+    pub fn intent(&self) -> u64 {
+        self.intent
+    }
+
+    /// The user did something that says where or what plays: the play
+    /// waiting for a listing waits no more.
+    pub fn new_intent(&mut self) {
+        self.intent += 1;
+        self.awaiting = None;
+    }
+
+    /// The play waiting for a listing, taken by a choice of output that
+    /// moves it, if it belongs to the intent standing; a new intent begins.
+    pub fn take_awaiting(&mut self) -> Option<Awaiting> {
+        let awaiting = self.awaiting.take().filter(|awaiting| awaiting.epoch == self.intent);
+        self.new_intent();
+        awaiting
+    }
+
+    /// Where a play goes when the device `leaving` cannot be used, as the
+    /// router chooses on that listing.
+    pub fn stand_in(&self, inventory: &Inventory, leaving: &str) -> Option<String> {
+        let unread = stand_in_for(inventory, leaving, None).map(str::to_string);
+        self.read(unread, |router, _| stand_in_for(inventory, leaving, router.wanted()).map(str::to_string))
     }
 
     /// The play waiting for a listing, if one is.

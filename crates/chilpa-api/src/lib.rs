@@ -1054,7 +1054,10 @@ impl Chilpa {
     /// Chooses the output, remembers it and moves what is playing there at
     /// the same place. The retired boolean is ignored for source compatibility.
     pub fn use_output(&mut self, output: &str, _legacy_bit_perfect: bool) {
-        self.remember(output, false);
+        // A play waiting for a listing is the one moved, by the choice.
+        if self.choose_output(output) {
+            return;
+        }
         self.apply_playback_options(false);
         self.move_output(output, false);
     }
@@ -1292,6 +1295,8 @@ impl Chilpa {
 
     /// Skips to the next track in the queue.
     pub fn next_track(&mut self) {
+        // A play waiting for a listing does not go on after a Next.
+        self.routing.new_intent();
         if self.casting.active() { self.cast_next(false); return; }
         // Before the player hears of it: what it opens for the skip is
         // what the listener waits for. A stream from an address plays on
@@ -1352,6 +1357,7 @@ impl Chilpa {
     ///
     /// Previous follows the retained listening order, including shuffle.
     pub fn previous_track(&mut self, device: &str, bit_perfect: bool) {
+        self.routing.new_intent();
         if self.casting.active() { self.cast_previous(); return; }
         let order = self.full_queue_order();
         let at = order.iter().position(|&i| i == self.now.index).unwrap_or(0);

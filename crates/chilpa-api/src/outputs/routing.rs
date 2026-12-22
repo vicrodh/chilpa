@@ -122,14 +122,16 @@ impl crate::Chilpa {
     }
 
     /// The user chose `output`, or the lock pinned it: it is the wanted
-    /// output from now on, with its own profile or the safe options.
-    pub(crate) fn choose_output(&mut self, output: &str) {
+    /// output from now on, with its own profile or the safe options. A play
+    /// waiting for a listing moves there; says whether one did.
+    pub(crate) fn choose_output(&mut self, output: &str) -> bool {
         if self.chosen_output().0 != output {
             self.reset_channel_consent();
         }
         let found = self.outputs_listing.found();
         let changed = self.routing.choose(output, &found.devices);
         self.apply_options(&changed);
+        self.move_awaited_play(output)
     }
 
     /// A play opens `output`: the options of the device it reaches go in

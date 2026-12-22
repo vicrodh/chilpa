@@ -74,6 +74,9 @@ impl Chilpa {
         if key != LOCK {
             return false;
         }
+        // A play waiting for a listing starts nothing: its error stays, and
+        // the next play goes where the lock says.
+        self.routing.new_intent();
         let on = value == "true";
         self.routing.set_locked(on);
         // A shared stream moves PipeWire's graph to its rate while locked,
@@ -202,7 +205,8 @@ impl Chilpa {
         let ticket = self.outputs_listing.ask_fresh();
         if presence(&found, &failed) == Presence::Here {
             chilpa_core::trace_playback("facade", "output_awaited", format_args!("failed={failed:?}"));
-            self.routing.await_listing(Awaiting { from, output: failed, device, published, ticket });
+            let epoch = self.routing.intent();
+            self.routing.await_listing(Awaiting { from, output: failed, device, published, ticket, epoch });
             return false;
         }
         self.go_on_elsewhere(from, &failed, device.as_deref(), &found)
@@ -211,40 +215,59 @@ impl Chilpa {
     /// From the poll: the play waiting for a listing goes on on another
     /// device once a listing published since its failure leaves its output
     /// out, and keeps its error once one made after its failure shows it.
+    /// A mark of an earlier intent starts nothing, whoever forgot to drop it.
     pub(crate) fn advance_awaited_play(&mut self) {
-        let Some(awaiting) = self.routing.awaiting() else {
+        let Some(awaiting) = self.routing.awaiting().cloned() else {
             return;
         };
-        if self.now.playing || self.casting.active() {
+        if awaiting.epoch != self.routing.intent() || self.now.playing || self.casting.active() {
             self.routing.stop_awaiting();
             return;
         }
         if self.outputs_listing.published() == awaiting.published {
             return;
         }
+        // Before the snapshot: one read after it is that listing or a later one.
+        let landed = self.outputs_listing.landed(awaiting.ticket);
         let found = self.outputs_listing.found();
         let gone = found.listed && presence(&found, &awaiting.output) != Presence::Here;
-        if !gone && !self.outputs_listing.landed(awaiting.ticket) {
+        if !gone && !landed {
             return;
         }
-        let Some(awaiting) = self.routing.stop_awaiting() else {
-            return;
-        };
+        self.routing.stop_awaiting();
         if gone {
             self.go_on_elsewhere(awaiting.from, &awaiting.output, awaiting.device.as_deref(), &found);
         }
     }
 
-    /// The play launched from `from` goes on on the first output of another
-    /// device than `failed`'s, as `found` lists them, or on the output that
-    /// stands without asking when nothing answered yet, and says so. Says
-    /// whether it went on; when it did not, the failure's error stands.
+    /// The user chose `output` while a play waits for a listing: the play
+    /// counts as the one in front of the window and moves there, as
+    /// `move_output` moves one. Says whether one moved.
+    pub(crate) fn move_awaited_play(&mut self, output: &str) -> bool {
+        let Some(awaiting) = self.routing.take_awaiting() else {
+            return false;
+        };
+        if self.casting.active() || self.queue.is_empty() {
+            return false;
+        }
+        self.apply_playback_options(false);
+        let start_at = (self.now.index == awaiting.from).then(|| std::time::Duration::from_secs_f64(self.now.seconds.max(0.0)));
+        self.spawn_from(awaiting.from, output, false, start_at, crate::Relaunch::Output);
+        true
+    }
+
+    /// The play launched from `from` goes on where the router would have it
+    /// go when `failed`'s device leaves (`Session::stand_in`), as `found`
+    /// lists the outputs, or on the output that stands without asking when
+    /// nothing answered yet, and says so. Says whether it went on; when it
+    /// did not, the failure's error stands.
     fn go_on_elsewhere(&mut self, from: usize, failed: &str, device: Option<&str>, found: &Found) -> bool {
         let to = if found.listed {
-            let other = |o: &&chilpa_core::Output| {
-                offered(o) && o.id != failed && device.is_none_or(|device| found.devices.key_of(&o.id) != Some(device))
-            };
-            found.outputs.iter().find(other).map(|o| (o.id.clone(), o.label.clone()))
+            self.routing.stand_in(&found.devices, device.unwrap_or_default()).filter(|to| to != failed).map(|to| {
+                let label = found.outputs.iter().find(|o| o.id == to).map(|o| o.label.clone());
+                let label = label.unwrap_or_else(|| self.output_names(&to).0);
+                (to, label)
+            })
         } else {
             chilpa_core::backends::standing_output().filter(|id| id != failed).map(|id| {
                 let label = self.output_names(&id).0;

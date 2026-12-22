@@ -96,11 +96,29 @@ fn plug(api: &mut crate::Chilpa, held: &Listed, listed: &[Path]) {
     relist(api);
 }
 
-/// The output chosen in the window, and the first listing settled.
+/// The output chosen in the window, and the first listing settled. The
+/// listing the choice asks for can land after those two, so the test goes
+/// on once none is under way.
 fn chosen_and_settled(api: &mut crate::Chilpa, output: Path) {
     api.use_output_as_chosen(output.0);
     relist(api);
     relist(api);
+    listings_settled(api);
+}
+
+/// No listing is under way or asked for: the stand-in answers at once, so
+/// one lands within milliseconds and the count then holds still.
+fn listings_settled(api: &crate::Chilpa) {
+    let mut seen = api.outputs_listing.published();
+    for _ in 0..50 {
+        std::thread::sleep(Duration::from_millis(100));
+        let now = api.outputs_listing.published();
+        if now == seen {
+            return;
+        }
+        seen = now;
+    }
+    panic!("the outputs kept being listed");
 }
 
 /// A track in the queue at that second, sounding.
@@ -992,4 +1010,110 @@ fn a_play_while_the_profiles_are_late_goes_on_on_the_stand_in_and_is_not_paused(
     assert!(api.now.playing && !api.now.paused, "the router paused the play on the stand-in");
     assert!(api.now.error.contains("speakers"), "the notice changed: {}", api.now.error);
     api.stop();
+}
+
+// Round 5: a play waiting for a listing is the user's until the user does
+// something else, and the facade and the router choose one stand-in alike.
+
+/// Another output of the Mac's, listed first.
+const MAC_HDMI: Path = ("coreaudio:uid:fixture-routing-hdmi", "hdmi", "coreaudio:uid:fixture-routing-hdmi");
+
+/// The DAC chosen and settled, then unplugged with no listing made since:
+/// a play opens it, fails, and waits for the listing asked then. The failed
+/// play is settled as the player's event settles it.
+fn waiting_on_a_stale_listing(track: &tempfile::NamedTempFile) -> crate::Chilpa {
+    let (mut api, held) = machine(&[MAC_HDMI, MAC_SPEAKERS, MAC_DAC], 0);
+    chosen_and_settled(&mut api, MAC_DAC);
+    *held.lock().unwrap() = vec![MAC_HDMI, MAC_SPEAKERS];
+    play_on_the_machine(&mut api, &held, track);
+    api.settle_plays();
+    assert!(!api.now.playing && api.routing.awaiting().is_some(), "the play is not waiting for a listing");
+    api
+}
+
+#[test]
+fn a_waiting_play_moves_to_the_output_the_user_chooses() {
+    // 5b I-1: the speakers are chosen before the listing comes.
+    if !own("a_waiting_play_moves_to_the_output_the_user_chooses") {
+        return;
+    }
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    let mut api = waiting_on_a_stale_listing(&track);
+    api.use_output_as_chosen(MAC_SPEAKERS.0);
+    assert!(api.now.playing, "the waiting play did not move to the output chosen");
+    assert_eq!(api.routing.launched(), Some(MAC_SPEAKERS.0));
+    relist(&mut api);
+    relist(&mut api);
+    assert_eq!(api.routing.launched(), Some(MAC_SPEAKERS.0), "the listing started the play elsewhere");
+    assert_eq!(in_use(&mut api), MAC_SPEAKERS.0);
+    assert!(!api.now.error.contains("disconnected"), "{}", api.now.error);
+    api.stop();
+}
+
+#[test]
+fn a_waiting_play_starts_nothing_once_the_queue_is_replaced() {
+    // 5b M-3, 5a M-1.
+    if !own("a_waiting_play_starts_nothing_once_the_queue_is_replaced") {
+        return;
+    }
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    let other = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    let mut api = waiting_on_a_stale_listing(&track);
+    api.replace_queue(vec![other.path().display().to_string()]);
+    relist(&mut api);
+    assert!(!api.now.playing, "the listing started the new queue");
+    assert_eq!(api.routing.launched(), Some(MAC_DAC.0), "something was launched");
+}
+
+#[test]
+fn turning_the_lock_on_drops_a_waiting_play_and_its_error_stays() {
+    if !own("turning_the_lock_on_drops_a_waiting_play_and_its_error_stays") {
+        return;
+    }
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    let mut api = waiting_on_a_stale_listing(&track);
+    let error = api.now.error.clone();
+    lock(&mut api, true);
+    relist(&mut api);
+    assert!(!api.now.playing, "the listing started the play after the lock was turned on");
+    assert_eq!(api.now.error, error, "the error went away");
+}
+
+#[test]
+fn a_waiting_play_of_an_older_intent_starts_nothing() {
+    if !own("a_waiting_play_of_an_older_intent_starts_nothing") {
+        return;
+    }
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    let mut api = waiting_on_a_stale_listing(&track);
+    let stale = api.routing.awaiting().cloned().unwrap();
+    api.routing.new_intent();
+    // A path that forgot to drop the mark.
+    api.routing.await_listing(stale);
+    relist(&mut api);
+    assert!(!api.now.playing, "a mark of an older intent started the play");
+}
+
+#[test]
+fn the_facade_and_the_router_choose_the_same_stand_in() {
+    // 5b M-4, 4b M-4: the wanted output listed, and gone.
+    if !own("the_facade_and_the_router_choose_the_same_stand_in") {
+        return;
+    }
+    let track = tempfile::Builder::new().suffix(".flac").tempfile().unwrap();
+    for (wanted, stand_in) in [(MAC_SPEAKERS, MAC_SPEAKERS), (MAC_DAC, MAC_HDMI)] {
+        let (mut api, held) = machine(&[MAC_HDMI, MAC_SPEAKERS, MAC_DAC], 0);
+        chosen_and_settled(&mut api, wanted);
+        *held.lock().unwrap() = vec![MAC_HDMI, MAC_SPEAKERS];
+        assert!(api.outputs_listing.fresh(Duration::from_secs(5)).is_some());
+        api.replace_queue(vec![track.path().display().to_string()]);
+        api.spawn(0, MAC_DAC.0, false);
+        api.player_failed("The output could not be opened.".into(), 0, false);
+        assert_eq!(in_use(&mut api), stand_in.0, "wanted={}: the facade's stand-in", wanted.0);
+        relist(&mut api);
+        relist(&mut api);
+        assert_eq!(in_use(&mut api), stand_in.0, "wanted={}: the router moved the play", wanted.0);
+        assert_eq!(api.chosen_output().0, stand_in.0, "wanted={}: the router chose another stand-in", wanted.0);
+        api.stop();
+    }
 }

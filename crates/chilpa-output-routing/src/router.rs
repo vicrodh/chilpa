@@ -30,6 +30,17 @@ pub struct RouteContext {
     pub locked: bool,
 }
 
+/// Where a play goes when the device `leaving` cannot be used: the wanted
+/// output when the listing has it on another device, else the first output
+/// of another device. The router's departure and the facade's fallback
+/// after a play that did not open both choose with it.
+pub(crate) fn stand_in_for<'a>(inventory: &'a Inventory, leaving: &str, wanted: Option<&Route>) -> Option<&'a str> {
+    wanted
+        .filter(|wanted| wanted.device != leaving)
+        .and_then(|wanted| inventory.path_for(&wanted.device, &wanted.output))
+        .or_else(|| inventory.first_other(leaving))
+}
+
 /// What the router decided.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Decision {
@@ -284,7 +295,7 @@ impl Router {
             return None;
         }
         let left_in_use = self.in_use.as_ref().is_none_or(|in_use| in_use.device == current.device);
-        let Some(to) = inventory.first_other(&current.device).map(str::to_string) else {
+        let Some(to) = stand_in_for(inventory, &current.device, self.store.wanted()).map(str::to_string) else {
             self.effective = None;
             if self.held.as_deref() == Some(current.device.as_str()) {
                 return None;
