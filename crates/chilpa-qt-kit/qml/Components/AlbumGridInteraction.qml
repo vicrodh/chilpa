@@ -1,10 +1,14 @@
 import QtQuick
 import app.chilpa
+import "../Theme"
 
 // I share the album grid's pointer actions and source badge presentation.
 QtObject {
     id: interaction
     property Item grid
+    // Only a grid that ends the page reaches under the floating player, and its
+    // scrollbars stop above it.
+    readonly property real playerClearance: grid.scrollView.bottomMargin >= Metrics.contentBottom ? Metrics.floatingPlayerClearance : 0
     // Measured after delegate layout: a shelf's height also takes part in its
     // rows' viewport and quick-view geometry, so a binding cannot read them.
     property real measuredShelfHeight: 0

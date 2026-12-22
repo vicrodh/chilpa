@@ -21,7 +21,7 @@ Flickable {
     onKeyChanged: Qt.callLater(page.open)
     Timer { interval: Motion.poll; repeat: true; running: page.visible && !!(page.entry.sounding || page.entry.metadata_loading || (page.entry.extras || {}).loading); onTriggered: Sources.refresh() }
     contentHeight: body.height + Metrics.contentBottom; clip: true
-    Controls.ScrollBar.vertical: ViewportScrollBar {}
+    Controls.ScrollBar.vertical: ViewportScrollBar { bottomClearance: Metrics.floatingPlayerClearance }
     Column {
         id: body; x: Metrics.contentX; y: Metrics.contentTop; width: page.width - Metrics.contentX * 2; spacing: Metrics.gap24 // derived: page inset on both sides
         PillButton {

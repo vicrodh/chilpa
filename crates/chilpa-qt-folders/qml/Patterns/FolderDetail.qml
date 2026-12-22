@@ -134,7 +134,7 @@ Item {
         contentHeight: body.height + Metrics.contentBottom
         boundsBehavior: Flickable.StopAtBounds
         // In the middle of the page's margin to its right, off the cards.
-        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter }
+        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter; bottomClearance: Metrics.floatingPlayerClearance }
 
         Column {
             id: body

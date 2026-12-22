@@ -100,8 +100,10 @@ Item {
             policy: grid.fitContent ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded
             gutter: grid.technical ? Metrics.gap8 : grid.scrollGutter
             viewportHovered: viewHover.hovered
+            bottomClearance: interaction.playerClearance
         }
         ScrollBar.horizontal: ViewportScrollBar {
+            bottomClearance: interaction.playerClearance
             objectName: "albumHorizontalScrollBar"
             policy: grid.technical ? ScrollBar.AlwaysOn : grid.shelf ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
             gutter: grid.technical ? Metrics.gap8 : -Metrics.gap4

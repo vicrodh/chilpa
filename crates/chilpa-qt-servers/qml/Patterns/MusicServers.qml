@@ -74,7 +74,7 @@ Item {
         clip: true
         bottomMargin: Metrics.contentBottom // the last rows scroll clear of a floating player
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter }
+        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter; bottomClearance: Metrics.floatingPlayerClearance }
         delegate: ServerTableRow {
             required property var model
             readonly property var entry: model.modelData || model

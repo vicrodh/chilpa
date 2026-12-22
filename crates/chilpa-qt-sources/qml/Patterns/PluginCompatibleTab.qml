@@ -81,7 +81,7 @@ Item {
         reuseItems: true
         bottomMargin: Metrics.contentBottom // the last rows scroll clear of a floating player
         model: tab.controller.catalogRows
-        ScrollBar.vertical: P.ViewportScrollBar { gutter: -Metrics.gap8 }
+        ScrollBar.vertical: P.ViewportScrollBar { gutter: -Metrics.gap8; bottomClearance: Metrics.floatingPlayerClearance }
         delegate: PluginRow {
             required property var modelData
             objectName: "catalogPluginRow"

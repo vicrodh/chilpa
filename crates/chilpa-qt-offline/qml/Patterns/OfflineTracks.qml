@@ -82,7 +82,7 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         bottomMargin: Metrics.contentBottom
         model: tracks.artists.length > 0 ? tracks.artists.length + 1 : 0 // derived: "All artists" first
-        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
+        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4; bottomClearance: Metrics.floatingPlayerClearance }
         delegate: Rectangle {
             id: entry
             required property int index
@@ -129,7 +129,7 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         bottomMargin: bar.visible ? Metrics.gap12 : Metrics.contentBottom
         model: tracks.rows
-        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
+        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4; bottomClearance: bar.visible ? 0 : Metrics.floatingPlayerClearance }
         header: Item {
             width: list.width
             height: note.visible ? note.implicitHeight + Metrics.gap8 : 0

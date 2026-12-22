@@ -92,6 +92,7 @@ Item {
         contentWidth: width; contentHeight: column.height + Metrics.contentBottom
         boundsBehavior: Flickable.StopAtBounds; clip: true
         ScrollBar.vertical: ViewportScrollBar {
+            bottomClearance: Metrics.floatingPlayerClearance
             overlayParent: page
             z: 2
             viewportHovered: pageHover.hovered

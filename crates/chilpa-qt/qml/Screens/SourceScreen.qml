@@ -183,7 +183,7 @@ Item {
         anchors.bottom: parent.bottom
         width: head.width
         bottomMargin: Metrics.contentBottom // the last rows scroll clear of a floating player
-        clip: true; ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter }
+        clip: true; ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter; bottomClearance: Metrics.floatingPlayerClearance }
         model: page.view.entries || []
         header: SourceAbout {
             width: list.width

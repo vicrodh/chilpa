@@ -22,7 +22,7 @@ Item {
         bottomMargin: Metrics.contentBottom // the last rows scroll clear of a floating player
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter }
+        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter; bottomClearance: Metrics.floatingPlayerClearance }
         Column {
             id: content
             width: parent.width

@@ -43,7 +43,7 @@ ListView {
     bottomMargin: Metrics.contentBottom
     clip: true
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ViewportScrollBar {}
+    ScrollBar.vertical: ViewportScrollBar { bottomClearance: Metrics.floatingPlayerClearance }
 
     header: Item {
         readonly property var shownShelves: discovery.shown

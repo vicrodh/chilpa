@@ -218,6 +218,7 @@ Item {
     Component {
         id: sidebarView
         EntitySidebarBrowser {
+            playerClearance: 0 // the content already ends above the player
             entityKind: route.activeMode === "labels" ? "label" : "composer"
             total: results.count; revision: results.revision
             letters: discoveryPage.about.letters || []

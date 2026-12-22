@@ -63,7 +63,7 @@ Item {
         x: rail.width + Metrics.scenePanelPadLeft; y: sourcePicker.visible ? Metrics.sceneNavHeight : 0
         width: Math.max(0, parent.width - x - Metrics.scenePanelPadLeft); height: parent.height - y
         contentWidth: availableWidth; clip: true
-        ScrollBar.vertical: ViewportScrollBar {}
+        ScrollBar.vertical: ViewportScrollBar { bottomClearance: Metrics.floatingPlayerClearance }
         Column {
             width: localAlbums.availableWidth
             SourceShelf {
