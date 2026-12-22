@@ -14,7 +14,7 @@ Item {
     Connections { target: Player; function onWindowAsked(what) { if (what === 4) OpenMedia.openRequested() } }
     Connections {
         target: Library
-        function onContentRevChanged() { Ratings.refresh() }
+        function onContentRevChanged() { Ratings.refresh(); PlayingMark.refresh() }
         function onRemoteRevChanged() { Ratings.refresh() }
     }
     // The player's hearts are about what plays. A track no list knew yet is

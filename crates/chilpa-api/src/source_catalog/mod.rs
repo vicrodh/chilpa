@@ -368,6 +368,9 @@ impl Catalog {
             .map(|reference|song_of(reference).to_string()).collect()
     }
 
+    /// Whether a listing still waits to be read again.
+    pub(crate) fn unread(&self, key: &str) -> bool { self.lock().store.shelves.get(key).is_none_or(|shelf| shelf.read_at == 0) }
+
     /// What the source calls each track of a listing.
     pub(crate) fn rating_identities_of(&self, key: &str) -> Vec<String> {
         let inner = self.lock();

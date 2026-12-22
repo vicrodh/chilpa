@@ -107,9 +107,7 @@ impl Chilpa {
     /// The id of what plays, the one its marks go by: 0 when nothing does
     /// or no list knows it.
     pub fn playing_track_id(&mut self) -> i64 {
-        if self.now.path.is_empty() {
-            return 0;
-        }
+        if self.now.path.is_empty() { return 0; }
         let path = self.now.path.clone();
         self.rows_for_paths(&[path]).first().map_or(0, |track| track.id)
     }
@@ -117,13 +115,9 @@ impl Chilpa {
     /// Marks what plays as a favorite, or takes the mark off. False when
     /// nothing plays or it is not something that can be marked.
     pub fn like_playing(&mut self) -> bool {
-        if !self.now.playing {
-            return false;
-        }
+        if !self.now.playing { return false; }
         let id = self.playing_track_id();
-        if id == 0 {
-            return false;
-        }
+        if id == 0 { return false; }
         let key = id.to_string();
         let Some(marks) = self.marks().filter(|marks| marks.markable("track", &key)) else { return false };
         self.set_tracks_favorite(&[id], !marks.favorite("track", &key))

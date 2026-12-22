@@ -24,6 +24,8 @@ struct Answer {
 pub(crate) struct SourceFavorites {
     /// What was changed here, by source and track, over what its list says.
     changed: HashMap<(String, String), bool>,
+    /// What a source said yes to, until its list is read again and says so itself.
+    settled: HashMap<(String, String), bool>,
     tx: Sender<Answer>,
     rx: Receiver<Answer>,
 }
@@ -31,7 +33,7 @@ pub(crate) struct SourceFavorites {
 impl Default for SourceFavorites {
     fn default() -> Self {
         let (tx, rx) = channel();
-        Self { changed: HashMap::new(), tx, rx }
+        Self { changed: HashMap::new(), settled: HashMap::new(), tx, rx }
     }
 }
 
@@ -85,6 +87,9 @@ impl Chilpa {
             let kept = self.catalog.favorite_identities_of(&key);
             listed.extend(kept.into_iter().map(|identity| (plugin.clone(), identity)));
         }
+        for (key, on) in &self.source_favorites.settled {
+            if *on { listed.insert(key.clone()); } else { listed.remove(key); }
+        }
         let marked = favorites_among(&known, &listed, &self.source_favorites.changed);
         let pending = if self.source_favorites.changed.is_empty() { HashSet::new() }
             else { known.iter().filter(|(_, plugin, identity)| self.source_favorites.pending(plugin, identity)).map(|(id, ..)| *id).collect() };
@@ -116,11 +121,13 @@ impl Chilpa {
 
     /// Takes in how the changes asked of the sources went.
     pub(crate) fn advance_source_favorites(&mut self) {
+        self.source_favorites.settled.retain(|(plugin, _), _| self.catalog.unread(&listing(plugin)));
         while let Ok(answer) = self.source_favorites.rx.try_recv() {
             match answer.result {
                 // Its list changed: it is read again.
                 Ok(()) => {
-                    self.source_favorites.changed.remove(&(answer.plugin.clone(), answer.identity));
+                    let key = (answer.plugin.clone(), answer.identity);
+                    if let Some(on) = self.source_favorites.changed.remove(&key) { self.source_favorites.settled.insert(key, on); }
                     self.catalog.retry(&listing(&answer.plugin));
                 }
                 Err(error) => {
@@ -178,6 +185,8 @@ mod tests {
             api.source_favorites.tx.send(Answer { plugin:"one".into(), identity:"track:10".into(), result }).unwrap();
             api.advance_source_favorites();
             assert!(!api.source_favorites.pending("one", "track:10"));
+            api.advance_source_favorites();
+            assert_eq!(api.source_favorites.settled.get(&key("one", "track:10")), (!failed).then_some(&true), "a yes holds until its list is read again");
             assert!(api.source_favorites.pending("two", "track:10"));
             if failed { assert!(api.now.error.contains("Write failed")); }
             else { assert_eq!(api.now.error, previous_error); }
