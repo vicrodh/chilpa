@@ -624,7 +624,9 @@ fn said_list<'a>(said: &'a Snapshot, name: &str) -> &'a [String] {
 /// that were changed are looked at. `Err` names the first that differs.
 /// A set cover is the first picture; in MP4 a cleared one leaves none. The
 /// pictures beside it are checked by `one`.
-fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges, mp4: bool) -> Result<(), &'static str> {
+/// ID3 files its arrangers by role and reads the role "arranger" first, so
+/// there the names are checked and their order is not.
+fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges, kind: TagType) -> Result<(), &'static str> {
     let text = |change: &Change<String>, now: Option<&str>| match change {
         Change::Keep => true,
         Change::Set(v) => now == Some(v.as_str()),
@@ -720,6 +722,7 @@ fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges, 
     ] {
         let same = match change {
             Change::Keep => true,
+            Change::Set(values) if field == "arrangers" && kind == TagType::Id3v2 => same_names(now, values),
             Change::Set(values) => now == values.as_slice(),
             Change::Clear => now.is_empty(),
         };
@@ -730,13 +733,23 @@ fn verify(said: &Snapshot, first_picture: Option<&[u8]>, changes: &FileChanges, 
     let cover = match &changes.cover {
         Change::Keep => true,
         Change::Set(c) => first_picture == Some(c.bytes.as_slice()),
-        Change::Clear if mp4 => said.pictures == 0,
+        Change::Clear if kind == TagType::Mp4Ilst => said.pictures == 0,
         Change::Clear => !said.front_cover,
     };
     if !cover {
         return Err("cover");
     }
     Ok(())
+}
+
+/// Whether both lists hold the same names, each as many times.
+fn same_names(a: &[String], b: &[String]) -> bool {
+    let sorted = |names: &[String]| {
+        let mut names = names.to_vec();
+        names.sort();
+        names
+    };
+    sorted(a) == sorted(b)
 }
 
 /// One file: copied, written, read back.
@@ -928,7 +941,7 @@ fn one(changes: &FileChanges, copy: &Path, options: Options) -> Result<(), Write
     if primary == TagType::VorbisComments { said.explicit = extras.explicit; }
     let tag = after.tag(primary);
     let picture = tag.and_then(|t| t.pictures().first()).map(Picture::data);
-    verify(&said, picture, changes, primary == TagType::Mp4Ilst).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
+    verify(&said, picture, changes, primary).map_err(|field| WriteError::Verify { path: path.clone(), field })?;
     // `verify` looks only at the first picture. A native writer saves a
     // whole tag, and lofty's Vorbis merge drops a picture it cannot describe
     // (`ogg/tag.rs:676-679`), so every picture the write keeps is checked

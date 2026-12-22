@@ -593,6 +593,86 @@ fn an_arranger_beside_a_latin1_people_list_keeps_its_letters() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+#[test]
+fn an_arranger_edit_keeps_the_role_of_each_arranger_it_keeps() {
+    let dir = folder("arranger-roles");
+    for (name, id3) in [("v24", Id3Version::V24), ("v23", Id3Version::V23)] {
+        let path = mp3_with_people(&dir, name, id3, TextEncoding::UTF8, &[
+            ("orchestrator", "Example Orchestrator"),
+            ("vocal arranger", "A Vocal Arranger"),
+            ("arranger", "Both Roles"),
+            ("orchestrator", "Both Roles"),
+            ("mastering", "A Mastering Engineer"),
+        ]);
+        let mut changes = FileChanges::none(path.clone());
+        changes.arrangers = Change::Set(vec!["Example Orchestrator".into(), "New Arranger".into(), "Both Roles".into()]);
+        write(changes, Options { id3, secondary_layers: false });
+        assert_eq!(
+            involved_people(&path),
+            pairs(&[
+                ("arranger", "Both Roles"),
+                ("arranger", "New Arranger"),
+                ("mastering", "A Mastering Engineer"),
+                ("orchestrator", "Both Roles"),
+                ("orchestrator", "Example Orchestrator"),
+            ]),
+            "{name}: nobody loses a role, and the one taken out is gone"
+        );
+        // "arranger" reads first, and the other roles after it.
+        let read = ["New Arranger", "Both Roles", "Example Orchestrator"];
+        assert_eq!(snapshot(&path).unwrap().arrangers, read, "{name}");
+        assert_eq!(chilpa_tags::read(&path).unwrap().tags.arrangers, read, "{name}");
+
+        // Saving what was read changes nothing.
+        let mut again = FileChanges::none(path.clone());
+        again.arrangers = Change::Set(read.map(String::from).to_vec());
+        write(again, Options { id3, secondary_layers: false });
+        assert_eq!(snapshot(&path).unwrap().arrangers, read, "{name}: a second save");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_arranger_respelled_in_another_case_keeps_its_role() {
+    let dir = folder("arranger-case");
+    let path = mp3_with_people(&dir, "track", Id3Version::V24, TextEncoding::UTF8, &[("orchestrator", "john smith"), ("Vocal Arranger", "Someone Else")]);
+    let mut changes = FileChanges::none(path.clone());
+    changes.arrangers = Change::Set(vec!["John Smith".into(), "Someone Else".into()]);
+    write(changes, Options::default());
+    assert_eq!(snapshot(&path).unwrap().arrangers, ["John Smith", "Someone Else"]);
+    assert_eq!(involved_people(&path), pairs(&[("Vocal Arranger", "Someone Else"), ("orchestrator", "John Smith")]));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The reader takes TXXX:ARRANGER too, and gives it before the list.
+#[test]
+fn an_arranger_also_in_a_user_text_does_not_refuse_the_save() {
+    let dir = folder("arranger-user-text");
+    let path = mp3_with_people(&dir, "track", Id3Version::V24, TextEncoding::UTF8, &[("orchestrator", "First"), ("orchestrator", "Second")]);
+    let mut tag = MpegFile::read_from(&mut std::fs::File::open(&path).unwrap(), Default::default()).unwrap().id3v2().unwrap().clone();
+    tag.insert_user_text("ARRANGER".into(), "Second".into());
+    tag.save_to_path(&path, WriteOptions::new()).unwrap();
+    let mut changes = FileChanges::none(path.clone());
+    changes.arrangers = Change::Set(vec!["First".into(), "Second".into()]);
+    write(changes, Options::default());
+    assert_eq!(involved_people(&path), pairs(&[("orchestrator", "First"), ("orchestrator", "Second")]));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn arrangers_of_one_role_keep_the_order_given() {
+    let dir = folder("arranger-order");
+    for role in ["arranger", "orchestrator"] {
+        let path = mp3_with_people(&dir, role, Id3Version::V24, TextEncoding::UTF8, &[(role, "First"), (role, "Second"), (role, "Third")]);
+        let mut changes = FileChanges::none(path.clone());
+        changes.arrangers = Change::Set(vec!["Third".into(), "First".into(), "Second".into()]);
+        write(changes, Options::default());
+        assert_eq!(snapshot(&path).unwrap().arrangers, ["Third", "First", "Second"], "{role}");
+        assert_eq!(involved_people(&path), pairs(&[(role, "First"), (role, "Second"), (role, "Third")]), "{role}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The freeform atoms of an M4A whose name is `name` in any case, with
 /// their values.
 fn freeform(path: &Path, name: &str) -> Vec<(String, String)> {
