@@ -188,7 +188,7 @@ fn answer(conn: &Connection, message: &Message, version: u32, record: &Arc<Mutex
     let header = message.header();
     let _ = match header.member().map(|member| member.as_str()) {
         Some("Get") => conn.reply(&header, &Value::U32(version)),
-        Some("Spawn") => match spawn(conn, message, record) {
+        Some("Spawn") => match spawn(conn, message, version, record) {
             Ok(pid) => {
                 let delay = record.lock().unwrap().delay;
                 std::thread::sleep(delay);
@@ -217,7 +217,7 @@ fn answer(conn: &Connection, message: &Message, version: u32, record: &Arc<Mutex
 
 type Request<'m> = (Vec<u8>, Vec<Vec<u8>>, HashMap<u32, Fd<'m>>, HashMap<String, String>, u32, HashMap<String, Value<'m>>);
 
-fn spawn(conn: &Connection, message: &Message, record: &Arc<Mutex<Record>>) -> Result<u32, String> {
+fn spawn(conn: &Connection, message: &Message, version: u32, record: &Arc<Mutex<Record>>) -> Result<u32, String> {
     let body = message.body();
     let (cwd, argv, fds, env, flags, options): Request<'_> = body.deserialize().map_err(|error| error.to_string())?;
     let text = |bytes: &[u8]| -> OsString { OsStr::from_bytes(bytes.strip_suffix(&[0]).unwrap_or(bytes)).to_os_string() };
@@ -227,16 +227,22 @@ fn spawn(conn: &Connection, message: &Message, record: &Arc<Mutex<Record>>) -> R
         let fd = fds.get(&number).ok_or(format!("no descriptor {number}"))?;
         fd.as_fd().try_clone_to_owned().map(Stdio::from).map_err(|error| error.to_string())
     };
-    let refusing = record.lock().unwrap().refusing;
+    // A version 7 portal asked to clear the environment starts a
+    // `flatpak run` that ends before anything runs in the sandbox.
+    let refusing = record.lock().unwrap().refusing || (version == 7 && flags & CLEAR_ENV != 0);
     let mut command = if refusing { Command::new("/bin/true") } else { Command::new(text(program)) };
     if !refusing { command.args(argv[start + 1..].iter().map(|arg| text(arg))); }
-    // As the portal does: the caller's environment unless it was asked to
-    // clear it, then what the spawn sets, then what it unsets, which wins.
+    // As the portal does: the caller's environment, which only a portal
+    // before version 7 clears when asked, then what the spawn sets, then
+    // what it unsets, which wins. It refuses the names the portal refuses.
     let unset_env: Option<Vec<String>> = match options.get("unset-env") {
         Some(Value::Array(names)) => Some(names.iter().filter_map(|name| match name { Value::Str(name) => Some(name.to_string()), _ => None }).collect()),
         _ => None,
     };
-    if flags & CLEAR_ENV != 0 { command.env_clear(); }
+    if unset_env.iter().flatten().any(|name| name.is_empty() || name.contains('=')) {
+        return Err("an environment variable to unset has no name or an equals sign".into());
+    }
+    if flags & CLEAR_ENV != 0 && version < 7 { command.env_clear(); }
     command.envs(&env);
     for name in unset_env.iter().flatten() { command.env_remove(name); }
     command.current_dir(text(&cwd)).process_group(0).stdin(stdio(0)?).stdout(stdio(1)?).stderr(stdio(2)?);

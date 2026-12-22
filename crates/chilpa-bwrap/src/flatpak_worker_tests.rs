@@ -69,6 +69,28 @@ fn the_worker_starts_offline_with_its_limits_and_only_reads_its_package() {
     assert_eq!(fake.signals(), vec![(spawned.pid, libc::SIGKILL as u32, true)], "the timeout revoked it through the portal");
 }
 
+/// Not asked to clear the environment, a version 7 portal starts the worker
+/// from Chilpa's: its PATH and PERL5LIB must survive the names to unset.
+#[test]
+fn behind_a_version_7_portal_the_worker_still_answers() {
+    let bus = PrivateBus::start();
+    let fake = FakePortal::serve(&bus, 7);
+    let root = tempfile::tempdir().unwrap();
+    let base = root.path().canonicalize().unwrap();
+    let runtime = runtime(&base);
+    let guest = base.join("guest");
+    std::fs::create_dir(&guest).unwrap();
+    let runner = base.join("runner");
+    std::fs::write(&runner, "").unwrap();
+    let worker = FlatpakWorker::with(Arc::new(Flatpak::on(bus.bus(), runner)), "/usr/bin/perl".into(), &runtime).unwrap();
+    let mut session = BridgeSession::new(worker.launch(&guest).unwrap());
+    assert_eq!(session.call("ping", json!({}), Duration::from_secs(5), &mut Deny).unwrap(), json!({"pong": true}));
+    let spawned = fake.spawned().remove(0);
+    assert_eq!(spawned.flags, SANDBOX | WATCH_BUS | NO_NETWORK);
+    let unset = spawned.unset_env.expect("it names what to unset");
+    assert!(spawned.env.keys().all(|name| !unset.contains(name)), "{unset:?}");
+}
+
 #[test]
 fn without_perl_or_its_runtime_there_is_no_worker_and_the_reason_names_what_is_missing() {
     let root = tempfile::tempdir().unwrap();

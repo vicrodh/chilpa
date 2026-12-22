@@ -43,11 +43,13 @@ pub(crate) const INTERFACE: &str = "org.freedesktop.portal.Flatpak";
 
 /// The first version with `sandbox-expose-fd` and `sandbox-flags`.
 const MIN_VERSION: u32 = 3;
-/// The version never asked to clear the environment, the one Flatpak 1.16
-/// speaks. Asked, its portal starts `flatpak run` with no variable at all,
-/// and that `flatpak run` fails to save an empty environment: nothing runs.
-/// Earlier versions have no such step, and version 8 starts `flatpak run`
-/// with an environment whatever it is asked.
+/// The version never asked to clear the environment, which Flatpak 1.15.11
+/// to 1.16.6 and 1.17.0 speak. Asked, the portal of all but 1.17.0 starts
+/// `flatpak run` with no variable at all, and that `flatpak run` fails to
+/// save an empty environment: nothing runs. Version 8 starts `flatpak run`
+/// with an environment whatever it is asked. Version 6 is still asked:
+/// Flatpak 1.12 and 1.14 speak it and clear. So do the development releases
+/// 1.15.6 to 1.15.10, which fail as 1.16 does, before this and after.
 const NEVER_CLEARS_ENV: u32 = 7;
 /// The first version with `unset-env`.
 const UNSET_ENV_SINCE: u32 = 5;
@@ -122,11 +124,14 @@ pub(crate) fn flags(network: bool, version: u32) -> u32 {
 ///
 /// Never a name in `set`: the portal lets the unset win over what the spawn
 /// sets. Nor an empty name or one with an equals sign, for which the portal
-/// refuses the spawn, nor one that is not UTF-8, which it cannot be sent.
-/// A variable only the portal's own environment has is out of reach.
+/// refuses the spawn, nor one outside ASCII, which `flatpak run` refuses on
+/// its command line under a C locale. Such a variable stays, and so does
+/// one of the environment Chilpa was launched with that this process no
+/// longer has. The names sent, not their values, can be read in the
+/// sandbox's `/.flatpak-info`.
 pub(crate) fn unset_names(own: impl Iterator<Item = std::ffi::OsString>, set: &[(&'static str, String)]) -> Vec<String> {
     let mut names: Vec<String> = own.filter_map(|name| name.into_string().ok())
-        .filter(|name| !name.is_empty() && !name.contains('=') && !set.iter().any(|(kept, _)| kept == name))
+        .filter(|name| !name.is_empty() && name.is_ascii() && !name.contains('=') && !set.iter().any(|(kept, _)| kept == name))
         .collect();
     names.sort_unstable();
     names.dedup();
