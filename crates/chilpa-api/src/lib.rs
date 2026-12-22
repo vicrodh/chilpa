@@ -337,6 +337,9 @@ pub struct NowPlaying {
     /// Its place in the queue and how many tracks it has.
     pub index: usize,
     pub queue_len: usize,
+    /// The queue played to its end: nothing is in front of the window, and
+    /// `index` is the track heard last. Every other state leaves it false.
+    pub ended: bool,
     /// What the analysis says about what is playing: "128 BPM - 8B". Empty
     /// if it has not been analysed yet.
     pub analysis: String,
@@ -665,6 +668,8 @@ pub struct Chilpa {
     /// Counts the times the queue's rows were put in the place of others: a
     /// play is about the rows it was launched on (`queue/rows.rs`).
     rows_epoch: u64,
+    /// A long shuffle still being weighed (`queue/shuffle/later.rs`).
+    shuffle_later: Option<queue::shuffle::later::Pending>,
     /// Sends listens to ListenBrainz; started by the window, never by a test.
     scrobbler: Option<scrobble::Scrobbler>,
     /// The current queue's paths, whole and in the order they were queued.
@@ -843,6 +848,7 @@ impl Chilpa {
             upgrade: library_upgrade::LibraryUpgrade::detect(chilpa_library::Library::default_path()),
             plays: Default::default(),
             rows_epoch: 0,
+            shuffle_later: None,
             scrobbler: None,
             queue: Vec::new(),
             queue_work: Default::default(),
@@ -1408,6 +1414,9 @@ impl Chilpa {
         }
         self.follow_playing_documents();
         let started = self.read_player_events();
+        // After the player's news: a weighed shuffle goes on where the
+        // window has heard which track plays.
+        self.advance_shuffle();
         self.now.loading = self.awaiting_audio();
         if self.plays.settled() {
             if let Some(openers) = &self.sources.openers { openers.listener_heard(); }

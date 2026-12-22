@@ -74,6 +74,30 @@ fn borrowed_sessions_and_hashes_match_owned_snapshots_with_live_overlays() {
 }
 
 #[test]
+fn the_order_shuffle_goes_back_to_is_written_and_read_back() {
+    let mut app = fixture();
+    app.shuffle = true;
+    app.listen.buffers[0].linear = vec![1, 2, 0];
+    let fallback = Buffer::empty(app.listen.next);
+    let bytes = serde_json::to_vec(&app.workspace_view(&fallback)).unwrap();
+    assert_eq!(bytes, serde_json::to_vec(&old_workspace(&app)).unwrap());
+    let saved: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(saved["buffers"][0]["linear"], serde_json::json!([1, 2, 0]));
+    assert!(saved["buffers"][1].get("linear").is_none(), "an empty one is left out");
+    let restored: Workspace = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(restored.buffers[0].linear, [1, 2, 0]);
+    assert!(restored.buffers[0].shuffle);
+    assert!(restored.buffers[1].linear.is_empty());
+    // Dropped, the facade saves its session and the tests after this one
+    // restore it: a shuffled queue is not left behind for them.
+    app.shuffle = false;
+    app.listen = Workspace::default();
+    app.queue = Vec::new(); app.queue_origins.clear(); app.removed.clear();
+    app.queue_placement.clear(); app.queue_groups.clear(); app.stop_after = None;
+    app.now = NowPlaying::default();
+}
+
+#[test]
 fn queue_metadata_ignores_position_but_keeps_same_length_edits_and_status() {
     let mut app = fixture();
     let initial = metadata(&app);

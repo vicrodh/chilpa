@@ -6726,8 +6726,8 @@ msgstr "Choisissez un thème ou gardez Système pour suivre votre bureau, choisi
 msgid "Pick at least one tag for the list."
 msgstr "Choisissez au moins un tag pour la liste."
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "Choisit chaque morceau suivant proche du précédent : un genre en commun, une année proche, un tempo et une sonie semblables, et jamais deux fois de suite le même artiste. Cela commence une fois la bibliothèque lue pour la première fois. Lire un album ou une playlist garde son ordre."
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
+msgstr "Choisit chaque morceau suivant proche du précédent : un genre en commun, une année proche, un tempo et une sonie semblables, et jamais deux fois de suite le même artiste. Cela commence une fois la bibliothèque lue pour la première fois."
 
 msgid "Pictures"
 msgstr "Images"

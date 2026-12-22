@@ -720,6 +720,33 @@ fn a_kill_right_after_the_marker_keeps_both_copies_of_the_library_from_before() 
 }
 
 #[test]
+fn v66_on_disk_upgrades_to_an_index_for_addresses_and_the_step_runs_again_harmlessly() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("library.db");
+    at(&path, 66);
+    // Analyzed by a scan: statistics for every index but the new one.
+    Connection::open(&path).unwrap().execute_batch("ANALYZE").unwrap();
+    upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
+    assert_eq!(version_of(&path), VERSION);
+
+    let db = Connection::open(&path).unwrap();
+    let indexed = |db: &Connection| -> i64 {
+        db.query_row("SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'tracks_external_id'", [], |r| r.get(0)).unwrap()
+    };
+    let stats = |db: &Connection| -> (i64, String) {
+        let rows = db.query_row("SELECT count(*) FROM sqlite_stat1", [], |r| r.get(0)).unwrap();
+        (rows, db.query_row("SELECT stat FROM sqlite_stat1 WHERE idx = 'tracks_external_id'", [], |r| r.get(0)).unwrap())
+    };
+    assert_eq!(indexed(&db), 1);
+    let analyzed = stats(&db);
+    assert_eq!(analyzed.1, "1 1", "the index carries its own statistics");
+    db.execute_batch(track_addresses::MIGRATION_V67).unwrap();
+    assert_eq!(indexed(&db), 1, "run again, it builds nothing more");
+    assert_eq!(stats(&db), analyzed);
+    assert_eq!(db.query_row("SELECT title FROM tracks WHERE id = 1", [], |r| r.get::<_, String>(0)).unwrap(), "Song");
+}
+
+#[test]
 fn v65_with_classical_data_upgrades_additively_to_v66() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("library.db");
@@ -742,7 +769,7 @@ fn v65_with_classical_data_upgrades_additively_to_v66() {
     drop(db);
 
     upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
-    assert_eq!(version_of(&path), 66);
+    assert_eq!(version_of(&path), VERSION);
 
     let db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     // Existing data stays intact.

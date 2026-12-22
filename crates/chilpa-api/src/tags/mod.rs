@@ -218,8 +218,7 @@ impl Chilpa {
             self.now.error = chilpa_i18n::t("nothing carries those tags yet");
             return false;
         }
-        self.set_shuffle(shuffled);
-        self.play_from(&paths, 0);
+        self.play_list(&paths, shuffled);
         true
     }
 

@@ -21,6 +21,7 @@ Row {
     property bool playAble: able
 
     TransportButton {
+        objectName: "miniShuffle"
         glyph: Icons.arrowsShuffle
         iconSize: transport.iconShuffle
         side: transport.side

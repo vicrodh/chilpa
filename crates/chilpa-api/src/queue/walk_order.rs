@@ -36,11 +36,9 @@ impl Chilpa {
         true
     }
 
-    /// Goes back to the order things were queued in.
+    /// Goes back to the order things were queued in, with a player or
+    /// without one: the queue's own order is what the next launch reads.
     pub(crate) fn clear_walk_order(&mut self) {
-        if self.player.is_none() {
-            return;
-        }
         if let Some(launch) = self.current_launch() {
             launch.clear_order();
         }

@@ -6724,8 +6724,8 @@ msgstr "選擇主題，或保持「系統」以跟隨你的桌面，選擇語言
 msgid "Pick at least one tag for the list."
 msgstr "請至少為清單選擇一個標籤。"
 
-msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time. Play on an album or a playlist keeps its order."
-msgstr "每首下一首歌都會挑選與上一首相近的曲目：相同的類型、相近的年份、相似的速度與響度，且不會連續播放同一位演出者。音樂庫初次讀取完成後即會啟用。播放專輯或播放清單時則維持原有順序。"
+msgid "Picks each next song close to the last one: a shared genre, a near year, tempo and loudness, and never the same artist twice in a row. It starts once the library has been read for the first time."
+msgstr "每首下一首歌都會挑選與上一首相近的曲目：相同的類型、相近的年份、相似的速度與響度，且不會連續播放同一位演出者。音樂庫初次讀取完成後即會啟用。"
 
 msgid "Pictures"
 msgstr "圖片"
