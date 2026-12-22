@@ -14,6 +14,8 @@ Item {
     property string kind: "label"
     property url portrait: ""
     property bool selected: false
+    // The keyboard is on this row of its list.
+    property bool focused: false
     property bool activeImages: true
     signal activated()
 
@@ -21,6 +23,12 @@ Item {
     readonly property bool circular: kind === "artist" || kind === "composer"
     function initials() { return (name || "").split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join("").toUpperCase() }
 
+    Accessible.role: Accessible.ListItem
+    Accessible.name: name
+    Accessible.description: detail
+    Accessible.selectable: true
+    Accessible.selected: selected
+    Accessible.onPressAction: activated()
     implicitHeight: (hasHeading ? Metrics.scenePanelGroupHeader : 0) + Metrics.scenePanelRow
 
     Text {
@@ -114,6 +122,7 @@ Item {
             }
         }
 
+        FocusRing { visible: row.focused }
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: row.activated() }
     }

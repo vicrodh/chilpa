@@ -148,6 +148,11 @@ impl SourceIndex {
         let versions = Self::versions(&items);
         Self { items, keys, versions, sources }
     }
+
+    /// Whether the library shows this record: its own, or an integrated one.
+    pub(crate) fn holds(&self, album: i64) -> bool {
+        album > 0 || self.versions.contains_key(&album)
+    }
 }
 
 /// What the integrated listings hold and what is integrated from which

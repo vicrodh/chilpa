@@ -150,7 +150,7 @@ Item {
             viewMode: discoveryPage.viewMode
             tracks: route.detail && !route.roleEntity && discoveryPage.tab === (route.genre ? 3 : 2)
             sources: discoveryPage.about.sources || []
-            onViewModeChosen: next => { discoveryPage.viewMode = next; SettingsModel.keep("ui." + discoveryPage.mode + ".view", next) }
+            onViewModeChosen: next => { discoveryPage.viewMode = next; discoveryPage.restoredPosition = discoveryPage.positions[discoveryPage.tab] || 0; discoveryPage.restoring = discoveryPage.restoredPosition > 0; SettingsModel.keep("ui." + discoveryPage.mode + ".view", next) }
             onSourcesChosen: excluded => {
                 discoveryPage.sourceOverride = true
                 find.excludedSources = excluded; discoveryPage.playSelection = false; discoveryPage.positions = ({}); discoveryPage.restoring = false
@@ -223,8 +223,10 @@ Item {
             letters: discoveryPage.about.letters || []
             excludedSources: discoveryPage.activeExcludedSources
             scrollbarOverlay: discoveryPage
+            query: discoveryPage.requestedIdentity; memory: route.memory
             ready: !results.loading && Array.isArray(discoveryPage.about.items)
-            entryAt: (index, rev) => { const raw = route.decode(results.entry(index, rev)); return { name: raw.name || "", detail: I18n.trCount("{} album", "{} albums", raw.albums || 0, I18n.rev), portrait: raw.portrait || "", raw: raw } }
+            // A composer's count takes loose tracks and every edition, which their records here do not.
+            entryAt: (index, rev) => { const raw = route.decode(results.entry(index, rev)); return { name: raw.name || "", detail: raw.name && raw.kind === "label" ? I18n.trCount("{} album", "{} albums", raw.albums || 0, I18n.rev) : "", portrait: raw.portrait || "", raw: raw } }
             seekRange: (first, last) => results.seek(first, last)
             onOpenFullPage: raw => discoveryPage.open(raw)
         }
@@ -242,7 +244,7 @@ Item {
     }
     Component { id: albums; DiscoveryAlbums { key: route.collectionKey; filter: find.text; order: find.order.replace("name", "title"); scrollbarOverlay: discoveryPage } }
     Component { id: artists; DiscoveryArtists { key: route.collectionKey; filter: find.text; order: find.order; cards: Component { ArtistUi.ArtistCardGrid { artists: parent.artists } } } }
-    Component { id: tracks; DiscoveryTracks { key: route.collectionKey; autoPlay: discoveryPage.playSelection; showLegacyActions: !route.genre; scrollbarOverlay: discoveryPage; onPlayed: discoveryPage.playSelection = false } }
+    Component { id: tracks; DiscoveryTracks { key: route.collectionKey; autoPlay: discoveryPage.playSelection; showLegacyActions: !route.genre && !route.label; scrollbarOverlay: discoveryPage; onPlayed: discoveryPage.playSelection = false } }
     Component { id: recordingParts; DiscoveryTracks { key: route.collectionKey; recording: true; scrollbarOverlay: discoveryPage } }
     DiscoveryStatus {
         anchors.fill: content; loading: discoveryPage.waiting; failure: discoveryPage.failure

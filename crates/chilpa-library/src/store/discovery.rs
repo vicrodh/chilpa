@@ -25,6 +25,25 @@ fn scoped(sql: &str, excluded: &[String], shown: super::blacklist::Shown) -> Str
 }
 
 impl Library {
+    /// Each label with each record one of its present tracks is on, a pair
+    /// once per spelling. A track without a record is on none.
+    pub fn visit_label_albums_excluding(&self, excluded: &[String], mut visit: impl FnMut(&str, i64)) -> rusqlite::Result<()> {
+        let (clause, args) = self.browse_clause(&super::Filter { excluded_sources: excluded.to_vec(), ..Default::default() })?;
+        let mut statement = self.db.prepare(&format!("SELECT DISTINCT t.label, t.album_id {} {clause}
+            AND t.album_id IS NOT NULL AND t.label IS NOT NULL AND t.label <> ''", super::browse::FACET_FROM))?;
+        let mut rows = statement.query(rusqlite::params_from_iter(args.iter()))?;
+        while let Some(row) = rows.next()? {
+            visit(&row.get::<_, String>(0)?, row.get(1)?);
+        }
+        Ok(())
+    }
+
+    /// Every spelling of a label the tracks carry, from its index.
+    pub fn label_spellings(&self) -> rusqlite::Result<Vec<String>> {
+        self.db.prepare("SELECT DISTINCT label FROM tracks WHERE label IS NOT NULL AND label <> ''")?
+            .query_map([], |row| row.get(0))?.collect()
+    }
+
     /// Compact navigation anchors reuse the existing genre primary key.
     pub fn genre_id_for_name(&self, name: &str) -> rusqlite::Result<Option<i64>> {
         self.db.query_row("SELECT id FROM genres WHERE name=?1", [name], |row| row.get(0)).optional()

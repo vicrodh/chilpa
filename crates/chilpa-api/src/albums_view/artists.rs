@@ -105,10 +105,13 @@ pub(crate) fn listed_within(library: Vec<Artist>, index: &SourceIndex, extras: &
 /// many records stand under it, and beside each the card Artist Scene
 /// draws. Only those whose name holds every word of `filter` stay.
 pub fn artist_cards(artists: &[ListedArtist], filter: &str) -> (Vec<crate::Album>, Vec<String>) {
-    artist_cards_ordered(artists, filter, "name")
+    let (cards, shown, _) = artist_cards_ordered(artists, filter, "name");
+    (cards, shown)
 }
 
-pub fn artist_cards_ordered(artists: &[ListedArtist], filter: &str, order: &str) -> (Vec<crate::Album>, Vec<String>) {
+/// The same in the order asked for, with where each letter starts when that
+/// order is by name: the letter of the key an artist is sorted by.
+pub fn artist_cards_ordered(artists: &[ListedArtist], filter: &str, order: &str) -> (Vec<crate::Album>, Vec<String>, Vec<(usize, String)>) {
     let words: Vec<String> = filter.to_lowercase().split_whitespace().map(String::from).collect();
     let mut rows: Vec<_> = artists
         .iter()
@@ -122,7 +125,10 @@ pub fn artist_cards_ordered(artists: &[ListedArtist], filter: &str, order: &str)
         rows.sort_by(|a, b| by_key(&a.artist, &b.artist));
     }
     if order == "name-desc" || order == "title-desc" { rows.reverse(); }
-    rows.into_iter().map(|listed| {
+    let letters = if order == "albums" { Vec::new() } else {
+        crate::discovery::letter_groups(rows.iter().map(|listed| chilpa_library::letter_of_key(&listed.artist.sort_key)))
+    };
+    let (cards, shown) = rows.into_iter().map(|listed| {
             let a = &listed.artist;
             let card = crate::Album {
                 id: 0,
@@ -136,7 +142,8 @@ pub fn artist_cards_ordered(artists: &[ListedArtist], filter: &str, order: &str)
             let portrait = url::Url::from_file_path(&a.artwork_path).ok().map(|url| url.to_string()).unwrap_or_default();
             (card, json!({"title": a.name, "sources": listed.sources, "collection":true, "portrait":portrait}).to_string())
         })
-        .unzip()
+        .unzip();
+    (cards, shown, letters)
 }
 
 #[cfg(test)]
@@ -196,6 +203,18 @@ mod tests {
         assert_eq!(names(&found), ["b1", "B2", "B10"]);
         let (cards, _) = artist_cards(&found, "");
         assert_eq!(cards.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["b1", "B2", "B10"]);
+    }
+
+    #[test]
+    fn letters_file_artists_by_the_key_they_are_sorted_by() {
+        let mut library = vec![artist("Zebra", 1), artist("The Beatles", 3), artist("\u{d8}resund", 1), artist("Bj\u{f6}rk", 1), artist("\u{c9}dition", 1), artist("Prince", 1), artist("10cc", 1)];
+        library.push(Artist { sort_key: chilpa_collate::natural_key("Bowie, David"), ..artist("David Bowie", 1) });
+        let found = listed(library, &SourceIndex::new(Vec::new(), Vec::new()), &Filter::default(), false, |_| String::new());
+        assert_eq!(names(&found), ["10cc", "The Beatles", "Bj\u{f6}rk", "David Bowie", "\u{c9}dition", "\u{d8}resund", "Prince", "Zebra"]);
+        let at = |rows: &[(usize, &str)]| rows.iter().map(|(at, letter)| (*at, letter.to_string())).collect::<Vec<_>>();
+        assert_eq!(artist_cards_ordered(&found, "", "name").2, at(&[(0, "#"), (1, "B"), (4, "E"), (5, "O"), (6, "P"), (7, "Z")]));
+        assert_eq!(artist_cards_ordered(&found, "", "name-desc").2, at(&[(0, "Z"), (1, "P"), (2, "O"), (3, "E"), (4, "B"), (7, "#")]));
+        assert!(artist_cards_ordered(&found, "", "albums").2.is_empty(), "an order by count has no letters");
     }
 
     #[test]

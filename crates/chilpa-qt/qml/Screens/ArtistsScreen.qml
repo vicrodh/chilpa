@@ -13,7 +13,9 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 // Scene's cards with the icon of each source that holds their records.
 Item {
     id: page
-    readonly property var scrollView: viewMode === "sidebar" && sidebarLoader.item ? sidebarLoader.item.scrollView : grid
+    property string visit: ""
+    // The sidebar view keeps its own places: the list's, and each artist's records'.
+    readonly property var scrollView: viewMode === "sidebar" ? null : grid
 
     property string role: SettingsModel.kept("ui.artists.role") === "all" ? "all" : "album"
     property string order: SettingsModel.kept("ui.artists.order") || "name"
@@ -63,7 +65,7 @@ Item {
     }
     DiscoveryUi.ArtistSidebarView {
         id: sidebarLoader; objectName: "artistsSidebarLoader"
-        active: page.viewMode === "sidebar"; artists: everyone; role: page.role; scrollbarOverlay: page
+        active: page.viewMode === "sidebar"; artists: everyone; role: page.role; query: page.chosen; memory: "artists\u001f" + page.visit; scrollbarOverlay: page
         anchors.fill: grid; onOpenArtist: raw => grid.openArtist(raw)
     }
     ShelfSkeleton {

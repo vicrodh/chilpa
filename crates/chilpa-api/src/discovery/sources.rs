@@ -9,9 +9,12 @@ pub(super) fn through(excluded: &[String]) -> Prepared {
 impl Reader {
     /// Genre links for the exact album shown; the worker owns every DB read.
     /// Remote pages may call this after publishing their cached header.
+    /// `integrated` says whether the library's own pages show the record.
     pub fn album_genre_links(&self, album: i64) -> Value {
         let (_, index) = self.source_index();
-        self.album_genre_links_using(album, &index)
+        let mut links = self.album_genre_links_using(album, &index);
+        links["integrated"] = json!(index.holds(album));
+        links
     }
 
     pub(super) fn album_genre_links_using(&self, album: i64, index: &SourceIndex) -> Value {

@@ -45,7 +45,7 @@ QtObject {
     readonly property bool recordingsListing: work || (roleEntity && tab === 1)
     readonly property bool workTableListing: activeMode === "compositions" || composer || work || (roleEntity && (tab === 0 || tab === 1))
     readonly property string queryKind: recordingsListing ? "recordings" : (roleEntity && tab === 0 ? "compositions" : activeMode)
-    readonly property bool needsMetadata: !selected.recording && (listing || genre || label)
+    readonly property bool needsMetadata: !selected.recording && (listing || genre)
     readonly property var choices: rootTabsVisible ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Conductors", I18n.rev), I18n.tr("Orchestras & Ensembles", I18n.rev)]
         : label ? [I18n.tr("Albums", I18n.rev), I18n.tr("Artists", I18n.rev), I18n.tr("Tracks", I18n.rev)]
         : composer ? [I18n.tr("Compositions", I18n.rev), I18n.tr("Albums", I18n.rev), I18n.tr("Tracks", I18n.rev)]

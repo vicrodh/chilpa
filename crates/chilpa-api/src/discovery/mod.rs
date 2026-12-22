@@ -6,7 +6,7 @@ mod genres;
 mod genre_summary;
 mod album_population;
 mod labels;
-pub use labels::letter_groups;
+pub(crate) use labels::letter_groups;
 mod works;
 mod classical;
 mod options;
@@ -74,6 +74,13 @@ impl Selection {
             .filter(Self::valid_genre_anchor)
     }
 
+    /// An artist whose records are those credited to them: anyone of the
+    /// "Album artists" list, and in "All artists" the stand-in for a
+    /// compilation's, which both lists gather from all of its spellings.
+    fn credited_only(&self) -> bool {
+        self.kind == "artist" && (self.role == "album" || self.role == "all" && chilpa_library::is_various(&self.name))
+    }
+
     fn valid_genre_anchor(&self) -> bool {
         if self.genre_token.is_empty() {
             return !self.album_scope && self.genre_id == 0 && self.genre_track == 0;
@@ -105,11 +112,13 @@ impl Reader {
 
     /// A genre's, label's, artist's or composer's library filter, narrowed by a Tracks query's
     /// column selections. The tracks keep the records' order and the
-    /// selection's own sources; the Library's shared scope does not apply.
+    /// selection's own sources. The Library's shared scope only applies where
+    /// the page put it in the key, as Labels does.
     fn discovery_scope_using(&self, selected: &Selection, sheet: &str, extras: &Filter, index: &crate::library_sources::SourceIndex) -> Option<Filter> {
         if !matches!(selected.kind.as_str(), "genre" | "composer" | "label" | "artist") || selected.name.is_empty() { return None; }
         let mut filter = self.discovery_filter_using(selected, index);
         if selected.kind == "genre" && filter.genres.is_empty() { return None; }
+        if selected.credited_only() && filter.albums.is_empty() { return None; }
         if !sheet.is_empty() { filter.sheet = crate::TracksQuery::parse(sheet).filter(extras).sheet; }
         Some(filter)
     }
@@ -187,7 +196,12 @@ impl Reader {
             "genre" => Filter { genres: genres::Inventory::new(
                 &self.discovery_names_using(false, &selected.excluded_sources, index).into_iter().map(|(name, _)| name).collect::<Vec<_>>()).matching(&selected.name), excluded_sources:selected.excluded_sources.clone(), ..Default::default() },
             "label" => Filter {
-                labels: vec![selected.name.clone()],
+                labels: self.spellings_of_label(&selected.name, index),
+                excluded_sources: selected.excluded_sources.clone(),
+                ..Default::default()
+            },
+            "artist" if selected.credited_only() => Filter {
+                albums: self.albums_credited_to(&selected.name, index),
                 excluded_sources: selected.excluded_sources.clone(),
                 ..Default::default()
             },
@@ -226,6 +240,21 @@ impl Reader {
             }
             _ => Filter::default(),
         }
+    }
+
+    /// The records the "Album artists" list counts under this name: the
+    /// library's, and those the sources keep saved.
+    fn albums_credited_to(&self, name: &str, index: &crate::library_sources::SourceIndex) -> Vec<i64> {
+        let mut albums = self.lib.albums_credited_to(name).unwrap_or_else(|error| {
+            eprintln!("chilpa-queries: credited records failed: {error}");
+            Vec::new()
+        });
+        let various = chilpa_library::is_various(name);
+        let credited = |artist: &str| if various { chilpa_library::is_various(artist) } else { artist.trim().eq_ignore_ascii_case(name.trim()) };
+        let saved: std::collections::BTreeSet<i64> = index.items.iter()
+            .filter(|item| item.album != 0 && item.saved_album && credited(&item.album_artist)).map(|item| item.album).collect();
+        albums.extend(saved);
+        albums
     }
 
     /// The snapshot keeps all parts, including albumless tracks. Existing
@@ -313,7 +342,7 @@ impl Reader {
             let Some(selected) = Selection::parse(key) else { return json!({"error":chilpa_i18n::t("Invalid discovery selection."), "items":[], "total":0}); };
             selected
         };
-        let (_, index) = self.source_index();
+        let (stamp, index) = self.source_index();
         let selected = match self.resolve_album_genre_using(selected,&index) {
             Ok(selected) => selected,
             Err(error) => return json!({"error":error,"items":[],"total":0}),
@@ -347,7 +376,7 @@ impl Reader {
         }
         if kind == "labels" {
             let excluded: &[String] = options.excluded_sources.as_deref().unwrap_or(&selected.excluded_sources);
-            return self.labels_page_using(&selected, &text, &options, excluded, page, &index);
+            return self.labels_page_using(&text, &options, excluded, page, (&stamp, &index));
         }
         if kind == "composers" {
             let classical = options.classical.then(|| self.classical_using(&index).1);
@@ -360,7 +389,7 @@ impl Reader {
             });
             if options.descending() { names.reverse(); }
             let letters = if page == 0 && options.order != "albums" {
-                labels::letter_index_json(names.iter().map(|(name, _)| name.as_str()))
+                labels::letter_index_json(names.iter().map(|(name, _)| chilpa_library::letter_of(name)))
             } else {
                 Vec::new()
             };

@@ -392,7 +392,12 @@ struct RefreshCache {
     entries: std::collections::VecDeque<(Filter, TrackOrder, Facets, Snapshot)>,
     // One unfiltered summary per revision, owned by this reader.
     library_counts: Option<LibraryCounts>,
+    /// The Labels screen's rows, and the sources they were counted without.
+    labels: Option<(Vec<String>, LabelCounts)>,
 }
+
+/// Each label and how many records its page shows, by name.
+pub(crate) type LabelCounts = std::sync::Arc<Vec<(String, usize)>>;
 
 /// The preferences a merged grid's grouping reads, as a cache compares them.
 fn copy_preferences() -> (bool, Vec<String>) {
@@ -715,15 +720,9 @@ impl Reader {
             }
             _ => filter,
         };
-        let before = self.lib.read_revision().ok();
+        let before = self.settle_cache(&stamp, &index);
         let shared = {
-            let mut cache = self.refresh_cache.borrow_mut();
-            let copies = if index.items.is_empty() { Default::default() } else { copy_preferences() };
-            if cache.revision != before || cache.sources != stamp || cache.copies != copies {
-                cache.entries.clear();
-                cache.library_counts = None;
-                (cache.revision, cache.sources, cache.copies) = (before, stamp, copies);
-            }
+            let cache = self.refresh_cache.borrow();
             if before.is_some() {
                 if let Some((_, _, facets, snapshot)) = cache.entries.iter().find(|(f, o, _, _)| f == filter && *o == order) {
                     let mut facets = facets.clone();
@@ -752,6 +751,32 @@ impl Reader {
             }
         }
         result
+    }
+
+    /// Empties the cache when what it was read from moved. Returns the
+    /// revision it now stands for, or `None` when nothing may be kept.
+    fn settle_cache(&self, stamp: &crate::library_sources::Stamp, index: &crate::library_sources::SourceIndex) -> Option<(i64, u64)> {
+        let revision = self.lib.read_revision().ok();
+        let copies = if index.items.is_empty() { Default::default() } else { copy_preferences() };
+        let mut cache = self.refresh_cache.borrow_mut();
+        if cache.revision != revision || cache.sources != *stamp || cache.copies != copies {
+            *cache = RefreshCache { revision, sources: stamp.clone(), copies, ..Default::default() };
+        }
+        revision
+    }
+
+    /// The labels counted without the `excluded` sources: `read` once per
+    /// revision, however many pages of them are asked for.
+    pub(crate) fn cached_labels(&self, excluded: &[String], (stamp, index): (&crate::library_sources::Stamp, &crate::library_sources::SourceIndex),
+        read: impl FnOnce() -> Result<LabelCounts, String>) -> Result<LabelCounts, String> {
+        let before = self.settle_cache(stamp, index);
+        let held = self.refresh_cache.borrow().labels.as_ref().filter(|(without, _)| before.is_some() && without == excluded).map(|(_, labels)| labels.clone());
+        if let Some(labels) = held { return Ok(labels); }
+        let labels = read()?;
+        if before.is_some() && self.lib.read_revision().ok() == before {
+            self.refresh_cache.borrow_mut().labels = Some((excluded.to_vec(), labels.clone()));
+        }
+        Ok(labels)
     }
 
     pub(crate) fn library_snapshot(&self, filter: &Filter, order: TrackOrder, index: &crate::library_sources::SourceIndex,

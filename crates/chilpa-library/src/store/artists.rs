@@ -53,6 +53,19 @@ fn folded(name: &str) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
+/// The entry a name on a record credited to `credited` is listed under, and
+/// whether it is the stand-in's; none for a stand-in on somebody's record.
+/// The key is what SQLite's NOCASE compares, so an entry is the artist its
+/// page asks for.
+fn listed_as(name: &str, credited: &str) -> Option<(String, bool)> {
+    let various = is_various(name);
+    if various && !is_various(credited) {
+        return None;
+    }
+    let name = if various { crate::VARIOUS_ARTISTS } else { name.trim() };
+    Some((name.to_ascii_lowercase(), various))
+}
+
 /// One artist while its rows are read.
 #[derive(Default)]
 struct Entry {
@@ -95,6 +108,25 @@ impl Library {
         self.artists_by_role_counted(shown, ArtistRole::Album, Some(within), Some(&counts))
     }
 
+    /// The records `ArtistRole::Album` counts under this artist: those
+    /// credited to them, not the ones they only play on.
+    pub fn albums_credited_to(&self, artist: &str) -> rusqlite::Result<Vec<i64>> {
+        let Some((wanted, _)) = listed_as(artist, artist) else { return Ok(Vec::new()) };
+        let mut stmt = self.db.prepare(
+            "SELECT a.id, coalesce(p.name, trim(a.album_artist)), a.album_artist FROM albums a
+             LEFT JOIN credit_parts p ON p.credit = trim(a.album_artist) WHERE trim(a.album_artist) <> ''",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
+        let mut albums = Vec::new();
+        for row in rows {
+            let (album, name, credited) = row?;
+            if listed_as(&name, &credited).is_some_and(|(key, _)| key == wanted) && albums.last() != Some(&album) {
+                albums.push(album);
+            }
+        }
+        Ok(albums)
+    }
+
     fn artists_by_role_counted(&self, shown: super::blacklist::Shown, role: ArtistRole, within: Option<&HashSet<i64>>, counts: Option<&HashMap<i64, usize>>) -> rusqlite::Result<Vec<StoredArtist>> {
         let sql = match role {
             ArtistRole::Album => format!(
@@ -131,13 +163,7 @@ impl Library {
                 continue;
             }
             let tracks = match counts { Some(counts) => match counts.get(&album) { Some(tracks) => *tracks, None => continue }, None => tracks };
-            let various = is_various(&name);
-            if various && !is_various(&credited) {
-                continue;
-            }
-            // The key is what SQLite's NOCASE compares, so an entry is the
-            // artist its page asks for.
-            let key = if various { crate::VARIOUS_ARTISTS.to_ascii_lowercase() } else { name.trim().to_ascii_lowercase() };
+            let Some((key, various)) = listed_as(&name, &credited) else { continue };
             let entry = found.entry(key).or_default();
             if various {
                 entry.name = crate::VARIOUS_ARTISTS.to_string();

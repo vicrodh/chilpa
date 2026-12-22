@@ -9478,6 +9478,9 @@ msgstr ""
 msgid "The installer exceeded its output limit."
 msgstr ""
 
+msgid "The labels that released the albums in your library."
+msgstr ""
+
 msgid "The last track that played here was “{}”, {} of {}."
 msgstr ""
 

@@ -7,6 +7,8 @@ Loader {
     id: loader
     property var artists: null
     property string role: "album"
+    property string query: ""
+    property string memory: ""
     property Item scrollbarOverlay: null
     signal openArtist(var artist)
     active: false
@@ -18,14 +20,17 @@ Loader {
         letters: loader.artists ? JSON.parse(loader.artists.groupIndex || "[]") : []
         excludedSources: Library.excludedSources
         artistRole: loader.role
+        query: loader.query
+        memory: loader.memory
         scrollbarOverlay: loader.scrollbarOverlay
         ready: !!loader.artists && loader.artists.ready
+        nameAt: (index, rev) => loader.artists ? loader.artists.title(index, rev) : ""
+        // No count: a card's is not how many records open here, where a source's join the library's.
         entryAt: (index, rev) => {
             const raw = JSON.parse((loader.artists ? loader.artists.artist(index, rev) : "") || "{}")
             const first = (raw.sources || [])[0] || ({})
             return {
                 name: raw.title || "",
-                detail: loader.artists ? (loader.artists.subtitle(index, rev) || "") : "",
                 portrait: raw.portrait || (first.local ? first.image || "" : ""),
                 raw: raw
             }

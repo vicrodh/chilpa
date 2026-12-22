@@ -15,91 +15,135 @@ Item {
     property string entityKind: "label"
     property int total: 0
     property int revision: 0
+    // Pairs of [row, letter]: where each letter starts among the rows.
     property var letters: []
     property var entryAt: null
+    // The name of any row, given by a list that holds them all. Without it
+    // the rows arrive by pages, and one that says nothing has not been read.
+    property var nameAt: null
     property var seekRange: null
     property var excludedSources: []
     property string artistRole: "album"
-    property string albumOrder: "title"
     property Item scrollbarOverlay: null
     property bool ready: true
-    property string emptyText: ""
+    // What the rows answer (the search, the order, the sources). Rows that
+    // arrive for the same question never move the selection.
+    property string query: ""
+    // Where the visit keeps the selection and the place in the list; empty keeps nothing.
+    property string memory: ""
     property string selectedName: ""
     property var selectedRaw: null
+    property int selectedRow: -1
     signal openFullPage(var raw)
 
-    readonly property alias scrollView: detailGrid.scrollView
-    readonly property string error: detailAlbums.error
+    // The question the selection was last settled for.
+    property string answered: ""
+    // The first row in view, and the one Back returns to until the rows are there.
+    property int firstRow: 0
+    property int awaitedRow: -1
+
+    readonly property string error: detail.error
     readonly property var headingByIndex: {
         const map = ({})
-        const items = Array.isArray(letters) ? letters : []
-        for (let i = 0; i < items.length; ++i) {
-            const pair = items[i]
-            if (Array.isArray(pair) && pair.length >= 2) map[pair[0]] = pair[1]
-        }
+        for (const pair of letters || []) map[pair[0]] = pair[1]
         return map
-    }
-    readonly property string detailKey: {
-        if (!selectedName) return ""
-        const payload = { kind: entityKind, name: selectedName, excluded_sources: excludedSources || [] }
-        if (entityKind === "artist") payload.role = artistRole
-        return JSON.stringify(payload)
     }
 
     function readEntry(index) {
         if (!entryAt || index < 0 || index >= total) return ({})
         return entryAt(index, revision) || ({})
     }
-    function selectItem(item) {
-        if (!item || !item.name) return
+    function selectRow(index) {
+        const item = readEntry(index)
+        if (!item.name) return
         selectedName = item.name
         selectedRaw = item.raw || item
+        selectedRow = index
+        answered = query
+        remember()
     }
     function ensureSelection() {
-        if (total <= 0) { selectedName = ""; selectedRaw = null; return }
+        if (!ready) return
+        if (total <= 0) { selectedName = ""; selectedRaw = null; selectedRow = -1; answered = query; return }
+        const asked = answered !== "" && answered !== query
         if (selectedName !== "") {
-            const probe = Math.min(total, Metrics.discoveryPageSize)
-            for (let i = 0; i < probe; ++i) {
-                const candidate = readEntry(i)
-                if (candidate.name === selectedName) { selectedRaw = candidate.raw || candidate; return }
+            const probe = nameAt ? total : Math.min(total, Metrics.discoveryPageSize)
+            let unread = total > probe
+            for (let i = -1; i < probe; ++i) {
+                const row = i < 0 ? selectedRow : i
+                const name = nameAt && row >= 0 && row < total ? nameAt(row, revision) : readEntry(row).name
+                if (name === selectedName) { selectRow(row); return }
+                if (i >= 0 && !name) unread = true
             }
+            // Below what is read it may still be there; with every row read, it is gone.
+            if (!asked && unread) { answered = query; return }
         }
-        const first = readEntry(0)
-        if (first && first.name) selectItem(first)
+        if (!readEntry(0).name) return
+        selectRow(0)
+        if (asked) railList.positionViewAtBeginning()
+    }
+    function remember() {
+        if (memory !== "") Visit.place(memory + "\u001fsidebar", { name: selectedName, raw: selectedRaw, at: selectedRow, row: awaitedRow >= 0 ? awaitedRow : firstRow })
+    }
+    function restorePlace() {
+        if (awaitedRow < 0 || !visible || !ready || total <= 0 || railList.height <= 0) return
+        railList.positionViewAtIndex(Math.min(awaitedRow, total - 1), ListView.Beginning)
+        awaitedRow = -1
     }
     function requestVisible() {
-        if (!visible || !seekRange || total <= 0) return
-        const first = Math.max(0, Math.floor(railList.contentY / Metrics.scenePanelRow) - Metrics.gap4)
-        const count = Math.ceil(railList.height / Metrics.scenePanelRow) + Metrics.gap8
-        seekRange(first, Math.min(total - 1, first + count))
+        if (!visible || total <= 0 || railList.height <= 0) return
+        // Rows with a heading are taller: the list says which are in view.
+        const first = railList.indexAt(0, railList.contentY)
+        if (first < 0) return
+        const end = railList.indexAt(0, railList.contentY + railList.height - 1)
+        const last = end >= 0 ? end : first + Math.ceil(railList.height / Metrics.scenePanelRow)
+        if (awaitedRow < 0 && firstRow !== first) { firstRow = first; remember() }
+        if (seekRange) seekRange(Math.max(0, first - Metrics.gap4), Math.min(total - 1, last + Metrics.gap4))
     }
-    function jumpTo(rowIndex) {
-        if (rowIndex < 0 || rowIndex >= total) return
-        if (seekRange) seekRange(rowIndex, Math.min(total - 1, rowIndex + Metrics.discoveryPreview * Metrics.gap4))
-        railList.positionViewAtIndex(rowIndex, ListView.Beginning)
+    function jumpTo(row) {
+        if (row < 0 || row >= total) return
+        railList.positionViewAtIndex(row, ListView.Beginning)
+        Qt.callLater(requestVisible)
     }
-    function retry() { detailAlbums.retry() }
+    function settle() {
+        railList.forceLayout()
+        restorePlace()
+        ensureSelection()
+        requestVisible()
+    }
+    function retry() { detail.retry() }
 
-    onTotalChanged: { Qt.callLater(requestVisible); Qt.callLater(ensureSelection) }
-    onRevisionChanged: Qt.callLater(ensureSelection)
-    onVisibleChanged: if (visible) { Qt.callLater(requestVisible); Qt.callLater(ensureSelection) }
+    onTotalChanged: Qt.callLater(settle)
+    onRevisionChanged: Qt.callLater(settle)
+    onReadyChanged: Qt.callLater(settle)
+    onVisibleChanged: if (visible) Qt.callLater(settle)
+    Component.onCompleted: {
+        const place = memory !== "" ? Visit.recall(memory + "\u001fsidebar", null) : null
+        if (place && place.name) {
+            selectedName = place.name; selectedRaw = place.raw; selectedRow = place.at
+            awaitedRow = place.row > 0 ? place.row : -1
+        }
+        Qt.callLater(settle)
+    }
 
     Item {
         id: railPane
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: Metrics.scenePanelRailWidth + (alphaRail.visible ? alphaRail.width + Metrics.gap4 : 0)
+        width: Metrics.scenePanelRailWidth + (strip.visible ? strip.width + Metrics.gap4 : 0)
 
+        KeptOffset { id: kept; view: railList; rows: browser.total }
         ListView {
             id: railList
             objectName: "entitySidebarList"
             anchors.left: parent.left
-            anchors.right: alphaRail.visible ? alphaRail.left : parent.right
-            anchors.rightMargin: alphaRail.visible ? Metrics.gap4 : 0
+            anchors.right: strip.visible ? strip.left : parent.right
+            anchors.rightMargin: strip.visible ? Metrics.gap4 : 0
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            model: browser.total
+            // Through the keeper, so it has the new count before the list starts over.
+            model: kept.rows
             clip: true
             reuseItems: true
             cacheBuffer: Metrics.scenePanelRow * Metrics.gap6
@@ -107,7 +151,40 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ViewportScrollBar {}
             onContentYChanged: browser.requestVisible()
-            onHeightChanged: Qt.callLater(browser.requestVisible)
+            onHeightChanged: Qt.callLater(browser.settle)
+
+            // One stop for Tab: the arrows walk the rows, Enter shows one.
+            activeFocusOnTab: true
+            highlightFollowsCurrentItem: false
+            // Its own arrows answer with Ctrl held too.
+            keyNavigationEnabled: false
+            Accessible.role: Accessible.List
+            Accessible.name: browser.entityKind === "label" ? I18n.tr("Labels", I18n.rev)
+                : browser.entityKind === "artist" ? I18n.tr("Artists", I18n.rev) : I18n.tr("Composers", I18n.rev)
+            function walk(row) {
+                if (count === 0) return
+                currentIndex = Math.max(0, Math.min(count - 1, row))
+                positionViewAtIndex(currentIndex, ListView.Contain)
+            }
+            // A new count puts the current row back on the first one.
+            onModelChanged: currentIndex = Math.min(count - 1, Math.max(0, browser.selectedRow))
+            onActiveFocusChanged: if (activeFocus) walk(browser.selectedRow)
+            Keys.onPressed: event => {
+                // Those are the window's shortcuts: Ctrl with an arrow is the volume.
+                if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
+                const page = Math.max(1, Math.floor(height / Metrics.scenePanelRow) - 1)
+                switch (event.key) {
+                case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: browser.selectRow(currentIndex); break
+                case Qt.Key_Up: walk(currentIndex - 1); break
+                case Qt.Key_Down: walk(currentIndex + 1); break
+                case Qt.Key_Home: walk(0); break
+                case Qt.Key_End: walk(count - 1); break
+                case Qt.Key_PageUp: walk(currentIndex - page); break
+                case Qt.Key_PageDown: walk(currentIndex + page); break
+                default: return
+                }
+                event.accepted = true
+            }
 
             delegate: EntitySidebarRow {
                 id: itemRow
@@ -120,20 +197,23 @@ Item {
                 detail: itemData.detail || ""
                 kind: browser.entityKind
                 portrait: itemData.portrait || ""
-                selected: itemData.name !== undefined && itemData.name !== "" && itemData.name === browser.selectedName
+                selected: name !== "" && name === browser.selectedName
+                focused: railList.activeFocus && ListView.isCurrentItem
                 activeImages: browser.visible && itemRow.y + itemRow.height > railList.contentY && itemRow.y < railList.contentY + railList.height
-                onActivated: browser.selectItem(itemData)
+                onActivated: { railList.currentIndex = index; browser.selectRow(index) }
             }
         }
 
-        AlphaIndexRail {
-            id: alphaRail
+        AlphaStrip {
+            id: strip
             objectName: "entityAlphaRail"
-            visible: Array.isArray(browser.letters) && browser.letters.length > 0
-            letters: browser.letters
+            visible: letters.length > 0
+            letters: (browser.letters || []).map(pair => [pair[1], pair[0]])
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            onJumped: (rowIndex) => browser.jumpTo(rowIndex)
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Metrics.contentBottom
+            onJumped: row => browser.jumpTo(row)
         }
     }
 
@@ -147,94 +227,19 @@ Item {
         color: Theme.color.strokeHairline
     }
 
-    Item {
-        id: detailPane
+    EntityDetail {
+        id: detail
         anchors.left: divider.right
         anchors.leftMargin: Metrics.gap16
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-
-        Item {
-            id: detailHead
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: Math.max(titleColumn.implicitHeight, openButton.height)
-            visible: browser.selectedName !== ""
-
-            Column {
-                id: titleColumn
-                anchors.left: parent.left
-                anchors.right: openButton.left
-                anchors.rightMargin: Metrics.gap12
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Metrics.gap2
-                Text {
-                    objectName: "entitySidebarTitle"
-                    width: parent.width
-                    text: browser.selectedName
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    font.pointSize: Type.section
-                    font.weight: Type.semibold
-                    color: Theme.color.textPrimary
-                }
-                Text {
-                    width: parent.width
-                    text: detailAlbums.ready
-                        ? I18n.tr("Albums", I18n.rev) + " · " + I18n.trCount("{} album", "{} albums", detailAlbums.albums, I18n.rev)
-                        : I18n.tr("Albums", I18n.rev)
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    font.pointSize: Type.meta
-                    color: Theme.color.textSecondary
-                }
-            }
-
-            PillButton {
-                id: openButton
-                objectName: "entitySidebarOpenFull"
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                compact: true
-                glyph: Icons.chevronRight
-                text: I18n.tr("Open page", I18n.rev)
-                onClicked: if (browser.selectedRaw) browser.openFullPage(browser.selectedRaw)
-            }
-        }
-
-        AlbumGridModel {
-            id: detailAlbums
-            objectName: "entitySidebarAlbums"
-            kind: "discovery"
-            key: browser.detailKey
-            order: browser.albumOrder
-            columns: detailGrid.columns
-            contentRev: Library.contentRev + Library.rev + Library.remoteRev
-        }
-
-        AlbumGrid {
-            id: detailGrid
-            objectName: "entitySidebarAlbumGrid"
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: detailHead.bottom
-            anchors.topMargin: Metrics.gap12
-            anchors.bottom: parent.bottom
-            visible: browser.selectedName !== "" && detailAlbums.ready && detailAlbums.error === ""
-            model: detailAlbums
-            scrollbarOverlay: browser.scrollbarOverlay
-            onOpen: albumId => Navigation.go("album", albumId)
-        }
-
-        Text {
-            anchors.centerIn: detailGrid
-            visible: browser.selectedName !== "" && detailAlbums.ready && detailAlbums.error === "" && detailAlbums.albums === 0
-            text: I18n.tr("No albums in this selection", I18n.rev)
-            textFormat: Text.PlainText
-            font.pointSize: Type.body
-            color: Theme.color.textSecondary
-        }
+        kind: browser.entityKind
+        name: browser.selectedName
+        excludedSources: browser.excludedSources
+        artistRole: browser.artistRole
+        memory: browser.memory
+        scrollbarOverlay: browser.scrollbarOverlay
+        onOpenRequested: if (browser.selectedRaw) browser.openFullPage(browser.selectedRaw)
     }
 }

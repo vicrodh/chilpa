@@ -9478,6 +9478,9 @@ msgstr "El instalador no coincide con la suma de verificación fijada."
 msgid "The installer exceeded its output limit."
 msgstr "El instalador superó su límite de salida."
 
+msgid "The labels that released the albums in your library."
+msgstr "Los sellos que publicaron los álbumes de tu biblioteca."
+
 msgid "The last track that played here was “{}”, {} of {}."
 msgstr "La última pista que sonó aquí fue «{}», la {} de {}."
 
