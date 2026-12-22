@@ -53,7 +53,7 @@ impl Chilpa {
             row(chilpa_i18n::mark("Position"), "", &format!("{:.1} s", now.seconds), false),
             row(chilpa_i18n::mark("Output format"), "", &now.format, false),
             row(chilpa_i18n::mark("Bit-perfect"), "", &verdict, false),
-            row(chilpa_i18n::mark("Playback error"), "", &now.error, false),
+            row(chilpa_i18n::mark("Playback error"), "", &chilpa_diagnostics::playback_error(&now.error, crate::source_opener::of_plugin(&now.path).is_some()), false),
             row(chilpa_i18n::mark("Duration"), "", &format!("{:.1} s", now.total_seconds), false),
             row(chilpa_i18n::mark("Track title"), "", &now.title, false),
             row(chilpa_i18n::mark("Track artist"), "", &now.artist, false),
@@ -126,7 +126,7 @@ mod tests {
             {"label":"Endpoint","runtime":"192.168.1.2"}]}]}).to_string();
         let text = report(&doc);
         assert!(text.contains("ALSA: 1.2.15.3\n"));
-        assert!(text.contains("Endpoint: [address]\n"));
+        assert!(text.contains("Endpoint: xx.xx.xx.2\n"));
     }
     #[test]
     fn typed_versions_still_redact_private_values() {

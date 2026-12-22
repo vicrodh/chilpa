@@ -26,3 +26,9 @@ pub use bundle::bundle;
 pub use foreign::text as foreign;
 pub use gate::{gate, still_clean};
 pub use report::report;
+
+/// Why something would not play: the words of a plugin when the play was one
+/// of its, Chilpa's otherwise.
+pub fn playback_error(error: &str, of_plugin: bool) -> String {
+    if of_plugin && !error.is_empty() { foreign(error) } else { error.into() }
+}

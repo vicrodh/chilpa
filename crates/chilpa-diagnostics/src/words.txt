@@ -18,6 +18,7 @@ actions
 activated
 active
 activity
+actual
 adapter
 add
 added
@@ -928,7 +929,6 @@ match
 matched
 matches
 matching
-max
 maximum
 maybe
 mb

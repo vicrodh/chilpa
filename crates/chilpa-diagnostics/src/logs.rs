@@ -91,7 +91,10 @@ impl Store {
         let armor = shapes::armor(text);
         let private_key = self.private_key || armor.is_some();
         self.private_key = armor.unwrap_or(self.private_key);
-        let cleaned = redaction::clean(text);
+        // What an interface prints says nothing of whose it is, and a plugin
+        // can bring its own.
+        let interface = ["qml: ", "js: ", "file://"].iter().any(|start| text.starts_with(start));
+        let cleaned = if interface { format!("interface: {}", super::foreign::text(text)) } else { redaction::clean(text) };
         let message = if oversized || cleaned.len() > MAX_LINE { "[log entry exceeded the line limit]".into() }
             else if private_key || self.redact_continuation > 0 { SENSITIVE.into() } else { cleaned.clone() };
         let open = text.trim_end().trim_end_matches(['"', '\'']).ends_with([':', '=']);

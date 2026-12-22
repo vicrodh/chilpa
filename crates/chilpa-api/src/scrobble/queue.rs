@@ -133,7 +133,7 @@ impl Worker {
                 opened.map_err(|e| eprintln!("chilpa-scrobble: {} sign-in not opened: step={} backend={:?}", service.label, e.kind(), secrets.backend())).ok()
             })
             .and_then(|plain| String::from_utf8(plain).ok())
-            .inspect(|credential| chilpa_diagnostics::secrets::remember(credential));
+            .inspect(|credential| { chilpa_diagnostics::secrets::remember(credential); });
         let saved = read_json(&dir.join("state.json")).unwrap_or_default();
         let pending = read_json(&dir.join("pending.json")).unwrap_or_default();
         let worker = Self {

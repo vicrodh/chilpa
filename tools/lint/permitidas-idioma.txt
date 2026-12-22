@@ -1337,3 +1337,6 @@ sysdefault
 unjudged
 # The system call that makes a named pipe.
 mkfifo
+# The crate that looks for many texts at once, by the names of its authors.
+aho
+corasick

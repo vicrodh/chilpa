@@ -62,8 +62,8 @@ pub(super) fn begin(http:&dyn Http)->Result<Begin,Failure> {
     let reply=http.post_as("https://api.discogs.com/oauth/request_token","application/x-www-form-urlencoded",TIMEOUT,LARGEST,&header)
         .map_err(|_|Failure::Unreachable("authorization unavailable".into()))?;
     let values=form(reply)?;
-    let token=values.get("oauth_token").filter(|s|safe(s)).ok_or(Failure::Credential)?.clone();
-    let secret=values.get("oauth_token_secret").filter(|s|safe(s)).ok_or(Failure::Credential)?.clone();
+    let token=chilpa_diagnostics::secrets::remember(values.get("oauth_token").filter(|s|safe(s)).ok_or(Failure::Credential)?.clone());
+    let secret=chilpa_diagnostics::secrets::remember(values.get("oauth_token_secret").filter(|s|safe(s)).ok_or(Failure::Credential)?.clone());
     if values.get("oauth_callback_confirmed").map(String::as_str)!=Some("true") {return Err(Failure::Credential);}
     let url=format!("https://www.discogs.com/oauth/authorize?oauth_token={}",chilpa_meta::text::encode(&token));
     Ok(Begin {token,secret,url,consumer,signing})

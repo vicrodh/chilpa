@@ -15,7 +15,7 @@ pub fn version(text: &str) -> String {
 }
 
 pub fn clean(text: &str) -> String {
-    let text = shapes::unescaped(&secrets::take_out(&shapes::visible(text)));
+    let text = without_bytes(&shapes::masked(&shapes::unescaped(&secrets::take_out(&shapes::visible(text)))));
     let lower = text.to_ascii_lowercase();
     if ["password", "passwd", "passphrase", "token", "bearer", "authorization", "cookie", "secret", "credential",
         "api_key", "api-key", "apikey", "access_key", "session=", "session_id", "sessionid", "private key", "username", "user_name",
@@ -23,6 +23,22 @@ pub fn clean(text: &str) -> String {
         return SENSITIVE.into();
     }
     labelled(&words(&text))
+}
+
+/// A list of numbers can be a text byte by byte, which is how a failed
+/// conversion prints it: `[104, 117, ...]`.
+fn without_bytes(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('[') {
+        let inside = &rest[start + 1..];
+        let end = inside.find(|character: char| !(character.is_ascii_digit() || matches!(character, ',' | ' '))).unwrap_or(inside.len());
+        out.push_str(&rest[..=start]);
+        if inside[..end].matches(',').count() >= 3 { out.push_str("xxx"); } else { out.push_str(&inside[..end]); }
+        rest = &inside[end..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Endings of a file's name, where a path with spaces in it stops.
@@ -41,21 +57,23 @@ fn ordinary(word: &str) -> bool {
 
 fn words(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
-    let mut out: Vec<&str> = Vec::with_capacity(words.len());
+    let mut out: Vec<std::borrow::Cow<'_, str>> = Vec::with_capacity(words.len());
     let mut at = 0;
     while at < words.len() {
         let word = words[at];
         if let Some(stand_in) = shapes::hidden(word) {
-            out.push(stand_in);
+            out.push(stand_in.into());
             at = if stand_in == "[path]" { path_end(&words, at) } else { at } + 1;
             continue;
         }
         let before = |back: usize, one_of: &[&str]| at.checked_sub(back).is_some_and(|index| one_of.iter().any(|name| words[index].eq_ignore_ascii_case(name)));
         let named = before(1, &["user", "account", "username", "login"]) || (before(1, &["as"]) && before(2, &["in", "logged", "signed", "authenticated"]));
-        if named && !ordinary(word) {
-            out.push("[identity]");
+        let number = word.trim_matches(|character: char| !character.is_alphanumeric());
+        let id = !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit());
+        if named && (id || !ordinary(word)) {
+            out.push("[identity]".into());
             while at + 1 < words.len() && !ordinary(words[at + 1]) && shapes::hidden(words[at + 1]).is_none() { at += 1; }
-        } else { out.push(word); }
+        } else { out.push(shapes::masked_host(word).map_or(word.into(), Into::into)); }
         at += 1;
     }
     out.join(" ")
@@ -113,8 +131,8 @@ mod tests {
     fn numeric_versions_are_an_explicit_bounded_exception() {
         assert_eq!(version("1.2.15.3"), "1.2.15.3");
         assert_eq!(version(""), "");
-        assert_eq!(clean("endpoint 192.168.1.2"), "endpoint [address]");
-        assert_eq!(clean("1.2.15.3"), "[address]");
+        assert_eq!(clean("endpoint 192.168.1.2"), "endpoint xx.xx.xx.2");
+        assert_eq!(clean("1.2.15.3"), "xx.xx.xx.3");
         for value in ["password=fixture", "/home/fixture/1.2.15.3", "https://fixture.invalid/1.2.15.3", "1.2.15.3 person@fixture.invalid"] {
             assert!(!version(value).contains("fixture"));
         }
@@ -133,7 +151,7 @@ mod tests {
         }
         assert_eq!(clean("{\"file\":\"/home/person/private.flac\"}"), "[path]");
         assert_eq!(clean("café 日本語"), "café 日本語");
-        assert_eq!(clean("host 192.168.1.2"), "host [address]");
+        assert_eq!(clean("host 192.168.1.2"), "host xx.xx.xx.2");
     }
     #[test]
     fn a_path_ends_where_its_names_end() {
@@ -142,11 +160,21 @@ mod tests {
         assert_eq!(clean("open \"/home/kestrel/Lantern Pond\" failed"), "open [path] failed");
         assert_eq!(clean("copied /a/b.flac then /c/d.flac"), "copied [path] then [path]");
     }
+    #[test]
+    fn a_server_is_told_apart_and_not_located() {
+        assert_eq!(clean("chilpa-servers: removing source 3 (music.kestrel.net); its sync is stopped first"), "chilpa-servers: removing source 3 (music.xx.net); its sync is stopped first");
+        assert_eq!(clean("failed to lookup kestrel.com:8096 again"), "failed to lookup xx.com:8096 again");
+        assert_eq!(clean("refused by 192.168.7.99:8096"), "refused by xx.xx.xx.99:8096");
+        assert_eq!(clean("source 4 (Living room) removed"), "source 4 (Living room) removed");
+        assert_eq!(clean("user 88123456 failed"), "user [identity] failed");
+        assert_eq!(clean("FromUtf8Error { bytes: [104, 117, 110, 116, 50, 255] }"), "FromUtf8Error { bytes: [xxx] }");
+        assert_eq!(clean("audio: opened bluez_output.3C_22_FB_9A_10_7E.1"), "audio: opened bluez_output.xx_xx_xx_xx_xx_xx.1");
+    }
     /// What Chilpa logs and a report needs.
     #[test]
     fn what_a_report_needs_is_left_as_it_is() {
         for line in ["source-catalog: plugin=org.fixture.source job=library ok=false elapsed_ms=8500", "opened hw:1,0 S24_3LE 192000 Hz 2 ch",
-            "Chilpa 0.1.5 (2026-12-22, 349aa6c1b)", "native: plugin=org.fixture.source restarted ok=true", "NVIDIA GeForce RTX 3060",
+            "Chilpa 0.1.5 (2026-12-22, 349aa6c1b)", "native: plugin=org.fixture.source restarted ok=true", "NVIDIA GeForce RTX 3060", "devices: FiiO M11 Plus at 10002 read in 12 ms: 1 volumes, 0 known roots", "Selected output: Fosi Audio ZH3", "opened pipewire:alsa_output.usb-FiiO_FiiO_K7_Desktop_DAC-00.analog-stereo at 192000 Hz",
             "qrc: TypeError: Cannot read property 'width' of null", "pcm: format FLOAT_LE rate 96000 period 1024 buffer 4096",
             "thread 'main' panicked at library", "libQt6Core5Compat was loaded", "at 04:12:33 it stopped", "chilpa-servers: sync of source 3 started"] {
             assert_eq!(clean(line), line);

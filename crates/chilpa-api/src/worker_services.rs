@@ -61,14 +61,13 @@ impl WorkerServices for WorkerContext {
                 if !self.manifest.can_store() { return Err(BridgeError::Denied); }
                 let bytes = self.store.get(&self.manifest.id, &key).map_err(|e| { if e == chilpa_secrets::StoreError::Corrupt { eprintln!("chilpa-plugins: a private record of {} did not open (damaged, or sealed with another key)", self.manifest.id); } BridgeError::Storage })?;
                 match bytes {
-                    Some(bytes) => { chilpa_diagnostics::secrets::remember_sealed(&bytes); serde_json::from_slice(&bytes).map_err(|_| BridgeError::Storage) }
+                    Some(bytes) => { chilpa_diagnostics::secrets::remember_of(&self.manifest.id, &bytes); serde_json::from_slice(&bytes).map_err(|_| BridgeError::Storage) }
                     None => Ok(Value::Null),
                 }
             }
             ServiceOperation::PrivateSet { key, value } => {
                 if !self.manifest.can_store() { return Err(BridgeError::Denied); }
-                let bytes = serde_json::to_vec(&value).map_err(|_| BridgeError::InvalidMessage)?;
-                chilpa_diagnostics::secrets::remember_sealed(&bytes);
+                let bytes = chilpa_diagnostics::secrets::remember_of(&self.manifest.id, serde_json::to_vec(&value).map_err(|_| BridgeError::InvalidMessage)?);
                 self.store.set(&self.manifest.id, &key, &bytes).map_err(|_| BridgeError::Storage)?;
                 Ok(Value::Bool(true))
             }

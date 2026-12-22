@@ -68,9 +68,11 @@ fn tail(path: &Path) -> Option<Vec<String>> {
     file.take(BYTES).read_to_end(&mut bytes).ok()?;
     let text = String::from_utf8_lossy(&bytes);
     let mut carry = Carry::default();
-    // The first line of a cut file has lost its beginning.
-    let kept: Vec<String> = text.split('\n').skip(usize::from(from > 0)).filter(|line| !line.trim().is_empty())
-        .filter_map(|line| foreign::line(&mut carry, line.trim_end())).collect();
+    let mut lines = text.split('\n').filter(|line| !line.trim().is_empty());
+    // The first line of a cut file has lost its beginning: it is read only
+    // for what it leaves pending.
+    if from > 0 { if let Some(cut) = lines.next() { foreign::line(&mut carry, cut.trim_end()); } }
+    let kept: Vec<String> = lines.filter_map(|line| foreign::line(&mut carry, line.trim_end())).collect();
     Some(kept[kept.len().saturating_sub(LINES)..].to_vec())
 }
 
@@ -97,7 +99,7 @@ mod tests {
         let found = read(root.path(), "org.fixture.source");
         assert_eq!(found.iter().map(|tail| tail.name).collect::<Vec<_>>(), ["startup.log", "playback.log"]);
         assert_eq!(found[0].lines, ["0.010s started pid=4821", "8.000s failed error=TimeoutError: browser timed out"]);
-        assert_eq!(found[1].lines, ["2026-12-22T04:12:33 {\"event\": \"capture_failed\", \"track\": \"[hidden]\"}"]);
+        assert_eq!(found[1].lines, ["2026-12-22T04:12:33 {\"event\": \"capture_failed\", \"track\": \"xxx\"}"]);
         assert!(read(root.path(), "../plugin-desktop/org.fixture.source").is_empty());
     }
 

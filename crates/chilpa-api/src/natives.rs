@@ -588,7 +588,7 @@ fn launch(natives: &Arc<Natives>, manifest: &Manifest, folder: &Path, network: b
         if method == "host.request" {
             if let Some(natives) = weak.upgrade() { crate::plugin_broker::dispatch(&natives, &name, params.clone()); }
         } else if method == "log" {
-            chilpa_diagnostics::plugins::say(&name, "", params.get("message").and_then(Value::as_str).unwrap_or(""));
+            chilpa_diagnostics::plugins::say(&name, params.get("message").and_then(Value::as_str).unwrap_or(""));
         }
     });
     let launched = natives.launcher().launch(&paths, &id, MEMORY, network, notice).map_err(|_| {

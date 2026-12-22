@@ -9,6 +9,8 @@ rust-version.workspace = true
 # report a listener shares. No Qt, no player, no network: the facade posts
 # the text once it was reviewed.
 [dependencies]
+# Looks for every secret at once, in one reading of the text.
+aho-corasick = "1"
 chilpa-dirs.workspace = true
 chilpa-i18n.workspace = true
 chilpa-plugin.workspace = true

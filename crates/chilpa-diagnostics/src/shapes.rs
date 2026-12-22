@@ -21,11 +21,99 @@ pub(crate) fn unescaped(text: &str) -> String {
     out
 }
 
+/// Where a device or a computer is, masked in place: the line says which
+/// one it was and still reads.
+pub(crate) fn masked(text: &str) -> String { masked_devices(&masked_hardware(&masked_addresses(text))) }
+
+/// Hardware addresses, as `xx:xx:xx:xx:xx:xx`. A sound server writes one
+/// inside the name of a Bluetooth device.
+fn masked_hardware(text: &str) -> String {
+    let bytes = text.as_bytes();
+    if [b':', b'-', b'_'].iter().all(|mark| bytes.iter().filter(|byte| *byte == mark).count() < 5) { return text.into(); }
+    let mut out = String::with_capacity(text.len());
+    let (mut from, mut at) = (0, 0);
+    while at + 17 <= bytes.len() {
+        let run = &bytes[at..at + 17];
+        let mark = run[2];
+        let whole = b":-_".contains(&mark) && run.iter().enumerate().all(|(index, byte)| if index % 3 == 2 { *byte == mark } else { byte.is_ascii_hexdigit() })
+            && (at == 0 || !bytes[at - 1].is_ascii_alphanumeric()) && bytes.get(at + 17).is_none_or(|byte| !byte.is_ascii_alphanumeric());
+        if !whole { at += 1; continue; }
+        out.push_str(&text[from..at]);
+        out.push_str(&["xx"; 6].join(&(mark as char).to_string()));
+        at += 17;
+        from = at;
+    }
+    out.push_str(&text[from..]);
+    out
+}
+
+/// The name a sound server gives a device: its maker and its model.
+fn device(word: &str) -> bool {
+    ["alsa_output.", "alsa_input.", "bluez_output.", "bluez_input."].iter().any(|start| word.contains(start))
+        && word.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"_-.:,;\"'()".contains(&byte))
+}
+
+fn serial(piece: &str) -> bool {
+    key_like(piece) || (piece.len() >= 8 && piece.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+/// The names of devices, without the long number that is of one unit alone.
+fn masked_devices(text: &str) -> String {
+    // Most lines name none.
+    if !text.contains("put.") { return text.into(); }
+    text.split_inclusive(char::is_whitespace).map(|word| {
+        if !device(word.trim_end()) { return word.to_string(); }
+        word.split_inclusive(|character: char| !character.is_ascii_alphanumeric()).map(|piece| {
+            let body = piece.trim_end_matches(|character: char| !character.is_ascii_alphanumeric());
+            if serial(body) { format!("xxx{}", &piece[body.len()..]) } else { piece.into() }
+        }).collect()
+    }).collect()
+}
+
+/// IPv4 addresses with only their last number: enough to tell two devices
+/// apart, and not where they are.
+fn masked_addresses(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find(|character: char| character.is_ascii_digit()) {
+        let run = &rest[start..];
+        let end = run.find(|character: char| !(character.is_ascii_digit() || character == '.')).unwrap_or(run.len());
+        let number = run[..end].trim_end_matches('.');
+        let alone = !rest[..start].ends_with(|character: char| character.is_ascii_alphanumeric() || character == '.');
+        out.push_str(&rest[..start]);
+        match number.rsplit_once('.').filter(|_| alone && number.parse::<std::net::Ipv4Addr>().is_ok()) {
+            Some((_, last)) => { out.push_str("xx.xx.xx."); out.push_str(last); out.push_str(&run[number.len()..end]); }
+            None => out.push_str(&run[..end]),
+        }
+        rest = &run[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A host's name with only its first word and its ending: `music.xx.net`.
+/// `None` for what is not one.
+pub(crate) fn masked_host(word: &str) -> Option<String> {
+    if !word.contains('.') { return None; }
+    const ENDINGS: &[&str] = &["com", "net", "org", "io", "me", "dev", "app", "tv", "info", "biz", "xyz", "cloud", "online", "site", "live", "audio", "fm", "eu", "uk", "us", "ca", "mx",
+        "ar", "br", "cl", "co", "pe", "es", "pt", "fr", "de", "nl", "be", "ch", "at", "it", "pl", "cz", "se", "no", "fi", "dk", "ie", "ru", "ua", "jp", "cn", "tw", "kr", "au", "nz", "in", "za", "invalid", "example"];
+    let mut out = word.to_string();
+    for name in word.split(|character: char| !(character.is_alphanumeric() || ".-".contains(character))) {
+        let name = name.trim_matches(['.', '-']);
+        let labels: Vec<&str> = name.split('.').collect();
+        let Some(last) = labels.last().filter(|_| labels.len() >= 2 && !crate::plugins::is_plugin(name)) else { continue };
+        if !ENDINGS.contains(&last.to_ascii_lowercase().as_str()) || labels.iter().any(|label| label.is_empty() || *label == "xx") { continue; }
+        out = out.replace(name, &if labels.len() == 2 { format!("xx.{last}") } else { format!("{}.xx.{last}", labels[0]) });
+    }
+    (out != word).then_some(out)
+}
+
 /// What stands for `word` when it holds an address, a path, an identity or
 /// a key. The word is what lies between two spaces.
 pub(crate) fn hidden(word: &str) -> Option<&'static str> {
     // Most words are short and plain: nothing below is found in them.
     if word.len() < 8 && word.bytes().all(|byte| byte.is_ascii_alphanumeric()) { return None; }
+    if device(word) && !word.split(|character: char| !character.is_ascii_alphanumeric()).any(serial) && masked_hardware(word) == word { return None; }
     let lower = word.to_ascii_lowercase();
     if lower.contains("://") || lower.contains("www.") || lower.contains("data:") { return Some("[url]"); }
     if word.contains('@') { return Some("[identity]"); }
@@ -79,12 +167,12 @@ fn address(word: &str) -> bool {
 pub(crate) enum Label { Credential, Person, Other }
 
 const CREDENTIALS: &[&str] = &["key", "keys", "pass", "passwd", "password", "passwords", "passphrase", "passcode", "pwd", "pw", "token", "tokens",
-    "secret", "secrets", "auth", "authorization", "authentication", "bearer", "basic", "cookie", "cookies", "session", "sessions", "sid", "jwt", "credential",
+    "secret", "secrets", "auth", "authorization", "authentication", "bearer", "basic", "cookie", "cookies", "cvv", "cvc", "session", "sessions", "sid", "jwt", "credential",
     "credentials", "signature", "sig", "sign", "signed", "nonce", "otp", "pin", "csrf", "xsrf", "apikey", "seed", "private", "certificate",
     "challenge", "verifier", "assertion", "license", "licence", "salt", "hmac", "digest", "hash", "ticket", "grant"];
 const PEOPLE: &[&str] = &["id", "ids", "uid", "uuid", "guid", "user", "users", "username", "userid", "usr", "account", "accounts", "login", "logon",
     "email", "mail", "emails", "nick", "nickname", "owner", "member", "subscriber", "customer", "client", "phone", "mobile", "birth", "birthday",
-    "birthdate", "serial", "fullname", "firstname", "lastname", "surname", "person", "who"];
+    "birthdate", "born", "serial", "card", "document", "address", "latitude", "longitude", "zip", "fullname", "firstname", "lastname", "surname", "person", "who"];
 
 pub(crate) fn label(name: &str) -> Label {
     let parts: Vec<String> = vocabulary::parts(name).iter().map(|part| part.to_ascii_lowercase()).collect();
@@ -109,6 +197,6 @@ pub(crate) fn armor(line: &str) -> Option<bool> {
 
 /// Codes sent to a person to prove who they are.
 pub(crate) fn proves_identity(lower: &str) -> bool {
-    ["verification code", "one time code", "one-time", "passcode", "2fa", "two factor", "two-factor", "sms code", "login code", "sign-in code", "security code", "otp"]
+    ["verification code", "one time code", "pairing code", "access code", "enter code", "your code", "auth code", "authorization code", "activation code", "code sent", "code is", "one-time", "passcode", "2fa", "two factor", "two-factor", "sms code", "login code", "sign-in code", "security code", "otp"]
         .iter().any(|words| lower.contains(words))
 }

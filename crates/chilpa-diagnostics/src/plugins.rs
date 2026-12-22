@@ -12,8 +12,10 @@ const FAILURES: usize = 50;
 /// Lines a plugin may say at once, and how many more each second.
 const BURST: f64 = 100.0;
 const PER_SECOND: f64 = 10.0;
-/// What plugins may write to the log file in one run, all together.
-const DISK: usize = 256 * 1024;
+/// What each plugin may write to the log file in one run.
+const DISK: usize = 32 * 1024;
+/// And all of them together.
+const DISK_OF_ALL: usize = 256 * 1024;
 /// The longest reason of a failure that is read.
 const REASON: usize = 1024;
 
@@ -40,6 +42,9 @@ struct Plugin {
     seen: VecDeque<(String, usize)>,
     allowance: Option<(f64, Instant)>,
     dropped: usize,
+    /// What the last note left pending: the next one can bring its value.
+    notes: Carry,
+    written: usize,
 }
 
 #[derive(Default)]
@@ -53,7 +58,7 @@ impl Plugins {
         self.known.values().flat_map(|plugin| plugin.failures.iter().chain(&plugin.said))
     }
     pub(crate) fn clear(&mut self) {
-        for plugin in self.known.values_mut() { plugin.said.clear(); plugin.failures.clear(); plugin.seen.clear(); plugin.bytes = 0; plugin.dropped = 0; }
+        for plugin in self.known.values_mut() { plugin.said.clear(); plugin.failures.clear(); plugin.seen.clear(); plugin.bytes = 0; plugin.dropped = 0; plugin.notes = Carry::default(); }
     }
     pub(crate) fn told(&self) -> Vec<Told> {
         self.known.iter().map(|(id, plugin)| Told { id: id.clone(), version: plugin.version.clone(),
@@ -67,8 +72,11 @@ impl Plugins {
         Some(self.known.entry(id.into()).or_default())
     }
     /// What still fits on the disk.
-    fn written(&mut self, said: Vec<Entry>) -> Vec<Entry> {
-        said.into_iter().filter(|entry| { self.written += entry.message.len() + 64; self.written <= DISK }).collect()
+    fn written(&mut self, id: &str, said: Vec<Entry>) -> Vec<Entry> {
+        let Some(plugin) = self.known.get_mut(id) else { return Vec::new() };
+        said.into_iter().filter(|entry| { let size = entry.message.len() + 64;
+            if plugin.written + size > DISK || self.written + size > DISK_OF_ALL { return false; }
+            plugin.written += size; self.written += size; true }).collect()
     }
     fn say(&mut self, id: &str, part: &str, line: Option<String>, now: Instant) -> Vec<Entry> {
         let Some(plugin) = self.of(id) else { return Vec::new() };
@@ -93,7 +101,7 @@ impl Plugins {
             let Some(old) = plugin.said.pop_front() else { break };
             plugin.bytes -= old.message.len();
         }
-        self.written(said)
+        self.written(id, said)
     }
 }
 
@@ -101,7 +109,8 @@ impl Plugins {
 /// started or not.
 pub fn starting(id: &str, version: &str) {
     // A version is numbers and a few known words, or it is not shown.
-    let version = if version.len() <= 32 && !version.contains(char::is_whitespace) { foreign::text(version) } else { foreign::HIDDEN.into() };
+    let plain = version.split('.').count() <= 3 && version.split('.').all(|part| (1..=3).contains(&part.len()) && part.bytes().all(|byte| byte.is_ascii_digit()));
+    let version = if plain { version.to_string() } else if version.len() <= 32 && !version.contains(char::is_whitespace) { foreign::text(version) } else { foreign::HIDDEN.into() };
     logs::with_plugins(|plugins| {
         if let Some(plugin) = plugins.of(id) { plugin.version = version; }
         ((), Vec::new())
@@ -120,9 +129,13 @@ pub fn listen(id: &str, part: &'static str) -> impl FnMut(Option<&str>) + Send +
     }
 }
 
-/// One line by itself.
-pub fn say(id: &str, part: &'static str, line: &str) {
-    listen(id, part)(Some(line));
+/// One note a plugin sends. Its notes are one stream.
+pub fn say(id: &str, line: &str) {
+    logs::with_plugins(|plugins| {
+        let Some(plugin) = plugins.of(id) else { return ((), Vec::new()) };
+        let line = foreign::line(&mut plugin.notes, line);
+        ((), plugins.say(id, "", line, Instant::now()))
+    });
 }
 
 /// Why something asked of a plugin failed.
@@ -140,7 +153,7 @@ pub struct Failure<'a> {
 
 pub fn failed(id: &str, failure: &Failure<'_>) {
     let reason = if failure.reason.len() > REASON { foreign::HIDDEN.into() } else if failure.reason.is_empty() { String::new() } else { foreign::text(failure.reason) };
-    let same = format!("operation={} code={}", foreign::text(failure.operation), foreign::text(failure.code));
+    let same = foreign::text(&format!("operation={} code={}", failure.operation, failure.code));
     let mut why = String::new();
     if !failure.kind.is_empty() { why.push_str(&format!(" kind={}", foreign::text(failure.kind))); }
     if !reason.is_empty() { why.push_str(&format!(" reason={reason}")); }
@@ -160,7 +173,7 @@ pub fn failed(id: &str, failure: &Failure<'_>) {
         plugin.failures.push_back(entry.clone());
         plugin.seen.push_back((key, times));
         while plugin.failures.len() > FAILURES { plugin.failures.pop_front(); plugin.seen.pop_front(); }
-        ((), if times.is_power_of_two() { plugins.written(vec![entry]) } else { Vec::new() })
+        ((), if times.is_power_of_two() { plugins.written(id, vec![entry]) } else { Vec::new() })
     });
 }
 
