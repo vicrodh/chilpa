@@ -24,6 +24,6 @@ mod shapes;
 mod vocabulary;
 
 pub use bundle::bundle;
-pub use foreign::text as foreign;
+pub use foreign::{kept_error, text as foreign};
 pub use gate::{gate, still_clean};
 pub use report::report;

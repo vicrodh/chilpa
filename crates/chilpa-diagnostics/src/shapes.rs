@@ -173,13 +173,16 @@ pub(crate) fn hidden(word: &str) -> Option<&'static str> {
     if word.len() < 8 && word.bytes().all(|byte| byte.is_ascii_alphanumeric()) { return None; }
     if device(word) && !word.split(|character: char| !character.is_ascii_alphanumeric()).any(serial) && masked_hardware(word) == word { return None; }
     if own_source(word) || windows_status(word.trim_matches(|character: char| !character.is_ascii_alphanumeric())) { return None; }
+    // `index=0/12`: which of how many.
+    if word.split_once('=').and_then(|(name, of)| Some((name, of.split_once('/')?))).is_some_and(|(name, (one, all))| name == "index"
+        && [one, all].iter().all(|number| (1..=6).contains(&number.len()) && number.bytes().all(|byte| byte.is_ascii_digit()))) { return None; }
     let lower = word.to_ascii_lowercase();
     if lower.contains("://") || lower.contains("www.") || lower.contains("data:") { return Some("[url]"); }
     if word.contains('@') { return Some("[identity]"); }
     if word.contains('\\') || (word.contains('/') && !protocol(word)) || word.starts_with('~') { return Some("[path]"); }
     if address(&lower) { return Some("[address]"); }
     let runs = || word.split(|character: char| !(character.is_ascii_alphanumeric() || "_-+.=%".contains(character)));
-    if runs().flat_map(|run| run.split('=')).any(|run| run.len() >= 32 && !crate::plugins::is_plugin(run.trim_matches('.')) && !of_a_program(run)) { return Some("[identifier]"); }
+    if runs().flat_map(|run| run.split('=')).any(|run| run.len() >= 32 && !crate::plugins::is_plugin(run.trim_matches('.')) && crate::foreign::error_type(run).is_none() && !of_a_program(run)) { return Some("[identifier]"); }
     if word.split(|character: char| !character.is_ascii_alphanumeric()).any(key_like) { return Some("[identifier]"); }
     None
 }

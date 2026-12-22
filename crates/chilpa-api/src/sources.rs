@@ -985,6 +985,7 @@ impl Chilpa {
             return;
         }
         if !entry.playable {
+            chilpa_diagnostics::failures::said(&entry.why_not);
             self.now.error = if entry.why_not.is_empty() {
                 chilpa_i18n::t("this cannot be played")
             } else {

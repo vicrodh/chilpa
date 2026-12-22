@@ -5,6 +5,7 @@
 //! been there. There is nothing to remember from one line to the next.
 use crate::shapes::{self, Label};
 use crate::{secrets, vocabulary};
+use aho_corasick::AhoCorasick;
 use std::{collections::{HashMap, VecDeque}, sync::{LazyLock, RwLock}};
 
 pub(crate) const HIDDEN: &str = "[hidden]";
@@ -60,52 +61,104 @@ pub fn line(raw: &str) -> Option<String> {
     Some(out)
 }
 
-/// Whole sentences of plugins, as they came, each with its facts. An error
+/// Whole messages of plugins, as they came, each with its facts. An error
 /// becomes a text like any other on its way to the listener, and whoever
 /// writes it in the log no longer knows whose words it has: they are known by
 /// themselves.
-static HEARD: LazyLock<RwLock<VecDeque<(String, String)>>> = LazyLock::new(RwLock::default);
-const MOST_HEARD: usize = 256;
+#[derive(Default)]
+struct Heard { messages: VecDeque<Message>, finder: Option<Finder>, forgot: bool }
+struct Message { said: String, forms: Vec<Form> }
+#[derive(Clone)]
+struct Form { text: String, facts: String, cut: bool }
+struct Finder { searched: AhoCorasick, forms: Vec<Form> }
+
+static HEARD: LazyLock<RwLock<Heard>> = LazyLock::new(RwLock::default);
+const MOST_HEARD: usize = 512;
+const MOST_BYTES: usize = 512 * 1024;
+const MOST_OF_ONE: usize = 64 * 1024;
+/// Lines of one message that are known by themselves, too.
+const MOST_LINES: usize = 1024;
+/// Of a longer one its beginning is known, and it hides what follows.
+const LONGEST_HEARD: usize = 512;
 
 /// Notes what a plugin said, before anyone else can repeat it.
 pub(crate) fn heard(said: &str) {
-    let said = shapes::visible(said);
-    // A line that breaks is logged as several.
-    let lines = said.lines().filter(|_| said.contains('\n'));
-    let mut heard = HEARD.write().unwrap_or_else(|error| error.into_inner());
-    for one in std::iter::once(said.as_str()).chain(lines).map(str::trim) {
-        // One word of any program says nothing of its own.
-        if one.len() < 4 || vocabulary::knows(one) || heard.iter().any(|(known, _)| known == one) { continue; }
-        heard.push_back((one.into(), text(one)));
-        if heard.len() > MOST_HEARD { heard.pop_front(); }
+    let mut end = said.len().min(MOST_OF_ONE);
+    while !said.is_char_boundary(end) { end -= 1; }
+    let whole = end == said.len();
+    let said = &said[..end];
+    {
+        let mut heard = HEARD.write().unwrap_or_else(|error| error.into_inner());
+        if let Some(at) = heard.messages.iter().position(|message| message.said == said) {
+            // Said again: it is the last to be forgotten.
+            if let Some(message) = heard.messages.remove(at) { heard.messages.push_back(message); }
+            return;
+        }
     }
+    let mut forms: Vec<Form> = Vec::new();
+    let mut add = |one: &str, cut: bool| {
+        let one = one.trim();
+        // One word of any program says nothing of its own.
+        if one.len() < 4 || vocabulary::knows(one) { return; }
+        let told = text(&shapes::visible(one));
+        // As it is shown, and as it is printed between quotes.
+        for form in [shapes::visible(one).trim().to_string(), inside(one), inside(&shapes::visible(one))] {
+            let mut end = form.len().min(LONGEST_HEARD);
+            while !form.is_char_boundary(end) { end -= 1; }
+            let cut = cut || end < form.len();
+            if end >= 4 && !forms.iter().any(|known| known.text == form[..end]) { forms.push(Form { text: form[..end].into(), facts: told.clone(), cut }); }
+        }
+    };
+    add(said, !whole);
+    // A line that breaks is logged as several.
+    if said.trim().contains('\n') { said.lines().take(MOST_LINES).for_each(|line| add(line, false)); }
+    let mut heard = HEARD.write().unwrap_or_else(|error| error.into_inner());
+    heard.messages.push_back(Message { said: said.into(), forms });
+    // What does not fit in the lines that are known cannot be vouched for.
+    if !whole || said.lines().count() > MOST_LINES { heard.forgot = true; }
+    let size = |heard: &Heard| heard.messages.iter().map(|message| message.said.len()).sum::<usize>();
+    while heard.messages.len() > MOST_HEARD || size(&heard) > MOST_BYTES { heard.messages.pop_front(); heard.forgot = true; }
+    let forms: Vec<Form> = heard.messages.iter().flat_map(|message| message.forms.iter().cloned()).collect();
+    heard.finder = AhoCorasick::new(forms.iter().map(|form| &form.text)).ok().map(|searched| Finder { searched, forms });
 }
 
-/// `text` with the facts of every sentence a plugin said in the place of it.
-pub(crate) fn without_heard(text: &str) -> String {
+/// `text` as it is printed between quotes, without them.
+fn inside(text: &str) -> String {
+    let printed = format!("{text:?}");
+    printed[1..printed.len() - 1].into()
+}
+
+/// `text` with the facts of every message a plugin said in the place of it.
+pub(crate) fn without_heard(text: &str) -> String { replaced(text).unwrap_or_else(|| text.into()) }
+
+fn replaced(text: &str) -> Option<String> {
     let heard = HEARD.read().unwrap_or_else(|error| error.into_inner());
-    // The longest first: one can be part of another.
-    let mut found: Vec<_> = heard.iter().flat_map(|(said, facts)| {
-        let printed = format!("{said:?}");
-        [Some(said.clone()), (printed.len() > said.len() + 2).then(|| printed[1..printed.len() - 1].to_string())].into_iter().flatten().map(move |form| (form, facts))
-    }).filter(|(form, _)| text.contains(form.as_str())).collect();
-    found.sort_by_key(|(form, _)| std::cmp::Reverse(form.len()));
-    let mut out = text.to_string();
-    for (form, facts) in found {
-        let (mut done, mut rest) = (String::with_capacity(out.len()), out.as_str());
-        while let Some(at) = rest.find(&form) {
-            let end = at + form.len();
-            // Not inside of a longer word.
-            let edge = |near: Option<char>, own: Option<char>| !(near.is_some_and(char::is_alphanumeric) && own.is_some_and(char::is_alphanumeric));
-            let alone = edge(rest[..at].chars().next_back().or(done.chars().next_back()), form.chars().next()) && edge(rest[end..].chars().next(), form.chars().next_back());
-            done.push_str(&rest[..at]);
-            done.push_str(if alone { facts } else { &form });
-            rest = &rest[end..];
-        }
-        done.push_str(rest);
-        out = done;
+    let Finder { searched, forms } = heard.finder.as_ref()?;
+    // Not inside of a longer word.
+    let edge = |near: Option<char>, own: Option<char>| !(near.is_some_and(char::is_alphanumeric) && own.is_some_and(char::is_alphanumeric));
+    let mut found: Vec<_> = searched.find_overlapping_iter(text).filter_map(|one| {
+        let form = &forms[one.pattern().as_usize()];
+        let alone = edge(text[..one.start()].chars().next_back(), form.text.chars().next())
+            && (form.cut || edge(text[one.end()..].chars().next(), form.text.chars().next_back()));
+        alone.then(|| (one.start(), if form.cut { text.len() } else { one.end() }, form.facts.as_str()))
+    }).collect();
+    if found.is_empty() { return None; }
+    // Where two meet, both go: the longest says what they were.
+    found.sort_by_key(|(start, end, _)| (*start, std::cmp::Reverse(*end)));
+    let (mut out, mut until) = (String::with_capacity(text.len()), 0);
+    for (start, end, facts) in found {
+        if start >= until { out.push_str(&text[until..start]); out.push_str(facts); }
+        until = until.max(end);
     }
-    out
+    out.push_str(&text[until..]);
+    Some(out)
+}
+
+/// An error that stays until another takes its place, which can be after
+/// what a plugin said was forgotten. Then nobody knows whose words these are.
+pub fn kept_error(error: &str) -> String {
+    let forgot = HEARD.read().unwrap_or_else(|poisoned| poisoned.into_inner()).forgot;
+    if error.is_empty() || !forgot || replaced(&shapes::visible(error)).is_some() { error.into() } else { text(error) }
 }
 
 /// One text by itself, such as the message of an error.
@@ -240,7 +293,7 @@ fn refusal(text: &str) -> bool {
 /// Words of the names of errors that no list of ordinary ones has.
 const OF_ERRORS: &[&str] = &["Operational", "Cert", "Verification", "Integrity", "Programming", "Decode", "Encode", "Unicode", "Attribute", "Runtime", "Assertion", "Key", "Index", "Type", "Value", "Import", "Module",
     "Called", "Process", "Recursion", "Memory", "Stop", "Iteration", "Broken", "Pipe", "File", "Exists", "Child", "Interrupted", "Permission", "Reset", "Refused", "Aborted", "Incomplete", "Read", "Remote", "Disconnected",
-    "Max", "Retry", "Chunked", "Encoding", "Proxy", "Connect", "Connection", "Not", "Found", "Json", "Database", "Browser", "Session", "Protocol"];
+    "Max", "Retry", "Chunked", "Encoding", "Proxy", "Connect", "Connection", "Not", "Found", "Json", "Database", "Browser", "Session", "Protocol", "Element", "Click", "Intercepted", "Interactable", "Stale", "Reference", "No", "Such", "Web", "Driver", "Script", "Navigation"];
 
 fn known(name: &str) -> bool {
     let parts = vocabulary::parts(name);
@@ -248,7 +301,7 @@ fn known(name: &str) -> bool {
 }
 
 /// The name of an error, without the module it is from.
-fn error_type(word: &str) -> Option<&str> {
+pub(crate) fn error_type(word: &str) -> Option<&str> {
     let name = word.rsplit('.').next().unwrap_or("");
     let shaped = name.starts_with(|character: char| character.is_ascii_uppercase()) && name.bytes().all(|byte| byte.is_ascii_alphanumeric())
         && ["Error", "Exception", "Timeout", "Interrupt", "Warning"].iter().any(|end| name.ends_with(end));
@@ -299,6 +352,8 @@ fn fact(words: &[Word<'_>], at: usize, first: bool) -> Option<(String, usize)> {
     if start && STAGES.contains(&here) { return Some((here.into(), 1)); }
     if SYSTEM_ERRORS.contains(&here) { return Some((here.into(), 1)); }
     if let Some(name) = error_type(here) { return Some((name.into(), 1)); }
+    // `rate_limited`, `SubscriptionRequired`: a phrase as a program writes it.
+    if let Some(reason) = reason(here).filter(|_| !after_private) { return Some((reason, 1)); }
     if desktop_error(here) { return Some((here.into(), 1)); }
     // A status of Windows, which says what failed.
     if shapes::windows_status(here) { return Some((here.into(), 1)); }
@@ -339,6 +394,13 @@ fn fact(words: &[Word<'_>], at: usize, first: bool) -> Option<(String, usize)> {
     None
 }
 
+fn reason(word: &str) -> Option<String> {
+    if word.len() > 64 || !word.bytes().all(|byte| byte.is_ascii_alphabetic() || byte == b'_' || byte == b'-') { return None; }
+    let parts: Vec<String> = vocabulary::parts(word).iter().map(|part| part.to_ascii_lowercase()).collect();
+    let known = parts.len() > 1 && PHRASES.get(parts[0].as_str())?.iter().any(|phrase| *phrase == parts);
+    known.then(|| parts.join(" "))
+}
+
 fn uptime(word: &str) -> bool {
     word.strip_suffix('s').and_then(|number| number.split_once('.')).is_some_and(|(whole, part)| digits(whole, 5) && part.len() == 3 && digits(part, 3))
 }
@@ -360,6 +422,8 @@ mod tests {
             ("HTTP 503 while loading the library after 8500 ms", "HTTP 503; 8500 ms [+text]"),
             ("HTTP/1.1 503 Service Unavailable", "HTTP 503; service unavailable"),
             ("HTTP Error 404: Not Found", "HTTP 404; not found"), ("401 Unauthorized", "status 401 [+text]"), ("KeyError: 'kestrel'", "KeyError [+text]"), ("sqlite3.OperationalError: disk full", "OperationalError; disk full"), ("{\"code\":403}", "code=403"),
+            ("rate_limited", "rate limited"), ("SubscriptionRequired", "subscription required"), ("error: session_expired", "session expired [+text]"), ("reason=not_found", "not found [+text]"),
+            ("ElementClickInterceptedException", "ElementClickInterceptedException"), ("no lyrics", "no lyrics"),
             ("TimeoutError: the request timed out", "TimeoutError; the request timed out"),
             ("requests.exceptions.ConnectionError: Max retries exceeded", "ConnectionError; max retries exceeded"),
             ("org.freedesktop.DBus.Error.NoReply: no reply", "org.freedesktop.DBus.Error.NoReply [+text]"),
@@ -380,7 +444,7 @@ mod tests {
     #[test]
     fn no_word_of_a_line_is_copied() {
         for line in ["login failed for player123", "login('ana', 'music99')", "library", "password is retry", "the user library signed in", "password: login failed", "\"token\": \"timed out\"",
-            "cvv code: 482", "code=482", "status: 4821", "password 4821 ms", "user 482 ready", "call 612.345.678", "1987-03-14 is the date", "\u{fffd}\u{fffd}"] {
+            "password not_found", "password: rate_limited", "kestrel_not_found", "NotFoundKestrel", "cvv code: 482", "code=482", "status: 4821", "password 4821 ms", "user 482 ready", "call 612.345.678", "1987-03-14 is the date", "\u{fffd}\u{fffd}"] {
             let told = one(line);
             assert!(["", "login failed [+text]"].contains(&told.as_str()), "{line}: {told}");
         }

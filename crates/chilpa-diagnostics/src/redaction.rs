@@ -35,7 +35,7 @@ pub fn device(text: &str) -> String {
 }
 
 pub fn clean(text: &str) -> String {
-    let text = without_bytes(&shapes::masked(&shapes::unescaped(&secrets::take_out(&crate::foreign::without_heard(&shapes::visible(text))))));
+    let text = without_bytes(&shapes::masked(&shapes::unescaped(&secrets::take_out(&without_value(&crate::foreign::without_heard(&shapes::visible(text)))))));
     let lower = without_fixed(&text.to_ascii_lowercase());
     if ["password", "passwd", "passphrase", "token", "bearer", "authorization", "cookie", "secret", "credential",
         "api_key", "api-key", "apikey", "access_key", "session=", "session_id", "sessionid", "private key", "username", "user_name",
@@ -53,6 +53,19 @@ fn without_fixed(lower: &str) -> String {
         for end in [")", ";", " [+text]"] { text = text.replace(&format!("{said}{end}"), end); }
     }
     text
+}
+
+/// An answer that could not be read is described with the value that was
+/// wrong in it: what kind it was is enough.
+fn without_value(text: &str) -> String {
+    let mut out = text.to_string();
+    for (start, end) in [("invalid type: ", ", expected "), ("invalid value: ", ", expected "), ("unknown variant ", ", expected ")] {
+        let Some(at) = out.find(start).map(|at| at + start.len()) else { continue };
+        let until = out[at..].rfind(end).map_or(out.len(), |end| at + end);
+        let kind = out[at..until].split(' ').next().filter(|kind| ["string", "integer", "map", "sequence", "null", "boolean", "floating", "character", "byte"].contains(kind)).unwrap_or("[hidden]").to_string();
+        out.replace_range(at..until, &kind);
+    }
+    out
 }
 
 /// A list of numbers can be a text byte by byte, which is how a failed
@@ -125,6 +138,12 @@ fn path_end(words: &[&str], start: usize) -> usize {
     if let Some(quote @ ('"' | '\'')) = begins.chars().next() {
         if begins[1..].contains(quote) { return start; }
         if let Some(end) = (start + 1..words.len()).find(|&at| words[at].contains(quote)) { return end; }
+    }
+    // `path="/x/a b.flac" played=`: the quote that another field follows. One
+    // that is part of a name is followed by more of it.
+    if begins.contains("=\"") {
+        let field = |word: &str| word.split_once('=').is_some_and(|(name, _)| !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'_'));
+        if let Some(end) = (start..words.len()).find(|&at| words[at].ends_with('"') && !words[at].ends_with("=\"") && words.get(at + 1).is_some_and(|next| field(next))) { return end; }
     }
     let mut end = start;
     loop {

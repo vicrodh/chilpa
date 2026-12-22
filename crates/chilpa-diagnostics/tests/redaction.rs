@@ -282,3 +282,64 @@ fn a_title_with_an_at_sign_is_whole() {
     let document = facts(serde_json::json!([{"label": "Track album", "format": "name", "runtime": "Live @ Wembley"}]));
     assert!(bundle(&document).contains("Track album: Live @ Wembley\n"));
 }
+
+fn refused(message: &str) {
+    let _ = chilpa_diagnostics::failures::asked(PLUGIN, "track.resolve", || Err::<(), _>(chilpa_plugin::native::NativeError::Rpc { code: -32000, message: message.into(), data: None }));
+}
+
+fn error_row(error: &str) -> String {
+    report(&facts(serde_json::json!([{"label": "Playback error", "runtime": chilpa_diagnostics::kept_error(error)}])))
+}
+
+/// The error of what is playing stays while a plugin goes on failing.
+#[test]
+fn a_sentence_is_not_forgotten_while_it_is_shown() {
+    let _alone = ALONE.lock().unwrap_or_else(|error| error.into_inner());
+    logs::clear();
+    let shown = "Subscription of Ana Kestrel ended; kestrel99 is not entitled";
+    refused(shown);
+    for trace in 0..5 { refused(&(0..61).map(|line| format!("trace {trace} line {line}")).collect::<Vec<_>>().join("\n")); }
+    let text = error_row(shown);
+    assert!(!text.contains("estrel") && text.contains("not entitled"), "{text}");
+    for other in 0..600 { refused(&format!("another failure {other}")); }
+    let text = error_row(shown);
+    assert!(!text.contains("estrel") && text.contains("Playback error: not entitled"), "{text}");
+    logs::clear();
+}
+
+#[test]
+fn a_sentence_is_known_however_it_is_printed() {
+    let _alone = ALONE.lock().unwrap_or_else(|error| error.into_inner());
+    logs::clear();
+    let long = format!("rejected {}", "Ana Kestrel ".repeat(400));
+    for said in ["\u{1b}[31mAna Kestrel\u{1b}[0m has no plan here", "Ana\u{200b} Kestrel has\u{7} no plan", "Ana Kestrel", "Ana Kestrel lives", "plan of Ana", long.as_str()] {
+        refused(said);
+        logs::append(&format!("[playback + 1.5ms #000003 worker] facade.unavailable_passed play=3 index=0 why={said:?}"));
+        logs::append(&format!("sources: it failed: {said}"));
+    }
+    // One that is part of another, and two that meet.
+    logs::append("sources: Ana Kestrel livesx");
+    logs::append("sources: the plan of Ana Kestrel ended");
+    for (output, text) in outputs() { assert!(!text.contains("Kestrel") && !text.contains(" Ana"), "{output}: {text}"); }
+    logs::clear();
+}
+
+/// Why a reply was not understood quotes what was in it.
+#[test]
+fn a_reply_that_is_not_understood_is_described_and_not_quoted() {
+    for (line, shown) in [
+        ("it answered something that is not understood: invalid type: string \"kestrel99\", expected a sequence at line 1 column 21", "it answered something that is not understood: invalid type: string, expected a sequence at line 1 column 21"),
+        ("failed: invalid value: integer `88123456`, expected u8 at line 1 column 9", "failed: invalid value: integer, expected u8 at line 1 column 9"),
+        ("failed: unknown variant `kestrel99`, expected `a` or `b`", "failed: unknown variant [hidden], expected `a` or `b`"),
+    ] { assert_eq!(redaction::clean(line), shown); }
+}
+
+/// A path ends at its quote, and the fields after it are read.
+#[test]
+fn what_follows_a_path_is_told() {
+    assert_eq!(redaction::clean("player.track_passed_over index=0/12 path=\"/home/kestrel/Lantern Pond/One.flac\" played=0ns why=the file ended early"),
+        "player.track_passed_over index=0/12 [path] played=0ns why=the file ended early");
+    for line in ["open path=\"/home/kestrel/a \\\"Kestrel Pond\\\" b.flac\" error=gone", "path=\"/home/x/a \\\"b\\\" Kestrel=1.flac\" played=1ns"] {
+        assert!(!redaction::clean(line).to_lowercase().contains("kestrel"), "{}", redaction::clean(line));
+    }
+}

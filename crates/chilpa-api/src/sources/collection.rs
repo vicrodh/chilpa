@@ -116,6 +116,15 @@ mod tests {
             {"id":"track:one", "title":"First", "kind":"item", "playable":true, "duration_ms":180000}
         ], "presentation":{"track:one":{"entity":"track", "track_number":1}}})).unwrap()
     }
+    /// Why a row cannot be played is the plugin's own words.
+    #[test]
+    fn why_a_row_is_not_played_is_no_word_of_chilpa() {
+        let mut app = Chilpa::default();
+        app.sources.entries = vec![serde_json::from_str(r#"{"id":"1","title":"One","kind":"item","playable":false,"why_not":"Only on the plan of Ana Kestrel"}"#).unwrap()];
+        app.play_entry("1");
+        assert_eq!(app.now.error, "Only on the plan of Ana Kestrel");
+        assert!(!chilpa_diagnostics::redaction::clean(&app.now.error).contains("Kestrel"));
+    }
     #[test]
     fn preview_keeps_the_browser_and_rejects_late_answers() {
         let mut app = Chilpa::default();

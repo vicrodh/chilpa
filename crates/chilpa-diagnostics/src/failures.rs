@@ -44,6 +44,10 @@ pub fn answered(id: &str, operation: &str, answer: &Result<Reply, PluginError>, 
     failed(id, &Failure { operation, code, reason, elapsed: started.elapsed(), ..Default::default() });
 }
 
+/// What a plugin said in an answer that is no error, such as why one of its
+/// rows cannot be played, when it is about to be shown as one.
+pub fn said(words: &str) { foreign::heard(words); }
+
 /// Something that failed before the plugin could answer, in Chilpa's words:
 /// what a plugin said is no part of them but what was heard of it.
 pub fn told(id: &str, operation: &str, code: &str, reason: &str) {
