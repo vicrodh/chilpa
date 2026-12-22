@@ -64,6 +64,8 @@ pub struct StoredArtist {
     pub track_count: usize,
     /// The cover of one of their records, so there is no empty slot.
     pub artwork_path: Option<String>,
+    /// Where they sort: their stored key (`crate::artist_sort`).
+    pub sort_key: String,
 }
 
 /// How to sort the album grid.
@@ -143,12 +145,12 @@ impl AlbumSort {
     /// album nobody has played has none, and zero is what puts it last.
     fn order_by(&self) -> &'static str {
         match self {
-            AlbumSort::Artist => "a.album_artist COLLATE NOCASE, a.year, a.title COLLATE NOCASE",
-            AlbumSort::Title => "a.title COLLATE NOCASE",
-            AlbumSort::Year => "a.year DESC, a.title COLLATE NOCASE",
-            AlbumSort::Added => "r.added_at DESC, a.title COLLATE NOCASE",
-            AlbumSort::Played => "r.plays DESC, a.title COLLATE NOCASE",
-            AlbumSort::LastPlayed => "r.last_played DESC, a.title COLLATE NOCASE",
+            AlbumSort::Artist => crate::artist_sort::ALBUM_ARTIST_ORDER,
+            AlbumSort::Title => "a.title_key",
+            AlbumSort::Year => "a.year DESC, a.title_key",
+            AlbumSort::Added => "r.added_at DESC, a.title_key",
+            AlbumSort::Played => "r.plays DESC, a.title_key",
+            AlbumSort::LastPlayed => "r.last_played DESC, a.title_key",
         }
     }
 }
@@ -173,6 +175,7 @@ impl Library {
     /// One query with a `GROUP BY`: in QBZ every page aggregated the whole
     /// library again, and that was the audit's high finding.
         pub fn albums(&self, limit: usize, offset: usize) -> rusqlite::Result<Vec<StoredAlbum>> {
+        self.settle_keys_for_reading();
         let shown = self.blacklist_shown()?;
         let mut stmt = self.db.prepare(&format!(
             concat!("SELECT a.id, a.title, a.album_artist, a.year, ", album_art!("a"), ", count(t.id), ", album_advisory!("a"), "
@@ -180,10 +183,11 @@ impl Library {
              JOIN tracks t ON t.album_id = a.id AND t.present = 1{}{}
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              GROUP BY a.id
-             ORDER BY a.album_artist COLLATE NOCASE, a.year, a.title COLLATE NOCASE
+             ORDER BY {}
              LIMIT ?1 OFFSET ?2"),
             shown.track("t"),
-            shown.album("a")
+            shown.album("a"),
+            AlbumSort::Artist.order_by()
         ))?;
         let rows = stmt.query_map(params![limit as i64, offset as i64], |r| {
             Ok(StoredAlbum {
@@ -249,7 +253,7 @@ impl Library {
                            (t.artist = ?1 COLLATE NOCASE OR t.album_credit = ?1 COLLATE NOCASE
                             OR EXISTS (SELECT 1 FROM credit_parts p
                                        WHERE p.name = ?1 AND p.credit IN (trim(t.artist), trim(t.album_credit)))))
-             ORDER BY a.year DESC, a.title COLLATE NOCASE"),
+             ORDER BY a.year DESC, a.title_key"),
             shown.album("a"),
             shown.track("t")
         ))?;
@@ -309,6 +313,7 @@ impl Library {
         //
         // The filter goes as a parameter, never interpolated: a name with
         // quotes in it has no business breaking a query.
+        self.settle_keys_for_reading();
         let shown = self.blacklist_shown()?;
         let sql = format!(
             concat!("WITH page AS MATERIALIZED (
@@ -356,8 +361,18 @@ impl Library {
     /// grid of the whole library scrolls over, as with the tracks. Ids only,
     /// so ten thousand albums are one query and 80 KB.
     pub fn album_ids(&self, order: AlbumSort) -> rusqlite::Result<Vec<i64>> {
+        self.settle_keys_for_reading();
+        let sql = self.album_ids_sql(order)?;
+        let mut stmt = self.db.prepare(&sql)?;
+        let rows = stmt.query_map([], |r| r.get(0))?;
+        rows.collect()
+    }
+
+    /// The grid's query: what `album_ids` runs, and what its plan is
+    /// checked on.
+    pub(crate) fn album_ids_sql(&self, order: AlbumSort) -> rusqlite::Result<String> {
         let shown = self.blacklist_shown()?;
-        let sql = format!(
+        Ok(format!(
             "SELECT a.id FROM albums a
              JOIN album_rollup r ON r.album_id = a.id AND likely(r.present_tracks > 0)
              WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
@@ -366,10 +381,7 @@ impl Library {
             shown.track("t"),
             shown.album("a"),
             order.order_by()
-        );
-        let mut stmt = self.db.prepare(&sql)?;
-        let rows = stmt.query_map([], |r| r.get(0))?;
-        rows.collect()
+        ))
     }
 
     /// The same, keeping only the records whose title or artist holds every
@@ -379,6 +391,7 @@ impl Library {
         if words.is_empty() {
             return self.album_ids(order);
         }
+        self.settle_keys_for_reading();
         let shown = self.blacklist_shown()?;
         let clause = format!(" AND (a.title LIKE ? ESCAPE '\\' OR a.album_artist LIKE ? ESCAPE '\\'
             OR EXISTS (SELECT 1 FROM tracks member WHERE member.album_id = a.id AND member.present = 1{}
@@ -476,7 +489,7 @@ impl Library {
     pub fn disabled_servers_of(&self, album_id: i64) -> rusqlite::Result<Vec<String>> {
         let mut stmt = self.db.prepare(
             "SELECT DISTINCT s.label FROM tracks t JOIN sources s ON s.id = t.source_id
-             WHERE t.album_id = ?1 AND t.present = 1 AND s.kind = 'server' AND s.enabled = 0 ORDER BY s.label",
+             WHERE t.album_id = ?1 AND t.present = 1 AND s.kind = 'server' AND s.enabled = 0 ORDER BY s.label COLLATE NATURAL_ORDER",
         )?;
         let rows = stmt.query_map(params![album_id], |r| r.get(0))?;
         rows.collect()
@@ -493,24 +506,32 @@ impl Library {
     /// `artists` with the blacklist already read, for a caller that reads it
     /// once for more than this (`presented_artists`).
     pub(crate) fn artists_shown(&self, shown: super::blacklist::Shown, limit: usize, offset: usize) -> rusqlite::Result<Vec<StoredArtist>> {
+        self.settle_keys_for_reading();
         let mut stmt = self.db.prepare(&format!(
-            concat!("SELECT min(m.artist), count(m.album_id), sum(m.tracks), max(", album_art!("a"), ")
-             FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
-             WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
-                           WHERE t.album_id = a.id AND t.present = 1{}){}{}
-             GROUP BY m.artist COLLATE NOCASE
-             ORDER BY m.artist COLLATE NOCASE
+            concat!("WITH grouped AS (
+                 SELECT min(m.artist) AS name, count(m.album_id) AS albums, sum(m.tracks) AS tracks, max(", album_art!("a"), ") AS art
+                 FROM album_artist_rollup m JOIN albums a ON a.id = m.album_id
+                 WHERE EXISTS (SELECT 1 FROM tracks t JOIN sources s ON s.id = t.source_id AND s.enabled = 1
+                               WHERE t.album_id = a.id AND t.present = 1{}){}{}
+                 GROUP BY m.artist COLLATE NOCASE
+             )
+             SELECT g.name, g.albums, g.tracks, g.art, k.sort_key
+             FROM grouped g LEFT JOIN artist_keys k ON k.name = g.name
+             ORDER BY k.sort_key, g.name COLLATE NOCASE, g.name
              LIMIT ?1 OFFSET ?2"),
             shown.track("t"),
             shown.name("m.artist"),
             shown.album("a")
         ))?;
         let rows = stmt.query_map(params![limit as i64, offset as i64], |r| {
+            let name: String = r.get(0)?;
+            let sort_key = r.get::<_, Option<String>>(4)?.unwrap_or_else(|| crate::default_key(&name));
             Ok(StoredArtist {
-                name: r.get(0)?,
+                name,
                 album_count: r.get::<_, i64>(1)? as usize,
                 track_count: r.get::<_, i64>(2)? as usize,
                 artwork_path: r.get(3)?,
+                sort_key,
             })
         })?;
         rows.collect()
@@ -611,7 +632,7 @@ impl Library {
              FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
              JOIN sources s ON s.id = t.source_id AND s.enabled = 1
              WHERE t.album_id = ?1
-             ORDER BY coalesce(t.release_disc, t.disc_number), t.track_number, t.title COLLATE NOCASE",
+             ORDER BY coalesce(t.release_disc, t.disc_number), t.track_number, t.title_key",
         )?;
         let rows = stmt.query_map(params![album_id], row_to_track)?;
         rows.collect()
@@ -632,7 +653,7 @@ impl Library {
              JOIN play_events p ON p.track_id = t.id
                   AND (p.duration_ms = 0 OR p.played_ms * 2 >= p.duration_ms)
              GROUP BY a.id
-             ORDER BY count(p.id) DESC, a.title COLLATE NOCASE
+             ORDER BY count(p.id) DESC, a.title_key
              LIMIT ?1"),
         )?;
         let rows = stmt.query_map(params![limit as i64], |r| {
@@ -984,5 +1005,48 @@ mod compilation_tests {
         let on: Vec<i64> = lib.albums_appearing("aimer").unwrap().into_iter().map(|(a, _)| a.id).collect();
         assert_eq!(on, [2], "not their own record");
         assert!(lib.albums_appearing("Various Artists").unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod grid_plan_tests {
+    use super::AlbumSort;
+    use crate::store::Library;
+    use rusqlite::params;
+
+    /// Three hundred records of sixty artists, a track each, with the
+    /// statistics a scan leaves.
+    fn grid() -> Library {
+        let lib = Library::in_memory().unwrap();
+        let source = lib.source_id("local", "default").unwrap();
+        for id in 1..=300i64 {
+            lib.db
+                .execute("INSERT INTO albums (id, title, album_artist, year) VALUES (?1, ?2, ?3, ?4)", params![id, format!("Record {id}"), format!("Artist {}", id % 60), 1960 + id % 50])
+                .unwrap();
+            lib.db
+                .execute(
+                    "INSERT INTO tracks (id, source_id, external_id, title, artist, album_id, added_at) VALUES (?1, ?2, ?3, 'Track', ?4, ?1, 0)",
+                    params![id, source, format!("/m/{id}.flac"), format!("Artist {}", id % 60)],
+                )
+                .unwrap();
+        }
+        lib.settle_sort_keys().unwrap();
+        lib.db.execute_batch("ANALYZE").unwrap();
+        lib
+    }
+
+    /// The grid by artist, by title and by year reads its stored keys in
+    /// index order: no sort of every record for a page.
+    #[test]
+    fn the_grid_reads_its_keys_from_an_index_in_order() {
+        let lib = grid();
+        for (order, index) in [(AlbumSort::Artist, "albums_artist_key_year_title"), (AlbumSort::Title, "albums_title_key"), (AlbumSort::Year, "albums_year_title_key")] {
+            let sql = lib.album_ids_sql(order).unwrap();
+            let plan: Vec<String> = lib.db.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap().query_map([], |r| r.get(3)).unwrap().map(Result::unwrap).collect();
+            let plan = plan.join(" | ");
+            assert!(plan.contains(index), "{order:?} reads {index}: {plan}");
+            assert!(!plan.contains("TEMP B-TREE FOR ORDER BY"), "{order:?} sorts nothing: {plan}");
+        }
+        assert_eq!(lib.album_ids(AlbumSort::Title).unwrap()[..3], [1, 2, 3], "Record 1, 2, 3, not 1, 10, 100");
     }
 }

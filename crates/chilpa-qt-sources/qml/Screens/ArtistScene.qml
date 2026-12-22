@@ -3,6 +3,7 @@ import app.chilpa
 import app.chilpa.kit
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme/NaturalOrder.js" as NaturalOrder
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "../Components"
 import "../Patterns"
@@ -58,12 +59,13 @@ Item {
         return rows.map(function (r) { return r.name })
     }
     function artistNameOf(a) { return String((a && (a.title || a.name)) || "") }
-    function alphaKeyOf(name) { var c = (name || "").charAt(0).toUpperCase(); return (c >= "A" && c <= "Z") ? c : "#" }
+    function artistSortKeyOf(a) { return NaturalOrder.artistKey(root.artistNameOf(a)) }
+    function alphaKeyOf(name) { return NaturalOrder.initial(name) }
     function groupArtists(list) {
-        var sorted = list.slice().sort(function (a,b) { return root.artistNameOf(a).localeCompare(root.artistNameOf(b)) })
+        var sorted = list.slice().sort(function (a,b) { return NaturalOrder.compare(root.artistSortKeyOf(a), root.artistSortKeyOf(b)) || NaturalOrder.compare(root.artistNameOf(a), root.artistNameOf(b)) })
         var buckets = ({}), keys = []
         for (var i = 0; i < sorted.length; ++i) {
-            var k = root.alphaKeyOf(root.artistNameOf(sorted[i]))
+            var k = root.alphaKeyOf(root.artistSortKeyOf(sorted[i]))
             if (buckets[k] === undefined) { buckets[k] = []; keys.push(k) }
             buckets[k].push(sorted[i])
         }

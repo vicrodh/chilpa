@@ -593,6 +593,9 @@ pub struct Artist {
     pub album_count: usize,
     pub track_count: usize,
     pub artwork_path: String,
+    /// Where the artist sorts: the library's key for them
+    /// (`chilpa_library::ArtistKeys`), never shown.
+    pub sort_key: String,
 }
 
 /// A track from the library.

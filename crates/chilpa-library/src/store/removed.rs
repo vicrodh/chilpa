@@ -40,7 +40,7 @@ impl Library {
             "SELECT a.id, a.title, a.album_artist,
                     coalesce(a.artwork_path, max(t.release_artwork), ''), count(*), max(r.removed_at)
              FROM removed_tracks r JOIN tracks t ON t.id = r.track_id JOIN albums a ON a.id = t.album_id
-             GROUP BY a.id ORDER BY max(r.removed_at) DESC, a.title",
+             GROUP BY a.id ORDER BY max(r.removed_at) DESC, a.title_key",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok(RemovedAlbum {

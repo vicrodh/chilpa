@@ -365,7 +365,7 @@ mod tests {
     fn every_source_keeps_its_top_and_overview_place_regardless_of_arrival_order() {
         let mut api = Chilpa::new();
         api.search.text = "Band".into(); api.search.source = "all".into();
-        let found = crate::Found { artists:vec![crate::Artist {name:"Band".into(),album_count:1,track_count:2,artwork_path:String::new()}], ..Default::default() };
+        let found = crate::Found { artists:vec![crate::Artist {name:"Band".into(),album_count:1,track_count:2,artwork_path:String::new(),sort_key: String::new()}], ..Default::default() };
         for source in ["source-b", "source-a"] {
             let mut entities = vec![json!({"kind":"artist","ref":"artist:1","title":"Band","top":source=="source-b"})];
             for i in 0..12 { entities.push(json!({"kind":"album","ref":format!("album:{i}"),"title":format!("Record {i}"),"artist":"Band"})); }
@@ -436,7 +436,7 @@ mod tests {
         let mut api = Chilpa::new();
         api.search.replies.push(crate::search::SourceReply { source: "source-a".into(), source_name: "A".into(), results: Default::default(), problem: String::new(), delivers_audio: true,
             entities: vec![json!({"kind":"artist","ref":"artist:9","title":"Remote artist"}),json!({"kind":"album","ref":"album:2","title":"Release"}),json!({"kind":"playlist","ref":"playlist:3","title":"List"})] });
-        let found = crate::Found { artists: vec![crate::Artist { name: "Local artist".into(), album_count:1,track_count:2,artwork_path:String::new() }], ..Default::default() };
+        let found = crate::Found { artists: vec![crate::Artist { name: "Local artist".into(), album_count:1,track_count:2,artwork_path:String::new(),sort_key: String::new() }], ..Default::default() };
         let rows = api.unified_found_rows(&found, "all");
         assert_eq!(rows.iter().map(FoundRow::kind).collect::<Vec<_>>(), [0,2,2,0,3,0,6]);
         let FoundRow::Remote(artist) = &rows[2] else { panic!("native artist missing") };

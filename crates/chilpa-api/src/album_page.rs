@@ -161,7 +161,9 @@ pub fn entries_matching(entries: Vec<TrackEntry>, typed: &str) -> Vec<TrackEntry
 pub fn ordered_entries(entries: Vec<TrackEntry>, order: &str, ascending: bool) -> Vec<TrackEntry> {
     if order.is_empty() || order == "custom" { return entries; }
     let mut rows: Vec<TrackRow> = entries.into_iter().filter_map(|entry| match entry { TrackEntry::Track(row) => Some(row), TrackEntry::Header(_) => None }).collect();
-    crate::browse::sort_playlist_rows(&mut rows, order, ascending);
+    // A source's playlist: its artists sort as the library sorts a name it
+    // holds no tag for.
+    crate::browse::sort_playlist_rows(&mut rows, order, ascending, &Default::default());
     rows.into_iter().map(TrackEntry::Track).collect()
 }
 

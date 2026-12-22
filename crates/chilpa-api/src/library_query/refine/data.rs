@@ -110,7 +110,7 @@ impl Reader {
                 }
             }
             let mut counts: Vec<_> = counts.into_values().collect();
-            counts.sort_by_cached_key(|(name,_)| (fold(name),name.clone())); counts.truncate(3);
+            counts.sort_by(|a, b| chilpa_collate::natural(&fold(&a.0), &fold(&b.0)).then_with(|| a.0.cmp(&b.0))); counts.truncate(3);
             let items: Vec<_> = counts.into_iter().map(|(value,count)| {
                 let state = applied.query.as_ref().map(|n| state(n,f,&value)).unwrap_or(ValueState::None);
                 json!({"value":value,"count":count+baseline,"state":match state {ValueState::Include=>"include",ValueState::Exclude=>"exclude",ValueState::None=>"none"}})

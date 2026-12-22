@@ -27,7 +27,7 @@ impl Library {
         let sql = format!("SELECT min(credits.artist), count(DISTINCT t.id)
             FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
             JOIN ({ARTISTS}) credits ON credits.track_id = t.id {clause}
-            GROUP BY credits.artist COLLATE NOCASE ORDER BY 1 COLLATE NOCASE");
+            GROUP BY credits.artist COLLATE NOCASE ORDER BY 1 COLLATE NATURAL_ORDER");
         let mut stmt = self.connection().prepare(&sql)?;
         let rows = stmt.query_map(params_from_iter(args.iter()), |row| {
             let name: String = row.get(0)?;

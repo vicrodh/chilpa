@@ -2,12 +2,17 @@
 //!
 //! The database orders the library's tracks; tracks that live outside it --
 //! a source's saved ones -- are ordered here, by the same keys, and merged.
-//! [`TrackOrder::compare`] is `TrackOrder::keys` written in Rust: NOCASE
-//! folds only ASCII, as SQLite's does, and an absent value sorts first going
+//! [`TrackOrder::compare`] is `TrackOrder::keys` written in Rust: a title
+//! compares by `chilpa_collate::natural` without its spaces, which is the
+//! order of the key the library keeps for it (`crate::title_key`); an artist
+//! by the key the library keeps for them (`crate::artist_sort`), which a row
+//! from outside takes from `ArtistKeys`. An absent value sorts first going
 //! up and last going down, as NULL does.
 
-use super::browse::{letter_of, TrackOrder};
+use super::browse::TrackOrder;
+use super::letters::letter_of;
 use super::Library;
+use chilpa_collate::natural;
 use std::cmp::Ordering;
 
 pub(super) const GROUP_YEAR: &str = "coalesce(CASE WHEN a.year > 0 THEN a.year END, CASE WHEN t.release_year > 0 THEN t.release_year END)";
@@ -45,6 +50,8 @@ pub(super) fn columns(order: TrackOrder, grouped_by: &str) -> String {
         pick(grouped_by == "genre", "track_group.name"),
         pick(grouped_by == "label", GROUP_LABEL),
         pick(grouped_by == "composer", "track_group.name"),
+        pick(matches!(order, Artist | ArtistDescending), "coalesce(a.artist_key, t.artist_key)"),
+        pick(order == Performer || grouped_by == "artist", "t.artist_key"),
     ].iter().fold(String::new(), |all, column| all + ", " + column)
 }
 
@@ -52,12 +59,16 @@ pub(super) fn columns(order: TrackOrder, grouped_by: &str) -> String {
 pub struct OrderKey {
     pub album_id: i64,
     pub album_artist: String,
+    /// Where the album artist sorts (`crate::artist_sort`).
+    pub album_artist_key: String,
     pub album: String,
     pub year: Option<i32>,
     pub disc: Option<i64>,
     pub number: Option<i64>,
     pub title: String,
     pub artist: String,
+    /// Where the artist sorts.
+    pub artist_key: String,
     pub added_at: i64,
     pub duration_ms: i64,
     pub plays: i64,
@@ -85,6 +96,8 @@ impl OrderKey {
             genre: r.get::<_, Option<String>>(13)?.unwrap_or_default(),
             label: r.get::<_, Option<String>>(14)?.unwrap_or_default(),
             composer: r.get::<_, Option<String>>(15)?.unwrap_or_default(),
+            album_artist_key: r.get::<_, Option<String>>(16)?.unwrap_or_default(),
+            artist_key: r.get::<_, Option<String>>(17)?.unwrap_or_default(),
         })
     }
 }
@@ -100,9 +113,15 @@ pub fn first_name(names: &[String]) -> String {
         .min_by(|a, b| nocase(a, b).then(a.cmp(b))).cloned().unwrap_or_default()
 }
 
-/// `ltrim`, which takes spaces only.
-fn trimmed(text: &str) -> &str {
-    text.trim_start_matches(' ')
+/// Where an artist sorts: by their key, then by their name as NOCASE
+/// compares it, as `ALBUM_ARTIST_ORDER` and `PERFORMER_ORDER` do.
+fn by_artist(a_key: &str, a_name: &str, b_key: &str, b_name: &str) -> Ordering {
+    a_key.cmp(b_key).then_with(|| nocase(a_name, b_name))
+}
+
+/// A title in the order of its key (`crate::title_key`).
+fn by_title(a: &str, b: &str) -> Ordering {
+    natural(a.trim(), b.trim())
 }
 
 impl TrackOrder {
@@ -110,11 +129,11 @@ impl TrackOrder {
     /// puts it there.
     pub fn compare_group(self, grouped_by: &str, a: &OrderKey, b: &OrderKey) -> Ordering {
         let turned = |on: bool, o: Ordering| if on { o.reverse() } else { o };
-        let named = |a: &str, b: &str| a.is_empty().cmp(&b.is_empty()).then_with(|| nocase(a, b));
+        let named = |a: &str, b: &str| a.is_empty().cmp(&b.is_empty()).then_with(|| chilpa_collate::natural_folded(a, b));
         match grouped_by {
-            "album" => turned(self == Self::AlbumDescending, nocase(&a.album, &b.album)).then(a.album_id.cmp(&b.album_id)),
-            "artist" => turned(self == Self::ArtistDescending, nocase(&a.artist, &b.artist)),
-            "name" => turned(self == Self::TitleDescending, letter_of(trimmed(&a.title)).cmp(&letter_of(trimmed(&b.title)))),
+            "album" => turned(self == Self::AlbumDescending, by_title(&a.album, &b.album)).then(a.album_id.cmp(&b.album_id)),
+            "artist" => turned(self == Self::ArtistDescending, by_artist(&a.artist_key, &a.artist, &b.artist_key, &b.artist)),
+            "name" => turned(self == Self::TitleDescending, letter_of(&a.title).cmp(&letter_of(&b.title))),
             "year" => b.group_year.cmp(&a.group_year),
             "decade" => b.group_year.map(|y| y / 10).cmp(&a.group_year.map(|y| y / 10)),
             "genre" => named(&a.genre, &b.genre),
@@ -127,26 +146,26 @@ impl TrackOrder {
     pub fn compare(self, grouped_by: &str, a: &OrderKey, b: &OrderKey) -> Ordering {
         use TrackOrder::*;
         let group = self.compare_group(grouped_by, a, b);
-        let record = || nocase(&a.album, &b.album).then(a.disc.cmp(&b.disc)).then(a.number.cmp(&b.number));
+        let record = || by_title(&a.album, &b.album).then(a.disc.cmp(&b.disc)).then(a.number.cmp(&b.number));
         let place = || a.disc.cmp(&b.disc).then(a.number.cmp(&b.number));
-        let title = || nocase(trimmed(&a.title), trimmed(&b.title));
+        let title = || by_title(&a.title, &b.title);
         group.then_with(|| match self {
-            Artist => nocase(&a.album_artist, &b.album_artist).then(a.year.cmp(&b.year)).then_with(record),
-            ArtistDescending => nocase(&b.album_artist, &a.album_artist).then(a.year.cmp(&b.year)).then_with(record),
+            Artist => by_artist(&a.album_artist_key, &a.album_artist, &b.album_artist_key, &b.album_artist).then(a.year.cmp(&b.year)).then_with(record),
+            ArtistDescending => by_artist(&b.album_artist_key, &b.album_artist, &a.album_artist_key, &a.album_artist).then(a.year.cmp(&b.year)).then_with(record),
             Album => record(),
-            AlbumDescending => nocase(&b.album, &a.album).then_with(place),
+            AlbumDescending => by_title(&b.album, &a.album).then_with(place),
             Year => a.year.cmp(&b.year).then_with(record),
             YearDescending => b.year.cmp(&a.year).then_with(record),
             Added => b.added_at.cmp(&a.added_at).then_with(place),
             AddedAscending => a.added_at.cmp(&b.added_at).then_with(place),
             Title => title(),
             TitleDescending => title().reverse(),
-            Plays => b.plays.cmp(&a.plays).then(nocase(&a.title, &b.title)),
-            PlaysAscending => a.plays.cmp(&b.plays).then(nocase(&a.title, &b.title)),
+            Plays => b.plays.cmp(&a.plays).then_with(title),
+            PlaysAscending => a.plays.cmp(&b.plays).then_with(title),
             Duration => a.duration_ms.cmp(&b.duration_ms).then_with(title),
             DurationDescending => b.duration_ms.cmp(&a.duration_ms).then_with(title),
-            Disc => place().then(nocase(&a.title, &b.title)),
-            Performer => nocase(&a.artist, &b.artist).then_with(record).then(nocase(&a.title, &b.title)),
+            Disc => place().then_with(title),
+            Performer => by_artist(&a.artist_key, &a.artist, &b.artist_key, &b.artist).then_with(record).then_with(title),
         })
     }
 }
@@ -189,6 +208,8 @@ impl Library {
 pub struct AlbumKey {
     pub title: String,
     pub artist: String,
+    /// Where the artist sorts (`crate::artist_sort`).
+    pub artist_key: String,
     pub year: Option<i32>,
     pub added_at: i64,
     pub plays: i64,
@@ -198,9 +219,9 @@ pub struct AlbumKey {
 impl super::AlbumSort {
     pub fn compare(self, a: &AlbumKey, b: &AlbumKey) -> Ordering {
         use super::AlbumSort::*;
-        let title = || nocase(&a.title, &b.title);
+        let title = || by_title(&a.title, &b.title);
         match self {
-            Artist => nocase(&a.artist, &b.artist).then(a.year.cmp(&b.year)).then_with(title),
+            Artist => by_artist(&a.artist_key, &a.artist, &b.artist_key, &b.artist).then(a.year.cmp(&b.year)).then_with(title),
             Title => title(),
             Year => b.year.cmp(&a.year).then_with(title),
             Added => b.added_at.cmp(&a.added_at).then_with(title),
@@ -216,10 +237,10 @@ impl Library {
         let mut keys = std::collections::HashMap::with_capacity(ids.len());
         for chunk in ids.chunks(500) {
             let marks = vec!["?"; chunk.len()].join(",");
-            let mut stmt = self.db.prepare(&format!("SELECT a.id, a.title, a.album_artist, a.year, coalesce(r.added_at, 0), coalesce(r.plays, 0), r.last_played
+            let mut stmt = self.db.prepare(&format!("SELECT a.id, a.title, a.album_artist, a.year, coalesce(r.added_at, 0), coalesce(r.plays, 0), r.last_played, a.artist_key
                 FROM albums a LEFT JOIN album_rollup r ON r.album_id = a.id WHERE a.id IN ({marks})"))?;
             for row in stmt.query_map(rusqlite::params_from_iter(chunk.iter()), |r| Ok((r.get::<_, i64>(0)?, AlbumKey {
-                title: r.get(1)?, artist: r.get(2)?, year: r.get(3)?, added_at: r.get(4)?, plays: r.get(5)?, last_played: r.get(6)?,
+                title: r.get(1)?, artist: r.get(2)?, year: r.get(3)?, added_at: r.get(4)?, plays: r.get(5)?, last_played: r.get(6)?, artist_key: r.get::<_, Option<String>>(7)?.unwrap_or_default(),
             })))? {
                 let (id, key) = row?;
                 keys.insert(id, key);
@@ -286,6 +307,16 @@ mod tests {
     #[test]
     fn the_rust_order_is_the_order_the_database_gives() {
         let lib = library();
+        // Artists that sort without their article or by their tag, on a
+        // record and without one.
+        let source = lib.source_id("local", "default").unwrap();
+        lib.connection().execute_batch("INSERT INTO albums(id, title, album_artist, year) VALUES
+            (20, 'Heroes', 'David Bowie', 1977), (21, 'Music', 'The Band', 1968), (22, 'Stage', 'Band', 1970);").unwrap();
+        for (id, album, title, artist, sort) in [(20, Some(20), "Heroes", "David Bowie", "Bowie, David"), (21, Some(21), "Weight", "The Band", ""),
+            (22, Some(22), "Ophelia", "Band", ""), (23, None, "Plainsong", "The Cure", "Zebra"), (24, None, "Excursions", "A Tribe Called Quest", "")] {
+            lib.connection().execute("INSERT INTO tracks(id, source_id, external_id, title, artist, artist_sort, album_id, added_at, duration_ms)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 5, 4000)", params![id, source, format!("/{id}.flac"), title, artist, sort, album]).unwrap();
+        }
         let orders = ["artist", "album", "year", "added", "title", "plays", "duration", "duration-desc", "disc",
             "artist-desc", "title-desc", "year-desc", "performer", "album-desc", "added-asc", "plays-asc"];
         for group in ["", "album", "artist", "name", "year", "decade", "genre", "label", "composer"] {
@@ -309,11 +340,13 @@ mod tests {
     fn metadata_groups_keep_missing_values_last_and_read_only_the_selected_key() {
         let lib = library();
         for (group, expected) in [
-            ("year", vec![10, 7, 4, 5, 6, 1, 2, 8, 3, 11, 12, 9]),
-            ("decade", vec![10, 7, 4, 5, 8, 6, 1, 2, 3, 11, 12, 9]),
-            ("genre", vec![1, 2, 7, 3, 5, 10, 4, 8, 6, 11, 12, 9]),
-            ("composer", vec![1, 2, 7, 3, 5, 10, 4, 8, 6, 11, 12, 9]),
-            ("label", vec![3, 5, 1, 2, 10, 4, 8, 7, 6, 11, 12, 9]),
+            // "\u{c9}chelle" files with E, before Mango.
+            ("year", vec![10, 7, 4, 5, 2, 6, 1, 8, 3, 11, 12, 9]),
+            ("decade", vec![10, 7, 4, 5, 8, 2, 6, 1, 3, 11, 12, 9]),
+            // "\u{c9}lectro" and "\u{c9}cho" file with E.
+            ("genre", vec![2, 1, 7, 4, 3, 5, 10, 8, 6, 11, 12, 9]),
+            ("composer", vec![2, 1, 7, 4, 3, 5, 10, 8, 6, 11, 12, 9]),
+            ("label", vec![3, 5, 2, 1, 4, 10, 8, 7, 6, 11, 12, 9]),
         ] {
             let filter = Filter { grouped_by: group.into(), ..Default::default() };
             let (snapshot, keys) = lib.browse_rows(&filter, TrackOrder::Title, true).unwrap();
@@ -333,6 +366,24 @@ mod tests {
     #[test]
     fn records_order_in_rust_as_the_grid_query_orders_them() {
         let lib = library();
+        let source = lib.source_id("local", "default").unwrap();
+        for (id, title, artist, sort, year) in [
+            (8, "Abbey Road", "The Beatles", "", Some(1969)),
+            (9, "Rubber Soul", "The Beatles", "", Some(1965)),
+            (10, "Low End", "A Tribe Called Quest", "", Some(1991)),
+            (11, "Heroes", "David Bowie", "Bowie, David", Some(1977)),
+            (12, "Get Rich", "50 Cent", "", Some(2003)),
+        ] {
+            lib.connection().execute(
+                "INSERT INTO albums(id, title, album_artist, year) VALUES (?1, ?2, ?3, ?4)",
+                params![id, title, artist, year],
+            ).unwrap();
+            lib.connection().execute(
+                "INSERT INTO tracks(id, source_id, external_id, title, artist, artist_sort, album_artist_sort, album_id, added_at, duration_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?1, 1000)",
+                params![100 + id, source, format!("/extra-{id}.flac"), title, artist, sort, id],
+            ).unwrap();
+        }
         for order in crate::store::AlbumSort::all() {
             let ids = lib.album_ids(order).unwrap();
             let keys = lib.album_keys(&ids).unwrap();

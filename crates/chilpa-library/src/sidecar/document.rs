@@ -721,6 +721,11 @@ pub struct Sidecar {
     pub imported: bool,
 }
 
+/// One name as SQLite's NOCASE sees it, as the library keys an artist.
+fn same_name(a: Option<&str>, b: Option<&str>) -> bool {
+    a.unwrap_or_default().trim().eq_ignore_ascii_case(b.unwrap_or_default().trim())
+}
+
 /// Lays an override over what a file says.
 fn lay<T: Clone>(over: &Override<T>, onto: &mut Option<T>) {
     match over {
@@ -861,7 +866,13 @@ impl Sidecar {
     pub fn overlay(&self, tags: &mut chilpa_tags::Tags, key: &str) {
         let album = self.effective_album(key);
         lay(&album.title, &mut tags.album);
+        let filed_under = tags.album_artist.clone();
         lay(&album.album_artist, &mut tags.album_artist);
+        // The file's sort tag was written for the name it gives: another
+        // name does not file under it.
+        if !same_name(filed_under.as_deref(), tags.album_artist.as_deref()) {
+            tags.album_artist_sort = None;
+        }
         lay(&album.date, &mut tags.date);
         match &album.genres {
             Override::Absent => {}
@@ -893,10 +904,14 @@ impl Sidecar {
         lay(&track.opus, &mut tags.opus);
         lay(&track.musicbrainz_work_id, &mut tags.musicbrainz_work_id);
         lay(&track.musicbrainz_recording_work_id, &mut tags.musicbrainz_recording_work_id);
+        let credited = tags.artist_line();
         match &track.artist_credit {
             Override::Absent => {}
             Override::Cleared => tags.artists.clear(),
             Override::Value(credit) => tags.artists = vec![credit.clone()],
+        }
+        if !same_name(Some(&credited), Some(&tags.artist_line())) {
+            tags.artist_sort = None;
         }
         // Who the credit names, which is who the track is filed under.
         match &track.artists {

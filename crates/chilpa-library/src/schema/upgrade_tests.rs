@@ -1066,3 +1066,107 @@ fn a_track_read_since_v66_that_names_no_roles_is_neither_marked_nor_given_its_ol
     assert_eq!(rows_of(&db, "SELECT release_evidence_read FROM tracks"), ["Integer(1)"], "its file is not read again");
     assert!(rows_of(&db, "SELECT name FROM track_credits").is_empty(), "and the roles its file dropped do not come back");
 }
+
+#[test]
+fn the_sort_keys_are_filled_on_upgrade_and_no_file_is_read_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let db = Connection::open(&path).unwrap();
+    apply_pragmas(&db).unwrap();
+    stop_at(&db, 66);
+    db.execute_batch(
+        "INSERT INTO sources(id, provider, instance) VALUES(1, 'local', 'default');
+         INSERT INTO albums(id, title, album_artist, year) VALUES(1, 'Abbey Road', 'The Beatles', 1969), (2, 'Volume 10', '50 Cent', 2003);
+         INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, added_at)
+             VALUES(1, 1, '/m/01.flac', 'Come Together', 'The Beatles', 1, 1),
+                   (2, 1, '/m/02.flac', '  Ángel', '50 Cent', 2, 1),
+                   (3, 1, 'remote:3', 'Stream', 'The Beatles', 1, 1);
+         UPDATE tracks SET release_evidence_read = 1;
+         INSERT INTO roots(id, source_id, path) VALUES(1, 1, '/m');
+         INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at) VALUES(1, '/m/01.flac', 1, 1, 1, 1), (1, '/m/02.flac', 1, 1, 2, 1);",
+    ).unwrap();
+    drop(db);
+
+    upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
+    assert_eq!(version_of(&path), VERSION);
+
+    let db = Connection::open(&path).unwrap();
+    let text = |sql: &str| db.query_row(sql, [], |r| r.get::<_, Option<String>>(0)).unwrap();
+    assert_eq!(text("SELECT artist_key FROM albums WHERE id = 1"), Some(crate::default_key("The Beatles")));
+    assert_eq!(text("SELECT title_key FROM albums WHERE id = 2"), Some(chilpa_collate::natural_key("Volume 10")));
+    assert_eq!(text("SELECT artist_key FROM tracks WHERE id = 3"), Some(crate::default_key("The Beatles")));
+    assert_eq!(text("SELECT title_key FROM tracks WHERE id = 2"), Some(chilpa_collate::natural_key("Ángel")), "a title's key leaves its spaces out");
+    assert_eq!(text("SELECT sort_key FROM artist_keys WHERE name = 'the beatles'"), Some(crate::default_key("The Beatles")));
+    let tags: (String, String) = db.query_row("SELECT artist_sort, album_artist_sort FROM tracks WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!(tags, (String::new(), String::new()));
+    let ids = |sql: &str| db.prepare(sql).unwrap().query_map([], |r| r.get::<_, i64>(0)).unwrap().map(Result::unwrap).collect::<Vec<_>>();
+    assert_eq!(ids("SELECT track_id FROM artist_sort_pending ORDER BY 1"), [1, 2], "the scanned files wait for their sort tags alone");
+    assert_eq!(ids("SELECT id FROM tracks WHERE release_evidence_read = 0"), Vec::<i64>::new(), "no file is read again whole");
+    let old: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE name IN ('albums_artist_sort_year_title', 'tracks_artist_sort')", [], |r| r.get(0)).unwrap();
+    assert_eq!(old, 0);
+
+    // Run again, on a library that already has all of it: nothing changes and
+    // no file goes back on the list.
+    db.execute("DELETE FROM artist_sort_pending WHERE track_id = 1", []).unwrap();
+    let tx = rusqlite::Transaction::new_unchecked(&db, rusqlite::TransactionBehavior::Immediate).unwrap();
+    super::artist_sort::upgrade(&tx).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(ids("SELECT track_id FROM artist_sort_pending ORDER BY 1"), [2]);
+
+    // What a Chilpa without these columns writes is filled in later: the
+    // triggers use nothing but SQLite's own SQL.
+    let bare = Connection::open(&path).unwrap();
+    bare.execute_batch(
+        "UPDATE albums SET title = 'Volume 2' WHERE id = 2;
+         INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, added_at) VALUES(4, 1, '/m/03.flac', 'B10', 'The Cure', 2, 1);",
+    ).unwrap();
+    assert_eq!(text("SELECT title_key FROM albums WHERE id = 2"), None);
+    assert_eq!(text("SELECT artist_key FROM tracks WHERE id = 4"), None);
+    crate::sort_keys::settle(&db).unwrap();
+    assert_eq!(text("SELECT title_key FROM albums WHERE id = 2"), Some(chilpa_collate::natural_key("Volume 2")));
+    assert_eq!(text("SELECT artist_key FROM tracks WHERE id = 4"), Some(crate::default_key("The Cure")));
+    drop((db, bare));
+    assert!(intact(&path));
+}
+
+#[test]
+fn a_track_inside_a_container_never_waits() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    // A folder where the holding file is: opening it would fail and keep
+    // the track waiting.
+    let image = dir.path().join("disc.iso");
+    std::fs::create_dir(&image).unwrap();
+    let image = image.to_string_lossy().into_owned();
+    let db = Connection::open(&path).unwrap();
+    apply_pragmas(&db).unwrap();
+    stop_at(&db, 66);
+    db.execute_batch(
+        "INSERT INTO sources(id, provider, instance) VALUES(1, 'local', 'default');
+         INSERT INTO albums(id, title, album_artist) VALUES(1, 'Record', 'Artist');
+         INSERT INTO roots(id, source_id, path) VALUES(1, 1, '/m');",
+    ).unwrap();
+    db.execute(
+        "INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, added_at)
+             VALUES(1, 1, '/m/01.flac', 'File', 'Artist', 1, 1), (2, 1, ?1 || '#2', 'Inside', 'Artist', 1, 1)",
+        [&image],
+    ).unwrap();
+    db.execute(
+        "INSERT INTO scanned_files(root_id, path, mtime, size, track_id, scanned_at, container)
+             VALUES(1, '/m/01.flac', 1, 1, 1, 1, NULL), (1, ?1 || '#2', 1, 1, 2, 1, ?1)",
+        [&image],
+    ).unwrap();
+    drop(db);
+
+    upgrade::run(&path, &mut |_| {}, &upgrade::Stop::default()).unwrap();
+    let db = Connection::open(&path).unwrap();
+    let waiting = |db: &Connection| db.prepare("SELECT track_id FROM artist_sort_pending ORDER BY 1").unwrap()
+        .query_map([], |r| r.get::<_, i64>(0)).unwrap().map(Result::unwrap).collect::<Vec<_>>();
+    assert_eq!(waiting(&db), [1], "only the file of its own waits");
+
+    db.execute_batch("DELETE FROM artist_sort_pending; INSERT INTO artist_sort_pending(track_id) VALUES (2);").unwrap();
+    drop(db);
+    let lib = crate::Library::open(&path).unwrap();
+    lib.read_waiting_sort_tags(&|| false, &mut || {}).unwrap();
+    assert_eq!(waiting(lib.connection()), Vec::<i64>::new());
+}

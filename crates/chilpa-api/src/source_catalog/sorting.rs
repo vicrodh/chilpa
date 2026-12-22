@@ -30,13 +30,18 @@ fn compare_values(a: &Value, b: &Value, descending: bool) -> Ordering {
 fn compare_present(a: &Value, b: &Value) -> Ordering {
     match (a.as_f64(), b.as_f64()) {
         (Some(a), Some(b)) => a.total_cmp(&b),
-        _ => a.as_str().unwrap_or_default().to_lowercase().cmp(&b.as_str().unwrap_or_default().to_lowercase()),
+        _ => chilpa_collate::natural(a.as_str().unwrap_or_default(), b.as_str().unwrap_or_default()),
     }
 }
-/// Whether two of the values that are there at least compare apart.
+/// Whether two of the values that are there at least compare apart: two
+/// spellings of one name ("Acme", "acme") are one value.
 fn values_differ<V: Borrow<Value>>(values: impl Iterator<Item = V>) -> bool {
+    let apart = |a: &Value, b: &Value| match (a.as_f64(), b.as_f64()) {
+        (Some(a), Some(b)) => a.total_cmp(&b).is_ne(),
+        _ => chilpa_collate::natural_folded(a.as_str().unwrap_or_default(), b.as_str().unwrap_or_default()).is_ne(),
+    };
     let mut present = values.filter(|value| !missing(value.borrow()));
-    present.next().is_some_and(|first| present.any(|value| compare_present(first.borrow(), value.borrow()).is_ne()))
+    present.next().is_some_and(|first| present.any(|value| apart(first.borrow(), value.borrow())))
 }
 fn field(order: &str) -> &str {
     match order { "added" => "added_at", "updated" => "updated_at", "duration" => "duration_ms", "track-count" => "tracks", "release-date" => "release_date", "release" => "album", _ => order }
@@ -75,11 +80,19 @@ pub(super) fn sort_cards(cards: &mut [Card], order: &str) {
             // A card that names no artist or genre goes last both ways.
             "artist" | "genre" => {
                 let by_artist = order == "artist";
-                let (x, y) = if by_artist { (named(&a.artist), named(&b.artist)) } else { (named(&a.genre), named(&b.genre)) };
+                let (x, y) = if by_artist {
+                    let key = |name: &str| {
+                        let name = name.trim();
+                        (!name.is_empty()).then(|| (chilpa_library::strip_leading_article(name).to_lowercase(), name.to_lowercase()))
+                    };
+                    (key(&a.artist), key(&b.artist))
+                } else {
+                    (named(&a.genre).map(|g| (g, String::new())), named(&b.genre).map(|g| (g, String::new())))
+                };
                 let (Some(x), Some(y)) = (&x, &y) else { return x.is_none().cmp(&y.is_none()) };
-                x.cmp(y).then_with(|| if by_artist { (a.year, a.title.to_lowercase()).cmp(&(b.year, b.title.to_lowercase())) } else { Ordering::Equal })
+                chilpa_collate::natural(&x.0, &y.0).then_with(|| chilpa_collate::natural(&x.1, &y.1)).then_with(|| if by_artist { a.year.cmp(&b.year).then_with(|| chilpa_collate::natural(&a.title, &b.title)) } else { Ordering::Equal })
             }
-            "title" => a.title.to_lowercase().cmp(&b.title.to_lowercase()),
+            "title" => chilpa_collate::natural(&a.title, &b.title),
             "year" => a.year.cmp(&b.year),
             "release-date" => return match (released(a), released(b)) {
                 (Some(x), Some(y)) => if descending { y.cmp(&x) } else { x.cmp(&y) },
@@ -98,7 +111,8 @@ fn track_value(track: &Track, order: &str) -> Value {
     let metadata = &track.metadata;
     match order {
         "title" => own(&track.title),
-        "artist" => own(&track.artist),
+        // Without a leading article, then by name: "Band" and "The Band" stay apart.
+        "artist" => own(&track.artist).map(|_| Value::from(format!("{}\0{}", chilpa_library::strip_leading_article(track.artist.trim()), track.artist.trim()))),
         "release" => own(&track.album),
         "duration" => (track.duration_ms > 0).then(|| Value::from(track.duration_ms)),
         "genre" if missing(&metadata["genre"]) => metadata["genres"].get(0).cloned(),
@@ -189,9 +203,14 @@ impl crate::Chilpa {
         let descending = order.ends_with(":desc");
         if !matches!(base, "" | "default") { listed.sort_by(|(a, _), (b, _)| compare_values(a, b, descending)); }
         if matches!(base, "" | "default") && descending { listed.reverse(); }
-        let mut rows: Vec<_> = listed.into_iter().map(|(_, row)| row).collect();
+        let rows: Vec<_> = listed.into_iter().map(|(_, row)| row).collect();
         if !matches!(group, "album" | "artist" | "name") { return (rows.into_iter().map(crate::TrackEntry::Track).collect(), choices); }
-        rows.sort_by_cached_key(|t| crate::group_of(group, t).to_lowercase());
+        let mut keyed: Vec<(String, _)> = rows.into_iter().map(|row| (crate::group_of(group, &row), row)).collect();
+        keyed.sort_by(|a, b| {
+            let bare = |label: &str| if group == "artist" { chilpa_library::strip_leading_article(label).to_string() } else { label.to_string() };
+            chilpa_collate::natural(&bare(&a.0), &bare(&b.0)).then_with(|| chilpa_collate::natural(&a.0, &b.0)).then_with(|| a.0.cmp(&b.0))
+        });
+        let rows: Vec<_> = keyed.into_iter().map(|(_, row)| row).collect();
         let mut result = Vec::new();
         let mut previous: Option<String> = None;
         for row in rows {

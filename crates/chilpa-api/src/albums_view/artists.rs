@@ -42,6 +42,12 @@ pub(crate) fn listed(library: Vec<Artist>, index: &SourceIndex, extras: &Filter,
     listed_within(library, index, extras, everyone, None, image)
 }
 
+/// Artist order: by the library's key for them, then by name as NOCASE
+/// compares it, as the library orders its own (`artists_by_role`).
+fn by_key(a: &Artist, b: &Artist) -> std::cmp::Ordering {
+    a.sort_key.cmp(&b.sort_key).then_with(|| chilpa_library::nocase(&a.name, &b.name)).then_with(|| a.name.cmp(&b.name))
+}
+
 pub(crate) fn listed_within(library: Vec<Artist>, index: &SourceIndex, extras: &Filter, everyone: bool, within: Option<&HashSet<i64>>, image: impl Fn(i64) -> String) -> Vec<ListedArtist> {
     let through = Prepared::new(&Filter { excluded_sources: extras.excluded_sources.clone(), ..Filter::default() });
     let stars = Stars::default();
@@ -84,10 +90,14 @@ pub(crate) fn listed_within(library: Vec<Artist>, index: &SourceIndex, extras: &
     listed.extend(found.into_values().map(|plugins| {
         let name = plugins.values().map(|(name, _)| name.clone()).min().unwrap_or_default();
         let records: HashSet<i64> = plugins.values().flat_map(|(_, records)| records.iter().copied()).collect();
-        let artist = Artist { name, album_count: records.len(), track_count: 0, artwork_path: String::new() };
+        // Not the library's: filed by the rule for a name with no sort tag.
+        let sort_key = chilpa_library::default_key(&name);
+        let artist = Artist { name, album_count: records.len(), track_count: 0, artwork_path: String::new(), sort_key };
         ListedArtist { artist, sources: plugins.into_iter().map(|(plugin, held)| source(&plugin, held)).collect() }
     }));
-    listed.sort_by_cached_key(|listed| listed.artist.name.to_lowercase());
+    // The library's come in artist order already and the sources' are
+    // fewer: a stable sort of two runs merges them.
+    listed.sort_by(|a, b| by_key(&a.artist, &b.artist));
     listed
 }
 
@@ -106,7 +116,11 @@ pub fn artist_cards_ordered(artists: &[ListedArtist], filter: &str, order: &str)
             let name = listed.artist.name.to_lowercase();
             words.iter().all(|w| name.contains(w.as_str()))
         }).collect();
-    rows.sort_by_cached_key(|listed| (if order == "albums" { std::cmp::Reverse(listed.artist.album_count) } else { std::cmp::Reverse(0) }, listed.artist.name.to_lowercase(), listed.artist.name.clone()));
+    if order == "albums" {
+        rows.sort_by(|a, b| b.artist.album_count.cmp(&a.artist.album_count).then_with(|| by_key(&a.artist, &b.artist)));
+    } else {
+        rows.sort_by(|a, b| by_key(&a.artist, &b.artist));
+    }
     if order == "name-desc" || order == "title-desc" { rows.reverse(); }
     rows.into_iter().map(|listed| {
             let a = &listed.artist;
@@ -132,7 +146,7 @@ mod tests {
     use crate::FacetEntry;
 
     fn artist(name: &str, albums: usize) -> Artist {
-        Artist { name: name.into(), album_count: albums, track_count: 3, artwork_path: String::new() }
+        Artist { name: name.into(), album_count: albums, track_count: 3, artwork_path: String::new(), sort_key: chilpa_library::default_key(name) }
     }
 
     fn saved(plugin: &str, album: i64, album_artist: &str, artists: &[&str]) -> SourceItem {
@@ -174,6 +188,14 @@ mod tests {
         assert_eq!(names(&everyone), ["Band", "Guest", "MORA VALE", "Various Artists"], "the stand-in only on its own compilation");
         let lossy = Filter { qualities: vec!["lossy".into()], formats: vec!["mp3".into()], ..Filter::default() };
         assert_eq!(listed(vec![], &index(), &lossy, false, |_| String::new()).len(), 3, "a record's quality and format do not filter artists");
+    }
+
+    #[test]
+    fn artists_count_up_in_natural_order() {
+        let found = listed(vec![artist("B10", 1), artist("B2", 1), artist("b1", 1)], &SourceIndex::new(Vec::new(), Vec::new()), &Filter::default(), false, |_| String::new());
+        assert_eq!(names(&found), ["b1", "B2", "B10"]);
+        let (cards, _) = artist_cards(&found, "");
+        assert_eq!(cards.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["b1", "B2", "B10"]);
     }
 
     #[test]

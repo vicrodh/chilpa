@@ -151,4 +151,21 @@ TestCase {
         card.album = {ref:"album:us:",title:"Incomplete album"}
         compare(card.albumId, 0)
     }
+    function test_group_order_ignores_leading_articles_and_keeps_numbers() {
+        Sources.sceneDocument = {state:"ready",includeSources:false,sceneLabel:"Global",
+            artists:[
+                {mbid:"1",title:"A Tribe Called Quest",genres:[],sources:[]},
+                {mbid:"2",title:"The Beatles",genres:[],sources:[]},
+                {mbid:"3",title:"50 Cent",genres:[],sources:[]},
+                {mbid:"4",title:"Bob Dylan",genres:[],sources:[]}
+            ]}
+        Library.remoteRev++
+        const scene = createTemporaryObject(maker, this)
+        waitForRendering(scene)
+        scene.groupingEnabled = true
+        compare(scene.groups.map(g => g.key), ["#", "B", "T"])
+        compare(scene.groups[0].artists.map(a => a.title), ["50 Cent"])
+        compare(scene.groups[1].artists.map(a => a.title), ["The Beatles", "Bob Dylan"])
+        compare(scene.groups[2].artists.map(a => a.title), ["A Tribe Called Quest"])
+    }
 }

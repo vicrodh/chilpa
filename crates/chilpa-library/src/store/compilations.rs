@@ -52,6 +52,8 @@ mod tests {
     #[test]
     fn upgrading_joins_one_release_and_keeps_credits_tracks_favorites_and_history() {
         let db = rusqlite::Connection::open_in_memory().unwrap();
+        // What every connection the library opens registers, as the upgrade does.
+        crate::store::query::register(&db).unwrap();
         crate::schema::apply_pragmas(&db).unwrap();
         crate::schema::stop_at(&db, 21);
         db.execute_batch("INSERT INTO sources(id, provider, instance) VALUES (1, 'local', 'default'), (2, 'server', 'home');

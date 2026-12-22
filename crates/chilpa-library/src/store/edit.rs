@@ -134,7 +134,7 @@ impl Library {
                  JOIN sources s ON s.id = t.source_id
                  LEFT JOIN albums a ON a.id = t.album_id
                  WHERE t.album_id = ?1 AND t.present = 1
-                 ORDER BY t.disc_number, t.track_number, t.external_id COLLATE NOCASE",
+                 ORDER BY t.disc_number, t.track_number, t.external_id COLLATE NATURAL_ORDER",
             )?;
             let rows = stmt.query_map(params![album_id], |r| {
                 let source_id: i64 = r.get(11)?;
@@ -280,6 +280,11 @@ impl Library {
             }
             if artist != old_artist {
                 tx.execute("UPDATE tracks SET album_credit = ?2 WHERE id = ?1", params![track.id, artist])?;
+                // A sort tag was written for the artist it named, and the
+                // editor took it out of the files.
+                if !artist.trim().eq_ignore_ascii_case(old_artist.trim()) {
+                    tx.execute("UPDATE tracks SET album_artist_sort = '' WHERE id = ?1", params![track.id])?;
+                }
             }
             if let Put::Set(year) = &edit.year {
                 tx.execute("UPDATE tracks SET release_year = ?2 WHERE id = ?1", params![track.id, year])?;
@@ -291,7 +296,12 @@ impl Library {
                 tx.execute("UPDATE tracks SET title = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
             }
             if let Put::Set(v) = &track.artist {
-                tx.execute("UPDATE tracks SET artist = ?2 WHERE id = ?1", params![track.id, v.trim()])?;
+                tx.execute(
+                    "UPDATE tracks SET artist = ?2,
+                     artist_sort = CASE WHEN artist <> ?2 COLLATE NOCASE THEN '' ELSE artist_sort END
+                     WHERE id = ?1",
+                    params![track.id, v.trim()],
+                )?;
             }
             // The names it states, emptied or for a credit it changed to.
             if track.artist != Put::Keep || track.artists != Put::Keep {

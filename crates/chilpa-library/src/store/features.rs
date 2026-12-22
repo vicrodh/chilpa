@@ -87,7 +87,7 @@ impl Library {
                 LEFT JOIN analysis_results p ON p.track_id = eligible.id AND p.run_id = ?5 WHERE "
             + INVENTORY_MATCH
             + " AND (?5 = 0 OR p.track_id IS NOT NULL)
-                ORDER BY p.analyzed_at DESC, p.rowid DESC, title COLLATE NOCASE, artist COLLATE NOCASE, id LIMIT 100 OFFSET ?4"))?;
+                ORDER BY p.analyzed_at DESC, p.rowid DESC, title COLLATE NATURAL_ORDER, artist COLLATE NATURAL_ORDER, id LIMIT 100 OFFSET ?4"))?;
         let tracks = stmt.query_map(params![standard_version, search, filter, offset.min(1_000_000) as i64, run.max(0)], |row| {
             Ok(AnalysisInventoryTrack { id: row.get(0)?, title: row.get(1)?, artist: row.get(2)?,
                 album: row.get(3)?, standard: row.get::<_, i64>(4)? != 0, mood: row.get::<_, i64>(5)? != 0,

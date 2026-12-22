@@ -44,8 +44,11 @@ pub mod artwork;
 pub mod advisory;
 pub mod artists;
 pub mod browse;
+mod letters;
 pub mod blacklist;
 pub mod order_keys;
+#[cfg(test)]
+mod natural_order_tests;
 pub mod query;
 mod refine;
 mod browse_candidates;
@@ -104,7 +107,8 @@ pub use albums::{AlbumDisc, AlbumSort, StoredAlbum, StoredArtist};
 pub use export::ExportTrack;
 pub use artists::{is_various, ArtistRole};
 pub use edit::{AlbumEdit, EditTrack, Edited, Hosted, Put, TrackEdit};
-pub use browse::{letter_of, BrowseTrack, FacetEntry, Filter, FolderEntry, Snapshot, Totals, TrackOrder};
+pub use letters::letter_of;
+pub use browse::{BrowseTrack, FacetEntry, Filter, FolderEntry, Snapshot, Totals, TrackOrder};
 pub use find::Found;
 pub use playlists::{PlaylistEdit, PlaylistEntry, PlaylistFolder, PlaylistMembership, PlaylistTrackMetadata, StoredPlaylist};
 pub use plays::{RecentRelease, Stats, TrackStat};
@@ -157,12 +161,31 @@ pub struct Library {
 /// have to know which. `finish` commits when it is ours and does nothing
 /// when it is not: whoever opened the outer one decides when it lands.
 pub(crate) enum MaybeTransaction<'a> {
-    Own(rusqlite::Transaction<'a>),
+    Own(Writing<'a>),
     Someone(&'a Connection),
 }
 
+/// A write transaction of the library's own. What it wrote lands with its
+/// sort keys filled (`crate::sort_keys::settle`): no list reads a row it
+/// cannot order.
+pub(crate) struct Writing<'a>(rusqlite::Transaction<'a>);
+
+impl Writing<'_> {
+    pub(crate) fn commit(self) -> rusqlite::Result<()> {
+        crate::sort_keys::settle(&self.0)?;
+        self.0.commit()
+    }
+}
+
+impl std::ops::Deref for Writing<'_> {
+    type Target = Connection;
+    fn deref(&self) -> &Connection {
+        &self.0
+    }
+}
+
 impl MaybeTransaction<'_> {
-    fn finish(self) -> rusqlite::Result<()> {
+    pub(crate) fn finish(self) -> rusqlite::Result<()> {
         match self {
             MaybeTransaction::Own(tx) => tx.commit(),
             MaybeTransaction::Someone(_) => Ok(()),
@@ -227,6 +250,10 @@ impl Library {
         if let Err(e) = lib.settle_composers() {
             eprintln!("chilpa-library: composers were not worked out this time: {e}");
         }
+        // And sort keys a Chilpa that did not keep them left unset.
+        if let Err(e) = lib.settle_sort_keys() {
+            eprintln!("chilpa-library: sort keys were not settled this time: {e}");
+        }
         Ok(lib)
     }
 
@@ -249,6 +276,8 @@ impl Library {
 
     /// I keep every query for one page on the same committed SQLite snapshot.
     pub fn read_snapshot<T>(&self, read: impl FnOnce() -> T) -> rusqlite::Result<T> {
+        // Inside the snapshot nothing can be settled any more.
+        self.settle_keys_for_reading();
         let transaction = self.db.unchecked_transaction()?;
         let value = read();
         transaction.commit()?;
@@ -341,8 +370,8 @@ impl Library {
     }
 
     /// A transaction that holds the write lock from its first statement.
-    pub(crate) fn write_transaction(&self) -> rusqlite::Result<rusqlite::Transaction<'_>> {
-        rusqlite::Transaction::new_unchecked(&self.db, rusqlite::TransactionBehavior::Immediate)
+    pub(crate) fn write_transaction(&self) -> rusqlite::Result<Writing<'_>> {
+        rusqlite::Transaction::new_unchecked(&self.db, rusqlite::TransactionBehavior::Immediate).map(Writing)
     }
 
     /// A transaction, unless the caller already opened one.
@@ -497,7 +526,7 @@ impl Library {
              JOIN track_genres tg ON tg.genre_id = g.id
              JOIN tracks t ON t.id = tg.track_id AND t.present = 1{}
              GROUP BY g.id
-             ORDER BY count(t.id) DESC, g.name COLLATE NOCASE",
+             ORDER BY count(t.id) DESC, g.name COLLATE NATURAL_ORDER",
             self.blacklist_shown()?.track("t")
         ))?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?;
@@ -510,7 +539,7 @@ impl Library {
             "SELECT g.name FROM genres g
              JOIN track_genres tg ON tg.genre_id = g.id
              WHERE tg.track_id = ?1
-             ORDER BY g.name COLLATE NOCASE",
+             ORDER BY g.name COLLATE NATURAL_ORDER",
         )?;
         let rows = stmt.query_map(params![track_id], |r| r.get(0))?;
         rows.collect()
@@ -521,7 +550,7 @@ impl Library {
     /// It is what is needed to rescan without the user having to remember
     /// where their music is.
     pub fn roots(&self) -> rusqlite::Result<Vec<StoredRoot>> {
-        let mut stmt = self.db.prepare("SELECT id, path, last_scan, reachable FROM roots ORDER BY path COLLATE NOCASE")?;
+        let mut stmt = self.db.prepare("SELECT id, path, last_scan, reachable FROM roots ORDER BY path COLLATE NATURAL_ORDER")?;
         let rows = stmt.query_map([], |r| Ok(StoredRoot { id: r.get(0)?, path: r.get::<_, String>(1)?.into(), last_scan: r.get(2)?, reachable: r.get::<_, i64>(3)? != 0 }))?;
         rows.collect()
     }
@@ -604,7 +633,7 @@ impl Library {
              JOIN tracks t ON t.id = s.rowid
              LEFT JOIN albums a ON a.id = t.album_id
              WHERE t.present = 1 AND t.source_id IN (SELECT id FROM sources WHERE enabled = 1){}
-             ORDER BY t.artist COLLATE NOCASE, t.title COLLATE NOCASE
+             ORDER BY t.artist_key, t.artist COLLATE NOCASE, t.title_key
              LIMIT ?2",
             self.blacklist_shown()?.track("t")
         ))?;

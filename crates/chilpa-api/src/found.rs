@@ -417,7 +417,7 @@ mod tests {
     use super::*;
 
     fn artist(name: &str) -> Artist {
-        Artist { name: name.into(), album_count: 2, track_count: 9, artwork_path: String::new() }
+        Artist { name: name.into(), album_count: 2, track_count: 9, artwork_path: String::new(), sort_key: String::new() }
     }
 
     fn album(id: i64, by: &str) -> Album {

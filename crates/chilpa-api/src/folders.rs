@@ -74,47 +74,16 @@ pub(crate) fn is_audio(path: &std::path::Path) -> bool {
             .is_some_and(|e| EXTENSIONS.contains(&e.to_lowercase().as_str()))
 }
 
-/// Two paths compared name by name, with a run of digits compared as the
-/// number it is.
+/// Two paths compared name by name in the natural order, "Disc 2" before
+/// "Disc 10" and case ignored; two names that differ only in case keep a
+/// fixed order.
 fn in_natural_order(a: &std::path::Path, b: &std::path::Path) -> std::cmp::Ordering {
-    fn pieces(name: &str) -> Vec<(bool, String)> {
-        let mut out: Vec<(bool, String)> = Vec::new();
-        for c in name.chars() {
-            let digit = c.is_ascii_digit();
-            match out.last_mut() {
-                Some((was_digit, piece)) if *was_digit == digit => piece.push(c),
-                _ => out.push((digit, c.to_string())),
-            }
-        }
-        out
-    }
-    let compare = |x: &str, y: &str| {
-        for ((digits_x, piece_x), (digits_y, piece_y)) in pieces(x).iter().zip(pieces(y).iter()) {
-            let order = match (digits_x, digits_y) {
-                (true, true) => {
-                    // Leading zeros say nothing about size; they only
-                    // break a tie, so "07" and "7" keep an order.
-                    let (number_x, number_y) = (piece_x.trim_start_matches('0'), piece_y.trim_start_matches('0'));
-                    number_x
-                        .len()
-                        .cmp(&number_y.len())
-                        .then_with(|| number_x.cmp(number_y))
-                        .then_with(|| piece_x.len().cmp(&piece_y.len()))
-                }
-                _ => piece_x.cmp(piece_y),
-            };
-            if order != std::cmp::Ordering::Equal {
-                return order;
-            }
-        }
-        pieces(x).len().cmp(&pieces(y).len())
-    };
     let names = |p: &std::path::Path| -> Vec<String> {
         p.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect()
     };
     let (names_a, names_b) = (names(a), names(b));
     for (x, y) in names_a.iter().zip(names_b.iter()) {
-        let order = compare(x, y);
+        let order = chilpa_collate::natural(x, y).then_with(|| x.cmp(y));
         if order != std::cmp::Ordering::Equal {
             return order;
         }
@@ -139,6 +108,23 @@ mod tests {
             .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
             .collect();
         assert_eq!(found, vec!["a.wav", "b.flac", "c.MP3", "d.AAC"], "without the .txt and in order");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn files_list_in_natural_order_whatever_their_case() {
+        let mut dir = std::env::temp_dir();
+        dir.push("chilpa-api-folder-natural");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        for name in ["C.flac", "b.flac", "a10.flac", "a9.flac"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        let found: Vec<String> = audio_files_in(&dir)
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(found, vec!["a9.flac", "a10.flac", "b.flac", "C.flac"], "numbers by value, case ignored");
         let _ = std::fs::remove_dir_all(dir);
     }
 

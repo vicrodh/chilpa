@@ -122,6 +122,10 @@ impl Reader {
         let mut ids = self.lib.grouped_album_ids(&ids).unwrap_or(ids);
         let mut remote = saved_records(index, text, extras, favorites_only, within);
         if !remote.is_empty() {
+            // A source's record of an artist the library holds sorts where
+            // the library files them.
+            let artists = self.lib.artist_keys().unwrap_or_default();
+            for (_, key) in &mut remote { key.artist_key = artists.key(&key.artist); }
             remote.sort_by(|a, b| order.compare(&a.1, &b.1));
             let keys = self.lib.album_keys(&ids).unwrap_or_default();
             let blank = chilpa_library::AlbumKey::default();
@@ -236,5 +240,66 @@ mod tests {
         let laid = rows(7, 3, 0, &[(0, "A"), (4, "B")]);
         assert_eq!(laid, [(0, 3, "A".to_string()), (3, 1, String::new()), (4, 3, "B".to_string())]);
         assert_eq!(rows(2, 3, 0, &[(1, "B")]), [(0, 1, String::new()), (1, 1, "B".to_string())], "what comes before the first group has no name");
+    }
+
+    /// A library of one record a track each, the track's id the record's.
+    fn shelf(records: &[(i64, &str, &str, i32)]) -> Reader {
+        let lib = chilpa_library::Library::in_memory().unwrap();
+        let source = lib.source_id("local", "default").unwrap();
+        for (id, title, artist, year) in records {
+            lib.connection().execute("INSERT INTO albums(id, title, album_artist, year) VALUES (?1, ?2, ?3, ?4)", rusqlite::params![id, title, artist, year]).unwrap();
+            lib.connection().execute("INSERT INTO tracks(id, source_id, external_id, title, artist, album_id, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?1, 1)",
+                rusqlite::params![id, source, format!("/{id}.flac"), title, artist]).unwrap();
+        }
+        Reader::of(lib)
+    }
+
+    /// The names each view lists, in order: the records' groups, the
+    /// artists, the cards and the tracks' sections.
+    fn artist_views(reader: &Reader) -> [Vec<String>; 4] {
+        let none = Filter::default();
+        let artists = reader.listed_artists("album", &none);
+        [
+            reader.albums_view("artist", "artist", "", &none).groups.into_iter().map(|(_, name)| name).collect(),
+            artists.iter().map(|listed| listed.artist.name.clone()).collect(),
+            artist_cards_ordered(&artists, "", "name").0.into_iter().map(|card| card.title).collect(),
+            reader.tracks("artist\u{1f}artist\u{1f}", &none).sections.into_iter().map(|(_, name)| name).collect(),
+        ]
+    }
+
+    #[test]
+    fn artists_sort_and_file_without_a_leading_article() {
+        let reader = shelf(&[(1, "Get Rich", "50 Cent", 2003), (2, "Abbey Road", "The Beatles", 1969), (3, "Rubber Soul", "The Beatles", 1965),
+            (4, "Highway 61", "Bob Dylan", 1965), (5, "Low End Theory", "A Tribe Called Quest", 1991)]);
+        let none = Filter::default();
+        let by_letter = reader.albums_view("artist", "letter", "", &none);
+        assert_eq!(by_letter.ids, [1, 3, 2, 4, 5], "an artist's records go oldest first");
+        assert_eq!(by_letter.groups, [(0, "#".to_string()), (1, "B".to_string()), (4, "T".to_string())], "a number stays under #");
+        let names = ["50 Cent", "The Beatles", "Bob Dylan", "A Tribe Called Quest"].map(String::from).to_vec();
+        for (view, listed) in ["record groups", "artists", "cards", "track sections"].iter().zip(artist_views(&reader)) {
+            assert_eq!(listed, names, "{view}: in artist order, under the names they have");
+        }
+        assert_eq!(reader.tracks("artist\u{1f}artist\u{1f}", &none).letters, r##"[["#",0],["B",1],["T",4]]"##);
+    }
+
+    #[test]
+    fn a_sort_tag_in_the_files_wins() {
+        let reader = shelf(&[(1, "Heroes", "David Bowie", 1977), (2, "Disintegration", "The Cure", 1989), (3, "Highway 61", "Bob Dylan", 1965),
+            (4, "Abbey Road", "The Beatles", 1969)]);
+        // As a scan that read them leaves them: the tags, and the artists
+        // whose key they change.
+        reader.lib.connection().execute_batch("UPDATE tracks SET artist_sort = 'Bowie, David', album_artist_sort = 'Bowie, David' WHERE id = 1;
+            UPDATE tracks SET artist_sort = 'Zebra', album_artist_sort = 'Zebra' WHERE id = 2;
+            INSERT INTO artist_sort_stale(name) VALUES ('David Bowie'), ('The Cure');").unwrap();
+        reader.lib.settle_sort_keys().unwrap();
+        let none = Filter::default();
+        let by_letter = reader.albums_view("artist", "letter", "", &none);
+        assert_eq!(by_letter.ids, [4, 3, 1, 2]);
+        assert_eq!(by_letter.groups, [(0, "B".to_string()), (3, "Z".to_string())]);
+        let names = ["The Beatles", "Bob Dylan", "David Bowie", "The Cure"].map(String::from).to_vec();
+        for (view, listed) in ["record groups", "artists", "cards", "track sections"].iter().zip(artist_views(&reader)) {
+            assert_eq!(listed, names, "{view}: by the tag, under the names they have");
+        }
+        assert_eq!(reader.tracks("artist\u{1f}artist\u{1f}", &none).letters, r##"[["B",0],["Z",3]]"##);
     }
 }

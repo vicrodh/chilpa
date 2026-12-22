@@ -127,5 +127,12 @@ TestCase {
         catalog.group_sources = false
         compare(tree.rows(catalog,"name",true,"",{}).length,5000)
     }
+    function test_names_count_up_in_natural_order() {
+        const playlists = ["Mix 10", "Mix 2", "mix 1", "Mix 11", "Mix 9"].map((name, index) => ({id:index + 1,name:name,source:"",track_count:1}))
+        const folders = ["B10", "B2", "B1"].map((name, index) => ({id:index + 1,name:name}))
+        const catalog = {group_sources:false,folders:folders,native_folders:[],folder_sources:[],playlists:playlists}
+        compare(tree.rows(catalog, "name", true, "", {}).map(r => r.name), ["B1", "B2", "B10", "mix 1", "Mix 2", "Mix 9", "Mix 10", "Mix 11"])
+        compare(tree.rows(catalog, "name", false, "", {}).filter(r => r.rowKind === 0).map(r => r.name), ["Mix 11", "Mix 10", "Mix 9", "Mix 2", "mix 1"])
+    }
 
 }

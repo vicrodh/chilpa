@@ -473,6 +473,24 @@ fn apply(tag: &mut Tag, changes: &FileChanges, strict: bool) -> Result<(), &'sta
         Change::Set(v) => tag.set_album(v.clone()),
         Change::Clear => tag.remove_album(),
     }
+    // A sort tag says where the name it was written for files: a new name
+    // takes it out, or the library would file the new name under the old
+    // one. lofty reads ARTISTSORT/ALBUMARTISTSORT, TSOP/TSO2 and soar/soaa
+    // under these keys (lofty 0.25.4 src/tag/item.rs:110-112, 182-184,
+    // 282-284, 394-396), so one removal covers every container; the Vorbis
+    // comments put back after the save keep only the keys lofty does not
+    // map (src/ogg/tag.rs:538-585), so it stays out.
+    let renamed = |before: Option<&str>, after: &Change<String>| match after {
+        Change::Keep => false,
+        Change::Set(name) => !before.unwrap_or_default().trim().eq_ignore_ascii_case(name.trim()),
+        Change::Clear => before.is_some_and(|name| !name.trim().is_empty()),
+    };
+    if renamed(tag.artist().as_deref(), &changes.artist_credit) {
+        tag.remove_key(ItemKey::TrackArtistSortOrder);
+    }
+    if renamed(tag.get_string(ItemKey::AlbumArtist), &changes.album_artist) {
+        tag.remove_key(ItemKey::AlbumArtistSortOrder);
+    }
     match &changes.artist_credit {
         Change::Keep => {}
         // One value: the credit as it is shown. The names that make it up
