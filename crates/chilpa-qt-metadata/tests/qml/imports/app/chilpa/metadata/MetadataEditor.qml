@@ -23,6 +23,8 @@ QtObject {
     function document(rev) { return JSON.stringify(view) }
     function openAlbum(album, track) { opened = opened.concat([album]) }
     function save() { ++saved }
+    property int saveCancels: 0
+    function cancelSave() { ++saveCancels }
     function close() { ++closed }
     function setEngine(engine) { engineCalls = engineCalls.concat([engine]); updateLookup({engine:engine,provider:"musicbrainz"}); return true }
     function setProvider(provider) { updateLookup({provider:provider}); return true }
@@ -45,5 +47,8 @@ QtObject {
     function setMode(mode) { modes = modes.concat([mode]); return true }
     function setFillEmptyOnly(on) { show(Object.assign({}, view, { save: Object.assign({}, view.save || {}, { fill_empty_only: on }) })) }
     function revert() {}
+    // How many edits ended, as the window tells the editor.
+    property int editsFinished: 0
+    function finishEdit() { ++editsFinished }
     function show(next) { view = next; ++rev }
 }

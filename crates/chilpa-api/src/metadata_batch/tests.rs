@@ -466,7 +466,7 @@ fn unknown_typed_sidecar_values_are_preserved_without_overriding_valid_tags() {
     assert_eq!(Sidecar::from_json(&sidecar.to_json()).unwrap(), sidecar);
 }
 
-fn two_discs(directory: &Path) -> Vec<PathBuf> {
+pub(super) fn two_discs(directory: &Path) -> Vec<PathBuf> {
     ["Original", "Bonus"]
         .iter()
         .enumerate()
@@ -489,7 +489,7 @@ fn two_discs(directory: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-fn joining(session: &Session) -> super::grouping::Request {
+pub(super) fn joining(session: &Session) -> super::grouping::Request {
     let page = session.page("groups", 0, 100, 1).unwrap();
     let groups = page["items"].as_array().unwrap();
     let discs: Vec<_> = groups

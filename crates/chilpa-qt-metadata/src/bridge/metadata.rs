@@ -34,6 +34,7 @@ pub mod qobject {
         #[qinvokable] fn set_album(self: Pin<&mut MetadataEditor>, name: &QString, value: &QString) -> bool;
         #[qinvokable] fn set_track(self: Pin<&mut MetadataEditor>, track_id: i64, name: &QString, value: &QString) -> bool;
         #[qinvokable] fn revert(self: Pin<&mut MetadataEditor>);
+        #[qinvokable] fn finish_edit(self: Pin<&mut MetadataEditor>);
         /// "sidecar" | "files" | "xml" | "server"
         #[qinvokable] fn set_mode(self: Pin<&mut MetadataEditor>, mode: &QString) -> bool;
         /// "2.4" | "2.3"
@@ -60,6 +61,8 @@ pub mod qobject {
         #[qinvokable] fn artwork_from_file(self: Pin<&mut MetadataEditor>);
         #[qinvokable] fn clear_artwork(self: Pin<&mut MetadataEditor>);
         #[qinvokable] fn save(self: Pin<&mut MetadataEditor>) -> bool;
+        /// Stops the check a save waits for; nothing is saved.
+        #[qinvokable] fn cancel_save(self: Pin<&mut MetadataEditor>);
         /// Deletes what the record's sidecars say of it.
         #[qinvokable] fn drop_sidecar(self: Pin<&mut MetadataEditor>) -> bool;
         /// Replaces a text in one field: `key` is one of the view's `replaceable`.
@@ -99,6 +102,7 @@ impl qobject::MetadataEditor {
     pub fn set_album(self: Pin<&mut Self>, name: &QString, value: &QString) -> bool { let (name, value) = (name.to_string(), value.to_string()); self.then(|api| api.metadata_set_album(&name, &value)) }
     pub fn set_track(self: Pin<&mut Self>, track_id: i64, name: &QString, value: &QString) -> bool { let (name, value) = (name.to_string(), value.to_string()); self.then(|api| api.metadata_set_track(track_id, &name, &value)) }
     pub fn revert(self: Pin<&mut Self>) { self.then(|api| api.metadata_revert()) }
+    pub fn finish_edit(self: Pin<&mut Self>) { self.then(|api| api.metadata_finish_edit()) }
     pub fn set_mode(self: Pin<&mut Self>, mode: &QString) -> bool { let mode = mode.to_string(); self.then(|api| api.metadata_set_mode(&mode)) }
     pub fn set_id3(self: Pin<&mut Self>, version: &QString) -> bool { let version = version.to_string(); self.then(|api| api.metadata_set_id3(&version)) }
     pub fn set_secondary_layers(self: Pin<&mut Self>, on: bool) { self.then(|api| api.metadata_set_secondary_layers(on)) }
@@ -121,6 +125,7 @@ impl qobject::MetadataEditor {
     pub fn choose_artwork(self: Pin<&mut Self>, candidate: i32) -> bool { self.then(|api| api.metadata_choose_artwork(candidate.max(0) as usize)) }
     pub fn clear_artwork(self: Pin<&mut Self>) { self.then(|api| api.metadata_clear_artwork()) }
     pub fn save(self: Pin<&mut Self>) -> bool { self.then(|api| api.metadata_save()) }
+    pub fn cancel_save(self: Pin<&mut Self>) { self.then(|api| api.metadata_cancel_save()) }
     pub fn drop_sidecar(self: Pin<&mut Self>) -> bool { self.then(|api| api.metadata_drop_sidecar()) }
     pub fn substitute(self: Pin<&mut Self>, key: &QString, find: &QString, replace: &QString, whole: bool, match_case: bool) -> i32 {
         let (key, find, replace) = (key.to_string(), find.to_string(), replace.to_string());
@@ -169,7 +174,7 @@ impl qobject::MetadataEditor {
         let (open, saving) = (state != "closed", state == "saving");
         let was_saving = std::mem::replace(&mut self.as_mut().rust_mut().saving, saving);
         self.as_mut().set_open(open);
-        self.as_mut().set_busy(state == "opening" || saving || waiting);
+        self.as_mut().set_busy(state == "opening" || state == "checking" || saving || waiting);
         self.as_mut().set_discogs_quota(app::with(|api|api.discogs_quota_pending()));
         self.as_mut().set_rev(rev);
         if was_saving && !saving {

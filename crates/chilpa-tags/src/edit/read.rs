@@ -169,12 +169,23 @@ pub(crate) fn of_tag_with_extras(tag: &Tag, extras: &crate::native::Extras) -> S
 /// the canonical tag, or the first one when there is none, and DSF and DFF
 /// through this crate's own readers.
 pub fn snapshot(path: &Path) -> Result<Snapshot, TagError> {
+    read_snapshot(path, true)
+}
+
+/// What a file says, as [`snapshot`] reads it, without its pictures or its
+/// audio: enough to tell whose file it is, not to edit it. `pictures` and
+/// `front_cover` say nothing.
+pub fn identity_snapshot(path: &Path) -> Result<Snapshot, TagError> {
+    read_snapshot(path, false)
+}
+
+fn read_snapshot(path: &Path, whole: bool) -> Result<Snapshot, TagError> {
     let (tag, extras) = if crate::dsf::is_dsf(path) {
         (crate::dsf::open(path)?.tag, crate::native::Extras::default())
     } else if crate::dff::is_dff(path) {
         (crate::dff::open(path)?.tag, crate::native::Extras::default())
     } else {
-        let opened = crate::native::read_once(path, true, true)?;
+        let opened = crate::native::read_once(path, whole, whole)?;
         (opened.tag, opened.extras)
     };
     let mut snapshot = tag.as_ref().map(|tag| of_tag_with_extras(tag, &extras)).unwrap_or_default();

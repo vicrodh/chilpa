@@ -22,6 +22,7 @@ ListRowSurface {
 
     signal choose()
     signal edited(int trackId, string name, string value)
+    signal finished()
     // A double click on the work's mark: its field, ready to type.
     signal openWork()
 
@@ -98,7 +99,7 @@ ListRowSurface {
                 cell: true
                 ofTrack: true
                 field: root.field(modelData)
-                onEdited: (name, value) => root.edited(root.track.id, name, value)
+                onEdited: (name, value) => root.edited(root.track.id, name, value); onFinished: root.finished()
                 onEditingChanged: if (editing) root.choose()
 
                 Rectangle {

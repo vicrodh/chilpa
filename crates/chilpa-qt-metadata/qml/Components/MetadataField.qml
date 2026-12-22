@@ -23,6 +23,9 @@ Item {
     property bool hosted: false
 
     signal edited(string name, string value)
+    // The edit is whole: the field lost the keyboard, or it was picked,
+    // toggled or taken off at once.
+    signal finished()
 
     readonly property string name: field.name || ""
     readonly property bool toggle: name === "compilation"
@@ -128,7 +131,7 @@ Item {
                 : TipState.hide(layer)
         }
         TapHandler {
-            onTapped: root.edited(root.name, root.field.beneath || "")
+            onTapped: { root.edited(root.name, root.field.beneath || ""); root.finished() }
         }
     }
 
@@ -150,6 +153,7 @@ Item {
         onEditingFinished: {
             if (text !== (root.field.value || ""))
                 root.edited(root.name, text)
+            root.finished()
         }
     }
 
@@ -163,7 +167,7 @@ Item {
         options: [I18n.tr("Unknown", I18n.rev), I18n.tr("Clean", I18n.rev), I18n.tr("Explicit", I18n.rev)]
         values: ["", "false", "true"]
         value: root.field.value || ""
-        onPicked: value => root.edited(root.name, value)
+        onPicked: value => { root.edited(root.name, value); root.finished() }
     }
 
     Row {
@@ -174,7 +178,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             enabled: root.field.editable !== false
             checked: root.field.value === "true"
-            onToggled: (on) => root.edited(root.name, on ? "true" : "false")
+            onToggled: (on) => { root.edited(root.name, on ? "true" : "false"); root.finished() }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter

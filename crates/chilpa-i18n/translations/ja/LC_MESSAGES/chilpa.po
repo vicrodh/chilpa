@@ -172,6 +172,12 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "このアルバムのファイルにはこの一致結果に対応するトラックがないため、アルバムの項目は入力しません。"
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "このアルバムのファイルが別のトラックまたは別のリリースであることを示しているため、この一致結果からは何も入力しません。"
+
 msgid "A folder chosen before"
 msgstr "以前に選んだフォルダ"
 
@@ -1590,6 +1596,9 @@ msgstr "ストレージを識別中"
 
 msgid "Checking the account…"
 msgstr "アカウントを確認中…"
+
+msgid "Checking the record before saving…"
+msgstr "保存する前にアルバムを確認しています…"
 
 msgid "Checking the result…"
 msgstr "結果を確認しています…"
@@ -8023,6 +8032,12 @@ msgstr "カバーを保存"
 msgid "Save the image"
 msgstr "画像を保存"
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr "リリースの一致結果を適用する前に、保留中のアルバムのグループ化を保存してください。"
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "ファイルのリリースを変更する前に、保留中のアルバムのグループ化を保存してください。"
+
 msgid "Save the queue to this server"
 msgstr "キューをこのサーバーに保存"
 
@@ -9767,8 +9782,14 @@ msgstr ""
 msgid "The selected file is no longer in the current selection."
 msgstr ""
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "選択したファイルにはすでにこれらの値があるため、何も変わりません。"
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "選択したファイルは別のトラックであることを示しているため、この一致結果からは何も入力しません。"
 
 msgid "The selected hardware volume control is gone."
 msgstr "選択したハードウェア音量コントロールがなくなりました。"
@@ -9942,6 +9963,9 @@ msgstr "このアドレスは別のサーバーのものです。"
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr ""
 
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "このアルバムは確認するファイルが多すぎるため、この一致結果からは何も入力しません。"
+
 msgid "This album is no longer in the current view."
 msgstr "このアルバムは現在の表示にありません。"
 
@@ -10019,6 +10043,9 @@ msgstr ""
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "このファイルは別のトラックであることを示しているため、この一致結果からは何も受け取りません。"
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""
@@ -13065,6 +13092,9 @@ msgstr "{}をコピーできませんでした: {}"
 msgid "{} could not be reached; try again"
 msgstr "{}に接続できませんでした。もう一度お試しください"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "{} を読み取れなかったため、この一致結果からは何も入力しません。"
+
 msgid "{} could not be removed"
 msgstr "{}を削除できませんでした"
 
@@ -13307,6 +13337,9 @@ msgstr[0] "他{}件のプレイリスト..."
 
 msgid "{} musical bits"
 msgstr "音源のビット深度：{}ビット"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} が別のリリースを示しているため、この一致結果からは何も入力しません。"
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{}はアカウントを受け付けなくなりました。もう一度接続してください"
@@ -13554,6 +13587,9 @@ msgstr[0] "{}週間"
 msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} は保存すると別のアルバムに入るため、この一致結果からは何も入力しません。"
 
 msgid "{} year"
 msgid_plural "{} years"

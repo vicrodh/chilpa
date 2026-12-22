@@ -5,10 +5,11 @@
 //! ready; so a save that fails before that moment leaves no trace.
 
 use super::artwork::Waiting;
+use super::check::{self, Check};
 use super::draft::{Cell, Draft, Row};
 use super::fields::{self, ALBUM, TRACK};
 use super::worker::{Done, Job};
-use super::{Mode, State};
+use super::{Editor, Mode, State};
 use crate::Chilpa;
 use chilpa_library::sidecar::{split, stage, Home, Override, Sidecar, SidecarError, StagedHome, VERSION};
 use chilpa_library::{AlbumEdit, Put, TrackEdit};
@@ -170,7 +171,7 @@ fn put(changes: &mut FileChanges, of_the_record: bool, name: &str, value: &str) 
 }
 
 /// Whether a save writes this field.
-fn goes(cell: &Cell, mode: Mode) -> bool {
+pub(super) fn goes(cell: &Cell, mode: Mode) -> bool {
     match mode {
         // The server's mode is planned apart (`server::plan`).
         Mode::Sidecar | Mode::Server | Mode::Undecided => cell.dirty(),
@@ -254,6 +255,16 @@ pub(crate) fn plan(draft: &Draft, mode: Mode, options: Options, cover: Option<Wa
             let sidecar = &mut sidecars[row.home];
             if !laid.is_absent() || sidecar.tracks.contains_key(&row.key) {
                 sidecar.track_mut(&row.key).put(field.name, laid);
+            }
+        }
+    }
+    // A file of a joined album stays in it once its tags change.
+    if mode == Mode::Files {
+        for (i, row) in draft.rows.iter().enumerate().filter(|(i, _)| !files[*i].is_empty()) {
+            let sidecar = &mut sidecars[row.home];
+            if let Some(mut kept) = sidecar.presentation(&row.key, &row.said) {
+                kept.evidence = chilpa_library::sidecar::presentation_evidence_written(&row.said, &files[i]);
+                sidecar.put_presentation(&row.key, &kept);
             }
         }
     }
@@ -459,9 +470,25 @@ pub(crate) fn project(draft: &Draft, reached: &[i64], cover: &str) -> AlbumEdit 
     }
 }
 
+impl Editor {
+    /// Hands the worker the save `made` plans.
+    fn start_save(&mut self, made: Plan) -> bool {
+        self.state = State::Saving;
+        self.progress = (0, made.files.iter().filter(|f| !f.is_empty()).count());
+        let session = self.session;
+        if !self.ask(Job::Save { session, plan: made }) {
+            self.state = State::Ready;
+            return self.refuse(chilpa_i18n::t("the editor could not be started"));
+        }
+        self.refresh();
+        true
+    }
+}
+
 impl Chilpa {
     /// Saves what the form holds. False when it is refused; why is in the
-    /// view.
+    /// view. A save that writes a release's identity waits in "checking"
+    /// for the album it leaves to be judged first.
     pub fn metadata_save(&mut self) -> bool {
         if self.metadata.state != State::Ready {
             return false;
@@ -499,6 +526,12 @@ impl Chilpa {
         // `now.path` keeps the last track after a stop, for the player bar;
         // only a track playing or paused holds its file open.
         let loaded = if self.now.playing || self.now.paused { self.now.path.clone() } else { String::new() };
+        let library = self
+            .library
+            .as_ref()
+            .and_then(|library| library.connection().path())
+            .map(PathBuf::from)
+            .unwrap_or_else(chilpa_library::Library::default_path);
         let editor = &mut self.metadata;
         let Some(draft) = editor.draft.as_ref() else { return false };
 
@@ -539,12 +572,13 @@ impl Chilpa {
                 return editor.refuse(chilpa_i18n::t("a newer Chilpa wrote this sidecar; update Chilpa to change it"));
             }
         }
+        // A save that writes a release's identity waits for the album it
+        // leaves to be judged, on a thread that reads the library.
+        let checked = check::writes_identity(draft, editor.mode).then(|| Check::start(library, draft, editor.release.as_ref()));
         // The homes on a server are written by the window's thread once the
         // worker has landed the rest: the worker does not touch the library.
         editor.pending_hosted = std::mem::take(&mut made.hosted);
 
-        editor.state = State::Saving;
-        editor.progress = (0, made.files.iter().filter(|f| !f.is_empty()).count());
         editor.error.clear();
         editor.notice.clear();
         // What could still come back for this record comes back to nobody.
@@ -554,13 +588,55 @@ impl Chilpa {
         editor.loading = false;
         editor.artwork_searching = false;
         editor.artwork_loading = false;
-        let session = editor.session;
-        if !editor.ask(Job::Save { session, plan: made }) {
-            editor.state = State::Ready;
-            return editor.refuse(chilpa_i18n::t("the editor could not be started"));
+        match checked {
+            None => editor.start_save(made),
+            Some(Some(check)) => {
+                editor.check = Some((check, made));
+                editor.state = State::Checking;
+                editor.refresh();
+                true
+            }
+            Some(None) => {
+                editor.pending_hosted.clear();
+                editor.refuse(chilpa_i18n::t("the editor could not be started"))
+            }
         }
+    }
+
+    /// The check a save waits for is over: the save goes on, or is refused
+    /// and the form stays as it is.
+    pub(super) fn metadata_checked(&mut self) {
+        let Some(outcome) = self.metadata.check.as_ref().and_then(|(check, _)| check.finished()) else { return };
+        let loaded = if self.now.playing || self.now.paused { self.now.path.clone() } else { String::new() };
+        let editor = &mut self.metadata;
+        let Some((_, made)) = editor.check.take() else { return };
+        editor.state = State::Ready;
+        // Something may have started playing meanwhile.
+        let playing = editor.mode == Mode::Files
+            && !loaded.is_empty()
+            && editor.draft.as_ref().is_some_and(|draft| draft.rows.iter().any(|row| row.track.external_id == loaded));
+        let refused = match outcome {
+            Ok(()) if playing => chilpa_i18n::t("stop what is playing before writing to its file, or save to a sidecar"),
+            Ok(()) => {
+                editor.start_save(made);
+                return;
+            }
+            Err(why) => why,
+        };
+        editor.pending_hosted.clear();
+        editor.refuse(refused);
+    }
+
+    /// Stops the check a save waits for: nothing is saved, and the form
+    /// stays as it is.
+    pub fn metadata_cancel_save(&mut self) {
+        let editor = &mut self.metadata;
+        if editor.check.take().is_none() {
+            return;
+        }
+        editor.pending_hosted.clear();
+        editor.state = State::Ready;
         editor.refresh();
-        true
     }
 
     /// What a save left is told to the library, and the editor is left as
@@ -724,6 +800,24 @@ mod tests {
     }
 
     #[test]
+    fn a_save_to_the_files_keeps_a_joined_file_in_its_album() {
+        let said = read(1).said;
+        let joined = chilpa_library::sidecar::Presentation { key: "local:joined".into(), title: "Joined".into(), artist: String::new(),
+            evidence: chilpa_library::sidecar::presentation_evidence(&said) };
+        let mut sidecar = Sidecar::new(0);
+        sidecar.put_presentation("01.flac", &joined);
+        let mut draft = Draft::open(&album(), vec![track(1, 1), track(2, 2)], vec![read(1), read(2)], vec![home(Some(sidecar))]);
+        let release = "c0ffee00-0000-4000-8000-000000000001";
+        assert!(draft.set_album("musicbrainz_release_id", release));
+        let made = plan(&draft, Mode::Files, options(), None, 5);
+        assert_eq!(made.files[0].musicbrainz_release_id, Change::Set(release.into()));
+        let mut written = said.clone();
+        written.musicbrainz_release_id = Some(release.into());
+        let kept = made.homes.iter().find_map(|home| home.sidecar.presentation("01.flac", &written));
+        assert_eq!(kept.map(|kept| kept.key).as_deref(), Some("local:joined"), "the file stays in the album it was joined to");
+    }
+
+    #[test]
     fn a_save_to_a_sidecar_lays_over_only_what_changed() {
         let mut draft = plain();
         draft.set_album("genres", "Blues; Soul");
@@ -884,5 +978,77 @@ mod tests {
         let only = project(&draft, &[2], "/covers/new.png");
         assert_eq!(only.tracks.len(), 1, "a track the save did not reach is not told");
         assert_eq!(only.artwork, Put::Set("/covers/new.png".into()));
+    }
+
+    const R1: &str = "00000000-0000-0000-0000-0000000000c1";
+    const R2: &str = "00000000-0000-0000-0000-0000000000c2";
+
+    /// An mp3 of `album` by Artist A, numbered `track`, naming `release`.
+    fn tagged(folder: &std::path::Path, name: &str, album: &str, track: u32, release: Option<&str>) -> PathBuf {
+        let path = folder.join(format!("{name}.mp3"));
+        let mut frame = vec![0; 417];
+        frame[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0]);
+        std::fs::write(&path, frame.repeat(40)).unwrap();
+        let mut changes = FileChanges::none(path.clone());
+        changes.title = Change::Set(name.into());
+        changes.album = Change::Set(album.into());
+        changes.album_artist = Change::Set("Artist A".into());
+        changes.artist_credit = Change::Set("Artist A".into());
+        changes.track_number = Change::Set(track);
+        if let Some(release) = release {
+            changes.musicbrainz_release_id = Change::Set(release.into());
+        }
+        edit::stage(&[changes], Options::default(), &mut |_, _| {}).unwrap().commit().unwrap();
+        path
+    }
+
+    /// Polls until the editor is neither opening, checking nor saving.
+    fn settled(api: &mut crate::Chilpa) {
+        let limit = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while std::time::Instant::now() < limit {
+            if !matches!(api.metadata_poll().state, "opening" | "checking" | "saving") {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("the editor never settled: {:?}", api.metadata_view());
+    }
+
+    /// Record A is given R1 and the title of record B, which names R2 in
+    /// the same folder: once saved, A's files would be B's album. The save
+    /// is refused, and no file is written.
+    #[test]
+    fn a_title_that_joins_a_record_of_another_release_refuses_the_save() {
+        let directory = tempfile::tempdir().unwrap();
+        let music = directory.path().join("music");
+        let folder = music.join("Record");
+        std::fs::create_dir_all(&folder).unwrap();
+        let files: Vec<PathBuf> = (1..=2).map(|n| tagged(&folder, &format!("a{n}"), "A", n, None))
+            .chain((3..=4).map(|n| tagged(&folder, &format!("b{n}"), "B", n, Some(R2)))).collect();
+        let library = chilpa_library::Library::open(&directory.path().join("library.sqlite")).unwrap();
+        chilpa_library::scan::scan_root(&library, &music).unwrap();
+        let track = library.metadata_track_id(&files[0]).unwrap().unwrap();
+        let album: i64 = library.connection().query_row("SELECT album_id FROM tracks WHERE id=?1", [track], |row| row.get(0)).unwrap();
+        let mut api = crate::Chilpa::with_listed(Vec::new(), Vec::new());
+        api.library = Some(library);
+        // Started here, so opening the record asks no account of anything.
+        let editor = &mut api.metadata;
+        editor.worker = super::super::worker::Worker::start(editor.network.clone(), editor.credential.clone(), editor.credential_epoch.clone());
+        let before: Vec<Vec<u8>> = files.iter().map(|path| std::fs::read(path).unwrap()).collect();
+
+        assert!(api.metadata_open(album, 0));
+        settled(&mut api);
+        assert_eq!(api.metadata_view().tracks.len(), 2, "{:?}", api.metadata_view());
+        assert!(api.metadata_set_mode("files"), "{:?}", api.metadata_view().error);
+        assert!(api.metadata_set_album("musicbrainz_release_id", R1));
+        assert!(api.metadata_set_album("title", "B"));
+        api.metadata_save();
+        settled(&mut api);
+        let view = api.metadata_view();
+        assert_eq!(view.state, "ready", "{view:?}");
+        assert!(view.error.contains("would join another album") && view.error.contains(".mp3"), "{}", view.error);
+        let after: Vec<Vec<u8>> = files.iter().map(|path| std::fs::read(path).unwrap()).collect();
+        assert!(before == after, "a file was written");
+        assert!(!Home::of(&files[0].to_string_lossy(), None).sidecar().exists(), "a sidecar was written");
     }
 }

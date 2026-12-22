@@ -17,6 +17,7 @@ pub mod credits;
 pub mod contributions;
 pub mod discogs;
 pub mod http;
+pub mod identity;
 pub mod musicbrainz;
 pub mod music_link;
 pub mod proxy;

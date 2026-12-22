@@ -95,6 +95,12 @@ pub(crate) struct Row {
     /// And of each of the record's, in `ALBUM`'s.
     pub album_file: Vec<String>,
     pub cells: Vec<Cell>,
+    /// What its file said when the record was opened.
+    pub said: Snapshot,
+    /// How many tracks its disc has and how many discs its set, as in
+    /// force for it. Zero when nothing says.
+    pub track_total: u32,
+    pub disc_total: u32,
 }
 
 impl Row {
@@ -238,7 +244,14 @@ impl Draft {
                 })
                 .collect();
             let album_file = ALBUM.iter().map(|f| album_file(f, &read, &track, album)).collect();
-            rows.push(Row { track, home: at, key, placed: read.placed, known: read.known, file, album_file, cells });
+            let total = |name: &str, said: Option<u32>| match over.as_ref().map(|o| o.get(name)) {
+                Some(Override::Value(value)) => value.trim().parse().unwrap_or(0),
+                Some(Override::Cleared) => 0,
+                _ => said.unwrap_or(0),
+            };
+            let (track_total, disc_total) = (total("track_total", read.said.track_total), total("disc_total", read.said.disc_total));
+            rows.push(Row { track, home: at, key, placed: read.placed, known: read.known, file, album_file, cells, said: read.said,
+                track_total, disc_total });
         }
 
         let of_home = |row: &Row, name: &str| homes.get(row.home).and_then(|h| h.sidecar.as_ref()).and_then(|s| laid(s.effective_album(&row.key).get(name)));
@@ -303,6 +316,19 @@ impl Draft {
 
     pub fn album_cell(&self, name: &str) -> &Cell {
         &self.album[fields::album(name).unwrap_or(0)]
+    }
+
+    /// What the record says of `name` for one of its rows: the form's
+    /// value, or where its rows differ, the one in force for that row.
+    pub fn album_value(&self, row: usize, name: &str) -> String {
+        let Some(at) = fields::album(name) else { return String::new() };
+        let cell = &self.album[at];
+        if !cell.mixed {
+            return cell.now.trim().to_string();
+        }
+        let row = &self.rows[row];
+        let laid = self.homes.get(row.home).and_then(|h| h.sidecar.as_ref()).and_then(|s| laid(s.effective_album(&row.key).get(name)));
+        laid.unwrap_or_else(|| row.album_file[at].clone()).trim().to_string()
     }
 
     /// The first field that cannot be saved, in the user's language.

@@ -172,6 +172,12 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "Een bestand van dit album heeft geen nummer in deze overeenkomst, dus worden de albumvelden niet ingevuld."
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "Een bestand van dit album zegt een ander nummer of een andere uitgave te zijn, dus wordt er niets ingevuld uit deze overeenkomst."
+
 msgid "A folder chosen before"
 msgstr "Een eerder gekozen map"
 
@@ -1593,6 +1599,9 @@ msgstr "Opslagidentiteit controleren"
 
 msgid "Checking the account…"
 msgstr "Het account controleren…"
+
+msgid "Checking the record before saving…"
+msgstr "Het album wordt gecontroleerd voor het opslaan…"
 
 msgid "Checking the result…"
 msgstr "Resultaat controleren…"
@@ -8038,6 +8047,12 @@ msgstr "Hoes opslaan"
 msgid "Save the image"
 msgstr "Afbeelding opslaan"
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr "Sla de openstaande albumgroepering op voordat je een gevonden uitgave toepast."
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "Sla de openstaande albumgroepering op voordat je de uitgave van de bestanden wijzigt."
+
 msgid "Save the queue to this server"
 msgstr "Wachtrij op deze server opslaan"
 
@@ -9789,8 +9804,14 @@ msgstr ""
 msgid "The selected file is no longer in the current selection."
 msgstr ""
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "De geselecteerde bestanden bevatten deze waarden al, dus verandert er niets."
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "De geselecteerde bestanden zeggen andere nummers te zijn, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "The selected hardware volume control is gone."
 msgstr "De geselecteerde hardwarevolumeregeling bestaat niet meer."
@@ -9965,6 +9986,9 @@ msgstr "Dit adres hoort bij een andere server."
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr ""
 
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "Dit album heeft te veel bestanden om te controleren, dus wordt er niets ingevuld uit deze overeenkomst."
+
 msgid "This album is no longer in the current view."
 msgstr "Dit album staat niet meer in de huidige weergave."
 
@@ -10042,6 +10066,9 @@ msgstr ""
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "Dit bestand zegt een ander nummer te zijn, dus neemt het niets over uit deze overeenkomst."
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""
@@ -13103,6 +13130,9 @@ msgstr "{} kon niet worden gekopieerd: {}"
 msgid "{} could not be reached; try again"
 msgstr "{} kon niet worden bereikt; probeer het opnieuw"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "{} kon niet worden gelezen, dus wordt er niets ingevuld uit deze overeenkomst."
+
 msgid "{} could not be removed"
 msgstr "{} kon niet worden verwijderd"
 
@@ -13375,6 +13405,9 @@ msgstr[1] "Nog {} afspeellijsten..."
 
 msgid "{} musical bits"
 msgstr "{} signaalbits"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} noemt een andere uitgave, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{} accepteert het account niet meer; verbind opnieuw"
@@ -13650,6 +13683,9 @@ msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} zou bij het opslaan in een ander album komen, dus wordt er niets ingevuld uit deze overeenkomst."
 
 msgid "{} year"
 msgid_plural "{} years"

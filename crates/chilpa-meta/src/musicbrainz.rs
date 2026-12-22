@@ -205,14 +205,17 @@ pub fn release_detailed_url(id: &str) -> Result<String, Failure> {
 
 /// Fetches a release with full 3-level work hierarchy traversal and classical
 /// role classification. Work requests come out of `budget`: once it is spent
-/// the release still loads, with the works resolved so far.
+/// the release still loads, with the works resolved so far. The release is
+/// asked for within [`crate::work_graph::RELEASE_WORK_TIME`], and not once
+/// nobody waits for it.
 pub fn release_with_works(
     net: &Net,
     id: &str,
     cache: &mut crate::work_graph::GraphCache,
     budget: &mut crate::work_graph::Budget<'_>,
 ) -> Result<Release, Failure> {
-    let raw = get(net, &release_detailed_url(id)?)?;
+    let until = Instant::now() + crate::work_graph::RELEASE_WORK_TIME;
+    let raw = get_within(net, &release_detailed_url(id)?, Some(until), budget.stopped)?;
     let mut parsed = release_of(&raw)?;
     crate::work_graph::enrich_release(net, &mut parsed, &raw, cache, budget);
     Ok(parsed)
@@ -232,9 +235,21 @@ pub(crate) fn get_within(net: &Net, url: &str, until: Option<Instant>, stopped: 
         Some(until) => until.checked_duration_since(Instant::now()).filter(|left| !left.is_zero()),
     };
     let may_wait = |wait: Duration| !stopped() && left().is_some_and(|left| left > wait);
+    // A told wait ends as soon as nobody waits for the answer.
+    let nap = |wait: Duration| {
+        let mut rest = wait;
+        while !rest.is_zero() && !stopped() {
+            let step = rest.min(Duration::from_millis(100));
+            (net.nap)(step);
+            rest -= step;
+        }
+    };
     let mut silences = 0;
     let mut refusals = 0;
     loop {
+        if stopped() || left().is_none() {
+            return Err(Failure::Busy(0));
+        }
         // Before every try, not only the first: a retry does not jump the line.
         net.pace.wait();
         let Some(left) = left().filter(|_| !stopped()) else { return Err(Failure::Busy(0)) };
@@ -244,7 +259,7 @@ pub(crate) fn get_within(net: &Net, url: &str, until: Option<Instant>, stopped: 
                 if silences >= 2 || !may_wait(Duration::from_secs(1)) {
                     return Err(Failure::Unreachable(why));
                 }
-                (net.nap)(Duration::from_secs(1));
+                nap(Duration::from_secs(1));
             }
             Ok(reply) if reply.status == 200 => {
                 return serde_json::from_slice(&reply.body).map_err(|e| Failure::Unexpected(e.to_string()));
@@ -255,7 +270,7 @@ pub(crate) fn get_within(net: &Net, url: &str, until: Option<Instant>, stopped: 
                 if refusals >= 3 || !may_wait(Duration::from_secs(wait)) {
                     return Err(Failure::Busy(wait));
                 }
-                (net.nap)(Duration::from_secs(wait));
+                nap(Duration::from_secs(wait));
             }
             Ok(reply) if reply.status == 404 => return Err(Failure::Unexpected("not found".to_string())),
             Ok(reply) => return Err(Failure::Unexpected(reply.status.to_string())),
@@ -420,6 +435,17 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
         barcode: text(&value["barcode"]),
         discs: u16::try_from(media.len()).unwrap_or(1).max(1),
         media_titles: media.iter().map(|medium| text(&medium["title"])).collect(),
+        // As a tagger counts it: the medium's tracks, and its pregap, a
+        // hidden track before the first, given apart.
+        media_lengths: media.iter().map(|medium| {
+            let listed = match number(&medium["track-count"]) {
+                0 => medium["tracks"].as_array().map_or(0, |tracks| u16::try_from(tracks.len()).unwrap_or(u16::MAX)),
+                count => count,
+            };
+            listed.saturating_add(u16::from(medium["pregap"].is_object()))
+        }).collect(),
+        pregap_discs: media.iter().enumerate().filter(|(_, medium)| medium["pregap"].is_object())
+            .map(|(at, medium)| match number(&medium["position"]) { 0 => u16::try_from(at + 1).unwrap_or(u16::MAX), disc => disc }).collect(),
         release_group_id: text(&value["release-group"]["id"]),
         album_composers: Vec::new(),
         tracks,
@@ -587,6 +613,20 @@ mod tests {
         assert_eq!(release.media_titles, ["Scene 1", "Scene 2"]);
         assert_eq!(release.tracks.iter().map(|track| (track.disc, track.number)).collect::<Vec<_>>(), [(1, 1), (2, 1)]);
         assert!(numbered_catalogs(vec!["SVWC-1011".into(), "OTHER-500".into()], 2).is_empty());
+    }
+
+    #[test]
+    fn a_medium_counts_its_pregap_as_a_tagger_does() {
+        let value: Value = serde_json::from_str(r#"{
+            "id":"37478189-f215-47ac-8138-288d9af97224", "title":"Hidden",
+            "media":[{"position":1,"track-count":2,"pregap":{"position":0,"number":"0","title":"Hidden"},
+                      "tracks":[{"position":1,"title":"First"},{"position":2,"title":"Second"}]},
+                     {"position":2,"tracks":[{"position":1,"title":"Third"}]}]
+        }"#).unwrap();
+        let release = release_of(&value).unwrap();
+        assert_eq!(release.media_lengths, [3, 1]);
+        assert_eq!(release.pregap_discs, [1]);
+        assert_eq!(release.tracks.len(), 3, "the pregap is no track of the form");
     }
 
     #[test]

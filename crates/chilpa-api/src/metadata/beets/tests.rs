@@ -202,3 +202,69 @@ fn a_beets_candidate_proposes_composers_and_work_unmarked() {
         assert!(!change.selected, "{key} is proposed unmarked");
     }
 }
+
+/// The candidate with credited tracks, a disc title and a label.
+fn credited(straight: bool) -> Candidate {
+    let mut candidate = candidate();
+    candidate.release.label = "Found label".into();
+    candidate.release.media_titles = vec!["Disc one".into()];
+    for track in &mut candidate.release.tracks {
+        track.credits = vec![engine::Credit { name:"Found artist".into(), id:"11111111-1111-4111-8111-111111111111".into(), join:String::new() }];
+    }
+    if straight {
+        candidate.mappings[0].index = 0;
+        candidate.mappings[1].index = 1;
+    }
+    candidate
+}
+
+fn filled(candidate: Candidate, edit: impl FnOnce(&mut super::super::draft::Draft)) -> Editor {
+    let mut draft = plain();
+    edit(&mut draft);
+    let mut editor = Editor { state:EditorState::Ready, draft:Some(draft), release:Some(release(&candidate)), fill_empty_only:true,
+        beets:BeetsState { enabled:true, candidates:vec![candidate], selected:Some(0), ..BeetsState::default() }, ..Editor::default() };
+    editor.rebuild_preview(); editor
+}
+
+fn marked(editor: &Editor, key: &str) -> bool {
+    editor.changes.iter().find(|change| change.key == key).unwrap_or_else(|| panic!("no change {key}")).selected
+}
+
+#[test]
+fn filling_empty_fields_takes_nothing_from_a_track_the_row_contradicts() {
+    let track_fields = ["artists", "musicbrainz_artist_ids", "disc_subtitle"];
+    let swapped = filled(credited(false), |_| {});
+    let straight = filled(credited(true), |_| {});
+    for row in [1, 2] {
+        for field in track_fields {
+            let key = format!("track:{row}:{field}");
+            assert!(!marked(&swapped, &key), "{key} comes from another track");
+            assert!(marked(&straight, &key), "{key} fills an empty field of its own track");
+        }
+    }
+    assert!(!marked(&swapped, "album:label"), "the record's fields reach the files that say they are other tracks");
+    let other = filled(credited(true), |draft| { draft.set_album("musicbrainz_release_id", "c0ffee00-0000-4000-8000-000000000002"); });
+    for key in ["album:label", "track:1:artists", "track:2:disc_subtitle"] {
+        assert!(!marked(&other, key), "{key} comes from another release");
+    }
+}
+
+#[test]
+fn a_held_id_in_another_case_is_the_same_id() {
+    let id = candidate().release.id.to_uppercase();
+    // As a file may hold it: the form normalizes what is typed, not what is read.
+    let editor = filled(credited(true), |draft| draft.album[fields::album("musicbrainz_release_id").unwrap()].set(id));
+    assert!(!editor.changes.iter().any(|change| change.key == "album:musicbrainz_release_id"), "the same id is no change");
+    assert!(marked(&editor, "track:1:musicbrainz_recording_id"), "the record names this release");
+}
+
+#[test]
+fn a_row_that_says_it_is_another_track_takes_nothing_even_by_hand() {
+    let mut api = Chilpa::with_listed(Vec::new(),Vec::new());
+    // Row 1 is mapped to track 2 while the record says 1.
+    api.metadata = ready_with(candidate(), true);
+    for key in ["track:1:composers", "track:1:work", "track:1:title", "album:genres"] {
+        assert!(api.metadata.changes.iter().any(|change| change.key == key), "no change {key}");
+        assert!(!api.metadata_choose_change(key, true), "{key} is not this file's to take");
+    }
+}

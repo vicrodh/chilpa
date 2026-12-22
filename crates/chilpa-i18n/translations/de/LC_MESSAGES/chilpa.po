@@ -172,6 +172,12 @@ msgstr ""
 msgid "A file appears in more than one disc assignment."
 msgstr ""
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "Eine Datei dieses Albums hat in diesem Treffer keinen Titel, daher werden die Albumfelder nicht ausgefüllt."
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "Eine Datei dieses Albums ist laut ihren Angaben ein anderer Titel oder gehört zu einer anderen Veröffentlichung, daher wird aus diesem Treffer nichts ausgefüllt."
+
 msgid "A folder chosen before"
 msgstr "Ein früher gewählter Ordner"
 
@@ -1593,6 +1599,9 @@ msgstr "Speicheridentität prüfen"
 
 msgid "Checking the account…"
 msgstr "Konto wird geprüft…"
+
+msgid "Checking the record before saving…"
+msgstr "Das Album wird vor dem Speichern geprüft…"
 
 msgid "Checking the result…"
 msgstr "Ergebnis wird geprüft…"
@@ -8038,6 +8047,12 @@ msgstr "Cover speichern"
 msgid "Save the image"
 msgstr "Bild speichern"
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr "Speichere die ausstehende Albumgruppierung, bevor du einen Veröffentlichungstreffer anwendest."
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "Speichere die ausstehende Albumgruppierung, bevor du die Veröffentlichung ihrer Dateien änderst."
+
 msgid "Save the queue to this server"
 msgstr "Warteschlange auf diesem Server speichern"
 
@@ -9789,8 +9804,14 @@ msgstr ""
 msgid "The selected file is no longer in the current selection."
 msgstr ""
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "Die ausgewählten Dateien enthalten diese Werte bereits, daher ändert sich nichts."
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr ""
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "Die ausgewählten Dateien sind laut ihren Angaben andere Titel, daher wird aus diesem Treffer nichts ausgefüllt."
 
 msgid "The selected hardware volume control is gone."
 msgstr "Der ausgewählte Hardware-Lautstärkeregler ist nicht mehr vorhanden."
@@ -9965,6 +9986,9 @@ msgstr "Diese Adresse gehört zu einem anderen Server."
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr ""
 
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "Dieses Album hat zu viele Dateien zum Prüfen, daher wird aus diesem Treffer nichts ausgefüllt."
+
 msgid "This album is no longer in the current view."
 msgstr "Dieses Album ist nicht mehr in der aktuellen Ansicht."
 
@@ -10042,6 +10066,9 @@ msgstr ""
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr ""
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "Diese Datei ist laut ihren Angaben ein anderer Titel, daher übernimmt sie nichts aus diesem Treffer."
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr ""
@@ -13103,6 +13130,9 @@ msgstr "{} konnte nicht kopiert werden: {}"
 msgid "{} could not be reached; try again"
 msgstr "{} war nicht erreichbar; versuche es erneut"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "{} konnte nicht gelesen werden, daher wird aus diesem Treffer nichts ausgefüllt."
+
 msgid "{} could not be removed"
 msgstr "{} konnte nicht entfernt werden"
 
@@ -13375,6 +13405,9 @@ msgstr[1] "{} weitere Playlists..."
 
 msgid "{} musical bits"
 msgstr "{} Signalbits"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} nennt eine andere Veröffentlichung, daher wird aus diesem Treffer nichts ausgefüllt."
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{} akzeptiert das Konto nicht mehr; verbinde es erneut"
@@ -13650,6 +13683,9 @@ msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} käme beim Speichern in ein anderes Album, daher wird aus diesem Treffer nichts ausgefüllt."
 
 msgid "{} year"
 msgid_plural "{} years"

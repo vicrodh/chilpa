@@ -172,6 +172,12 @@ msgstr "Un disco tiene demasiadas posiciones de pista para esta propuesta."
 msgid "A file appears in more than one disc assignment."
 msgstr "Un archivo aparece asignado a más de un disco."
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "Un archivo de este disco no tiene pista en esta coincidencia, así que los campos del disco no se llenan."
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "Un archivo de este disco dice ser otra pista u otra edición, así que esta coincidencia no llena nada."
+
 msgid "A folder chosen before"
 msgstr "Una carpeta elegida antes"
 
@@ -1593,6 +1599,9 @@ msgstr "Comprobando la memoria"
 
 msgid "Checking the account…"
 msgstr "Revisando la cuenta…"
+
+msgid "Checking the record before saving…"
+msgstr "Comprobando el disco antes de guardar…"
 
 msgid "Checking the result…"
 msgstr "Revisando el resultado…"
@@ -8038,6 +8047,12 @@ msgstr "Guardar la carátula"
 msgid "Save the image"
 msgstr "Guardar la imagen"
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr "Guarda la agrupación de álbumes pendiente antes de aplicar una edición encontrada."
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "Guarda la agrupación de álbumes pendiente antes de cambiar la edición de sus archivos."
+
 msgid "Save the queue to this server"
 msgstr "Guardar la cola en este servidor"
 
@@ -9789,8 +9804,14 @@ msgstr "El archivo seleccionado no admite este campo: {}"
 msgid "The selected file is no longer in the current selection."
 msgstr "El archivo seleccionado ya no está en la selección actual."
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "Los archivos seleccionados ya tienen estos valores, así que nada cambia."
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr "Los archivos seleccionados indican totales de pistas diferentes para este disco. Propón un total coherente o numera las pistas en orden."
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "Los archivos seleccionados dicen ser otras pistas, así que esta coincidencia no llena nada."
 
 msgid "The selected hardware volume control is gone."
 msgstr "El control de volumen de hardware elegido ya no está disponible."
@@ -9965,6 +9986,9 @@ msgstr "Esta dirección pertenece a otro servidor."
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr "Esto añade los cambios a la vista previa de archivos. Usa Guardar los cambios revisados para guardarlos."
 
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "Este álbum tiene demasiados archivos para revisarlos, así que esta coincidencia no llena nada."
+
 msgid "This album is no longer in the current view."
 msgstr "Este álbum ya no está en la vista actual."
 
@@ -10042,6 +10066,9 @@ msgstr "No se pueden editar los tags de este archivo."
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr "El editor de metadata no admite la ruta de este archivo."
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "Este archivo dice ser otra pista, así que no toma nada de esta coincidencia."
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr "La metadata de este archivo supera el límite del editor por lotes."
@@ -13103,6 +13130,9 @@ msgstr "{} no se pudo copiar: {}"
 msgid "{} could not be reached; try again"
 msgstr "No se pudo contactar a {}; intenta de nuevo"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "No se pudo leer {}, así que esta coincidencia no llena nada."
+
 msgid "{} could not be removed"
 msgstr "No se pudo quitar {}"
 
@@ -13375,6 +13405,9 @@ msgstr[1] "{} playlists más..."
 
 msgid "{} musical bits"
 msgstr "{} bits de señal"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} dice ser de otra edición, así que esta coincidencia no llena nada."
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{} ya no acepta la cuenta; vuelve a conectar"
@@ -13650,6 +13683,9 @@ msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} entraría a otro álbum al guardarse, así que esta coincidencia no llena nada."
 
 msgid "{} year"
 msgid_plural "{} years"

@@ -328,6 +328,8 @@ fn release_of(value: &Value) -> Result<Release, Failure> {
         barcode: String::new(),
         discs: tracks.iter().map(|t| t.disc).max().unwrap_or(1),
         media_titles: Vec::new(),
+        media_lengths: Vec::new(),
+        pregap_discs: Vec::new(),
         release_group_id: String::new(),
         url: text(&value["uri"]),
         album_composers,

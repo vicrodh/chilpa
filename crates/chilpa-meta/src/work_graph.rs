@@ -80,7 +80,7 @@ pub const RELEASE_WORK_TIME: Duration = Duration::from_secs(40);
 pub struct Budget<'a> {
     requests: usize,
     until: Instant,
-    stopped: &'a dyn Fn() -> bool,
+    pub(crate) stopped: &'a dyn Fn() -> bool,
 }
 
 impl<'a> Budget<'a> {
@@ -675,6 +675,46 @@ mod tests {
         let left = || http.works.load(SeqCst) >= 1;
         let release = musicbrainz::release_with_works(&net, BOX_ID, &mut GraphCache::default(), &mut Budget::new(100, Duration::from_secs(60), &left)).unwrap();
         assert_eq!((release.tracks.len(), http.works.load(SeqCst)), (3, 1), "a load nobody waits for is not retried");
+    }
+
+    static STOP_AFTER_NAP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    static NAPPED_BEFORE_STOP_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    fn nap_then_stop(time: Duration) {
+        NAPPED_BEFORE_STOP_MS.fetch_add(time.as_millis() as u64, std::sync::atomic::Ordering::SeqCst);
+        STOP_AFTER_NAP.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    #[test]
+    fn a_wait_told_by_the_server_ends_when_nobody_waits_any_more() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let pace = Pace::new(Duration::ZERO);
+        let http = Refusing { retry: "8", works: Default::default() };
+        let net = Net { http: &http, pace: &pace, nap: nap_then_stop };
+        let stopped = || STOP_AFTER_NAP.load(SeqCst);
+        let release = musicbrainz::release_with_works(&net, BOX_ID, &mut GraphCache::default(), &mut Budget::new(100, Duration::from_secs(60), &stopped)).unwrap();
+        assert_eq!(release.tracks.len(), 3);
+        assert_eq!((http.works.load(SeqCst), NAPPED_BEFORE_STOP_MS.load(SeqCst)), (1, 100), "the 8 s wait wakes within 0.1 s of the stop");
+    }
+
+    /// Answers every request with a release, and counts them all.
+    struct Counted(std::sync::atomic::AtomicUsize);
+    impl Http for Counted {
+        fn get(&self, _: &str, _: &str, _: Duration, _: usize) -> Result<Reply, String> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(Reply { status: 200, body: serde_json::to_vec(&box_release(3)).unwrap(), headers: BTreeMap::new() })
+        }
+    }
+
+    #[test]
+    fn a_release_nobody_waits_for_is_not_asked_for() {
+        fn noop(_: Duration) {}
+        let pace = Pace::new(Duration::ZERO);
+        let http = Counted(Default::default());
+        let net = Net { http: &http, pace: &pace, nap: noop };
+        let stopped = || true;
+        let loaded = musicbrainz::release_with_works(&net, BOX_ID, &mut GraphCache::default(), &mut Budget::per_release(&stopped));
+        assert!(matches!(loaded, Err(Failure::Busy(_))), "{loaded:?}");
+        assert_eq!(http.0.load(std::sync::atomic::Ordering::SeqCst), 0, "nothing is asked for a load nobody waits for");
     }
 
     #[test]

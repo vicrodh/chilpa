@@ -180,6 +180,12 @@ msgstr "此碟片的曲目位置數量超過編排上限。"
 msgid "A file appears in more than one disc assignment."
 msgstr "同一個檔案出現在多個碟片指派中。"
 
+msgid "A file of this record has no track in this match, so the record's fields are not filled."
+msgstr "此專輯有檔案在這個比對結果中沒有對應的曲目，因此不會填入專輯欄位。"
+
+msgid "A file of this record says it is another track or release, so nothing is filled from this match."
+msgstr "此專輯有檔案標示為其他曲目或其他發行版本，因此不會從這個比對結果填入任何內容。"
+
 msgid "A folder chosen before"
 msgstr "先前被選定的資料夾"
 
@@ -1598,6 +1604,9 @@ msgstr "正在檢查儲存空間識別"
 
 msgid "Checking the account…"
 msgstr "正在檢查帳號…"
+
+msgid "Checking the record before saving…"
+msgstr "儲存前正在檢查此紀錄…"
 
 msgid "Checking the result…"
 msgstr "正在檢查結果…"
@@ -8031,6 +8040,12 @@ msgstr "儲存封面"
 msgid "Save the image"
 msgstr "儲存圖片"
 
+msgid "Save the pending album grouping before applying a release match."
+msgstr "套用發行版本比對結果前，請先儲存待處理的專輯分組。"
+
+msgid "Save the pending album grouping before changing the release of its files."
+msgstr "變更其檔案的發行版本前，請先儲存待處理的專輯分組。"
+
 msgid "Save the queue to this server"
 msgstr "將佇列儲存到此伺服器"
 
@@ -9775,8 +9790,14 @@ msgstr "所選檔案無法儲存此欄位：{}"
 msgid "The selected file is no longer in the current selection."
 msgstr "所選檔案已不在目前的選取範圍內。"
 
+msgid "The selected files already hold these values, so nothing changes."
+msgstr "所選檔案已有這些值，因此不會有任何變更。"
+
 msgid "The selected files disagree on this disc's track total. Prepare a consistent total or use sequential numbering."
 msgstr "所選檔案對此碟片的曲目總數不一致。請設定一致的曲目總數，或改用連續編號。"
+
+msgid "The selected files say they are other tracks, so nothing is filled from this match."
+msgstr "所選檔案標示為其他曲目，因此不會從這個比對結果填入任何內容。"
 
 msgid "The selected hardware volume control is gone."
 msgstr "選取的硬體音量控制項已不存在。"
@@ -9950,6 +9971,9 @@ msgstr "此位址屬於不同的伺服器。"
 msgid "This adds changes to the file preview. Write reviewed changes saves them."
 msgstr "這會將變更加入檔案預覽中，點選「寫入已檢視的變更」即可儲存。"
 
+msgid "This album has too many files to check, so nothing is filled from this match."
+msgstr "此專輯要檢查的檔案太多，因此不會從這個比對結果填入任何內容。"
+
 msgid "This album is no longer in the current view."
 msgstr "此專輯已不在目前檢視中。"
 
@@ -10027,6 +10051,9 @@ msgstr "此檔案無法寫入標籤。"
 
 msgid "This file path cannot be represented in the metadata editor."
 msgstr "此檔案路徑無法在中繼資料編輯器中顯示。"
+
+msgid "This file says it is another track, so it takes nothing from this match."
+msgstr "此檔案標示為其他曲目，因此不會從這個比對結果取得任何內容。"
 
 msgid "This file's metadata exceeds the batch editor limit."
 msgstr "此檔案的中繼資料超出批次編輯器上限。"
@@ -13073,6 +13100,9 @@ msgstr "無法複製 {}：{}"
 msgid "{} could not be reached; try again"
 msgstr "無法連線至 {}；請再試一次"
 
+msgid "{} could not be read, so nothing is filled from this match."
+msgstr "無法讀取 {}，因此不會從這個比對結果填入任何內容。"
+
 msgid "{} could not be removed"
 msgstr "無法移除 {}"
 
@@ -13315,6 +13345,9 @@ msgstr[0] "還有 {} 個播放清單…"
 
 msgid "{} musical bits"
 msgstr "{} 個音訊位元"
+
+msgid "{} names another release, so nothing is filled from this match."
+msgstr "{} 標示為其他發行版本，因此不會從這個比對結果填入任何內容。"
 
 msgid "{} no longer accepts the account; connect again"
 msgstr "{} 不再接受該帳號；請重新連線"
@@ -13562,6 +13595,9 @@ msgstr[0] "{}週"
 msgid "{} work"
 msgid_plural "{} works"
 msgstr[0] ""
+
+msgid "{} would join another album once saved, so nothing is filled from this match."
+msgstr "{} 儲存後會併入其他專輯，因此不會從這個比對結果填入任何內容。"
 
 msgid "{} year"
 msgid_plural "{} years"
