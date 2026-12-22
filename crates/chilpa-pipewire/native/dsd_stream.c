@@ -119,10 +119,24 @@ static bool settled(struct dsd_session *s)
     return now_ns() >= s->settle_until;
 }
 
+/* A cycle seen while a pause waits. It counts once the stream has nothing
+ * queued: what it handed over is then read within the next cycles. Two
+ * calls within one cycle carry the same tick and count once. */
+static void count_idle_cycle(struct dsd_session *s)
+{
+    struct pw_time time = { 0 };
+    if (pw_stream_get_time_n(s->stream, &time, sizeof(time)) < 0) return;
+    if (time.queued || time.ticks == s->idle_tick) return;
+    s->idle_tick = time.ticks;
+    s->idle_cycles++;
+    pw_thread_loop_signal(s->loop, false);
+}
+
 static void process(void *data)
 {
     struct dsd_session *s = data;
     if (s->drain_requested) return;
+    if (s->settling) { count_idle_cycle(s); return; }
     /* An empty chunk is never queued: this stream is asynchronous, and a
      * queued chunk takes the cycle's handoff, replacing payload the peer has
      * not read yet. Before the route of this activation is confirmed, and once
@@ -357,12 +371,31 @@ static uint64_t stream_delay(struct dsd_session *s)
     return s->last_delay;
 }
 
+/* Waits for the sink to read the chunks already handed over. PipeWire 1.6.12
+ * empties a link's handoff each time the link is activated, so a chunk still
+ * there when the stream stops is lost when it starts again. A drain on its way
+ * ends by itself and leaves the stream inactive. A graph that does not run
+ * reads nothing: the wait is bounded and the pause goes on. */
+static void settle_handoff(struct dsd_session *s)
+{
+    struct timespec deadline;
+    pw_thread_loop_get_time(s->loop, &deadline, DSD_HANDOFF_NS);
+    s->settling = true;
+    s->idle_cycles = 0;
+    s->idle_tick = 0;
+    while (!s->error && s->active && s->idle_cycles < DSD_HANDOFF_CYCLES)
+        if (pw_thread_loop_timed_wait_full(s->loop, &deadline) < 0) break;
+    s->settling = false;
+}
+
 int chilpa_pw_dsd_pause(struct dsd_session *s, bool paused)
 {
     pw_thread_loop_lock(s->loop);
     if (!s->error && s->paused != paused) {
-        if (paused) stream_delay(s);
+        /* Before the wait, which lets go of the lock: nothing is written. */
         s->paused = paused;
+        if (paused && s->live) settle_handoff(s);
+        if (paused) stream_delay(s);
         if (paused) s->live = false;
         if (s->active) {
             int result = pw_stream_set_active(s->stream, !paused);
