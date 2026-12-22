@@ -9,7 +9,7 @@ TestCase {
     name: "SourceSidebar"
     when: windowShown
     width: 960
-    height: 600
+    height: 700
     visible: true
     QtObject {
         id: navigationRouterFixture
@@ -19,7 +19,7 @@ TestCase {
         signal preparingRoute()
         function request(force) { generation++ }
     }
-    Sidebar { id: sidebar; width: 240; height: 600; collapsed: false; router: navigationRouterFixture }
+    Sidebar { id: sidebar; width: 240; height: 700; collapsed: false; router: navigationRouterFixture }
 
     function init() {
         SettingsModel.preferences = ({})
