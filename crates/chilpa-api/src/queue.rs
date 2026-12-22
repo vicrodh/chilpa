@@ -739,7 +739,6 @@ impl Chilpa {
     /// that same view before the selected rows are lifted. The playing row
     /// cannot move; array positions stay fixed and only traversal changes.
     pub fn move_queued(&mut self, rows: &[usize], to: usize) -> bool {
-        if self.player.is_none() && !self.casting.active() { return false; }
         let visible = self.queue_order();
         if rows.is_empty() || to > visible.len() {
             return false;
@@ -774,6 +773,12 @@ impl Chilpa {
         }
         if self.casting.active() {
             self.casting.order = order;
+            return true;
+        }
+        // A restored queue that has not sounded yet has no player: its own order is what the first play reads.
+        if self.player.is_none() {
+            self.casting.order = order.clone();
+            if let Some(b) = self.listen.buffers.iter_mut().find(|b| b.id == self.listen.active) { b.order = order; }
             return true;
         }
         let moved = self.set_walk_order(order, own);
