@@ -60,6 +60,9 @@ pub mod qobject {
         /// Empty goes back to the theme's own.
         #[qinvokable]
         fn choose_accent(self: Pin<&mut ThemeModel>, hex: &QString);
+        /// Shows an accent without remembering it, while it is dragged.
+        #[qinvokable]
+        fn preview_accent(self: Pin<&mut ThemeModel>, hex: &QString);
 
         /// Reads the chosen theme again: the custom one was edited, or the
         /// auto one generated.
@@ -174,6 +177,13 @@ impl qobject::ThemeModel {
         let hex = hex.to_string();
         app::with(|api| api.remember_preference(choice::ACCENT, &hex));
         self.refresh();
+    }
+
+    pub fn preview_accent(mut self: Pin<&mut Self>, hex: &QString) {
+        if let Some(accent) = chilpa_api::theme::parse_color(&hex.to_string()) {
+            self.as_mut().rust_mut().theme.set_accent(Some(accent));
+            self.bump();
+        }
     }
 
     pub fn mode(&self) -> QString {

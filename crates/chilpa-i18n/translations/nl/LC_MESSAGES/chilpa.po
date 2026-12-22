@@ -9433,8 +9433,8 @@ msgstr "Het filter kan niet worden gelezen: {}"
 msgid "The filter has no ON/OFF state."
 msgstr "Het filter heeft geen AAN/UIT-status."
 
-msgid "The first is the theme's own accent; the others replace it in every theme but Custom."
-msgstr "De eerste is het eigen accent van het thema; de andere vervangen die in elk thema behalve ‘Aangepast'."
+msgid "The first is the theme's own accent, and the pencil takes a color of your own. They apply to every theme but Custom."
+msgstr "De eerste is het eigen accent van het thema en het potlood kiest een eigen kleur. Ze gelden in elk thema behalve ‘Aangepast’."
 
 msgid "The floating player bar steps away after ten seconds without the mouse moving, and any movement brings it back."
 msgstr "De zwevende afspeelbalk verdwijnt na tien seconden zonder muisbeweging en komt bij elke beweging terug."

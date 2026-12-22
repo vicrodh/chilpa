@@ -9420,8 +9420,8 @@ msgstr "無法讀取篩選器：{}"
 msgid "The filter has no ON/OFF state."
 msgstr "篩選器沒有開啟/關閉狀態。"
 
-msgid "The first is the theme's own accent; the others replace it in every theme but Custom."
-msgstr "第一個是主題本身的強調色；其餘會替換除了「自訂」之外所有主題中的強調色。"
+msgid "The first is the theme's own accent, and the pencil takes a color of your own. They apply to every theme but Custom."
+msgstr "第一個是主題本身的強調色，鉛筆則可選擇自訂的顏色。適用於除了「自訂」之外的所有主題。"
 
 msgid "The floating player bar steps away after ten seconds without the mouse moving, and any movement brings it back."
 msgstr "浮動播放列會在滑鼠停止移動十秒後隱藏，任何移動都會使其重新顯示。"

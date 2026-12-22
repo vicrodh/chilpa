@@ -23,7 +23,8 @@ Item {
     // A control the page draws itself: the theme's picker, the sidebar's entries.
     property Component pagePicker
     property Component themeOptions
-    readonly property bool themeBox: control === "theme" && (value === "auto" || value === "custom")
+    property bool ownColor: false
+    readonly property bool themeBox: control === "theme" ? value === "auto" || value === "custom" : control === "swatches" && ownColor
     readonly property bool group: rowKind === 0
     readonly property bool line: rowKind === 2
     readonly property bool editingServer: page && page.editingServerKey === key && key.startsWith("sources.server/")
@@ -147,10 +148,12 @@ Item {
     Component {
         id: swatches
         Swatches {
-            colors: row.options
-            values: row.optionValues
+            colors: row.options; values: row.optionValues
             value: row.value
-            onPicked: (value) => row.page.set(row.key, value)
+            onPicked: (value) => {
+                row.ownColor = value === "own" && !row.ownColor
+                if (value !== "own") row.page.set(row.key, value)
+            }
         }
     }
     Component {

@@ -9433,7 +9433,7 @@ msgstr ""
 msgid "The filter has no ON/OFF state."
 msgstr ""
 
-msgid "The first is the theme's own accent; the others replace it in every theme but Custom."
+msgid "The first is the theme's own accent, and the pencil takes a color of your own. They apply to every theme but Custom."
 msgstr ""
 
 msgid "The floating player bar steps away after ten seconds without the mouse moving, and any movement brings it back."

@@ -9433,8 +9433,8 @@ msgstr "No se puede leer el filtro: {}"
 msgid "The filter has no ON/OFF state."
 msgstr "El filtro no indica su estado ON/OFF."
 
-msgid "The first is the theme's own accent; the others replace it in every theme but Custom."
-msgstr "El primero es el acento del propio tema; los demás lo reemplazan en todos los temas menos en Personalizado."
+msgid "The first is the theme's own accent, and the pencil takes a color of your own. They apply to every theme but Custom."
+msgstr "El primero es el acento del propio tema y el lápiz elige un color tuyo. Se aplican a todos los temas menos a Personalizado."
 
 msgid "The floating player bar steps away after ten seconds without the mouse moving, and any movement brings it back."
 msgstr "La barra flotante se aparta tras diez segundos sin mover el mouse; cualquier movimiento la trae de vuelta."

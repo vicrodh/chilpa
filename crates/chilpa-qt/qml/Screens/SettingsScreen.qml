@@ -126,7 +126,9 @@ Item {
         delegate: SettingsRow {
             id: settingRow; width: ListView.view.width - Metrics.gap12; page: actions
             pagePicker: settingRow.control === "entries" ? entriesPicker : themePicker
-            themeOptions: Component { Themes.ThemeOptionsPanel {} }
+            themeOptions: settingRow.control === "swatches" ? accentPanel : themePanel
+            Component { id: themePanel; Themes.ThemeOptionsPanel {} }
+            Component { id: accentPanel; Themes.AccentPanel { onCommitted: (hex) => actions.set(settingRow.key, hex) } }
             Component { id: themePicker; Themes.ThemePicker { options: settingRow.options; values: settingRow.optionValues; value: settingRow.value; onPicked: (slug) => actions.set(settingRow.key, slug) } }
             Component { id: entriesPicker; SidebarEntryChoices { width: settingRow.width - Metrics.gap16; value: settingRow.value; onChanged: (value) => actions.set(settingRow.key, value) } }
         }

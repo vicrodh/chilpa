@@ -165,7 +165,7 @@ TestCase {
             if (["select", "device", "segmented"].includes(row.control)) {
                 filled.options = labels[row.source.replace(/"/g, "")] || []
                 verify(filled.options.length > 0, row.key + " has choices to show")
-            } else if (row.control === "swatches") filled.options = ["", "#A3161F", "#D8323A", "#3DAEE9", "#5C6166"]
+            } else if (row.control === "swatches") filled.options = ["", "#A3161F", "#D8323A", "#B45309/#F0A13A", "#2F7D4F/#4FB477", "#3DAEE9", "#6F42C1/#A78BFA", "#5C6166", "own"]
             else if (row.control === "status") {
                 // Usage and versions are read out, not chosen.
                 filled.control = "none"

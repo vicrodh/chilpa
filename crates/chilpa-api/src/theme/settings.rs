@@ -7,9 +7,6 @@ use super::Theme;
 use crate::settings_rows::SettingsRow;
 use crate::Chilpa;
 
-/// The accents offered (design/05): the theme's own, then four.
-const ACCENTS: &[&str] = &["", "#A3161F", "#D8323A", "#3DAEE9", "#5C6166"];
-
 impl Chilpa {
     /// The theme chosen, for a desktop that is dark or not.
     pub fn theme(&self, system_dark: bool) -> Theme {
@@ -42,10 +39,7 @@ impl Chilpa {
                     row.control.clear();
                     return true;
                 }
-                // The theme's own first -- drawn by the window, which knows
-                // which theme is on -- then the design's four.
-                row.values = ACCENTS.iter().map(|a| a.to_string()).collect();
-                row.options = row.values.clone();
+                (row.values, row.options) = chilpa_theme::accents::list();
                 row.value = self.preference(ACCENT).unwrap_or_default();
             }
             _ => return false,

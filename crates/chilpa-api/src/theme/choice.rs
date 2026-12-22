@@ -82,7 +82,7 @@ pub fn resolve(choice: &str, system_dark: bool, accent: Option<&str>) -> Theme {
         },
     };
     if choice != CUSTOM {
-        theme.set_accent(accent.and_then(parse_color));
+        theme.set_accent(accent.and_then(|a| parse_color(chilpa_theme::accents::shade(a, theme.dark))));
     }
     theme
 }
