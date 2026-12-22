@@ -20,6 +20,13 @@
  * chunk, a little margin, and never more than this. */
 #define DSD_SETTLE_MARGIN_NS 2000000ull
 #define DSD_SETTLE_MAX_NS 1000000000ull
+/* The cycles a pause waits for the sink to read the last chunk. It is handed
+ * over and read within the first one counted, the second shows the read is
+ * over, and the third is margin. The bound covers three cycles of the largest
+ * quantum, 8192, when the graph runs at the DSD's own rate (279 ms at DSD64).
+ * In a slower graph the pause may end at the bound, with the chunk read. */
+#define DSD_HANDOFF_CYCLES 3u
+#define DSD_HANDOFF_NS 400000000ll
 
 struct dsd_caps {
     uint64_t serial;
@@ -75,6 +82,11 @@ struct dsd_session {
      * live stream treats that as a failure. */
     bool live;
     bool xrun;
+    /* A pause is waiting for the sink to read what it was handed: nothing is
+     * queued, and the cycles that pass are counted by their tick. */
+    bool settling;
+    uint32_t idle_cycles;
+    uint64_t idle_tick;
     uint32_t buffer_count, param_count;
     /* Frames in the last chunk queued, and when a drained stream's last
      * payload has reached the device (monotonic nanoseconds). */

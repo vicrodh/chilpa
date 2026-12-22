@@ -257,7 +257,8 @@ fn private_graph_worker() {
                 .map(|i| (i.wrapping_mul(71) ^ (i / 8)).wrapping_add(31) as u8)
                 .collect();
             let mut offset = 0;
-            let mut paused = false;
+            let mut pauses = 0;
+            let mut paused_at = 0;
             let started = Instant::now();
             while offset < expected.len() {
                 match sink.write(&expected[offset..]) {
@@ -265,9 +266,17 @@ fn private_graph_worker() {
                     Ok(frames) => offset += frames * 8,
                     Err(error) => panic!("payload write failed: {error}"),
                 }
-                if offset != 0 && !paused {
+                // PipeWire 1.6.12 empties a link's handoff when the link starts
+                // again: a pause that leaves a chunk there loses it.
+                if pauses < 3 && offset > paused_at {
                     thread::sleep(Duration::from_millis(20));
+                    let pausing = Instant::now();
                     sink.set_paused(true).unwrap();
+                    assert!(
+                        pausing.elapsed() < Duration::from_millis(350),
+                        "a pause waits for the sink to read, not for its deadline: {:?}",
+                        pausing.elapsed()
+                    );
                     let retained = sink.held();
                     thread::sleep(Duration::from_millis(20));
                     assert_eq!(
@@ -277,7 +286,8 @@ fn private_graph_worker() {
                     );
                     assert_eq!(sink.write(&expected[..8]).unwrap(), 0);
                     sink.set_paused(false).unwrap();
-                    paused = true;
+                    pauses += 1;
+                    paused_at = offset;
                 }
                 assert!(
                     started.elapsed() < Duration::from_secs(4),
@@ -289,7 +299,9 @@ fn private_graph_worker() {
             let captured = peer.copy(expected.len() + 65536);
             assert!(
                 captured.len() >= expected.len(),
-                "all payload frames reach the graph peer"
+                "all payload frames reach the graph peer: {} of {} bytes",
+                captured.len(),
+                expected.len()
             );
             let mismatch = captured[..expected.len()]
                 .iter()
