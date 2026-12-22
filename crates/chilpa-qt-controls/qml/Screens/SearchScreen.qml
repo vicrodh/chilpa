@@ -65,7 +65,7 @@ Flickable {
     contentHeight: column.height + Metrics.contentTop + Metrics.contentBottom
     boundsBehavior: Flickable.StopAtBounds
     clip: true
-    ScrollBar.vertical: ViewportScrollBar {}
+    ScrollBar.vertical: ViewportScrollBar { bottomClearance: Metrics.floatingPlayerClearance }
 
     SearchModel {
         id: results

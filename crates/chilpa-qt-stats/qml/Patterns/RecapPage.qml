@@ -40,7 +40,7 @@ Flickable {
     contentWidth: width
     contentHeight: column.height + Metrics.contentTop + Metrics.contentBottom
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ViewportScrollBar {}
+    ScrollBar.vertical: ViewportScrollBar { bottomClearance: Metrics.floatingPlayerClearance }
 
     Column {
         id: column

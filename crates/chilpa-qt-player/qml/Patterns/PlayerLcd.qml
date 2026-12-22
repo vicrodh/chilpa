@@ -8,7 +8,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 import "qrc:/qt/qml/app/chilpa/controls/qml/Components" as AudioParts
-import "../Components"
+import "qrc:/qt/qml/app/chilpa/qml/Components"
 
 // The player's "LCD": cover, times, title with its quality, who and from
 // what, and the progress along its lower edge, which seeks.

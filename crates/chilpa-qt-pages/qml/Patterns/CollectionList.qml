@@ -187,6 +187,7 @@ Item {
                 objectName: "collectionListScrollBar"
                 policy: ScrollBar.AsNeeded
                 gutter: Metrics.pageGutter
+                bottomClearance: view.bottomMargin >= Metrics.contentBottom ? Metrics.floatingPlayerClearance : 0
                 // Beside the view, outside the rows' clip.
                 overlayParent: list
                 viewportHovered: viewHover.hovered

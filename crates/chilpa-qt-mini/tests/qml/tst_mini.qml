@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import app.chilpa
 import app.chilpa.kit
+import app.chilpa.player
 import app.chilpa.mini
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "../../qml/Components"
@@ -206,5 +207,51 @@ TestCase {
         verify(empty !== null && empty.visible)
         Player.lyricsJson = JSON.stringify({ status: "found", document: { timing: "line", lines: [{ text: "la", start_ms: 0 }] } })
         tryVerify(() => !empty.visible)
+    }
+
+    function test_the_heart_follows_what_plays_at_every_scale_data() {
+        return [{ tag: "micro", surface: 0 }, { tag: "compact", surface: 1 }, { tag: "full", surface: 2 }]
+    }
+    function test_the_heart_follows_what_plays_at_every_scale(data) {
+        Mini.surface = data.surface
+        PlayingMark.key = "7"
+        Ratings.favorites = {}
+        ++Ratings.rev
+        waitForRendering(card)
+        const heart = findChild(card, "miniHeart")
+        verify(heart !== null && heart.able)
+        verify(!heart.active)
+        const play = findChild(card, "miniPlay")
+        compare(Math.round(play.mapToItem(card, play.width / 2, 0).x), Math.round(card.width / 2), "play stays in the middle")
+        const shuffle = findChild(card, "miniShuffle")
+        verify(heart.mapToItem(card, heart.width, 0).x <= shuffle.mapToItem(card, 0, 0).x, "the heart leaves the transport its room")
+        mouseClick(heart)
+        verify(Ratings.favorites["track:7"], "a click marks what plays")
+        verify(heart.active)
+        PlayingMark.key = "8"
+        verify(!heart.active, "the next track has its own mark")
+        PlayingMark.key = "0"
+        verify(!heart.able, "nothing known plays, nothing to mark")
+    }
+    function test_the_heart_turns_while_its_source_answers_and_takes_no_click() {
+        PlayingMark.key = "-3"
+        Ratings.sources = ({ "-3": true })
+        Ratings.favorites = {}
+        Ratings.pendingTracks = ({ "-3": true })
+        ++Ratings.rev
+        waitForRendering(card)
+        const heart = findChild(card, "miniHeart"), held = Pulse.held
+        verify(heart.busy)
+        verify(findChild(heart, "transportBusy").item !== null)
+        verify(held > 0, "the mark turns")
+        mouseClick(heart)
+        verify(!Ratings.favorites["track:-3"], "a second click waits for the first")
+        Ratings.pendingTracks = ({})
+        ++Ratings.rev
+        verify(!heart.busy)
+        compare(findChild(heart, "transportBusy").item, null)
+        compare(Pulse.held, held - 1, "an answer lets the clock go")
+        Ratings.sources = ({})
+        PlayingMark.key = "0"
     }
 }

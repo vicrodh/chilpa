@@ -203,7 +203,7 @@ Item {
             clip: true
             model: page.rows
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ViewportScrollBar { gutter: -Metrics.gap8 }
+            ScrollBar.vertical: ViewportScrollBar { gutter: -Metrics.gap8; bottomClearance: Metrics.floatingPlayerClearance }
             delegate: PlaylistCard {
                 id: card
                 required property var modelData
@@ -234,7 +234,7 @@ Item {
             clip: true
             model: page.rows
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ViewportScrollBar { gutter: -Metrics.gap8 }
+            ScrollBar.vertical: ViewportScrollBar { gutter: -Metrics.gap8; bottomClearance: Metrics.floatingPlayerClearance }
             delegate: PlaylistManagerRow {
                 id: line
                 width: ListView.view.width - Metrics.contentHorizontalMargins

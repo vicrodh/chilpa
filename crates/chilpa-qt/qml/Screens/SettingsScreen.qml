@@ -5,6 +5,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives" as Kit
 import QtQuick
 import QtQuick.Controls.Basic
 import app.chilpa
+import "qrc:/qt/qml/app/chilpa/player/qml/Patterns"
 import app.chilpa.kit
 import app.chilpa.sources
 import app.chilpa.servers
@@ -121,7 +122,7 @@ Item {
         model: visible ? rows : null
         bottomMargin: Metrics.contentBottom
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter }
+        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter; bottomClearance: Metrics.floatingPlayerClearance }
         delegate: SettingsRow {
             id: settingRow; width: ListView.view.width - Metrics.gap12; page: actions
             pagePicker: settingRow.control === "entries" ? entriesPicker : themePicker

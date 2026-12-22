@@ -27,6 +27,7 @@ TitledFlow {
     MiniCapsule { expanded: true }
     MiniVolume {}
     MiniTransport {}
+    MiniHeart {}
     MiniSeek { width: cardWidth; height: Card.seekHeight[0]; progress: 0.4 }
     MiniCover { width: Card.coverMin; height: Card.coverMin }
     TransportButton { glyph: Icons.playerPlayFilled; filled: true }

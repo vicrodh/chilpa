@@ -25,7 +25,7 @@ Flickable {
     }
 
     contentHeight: body.height + Metrics.contentTop * 2 + Metrics.contentBottom // derived: padding above, and below clear of a floating player
-    clip: true; ScrollBar.vertical: ViewportScrollBar {}
+    clip: true; ScrollBar.vertical: ViewportScrollBar { bottomClearance: Metrics.floatingPlayerClearance }
 
     Component.onCompleted: Qt.callLater(page.open)
     onKeyChanged: Qt.callLater(page.open)

@@ -48,11 +48,6 @@ pub mod qobject {
         #[qproperty(i32, bar_bottom)]
         #[qproperty(f64, bar_alpha)]
         #[qproperty(bool, bar_blur)]
-        /// Whether what plays can be marked as a favorite, and whether it
-        /// is: read again on `refreshFavorite`.
-        #[qproperty(bool, markable)]
-        #[qproperty(bool, favorite)]
-        #[qproperty(bool, favorite_pending)]
         type Immersive = super::ImmersiveRust;
 
         /// Shift+I: flips the overlay without touching the view.
@@ -85,12 +80,6 @@ pub mod qobject {
         /// A preference was kept elsewhere: reads the overlay's own again.
         #[qinvokable]
         fn reload(self: Pin<&mut Immersive>);
-        /// Marks what plays as a favorite, or takes the mark off.
-        #[qinvokable]
-        fn like_playing(self: Pin<&mut Immersive>);
-        /// The track or its marks changed: reads the heart again.
-        #[qinvokable]
-        fn refresh_favorite(self: Pin<&mut Immersive>);
 
         #[cxx_name = "open"]
         fn open(self: &Immersive) -> bool;
@@ -122,9 +111,6 @@ pub struct ImmersiveRust {
     bar_bottom: i32,
     bar_alpha: f64,
     bar_blur: bool,
-    markable: bool,
-    favorite: bool,
-    favorite_pending: bool,
 }
 
 /// A number from the environment, or the default when unset or unreadable.
@@ -146,9 +132,6 @@ impl Default for ImmersiveRust {
             bar_bottom: knob("CHILPA_IMMERSIVE_BAR_BOTTOM", 16),
             bar_alpha: knob("CHILPA_IMMERSIVE_BAR_ALPHA", 0.85_f64).clamp(0.0, 1.0),
             bar_blur: std::env::var("CHILPA_IMMERSIVE_BAR_BLUR").map_or(true, |v| v.trim() != "0"),
-            markable: false,
-            favorite: false,
-            favorite_pending: false,
         }
     }
 }
@@ -249,20 +232,6 @@ impl qobject::Immersive {
         self.as_mut().set_search_action(QString::from(&action));
     }
 
-    pub fn like_playing(mut self: Pin<&mut Self>) {
-        app::with(|api| api.like_playing());
-        self.as_mut().refresh_favorite();
-    }
-
-    pub fn refresh_favorite(mut self: Pin<&mut Self>) {
-        let (markable, favorite, pending) = app::with(|api| {
-            let (markable, favorite) = api.playing_favorite();
-            (markable, favorite, api.playing_favorite_pending())
-        });
-        self.as_mut().set_markable(markable);
-        self.as_mut().set_favorite(favorite);
-        self.as_mut().set_favorite_pending(pending);
-    }
 }
 
 impl cxx_qt::Initialize for qobject::Immersive {

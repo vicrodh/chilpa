@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import app.chilpa.kit
+import "qrc:/qt/qml/app/chilpa/player/qml/Patterns"
 import app.chilpa.controls
 import "qrc:/qt/qml/app/chilpa/qml/Components"
 import "qrc:/qt/qml/app/chilpa/qml/Patterns"

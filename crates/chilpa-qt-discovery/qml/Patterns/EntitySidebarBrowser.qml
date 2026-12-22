@@ -25,6 +25,9 @@ Item {
     property var excludedSources: []
     property string artistRole: "album"
     property Item scrollbarOverlay: null
+    // What a floating player covers of the rows: 0 where the view already
+    // ends above it.
+    property real playerClearance: Metrics.floatingPlayerClearance
     property bool ready: true
     // What the rows answer (the search, the order, the sources). Rows that
     // arrive for the same question never move the selection.
@@ -149,7 +152,7 @@ Item {
             cacheBuffer: Metrics.scenePanelRow * Metrics.gap6
             bottomMargin: Metrics.contentBottom
             boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ViewportScrollBar {}
+            ScrollBar.vertical: ViewportScrollBar { bottomClearance: browser.playerClearance }
             onContentYChanged: browser.requestVisible()
             onHeightChanged: Qt.callLater(browser.settle)
 

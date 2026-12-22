@@ -71,7 +71,7 @@ Item {
         clip: true
         visible: !!page.document.title
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter }
+        ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.pageGutter; bottomClearance: Metrics.floatingPlayerClearance }
         Column {
             id: body
             width: parent.width

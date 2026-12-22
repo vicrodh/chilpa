@@ -14,9 +14,6 @@ QtObject {
     property int barBottom: 16
     property real barAlpha: 0.8
     property bool barBlur: false
-    property bool markable: true
-    property bool favorite: false
-    property int likes: 0
     // What the next key comes to, and what was asked.
     property string answer: ""
     property var views: []
@@ -31,7 +28,4 @@ QtObject {
     function cycleScene() { cycles += 1; scene = scene === 0 ? 1 : 0 }
     function keyPressed(key, modifiers, text, typing) { return answer }
     function reload() {}
-    function likePlaying() { likes += 1; favorite = !favorite }
-    function refreshFavorite() {}
-    property bool favoritePending: false
 }

@@ -5,6 +5,7 @@ import app.chilpa.waveform
 import app.chilpa.controls
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/qml/Patterns"
+import "qrc:/qt/qml/app/chilpa/player/qml/Patterns"
 
 TestCase {
     name: "PlayerBand"

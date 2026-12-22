@@ -1,0 +1,2 @@
+module app.chilpa.player
+singleton PlayingMark 1.0 PlayingMark.qml

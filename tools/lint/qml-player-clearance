@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""A page's scrollbar ends above the floating player.
+
+A page that leaves `Metrics.contentBottom` under its last row says that the
+player floats over its end. Its scrollbar must stop there too, or the thumb
+goes under the player and cannot be grabbed: it declares `bottomClearance`,
+`Metrics.floatingPlayerClearance` for a view that reaches the page's end.
+"""
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from qmllib import files, rel  # noqa: E402
+
+BAR = re.compile(r"ScrollBar\.vertical\s*:\s*(?:\w+\.)?ViewportScrollBar\s*\{")
+ROOM = re.compile(r"(?<![\w.])(?:bottomMargin|contentHeight)\s*:[^\n;]*\bcontentBottom\b")
+
+
+def closing(text, at):
+    """Where the brace opened at `at` closes."""
+    depth = 0
+    for i in range(at, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        if depth == 0:
+            return i
+    return len(text)
+
+
+def opening(text, at):
+    """The brace that holds `at`."""
+    depth = 0
+    for i in range(at - 1, -1, -1):
+        if text[i] == "}":
+            depth += 1
+        elif text[i] == "{":
+            if depth == 0:
+                return i
+            depth -= 1
+    return 0
+
+
+def own(text, start, end):
+    """What the item says itself, without what it holds."""
+    out, depth = [], 0
+    for c in text[start + 1 : end]:
+        depth -= c == "}"
+        if depth == 0:
+            out.append(c)
+        depth += c == "{"
+    return "".join(out)
+
+
+def main():
+    errors = []
+    for path in files():
+        name = rel(path)
+        if "/Gallery/" in f"/{name}":
+            continue
+        text = path.read_text()
+        for bar in BAR.finditer(text):
+            brace = bar.end() - 1
+            holder = opening(text, bar.start())
+            if not ROOM.search(own(text, holder, closing(text, holder))):
+                continue
+            if "bottomClearance" not in text[brace : closing(text, brace)]:
+                errors.append(f"{name}:{text.count(chr(10), 0, bar.start()) + 1}: the page ends under the floating player and its scrollbar does too; give it bottomClearance: Metrics.floatingPlayerClearance")
+    for error in errors:
+        print(error)
+    print("qml-player-clearance: " + (f"{len(errors)} to fix" if errors else "all in order"))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

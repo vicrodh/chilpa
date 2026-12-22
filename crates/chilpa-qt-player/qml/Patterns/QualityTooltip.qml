@@ -8,7 +8,7 @@ import app.chilpa.kit
 import app.chilpa.sources
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
-import "../Components"
+import "qrc:/qt/qml/app/chilpa/qml/Components"
 
 // What plays and how it goes out (frontend ADR-0012): the tier, whether the
 // engine states it is bit-perfect, the source and the output. Every line

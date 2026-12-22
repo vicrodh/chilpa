@@ -79,6 +79,16 @@ Item {
             iconSize: Card.iconVolume[band.tier]
             lightForeground: band.lightForeground
         }
+        // Beside the volume and under its pill. It sits outside the centering
+        // below, so play stays in the card's middle.
+        MiniHeart {
+            id: heart
+            anchors.left: volume.right
+            anchors.verticalCenter: parent.verticalCenter
+            side: Card.button[band.tier]
+            iconSize: Card.iconVolume[band.tier]
+            lightForeground: band.lightForeground
+        }
         // The phantom: the volume button's width, at the other end.
         Item {
             id: phantom

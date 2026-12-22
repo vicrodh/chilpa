@@ -16,6 +16,7 @@ import "qrc:/qt/qml/app/chilpa/kit/qml/Components" as KitParts
 import "qrc:/qt/qml/app/chilpa/folders/qml/Patterns" as FolderParts
 import "qrc:/qt/qml/app/chilpa/playlists/qml/Components" as PlaylistParts
 import "Patterns"
+import "qrc:/qt/qml/app/chilpa/player/qml/Patterns"
 
 // The window (design/02): the floating sidebar, the tab bar, the screen of
 // the active tab and the floating player over it.

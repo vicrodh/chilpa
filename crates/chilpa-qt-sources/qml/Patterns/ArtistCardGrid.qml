@@ -20,7 +20,7 @@ GridView {
     cacheBuffer: cellHeight * 2 // derived: two rows of runway, as the scene keeps
     clip: true
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ViewportScrollBar {}
+    ScrollBar.vertical: ViewportScrollBar { bottomClearance: grid.bottomMargin >= Metrics.contentBottom ? Metrics.floatingPlayerClearance : 0 }
 
     function openSource(source) {
         if (source.local) Navigation.openArtist(source.key)

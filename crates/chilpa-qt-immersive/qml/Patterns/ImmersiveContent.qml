@@ -219,15 +219,9 @@ Item {
     }
     Connections {
         target: Player
-        function onPathChanged() { if (Immersive.open) Immersive.refreshFavorite() }
         function onPositionChanged() { if (Immersive.open && Immersive.scene === 4) Visualizer.setCursor(Player.path, Player.position, Player.duration) }
         function onDurationChanged() { if (Immersive.open && Immersive.scene === 4) Visualizer.setCursor(Player.path, Player.position, Player.duration) }
     }
-    Connections {
-        target: Ratings
-        function onRevChanged() { if (Immersive.open) Immersive.refreshFavorite() }
-    }
-    onVisibleChanged: if (visible) Immersive.refreshFavorite()
 
     function dismissOrLeave() {
         if (search.visible)

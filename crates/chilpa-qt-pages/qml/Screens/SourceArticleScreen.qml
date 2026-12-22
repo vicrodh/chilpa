@@ -51,7 +51,7 @@ ListView {
     cacheBuffer:height*0.5
     clip:true
     boundsBehavior:Flickable.StopAtBounds
-    ScrollBar.vertical:ViewportScrollBar {}
+    ScrollBar.vertical:ViewportScrollBar { bottomClearance: Metrics.floatingPlayerClearance }
     header:Column {
         function settle() { head.forceLayout();forceLayout() }
         x:page.readingX;width:page.readingWidth

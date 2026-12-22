@@ -76,7 +76,7 @@ ListView {
     topMargin: Metrics.contentTop
     bottomMargin: Metrics.contentBottom
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ViewportScrollBar {}
+    ScrollBar.vertical: ViewportScrollBar { bottomClearance: Metrics.floatingPlayerClearance }
 
     // I keep one row when a chosen count makes the shelf wider than its viewport.
     component AlbumShelf: AlbumCarousel {

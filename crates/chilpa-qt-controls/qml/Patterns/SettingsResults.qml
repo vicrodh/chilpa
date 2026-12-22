@@ -31,7 +31,7 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     model: matches
     spacing: Metrics.gap2
-    ScrollBar.vertical: ViewportScrollBar {}
+    ScrollBar.vertical: ViewportScrollBar { bottomClearance: Metrics.floatingPlayerClearance }
     delegate: Rectangle {
         required property var modelData
         required property int index

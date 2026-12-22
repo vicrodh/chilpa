@@ -18,7 +18,7 @@ Flickable {
     contentHeight: column.height + Metrics.contentBottom
     clip: true
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4 }
+    ScrollBar.vertical: ViewportScrollBar { gutter: Metrics.gap4; bottomClearance: Metrics.floatingPlayerClearance }
 
     Column {
         id: column
