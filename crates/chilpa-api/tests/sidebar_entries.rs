@@ -6,7 +6,7 @@ fn row(api: &mut chilpa_api::Chilpa) -> chilpa_api::SettingsRow {
         .0.into_iter().find(|row| row.key == "navigation.sidebar").expect("the sidebar row")
 }
 
-const DEFAULT: &str = "home,library,artists,albums,tracks,genres,composers,compositions,folders,openMedia,deviceSync";
+const DEFAULT: &str = "home,library,artists,albums,tracks,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync";
 
 #[test]
 fn the_layout_starts_whole_and_keeps_a_new_order_across_runs() {
@@ -15,7 +15,7 @@ fn the_layout_starts_whole_and_keeps_a_new_order_across_runs() {
         let first = row(&mut api);
         assert_eq!(first.control, "entries");
         assert_eq!(first.value, DEFAULT);
-        let moved = "albums,home,-library,artists,tracks,genres,composers,compositions,folders,openMedia,deviceSync";
+        let moved = "albums,home,-library,artists,tracks,genres,tags,slopLists,composers,compositions,folders,openMedia,deviceSync";
         assert!(api.adjust("navigation.sidebar", moved));
         drop(api);
         let mut reopened = chilpa_api::Chilpa::new();

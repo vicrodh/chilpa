@@ -20,9 +20,17 @@ impl Renderer {
                 let action = request.headers().iter().find(|h| h.field.equiv("SOAPAction")).map(|h| h.value.as_str().trim_matches('"').rsplit('#').next().unwrap_or("").to_string());
                 log.lock().unwrap().push(action.clone().unwrap_or_else(|| format!("{} {}", request.method(), request.url())));
                 let body = match action.as_deref() {
-                    None => "<root><device><deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType><friendlyName>Busy renderer</friendlyName><modelName>Fixture</modelName><UDN>uuid:busy</UDN><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/transport</controlURL></service><service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/volume</controlURL></service></serviceList></device></root>".to_string(),
-                    Some("GetTransportInfo") => "<response><CurrentTransportState>STOPPED</CurrentTransportState></response>".into(),
-                    Some(_) => "<response></response>".into(),
+                    None => "<root xmlns=\"urn:schemas-upnp-org:device-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion><device><deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType><friendlyName>Busy renderer</friendlyName><manufacturer>Test</manufacturer><modelName>Fixture</modelName><UDN>uuid:busy</UDN><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><serviceId>urn:upnp-org:serviceId:AVTransport</serviceId><SCPDURL></SCPDURL><controlURL>/transport</controlURL><eventSubURL></eventSubURL></service><service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><serviceId>urn:upnp-org:serviceId:RenderingControl</serviceId><SCPDURL></SCPDURL><controlURL>/volume</controlURL><eventSubURL></eventSubURL></service></serviceList></device></root>".to_string(),
+                    Some(action) => {
+                        let service = if matches!(action, "SetVolume" | "SetMute" | "GetMute" | "GetVolume") { "RenderingControl" } else { "AVTransport" };
+                        let answer = match action {
+                            "GetTransportInfo" => "<CurrentTransportState>STOPPED</CurrentTransportState>",
+                            "GetMute" => "<CurrentMute>0</CurrentMute>",
+                            "GetVolume" => "<CurrentVolume>42</CurrentVolume>",
+                            _ => "",
+                        };
+                        format!("<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><u:{action}Response xmlns:u=\"urn:schemas-upnp-org:service:{service}:1\">{answer}</u:{action}Response></s:Body></s:Envelope>")
+                    }
                 };
                 let _ = request.respond(tiny_http::Response::from_string(body));
             }

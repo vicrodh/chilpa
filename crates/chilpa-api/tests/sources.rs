@@ -325,18 +325,19 @@ fn a_source_is_browsed_a_station_sounds_and_what_is_saved_stays() {
     chilpa.use_output("file:capture", false);
     chilpa.load_plugins();
     // What the last run left in the queue is still named, with nobody
-    // asked: the queue only carried its id.
-    let waiting = chilpa.now_playing().clone();
-    assert!(waiting.title.starts_with("Episode "), "{waiting:?}");
-    assert_eq!(waiting.artist, "A Show");
+    // asked: the queue only carried its id. It had played to its end, and
+    // it comes back that way: nothing is in front of it.
+    let over = chilpa.now_playing().clone();
+    assert!(over.ended && over.path.is_empty() && over.queue_len == 2, "{over:?}");
+    let titles = chilpa.queue_titles();
+    assert!(titles.iter().all(|title| title.starts_with("Episode ")), "{titles:?}");
 
     // What was heard is still marked, and the mark can be taken away and
     // put back by hand.
     let _ = go(&mut chilpa, "open", ID, "");
     let show = go(&mut chilpa, "enter", "show", "");
     assert_eq!(show["entries"][0]["played"], true);
-    // The last one is waiting at its start, to be played again; waiting
-    // there does not take its mark away.
+    // Play would start the last one again; that does not take its mark away.
     assert_eq!(show["entries"][1]["played"], true, "{}", show["entries"][1]);
     chilpa.sources_command("heard", "ep:two", "");
     assert_eq!(view(&mut chilpa)["entries"][1]["played"], false);
