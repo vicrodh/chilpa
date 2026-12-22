@@ -49,7 +49,7 @@ pub fn clean(text: &str) -> String {
 /// something was kept, and what a plugin said, in its words for it.
 fn without_fixed(lower: &str) -> String {
     let mut text = lower.strip_suffix("why=token").unwrap_or(lower).to_string();
-    for said in ["token expired", "token was rejected"] {
+    for said in ["token expired", "token was rejected", "invalid token", "token invalid", "token revoked", "invalid credentials"] {
         for end in [")", ";", " [+text]"] { text = text.replace(&format!("{said}{end}"), end); }
     }
     text

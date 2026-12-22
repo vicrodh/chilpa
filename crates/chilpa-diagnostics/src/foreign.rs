@@ -158,7 +158,7 @@ fn replaced(text: &str) -> Option<String> {
 /// what a plugin said was forgotten. Then nobody knows whose words these are.
 pub fn kept_error(error: &str) -> String {
     let forgot = HEARD.read().unwrap_or_else(|poisoned| poisoned.into_inner()).forgot;
-    if error.is_empty() || !forgot || replaced(&shapes::visible(error)).is_some() { error.into() } else { text(error) }
+    if error.is_empty() || !forgot { error.into() } else { text(error) }
 }
 
 /// One text by itself, such as the message of an error.

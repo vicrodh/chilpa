@@ -182,7 +182,7 @@ pub(crate) fn hidden(word: &str) -> Option<&'static str> {
     if word.contains('\\') || (word.contains('/') && !protocol(word)) || word.starts_with('~') { return Some("[path]"); }
     if address(&lower) { return Some("[address]"); }
     let runs = || word.split(|character: char| !(character.is_ascii_alphanumeric() || "_-+.=%".contains(character)));
-    if runs().flat_map(|run| run.split('=')).any(|run| run.len() >= 32 && !crate::plugins::is_plugin(run.trim_matches('.')) && crate::foreign::error_type(run).is_none() && !of_a_program(run)) { return Some("[identifier]"); }
+    if runs().flat_map(|run| run.split('=')).any(|run| run.len() >= 32 && !crate::plugins::is_plugin(run.trim_matches('.')) && crate::foreign::error_type(run) != Some(run) && !of_a_program(run)) { return Some("[identifier]"); }
     if word.split(|character: char| !character.is_ascii_alphanumeric()).any(key_like) { return Some("[identifier]"); }
     None
 }

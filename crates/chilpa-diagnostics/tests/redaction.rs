@@ -304,6 +304,13 @@ fn a_sentence_is_not_forgotten_while_it_is_shown() {
     for other in 0..600 { refused(&format!("another failure {other}")); }
     let text = error_row(shown);
     assert!(!text.contains("estrel") && text.contains("Playback error: not entitled"), "{text}");
+    // Nor when one that is remembered is a part of it.
+    refused("not entitled");
+    let text = error_row(shown);
+    assert!(!text.contains("estrel"), "{text}");
+    refused("invalid token, Ana Kestrel");
+    logs::append("sources: it failed: invalid token, Ana Kestrel");
+    assert!(report("{}").contains("sources: it failed: invalid token [+text]"), "{}", report("{}"));
     logs::clear();
 }
 
