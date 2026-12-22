@@ -174,4 +174,9 @@ TitledFlow {
         GenreSectionChoices { id: sampleSections; preference: "ui.gallery.genre.sections"; dialog: Component { SectionsCustomizer { sizeChoice: false } } }
     }
     GenreOverview { width:Metrics.settingsMaxWidth; height:Metrics.queueMin; name:"Jazz"; about:({summary:{albums:4,images:[]},items:[],total:0}) }
+    AlphaIndexRail { letters: [[0, "A"], [1, "B"]] }
+    ViewModeSwitch { viewMode: "sidebar" }
+    EntitySidebarRow { width: Metrics.scenePanelRailWidth; heading: "B"; name: "Blue Note"; detail: "4 albums"; kind: "label"; selected: true; activeImages: false }
+    EntitySidebarBrowser { width: Metrics.settingsMaxWidth; height: Metrics.queueMin; entityKind: "label"; total: 1; letters: [[0, "B"]]; entryAt: () => ({ name: "Blue Note", detail: "4 albums" }) }
+    ArtistSidebarView { width: Metrics.settingsMaxWidth; height: Metrics.queueMin }
 }

@@ -5798,6 +5798,9 @@ msgstr "レーベルなし"
 msgid "No label info"
 msgstr "レーベル情報なし"
 
+msgid "No labels with albums in this selection"
+msgstr "この選択にはアルバムのあるレーベルがありません"
+
 msgid "No listens match."
 msgstr "一致する再生はありません。"
 
@@ -6382,6 +6385,9 @@ msgstr "ライブラリに追加せずにメディアを開きます。"
 
 msgid "Open music link"
 msgstr "音楽リンクを開く"
+
+msgid "Open page"
+msgstr "ページを開く"
 
 msgid "Open playlist"
 msgstr "プレイリストを開く"
@@ -8609,6 +8615,9 @@ msgstr ""
 
 msgid "Sidebar entries"
 msgstr "サイドバーの項目"
+
+msgid "Sidebar view"
+msgstr "サイドバー表示"
 
 msgid "Sidecar"
 msgstr "サイドカー"

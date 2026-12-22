@@ -97,7 +97,7 @@ Button {
         Icon {
             id: icon
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            glyph: card.entry.kind === "genre" ? Icons.hierarchy2 : card.entry.kind === "composer" ? Icons.pencil : card.entry.kind === "conductor" ? Icons.user : card.recording ? Icons.disc : Icons.music
+            glyph: card.entry.kind === "genre" ? Icons.hierarchy2 : card.entry.kind === "label" ? Icons.building : card.entry.kind === "composer" ? Icons.pencil : card.entry.kind === "conductor" ? Icons.user : card.recording ? Icons.disc : Icons.music
             size: Metrics.iconMd; color: Theme.color.accent
             visible: !card.genre && !card.personCard
         }

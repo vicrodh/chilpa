@@ -262,9 +262,9 @@ TestCase {
         compare(cover.width,Math.floor(380/3))
         compare(x,Math.round(x),"the text column starts on a whole pixel")
     }
-    // The label is a small chip beside the genres that opens the Library on
-    // the label's records; with no genres and no label the row leaves no line.
-    function test_album_header_label_opens_the_library_on_its_records() {
+    // The label is a small chip beside the genres that opens Chilpa's Labels
+    // page on the label's records; with no genres and no label the row leaves no line.
+    function test_album_header_label_opens_the_labels_page_on_its_records() {
         const hero=createTemporaryObject(albumHeroMaker,this)
         hero.detail.label='Blue "Note"'
         const chip=findChild(hero,"albumLabel"), chips=findChild(hero,"albumChips")
@@ -272,8 +272,8 @@ TestCase {
         tryCompare(chips,"height",Metrics.chipCompact)
         waitForRendering(hero)
         mouseClick(chip)
-        compare(Library.queryText,'label:"Blue \\"Note\\""')
-        compare(Navigation.page,"library")
+        compare(Navigation.went[0],"labels")
+        compare(JSON.parse(Navigation.went[1]), {kind:"label",name:'Blue "Note"'})
         hero.detail.label=""
         hero.detail.genreLinks="{}"
         tryCompare(chips,"visible",false)

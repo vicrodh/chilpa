@@ -5808,6 +5808,9 @@ msgstr "Sin sello"
 msgid "No label info"
 msgstr "Sin datos de sello"
 
+msgid "No labels with albums in this selection"
+msgstr "No hay sellos con álbumes en esta selección"
+
 msgid "No listens match."
 msgstr "Ninguna escucha coincide."
 
@@ -6392,6 +6395,9 @@ msgstr "Abre medios sin añadirlos a tu biblioteca."
 
 msgid "Open music link"
 msgstr "Abrir enlace de música"
+
+msgid "Open page"
+msgstr "Abrir página"
 
 msgid "Open playlist"
 msgstr "Abrir playlist"
@@ -8626,6 +8632,9 @@ msgstr "Barra lateral"
 
 msgid "Sidebar entries"
 msgstr "Entradas de la barra lateral"
+
+msgid "Sidebar view"
+msgstr "Vista con barra lateral"
 
 msgid "Sidecar"
 msgstr "Sidecar"

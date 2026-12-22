@@ -127,7 +127,7 @@ Column {
             Flow {
                 id: chips
                 objectName: "albumChips"
-                readonly property bool labelled: header.cardId !== 0 && !!header.info.label_ref
+                readonly property bool labelled: header.cardId !== 0 && (!!header.info.label_ref || !!header.info.label)
                 width: parent.width; spacing: Metrics.gap6
                 visible: genres.shown || labelled || !!header.chipTail
                 AlbumGenreLine {
@@ -139,7 +139,10 @@ Column {
                 PillButton {
                     objectName: "albumLabel"; visible: chips.labelled; compact: true; maximumWidth: chips.width
                     glyph: Icons.disc; text: header.info.label || I18n.tr("Label", I18n.rev); kind: header.contrasted ? "backdrop" : "secondary"
-                    onClicked: header.follow(header.info.label_ref)
+                    onClicked: {
+                        if (header.info.label_ref) header.follow(header.info.label_ref)
+                        else if (header.info.label) Navigation.goKey("labels", JSON.stringify({ kind: "label", name: header.info.label }))
+                    }
                 }
                 Loader { visible: item !== null; width: item ? Math.min(item.naturalWidth, chips.width) : 0; sourceComponent: header.chipTail }
             }

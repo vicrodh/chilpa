@@ -419,9 +419,17 @@ impl qobject::AlbumGridModel {
 
     /// The artists the filter leaves, as cards.
     fn show_artists(mut self: Pin<&mut Self>) {
-        let (cards, shown) = chilpa_api::artist_cards_ordered(&self.rust().artists, &self.rust().filter.to_string(), &self.rust().order.to_string());
+        let order = self.rust().order.to_string();
+        let (cards, shown) = chilpa_api::artist_cards_ordered(&self.rust().artists, &self.rust().filter.to_string(), &order);
+        let letters = if order == "albums" {
+            Vec::new()
+        } else {
+            chilpa_api::discovery::letter_groups(cards.iter().map(|card| card.title.as_str()))
+        };
+        let groups = serde_json::to_string(&letters).unwrap_or_else(|_| "[]".into());
         self.as_mut().rust_mut().artist_cards = shown;
-        self.show(Albums::Loaded(cards));
+        self.as_mut().show(Albums::Loaded(cards));
+        self.set_group_index(QString::from(groups));
     }
 
     fn arrive(mut self: Pin<&mut Self>, generation: u64, found: chilpa_api::AlbumsFound) {

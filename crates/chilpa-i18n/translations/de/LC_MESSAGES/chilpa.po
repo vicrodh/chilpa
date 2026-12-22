@@ -5808,6 +5808,9 @@ msgstr "Ohne Label"
 msgid "No label info"
 msgstr "Keine Label-Informationen"
 
+msgid "No labels with albums in this selection"
+msgstr "Keine Labels mit Alben in dieser Auswahl"
+
 msgid "No listens match."
 msgstr "Keine passenden Wiedergaben."
 
@@ -6392,6 +6395,9 @@ msgstr "Medium öffnen, ohne es deiner Bibliothek hinzuzufügen."
 
 msgid "Open music link"
 msgstr "Musik-Link öffnen"
+
+msgid "Open page"
+msgstr "Seite öffnen"
 
 msgid "Open playlist"
 msgstr "Playlist öffnen"
@@ -8626,6 +8632,9 @@ msgstr ""
 
 msgid "Sidebar entries"
 msgstr "Einträge der Seitenleiste"
+
+msgid "Sidebar view"
+msgstr "Seitenleistenansicht"
 
 msgid "Sidecar"
 msgstr "Begleitdatei"

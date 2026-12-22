@@ -5,6 +5,8 @@
 mod genres;
 mod genre_summary;
 mod album_population;
+mod labels;
+pub use labels::letter_groups;
 mod works;
 mod classical;
 pub(crate) use classical::album_is_classical;
@@ -62,6 +64,8 @@ pub struct Selection {
     pub conductor: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub ensemble: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub role: String,
 }
 
 impl Selection {
@@ -100,11 +104,11 @@ impl Reader {
         }
     }
 
-    /// A genre's or composer's library filter, narrowed by a Tracks query's
+    /// A genre's, label's, artist's or composer's library filter, narrowed by a Tracks query's
     /// column selections. The tracks keep the records' order and the
     /// selection's own sources; the Library's shared scope does not apply.
     fn discovery_scope_using(&self, selected: &Selection, sheet: &str, extras: &Filter, index: &crate::library_sources::SourceIndex) -> Option<Filter> {
-        if !matches!(selected.kind.as_str(), "genre" | "composer") || selected.name.is_empty() { return None; }
+        if !matches!(selected.kind.as_str(), "genre" | "composer" | "label" | "artist") || selected.name.is_empty() { return None; }
         let mut filter = self.discovery_filter_using(selected, index);
         if selected.kind == "genre" && filter.genres.is_empty() { return None; }
         if !sheet.is_empty() { filter.sheet = crate::TracksQuery::parse(sheet).filter(extras).sheet; }
@@ -181,6 +185,16 @@ impl Reader {
         match selected.kind.as_str() {
             "genre" => Filter { genres: genres::Inventory::new(
                 &self.discovery_names_using(false, &selected.excluded_sources, index).into_iter().map(|(name, _)| name).collect::<Vec<_>>()).matching(&selected.name), excluded_sources:selected.excluded_sources.clone(), ..Default::default() },
+            "label" => Filter {
+                labels: vec![selected.name.clone()],
+                excluded_sources: selected.excluded_sources.clone(),
+                ..Default::default()
+            },
+            "artist" => Filter {
+                artist: Some(selected.name.clone()),
+                excluded_sources: selected.excluded_sources.clone(),
+                ..Default::default()
+            },
             "composer" => {
                 use chilpa_library::classical::canonical_composer_key;
                 let target = canonical_composer_key(&selected.name);
@@ -202,7 +216,7 @@ impl Reader {
                         }
                     }
                 }
-                Filter { composers: expanded, ..Default::default() }
+                Filter { composers: expanded, excluded_sources: selected.excluded_sources.clone(), ..Default::default() }
             }
             _ => Filter::default(),
         }
@@ -237,7 +251,7 @@ impl Reader {
     pub fn discovery_artists(&self, key: &str) -> Vec<crate::ListedArtist> {
         let selected = Selection::parse(key).unwrap_or_default();
         let Ok(selected) = self.resolve_album_genre_using(selected,&self.source_index().1) else { return Vec::new() };
-        let extras = Filter { excluded_sources:if selected.kind == "genre" { selected.excluded_sources } else { Vec::new() }, ..Default::default() };
+        let extras = Filter { excluded_sources:if matches!(selected.kind.as_str(), "genre" | "label") { selected.excluded_sources } else { Vec::new() }, ..Default::default() };
         let ids: HashSet<_> = self.discovery_snapshot(key).album_ids.into_iter().collect();
         let pictures = self.lib.artist_pictures().unwrap_or_default();
         let local = self.lib.album_artists_excluding(&ids, &extras.excluded_sources).unwrap_or_default()
@@ -325,6 +339,10 @@ impl Reader {
             let classical_only = options.classical && composer.is_empty() && conductor.is_empty() && ensemble.is_empty();
             return self.compositions_page_filtered(composer, conductor, ensemble, &text, page, options.descending(), classical_only, &index);
         }
+        if kind == "labels" {
+            let excluded: &[String] = options.excluded_sources.as_deref().unwrap_or(&selected.excluded_sources);
+            return self.labels_page_using(&selected, &text, &options, excluded, page, &index);
+        }
         if kind == "composers" {
             let classical = options.classical.then(|| self.classical_using(&index).1);
             let mut names: Vec<_> = self.discovery_names(true).into_iter()
@@ -332,6 +350,11 @@ impl Reader {
                 .filter(|(name, _)| classical.as_ref().is_none_or(|classical| classical.composer(name))).collect();
             names.sort_by_cached_key(|(name, albums)| (if options.order == "albums" { std::cmp::Reverse(*albums) } else { std::cmp::Reverse(0) }, name.to_lowercase(), name.clone()));
             if options.descending() { names.reverse(); }
+            let letters = if page == 0 && options.order != "albums" {
+                labels::letter_index_json(names.iter().map(|(name, _)| name.as_str()))
+            } else {
+                Vec::new()
+            };
             let total = names.len();
             let items: Vec<_> = names.into_iter().skip(page.saturating_mul(PAGE)).take(PAGE).map(|(name, albums)| {
                 let portrait = self.lib.artist_artwork(&name).ok().flatten().unwrap_or_default();
@@ -340,7 +363,7 @@ impl Reader {
                     "years":known.map(|known| known.years()).unwrap_or_default(),
                     "period":known.map(|known| classical::period_label(known.period)).unwrap_or_default()})
             }).collect();
-            return json!({"total":total,"items":items,"classical":options.classical});
+            return json!({"total":total,"items":items,"classical":options.classical,"letters":letters});
         }
         let excluded: &[String] = if selected.album_scope { &selected.excluded_sources }
             else { options.excluded_sources.as_deref().unwrap_or(&selected.excluded_sources) };

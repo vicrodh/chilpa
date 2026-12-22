@@ -53,7 +53,7 @@ PageTransition {
         case "albums": return albums
         case "tracks": return tracks
         case "artists": return artists
-        case "genres": case "composers": case "compositions": case "conductors": case "ensembles": return discovery
+        case "genres": case "labels": case "composers": case "compositions": case "conductors": case "ensembles": return discovery
         case "artist": return artist
         case "artistScene": return artistScene
         case "settings": return settings

@@ -26,6 +26,10 @@ Item {
     property bool playSelection: false
     property bool sourceOverride: false
     property string requestedIdentity: ""
+    property string viewMode: (mode === "labels" || mode === "composers") && SettingsModel.kept("ui." + mode + ".view") === "sidebar" ? "sidebar" : "grid"
+    onModeChanged: viewMode = (mode === "labels" || mode === "composers") && SettingsModel.kept("ui." + mode + ".view") === "sidebar" ? "sidebar" : "grid"
+
+    readonly property var activeExcludedSources: mode === "labels" ? Library.excludedSources : find.excludedSources
 
     DiscoveryRouteState {
         id: route
@@ -34,7 +38,7 @@ Item {
         visit: discoveryPage.visit
         tab: discoveryPage.tab
         sourceOverride: discoveryPage.sourceOverride
-        excludedSources: find.excludedSources
+        excludedSources: discoveryPage.activeExcludedSources
         about: discoveryPage.about
     }
 
@@ -46,8 +50,9 @@ Item {
     readonly property bool waiting: failure === "" && (queryPending || !content.item || content.item.ready === false)
     readonly property Component contentComponent: route.selected.recording ? recordingParts
         : route.overview ? genreOverview
-        : route.listing ? (route.workTableListing ? workTable : navigationList)
+        : route.listing ? (route.workTableListing ? workTable : (!route.detail && (route.activeMode === "labels" || route.activeMode === "composers") && viewMode === "sidebar") ? sidebarView : navigationList)
         : route.roleEntity ? albums
+        : route.label ? (tab === 1 ? artists : tab === 2 ? tracks : albums)
         : route.composer || route.work ? (tab === 1 ? albums : tracks)
         : (tab === 1 ? albums : tab === 2 ? artists : tracks)
 
@@ -97,7 +102,13 @@ Item {
         updateContent()
         if (visible) schedule(); else { settle.stop(); results.cancel() }
     }
-    Connections { target: Library; function onContentRevChanged() { discoveryPage.schedule() } function onRemoteRevChanged() { discoveryPage.schedule() } }
+    Connections {
+        target: Library
+        function onContentRevChanged() { discoveryPage.schedule() }
+        function onRemoteRevChanged() { discoveryPage.schedule() }
+        function onRevChanged() { if (discoveryPage.mode === "labels") discoveryPage.schedule() }
+        function onExcludedSourcesChanged() { if (discoveryPage.mode === "labels") discoveryPage.schedule() }
+    }
     Connections { target: Artwork; function onRevChanged() { discoveryPage.schedule() } }
 
     DiscoveryModel {
@@ -114,7 +125,7 @@ Item {
         onTriggered: if (discoveryPage.visible && route.needsMetadata) {
             discoveryPage.requestedIdentity = discoveryPage.queryIdentity
             const key = route.collectionKey
-            results.request(route.queryKind, key, find.text, JSON.stringify({order: find.order, scope: find.scope, classical: find.classicalChoice && find.classical || undefined, excluded_sources: route.decode(key).excluded_sources}), Library.contentRev + Library.remoteRev + Artwork.rev)
+            results.request(route.queryKind, key, find.text, JSON.stringify({order: find.order, scope: find.scope, classical: find.classicalChoice && find.classical || undefined, excluded_sources: route.decode(key).excluded_sources}), Library.contentRev + (discoveryPage.mode === "labels" ? Library.rev : 0) + Library.remoteRev + Artwork.rev)
         }
     }
     Column {
@@ -124,7 +135,7 @@ Item {
         spacing: Metrics.gap12
         DiscoveryBreadcrumb {
             width: parent.width; visible: route.detail
-            title: route.rootTitle; mode: discoveryPage.mode; trail: route.breadcrumb; excludedSources: find.excludedSources
+            title: route.rootTitle; mode: discoveryPage.mode; trail: route.breadcrumb; excludedSources: discoveryPage.activeExcludedSources
         }
         ComposerHeader {
             width: parent.width; visible: route.composer
@@ -136,8 +147,10 @@ Item {
             title: route.composer ? "" : route.detail ? route.selected.name || route.rootTitle : route.rootTitle
             mode: route.activeMode; listing: route.listing; work: route.recordingsListing; detail: route.detail; composer: route.composer
             overview: route.overview; recording: !!route.selected.recording; genreKey: route.genre && !route.selected.recording ? discoveryPage.routeKey : ""
+            viewMode: discoveryPage.viewMode
             tracks: route.detail && !route.roleEntity && discoveryPage.tab === (route.genre ? 3 : 2)
             sources: discoveryPage.about.sources || []
+            onViewModeChosen: next => { discoveryPage.viewMode = next; SettingsModel.keep("ui." + discoveryPage.mode + ".view", next) }
             onSourcesChosen: excluded => {
                 discoveryPage.sourceOverride = true
                 find.excludedSources = excluded; discoveryPage.playSelection = false; discoveryPage.positions = ({}); discoveryPage.restoring = false
@@ -146,6 +159,13 @@ Item {
             }
             onQueryChanged: { discoveryPage.restoring = false; discoveryPage.positions[discoveryPage.tab] = 0; discoveryPage.schedule() }
             onCustomizeRequested: if (content.item?.customize) content.item.customize()
+            IconButton {
+                id: labelSourcesButton; objectName: "labelSources"; visible: route.activeMode === "labels"
+                anchors.verticalCenter: parent.verticalCenter; tip: I18n.tr("Sources", I18n.rev); glyph: Icons.filter; round: true
+                checked: Library.excludedSources.length > 0 || labelSourcesPopover.opened
+                onClicked: labelSourcesPopover.opened ? labelSourcesPopover.close() : labelSourcesPopover.open()
+                ArtistUi.SourcesPopover { id: labelSourcesPopover; objectName: "labelSourcesPopover"; showAlbumGrouping: false; sourcesOnly: true; x: labelSourcesButton.width - width; y: labelSourcesButton.height + Metrics.gap6 }
+            }
         }
         BlacklistBanner { objectName: "genreBlacklistBanner"; width: parent.width; kind: "genre"; key: find.genreKey }
         DiscoveryActions {
@@ -156,12 +176,12 @@ Item {
             onTabRequested: tab => discoveryPage.changeTab(tab)
         }
         ControlsUi.CollectionPlayback {
-            visible: route.genre && (discoveryPage.tab === 1 || discoveryPage.tab === 3)
+            visible: (route.genre && (discoveryPage.tab === 1 || discoveryPage.tab === 3)) || (route.label && (discoveryPage.tab === 0 || discoveryPage.tab === 2))
             availableWidth: heading.width
             model: visible ? content.item?.collection || null : null
             available: !!model && !content.retiring && !discoveryPage.waiting && content.item.playable
-            filtered: find.excludedSources.length > 0 || (showRandomAlbum && find.text.trim() !== "") || content.item?.sheetFiltered === true
-            showRandomAlbum: discoveryPage.tab === 1
+            filtered: discoveryPage.activeExcludedSources.length > 0 || (showRandomAlbum && find.text.trim() !== "") || content.item?.sheetFiltered === true
+            showRandomAlbum: (route.genre && discoveryPage.tab === 1) || (route.label && discoveryPage.tab === 0)
             scope: JSON.stringify([route.collectionKey, discoveryPage.tab, find.text, find.order])
             label: route.selected.name || route.rootTitle
         }
@@ -193,6 +213,20 @@ Item {
             ready: !results.loading && Array.isArray(discoveryPage.about.items)
             dataSource: results
             onActivated: entry => discoveryPage.open(entry)
+        }
+    }
+    Component {
+        id: sidebarView
+        EntitySidebarBrowser {
+            entityKind: route.activeMode === "labels" ? "label" : "composer"
+            total: results.count; revision: results.revision
+            letters: discoveryPage.about.letters || []
+            excludedSources: discoveryPage.activeExcludedSources
+            scrollbarOverlay: discoveryPage
+            ready: !results.loading && Array.isArray(discoveryPage.about.items)
+            entryAt: (index, rev) => { const raw = route.decode(results.entry(index, rev)); return { name: raw.name || "", detail: I18n.trCount("{} album", "{} albums", raw.albums || 0, I18n.rev), portrait: raw.portrait || "", raw: raw } }
+            seekRange: (first, last) => results.seek(first, last)
+            onOpenFullPage: raw => discoveryPage.open(raw)
         }
     }
     Component {

@@ -5818,6 +5818,9 @@ msgstr "Без лейбла"
 msgid "No label info"
 msgstr "Нет информации о лейбле"
 
+msgid "No labels with albums in this selection"
+msgstr "В этой выборке нет лейблов с альбомами"
+
 msgid "No listens match."
 msgstr "Нет подходящих прослушиваний."
 
@@ -6402,6 +6405,9 @@ msgstr "Открыть медиафайл, не добавляя его в би�
 
 msgid "Open music link"
 msgstr "Открыть музыкальную ссылку"
+
+msgid "Open page"
+msgstr "Открыть страницу"
 
 msgid "Open playlist"
 msgstr "Открыть плейлист"
@@ -8643,6 +8649,9 @@ msgstr ""
 
 msgid "Sidebar entries"
 msgstr "Пункты боковой панели"
+
+msgid "Sidebar view"
+msgstr "Боковая панель"
 
 msgid "Sidecar"
 msgstr "Вспомогательный файл"

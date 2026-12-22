@@ -5808,6 +5808,9 @@ msgstr "Geen label"
 msgid "No label info"
 msgstr "Geen labelinformatie"
 
+msgid "No labels with albums in this selection"
+msgstr "Geen labels met albums in deze selectie"
+
 msgid "No listens match."
 msgstr "Geen treffers."
 
@@ -6392,6 +6395,9 @@ msgstr "Open media zonder het aan je bibliotheek toe te voegen."
 
 msgid "Open music link"
 msgstr "Muzieklink openen"
+
+msgid "Open page"
+msgstr "Pagina openen"
 
 msgid "Open playlist"
 msgstr "Afspeellijst openen"
@@ -8626,6 +8632,9 @@ msgstr ""
 
 msgid "Sidebar entries"
 msgstr "Items in de zijbalk"
+
+msgid "Sidebar view"
+msgstr "Zijbalkweergave"
 
 msgid "Sidecar"
 msgstr "Sidecar"
