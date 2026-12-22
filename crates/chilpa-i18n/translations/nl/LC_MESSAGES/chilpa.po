@@ -6324,6 +6324,9 @@ msgstr "Alleen nummers van deze server gaan in zijn afspeellijsten"
 msgid "Only tracks from this source go in its playlists"
 msgstr "Alleen nummers van deze bron gaan in haar afspeellijsten"
 
+msgid "Only tracks of the library can go in a playlist."
+msgstr "Alleen nummers uit de bibliotheek kunnen in een afspeellijst."
+
 msgid "Only what I don't have yet"
 msgstr "Alleen wat ik nog niet heb"
 
@@ -9430,8 +9433,8 @@ msgstr "Het filter kan niet worden gelezen: {}"
 msgid "The filter has no ON/OFF state."
 msgstr "Het filter heeft geen AAN/UIT-status."
 
-msgid "The first is the theme's own accent; the others replace it in every theme but Custom."
-msgstr "De eerste is het eigen accent van het thema; de andere vervangen die in elk thema behalve ‘Aangepast'."
+msgid "The first is the theme's own accent, and the pencil takes a color of your own. They apply to every theme but Custom."
+msgstr "De eerste is het eigen accent van het thema en het potlood kiest een eigen kleur. Ze gelden in elk thema behalve ‘Aangepast’."
 
 msgid "The floating player bar steps away after ten seconds without the mouse moving, and any movement brings it back."
 msgstr "De zwevende afspeelbalk verdwijnt na tien seconden zonder muisbeweging en komt bij elke beweging terug."
@@ -13782,11 +13785,17 @@ msgstr "Etude"
 msgid "“{}”"
 msgstr "“{}”"
 
+msgid "“{}” cannot be changed."
+msgstr "‘{}’ kan niet worden gewijzigd."
+
 msgid "“{}” cannot be the name of a header."
 msgstr "‘{}’ kan geen naam van een header zijn."
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "‘{}' heeft niet-opgeslagen wijzigingen. Als je dit album opent, gaan ze verloren."
+
+msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
+msgstr "‘{}’ accepteert alleen nummers van {}. Sla de nummers op in een gemengde afspeellijst om bronnen te combineren."
 
 msgid "“{}” saved"
 msgstr "“{}” opgeslagen"

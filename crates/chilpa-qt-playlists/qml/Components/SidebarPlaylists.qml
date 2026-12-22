@@ -173,6 +173,7 @@ Item {
                     renamable: host.entry.server === true && host.entry.writable === true
                     unsent: host.entry.unsent === true
                     covers: host.entry.covers
+                    dropping: drop.accepts && drop.playlistId === playlistId
                     active: Navigation.screen === (playlistId < 0 ? "album" : "playlist") && Navigation.routeId === playlistId
                     onOpened: section.openPlaylist(playlistId)
                     onMenu: (left, top) => {
@@ -187,6 +188,8 @@ Item {
             }
         }
     }
+
+    SidebarPlaylistDrop { id: drop; objectName: "sidebarPlaylistDrop"; anchors.fill: view; enabled: view.visible; rows: view }
 
     Text {
         visible: !section.folded && section.rows.length === 0 && filter.text === "" && filter.y + filter.height + Metrics.gap10 + implicitHeight <= section.height

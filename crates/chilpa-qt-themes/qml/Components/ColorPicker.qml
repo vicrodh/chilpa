@@ -134,6 +134,7 @@ Rectangle {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.CrossCursor
+                preventStealing: true // the list it is in would scroll instead
                 onPressed: (m) => { root.dragging = true; root._pickSv(m.x, m.y) }
                 onPositionChanged: (m) => { if (root.dragging) root._pickSv(m.x, m.y) }
                 onReleased: { root.dragging = false; root.released() }
@@ -171,6 +172,7 @@ Rectangle {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
+                preventStealing: true
                 onPressed: (m) => { root.dragging = true; root._pickHue(m.x) }
                 onPositionChanged: (m) => { if (root.dragging) root._pickHue(m.x) }
                 onReleased: { root.dragging = false; root.released() }

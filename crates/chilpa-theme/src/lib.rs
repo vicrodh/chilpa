@@ -11,6 +11,7 @@
 //! the desktop's colours, its wallpaper or an image ([`auto`]), and the one
 //! the user edits ([`custom`]).
 
+pub mod accents;
 pub mod auto;
 mod color;
 mod colors;

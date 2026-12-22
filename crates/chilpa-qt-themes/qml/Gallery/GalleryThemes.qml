@@ -39,5 +39,6 @@ Item {
             ColorCell { label: "Border"; swatch: Theme.color.strokeHairline }
         }
         ColorPicker { width: gallery.sampleWide; value: Theme.color.accent }
+        AccentPanel { width: gallery.sampleWide }
     }
 }

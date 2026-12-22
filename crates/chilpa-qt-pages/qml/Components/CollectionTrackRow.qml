@@ -7,6 +7,7 @@ import app.chilpa.pages
 import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
 import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
+import "qrc:/qt/qml/app/chilpa/drag/qml/Primitives"
 
 // A track of a collection, drawn on the columns of the Tracks sheet so it
 // lines up with TrackSheetHeader: its number, title, artist, album, time and
@@ -35,6 +36,9 @@ Item {
     readonly property var facts: ({cols: cols, rich: rich, inViewport: true, tier: entry.quality_tier || 0,
         quality: entry.quality_label || "", qualityDetail: "", format: "", bitDepth: 0, sampleRate: 0,
         rating: 0, ratingPreview: 0, plays: "", duration: entry.duration_ms > 0 ? clock(entry.duration_ms) : ""})
+
+    // The list's drag (TrackDrag), where its tracks may be taken to the queue or a playlist.
+    property var drag: null
 
     signal activated()
     signal played()
@@ -68,11 +72,14 @@ Item {
     HoverHandler { id: hover }
     // The body, under the cells so the heart and the menu keep their clicks.
     // A click only picks a track, so it keeps the arrow.
-    MouseArea {
+    TrackDragArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: track.working ? Qt.BusyCursor : Qt.ArrowCursor
-        onClicked: (mouse) => mouse.button === Qt.RightButton ? track.menuRequested(mouse.x, mouse.y) : track.activated()
+        drag: track.drag
+        row: track.rowIndex
+        movable: track.entry.available !== false
+        title: track.entry.title || ""; about: [track.entry.artist, track.entry.album]
+        onTapped: (mouse) => mouse.button === Qt.RightButton ? track.menuRequested(mouse.x, mouse.y) : track.activated()
         onDoubleClicked: (mouse) => { if (mouse.button === Qt.LeftButton && !track.working) track.played() }
     }
 

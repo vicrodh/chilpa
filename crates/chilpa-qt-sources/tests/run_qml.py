@@ -34,6 +34,7 @@ CRATES = {
     "chilpa-qt-mini": "qrc:/qt/qml/app/chilpa/mini/qml/",
     "chilpa-qt-immersive": "qrc:/qt/qml/app/chilpa/immersive/qml/",
     "chilpa-qt-player": "qrc:/qt/qml/app/chilpa/player/qml/",
+    "chilpa-qt-drag": "qrc:/qt/qml/app/chilpa/drag/qml/",
     "chilpa-qt-waveform": "qrc:/qt/qml/app/chilpa/waveform/qml/",
     "chilpa-qt-graphics": "qrc:/qt/qml/app/chilpa/graphics/qml/",
     "chilpa-qt-artwork": "qrc:/qt/qml/app/chilpa/artwork/qml/",

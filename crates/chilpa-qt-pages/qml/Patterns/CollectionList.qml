@@ -144,6 +144,8 @@ Item {
                  filter: filterOf("quality")}]
     }
 
+    CollectionDrag { id: trackDrag; list: list; actions: list.actions }
+
     // The view's count model is read through it, so it has the new count first.
     KeptOffset { id: kept; view: view; rows: list.collection.count }
     // The view takes its first count at creation, which the keeper never sees
@@ -242,6 +244,7 @@ Item {
             entry: list.entryAt(index, list.collection.revision)
             rowIndex: index
             plugin: list.plugin
+            drag: trackDrag?.carry ?? null
             cols: trackColumns
             favorites: list.favorites
             favoriteBusy: list.actions.favoriteBusy(entry.rowToken)

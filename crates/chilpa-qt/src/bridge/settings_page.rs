@@ -226,7 +226,11 @@ impl qobject::SettingsPage {
                 app::with(|api| api.remember_preference(&key, &value));
                 registry::settings(move |s| s.set_album_header(QString::from(&value)));
             }
-            "appearance.accent" => chilpa_qt_kit::bridge::theme::ask(move |theme| theme.choose_accent(&QString::from(&value))),
+            // Remembered here too: the rows are read again before the theme answers.
+            "appearance.accent" => {
+                app::with(|api| api.remember_preference(&key, &value));
+                chilpa_qt_kit::bridge::theme::ask(move |theme| theme.choose_accent(&QString::from(&value)));
+            }
             "playback.gapless" => {
                 app::with(|api| api.set_gapless(value == "true"));
                 registry::player(|p| p.read_switches());

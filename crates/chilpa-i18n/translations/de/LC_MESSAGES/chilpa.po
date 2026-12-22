@@ -6324,6 +6324,9 @@ msgstr "In seine Playlists kommen nur Titel dieses Servers"
 msgid "Only tracks from this source go in its playlists"
 msgstr "In ihre Playlists kommen nur Titel dieser Quelle"
 
+msgid "Only tracks of the library can go in a playlist."
+msgstr "Nur Titel aus der Bibliothek können in eine Playlist."
+
 msgid "Only what I don't have yet"
 msgstr "Nur, was ich noch nicht habe"
 
@@ -9430,8 +9433,8 @@ msgstr "Der Filter kann nicht gelesen werden: {}"
 msgid "The filter has no ON/OFF state."
 msgstr "Der Filter hat keinen ON/OFF-Zustand."
 
-msgid "The first is the theme's own accent; the others replace it in every theme but Custom."
-msgstr "Die erste ist der eigene Akzent des Themes; die anderen ersetzen ihn in jedem Theme außer „Benutzerdefiniert“."
+msgid "The first is the theme's own accent, and the pencil takes a color of your own. They apply to every theme but Custom."
+msgstr "Die erste ist der eigene Akzent des Themes, der Stift wählt eine eigene Farbe. Sie gelten in jedem Theme außer „Benutzerdefiniert“."
 
 msgid "The floating player bar steps away after ten seconds without the mouse moving, and any movement brings it back."
 msgstr "Die schwebende Player-Leiste zieht sich nach zehn Sekunden ohne Mausbewegung zurück, und jede Bewegung bringt sie wieder zurück."
@@ -13782,11 +13785,17 @@ msgstr "Etüde"
 msgid "“{}”"
 msgstr "„{}“"
 
+msgid "“{}” cannot be changed."
+msgstr "„{}“ kann nicht geändert werden."
+
 msgid "“{}” cannot be the name of a header."
 msgstr "„{}“ kann nicht der Name eines Headers sein."
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "„{}“ hat Änderungen, die nicht gespeichert wurden. Beim Öffnen dieses Albums gehen sie verloren."
+
+msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
+msgstr "„{}“ nimmt nur Titel aus {} auf. Um Quellen zu mischen, speichere die Titel in einer gemischten Playlist."
 
 msgid "“{}” saved"
 msgstr "„{}“ gespeichert"

@@ -234,13 +234,8 @@ Item {
         measure: credit
     }
 
-    Tools.TrackDragOverlay { anchors.fill: parent; pointer: pointer; rows: view; cols: columns }
-
-    // Measures where each artist of a row's credit is; one for the list.
-    CreditLine { id: credit; visible: false }
-
+    CreditLine { id: credit; visible: false } // where each artist of a row's credit is; one for the list
     TrackMenu { id: actions; model: list.model }
-
     QueueMenu { id: discMenu; model: list.model; z: 3 }
 
     // Work and record groups keep the existing compact toolbar.

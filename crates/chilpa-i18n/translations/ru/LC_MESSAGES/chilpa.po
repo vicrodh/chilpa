@@ -6334,6 +6334,9 @@ msgstr "В его плейлисты попадают только треки э
 msgid "Only tracks from this source go in its playlists"
 msgstr "В её плейлисты попадают только треки этого источника"
 
+msgid "Only tracks of the library can go in a playlist."
+msgstr "В плейлист можно добавить только треки из медиатеки."
+
 msgid "Only what I don't have yet"
 msgstr "Только то, чего у меня ещё нет"
 
@@ -9451,8 +9454,8 @@ msgstr "Не удаётся прочитать фильтр: {}"
 msgid "The filter has no ON/OFF state."
 msgstr "У фильтра не указано состояние ON/OFF."
 
-msgid "The first is the theme's own accent; the others replace it in every theme but Custom."
-msgstr "Первый — собственный акцент темы; остальные заменяют его во всех темах, кроме темы «Свой»."
+msgid "The first is the theme's own accent, and the pencil takes a color of your own. They apply to every theme but Custom."
+msgstr "Первый — собственный акцент темы, а карандаш выбирает любой другой цвет. Они действуют во всех темах, кроме темы «Свой»."
 
 msgid "The floating player bar steps away after ten seconds without the mouse moving, and any movement brings it back."
 msgstr "Плавающая панель плеера убирается после десяти секунд без движения мыши, а любое движение возвращает её."
@@ -13879,11 +13882,17 @@ msgstr "Этюд"
 msgid "“{}”"
 msgstr "«{}»"
 
+msgid "“{}” cannot be changed."
+msgstr "«{}» нельзя изменить."
+
 msgid "“{}” cannot be the name of a header."
 msgstr "«{}» не может быть именем заголовка."
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "В «{}» есть несохранённые изменения. При открытии этой записи они будут потеряны."
+
+msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
+msgstr "«{}» принимает только треки из {}. Чтобы объединить источники, сохраните треки в смешанный плейлист."
 
 msgid "“{}” saved"
 msgstr "«{}» сохранён"

@@ -40,6 +40,9 @@ const PLACEHOLDER_STEPS: [f64; 6] = [0.0, -0.024, 0.024, -0.04, 0.008, 0.04];
 /// QBZ's non-text contrast floor for a glyph on an accent fill (WCAG 1.4.11,
 /// `QbzTheme.qml` `accentFloor`).
 const ACCENT_FLOOR: f64 = 3.0;
+/// What white needs against a chosen accent to stay on a file theme: under
+/// the contrast it has on Breeze's own blue.
+const WHITE_FLOOR: f64 = 2.4;
 
 fn hex(c: Rgba8) -> String {
     format!("#{:02X}{:02X}{:02X}{:02X}", c.r, c.g, c.b, c.a)
@@ -172,7 +175,11 @@ impl Theme {
     /// accent goes through QBZ's selector, and a replaced accent takes the
     /// files' hover and pressed rules.
     pub(super) fn resolve_generated(&self, token: &str, depth: u8) -> Option<Rgba> {
-        let palette = self.palette.as_ref()?;
+        // A file theme writes white on its accent; a paler accent chosen over it takes what reads.
+        let Some(palette) = self.palette.as_ref() else {
+            let accent = self.accent.filter(|a| token == "text.onAccent" && 1.05 / (luminance(*a) + 0.05) < WHITE_FLOOR)?;
+            return Some(on_accent(accent, wide(Rgba8::rgb(255, 255, 255)), accent));
+        };
         if self.accent.is_some() {
             if let Some((_, rule)) = OVERRIDDEN.iter().find(|(t, _)| *t == token) {
                 return self.resolve_spec(rule, depth);

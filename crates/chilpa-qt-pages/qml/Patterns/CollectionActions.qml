@@ -179,6 +179,7 @@ Item {
         silentWork=false
         pendingAction={purpose:purpose,token:item.rowToken,x:x || 0,y:y || 0,on:on === true,at:at ?? -1}
         actionError=""
+        carryWanted=purpose === "drag"
         if (!window.prepareAction(item.rowToken)) pendingAction=null
     }
     function openItem(item,at) {
@@ -205,8 +206,19 @@ Item {
             if (card) Navigation.go("album",card)
         } else Navigation.goKey("source",plugin+" native:"+reference)
     }
+    // A track being dragged keeps its row prepared until it is let go; let go
+    // before it was, the answer is released when it arrives.
+    property bool carryWanted: false
+    property bool carrying: false
+    signal carried(var model, int row)
+    function endDrag() {
+        const held=carrying
+        carryWanted=false
+        carrying=false
+        if (held) Qt.callLater(releaseAction)
+    }
     function releaseAction() {
-        if (!albumsMenu.visible && !tracksMenu.visible && !pendingAction) { window.releaseAction(); refreshIfNeeded() }
+        if (!carrying && !albumsMenu.visible && !tracksMenu.visible && !pendingAction) { window.releaseAction(); refreshIfNeeded() }
     }
     function performAction() {
         if (!activePage || !pendingAction) return
@@ -230,6 +242,9 @@ Item {
             Sources.command("native",about.plugin || "",JSON.stringify({action:"favorite",ref:action.ref,on:request.on}))
         }
         else if (request.purpose === "quick") pinQuick(action,request.at)
+        else if (request.purpose === "drag") {
+            if (carryWanted && action.kind === "track" && action.trackRow >= 0 && action.trackRow < tracks.count) { carrying=true;carried(tracks,action.trackRow) }
+        }
         else if (request.purpose === "menu") {
             if (action.kind === "track" && action.trackRow >= 0 && action.trackRow < tracks.count) tracksMenu.show(action.trackRow,request.x,request.y)
             else if (action.cardId && ["album","playlist"].includes(action.kind)) albumsMenu.show(action.cardId,action.title || "",action.artist || "",request.at,request.x,request.y)

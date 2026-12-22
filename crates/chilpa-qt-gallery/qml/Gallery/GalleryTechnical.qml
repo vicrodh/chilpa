@@ -90,16 +90,4 @@ Column {
         }
         onApplied: (field, values) => sheetState.apply(field, values)
     }
-    Item {
-        id: dragPreview
-        property int dropRow: -1
-        property int pressedRow: -1
-        property bool dragging: false
-        property real mouseX: 0
-        property real mouseY: 0
-        property int dragCount: 1
-        property string dragTitle: ""
-        property string dragDetail: ""
-    }
-    TrackDragOverlay { pointer: dragPreview; rows: null; cols: rowCols }
 }

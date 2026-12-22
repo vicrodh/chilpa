@@ -6314,6 +6314,9 @@ msgstr "このサーバーのプレイリストには、このサーバーの曲
 msgid "Only tracks from this source go in its playlists"
 msgstr "このソースのプレイリストには、このソースの曲だけが入ります"
 
+msgid "Only tracks of the library can go in a playlist."
+msgstr "プレイリストに追加できるのはライブラリのトラックだけです。"
+
 msgid "Only what I don't have yet"
 msgstr "まだ持っていないものだけ"
 
@@ -9409,8 +9412,8 @@ msgstr "フィルターを読み取れません: {}"
 msgid "The filter has no ON/OFF state."
 msgstr "このフィルターにはON/OFFの状態がありません。"
 
-msgid "The first is the theme's own accent; the others replace it in every theme but Custom."
-msgstr "最初はテーマ自体のアクセントで、他のものは「カスタム」以外のすべてのテーマでそれを置き換えます。"
+msgid "The first is the theme's own accent, and the pencil takes a color of your own. They apply to every theme but Custom."
+msgstr "最初はテーマ自体のアクセントで、鉛筆では好きな色を選べます。「カスタム」以外のすべてのテーマに適用されます。"
 
 msgid "The floating player bar steps away after ten seconds without the mouse moving, and any movement brings it back."
 msgstr "フローティングのプレーヤーバーは、マウスが10秒間動かないと退き、動かすと戻ります。"
@@ -13685,11 +13688,17 @@ msgstr "練習曲"
 msgid "“{}”"
 msgstr "「{}」"
 
+msgid "“{}” cannot be changed."
+msgstr "「{}」は変更できません。"
+
 msgid "“{}” cannot be the name of a header."
 msgstr "「{}」はヘッダー名として使えません。"
 
 msgid "“{}” has changes that were not saved. Opening this record loses them."
 msgstr "「{}」には保存されていない変更があります。このアルバムを開くと失われます。"
+
+msgid "“{}” only takes tracks from {}. To mix sources, save its tracks to a mixed playlist."
+msgstr "「{}」に追加できるのは {} のトラックだけです。ソースを混ぜるには、トラックを混在プレイリストに保存してください。"
 
 msgid "“{}” saved"
 msgstr "「{}」を保存しました"

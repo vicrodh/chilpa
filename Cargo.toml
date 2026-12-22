@@ -54,6 +54,7 @@ members = [
     "crates/chilpa-qt-dsp",
     "crates/chilpa-qt-immersive",
     "crates/chilpa-qt-waveform",
+    "crates/chilpa-qt-drag",
     "crates/chilpa-qt-player",
     "crates/chilpa-qt-themes",
     "crates/chilpa-qt-graphics",
@@ -139,6 +140,7 @@ chilpa-qt-mini = { path = "crates/chilpa-qt-mini" }
 chilpa-qt-dsp = { path = "crates/chilpa-qt-dsp" }
 chilpa-qt-immersive = { path = "crates/chilpa-qt-immersive" }
 chilpa-qt-player = { path = "crates/chilpa-qt-player" }
+chilpa-qt-drag = { path = "crates/chilpa-qt-drag" }
 chilpa-qt-waveform = { path = "crates/chilpa-qt-waveform" }
 chilpa-qt-themes = { path = "crates/chilpa-qt-themes" }
 chilpa-qt-graphics = { path = "crates/chilpa-qt-graphics" }

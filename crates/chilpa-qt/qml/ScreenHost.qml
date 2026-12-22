@@ -121,7 +121,7 @@ PageTransition {
     Component { id: pending; PendingScreen {} }
 
     // The one add-to-playlist picker; the menus only ask for it.
-    PlaylistPickerModal {}
+    PlaylistGive { anchors.fill: parent }
     AnalysisOffer {}
     // The one tag editor; the menus only ask for it.
     TagEditorHost {}
