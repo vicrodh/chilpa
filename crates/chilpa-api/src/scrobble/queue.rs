@@ -132,7 +132,8 @@ impl Worker {
                 let opened = secrets.open_sealed(&sealed);
                 opened.map_err(|e| eprintln!("chilpa-scrobble: {} sign-in not opened: step={} backend={:?}", service.label, e.kind(), secrets.backend())).ok()
             })
-            .and_then(|plain| String::from_utf8(plain).ok());
+            .and_then(|plain| String::from_utf8(plain).ok())
+            .inspect(|credential| { chilpa_diagnostics::secrets::remember(credential); });
         let saved = read_json(&dir.join("state.json")).unwrap_or_default();
         let pending = read_json(&dir.join("pending.json")).unwrap_or_default();
         let worker = Self {
@@ -348,6 +349,7 @@ impl Worker {
         }
         match answer {
             Ok((user, credential)) => {
+                chilpa_diagnostics::secrets::remember(&credential);
                 let sealed = self.secrets.as_ref().and_then(|s| s.seal(credential.as_bytes()).ok());
                 let kept = sealed.is_some_and(|bytes| {
                     std::fs::create_dir_all(&self.dir).is_ok()

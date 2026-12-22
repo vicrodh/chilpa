@@ -7346,6 +7346,9 @@ msgstr "Consultar detalles del equipo"
 msgid "Read from the selected endpoint"
 msgstr "Leído del destino seleccionado"
 
+msgid "Read it before you share it. Chilpa removes what it recognizes as private, but it cannot recognize everything."
+msgstr "Léelo antes de compartirlo. Chilpa quita lo que reconoce como privado, pero no puede reconocerlo todo."
+
 msgid "Read less"
 msgstr "Leer menos"
 

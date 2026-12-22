@@ -1,0 +1,217 @@
+# Whole sentences a plugin, its helper or a library says when something
+# happens. One is written in the report when a line has it word for word, in
+# any case. Two words or more, no names, no services; one a line.
+a retried capture decoded different audio
+a retried capture delivered another stream
+access denied
+account suspended
+address already in use
+album not found
+already in progress
+already streaming
+artist not found
+audio preparation ended before this range
+authentication failed
+authentication required
+bad gateway
+bad request
+broken pipe
+browser closed
+browser not found
+browser reply exceeded its limit
+browser reply interrupted
+cannot allocate memory
+cannot create plugin data directory
+cannot create private state file
+cannot read plugin state
+cannot save plugin state
+cannot start
+cannot sync plugin state
+cannot write plugin state
+certificate has expired
+certificate verify failed
+choose an installed executable
+closed before signing in
+compatibility worker initialization failed
+concurrent streams
+connection aborted
+connection closed
+connection refused
+connection reset
+connection reset by peer
+connection timed out
+content unavailable
+control command failed
+could not be read
+could not connect
+could not open
+could not start
+deadline exceeded
+decoded samples did not match the complete track length
+delivered no initial media after one retry
+delivered no lossless audio
+device or resource busy
+did not answer
+did not answer in time
+did not become ready
+did not select its local output
+disk full
+does not exist
+download truncated
+end of file
+executable not found
+failed to connect
+failed to create http client
+failed to create temporary file
+failed to fetch audio
+failed to fetch init segment
+failed to load
+failed to lookup address information
+failed to open
+failed to parse
+failed to read
+failed to read audio bytes
+failed to start
+failed to write temporary file
+gateway timeout
+geo blocked
+host closed
+incomplete read
+internal error
+internal server error
+invalid argument
+invalid browser reply
+invalid certificate
+invalid credentials
+invalid data
+invalid desktop browser connection
+invalid desktop connection
+invalid grant
+invalid json
+invalid library item
+invalid library page
+invalid pcm stream format
+invalid reply
+invalid request
+invalid response
+invalid token
+is a directory
+is missing
+is not a type
+is not available
+is not available for full streaming
+is not defined
+is not installed
+library not found
+library request started
+login expired
+login failed
+login required
+login succeeded
+max retries exceeded
+method not found
+missing dependency
+module not found
+name or service not known
+network error
+network is down
+network is unreachable
+network unreachable
+no active subscription
+no address associated with hostname
+no content
+no lossless audio
+no lyrics
+no module named
+no results
+no route to host
+no space left on device
+no such device
+no such file or directory
+no such process
+not allowed
+not authenticated
+not available
+not available in your country
+not available in your region
+not enough memory
+not entitled
+not found
+not implemented
+not logged in
+not permitted
+not playable
+not signed in
+not streamable
+not supported
+operation canceled
+operation cancelled
+operation not permitted
+operation timed out
+out of memory
+output allocation failed
+payment required
+permission denied
+playback belongs to another account
+playback failed
+playlist not found
+premium required
+prepared audio range was unavailable
+process exited
+protocol error
+quota exceeded
+rate limit exceeded
+rate limited
+read timed out
+region restricted
+remote end closed connection without response
+request failed
+request timed out
+resource temporarily unavailable
+server error
+service unavailable
+session expired
+session invalid
+session was rejected
+sign in again
+signed out
+startup timed out
+stopped delivering media
+stream ended
+subscription expired
+subscription required
+temporarily unavailable
+temporary failure in name resolution
+the compatibility worker could not access private storage
+the compatibility worker disconnected
+the compatibility worker exceeded the host request limit
+the compatibility worker exceeded the response size limit
+the compatibility worker returned an invalid message
+the handshake operation timed out
+the helper program is missing
+the plugin crashed
+the plugin is not running
+the request timed out
+timed out
+token expired
+token invalid
+token revoked
+token was rejected
+too many open files
+too many redirects
+too many requests
+track duration is unavailable
+track exceeds the wave size limit
+track not found
+track unavailable
+unauthorized client
+unexpected end of file
+unexpected eof
+unexpected reply
+unknown error
+unsupported format
+unsupported installation
+wait for audio preparation to finish
+was cancelled
+was closed
+was not found

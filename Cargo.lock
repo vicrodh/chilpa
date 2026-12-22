@@ -53,6 +53,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aho-corasick"
+version = "1.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -500,6 +509,7 @@ dependencies = [
  "chilpa-collate",
  "chilpa-core",
  "chilpa-devices",
+ "chilpa-diagnostics",
  "chilpa-dirs",
  "chilpa-discord",
  "chilpa-genres",
@@ -712,6 +722,21 @@ dependencies = [
  "sha2",
  "tempfile",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "chilpa-diagnostics"
+version = "0.1.5"
+dependencies = [
+ "aho-corasick",
+ "chilpa-dirs",
+ "chilpa-i18n",
+ "chilpa-plugin",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "url",
 ]
 
 [[package]]

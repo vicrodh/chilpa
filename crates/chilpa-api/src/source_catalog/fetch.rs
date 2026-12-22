@@ -172,7 +172,7 @@ pub(super) fn run(catalog: &Arc<Catalog>) {
         let (job, plugins) = next(catalog, &mut saved);
         // A process plugin is asked on a thread of its own: it answers many
         // at once, and nothing of it waits behind a compatibility worker.
-        if let Some(natives) = native_of(catalog, &job) {
+        if let Some((natives, plugin)) = native_of(catalog, &job) {
             let (worker_catalog, worker_job) = (catalog.clone(), job.clone());
             let spawned = std::thread::Builder::new().name("chilpa-catalog-native".into()).spawn(move || {
                 let (catalog, job) = (worker_catalog, worker_job);
@@ -183,7 +183,7 @@ pub(super) fn run(catalog: &Arc<Catalog>) {
                     Job::Tracks(id) => super::native::read_tracks(&catalog, &natives, *id),
                     Job::Track(path) => super::native::read_track(&catalog, &natives, path),
                 };
-                eprintln!("source-catalog: job={job:?} native ok={} elapsed_ms={}", outcome.is_ok(), started.elapsed().as_millis());
+                eprintln!("source-catalog: plugin={plugin} job={} native ok={} elapsed_ms={}", job.label(), outcome.is_ok(), started.elapsed().as_millis());
                 finish(&catalog, &job, outcome);
             });
             if let Err(error) = spawned { finish(catalog, &job, Err(error.to_string())); }
@@ -197,7 +197,7 @@ pub(super) fn run(catalog: &Arc<Catalog>) {
             // Only a process plugin answers for one track.
             Job::Track(_) | Job::Append(_) => Ok(()),
         };
-        eprintln!("source-catalog: job={job:?} ok={} elapsed_ms={}", outcome.is_ok(), started.elapsed().as_millis());
+        eprintln!("source-catalog: job={} ok={} elapsed_ms={}", job.label(), outcome.is_ok(), started.elapsed().as_millis());
         finish(catalog, &job, outcome);
         if saved.elapsed() > SAVE_EVERY {
             persist(catalog, save);
@@ -238,13 +238,13 @@ pub(super) fn finish(catalog: &Catalog, job: &Job, outcome: Result<(), String>) 
 }
 
 /// The process plugins, when the job is one of theirs.
-fn native_of(catalog: &Catalog, job: &Job) -> Option<Arc<crate::natives::Natives>> {
+fn native_of(catalog: &Catalog, job: &Job) -> Option<(Arc<crate::natives::Natives>, String)> {
     let plugin = match job {
         Job::Shelf(key) | Job::Append(key) => split(key).0.to_string(),
         Job::Tracks(id) => catalog.lock().store.cards.get(id)?.plugin.clone(),
         Job::Track(path) => crate::source_opener::of_plugin(path)?.0,
     };
-    catalog.natives().filter(|natives| natives.is_native(&plugin))
+    catalog.natives().filter(|natives| natives.is_native(&plugin)).map(|natives| (natives, plugin))
 }
 
 /// Waits for a job and for a host to ask. Writes the disk while idle.

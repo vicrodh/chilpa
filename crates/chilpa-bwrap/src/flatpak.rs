@@ -27,7 +27,8 @@
 //! here, at launch, and not later on the plugin's first write.
 
 use crate::portal::{Bus, Portal, Spawn};
-use crate::process::{log_errors, LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
+use crate::errors::drain;
+use crate::process::{LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
 use crate::{Incompatible, NativePaths, Unavailable};
 use chilpa_plugin::{bridge::BridgeError, native::NativeClient};
 use std::ffi::{CString, OsStr};
@@ -292,7 +293,7 @@ impl NativeLauncher for Flatpak {
         // exits close them.
         drop(request);
         drop((child_input, child_output, child_errors, child_started));
-        log_errors(name, errors);
+        drain(name, "", errors);
         if !ready(&mut started, READY_WAIT) {
             eprintln!("flatpak: plugin {name} did not start: its sandbox could not be started, or its runner refused it or could not execute it, the reason above, or nothing was said within {} s",
                 READY_WAIT.as_secs());

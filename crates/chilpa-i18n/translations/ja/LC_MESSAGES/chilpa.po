@@ -7335,6 +7335,9 @@ msgstr "機器の詳細を取得"
 msgid "Read from the selected endpoint"
 msgstr "選択した出力先から読み取り"
 
+msgid "Read it before you share it. Chilpa removes what it recognizes as private, but it cannot recognize everything."
+msgstr "共有する前に内容を確認してください。Chilpa は個人情報と判断したものを取り除きますが、すべてを判別できるわけではありません。"
+
 msgid "Read less"
 msgstr "閉じる"
 

@@ -74,6 +74,10 @@ pub enum Incompatible {
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+mod errors;
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+pub use errors::{heard_by, Listen, Listener};
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod process;
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub use process::{launcher, LaunchedNative, NativeLauncher, NativeProcess, Notice};

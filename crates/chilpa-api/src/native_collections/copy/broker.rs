@@ -40,7 +40,7 @@ pub(super) fn stable(message: String) -> String {
     if known.contains(&message.as_str()) {
         message
     } else {
-        eprintln!("collection copy: {message}");
+        eprintln!("collection copy: {}", chilpa_diagnostics::foreign(&message));
         FAILED.into()
     }
 }

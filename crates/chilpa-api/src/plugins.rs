@@ -101,6 +101,7 @@ fn open_account(root: &Path, secrets: Option<&SecretBox>, plugin: &str) -> Optio
     let path = credential_file(root, plugin)?;
     let sealed = std::fs::read(path).ok()?;
     let plain = secrets?.open_sealed(&sealed).ok()?;
+    chilpa_diagnostics::secrets::remember_sealed(&plain);
     serde_json::from_slice(&plain).ok()
 }
 
@@ -120,6 +121,7 @@ fn seal_account(
     let path = credential_file(root, plugin)
         .ok_or_else(|| chilpa_i18n::t("that id does not work as a folder"))?;
     let plain = serde_json::to_vec(account).map_err(|e| e.to_string())?;
+    chilpa_diagnostics::secrets::remember_sealed(&plain);
     let sealed = secrets.seal(&plain).map_err(|e| e.to_string())?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -178,9 +180,7 @@ impl HostServices for ChilpaServices {
     }
 
     fn log(&mut self, plugin: &str, level: Level, message: &str) {
-        // With the id in front: a log line with no owner is no use for
-        // knowing who to take it up with.
-        eprintln!("[plugin {plugin}] {level:?}: {message}");
+        chilpa_diagnostics::plugins::say(plugin, &format!("{level:?}: {message}"));
     }
 
     fn now_unix(&mut self) -> i64 {
@@ -191,7 +191,7 @@ impl HostServices for ChilpaServices {
     }
 
     fn store_get(&mut self, plugin: &str, key: &str) -> Option<Vec<u8>> {
-        std::fs::read(self.file(plugin, key)?).ok()
+        Some(chilpa_diagnostics::secrets::remember_of(plugin, key, std::fs::read(self.file(plugin, key)?).ok()?))
     }
 
     fn store_set(&mut self, plugin: &str, key: &str, value: &[u8]) -> bool {
@@ -206,7 +206,7 @@ impl HostServices for ChilpaServices {
                 return false;
             }
         }
-        std::fs::write(path, value).is_ok()
+        std::fs::write(path, chilpa_diagnostics::secrets::remember_of(plugin, key, value)).is_ok()
     }
 
     fn http(&mut self, plugin: &str, request: &[u8]) -> Vec<u8> {
@@ -414,6 +414,16 @@ impl Plugins {
     }
 
     fn load_one(&mut self, dir: &Path) {
+        self.install_one(dir);
+        // A plugin that does not start still has its place in a report, with
+        // why. Its id is its folder's name.
+        let id = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if let chilpa_plugin::State::Quarantined { reason } | chilpa_plugin::State::Unavailable { reason } = self.registry.state(&id) {
+            chilpa_diagnostics::failures::told(&id, "plugin.load", "not_started", &reason);
+        }
+    }
+
+    fn install_one(&mut self, dir: &Path) {
         let manifest = match std::fs::read_to_string(dir.join("manifest.json")) {
             Ok(m) => m,
             // A folder with no manifest is not a broken plugin: it is not a
@@ -421,6 +431,8 @@ impl Plugins {
             Err(_) => return,
         };
         if let Some(id) = serde_json::from_str::<serde_json::Value>(&manifest).ok().and_then(|value| value["id"].as_str().filter(|id| valid_id(id)).map(str::to_string)) {
+            let version = serde_json::from_str::<serde_json::Value>(&manifest).ok().and_then(|value| value["version"].as_str().map(str::to_string)).unwrap_or_default();
+            chilpa_diagnostics::plugins::starting(&id, &version);
             self.layouts.insert(id.clone(), crate::source_layout::Layout::load(&self.root, &id));
             *self.epochs.entry(id).or_default() += 1;
         }
@@ -775,6 +787,7 @@ impl Plugins {
             if let Some(read) = self.playlist_reads.get_mut(id) { read.2 = true; }
         }
         eprintln!("plugin-call: plugin={id} operation={operation} ok={} elapsed_ms={}", result.is_ok(), started.elapsed().as_millis());
+        chilpa_diagnostics::failures::answered(id, operation, &result, started);
         if result.is_err() && !self.registry.alive(id) {
             // A worker that died on this call is not left dead for the next
             // one: that is what used to need a restart from Settings. One
@@ -785,6 +798,7 @@ impl Plugins {
             if found_dead && reads && self.registry.alive(id) {
                 let result = self.registry.call(&self.host, &self.services, id, operation, input, limits);
                 eprintln!("plugin-call: plugin={id} operation={operation} retried=true ok={}", result.is_ok());
+                chilpa_diagnostics::failures::answered(id, operation, &result, started);
                 return match result {
                     Ok(chilpa_plugin::Reply::Ok(bytes)) => Ok(bytes),
                     Ok(chilpa_plugin::Reply::Error(e)) => Err(e),
@@ -863,7 +877,7 @@ impl Chilpa {
     /// call it while another call to it, or to any plugin, is in flight.
     pub fn native_call(&self, id: &str, method: &str, params: serde_json::Value, timeout: std::time::Duration) -> Result<serde_json::Value, String> {
         let client = self.natives.client(id).ok_or_else(|| chilpa_i18n::t("the plugin is not running"))?;
-        client.call(method, params, timeout).map_err(|e| e.to_string())
+        chilpa_diagnostics::failures::asked(id, method, || client.call(method, params, timeout)).map_err(|e| e.to_string())
     }
 
     /// A handle any thread can call a process plugin through.
@@ -1122,7 +1136,7 @@ pub struct NativeCaller(Arc<crate::natives::Natives>);
 impl NativeCaller {
     pub fn call(&self, id: &str, method: &str, params: serde_json::Value, timeout: std::time::Duration) -> Result<serde_json::Value, String> {
         let client = self.0.client(id).ok_or_else(|| chilpa_i18n::t("the plugin is not running"))?;
-        client.call(method, params, timeout).map_err(|e| e.to_string())
+        chilpa_diagnostics::failures::asked(id, method, || client.call(method, params, timeout)).map_err(|e| e.to_string())
     }
 }
 

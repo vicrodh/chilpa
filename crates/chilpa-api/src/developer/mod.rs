@@ -1,19 +1,22 @@
 //! Developer snapshots and session logs; the shell only carries native facts.
-pub mod logs;
-mod redaction;
-mod repeat;
-mod bundle;
 mod upload;
 mod diagnostics;
-pub use diagnostics::report;
-pub use bundle::bundle;
-pub use upload::upload;
+pub use chilpa_diagnostics::{bundle, logs, report};
+pub use upload::{upload, upload_with};
+
+/// The text under review, whole, if it can still leave: not when Chilpa
+/// learned since one of the secrets in it.
+pub fn reviewed(text: &str) -> Result<String, String> {
+    if chilpa_diagnostics::still_clean(text) { Ok(text.to_string()) }
+    else { Err(chilpa_i18n::t("The report could not be written.")) }
+}
 
 /// I export only the exact redacted report reviewed in the window. The system's
 /// save dialog already asked about replacing a file, so an existing one is
 /// overwritten; the file stays private to the user.
 pub fn save_report(path: &std::path::Path, report: &str) -> Result<(), String> {
     use std::io::Write;
+    let report = reviewed(report)?;
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)] {

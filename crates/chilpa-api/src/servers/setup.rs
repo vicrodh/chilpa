@@ -559,7 +559,7 @@ impl Setup {
 
     fn signing_in(&mut self, user: &str, secret: &str, as_key: bool, itself: subsonic::Itself) {
         let (Some(kind), false) = (self.kind, self.view.busy) else { return };
-        let (address, user, secret, who) = (self.view.address.clone(), self.user_for(user, as_key), secret.to_string(), client(&self.instance));
+        let (address, user, secret, who) = (self.view.address.clone(), self.user_for(user, as_key), chilpa_diagnostics::secrets::remember(secret.to_string()), client(&self.instance));
         // The version the probe of this address read: a server older than
         // Chilpa's is asked in its own from the first request.
         let version = self.probe.protocol_version.clone();

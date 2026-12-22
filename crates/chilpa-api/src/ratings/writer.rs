@@ -153,12 +153,12 @@ pub(crate) fn run(lib: &chilpa_library::Library, tools: &Tools, now: i64) -> Out
             }
             Delivery::Later(why) => {
                 let wait = WAITS[(change.attempts.max(0) as usize).min(WAITS.len() - 1)];
-                eprintln!("ratings: a change for {} was not taken ({why}); tried again in {wait}s", change.origin);
+                eprintln!("ratings: a change for {} was not taken ({}); tried again in {wait}s", change.origin, chilpa_diagnostics::foreign(&why));
                 lib.rating_failed(&change, why, now.saturating_add(wait))
             }
             Delivery::Never(why) => {
                 outcome.dropped += 1;
-                eprintln!("ratings: a change for {} was dropped: {why}", change.origin);
+                eprintln!("ratings: a change for {} was dropped: {}", change.origin, chilpa_diagnostics::foreign(&why));
                 lib.drop_rating(&change)
             }
         };
@@ -178,12 +178,12 @@ pub(crate) fn run(lib: &chilpa_library::Library, tools: &Tools, now: i64) -> Out
             }
             Delivery::Later(why) => {
                 let wait = WAITS[(change.attempts.max(0) as usize).min(WAITS.len() - 1)];
-                eprintln!("ratings: a heart for {} was not taken ({why}); tried again in {wait}s", change.origin);
+                eprintln!("ratings: a heart for {} was not taken ({}); tried again in {wait}s", change.origin, chilpa_diagnostics::foreign(&why));
                 lib.favorite_failed(&change, why, now.saturating_add(wait))
             }
             Delivery::Never(why) => {
                 outcome.dropped += 1;
-                eprintln!("ratings: a heart for {} was dropped: {why}", change.origin);
+                eprintln!("ratings: a heart for {} was dropped: {}", change.origin, chilpa_diagnostics::foreign(&why));
                 lib.drop_favorite(&change)
             }
         };

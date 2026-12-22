@@ -92,6 +92,19 @@ enum Job {
     Track(String),
 }
 
+impl Job {
+    /// What it reads, for the log: which kind, never whose or which one.
+    fn label(&self) -> &'static str {
+        match self {
+            Job::Append(_) => "page.next",
+            Job::Tracks(_) => "tracks",
+            Job::Track(_) => "track",
+            Job::Shelf(key) => ["home", "discover", "library", "section", "card", "native", "route", "search"].into_iter()
+                .find(|kind| key.split([':', '/', '|', '\u{1f}']).any(|part| part == *kind)).unwrap_or("shelf"),
+        }
+    }
+}
+
 pub(crate) type AlbumPaths = HashMap<i64, Vec<String>>;
 type AlbumPathsReady = Box<dyn FnOnce(AlbumPaths) + Send>;
 

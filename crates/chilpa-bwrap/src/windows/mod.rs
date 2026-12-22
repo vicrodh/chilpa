@@ -11,7 +11,8 @@
 mod container;
 mod spawn;
 
-use crate::process::{log_errors, LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
+use crate::errors::drain;
+use crate::process::{LaunchedNative, NativeLauncher, NativeProcess, Notice, CACHE_DIR_VARIABLE, DATA_DIR_VARIABLE};
 use crate::{Incompatible, NativePaths, Unavailable};
 use chilpa_plugin::{bridge::BridgeError, native::NativeClient};
 use std::ffi::OsString;
@@ -179,7 +180,7 @@ impl NativeLauncher for AppContainer {
         ];
         let (process, streams) = spawn::start(&program, &data, &variables, &sid, &capabilities, memory_bytes)
             .ok_or(BridgeError::Disconnected)?;
-        log_errors(name, streams.errors);
+        drain(name, "", streams.errors);
         let process: Arc<dyn NativeProcess> = Arc::new(process);
         let ended = process.clone();
         let client = NativeClient::start(streams.input, streams.output, move || { ended.terminate(); ended.wait(); }, notice);

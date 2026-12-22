@@ -15,6 +15,7 @@ chilpa-cast.workspace = true
 chilpa-models.workspace = true
 chilpa-library.workspace = true
 # The genre tree the discovery pages walk.
+chilpa-diagnostics.workspace = true
 chilpa-genres.workspace = true
 # Every list of names counts up: "B2" before "B10".
 chilpa-collate.workspace = true

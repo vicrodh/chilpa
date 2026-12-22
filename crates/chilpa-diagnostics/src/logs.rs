@@ -1,6 +1,8 @@
 //! One process owns at most 5000 lines / 4 MiB, plus two 1 MiB disk files.
+//! What plugins say is kept apart, each within its own bounds, so none can
+//! push out Chilpa's lines.
 //! The stderr reader calls me only when bytes arrive; no publication runs idle.
-use super::{redaction, repeat};
+use super::{plugins::Plugins, redaction, repeat, shapes::{self, SENSITIVE}};
 use serde::Serialize;
 use std::{time::Instant, collections::VecDeque, fs::{File, OpenOptions}, io::{Write, Seek}, path::{Path, PathBuf}, sync::{LazyLock, Mutex}, time::{SystemTime, UNIX_EPOCH}};
 
@@ -12,12 +14,36 @@ static STORE: LazyLock<Mutex<Store>> = LazyLock::new(|| Mutex::new(Store::defaul
 
 /// One retained record; `ts` is epoch milliseconds.
 #[derive(Clone, Serialize)]
-pub(super) struct Entry { pub(super) ts: i64, pub(super) level: &'static str, pub(super) target: String, pub(super) message: String }
+pub(crate) struct Entry { pub(crate) ts: i64, pub(crate) level: &'static str, pub(crate) target: String, pub(crate) message: String,
+    /// The plugin that said it; none for Chilpa's own lines.
+    #[serde(skip)] pub(crate) plugin: Option<String> }
+impl Entry {
+    /// The one way out of memory: to the window, the clipboard, a report, an
+    /// upload or the disk. The line is cleaned again by the rules of whoever
+    /// said it, and of any secret Chilpa learned after it came in.
+    pub(crate) fn shared(&self) -> Self {
+        let message = match self.plugin {
+            // Only facts were kept of it, in words of Chilpa's.
+            Some(_) => super::secrets::take_out(&self.message),
+            None if self.message.starts_with(INTERFACE) => super::secrets::take_out(&self.message),
+            None => redaction::clean(&self.message),
+        };
+        Self { message, target: self.target.clone(), plugin: self.plugin.clone(), ..*self }
+    }
+}
 #[derive(Default)]
 struct Store {
     entries: VecDeque<Entry>, bytes: usize, sink: Option<File>, path: Option<PathBuf>, disk_bytes: usize,
-    status: String, redact_continuation: bool, private_key: bool, repeats: repeat::Consecutive,
+    status: String, redact_continuation: u8, private_key: u8, repeats: repeat::Consecutive,
+    plugins: Plugins,
 }
+/// Lines dropped after one that ends where a secret would begin: another
+/// thread's line may come before the secret does.
+const CONTINUATION: u8 = 3;
+/// Before the facts of what an interface printed.
+const INTERFACE: &str = "interface: ";
+/// How what Chilpa's own interface prints starts.
+const OWN_NOTES: &[&str] = &["qml: AmbientField: ", "qml: AtmosphereField: ", "qml: startup: ", "qml: ShaderSceneLayer: ", "qml: PlayingBars: ", "qml: main window "];
 
 fn regular(path: &Path) -> std::io::Result<bool> {
     match std::fs::symlink_metadata(path) {
@@ -68,25 +94,24 @@ impl Store {
     fn append(&mut self, text: &str) {
         let oversized = text.len() > MAX_LINE;
         let text = if oversized { "[log entry exceeded the line limit]" } else { text };
-        let lower = text.to_ascii_lowercase();
-        let private_key = self.private_key || (lower.contains("begin") && lower.contains("private key"));
-        self.private_key = private_key && !(lower.contains("end") && lower.contains("private key"));
-        let cleaned = redaction::clean(text);
+        let armor = shapes::armor(text);
+        let private_key = self.private_key > 0 || armor.is_some();
+        self.private_key = armor.unwrap_or(self.private_key.saturating_sub(1));
+        // What an interface prints says nothing of whose it is, and a plugin
+        // can bring its own.
+        let interface = ["qml: ", "js: ", "file://"].iter().any(|start| text.starts_with(start)) && !OWN_NOTES.iter().any(|start| text.starts_with(start));
+        let own = redaction::clean(text);
+        let sensitive = own == SENSITIVE;
+        let cleaned = if interface { format!("{INTERFACE}{}", super::foreign::text(text)) } else { own };
         let message = if oversized || cleaned.len() > MAX_LINE { "[log entry exceeded the line limit]".into() }
-            else if private_key || self.redact_continuation { "[redacted sensitive log entry]".into() } else { cleaned.clone() };
-        self.redact_continuation = cleaned == "[redacted sensitive log entry]" && text.trim_end().ends_with([':', '=']);
+            else if private_key || self.redact_continuation > 0 { SENSITIVE.into() } else { cleaned.clone() };
+        let open = text.trim_end().trim_end_matches(['"', '\'']).ends_with([':', '=']);
+        self.redact_continuation = if sensitive && open { CONTINUATION } else { self.redact_continuation.saturating_sub(1) };
         if message.is_empty() { return; }
-        let lower = message.to_ascii_lowercase();
-        let level = if lower.starts_with("error:") || lower.starts_with("[error]") { "error" }
-            else if lower.starts_with("warning:") || lower.starts_with("[warn]") { "warn" }
-            else if lower.starts_with("info:") || lower.starts_with("[info]") { "info" }
-            else if lower.starts_with("debug:") || lower.starts_with("[debug]") { "debug" }
-            else if lower.starts_with("trace:") || lower.starts_with("[trace]") { "trace" }
-            // A panic says what it is; anything else the process wrote is information.
-            else if lower.starts_with("thread '") && lower.contains("panicked") { "error" } else { "info" };
+        let level = level_of(&message);
         let target = message.split_once(':').map(|(prefix, _)| prefix).filter(|prefix| prefix.len() <= 48 && !prefix.contains(' ')).unwrap_or("application").to_string();
-        let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as i64;
-        for entry in self.repeats.push(Entry { ts, level, target, message }, Instant::now()).into_iter().flatten() { self.record(entry); }
+        let ts = now();
+        for entry in self.repeats.push(Entry { ts, level, target, message, plugin: None }, Instant::now()).into_iter().flatten() { self.record(entry); }
     }
     /// A burst that has not ended yet is summarized before anything reads the ring.
     fn flush(&mut self) {
@@ -98,8 +123,12 @@ impl Store {
             if let Some(old) = self.entries.pop_front() { self.bytes -= old.message.capacity() + old.target.capacity(); } else { break; }
         }
         self.bytes += bytes;
+        self.write(&entry.shared());
+        self.entries.push_back(entry);
+    }
+    fn write(&mut self, entry: &Entry) {
         if let Some(path) = self.path.clone() {
-            let line = format!("{} {} {} {}\n", format_ts(entry.ts), entry.level.to_ascii_uppercase(), entry.target, entry.message);
+            let line = line_of(entry);
             if self.disk_bytes + line.len() > DISK_BYTES {
                 self.sink.take();
                 self.sink = create_sink(&path).ok(); self.disk_bytes = 0;
@@ -110,8 +139,33 @@ impl Store {
             }
             self.disk_bytes += line.len();
         }
-        self.entries.push_back(entry);
     }
+    /// Chilpa's lines and the plugins', in the order they were said. They
+    /// leave through `Entry::shared`.
+    fn all(&self) -> Vec<&Entry> {
+        let mut all: Vec<_> = self.entries.iter().chain(self.plugins.entries()).collect();
+        all.sort_by_key(|entry| entry.ts);
+        all
+    }
+}
+pub(crate) fn now() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as i64 }
+pub(crate) fn level_of(message: &str) -> &'static str {
+    let lower = message.to_ascii_lowercase();
+    if lower.starts_with("error:") || lower.starts_with("[error]") { "error" }
+    else if lower.starts_with("warning:") || lower.starts_with("[warn]") { "warn" }
+    else if lower.starts_with("info:") || lower.starts_with("[info]") { "info" }
+    else if lower.starts_with("debug:") || lower.starts_with("[debug]") { "debug" }
+    else if lower.starts_with("trace:") || lower.starts_with("[trace]") { "trace" }
+    // A panic says what it is; anything else the process wrote is information.
+    else if lower.starts_with("thread '") && lower.contains("panicked") { "error" } else { "info" }
+}
+/// Reads or changes what is kept of the plugins, and writes to the disk what
+/// they just said.
+pub(crate) fn with_plugins<R>(act: impl FnOnce(&mut Plugins) -> (R, Vec<Entry>)) -> R {
+    let mut store = STORE.lock().unwrap_or_else(|error| error.into_inner());
+    let (result, said) = act(&mut store.plugins);
+    for entry in said { let entry = entry.shared(); store.write(&entry); }
+    result
 }
 /// I start after the real application's instance check, never in a probe child.
 pub fn initialize() {
@@ -121,7 +175,7 @@ pub fn initialize() {
 pub fn append(text: &str) { STORE.lock().unwrap_or_else(|error| error.into_inner()).append(text); }
 /// `YYYY-MM-DD HH:MM:SS.mmm` in UTC from epoch milliseconds, the form the
 /// file and the shared bundle carry.
-pub(super) fn format_ts(ms: i64) -> String {
+pub(crate) fn format_ts(ms: i64) -> String {
     let (days, rest) = (ms.div_euclid(86_400_000), ms.rem_euclid(86_400_000));
     // Civil date from a day count (proleptic Gregorian, era based).
     let z = days + 719_468;
@@ -146,34 +200,39 @@ pub fn document(level: &str, search: &str) -> String {
     let mut store = STORE.lock().unwrap_or_else(|error| error.into_inner());
     store.flush();
     let search = search.chars().take(128).collect::<String>().to_lowercase();
-    let matching: Vec<_> = store.entries.iter().filter(|entry| matches(entry, level, &search)).collect();
-    #[derive(Serialize)]
-    struct Document<'a> { rows: &'a [&'a Entry], total: usize, shown: usize, status: &'a str, #[serde(rename="fileAvailable")] file_available: bool }
+    let all = store.all();
+    let matching: Vec<_> = all.iter().filter(|entry| matches(entry, level, &search)).collect();
     let shown = matching.len();
-    let rows = &matching[shown.saturating_sub(VIEW_ROWS)..];
-    serde_json::to_string(&Document {rows,total:store.entries.len(),shown,status:&store.status,file_available:store.sink.is_some()}).unwrap_or_else(|_| "{}".into())
+    let rows: Vec<_> = matching[shown.saturating_sub(VIEW_ROWS)..].iter().map(|entry| entry.shared()).collect();
+    #[derive(Serialize)]
+    struct Document<'a> { rows: &'a [Entry], total: usize, shown: usize, status: &'a str, #[serde(rename="fileAvailable")] file_available: bool }
+    serde_json::to_string(&Document {rows:&rows,total:all.len(),shown,status:&store.status,file_available:store.sink.is_some()}).unwrap_or_else(|_| "{}".into())
 }
-fn line_of(entry: &Entry) -> String {
+pub(crate) fn line_of(entry: &Entry) -> String {
     format!("{} {} {} {}\n", format_ts(entry.ts), entry.level.to_ascii_uppercase(), entry.target, entry.message)
 }
-/// Every row that matches, as the text "Copy all" puts on the clipboard.
-pub fn filtered_text(level: &str, search: &str) -> String {
-    let mut store = STORE.lock().unwrap_or_else(|error| error.into_inner());
-    store.flush();
-    let search = search.chars().take(128).collect::<String>().to_lowercase();
-    store.entries.iter().filter(|entry| matches(entry, level, &search)).map(line_of).collect()
+/// The rows of a `document` the window shows, as the text "Copy all" puts on
+/// the clipboard: what is copied is what was on screen, cleaned once more.
+pub fn text_of(document: &str) -> String {
+    let document: serde_json::Value = serde_json::from_str(document).unwrap_or_default();
+    let lines: String = document["rows"].as_array().into_iter().flatten().map(|row| {
+        let text = |key: &str| row[key].as_str().unwrap_or("");
+        format!("{} {} {} {}\n", format_ts(row["ts"].as_i64().unwrap_or(0)), text("level").to_ascii_uppercase(), text("target"), text("message"))
+    }).collect();
+    super::gate(&lines)
 }
 pub fn export() -> String {
     let mut store = STORE.lock().unwrap_or_else(|error| error.into_inner());
     store.flush();
-    store.entries.iter().map(line_of).collect()
+    super::gate(&store.all().iter().map(|entry| line_of(&entry.shared())).collect::<String>())
 }
-/// The last `count` records, oldest first, for the shared bundle.
-pub(super) fn tail(count: usize) -> Vec<Entry> {
+/// The last `count` lines of Chilpa, oldest first, for the shared bundle. The
+/// plugins have a section of their own there.
+pub(crate) fn tail(count: usize) -> Vec<Entry> {
     let mut store = STORE.lock().unwrap_or_else(|error| error.into_inner());
     store.flush();
     let skip = store.entries.len().saturating_sub(count);
-    store.entries.iter().skip(skip).cloned().collect()
+    store.entries.iter().skip(skip).map(Entry::shared).collect()
 }
 pub fn file_url() -> String {
     let store = STORE.lock().unwrap_or_else(|error| error.into_inner());
@@ -181,7 +240,7 @@ pub fn file_url() -> String {
 }
 pub fn clear() {
     let mut store = STORE.lock().unwrap_or_else(|error| error.into_inner());
-    store.entries.clear(); store.bytes = 0; store.repeats = repeat::Consecutive::default();
+    store.entries.clear(); store.bytes = 0; store.plugins.clear(); store.repeats = repeat::Consecutive::default();
     if let Some(file) = &mut store.sink { let _ = file.set_len(0).and_then(|()| file.rewind()); }
     store.disk_bytes = 0;
 }

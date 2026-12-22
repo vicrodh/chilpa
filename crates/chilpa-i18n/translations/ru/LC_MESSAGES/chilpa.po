@@ -7357,6 +7357,9 @@ msgstr "Обновить данные оборудования"
 msgid "Read from the selected endpoint"
 msgstr "Считано с выбранного конечного устройства"
 
+msgid "Read it before you share it. Chilpa removes what it recognizes as private, but it cannot recognize everything."
+msgstr "Прочитайте, прежде чем делиться. Chilpa удаляет то, что распознаёт как личное, но распознать всё не может."
+
 msgid "Read less"
 msgstr "Свернуть"
 

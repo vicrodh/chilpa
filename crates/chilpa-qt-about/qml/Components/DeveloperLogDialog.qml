@@ -131,7 +131,7 @@ Modal {
                 objectName: "developerCopyBundle"
                 text: I18n.tr("Copy diagnostics bundle", I18n.rev)
                 glyph: Icons.copy
-                onClicked: { Developers.copyBundle(); dialog.flashCopied() }
+                onClicked: reviewing.open()
             }
             LogActionButton {
                 maximumWidth: parent.width
@@ -162,7 +162,7 @@ Modal {
                 objectName: "developerCopyAll"
                 text: dialog.copied ? I18n.tr("Copied", I18n.rev) : I18n.tr("Copy all", I18n.rev)
                 glyph: dialog.copied ? Icons.check : Icons.copy
-                onClicked: { Developers.copyLogs(controls.level, controls.search); dialog.flashCopied() }
+                onClicked: { Developers.copyLogs(); dialog.flashCopied() }
             }
             LogActionButton {
                 maximumWidth: parent.width
@@ -171,10 +171,12 @@ Modal {
                 glyph: Lucide.cloudUpload
                 iconFamily: Lucide.font
                 enabled: !Developers.uploading
-                onClicked: Developers.uploadBundle()
+                onClicked: reviewing.open()
             }
         }
     }
+    // Nothing is copied or uploaded from here before its text is on screen.
+    DeveloperReportDialog { id: reviewing; objectName: "developerReview"; bundle: true }
     ConfirmationDialog {
         id: clearing
         title: I18n.tr("Clear logs?", I18n.rev)

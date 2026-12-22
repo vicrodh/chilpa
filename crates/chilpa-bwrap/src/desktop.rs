@@ -1,4 +1,5 @@
 //! Lifecycle of an explicitly approved, unsandboxed desktop companion.
+use crate::errors::{drain, Kept};
 use serde_json::{json, Value};
 use std::{io::{BufRead, BufReader, Read}, path::Path, process::{Child, ChildStdin, Command, Stdio}, sync::mpsc, time::{Duration, Instant}};
 
@@ -13,6 +14,14 @@ pub struct Companion {
 impl Companion {
     /// The loopback port and private key the helper answered with.
     pub fn endpoint(&self) -> (u16, &str) { (self.port, &self.key) }
+}
+
+/// Why a helper was not started.
+pub struct Refused {
+    /// What the plugin is told.
+    pub told: Value,
+    /// The cause, for the log: the step, the system's error or how it ended.
+    pub why: String,
 }
 
 impl Drop for Companion {
@@ -44,28 +53,45 @@ fn program(folder: &Path, entry: &str) -> Option<std::path::PathBuf> {
 }
 
 /// One bounded handshake on stdout. No provider credentials are logged or shown.
-/// The remaining stdout is closed; helpers use stderr for non-sensitive diagnostics.
-pub fn start(folder: &Path, entry: &str, data: &Path, cache: &Path) -> Result<(Companion, Value), Value> {
-    let failure = || json!({"error":"desktop_start"});
+/// The remaining stdout is closed. What the helper of plugin `id` prints on
+/// its standard error is heard like the plugin's own.
+pub fn start(id: &str, folder: &Path, entry: &str, data: &Path, cache: &Path) -> Result<(Companion, Value), Refused> {
+    let failure = |why: String| Refused { told: json!({"error":"desktop_start"}), why };
     if chilpa_dirs::sandbox() == chilpa_dirs::Sandbox::Flatpak && !host_access() {
-        return Err(json!({"error":"desktop_permission",
-            "command":"flatpak override --user --talk-name=org.freedesktop.Flatpak app.chilpa.Chilpa"}));
+        return Err(Refused { told: json!({"error":"desktop_permission",
+            "command":"flatpak override --user --talk-name=org.freedesktop.Flatpak app.chilpa.Chilpa"}), why: "permission denied by the sandbox".into() });
     }
-    if chilpa_dirs::sandbox() == chilpa_dirs::Sandbox::Snap { return Err(json!({"error":"desktop_unsupported_sandbox"})); }
-    let executable = program(folder, entry).ok_or_else(failure)?;
+    if chilpa_dirs::sandbox() == chilpa_dirs::Sandbox::Snap {
+        return Err(Refused { told: json!({"error":"desktop_unsupported_sandbox"}), why: "unsupported sandbox".into() });
+    }
+    let executable = program(folder, entry).ok_or_else(|| failure("the helper program is missing".into()))?;
+    let io = |step: &str, error: std::io::Error| failure(format!("{step} failed: {}", error.raw_os_error().map_or_else(|| error.kind().to_string(), |code| format!("{} (os error {code})", error.kind()))));
+    let errors = Kept::new().map_err(|error| io("pipe", error))?;
     let mut command = if chilpa_dirs::sandbox() == chilpa_dirs::Sandbox::Flatpak {
         let mut command = Command::new("flatpak-spawn");
-        command.args(["--host", "--watch-bus"]).arg(&executable);
+        command.args(["--host", "--watch-bus"]);
+        #[cfg(unix)]
+        command.arg(format!("--forward-fd={}", std::os::fd::AsRawFd::as_raw_fd(&errors.reader)));
+        command.arg(&executable);
         command
     } else { Command::new(&executable) };
     command.arg("--managed").arg("--data").arg(data).arg("--cache").arg(cache).args(["--port", "0"])
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(errors.writer.try_clone().map_err(|error| io("pipe", error))?);
     // The helper is a console program; started from a window it would open
     // a console of its own.
     #[cfg(target_os = "windows")]
     std::os::windows::process::CommandExt::creation_flags(&mut command, windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
-    let mut child = command.spawn().map_err(|_| failure())?;
-    let stdout = child.stdout.take().ok_or_else(failure)?;
+    errors.give(&mut command);
+    let spawned = command.spawn();
+    #[cfg(windows)]
+    errors.inherited(false);
+    // Only the helper holds the writing end now, so its exit closes it.
+    drop(command);
+    let Kept { reader, writer } = errors;
+    drop(writer);
+    let mut child = spawned.map_err(|error| io("spawn", error))?;
+    drain(id, "helper", reader);
+    let stdout = child.stdout.take().ok_or_else(|| failure("no output".into()))?;
     let input = child.stdin.take();
     let mut owned = Companion { child: Some(child), input, port: 0, key: String::new() };
     let (sender, receiver) = mpsc::sync_channel(1);
@@ -78,6 +104,7 @@ pub fn start(folder: &Path, entry: &str, data: &Path, cache: &Path) -> Result<(C
     });
     // A freshly installed bundled runtime can take longer to load on macOS.
     let startup_seconds = if cfg!(target_os = "macos") { 30 } else { 8 };
+    let asked = Instant::now();
     let reply = receiver.recv_timeout(Duration::from_secs(startup_seconds)).ok().flatten();
     if let Some(reply) = reply.filter(valid_reply) {
         owned.port = reply["port"].as_u64().unwrap_or_default() as u16;
@@ -85,8 +112,19 @@ pub fn start(folder: &Path, entry: &str, data: &Path, cache: &Path) -> Result<(C
         return Ok((owned, reply));
     }
     // Startup never ran user work: reap immediately rather than retaining a reader.
+    // One that ended closed its output a moment before.
+    let mut ended = None;
+    for _ in 0..10 {
+        ended = owned.child.as_mut().and_then(|child| child.try_wait().ok().flatten());
+        if ended.is_some() || asked.elapsed().as_secs() >= startup_seconds { break; }
+        std::thread::sleep(Duration::from_millis(25));
+    }
     if let Some(mut child) = owned.child.take() { let _ = child.kill(); let _ = child.wait(); }
-    Err(failure())
+    Err(failure(match (ended, asked.elapsed().as_secs() >= startup_seconds) {
+        (Some(status), _) => format!("the helper process exited before it was ready, code={}", status.code().unwrap_or(-1)),
+        (None, true) => format!("the helper was not ready in {startup_seconds} s"),
+        (None, false) => "the helper response was invalid".into(),
+    }))
 }
 
 fn host_access() -> bool {
@@ -147,7 +185,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let helper = root.path().join("helper");
         crate::test_program::write(&helper, "#!/bin/sh\nprintf '%s\\n' '{\"protocol\":1,\"port\":12345,\"key\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}'\ncat >/dev/null\ntouch \"$3/closed\"\n");
-        let (owner, _) = start(root.path(), "helper", root.path(), root.path()).unwrap();
+        let (owner, _) = start("org.fixture.source", root.path(), "helper", root.path(), root.path()).ok().unwrap();
         assert!(!root.path().join("closed").exists());
         drop(owner);
         let until = Instant::now() + Duration::from_secs(3);
@@ -155,5 +193,45 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(root.path().join("closed").exists());
+    }
+    #[cfg(unix)]
+    #[test]
+    fn a_helper_keeps_its_errors_open_after_chilpa_is_gone() {
+        let root = tempfile::tempdir().unwrap();
+        // What it holds is the far end of its own errors, so a line printed
+        // while it closes does not fail with this side's end closed.
+        let helper = root.path().join("helper");
+        crate::test_program::write(&helper, "#!/bin/sh\nprintf '%s\\n' '{\"protocol\":1,\"port\":12345,\"key\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}'\ncat >/dev/null\n");
+        let errors = Kept::new().unwrap();
+        let mut command = Command::new(&helper);
+        command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(errors.writer.try_clone().unwrap());
+        errors.give(&mut command);
+        let mut child = command.spawn().unwrap();
+        drop(command);
+        drop(errors);
+        let open = std::fs::read_dir(format!("/proc/{}/fd", child.id())).ok();
+        if let Some(open) = open {
+            let pipe = std::fs::read_link(format!("/proc/{}/fd/2", child.id())).unwrap();
+            let ends = open.flatten().filter(|fd| std::fs::read_link(fd.path()).is_ok_and(|end| end == pipe)).count();
+            assert_eq!(ends, 2, "both ends of its errors are open in the helper");
+        }
+        child.stdin.take();
+        assert!(child.wait().unwrap().success());
+    }
+    #[cfg(unix)]
+    #[test]
+    fn a_helper_that_does_not_start_says_why() {
+        let root = tempfile::tempdir().unwrap();
+        let why = |script: &str| {
+            crate::test_program::write(&root.path().join("helper"), script);
+            start("org.fixture.source", root.path(), "helper", root.path(), root.path()).err().unwrap()
+        };
+        let refused = why("#!/bin/sh\nexit 3\n");
+        assert_eq!(refused.told, json!({"error":"desktop_start"}), "the plugin is told what it always was");
+        assert_eq!(refused.why, "the helper process exited before it was ready, code=3");
+        assert_eq!(why("#!/bin/sh\necho '{}'\nexec sleep 5\n").why, "the helper response was invalid");
+        assert!(why("#!/no/such/program\n").why.starts_with("spawn failed: "));
+        std::fs::remove_file(root.path().join("helper")).unwrap();
+        assert_eq!(start("org.fixture.source", root.path(), "helper", root.path(), root.path()).err().unwrap().why, "the helper program is missing");
     }
 }

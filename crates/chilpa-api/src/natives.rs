@@ -268,7 +268,7 @@ impl Natives {
     /// Calls a plugin, or says it is not running.
     pub(crate) fn call(self: &Arc<Self>, id: &str, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
         let client = self.client(id).ok_or_else(|| chilpa_i18n::t("the plugin is not running"))?;
-        let result = client.call(method, params, timeout);
+        let result = chilpa_diagnostics::failures::asked(id, method, || client.call(method, params, timeout));
         self.article_settings_result(id, &client, method, result.is_ok());
         result.map_err(|e| e.to_string())
     }
@@ -294,7 +294,7 @@ impl Natives {
     /// Calls a plugin and keeps its error whole, with what it added to it.
     pub(crate) fn call_raw(self: &Arc<Self>, id: &str, method: &str, params: Value, timeout: Duration) -> Result<Value, chilpa_plugin::native::NativeError> {
         let client = self.client(id).ok_or(chilpa_plugin::native::NativeError::Closed)?;
-        let result = client.call(method, params, timeout);
+        let result = chilpa_diagnostics::failures::asked(id, method, || client.call(method, params, timeout));
         self.article_settings_result(id, &client, method, result.is_ok());
         result
     }
@@ -389,10 +389,11 @@ impl Natives {
                 .find(|capability| matches!(capability, chilpa_plugin::Capability::DesktopCompanion { .. })) {
                 params["features"]["desktop_companion"] = json!(1);
                 params["desktop_companion"] = if network {
-                    match chilpa_bwrap::desktop::start(folder, entry,
+                    match chilpa_bwrap::desktop::start(&manifest.id, folder, entry,
                         &chilpa_dirs::data().join("plugin-desktop").join(&manifest.id),
                         &chilpa_dirs::cache().join("plugin-desktop").join(&manifest.id)) {
                         Ok((owned, reply)) => {
+                            chilpa_diagnostics::secrets::remember(owned.endpoint().1);
                             desktop = Some(owned);
                             // Windows keeps an AppContainer off the loopback:
                             // the plugin reaches its helper through Chilpa.
@@ -400,7 +401,10 @@ impl Natives {
                             let reply = { let mut reply = reply; reply["relay"] = json!(true); reply };
                             reply
                         }
-                        Err(problem) => problem,
+                        Err(refused) => {
+                            chilpa_diagnostics::failures::told(&manifest.id, "desktop.start", refused.told["error"].as_str().unwrap_or(""), &refused.why);
+                            refused.told
+                        }
                     }
                 } else { json!({"error":"network_disabled"}) };
             }
@@ -409,7 +413,7 @@ impl Natives {
         // first calls come while it answers the greeting.
         #[cfg(target_os = "windows")]
         if let Some(owned) = desktop.take() { self.companions.lock().unwrap_or_else(|e| e.into_inner()).insert(manifest.id.clone(), owned); }
-        let greeting = match client.call("initialize", params, GREETING) {
+        let greeting = match chilpa_diagnostics::failures::asked(&manifest.id, "initialize", || client.call("initialize", params, GREETING)) {
             Ok(greeting) => greeting,
             Err(error) => {
                 #[cfg(target_os = "windows")]
@@ -584,7 +588,7 @@ fn launch(natives: &Arc<Natives>, manifest: &Manifest, folder: &Path, network: b
         if method == "host.request" {
             if let Some(natives) = weak.upgrade() { crate::plugin_broker::dispatch(&natives, &name, params.clone()); }
         } else if method == "log" {
-            eprintln!("plugin[{name}]: {}", params.get("message").and_then(Value::as_str).unwrap_or(""));
+            chilpa_diagnostics::plugins::say(&name, params.get("message").and_then(Value::as_str).unwrap_or(""));
         }
     });
     let launched = natives.launcher().launch(&paths, &id, MEMORY, network, notice).map_err(|_| {
@@ -599,7 +603,10 @@ fn launch(natives: &Arc<Natives>, manifest: &Manifest, folder: &Path, network: b
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 impl Natives {
     fn launcher(&self) -> &Arc<dyn chilpa_bwrap::NativeLauncher> {
-        self.launcher.get_or_init(chilpa_bwrap::launcher)
+        self.launcher.get_or_init(|| {
+            chilpa_bwrap::heard_by(|id, part| Box::new(chilpa_diagnostics::plugins::listen(id, part)));
+            chilpa_bwrap::launcher()
+        })
     }
 
     /// Whether the engine can connect to a port a plugin listens on at the
@@ -626,7 +633,8 @@ impl Natives {
     /// read from its file without starting it.
     fn preflight(&self, folder: &Path) -> Result<(), String> {
         self.launcher().preflight(folder).map_err(|reason| {
-            eprintln!("native: {} cannot load here: {reason:?}", folder.display());
+            // The folder has the plugin's id for a name.
+            eprintln!("native: plugin={} cannot load here: {reason:?}", folder.file_name().unwrap_or_default().to_string_lossy());
             incompatible(reason)
         })
     }
