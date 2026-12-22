@@ -423,18 +423,19 @@ fn people_list(list: &KeyValueFrame<'_>) -> bool {
 
 /// The arrangers to write with their roles, in the order given. One who was
 /// in the file keeps every arranger role it had there, "orchestrator" or
-/// "vocal arranger", under the spelling given: a name in another case is the
-/// same person, as it is in the editor. One who is new is an "arranger".
+/// "vocal arranger". A name the file has only in another case is the same
+/// person, as it is in the editor, and is written as given. One who is new is
+/// an "arranger".
 fn id3_arranger_pairs(id3: &Id3v2Tag, change: &Change<Vec<String>>) -> Vec<(String, String)> {
     let Change::Set(values) = change else { return Vec::new() };
-    let mut before: Vec<(&str, String)> = Vec::new();
+    let mut before: Vec<(&str, &str)> = Vec::new();
     for frame in id3 {
         let Frame::KeyValue(list) = frame else { continue };
         if !people_list(list) {
             continue;
         }
         for (role, person) in list.key_value_pairs.iter() {
-            let pair = (role.as_ref(), person.trim().to_lowercase());
+            let pair = (role.as_ref(), person.trim());
             if crate::native::is_arranger_role(role) && !before.contains(&pair) {
                 before.push(pair);
             }
@@ -445,12 +446,19 @@ fn id3_arranger_pairs(id3: &Id3v2Tag, change: &Change<Vec<String>>) -> Vec<(Stri
         if pairs.iter().any(|(_, written)| written == name) {
             continue;
         }
-        let person = name.to_lowercase();
-        let had = pairs.len();
-        pairs.extend(before.iter().filter(|(_, known)| *known == person).map(|(role, _)| (role.to_string(), name.to_string())));
-        if pairs.len() == had {
-            pairs.push(("arranger".to_string(), name.to_string()));
+        let mut roles: Vec<&str> = before.iter().filter(|(_, person)| *person == name).map(|(role, _)| *role).collect();
+        if roles.is_empty() {
+            let lower = name.to_lowercase();
+            for (role, person) in &before {
+                if person.to_lowercase() == lower && !roles.contains(role) {
+                    roles.push(role);
+                }
+            }
         }
+        if roles.is_empty() {
+            roles.push("arranger");
+        }
+        pairs.extend(roles.into_iter().map(|role| (role.to_string(), name.to_string())));
     }
     pairs
 }

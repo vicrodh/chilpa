@@ -644,14 +644,17 @@ fn an_arranger_respelled_in_another_case_keeps_its_role() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The reader takes TXXX:ARRANGER too, and gives it before the list.
+/// The reader takes TXXX:ARRANGER too, in the order of the frames.
 #[test]
 fn an_arranger_also_in_a_user_text_does_not_refuse_the_save() {
     let dir = folder("arranger-user-text");
-    let path = mp3_with_people(&dir, "track", Id3Version::V24, TextEncoding::UTF8, &[("orchestrator", "First"), ("orchestrator", "Second")]);
-    let mut tag = MpegFile::read_from(&mut std::fs::File::open(&path).unwrap(), Default::default()).unwrap().id3v2().unwrap().clone();
+    let path = support::silent_mp3(&dir, "track");
+    let mut tag = Id3v2Tag::new();
     tag.insert_user_text("ARRANGER".into(), "Second".into());
+    let people = [("orchestrator", "First"), ("orchestrator", "Second")].map(|(role, person)| (Cow::Borrowed(role), Cow::Borrowed(person)));
+    tag.insert(Frame::KeyValue(KeyValueFrame::new(FrameId::Valid("TIPL".into()), TextEncoding::UTF8, people.to_vec())));
     tag.save_to_path(&path, WriteOptions::new()).unwrap();
+    assert_eq!(snapshot(&path).unwrap().arrangers, ["Second", "First"], "the user text is read first");
     let mut changes = FileChanges::none(path.clone());
     changes.arrangers = Change::Set(vec!["First".into(), "Second".into()]);
     write(changes, Options::default());
