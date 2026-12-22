@@ -6,6 +6,8 @@ import QtQuick
 QtObject {
     readonly property int artistContextIntent: 5000
     readonly property int busyLoop: 1000
+    // One crossing of the bar that says work goes on without saying how much.
+    readonly property int sweepLoop: 1600
     // One breath of the ring that stands in for Play while a track is on its
     // way: QBZ's 0.42 radians on every 33 ms pulse.
     readonly property int loadingBreath: 494

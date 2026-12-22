@@ -12,6 +12,7 @@ TitledFlow {
     CircleCheck { text: "Selected"; checked: true }
     FolderChoice { width: Metrics.confirmWidth; title:"Offline folder"; defaultLabel:"Default destination" }
     StatusArea { width: Metrics.confirmWidth; label:"Validation"; text:"Transient progress stays within this area." }
+    StatusArea { width: Metrics.confirmWidth; label:"Waiting"; text:"A bar without a share sweeps in the same room."; indeterminate: true }
     KeyedModel { items: [{id:"preview", title:"Stable descriptor"}] }
     ViewportScrollBar { visible: false }
     Item {
