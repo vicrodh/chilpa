@@ -14,6 +14,22 @@ pub fn version(text: &str) -> String {
     }
 }
 
+/// What is playing, its quality or the device it plays on: a value with a
+/// field of its own, where a word like any other says nothing private. Only
+/// a shape does, as when a file with no tags has its path for a title.
+pub fn name(text: &str) -> String {
+    let text: String = shapes::visible(text).split_whitespace().collect::<Vec<_>>().join(" ");
+    let path = text.contains('\\') || text.contains("://") || text.split(' ').any(|word| {
+        let word = word.trim_start_matches(['"', '\'', '(']);
+        (word.starts_with(['/', '~']) && word.len() > 1) || word.matches('/').count() > 2
+    }) || (text.contains('/') && ends_a_file(&text));
+    if path { return clean(&text); }
+    shapes::masked(&secrets::take_out(&text)).split(' ').map(|word| match shapes::hidden(word) {
+        Some("[path]") | None => word,
+        Some(stand_in) => stand_in,
+    }).collect::<Vec<_>>().join(" ")
+}
+
 pub fn clean(text: &str) -> String {
     let text = without_bytes(&shapes::masked(&shapes::unescaped(&secrets::take_out(&shapes::visible(text)))));
     let lower = text.to_ascii_lowercase();

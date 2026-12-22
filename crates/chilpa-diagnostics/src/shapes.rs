@@ -48,7 +48,7 @@ fn masked_hardware(text: &str) -> String {
 }
 
 /// The name a sound server gives a device: its maker and its model.
-fn device(word: &str) -> bool {
+pub(crate) fn device(word: &str) -> bool {
     ["alsa_output.", "alsa_input.", "bluez_output.", "bluez_input."].iter().any(|start| word.contains(start))
         && word.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"_-.:,;\"'()".contains(&byte))
 }
@@ -91,20 +91,63 @@ fn masked_addresses(text: &str) -> String {
     out
 }
 
-/// A host's name with only its first word and its ending: `music.xx.net`.
-/// `None` for what is not one.
+/// First names of a host that say what it serves and not whose it is.
+const SERVES: &[&str] = &["www", "api", "music", "media", "audio", "stream", "streaming", "radio", "home", "server", "nas", "cloud", "cdn", "files", "app", "login", "auth",
+    "navidrome", "jellyfin", "emby", "plex", "subsonic", "airsonic", "gonic", "ampache", "koel", "funkwhale", "lms"];
+/// Endings of a file's name that no host has.
+const FILES: &[&str] = &["flac", "mp3", "m4a", "ogg", "oga", "opus", "wav", "aiff", "aif", "dsf", "dff", "ape", "wv", "cue", "iso", "jpg", "jpeg", "png", "webp", "avif", "json",
+    "log", "db", "conf", "toml", "qml", "txt", "lrc", "exe", "dll", "js", "cpp", "sqlite", "html", "xml", "desktop", "service"];
+/// Names with dots that are of the desktop, of Chilpa or of a public service.
+const PUBLIC: &[&str] = &["org.freedesktop.", "org.mpris.", "org.kde.", "org.gnome.", "org.bluez.", "app.chilpa.", "last.fm", "listenbrainz.org", "chilpa.app"];
+/// What Chilpa's own events start with.
+const EVENTS: &[&str] = &["scrobble.", "listening.", "playback.", "library.", "audio.", "custom_theme."];
+const ENDINGS: &[&str] = &["com", "net", "org", "io", "me", "dev", "app", "tv", "info", "biz", "xyz", "cloud", "online", "site", "live", "audio", "fm", "eu", "uk", "us", "ca", "mx",
+    "ar", "br", "cl", "co", "pe", "es", "pt", "fr", "de", "nl", "be", "ch", "at", "it", "pl", "cz", "se", "no", "fi", "dk", "ie", "ru", "ua", "jp", "cn", "tw", "kr", "au", "nz", "in", "za", "ai", "gg", "house", "family", "home", "page", "link", "zone", "world", "space", "store", "studio", "music", "band", "example", "invalid"];
+
+/// The name of a service of the desktop or of one of its errors, which is long.
+fn of_the_desktop(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    PUBLIC.iter().any(|public| public.ends_with('.') && lower.starts_with(public)) && name.bytes().all(|byte| byte.is_ascii_alphabetic() || byte == b'.')
+}
+
+/// Whether a name with dots is something of a program and not a host. An
+/// ending no list has does not make it one: what makes it one is a word that
+/// no program writes.
+fn of_a_program(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    let last = lower.rsplit('.').next().unwrap_or("");
+    crate::plugins::is_plugin(name) || PUBLIC.iter().any(|public| if public.ends_with('.') { lower.starts_with(public) } else { lower == *public })
+        // The id of a plugin that has not started, or of any program: written
+        // from its ending, which no host is.
+        || (name.split('.').count() > 2 && ["org.", "com.", "net.", "io."].iter().any(|start| lower.starts_with(start)))
+        || (!ENDINGS.contains(&last) && name.split('.').count() == 2 && EVENTS.iter().any(|event| lower.starts_with(event)))
+        || FILES.contains(&last) || (last == "so" && lower.starts_with("lib"))
+        || (!ENDINGS.contains(&last) && vocabulary::parts(name).iter().all(|part| part.bytes().all(|byte| byte.is_ascii_digit()) || vocabulary::knows(part)) && name.is_ascii())
+}
+
+/// A host's name with only its ending, and its first word when that says what
+/// it serves: `music.xx.net`. `None` for what is not one.
 pub(crate) fn masked_host(word: &str) -> Option<String> {
-    if !word.contains('.') { return None; }
-    const ENDINGS: &[&str] = &["com", "net", "org", "io", "me", "dev", "app", "tv", "info", "biz", "xyz", "cloud", "online", "site", "live", "audio", "fm", "eu", "uk", "us", "ca", "mx",
-        "ar", "br", "cl", "co", "pe", "es", "pt", "fr", "de", "nl", "be", "ch", "at", "it", "pl", "cz", "se", "no", "fi", "dk", "ie", "ru", "ua", "jp", "cn", "tw", "kr", "au", "nz", "in", "za", "invalid", "example"];
-    let mut out = word.to_string();
-    for name in word.split(|character: char| !(character.is_alphanumeric() || ".-".contains(character))) {
-        let name = name.trim_matches(['.', '-']);
+    if !word.contains('.') || device(word) { return None; }
+    let part = |character: char| character.is_alphanumeric() || "_.-".contains(character);
+    let mut out = String::with_capacity(word.len());
+    let mut rest = word;
+    while let Some(start) = rest.find(part) {
+        let end = rest[start..].find(|character| !part(character)).map_or(rest.len(), |end| start + end);
+        let name = rest[start..end].trim_matches(['.', '-', '_']);
+        let at = start + rest[start..end].find(name).unwrap_or(0);
+        out.push_str(&rest[..at]);
         let labels: Vec<&str> = name.split('.').collect();
-        let Some(last) = labels.last().filter(|_| labels.len() >= 2 && !crate::plugins::is_plugin(name)) else { continue };
-        if !ENDINGS.contains(&last.to_ascii_lowercase().as_str()) || labels.iter().any(|label| label.is_empty() || *label == "xx") { continue; }
-        out = out.replace(name, &if labels.len() == 2 { format!("xx.{last}") } else { format!("{}.xx.{last}", labels[0]) });
+        let last = labels[labels.len() - 1];
+        // A version ends in a number, and an abbreviation in a letter.
+        let ends = last.starts_with("xn--") || (last.chars().count() >= 2 && last.chars().all(char::is_alphabetic));
+        if labels.len() < 2 || !ends || !name.chars().any(char::is_alphabetic) || labels.contains(&"xx") || of_a_program(name) { out.push_str(name); }
+        else if labels.len() > 2 && SERVES.contains(&labels[0].to_ascii_lowercase().as_str()) { out.push_str(&format!("{}.xx.{last}", labels[0])); }
+        else { out.push_str(&format!("xx.{last}")); }
+        out.push_str(&rest[at + name.len()..end]);
+        rest = &rest[end..];
     }
+    out.push_str(rest);
     (out != word).then_some(out)
 }
 
@@ -120,14 +163,16 @@ pub(crate) fn hidden(word: &str) -> Option<&'static str> {
     if word.contains('\\') || (word.contains('/') && !protocol(word)) || word.starts_with('~') { return Some("[path]"); }
     if address(&lower) { return Some("[address]"); }
     let runs = || word.split(|character: char| !(character.is_ascii_alphanumeric() || "_-+.=%".contains(character)));
-    if runs().flat_map(|run| run.split('=')).any(|run| run.len() >= 32 && !crate::plugins::is_plugin(run.trim_matches('.'))) { return Some("[identifier]"); }
+    if runs().flat_map(|run| run.split('=')).any(|run| run.len() >= 32 && !crate::plugins::is_plugin(run.trim_matches('.')) && !of_the_desktop(run)) { return Some("[identifier]"); }
     if word.split(|character: char| !character.is_ascii_alphanumeric()).any(key_like) { return Some("[identifier]"); }
     None
 }
 
 fn protocol(word: &str) -> bool {
     let word = word.trim_matches(|character: char| !character.is_ascii_alphanumeric());
-    matches!(word, "HTTP/1.0" | "HTTP/1.1" | "HTTP/2" | "HTTP/3" | "n/a" | "N/A" | "I/O" | "i/o")
+    // "24/96", the bits and the rate of a track.
+    let short = |part: &str| (1..=3).contains(&part.len()) && part.bytes().all(|byte| byte.is_ascii_digit());
+    word.split_once('/').is_some_and(|(bits, rate)| short(bits) && short(rate)) || matches!(word, "HTTP/1.0" | "HTTP/1.1" | "HTTP/2" | "HTTP/3" | "n/a" | "N/A" | "I/O" | "i/o")
 }
 
 /// Letters and digits in no order a word has: `x7Kp2qLm9`, `dXNlcjpwYXNz`,
@@ -175,7 +220,9 @@ const PEOPLE: &[&str] = &["id", "ids", "uid", "uuid", "guid", "user", "users", "
     "birthdate", "born", "serial", "card", "document", "address", "latitude", "longitude", "zip", "fullname", "firstname", "lastname", "surname", "person", "who"];
 
 pub(crate) fn label(name: &str) -> Label {
-    let parts: Vec<String> = vocabulary::parts(name).iter().map(|part| part.to_ascii_lowercase()).collect();
+    let mut parts: Vec<String> = vocabulary::parts(name).iter().map(|part| part.to_ascii_lowercase()).collect();
+    // To sign in is something that is asked for, and no signature.
+    while let Some(at) = parts.windows(2).position(|pair| pair[0] == "sign" && ["in", "out", "up"].contains(&pair[1].as_str())) { parts.drain(at..at + 2); }
     let whole = parts.concat();
     if parts.iter().any(|part| CREDENTIALS.contains(&part.as_str()))
         || ["password", "passwd", "token", "secret", "cookie", "credential", "apikey", "accesskey", "authoriz", "signature", "sessionid"].iter().any(|word| whole.contains(word)) {
@@ -185,18 +232,25 @@ pub(crate) fn label(name: &str) -> Label {
     } else { Label::Other }
 }
 
-/// The first or last line of an armored key.
-pub(crate) fn armor(line: &str) -> Option<bool> {
+/// How many lines a key may take. One whose end never comes, because the
+/// line was lost, takes no more than these.
+const ARMORED: u8 = 160;
+
+/// For the first or last line of an armored key, how many lines after it can
+/// be the key's.
+pub(crate) fn armor(line: &str) -> Option<u8> {
     let lower = line.to_ascii_lowercase();
-    if lower.contains("-----begin") || (lower.contains("begin") && lower.contains("private key")) {
-        // One line can hold it whole.
-        return Some(!lower.contains("-----end"));
-    }
-    (lower.contains("-----end") || (lower.contains("end") && lower.contains("private key"))).then_some(false)
+    let (begins, ends) = (|dashes: &str| lower.contains(&format!("{dashes}begin")), lower.contains("-----end") || lower.contains("---- end"));
+    if begins("-----") || begins("---- ") { return Some(if ends { 0 } else { ARMORED }); }
+    if ends { return Some(0); }
+    // It may only speak of one, or have lost its dashes.
+    if lower.contains("private key") && lower.contains("begin") { return Some(3); }
+    (lower.contains("private key") && lower.contains("end")).then_some(0)
 }
 
 /// Codes sent to a person to prove who they are.
 pub(crate) fn proves_identity(lower: &str) -> bool {
+    let lower = ["status code", "exit code", "error code"].iter().fold(lower.to_string(), |text, what| text.replace(what, "status"));
     ["verification code", "one time code", "pairing code", "access code", "enter code", "your code", "auth code", "authorization code", "activation code", "code sent", "code is", "one-time", "passcode", "2fa", "two factor", "two-factor", "sms code", "login code", "sign-in code", "security code", "otp"]
         .iter().any(|words| lower.contains(words))
 }

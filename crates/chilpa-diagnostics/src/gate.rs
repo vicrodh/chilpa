@@ -1,19 +1,35 @@
 //! The last look at a whole text before it leaves, whichever way it leaves.
 use crate::{secrets, shapes};
+use std::{collections::VecDeque, sync::Mutex};
 
 /// Lines of the bundle's own markup.
 const MARKUP: [&str; 2] = ["<details><summary>chilpa diagnostics</summary>", "</details>"];
 /// Rows whose four numbers are a library's version and not an address.
 const VERSIONS: [&str; 4] = ["libc: ", "ALSA: ", "PipeWire: ", "PulseAudio: "];
+/// The last rows a report gave with a name in them, such as a title: a word
+/// with a slash in one is no path. A row that Chilpa did not write, or one
+/// that a secret learned since is in, is not among them.
+static NAMED: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
+const MOST_NAMED: usize = 256;
+
+pub(crate) fn named(row: String) -> String {
+    let mut rows = NAMED.lock().unwrap_or_else(|error| error.into_inner());
+    if !rows.contains(&row) {
+        rows.push_back(row.clone());
+        if rows.len() > MOST_NAMED { rows.pop_front(); }
+    }
+    row
+}
 
 /// `text` without a secret Chilpa holds and without a word that is private by
 /// its shape. A second time it changes nothing.
 pub fn gate(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
+    let named = NAMED.lock().unwrap_or_else(|error| error.into_inner()).clone();
     for line in secrets::take_out(&shapes::visible(text)).split_inclusive('\n') {
         let bare = line.trim_end();
         let version = VERSIONS.iter().find_map(|label| bare.strip_prefix(label)).is_some_and(|value| value.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.'));
-        if MARKUP.contains(&bare) || version { out.push_str(line); continue; }
+        if MARKUP.contains(&bare) || version || named.iter().any(|row| row == bare) { out.push_str(line); continue; }
         for word in line.split_inclusive(char::is_whitespace) {
             let body = word.trim_end();
             match shapes::hidden(body) {

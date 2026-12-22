@@ -18,6 +18,7 @@ pub mod plugins;
 pub mod redaction;
 mod repeat;
 mod report;
+pub mod rows;
 pub mod secrets;
 mod shapes;
 mod vocabulary;

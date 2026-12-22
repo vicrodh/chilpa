@@ -1,23 +1,8 @@
 //! I compare saved preferences with reported runtime facts, never a hardware guess.
 use crate::{Chilpa, graphics_boot};
-use chilpa_diagnostics::redaction;
+use chilpa_diagnostics::rows::{name_row, row, version_row};
 use serde_json::{Value, json};
 
-fn row(label: &str, saved: &str, runtime: &str, comparable: bool) -> Value {
-    let known = !runtime.is_empty();
-    json!({"label":chilpa_i18n::t(label),"saved":redaction::clean(saved).chars().take(4096).collect::<String>(),
-        "runtime":if known {redaction::clean(runtime).chars().take(4096).collect::<String>()} else {chilpa_i18n::t("Not reported")},
-        "status":if comparable && known && !saved.is_empty() {if saved == runtime {"match"} else {"different"}} else {"info"}})
-}
-
-fn version_row(label: &str, runtime: &str) -> Value {
-    let mut value = row(label, "", "", false);
-    value["format"] = json!("version");
-    if !runtime.is_empty() {
-        value["runtime"] = json!(redaction::version(runtime).chars().take(4096).collect::<String>());
-    }
-    value
-}
 fn playback_state(playing: bool, paused: bool) -> &'static str {
     if !playing { chilpa_i18n::mark("Stopped") }
     else if paused { chilpa_i18n::mark("Paused") }
@@ -51,22 +36,22 @@ impl Chilpa {
             row(chilpa_i18n::mark("Playback state"), "", &state, false),
             row(chilpa_i18n::mark("Queue length"), "", &now.queue_len.to_string(), false),
             row(chilpa_i18n::mark("Position"), "", &format!("{:.1} s", now.seconds), false),
-            row(chilpa_i18n::mark("Output format"), "", &now.format, false),
+            name_row(chilpa_i18n::mark("Output format"), "", &now.format),
             row(chilpa_i18n::mark("Bit-perfect"), "", &verdict, false),
             row(chilpa_i18n::mark("Playback error"), "", &chilpa_diagnostics::playback_error(&now.error, crate::source_opener::of_plugin(&now.path).is_some()), false),
             row(chilpa_i18n::mark("Duration"), "", &format!("{:.1} s", now.total_seconds), false),
-            row(chilpa_i18n::mark("Track title"), "", &now.title, false),
-            row(chilpa_i18n::mark("Track artist"), "", &now.artist, false),
-            row(chilpa_i18n::mark("Track album"), "", &now.album, false),
-            row(chilpa_i18n::mark("Track format"), "", &now.quality.format, false),
+            name_row(chilpa_i18n::mark("Track title"), "", &now.title),
+            name_row(chilpa_i18n::mark("Track artist"), "", &now.artist),
+            name_row(chilpa_i18n::mark("Track album"), "", &now.album),
+            name_row(chilpa_i18n::mark("Track format"), "", &now.quality.format),
             row(chilpa_i18n::mark("Track bit depth"), "", &now.quality.bits.map(|value|value.to_string()).unwrap_or_default(), false),
             row(chilpa_i18n::mark("Track sample rate"), "", &now.quality.rate_hz.map(|value|format!("{value} Hz")).unwrap_or_default(), false),
         ];
         let (output, _) = self.chosen_output();
         let (_, route) = self.output_route();
         let audio = vec![
-            row(chilpa_i18n::mark("Selected output"), &saved.output, &output, false),
-            row(chilpa_i18n::mark("Requested output route"), "", &route, false),
+            name_row(chilpa_i18n::mark("Selected output"), &saved.output, &output),
+            name_row(chilpa_i18n::mark("Requested output route"), "", &route),
             row(chilpa_i18n::mark("Exclusive mode"), &self.routing.option("audio.exclusive"), "", false),
             row(chilpa_i18n::mark("Gapless playback"), &pref("playback.gapless", ""), "", false),
             row(chilpa_i18n::mark("Normalization"), &pref("playback.normalize", ""), "", false),
@@ -75,12 +60,12 @@ impl Chilpa {
             row(chilpa_i18n::mark("Hardware volume"), &self.routing.option("audio.hwVolume"), "", false),
             row(chilpa_i18n::mark("Software volume"), &pref("playback.volume", ""), "", false),
             row(chilpa_i18n::mark("Muted"), &pref("playback.muted", ""), "", false),
-            row(chilpa_i18n::mark("Output format"), "", &now.format, false),
+            name_row(chilpa_i18n::mark("Output format"), "", &now.format),
         ];
         let graphics = vec![
             row(chilpa_i18n::mark("Renderer"), &pref(graphics_boot::RENDERER,"auto"), &graphics_boot::active_api(), false),
             row(chilpa_i18n::mark("Preferred GPU"), &pref(graphics_boot::gpu::GPU,"auto"), "", false),
-            row(chilpa_i18n::mark("Available GPUs"), "", &graphics_boot::gpu::gpus().iter().take(16).map(|gpu| gpu.name.clone()).collect::<Vec<_>>().join(", "), false),
+            name_row(chilpa_i18n::mark("Available GPUs"), "", &graphics_boot::gpu::gpus().iter().take(16).map(|gpu| gpu.name.clone()).collect::<Vec<_>>().join(", ")),
             row(chilpa_i18n::mark("Window system"), "", native_text("platform"), false),
             row(chilpa_i18n::mark("Desktop environment"), "", &chilpa_dirs::desktop_names().into_iter().flatten().collect::<Vec<_>>().join(", "), false),
             row(chilpa_i18n::mark("Shader rendering available"), "", &graphics_boot::gpu_tier().to_string(), false),
@@ -92,7 +77,7 @@ impl Chilpa {
         let cast_rows = vec![
             row(chilpa_i18n::mark("Cast state"), "", cast["state"].as_str().unwrap_or(""), false),
             row(chilpa_i18n::mark("Cast protocol"), "", cast["protocol"].as_str().unwrap_or(""), false),
-            row(chilpa_i18n::mark("Cast destination"), "", cast["name"].as_str().unwrap_or(""), false),
+            name_row(chilpa_i18n::mark("Cast destination"), "", cast["name"].as_str().unwrap_or("")),
         ];
         json!({"sections":[
             {"title":chilpa_i18n::t("System"),"rows":system},

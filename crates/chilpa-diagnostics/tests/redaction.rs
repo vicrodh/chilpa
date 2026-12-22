@@ -100,3 +100,105 @@ fn a_masked_line_can_still_be_read() {
         assert_eq!(foreign(said), kept);
     }
 }
+
+/// No list has every ending a host can have.
+#[test]
+fn a_server_is_not_located_whatever_its_name_ends_in() {
+    for (said, kept) in [("removing source 3 (music.kestrel.ai); stopped", "removing source 3 (music.xx.ai); stopped"),
+        ("removing source 3 (kestrel.gg); stopped", "removing source 3 (xx.gg); stopped"),
+        ("resolve dns name 'music.kestrel.house:443': failed", "resolve dns name 'music.xx.house:443': failed"),
+        ("removing source 3 (kestrel.duckdns.org); stopped", "removing source 3 (xx.org); stopped"),
+        ("removing source 3 (music.kestrel.duckdns.org); stopped", "removing source 3 (music.xx.org); stopped"),
+        ("removing source 3 (kestrel.fixture.rs); stopped", "removing source 3 (xx.rs); stopped"),
+        ("removing source 3 (xn--kstrel-bva.xn--p1ai); stopped", "removing source 3 (xx.xn--p1ai); stopped")] {
+        assert_eq!(redaction::clean(said), kept);
+    }
+    // A dotted name of Chilpa, of a library or of the desktop is no server.
+    for line in ["scrobble.kept service=Last.fm listens=3", "listening.record_failed error=closed", "cannot load here: MissingLibraries([libssl.so.3])",
+        "org.freedesktop.DBus.Error.ServiceUnknown", "org.mpris.MediaPlayer2 lost", "custom_theme.json was not read", "kernel 7.3.9-gentoo-bfc", "http: status code is 503",
+        "FLAC 24/96"] {
+        assert_eq!(redaction::clean(line), line);
+    }
+}
+
+/// A line that only speaks of a key, or a key whose end never came, does not
+/// silence the rest of the session.
+#[test]
+fn a_key_that_never_ends_does_not_silence_the_log() {
+    let _alone = ALONE.lock().unwrap_or_else(|error| error.into_inner());
+    for (first, lost) in [("could not begin: the private key is missing", 3), ("-----BEGIN PRIVATE KEY-----", 200)] {
+        logs::clear();
+        logs::append(first);
+        let mut heard = plugins::listen(PLUGIN, "");
+        heard(Some(first));
+        for _ in 0..lost { logs::append("fixture-key-body"); heard(Some("fixture-key-body")); }
+        logs::append("audio: ready"); heard(Some("library ready"));
+        let text = report("{}");
+        assert!(text.contains("audio: ready") && text.contains("library ready"), "{first}: {text}");
+    }
+    logs::clear();
+}
+
+fn facts(rows: serde_json::Value) -> String {
+    serde_json::json!({"sections": [{"title": "Playback", "rows": rows}]}).to_string()
+}
+
+/// What is playing and on what is data with a field of its own.
+#[test]
+fn a_title_and_a_device_are_shown_as_they_are() {
+    let _alone = ALONE.lock().unwrap_or_else(|error| error.into_inner());
+    logs::clear();
+    let shown = ["AC/DC", "Secret Garden", "Face A / Face B", "FLAC 24/96", "The Password Is Courage", "User 1: Login", "Kestrel.ai Sessions"];
+    let rows: Vec<_> = shown.iter().map(|name| serde_json::json!({"label": "Track title", "format": "name", "runtime": name})).collect();
+    let document = facts(rows.into());
+    for text in [report(&document), bundle(&document)] {
+        for name in shown { assert!(text.contains(&format!("Track title: {name}\n")), "{name}: {text}"); }
+        assert_eq!(gate(&text), text);
+        assert!(chilpa_diagnostics::still_clean(&text));
+    }
+    // A file with no tags has its path for a title.
+    for (name, private) in [("/home/kestrel/Lantern Pond/x.flac", "Lantern"), (r"C:\Users\Kestrel Lantern\x.flac", "Lantern"), ("Kestrel/Lantern Pond/x.flac", "Lantern"),
+        ("https://fixture.invalid/x?key=kestrel", "kestrel"), ("Receiver 192.168.7.41", "192.168.7.41"), ("Player 3c:22:fb:9a:10:7e", "3c:22"), ("kestrel@fixture.invalid", "kestrel"), ("one\nALSA: lantern", "\nALSA")] {
+        let document = facts(serde_json::json!([{"label": "Track title", "format": "name", "runtime": name, "saved": name}]));
+        for text in [report(&document), bundle(&document)] { assert!(!text.contains(private), "{text}"); }
+    }
+}
+
+/// A plugin keeps what is playing too: only what its name says is private is
+/// a secret.
+#[test]
+fn what_a_plugin_stores_does_not_mask_what_is_playing() {
+    let _alone = ALONE.lock().unwrap_or_else(|error| error.into_inner());
+    chilpa_diagnostics::secrets::remember_of("org.fixture.keeps", "state", br#"{"last_title":"Heron Meadow","output":{"device_id":"Kestrel Audio K7"},"plugin_id":"org.fixture.keeps","session":"willow-pond-three"}"#);
+    let line = redaction::clean("Heron Meadow on Kestrel Audio K7 by org.fixture.keeps with willow-pond-three");
+    assert_eq!(line, "Heron Meadow on Kestrel Audio K7 by org.fixture.keeps with [private]");
+}
+
+/// The log's lock is taken by whoever writes a line, the window among them.
+#[test]
+fn a_new_secret_does_not_hold_up_the_log() {
+    let _alone = ALONE.lock().unwrap_or_else(|error| error.into_inner());
+    for plugin in 0..32 {
+        let stored: Vec<String> = (0..128).map(|index| format!("lantern-{plugin}-{index}-{}", "pond".repeat(25))).collect();
+        chilpa_diagnostics::secrets::remember_of(&format!("org.fixture.full{plugin}"), "state", &serde_json::to_vec(&serde_json::json!({"tokens": stored})).unwrap());
+    }
+    let started = std::time::Instant::now();
+    logs::append("audio: ready");
+    let took = started.elapsed();
+    logs::clear();
+    assert!(took < std::time::Duration::from_millis(250), "{took:?}");
+}
+
+/// What was reviewed is what leaves, whatever the lines were made of.
+#[test]
+fn the_last_look_settles_at_once() {
+    let parts = ["music.kestrel.ai", "key", "=", ":", "/a/b", "24/96", "x7Kp2qLm9", "192.168.7.41", "[path]", "[hidden]", "(", ")", "\"", "user", "ready", "3c:22:fb:9a:10:7e", "[", "]", ",", "\\", "@", ".", " ", " ", " ", "\n", "xxx", "é"];
+    let mut seed = 7u64;
+    for _ in 0..20_000 {
+        let text: String = (0..12).map(|_| { seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407); parts[(seed >> 33) as usize % parts.len()] }).collect();
+        let once = gate(&text);
+        assert_eq!(gate(&once), once, "{text:?}");
+        let own = gate(&redaction::clean(&text));
+        assert_eq!(gate(&own), own, "{text:?}");
+    }
+}

@@ -35,7 +35,7 @@ const VERSIONED: &[&str] = &["version", "python", "firefox", "chrome", "chromium
 /// What one source of lines left pending. Each stream has its own, so a line
 /// of another plugin cannot use it up.
 #[derive(Default)]
-pub struct Carry { pending: bool, armored: bool }
+pub struct Carry { pending: bool, armored: u8 }
 
 #[derive(Debug)]
 enum Piece<'a> { Atom(&'a str), Mark(char), Space, Bad }
@@ -59,8 +59,8 @@ enum Hiding {
 /// is dropped.
 pub fn line(carry: &mut Carry, raw: &str) -> Option<String> {
     if raw.len() > LONGEST || raw.contains('\u{fffd}') { carry.pending = true; return None; }
-    if let Some(inside) = shapes::armor(raw) { carry.armored = inside; carry.pending = false; return None; }
-    if carry.armored { return None; }
+    if let Some(after) = shapes::armor(raw) { carry.armored = after; carry.pending = false; return None; }
+    if carry.armored > 0 { carry.armored -= 1; return None; }
     let text = shapes::masked(&shapes::unescaped(&secrets::take_out(&shapes::visible(raw)).replace(secrets::TAKEN_OUT, HIDDEN)));
     let (kept, pending) = kept(&text);
     let was_pending = std::mem::replace(&mut carry.pending, pending);

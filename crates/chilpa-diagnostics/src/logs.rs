@@ -32,7 +32,7 @@ impl Entry {
 #[derive(Default)]
 struct Store {
     entries: VecDeque<Entry>, bytes: usize, sink: Option<File>, path: Option<PathBuf>, disk_bytes: usize,
-    status: String, redact_continuation: u8, private_key: bool, repeats: repeat::Consecutive,
+    status: String, redact_continuation: u8, private_key: u8, repeats: repeat::Consecutive,
     plugins: Plugins,
 }
 /// Lines dropped after one that ends where a secret would begin: another
@@ -89,8 +89,8 @@ impl Store {
         let oversized = text.len() > MAX_LINE;
         let text = if oversized { "[log entry exceeded the line limit]" } else { text };
         let armor = shapes::armor(text);
-        let private_key = self.private_key || armor.is_some();
-        self.private_key = armor.unwrap_or(self.private_key);
+        let private_key = self.private_key > 0 || armor.is_some();
+        self.private_key = armor.unwrap_or(self.private_key.saturating_sub(1));
         // What an interface prints says nothing of whose it is, and a plugin
         // can bring its own.
         let interface = ["qml: ", "js: ", "file://"].iter().any(|start| text.starts_with(start));

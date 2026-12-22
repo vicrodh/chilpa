@@ -24,9 +24,11 @@ pub(crate) fn facts(document: &str) -> String {
         text.push_str(&redaction::clean(section["title"].as_str().unwrap_or(""))); text.push('\n');
         for row in section["rows"].as_array().into_iter().flatten() {
             let runtime = row["runtime"].as_str().unwrap_or("");
-            let runtime = if row["format"] == "version" { redaction::version(runtime) } else { redaction::clean(runtime) };
-            text.push_str(&format!("{}: {}",redaction::clean(row["label"].as_str().unwrap_or("")),runtime));
-            if let Some(saved)=row["saved"].as_str().filter(|value| !value.is_empty()) { text.push_str(&format!(" (saved: {})", redaction::clean(saved))); }
+            let of: fn(&str) -> String = match row["format"].as_str() { Some("version") => redaction::version, Some("name") => redaction::name, _ => redaction::clean };
+            let mut line = format!("{}: {}", redaction::clean(row["label"].as_str().unwrap_or("")), of(runtime));
+            if let Some(saved) = row["saved"].as_str().filter(|value| !value.is_empty()) { line.push_str(&format!(" (saved: {})", of(saved))); }
+            let line = line.trim_end().to_string();
+            text.push_str(&if row["format"] == "name" { crate::gate::named(line) } else { line });
             text.push('\n');
         }
         text.push('\n');

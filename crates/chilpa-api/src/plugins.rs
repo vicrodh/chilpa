@@ -191,7 +191,7 @@ impl HostServices for ChilpaServices {
     }
 
     fn store_get(&mut self, plugin: &str, key: &str) -> Option<Vec<u8>> {
-        Some(chilpa_diagnostics::secrets::remember_of(plugin, std::fs::read(self.file(plugin, key)?).ok()?))
+        Some(chilpa_diagnostics::secrets::remember_of(plugin, key, std::fs::read(self.file(plugin, key)?).ok()?))
     }
 
     fn store_set(&mut self, plugin: &str, key: &str, value: &[u8]) -> bool {
@@ -206,7 +206,7 @@ impl HostServices for ChilpaServices {
                 return false;
             }
         }
-        std::fs::write(path, chilpa_diagnostics::secrets::remember_of(plugin, value)).is_ok()
+        std::fs::write(path, chilpa_diagnostics::secrets::remember_of(plugin, key, value)).is_ok()
     }
 
     fn http(&mut self, plugin: &str, request: &[u8]) -> Vec<u8> {
