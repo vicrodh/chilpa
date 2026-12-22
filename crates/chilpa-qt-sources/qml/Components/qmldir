@@ -10,6 +10,7 @@ PluginRow 1.0 PluginRow.qml
 PluginValidation 1.0 PluginValidation.qml
 PluginViewHost 1.0 PluginViewHost.qml
 SceneAlphaRail 1.0 SceneAlphaRail.qml
+ArtistCard 1.0 ArtistCard.qml
 SceneArtistCard 1.0 SceneArtistCard.qml
 SceneGenreFilter 1.0 SceneGenreFilter.qml
 SceneHero 1.0 SceneHero.qml

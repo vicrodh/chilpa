@@ -132,7 +132,6 @@ TitledFlow {
     DiscoveryTools { width:Metrics.settingsMaxWidth; title:"Compositions"; mode:"compositions" }
     DiscoveryBreadcrumb { title:"Genres"; trail:["Rock","Metal"] }
     GenreSources { sources:[{key:"local:default",label:"Local library"},{key:"plugin:fixture",label:"Source"}] }
-    ArtistCard { artist:({title:"Artist",sources:[]}); activeImages:false }
     CollectionHead { width:Metrics.settingsMaxWidth; title:"Artists" }
     ArtistPortrait { width:Metrics.artistPortrait; height:width; name:"Artist"; activeImages:false }
     DiscoveryIndex {

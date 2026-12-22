@@ -1,7 +1,8 @@
 import QtQuick
 import app.chilpa.kit
-import "../Theme"
-import "../Primitives"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Theme"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Primitives"
+import "qrc:/qt/qml/app/chilpa/kit/qml/Components"
 
 // The scene keeps a consistent card footprint and row rhythm.
 Rectangle {

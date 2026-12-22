@@ -50,6 +50,7 @@ TitledFlow {
     ArtistTracks { width: Metrics.confirmWidth; section: ({title:"Popular Tracks",role:"popular",key:""}) }
     ArtistLatestRelease { width: Metrics.confirmWidth; section: ({title:"Latest release",key:"preview native:artist:1|latest",tracks_key:"preview native:artist:1|latest-tracks"}) }
     ArtistNetwork { width: Metrics.networkPanel; height: Metrics.panesHeight; document: ({header:{title:"Artist"},shelves:[{role:"labels",items:[{title:"Label"}]},{role:"similar",items:[{title:"Another"}]}]}); network: ({origin:{person:false,begin:"1975",place:"Leyton"},relationships:{any:true,members:[{name:"Member"}]},similar:["Alike"]}) }
+    ArtistCard { artist: ({title:"Artist",sources:[]}); activeImages:false }
     SceneArtistCard { activeImages:false; artist: ({title:"Scene artist",genres:["rock"],sources:[]}) }
     ArtistCardGrid { width: Metrics.confirmWidth; height: Metrics.sceneCardHeight; artists: AlbumGridModel { kind: "artists"; key: "album" } }
     PurchaseAlbumCard { record: ({title: "Record", artist: "Artist", year: "2026"}) }
