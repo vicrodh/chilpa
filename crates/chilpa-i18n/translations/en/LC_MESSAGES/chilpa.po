@@ -13335,6 +13335,9 @@ msgstr ""
 msgid "{} is not available. The record will open when it is back."
 msgstr ""
 
+msgid "{} is not responding right now."
+msgstr ""
+
 msgid "{} is now hidden"
 msgstr ""
 

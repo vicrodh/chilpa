@@ -14,6 +14,7 @@ use crate::plugins::Plugins;
 use chilpa_core::remote::{Described, Located, RemoteOpener};
 use chilpa_models::{RemoteEntry, SourceId};
 use chilpa_plugin::messages::{self, Resolve, Stream};
+use chilpa_plugin::native::NativeError;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -90,6 +91,19 @@ pub(crate) struct Openers {
     /// they were hurried. The player may wait on that track's audio long
     /// after the resolve answered.
     reading_ahead: Mutex<Vec<ReadAhead>>,
+}
+
+/// Why a plugin's track was not located: what to say, and whether the plugin
+/// said that its service is down.
+struct NotLocated {
+    why: String,
+    outage: bool,
+}
+
+impl From<String> for NotLocated {
+    fn from(why: String) -> Self {
+        Self { why, outage: false }
+    }
 }
 
 struct ReadAhead {
@@ -196,7 +210,7 @@ impl Openers {
     /// asked without the sandbox lock and its redirects are not walked.
     /// `asked`: the listener waits for this track; otherwise it is read
     /// ahead, and the plugin is told so.
-    fn locate_in_native(&self, natives: &std::sync::Arc<crate::natives::Natives>, plugin: &str, reference: &str, asked: bool) -> Result<Located, String> {
+    fn locate_in_native(&self, natives: &std::sync::Arc<crate::natives::Natives>, plugin: &str, reference: &str, asked: bool) -> Result<Located, NotLocated> {
         let started = std::time::Instant::now();
         let purpose = if asked { "play" } else { "preload" };
         let launch = self.launches.load(Ordering::SeqCst);
@@ -208,13 +222,18 @@ impl Openers {
             }
             pending.push(ReadAhead { plugin: plugin.to_string(), reference: reference.to_string(), launch, hurried: false });
         }
-        let answer = natives.call(plugin, "track.resolve", resolve_params(reference, purpose), Duration::from_secs(20));
+        let answer = natives.call_raw(plugin, "track.resolve", resolve_params(reference, purpose), Duration::from_secs(20));
         if !asked && answer.is_err() {
             let mut pending = self.reading_ahead.lock().unwrap_or_else(|e| e.into_inner());
             pending.retain(|ahead| ahead.plugin != plugin || ahead.reference != reference || ahead.launch != launch);
         }
         eprintln!("native-resolve: plugin={plugin} purpose={purpose} ok={} elapsed_ms={}", answer.is_ok(), started.elapsed().as_millis());
-        let answer = answer?;
+        let answer = answer.map_err(|error| match error {
+            // Said in the listener's language; the plugin's own text is not.
+            error if service_outage(&error) => NotLocated { why: outage_notice(&self.catalog, plugin), outage: true },
+            NativeError::Closed => chilpa_i18n::t("the plugin is not running").into(),
+            error => error.to_string().into(),
+        })?;
         let url = resolved_address(&answer).ok_or_else(|| chilpa_i18n::t("the source gave no address to play"))?;
         // A stream the plugin serves where its sandbox keeps the engine off,
         // or through its channel alone (`stream:`), goes through the relay,
@@ -231,13 +250,13 @@ impl Openers {
         })
     }
 
-    fn locate_in_plugin(&self, entry: &RemoteEntry, asked: bool) -> Result<Located, String> {
+    fn locate_in_plugin(&self, entry: &RemoteEntry, asked: bool) -> Result<Located, NotLocated> {
         #[cfg(test)]
         {
             let locator = self.locator.lock().unwrap().clone();
             if let Some(locator) = locator {
                 self.asked_seen.lock().unwrap().push(asked);
-                return locator(entry);
+                return locator(entry).map_err(NotLocated::from);
             }
         }
         let plugin = &entry.source.instance;
@@ -245,7 +264,7 @@ impl Openers {
             return self.locate_in_native(&natives, plugin, &entry.external_id, asked);
         }
         let Some(plugins) = &self.plugins else {
-            return Err(chilpa_i18n::t("the plugin sandbox is not started"));
+            return Err(chilpa_i18n::t("the plugin sandbox is not started").into());
         };
         let ask = messages::write(&Resolve::new(&entry.external_id));
         let (answer, name, domains, requests) = {
@@ -257,7 +276,7 @@ impl Openers {
         let stream: Stream = messages::read(&answer?)?;
         let url = crate::sources::playable_url(&stream)?;
         if url.contains(' ') {
-            return Err(chilpa_i18n::t("it comes in several parts, which cannot be read as one file"));
+            return Err(chilpa_i18n::t("it comes in several parts, which cannot be read as one file").into());
         }
         Ok(Located {
             normalization: None,
@@ -326,6 +345,21 @@ fn resolved_address(answer: &serde_json::Value) -> Option<&str> {
         .filter(|url| url.starts_with("https://") || url.starts_with("http://") || url.starts_with(crate::stream_relay::CHANNEL))
 }
 
+/// Whether a process plugin said, in the `data` of its error, that the
+/// service behind it is down. Only the kind is read, never its message.
+fn service_outage(error: &NativeError) -> bool {
+    matches!(error, NativeError::Rpc { data: Some(data), .. } if data["kind"] == "service_outage")
+}
+
+/// What is said of a source whose service is down, by the name the catalog
+/// has for it.
+pub(crate) fn outage_notice(catalog: &crate::source_catalog::Catalog, plugin: &str) -> String {
+    let name = catalog.name(plugin)
+        .or_else(|| catalog.natives().and_then(|natives| natives.source_name(plugin)))
+        .unwrap_or_else(|| plugin.to_string());
+    chilpa_i18n::t_args("{} is not responding right now.", &[&name])
+}
+
 /// What `track.resolve` asks of a process plugin. `purpose` is "play" for a
 /// track the listener waits for and "preload" for one read ahead.
 fn resolve_params(reference: &str, purpose: &str) -> serde_json::Value {
@@ -355,18 +389,25 @@ impl RemoteOpener for Openers {
         // the next track's read ahead while it loads, is not.
         let asked = self.asked.swap(false, Ordering::SeqCst);
         self.opening(entry);
+        // An outage told of this entry before says nothing of this open,
+        // whoever asked for it and however it ends.
+        let source_entry = (entry.source.provider == PROVIDER).then(|| entry.to_entry());
+        if let Some(path) = &source_entry { self.reports.take_outage(path); }
         // The player passes over items that fail one after another; a server
         // or a source that keeps saying no is asked no faster than this.
         let wait = self.reports.pause();
         if !wait.is_zero() && !chilpa_core::network::current().offline {
             std::thread::sleep(wait);
         }
-        if entry.source.provider == PROVIDER {
+        if let Some(path) = source_entry {
             if chilpa_core::network::current().offline { return Err(chilpa_core::network::blocked()); }
             if let Some(located) = self.take_ahead(entry) {
                 return Ok(located);
             }
-            return self.locate_in_plugin(entry, asked);
+            return self.locate_in_plugin(entry, asked).map_err(|failed| {
+                if failed.outage { self.reports.outage(path); }
+                failed.why
+            });
         }
         match &self.servers {
             Some(servers) => servers.locate(entry),
@@ -523,6 +564,16 @@ mod tests {
         assert_eq!(of_plugin("/music/a.flac"), None);
     }
 
+    #[test]
+    fn only_the_kind_a_plugin_declares_is_a_service_outage() {
+        let refused = |data: Option<serde_json::Value>| NativeError::Rpc { code: -32000, message: "service_outage (HTTP 502)".into(), data };
+        assert!(service_outage(&refused(Some(serde_json::json!({"terminal": true, "kind": "service_outage", "status": 502})))));
+        for data in [None, Some(serde_json::json!({"terminal": true})), Some(serde_json::json!({"kind": "no_rights"})), Some(serde_json::json!("service_outage"))] {
+            assert!(!service_outage(&refused(data.clone())), "{data:?}");
+        }
+        assert!(!service_outage(&NativeError::Timeout) && !service_outage(&NativeError::Closed));
+    }
+
     /// A process plugin hands over a track at an address on the network,
     /// on its loopback, or through its channel; nothing else, and never a
     /// path of the host's.
@@ -598,3 +649,7 @@ impl crate::Chilpa {
 #[cfg(test)]
 #[path = "source_opener_race_tests.rs"]
 mod race_tests;
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+#[path = "source_opener_outage_tests.rs"]
+mod outage_tests;

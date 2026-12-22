@@ -13277,6 +13277,9 @@ msgstr "{}はまだ利用できません: {}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{}は利用できません。戻り次第、アルバムが開きます。"
 
+msgid "{} is not responding right now."
+msgstr "{}は現在応答していません。"
+
 msgid "{} is now hidden"
 msgstr "{}を非表示にしました"
 

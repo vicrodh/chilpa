@@ -13335,6 +13335,9 @@ msgstr "{} todavía no está disponible: {}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} no está disponible. El disco se abrirá cuando regrese."
 
+msgid "{} is not responding right now."
+msgstr "{} no responde en este momento."
+
 msgid "{} is now hidden"
 msgstr "{} ahora está oculto"
 
