@@ -22,7 +22,7 @@ impl AudioSink for Output {
     fn close(&mut self) -> Result<(), SinkError> { Ok(()) }
 }
 
-fn player(opened: Arc<Mutex<Vec<String>>>, written: Arc<AtomicU64>, gate: Option<Receiver<()>>) -> Player {
+pub(super) fn player(opened: Arc<Mutex<Vec<String>>>, written: Arc<AtomicU64>, gate: Option<Receiver<()>>) -> Player {
     Player::spawn(
         Box::new(move |_| {
             if let Some(gate) = &gate { gate.recv_timeout(Duration::from_secs(10)).unwrap(); }
@@ -35,7 +35,7 @@ fn player(opened: Arc<Mutex<Vec<String>>>, written: Arc<AtomicU64>, gate: Option
     )
 }
 
-fn until(mut ready: impl FnMut() -> bool) {
+pub(super) fn until(mut ready: impl FnMut() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while !ready() {
         assert!(Instant::now() < deadline, "the controlled playback transition did not finish");

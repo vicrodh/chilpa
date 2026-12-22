@@ -13285,6 +13285,9 @@ msgstr "{} 尚未就緒：{}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} 無法使用。恢復後將開啟該紀錄。"
 
+msgid "{} is not responding right now."
+msgstr "{} 目前沒有回應。"
+
 msgid "{} is now hidden"
 msgstr "{} 已隱藏"
 

@@ -13393,6 +13393,9 @@ msgstr "{} пока недоступен: {}"
 msgid "{} is not available. The record will open when it is back."
 msgstr "{} недоступен. Запись откроется, когда он вернётся."
 
+msgid "{} is not responding right now."
+msgstr "{} сейчас не отвечает."
+
 msgid "{} is now hidden"
 msgstr "{} теперь скрыт"
 

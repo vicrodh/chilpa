@@ -13,7 +13,7 @@
 //! something playable where the player was going, is the output's, and stops
 //! playback as it always did: an unplugged DAC must not walk the whole queue.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -34,6 +34,9 @@ pub(crate) enum Unavailable {
     /// It is there and the player could not read it: it would not open, or
     /// it broke partway. The player passed over it and said why.
     Unreadable(String),
+    /// The plugin of its source, named here by its id, said that its service
+    /// is down. The player passed over it like any other.
+    Outage(String),
 }
 
 impl Unavailable {
@@ -43,6 +46,7 @@ impl Unavailable {
             Unavailable::Missing => "missing",
             Unavailable::NoAccess => "no access",
             Unavailable::Unreadable(why) => why,
+            Unavailable::Outage(_) => "service outage",
         }
     }
 }
@@ -151,12 +155,20 @@ impl State {
     pub(crate) fn reports(&self) -> Reports {
         self.reports.clone()
     }
+
+    /// The source whose outage explains every mark of the run, when one does.
+    fn outage(&self) -> Option<&str> {
+        let mut marks = self.marked.values();
+        let Unavailable::Outage(plugin) = &marks.next()?.why else { return None };
+        marks.all(|mark| matches!(&mark.why, Unavailable::Outage(other) if other == plugin)).then_some(plugin.as_str())
+    }
 }
 
 /// How fast the remote opener has been failing, told on the player's thread
 /// as it happens. Every opener the facade installs shares it. What failed is
 /// not kept here: the play that asked for the open says so itself, as a track
-/// it passed over.
+/// it passed over. Only that the last open of an entry met its source's
+/// outage is, until that word comes or the entry is opened again.
 #[derive(Clone, Default)]
 pub(crate) struct Reports(Arc<Mutex<Held>>);
 
@@ -164,7 +176,15 @@ pub(crate) struct Reports(Arc<Mutex<Held>>);
 struct Held {
     failing: u32,
     last: Option<Instant>,
+    /// Entries whose last open met an outage, oldest first, at most
+    /// `OUTAGES`.
+    outages: VecDeque<String>,
 }
+
+/// How many outages are kept. Opens that fail in a row are paced (`PACE`),
+/// so this is over ten seconds of them, and the window reads every tick. One
+/// dropped is counted as any other unavailable track.
+const OUTAGES: usize = 64;
 
 /// Failures further apart than this are not one burst.
 const BURST: Duration = Duration::from_secs(3);
@@ -182,6 +202,24 @@ impl Reports {
             held.failing = if held.last.is_some_and(|at| now.duration_since(at) < BURST) { held.failing.saturating_add(1) } else { 1 };
             held.last = Some(now);
         }
+    }
+
+    /// An open of `entry` met its source's outage.
+    pub(crate) fn outage(&self, entry: String) {
+        let mut held = self.lock();
+        held.outages.retain(|kept| *kept != entry);
+        if held.outages.len() >= OUTAGES {
+            held.outages.pop_front();
+        }
+        held.outages.push_back(entry);
+    }
+
+    /// Whether the last open of `entry` met an outage, which is then
+    /// forgotten.
+    pub(crate) fn take_outage(&self, entry: &str) -> bool {
+        let mut held = self.lock();
+        let at = held.outages.iter().position(|kept| kept == entry);
+        at.is_some_and(|at| held.outages.remove(at).is_some())
     }
 
     /// How long the next remote open waits.
@@ -272,9 +310,14 @@ impl Chilpa {
         // ahead as a track starts; looking for copies here walked the whole
         // queue for every event.
         let Some(entry) = self.queue.get(self.base + index).filter(|entry| Path::new(entry.as_str()) == path).cloned() else { return };
+        let outage = self.unavailable.reports.take_outage(&entry);
         if !self.unavailable.marked.contains_key(&entry) {
             let launch = self.unavailable.launches;
-            self.unavailable.marked.insert(entry, Mark { why: Unavailable::Unreadable(why), launch });
+            let why = match crate::source_opener::of_plugin(&entry).filter(|_| outage) {
+                Some((plugin, _)) => Unavailable::Outage(plugin),
+                None => Unavailable::Unreadable(why),
+            };
+            self.unavailable.marked.insert(entry, Mark { why, launch });
             self.unavailable.revision += 1;
         }
         self.say_skipped();
@@ -375,9 +418,14 @@ impl Chilpa {
         }
     }
 
-    /// The run's skips, said as one count. The same text set again is no
+    /// The run's skips, said as one count, or as their source not responding
+    /// when its outage explains them all. The same text set again is no
     /// change, so the window's toast updates in place instead of stacking.
     fn say_skipped(&mut self) {
+        if let Some(plugin) = self.unavailable.outage() {
+            self.now.error = crate::source_opener::outage_notice(&self.catalog, plugin);
+            return;
+        }
         let count = self.unavailable.marked.len();
         if count > 0 {
             self.now.error = chilpa_i18n::tf("Skipped {} unavailable track", "Skipped {} unavailable tracks", count as i64, &[&count.to_string()]);
@@ -553,6 +601,33 @@ mod tests {
             offline.failed(false);
         }
         assert_eq!(offline.pause(), Duration::ZERO, "nothing went out, nothing to slow down");
+    }
+
+    #[test]
+    fn an_outage_is_taken_once_and_only_the_latest_are_kept() {
+        let reports = Reports::default();
+        for n in 0..=OUTAGES {
+            reports.outage(format!("entry:{n}"));
+        }
+        assert_eq!(reports.lock().outages.len(), OUTAGES);
+        assert!(!reports.take_outage("entry:0"), "the oldest gave way");
+        let last = format!("entry:{OUTAGES}");
+        reports.outage(last.clone());
+        assert!(reports.take_outage(&last));
+        assert!(!reports.take_outage(&last), "told twice, it is still one");
+    }
+
+    #[test]
+    fn an_outage_is_said_only_while_it_explains_every_mark() {
+        let marked = |whys: &[Unavailable]| State {
+            marked: whys.iter().enumerate().map(|(n, why)| (n.to_string(), Mark { why: why.clone(), launch: 1 })).collect(),
+            ..State::default()
+        };
+        let outage = |plugin: &str| Unavailable::Outage(plugin.into());
+        assert_eq!(marked(&[]).outage(), None);
+        assert_eq!(marked(&[outage("a"), outage("a")]).outage(), Some("a"));
+        assert_eq!(marked(&[outage("a"), outage("b")]).outage(), None, "two sources");
+        assert_eq!(marked(&[outage("a"), Unavailable::Missing]).outage(), None, "a missing file is no outage");
     }
 
     #[test]
