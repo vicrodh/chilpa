@@ -696,7 +696,8 @@ mod tests {
         let http = FakeHttp(map);
         let pace = Pace::new(Duration::ZERO);
         let net = Net { http: &http, pace: &pace, nap: noop };
-        let resolved = resolve_work_hierarchy(&net, &id(1), &mut GraphCache::default()).unwrap();
+        let never = || false;
+        let resolved = resolve_work_hierarchy(&net, &id(1), &mut GraphCache::default(), &mut Budget::per_release(&never)).unwrap().unwrap();
         assert_eq!(resolved.work, "Work 7", "the performed work and six above it");
     }
 

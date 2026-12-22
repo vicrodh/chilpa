@@ -519,10 +519,12 @@ fn alias_prefix_is_stripped_and_disambiguated_works_keep_their_own_composer_and_
     classical_symphony.work.clear();
     classical_symphony.title = "Sinfonia in D Major, Wq. 183/1, H. 663: I. Allegro di molto".into();
     classical_symphony.composers = vec!["Carl Philipp Emanuel Bach".into()];
+    classical_symphony.genres = vec!["Classical".into()];
     let mut baroque_symphony = source(-3, 2);
     baroque_symphony.work.clear();
     baroque_symphony.title = "Sinfonia in F Major, Fk. 67: I. Vivace".into();
     baroque_symphony.composers = vec!["Wilhelm Friedemann Bach".into()];
+    baroque_symphony.genres = vec!["Baroque".into()];
 
     let index = SourceIndex::new(vec![concerto, classical_symphony, baroque_symphony], vec![]);
     let classical_page = reader.compositions_page("Carl Philipp Emanuel Bach", "", 0, false, true, &index);
